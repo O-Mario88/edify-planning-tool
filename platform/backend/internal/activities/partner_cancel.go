@@ -106,6 +106,46 @@ func (s *Service) CancelPartnerWork(ctx context.Context, p auth.Principal, req P
 	if w == nil || w.paired {
 		return CancelAnswer{}, handOn("not the partner's own dated work at a school, or one half of a pair")
 	}
+	return s.cancelPartnerWork(ctx, p, w, req.Reason, origin)
+}
+
+// cancelOwnersPartnerWork is staff cancelling a partner's work they own
+// (_get_for_execution: the work's responsible officer): the same cancel,
+// its hand-over undone and the partner told. Handed on for any other.
+func (s *Service) cancelOwnersPartnerWork(ctx context.Context, p auth.Principal, req CancelRequest, origin Origin) (CancelAnswer, error) {
+	if p.InActingAppointment || p.StaffProfileID == "" || in(rules.Doors.Requesters, p.ActiveRole) {
+		return CancelAnswer{}, handOn("not the owner cancelling a partner's work")
+	}
+	id := strings.TrimSpace(req.ActivityID)
+	var partner, responsible string
+	err := s.db.QueryRow(ctx, `SELECT COALESCE(assigned_partner_id, ''), COALESCE(responsible_staff_id, '') FROM activity
+WHERE id = $1 AND deleted_at IS NULL AND delivery_type = 'partner'`, id).Scan(&partner, &responsible)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return CancelAnswer{}, handOn("not a partner's work")
+	}
+	if err != nil {
+		return CancelAnswer{}, fmt.Errorf("activities: reading the partner's work: %w", err)
+	}
+	if partner == "" || !ownsVisit(p, responsible) {
+		return CancelAnswer{}, handOn("a partner's work the person does not own")
+	}
+	w, err := readPartnerWork(ctx, s.db, id, []string{partner})
+	if err != nil {
+		return CancelAnswer{}, err
+	}
+	if w == nil || w.paired || !in(staffCancelledPartnerStatuses, w.status) {
+		return CancelAnswer{}, handOn("not dated partner work at a school, or one half of a pair")
+	}
+	return s.cancelPartnerWork(ctx, p, w, req.Reason, origin)
+}
+
+// staffCancelledPartnerStatuses are the dated, undelivered states staff
+// call a partner's work off from: the partner's own date, or a booking.
+var staffCancelledPartnerStatuses = []string{"partner_scheduled", "scheduled"}
+
+// cancelPartnerWork is the cancel of a partner's dated work, by whoever may.
+func (s *Service) cancelPartnerWork(ctx context.Context, p auth.Principal, w *partnerWork, reason string, origin Origin) (CancelAnswer, error) {
+	req := PartnerCancelRequest{ActivityID: w.id, Reason: reason}
 	pl, err := s.partnerCancelChecks(ctx, p, w, req, origin)
 	var refusal *Refusal
 	if errors.As(err, &refusal) && pl != nil {

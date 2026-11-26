@@ -94,6 +94,13 @@ type cancelPlan struct {
 // view's failure row), or hands it on (ErrHandOn). A hand-on writes nothing.
 func (s *Service) Cancel(ctx context.Context, p auth.Principal, req CancelRequest, origin Origin) (CancelAnswer, error) {
 	pl, err := s.prepareCancel(ctx, p, req, origin)
+	if errors.Is(err, ErrHandOn) && req.Sessions {
+		// A partner's work the person owns (partner_cancel.go), with Django
+		// absent only, as for a session.
+		if answer, partnerErr := s.cancelOwnersPartnerWork(ctx, p, req, origin); !errors.Is(partnerErr, ErrHandOn) {
+			return answer, partnerErr
+		}
+	}
 	var refusal *Refusal
 	if errors.As(err, &refusal) && pl != nil {
 		s.auditCancel(ctx, pl, false, refusal.Message)
