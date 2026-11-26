@@ -102,6 +102,65 @@ func (s *Service) PartnerCancelDrawer(ctx context.Context, id string) (*screensv
 	return s.cancelDrawer(ctx, a, true)
 }
 
+// PartnerRescheduleDrawer is the Reschedule drawer for the partner whose
+// dated work it is (the caller has asked can_view_record for the partner
+// login): the staff form, with the officer who monitors the work named
+// (reschedule_drawer_view's assigning_staff_name). Work its move does not
+// take (a first date, a pair, a training) is handed on.
+func (s *Service) PartnerRescheduleDrawer(ctx context.Context, id string) (*screensv1.PageDrawer, error) {
+	a, err := readChangedWork(ctx, s.db, id)
+	if err != nil {
+		return nil, err
+	}
+	if a == nil || a.delivery != "partner" {
+		return nil, handOn("not a partner's work")
+	}
+	if in(rules.Detail.ExecutedStatuses, a.status) {
+		return executedDrawer(), nil
+	}
+	if a.status != "partner_scheduled" || a.scheduled == nil || !a.hasSchool {
+		return nil, handOn("work the partner has not dated, or at no school")
+	}
+	if a.paired || in(rules.Detail.TrainingTypes, a.kind) {
+		return nil, handOn("a pair, or a training's reschedule form")
+	}
+	monitor, err := s.monitoringOfficer(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	d := rescheduleForm(a, a.schoolName)
+	if monitor != "" {
+		d.Items = append([]*screensv1.DrawerItem{drawerText("Monitored by " + monitor)}, d.Items...)
+	}
+	return d, nil
+}
+
+// monitoringOfficer is the view's assigning_staff_name: the officer
+// monitoring the work, else the one who assigned it to the partner.
+func (s *Service) monitoringOfficer(ctx context.Context, id string) (string, error) {
+	var name string
+	err := s.db.QueryRow(ctx, `
+WITH w AS (SELECT a.monitored_by_staff_id, a.cluster_id, a.school_id, a.assigned_partner_id FROM activity a WHERE a.id = $1),
+staff AS (
+  SELECT COALESCE(NULLIF(w.monitored_by_staff_id, ''),
+    (SELECT pa.assigning_staff_id FROM partner_assignment pa, w w2
+      WHERE w2.cluster_id IS NOT NULL AND pa.cluster_id = w2.cluster_id AND pa.partner_id = w2.assigned_partner_id
+      ORDER BY pa.id LIMIT 1),
+    (SELECT pa.assigning_staff_id FROM partner_assignment pa, w w2
+      WHERE w2.school_id IS NOT NULL AND pa.school_id = w2.school_id AND pa.partner_id = w2.assigned_partner_id
+      ORDER BY pa.id LIMIT 1)) AS id FROM w)
+SELECT COALESCE((SELECT u.name FROM "user" u, staff
+  WHERE staff.id <> '' AND (u.id = staff.id OR u.id = (SELECT sp.user_id FROM staff_profile sp WHERE sp.id = staff.id))
+  ORDER BY u.created_at DESC LIMIT 1), '')`, id).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("myplan: reading who monitors the work: %w", err)
+	}
+	return name, nil
+}
+
 // noteDrawer is refusal_drawer: a title and one note, closed.
 func noteDrawer(title, note string) *screensv1.PageDrawer {
 	return &screensv1.PageDrawer{
@@ -174,9 +233,14 @@ func (a *changedWork) partnerHasDated() bool {
 
 // rescheduleDrawer is the schedule drawer's reschedule mode for work the
 // reader may move.
+// executedDrawer is the view's refusal for work already carried out.
+func executedDrawer() *screensv1.PageDrawer {
+	return noteDrawer("Cannot reschedule", "This activity has already been carried out, so it can no longer be rescheduled. Only an activity that is still scheduled can be.")
+}
+
 func (s *Service) rescheduleDrawer(ctx context.Context, a *changedWork) (*screensv1.PageDrawer, error) {
 	if in(rules.Detail.ExecutedStatuses, a.status) {
-		return noteDrawer("Cannot reschedule", "This activity has already been carried out, so it can no longer be rescheduled. Only an activity that is still scheduled can be."), nil
+		return executedDrawer(), nil
 	}
 	isTraining := in(rules.Detail.TrainingTypes, a.kind) ||
 		(in(rules.Detail.MeetingTypes, a.kind) && a.meetingKind == rules.Detail.TrainingMeetingKind)
@@ -208,6 +272,11 @@ SELECT EXISTS (SELECT 1 FROM weekly_fund_request_line l
 	case a.hasCluster:
 		subject = a.clusterName
 	}
+	return rescheduleForm(a, subject), nil
+}
+
+// rescheduleForm is schedule_drawer.html in its reschedule mode.
+func rescheduleForm(a *changedWork, subject string) *screensv1.PageDrawer {
 	return &screensv1.PageDrawer{
 		Title: "Reschedule " + TypeLabel(a.kind) + " for " + subject, HasRequired: true,
 		Items: []*screensv1.DrawerItem{
@@ -221,5 +290,5 @@ SELECT EXISTS (SELECT 1 FROM weekly_fund_request_line l
 			}),
 		},
 		SubmitLabel: "Save new date", CancelLabel: "Cancel", CanSubmit: true,
-	}, nil
+	}
 }

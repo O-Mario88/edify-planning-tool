@@ -1,0 +1,310 @@
+package activities
+
+// A partner login moving work it has dated, from My Plan's Reschedule
+// drawer (my_plan_views.reschedule_activity_action over services.reschedule
+// for partner-delivered work): the new day, the work re-priced on its own
+// at the partner's rate (_apply_schedule_cost_snapshot), the move's note on
+// its lines, and the staff member monitoring it told. Partner-delivered
+// work sits in no staff request (plan_changes.sent_unpaid_requests), so the
+// move takes no week back. The first date a partner puts on work it was
+// handed is another save (_partner_schedule_from_assignment), as is staff
+// moving a partner's work.
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+)
+
+const (
+	partnerMoveEvent    = "partner_rescheduled_activity"
+	partnerMoveTitle    = "A partner rescheduled their delivery"
+	partnerMoveCategory = "activities"
+	// partnerDated is the status a partner's dated work holds, before and
+	// after it moves.
+	partnerDated = "partner_scheduled"
+	// datedByPartner is country_oversight.rules.DATED_BY_PARTNER.
+	datedByPartner = "partner"
+	// agencyExecutor is ExecutorType.CERTIFIED_PARTNER_AGENCY: work Edify
+	// booked an Agency onto, on a day staff chose (dating_policy).
+	agencyExecutor = "certified_partner_agency"
+)
+
+// PartnerMoveRequest is a partner login's reschedule: the activity, the
+// day and reason the drawer posts, and the organisations the login acts for.
+type PartnerMoveRequest struct {
+	ActivityID, Date, Reason string
+	PartnerIDs               []string
+}
+
+// partnerMove is the move decided before its transaction.
+type partnerMove struct {
+	plan      *movePlan
+	work      *partnerWork
+	monitorID string
+}
+
+// MovePartnerWork moves the partner's dated work, or refuses it in the
+// existing words, or hands it on (ErrHandOn). The caller has asked
+// can_view_record.
+func (s *Service) MovePartnerWork(ctx context.Context, p auth.Principal, req PartnerMoveRequest, origin Origin) (MoveAnswer, error) {
+	mv, err := s.preparePartnerMove(ctx, p, req, origin)
+	if err != nil {
+		return MoveAnswer{}, err
+	}
+	if err := s.writePartnerMove(ctx, mv); err != nil {
+		return MoveAnswer{}, err
+	}
+	s.tellMonitorOfMove(ctx, mv)
+	if err := s.auditMoved(ctx, mv.plan); err != nil {
+		s.logger.Warn("activities: the reschedule audit row was not written", "activity", mv.work.id, "err", err)
+	}
+	pl := mv.plan
+	return MoveAnswer{ActivityID: pl.a.id, Status: partnerDated, PlannedDate: pl.newDay.Format(time.DateOnly), FY: pl.fy,
+		RescheduleCount: pl.a.count + 1, Message: rules.Move.SavedMessage}, nil
+}
+
+// preparePartnerMove is the view and `reschedule` up to its transaction.
+func (s *Service) preparePartnerMove(ctx context.Context, p auth.Principal, req PartnerMoveRequest, origin Origin) (*partnerMove, error) {
+	now := s.now()
+	today := dateOnly(now.In(s.kampala))
+	if p.InActingAppointment || len(req.PartnerIDs) == 0 || rules.CalendarBlocksRefuse {
+		return nil, handOn("not a partner login moving its own work")
+	}
+	w, err := readPartnerWork(ctx, s.db, strings.TrimSpace(req.ActivityID), req.PartnerIDs)
+	if err != nil {
+		return nil, err
+	}
+	// Only work the partner has dated moves here: a first date is the
+	// assignment's own save, and an Agency booking is staff's to move.
+	if w == nil || w.paired || w.status != partnerDated || !w.hasScheduled {
+		return nil, handOn("not the partner's own dated work at a school, or one half of a pair")
+	}
+	var executor, payment, fy, itemID string
+	var started bool
+	var count int
+	if err := s.db.QueryRow(ctx, `SELECT COALESCE(executor_type, ''), COALESCE(payment_status, 'none'), COALESCE(fy, ''),
+  COALESCE(catalogue_item_id, ''), execution_started_at IS NOT NULL, reschedule_count
+FROM activity WHERE id = $1`, w.id).Scan(&executor, &payment, &fy, &itemID, &started, &count); err != nil {
+		return nil, fmt.Errorf("activities: reading the partner's work: %w", err)
+	}
+	if executor == agencyExecutor || started || payment != "none" {
+		return nil, handOn("an Agency booking, work begun, or money moved")
+	}
+	sc, err := schoolByIDOrCode(ctx, s.db, w.schoolID)
+	if err != nil {
+		return nil, err
+	}
+	if sc == nil || sc.ID != w.schoolID {
+		return nil, handOn("no school")
+	}
+	monitor := w.monitor
+	if monitor == "" {
+		monitor = w.responsible
+	}
+	if handOnWhy, err := moveNotices(ctx, s.db, w.id, ""); err != nil || handOnWhy != "" {
+		if err != nil {
+			return nil, err
+		}
+		return nil, handOn(handOnWhy)
+	}
+	// assert_operating, then the posted day (_parse_date, assert_date_plannable).
+	if sc.closed() {
+		return nil, refuse("%s", rules.ClosedSchoolMessage)
+	}
+	posted, reason := strings.TrimSpace(req.Date), strings.TrimSpace(req.Reason)
+	if posted == "" {
+		return nil, refuse("Invalid date: ")
+	}
+	if !isoDate.MatchString(posted) {
+		return nil, handOn("a date in another form")
+	}
+	newDay, err := time.ParseInLocation(time.DateOnly, posted, s.kampala)
+	if err != nil {
+		return nil, refuse("Invalid date: %s", posted)
+	}
+	if newDay.Before(today) {
+		return nil, refuse("%s has passed. Schedule work from %s onwards.", longDate(newDay), longDate(today))
+	}
+	newFY := schooldirectory.OperationalFY(newDay.UTC())
+	if newFY != fy {
+		// reserve_for_move: a training takes its places under the new year's
+		// ceiling; not ported.
+		return nil, handOn("a move into another financial year")
+	}
+	var it *item
+	if itemID != "" {
+		if it, err = itemByID(ctx, s.db, itemID); err != nil {
+			return nil, err
+		}
+	}
+	w.moved.count = count
+	a := w.moved
+	pl := &movePlan{
+		p: p, a: a, school: *sc, item: it, reason: reason, posted: posted,
+		scheduled: newDay, newDay: newDay, fy: newFY, quarter: quarterOf(newDay.UTC()),
+		month: int(newDay.Month()), week: min(5, (newDay.Day()-1)/7+1), origin: origin, now: now,
+	}
+	return &partnerMove{plan: pl, work: w, monitorID: monitor}, nil
+}
+
+// writePartnerMove is the move's transaction: the lock, the duplicate test,
+// the row, the timeline row, the price and the note on the lines.
+func (s *Service) writePartnerMove(ctx context.Context, mv *partnerMove) error {
+	pl, w := mv.plan, mv.work
+	pricer, ok := s.pricing.(AlonePricer)
+	if !ok {
+		return handOn("the pricing cannot price work on its own")
+	}
+	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite, IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return fmt.Errorf("activities: opening the move: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var status string
+	var scheduled time.Time
+	var count int
+	if err := tx.QueryRow(ctx, `SELECT status, scheduled_date, reschedule_count FROM activity WHERE id = $1 FOR UPDATE`,
+		w.id).Scan(&status, &scheduled, &count); err != nil {
+		return fmt.Errorf("activities: locking the partner's work: %w", err)
+	}
+	if status != w.status || !scheduled.Equal(w.scheduled) || count != pl.a.count {
+		return handOn("the work changed before its lock")
+	}
+	if err := moveDuplicate(ctx, tx, pl); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE activity SET scheduled_date = $2, fy = $3, quarter = $4, planned_date = $5,
+  planned_month = $6, planned_week = $7, reschedule_count = reschedule_count + 1, last_reason = $8,
+  status = $9, partner_date_set_by = $10, updated_at = $11 WHERE id = $1`,
+		w.id, pl.scheduled, pl.fy, pl.quarter, pl.newDay.Format(time.DateOnly), pl.month, pl.week,
+		pl.reason, partnerDated, datedByPartner, pl.now); err != nil {
+		return fmt.Errorf("activities: moving the partner's work: %w", err)
+	}
+	if !sameDay(pl.a.plannedDate, pl.newDay) {
+		if _, err := tx.Exec(ctx, `INSERT INTO activity_schedule_change (id, kind, from_day, to_day, from_status,
+  to_status, reason, changed_at, activity_id) VALUES ($1, 'rescheduled', $2, $3, $4, $5, $6, $7, $8)`,
+			cuid.New(), pl.a.plannedDate.Format(time.DateOnly), pl.newDay.Format(time.DateOnly), w.status, partnerDated,
+			truncateRunes(pl.reason, 512), pl.now, w.id); err != nil {
+			return fmt.Errorf("activities: writing the schedule trail: %w", err)
+		}
+	}
+	inputs, err := storedCostInputs(ctx, tx, w.id)
+	if err != nil {
+		return err
+	}
+	// The cost is the work's owner's, calculated in their name
+	// (_funding_owner_id), whoever moved it.
+	if err := pricer.PriceAloneInTx(ctx, tx, w.id, "", "", inputs); err != nil {
+		return err
+	}
+	if !w.scheduled.Equal(pl.scheduled) {
+		if err := noteMoveOnLines(ctx, tx, w.id, w.scheduled, pl.newDay, pl.reason, pl.now); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("activities: committing the move: %w", err)
+	}
+	return nil
+}
+
+// storedCostInputs is _costing_input over the stored activity, as a move
+// posts no costing field: what the snapshot's calculation_inputs keep.
+func storedCostInputs(ctx context.Context, tx pgx.Tx, id string) (map[string]any, error) {
+	var activityType, delivery, fy string
+	var item, profile, project *string
+	var teachers, leaders, other, expected, printing, photocopy, copies *int
+	var planned, end *time.Time
+	var facilitated bool
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(activity_type, ''), COALESCE(delivery_type, ''), COALESCE(fy, ''),
+  catalogue_item_id, costing_profile_snapshot, project_id, teachers_attended, leaders_attended, other_participants,
+  expected_participants, printing_pages, photocopy_pages, photocopy_copies, planned_date, end_date,
+  COALESCE(facilitating_partner_id, '') <> ''
+FROM activity WHERE id = $1`, id).Scan(&activityType, &delivery, &fy, &item, &profile, &project, &teachers, &leaders,
+		&other, &expected, &printing, &photocopy, &copies, &planned, &end, &facilitated); err != nil {
+		return nil, fmt.Errorf("activities: reading the work's costing inputs: %w", err)
+	}
+	days := 1
+	if end != nil && planned != nil {
+		days = int(end.Sub(*planned).Hours()/24) + 1
+	}
+	inputs := map[string]any{
+		"activityType": activityType, "catalogueItemId": optString(text(item)), "costingProfile": optString(text(profile)),
+		"deliveryType": delivery, "teachersAttended": intOrNil(teachers), "leadersAttended": intOrNil(leaders),
+		"otherParticipants": intOrNil(other), "expectedParticipants": intOrNil(expected),
+		"printingPages": intOrNil(printing), "photocopyPages": intOrNil(photocopy), "photocopyCopies": intOrNil(copies),
+		"districtType": nil, "plannedDate": nil, "accommodationKey": nil, "nights": nil,
+		"projectId": optString(text(project)), "fy": fy, "facilitated": facilitated, "days": days,
+	}
+	if planned != nil {
+		inputs["plannedDate"] = planned.Format(time.DateOnly)
+	}
+	if in, err := pricingInput(ctx, tx, id); err == nil {
+		inputs["accommodationKey"] = in.AccommodationKey
+		if in.DistrictType != "" {
+			inputs["districtType"] = in.DistrictType
+		}
+	}
+	return inputs, nil
+}
+
+func intOrNil(p *int) any {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+// noteMoveOnLines is LeaveBudgetImpactService.handle_reschedule: the move's
+// trail on each of the work's cost lines that has none yet.
+func noteMoveOnLines(ctx context.Context, tx pgx.Tx, id string, oldDate, newDay time.Time, reason string, now time.Time) error {
+	note := followNote{Kind: "reschedule_note", Activity: id, Old: pyISO(oldDate.UTC()), New: pyISO(newDay), Reason: reason}
+	trail, write, err := note.trail()
+	if err != nil || !write {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `SELECT gateway_day_money.note_lines($1, $2, $3)`, id, trail, now); err != nil {
+		return fmt.Errorf("activities: noting the move on its lines: %w", err)
+	}
+	return nil
+}
+
+// tellMonitorOfMove is §8.4's notice: the staff member monitoring the work
+// is told the partner moved it, with both days and the reason.
+func (s *Service) tellMonitorOfMove(ctx context.Context, mv *partnerMove) {
+	pl, w := mv.plan, mv.work
+	// Only a move is told: the same day again moves nothing.
+	if mv.monitorID == "" || w.scheduled.Equal(pl.scheduled) {
+		return
+	}
+	user, err := fundingOwner(ctx, s.db, mv.monitorID, mv.monitorID)
+	if err != nil || user == "" {
+		return
+	}
+	work := w.name
+	if work == "" {
+		work = w.activityType
+		if label, ok := rules.PartnerInvoice.ActivityTypeLabels[w.activityType]; ok {
+			work = label
+		}
+	}
+	why := strings.TrimSpace(pl.reason)
+	if why == "" {
+		why = "—"
+	}
+	body := fmt.Sprintf("%s for %s moved from %s to %s. Reason: %s", work, w.place,
+		w.scheduled.In(s.kampala).Format("2 Jan 2006"), pl.newDay.Format("2 Jan 2006"), why)
+	notice := scheduledNotice{title: partnerMoveTitle, body: body, event: partnerMoveEvent, category: partnerMoveCategory,
+		contextType: "activity", route: "/my-plan/" + w.id, label: partnerActivityLabel, recipient: user}
+	if err := s.sendNotice(ctx, w.id, pl.p.UserID, pl.origin, notice); err != nil {
+		s.logger.Warn("activities: the monitor was not told of the move", "activity", w.id, "err", err)
+	}
+}

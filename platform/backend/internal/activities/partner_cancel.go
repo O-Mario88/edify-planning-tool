@@ -303,6 +303,27 @@ func (s *Service) tellPartnerOfCancel(ctx context.Context, pl *cancelPlan, w *pa
 // cancel of work outside the reader's reach (my_plan_views.
 // cancel_activity_action), with the stamps log() adds.
 func (s *Service) RecordCancelDenied(ctx context.Context, p auth.Principal, activityID string, origin Origin) error {
+	return s.recordDenied(ctx, p, activityID, origin, "User attempted to cancel an activity outside their scoped schools/ownership.")
+}
+
+// RecordMoveDenied is reschedule_activity_action's row for a move of work
+// outside the reader's reach.
+func (s *Service) RecordMoveDenied(ctx context.Context, p auth.Principal, activityID string, origin Origin) error {
+	return s.recordDenied(ctx, p, activityID, origin, "User attempted to reschedule an activity outside their scoped schools/ownership.")
+}
+
+// RecordMoveDrawerDenied is reschedule_drawer_view's row for a drawer
+// opened on work outside the reader's reach.
+func (s *Service) RecordMoveDrawerDenied(ctx context.Context, p auth.Principal, activityID string, origin Origin) error {
+	return s.recordDeniedAs(ctx, p, activityID, origin, "unauthorized_record_access",
+		"User attempted to open activity reschedule drawer outside their scoped schools/ownership.")
+}
+
+func (s *Service) recordDenied(ctx context.Context, p auth.Principal, activityID string, origin Origin, reason string) error {
+	return s.recordDeniedAs(ctx, p, activityID, origin, "unauthorized_mutation_attempt", reason)
+}
+
+func (s *Service) recordDeniedAs(ctx context.Context, p auth.Principal, activityID string, origin Origin, action, reason string) error {
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {
 		return err
@@ -318,9 +339,9 @@ func (s *Service) RecordCancelDenied(ctx context.Context, p auth.Principal, acti
 	}
 	role := p.ActiveRole
 	if _, err := audit.Append(ctx, tx, audit.Entry{
-		Action: "unauthorized_mutation_attempt", SubjectKind: audit.Text("Activity"), SubjectID: audit.Text(activityID),
+		Action: action, SubjectKind: audit.Text("Activity"), SubjectID: audit.Text(activityID),
 		ActorID: audit.Text(p.UserID), ActorRole: &role, Success: false,
-		Reason: audit.Text("User attempted to cancel an activity outside their scoped schools/ownership."), Payload: payload,
+		Reason: audit.Text(reason), Payload: payload,
 		IPAddress: nilIfEmpty(origin.IP), UserAgent: nilIfEmpty(origin.UserAgent), CorrelationID: nilIfEmpty(origin.CorrelationID),
 	}, s.now()); err != nil {
 		return err

@@ -1234,3 +1234,7 @@ GRANT INSERT (id, created_at, updated_at, instalment, planned_amount, payable_am
 GRANT UPDATE (status, scheduled_date, scheduled_activity_id, training_course_id, returned_at, return_reason, resolution,
               resolution_note, resolved_at, resolved_by, updated_at)
   ON partner_assignment TO edify_activities_rw;
+
+-- ── A partner moving work it has dated (services.reschedule, partner) ──
+-- The move keeps the date the Partner's (country_oversight.rules.date_author).
+GRANT UPDATE (partner_date_set_by) ON activity TO edify_activities_rw;

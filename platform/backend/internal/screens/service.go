@@ -126,6 +126,8 @@ type Service struct {
 	partnerInvoice PartnerInvoicer
 	// partnerCancel is a partner's cancel of its own work, with Django absent.
 	partnerCancel PartnerCanceller
+	// partnerMoves is a partner's move of its own dated work, with Django absent.
+	partnerMoves PartnerMover
 	// facilitation is a cluster's Partner to Facilitate, with Django absent.
 	facilitation ClusterFacilitator
 	// membership is a cluster's Add Schools, with Django absent.

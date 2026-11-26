@@ -53,7 +53,16 @@ func (s *Service) rescheduleInGo(
 ) (*screensv1.SaveDrawerResponse, bool, error) {
 	principal, ok := auth.PrincipalFrom(ctx)
 	drawer := rescheduleDrawer.FindStringSubmatch(message.GetPath())
-	if !ok || s.moves == nil || drawer == nil || principal.InActingAppointment {
+	if !ok || drawer == nil || principal.InActingAppointment {
+		return nil, false, nil
+	}
+	if s.existingApp == nil {
+		// A partner login's move of its own work (partner_move.go).
+		if answer, served, err := s.partnerMoveInGo(ctx, principal, drawer[1], directDrawerForm(message)); served {
+			return answer, true, err
+		}
+	}
+	if s.moves == nil {
 		return nil, false, nil
 	}
 	var form url.Values

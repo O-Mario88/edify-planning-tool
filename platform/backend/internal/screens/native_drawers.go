@@ -485,6 +485,9 @@ func (s *Service) getPageDrawerInGo(ctx context.Context, p auth.Principal, rawPa
 		if answer, served, err := s.partnerCancelDrawerInGo(ctx, p, pathOnly); served {
 			return answer, true, err
 		}
+		if answer, served, err := s.partnerRescheduleDrawerInGo(ctx, p, pathOnly); served {
+			return answer, true, err
+		}
 		return s.teamReadOnlyDrawer(ctx, p, pathOnly)
 
 	case strings.Contains(pathOnly, "/pl/review-queue/"):
