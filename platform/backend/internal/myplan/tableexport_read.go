@@ -153,7 +153,7 @@ func OnlineActivityIDs(ctx context.Context, db schooldirectory.Querier, ids []st
 }
 
 // drawerPeriodKind is which of the drawer's periods the query asks for:
-// its type ('' for none), and whether the months or the dates are read.
+// its type (empty for none), and whether the months or the dates are read.
 func drawerPeriodKind(q url.Values) (kind string, months, dates bool) {
 	kind = strings.ToLower(qget(q, "period_type"))
 	if kind != "month_range" && kind != "custom_dates" && kind != "fy" {
