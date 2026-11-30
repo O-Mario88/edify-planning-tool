@@ -96,12 +96,15 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	if mustRequest(p.ActiveRole, pv) {
 		return s.requestWithdrawal(ctx, pool, notices, logger, p, it, pv, f, now)
 	}
-	if it.assignmentID == "" || it.isCoreSchoolWork() {
+	// A hold releases nothing, so a Core school's package slot is not its
+	// concern (_perform returns before release_assignment_slot).
+	if it.assignmentID == "" || (it.isCoreSchoolWork() && !isHold(pv.kind)) {
 		return "", ErrDetailHandOn
 	}
 	switch {
 	case pv.kind == withdrawUnscheduled && it.activityID == "":
 	case pv.kind == recallScheduled && it.activityID != "" && !pv.locked && recaller != nil:
+	case isHold(pv.kind) && it.activityID != "":
 	default:
 		return "", ErrDetailHandOn
 	}
@@ -122,7 +125,14 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	sv := w.Save
 	rec := withdrawal{id: cuid.New(), assignment: it.assignmentID, reason: reason, told: partnerFacingText(reason, explanation), note: note,
 		disposition: disposition, attribution: sv.ReasonAttribution[reason], state: stateFor(disposition), kind: pv.kind,
-		activity: it.activityID}
+		activity: it.activityID, financial: "unlocked"}
+	if isHold(pv.kind) {
+		// _initial_state: a hold opens a review and stays open.
+		rec.state, rec.cost, rec.actState = suspendedState, pv.plannedCost, it.activityStatus
+		if pv.locked {
+			rec.financial = "locked"
+		}
+	}
 	if pv.kind == recallScheduled {
 		rec.cost = pv.plannedCost
 		// _recall_activity's reason for the cancel.
@@ -138,10 +148,17 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	if err := s.writeWithdrawal(ctx, pool, recaller, p, &rec, now); err != nil {
 		return "", err
 	}
+	if rec.reused {
+		return fmt.Sprintf("%s — %s.", pv.kindLabel, first(sv.StateLabels[rec.state], rec.state)), nil
+	}
 	if rec.recall != nil {
 		recaller.AfterRecall(ctx, rec.recall)
 	}
-	s.announceWithdrawal(ctx, pool, notices, logger, p, &rec, now)
+	// A hold stops work and opens a review; nothing is released and nobody
+	// is told the assignment has gone, because it has not.
+	if !isHold(rec.kind) {
+		s.announceWithdrawal(ctx, pool, notices, logger, p, &rec, now)
+	}
 	return fmt.Sprintf("%s — %s.", pv.kindLabel, first(sv.StateLabels[rec.state], rec.state)), nil
 }
 
@@ -157,6 +174,10 @@ type withdrawal struct {
 	// A request names the supervising Lead and the activity's status; an
 	// approved one, who asked for it.
 	supervisor, actState, requestedBy, requestedRole string
+	// financial is the money's state as the withdrawal found it; reused is
+	// an open withdrawal answered with itself.
+	financial string
+	reused    bool
 }
 
 // validateWithdrawal is _validate, in its order.
@@ -216,15 +237,21 @@ WHERE h.id = $1 FOR UPDATE OF h`, rec.assignment).Scan(&rec.assignmentState, &sc
 	if err != nil {
 		return fmt.Errorf("partneroversight: locking the hand-over: %w", err)
 	}
-	var open bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM partner_assignment_withdrawal WHERE assignment_id = $1 AND state = ANY($2))`,
-		rec.assignment, sv.OpenStates).Scan(&open); err != nil {
+	// An open withdrawal is answered with itself: nothing is written and
+	// nobody is told again.
+	var openState string
+	err = tx.QueryRow(ctx, `SELECT state FROM partner_assignment_withdrawal WHERE assignment_id = $1 AND state = ANY($2)
+ORDER BY requested_at DESC, id LIMIT 1`, rec.assignment, sv.OpenStates).Scan(&openState)
+	switch {
+	case err == nil:
+		rec.state, rec.reused = openState, true
+		return nil
+	case !errors.Is(err, pgx.ErrNoRows):
 		return fmt.Errorf("partneroversight: reading the open withdrawals: %w", err)
 	}
-	// An open withdrawal is answered with itself; work dated or undated
-	// since the drawer opened is another kind. Both are the existing
-	// application's.
-	if open || (scheduled == nil) != (rec.activity == "") || (scheduled != nil && *scheduled != rec.activity) {
+	// Work dated or undated since the drawer opened is another kind: the
+	// existing application's.
+	if (scheduled == nil) != (rec.activity == "") || (scheduled != nil && *scheduled != rec.activity) {
 		return ErrDetailHandOn
 	}
 	if rec.assignmentState == sv.ReturnedToStaff {
@@ -235,11 +262,19 @@ INSERT INTO partner_assignment_withdrawal (created_at, updated_at, id, requested
   responsible_cceo_id, kind, state, reason_category, partner_facing_reason, internal_note, attribution, disposition,
   assignment_state_at_withdrawal, activity_state_at_withdrawal, financial_state_at_withdrawal, original_planned_cost,
   partner_response, assignment_id, partner_id, school_id, linked_activity_id)
-VALUES ($1, $1, $2, $3, $4, $1, NULLIF($5, ''), $6, 'approved', $7, $8, $9, $10, $11, $12, $13, 'unlocked', $14, '', $15, $16,
+VALUES ($1, $1, $2, $3, $4, $1, NULLIF($5, ''), $6, $19, $7, $8, $9, $10, $11, $12, $13, $20, $14, '', $15, $16,
   NULLIF($17, ''), NULLIF($18, ''))`, now, rec.id, p.UserID, p.ActiveRole, rec.cceo, rec.kind, rec.reason, rec.told, rec.note,
 		rec.attribution, rec.disposition, rec.assignmentState, activityState(rec), rec.cost, rec.assignment, rec.partner, rec.school,
-		rec.activity); err != nil {
+		rec.activity, initialState(rec.kind), rec.financial); err != nil {
 		return fmt.Errorf("partneroversight: recording the withdrawal: %w", err)
+	}
+	if isHold(rec.kind) {
+		// _hold: further work stopped, the slot and the money untouched.
+		if _, err := tx.Exec(ctx, `UPDATE activity SET last_reason = $2, updated_at = $3 WHERE id = $1`, rec.activity,
+			"On hold — "+first(rules.Work.Withdrawal.Labels[rec.kind], rec.kind), now); err != nil {
+			return fmt.Errorf("partneroversight: putting the work on hold: %w", err)
+		}
+		return tx.Commit(ctx)
 	}
 	if err := performInTx(ctx, tx, recaller, p, rec, now); err != nil {
 		return err
@@ -349,12 +384,29 @@ func (s *Service) announceWithdrawal(ctx context.Context, pool *pgxpool.Pool, no
 	}
 }
 
-// activityState is the recalled work's status as the withdrawal found it.
+// activityState is the work's status as the withdrawal found it.
 func activityState(rec *withdrawal) string {
 	if rec.recall == nil {
-		return ""
+		return rec.actState
 	}
 	return rec.recall.ActivityStatus()
+}
+
+const suspendedState = "suspended"
+
+// isHold is a kind that stops work and opens a review: suspension, quality
+// review and payment hold.
+func isHold(kind string) bool {
+	return kind == "suspend_in_progress" || kind == "quality_review" || kind == "payment_hold"
+}
+
+// initialState is _initial_state: a hold opens a review; a withdrawal takes
+// effect immediately.
+func initialState(kind string) string {
+	if isHold(kind) {
+		return suspendedState
+	}
+	return "approved"
 }
 
 func optional(v string) *string {

@@ -74,3 +74,14 @@ func TestAReviewAnswersInTheViewsWordsAndNamesItsForm(t *testing.T) {
 		t.Fatalf("the review form: %+v", form)
 	}
 }
+
+func TestAHoldOpensSuspendedAndAWithdrawalTakesEffect(t *testing.T) {
+	for kind, want := range map[string]string{
+		"suspend_in_progress": "suspended", "quality_review": "suspended", "payment_hold": "suspended",
+		"withdraw_unscheduled": "approved", "recall_scheduled": "approved",
+	} {
+		if got := initialState(kind); got != want {
+			t.Errorf("%s: %s, want %s", kind, got, want)
+		}
+	}
+}
