@@ -12,6 +12,8 @@ func TestADrawerPathMayNameARecordsStep(t *testing.T) {
 		"/cce-leadership/engagements/cmwabc123/share",
 		"/staff-activity/follow-ups/cmwabc123/acknowledge",
 		"/team/coaching/new?kind=field_observation",
+		// The ticked schools of a bulk withdrawal, joined as the bar sends them.
+		"/partner-oversight/withdraw/bulk?assignment_ids=cmwabc123,cmwdef456",
 		// A cost added for one activity is keyed by its code and name.
 		"/cost-settings/row/activity:standard_school_visit_ssa_collection:printed_tools_for_every_visit_of_the_term?mode=edit",
 	}

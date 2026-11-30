@@ -331,7 +331,10 @@ func (s *Service) draw(ctx context.Context, p auth.Principal, w workspace, staff
 	out := &screensv1.GetPageResponse{Header: header, Blocks: v.blocks(), WebPath: Path}
 	if v.selectable {
 		out.Selection = &screensv1.PageSelection{Noun: "selected", Actions: []*screensv1.PageSelectionAction{
-			{Label: "Withdraw selected", Href: "/partner-oversight/withdraw/bulk", Param: "assignment_ids"},
+			// Joined: one comma list, which the gateway's drawer path takes
+			// and the feed hands the view as one value per tick; repeated
+			// values were refused, so two ticks could not open the drawer.
+			{Label: "Withdraw selected", Href: "/partner-oversight/withdraw/bulk", Param: "assignment_ids", Joined: true},
 		}}
 	}
 	return out, true, nil
