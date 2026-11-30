@@ -38,6 +38,7 @@ type Recaller interface {
 	PrepareRecall(ctx context.Context, p auth.Principal, activityID, partnerID, reason string, origin activities.Origin) (*activities.Recall, error)
 	RecallInTx(ctx context.Context, tx pgx.Tx, r *activities.Recall) error
 	AfterRecall(ctx context.Context, r *activities.Recall)
+	HoldInTx(ctx context.Context, tx pgx.Tx, activityID, kindLabel string, at time.Time) error
 }
 
 const (
@@ -104,7 +105,7 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	switch {
 	case pv.kind == withdrawUnscheduled && it.activityID == "":
 	case pv.kind == recallScheduled && it.activityID != "" && !pv.locked && recaller != nil:
-	case isHold(pv.kind) && it.activityID != "":
+	case isHold(pv.kind) && it.activityID != "" && recaller != nil:
 	default:
 		return "", ErrDetailHandOn
 	}
@@ -270,9 +271,8 @@ VALUES ($1, $1, $2, $3, $4, $1, NULLIF($5, ''), $6, $19, $7, $8, $9, $10, $11, $
 	}
 	if isHold(rec.kind) {
 		// _hold: further work stopped, the slot and the money untouched.
-		if _, err := tx.Exec(ctx, `UPDATE activity SET last_reason = $2, updated_at = $3 WHERE id = $1`, rec.activity,
-			"On hold — "+first(rules.Work.Withdrawal.Labels[rec.kind], rec.kind), now); err != nil {
-			return fmt.Errorf("partneroversight: putting the work on hold: %w", err)
+		if err := recaller.HoldInTx(ctx, tx, rec.activity, first(rules.Work.Withdrawal.Labels[rec.kind], rec.kind), now); err != nil {
+			return err
 		}
 		return tx.Commit(ctx)
 	}

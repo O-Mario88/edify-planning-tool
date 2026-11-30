@@ -11,6 +11,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -79,4 +80,15 @@ func (s *Service) AfterRecall(ctx context.Context, r *Recall) {
 		s.logger.Warn("activities: the costs to follow were not settled; the sweep takes them",
 			"activity", pl.a.id, "row", r.rowID, "err", err)
 	}
+}
+
+// HoldInTx is a withdrawal's hold (withdrawal_service._hold) inside its
+// transaction: further work stopped by the activity's last reason, the
+// slot and the money untouched.
+func (s *Service) HoldInTx(ctx context.Context, tx pgx.Tx, activityID, kindLabel string, at time.Time) error {
+	if _, err := tx.Exec(ctx, `UPDATE activity SET last_reason = $2, updated_at = $3 WHERE id = $1`, activityID,
+		"On hold — "+kindLabel, at); err != nil {
+		return fmt.Errorf("activities: putting the work on hold: %w", err)
+	}
+	return nil
 }
