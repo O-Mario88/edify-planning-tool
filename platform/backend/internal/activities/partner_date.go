@@ -5,12 +5,12 @@ package activities
 // _partner_schedule_from_assignment): one locked hand-over turned into one
 // costed Activity the partner delivers, the hand-over marked scheduled and
 // paired with it, the work priced on its own in the saver's name, and the
-// officer who handed it over told. Go makes it for a school-rule client
+// officer who handed it over told. Go makes it for a client-rule or Core
 // school's hand-over that names its approved standard Catalogue Activity;
-// a Core school's (its package slot), a project's, a cluster's, a
-// training's, a follow-up of another activity, an item the assigner left
-// open, and a plan that would link SSA recommendations stay the existing
-// application's.
+// a Core school's package work (a slot named, or work the package holds),
+// a project's, a cluster's, a training's, a follow-up of another activity,
+// an item the assigner left open, and a plan that would link SSA
+// recommendations stay the existing application's.
 
 import (
 	"context"
@@ -52,6 +52,8 @@ type datingHandOver struct {
 	id, status, partner, school, cluster, project, course, itemID, mode string
 	purposeOfVisit, expected, monitoring, assigning, purpose, notes     string
 	focus, sourceActivity, recReason                                    string
+	// The Core package slot the hand-over names, if any.
+	support, visitNumber, trainingNumber string
 }
 
 func readDatingHandOver(ctx context.Context, q Querier, id string, partners, schools []string, lock bool) (*datingHandOver, error) {
@@ -59,7 +61,8 @@ func readDatingHandOver(ctx context.Context, q Querier, id string, partners, sch
   COALESCE(training_course_id, ''), COALESCE(catalogue_item_id, ''), COALESCE(assignment_mode, ''),
   COALESCE(purpose_of_visit, ''), COALESCE(expected_activity_type, ''), COALESCE(monitoring_staff_id, ''),
   COALESCE(assigning_staff_id, ''), COALESCE(purpose, ''), COALESCE(notes, ''), COALESCE(focus_intervention, ''),
-  COALESCE(source_activity_id, ''), COALESCE(recommendation_reason, '')
+  COALESCE(source_activity_id, ''), COALESCE(recommendation_reason, ''), COALESCE(support_type, ''),
+  COALESCE(visit_number, ''), COALESCE(training_number, '')
 FROM partner_assignment WHERE id = $1 AND partner_id = ANY($2) AND status = ANY($3)`
 	args := []any{id, partners, []string{handOverAssigned, partnerQueueOpen}}
 	if schools != nil {
@@ -72,7 +75,7 @@ FROM partner_assignment WHERE id = $1 AND partner_id = ANY($2) AND status = ANY(
 	var h datingHandOver
 	err := q.QueryRow(ctx, query, args...).Scan(&h.id, &h.status, &h.partner,
 		&h.school, &h.cluster, &h.project, &h.course, &h.itemID, &h.mode, &h.purposeOfVisit, &h.expected, &h.monitoring,
-		&h.assigning, &h.purpose, &h.notes, &h.focus, &h.sourceActivity, &h.recReason)
+		&h.assigning, &h.purpose, &h.notes, &h.focus, &h.sourceActivity, &h.recReason, &h.support, &h.visitNumber, &h.trainingNumber)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -128,8 +131,8 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	if err != nil {
 		return nil, err
 	}
-	if sc == nil || sc.ID != h.school || !in(rules.Gate.ClientRuleTypes, sc.Type) {
-		return nil, handOn("not a client-rule school")
+	if sc == nil || sc.ID != h.school || !datedSchool(sc) {
+		return nil, handOn("not a client-rule or Core school")
 	}
 	// The view: one of the organisation's team.
 	contact, err := onTeam(ctx, h.partner, req.Contact)
@@ -168,6 +171,9 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	}
 	if !standardDatingItem(it) {
 		return nil, handOn("an item that is not standard support")
+	}
+	if !h.outsideCorePackage(sc, it.WorkflowKind) {
+		return nil, handOn("a Core school's package work")
 	}
 	// validate_context.
 	if it.RequiresCluster {
@@ -269,6 +275,28 @@ func (h *datingHandOver) outsideDatingSlice() bool {
 		h.sourceActivity != "" || h.school == ""
 }
 
+// datedSchool is a school whose hand-over Go dates: a client-rule school
+// or a Core school.
+func datedSchool(sc *school) bool {
+	return in(rules.Gate.ClientRuleTypes, sc.Type) || in(rules.Gate.CoreRuleTypes, sc.Type)
+}
+
+// outsideCorePackage is a hand-over the Core package plays no part in: any
+// school's but a Core school's, and at a Core school one that names no
+// package slot (support_type, visit_number, training_number) for work the
+// package does not hold when a partner delivers it (package_kind_for), so
+// neither the partner's half (assert_side_open) nor a slot is touched.
+func (h *datingHandOver) outsideCorePackage(sc *school, activityType string) bool {
+	if !in(rules.Gate.CoreRuleTypes, sc.Type) {
+		return true
+	}
+	support := strings.ToLower(strings.TrimSpace(h.support))
+	if support == "visit" || support == "training" || h.visitNumber != "" || h.trainingNumber != "" {
+		return false
+	}
+	return packageKindFor(activityType, h.purposeOfVisit, "", "partner") == ""
+}
+
 // standardDatingItem is an approved item Go dates: standard support, no
 // training, no client visit, no participants, any SSA intervention first.
 func standardDatingItem(it *item) bool {
@@ -306,9 +334,8 @@ func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, ass
 	if err != nil {
 		return nil, err
 	}
-	if sc == nil || sc.ID != h.school || !in(rules.Gate.ClientRuleTypes, sc.Type) || in(rules.Gate.OutreachOnlyTypes, sc.Type) ||
-		sc.closed() {
-		return nil, handOn("not an open client-rule school that takes partner work")
+	if sc == nil || sc.ID != h.school || !datedSchool(sc) || in(rules.Gate.OutreachOnlyTypes, sc.Type) || sc.closed() {
+		return nil, handOn("not an open client-rule or Core school that takes partner work")
 	}
 	it, err := itemByID(ctx, s.db, h.itemID)
 	if err != nil {
@@ -320,8 +347,8 @@ func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, ass
 	if it.Modes, err = mappingModes(ctx, s.db, it.ID); err != nil {
 		return nil, err
 	}
-	if !standardDatingItem(it) {
-		return nil, handOn("an item that is not standard support")
+	if !standardDatingItem(it) || !h.outsideCorePackage(sc, it.WorkflowKind) {
+		return nil, handOn("an item that is not standard support, or a Core school's package work")
 	}
 	// The save's own refusals (a cluster item, a focus that is not
 	// canonical) come after the date: the drawer is drawn as it is.
