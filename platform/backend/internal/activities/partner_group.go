@@ -9,7 +9,10 @@ package activities
 // each is undone alone when refused (`_together`): the second visit meeting
 // the day the first took is refused as a duplicate. Go takes a group only
 // when every tick it would move is one its single partner move takes;
-// anything else hands the whole group on, and nothing is written.
+// anything else hands the whole group on, and nothing is written. Its
+// group cancel (group_actions.cancel) is the same: called-off and finished
+// work left, every other cancelled as the partner's own cancel calls it off,
+// its hand-over waiting again or closed, the partner told.
 
 import (
 	"context"
@@ -18,14 +21,24 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 )
 
-// groupCarriedOut is _refusal's words for work already delivered.
-const groupCarriedOut = "Already carried out, so it keeps its date."
+// _refusal's words for work already delivered, finished or called off.
+const (
+	groupCarriedOut = "Already carried out, so it keeps its date."
+	groupFinished   = "Already completed. Cancel it from its own record."
+)
+
+// group_actions._FINISHED_STATUSES and _CALLED_OFF_STATUSES.
+var (
+	groupFinishedStatuses = []string{"completed", "ia_verified", "accountant_confirmed", "closed"}
+	groupCalledOff        = []string{"cancelled", "rejected"}
+)
 
 // executedStatuses is editing.EXECUTED_STATUSES.
 var executedStatuses = []string{"evidence_uploaded", "evidence_accepted", "salesforce_id_required", "submitted_to_pl",
@@ -48,8 +61,9 @@ type partnerTick struct {
 }
 
 // partnerTicks is `selection` for a partner login: the ticks it may see, in
-// the group's order, work already carried out left with its reason.
-func (s *Service) partnerTicks(ctx context.Context, p auth.Principal, ids []string, reach PartnerReach) ([]partnerTick, error) {
+// the group's order, each left with _refusal's reason for the action (work
+// already carried out for a move; called off or finished for a cancel).
+func (s *Service) partnerTicks(ctx context.Context, p auth.Principal, ids []string, reach PartnerReach, cancel bool) ([]partnerTick, error) {
 	if !in(partnerRoles, p.ActiveRole) || len(reach.Partners) == 0 || p.InActingAppointment || rules.CalendarBlocksRefuse {
 		return nil, handOn("not a partner login moving its own work")
 	}
@@ -94,7 +108,12 @@ WHERE a.id = $1 AND a.deleted_at IS NULL AND a.assigned_partner_id = ANY($2)`, i
 		default:
 			return nil, handOn("a ticked activity with no day")
 		}
-		if in(executedStatuses, t.status) {
+		switch {
+		case cancel && in(groupCalledOff, t.status):
+			t.Refusal = groupAlreadyOff
+		case cancel && in(groupFinishedStatuses, t.status):
+			t.Refusal = groupFinished
+		case !cancel && in(executedStatuses, t.status):
 			t.Refusal = groupCarriedOut
 		}
 		ticks = append(ticks, t)
@@ -121,7 +140,7 @@ func (s *Service) PartnerGroupSelection(ctx context.Context, p auth.Principal, r
 	if err != nil {
 		return nil, nil, err
 	}
-	ticks, err := s.partnerTicks(ctx, p, ids, reach)
+	ticks, err := s.partnerTicks(ctx, p, ids, reach, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -159,7 +178,7 @@ func (s *Service) PartnerGroupReschedule(ctx context.Context, p auth.Principal, 
 	if reason == "" {
 		return GroupAnswer{}, refuse("%s", groupMoveReason)
 	}
-	ticks, err := s.partnerTicks(ctx, p, ids, reach)
+	ticks, err := s.partnerTicks(ctx, p, ids, reach, false)
 	if err != nil {
 		return GroupAnswer{}, err
 	}
@@ -248,6 +267,194 @@ func (s *Service) writePartnerGroup(ctx context.Context, picks []groupPick, move
 		}
 		if err := point.Commit(ctx); err != nil {
 			return fmt.Errorf("activities: keeping the move: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("activities: committing the group: %w", err)
+	}
+	return nil
+}
+
+// partnerCancelTarget is a tick a partner's group cancel takes: its own
+// dated work at a school, as its single cancel takes it.
+func (s *Service) partnerCancelTarget(ctx context.Context, id string, partners []string) (*partnerWork, error) {
+	w, err := readPartnerWork(ctx, s.db, id, partners)
+	if err != nil {
+		return nil, err
+	}
+	if w == nil || w.paired || w.status != partnerDated {
+		return nil, handOn("not the partner's own dated work at a school, or one half of a pair")
+	}
+	return w, nil
+}
+
+// moneyMovedTicks hands on a group with an advance already moving: the
+// drawer's note and the save's money are the existing application's.
+func (s *Service) moneyMovedTicks(ctx context.Context, ids []string) error {
+	var moved bool
+	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM advance_request WHERE activity_id = ANY($1))`, ids).
+		Scan(&moved); err != nil {
+		return fmt.Errorf("activities: reading the ticks' advances: %w", err)
+	}
+	if moved {
+		return handOn("a tick with an advance")
+	}
+	return nil
+}
+
+// PartnerGroupCancelSelection is the group Cancel drawer's lists for a
+// partner login, and how many ticks have money moved (none: a tick with an
+// advance hands the drawer on).
+func (s *Service) PartnerGroupCancelSelection(ctx context.Context, p auth.Principal, raw []string, reach PartnerReach) (
+	ready, left []GroupPick, moneyMoved int, err error) {
+	ids, err := groupIDs(raw)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	ticks, err := s.partnerTicks(ctx, p, ids, reach, true)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	ready, left = []GroupPick{}, []GroupPick{}
+	readyIDs := []string{}
+	for _, t := range ticks {
+		if t.Refusal != "" {
+			left = append(left, t.GroupPick)
+			continue
+		}
+		if _, err := s.partnerCancelTarget(ctx, t.ActivityID, reach.Partners); err != nil {
+			return nil, nil, 0, err
+		}
+		ready, readyIDs = append(ready, t.GroupPick), append(readyIDs, t.ActivityID)
+	}
+	if err := s.moneyMovedTicks(ctx, readyIDs); err != nil {
+		return nil, nil, 0, err
+	}
+	return ready, left, 0, nil
+}
+
+// partnerCancelPlan is one tick's cancel, decided before the group's
+// transaction.
+type partnerCancelPlan struct {
+	pl      *cancelPlan
+	w       *partnerWork
+	outcome string
+}
+
+// PartnerGroupCancel cancels every tick that is still live, or refuses the
+// group in the existing words, or hands it on (ErrHandOn).
+func (s *Service) PartnerGroupCancel(ctx context.Context, p auth.Principal, req GroupRequest, reach PartnerReach,
+	origin Origin) (GroupAnswer, error) {
+	ids, err := groupIDs(req.ActivityIDs)
+	if err != nil {
+		return GroupAnswer{}, err
+	}
+	// group_actions.cancel: the reason, before the ticks.
+	reason := strings.TrimSpace(req.Reason)
+	if reason == "" {
+		return GroupAnswer{}, refuse("%s", groupCancelReason)
+	}
+	if utf8.RuneCountInString(reason) > maxCancelReason {
+		return GroupAnswer{}, handOn("a reason longer than the activity keeps")
+	}
+	ticks, err := s.partnerTicks(ctx, p, ids, reach, true)
+	if err != nil {
+		return GroupAnswer{}, err
+	}
+	picks := make([]groupPick, len(ticks))
+	for i, t := range ticks {
+		picks[i] = groupPick{GroupPick: t.GroupPick}
+	}
+	plans, err := s.preparePartnerCancels(ctx, p, picks, reason, reach, origin)
+	if err != nil {
+		return GroupAnswer{}, err
+	}
+	if err := s.writePartnerCancels(ctx, picks, plans); err != nil {
+		return GroupAnswer{}, err
+	}
+	for _, c := range plans {
+		if pickOf(picks, c.w.id).Refusal == "" {
+			s.tellPartnerOfCancel(ctx, c.pl, c.w, c.outcome)
+		}
+	}
+	answer := groupOutcome(picks)
+	s.afterGroup(ctx, p, origin, groupCancelAuditName, answer, map[string]any{"reason": reason, "group": true}, nil, 0, "")
+	count := len(answer.Done)
+	answer.Message = fmt.Sprintf("%d %s cancelled.", count, activityWord(count))
+	finishAnswer(&answer, groupCancelledVerb)
+	return answer, nil
+}
+
+// preparePartnerCancels prepares each live tick through the single partner
+// cancel's checks, in the group's order: one they refuse is left with those
+// words; a cancel that keeps costs to follow (merged into one row when
+// priced together) or an advance hands the group on.
+func (s *Service) preparePartnerCancels(ctx context.Context, p auth.Principal, picks []groupPick, reason string,
+	reach PartnerReach, origin Origin) ([]*partnerCancelPlan, error) {
+	plans := []*partnerCancelPlan{}
+	ids := []string{}
+	for i := range picks {
+		if picks[i].Refusal != "" {
+			continue
+		}
+		w, err := s.partnerCancelTarget(ctx, picks[i].ActivityID, reach.Partners)
+		if err != nil {
+			return nil, err
+		}
+		pl, err := s.partnerCancelChecks(ctx, p, w, PartnerCancelRequest{ActivityID: w.id, Reason: reason}, origin)
+		var refusal *Refusal
+		switch {
+		case errors.As(err, &refusal) && pl != nil:
+			picks[i].Refusal = refusal.Message
+			continue
+		case err != nil:
+			return nil, err
+		}
+		if v := pl.verdict; len(v.Days) > 0 || len(v.Weeks) > 0 || len(v.Months) > 0 {
+			return nil, handOn("a cancel that keeps costs to follow")
+		}
+		plans, ids = append(plans, &partnerCancelPlan{pl: pl, w: w}), append(ids, w.id)
+	}
+	if err := s.moneyMovedTicks(ctx, ids); err != nil {
+		return nil, err
+	}
+	return plans, nil
+}
+
+// writePartnerCancels is `_together` for the cancels: one transaction, each
+// cancel and its hand-over's undo in a savepoint of its own and undone to it
+// when refused.
+func (s *Service) writePartnerCancels(ctx context.Context, picks []groupPick, plans []*partnerCancelPlan) error {
+	if len(plans) == 0 {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite, IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return fmt.Errorf("activities: opening the group: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	for _, c := range plans {
+		point, err := tx.Begin(ctx)
+		if err != nil {
+			return fmt.Errorf("activities: opening the cancel's savepoint: %w", err)
+		}
+		err = s.cancelInTx(ctx, point, c.pl)
+		if err == nil {
+			c.outcome, err = s.undoHandOverScheduling(ctx, point, c.pl, c.w)
+		}
+		var refusal *Refusal
+		switch {
+		case errors.As(err, &refusal):
+			if err := point.Rollback(ctx); err != nil {
+				return fmt.Errorf("activities: undoing the cancel: %w", err)
+			}
+			pickOf(picks, c.w.id).Refusal = refusal.Message
+			continue
+		case err != nil:
+			return err
+		}
+		if err := point.Commit(ctx); err != nil {
+			return fmt.Errorf("activities: keeping the cancel: %w", err)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {

@@ -9,7 +9,7 @@ func TestEmptySelectionIsTheFeedsDrawer(t *testing.T) {
 		cancel bool
 		want   string
 	}{{true, "None of the selected activities can be cancelled."}, {false, "None of the selected activities can be rescheduled."}} {
-		d := cancelSelectionDrawer(nil, nil, 0)
+		d := cancelSelectionDrawer(nil, nil, 0, false)
 		if !c.cancel {
 			d = moveSelectionDrawer(nil, nil)
 		}

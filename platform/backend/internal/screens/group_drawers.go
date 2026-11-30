@@ -56,20 +56,30 @@ func (s *Service) groupReadyIDs(ctx context.Context, p auth.Principal, ids strin
 	return out
 }
 
-// PartnerGroupMover is a partner login's group Reschedule
+// PartnerGroupMover is a partner login's group Reschedule and Cancel
 // (internal/activities.Service).
 type PartnerGroupMover interface {
 	PartnerGroupSelection(ctx context.Context, p auth.Principal, raw []string, reach activities.PartnerReach) (
 		ready, left []activities.GroupPick, err error)
 	PartnerGroupReschedule(ctx context.Context, p auth.Principal, req activities.GroupRequest, reach activities.PartnerReach,
 		origin activities.Origin) (activities.GroupAnswer, error)
+	PartnerGroupCancelSelection(ctx context.Context, p auth.Principal, raw []string, reach activities.PartnerReach) (
+		ready, left []activities.GroupPick, moneyMoved int, err error)
+	PartnerGroupCancel(ctx context.Context, p auth.Principal, req activities.GroupRequest, reach activities.PartnerReach,
+		origin activities.Origin) (activities.GroupAnswer, error)
 }
 
-// partnerGroup is the partner group Reschedule and the login's reach, for a
-// partner login's group Reschedule with Django absent; ok false otherwise.
+// partnerGroup is the partner group action and the login's reach, for a
+// partner login's group Reschedule or Cancel with Django absent; ok false
+// otherwise.
 func (s *Service) partnerGroup(ctx context.Context, p auth.Principal, path string) (PartnerGroupMover, activities.PartnerReach, bool, error) {
-	mover, isMover := s.groupMoves.(PartnerGroupMover)
-	if !isMover || s.existingApp != nil || s.db == nil || path != groupReschedulePath || p.StaffProfileID != "" ||
+	var saver any = s.groupMoves
+	if path == groupCancelPath {
+		saver = s.groupCancels
+	}
+	mover, isMover := saver.(PartnerGroupMover)
+	if !isMover || s.existingApp != nil || s.db == nil || (path != groupReschedulePath && path != groupCancelPath) ||
+		p.StaffProfileID != "" ||
 		(p.ActiveRole != "PartnerAdmin" && p.ActiveRole != "PartnerFieldOfficer") {
 		return nil, activities.PartnerReach{}, false, nil
 	}
@@ -93,15 +103,27 @@ func (s *Service) groupDrawerInGo(ctx context.Context, p auth.Principal, rawPath
 			return nil, true, err
 		}
 		query, _ := url.ParseQuery(rawQuery)
-		ready, left, err := mover.PartnerGroupSelection(ctx, p, strings.Split(query.Get("ids"), ","), reach)
+		cancel := pathOnly == groupCancelPath
+		raw := strings.Split(query.Get("ids"), ",")
+		var ready, left []activities.GroupPick
+		moneyMoved := 0
+		if cancel {
+			ready, left, moneyMoved, err = mover.PartnerGroupCancelSelection(ctx, p, raw, reach)
+		} else {
+			ready, left, err = mover.PartnerGroupSelection(ctx, p, raw, reach)
+		}
 		var refusal *activities.Refusal
 		switch {
 		case errors.Is(err, activities.ErrHandOn):
 			return nil, false, nil
 		case errors.As(err, &refusal):
-			return &screensv1.GetDrawerResponse{Drawer: groupRefusedDrawer(false, refusal.Message)}, true, nil
+			return &screensv1.GetDrawerResponse{Drawer: groupRefusedDrawer(cancel, refusal.Message)}, true, nil
 		case err != nil:
 			return nil, true, err
+		}
+		if cancel {
+			// Every tick a partner's group cancels is its own work.
+			return &screensv1.GetDrawerResponse{Drawer: cancelSelectionDrawer(ready, left, moneyMoved, len(ready) > 0)}, true, nil
 		}
 		return &screensv1.GetDrawerResponse{Drawer: moveSelectionDrawer(ready, left)}, true, nil
 	}
@@ -125,7 +147,8 @@ func (s *Service) groupDrawerInGo(ctx context.Context, p auth.Principal, rawPath
 		return nil, true, err
 	}
 	if cancel {
-		return &screensv1.GetDrawerResponse{Drawer: cancelSelectionDrawer(ready, left, moneyMoved)}, true, nil
+		// The staff group hands every partner's work on.
+		return &screensv1.GetDrawerResponse{Drawer: cancelSelectionDrawer(ready, left, moneyMoved, false)}, true, nil
 	}
 	return &screensv1.GetDrawerResponse{Drawer: moveSelectionDrawer(ready, left)}, true, nil
 }
@@ -203,7 +226,9 @@ func moveSelectionDrawer(ready, left []activities.GroupPick) *screensv1.PageDraw
 	return d
 }
 
-func cancelSelectionDrawer(ready, left []activities.GroupPick, moneyMoved int) *screensv1.PageDrawer {
+// cancelSelectionDrawer is group_cancel_drawer.html; tellsPartner is
+// tells_partner, a pick to cancel that a partner is assigned.
+func cancelSelectionDrawer(ready, left []activities.GroupPick, moneyMoved int, tellsPartner bool) *screensv1.PageDrawer {
 	d := &screensv1.PageDrawer{Title: groupTitle(true), Subtitle: selectedCount(ready, left), HasRequired: true,
 		Items: groupPicksItems(ready, left, "Being cancelled", "Staying on the plan")}
 	if len(ready) == 0 {
@@ -214,7 +239,11 @@ func cancelSelectionDrawer(ready, left []activities.GroupPick, moneyMoved int) *
 		d.Items = append(d.Items, &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Note{Note: &screensv1.DrawerNote{Tone: "warning",
 			Text: fmt.Sprintf("An advance has already been disbursed for %d of these. Cancelling does not remove that money: what was spent still has to be accounted for and the rest returned.", moneyMoved)}}})
 	}
-	d.Items = append(d.Items, drawerText(groupCancelText),
+	text := groupCancelText
+	if tellsPartner {
+		text += " The assigned partner is notified."
+	}
+	d.Items = append(d.Items, drawerText(text),
 		drawerField(&screensv1.DrawerField{Name: "reason", Label: "Reason", Kind: "textarea", Required: true,
 			Help: "One reason, recorded on each activity. Reviewers later see only this line.", Placeholder: "e.g. Schools closed for the term"}))
 	d.SubmitLabel = fmt.Sprintf("Cancel %d %s", len(ready), activitiesWord(len(ready)))

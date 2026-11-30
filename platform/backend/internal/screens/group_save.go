@@ -72,11 +72,18 @@ func (s *Service) groupInGo(
 		if err != nil {
 			return nil, true, err
 		}
+		cancel := opened.Path == groupCancelPath
 		form := directDrawerForm(message)
 		if len(form["activity_ids"]) == 0 {
-			// The drawer's hidden ids, the ticks that move, read again from
+			// The drawer's hidden ids, the ticks it changes, read again from
 			// the path it was opened on.
-			ready, _, err := mover.PartnerGroupSelection(ctx, principal, strings.Split(opened.Query().Get("ids"), ","), reach)
+			raw := strings.Split(opened.Query().Get("ids"), ",")
+			var ready []activities.GroupPick
+			if cancel {
+				ready, _, _, err = mover.PartnerGroupCancelSelection(ctx, principal, raw, reach)
+			} else {
+				ready, _, err = mover.PartnerGroupSelection(ctx, principal, raw, reach)
+			}
 			if errors.Is(err, activities.ErrHandOn) {
 				return nil, false, nil
 			}
@@ -84,9 +91,15 @@ func (s *Service) groupInGo(
 				form["activity_ids"] = append(form["activity_ids"], pick.ActivityID)
 			}
 		}
-		done, err := mover.PartnerGroupReschedule(ctx, principal, activities.GroupRequest{ActivityIDs: form["activity_ids"],
-			Date: first(form["scheduled_date"]), Reason: first(form["reason"])}, reach, activities.Origin{})
-		return groupOutcomeOf(ctx, s.logger, false, done, err)
+		req := activities.GroupRequest{ActivityIDs: form["activity_ids"], Date: first(form["scheduled_date"]),
+			Reason: first(form["reason"])}
+		var done activities.GroupAnswer
+		if cancel {
+			done, err = mover.PartnerGroupCancel(ctx, principal, req, reach, activities.Origin{})
+		} else {
+			done, err = mover.PartnerGroupReschedule(ctx, principal, req, reach, activities.Origin{})
+		}
+		return groupOutcomeOf(ctx, s.logger, cancel, done, err)
 	}
 	cancel := opened.Path == groupCancelPath
 	switch {
