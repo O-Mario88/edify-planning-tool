@@ -6,7 +6,7 @@ Measured by comparing what each of the 16 roles can open with Django running and
 |---|---|---|
 | Default page views (role and page) | 903 of 915 (98.7%) | `/cpd-learning`, `/fund-requests/weekly`, `/loans`, `/team-planning-oversight`; rechecked 2026-11-25: the last three open from Go, and `/cpd-learning` does for the Programme Lead too (below) |
 | Forms linked from those pages (role and form Django really opens) | 25 of 63 (39.7%), measured before the field forms below | This samples 12 forms. The inventory has 58, listed below |
-| Detail pages with record ids, tabs and filters | Not measured yet | Next measurement |
+| Detail pages with record ids, tabs and filters | Measured 2026-12-01 (below): of 3,111 links followed from 15 roles' pages, 2,374 served and 309 refused as the role may not open them; of the 428 Go handed on, 97 are pages the web draws from their own services, 151 are exports, 202 are drawers Go serves, and 159 are real gaps | The gaps listed below |
 | Saves, one by one | Not measured yet | Each proved against Django before cutover |
 
 `188-uganda-cutover-disposition.json` records this migration as complete. These measurements do not support that, and it must not be used to switch Django off.
@@ -280,6 +280,16 @@ Limits of this proof: the development data has no PD requests and no partner tea
 Only 7 of the 18 field forms are listed in the mobile feed (`DRAWER_VIEWS`). The other 11 are compared by rendering the Django view directly and reading it with the feed's own form reader.
 
 Detail pages in `internal/detailpages` serve Admin only until each has its record scope (12dbd14d1). Every other role is handed on to Django.
+
+### Detail pages, tabs and filters measured (2026-12-01)
+
+Each role's menu read from a Go-only gateway (current code, every role file applied to a private copy of the development data), each page opened as the web opens it, and every link it draws followed two levels deep, two of each link shape per role (records, tabs, filters, pagers). A link Go hands on was asked again as the web would open it: a page the web draws from its own service (Home, Messages, Schools, a school's profile, the Calendar and the rest of `platform/web/src/app/(app)`), an export, or a drawer. The Cluster Leader's menu drew no links (its portal is separate). What is left, by link shape and the roles that reach it:
+
+- **Country Planning Oversight (Country Director, IA, Admin, RVP, Regional Lead):** the monitor's lists by gap (`?view=monitor&gap=…`, with or without a school type), the projects table (`/table/projects`), and the execution tables and snapshots (`/execution/table`, `/execution/snapshots`).
+- **Planning Monitor (Programme Lead, Director, Admin):** its monitor lists by gap and person, and the execution lists (`?view=execution&list=…`); the Admin is answered 404 where the Programme Lead is handed on.
+- **Drawers handed on:** the Planning page's schedule and assign-partner modals (`/planning/schedule-modal?school_id`, `?action=meeting`, `/planning/assign-partner-modal`, six roles), the loan application (`/loan-applications/apply`, five), a new message about an activity (`/messages/new?context_…`), a disbursement's detail, and the Complete and Salesforce ID drawers of staged work Go hands on by design.
+- **Pages:** Evidence's tabs (`/evidence?tab=pending`), the IA dashboard by owner (`/ia/dashboard?view=collection&owner=…`), IA verification of one activity (`/ia/verification/<id>`), a user's page in the admin panel (`/admin-panel/users/<id>`), Help (`/help`), the weekly debrief report (`/debriefs/weekly-report`), the Loans page for MFI logins (`/loans`), the weekly fund request and one of them (`/fund-requests/weekly`, `/<id>`), My Team (`/my-team`), Team Planning Oversight's execution view, and a school's SSA entry for an activity (`/schools/<id>/ssa-entry?activity=`).
+- **Actions drawn as links, not pages:** `/data-repair?repair=…` and `/public-holidays?action=seed`, which post; the measurement does not count them.
 
 ## Order of work
 
