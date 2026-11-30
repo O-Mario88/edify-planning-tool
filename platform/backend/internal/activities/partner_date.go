@@ -113,8 +113,7 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 		// The view's get_object_or_404: the drawer is not drawn.
 		return nil, refuse("%s", notAvailable)
 	}
-	if h.project != "" || h.cluster != "" || h.course != "" || h.itemID == "" || h.mode != "specific_activity" ||
-		h.sourceActivity != "" || h.school == "" {
+	if h.outsideDatingSlice() {
 		return nil, handOn("a project's, cluster's, training's or follow-up's hand-over, or one with no approved item")
 	}
 	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
@@ -159,9 +158,7 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	if it.Modes, err = mappingModes(ctx, s.db, it.ID); err != nil {
 		return nil, err
 	}
-	standard := it.StandardSupport && !it.IsTrainingCourse && !it.CountsTowardClientVisit &&
-		(it.ParticipantMode == "" || it.ParticipantMode == "none") && len(it.Modes) > 0 && it.Modes[0] == "any_ssa_intervention"
-	if !standard {
+	if !standardDatingItem(it) {
 		return nil, handOn("an item that is not standard support")
 	}
 	// validate_context.
@@ -174,30 +171,11 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	}
 	scheduledUTC := day.UTC()
 	fy := schooldirectory.OperationalFY(scheduledUTC)
-	collects := h.purposeOfVisit == partnerSSASupport || in(ssaCollectionTypes, activityType)
-	need, err := schoolNeedOf(ctx, pgNeed{s.db}, sc.ID, sc.ClusterID, now)
+	f, err := s.planDatingFocus(ctx, sc, h, activityType, it.Modes, now)
 	if err != nil {
 		return nil, err
 	}
-	focus, focusSource := h.focus, ""
-	if focus != "" {
-		focusSource = "planner"
-	} else if focus, focusSource = plannedFocus("", activityType, it.Modes, need, collects); focus == "" {
-		focusSource = ""
-	}
-	if !canonicalFocus(focus) {
-		return nil, refuse("Choose a valid canonical SSA intervention.")
-	}
-	if focus != "" {
-		var open bool
-		if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ssa_recommendation WHERE school_id = $1 AND intervention = $2
-  AND state = ANY($3))`, sc.ID, focus, []string{"generated", "accepted", "deferred"}).Scan(&open); err != nil {
-			return nil, fmt.Errorf("activities: reading the open recommendations: %w", err)
-		}
-		if open {
-			return nil, handOn("a plan that links SSA recommendations")
-		}
-	}
+	focus, focusSource, need, collects := f.focus, f.source, f.need, f.collects
 	version, ok, err := latestVersion(ctx, s.db, it.ID)
 	if err != nil {
 		return nil, err
@@ -233,6 +211,118 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	}
 	row.partner = &partnerColumns{partnerID: h.partner, monitor: monitor, contact: contact, dateSetBy: partnerDateAuthor}
 	return &datingPlan{h: h, school: *sc, row: row, first: !ok, monitor: monitor, day: day, itemName: it.DisplayName}, nil
+}
+
+// datingFocus is the intervention the dated work answers and what it reads.
+type datingFocus struct {
+	focus, source string
+	need          schoolNeed
+	collects      bool
+}
+
+// planDatingFocus is the dating's focus: the planner's, else the one the
+// school's need suggests. A focus that is not canonical is refused; a plan
+// that would link the school's open SSA recommendations is handed on.
+func (s *Service) planDatingFocus(ctx context.Context, sc *school, h *datingHandOver, activityType string, modes []string,
+	now time.Time) (datingFocus, error) {
+	f := datingFocus{collects: h.purposeOfVisit == partnerSSASupport || in(ssaCollectionTypes, activityType)}
+	var err error
+	if f.need, err = schoolNeedOf(ctx, pgNeed{s.db}, sc.ID, sc.ClusterID, now); err != nil {
+		return f, err
+	}
+	f.focus = h.focus
+	if f.focus != "" {
+		f.source = "planner"
+	} else if f.focus, f.source = plannedFocus("", activityType, modes, f.need, f.collects); f.focus == "" {
+		f.source = ""
+	}
+	if !canonicalFocus(f.focus) {
+		return f, refuse("Choose a valid canonical SSA intervention.")
+	}
+	if f.focus == "" {
+		return f, nil
+	}
+	var open bool
+	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ssa_recommendation WHERE school_id = $1 AND intervention = $2
+  AND state = ANY($3))`, sc.ID, f.focus, []string{"generated", "accepted", "deferred"}).Scan(&open); err != nil {
+		return f, fmt.Errorf("activities: reading the open recommendations: %w", err)
+	}
+	if open {
+		return f, handOn("a plan that links SSA recommendations")
+	}
+	return f, nil
+}
+
+// outsideDatingSlice is a hand-over Go does not date: a project's,
+// cluster's, training's or follow-up's, one with no approved item, or one
+// whose item the assigner left open.
+func (h *datingHandOver) outsideDatingSlice() bool {
+	return h.project != "" || h.cluster != "" || h.course != "" || h.itemID == "" || h.mode != "specific_activity" ||
+		h.sourceActivity != "" || h.school == ""
+}
+
+// standardDatingItem is an approved item Go dates: standard support, no
+// training, no client visit, no participants, any SSA intervention first.
+func standardDatingItem(it *item) bool {
+	return it.StandardSupport && !it.IsTrainingCourse && !it.CountsTowardClientVisit &&
+		(it.ParticipantMode == "" || it.ParticipantMode == "none") && len(it.Modes) > 0 && it.Modes[0] == "any_ssa_intervention"
+}
+
+// DatingDrawer is what the Schedule drawer shows of a hand-over Go dates.
+type DatingDrawer struct {
+	PartnerID, SchoolID, SchoolName         string
+	ItemID, ItemName, WorkflowKind, Profile string
+	PurposeOfVisit                          string
+}
+
+// PartnerDatingDrawer reads the hand-over the Schedule drawer dates
+// (partner_schedule_assignment_drawer), or refuses as the view's 404, or
+// hands on (ErrHandOn) whatever the save would hand on, and a closed
+// school, whose drawer is the gate's refusal.
+func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, assignmentID string, partners []string) (*DatingDrawer, error) {
+	if p.InActingAppointment || len(partners) == 0 || rules.CalendarBlocksRefuse {
+		return nil, handOn("not a partner login dating its own hand-over")
+	}
+	h, err := readDatingHandOver(ctx, s.db, strings.TrimSpace(assignmentID), partners, false)
+	if err != nil {
+		return nil, err
+	}
+	if h == nil {
+		return nil, refuse("%s", notAvailable)
+	}
+	if h.outsideDatingSlice() {
+		return nil, handOn("a project's, cluster's, training's or follow-up's hand-over, or one with no approved item")
+	}
+	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
+	if err != nil {
+		return nil, err
+	}
+	if sc == nil || sc.ID != h.school || !in(rules.Gate.ClientRuleTypes, sc.Type) || in(rules.Gate.OutreachOnlyTypes, sc.Type) ||
+		sc.closed() {
+		return nil, handOn("not an open client-rule school that takes partner work")
+	}
+	it, err := itemByID(ctx, s.db, h.itemID)
+	if err != nil {
+		return nil, err
+	}
+	if it == nil {
+		return nil, handOn("the approved item is gone")
+	}
+	if it.Modes, err = mappingModes(ctx, s.db, it.ID); err != nil {
+		return nil, err
+	}
+	if !standardDatingItem(it) {
+		return nil, handOn("an item that is not standard support")
+	}
+	// The save's own refusals (a cluster item, a focus that is not
+	// canonical) come after the date: the drawer is drawn as it is.
+	var refusal *Refusal
+	if _, err := s.planDatingFocus(ctx, sc, h, it.WorkflowKind, it.Modes, s.now()); err != nil && !errors.As(err, &refusal) {
+		return nil, err
+	}
+	return &DatingDrawer{PartnerID: h.partner, SchoolID: sc.ID, SchoolName: sc.Name, ItemID: it.ID, ItemName: it.DisplayName,
+		WorkflowKind: firstNonEmpty(it.WorkflowKind, h.expected, "school_visit"), Profile: it.CostingProfile,
+		PurposeOfVisit: h.purposeOfVisit}, nil
 }
 
 // partnerDateAuthor is date_author for a Partner's own login.

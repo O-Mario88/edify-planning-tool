@@ -7,11 +7,15 @@ import (
 	"regexp"
 	"strings"
 
+	"connectrpc.com/connect"
+
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
 )
 
 // A Partner's first date for work handed to it (partner_views.
@@ -23,6 +27,65 @@ var partnerSchedulePath = regexp.MustCompile(`^/partner/assignments/([A-Za-z0-9_
 type PartnerDater interface {
 	DatePartnerHandOver(ctx context.Context, p auth.Principal, req activities.PartnerDateRequest, onTeam activities.OnTeam,
 		origin activities.Origin) (activities.Answer, error)
+}
+
+// PartnerDatingDrawerReader reads the hand-over the drawer dates
+// (internal/activities.Service).
+type PartnerDatingDrawerReader interface {
+	PartnerDatingDrawer(ctx context.Context, p auth.Principal, assignmentID string, partners []string) (*activities.DatingDrawer, error)
+}
+
+// partnerSchedulePageRefusal is the drawer's page refusal
+// (@require_page_permission("partner_schools")).
+const partnerSchedulePageRefusal = "Access Denied: Your active role does not have permission to view Partner Schools."
+
+// partnerDatingDrawerInGo is partner_schedule_assignment_drawer for the
+// hand-overs Go dates. A team member's drawer (narrowed to their schools,
+// shown no payment) stays the existing application's.
+func (s *Service) partnerDatingDrawerInGo(ctx context.Context, p auth.Principal, path string) (*screensv1.GetDrawerResponse, bool, error) {
+	m := partnerSchedulePath.FindStringSubmatch(strings.TrimSuffix(path, "/"))
+	reader, isReader := s.partnerMoves.(PartnerDatingDrawerReader)
+	if m == nil || !isReader || s.existingApp != nil || p.InActingAppointment || p.Acting != nil || s.db == nil {
+		return nil, false, nil
+	}
+	member, err := partnerassigned.IsTeamMember(ctx, s.db, p)
+	if err != nil {
+		return nil, true, apierr.Internal(ctx, s.logger, err)
+	}
+	if member {
+		return nil, false, nil
+	}
+	if !pageaccess.CanOpen(p.ActiveRole, member, path) {
+		return &screensv1.GetDrawerResponse{Refusal: partnerSchedulePageRefusal}, true, nil
+	}
+	partners, err := partnerassigned.PartnerIDs(ctx, s.db, p)
+	if err != nil {
+		return nil, true, apierr.Internal(ctx, s.logger, err)
+	}
+	d, err := reader.PartnerDatingDrawer(ctx, p, m[1], partners)
+	var refusal *activities.Refusal
+	switch {
+	case errors.Is(err, activities.ErrHandOn):
+		if s.logger != nil {
+			s.logger.DebugContext(ctx, "the partner's Schedule drawer is handed on", slog.String("why", err.Error()))
+		}
+		return nil, false, nil
+	case errors.As(err, &refusal):
+		// The view's get_object_or_404.
+		return nil, true, apierr.New(ctx, connect.CodeNotFound, apierr.ReasonNotFound, refusal.Message)
+	case err != nil:
+		return nil, true, apierr.Internal(ctx, s.logger, err)
+	}
+	preview, err := pricing.PreviewPartnerWork(ctx, s.db, d.WorkflowKind, d.ItemID, d.Profile)
+	if err != nil {
+		return nil, true, apierr.Internal(ctx, s.logger, err)
+	}
+	now := s.clock().In(kampalaZone())
+	drawer, err := partnerassigned.ScheduleDrawer(ctx, s.db, p, d, preview, now)
+	if err != nil {
+		return nil, true, apierr.Internal(ctx, s.logger, err)
+	}
+	return &screensv1.GetDrawerResponse{Drawer: drawer}, true, nil
 }
 
 func (s *Service) partnerDatingSaveInGo(ctx context.Context, message *screensv1.SaveDrawerRequest) (*screensv1.SaveDrawerResponse, bool, error) {
