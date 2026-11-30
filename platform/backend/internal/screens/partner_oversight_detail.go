@@ -126,7 +126,7 @@ func (s *Service) partnerWithdrawSaveInGo(ctx context.Context, message *screensv
 		s.logger, recaller, p, partneroversight.WithdrawForm{
 			AssignmentID: posted("assignment_id"), ActivityID: posted("activity_id"),
 			ReasonCategory: v["reason_category"], Explanation: v["partner_facing_reason"], InternalNote: v["internal_note"],
-			Disposition: v["disposition"], Intent: v["intent"], ReplacementPartnerID: v["replacement_partner_id"],
+			Disposition: v["disposition"], ReplacementPartnerID: v["replacement_partner_id"],
 		})
 	var refused *partneroversight.SendError
 	switch {

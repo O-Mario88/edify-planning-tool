@@ -48,3 +48,14 @@ func TestAWithdrawalsStateFollowsItsDisposition(t *testing.T) {
 		t.Fatalf("the save's rules: %+v", sv)
 	}
 }
+
+func TestARequestHidesARestrictedReasonFromThePartner(t *testing.T) {
+	sv := rules.Work.Withdrawal.Save
+	told := "The partner was seen behaving badly at the school."
+	if got := partnerFacingText(sv.RestrictedReasons[0], told); got != sv.RestrictedMessage {
+		t.Errorf("a restricted reason is told: %q", got)
+	}
+	if got := partnerFacingText("capacity", told); got != told {
+		t.Errorf("an ordinary reason is told: %q", got)
+	}
+}

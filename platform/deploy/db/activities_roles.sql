@@ -1249,4 +1249,7 @@ GRANT INSERT (created_at, updated_at, id, requested_by, requested_by_role, reque
               original_planned_cost, partner_response, assignment_id, partner_id, school_id, linked_activity_id)
   ON partner_assignment_withdrawal TO edify_activities_rw;
 GRANT UPDATE (state, effective_at, updated_at) ON partner_assignment_withdrawal TO edify_activities_rw;
+-- A CCEO's request to their Programme Lead (request_withdrawal) names the
+-- supervising Lead.
+GRANT INSERT (supervising_pl_id) ON partner_assignment_withdrawal TO edify_activities_rw;
 GRANT UPDATE (return_reason_category, returned_by) ON partner_assignment TO edify_activities_rw;

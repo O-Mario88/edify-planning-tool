@@ -6,17 +6,16 @@ package partneroversight
 // money has not moved: the withdrawal recorded, the work cancelled
 // (_recall_activity), the hand-over returned to staff with what its
 // disposition decided, and, after commit, the audit row and the partner and
-// the managing officer told. A recall with money moved (its budget
-// amendment), a hold, a replacement partner, a request to the Programme
-// Lead, Partner work with no hand-over, project work and a Core school's
-// package slot stay the existing application's.
+// the managing officer told. A request to the Programme Lead is
+// withdraw_request.go's. A recall with money moved (its budget amendment), a
+// hold, a replacement partner, Partner work with no hand-over, project work
+// and a Core school's package slot stay the existing application's.
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -44,7 +43,7 @@ type Recaller interface {
 const (
 	withdrawUnscheduled = "withdraw_unscheduled"
 	recallScheduled     = "recall_scheduled"
-	withdrawNotInTeam   = "That assignment is not in your team."
+	drawerNotAvailable  = "This drawer is not available."
 	withdrawBlocked     = "This work can no longer be withdrawn. Paid and closed activities are settled through a dispute or a reopening, not a withdrawal."
 	withdrawPermission  = "partnerAssignment.withdraw"
 	reassignPartner     = "reassign_partner"
@@ -54,9 +53,9 @@ const (
 
 // WithdrawForm is the drawer's fields.
 type WithdrawForm struct {
-	AssignmentID, ActivityID                                       string
-	ReasonCategory, Explanation, InternalNote, Disposition, Intent string
-	ReplacementPartnerID                                           string
+	AssignmentID, ActivityID                               string
+	ReasonCategory, Explanation, InternalNote, Disposition string
+	ReplacementPartnerID                                   string
 }
 
 // WithdrawSave saves the withdrawal drawer and answers the view's message.
@@ -68,7 +67,7 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	}
 	role, ok := rules.Roles[p.ActiveRole]
 	if !ok || p.Acting != nil || p.InActingAppointment || (p.Country != nil && p.Country.FromRegistry()) ||
-		p.ActiveRole == "ProjectCoordinator" || strings.TrimSpace(f.Intent) == "request" {
+		p.ActiveRole == "ProjectCoordinator" {
 		return "", ErrDetailHandOn
 	}
 	now := s.now()
@@ -77,19 +76,27 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 		return "", err
 	}
 	if it == nil {
-		return "", refused("%s", withdrawNotInTeam)
+		// The drawer the save is posted from is not drawn for work outside
+		// the reader's lens (DrawerFeedView).
+		return "", refused("%s", drawerNotAvailable)
 	}
-	if it.assignmentID == "" || it.projectID != "" || it.isCoreSchoolWork() {
+	if it.projectID != "" {
 		return "", ErrDetailHandOn
 	}
 	pv, err := s.previewOf(ctx, it)
 	if err != nil {
 		return "", err
 	}
-	// The drawer offers a request to the Programme Lead, not a withdrawal,
-	// where _must_request says so; that request is the existing
-	// application's.
+	if !pv.available {
+		return "", ErrDetailHandOn
+	}
+	// The drawer's own must_request input decides between a request to the
+	// Programme Lead and a withdrawal; what the client posts as intent does
+	// not (drawer_blocks.form_values sends the form's hidden values).
 	if mustRequest(p.ActiveRole, pv) {
+		return s.requestWithdrawal(ctx, pool, notices, logger, p, it, pv, f, now)
+	}
+	if it.assignmentID == "" || it.isCoreSchoolWork() {
 		return "", ErrDetailHandOn
 	}
 	switch {
@@ -113,11 +120,7 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	}
 	w := rules.Work.Withdrawal
 	sv := w.Save
-	told := explanation
-	if slices.Contains(sv.RestrictedReasons, reason) {
-		told = sv.RestrictedMessage
-	}
-	rec := withdrawal{id: cuid.New(), assignment: it.assignmentID, reason: reason, told: told, note: note,
+	rec := withdrawal{id: cuid.New(), assignment: it.assignmentID, reason: reason, told: partnerFacingText(reason, explanation), note: note,
 		disposition: disposition, attribution: sv.ReasonAttribution[reason], state: stateFor(disposition), kind: pv.kind,
 		activity: it.activityID}
 	if pv.kind == recallScheduled {
@@ -151,6 +154,8 @@ type withdrawal struct {
 	kind, activity string
 	cost           int64
 	recall         *activities.Recall
+	// A request names the supervising Lead and the activity's status.
+	supervisor, actState string
 }
 
 // validateWithdrawal is _validate, in its order.
