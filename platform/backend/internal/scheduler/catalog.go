@@ -224,8 +224,12 @@ func executeJob(
 		// The costs a save left to follow, then the plans a rate change did
 		// not reach in its own request (cost_reprice_sweep_job); a failure
 		// of the first does not stop the second.
-		if _, err := pricing.SettleUnsettled(ctx, 50); err != nil {
+		settled, retried, err := pricing.SweepCosts(ctx, 50)
+		if err != nil {
 			slog.WarnContext(ctx, "scheduler: the costs to follow were not all settled", slog.String("error", err.Error()))
+		}
+		if settled+retried > 0 {
+			slog.InfoContext(ctx, "scheduler: costs to follow", slog.Int("settled", settled), slog.Int("retried", retried))
 		}
 		res, err := repriceSweep.Run(ctx, pool, pricing, slog.Default())
 		if err != nil {

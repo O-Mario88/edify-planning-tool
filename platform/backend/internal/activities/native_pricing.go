@@ -463,8 +463,14 @@ type costsFollowSteps struct {
 // audit_log, domain_event_log, and neighbouring return-day batches, then marks
 // each costs-to-follow row complete (or records failure/quarantine for retry).
 func (n *NativePricing) Settle(ctx context.Context, rows []int64, activityID string) error {
+	_, err := n.settleRows(ctx, rows, activityID)
+	return err
+}
+
+// settleRows settles the rows and answers how many it settled.
+func (n *NativePricing) settleRows(ctx context.Context, rows []int64, activityID string) (int, error) {
 	if n.pool == nil || len(rows) == 0 {
-		return nil
+		return 0, nil
 	}
 
 	type followRow struct {
@@ -477,26 +483,27 @@ func (n *NativePricing) Settle(ctx context.Context, rows []int64, activityID str
 	qRows, err := n.pool.Query(ctx,
 		`SELECT id, steps, asked_by, asked_by_role FROM gateway_costing.read_costs_to_follow($1)`, rows)
 	if err != nil {
-		return fmt.Errorf("activities: reading costs_to_follow rows: %w", err)
+		return 0, fmt.Errorf("activities: reading costs_to_follow rows: %w", err)
 	}
 	for qRows.Next() {
 		var r followRow
 		if scanErr := qRows.Scan(&r.id, &r.stepsRaw, &r.askedBy, &r.askedRole); scanErr != nil {
 			qRows.Close()
-			return scanErr
+			return 0, scanErr
 		}
 		pending = append(pending, r)
 	}
 	qRows.Close()
 	if err := qRows.Err(); err != nil {
-		return err
+		return 0, err
 	}
 
 	var firstErr error
+	done := 0
 	for _, r := range pending {
 		var steps costsFollowSteps
 		if err := json.Unmarshal(r.stepsRaw, &steps); err != nil {
-			_ = n.recordFollowFailure(ctx, r.id, "invalid steps json: "+err.Error())
+			_ = n.recordFollowFailure(ctx, r.id, fmt.Errorf("invalid steps json: %w", err))
 			if firstErr == nil {
 				firstErr = err
 			}
@@ -534,10 +541,11 @@ func (n *NativePricing) Settle(ctx context.Context, rows []int64, activityID str
 			rowErr = n.completeFollowRow(ctx, r.id, money)
 			if rowErr == nil {
 				n.tellMonthly(ctx, money)
+				done++
 			}
 		}
 		if rowErr != nil {
-			_ = n.recordFollowFailure(ctx, r.id, rowErr.Error())
+			_ = n.recordFollowFailure(ctx, r.id, rowErr)
 			if firstErr == nil {
 				firstErr = rowErr
 			}
@@ -547,37 +555,57 @@ func (n *NativePricing) Settle(ctx context.Context, rows []int64, activityID str
 	if activityID != "" {
 		_ = n.Announce(ctx, activityID)
 	}
-	return firstErr
+	return done, firstErr
 }
 
-// SettleUnsettled drains unsettled, non-quarantined daily_visit_costs_to_follow
-// rows (used by the scheduler's cost_reprice_sweep job).
-func (n *NativePricing) SettleUnsettled(ctx context.Context, limit int) (int, error) {
+// costsFollowAge is how old a row is before the sweep settles it: the save
+// that wrote it settles it itself first (costs_follow.sweep's 30 seconds).
+const costsFollowAge = 30 * time.Second
+
+// SweepCosts is costs_follow.sweep for the scheduler's cost_reprice_sweep:
+// the rows a save left more than 30 seconds ago and not held, settled; then
+// each row held for a failure rather than a refusal and tried fewer than
+// fifteen times, let go and settled again on its own. It answers how many
+// of each it settled.
+func (n *NativePricing) SweepCosts(ctx context.Context, limit int) (settled, retried int, err error) {
 	if n.pool == nil {
-		return 0, nil
+		return 0, 0, nil
 	}
-	qRows, err := n.pool.Query(ctx, `SELECT id FROM gateway_costing.read_unsettled_costs($1)`, limit)
+	due, err := n.followIDs(ctx, `SELECT gateway_costing.read_due_costs($1, $2)`, limit, n.clock().Add(-costsFollowAge))
 	if err != nil {
-		return 0, fmt.Errorf("activities: listing unsettled costs_to_follow: %w", err)
+		return 0, 0, fmt.Errorf("activities: listing the costs to follow: %w", err)
 	}
-	var ids []int64
-	for qRows.Next() {
-		var id int64
-		if scanErr := qRows.Scan(&id); scanErr != nil {
-			qRows.Close()
-			return 0, scanErr
+	settled, firstErr := n.settleRows(ctx, due, "")
+	failed, err := n.followIDs(ctx, `SELECT gateway_costing.read_failed_costs($1)`, limit)
+	if err != nil {
+		return settled, 0, fmt.Errorf("activities: listing the failed costs to follow: %w", err)
+	}
+	for _, id := range failed {
+		var released bool
+		if err := pgx.BeginTxFunc(ctx, n.pool, pgx.TxOptions{AccessMode: pgx.ReadWrite}, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT gateway_costing.release_failed_cost($1, $2)`, id, n.clock()).Scan(&released)
+		}); err != nil {
+			return settled, retried, fmt.Errorf("activities: letting a failed cost go: %w", err)
 		}
-		ids = append(ids, id)
+		if !released {
+			continue
+		}
+		done, err := n.settleRows(ctx, []int64{id}, "")
+		retried += done
+		if err != nil && firstErr == nil {
+			firstErr = err
+		}
 	}
-	qRows.Close()
-	if err := qRows.Err(); err != nil {
-		return 0, err
+	return settled, retried, firstErr
+}
+
+// followIDs reads the row ids a reader function answers.
+func (n *NativePricing) followIDs(ctx context.Context, query string, args ...any) ([]int64, error) {
+	rows, err := n.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
 	}
-	if len(ids) == 0 {
-		return 0, nil
-	}
-	err = n.Settle(ctx, ids, "")
-	return len(ids), err
+	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
 // completeFollowRow rebuilds the row's weekly requests and monthly drafts and
@@ -599,15 +627,30 @@ func (n *NativePricing) completeFollowRow(ctx context.Context, rowID int64, mone
 	return tx.Commit(ctx)
 }
 
-func (n *NativePricing) recordFollowFailure(ctx context.Context, rowID int64, reason string) error {
+// followRefusal is a row the pricing refuses rather than fails on (the
+// existing settle's EdifyAPIException): its week has left draft, or its
+// money has moved. It is held at once and never tried again by the sweep.
+type followRefusal struct{ message string }
+
+func (e *followRefusal) Error() string { return e.message }
+
+// recordFollowFailure is the existing settle's handling of a row that did
+// not settle: a refusal held at once ("Refused: …"), anything else an
+// attempt counted and, at the fifth, the row held ("Failed: …"), which the
+// sweep tries again.
+func (n *NativePricing) recordFollowFailure(ctx context.Context, rowID int64, cause error) error {
 	tx, err := n.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	call, reason := `SELECT gateway_costing.fail_costs_to_follow($1, $2, $3)`, "Failed: "+cause.Error()
+	var refused *followRefusal
+	if errors.As(cause, &refused) {
+		call, reason = `SELECT gateway_costing.hold_costs_to_follow($1, $2, $3)`, "Refused: "+refused.message
+	}
 	var attempts int
-	if err := tx.QueryRow(ctx, `SELECT gateway_costing.fail_costs_to_follow($1, $2, $3)`,
-		rowID, reason, n.clock()).Scan(&attempts); err != nil {
+	if err := tx.QueryRow(ctx, call, rowID, reason, n.clock()).Scan(&attempts); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -696,7 +739,7 @@ SELECT responsible_user, visit_date, district_type, school_count
 		return err
 	}
 	if locked {
-		return fmt.Errorf("batch %s week is locked (non-rebuildable weekly fund request)", batchID)
+		return &followRefusal{fmt.Sprintf("batch %s week is locked (non-rebuildable weekly fund request)", batchID)}
 	}
 
 	// Read all active non-cancelled/non-deferred activities on this day, deterministically ordered by id.
@@ -735,7 +778,7 @@ SELECT a.id, a.activity_type, COALESCE(a.delivery_type, 'staff'),
 		}
 		if m.paymentStatus == "disbursed" || m.paymentStatus == "paid" {
 			mRows.Close()
-			return fmt.Errorf("activity %s already has %s funds", m.id, m.paymentStatus)
+			return &followRefusal{fmt.Sprintf("activity %s already has %s funds", m.id, m.paymentStatus)}
 		}
 		members = append(members, m)
 	}

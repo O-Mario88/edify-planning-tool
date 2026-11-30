@@ -378,15 +378,62 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE
   v_attempts integer;
 BEGIN
+  -- costs_follow.settle: a failure counts an attempt; the fifth holds the
+  -- row with its reason (_hold, which counts one more), and only a held row
+  -- keeps one.
   UPDATE public.daily_visit_costs_to_follow
-     SET attempts    = attempts + 1,
-         held_reason = left(COALESCE(p_reason, ''), 500),
+     SET attempts    = attempts + CASE WHEN attempts + 1 >= 5 THEN 2 ELSE 1 END,
+         held_reason = CASE WHEN attempts + 1 >= 5 THEN left(COALESCE(p_reason, ''), 500) ELSE held_reason END,
          held_at     = CASE WHEN attempts + 1 >= 5 THEN COALESCE(held_at, p_at) ELSE held_at END,
          updated_at  = p_at
    WHERE id = row_id
    RETURNING attempts::integer INTO v_attempts;
   RETURN COALESCE(v_attempts, 0);
 END
+$fn$;
+
+-- costs_follow._hold: a refused row is held at once with its reason, its
+-- attempt counted.
+CREATE OR REPLACE FUNCTION gateway_costing.hold_costs_to_follow(row_id bigint, p_reason text, p_at timestamptz)
+RETURNS integer
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.daily_visit_costs_to_follow
+     SET attempts = attempts + 1, held_reason = left(COALESCE(p_reason, ''), 500), held_at = p_at, updated_at = p_at
+   WHERE id = row_id
+  RETURNING attempts::integer;
+$fn$;
+
+-- costs_follow.sweep's settle(older_than=30 seconds): the rows not held,
+-- written before p_before, by id.
+CREATE OR REPLACE FUNCTION gateway_costing.read_due_costs(p_limit integer, p_before timestamptz)
+RETURNS SETOF bigint
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT c.id FROM public.daily_visit_costs_to_follow c
+   WHERE c.held_at IS NULL AND c.created_at <= p_before
+   ORDER BY c.id
+   LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 50), 200));
+$fn$;
+
+-- costs_follow.sweep's second half: the rows held for a failure rather
+-- than a refusal, tried fewer than fifteen times (MAX_ATTEMPTS * 3).
+CREATE OR REPLACE FUNCTION gateway_costing.read_failed_costs(p_limit integer)
+RETURNS SETOF bigint
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT c.id FROM public.daily_visit_costs_to_follow c
+   WHERE c.held_at IS NOT NULL AND c.held_reason LIKE 'Failed%' AND c.attempts < 15
+   ORDER BY c.id
+   LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 50), 200));
+$fn$;
+
+-- One of those rows let go to be settled again (held_at = None).
+CREATE OR REPLACE FUNCTION gateway_costing.release_failed_cost(row_id bigint, p_at timestamptz)
+RETURNS boolean
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  WITH released AS (
+    UPDATE public.daily_visit_costs_to_follow SET held_at = NULL, updated_at = p_at
+     WHERE id = row_id AND held_at IS NOT NULL AND held_reason LIKE 'Failed%' AND attempts < 15
+    RETURNING 1)
+  SELECT EXISTS (SELECT 1 FROM released);
 $fn$;
 
 -- Enqueue a day batch for re-pricing (used on role change or sweep repair).
@@ -452,6 +499,10 @@ REVOKE ALL ON FUNCTION gateway_costing.update_batch(text, text, text, integer, j
 REVOKE ALL ON FUNCTION gateway_costing.apply_activity_cost(text, bigint, boolean, date, date, integer, text, text, text, integer, text, text, text, text, text, jsonb, jsonb, jsonb, jsonb, text, text, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION gateway_costing.complete_costs_to_follow(bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION gateway_costing.fail_costs_to_follow(bigint, text, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION gateway_costing.hold_costs_to_follow(bigint, text, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION gateway_costing.read_due_costs(integer, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION gateway_costing.read_failed_costs(integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION gateway_costing.release_failed_cost(bigint, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION gateway_costing.enqueue_day_reprice(text, text, text, text, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION gateway_costing.record_activity_event(text, text, text, text, jsonb, timestamptz) FROM PUBLIC;
 
@@ -479,6 +530,10 @@ GRANT EXECUTE ON FUNCTION gateway_costing.update_batch(text, text, text, integer
 GRANT EXECUTE ON FUNCTION gateway_costing.apply_activity_cost(text, bigint, boolean, date, date, integer, text, text, text, integer, text, text, text, text, text, jsonb, jsonb, jsonb, jsonb, text, text, timestamptz) TO edify_gateway;
 GRANT EXECUTE ON FUNCTION gateway_costing.complete_costs_to_follow(bigint) TO edify_gateway;
 GRANT EXECUTE ON FUNCTION gateway_costing.fail_costs_to_follow(bigint, text, timestamptz) TO edify_gateway;
+GRANT EXECUTE ON FUNCTION gateway_costing.hold_costs_to_follow(bigint, text, timestamptz) TO edify_gateway;
+GRANT EXECUTE ON FUNCTION gateway_costing.read_due_costs(integer, timestamptz) TO edify_gateway;
+GRANT EXECUTE ON FUNCTION gateway_costing.read_failed_costs(integer) TO edify_gateway;
+GRANT EXECUTE ON FUNCTION gateway_costing.release_failed_cost(bigint, timestamptz) TO edify_gateway;
 GRANT EXECUTE ON FUNCTION gateway_costing.enqueue_day_reprice(text, text, text, text, timestamptz) TO edify_gateway;
 GRANT EXECUTE ON FUNCTION gateway_costing.record_activity_event(text, text, text, text, jsonb, timestamptz) TO edify_gateway;
 GRANT EXECUTE ON FUNCTION gateway_costing.note_snapshot(varchar, jsonb, text) TO edify_gateway;
