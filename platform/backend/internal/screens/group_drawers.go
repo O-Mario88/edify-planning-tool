@@ -10,6 +10,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 )
 
 // The group reschedule and cancel drawers the selection bar opens
@@ -55,10 +56,55 @@ func (s *Service) groupReadyIDs(ctx context.Context, p auth.Principal, ids strin
 	return out
 }
 
+// PartnerGroupMover is a partner login's group Reschedule
+// (internal/activities.Service).
+type PartnerGroupMover interface {
+	PartnerGroupSelection(ctx context.Context, p auth.Principal, raw []string, reach activities.PartnerReach) (
+		ready, left []activities.GroupPick, err error)
+	PartnerGroupReschedule(ctx context.Context, p auth.Principal, req activities.GroupRequest, reach activities.PartnerReach,
+		origin activities.Origin) (activities.GroupAnswer, error)
+}
+
+// partnerGroup is the partner group Reschedule and the login's reach, for a
+// partner login's group Reschedule with Django absent; ok false otherwise.
+func (s *Service) partnerGroup(ctx context.Context, p auth.Principal, path string) (PartnerGroupMover, activities.PartnerReach, bool, error) {
+	mover, isMover := s.groupMoves.(PartnerGroupMover)
+	if !isMover || s.existingApp != nil || s.db == nil || path != groupReschedulePath || p.StaffProfileID != "" ||
+		(p.ActiveRole != "PartnerAdmin" && p.ActiveRole != "PartnerFieldOfficer") {
+		return nil, activities.PartnerReach{}, false, nil
+	}
+	partners, err := partnerassigned.PartnerIDs(ctx, s.db, p)
+	if err != nil || len(partners) == 0 {
+		return nil, activities.PartnerReach{}, err != nil, err
+	}
+	schools, err := partnerassigned.MemberSchools(ctx, s.db, p)
+	if err != nil {
+		return nil, activities.PartnerReach{}, true, err
+	}
+	return mover, activities.PartnerReach{Partners: partners, Schools: schools}, true, nil
+}
+
 // groupDrawerInGo serves the drawer when Go saves the selection.
 func (s *Service) groupDrawerInGo(ctx context.Context, p auth.Principal, rawPath string) (*screensv1.GetDrawerResponse, bool, error) {
 	pathOnly, rawQuery, _ := strings.Cut(rawPath, "?")
 	pathOnly = strings.TrimSuffix(pathOnly, "/")
+	if mover, reach, ok, err := s.partnerGroup(ctx, p, pathOnly); ok || err != nil {
+		if err != nil {
+			return nil, true, err
+		}
+		query, _ := url.ParseQuery(rawQuery)
+		ready, left, err := mover.PartnerGroupSelection(ctx, p, strings.Split(query.Get("ids"), ","), reach)
+		var refusal *activities.Refusal
+		switch {
+		case errors.Is(err, activities.ErrHandOn):
+			return nil, false, nil
+		case errors.As(err, &refusal):
+			return &screensv1.GetDrawerResponse{Drawer: groupRefusedDrawer(false, refusal.Message)}, true, nil
+		case err != nil:
+			return nil, true, err
+		}
+		return &screensv1.GetDrawerResponse{Drawer: moveSelectionDrawer(ready, left)}, true, nil
+	}
 	selector, ok := s.groupSelector(pathOnly == groupCancelPath)
 	if !ok || s.existingApp != nil || (pathOnly != groupReschedulePath && pathOnly != groupCancelPath) {
 		return nil, false, nil

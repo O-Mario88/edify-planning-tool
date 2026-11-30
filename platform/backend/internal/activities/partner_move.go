@@ -72,14 +72,22 @@ func (s *Service) MovePartnerWork(ctx context.Context, p auth.Principal, req Par
 		RescheduleCount: pl.a.count + 1, Message: rules.Move.SavedMessage}, nil
 }
 
-// preparePartnerMove is the view and `reschedule` up to its transaction.
-func (s *Service) preparePartnerMove(ctx context.Context, p auth.Principal, req PartnerMoveRequest, origin Origin) (*partnerMove, error) {
-	now := s.now()
-	today := dateOnly(now.In(s.kampala))
-	if p.InActingAppointment || len(req.PartnerIDs) == 0 || rules.CalendarBlocksRefuse {
+// partnerMoveTarget is the work a partner login moves, read with every
+// reason Go hands its move on that does not turn on the day or the reason.
+type partnerMoveTarget struct {
+	w                   *partnerWork
+	sc                  *school
+	fy, itemID, monitor string
+	count               int
+}
+
+// readPartnerMoveTarget reads the work and hands on what Go does not move.
+func (s *Service) readPartnerMoveTarget(ctx context.Context, p auth.Principal, activityID string, partners []string) (
+	*partnerMoveTarget, error) {
+	if p.InActingAppointment || len(partners) == 0 || rules.CalendarBlocksRefuse {
 		return nil, handOn("not a partner login moving its own work")
 	}
-	w, err := readPartnerWork(ctx, s.db, strings.TrimSpace(req.ActivityID), req.PartnerIDs)
+	w, err := readPartnerWork(ctx, s.db, strings.TrimSpace(activityID), partners)
 	if err != nil {
 		return nil, err
 	}
@@ -116,6 +124,18 @@ FROM activity WHERE id = $1`, w.id).Scan(&executor, &payment, &fy, &itemID, &sta
 		}
 		return nil, handOn(handOnWhy)
 	}
+	return &partnerMoveTarget{w: w, sc: sc, fy: fy, itemID: itemID, count: count, monitor: monitor}, nil
+}
+
+// preparePartnerMove is the view and `reschedule` up to its transaction.
+func (s *Service) preparePartnerMove(ctx context.Context, p auth.Principal, req PartnerMoveRequest, origin Origin) (*partnerMove, error) {
+	now := s.now()
+	today := dateOnly(now.In(s.kampala))
+	t, err := s.readPartnerMoveTarget(ctx, p, req.ActivityID, req.PartnerIDs)
+	if err != nil {
+		return nil, err
+	}
+	w, sc, fy, itemID, count, monitor := t.w, t.sc, t.fy, t.itemID, t.count, t.monitor
 	// assert_operating, then the posted day (_parse_date, assert_date_plannable).
 	if sc.closed() {
 		return nil, refuse("%s", rules.ClosedSchoolMessage)
@@ -156,19 +176,33 @@ FROM activity WHERE id = $1`, w.id).Scan(&executor, &payment, &fy, &itemID, &sta
 	return &partnerMove{plan: pl, work: w, monitorID: monitor}, nil
 }
 
-// writePartnerMove is the move's transaction: the lock, the duplicate test,
-// the row, the timeline row, the price and the note on the lines.
+// writePartnerMove is the move's transaction.
 func (s *Service) writePartnerMove(ctx context.Context, mv *partnerMove) error {
-	pl, w := mv.plan, mv.work
-	pricer, ok := s.pricing.(AlonePricer)
-	if !ok {
-		return handOn("the pricing cannot price work on its own")
-	}
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite, IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return fmt.Errorf("activities: opening the move: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := s.partnerMoveInTx(ctx, tx, mv); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("activities: committing the move: %w", err)
+	}
+	return nil
+}
+
+// partnerMoveInTx is the move inside the caller's transaction: the lock, the
+// duplicate test, the row, the timeline row, the price and the note on the
+// lines.
+func (s *Service) partnerMoveInTx(ctx context.Context, tx pgx.Tx, mv *partnerMove) error {
+	pl, w := mv.plan, mv.work
+	pricer, ok := s.pricing.(interface {
+		PriceAloneForInTx(ctx context.Context, tx pgx.Tx, activityID, actorID, actorRole, fallback string, inputs map[string]any) error
+	})
+	if !ok {
+		return handOn("the pricing cannot price work on its own")
+	}
 	var status string
 	var scheduled *time.Time
 	var count int
@@ -203,8 +237,9 @@ func (s *Service) writePartnerMove(ctx context.Context, mv *partnerMove) error {
 		return err
 	}
 	// The cost is the work's owner's, calculated in their name
-	// (_funding_owner_id), whoever moved it.
-	if err := pricer.PriceAloneInTx(ctx, tx, w.id, "", "", inputs); err != nil {
+	// (_funding_owner_id), whoever moved it; a partner's work has none, so
+	// it is calculated in the name of the login that moved it.
+	if err := pricer.PriceAloneForInTx(ctx, tx, w.id, "", "", pl.p.UserID, inputs); err != nil {
 		return err
 	}
 	// handle_reschedule notes a move from a scheduled moment only.
@@ -212,9 +247,6 @@ func (s *Service) writePartnerMove(ctx context.Context, mv *partnerMove) error {
 		if err := noteMoveOnLines(ctx, tx, w.id, w.scheduled, pl.newDay, pl.reason, pl.now); err != nil {
 			return err
 		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("activities: committing the move: %w", err)
 	}
 	return nil
 }

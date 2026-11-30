@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/url"
+	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -66,6 +67,26 @@ func (s *Service) groupInGo(
 	opened, err := url.Parse(message.GetPath())
 	if !ok || err != nil || principal.InActingAppointment {
 		return nil, false, nil
+	}
+	if mover, reach, ok, err := s.partnerGroup(ctx, principal, opened.Path); ok || err != nil {
+		if err != nil {
+			return nil, true, err
+		}
+		form := directDrawerForm(message)
+		if len(form["activity_ids"]) == 0 {
+			// The drawer's hidden ids, the ticks that move, read again from
+			// the path it was opened on.
+			ready, _, err := mover.PartnerGroupSelection(ctx, principal, strings.Split(opened.Query().Get("ids"), ","), reach)
+			if errors.Is(err, activities.ErrHandOn) {
+				return nil, false, nil
+			}
+			for _, pick := range ready {
+				form["activity_ids"] = append(form["activity_ids"], pick.ActivityID)
+			}
+		}
+		done, err := mover.PartnerGroupReschedule(ctx, principal, activities.GroupRequest{ActivityIDs: form["activity_ids"],
+			Date: first(form["scheduled_date"]), Reason: first(form["reason"])}, reach, activities.Origin{})
+		return groupOutcomeOf(ctx, s.logger, false, done, err)
 	}
 	cancel := opened.Path == groupCancelPath
 	switch {
