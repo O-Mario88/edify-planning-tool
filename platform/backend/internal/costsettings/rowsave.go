@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -22,11 +23,19 @@ func (r *Refusal) Error() string { return r.Message }
 
 func refuse(message string) error { return &Refusal{Message: message} }
 
+// belowMinimum is the refusal of a rate under its approved minimum.
+const belowMinimum = "The country operational rate is below the approved minimum viable cost. Revise the activity " +
+	"scope, delivery method, or rate before publishing."
+
 // rateChange is what the save publishes.
 type rateChange struct {
 	key, label, reason string
 	cost               int64
 	minimum            *int64
+	// A cost added for one activity names it and its unit; it may be new to
+	// the card.
+	itemID *string
+	unit   string
 }
 
 // Save saves the rate key from the drawer's values and answers the view's
@@ -76,8 +85,7 @@ func (r *Rows) Save(ctx context.Context, p auth.Principal, key string, values ma
 		return "", refuse("Minimum viable cost cannot be negative.")
 	}
 	if ch.minimum != nil && ch.cost < *ch.minimum {
-		return "", refuse("The country operational rate is below the approved minimum viable cost. Revise the activity " +
-			"scope, delivery method, or rate before publishing.")
+		return "", refuse(belowMinimum)
 	}
 	if err := r.publish(ctx, p, ch); err != nil {
 		return "", err
@@ -128,7 +136,7 @@ func (r *Rows) publish(ctx context.Context, p auth.Principal, ch rateChange) err
 	if err != nil {
 		return err
 	}
-	if existing == nil {
+	if existing == nil && ch.itemID == nil {
 		// Moved off the card since it was read: the existing application's.
 		return ErrHandOn
 	}
@@ -171,43 +179,33 @@ FROM unnest($5::text[], $6::text[]) AS m(old, fresh) JOIN cost_setting s ON s.id
 		now, newCard, card.fy, p.UserID, carried, fresh); err != nil {
 		return fmt.Errorf("costsettings: carrying the rates onto the new card: %w", err)
 	}
-	// The edited rate keeps its identity and moves; the old card keeps a
-	// copy of it as it was, written once the rate has left it.
-	var old struct {
-		fy, geographic, profile, item, by *string
-	}
-	if err := tx.QueryRow(ctx, `SELECT fy, geographic_scope, costing_profile_scope, catalogue_item_id, created_by
-FROM cost_setting WHERE id = $1`, existing.id).Scan(&old.fy, &old.geographic, &old.profile, &old.item, &old.by); err != nil {
-		return fmt.Errorf("costsettings: reading the rate as it was: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `
-UPDATE cost_setting SET catalogue_id = $2, label = $3, unit_cost = $4, approved_minimum = $5, fy = $6, version = version + 1,
-  created_by = $7, updated_at = $8
-WHERE id = $1`, existing.id, newCard, ch.label, ch.cost, ch.minimum, card.fy, p.UserID, now); err != nil {
-		return fmt.Errorf("costsettings: moving the rate: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `
+	var oldCost, oldMinimum *int64
+	version := 1
+	if existing != nil {
+		if err := moveRate(ctx, tx, existing, ch, card, newCard, p.UserID, now); err != nil {
+			return err
+		}
+		oldCost, oldMinimum, version = &existing.unitCost, existing.minimum, existing.version+1
+	} else if _, err := tx.Exec(ctx, `
 INSERT INTO cost_setting (created_at, updated_at, id, catalogue_id, key, label, unit_cost, fy, version, unit, approved_minimum,
-  geographic_scope, costing_profile_scope, catalogue_item_id, created_by)
-VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`, now, cuid.New(), card.id, ch.key, existing.label,
-		existing.unitCost, old.fy, existing.version, existing.unit, existing.minimum, old.geographic, old.profile, old.item,
-		old.by); err != nil {
-		return fmt.Errorf("costsettings: keeping the old rate on the old card: %w", err)
+  catalogue_item_id, created_by)
+VALUES ($1, $1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11)`, now, cuid.New(), newCard, ch.key, ch.label, ch.cost, card.fy,
+		ch.unit, ch.minimum, ch.itemID, p.UserID); err != nil {
+		return fmt.Errorf("costsettings: adding the cost to the new card: %w", err)
 	}
-	version := existing.version + 1
 	if _, err := tx.Exec(ctx, `
 INSERT INTO cost_setting_history (created_at, updated_at, id, key, label, old_unit_cost, new_unit_cost, old_approved_minimum,
   new_approved_minimum, version, fy, changed_by_user_id, reason, changed_at)
-VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $1)`, now, cuid.New(), ch.key, ch.label, existing.unitCost,
-		ch.cost, existing.minimum, ch.minimum, version, card.fy, p.UserID, ch.reason); err != nil {
+VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $1)`, now, cuid.New(), ch.key, ch.label, oldCost,
+		ch.cost, oldMinimum, ch.minimum, version, card.fy, p.UserID, ch.reason); err != nil {
 		return fmt.Errorf("costsettings: recording the rate's history: %w", err)
 	}
 	role := p.ActiveRole
 	if _, err := audit.Append(ctx, tx, audit.Entry{Action: "rate_card.operational.version.published",
 		SubjectKind: audit.Text("CostCatalogue"), SubjectID: audit.Text(newCard), ActorID: audit.Text(p.UserID),
 		ActorRole: &role, Success: true, Payload: map[string]any{
-			"supersedes": card.id, "version": next, "changedKey": ch.key, "oldUnitCost": existing.unitCost,
-			"newUnitCost": ch.cost, "oldApprovedMinimum": intOrNil(existing.minimum), "newApprovedMinimum": intOrNil(ch.minimum),
+			"supersedes": card.id, "version": next, "changedKey": ch.key, "oldUnitCost": intOrNil(oldCost),
+			"newUnitCost": ch.cost, "oldApprovedMinimum": intOrNil(oldMinimum), "newApprovedMinimum": intOrNil(ch.minimum),
 		}}, now); err != nil {
 		return fmt.Errorf("costsettings: the publish's audit row: %w", err)
 	}
@@ -222,4 +220,33 @@ func intOrNil(v *int64) any {
 		return nil
 	}
 	return *v
+}
+
+// moveRate moves the edited rate onto the new card, changed, keeping its
+// identity, and leaves a copy of it as it was on the old card once it has
+// left it.
+func moveRate(ctx context.Context, tx pgx.Tx, existing *setting, ch rateChange, card *catalogue, newCard, by string,
+	now time.Time) error {
+	var old struct {
+		fy, geographic, profile, item, by *string
+	}
+	if err := tx.QueryRow(ctx, `SELECT fy, geographic_scope, costing_profile_scope, catalogue_item_id, created_by
+FROM cost_setting WHERE id = $1`, existing.id).Scan(&old.fy, &old.geographic, &old.profile, &old.item, &old.by); err != nil {
+		return fmt.Errorf("costsettings: reading the rate as it was: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+UPDATE cost_setting SET catalogue_id = $2, label = $3, unit_cost = $4, approved_minimum = $5, fy = $6, version = version + 1,
+  created_by = $7, updated_at = $8
+WHERE id = $1`, existing.id, newCard, ch.label, ch.cost, ch.minimum, card.fy, by, now); err != nil {
+		return fmt.Errorf("costsettings: moving the rate: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+INSERT INTO cost_setting (created_at, updated_at, id, catalogue_id, key, label, unit_cost, fy, version, unit, approved_minimum,
+  geographic_scope, costing_profile_scope, catalogue_item_id, created_by)
+VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`, now, cuid.New(), card.id, ch.key, existing.label,
+		existing.unitCost, old.fy, existing.version, existing.unit, existing.minimum, old.geographic, old.profile, old.item,
+		old.by); err != nil {
+		return fmt.Errorf("costsettings: keeping the old rate on the old card: %w", err)
+	}
+	return nil
 }

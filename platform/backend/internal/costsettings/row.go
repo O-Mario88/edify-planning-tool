@@ -236,7 +236,8 @@ func rowDrawer(s *setting, history []change) *screensv1.PageDrawer {
 		items = append(items, &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Block{Block: &screensv1.PageBlock{
 			Kind: &screensv1.PageBlock_Table{Table: historyTable(history)}}}})
 	}
-	return &screensv1.PageDrawer{Title: "Edit " + s.label, Subtitle: subtitle, HasRequired: true, Items: items,
+	// The feed reads text as the page shows it: whitespace collapsed.
+	return &screensv1.PageDrawer{Title: collapse("Edit " + s.label), Subtitle: collapse(subtitle), HasRequired: true, Items: items,
 		SubmitLabel: "Save rate", CancelLabel: "Cancel", CanSubmit: true}
 }
 
@@ -251,7 +252,7 @@ func historyTable(history []change) *screensv1.PageTable {
 		}
 		amount += " Minimum: " + minimumWords(c.oldMinimum) + " → " + minimumWords(c.newMinimum)
 		rows = append(rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: c.at.UTC().Format(time.DateOnly)}, {Text: amount}, {Text: orDash(c.by)}, {Text: orDash(c.reason)},
+			{Text: c.at.UTC().Format(time.DateOnly)}, {Text: amount}, {Text: collapse(orDash(c.by))}, {Text: collapse(orDash(c.reason))},
 		}})
 	}
 	return &screensv1.PageTable{Columns: columns, Rows: rows}

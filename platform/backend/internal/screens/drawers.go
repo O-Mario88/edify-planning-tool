@@ -115,7 +115,9 @@ const pathPageDrawer = "/api/mobile/v1/drawer"
 // plain path the feed reads.
 // drawerPathShape is pagePath allowing a drawer's deeper paths: a record's
 // step ("/ia/framework/area/<id>/submit") runs to five segments or six.
-var drawerPathShape = regexp.MustCompile(`^(/[a-z0-9][a-z0-9_-]{0,63}){1,6}/?$`)
+// A segment may carry a colon: a cost added for one activity is keyed
+// "activity:<code>:<name>" (/cost-settings/row/<key>).
+var drawerPathShape = regexp.MustCompile(`^(/[a-z0-9][a-z0-9_:-]{0,127}){1,6}/?$`)
 
 func drawerPath(ctx context.Context, raw string) (string, error) {
 	parsed, err := url.Parse(raw)

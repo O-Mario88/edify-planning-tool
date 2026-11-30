@@ -38,3 +38,20 @@ func TestARatesHistoryReadsAsTheDrawerWritesIt(t *testing.T) {
 		}
 	}
 }
+
+func TestACostAddedForAnActivityIsKeyedByItsCodeAndName(t *testing.T) {
+	for label, want := range map[string]string{
+		"Proof materials":    "activity:standard_visit:proof_materials",
+		" Proof  materials!": "activity:standard_visit:proof_materials",
+		"Kit #2 (diagnostic) – Ünïts and more words that run past forty-eight characters": "activity:standard_visit:" +
+			"kit_2_diagnostic_n_ts_and_more_words_that_run_pa",
+	} {
+		got, err := linkedKey("STANDARD_VISIT", label)
+		if err != nil || got != want {
+			t.Errorf("%q: %q %v, want %q", label, got, err, want)
+		}
+	}
+	if _, err := linkedKey("x", "  !! "); err == nil || err.Error() != "Give the cost a name." {
+		t.Fatalf("a nameless cost: %v", err)
+	}
+}

@@ -20,6 +20,8 @@ import (
 type CostRows interface {
 	Drawer(ctx context.Context, p auth.Principal, key string, query url.Values) (*screensv1.PageDrawer, error)
 	Save(ctx context.Context, p auth.Principal, key string, values map[string]string) (string, error)
+	AddDrawer(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.PageDrawer, error)
+	AddSave(ctx context.Context, p auth.Principal, values map[string]string) (string, error)
 }
 
 // WithCostRows makes the rate drawer and its save Go's with Django absent.
@@ -45,11 +47,14 @@ func (s *Service) costRowDrawerInGo(ctx context.Context, p auth.Principal, rawPa
 	if err != nil {
 		return nil, false, nil
 	}
-	key := costRowKey(parsed.Path)
-	if key == "" {
+	var d *screensv1.PageDrawer
+	if strings.TrimSuffix(parsed.Path, "/") == costsettings.AddPath {
+		d, err = s.costRows.AddDrawer(ctx, p, parsed.Query())
+	} else if key := costRowKey(parsed.Path); key != "" {
+		d, err = s.costRows.Drawer(ctx, p, key, parsed.Query())
+	} else {
 		return nil, false, nil
 	}
-	d, err := s.costRows.Drawer(ctx, p, key, parsed.Query())
 	switch {
 	case errors.Is(err, costsettings.ErrHandOn):
 		return nil, false, nil
@@ -65,11 +70,15 @@ func (s *Service) costRowSaveInGo(ctx context.Context, message *screensv1.SaveDr
 		return nil, false, nil
 	}
 	path, _, _ := strings.Cut(message.GetPath(), "?")
-	key := costRowKey(path)
-	if key == "" {
+	var answer string
+	var err error
+	if strings.TrimSuffix(path, "/") == costsettings.AddPath {
+		answer, err = s.costRows.AddSave(ctx, p, message.GetValues())
+	} else if key := costRowKey(path); key != "" {
+		answer, err = s.costRows.Save(ctx, p, key, message.GetValues())
+	} else {
 		return nil, false, nil
 	}
-	answer, err := s.costRows.Save(ctx, p, key, message.GetValues())
 	var refused *costsettings.Refusal
 	switch {
 	case errors.Is(err, costsettings.ErrHandOn):

@@ -12,6 +12,8 @@ func TestADrawerPathMayNameARecordsStep(t *testing.T) {
 		"/cce-leadership/engagements/cmwabc123/share",
 		"/staff-activity/follow-ups/cmwabc123/acknowledge",
 		"/team/coaching/new?kind=field_observation",
+		// A cost added for one activity is keyed by its code and name.
+		"/cost-settings/row/activity:standard_school_visit_ssa_collection:printed_tools_for_every_visit_of_the_term?mode=edit",
 	}
 	for _, path := range ok {
 		if _, err := drawerPath(context.Background(), path); err != nil {
@@ -24,6 +26,7 @@ func TestADrawerPathMayNameARecordsStep(t *testing.T) {
 		"/ia/../framework",
 		"/ia/Framework",
 		"//host/path",
+		"/cost-settings/row/:key",
 	}
 	for _, path := range refused {
 		if _, err := drawerPath(context.Background(), path); err == nil {
