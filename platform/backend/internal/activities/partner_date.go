@@ -7,10 +7,11 @@ package activities
 // paired with it, the work priced on its own in the saver's name, and the
 // officer who handed it over told. Go makes it for a client-rule or Core
 // school's hand-over that names its approved standard Catalogue Activity,
-// under a project the SSA measures or none; a Core school's package work (a
-// slot named, or work the package holds), a cluster's, a training's, a
-// follow-up of another activity, one made from an SSA other than the
-// school's confirmed latest, an unmeasured project's support, an item the assigner left open, and a plan that would link SSA
+// under a project the SSA measures or none, a follow-up of another activity
+// among them; a Core school's package work (a slot named, or work the
+// package holds), a cluster's, a training's, one stamped from an SSA other
+// than the school's confirmed latest, an unmeasured project's support, an
+// item the assigner left open, and a plan that would link SSA
 // recommendations stay the existing application's.
 
 import (
@@ -197,7 +198,11 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 		return nil, err
 	}
 	focus, focusSource, need, collects := f.focus, f.source, f.need, f.collects
-	if same, err := s.sourceIsTheNeed(ctx, h, need); err != nil || !same {
+	followed, err := s.datingFollowUp(ctx, h, sc)
+	if err != nil {
+		return nil, err
+	}
+	if same, err := s.sourceIsTheNeed(ctx, handOverSSA(h, followed), need); err != nil || !same {
 		if err != nil {
 			return nil, err
 		}
@@ -210,10 +215,21 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	if !ok {
 		version = 1
 	}
-	if focusSource == "" {
+	switch {
+	case followed != nil:
+		focusSource = sourceFocus
+	case focusSource == "":
 		focusSource = "catalogue"
 	}
 	ev := assess(activityType, focus, focusSource, it.Modes, need, collects, today)
+	// apply_catalogue_snapshot: a follow-up takes its session's
+	// recommendation source with the link back, and its secondary
+	// interventions.
+	source, followUpOf := map[string]any{}, ""
+	var secondary []string
+	if followed != nil {
+		source, followUpOf, secondary = followed.inheritInto(source), followed.ID, followed.Secondary
+	}
 	goal := h.notes
 	if goal == "" {
 		goal = h.purpose
@@ -228,7 +244,8 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	row := newRow(rowInput{
 		now: now, day: day, fy: fy, quarter: quarterOf(scheduledUTC), activityType: activityType,
 		purpose: h.purposeOfVisit, school: *sc, item: *it, version: version, goal: goal, collects: collects,
-		focus: focus, reason: reason, source: map[string]any{}, need: need, evidence: ev,
+		focus: focus, reason: reason, source: source, need: need, evidence: ev,
+		followUpOf: followUpOf, secondary: secondary,
 	})
 	row.noOutcomeField = true
 	row.planningSource, row.contextType = "partner_assignment", "school"
@@ -259,10 +276,16 @@ func (s *Service) planDatingFocus(ctx context.Context, sc *school, h *datingHand
 		return f, err
 	}
 	f.focus = h.focus
-	if f.focus != "" {
+	switch {
+	case f.focus != "":
 		f.source = "planner"
-	} else if f.focus, f.source = plannedFocus("", activityType, modes, f.need, f.collects); f.focus == "" {
-		f.source = ""
+	case h.sourceActivity != "":
+		// A follow-up's session decides its own intervention: the SSA lends
+		// it none.
+	default:
+		if f.focus, f.source = plannedFocus("", activityType, modes, f.need, f.collects); f.focus == "" {
+			f.source = ""
+		}
 	}
 	if !canonicalFocus(f.focus) {
 		return f, refuse("Choose a valid canonical SSA intervention.")
@@ -285,8 +308,32 @@ func (s *Service) planDatingFocus(ctx context.Context, sc *school, h *datingHand
 // training's or follow-up's, one with no approved item, one whose item the
 // assigner left open.
 func (h *datingHandOver) outsideDatingSlice() bool {
-	return h.cluster != "" || h.course != "" || h.itemID == "" || h.mode != "specific_activity" ||
-		h.sourceActivity != "" || h.school == ""
+	return h.cluster != "" || h.course != "" || h.itemID == "" || h.mode != "specific_activity" || h.school == ""
+}
+
+// datingFollowUp is the session a follow-up hand-over names, or nil for a
+// hand-over that names none. A session gone hands the dating on.
+func (s *Service) datingFollowUp(ctx context.Context, h *datingHandOver, sc *school) (*followedSession, error) {
+	if h.sourceActivity == "" {
+		return nil, nil
+	}
+	followed, err := readFollowedSession(ctx, s.db, h.sourceActivity, sc.ID)
+	if err != nil {
+		return nil, err
+	}
+	if followed == nil {
+		return nil, handOn("the session followed up is gone")
+	}
+	return followed, nil
+}
+
+// handOverSSA is the SSA apply_catalogue_snapshot stamps: the hand-over's,
+// else its session's.
+func handOverSSA(h *datingHandOver, followed *followedSession) string {
+	if h.sourceSSA == "" && followed != nil {
+		return followed.SSAID
+	}
+	return h.sourceSSA
 }
 
 // judgedOutsideSSA is a project's hand-over no SSA intervention measures
@@ -297,21 +344,21 @@ func (h *datingHandOver) judgedOutsideSSA(activityType string) bool {
 	return h.outsideSSA && h.purposeOfVisit != partnerSSASupport && !in(ssaCollectionTypes, activityType)
 }
 
-// sourceIsTheNeed is whether a hand-over made from an SSA names the record
-// the dated work is stamped from anyway: apply_catalogue_snapshot stamps the
-// hand-over's own SSA, its verification state and its score for the focus,
-// which Go's row stamps from the school's need (the record, "confirmed",
-// its score). The same record, confirmed, stamps the same; any other is
-// handed on. A hand-over made from no SSA is the need's.
-func (s *Service) sourceIsTheNeed(ctx context.Context, h *datingHandOver, need schoolNeed) (bool, error) {
-	if h.sourceSSA == "" {
+// sourceIsTheNeed is whether the SSA a hand-over stamps (handOverSSA) is the
+// record the dated work is stamped from anyway: apply_catalogue_snapshot
+// stamps it, its verification state and its score for the focus, which Go's
+// row stamps from the school's need (the record, "confirmed", its score).
+// The same record, confirmed, stamps the same; any other is handed on. No
+// SSA named is the need's.
+func (s *Service) sourceIsTheNeed(ctx context.Context, ssa string, need schoolNeed) (bool, error) {
+	if ssa == "" {
 		return true, nil
 	}
-	if need.Record == nil || need.Record.ID != h.sourceSSA {
+	if need.Record == nil || need.Record.ID != ssa {
 		return false, nil
 	}
 	var state string
-	if err := s.db.QueryRow(ctx, `SELECT COALESCE(verification_status, '') FROM ssa_record WHERE id = $1`, h.sourceSSA).
+	if err := s.db.QueryRow(ctx, `SELECT COALESCE(verification_status, '') FROM ssa_record WHERE id = $1`, ssa).
 		Scan(&state); err != nil {
 		return false, fmt.Errorf("activities: reading the hand-over's SSA: %w", err)
 	}
@@ -400,7 +447,11 @@ func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, ass
 	if err != nil && !errors.As(err, &refusal) {
 		return nil, err
 	}
-	if same, err := s.sourceIsTheNeed(ctx, h, f.need); err != nil || !same {
+	followed, err := s.datingFollowUp(ctx, h, sc)
+	if err != nil {
+		return nil, err
+	}
+	if same, err := s.sourceIsTheNeed(ctx, handOverSSA(h, followed), f.need); err != nil || !same {
 		if err != nil {
 			return nil, err
 		}
