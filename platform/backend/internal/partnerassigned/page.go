@@ -193,6 +193,16 @@ func IsTeamMember(ctx context.Context, db schooldirectory.Querier, p auth.Princi
 	return member, err
 }
 
+// MemberSchools is member_scope.member_school_ids: the schools given to a
+// team member's login, or nil for a login that leads its team.
+func MemberSchools(ctx context.Context, db schooldirectory.Querier, p auth.Principal) ([]string, error) {
+	member, schools, err := (&Service{db: db}).teamMember(ctx, p)
+	if err != nil || !member {
+		return nil, err
+	}
+	return schools, nil
+}
+
 // partnerIDs is resolve_partner_ids: the organisation whose login this is,
 // else the one a team member's login belongs to (partner roles only), else
 // the first partner under the demo role-bridge, else none.

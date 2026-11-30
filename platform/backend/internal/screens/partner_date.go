@@ -32,7 +32,7 @@ type PartnerDater interface {
 // PartnerDatingDrawerReader reads the hand-over the drawer dates
 // (internal/activities.Service).
 type PartnerDatingDrawerReader interface {
-	PartnerDatingDrawer(ctx context.Context, p auth.Principal, assignmentID string, partners []string) (*activities.DatingDrawer, error)
+	PartnerDatingDrawer(ctx context.Context, p auth.Principal, assignmentID string, partners, schools []string) (*activities.DatingDrawer, error)
 }
 
 // partnerSchedulePageRefusal is the drawer's page refusal
@@ -40,21 +40,19 @@ type PartnerDatingDrawerReader interface {
 const partnerSchedulePageRefusal = "Access Denied: Your active role does not have permission to view Partner Schools."
 
 // partnerDatingDrawerInGo is partner_schedule_assignment_drawer for the
-// hand-overs Go dates. A team member's drawer (narrowed to their schools,
-// shown no payment) stays the existing application's.
+// hand-overs Go dates: a team member's read at their schools only, and
+// shown no payment (member_scope.sees_money).
 func (s *Service) partnerDatingDrawerInGo(ctx context.Context, p auth.Principal, path string) (*screensv1.GetDrawerResponse, bool, error) {
 	m := partnerSchedulePath.FindStringSubmatch(strings.TrimSuffix(path, "/"))
 	reader, isReader := s.partnerMoves.(PartnerDatingDrawerReader)
 	if m == nil || !isReader || s.existingApp != nil || p.InActingAppointment || p.Acting != nil || s.db == nil {
 		return nil, false, nil
 	}
-	member, err := partnerassigned.IsTeamMember(ctx, s.db, p)
+	schools, err := partnerassigned.MemberSchools(ctx, s.db, p)
 	if err != nil {
 		return nil, true, apierr.Internal(ctx, s.logger, err)
 	}
-	if member {
-		return nil, false, nil
-	}
+	member := schools != nil
 	if !pageaccess.CanOpen(p.ActiveRole, member, path) {
 		return &screensv1.GetDrawerResponse{Refusal: partnerSchedulePageRefusal}, true, nil
 	}
@@ -62,7 +60,7 @@ func (s *Service) partnerDatingDrawerInGo(ctx context.Context, p auth.Principal,
 	if err != nil {
 		return nil, true, apierr.Internal(ctx, s.logger, err)
 	}
-	d, err := reader.PartnerDatingDrawer(ctx, p, m[1], partners)
+	d, err := reader.PartnerDatingDrawer(ctx, p, m[1], partners, schools)
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
@@ -76,9 +74,11 @@ func (s *Service) partnerDatingDrawerInGo(ctx context.Context, p auth.Principal,
 	case err != nil:
 		return nil, true, apierr.Internal(ctx, s.logger, err)
 	}
-	preview, err := pricing.PreviewPartnerWork(ctx, s.db, d.WorkflowKind, d.ItemID, d.Profile)
-	if err != nil {
-		return nil, true, apierr.Internal(ctx, s.logger, err)
+	var preview *pricing.PartnerPreview
+	if !member {
+		if preview, err = pricing.PreviewPartnerWork(ctx, s.db, d.WorkflowKind, d.ItemID, d.Profile); err != nil {
+			return nil, true, apierr.Internal(ctx, s.logger, err)
+		}
 	}
 	now := s.clock().In(kampalaZone())
 	drawer, err := partnerassigned.ScheduleDrawer(ctx, s.db, p, d, preview, now)
@@ -100,14 +100,14 @@ func (s *Service) partnerDatingSaveInGo(ctx context.Context, message *screensv1.
 	if err != nil || len(partners) == 0 {
 		return nil, err != nil, err
 	}
-	// A team member reads only the schools given to them (narrow_to_member):
-	// not ported.
-	if member, err := partnerassigned.IsTeamMember(ctx, s.db, p); err != nil || member {
-		return nil, err != nil, err
+	// A team member dates only at the schools given to them (narrow_to_member).
+	schools, err := partnerassigned.MemberSchools(ctx, s.db, p)
+	if err != nil {
+		return nil, true, apierr.Internal(ctx, s.logger, err)
 	}
 	v := message.GetValues()
 	answer, err := dater.DatePartnerHandOver(ctx, p, activities.PartnerDateRequest{AssignmentID: m[1],
-		Date: v["scheduled_date"], Contact: v["delivery_contact_name"], PartnerIDs: partners},
+		Date: v["scheduled_date"], Contact: v["delivery_contact_name"], PartnerIDs: partners, Schools: schools},
 		func(ctx context.Context, partnerID, posted string) (string, error) {
 			return partnerassigned.OnTeam(ctx, s.db, p, partnerID, posted)
 		}, activities.Origin{})

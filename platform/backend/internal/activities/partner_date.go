@@ -30,6 +30,9 @@ type PartnerDateRequest struct {
 	AssignmentID, Date, Contact string
 	// PartnerIDs are the organisations the login works for.
 	PartnerIDs []string
+	// Schools narrow a team member's login to the schools given to it
+	// (member_scope.narrow_to_member); nil for a login that leads its team.
+	Schools []string
 }
 
 // OnTeam is delivery_team.on_team: the posted name as the organisation's
@@ -51,18 +54,23 @@ type datingHandOver struct {
 	focus, sourceActivity, recReason                                    string
 }
 
-func readDatingHandOver(ctx context.Context, q Querier, id string, partners []string, lock bool) (*datingHandOver, error) {
+func readDatingHandOver(ctx context.Context, q Querier, id string, partners, schools []string, lock bool) (*datingHandOver, error) {
 	query := `SELECT id, status, partner_id, COALESCE(school_id, ''), COALESCE(cluster_id, ''), COALESCE(project_id, ''),
   COALESCE(training_course_id, ''), COALESCE(catalogue_item_id, ''), COALESCE(assignment_mode, ''),
   COALESCE(purpose_of_visit, ''), COALESCE(expected_activity_type, ''), COALESCE(monitoring_staff_id, ''),
   COALESCE(assigning_staff_id, ''), COALESCE(purpose, ''), COALESCE(notes, ''), COALESCE(focus_intervention, ''),
   COALESCE(source_activity_id, ''), COALESCE(recommendation_reason, '')
 FROM partner_assignment WHERE id = $1 AND partner_id = ANY($2) AND status = ANY($3)`
+	args := []any{id, partners, []string{handOverAssigned, partnerQueueOpen}}
+	if schools != nil {
+		query += ` AND school_id = ANY($4)`
+		args = append(args, schools)
+	}
 	if lock {
 		query += ` FOR UPDATE`
 	}
 	var h datingHandOver
-	err := q.QueryRow(ctx, query, id, partners, []string{handOverAssigned, partnerQueueOpen}).Scan(&h.id, &h.status, &h.partner,
+	err := q.QueryRow(ctx, query, args...).Scan(&h.id, &h.status, &h.partner,
 		&h.school, &h.cluster, &h.project, &h.course, &h.itemID, &h.mode, &h.purposeOfVisit, &h.expected, &h.monitoring,
 		&h.assigning, &h.purpose, &h.notes, &h.focus, &h.sourceActivity, &h.recReason)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -105,7 +113,7 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	if p.InActingAppointment || len(req.PartnerIDs) == 0 || rules.CalendarBlocksRefuse || onTeam == nil {
 		return nil, handOn("not a partner login dating its own hand-over")
 	}
-	h, err := readDatingHandOver(ctx, s.db, strings.TrimSpace(req.AssignmentID), req.PartnerIDs, false)
+	h, err := readDatingHandOver(ctx, s.db, strings.TrimSpace(req.AssignmentID), req.PartnerIDs, req.Schools, false)
 	if err != nil {
 		return nil, err
 	}
@@ -278,12 +286,13 @@ type DatingDrawer struct {
 // PartnerDatingDrawer reads the hand-over the Schedule drawer dates
 // (partner_schedule_assignment_drawer), or refuses as the view's 404, or
 // hands on (ErrHandOn) whatever the save would hand on, and a closed
-// school, whose drawer is the gate's refusal.
-func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, assignmentID string, partners []string) (*DatingDrawer, error) {
+// school, whose drawer is the gate's refusal. Schools narrow a team
+// member's login as PartnerDateRequest's do.
+func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, assignmentID string, partners, schools []string) (*DatingDrawer, error) {
 	if p.InActingAppointment || len(partners) == 0 || rules.CalendarBlocksRefuse {
 		return nil, handOn("not a partner login dating its own hand-over")
 	}
-	h, err := readDatingHandOver(ctx, s.db, strings.TrimSpace(assignmentID), partners, false)
+	h, err := readDatingHandOver(ctx, s.db, strings.TrimSpace(assignmentID), partners, schools, false)
 	if err != nil {
 		return nil, err
 	}
@@ -366,7 +375,7 @@ func (s *Service) writeDating(ctx context.Context, p auth.Principal, pl *datingP
 		return fmt.Errorf("activities: opening the dating: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	h, err := readDatingHandOver(ctx, tx, pl.h.id, []string{pl.h.partner}, true)
+	h, err := readDatingHandOver(ctx, tx, pl.h.id, []string{pl.h.partner}, nil, true)
 	if err != nil {
 		return err
 	}
