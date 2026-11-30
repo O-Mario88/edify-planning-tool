@@ -257,6 +257,10 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "actionsweep") + sep: {"team_action"},
 		filepath.Join(root, "internal", "workflowmsg") + sep: {"messaging_messagethread", "messaging_messageparticipant", "message"},
 		filepath.Join(root, "internal", "escalations") + sep: {"leadership_escalation"},
+		// Partner Oversight's withdrawal of an unscheduled hand-over
+		// (apps.partners.withdrawal_service.withdraw; deploy/db/
+		// activities_roles.sql): the withdrawal and the hand-over returned.
+		filepath.Join(root, "internal", "partneroversight") + sep: {"partner_assignment", "partner_assignment_withdrawal"},
 		// The Partner naming who delivers its work (apps.partners.delivery_team).
 		filepath.Join(root, "internal", "partnerassigned") + sep: {"activity"},
 		// The weekly sample checks (apps.activities.verification_sampling).

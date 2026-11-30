@@ -192,10 +192,14 @@ def work() -> dict:
     from apps.partners.models import PartnerAssignment
     from apps.fund_requests.models import MONEY_MOVED_ADVANCE_STATUSES
     from apps.partners.withdrawal_models import (
+        REASON_ATTRIBUTION,
+        RESTRICTED_PARTNER_MESSAGE,
+        RESTRICTED_REASONS,
         WithdrawalAttribution,
         WithdrawalDisposition,
         WithdrawalKind,
         WithdrawalReason,
+        WithdrawalState,
     )
     from apps.planning import partner_oversight_service as service
     from apps.planning import partner_oversight_actions as partner_actions
@@ -244,6 +248,29 @@ def work() -> dict:
             "money_moved_advance_statuses": [
                 str(s) for s in MONEY_MOVED_ADVANCE_STATUSES
             ],
+            # The save (withdrawal_service.withdraw and _perform): whose the
+            # reason is, the reasons the partner is not told, the explanation's
+            # limits, the states, the hand-back reason each maps to, and what
+            # each disposition already decided.
+            "save": {
+                "reason_attribution": {
+                    str(k): str(v) for k, v in REASON_ATTRIBUTION.items()
+                },
+                "restricted_reasons": sorted(str(r) for r in RESTRICTED_REASONS),
+                "restricted_message": RESTRICTED_PARTNER_MESSAGE,
+                "reason_min_length": withdrawal.REASON_MIN_LENGTH,
+                "reason_max_length": withdrawal.REASON_MAX_LENGTH,
+                "state_labels": dict(WithdrawalState.choices),
+                "open_states": [str(s) for s in withdrawal.OPEN_STATES],
+                "return_reasons": {
+                    str(r): str(withdrawal._mapped_return_reason(r))
+                    for r in WithdrawalReason.values
+                },
+                "decisions": {
+                    str(k): str(v) for k, v in withdrawal.DISPOSITION_DECISIONS.items()
+                },
+                "returned_to_staff": PartnerAssignment.STATUS_RETURNED_TO_STAFF,
+            },
         },
         "dated_by_staff": DATED_BY_STAFF,
         # SSA Support is confirmed in its own drawer

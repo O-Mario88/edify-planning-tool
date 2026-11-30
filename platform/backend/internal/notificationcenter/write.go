@@ -28,6 +28,9 @@ type Delivery struct {
 	Priority        string
 	SourceEventType string
 	SourceEventID   string
+	// RecipientRole is the role a new notice names its recipient by, where
+	// the existing writer sets one; else their active role.
+	RecipientRole string
 }
 
 // Writer writes and marks notifications read natively in PostgreSQL without
@@ -68,6 +71,11 @@ SELECT gateway_notifications.deliver($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $1
 	).Scan(&created)
 	if err != nil {
 		return false, fmt.Errorf("notificationcenter: delivering notification: %w", err)
+	}
+	if created && d.RecipientRole != "" {
+		if _, err := tx.Exec(ctx, `SELECT gateway_notifications.set_recipient_role($1, $2)`, id, d.RecipientRole); err != nil {
+			return false, fmt.Errorf("notificationcenter: the notice's recipient role: %w", err)
+		}
 	}
 	if created {
 		// email_delivery._email_on_save: a new notice someone sent, or an

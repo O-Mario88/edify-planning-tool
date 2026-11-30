@@ -286,6 +286,20 @@ BEGIN
 END
 $fn$;
 
+-- A notice written straight onto the model with its own recipient role
+-- (Notification.objects.update_or_create(..., recipient_role=...)), not the
+-- recipient's active role: a withdrawal tells its partner as "Partner".
+CREATE OR REPLACE FUNCTION gateway_notifications.set_recipient_role(notice_id varchar, role varchar)
+RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  IF role IS NULL OR role = '' THEN
+    RETURN;
+  END IF;
+  UPDATE public.notification SET recipient_role = role WHERE id = notice_id;
+END
+$fn$;
+
 -- notifications.services.notify_from_person: a notice one person sends
 -- another, as update_or_create writes it on (recipient, context, event) with
 -- the caller's defaults (only the fields that function allows), recording
@@ -531,6 +545,7 @@ REVOKE ALL ON FUNCTION gateway_notifications.close_stale_notices_for(varchar, va
 REVOKE ALL ON FUNCTION gateway_notifications.notify_workflow(varchar, varchar, varchar, text, varchar, varchar, varchar, varchar, varchar, varchar, varchar, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION gateway_notifications.queue_push_copy(varchar, varchar, varchar, varchar, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION gateway_notifications.set_sender(varchar, varchar) FROM PUBLIC;
+REVOKE ALL ON FUNCTION gateway_notifications.set_recipient_role(varchar, varchar) FROM PUBLIC;
 REVOKE ALL ON FUNCTION gateway_notifications.notify_from_person(varchar, varchar, varchar, varchar, varchar, varchar, jsonb, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION gateway_notifications.resolve_condition_for(varchar, varchar, varchar, varchar, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION gateway_notifications.queue_email_copy(varchar, boolean, boolean, varchar, varchar, timestamptz) FROM PUBLIC;
@@ -550,6 +565,7 @@ GRANT EXECUTE ON FUNCTION gateway_notifications.close_stale_notices_for(varchar,
 GRANT EXECUTE ON FUNCTION gateway_notifications.notify_workflow(varchar, varchar, varchar, text, varchar, varchar, varchar, varchar, varchar, varchar, varchar, timestamptz) TO edify_gateway;
 GRANT EXECUTE ON FUNCTION gateway_notifications.queue_push_copy(varchar, varchar, varchar, varchar, timestamptz) TO edify_gateway;
 GRANT EXECUTE ON FUNCTION gateway_notifications.set_sender(varchar, varchar) TO edify_gateway;
+GRANT EXECUTE ON FUNCTION gateway_notifications.set_recipient_role(varchar, varchar) TO edify_gateway;
 GRANT EXECUTE ON FUNCTION gateway_notifications.notify_from_person(varchar, varchar, varchar, varchar, varchar, varchar, jsonb, timestamptz) TO edify_gateway;
 GRANT EXECUTE ON FUNCTION gateway_notifications.resolve_condition_for(varchar, varchar, varchar, varchar, timestamptz) TO edify_gateway;
 GRANT EXECUTE ON FUNCTION gateway_notifications.queue_email_copy(varchar, boolean, boolean, varchar, varchar, timestamptz) TO edify_gateway;

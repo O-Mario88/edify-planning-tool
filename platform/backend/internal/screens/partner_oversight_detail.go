@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/escalations"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 )
 
@@ -96,4 +97,42 @@ func (s *Service) partnerWithdrawDrawerInGo(ctx context.Context, p auth.Principa
 		return &screensv1.GetDrawerResponse{Refusal: refusal}, true, nil
 	}
 	return &screensv1.GetDrawerResponse{Drawer: d}, true, nil
+}
+
+// partnerWithdrawSaveInGo saves the withdrawal drawer
+// (partner_withdrawal_submit_view); served is false for another drawer, or a
+// withdrawal Go hands on.
+func (s *Service) partnerWithdrawSaveInGo(ctx context.Context, message *screensv1.SaveDrawerRequest) (*screensv1.SaveDrawerResponse, bool, error) {
+	path, rawQuery, _ := strings.Cut(message.GetPath(), "?")
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok || strings.TrimSuffix(path, "/") != partneroversight.WithdrawPath || !s.nativeForms() || s.db == nil {
+		return nil, false, nil
+	}
+	query, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return nil, true, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "This link is not valid.")
+	}
+	v := message.GetValues()
+	posted := func(name string) string {
+		if value := strings.TrimSpace(v[name]); value != "" {
+			return value
+		}
+		return query.Get(name)
+	}
+	answer, err := partneroversight.NewService(s.db, s.clock).WithdrawSave(ctx, s.db, notificationcenter.NewWriter(s.db, s.clock),
+		s.logger, p, partneroversight.WithdrawForm{
+			AssignmentID: posted("assignment_id"), ActivityID: posted("activity_id"),
+			ReasonCategory: v["reason_category"], Explanation: v["partner_facing_reason"], InternalNote: v["internal_note"],
+			Disposition: v["disposition"], Intent: v["intent"], ReplacementPartnerID: v["replacement_partner_id"],
+		})
+	var refused *partneroversight.SendError
+	switch {
+	case errors.Is(err, partneroversight.ErrDetailHandOn):
+		return nil, false, nil
+	case errors.As(err, &refused):
+		return &screensv1.SaveDrawerResponse{Error: refused.Message}, true, nil
+	case err != nil:
+		return nil, true, apierr.Internal(ctx, s.logger, err)
+	}
+	return &screensv1.SaveDrawerResponse{Saved: true, Message: answer}, true, nil
 }

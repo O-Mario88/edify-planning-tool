@@ -180,6 +180,25 @@ type WithdrawalRules struct {
 	ReasonChoices             [][2]string `json:"reason_choices"`
 	DispositionChoices        [][2]string `json:"disposition_choices"`
 	MoneyMovedAdvanceStatuses []string    `json:"money_moved_advance_statuses"`
+	// Save is what the withdrawal's save writes and says.
+	Save WithdrawalSaveRules `json:"save"`
+}
+
+// WithdrawalSaveRules are withdrawal_service.withdraw's and _perform's
+// vocabularies: whose each reason is, the reasons the partner is not told
+// and what it is told instead, the explanation's limits, the states, the
+// hand-back reason each reason maps to, and what each disposition decided.
+type WithdrawalSaveRules struct {
+	ReasonAttribution map[string]string `json:"reason_attribution"`
+	RestrictedReasons []string          `json:"restricted_reasons"`
+	RestrictedMessage string            `json:"restricted_message"`
+	ReasonMinLength   int               `json:"reason_min_length"`
+	ReasonMaxLength   int               `json:"reason_max_length"`
+	StateLabels       map[string]string `json:"state_labels"`
+	OpenStates        []string          `json:"open_states"`
+	ReturnReasons     map[string]string `json:"return_reasons"`
+	Decisions         map[string]string `json:"decisions"`
+	ReturnedToStaff   string            `json:"returned_to_staff"`
 }
 
 // CompletionRules are the completion columns' statuses and words.
@@ -215,7 +234,8 @@ func mustLoad(raw []byte) Rules {
 			panic("partneroversight: rules.json lacks the engagement tile " + key)
 		}
 	}
-	if len(r.Work.Complete) == 0 || len(r.Work.Withdrawal.Labels) == 0 || r.Work.Completion.MissingBoth == "" {
+	if len(r.Work.Complete) == 0 || len(r.Work.Withdrawal.Labels) == 0 || r.Work.Completion.MissingBoth == "" ||
+		len(r.Work.Withdrawal.Save.ReasonAttribution) == 0 || r.Work.Withdrawal.Save.ReasonMinLength == 0 {
 		panic("partneroversight: rules.json lacks the work vocabularies")
 	}
 	if len(r.ZeroTiles) == 0 || len(r.ZeroTiles) != len(r.ZeroTilesWithTarget) || len(r.WorkTabs) == 0 {

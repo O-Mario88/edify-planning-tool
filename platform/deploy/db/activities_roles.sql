@@ -1238,3 +1238,15 @@ GRANT UPDATE (status, scheduled_date, scheduled_activity_id, training_course_id,
 -- ── A partner moving work it has dated (services.reschedule, partner) ──
 -- The move keeps the date the Partner's (country_oversight.rules.date_author).
 GRANT UPDATE (partner_date_set_by) ON activity TO edify_activities_rw;
+
+-- ── Partner Oversight's withdrawal (withdrawal_service.withdraw, _perform) ──
+-- An unscheduled hand-over taken back: the withdrawal recorded and given its
+-- state, and the hand-over returned to staff with its hand-back reason.
+GRANT SELECT (id, assignment_id, state) ON partner_assignment_withdrawal TO edify_activities_rw;
+GRANT INSERT (created_at, updated_at, id, requested_by, requested_by_role, requested_at, responsible_cceo_id, kind, state,
+              reason_category, partner_facing_reason, internal_note, attribution, disposition,
+              assignment_state_at_withdrawal, activity_state_at_withdrawal, financial_state_at_withdrawal,
+              original_planned_cost, partner_response, assignment_id, partner_id, school_id)
+  ON partner_assignment_withdrawal TO edify_activities_rw;
+GRANT UPDATE (state, effective_at, updated_at) ON partner_assignment_withdrawal TO edify_activities_rw;
+GRANT UPDATE (return_reason_category, returned_by) ON partner_assignment TO edify_activities_rw;
