@@ -6,7 +6,7 @@ Measured by comparing what each of the 16 roles can open with Django running and
 |---|---|---|
 | Default page views (role and page) | 903 of 915 (98.7%) | `/cpd-learning`, `/fund-requests/weekly`, `/loans`, `/team-planning-oversight`; rechecked 2026-11-25: the last three open from Go, and `/cpd-learning` does for the Programme Lead too (below) |
 | Forms linked from those pages (role and form Django really opens) | 25 of 63 (39.7%), measured before the field forms below | This samples 12 forms. The inventory has 58, listed below |
-| Detail pages with record ids, tabs and filters | Measured 2026-12-01 (below): of 3,111 links followed from 15 roles' pages, 2,374 served and 309 refused as the role may not open them; of the 428 Go handed on, 97 are pages the web draws from their own services, 151 are exports, 202 are drawers Go serves, and 159 are real gaps | The gaps listed below |
+| Detail pages with record ids, tabs and filters | Measured 2026-12-01 (below): of 2,819 links followed from 15 roles' pages, 1,906 served, 249 refused as the role may not open them, and 30 answered a bad request; of the 634 Go handed on as pages, 91 are pages the web draws from their own services, 125 are exports, 220 are drawers Go serves, and 198 are handed on as both page and drawer (the gaps below, with the actions and staged-work drawers it names) | The gaps listed below |
 | Saves, one by one | Not measured yet | Each proved against Django before cutover |
 
 `188-uganda-cutover-disposition.json` records this migration as complete. These measurements do not support that, and it must not be used to switch Django off.
