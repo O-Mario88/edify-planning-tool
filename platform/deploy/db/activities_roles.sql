@@ -1349,3 +1349,9 @@ GRANT SELECT (id, status, partner_id, school_id, cluster_id, project_id, trainin
   ON partner_assignment TO edify_activities_rw;
 GRANT UPDATE (status, scheduled_date, scheduled_activity_id, assigning_staff_id, updated_at) ON partner_assignment TO edify_activities_rw;
 GRANT INSERT (assigned_partner_id, monitored_by_staff_id, delivery_contact_name, partner_date_set_by) ON activity TO edify_activities_rw;
+-- The package slot a Core hand-over names, the SSA a hand-over was made from,
+-- its override reason and whether its project is outside the SSA; a
+-- measured project's work carries its project.
+GRANT SELECT (support_type, visit_number, training_number, source_ssa_id, override_reason, outside_ssa)
+  ON partner_assignment TO edify_activities_rw;
+GRANT INSERT (project_id) ON activity TO edify_activities_rw;

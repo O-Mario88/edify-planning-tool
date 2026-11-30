@@ -63,6 +63,9 @@ type activityRow struct {
 // (_partner_schedule_from_assignment's Activity.objects.create).
 type partnerColumns struct {
 	partnerID, monitor, contact, dateSetBy string
+	// projectID is the project the hand-over was made under; override is
+	// the reason its item was chosen over the recommended one.
+	projectID, override string
 }
 
 // outcomeValue is the expected outcome, NULL for a form that has no such field.
@@ -523,6 +526,8 @@ func insertActivity(ctx context.Context, tx pgx.Tx, r activityRow) error {
 		set("monitored_by_staff_id", optString(pc.monitor))
 		set("delivery_contact_name", pc.contact)
 		set("partner_date_set_by", pc.dateSetBy)
+		set("project_id", optString(pc.projectID))
+		set("override_reason", pc.override)
 	}
 	if r.followUpOf != "" {
 		columns = append(columns, struct {

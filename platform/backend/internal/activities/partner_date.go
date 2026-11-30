@@ -6,10 +6,11 @@ package activities
 // costed Activity the partner delivers, the hand-over marked scheduled and
 // paired with it, the work priced on its own in the saver's name, and the
 // officer who handed it over told. Go makes it for a client-rule or Core
-// school's hand-over that names its approved standard Catalogue Activity;
-// a Core school's package work (a slot named, or work the package holds),
-// a project's, a cluster's, a training's, a follow-up of another activity,
-// an item the assigner left open, and a plan that would link SSA
+// school's hand-over that names its approved standard Catalogue Activity,
+// under a project the SSA measures or none; a Core school's package work (a
+// slot named, or work the package holds), a cluster's, a training's, a
+// follow-up of another activity, one made from an SSA, an unmeasured
+// project's, an item the assigner left open, and a plan that would link SSA
 // recommendations stay the existing application's.
 
 import (
@@ -54,6 +55,10 @@ type datingHandOver struct {
 	focus, sourceActivity, recReason                                    string
 	// The Core package slot the hand-over names, if any.
 	support, visitNumber, trainingNumber string
+	// The SSA the hand-over was made from, the reason its item was chosen
+	// over the recommended one, and whether its project is outside the SSA.
+	sourceSSA, override string
+	outsideSSA          bool
 }
 
 func readDatingHandOver(ctx context.Context, q Querier, id string, partners, schools []string, lock bool) (*datingHandOver, error) {
@@ -62,7 +67,8 @@ func readDatingHandOver(ctx context.Context, q Querier, id string, partners, sch
   COALESCE(purpose_of_visit, ''), COALESCE(expected_activity_type, ''), COALESCE(monitoring_staff_id, ''),
   COALESCE(assigning_staff_id, ''), COALESCE(purpose, ''), COALESCE(notes, ''), COALESCE(focus_intervention, ''),
   COALESCE(source_activity_id, ''), COALESCE(recommendation_reason, ''), COALESCE(support_type, ''),
-  COALESCE(visit_number, ''), COALESCE(training_number, '')
+  COALESCE(visit_number, ''), COALESCE(training_number, ''), COALESCE(source_ssa_id, ''), COALESCE(override_reason, ''),
+  COALESCE(outside_ssa, false)
 FROM partner_assignment WHERE id = $1 AND partner_id = ANY($2) AND status = ANY($3)`
 	args := []any{id, partners, []string{handOverAssigned, partnerQueueOpen}}
 	if schools != nil {
@@ -75,7 +81,8 @@ FROM partner_assignment WHERE id = $1 AND partner_id = ANY($2) AND status = ANY(
 	var h datingHandOver
 	err := q.QueryRow(ctx, query, args...).Scan(&h.id, &h.status, &h.partner,
 		&h.school, &h.cluster, &h.project, &h.course, &h.itemID, &h.mode, &h.purposeOfVisit, &h.expected, &h.monitoring,
-		&h.assigning, &h.purpose, &h.notes, &h.focus, &h.sourceActivity, &h.recReason, &h.support, &h.visitNumber, &h.trainingNumber)
+		&h.assigning, &h.purpose, &h.notes, &h.focus, &h.sourceActivity, &h.recReason, &h.support, &h.visitNumber, &h.trainingNumber,
+		&h.sourceSSA, &h.override, &h.outsideSSA)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -125,7 +132,7 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 		return nil, refuse("%s", notAvailable)
 	}
 	if h.outsideDatingSlice() {
-		return nil, handOn("a project's, cluster's, training's or follow-up's hand-over, or one with no approved item")
+		return nil, handOn("a cluster's, training's, follow-up's, SSA's or unmeasured project's hand-over, or one with no approved item")
 	}
 	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
 	if err != nil {
@@ -223,7 +230,8 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	if err != nil {
 		return nil, err
 	}
-	row.partner = &partnerColumns{partnerID: h.partner, monitor: monitor, contact: contact, dateSetBy: partnerDateAuthor}
+	row.partner = &partnerColumns{partnerID: h.partner, monitor: monitor, contact: contact, dateSetBy: partnerDateAuthor,
+		projectID: h.project, override: h.override}
 	return &datingPlan{h: h, school: *sc, row: row, first: !ok, monitor: monitor, day: day, itemName: it.DisplayName}, nil
 }
 
@@ -267,12 +275,14 @@ func (s *Service) planDatingFocus(ctx context.Context, sc *school, h *datingHand
 	return f, nil
 }
 
-// outsideDatingSlice is a hand-over Go does not date: a project's,
-// cluster's, training's or follow-up's, one with no approved item, or one
-// whose item the assigner left open.
+// outsideDatingSlice is a hand-over Go does not date: a cluster's,
+// training's or follow-up's, one with no approved item, one whose item the
+// assigner left open, one made from an SSA (apply_catalogue_snapshot stamps
+// its verification and score), or a project's no SSA intervention measures
+// (plan_alignment's outside_ssa).
 func (h *datingHandOver) outsideDatingSlice() bool {
-	return h.project != "" || h.cluster != "" || h.course != "" || h.itemID == "" || h.mode != "specific_activity" ||
-		h.sourceActivity != "" || h.school == ""
+	return h.cluster != "" || h.course != "" || h.itemID == "" || h.mode != "specific_activity" ||
+		h.sourceActivity != "" || h.school == "" || h.sourceSSA != "" || h.outsideSSA
 }
 
 // datedSchool is a school whose hand-over Go dates: a client-rule school
@@ -328,7 +338,7 @@ func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, ass
 		return nil, refuse("%s", notAvailable)
 	}
 	if h.outsideDatingSlice() {
-		return nil, handOn("a project's, cluster's, training's or follow-up's hand-over, or one with no approved item")
+		return nil, handOn("a cluster's, training's, follow-up's, SSA's or unmeasured project's hand-over, or one with no approved item")
 	}
 	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
 	if err != nil {
