@@ -134,6 +134,88 @@ FROM activity a WHERE a.id = $1`, source, id, day.Format(time.DateOnly),
 	}
 }
 
+// Work a partner dated before every path stamped a scheduled moment (a
+// planned day only) moves in Go as the fixed existing save moves it: the
+// day it left is its planned day, its line gets no move note (that note
+// reads a moment), and the trail names both days.
+func TestAPartnerMovesWorkWithNoScheduledMomentInGo(t *testing.T) {
+	ctx := context.Background()
+	const email = "partner@edify.org"
+	borrowAccount(t, email)
+	kampala, err := time.LoadLocation("Africa/Kampala")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var source, school string
+	if err := admin.QueryRow(ctx, `
+SELECT a.id, a.school_id FROM activity a JOIN school s ON s.id = a.school_id
+WHERE a.deleted_at IS NULL AND a.delivery_type = 'partner' AND a.activity_type = 'school_visit'
+  AND a.assigned_partner_id = (SELECT p.id FROM partner p JOIN "user" u ON u.id = p.user_id WHERE u.email = $1)
+  AND a.daily_visit_batch_id IS NULL AND a.paired_school_visit_id IS NULL AND a.cluster_id IS NULL
+  AND a.project_id IS NULL AND a.end_date IS NULL AND s.closed_at IS NULL
+  AND LOWER(COALESCE(s.school_type, '')) NOT LIKE '%core%'
+  AND NOT EXISTS (SELECT 1 FROM activity o WHERE o.paired_school_visit_id = a.id)
+ORDER BY a.id LIMIT 1`, email).Scan(&source, &school); err != nil {
+		t.Fatalf("the partner's school visit: %v", err)
+	}
+	today := time.Now().In(kampala)
+	day := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, kampala).AddDate(0, 0, 4)
+	for {
+		var busy bool
+		if err := admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM activity WHERE deleted_at IS NULL AND school_id = $1
+  AND planned_date IN ($2::date, $3::date))`, school, day.Format(time.DateOnly), day.AddDate(0, 0, 1).Format(time.DateOnly)).Scan(&busy); err != nil {
+			t.Fatal(err)
+		}
+		if !busy && fiscalYearOf(day) == fiscalYearOf(day.AddDate(0, 0, 1)) {
+			break
+		}
+		day = day.AddDate(0, 0, 1)
+	}
+	next := day.AddDate(0, 0, 1)
+	id := cuid.New()
+	t.Cleanup(func() {
+		for _, q := range []string{
+			`DELETE FROM activity_schedule_cost_line WHERE activity_id = $1`,
+			`DELETE FROM activity_cost_snapshot WHERE activity_id = $1`,
+			`DELETE FROM activity_schedule_change WHERE activity_id = $1`,
+			`DELETE FROM notification WHERE context_id = $1`,
+			`DELETE FROM activity WHERE id = $1`,
+		} {
+			_, _ = admin.Exec(ctx, q, id)
+		}
+	})
+	if _, err := admin.Exec(ctx, `
+INSERT INTO activity SELECT (jsonb_populate_record(NULL::activity, to_jsonb(a) || jsonb_build_object(
+  'id', $2::text, 'status', 'partner_scheduled', 'planned_date', $3::text, 'scheduled_date', NULL,
+  'fy', $4::text, 'partner_date_set_by', 'partner', 'payment_status', 'none', 'execution_started_at', NULL,
+  'actual_delivery_date', NULL, 'reschedule_count', 0, 'created_at', now(), 'updated_at', now()))).*
+FROM activity a WHERE a.id = $1`, source, id, day.Format(time.DateOnly), strconv.Itoa(fiscalYearOf(day))); err != nil {
+		t.Fatalf("staging the partner's work: %v", err)
+	}
+	token := sessionOf(t, email, seededPassword).GetAccessToken()
+	drawers := screensv1connect.NewPageDrawerServiceClient(http.DefaultClient, baseURL)
+	answer, err := drawers.SaveDrawer(ctx, authed(&screensv1.SaveDrawerRequest{Path: "/my-plan/" + id + "/reschedule-drawer",
+		Values: map[string]string{"scheduled_date": next.Format(time.DateOnly), "reason": "The road is closed"}}, token))
+	if err != nil || !answer.Msg.GetSaved() {
+		t.Fatalf("the move: %+v %v", answer, err)
+	}
+	var planned string
+	if err := admin.QueryRow(ctx, `SELECT planned_date::text FROM activity WHERE id = $1`, id).Scan(&planned); err != nil ||
+		planned != next.Format(time.DateOnly) {
+		t.Fatalf("the moved day: %s %v", planned, err)
+	}
+	var noted bool
+	if err := admin.QueryRow(ctx, `SELECT COALESCE(bool_or(description LIKE '%Rescheduled due to%'), false)
+FROM activity_schedule_cost_line WHERE activity_id = $1`, id).Scan(&noted); err != nil || noted {
+		t.Fatalf("a move note on the line: %v %v", noted, err)
+	}
+	var trail int
+	if err := admin.QueryRow(ctx, `SELECT count(*) FROM activity_schedule_change WHERE activity_id = $1 AND from_day = $2
+  AND to_day = $3`, id, day.Format(time.DateOnly), next.Format(time.DateOnly)).Scan(&trail); err != nil || trail != 1 {
+		t.Fatalf("the schedule trail: %d %v", trail, err)
+	}
+}
+
 // The officer who owns a partner's dated work calls it off from My Plan's
 // Cancel drawer with Django absent: a cancel with no reason is refused in
 // the existing words, and the cancel stands, the partner told.

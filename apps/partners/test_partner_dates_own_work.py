@@ -241,3 +241,63 @@ class TargetDatesAlreadyStoredTest(_Fixture):
 
         returned.refresh_from_db()
         self.assertIsNotNone(returned.scheduled_date)
+
+
+class AMoveOfWorkWithNoScheduledMomentTest(_Fixture):
+    """Work carrying a planned day but no scheduled moment (data written
+    before every dating path stamped one) moved without failing after the
+    move was stored: the notice read the day it left from the empty moment,
+    so nobody was told and the mover saw an error (found 2026-11-26)."""
+
+    def unscheduled(self, **fields):
+        work = self.activity(**fields)
+        Activity.objects.filter(pk=work.pk).update(scheduled_date=None)
+        work.refresh_from_db()
+        return work
+
+    def test_the_partner_moves_it_and_the_monitor_is_told_both_days(self):
+        from apps.notifications.models import Notification
+
+        work = self.unscheduled()
+        left = work.planned_date
+
+        activity_services.reschedule(
+            work.id,
+            {"scheduledDate": self.another_day, "reason": "The road is closed."},
+            self.partner_user,
+        )
+
+        work.refresh_from_db()
+        self.assertEqual(work.planned_date.isoformat(), self.another_day)
+        notice = Notification.objects.get(
+            context_id=work.id, source_event_type="partner_rescheduled_activity"
+        )
+        self.assertEqual(notice.recipient_id, self.cceo_user.id)
+        moved_to = date.fromisoformat(self.another_day)
+        self.assertIn(
+            f"moved from {left:%-d %b %Y} to {moved_to:%-d %b %Y}. Reason: The road is closed.",
+            notice.body,
+        )
+
+    def test_staff_move_an_agency_booking_and_the_partner_is_told_both_days(self):
+        from apps.notifications.models import Notification
+
+        work = self.unscheduled(
+            executor_type=ExecutorType.CERTIFIED_PARTNER_AGENCY.value
+        )
+        left = work.planned_date
+
+        activity_services.reschedule(
+            work.id,
+            {"scheduledDate": self.another_day, "reason": "The head is away."},
+            self.cceo_user,
+        )
+
+        notice = Notification.objects.get(
+            context_id=work.id, source_event_type="partner_booking_rescheduled"
+        )
+        self.assertEqual(notice.recipient_id, self.partner_user.id)
+        moved_to = date.fromisoformat(self.another_day)
+        self.assertIn(
+            f"has moved from {left:%-d %b %Y} to {moved_to:%-d %b %Y}.", notice.body
+        )

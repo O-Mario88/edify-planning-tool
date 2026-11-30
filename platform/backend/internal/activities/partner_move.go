@@ -84,7 +84,7 @@ func (s *Service) preparePartnerMove(ctx context.Context, p auth.Principal, req 
 	}
 	// Only work the partner has dated moves here: a first date is the
 	// assignment's own save, and an Agency booking is staff's to move.
-	if w == nil || w.paired || w.status != partnerDated || !w.hasScheduled {
+	if w == nil || w.paired || w.status != partnerDated {
 		return nil, handOn("not the partner's own dated work at a school, or one half of a pair")
 	}
 	var executor, payment, fy, itemID string
@@ -169,13 +169,14 @@ func (s *Service) writePartnerMove(ctx context.Context, mv *partnerMove) error {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var status string
-	var scheduled time.Time
+	var scheduled *time.Time
 	var count int
 	if err := tx.QueryRow(ctx, `SELECT status, scheduled_date, reschedule_count FROM activity WHERE id = $1 FOR UPDATE`,
 		w.id).Scan(&status, &scheduled, &count); err != nil {
 		return fmt.Errorf("activities: locking the partner's work: %w", err)
 	}
-	if status != w.status || !scheduled.Equal(w.scheduled) || count != pl.a.count {
+	if status != w.status || (scheduled != nil) != w.hasScheduled || (scheduled != nil && !scheduled.Equal(w.scheduled)) ||
+		count != pl.a.count {
 		return handOn("the work changed before its lock")
 	}
 	if err := moveDuplicate(ctx, tx, pl); err != nil {
@@ -205,7 +206,8 @@ func (s *Service) writePartnerMove(ctx context.Context, mv *partnerMove) error {
 	if err := pricer.PriceAloneInTx(ctx, tx, w.id, "", "", inputs); err != nil {
 		return err
 	}
-	if !w.scheduled.Equal(pl.scheduled) {
+	// handle_reschedule notes a move from a scheduled moment only.
+	if w.hasScheduled && !w.scheduled.Equal(pl.scheduled) {
 		if err := noteMoveOnLines(ctx, tx, w.id, w.scheduled, pl.newDay, pl.reason, pl.now); err != nil {
 			return err
 		}
@@ -281,8 +283,15 @@ func noteMoveOnLines(ctx context.Context, tx pgx.Tx, id string, oldDate, newDay 
 // is told the partner moved it, with both days and the reason.
 func (s *Service) tellMonitorOfMove(ctx context.Context, mv *partnerMove) {
 	pl, w := mv.plan, mv.work
-	// Only a move is told: the same day again moves nothing.
-	if mv.monitorID == "" || w.scheduled.Equal(pl.scheduled) {
+	// Only a move is told: the same day again moves nothing. Work with no
+	// scheduled moment left its planned day (services.reschedule's
+	// left_day).
+	left := w.plannedDate
+	moved := !sameDay(left, pl.newDay)
+	if w.hasScheduled {
+		left, moved = w.scheduled.In(s.kampala), !w.scheduled.Equal(pl.scheduled)
+	}
+	if mv.monitorID == "" || !moved {
 		return
 	}
 	user, err := fundingOwner(ctx, s.db, mv.monitorID, mv.monitorID)
@@ -301,7 +310,7 @@ func (s *Service) tellMonitorOfMove(ctx context.Context, mv *partnerMove) {
 		why = "—"
 	}
 	body := fmt.Sprintf("%s for %s moved from %s to %s. Reason: %s", work, w.place,
-		w.scheduled.In(s.kampala).Format("2 Jan 2006"), pl.newDay.Format("2 Jan 2006"), why)
+		left.Format("2 Jan 2006"), pl.newDay.Format("2 Jan 2006"), why)
 	notice := scheduledNotice{title: partnerMoveTitle, body: body, event: partnerMoveEvent, category: partnerMoveCategory,
 		contextType: "activity", route: "/my-plan/" + w.id, label: partnerActivityLabel, recipient: user}
 	if err := s.sendNotice(ctx, w.id, pl.p.UserID, pl.origin, notice); err != nil {

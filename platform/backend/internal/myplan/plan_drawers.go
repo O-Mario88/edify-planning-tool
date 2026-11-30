@@ -118,7 +118,7 @@ func (s *Service) PartnerRescheduleDrawer(ctx context.Context, id string) (*scre
 	if in(rules.Detail.ExecutedStatuses, a.status) {
 		return executedDrawer(), nil
 	}
-	if a.status != "partner_scheduled" || a.scheduled == nil || !a.hasSchool {
+	if a.status != "partner_scheduled" || a.planned == nil || !a.hasSchool {
 		return nil, handOn("work the partner has not dated, or at no school")
 	}
 	if a.paired || in(rules.Detail.TrainingTypes, a.kind) {

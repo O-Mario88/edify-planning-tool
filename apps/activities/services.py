@@ -5272,6 +5272,11 @@ def reschedule(activity_id: str, data: dict, principal) -> dict:
 
             reserve_for_move(a, fy=new_fy)
         old_date = a.scheduled_date
+        # The day the work leaves, as its notices name it: its scheduled
+        # moment's day, else its planned day. Work dated before every path
+        # stamped a moment carries only the planned day, and the notices
+        # failed on the empty moment after the move was stored (2026-11-26).
+        left_day = local_day(old_date) if old_date else a.planned_date
         from apps.activities.duplicate_visits import (
             assert_not_duplicate_client_visit,
             assert_not_duplicate_core_visit,
@@ -5391,7 +5396,14 @@ def reschedule(activity_id: str, data: dict, principal) -> dict:
     # §25 — the partner delivering this did not move it and must not find out
     # by opening My Plan on the old morning. One Activity, moved; no second
     # record, and the notification names both dates so the change is legible.
-    if a.delivery_type == "partner" and a.assigned_partner_id and old_date != new_date:
+    moved = old_date != new_date if old_date else left_day != local_day(new_date)
+    if a.delivery_type == "partner" and a.assigned_partner_id and moved:
+        work = a.activity_name_snapshot or a.get_activity_type_display()
+        days = (
+            f"moved from {left_day:%-d %b %Y} to {local_day(new_date):%-d %b %Y}"
+            if left_day
+            else f"is now on {local_day(new_date):%-d %b %Y}"
+        )
         is_partner_actor = bool(
             getattr(resolve_user_scope(principal), "partner_ids", None)
         )
@@ -5409,9 +5421,7 @@ def reschedule(activity_id: str, data: dict, principal) -> dict:
                     priority="normal",
                     title="A partner rescheduled their delivery",
                     body=(
-                        f"{a.activity_name_snapshot or a.get_activity_type_display()} "
-                        f"for {_where(a)} moved from {local_day(old_date):%-d %b %Y} to "
-                        f"{local_day(new_date):%-d %b %Y}. "
+                        f"{work} for {_where(a)} {days}. "
                         f"Reason: {(data.get('reason') or '—').strip()}"
                     ),
                     context_type="activity",
@@ -5424,9 +5434,8 @@ def reschedule(activity_id: str, data: dict, principal) -> dict:
                 "partner_booking_rescheduled",
                 "A booking you hold has been moved",
                 (
-                    f"{a.activity_name_snapshot or a.get_activity_type_display()} for "
-                    f"{_where(a)} has moved from "
-                    f"{local_day(old_date):%-d %b %Y} to {local_day(new_date):%-d %b %Y}. "
+                    f"{work} for {_where(a)} "
+                    f"{'has ' + days if left_day else days}. "
                     f"{(data.get('reason') or '').strip()}".strip()
                 ),
             )
