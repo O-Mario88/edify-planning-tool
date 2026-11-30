@@ -54,6 +54,15 @@ type activityRow struct {
 	approvalOwner, justification string
 	// noOutcomeField: the form that made it asks for no expected outcome.
 	noOutcomeField bool
+	// partner is a Partner's own first dating of its hand-over: delivered
+	// by the partner, owned by no staff member, watched by the officer.
+	partner *partnerColumns
+}
+
+// partnerColumns are a partner-dated activity's own columns
+// (_partner_schedule_from_assignment's Activity.objects.create).
+type partnerColumns struct {
+	partnerID, monitor, contact, dateSetBy string
 }
 
 // outcomeValue is the expected outcome, NULL for a form that has no such field.
@@ -69,6 +78,9 @@ func (r activityRow) isRequest() bool { return r.approvalOwner != "" }
 
 // status is the row's first status.
 func (r activityRow) status() string {
+	if r.partner != nil {
+		return "partner_scheduled"
+	}
 	if r.isRequest() {
 		return awaitingOwnerApproval
 	}
@@ -492,6 +504,26 @@ func insertActivity(ctx context.Context, tx pgx.Tx, r activityRow) error {
 	}
 	columns = append(columns, r.groupFields()...)
 	columns = append(columns, r.onlineFields()...)
+	if pc := r.partner; pc != nil {
+		set := func(name string, value any) {
+			for i := range columns {
+				if columns[i].name == name {
+					columns[i].value = value
+					return
+				}
+			}
+			columns = append(columns, struct {
+				name  string
+				value any
+			}{name, value})
+		}
+		set("delivery_type", "partner")
+		set("responsible_staff_id", nil)
+		set("assigned_partner_id", pc.partnerID)
+		set("monitored_by_staff_id", optString(pc.monitor))
+		set("delivery_contact_name", pc.contact)
+		set("partner_date_set_by", pc.dateSetBy)
+	}
 	if r.followUpOf != "" {
 		columns = append(columns, struct {
 			name  string

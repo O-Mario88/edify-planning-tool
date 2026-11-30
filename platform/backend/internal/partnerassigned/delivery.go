@@ -320,3 +320,23 @@ func errOr(err, otherwise error) error {
 	}
 	return otherwise
 }
+
+// OnTeam is delivery_team.on_team: the posted name as the organisation's
+// team spells it, or the refusal that says where the team is kept.
+func OnTeam(ctx context.Context, db schooldirectory.Querier, p auth.Principal, partnerID, posted string) (string, error) {
+	wanted := strings.TrimSpace(posted)
+	if len([]rune(wanted)) < 2 {
+		return "", &DeliveryError{Message: "Choose the team member who will deliver this work."}
+	}
+	names, err := teamNames(ctx, db, p, partnerID)
+	if err != nil {
+		return "", err
+	}
+	for _, n := range names {
+		if strings.EqualFold(n, wanted) {
+			return n, nil
+		}
+	}
+	return "", &DeliveryError{Message: wanted + " is not on your organisation's team. Add them under Staff and volunteers on your " +
+		"organisation's profile, then choose them here."}
+}

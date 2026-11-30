@@ -27,6 +27,12 @@ type Dual struct {
 
 // Profiled is _profiled_input: the catalogue item's costing profile decides
 // the recipe's activity type and kind.
+// CostingProfile is the activity type a costing profile prices as.
+func CostingProfile(profile string) (string, bool) {
+	resolved, ok := rules.CostingProfiles[profile]
+	return resolved[0], ok
+}
+
 func Profiled(in Input) (costing.Activity, error) {
 	a := in.Activity
 	if in.Profile == "" {

@@ -20,6 +20,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -248,6 +249,13 @@ FROM activity WHERE id = $1`, id).Scan(&activityType, &delivery, &fy, &item, &pr
 	}
 	if planned != nil {
 		inputs["plannedDate"] = planned.Format(time.DateOnly)
+	}
+	// The snapshot keeps the input the catalogue's costing profile resolved:
+	// its activity type is the profile's (costing_service, pricing.Profiled).
+	if prof := text(profile); prof != "" {
+		if resolved, ok := pricing.CostingProfile(prof); ok {
+			inputs["activityType"] = resolved
+		}
 	}
 	if in, err := pricingInput(ctx, tx, id); err == nil {
 		inputs["accommodationKey"] = in.AccommodationKey

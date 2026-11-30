@@ -44,6 +44,14 @@ const (
 // PriceAloneInTx is that pricing. inputs is the snapshot's
 // calculation_inputs (_costing_input as the create builds it).
 func (n *NativePricing) PriceAloneInTx(ctx context.Context, tx pgx.Tx, activityID, actorID, actorRole string, inputs map[string]any) error {
+	return n.PriceAloneForInTx(ctx, tx, activityID, actorID, actorRole, "", inputs)
+}
+
+// PriceAloneForInTx is PriceAloneInTx for work that may have no responsible
+// staff: _funding_owner_id then answers with the person saving (fallback),
+// as a Partner's own scheduling does.
+func (n *NativePricing) PriceAloneForInTx(ctx context.Context, tx pgx.Tx, activityID, actorID, actorRole, fallback string,
+	inputs map[string]any) error {
 	priced, err := pricing.PriceStored(ctx, tx, activityID)
 	if err != nil {
 		return err
@@ -56,7 +64,8 @@ func (n *NativePricing) PriceAloneInTx(ctx context.Context, tx pgx.Tx, activityI
 	}
 	var responsible string
 	var planned time.Time
-	if err := tx.QueryRow(ctx, `SELECT responsible_staff_id, planned_date FROM activity WHERE id = $1`, activityID).Scan(&responsible, &planned); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(responsible_staff_id, ''), planned_date FROM activity WHERE id = $1`, activityID).
+		Scan(&responsible, &planned); err != nil {
 		return fmt.Errorf("activities: reading the activity to price: %w", err)
 	}
 	prof, err := n.loadStaffProfile(ctx, responsible)
@@ -66,6 +75,10 @@ func (n *NativePricing) PriceAloneInTx(ctx context.Context, tx pgx.Tx, activityI
 	ownerUID := prof.UserID
 	if ownerUID == "" {
 		ownerUID = responsible
+	}
+	if ownerUID == "" {
+		// _funding_owner_id: no responsible staff, so the person saving.
+		ownerUID = fallback
 	}
 	periods := periodsOf(planned)
 	card, err := n.loadRateCard(ctx, periods.fy, "operational")

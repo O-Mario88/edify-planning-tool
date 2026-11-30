@@ -1,0 +1,370 @@
+package activities
+
+// A Partner's first date for work handed to it (partner_views.
+// partner_schedule_assignment_action over activities.services.
+// _partner_schedule_from_assignment): one locked hand-over turned into one
+// costed Activity the partner delivers, the hand-over marked scheduled and
+// paired with it, the work priced on its own in the saver's name, and the
+// officer who handed it over told. Go makes it for a school-rule client
+// school's hand-over that names its approved standard Catalogue Activity;
+// a Core school's (its package slot), a project's, a cluster's, a
+// training's, a follow-up of another activity, an item the assigner left
+// open, and a plan that would link SSA recommendations stay the existing
+// application's.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+)
+
+// PartnerDateRequest is the Schedule drawer's save as posted.
+type PartnerDateRequest struct {
+	AssignmentID, Date, Contact string
+	// PartnerIDs are the organisations the login works for.
+	PartnerIDs []string
+}
+
+// OnTeam is delivery_team.on_team: the posted name as the organisation's
+// team spells it, or the refusal that says where the team is kept.
+type OnTeam func(ctx context.Context, partnerID, posted string) (string, error)
+
+const (
+	partnerDatedMessage = "Activity scheduled successfully."
+	notAvailable        = "This drawer is not available."
+	partnerQueueOpen    = "pending_scheduling"
+	partnerSSASupport   = "ssa_support"
+	scheduledPartnerFor = "Scheduled partner support"
+)
+
+// datingHandOver is the hand-over as the dating reads it.
+type datingHandOver struct {
+	id, status, partner, school, cluster, project, course, itemID, mode string
+	purposeOfVisit, expected, monitoring, assigning, purpose, notes     string
+	focus, sourceActivity, recReason                                    string
+}
+
+func readDatingHandOver(ctx context.Context, q Querier, id string, partners []string, lock bool) (*datingHandOver, error) {
+	query := `SELECT id, status, partner_id, COALESCE(school_id, ''), COALESCE(cluster_id, ''), COALESCE(project_id, ''),
+  COALESCE(training_course_id, ''), COALESCE(catalogue_item_id, ''), COALESCE(assignment_mode, ''),
+  COALESCE(purpose_of_visit, ''), COALESCE(expected_activity_type, ''), COALESCE(monitoring_staff_id, ''),
+  COALESCE(assigning_staff_id, ''), COALESCE(purpose, ''), COALESCE(notes, ''), COALESCE(focus_intervention, ''),
+  COALESCE(source_activity_id, ''), COALESCE(recommendation_reason, '')
+FROM partner_assignment WHERE id = $1 AND partner_id = ANY($2) AND status = ANY($3)`
+	if lock {
+		query += ` FOR UPDATE`
+	}
+	var h datingHandOver
+	err := q.QueryRow(ctx, query, id, partners, []string{handOverAssigned, partnerQueueOpen}).Scan(&h.id, &h.status, &h.partner,
+		&h.school, &h.cluster, &h.project, &h.course, &h.itemID, &h.mode, &h.purposeOfVisit, &h.expected, &h.monitoring,
+		&h.assigning, &h.purpose, &h.notes, &h.focus, &h.sourceActivity, &h.recReason)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("activities: reading the hand-over: %w", err)
+	}
+	return &h, nil
+}
+
+// datingPlan is the dating decided before its transaction.
+type datingPlan struct {
+	h        *datingHandOver
+	school   school
+	row      activityRow
+	first    bool
+	monitor  string
+	day      time.Time
+	itemName string
+}
+
+// DatePartnerHandOver makes the save, or refuses it in the existing words,
+// or hands it on (ErrHandOn).
+func (s *Service) DatePartnerHandOver(ctx context.Context, p auth.Principal, req PartnerDateRequest, onTeam OnTeam,
+	origin Origin) (Answer, error) {
+	pl, err := s.prepareDating(ctx, p, req, onTeam)
+	if err != nil {
+		return Answer{}, err
+	}
+	if err := s.writeDating(ctx, p, pl); err != nil {
+		return Answer{}, err
+	}
+	s.afterDating(ctx, p, pl, origin)
+	return Answer{ActivityID: pl.row.id, Status: "partner_scheduled", Message: partnerDatedMessage, PlanURL: "/my-plan",
+		PlanLinkLabel: "Open My Plan"}, nil
+}
+
+func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req PartnerDateRequest, onTeam OnTeam) (*datingPlan, error) {
+	if p.InActingAppointment || len(req.PartnerIDs) == 0 || rules.CalendarBlocksRefuse || onTeam == nil {
+		return nil, handOn("not a partner login dating its own hand-over")
+	}
+	h, err := readDatingHandOver(ctx, s.db, strings.TrimSpace(req.AssignmentID), req.PartnerIDs, false)
+	if err != nil {
+		return nil, err
+	}
+	if h == nil {
+		// The view's get_object_or_404: the drawer is not drawn.
+		return nil, refuse("%s", notAvailable)
+	}
+	if h.project != "" || h.cluster != "" || h.course != "" || h.itemID == "" || h.mode != "specific_activity" ||
+		h.sourceActivity != "" || h.school == "" {
+		return nil, handOn("a project's, cluster's, training's or follow-up's hand-over, or one with no approved item")
+	}
+	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
+	if err != nil {
+		return nil, err
+	}
+	if sc == nil || sc.ID != h.school || !in(rules.Gate.ClientRuleTypes, sc.Type) {
+		return nil, handOn("not a client-rule school")
+	}
+	// The view: one of the organisation's team.
+	contact, err := onTeam(ctx, h.partner, req.Contact)
+	if err != nil {
+		return nil, err
+	}
+	// assert_operating, then the posted day (_parse_date, assert_date_plannable).
+	if sc.closed() {
+		return nil, refuse("%s", rules.ClosedSchoolMessage)
+	}
+	now := s.now()
+	today := dateOnly(now.In(s.kampala))
+	posted := strings.TrimSpace(req.Date)
+	if !isoDate.MatchString(posted) {
+		return nil, handOn("a date in another form")
+	}
+	day, err := time.ParseInLocation(time.DateOnly, posted, s.kampala)
+	if err != nil {
+		return nil, refuse("Invalid date: %s", posted)
+	}
+	if day.Before(today) {
+		return nil, refuse("%s has passed. Schedule work from %s onwards.", longDate(day), longDate(today))
+	}
+	if len([]rune(contact)) > 255 {
+		return nil, refuse("Visitor name must be 255 characters or fewer.")
+	}
+	it, err := itemByID(ctx, s.db, h.itemID)
+	if err != nil {
+		return nil, err
+	}
+	if it == nil {
+		return nil, handOn("the approved item is gone")
+	}
+	if it.Modes, err = mappingModes(ctx, s.db, it.ID); err != nil {
+		return nil, err
+	}
+	standard := it.StandardSupport && !it.IsTrainingCourse && !it.CountsTowardClientVisit &&
+		(it.ParticipantMode == "" || it.ParticipantMode == "none") && len(it.Modes) > 0 && it.Modes[0] == "any_ssa_intervention"
+	if !standard {
+		return nil, handOn("an item that is not standard support")
+	}
+	// validate_context.
+	if it.RequiresCluster {
+		return nil, refuse("This Catalogue Activity requires a Cluster.")
+	}
+	activityType := it.WorkflowKind
+	if in(rules.Gate.OutreachOnlyTypes, sc.Type) {
+		return nil, handOn("a school that takes no partner work")
+	}
+	scheduledUTC := day.UTC()
+	fy := schooldirectory.OperationalFY(scheduledUTC)
+	collects := h.purposeOfVisit == partnerSSASupport || in(ssaCollectionTypes, activityType)
+	need, err := schoolNeedOf(ctx, pgNeed{s.db}, sc.ID, sc.ClusterID, now)
+	if err != nil {
+		return nil, err
+	}
+	focus, focusSource := h.focus, ""
+	if focus != "" {
+		focusSource = "planner"
+	} else if focus, focusSource = plannedFocus("", activityType, it.Modes, need, collects); focus == "" {
+		focusSource = ""
+	}
+	if !canonicalFocus(focus) {
+		return nil, refuse("Choose a valid canonical SSA intervention.")
+	}
+	if focus != "" {
+		var open bool
+		if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ssa_recommendation WHERE school_id = $1 AND intervention = $2
+  AND state = ANY($3))`, sc.ID, focus, []string{"generated", "accepted", "deferred"}).Scan(&open); err != nil {
+			return nil, fmt.Errorf("activities: reading the open recommendations: %w", err)
+		}
+		if open {
+			return nil, handOn("a plan that links SSA recommendations")
+		}
+	}
+	version, ok, err := latestVersion(ctx, s.db, it.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		version = 1
+	}
+	if focusSource == "" {
+		focusSource = "catalogue"
+	}
+	ev := assess(activityType, focus, focusSource, it.Modes, need, collects, today)
+	goal := h.notes
+	if goal == "" {
+		goal = h.purpose
+	}
+	if goal == "" {
+		goal = scheduledPartnerFor
+	}
+	reason := h.recReason
+	if reason == "" {
+		reason = reasonFor(ev)
+	}
+	row := newRow(rowInput{
+		now: now, day: day, fy: fy, quarter: quarterOf(scheduledUTC), activityType: activityType,
+		purpose: h.purposeOfVisit, school: *sc, item: *it, version: version, goal: goal, collects: collects,
+		focus: focus, reason: reason, source: map[string]any{}, need: need, evidence: ev,
+	})
+	row.noOutcomeField = true
+	row.planningSource, row.contextType = "partner_assignment", "school"
+	monitor, err := canonicalStaff(ctx, s.db, firstNonEmpty(h.monitoring, h.assigning))
+	if err != nil {
+		return nil, err
+	}
+	row.partner = &partnerColumns{partnerID: h.partner, monitor: monitor, contact: contact, dateSetBy: partnerDateAuthor}
+	return &datingPlan{h: h, school: *sc, row: row, first: !ok, monitor: monitor, day: day, itemName: it.DisplayName}, nil
+}
+
+// partnerDateAuthor is date_author for a Partner's own login.
+const partnerDateAuthor = "partner"
+
+// canonicalStaff is canonical_staff_identity: the staff profile id for a
+// person named by either id, else the id given.
+func canonicalStaff(ctx context.Context, q Querier, id string) (string, error) {
+	if id == "" {
+		return "", nil
+	}
+	var out string
+	if err := q.QueryRow(ctx, `SELECT COALESCE((SELECT id FROM staff_profile WHERE id = $1),
+  (SELECT id FROM staff_profile WHERE user_id = $1 ORDER BY id LIMIT 1), $1)`, id).Scan(&out); err != nil {
+		return "", fmt.Errorf("activities: the staff identity: %w", err)
+	}
+	return out, nil
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// writeDating is the dating's transaction: the hand-over locked and still
+// waiting, the duplicate test, the Activity, the hand-over scheduled and
+// paired, the price.
+func (s *Service) writeDating(ctx context.Context, p auth.Principal, pl *datingPlan) error {
+	pricer, ok := s.pricing.(interface {
+		PriceAloneForInTx(ctx context.Context, tx pgx.Tx, activityID, actorID, actorRole, fallback string, inputs map[string]any) error
+	})
+	if !ok {
+		return handOn("the pricing cannot price work on its own")
+	}
+	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite, IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return fmt.Errorf("activities: opening the dating: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	h, err := readDatingHandOver(ctx, tx, pl.h.id, []string{pl.h.partner}, true)
+	if err != nil {
+		return err
+	}
+	if h == nil {
+		return refuse("This assignment is already scheduled.")
+	}
+	if err := datingDuplicate(ctx, tx, pl); err != nil {
+		return err
+	}
+	if pl.first {
+		if err := establishVersion(ctx, tx, pl.row.item.ID, pl.row.now); err != nil {
+			return err
+		}
+	}
+	if err := insertActivity(ctx, tx, pl.row); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE partner_assignment SET status = 'partner_scheduled', scheduled_date = $2,
+  scheduled_activity_id = $3, assigning_staff_id = COALESCE(NULLIF($4, ''), assigning_staff_id), updated_at = $5 WHERE id = $1`,
+		h.id, pl.day.Format(time.DateOnly), pl.row.id, pl.monitor, pl.row.now); err != nil {
+		return fmt.Errorf("activities: scheduling the hand-over: %w", err)
+	}
+	inputs, err := storedCostInputs(ctx, tx, pl.row.id)
+	if err != nil {
+		return err
+	}
+	// _apply_schedule_cost_snapshot: priced in the saver's name, as the work
+	// has no responsible staff (_funding_owner_id).
+	if err := pricer.PriceAloneForInTx(ctx, tx, pl.row.id, "", "", p.UserID, inputs); err != nil {
+		if errors.Is(err, errCostMissing) || errors.Is(err, errReferenceCard) {
+			return handOn("work the catalogue cannot price alone")
+		}
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("activities: committing the dating: %w", err)
+	}
+	return nil
+}
+
+// datingDuplicate is assert_not_duplicate_client_visit for the new day.
+func datingDuplicate(ctx context.Context, q Querier, pl *datingPlan) error {
+	if pl.row.purpose == rules.Gate.CompanionPurpose {
+		return nil
+	}
+	if !pl.row.item.CountsTowardClientVisit && !in(rules.Gate.FollowUpVisitTypes, pl.row.activityType) {
+		return nil
+	}
+	var same bool
+	if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM activity WHERE deleted_at IS NULL AND school_id = $1
+  AND planned_date = $2 AND activity_type = $3 AND catalogue_item_id IS NOT DISTINCT FROM $4
+  AND NOT (status = ANY($5)) AND NOT COALESCE(purpose_type = $6, false))`,
+		pl.school.ID, pl.day.Format(time.DateOnly), pl.row.activityType, optString(pl.row.item.ID),
+		rules.DuplicateGoneStatuses, rules.Gate.CompanionPurpose).Scan(&same); err != nil {
+		return fmt.Errorf("activities: reading the school's visits that day: %w", err)
+	}
+	if same {
+		return refuse("%s already has this visit on %s. Open that visit instead of planning a second one for the same day.",
+			pl.school.Name, shortDate(pl.day))
+	}
+	return nil
+}
+
+// afterDating is what follows the commit: the queue's notice resolved, the
+// officer told, the school's multiple-Partner review kept.
+func (s *Service) afterDating(ctx context.Context, p auth.Principal, pl *datingPlan, origin Origin) {
+	if err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{AccessMode: pgx.ReadWrite}, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `SELECT gateway_notifications.resolve_condition($1, $2, $3, $4)`,
+			"partner_scheduled_activity", "partner_assignment", pl.h.id, s.now())
+		return err
+	}); err != nil {
+		s.logger.Warn("activities: the partner's queue notice was not resolved", "assignment", pl.h.id, "err", err)
+	}
+	recipient := firstNonEmpty(pl.monitor, pl.h.assigning)
+	if recipient != "" {
+		var user string
+		if err := s.db.QueryRow(ctx, `SELECT COALESCE((SELECT user_id FROM staff_profile WHERE id = $1), $1)`, recipient).
+			Scan(&user); err == nil && user != "" {
+			if err := s.sendNotice(ctx, pl.row.id, "", origin, scheduledNotice{
+				title: "A partner scheduled the assigned work",
+				body: fmt.Sprintf("%s at %s is booked for %d %s %d.", pl.row.name(), pl.school.Name, pl.day.Day(),
+					pl.day.Month().String()[:3], pl.day.Year()),
+				event: "partner_scheduled_assignment", category: "partner", contextType: "activity",
+				route: "/my-plan/" + pl.row.id, label: "Open Activity", recipient: user,
+			}); err != nil {
+				s.logger.Warn("activities: the officer was not told of the date", "activity", pl.row.id, "err", err)
+			}
+		}
+	}
+	s.SyncPartnerReview(ctx, pl.school.ID)
+}

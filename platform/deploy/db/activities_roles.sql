@@ -1339,3 +1339,13 @@ GRANT INSERT (created_at, updated_at, id, key, label, old_unit_cost, new_unit_co
               version, fy, changed_by_user_id, reason, changed_at)
   ON cost_setting_history TO edify_activities_rw;
 GRANT SELECT (id, display_name) ON activity_catalogue_item TO edify_activities_rw;
+
+-- ── A Partner's first date for work handed to it (_partner_schedule_from_assignment) ──
+-- The hand-over read and locked, then scheduled and paired with the Activity
+-- the partner delivers.
+GRANT SELECT (id, status, partner_id, school_id, cluster_id, project_id, training_course_id, catalogue_item_id, assignment_mode,
+              purpose_of_visit, expected_activity_type, monitoring_staff_id, assigning_staff_id, purpose, notes,
+              focus_intervention, source_activity_id, recommendation_reason)
+  ON partner_assignment TO edify_activities_rw;
+GRANT UPDATE (status, scheduled_date, scheduled_activity_id, assigning_staff_id, updated_at) ON partner_assignment TO edify_activities_rw;
+GRANT INSERT (assigned_partner_id, monitored_by_staff_id, delivery_contact_name, partner_date_set_by) ON activity TO edify_activities_rw;
