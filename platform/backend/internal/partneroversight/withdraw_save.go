@@ -103,7 +103,7 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	}
 	// A hold releases nothing, so a Core school's package slot is not its
 	// concern (_perform returns before release_assignment_slot).
-	if it.assignmentID == "" || (it.isCoreSchoolWork() && !isHold(pv.kind)) {
+	if (it.assignmentID == "" && it.activityID == "") || (it.isCoreSchoolWork() && !isHold(pv.kind)) {
 		return "", ErrDetailHandOn
 	}
 	switch {
@@ -120,6 +120,11 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	replacement := strings.TrimSpace(f.ReplacementPartnerID)
 	if disposition == reassignPartner && replacement == "" {
 		return "", refused("Choose the partner this support is going to.")
+	}
+	if it.assignmentID == "" && replacement != "" {
+		// A replacement for work whose hand-over is written by the
+		// withdrawal itself: the existing application's.
+		return "", ErrDetailHandOn
 	}
 	if p.ActiveRole != "Admin" && !rbac.Grants(p.ActiveRole, withdrawPermission) {
 		return "", refused("Your role cannot withdraw partner assignments.")
@@ -258,6 +263,13 @@ func (s *Service) writeWithdrawal(ctx context.Context, pool *pgxpool.Pool, recal
 		return fmt.Errorf("partneroversight: opening the withdrawal: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// withdraw_activity: Partner work with no hand-over record gets one,
+	// in this transaction, so a refused withdrawal leaves none behind.
+	if rec.assignment == "" {
+		if rec.assignment, err = adoptHandOver(ctx, tx, rec.activity, p, now); err != nil {
+			return err
+		}
+	}
 	var scheduled *string
 	err = tx.QueryRow(ctx, `SELECT h.status, h.scheduled_activity_id, COALESCE(h.partner_id, ''), COALESCE(pa.name, ''),
   COALESCE(h.school_id, ''), COALESCE(sc.name, ''), COALESCE(NULLIF(h.monitoring_staff_id, ''), h.assigning_staff_id, '')

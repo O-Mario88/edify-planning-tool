@@ -1267,6 +1267,9 @@ GRANT SELECT (id, school_id, cluster_id, partner_id, assigning_staff_id, monitor
               training_course_id, scheduled_activity_id, status)
   ON partner_assignment TO edify_activities_rw;
 GRANT INSERT (cluster_id, project_id, replaces_assignment_id) ON partner_assignment TO edify_activities_rw;
+-- Partner work with no hand-over record gets one at its withdrawal
+-- (withdrawal_service.handover_for_activity).
+GRANT INSERT (scheduled_date, scheduled_activity_id) ON partner_assignment TO edify_activities_rw;
 GRANT UPDATE (replacement_assignment_id) ON partner_assignment_withdrawal TO edify_activities_rw;
 -- The school's multiple-Partner review kept in step after a hand-over's status
 -- moves (sync_multiple_partner_exception): reopened, renamed or resolved.

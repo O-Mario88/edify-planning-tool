@@ -51,9 +51,6 @@ func partnerFacingText(reason, explanation string) string {
 // already on the hand-over answers it, as the existing one does.
 func (s *Service) requestWithdrawal(ctx context.Context, pool *pgxpool.Pool, notices *notificationcenter.Writer,
 	logger *slog.Logger, p auth.Principal, it *item, pv preview, f WithdrawForm, now time.Time) (string, error) {
-	if it.assignmentID == "" {
-		return "", ErrDetailHandOn
-	}
 	reason, explanation, disposition, note, err := validateWithdrawal(f)
 	if err != nil {
 		return "", err
@@ -92,6 +89,13 @@ func (s *Service) writeRequest(ctx context.Context, pool *pgxpool.Pool, p auth.P
 		return false, fmt.Errorf("partneroversight: opening the request: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// request_activity_withdrawal: the hand-over is written with the
+	// request, or not at all.
+	if rec.assignment == "" {
+		if rec.assignment, err = adoptHandOver(ctx, tx, rec.activity, p, now); err != nil {
+			return false, err
+		}
+	}
 	var scheduled *string
 	var monitoring, assigning string
 	err = tx.QueryRow(ctx, `SELECT h.status, h.scheduled_activity_id, COALESCE(h.partner_id, ''), COALESCE(h.school_id, ''),
@@ -189,4 +193,48 @@ func (s *Service) notifyReviewer(ctx context.Context, pool *pgxpool.Pool, notice
 		logger.WarnContext(ctx, "partneroversight: the Programme Lead was not told of the request",
 			slog.String("withdrawal", rec.id), slog.String("error", err.Error()))
 	}
+}
+
+// adoptedNote is ADOPTED_NOTE.
+const adoptedNote = "Hand-over recorded at withdrawal: this work was created for the partner without one."
+
+// adoptHandOver is handover_for_activity inside the withdrawal's
+// transaction: the hand-over record Partner work never had, written as the
+// existing bulk_create writes it (no model checks, no creation signal: it
+// records work the partner already holds), or the one paired with it since.
+// It answers the hand-over's id.
+func adoptHandOver(ctx context.Context, tx pgx.Tx, activityID string, p auth.Principal, now time.Time) (string, error) {
+	var found bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM activity WHERE id = $1 AND deleted_at IS NULL AND delivery_type = 'partner'
+  AND COALESCE(assigned_partner_id, '') <> '' FOR UPDATE)`, activityID).Scan(&found); err != nil {
+		return "", fmt.Errorf("partneroversight: locking the partner work: %w", err)
+	}
+	if !found {
+		return "", refused("That partner work was not found.")
+	}
+	var paired string
+	err := tx.QueryRow(ctx, `SELECT id FROM partner_assignment WHERE scheduled_activity_id = $1 ORDER BY id LIMIT 1`, activityID).Scan(&paired)
+	switch {
+	case err == nil:
+		return paired, nil
+	case !errors.Is(err, pgx.ErrNoRows):
+		return "", fmt.Errorf("partneroversight: the work's hand-over: %w", err)
+	}
+	id := cuid.New()
+	if _, err := tx.Exec(ctx, `
+INSERT INTO partner_assignment (id, created_at, updated_at, school_id, cluster_id, partner_id, assigning_staff_id,
+  monitoring_staff_id, assignment_mode, catalogue_item_id, training_course_id, source_ssa_id, project_id, outside_ssa, purpose,
+  purpose_of_visit, focus_intervention, expected_activity_type, scheduled_date, scheduled_activity_id, status, notes,
+  catalogue_snapshot, override_reason, recommendation_reason, resolution, resolution_note, reassignment_sequence)
+SELECT $2, $3, $3, a.school_id, a.cluster_id, a.assigned_partner_id, s.staff, s.staff, 'specific_activity', a.catalogue_item_id,
+  a.training_course_id, a.source_ssa_id, NULL, false, NULLIF(a.activity_purpose_text, ''), NULLIF(a.purpose_type, ''),
+  NULLIF(a.focus_intervention, ''), a.activity_type,
+  COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date), a.id, 'partner_scheduled', $6, '{}'::jsonb,
+  '', '', '', '', 0
+FROM activity a, LATERAL (SELECT COALESCE(NULLIF(a.monitored_by_staff_id, ''), NULLIF(a.responsible_staff_id, ''),
+  NULLIF($4, ''), NULLIF($5, '')) AS staff) s
+WHERE a.id = $1`, activityID, id, now, p.StaffProfileID, p.UserID, adoptedNote); err != nil {
+		return "", fmt.Errorf("partneroversight: recording the work's hand-over: %w", err)
+	}
+	return id, nil
 }
