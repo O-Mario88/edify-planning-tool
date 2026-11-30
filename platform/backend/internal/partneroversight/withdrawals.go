@@ -14,10 +14,10 @@ import (
 
 // request is one withdrawal request as the queue words it.
 type request struct {
-	school, partner, kind, reason, attribution string
-	explanation, note, disposition             string
-	countsAgainst, locked                      bool
-	plannedCost                                int64
+	id, school, partner, kind, reason, attribution string
+	explanation, note, disposition                 string
+	countsAgainst, locked                          bool
+	plannedCost                                    int64
 }
 
 // readRequests is withdrawal_requests for the reader's lens: a team's,
@@ -26,7 +26,7 @@ type request struct {
 // at most a hundred.
 func readRequests(ctx context.Context, db schooldirectory.Querier, staff, regions []string) ([]request, error) {
 	rows, err := db.Query(ctx, `
-SELECT COALESCE(s.name, ''), COALESCE(p.name, ''), w.kind, w.reason_category, w.attribution,
+SELECT w.id, COALESCE(s.name, ''), COALESCE(p.name, ''), w.kind, w.reason_category, w.attribution,
   w.partner_facing_reason, w.internal_note, w.disposition, w.financial_state_at_withdrawal = 'locked',
   w.original_planned_cost
 FROM partner_assignment_withdrawal w
@@ -45,7 +45,7 @@ ORDER BY w.requested_at, w.id LIMIT 100`, rules.WithdrawalRequested, staff, regi
 	for rows.Next() {
 		var r request
 		var kind, reason, attribution, disposition string
-		if err := rows.Scan(&r.school, &r.partner, &kind, &reason, &attribution, &r.explanation, &r.note,
+		if err := rows.Scan(&r.id, &r.school, &r.partner, &kind, &reason, &attribution, &r.explanation, &r.note,
 			&disposition, &r.locked, &r.plannedCost); err != nil {
 			return nil, fmt.Errorf("partneroversight: reading the withdrawal requests: %w", err)
 		}
@@ -104,6 +104,11 @@ func (v *workView) requestBlocks() []*screensv1.PageBlock {
 		out = append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
 			Badges: []*screensv1.PageBadge{}, Items: items,
 		}}})
+		if v.w.role.ReviewsWithdrawals {
+			// The decision the web's Approve and Reject buttons post
+			// (withdraw_review.go).
+			out = append(out, reviewFormBlock(r.id))
+		}
 	}
 	return out
 }

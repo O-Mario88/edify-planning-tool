@@ -139,3 +139,33 @@ func (s *Service) partnerWithdrawSaveInGo(ctx context.Context, message *screensv
 	}
 	return &screensv1.SaveDrawerResponse{Saved: true, Message: answer}, true, nil
 }
+
+// partnerWithdrawReviewInGo saves a withdrawal request's review form on
+// Partner Oversight (partner_withdrawal_review_view); served is false for
+// another form.
+func (s *Service) partnerWithdrawReviewInGo(ctx context.Context, message *screensv1.SaveDrawerRequest) (*screensv1.SaveDrawerResponse, bool, error) {
+	path, _, _ := strings.Cut(message.GetPath(), "?")
+	id, isReview := strings.CutPrefix(message.GetForm(), partneroversight.ReviewFormPrefix)
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok || !isReview || strings.TrimSuffix(path, "/") != strings.TrimSuffix(partneroversight.Path, "/") {
+		return nil, false, nil
+	}
+	if !s.nativeForms() {
+		// The existing application has no such form to hand it on to; its
+		// own page decides the request.
+		return &screensv1.SaveDrawerResponse{Error: partneroversight.ReviewNotHere}, true, nil
+	}
+	v := message.GetValues()
+	recaller, _ := s.partnerCancel.(partneroversight.Recaller)
+	answer, err := partneroversight.NewService(s.db, s.clock).ReviewSave(ctx, s.db, notificationcenter.NewWriter(s.db, s.clock),
+		s.logger, recaller, p, partneroversight.ReviewForm{WithdrawalID: id, Decision: v["decision"], Note: v["note"],
+			ReplacementPartnerID: v["replacement_partner_id"]})
+	var refused *partneroversight.SendError
+	switch {
+	case errors.As(err, &refused):
+		return &screensv1.SaveDrawerResponse{Error: refused.Message}, true, nil
+	case err != nil:
+		return nil, true, apierr.Internal(ctx, s.logger, err)
+	}
+	return &screensv1.SaveDrawerResponse{Saved: true, Message: answer}, true, nil
+}

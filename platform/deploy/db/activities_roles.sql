@@ -1252,4 +1252,10 @@ GRANT UPDATE (state, effective_at, updated_at) ON partner_assignment_withdrawal 
 -- A CCEO's request to their Programme Lead (request_withdrawal) names the
 -- supervising Lead.
 GRANT INSERT (supervising_pl_id) ON partner_assignment_withdrawal TO edify_activities_rw;
+-- The supervising Lead's decision on it (review_request): the request read,
+-- a rejection's note, and the approver stamped.
+GRANT SELECT (kind, disposition, financial_state_at_withdrawal, linked_activity_id, reason_category, partner_facing_reason,
+              internal_note, attribution, original_planned_cost, requested_by, requested_by_role, responsible_cceo_id)
+  ON partner_assignment_withdrawal TO edify_activities_rw;
+GRANT UPDATE (approved_by, approved_at, internal_note) ON partner_assignment_withdrawal TO edify_activities_rw;
 GRANT UPDATE (return_reason_category, returned_by) ON partner_assignment TO edify_activities_rw;

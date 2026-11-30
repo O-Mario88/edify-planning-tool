@@ -59,3 +59,18 @@ func TestARequestHidesARestrictedReasonFromThePartner(t *testing.T) {
 		t.Errorf("an ordinary reason is told: %q", got)
 	}
 }
+
+func TestAReviewAnswersInTheViewsWordsAndNamesItsForm(t *testing.T) {
+	for state, want := range map[string]string{
+		"rejected": "Request rejected.", "returned_to_planning": "Request returned to planning.", "effective": "Request effective.",
+	} {
+		if got := decidedMessage(state); got != want {
+			t.Errorf("%s: %q, want %q", state, got, want)
+		}
+	}
+	form := reviewFormBlock("wd1").GetForm()
+	if form.GetKey() != "withdrawal-review-wd1" || !form.GetCanSave() || len(form.GetItems()) != 2 ||
+		form.GetItems()[0].GetField().GetName() != "decision" || form.GetItems()[1].GetField().GetName() != "note" {
+		t.Fatalf("the review form: %+v", form)
+	}
+}

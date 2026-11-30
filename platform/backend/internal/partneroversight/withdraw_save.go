@@ -154,8 +154,9 @@ type withdrawal struct {
 	kind, activity string
 	cost           int64
 	recall         *activities.Recall
-	// A request names the supervising Lead and the activity's status.
-	supervisor, actState string
+	// A request names the supervising Lead and the activity's status; an
+	// approved one, who asked for it.
+	supervisor, actState, requestedBy, requestedRole string
 }
 
 // validateWithdrawal is _validate, in its order.
@@ -240,6 +241,17 @@ VALUES ($1, $1, $2, $3, $4, $1, NULLIF($5, ''), $6, 'approved', $7, $8, $9, $10,
 		rec.activity); err != nil {
 		return fmt.Errorf("partneroversight: recording the withdrawal: %w", err)
 	}
+	if err := performInTx(ctx, tx, recaller, p, rec, now); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// performInTx is _perform for a withdrawal Go carries out: the recall's
+// cancel, the hand-over returned to staff with what its disposition decided,
+// and the withdrawal's state. The caller holds the hand-over's lock.
+func performInTx(ctx context.Context, tx pgx.Tx, recaller Recaller, p auth.Principal, rec *withdrawal, now time.Time) error {
+	sv := rules.Work.Withdrawal.Save
 	if rec.recall != nil {
 		if err := recaller.RecallInTx(ctx, tx, rec.recall); err != nil {
 			if errors.Is(err, activities.ErrHandOn) {
@@ -267,7 +279,7 @@ VALUES ($1, $1, $2, $3, $4, $1, NULLIF($5, ''), $6, 'approved', $7, $8, $9, $10,
 		rec.id, rec.state, now); err != nil {
 		return fmt.Errorf("partneroversight: the withdrawal's state: %w", err)
 	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 // announceWithdrawal is _announce, after commit: the audit row, then the
@@ -281,9 +293,11 @@ func (s *Service) announceWithdrawal(ctx context.Context, pool *pgxpool.Pool, no
 		}
 	}
 	if tx, err := pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite}); err == nil {
-		role := p.ActiveRole
+		// The one who asked for the withdrawal, whoever approved it.
+		role := first(rec.requestedRole, p.ActiveRole)
 		_, err = audit.Append(ctx, tx, audit.Entry{Action: "partner.assignment_withdrawn",
-			SubjectKind: audit.Text("PartnerAssignmentWithdrawal"), SubjectID: audit.Text(rec.id), ActorID: audit.Text(first(p.UserID, "unknown")),
+			SubjectKind: audit.Text("PartnerAssignmentWithdrawal"), SubjectID: audit.Text(rec.id),
+			ActorID:   audit.Text(first(rec.requestedBy, p.UserID, "unknown")),
 			ActorRole: &role, Success: true, Payload: map[string]any{
 				"assignment_id": rec.assignment, "activity_id": nilIfBlank(rec.activity), "partner_id": rec.partner,
 				"school_id": nilIfBlank(rec.school), "kind": rec.kind, "reason_category": rec.reason, "attribution": rec.attribution,
