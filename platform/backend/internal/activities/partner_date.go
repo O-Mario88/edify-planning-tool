@@ -9,8 +9,8 @@ package activities
 // school's hand-over that names its approved standard Catalogue Activity,
 // under a project the SSA measures or none; a Core school's package work (a
 // slot named, or work the package holds), a cluster's, a training's, a
-// follow-up of another activity, one made from an SSA, an unmeasured
-// project's, an item the assigner left open, and a plan that would link SSA
+// follow-up of another activity, one made from an SSA other than the
+// school's confirmed latest, an unmeasured project's, an item the assigner left open, and a plan that would link SSA
 // recommendations stay the existing application's.
 
 import (
@@ -132,7 +132,7 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 		return nil, refuse("%s", notAvailable)
 	}
 	if h.outsideDatingSlice() {
-		return nil, handOn("a cluster's, training's, follow-up's, SSA's or unmeasured project's hand-over, or one with no approved item")
+		return nil, handOn("a cluster's, training's, follow-up's or unmeasured project's hand-over, or one with no approved item")
 	}
 	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
 	if err != nil {
@@ -197,6 +197,12 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 		return nil, err
 	}
 	focus, focusSource, need, collects := f.focus, f.source, f.need, f.collects
+	if same, err := s.sourceIsTheNeed(ctx, h, need); err != nil || !same {
+		if err != nil {
+			return nil, err
+		}
+		return nil, handOn("a hand-over made from an SSA the work is not stamped from")
+	}
 	version, ok, err := latestVersion(ctx, s.db, it.ID)
 	if err != nil {
 		return nil, err
@@ -277,12 +283,32 @@ func (s *Service) planDatingFocus(ctx context.Context, sc *school, h *datingHand
 
 // outsideDatingSlice is a hand-over Go does not date: a cluster's,
 // training's or follow-up's, one with no approved item, one whose item the
-// assigner left open, one made from an SSA (apply_catalogue_snapshot stamps
-// its verification and score), or a project's no SSA intervention measures
+// assigner left open, or a project's no SSA intervention measures
 // (plan_alignment's outside_ssa).
 func (h *datingHandOver) outsideDatingSlice() bool {
 	return h.cluster != "" || h.course != "" || h.itemID == "" || h.mode != "specific_activity" ||
-		h.sourceActivity != "" || h.school == "" || h.sourceSSA != "" || h.outsideSSA
+		h.sourceActivity != "" || h.school == "" || h.outsideSSA
+}
+
+// sourceIsTheNeed is whether a hand-over made from an SSA names the record
+// the dated work is stamped from anyway: apply_catalogue_snapshot stamps the
+// hand-over's own SSA, its verification state and its score for the focus,
+// which Go's row stamps from the school's need (the record, "confirmed",
+// its score). The same record, confirmed, stamps the same; any other is
+// handed on. A hand-over made from no SSA is the need's.
+func (s *Service) sourceIsTheNeed(ctx context.Context, h *datingHandOver, need schoolNeed) (bool, error) {
+	if h.sourceSSA == "" {
+		return true, nil
+	}
+	if need.Record == nil || need.Record.ID != h.sourceSSA {
+		return false, nil
+	}
+	var state string
+	if err := s.db.QueryRow(ctx, `SELECT COALESCE(verification_status, '') FROM ssa_record WHERE id = $1`, h.sourceSSA).
+		Scan(&state); err != nil {
+		return false, fmt.Errorf("activities: reading the hand-over's SSA: %w", err)
+	}
+	return state == "confirmed", nil
 }
 
 // datedSchool is a school whose hand-over Go dates: a client-rule school
@@ -338,7 +364,7 @@ func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, ass
 		return nil, refuse("%s", notAvailable)
 	}
 	if h.outsideDatingSlice() {
-		return nil, handOn("a cluster's, training's, follow-up's, SSA's or unmeasured project's hand-over, or one with no approved item")
+		return nil, handOn("a cluster's, training's, follow-up's or unmeasured project's hand-over, or one with no approved item")
 	}
 	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
 	if err != nil {
@@ -363,8 +389,15 @@ func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, ass
 	// The save's own refusals (a cluster item, a focus that is not
 	// canonical) come after the date: the drawer is drawn as it is.
 	var refusal *Refusal
-	if _, err := s.planDatingFocus(ctx, sc, h, it.WorkflowKind, it.Modes, s.now()); err != nil && !errors.As(err, &refusal) {
+	f, err := s.planDatingFocus(ctx, sc, h, it.WorkflowKind, it.Modes, s.now())
+	if err != nil && !errors.As(err, &refusal) {
 		return nil, err
+	}
+	if same, err := s.sourceIsTheNeed(ctx, h, f.need); err != nil || !same {
+		if err != nil {
+			return nil, err
+		}
+		return nil, handOn("a hand-over made from an SSA the work is not stamped from")
 	}
 	return &DatingDrawer{PartnerID: h.partner, SchoolID: sc.ID, SchoolName: sc.Name, ItemID: it.ID, ItemName: it.DisplayName,
 		WorkflowKind: firstNonEmpty(it.WorkflowKind, h.expected, "school_visit"), Profile: it.CostingProfile,
