@@ -39,6 +39,10 @@ type Recaller interface {
 	RecallInTx(ctx context.Context, tx pgx.Tx, r *activities.Recall) error
 	AfterRecall(ctx context.Context, r *activities.Recall)
 	HoldInTx(ctx context.Context, tx pgx.Tx, activityID, kindLabel string, at time.Time) error
+	PrepareReplacement(ctx context.Context, p auth.Principal, assignmentID, partnerID string) (*activities.Replacement, error)
+	ReplaceInTx(ctx context.Context, tx pgx.Tx, r *activities.Replacement, now time.Time) (string, error)
+	AfterReplacement(ctx context.Context, p auth.Principal, r *activities.Replacement)
+	SyncPartnerReview(ctx context.Context, schoolID string)
 }
 
 const (
@@ -113,20 +117,36 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	if err != nil {
 		return "", err
 	}
-	if disposition == reassignPartner {
-		if strings.TrimSpace(f.ReplacementPartnerID) == "" {
-			return "", refused("Choose the partner this support is going to.")
-		}
-		return "", ErrDetailHandOn
+	replacement := strings.TrimSpace(f.ReplacementPartnerID)
+	if disposition == reassignPartner && replacement == "" {
+		return "", refused("Choose the partner this support is going to.")
 	}
 	if p.ActiveRole != "Admin" && !rbac.Grants(p.ActiveRole, withdrawPermission) {
 		return "", refused("Your role cannot withdraw partner assignments.")
+	}
+	// _assert_replacement_eligible, whenever a partner is named; only a
+	// withdrawal that releases the work hands it to them (a hold keeps it).
+	var successor *activities.Replacement
+	if replacement != "" {
+		if successor, err = recaller.PrepareReplacement(ctx, p, it.assignmentID, replacement); err != nil {
+			var refusal *activities.Refusal
+			switch {
+			case errors.Is(err, activities.ErrHandOn):
+				return "", ErrDetailHandOn
+			case errors.As(err, &refusal):
+				return "", refused("%s", refusal.Message)
+			}
+			return "", err
+		}
 	}
 	w := rules.Work.Withdrawal
 	sv := w.Save
 	rec := withdrawal{id: cuid.New(), assignment: it.assignmentID, reason: reason, told: partnerFacingText(reason, explanation), note: note,
 		disposition: disposition, attribution: sv.ReasonAttribution[reason], state: stateFor(disposition), kind: pv.kind,
 		activity: it.activityID, financial: "unlocked"}
+	if disposition == reassignPartner && !isHold(pv.kind) {
+		rec.replacement = successor
+	}
 	if isHold(pv.kind) {
 		// _initial_state: a hold opens a review and stays open.
 		rec.state, rec.cost, rec.actState = suspendedState, pv.plannedCost, it.activityStatus
@@ -152,8 +172,16 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	if rec.reused {
 		return fmt.Sprintf("%s — %s.", pv.kindLabel, first(sv.StateLabels[rec.state], rec.state)), nil
 	}
+	// The hand-over's status moved (and a replacement's was made): the
+	// school's multiple-Partner review follows on commit.
+	if !isHold(rec.kind) {
+		recaller.SyncPartnerReview(ctx, rec.school)
+	}
 	if rec.recall != nil {
 		recaller.AfterRecall(ctx, rec.recall)
+	}
+	if rec.replacement != nil {
+		recaller.AfterReplacement(ctx, p, rec.replacement)
 	}
 	// A hold stops work and opens a review; nothing is released and nobody
 	// is told the assignment has gone, because it has not.
@@ -179,6 +207,10 @@ type withdrawal struct {
 	// an open withdrawal answered with itself.
 	financial string
 	reused    bool
+	// replacement is the hand-over the support passes to, and its id once
+	// written.
+	replacement   *activities.Replacement
+	replacementID string
 }
 
 // validateWithdrawal is _validate, in its order.
@@ -310,8 +342,22 @@ func performInTx(ctx context.Context, tx pgx.Tx, recaller Recaller, p auth.Princ
 			return fmt.Errorf("partneroversight: recording the hand-over's decision: %w", err)
 		}
 	}
-	if _, err := tx.Exec(ctx, `UPDATE partner_assignment_withdrawal SET state = $2, effective_at = $3, updated_at = $3 WHERE id = $1`,
-		rec.id, rec.state, now); err != nil {
+	if rec.replacement != nil {
+		id, err := recaller.ReplaceInTx(ctx, tx, rec.replacement, now)
+		if errors.Is(err, activities.ErrHandOn) {
+			return ErrDetailHandOn
+		}
+		var refusal *activities.Refusal
+		if errors.As(err, &refusal) {
+			return refused("%s", refusal.Message)
+		}
+		if err != nil {
+			return err
+		}
+		rec.replacementID = id
+	}
+	if _, err := tx.Exec(ctx, `UPDATE partner_assignment_withdrawal SET state = $2, effective_at = $3, updated_at = $3,
+  replacement_assignment_id = NULLIF($4, '') WHERE id = $1`, rec.id, rec.state, now, rec.replacementID); err != nil {
 		return fmt.Errorf("partneroversight: the withdrawal's state: %w", err)
 	}
 	return nil
@@ -336,7 +382,7 @@ func (s *Service) announceWithdrawal(ctx context.Context, pool *pgxpool.Pool, no
 			ActorRole: &role, Success: true, Payload: map[string]any{
 				"assignment_id": rec.assignment, "activity_id": nilIfBlank(rec.activity), "partner_id": rec.partner,
 				"school_id": nilIfBlank(rec.school), "kind": rec.kind, "reason_category": rec.reason, "attribution": rec.attribution,
-				"disposition": rec.disposition, "original_planned_cost": rec.cost, "replacement_assignment_id": nil,
+				"disposition": rec.disposition, "original_planned_cost": rec.cost, "replacement_assignment_id": nilIfBlank(rec.replacementID),
 				"financial_state": "unlocked",
 			}}, now)
 		if err == nil {
@@ -363,6 +409,18 @@ func (s *Service) announceWithdrawal(ctx context.Context, pool *pgxpool.Pool, no
 			warn("the partner was not told of the withdrawal", err)
 		}
 	}
+	s.tellOfficer(ctx, pool, notices, warn, rec)
+	if rec.replacementID != "" {
+		s.tellReplacement(ctx, pool, notices, warn, rec)
+	}
+}
+
+// tellOfficer is _notify_staff: the managing officer, who now owns a school
+// with support to re-arrange.
+func (s *Service) tellOfficer(ctx context.Context, pool *pgxpool.Pool, notices *notificationcenter.Writer,
+	warn func(string, error), rec *withdrawal) {
+	w := rules.Work.Withdrawal
+	kindLabel := w.Labels[rec.kind]
 	if rec.cceo == "" {
 		return
 	}
@@ -381,6 +439,26 @@ func (s *Service) announceWithdrawal(ctx context.Context, pool *pgxpool.Pool, no
 		ActionLabel: onward, ActionRequired: rec.disposition == returnToPlanning, Priority: "normal",
 		SourceEventType: "partner_withdrawal_staff." + rec.kind, RecipientRole: "CCEO"}); err != nil {
 		warn("the officer was not told of the withdrawal", err)
+	}
+}
+
+// tellReplacement is _notify_replacement_partner: the incoming partner,
+// who has a school to schedule and no cost yet.
+func (s *Service) tellReplacement(ctx context.Context, pool *pgxpool.Pool, notices *notificationcenter.Writer,
+	warn func(string, error), rec *withdrawal) {
+	var user, school string
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(p.user_id, ''), COALESCE(sc.name, '') FROM partner_assignment h
+JOIN partner p ON p.id = h.partner_id LEFT JOIN school sc ON sc.id = h.school_id WHERE h.id = $1`, rec.replacementID).
+		Scan(&user, &school); err != nil || user == "" {
+		return
+	}
+	school = first(school, "a school")
+	if _, err := notices.Deliver(ctx, notificationcenter.Delivery{RecipientID: user, Title: "New assignment — " + school,
+		Body:     school + " has been assigned to you. Please set a date; the cost is calculated from your rate when you schedule.",
+		Category: "planning", ContextType: "PartnerAssignment", ContextID: rec.replacementID, TargetRoute: "/partner/assignments",
+		ActionLabel: "Schedule", ActionRequired: true, Priority: "normal", SourceEventType: "partner_assignment.replacement",
+		RecipientRole: "Partner"}); err != nil {
+		warn("the replacement partner was not told of the assignment", err)
 	}
 }
 

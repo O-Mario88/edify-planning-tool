@@ -212,6 +212,10 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			// The partner's period invoice and its lines
 			// (fund_requests.partner_invoices.submit_invoice).
 			"partner_invoice", "partner_invoice_item",
+			// A school's multiple-Partner review, kept in step after every
+			// hand-over whose status moves (support_responsibility.
+			// sync_multiple_partner_exception).
+			"data_quality_issue",
 		},
 		// Snoozing a To-Do from Today (docs/migration/50;
 		// deploy/db/todo_roles.sql): the person's snooze row.

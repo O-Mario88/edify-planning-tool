@@ -1258,6 +1258,19 @@ GRANT SELECT (kind, disposition, financial_state_at_withdrawal, linked_activity_
               internal_note, attribution, original_planned_cost, requested_by, requested_by_role, responsible_cceo_id)
   ON partner_assignment_withdrawal TO edify_activities_rw;
 GRANT UPDATE (approved_by, approved_at, internal_note) ON partner_assignment_withdrawal TO edify_activities_rw;
+-- A withdrawal's replacement partner (_create_replacement): the new hand-over
+-- copies the old one's support requirement and names it, and the withdrawal
+-- names the new one.
+GRANT SELECT (id, school_id, cluster_id, partner_id, assigning_staff_id, monitoring_staff_id, assignment_mode, catalogue_item_id,
+              source_ssa_id, source_activity_id, project_id, purpose, focus_intervention, purpose_of_visit,
+              expected_activity_type, support_type, visit_number, training_number, catalogue_snapshot, reassignment_sequence,
+              training_course_id, scheduled_activity_id, status)
+  ON partner_assignment TO edify_activities_rw;
+GRANT INSERT (cluster_id, project_id, replaces_assignment_id) ON partner_assignment TO edify_activities_rw;
+GRANT UPDATE (replacement_assignment_id) ON partner_assignment_withdrawal TO edify_activities_rw;
+-- The school's multiple-Partner review kept in step after a hand-over's status
+-- moves (sync_multiple_partner_exception): reopened, renamed or resolved.
+GRANT UPDATE (issue_type, field_name, updated_at) ON data_quality_issue TO edify_activities_rw;
 GRANT UPDATE (return_reason_category, returned_by) ON partner_assignment TO edify_activities_rw;
 
 -- ── The Country Director's rate edit (finance_views.cost_setting_row_view,

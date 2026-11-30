@@ -80,6 +80,8 @@ const (
 type Gate struct {
 	School School
 	FY     string
+	// exclude is what the count leaves out (OfExcluding).
+	exclude Exclude
 	// Rule is "client", "core" or "none".
 	Rule string
 	// StaffVisits are the year's staff support visits (a Training Follow Up
@@ -174,7 +176,19 @@ func ruleFor(r Rules, schoolType string) string {
 // school's package for fy may still be made and whether its waiting
 // hand-overs count.
 func Of(ctx context.Context, q Querier, r Rules, school School, fy, operational string) (Gate, error) {
-	g := Gate{
+	return OfExcluding(ctx, q, r, school, fy, operational, Exclude{})
+}
+
+// Exclude is what visit_gates leaves out of a client school's count: the
+// activity being moved, which must not block itself, and the hand-over being
+// replaced. A Core school's package split takes no exclusion here.
+type Exclude struct {
+	Activity, Assignment string
+}
+
+// OfExcluding is Of with ex left out of the count.
+func OfExcluding(ctx context.Context, q Querier, r Rules, school School, fy, operational string, ex Exclude) (Gate, error) {
+	g := Gate{exclude: ex,
 		School: school, FY: fy, Rule: ruleFor(r, school.Type),
 		StaffCanSchedule: true, CanAssignVisit: true, CanAssignSSA: true, CanAssignPartner: true,
 	}
@@ -271,15 +285,15 @@ WHERE a.deleted_at IS NULL AND a.fy = $1 AND NOT (a.status = ANY($2)) AND a.scho
 
 func (g *Gate) countVisits(ctx context.Context, q Querier, r Rules, outside []string) error {
 	args := []any{g.FY, r.NotLiveStatuses, g.School.ID, outside, r.CompanionPurpose,
-		r.FollowUpVisitTypes, r.ClientVisitLegacyTypes, r.SSASupportVisitTypes, r.InSchoolSupportTypes}
+		r.FollowUpVisitTypes, r.ClientVisitLegacyTypes, r.SSASupportVisitTypes, r.InSchoolSupportTypes, g.exclude.Activity}
 	if err := q.QueryRow(ctx, `SELECT COUNT(a.id)`+supportVisits+`
-  AND a.delivery_type IS DISTINCT FROM 'partner'`, args...).Scan(&g.StaffVisits); err != nil {
+  AND a.id <> $10 AND a.delivery_type IS DISTINCT FROM 'partner'`, args...).Scan(&g.StaffVisits); err != nil {
 		return fmt.Errorf("visitgate: counting staff support visits: %w", err)
 	}
 	// The partner's dated visits that hold the school's visit: not a
 	// Special Project's (owner, 2026-10-08).
 	rows, err := q.Query(ctx, `SELECT COALESCE(p.name, '')`+supportVisits+`
-  AND a.delivery_type = 'partner' AND a.project_id IS NULL ORDER BY a.created_at`, args...)
+  AND a.id <> $10 AND a.delivery_type = 'partner' AND a.project_id IS NULL ORDER BY a.created_at`, args...)
 	if err != nil {
 		return fmt.Errorf("visitgate: reading partner visits: %w", err)
 	}
@@ -305,8 +319,8 @@ FROM partner_assignment pa
 LEFT JOIN partner p ON p.id = pa.partner_id
 LEFT JOIN activity_catalogue_item ci ON ci.id = pa.training_course_id
 WHERE pa.school_id = $1 AND pa.status = ANY($2)
-  AND NOT (pa.project_id IS NOT NULL AND pa.project_id = ANY($3))
-ORDER BY pa.created_at`, g.School.ID, r.UnscheduledHandoverStatuses, outside)
+  AND NOT (pa.project_id IS NOT NULL AND pa.project_id = ANY($3)) AND pa.id <> $4
+ORDER BY pa.created_at`, g.School.ID, r.UnscheduledHandoverStatuses, outside, g.exclude.Assignment)
 	if err != nil {
 		return fmt.Errorf("visitgate: reading hand-overs: %w", err)
 	}

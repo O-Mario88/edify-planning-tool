@@ -187,6 +187,7 @@ func (s *Service) approveRequest(ctx context.Context, pool *pgxpool.Pool, notice
 	if decided != "" {
 		return decidedMessage(decided), nil
 	}
+	recaller.SyncPartnerReview(ctx, rec.school)
 	recaller.AfterRecall(ctx, rec.recall)
 	s.announceWithdrawal(ctx, pool, notices, logger, p, &rec, now)
 	return decidedMessage(rec.state), nil
