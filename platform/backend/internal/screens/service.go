@@ -141,7 +141,8 @@ type Service struct {
 	// stories is My Targets' MSCS dialog, with Django absent.
 	stories StorySubmitter
 	// rollout is Programme Rollout's schools drawer, with Django absent.
-	rollout RolloutDrawer
+	rollout  RolloutDrawer
+	costRows CostRows
 	// activityDetail draws an activity's detail drawer.
 	activityDetail ActivityDetail
 	// activityFacilitator draws and saves an activity's facilitator.

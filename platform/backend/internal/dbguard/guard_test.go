@@ -261,6 +261,10 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// (apps.partners.withdrawal_service.withdraw; deploy/db/
 		// activities_roles.sql): the withdrawal and the hand-over returned.
 		filepath.Join(root, "internal", "partneroversight") + sep: {"partner_assignment", "partner_assignment_withdrawal"},
+		// The Country Director's rate edit (budget_services.upsert_cost_setting;
+		// deploy/db/activities_roles.sql): the card superseded by its next
+		// version, the rates carried onto it, the rate's history.
+		filepath.Join(root, "internal", "costsettings") + sep: {"cost_catalogue", "cost_setting", "cost_setting_history"},
 		// The Partner naming who delivers its work (apps.partners.delivery_team).
 		filepath.Join(root, "internal", "partnerassigned") + sep: {"activity"},
 		// The weekly sample checks (apps.activities.verification_sampling).

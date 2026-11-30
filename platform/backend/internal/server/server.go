@@ -466,6 +466,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 				screenService.WithRecentChanges(recentchanges.New(pool, time.Now))
 				screenService.WithStories(mscs.New(pool, time.Now))
 				screenService.WithRolloutDrawer(programmerollout.NewService(pool, time.Now))
+				screenService.WithCostRows(costsettings.NewRows(pool,
+					activities.NewNativePricing(pool, notificationcenter.NewWriter(pool, time.Now)), logger, time.Now))
 				screenService.WithActivityDetail(myplan.NewService(pool, time.Now))
 				screenService.WithPlanDrawers(myplan.NewService(pool, time.Now))
 			}

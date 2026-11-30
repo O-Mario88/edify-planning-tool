@@ -1259,3 +1259,32 @@ GRANT SELECT (kind, disposition, financial_state_at_withdrawal, linked_activity_
   ON partner_assignment_withdrawal TO edify_activities_rw;
 GRANT UPDATE (approved_by, approved_at, internal_note) ON partner_assignment_withdrawal TO edify_activities_rw;
 GRANT UPDATE (return_reason_category, returned_by) ON partner_assignment TO edify_activities_rw;
+
+-- ── The Country Director's rate edit (finance_views.cost_setting_row_view,
+-- budget_services.upsert_cost_setting) ──
+-- The drawer reads the rate, its linked activity and its history; the save
+-- supersedes the card with its next version, carries every rate onto it,
+-- moves the edited rate (a copy left on the old card) and records the change.
+GRANT SELECT (id, country, fy, kind, version, is_active, status, is_provisional, label, effective_from, effective_to,
+              currency, material_difference_threshold_bps, required_school_visits_per_day)
+  ON cost_catalogue TO edify_activities_rw;
+GRANT UPDATE (is_active, status, superseded_at, updated_at) ON cost_catalogue TO edify_activities_rw;
+GRANT INSERT (created_at, updated_at, id, country, fy, kind, version, is_active, status, label, effective_from, effective_to,
+              currency, created_by, approved_by, published_by, published_at, activated_at, notes,
+              material_difference_threshold_bps, required_school_visits_per_day, is_provisional)
+  ON cost_catalogue TO edify_activities_rw;
+GRANT SELECT (id, catalogue_id, key, label, unit_cost, fy, version, unit, approved_minimum, geographic_scope,
+              costing_profile_scope, catalogue_item_id, created_by)
+  ON cost_setting TO edify_activities_rw;
+GRANT INSERT (created_at, updated_at, id, catalogue_id, key, label, unit_cost, fy, version, unit, approved_minimum,
+              geographic_scope, costing_profile_scope, catalogue_item_id, created_by)
+  ON cost_setting TO edify_activities_rw;
+GRANT UPDATE (catalogue_id, label, unit_cost, approved_minimum, fy, version, created_by, updated_at)
+  ON cost_setting TO edify_activities_rw;
+GRANT SELECT (key, changed_at, old_unit_cost, new_unit_cost, old_approved_minimum, new_approved_minimum, version,
+              changed_by_user_id, reason)
+  ON cost_setting_history TO edify_activities_rw;
+GRANT INSERT (created_at, updated_at, id, key, label, old_unit_cost, new_unit_cost, old_approved_minimum, new_approved_minimum,
+              version, fy, changed_by_user_id, reason, changed_at)
+  ON cost_setting_history TO edify_activities_rw;
+GRANT SELECT (id, display_name) ON activity_catalogue_item TO edify_activities_rw;
