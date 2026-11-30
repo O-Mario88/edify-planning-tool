@@ -156,13 +156,13 @@ func (s *Service) approveRequest(ctx context.Context, pool *pgxpool.Pool, notice
 	if r.disposition == reassignPartner && strings.TrimSpace(f.ReplacementPartnerID) == "" {
 		return "", refused("%s", reviewNoPartner)
 	}
-	if r.disposition == reassignPartner || r.kind != recallScheduled || r.financial == "locked" || r.activity == "" ||
+	if r.disposition == reassignPartner || r.kind != recallScheduled || r.activity == "" ||
 		r.scheduled == nil || *r.scheduled != r.activity || r.schoolType == "core" || recaller == nil {
 		return "", refused("%s", ReviewNotHere)
 	}
 	rec := withdrawal{id: id, assignment: r.assignment, reason: r.reason, told: r.told, note: r.note, disposition: r.disposition,
 		attribution: r.attribution, state: stateFor(r.disposition), kind: r.kind, activity: r.activity, cost: r.cost,
-		requestedBy: r.requestedBy, requestedRole: r.requestedRole, cceo: r.cceo}
+		requestedBy: r.requestedBy, requestedRole: r.requestedRole, cceo: r.cceo, financial: r.financial}
 	var partner string
 	if err := pool.QueryRow(ctx, `SELECT COALESCE(partner_id, '') FROM partner_assignment WHERE id = $1`, r.assignment).
 		Scan(&partner); err != nil {

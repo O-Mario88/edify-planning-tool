@@ -108,7 +108,10 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	}
 	switch {
 	case pv.kind == withdrawUnscheduled && it.activityID == "":
-	case pv.kind == recallScheduled && it.activityID != "" && !pv.locked && recaller != nil:
+	// A recall with money moved is the same recall: the amendment
+	// _request_amendment asks for is never written (it passes new_date where
+	// request_amendment reads newDate, and the KeyError is swallowed).
+	case pv.kind == recallScheduled && it.activityID != "" && recaller != nil:
 	case isHold(pv.kind) && it.activityID != "" && recaller != nil:
 	default:
 		return "", ErrDetailHandOn
@@ -161,6 +164,9 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	}
 	if pv.kind == recallScheduled {
 		rec.cost = pv.plannedCost
+		if pv.locked {
+			rec.financial = "locked"
+		}
 		// _recall_activity's reason for the cancel.
 		rec.recall, err = recaller.PrepareRecall(ctx, p, it.activityID, it.partnerID,
 			"Partner withdrawal: "+first(w.ReasonLabels[reason], reason), activities.Origin{})
@@ -395,7 +401,7 @@ func (s *Service) announceWithdrawal(ctx context.Context, pool *pgxpool.Pool, no
 				"assignment_id": rec.assignment, "activity_id": nilIfBlank(rec.activity), "partner_id": rec.partner,
 				"school_id": nilIfBlank(rec.school), "kind": rec.kind, "reason_category": rec.reason, "attribution": rec.attribution,
 				"disposition": rec.disposition, "original_planned_cost": rec.cost, "replacement_assignment_id": nilIfBlank(rec.replacementID),
-				"financial_state": "unlocked",
+				"financial_state": rec.financial,
 			}}, now)
 		if err == nil {
 			err = tx.Commit(ctx)
