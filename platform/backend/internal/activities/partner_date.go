@@ -10,7 +10,7 @@ package activities
 // under a project the SSA measures or none; a Core school's package work (a
 // slot named, or work the package holds), a cluster's, a training's, a
 // follow-up of another activity, one made from an SSA other than the
-// school's confirmed latest, an unmeasured project's, an item the assigner left open, and a plan that would link SSA
+// school's confirmed latest, an unmeasured project's support, an item the assigner left open, and a plan that would link SSA
 // recommendations stay the existing application's.
 
 import (
@@ -132,7 +132,7 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 		return nil, refuse("%s", notAvailable)
 	}
 	if h.outsideDatingSlice() {
-		return nil, handOn("a cluster's, training's, follow-up's or unmeasured project's hand-over, or one with no approved item")
+		return nil, handOn("a cluster's, training's or follow-up's hand-over, or one with no approved item")
 	}
 	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
 	if err != nil {
@@ -179,8 +179,8 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	if !standardDatingItem(it) {
 		return nil, handOn("an item that is not standard support")
 	}
-	if !h.outsideCorePackage(sc, it.WorkflowKind) {
-		return nil, handOn("a Core school's package work")
+	if !h.outsideCorePackage(sc, it.WorkflowKind) || h.judgedOutsideSSA(it.WorkflowKind) {
+		return nil, handOn("a Core school's package work, or an unmeasured project's support")
 	}
 	// validate_context.
 	if it.RequiresCluster {
@@ -283,11 +283,18 @@ func (s *Service) planDatingFocus(ctx context.Context, sc *school, h *datingHand
 
 // outsideDatingSlice is a hand-over Go does not date: a cluster's,
 // training's or follow-up's, one with no approved item, one whose item the
-// assigner left open, or a project's no SSA intervention measures
-// (plan_alignment's outside_ssa).
+// assigner left open.
 func (h *datingHandOver) outsideDatingSlice() bool {
 	return h.cluster != "" || h.course != "" || h.itemID == "" || h.mode != "specific_activity" ||
-		h.sourceActivity != "" || h.school == "" || h.outsideSSA
+		h.sourceActivity != "" || h.school == ""
+}
+
+// judgedOutsideSSA is a project's hand-over no SSA intervention measures
+// whose work the SSA would judge: plan_alignment's outside_ssa makes such
+// support "not_applicable", which Go's assessment does not read. Work that
+// collects the SSA is "collection" either way, so it is dated alike.
+func (h *datingHandOver) judgedOutsideSSA(activityType string) bool {
+	return h.outsideSSA && h.purposeOfVisit != partnerSSASupport && !in(ssaCollectionTypes, activityType)
 }
 
 // sourceIsTheNeed is whether a hand-over made from an SSA names the record
@@ -364,7 +371,7 @@ func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, ass
 		return nil, refuse("%s", notAvailable)
 	}
 	if h.outsideDatingSlice() {
-		return nil, handOn("a cluster's, training's, follow-up's or unmeasured project's hand-over, or one with no approved item")
+		return nil, handOn("a cluster's, training's or follow-up's hand-over, or one with no approved item")
 	}
 	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
 	if err != nil {
@@ -383,7 +390,7 @@ func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, ass
 	if it.Modes, err = mappingModes(ctx, s.db, it.ID); err != nil {
 		return nil, err
 	}
-	if !standardDatingItem(it) || !h.outsideCorePackage(sc, it.WorkflowKind) {
+	if !standardDatingItem(it) || !h.outsideCorePackage(sc, it.WorkflowKind) || h.judgedOutsideSSA(it.WorkflowKind) {
 		return nil, handOn("an item that is not standard support, or a Core school's package work")
 	}
 	// The save's own refusals (a cluster item, a focus that is not
