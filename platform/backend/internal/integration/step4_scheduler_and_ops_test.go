@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -281,32 +282,59 @@ INSERT INTO scheduled_job_execution (
 	}
 
 	// ── 4. Poison-record quarantine on cost_reprice_sweep ────────────────────
-	var poisonID int64
-	if err := admin.QueryRow(ctx, `
+	// costs_follow.sweep: a row is settled once it is 30 seconds old (the
+	// save that wrote it settles it first); a failure counts an attempt and
+	// keeps no reason until the fifth holds the row "Failed: …", counting one
+	// more (_hold); a held failure is let go and tried again until it has
+	// been tried fifteen times, and the sweep never fails for it.
+	seed := func(age string) int64 {
+		var id int64
+		if err := admin.QueryRow(ctx, `
 INSERT INTO daily_visit_costs_to_follow (
   created_at, updated_at, owners, asked_by, asked_by_role,
   steps, provenance, attempts, held_reason
-) VALUES (NOW(), NOW(), '[]'::jsonb, 'test', 'CCEO', '"poison-not-an-object"'::jsonb, '{}'::jsonb, 0, '')
-RETURNING id`).Scan(&poisonID); err != nil {
-		t.Fatalf("seeding poison costs_to_follow row: %v", err)
+) VALUES (NOW() - $1::interval, NOW(), '[]'::jsonb, 'test', 'CCEO', '"poison-not-an-object"'::jsonb, '{}'::jsonb, 0, '')
+RETURNING id`, age).Scan(&id); err != nil {
+			t.Fatalf("seeding poison costs_to_follow row: %v", err)
+		}
+		t.Cleanup(func() { _, _ = admin.Exec(ctx, `DELETE FROM daily_visit_costs_to_follow WHERE id = $1`, id) })
+		return id
 	}
-	t.Cleanup(func() { _, _ = admin.Exec(ctx, `DELETE FROM daily_visit_costs_to_follow WHERE id = $1`, poisonID) })
+	poisonID, freshID := seed("1 minute"), seed("0 seconds")
+	read := func(id int64) (int, *time.Time, string) {
+		var attempts int
+		var heldAt *time.Time
+		var heldReason string
+		if err := admin.QueryRow(ctx, `
+SELECT attempts, held_at, held_reason FROM daily_visit_costs_to_follow WHERE id = $1`, id).Scan(&attempts, &heldAt, &heldReason); err != nil {
+			t.Fatalf("reading costs_to_follow row %d: %v", id, err)
+		}
+		return attempts, heldAt, heldReason
+	}
 
-	for attempt := 1; attempt <= 5; attempt++ {
+	for attempt := 1; attempt <= 4; attempt++ {
 		_ = runner.RunOnce(ctx, byName["cost_reprice_sweep"])
 	}
-	var attempts int
-	var heldAt *time.Time
-	var heldReason string
-	if err := admin.QueryRow(ctx, `
-SELECT attempts, held_at, held_reason FROM daily_visit_costs_to_follow WHERE id = $1`, poisonID).Scan(&attempts, &heldAt, &heldReason); err != nil {
-		t.Fatalf("reading quarantined poison row: %v", err)
+	if attempts, heldAt, reason := read(poisonID); attempts != 4 || heldAt != nil || reason != "" {
+		t.Fatalf("poison row after four failures: attempts=%d heldAt=%v reason=%q, want 4, not held, no reason", attempts, heldAt, reason)
 	}
-	if attempts != 5 || heldAt == nil || heldReason == "" {
-		t.Fatalf("poison row was not quarantined at 5 attempts: attempts=%d heldAt=%v reason=%q", attempts, heldAt, heldReason)
+	if attempts, heldAt, _ := read(freshID); attempts != 0 || heldAt != nil {
+		t.Fatalf("a row under 30 seconds old was settled: attempts=%d heldAt=%v", attempts, heldAt)
 	}
-	// On attempt 6, cost_reprice_sweep skips the quarantined row and succeeds cleanly!
-	if err := runner.RunOnce(ctx, byName["cost_reprice_sweep"]); err != nil {
-		t.Fatalf("quarantined poison row still blocked cost_reprice_sweep: %v", err)
+	// The fifth failure holds it (6); the same sweep then tries the held
+	// failure again (8), as sweep() settles first and retries after.
+	_ = runner.RunOnce(ctx, byName["cost_reprice_sweep"])
+	if attempts, heldAt, reason := read(poisonID); attempts != 8 || heldAt == nil || !strings.HasPrefix(reason, "Failed: ") {
+		t.Fatalf("poison row was not held at its fifth failure: attempts=%d heldAt=%v reason=%q", attempts, heldAt, reason)
+	}
+	// Held for a failure, it is tried again on each sweep, two attempts a
+	// time, until fifteen; then left, and the sweep still succeeds.
+	for run := 1; run <= 6; run++ {
+		if err := runner.RunOnce(ctx, byName["cost_reprice_sweep"]); err != nil {
+			t.Fatalf("a held poison row blocked cost_reprice_sweep: %v", err)
+		}
+	}
+	if attempts, heldAt, reason := read(poisonID); attempts != 16 || heldAt == nil || !strings.HasPrefix(reason, "Failed: ") {
+		t.Fatalf("poison row after its retries: attempts=%d heldAt=%v reason=%q, want 16 and held", attempts, heldAt, reason)
 	}
 }
