@@ -366,8 +366,10 @@ WHERE report_id = $1 ORDER BY due_date, created_at`, x.id)
 		cells := []*screensv1.PageCell{dashCell(words), dashCell(forWhom), dashCell(dueBy), dashCell(label), dashCell(response)}
 		switch {
 		case rights.edit:
-			// Its Remove is a one-button form the feed does not read.
-			cells = append(cells, &screensv1.PageCell{})
+			// Its Remove is a one-button form the feed does not read: Go's
+			// confirmation drawer instead, in the row's Actions menu.
+			cells = append(cells, &screensv1.PageCell{Actions: []*screensv1.PageAction{{Key: "danger", Label: "Remove",
+				Enabled: true, Href: ReportsPath + x.id + "/recommendations/" + id + "/remove", Drawer: true}}})
 		case rights.respond:
 			verb := "Update"
 			if status == "proposed" {

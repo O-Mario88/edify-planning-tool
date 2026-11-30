@@ -1127,6 +1127,41 @@ REVOKE CREATE ON SCHEMA gateway_ia_framework FROM edify_ia_framework_owner;
 GRANT USAGE ON SCHEMA gateway_ia_framework TO edify_activities_rw;
 GRANT EXECUTE ON FUNCTION gateway_ia_framework.clear_area_domains(varchar) TO edify_activities_rw;
 
+-- ── An impact report's recommendation removed (reports.remove_recommendation) ──
+-- The author's draft only; the gateway's role deletes nothing itself, so the
+-- removal is this owner's function.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edify_ia_reports_owner') THEN
+    CREATE ROLE edify_ia_reports_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT;
+  END IF;
+END
+$$;
+GRANT USAGE ON SCHEMA public TO edify_ia_reports_owner;
+GRANT SELECT (id, report_id), DELETE ON impact_report_recommendation TO edify_ia_reports_owner;
+GRANT SELECT (id, status) ON impact_report TO edify_ia_reports_owner;
+CREATE SCHEMA IF NOT EXISTS gateway_ia_reports AUTHORIZATION edify_ia_reports_owner;
+REVOKE ALL ON SCHEMA gateway_ia_reports FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA gateway_ia_reports TO edify_ia_reports_owner;
+SET ROLE edify_ia_reports_owner;
+CREATE OR REPLACE FUNCTION gateway_ia_reports.remove_recommendation(p_report varchar, p_recommendation varchar) RETURNS integer
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  removed integer;
+BEGIN
+  DELETE FROM public.impact_report_recommendation r
+   WHERE r.report_id = p_report AND r.id = p_recommendation
+     AND EXISTS (SELECT 1 FROM public.impact_report x WHERE x.id = p_report AND x.status = 'draft');
+  GET DIAGNOSTICS removed = ROW_COUNT;
+  RETURN removed;
+END
+$fn$;
+REVOKE ALL ON FUNCTION gateway_ia_reports.remove_recommendation(varchar, varchar) FROM PUBLIC;
+RESET ROLE;
+REVOKE CREATE ON SCHEMA gateway_ia_reports FROM edify_ia_reports_owner;
+GRANT USAGE ON SCHEMA gateway_ia_reports TO edify_activities_rw;
+GRANT EXECUTE ON FUNCTION gateway_ia_reports.remove_recommendation(varchar, varchar) TO edify_activities_rw;
+
 -- ── School Evidence (apps.impact.evidence_services) ──
 -- Learning results, discipleship records, EdTech deployments and their
 -- checks recorded by Impact Assessment, corrected or withdrawn (a tombstone,

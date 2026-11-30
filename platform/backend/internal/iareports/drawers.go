@@ -37,6 +37,9 @@ func handled(path string) (string, string, bool) {
 	if m := releasePath.FindStringSubmatch(path); m != nil {
 		return "release", m[1] + "/" + m[2], true
 	}
+	if m := removePath.FindStringSubmatch(path); m != nil {
+		return "remove", m[1] + "/" + m[2], true
+	}
 	if m := respondPath.FindStringSubmatch(path); m != nil && m[2] != "new" {
 		return "respond", m[1] + "/" + m[2], true
 	}
@@ -73,6 +76,9 @@ func (r Reports) Drawer(ctx context.Context, p auth.Principal, rawPath string) (
 	case "respond":
 		report, rec, _ := strings.Cut(id, "/")
 		d, err = r.respondDrawer(ctx, p, report, rec)
+	case "remove":
+		report, rec, _ := strings.Cut(id, "/")
+		d, err = r.removeDrawer(ctx, p, report, rec)
 	case "release":
 		report, release, _ := strings.Cut(id, "/")
 		var served bool
@@ -160,6 +166,13 @@ func (r Reports) Save(ctx context.Context, p auth.Principal, rawPath, form strin
 	if !pageaccess.CanOpen(p.ActiveRole, false, path) {
 		return Saved{}, true, &Refusal{Message: "This drawer is not available."}
 	}
+	if which == "remove" {
+		// The existing Remove is a form, not a drawer: its refusals are the
+		// service's own (_own_report, _assert_draft).
+		report, rec, _ := strings.Cut(id, "/")
+		saved, err := r.removeRecommendation(ctx, p, report, rec)
+		return saved, true, err
+	}
 	// The feed saves the drawer it opens: one that is not there, or that has
 	// no form for this reader, is not saved.
 	d, served, err := r.Drawer(ctx, p, rawPath)
@@ -192,6 +205,9 @@ func (r Reports) Save(ctx context.Context, p auth.Principal, rawPath, form strin
 	case "respond":
 		report, rec, _ := strings.Cut(id, "/")
 		saved, err = r.respond(ctx, p, report, rec, values)
+	case "remove":
+		report, rec, _ := strings.Cut(id, "/")
+		saved, err = r.removeRecommendation(ctx, p, report, rec)
 	default:
 		saved, err = r.addRecommendation(ctx, p, id, values)
 	}
