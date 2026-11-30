@@ -119,8 +119,11 @@ func (s *Service) partnerWithdrawSaveInGo(ctx context.Context, message *screensv
 		}
 		return query.Get(name)
 	}
+	// The recall of dated work is the partner cancel's service
+	// (internal/activities); without it a recall is handed on.
+	recaller, _ := s.partnerCancel.(partneroversight.Recaller)
 	answer, err := partneroversight.NewService(s.db, s.clock).WithdrawSave(ctx, s.db, notificationcenter.NewWriter(s.db, s.clock),
-		s.logger, p, partneroversight.WithdrawForm{
+		s.logger, recaller, p, partneroversight.WithdrawForm{
 			AssignmentID: posted("assignment_id"), ActivityID: posted("activity_id"),
 			ReasonCategory: v["reason_category"], Explanation: v["partner_facing_reason"], InternalNote: v["internal_note"],
 			Disposition: v["disposition"], Intent: v["intent"], ReplacementPartnerID: v["replacement_partner_id"],

@@ -1246,7 +1246,7 @@ GRANT SELECT (id, assignment_id, state) ON partner_assignment_withdrawal TO edif
 GRANT INSERT (created_at, updated_at, id, requested_by, requested_by_role, requested_at, responsible_cceo_id, kind, state,
               reason_category, partner_facing_reason, internal_note, attribution, disposition,
               assignment_state_at_withdrawal, activity_state_at_withdrawal, financial_state_at_withdrawal,
-              original_planned_cost, partner_response, assignment_id, partner_id, school_id)
+              original_planned_cost, partner_response, assignment_id, partner_id, school_id, linked_activity_id)
   ON partner_assignment_withdrawal TO edify_activities_rw;
 GRANT UPDATE (state, effective_at, updated_at) ON partner_assignment_withdrawal TO edify_activities_rw;
 GRANT UPDATE (return_reason_category, returned_by) ON partner_assignment TO edify_activities_rw;

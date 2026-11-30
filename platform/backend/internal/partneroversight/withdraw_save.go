@@ -2,12 +2,14 @@ package partneroversight
 
 // The withdrawal drawer's save (oversight_views.partner_withdrawal_submit_view
 // over withdrawal_service.withdraw and _perform), for a hand-over the
-// partner has not dated: the withdrawal recorded, the hand-over returned to
-// staff with what its disposition decided, and, after commit, the audit row
-// and the partner and the managing officer told. A recall of dated work, a
-// hold, a replacement partner, a request to the Programme Lead, Partner work
-// with no hand-over, project work and a Core school's package slot stay the
-// existing application's.
+// partner has not dated, and for one whose dated work is recalled while its
+// money has not moved: the withdrawal recorded, the work cancelled
+// (_recall_activity), the hand-over returned to staff with what its
+// disposition decided, and, after commit, the audit row and the partner and
+// the managing officer told. A recall with money moved (its budget
+// amendment), a hold, a replacement partner, a request to the Programme
+// Lead, Partner work with no hand-over, project work and a Core school's
+// package slot stay the existing application's.
 
 import (
 	"context"
@@ -22,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
@@ -30,8 +33,17 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
 
+// Recaller cancels the recalled work inside the withdrawal's transaction
+// (internal/activities.Service).
+type Recaller interface {
+	PrepareRecall(ctx context.Context, p auth.Principal, activityID, partnerID, reason string, origin activities.Origin) (*activities.Recall, error)
+	RecallInTx(ctx context.Context, tx pgx.Tx, r *activities.Recall) error
+	AfterRecall(ctx context.Context, r *activities.Recall)
+}
+
 const (
 	withdrawUnscheduled = "withdraw_unscheduled"
+	recallScheduled     = "recall_scheduled"
 	withdrawNotInTeam   = "That assignment is not in your team."
 	withdrawBlocked     = "This work can no longer be withdrawn. Paid and closed activities are settled through a dispute or a reopening, not a withdrawal."
 	withdrawPermission  = "partnerAssignment.withdraw"
@@ -50,7 +62,7 @@ type WithdrawForm struct {
 // WithdrawSave saves the withdrawal drawer and answers the view's message.
 // A refusal is a *SendError; ErrDetailHandOn is a save Go does not make.
 func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices *notificationcenter.Writer, logger *slog.Logger,
-	p auth.Principal, f WithdrawForm) (string, error) {
+	recaller Recaller, p auth.Principal, f WithdrawForm) (string, error) {
 	if !pageaccess.CanOpen(p.ActiveRole, false, WithdrawPath) {
 		return "", ErrDetailHandOn
 	}
@@ -67,14 +79,23 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	if it == nil {
 		return "", refused("%s", withdrawNotInTeam)
 	}
-	if it.assignmentID == "" || it.projectID != "" || it.activityID != "" || it.isCoreSchoolWork() {
+	if it.assignmentID == "" || it.projectID != "" || it.isCoreSchoolWork() {
 		return "", ErrDetailHandOn
 	}
 	pv, err := s.previewOf(ctx, it)
 	if err != nil {
 		return "", err
 	}
-	if pv.kind != withdrawUnscheduled {
+	// The drawer offers a request to the Programme Lead, not a withdrawal,
+	// where _must_request says so; that request is the existing
+	// application's.
+	if mustRequest(p.ActiveRole, pv) {
+		return "", ErrDetailHandOn
+	}
+	switch {
+	case pv.kind == withdrawUnscheduled && it.activityID == "":
+	case pv.kind == recallScheduled && it.activityID != "" && !pv.locked && recaller != nil:
+	default:
 		return "", ErrDetailHandOn
 	}
 	reason, explanation, disposition, note, err := validateWithdrawal(f)
@@ -97,9 +118,25 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 		told = sv.RestrictedMessage
 	}
 	rec := withdrawal{id: cuid.New(), assignment: it.assignmentID, reason: reason, told: told, note: note,
-		disposition: disposition, attribution: sv.ReasonAttribution[reason], state: stateFor(disposition)}
-	if err := s.writeWithdrawal(ctx, pool, p, &rec, now); err != nil {
+		disposition: disposition, attribution: sv.ReasonAttribution[reason], state: stateFor(disposition), kind: pv.kind,
+		activity: it.activityID}
+	if pv.kind == recallScheduled {
+		rec.cost = pv.plannedCost
+		// _recall_activity's reason for the cancel.
+		rec.recall, err = recaller.PrepareRecall(ctx, p, it.activityID, it.partnerID,
+			"Partner withdrawal: "+first(w.ReasonLabels[reason], reason), activities.Origin{})
+		if errors.Is(err, activities.ErrHandOn) {
+			return "", ErrDetailHandOn
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	if err := s.writeWithdrawal(ctx, pool, recaller, p, &rec, now); err != nil {
 		return "", err
+	}
+	if rec.recall != nil {
+		recaller.AfterRecall(ctx, rec.recall)
 	}
 	s.announceWithdrawal(ctx, pool, notices, logger, p, &rec, now)
 	return fmt.Sprintf("%s — %s.", pv.kindLabel, first(sv.StateLabels[rec.state], rec.state)), nil
@@ -109,6 +146,11 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 type withdrawal struct {
 	id, assignment, reason, told, note, disposition, attribution, state string
 	partner, partnerName, school, schoolName, cceo, assignmentState     string
+	// kind is withdraw_unscheduled or recall_scheduled; a recall names its
+	// activity, its planned cost and the cancel it makes.
+	kind, activity string
+	cost           int64
+	recall         *activities.Recall
 }
 
 // validateWithdrawal is _validate, in its order.
@@ -148,7 +190,8 @@ func stateFor(disposition string) string {
 
 // writeWithdrawal is withdraw's transaction for an unscheduled hand-over:
 // the lock, the record, the hand-over returned, the record's state.
-func (s *Service) writeWithdrawal(ctx context.Context, pool *pgxpool.Pool, p auth.Principal, rec *withdrawal, now time.Time) error {
+func (s *Service) writeWithdrawal(ctx context.Context, pool *pgxpool.Pool, recaller Recaller, p auth.Principal, rec *withdrawal,
+	now time.Time) error {
 	sv := rules.Work.Withdrawal.Save
 	tx, err := pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {
@@ -172,9 +215,10 @@ WHERE h.id = $1 FOR UPDATE OF h`, rec.assignment).Scan(&rec.assignmentState, &sc
 		rec.assignment, sv.OpenStates).Scan(&open); err != nil {
 		return fmt.Errorf("partneroversight: reading the open withdrawals: %w", err)
 	}
-	// An open withdrawal is answered with itself; dated work since the
-	// drawer opened is a recall. Both are the existing application's.
-	if open || scheduled != nil {
+	// An open withdrawal is answered with itself; work dated or undated
+	// since the drawer opened is another kind. Both are the existing
+	// application's.
+	if open || (scheduled == nil) != (rec.activity == "") || (scheduled != nil && *scheduled != rec.activity) {
 		return ErrDetailHandOn
 	}
 	if rec.assignmentState == sv.ReturnedToStaff {
@@ -184,11 +228,20 @@ WHERE h.id = $1 FOR UPDATE OF h`, rec.assignment).Scan(&rec.assignmentState, &sc
 INSERT INTO partner_assignment_withdrawal (created_at, updated_at, id, requested_by, requested_by_role, requested_at,
   responsible_cceo_id, kind, state, reason_category, partner_facing_reason, internal_note, attribution, disposition,
   assignment_state_at_withdrawal, activity_state_at_withdrawal, financial_state_at_withdrawal, original_planned_cost,
-  partner_response, assignment_id, partner_id, school_id)
-VALUES ($1, $1, $2, $3, $4, $1, NULLIF($5, ''), $6, 'approved', $7, $8, $9, $10, $11, $12, '', 'unlocked', 0, '', $13, $14,
-  NULLIF($15, ''))`, now, rec.id, p.UserID, p.ActiveRole, rec.cceo, withdrawUnscheduled, rec.reason, rec.told, rec.note,
-		rec.attribution, rec.disposition, rec.assignmentState, rec.assignment, rec.partner, rec.school); err != nil {
+  partner_response, assignment_id, partner_id, school_id, linked_activity_id)
+VALUES ($1, $1, $2, $3, $4, $1, NULLIF($5, ''), $6, 'approved', $7, $8, $9, $10, $11, $12, $13, 'unlocked', $14, '', $15, $16,
+  NULLIF($17, ''), NULLIF($18, ''))`, now, rec.id, p.UserID, p.ActiveRole, rec.cceo, rec.kind, rec.reason, rec.told, rec.note,
+		rec.attribution, rec.disposition, rec.assignmentState, activityState(rec), rec.cost, rec.assignment, rec.partner, rec.school,
+		rec.activity); err != nil {
 		return fmt.Errorf("partneroversight: recording the withdrawal: %w", err)
+	}
+	if rec.recall != nil {
+		if err := recaller.RecallInTx(ctx, tx, rec.recall); err != nil {
+			if errors.Is(err, activities.ErrHandOn) {
+				return ErrDetailHandOn
+			}
+			return err
+		}
 	}
 	decided := sv.Decisions[rec.disposition]
 	label := rules.Work.Withdrawal.DispositionLabels[rec.disposition]
@@ -227,9 +280,9 @@ func (s *Service) announceWithdrawal(ctx context.Context, pool *pgxpool.Pool, no
 		_, err = audit.Append(ctx, tx, audit.Entry{Action: "partner.assignment_withdrawn",
 			SubjectKind: audit.Text("PartnerAssignmentWithdrawal"), SubjectID: audit.Text(rec.id), ActorID: audit.Text(first(p.UserID, "unknown")),
 			ActorRole: &role, Success: true, Payload: map[string]any{
-				"assignment_id": rec.assignment, "activity_id": nil, "partner_id": rec.partner, "school_id": nilIfBlank(rec.school),
-				"kind": withdrawUnscheduled, "reason_category": rec.reason, "attribution": rec.attribution,
-				"disposition": rec.disposition, "original_planned_cost": 0, "replacement_assignment_id": nil,
+				"assignment_id": rec.assignment, "activity_id": nilIfBlank(rec.activity), "partner_id": rec.partner,
+				"school_id": nilIfBlank(rec.school), "kind": rec.kind, "reason_category": rec.reason, "attribution": rec.attribution,
+				"disposition": rec.disposition, "original_planned_cost": rec.cost, "replacement_assignment_id": nil,
 				"financial_state": "unlocked",
 			}}, now)
 		if err == nil {
@@ -243,7 +296,7 @@ func (s *Service) announceWithdrawal(ctx context.Context, pool *pgxpool.Pool, no
 	if notices == nil {
 		return
 	}
-	kindLabel := w.Labels[withdrawUnscheduled]
+	kindLabel := w.Labels[rec.kind]
 	var partnerUser string
 	_ = pool.QueryRow(ctx, `SELECT COALESCE(user_id, '') FROM partner WHERE id = $1`, rec.partner).Scan(&partnerUser)
 	if partnerUser != "" {
@@ -251,7 +304,7 @@ func (s *Service) announceWithdrawal(ctx context.Context, pool *pgxpool.Pool, no
 			Title: kindLabel + " — " + first(rec.schoolName, "an assigned school"),
 			Body:  rec.told + "\n\nPlease stop further work on this assignment.", Category: "planning",
 			ContextType: "PartnerAssignmentWithdrawal", ContextID: rec.id, TargetRoute: "/partner/assignments",
-			ActionLabel: "View assignment", Priority: "high", SourceEventType: "partner_withdrawal." + withdrawUnscheduled,
+			ActionLabel: "View assignment", Priority: "high", SourceEventType: "partner_withdrawal." + rec.kind,
 			RecipientRole: "Partner"}); err != nil {
 			warn("the partner was not told of the withdrawal", err)
 		}
@@ -272,9 +325,17 @@ func (s *Service) announceWithdrawal(ctx context.Context, pool *pgxpool.Pool, no
 		Body:  kindLabel + " for " + school + ". " + rec.told + "\n\nNext: " + onward + ".", Category: "planning",
 		ContextType: "PartnerAssignmentWithdrawal", ContextID: rec.id, TargetRoute: "/partner-oversight/",
 		ActionLabel: onward, ActionRequired: rec.disposition == returnToPlanning, Priority: "normal",
-		SourceEventType: "partner_withdrawal_staff." + withdrawUnscheduled, RecipientRole: "CCEO"}); err != nil {
+		SourceEventType: "partner_withdrawal_staff." + rec.kind, RecipientRole: "CCEO"}); err != nil {
 		warn("the officer was not told of the withdrawal", err)
 	}
+}
+
+// activityState is the recalled work's status as the withdrawal found it.
+func activityState(rec *withdrawal) string {
+	if rec.recall == nil {
+		return ""
+	}
+	return rec.recall.ActivityStatus()
 }
 
 func optional(v string) *string {
