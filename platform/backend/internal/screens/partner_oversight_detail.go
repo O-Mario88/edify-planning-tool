@@ -169,3 +169,57 @@ func (s *Service) partnerWithdrawReviewInGo(ctx context.Context, message *screen
 	}
 	return &screensv1.SaveDrawerResponse{Saved: true, Message: answer}, true, nil
 }
+
+// partnerBulkDrawerInGo draws the bulk withdrawal drawer
+// (partner_bulk_withdrawal_view's GET).
+func (s *Service) partnerBulkDrawerInGo(ctx context.Context, p auth.Principal, rawPath string) (*screensv1.GetDrawerResponse, bool, error) {
+	path, rawQuery, _ := strings.Cut(rawPath, "?")
+	if strings.TrimSuffix(path, "/") != partneroversight.BulkPath || s.db == nil {
+		return nil, false, nil
+	}
+	query, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return nil, true, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "This link is not valid.")
+	}
+	d, err := partneroversight.NewService(s.db, s.clock).BulkDrawer(ctx, p, query.Get("assignment_ids"))
+	switch {
+	case errors.Is(err, partneroversight.ErrDetailHandOn):
+		return nil, false, nil
+	case err != nil:
+		return nil, true, apierr.Internal(ctx, s.logger, err)
+	}
+	return &screensv1.GetDrawerResponse{Drawer: d}, true, nil
+}
+
+// partnerBulkSaveInGo saves it (partner_bulk_withdrawal_view's POST) with
+// Django absent; a school Go would hand on hands the whole save on.
+func (s *Service) partnerBulkSaveInGo(ctx context.Context, message *screensv1.SaveDrawerRequest) (*screensv1.SaveDrawerResponse, bool, error) {
+	path, rawQuery, _ := strings.Cut(message.GetPath(), "?")
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok || strings.TrimSuffix(path, "/") != partneroversight.BulkPath || !s.nativeForms() || s.db == nil {
+		return nil, false, nil
+	}
+	query, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return nil, true, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "This link is not valid.")
+	}
+	v := message.GetValues()
+	recaller, _ := s.partnerCancel.(partneroversight.Recaller)
+	answer, moved, err := partneroversight.NewService(s.db, s.clock).BulkSave(ctx, s.db, notificationcenter.NewWriter(s.db, s.clock),
+		s.logger, recaller, p, query.Get("assignment_ids"), partneroversight.WithdrawForm{
+			ReasonCategory: v["reason_category"], Explanation: v["partner_facing_reason"], InternalNote: v["internal_note"],
+			Disposition: v["disposition"], ReplacementPartnerID: v["replacement_partner_id"],
+		})
+	var refused *partneroversight.SendError
+	switch {
+	case errors.Is(err, partneroversight.ErrDetailHandOn):
+		return nil, false, nil
+	case errors.As(err, &refused):
+		return &screensv1.SaveDrawerResponse{Error: refused.Message}, true, nil
+	case err != nil:
+		return nil, true, apierr.Internal(ctx, s.logger, err)
+	case !moved:
+		return &screensv1.SaveDrawerResponse{Error: answer}, true, nil
+	}
+	return &screensv1.SaveDrawerResponse{Saved: true, Message: answer}, true, nil
+}

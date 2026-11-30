@@ -282,6 +282,12 @@ func (s *Service) SaveDrawer(
 			}
 			return connect.NewResponse(answer), nil
 		}
+		if answer, served, err := s.partnerBulkSaveInGo(ctx, forwarded); served {
+			if err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(answer), nil
+		}
 		if answer, served, err := s.partnerWithdrawSaveInGo(ctx, forwarded); served {
 			if err != nil {
 				return nil, err

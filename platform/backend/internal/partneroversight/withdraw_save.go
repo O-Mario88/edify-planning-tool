@@ -101,10 +101,23 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	if mustRequest(p.ActiveRole, pv) {
 		return s.requestWithdrawal(ctx, pool, notices, logger, p, it, pv, f, now)
 	}
+	if err := withdrawable(it, pv, recaller); err != nil {
+		return "", err
+	}
+	rec, err := s.prepareWithdrawal(ctx, p, recaller, it, pv, f)
+	if err != nil {
+		return "", err
+	}
+	return s.commitWithdrawal(ctx, pool, notices, logger, recaller, p, rec, pv.kindLabel, now)
+}
+
+// withdrawable is whether Go makes this withdrawal at all: the kinds and
+// shapes it carries out, before any form is read.
+func withdrawable(it *item, pv preview, recaller Recaller) error {
 	// A hold releases nothing, so a Core school's package slot is not its
 	// concern (_perform returns before release_assignment_slot).
 	if (it.assignmentID == "" && it.activityID == "") || (it.isCoreSchoolWork() && !isHold(pv.kind)) {
-		return "", ErrDetailHandOn
+		return ErrDetailHandOn
 	}
 	switch {
 	case pv.kind == withdrawUnscheduled && it.activityID == "":
@@ -114,23 +127,31 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	case pv.kind == recallScheduled && it.activityID != "" && recaller != nil:
 	case isHold(pv.kind) && it.activityID != "" && recaller != nil:
 	default:
-		return "", ErrDetailHandOn
+		return ErrDetailHandOn
 	}
+	return nil
+}
+
+// prepareWithdrawal is withdraw's checks before its transaction: the form,
+// the replacement partner, and the recall's cancel. A refusal is a
+// *SendError; ErrDetailHandOn is a withdrawal Go does not make.
+func (s *Service) prepareWithdrawal(ctx context.Context, p auth.Principal, recaller Recaller, it *item, pv preview,
+	f WithdrawForm) (*withdrawal, error) {
 	reason, explanation, disposition, note, err := validateWithdrawal(f)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	replacement := strings.TrimSpace(f.ReplacementPartnerID)
 	if disposition == reassignPartner && replacement == "" {
-		return "", refused("Choose the partner this support is going to.")
+		return nil, refused("Choose the partner this support is going to.")
 	}
 	if it.assignmentID == "" && replacement != "" {
 		// A replacement for work whose hand-over is written by the
 		// withdrawal itself: the existing application's.
-		return "", ErrDetailHandOn
+		return nil, ErrDetailHandOn
 	}
 	if p.ActiveRole != "Admin" && !rbac.Grants(p.ActiveRole, withdrawPermission) {
-		return "", refused("Your role cannot withdraw partner assignments.")
+		return nil, refused("Your role cannot withdraw partner assignments.")
 	}
 	// _assert_replacement_eligible, whenever a partner is named; only a
 	// withdrawal that releases the work hands it to them (a hold keeps it).
@@ -140,11 +161,11 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 			var refusal *activities.Refusal
 			switch {
 			case errors.Is(err, activities.ErrHandOn):
-				return "", ErrDetailHandOn
+				return nil, ErrDetailHandOn
 			case errors.As(err, &refusal):
-				return "", refused("%s", refusal.Message)
+				return nil, refused("%s", refusal.Message)
 			}
-			return "", err
+			return nil, err
 		}
 	}
 	w := rules.Work.Withdrawal
@@ -171,17 +192,26 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 		rec.recall, err = recaller.PrepareRecall(ctx, p, it.activityID, it.partnerID,
 			"Partner withdrawal: "+first(w.ReasonLabels[reason], reason), activities.Origin{})
 		if errors.Is(err, activities.ErrHandOn) {
-			return "", ErrDetailHandOn
+			return nil, ErrDetailHandOn
 		}
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 	}
+	return &rec, nil
+}
+
+// commitWithdrawal writes a prepared withdrawal and what follows its
+// commit, and answers "<label> — <state>."
+func (s *Service) commitWithdrawal(ctx context.Context, pool *pgxpool.Pool, notices *notificationcenter.Writer,
+	logger *slog.Logger, recaller Recaller, p auth.Principal, prepared *withdrawal, label string, now time.Time) (string, error) {
+	rec := *prepared
+	sv := rules.Work.Withdrawal.Save
 	if err := s.writeWithdrawal(ctx, pool, recaller, p, &rec, now); err != nil {
 		return "", err
 	}
 	if rec.reused {
-		return fmt.Sprintf("%s — %s.", pv.kindLabel, first(sv.StateLabels[rec.state], rec.state)), nil
+		return fmt.Sprintf("%s — %s.", label, first(sv.StateLabels[rec.state], rec.state)), nil
 	}
 	// The hand-over's status moved (and a replacement's was made): the
 	// school's multiple-Partner review follows on commit.
@@ -199,7 +229,7 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 	if !isHold(rec.kind) {
 		s.announceWithdrawal(ctx, pool, notices, logger, p, &rec, now)
 	}
-	return fmt.Sprintf("%s — %s.", pv.kindLabel, first(sv.StateLabels[rec.state], rec.state)), nil
+	return fmt.Sprintf("%s — %s.", label, first(sv.StateLabels[rec.state], rec.state)), nil
 }
 
 // withdrawal is the record written, and what it tells.
