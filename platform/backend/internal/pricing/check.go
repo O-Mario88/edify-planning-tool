@@ -312,3 +312,24 @@ func moneyGuards(ctx context.Context, db Querier, members []dayMember, selfID st
 	}
 	return "", rows.Err()
 }
+
+// MoneyGuard is the cost writer's finance guards (_money_under and its
+// checks) over these activities: the refusal for the first that money or a
+// request holds, or "".
+func MoneyGuard(ctx context.Context, db Querier, ids []string) (string, error) {
+	members := make([]dayMember, 0, len(ids))
+	for _, id := range ids {
+		members = append(members, dayMember{id: id})
+	}
+	return moneyGuards(ctx, db, members, "")
+}
+
+// DayMoneyGuard is MoneyGuard over a day's live fundable members, which a
+// day's settlement re-prices together.
+func DayMoneyGuard(ctx context.Context, db Querier, batchID string) (string, error) {
+	members, err := dayMembers(ctx, db, batchID)
+	if err != nil {
+		return "", err
+	}
+	return moneyGuards(ctx, db, members, "")
+}

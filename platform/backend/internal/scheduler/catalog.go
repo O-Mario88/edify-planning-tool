@@ -27,6 +27,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationjobs"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/repricing"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/telemetryrollup"
@@ -46,6 +47,10 @@ type JobMeta struct {
 // UgandaCutoverJobs is the complete 41-job registry replacing Django's
 // APScheduler (apps/realtime/registry.py) under single-executor PostgreSQL
 // advisory locks in Africa/Kampala time.
+// repriceSweep keeps, for this process, the plans the cost writer refused
+// (REFUSED_FOR_SECONDS).
+var repriceSweep = repricing.NewSweep(time.Now)
+
 var UgandaCutoverJobs = []JobMeta{
 	{Name: "weekly_fund_request", LockKey: 400201, Interval: 24 * time.Hour, Owner: "go-scheduler", Disposition: "native-go-mutation", Query: "SELECT count(*) FROM weekly_fund_request WHERE status = 'submitted_to_pl'"},
 	{Name: "monthly_work_plan", LockKey: 400202, Interval: 24 * time.Hour, Owner: "go-scheduler", Disposition: "native-go-mutation", Query: "SELECT count(*) FROM monthly_work_plan_budget"},
@@ -216,7 +221,21 @@ func executeJob(
 
 	switch m.Name {
 	case "cost_reprice_sweep":
-		return pricing.SettleUnsettled(ctx, 50)
+		// The costs a save left to follow, then the plans a rate change did
+		// not reach in its own request (cost_reprice_sweep_job); a failure
+		// of the first does not stop the second.
+		if _, err := pricing.SettleUnsettled(ctx, 50); err != nil {
+			slog.WarnContext(ctx, "scheduler: the costs to follow were not all settled", slog.String("error", err.Error()))
+		}
+		res, err := repriceSweep.Run(ctx, pool, pricing, slog.Default())
+		if err != nil {
+			return 0, err
+		}
+		if n := len(res.Repriced) + len(res.Kept) + len(res.Left); n > 0 {
+			slog.InfoContext(ctx, "scheduler: cost re-price sweep", slog.Int("repriced", len(res.Repriced)),
+				slog.Int("kept", len(res.Kept)), slog.Int("left", len(res.Left)))
+		}
+		return len(res.Repriced), nil
 
 	case "mfa_challenge_purge":
 		// MFA_CHALLENGE_RETENTION is seven days.

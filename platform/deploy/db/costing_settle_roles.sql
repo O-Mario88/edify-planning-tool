@@ -255,7 +255,9 @@ BEGIN
     0, 0, 0, 0,
     COALESCE(p_calc_inputs, '{}'::jsonb), '[]'::jsonb, COALESCE(p_op_breakdown, '[]'::jsonb),
     '[]'::jsonb, COALESCE(p_missing_cfg, '[]'::jsonb), p_at, NULLIF(p_calculated_by, ''),
-    'day_pool_settlement', NULL, NULL, 'estimated',
+    -- No recalculation reason: costing_service writes the input's
+    -- recalculationReason, which no day settlement sets.
+    NULL, NULL, NULL, 'estimated',
     p_activity_id, NULLIF(p_catalogue_id, ''), NULL, v_prev_id
   );
 
