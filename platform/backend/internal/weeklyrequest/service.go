@@ -2,6 +2,7 @@ package weeklyrequest
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -125,8 +126,12 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !r.Page {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	if p.InActingAppointment || (len(r.Strip) > 0 && string(r.Strip) != "null") {
+	if p.InActingAppointment {
 		return nil, false, nil
+	}
+	strip, err := stripOf(r.Strip)
+	if err != nil {
+		return nil, true, err
 	}
 	now := s.now()
 	a, err := readAsk(query, now.In(kampala))
@@ -140,7 +145,36 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
+	if strip != nil {
+		// partials/_section_nav.html: the sidebar entry's other pages, read
+		// by the feed before the page's own parts.
+		out.Blocks = append([]*screensv1.PageBlock{strip}, out.Blocks...)
+	}
 	return out, true, nil
+}
+
+// stripOf is the role's workspace strip (apps.core.navigation WORKSPACES)
+// as the feed reads it, or nil for a role with none.
+func stripOf(raw json.RawMessage) (*screensv1.PageBlock, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
+	}
+	var st struct {
+		Label   string `json:"label"`
+		Scrolls bool   `json:"scrolls"`
+		Tabs    []struct {
+			Label, Href string
+			Active      bool
+		} `json:"tabs"`
+	}
+	if err := json.Unmarshal(raw, &st); err != nil {
+		return nil, fmt.Errorf("weeklyrequest: reading the role's strip: %w", err)
+	}
+	tabs := &screensv1.PageLinkTabs{Label: st.Label, Scrolls: st.Scrolls}
+	for _, t := range st.Tabs {
+		tabs.Tabs = append(tabs.Tabs, &screensv1.PageLinkTab{Label: t.Label, Href: t.Href, Active: t.Active})
+	}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: tabs}}, nil
 }
 
 // scope is _scoped_base_querysets for one year: whose requests, cost lines
