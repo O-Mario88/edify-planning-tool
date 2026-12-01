@@ -6,12 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -114,8 +118,15 @@ func readAsk(query url.Values, today time.Time) (ask, error) {
 	return a, nil
 }
 
-// Build answers /fund-requests/weekly; every other path is not its own.
+// requestPath is one request's page (weekly_fund_request_detail_view).
+var requestPath = regexp.MustCompile(`^/fund-requests/weekly/([A-Za-z0-9_-]{1,40})/?$`)
+
+// Build answers /fund-requests/weekly and one request's page; every other
+// path is not its own.
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	if m := requestPath.FindStringSubmatch(path); m != nil {
+		return s.requestPage(ctx, p, m[1])
+	}
 	if path != Path {
 		return nil, false, nil
 	}
@@ -151,6 +162,57 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		out.Blocks = append([]*screensv1.PageBlock{strip}, out.Blocks...)
 	}
 	return out, true, nil
+}
+
+// requestPage is weekly_fund_request_detail_view: the request read as
+// get_weekly_request reads it (the reader's own; a supervisee's; any in a
+// country reader's country), then the page for its week and person.
+func (s *Service) requestPage(ctx context.Context, p auth.Principal, id string) (*screensv1.GetPageResponse, bool, error) {
+	r, ok := rules.Roles[p.ActiveRole]
+	if !ok {
+		return nil, false, nil
+	}
+	if !r.Page {
+		return nil, true, pagegate.ErrNotAvailable
+	}
+	if p.InActingAppointment {
+		return nil, false, nil
+	}
+	var owner, fy string
+	var week time.Time
+	err := s.db.QueryRow(ctx, `SELECT COALESCE(responsible_user, ''), COALESCE(fy, ''), week_start_date FROM weekly_fund_request
+WHERE id = $1`, id).Scan(&owner, &fy, &week)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, true, pagegate.ErrNotAvailable
+	}
+	if err != nil {
+		return nil, true, fmt.Errorf("weeklyrequest: reading the request: %w", err)
+	}
+	sc, err := schooldirectory.ResolveScope(ctx, s.db, p, s.now())
+	if err != nil {
+		return nil, true, fmt.Errorf("weeklyrequest: the reader's scope: %w", err)
+	}
+	var allowed bool
+	switch {
+	case owner == p.UserID:
+		allowed = true
+	case !sc.CountryScope:
+		err = s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM staff_profile WHERE id = ANY($1) AND user_id = $2)`,
+			sc.SupervisedStaffIDs, owner).Scan(&allowed)
+	case p.Country.ID == "":
+		allowed = true
+	default:
+		err = s.db.QueryRow(ctx, `SELECT $2 = ANY(ARRAY`+country.UsersIn("$1")+`)`, p.Country.ID, owner).Scan(&allowed)
+	}
+	if err != nil {
+		return nil, true, fmt.Errorf("weeklyrequest: reading the reader's reach: %w", err)
+	}
+	if !allowed {
+		return nil, true, pagegate.ErrNotAvailable
+	}
+	target := "/fund-requests/weekly?fy=" + url.QueryEscape(fy) + "&week=" + url.QueryEscape(week.Format(time.DateOnly)) +
+		"&staff=" + url.QueryEscape(owner) + "&period_tab=week"
+	return &screensv1.GetPageResponse{Redirect: target}, true, nil
 }
 
 // stripOf is the role's workspace strip (apps.core.navigation WORKSPACES)
