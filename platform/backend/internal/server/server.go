@@ -70,6 +70,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/disbursements"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/escalations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/evidence"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/evidencecenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/exports"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/extrawork"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feed"
@@ -336,6 +337,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			perfconversation.NewService(pool, time.Now),
 			catalogue.NewService(pool, time.Now),
 			schoolevidence.NewService(pool, time.Now),
+			evidencecenter.NewService(pool, time.Now),
 			helpcenter.NewService(pool, time.Now),
 			todaypage.NewService(pool, time.Now),
 			closurequality.NewService(pool, time.Now),

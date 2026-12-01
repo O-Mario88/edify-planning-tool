@@ -1,0 +1,168 @@
+{
+ "_source": "apps/frontend/views/my_plan_views.py evidence_center_view; apps/activities/models.py Activity choices; the IA strip as the feed reads partials/_section_nav.html on /evidence/",
+ "statusLabels": {
+  "not_planned": "Not Planned",
+  "awaiting_owner_approval": "Awaiting Owner Approval",
+  "planned": "Planned",
+  "scheduled": "Scheduled",
+  "assigned_to_partner": "Assigned to Partner",
+  "partner_scheduled": "Partner Scheduled",
+  "in_progress": "In Progress",
+  "completion_started": "Completion Started",
+  "evidence_uploaded": "Evidence Uploaded",
+  "evidence_accepted": "Evidence Accepted",
+  "salesforce_id_required": "Salesforce ID Required",
+  "submitted_to_pl": "Submitted to PL",
+  "returned_by_pl": "Returned by PL",
+  "awaiting_ia_verification": "Awaiting IA Verification",
+  "ia_verified": "IA Verified",
+  "accountant_confirmed": "Accountant Confirmed",
+  "completed": "Completed",
+  "returned": "Returned",
+  "returned_by_ia": "Returned by IA",
+  "closed": "Closed",
+  "rejected": "Rejected",
+  "rescheduled": "Rescheduled",
+  "cancelled": "Cancelled",
+  "deferred": "Deferred"
+ },
+ "evidenceLabels": {
+  "none": "None",
+  "uploaded": "Uploaded",
+  "accepted": "Accepted",
+  "returned": "Returned",
+  "rejected": "Rejected"
+ },
+ "verificationLabels": {
+  "pending": "Pending",
+  "confirmed": "Confirmed",
+  "returned": "Returned",
+  "flagged": "Flagged"
+ },
+ "activityTypeLabels": {
+  "school_visit": "School Visit",
+  "follow_up_visit": "Follow-up Visit",
+  "coaching_visit": "Coaching Visit",
+  "in_school_support": "In-school Support",
+  "donor_visit": "Donor Visit",
+  "story_gathering_visit": "Gathering Story",
+  "school_invitation": "School Invitation",
+  "social_visit": "Social Visit",
+  "training_follow_up_visit": "Training Follow-up Visit",
+  "in_school_coaching_visit": "In-school Coaching Visit",
+  "training": "Training",
+  "in_school_training": "In-school Training",
+  "school_improvement_training": "School Improvement Training",
+  "cluster_meeting": "Cluster Meeting",
+  "cluster_training": "Cluster Training",
+  "ssa_activity": "SSA Activity",
+  "project_activity": "Project Activity",
+  "partner_activity": "Partner Activity",
+  "core_visit": "Core Visit",
+  "core_training": "Core Training",
+  "baseline_ssa_visit": "SSA Visit",
+  "school_visit_ssa_collection": "School Visit + SSA Collection",
+  "cluster_training_ssa_collection": "Cluster Training + SSA Collection",
+  "cluster_meeting_ssa_review": "Cluster Meeting + SSA Review",
+  "partner_ssa_collection": "Partner SSA Collection",
+  "core_assessment_visit": "Core Assessment Visit",
+  "programme_event": "Programme Event",
+  "field_event": "Field Event"
+ },
+ "completedWorkStatuses": [
+  "ia_verified",
+  "closed",
+  "accountant_confirmed",
+  "completed"
+ ],
+ "notInPlanStatuses": [
+  "cancelled",
+  "rejected",
+  "deferred",
+  "not_planned"
+ ],
+ "submittedStatuses": [
+  "submitted_to_pl",
+  "awaiting_ia_verification",
+  "ia_verified",
+  "accountant_confirmed"
+ ],
+ "returnedStatuses": [
+  "returned",
+  "returned_by_pl",
+  "returned_by_ia"
+ ],
+ "tabs": [
+  [
+   "pending",
+   "Evidence Pending"
+  ],
+  [
+   "sf_missing",
+   "SF ID Missing"
+  ],
+  [
+   "submitted",
+   "Submitted"
+  ],
+  [
+   "returned",
+   "Returned"
+  ],
+  [
+   "ia_pending",
+   "PL Pending"
+  ],
+  [
+   "verified",
+   "Verified"
+  ],
+  [
+   "partner_ev",
+   "Partner Work"
+  ]
+ ],
+ "strips": {
+  "ImpactAssessment": {
+   "tabs": [
+    {
+     "label": "Overview",
+     "href": "/ia/dashboard/",
+     "active": false
+    },
+    {
+     "label": "Framework & Strategy",
+     "href": "/ia/framework/",
+     "active": false
+    },
+    {
+     "label": "Baseline & Field Data",
+     "href": "/ia/school-evidence/",
+     "active": false
+    },
+    {
+     "label": "School Progress",
+     "href": "/ia/stories/",
+     "active": false
+    },
+    {
+     "label": "Analysis & Learning",
+     "href": "/ia/learning/",
+     "active": false
+    },
+    {
+     "label": "Reporting & Accountability",
+     "href": "/ia/impact-reports/",
+     "active": false
+    },
+    {
+     "label": "Data Quality & Verification",
+     "href": "/evidence/",
+     "active": true
+    }
+   ],
+   "label": "Impact Assessment",
+   "scrolls": true
+  }
+ }
+}
