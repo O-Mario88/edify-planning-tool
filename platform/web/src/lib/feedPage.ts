@@ -60,13 +60,16 @@ export function redirectOf(target: string, path: string, query: Readonly<Record<
 const ROUTE_HANDLER_PATH =
   /^\/(?:api|apply|auth|country-admin|exports|loan-applications\/apply|maplibre-worker\.mjs|page-parts|route-planner|ssa\/upload\/template)(?:[/?#]|$)/;
 
+/** The paths the proxy hands to the export route: a page's export or PDF. */
+const FILE_PATH = /\/(?:export|pdf)\/?(?:[?#]|$)/;
+
 /**
  * Whether a link leads to a route handler. It must be a plain <a>: Next's
  * <Link> prefetches it, cannot use the answer (a form, a file) and never
  * reads or cancels it, so the request stays open for as long as the page does.
  */
 export function isRouteHandlerHref(href: string): boolean {
-  return ROUTE_HANDLER_PATH.test(href);
+  return ROUTE_HANDLER_PATH.test(href) || FILE_PATH.test(href);
 }
 
 /**
