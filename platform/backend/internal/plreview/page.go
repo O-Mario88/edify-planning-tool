@@ -108,9 +108,19 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if p.ActiveRole == rules.DashboardRole {
 		return &screensv1.GetPageResponse{Redirect: dashboardURL(strings.TrimSpace(query.Get("cceo")), strings.TrimSpace(query.Get("open")))}, true, nil
 	}
-	list, err := s.queue(ctx, p)
+	rows, options, chosen, err := s.rows(ctx, p, query)
 	if err != nil {
 		return nil, true, err
+	}
+	return page(rows, options, chosen, query), true, nil
+}
+
+// rows is the register for p: its rows for the officer asked for, the
+// officers its filter offers and the one chosen.
+func (s *Service) rows(ctx context.Context, p auth.Principal, query url.Values) ([]row, []option, string, error) {
+	list, err := s.queue(ctx, p)
+	if err != nil {
+		return nil, nil, "", err
 	}
 	owners := []string{}
 	for _, c := range list {
@@ -120,7 +130,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	}
 	names, profileOf, err := s.people(ctx, owners)
 	if err != nil {
-		return nil, true, err
+		return nil, nil, "", err
 	}
 	now := s.now().In(zone)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
@@ -139,7 +149,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		}
 		rows = kept
 	}
-	return page(rows, options, chosen, query), true, nil
+	return rows, options, chosen, nil
 }
 
 // dashboardURL is reviews_on_dashboard_url: the dashboard's Execution &

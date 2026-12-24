@@ -313,6 +313,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			Logger: logger, Now: time.Now}).
 		WithExecutionFollowUps(planningmonitor.CEXSendDeps{Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger}).
+		WithGapAsks(actionsweep.GapAsks{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
+			Logger: logger, Now: time.Now}).
 		WithTemporaryPasswords(accountService).
 		WithAccountCreation(accountService, staffService).
 		WithImpactReports(iareports.Reports{DB: pool, Now: time.Now, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger}).

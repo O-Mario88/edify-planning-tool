@@ -41,12 +41,10 @@ type Page struct {
 // NewPage is the page over db.
 func NewPage(db schooldirectory.Querier, now func() time.Time) *Page { return &Page{db: db, now: now} }
 
-// Build draws the Planning tab for a country reader (the Country Director,
-// the Admin) and sends a Programme Lead to their dashboard's section. The
-// Execution tab, a chosen Lead or gap (whose list files follow-ups), the
-// data form and the regional readers hand on; IA, whose monitors are
-// Planning Oversight tabs, is sent to the same tab there. The path without
-// its slash is not a page.
+// Build answers the page: both tabs for a country or regional reader, each on
+// the Lead, gap, person and list picked. A Programme Lead is sent to their
+// dashboard's section and IA to the same tab of Planning Oversight, on the
+// same picks. The path without its slash is not a page.
 func (pg *Page) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	if path == strings.TrimSuffix(PagePath, "/") {
 		return nil, true, pagegate.ErrNotAvailable
@@ -61,66 +59,83 @@ func (pg *Page) Build(ctx context.Context, p auth.Principal, path string, query 
 	if p.InActingAppointment {
 		return nil, false, nil
 	}
+	if _, data := query["format"]; data && !pagegate.DjangoAbsent(ctx) {
+		return nil, false, nil // the figures as data are the existing page's
+	}
 	if p.ActiveRole == page.DashboardRole {
-		if len(query) > 0 {
-			return nil, false, nil
-		}
-		return &screensv1.GetPageResponse{Redirect: dashboardSection}, true, nil
+		return &screensv1.GetPageResponse{Redirect: toDashboard(query)}, true, nil
 	}
 	if slices.Contains(page.OversightRoles, p.ActiveRole) {
-		return toOversight(query)
+		return &screensv1.GetPageResponse{Redirect: page.OversightPath + "?" + withView(query, "monitor")}, true, nil
 	}
+	answer, served, err := Tab(ctx, pg.db, p, Place{Base: PagePath}, wantsExecution(query), query, pg.now())
+	if answer != nil {
+		answer.WebPath = PagePath
+	}
+	return answer, served, err
+}
+
+func wantsExecution(query url.Values) bool {
+	return strings.ToLower(strings.TrimSpace(query.Get("view"))) == "execution"
+}
+
+// toDashboard is dashboard_embed.to_dashboard: the section, on the page's own
+// query carried in one parameter, its year the dashboard's.
+func toDashboard(query url.Values) string {
+	if len(query) == 0 {
+		return dashboardSection
+	}
+	to := "/dashboard?"
+	if fy := strings.TrimSpace(query.Get("fy")); fy != "" {
+		to += "fy=" + url.QueryEscape(fy) + "&"
+	}
+	return to + "pm=" + url.QueryEscape(query.Encode()) + "#planning-monitor"
+}
+
+// withView is _to_planning_monitor's query: the request's own, its view the
+// tab's. The keys are in key order, which is all the page's query keeps.
+func withView(query url.Values, planning string) string {
+	out := url.Values{}
+	for key, values := range query {
+		out[key] = values
+	}
+	out.Set("view", planning)
+	if wantsExecution(query) {
+		out.Set("view", "execution")
+	}
+	return out.Encode()
+}
+
+// Tab draws one of the monitor's two tabs for a country or regional reader on
+// the page at place: Planning, or with execution Execution & Completion.
+func Tab(ctx context.Context, db schooldirectory.Querier, p auth.Principal, place Place, execution bool, query url.Values,
+	now time.Time) (*screensv1.GetPageResponse, bool, error) {
+	page := rules.Page
 	region := slices.Contains(page.RegionLensRoles, p.ActiveRole)
 	if !region && !slices.Contains(page.CountryLensRoles, p.ActiveRole) {
 		return nil, false, nil
 	}
-	execution := strings.ToLower(strings.TrimSpace(query.Get("view"))) == "execution"
-	for key, values := range query {
-		v := strings.ToLower(strings.TrimSpace(strings.Join(values, "")))
-		switch {
-		case key == "fy":
-		case key == "view" && (v == "" || v == "planning" || v == "monitor" || v == "execution"):
-		case v == "":
-		default:
-			return nil, false, nil
-		}
-	}
 	countryReader := slices.Contains(page.CountryRoles, p.ActiveRole)
 	if !countryReader {
 		// A superuser is a country reader whatever their role.
-		var superuser bool
-		if err := pg.db.QueryRow(ctx, `SELECT COALESCE(is_superuser, FALSE) FROM "user" WHERE id = $1`, p.UserID).Scan(&superuser); err != nil {
+		if err := db.QueryRow(ctx, `SELECT COALESCE(is_superuser, FALSE) FROM "user" WHERE id = $1`, p.UserID).Scan(&countryReader); err != nil {
 			return nil, true, fmt.Errorf("planningmonitor: reading the reader: %w", err)
 		}
-		if superuser {
+		if countryReader && region {
 			return nil, false, nil
 		}
 	}
-	now := pg.now()
 	years := schooldirectory.FYOptions(now)
-	fy := strings.TrimSpace(query.Get("fy"))
-	if fy == "" && execution {
-		// Execution happens in the running year.
-		fy = schooldirectory.OperationalFY(now)
+	fy, err := tabYear(ctx, db, p, strings.TrimSpace(query.Get("fy")), execution, years, now)
+	if err != nil {
+		return nil, true, err
 	}
-	if fy == "" {
-		next, err := workplan.NextOpenFY(ctx, pg.db, p.Country, now.In(nairobi), nairobi)
-		if err != nil {
-			return nil, true, err
-		}
-		fy = next
-	}
-	if fy == "" {
-		fy = schooldirectory.OperationalFY(now)
-	}
-	if !slices.Contains(years, fy) {
-		return nil, false, nil
-	}
+	pick := PickOf(query)
 	read := ReadCountry
 	if region {
 		read = ReadRegion
 	}
-	m, err := read(ctx, pg.db, p, fy, now)
+	m, err := read(ctx, db, p, fy, now)
 	if errors.Is(err, ErrNotDrawn) {
 		return nil, false, nil
 	}
@@ -129,51 +144,43 @@ func (pg *Page) Build(ctx context.Context, p auth.Principal, path string, query 
 	}
 	if execution {
 		t := now.In(nairobi)
-		x, err := readExecution(ctx, pg.db, m, fy, time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC), region)
+		x, err := readExecution(ctx, db, m, fy, time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC), region, pick)
 		if err != nil {
 			return nil, true, err
 		}
 		return &screensv1.GetPageResponse{Header: &screensv1.PageHeader{Title: "Planning Monitor",
 			Description: "Each Programme Lead's and CCEO's plan as it is delivered, completed with its Salesforce ID and form, and verified — and what is past its date."},
-			Blocks: executionBlocks(x, fy, years, countryReader), WebPath: PagePath}, true, nil
+			Blocks: executionBlocks(x, fy, years, countryReader, place, pick, x.listBlock(pick))}, true, nil
 	}
-	ledger, err := m.Ledger(ctx, pg.db)
+	ledger, err := m.Ledger(ctx, db)
+	if err != nil {
+		return nil, true, err
+	}
+	list, err := GapList(ctx, db, p, m, pick, now)
 	if err != nil {
 		return nil, true, err
 	}
 	header := &screensv1.PageHeader{Title: "Planning Monitor",
 		Description: "Each Programme Lead's and CCEO's year against the visits it should hold — 280 and 560 — their partner work, " +
 			"the schools planned for training, and the schools nobody has planned for yet."}
-	return &screensv1.GetPageResponse{Header: header, Blocks: CountryBlocks(m, ledger, years, countryReader), WebPath: PagePath}, true, nil
+	return &screensv1.GetPageResponse{Header: header, Blocks: CountryBlocks(m, ledger, years, countryReader, place, pick, list)}, true, nil
 }
 
-// toOversight is _to_planning_monitor for a reader who keeps the monitors as
-// Planning Oversight tabs: the same query, its view the tab's. Django keeps
-// the request's own key order, which url.Values does not, so a query with
-// more than one other key, or a key given twice, hands on, as does the data
-// form.
-func toOversight(query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	view := "monitor"
-	if strings.ToLower(strings.TrimSpace(query.Get("view"))) == "execution" {
-		view = "execution"
+// tabYear is the year a tab reads: the one asked for when the page offers it;
+// else the running year for Execution, and for Planning the next year once it
+// is open for planning.
+func tabYear(ctx context.Context, db schooldirectory.Querier, p auth.Principal, asked string, execution bool, years []string, now time.Time) (string, error) {
+	if slices.Contains(years, asked) {
+		return asked, nil
 	}
-	other := []string{}
-	for key, values := range query {
-		switch {
-		case key == "format" || len(values) != 1:
-			return nil, false, nil
-		case key != "view":
-			other = append(other, url.QueryEscape(key)+"="+url.QueryEscape(values[0]))
+	if !execution {
+		next, err := workplan.NextOpenFY(ctx, db, p.Country, now.In(nairobi), nairobi)
+		if err != nil {
+			return "", err
+		}
+		if next != "" {
+			return next, nil
 		}
 	}
-	if len(other) > 1 {
-		return nil, false, nil
-	}
-	pairs := append(other, "view="+view)
-	if _, given := query["view"]; given && len(other) == 1 {
-		// Django replaces the view where the request gave it, which may be
-		// before or after the other key.
-		return nil, false, nil
-	}
-	return &screensv1.GetPageResponse{Redirect: rules.Page.OversightPath + "?" + strings.Join(pairs, "&")}, true, nil
+	return schooldirectory.OperationalFY(now), nil
 }

@@ -9,6 +9,7 @@ package screens
 import (
 	"context"
 	"errors"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/actionsweep"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/home"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
@@ -192,6 +193,8 @@ type Service struct {
 	executionFollowUps *planningmonitor.CEXSendDeps
 	// partnerSend is what Partner Oversight's hand-over send needs.
 	partnerSend *partneroversight.SendDeps
+	// gapAsks is the Planning Monitor's "Send to <CCEO>".
+	gapAsks *actionsweep.GapAsks
 	// passwords is the Users page's Reset password save.
 	passwords TemporaryPasswords
 	// accountCreation and teamAssignment are the Add User save.

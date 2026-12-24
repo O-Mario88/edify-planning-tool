@@ -344,6 +344,9 @@ func (s *Service) getPageDrawerInGo(ctx context.Context, p auth.Principal, rawPa
 	if answer, served := s.weekOwnerDrawer(pathOnly); served {
 		return answer, true, nil
 	}
+	if answer, served, err := s.gapAskDrawerInGo(ctx, p, rawPath); served {
+		return answer, true, err
+	}
 	if answer, served, err := s.accountabilityDrawerInGo(ctx, p, pathOnly); served {
 		return answer, true, err
 	}

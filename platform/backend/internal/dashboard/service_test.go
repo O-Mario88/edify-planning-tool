@@ -60,8 +60,12 @@ func TestGoDrawsTheLeadsThisWeekAndHandsOnTheOtherViews(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := leadServed(query); got != want {
+		if got := leadServed(query, false); got != want {
 			t.Errorf("%q: served %v, want %v", raw, got, want)
+		}
+		// With no existing application to hand on to, only the map is left.
+		if got := leadServed(query, true); got != (raw != "view=map") {
+			t.Errorf("%q with nothing to hand on to: served %v", raw, got)
 		}
 	}
 }

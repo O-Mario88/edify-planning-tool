@@ -6957,6 +6957,13 @@
       "returned_by_pl"
     ]
   },
+  "gap_actions": {
+    "no_both": "planning_school_gap",
+    "no_partner": "planning_partner_gap",
+    "no_training": "planning_training_gap",
+    "no_visit": "planning_school_gap",
+    "not_clustered": "planning_cluster_gap"
+  },
   "gap_columns": [
     [
       "not_clustered",
@@ -7264,6 +7271,14 @@
     "completed",
     "ia_verified",
     "submitted_to_pl"
+  ],
+  "open_action_states": [
+    "acknowledged",
+    "blocked",
+    "escalated",
+    "in_progress",
+    "open",
+    "overdue"
   ],
   "open_project_statuses": [
     "active",

@@ -221,7 +221,7 @@ func TestThePlanningMonitorFiguresAreTheExistingServices(t *testing.T) {
 	if from < 0 {
 		t.Fatal("the existing dashboard carries no Planning Monitor")
 	}
-	got := &screensv1.GetPageResponse{Blocks: planningmonitor.Blocks(m, ledger)}
+	got := &screensv1.GetPageResponse{Blocks: planningmonitor.Blocks(m, ledger, planningmonitor.Pick{}, nil)}
 	existing := &screensv1.GetPageResponse{Blocks: want.GetBlocks()[from:to]}
 	t.Logf("the monitor's %d blocks compared (Go drew %d)", len(existing.GetBlocks()), len(got.GetBlocks()))
 	if !proto.Equal(got, existing) {

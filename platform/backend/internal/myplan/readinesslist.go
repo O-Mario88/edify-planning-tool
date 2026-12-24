@@ -151,16 +151,35 @@ func (s *Service) listActions(ctx context.Context, p auth.Principal, fy string, 
 	return rows, nil
 }
 
-// pageRow is one row of readiness_list.html as the feed reads it; false when
-// the row has no menu.
-func (r listRow) pageRow(d ListDoors) (*screensv1.PageRow, bool) {
-	sc := r.school
-	ref := sc.Code
-	if ref == "" {
-		ref = sc.ID
+// ref is what the school is opened by: its School ID, else its record's id.
+func (sc ListSchool) ref() string {
+	if sc.Code != "" {
+		return sc.Code
 	}
-	name := closedschools.PyCollapse(sc.Name)
-	url := "/schools/" + ref
+	return sc.ID
+}
+
+// ListMenus are the Actions menus of the reader's own schools on a
+// drill-down list (list_actions.offer), by school; a school whose row draws
+// none is left out.
+func ListMenus(ctx context.Context, db schooldirectory.Querier, p auth.Principal, fy string, schools []ListSchool) (map[string][]*screensv1.PageAction, error) {
+	rows, err := (&Service{db: db}).listActions(ctx, p, fy, schools)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]*screensv1.PageAction{}
+	for _, r := range rows {
+		if actions, ok := r.menu(rules.Readiness.ListDoors[p.ActiveRole]); ok {
+			out[r.school.ID] = actions
+		}
+	}
+	return out, nil
+}
+
+// menu is _list_row_actions.html; false when the row has no menu.
+func (r listRow) menu(d ListDoors) ([]*screensv1.PageAction, bool) {
+	sc := r.school
+	ref := sc.ref()
 	menu := func(key, label, href string, drawer bool) *screensv1.PageAction {
 		return &screensv1.PageAction{Key: key, Label: label, Enabled: true, Href: href, Drawer: drawer}
 	}
@@ -168,8 +187,7 @@ func (r listRow) pageRow(d ListDoors) (*screensv1.PageRow, bool) {
 	if d.Schedule {
 		actions = append(actions, menu("menu", "Schedule", "/planning/schedule-modal?school_id="+ref, true))
 	}
-	assign := d.Assign && sc.CanAssign
-	if assign {
+	if d.Assign && sc.CanAssign {
 		actions = append(actions, menu("menu", "Assign to partner", "/planning/assign-partner-modal?school_id="+ref, true))
 	}
 	switch n := len(r.activities); {
@@ -191,8 +209,27 @@ func (r listRow) pageRow(d ListDoors) (*screensv1.PageRow, bool) {
 	if !(d.Schedule || d.Assign || len(r.activities) > 0 || r.withdraw != "") {
 		return nil, false
 	}
-	actions = append(actions, menu("menu", "Open school", url, false))
+	return append(actions, menu("menu", "Open school", "/schools/"+ref, false)), true
+}
 
+// pageRow is one row of readiness_list.html as the feed reads it; false when
+// the row has no menu.
+func (r listRow) pageRow(d ListDoors) (*screensv1.PageRow, bool) {
+	actions, ok := r.menu(d)
+	if !ok {
+		return nil, false
+	}
+	row := &screensv1.PageRow{Cells: append(r.school.Cells(), &screensv1.PageCell{Actions: actions})}
+	if len(r.activities) > 0 || (d.Assign && r.school.CanAssign) {
+		row.PickId, row.PickLabel = r.school.ref(), "Select "+closedschools.PyCollapse(r.school.Name)
+	}
+	return row, true
+}
+
+// Cells are a listed school's own: its School ID, name, type, district,
+// cluster, visit, training and project.
+func (sc ListSchool) Cells() []*screensv1.PageCell {
+	name, url := closedschools.PyCollapse(sc.Name), "/schools/"+sc.ref()
 	code := &screensv1.PageCell{Text: dash}
 	if sc.Code != "" {
 		code.Text = sc.Code
@@ -201,14 +238,10 @@ func (r listRow) pageRow(d ListDoors) (*screensv1.PageRow, bool) {
 	if sc.Clustered && sc.ClusterID != "" {
 		cluster = &screensv1.PageCell{Text: orDefault(closedschools.PyCollapse(sc.ClusterName), "Cluster"), Href: "/clusters/" + sc.ClusterID}
 	}
-	row := &screensv1.PageRow{Cells: []*screensv1.PageCell{
+	return []*screensv1.PageCell{
 		code, {Text: name, Href: url}, {Text: listSchoolType(sc.Type)}, {Text: orDefault(sc.District, dash)},
-		cluster, listVisitCell(sc), listTrainingCell(sc), listProjectCell(sc), {Actions: actions},
-	}}
-	if len(r.activities) > 0 || assign {
-		row.PickId, row.PickLabel = ref, "Select "+name
+		cluster, listVisitCell(sc), listTrainingCell(sc), listProjectCell(sc),
 	}
-	return row, true
 }
 
 func listSchoolType(t string) string {
