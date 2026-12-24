@@ -435,19 +435,17 @@ func (s *Service) edit(ctx context.Context, p auth.Principal, id string, v value
 		}
 	}
 	err = s.write(ctx, func(tx pgx.Tx, now time.Time) error {
-		tag, err := tx.Exec(ctx, `
-UPDATE partner SET contact_person = $2, email = $3, phone = $4, notes = $5, expertise_areas = $6, updated_at = $7
-WHERE id = $1 AND deleted_at IS NULL`, id, next.contact, next.email, next.phone, next.notes, next.expertise, now)
-		if err != nil {
+		var found bool
+		if err := tx.QueryRow(ctx, `SELECT gateway_partner_profile.save_contact($1, $2, $3, $4, $5, $6, $7)`,
+			id, next.contact, next.email, next.phone, next.notes, next.expertise, now).Scan(&found); err != nil {
 			return fmt.Errorf("partnerprofile: saving the partner: %w", err)
 		}
-		if tag.RowsAffected() == 0 {
+		if !found {
 			return &Refused{partnerMissing}
 		}
 		if who.directory {
-			if _, err := tx.Exec(ctx, `
-UPDATE partner SET name = $2, partner_role = $3, region_names = $4, region_name = $5, ssa_intervention = $6, ssa_interventions = $7, activity_codes = $8
-WHERE id = $1`, id, next.name, next.role, next.regionNames, orNil(next.regionName), orNil(next.intervention), next.interventions, next.codes); err != nil {
+			if _, err := tx.Exec(ctx, `SELECT gateway_partner_profile.save_directory($1, $2, $3, $4, $5, $6, $7, $8)`, id, next.name, next.role,
+				next.regionNames, orNil(next.regionName), orNil(next.intervention), next.interventions, next.codes); err != nil {
 				return fmt.Errorf("partnerprofile: saving what the partner does: %w", err)
 			}
 			if next.role == roleLoan && next.lender == "" {
@@ -467,37 +465,18 @@ WHERE id = $1`, id, next.name, next.role, next.regionNames, orNil(next.regionNam
 // linkLender is loan_partner.link_loan_lender: a Loan Partner is one of the
 // loan workflow's lenders, the one of its name or a new one.
 func linkLender(ctx context.Context, tx pgx.Tx, p auth.Principal, pt partner, now time.Time) error {
-	var lender string
-	err := tx.QueryRow(ctx, `
-SELECT m.id FROM bt_mfi_organization m WHERE upper(m.name) = upper($1) AND m.deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM partner x WHERE x.loan_lender_id = m.id) ORDER BY m.name LIMIT 1`, pt.name).Scan(&lender)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		var taken bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM bt_mfi_organization WHERE upper(name) = upper($1))`, pt.name).Scan(&taken); err != nil {
-			return fmt.Errorf("partnerprofile: reading the lenders: %w", err)
-		}
-		if taken {
-			return refuse("The loan workflow already has a lender named '%s' that cannot be linked: it belongs to another partner or was removed. "+
-				"Rename the partner or the lender first.", pt.name)
-		}
-		code, err := lenderCode(ctx, tx, pt.name)
-		if err != nil {
-			return err
-		}
-		lender = cuid.New()
-		if _, err := tx.Exec(ctx, `
-INSERT INTO bt_mfi_organization (id, created_at, updated_at, source, environment, code, name, country_code, contact_name, contact_email, contact_phone,
-  active, data_sharing_agreement_active, onboarded_by, onboarded_at)
-VALUES ($1, $2, $2, 'manual_upload', 'production', $3, $4, 'UG', $5, $6, $7, true, false, $8, $2)`,
-			lender, now, code, pt.name, pt.contact, pt.email, pt.phone, p.UserID); err != nil {
-			return fmt.Errorf("partnerprofile: adding the lender: %w", err)
-		}
-	case err != nil:
-		return fmt.Errorf("partnerprofile: reading the lender: %w", err)
+	code, err := lenderCode(ctx, tx, pt.name)
+	if err != nil {
+		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE partner SET loan_lender_id = $2 WHERE id = $1`, pt.id, lender); err != nil {
+	var linked string
+	if err := tx.QueryRow(ctx, `SELECT gateway_partner_profile.link_lender($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		pt.id, pt.name, cuid.New(), code, pt.contact, pt.email, pt.phone, p.UserID, now).Scan(&linked); err != nil {
 		return fmt.Errorf("partnerprofile: linking the lender: %w", err)
+	}
+	if linked == "taken" {
+		return refuse("The loan workflow already has a lender named '%s' that cannot be linked: it belongs to another partner or was removed. "+
+			"Rename the partner or the lender first.", pt.name)
 	}
 	return nil
 }
@@ -530,11 +509,11 @@ func (s *Service) setStatus(ctx context.Context, p auth.Principal, id string, ac
 		action, did = "partner.activated", "activated"
 	}
 	err = s.write(ctx, func(tx pgx.Tx, now time.Time) error {
-		tag, err := tx.Exec(ctx, `UPDATE partner SET active_status = $2, updated_at = $3 WHERE id = $1 AND deleted_at IS NULL AND active_status <> $2`, id, active, now)
-		if err != nil {
+		var changed bool
+		if err := tx.QueryRow(ctx, `SELECT gateway_partner_profile.set_active($1, $2, $3)`, id, active, now).Scan(&changed); err != nil {
 			return fmt.Errorf("partnerprofile: saving the partner's status: %w", err)
 		}
-		if tag.RowsAffected() == 0 {
+		if !changed {
 			return nil
 		}
 		return record(ctx, tx, p, action, "partner", id, map[string]any{"name": pt.name}, o, now)

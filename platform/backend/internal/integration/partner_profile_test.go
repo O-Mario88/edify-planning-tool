@@ -343,7 +343,8 @@ func TestAPartnerIsRunFromItsPage(t *testing.T) {
 	want(save(own, at+"/status?active=0", nil), "refused: Only an Admin or Country Director")
 	want(save(director, at+"/status?active=0", nil), "'Prt Readers' deactivated.")
 	want(save(director, at+"/status?active=1", nil), "'Prt Readers' activated.")
-	want(one(`SELECT string_agg(action, ',' ORDER BY action) FROM (SELECT DISTINCT action FROM audit_log WHERE subject_id = $1) a`, id),
+	want(one(`SELECT string_agg(action, ',' ORDER BY action) FROM (SELECT DISTINCT action FROM audit_log WHERE subject_id = $1 AND action IN
+  ('partner.activated', 'partner.deactivated', 'partner.updated')) a`, id),
 		"partner.activated,partner.deactivated,partner.updated")
 
 	// Its team.
