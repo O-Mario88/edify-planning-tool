@@ -115,6 +115,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerpayments"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerusers"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerworkspace"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/peopledirectory"
@@ -205,9 +206,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	// Staff and partner teams; member logins are accounts.
 	teamStore := teams.NewStore(pool)
 	staffService := teams.NewStaffService(teamStore, time.Now, accountService.StaffChanged)
-	teamHandler := teams.NewHandler(
-		staffService,
-		teams.NewPartnerService(teamStore, accountService, time.Now), logger)
+	partnerTeams := teams.NewPartnerService(teamStore, accountService, time.Now)
+	teamHandler := teams.NewHandler(staffService, partnerTeams, logger)
 	mux.Handle(identityv1connect.NewStaffTeamServiceHandler(teamHandler, options...))
 	mux.Handle(identityv1connect.NewPartnerTeamServiceHandler(teamHandler, options...))
 	// The appointment's notices: the existing application sends them while it
@@ -396,6 +396,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			projectspage.NewService(pool, time.Now),
 			projectanalytics.NewService(pool, time.Now),
 			projectprofile.NewService(pool, time.Now).WithClusterCards(clusterCards{clusteroversight.CardReader{DB: pool}}),
+			partnerprofile.NewService(pool, partnerTeams, time.Now).WithClusterCards(clusterCards{clusteroversight.CardReader{DB: pool}}),
 			disbursements.NewService(pool, time.Now),
 			fundapprovals.NewService(pool, time.Now),
 			uploadcenter.NewService(pool, time.Now).WithDesk(documentsDesk),
@@ -483,6 +484,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 				screenService.WithEnroller(enroller)
 				screenService.WithBulkEnroller(enroller)
 				screenService.WithProjectProfile(projectprofile.NewService(pool, time.Now).
+					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
+				screenService.WithPartnerProfile(partnerprofile.NewService(pool, partnerTeams, time.Now).
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
 				screenService.WithRecentChanges(recentchanges.New(pool, time.Now))
 				screenService.WithStories(mscs.New(pool, time.Now))

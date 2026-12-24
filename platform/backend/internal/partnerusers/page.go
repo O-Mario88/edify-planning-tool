@@ -28,6 +28,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teams"
 )
 
@@ -86,7 +87,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	case !team.LeadsTeam:
 		return &screensv1.GetPageResponse{Redirect: dashboard}, true, nil
 	}
-	return page(team, query), true, nil
+	return page(ctx, p, team, query), true, nil
 }
 
 func collapse(text string) string { return closedschools.Collapse(text) }
@@ -119,9 +120,13 @@ func login(m teams.Member) string {
 
 // menu is the row's Actions menu as the feed reads it: its drawer buttons
 // (the schools the member looks after, and their login), not its forms
-// (activate or deactivate the login, remove from the roster). The page's
-// reader leads the team, so both drawers are offered.
-func menu(partnerID string, m teams.Member) *screensv1.PageCell {
+// (activate or deactivate the login, remove from the roster), which Go asks
+// for in drawers of its own once the existing application is gone. The
+// page's reader leads the team, so all of them are offered.
+func menu(ctx context.Context, p auth.Principal, partnerID string, m teams.Member) *screensv1.PageCell {
+	if pagegate.DjangoAbsent(ctx) {
+		return &screensv1.PageCell{Actions: partnerprofile.MemberMenu(p, partnerID, true, m)}
+	}
 	base := "/partners/" + partnerID + "/members/" + m.ID
 	loginLabel := "Set up login"
 	if m.Login != nil {
@@ -140,7 +145,7 @@ func role(value string) string {
 	return value
 }
 
-func page(team teams.PartnerTeam, query url.Values) *screensv1.GetPageResponse {
+func page(ctx context.Context, p auth.Principal, team teams.PartnerTeam, query url.Values) *screensv1.GetPageResponse {
 	header := &screensv1.PageHeader{Eyebrow: "Field Work", Title: "Users",
 		Description: collapse(team.PartnerName + "'s team: add a member, give them a login, and choose the schools they schedule.")}
 	if team.Roster {
@@ -174,7 +179,7 @@ func page(team teams.PartnerTeam, query url.Values) *screensv1.GetPageResponse {
 			{Text: strconv.Itoa(m.Schools)},
 		}
 		if team.Roster {
-			cells = append(cells, menu(team.PartnerID, m))
+			cells = append(cells, menu(ctx, p, team.PartnerID, m))
 		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: cells})
 	}

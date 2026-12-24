@@ -99,6 +99,7 @@ const (
 	projectEnrolRolesFile = "../../../deploy/db/project_enrol_roles.sql"
 	// A Special Project's page saved through Go.
 	projectProfileRolesFile = "../../../deploy/db/project_profile_roles.sql"
+	partnerProfileRolesFile = "../../../deploy/db/partner_profile_roles.sql"
 	// SSA scores keyed on a visit through Go.
 	ssaEntryRolesFile = "../../../deploy/db/ssa_entry_roles.sql"
 	// The cluster facilitator saved through Go.
@@ -428,6 +429,13 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(projectProfileRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	partnerProfileRoles, err := os.ReadFile(filepath.FromSlash(partnerProfileRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(partnerProfileRoles)).ReadAll(); err != nil {
 		return "", err
 	}
 	ssaEntryRoles, err := os.ReadFile(filepath.FromSlash(ssaEntryRolesFile))

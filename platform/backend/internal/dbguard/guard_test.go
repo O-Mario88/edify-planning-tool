@@ -242,6 +242,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			"hr_pip_plan", "hr_vacancy", "hr_candidate", "hr_application", "hr_compensation", "pd_request"},
 		// Team Coaching's saves (apps.cce_leadership.coaching).
 		filepath.Join(root, "internal", "ccelead") + sep: {"cce_cceo_coaching", "cce_regional_engagement", "cce_regional_report"},
+		// A Partner's page's saves (apps.partners.services, loan_partner and
+		// engagement_services; deploy/db/partner_profile_roles.sql).
+		filepath.Join(root, "internal", "partnerprofile") + sep: {"partner", "partner_engagement", "bt_mfi_organization"},
 		// The Measurement Framework's saves (apps.impact.framework).
 		filepath.Join(root, "internal", "iaframework") + sep: {"impact_outcome_area", "impact_outcome_area_domain",
 			"impact_indicator_definition", "bt_loan_purpose"},

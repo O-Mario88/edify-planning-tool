@@ -48,7 +48,7 @@ var sweepViews = map[string][]string{
 	"/projects/{project}": {"", "tab=overview", "tab=ssa", "tab=districts", "tab=clusters", "tab=schools",
 		"tab=schools&fy=2026", "what=visits"},
 	"/projects/analytics":          {"", "fy=2026"},
-	"/partners/{partner}":          {"", "view=schools", "view=activities"},
+	"/partners/{partner}":          {"", "tab=overview", "tab=ssa", "tab=districts", "tab=clusters", "tab=schools", "tab=schools&fy=2026", "what=visits"},
 	"/documents/{document}":        {""},
 	"/documents/{document}/manage": {""},
 	"/accounts/monthly-request":    {""},

@@ -101,9 +101,6 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 	if needsRecordScope(ctx, path) && p.ActiveRole != rbac.Admin {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	if id, ok := recordID(path, "/partners/"); ok {
-		return s.partnerDetail(ctx, p, id, query)
-	}
 	if id, ok := recordID(path, "/activities/"); ok {
 		return s.activityDetail(ctx, p, id, "/activities/"+id)
 	}
@@ -129,9 +126,8 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 }
 
 // fixedRoutes are the pages that share a prefix with a record's address, so
-// "/partners/create" is never read as a partner whose id is "create".
+// "/activities/closure" is never read as an activity whose id is "closure".
 var fixedRoutes = map[string][]string{
-	"/partners/":   {"create"},
 	"/activities/": {"closure"},
 	"/my-plan/":    {"day-package", "export-drawer", "readiness", "smart-route"},
 }
@@ -220,146 +216,6 @@ func makeCols(labels ...string) []*screensv1.PageColumn {
 		out = append(out, &screensv1.PageColumn{Label: lbl})
 	}
 	return out
-}
-
-// ── 3. Partner Profile (/partners/{id}) ─────────────────────────────────
-
-func (s *Service) partnerDetail(ctx context.Context, _ auth.Principal, id string, _ url.Values) (*screensv1.GetPageResponse, bool, error) {
-	var name, regionName, trainsOn, contact, email, phone, contractStatus, certStatus, activeStatus, partnerRole, notes string
-	err := s.db.QueryRow(ctx, `
-SELECT name, COALESCE(region_name, ''), COALESCE(array_to_string(trains_on, ', '), ''), COALESCE(contact_person, ''),
-       COALESCE(email, ''), COALESCE(phone, ''), COALESCE(contract_status, ''), COALESCE(certification_status, ''),
-       CASE WHEN active_status IS FALSE THEN 'inactive' ELSE 'active' END, COALESCE(partner_role, ''), COALESCE(notes, '')
-FROM partner WHERE id = $1 AND deleted_at IS NULL`, id).Scan(
-		&name, &regionName, &trainsOn, &contact, &email, &phone, &contractStatus, &certStatus, &activeStatus, &partnerRole, &notes)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, true, pagegate.ErrNotAvailable
-	}
-	if err != nil {
-		return nil, true, fmt.Errorf("detailpages: reading partner %s: %w", id, err)
-	}
-
-	// Team members
-	mRows, err := s.db.Query(ctx, `
-SELECT name, COALESCE(role, ''), COALESCE(title, ''), COALESCE(email, ''), COALESCE(phone, ''), active
-FROM partner_member WHERE partner_id = $1 ORDER BY name`, id)
-	if err != nil {
-		return nil, true, err
-	}
-	defer mRows.Close()
-	var memberRows []*screensv1.PageRow
-	for mRows.Next() {
-		var mn, mr, mt, me, mp string
-		var active bool
-		if err := mRows.Scan(&mn, &mr, &mt, &me, &mp, &active); err != nil {
-			return nil, true, err
-		}
-		st := "Active"
-		if !active {
-			st = "Inactive"
-		}
-		memberRows = append(memberRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: mn}, {Text: orDash(mr)}, {Text: orDash(mt)}, {Text: orDash(me)}, {Text: orDash(mp)}, {Text: st},
-		}})
-	}
-
-	// Partner assignments / hand-overs
-	aRows, err := s.db.Query(ctx, `
-SELECT COALESCE(pa.expected_activity_type, 'Assignment'), COALESCE(pa.focus_intervention, ''),
-       COALESCE(pa.status, ''), pa.scheduled_date, COALESCE(s.name, ''), COALESCE(s.school_id, ''),
-       COALESCE(c.name, ''), COALESCE(c.id, '')
-FROM partner_assignment pa
-LEFT JOIN school s ON s.id = pa.school_id
-LEFT JOIN cluster c ON c.id = pa.cluster_id
-WHERE pa.partner_id = $1
-ORDER BY pa.scheduled_date DESC NULLS LAST, pa.created_at DESC LIMIT 60`, id)
-	if err != nil {
-		return nil, true, err
-	}
-	defer aRows.Close()
-	var assignRows []*screensv1.PageRow
-	for aRows.Next() {
-		var atype, focus, status, sname, scode, cname, cid string
-		var dt *time.Time
-		if err := aRows.Scan(&atype, &focus, &status, &dt, &sname, &scode, &cname, &cid); err != nil {
-			return nil, true, err
-		}
-		dStr := "—"
-		if dt != nil {
-			dStr = dt.Format("02 Jan 2006")
-		}
-		whereCell := &screensv1.PageCell{Text: "—"}
-		if sname != "" {
-			ref := scode
-			if ref == "" {
-				ref = sname
-			}
-			whereCell = &screensv1.PageCell{Text: sname, Href: "/schools/" + url.PathEscape(ref)}
-		} else if cname != "" {
-			whereCell = &screensv1.PageCell{Text: cname, Href: "/clusters/" + cid}
-		}
-		assignRows = append(assignRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: dStr}, {Text: atype}, {Text: orDash(focus)}, whereCell, {Text: orDash(status)},
-		}})
-	}
-
-	var projectCount int
-	_ = s.db.QueryRow(ctx, `SELECT count(*) FROM project_partner_assignment WHERE partner_id = $1`, id).Scan(&projectCount)
-
-	header := &screensv1.PageHeader{
-		Eyebrow:     "Partners",
-		BackLabel:   "Back to Partner Oversight",
-		BackHref:    "/partner-oversight/",
-		Title:       name,
-		Description: fmt.Sprintf("Implementation Partner · %s", orDash(regionName)),
-		Badges:      []*screensv1.PageBadge{{Text: strings.ToUpper(activeStatus), Tone: "positive"}},
-	}
-
-	facts := []*screensv1.PageFact{
-		{Label: "Primary Contact", Value: orDash(contact)},
-		{Label: "Email", Value: orDash(email)},
-		{Label: "Phone", Value: orDash(phone)},
-		{Label: "Contract Status", Value: orDash(contractStatus)},
-		{Label: "Certification", Value: orDash(certStatus)},
-		{Label: "Trains On", Value: orDash(trainsOn)},
-		{Label: "Role", Value: orDash(partnerRole)},
-	}
-
-	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
-		Title: "Partner Operations Overview",
-		Metrics: []*screensv1.PageMetric{
-			{Label: "Team Members", Value: commaInt(int64(len(memberRows)))},
-			{Label: "Projects", Value: commaInt(int64(projectCount))},
-			{Label: "Hand-over Assignments", Value: commaInt(int64(len(assignRows)))},
-		},
-	}}}
-
-	blocks := []*screensv1.PageBlock{
-		{Kind: &screensv1.PageBlock_Facts{Facts: &screensv1.PageFacts{Facts: facts}}},
-		strip,
-	}
-	if notes != "" {
-		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
-			Title: "Partner Notes",
-			Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Text{Text: notes}}},
-		}}})
-	}
-	blocks = append(blocks,
-		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title:        "Partner Team Members",
-			Columns:      makeCols("Name", "Role", "Title", "Email", "Phone", "Status"),
-			Rows:         memberRows,
-			EmptyMessage: "No partner team members registered yet.",
-		}}},
-		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title:        "Recent Assignments & Hand-overs",
-			Columns:      makeCols("Scheduled Date", "Activity Type", "Focus Intervention", "School / Cluster", "Status"),
-			Rows:         assignRows,
-			EmptyMessage: "No assignments recorded for this partner.",
-		}}},
-	)
-
-	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: "/partners/" + id}, true, nil
 }
 
 // ── 4. Activity Detail (/activities/{id} and /my-plan/{id}) ─────────────
