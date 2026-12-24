@@ -20,7 +20,6 @@ var unscopedPages = []string{
 	"/partners/partner-1",
 	"/activities/activity-1",
 	"/my-plan/activity-1",
-	"/documents/staff-handbook",
 }
 
 func TestPagesWithoutRecordScopeAreHandedOnForEveryoneButAdmin(t *testing.T) {

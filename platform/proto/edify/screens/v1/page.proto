@@ -439,11 +439,43 @@ message PageBlock {
     // with the existing stylesheets. Only safe elements, class names, text,
     // in-app links and percentage sizes are carried (apps.mobile_feed.markup_tree).
     PageMarkup markup = 20;
+    // A Document Library document read in place, its reading time counted.
+    PageReader reader = 21;
   }
   // The existing layout the block sits in with the blocks beside it that
   // name the same group ("admin-ops-grid": the Admin dashboard's cards side
   // by side); empty for a block on its own.
   string group = 19;
+}
+
+// A document read on its own page (documents.views.document_viewer_view): its
+// PDF rendition, and the active reading time the reader's required response
+// is compared with. Only foreground, focused time is counted.
+message PageReader {
+  string title = 1;
+  // The version heartbeats are recorded against; '' for a document without
+  // a file, whose reading is not counted.
+  string version_id = 2;
+  int32 page_count = 3;
+  // The PDF's address on this site, or '' when there is none to show.
+  string preview_href = 4;
+  // Why there is no PDF ("A preview is still being generated."), or ''.
+  string unavailable = 5;
+  // The original's download, or '' when it may not be downloaded.
+  string download_href = 6;
+  // Where starting to print is recorded, or '' when it may not be printed.
+  string print_href = 7;
+  // The reader owes this document a response: the reading time is shown.
+  bool required = 8;
+  // Why the response is required, and when it is due.
+  string reason = 9;
+  int32 active_seconds = 10;
+  int32 required_seconds = 11;
+  // The line under the reading time.
+  string note = 12;
+  // The reader's copy is the page itself (the application-rendered
+  // agreements), so no preview is expected.
+  bool inline = 13;
 }
 
 // One entry of a calendar day: a piece of work, a leave day, a holiday or an

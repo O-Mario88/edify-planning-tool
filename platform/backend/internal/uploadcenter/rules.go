@@ -7,11 +7,13 @@
 // .UploadCenterService and pages/documents/upload_center.html, as the
 // existing feed reads them).
 //
-// It reads; it never writes. It hands the page on for a query it does not
-// know, more uploads than one page holds, a role without upload actions,
-// and a document the reader does not administer whose audience names a
-// partner or a project (the reader's partners and projects are not read
-// here).
+// It also builds the Document Library's own pages (a document's viewer and
+// its Manage page) and, through Desk, makes their saves: a response to a
+// required policy, the reading time, a new version and the lifecycle from
+// review to publication.
+//
+// It hands the Upload Center on for a query it does not know, more uploads
+// than one page holds, and a role without upload actions.
 //
 // The doors, actions, permissions and words are exported to rules.json by
 // `manage.py export_upload_center_rules`; apps/documents/
@@ -50,6 +52,14 @@ type Role struct {
 	TrainingCreate         bool     `json:"training_create"`
 	ManageAcknowledgements bool     `json:"manage_acknowledgements"`
 	Slug                   string   `json:"slug"`
+	// The Document Library's lifecycle, and the page it is worked from.
+	DocumentsReview  bool `json:"documents_review"`
+	DocumentsPublish bool `json:"documents_publish"`
+	DocumentsArchive bool `json:"documents_archive"`
+	TrainingPublish  bool `json:"training_publish"`
+	ManagePage       bool `json:"manage_page"`
+	// Landing is where the last required response leads.
+	Landing string `json:"landing"`
 	// NewPage opens New Policy or Manual.
 	NewPage bool `json:"new_page"`
 }
@@ -70,6 +80,17 @@ var rules = func() (r struct {
 	TrainingTypes         []string          `json:"training_types"`
 	PageSize              int               `json:"page_size"`
 	AcknowledgementStates map[string]string `json:"acknowledgement_states"`
+	HelpOpenLabels        map[string]string `json:"help_open_labels"`
+	HelpCategory          string            `json:"help_category"`
+	// Canonical are the two agreements the application renders itself: the
+	// safeguarding policy's lines ([tag, words]) and the creed.
+	Canonical struct {
+		SafeguardingSlug string      `json:"safeguarding_slug"`
+		CreedSlug        string      `json:"creed_slug"`
+		Safeguarding     [][2]string `json:"safeguarding"`
+		Scripture        [][2]string `json:"scripture"`
+		Creed            string      `json:"creed"`
+	} `json:"canonical"`
 }) {
 	if err := json.Unmarshal(rulesJSON, &r); err != nil {
 		panic(fmt.Sprintf("uploadcenter: reading rules.json: %v", err))

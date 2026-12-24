@@ -247,6 +247,14 @@ func (s *Service) SaveDrawer(
 		return connect.NewResponse(answer), nil
 	}
 	from := origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID)
+	if answer, served, err := s.documentSaveInGo(ctx, forwarded, activities.Origin{
+		IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+	}); served {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(answer), nil
+	}
 	if answer, served, err := s.loanSaveInGo(ctx, forwarded, activities.Origin{
 		IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
 	}); served {

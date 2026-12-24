@@ -277,6 +277,11 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// and repayment snapshot, and an application's follow-up.
 		filepath.Join(root, "internal", "loanrecords") + sep: {"bt_mfi_loan", "bt_loan_status_history", "bt_salesforce_confirmation",
 			"bt_repayment_snapshot", "bt_loan_application", "bt_loan_application_follow_up"},
+		// The Document Library's saves (apps.documents.services): responses,
+		// reading time, comments, versions and publication
+		// (deploy/db/documents_roles.sql).
+		filepath.Join(root, "internal", "uploadcenter") + sep: {"document_acknowledgement", "document_engagement_session",
+			"document_comment", "document_asset", "document_version"},
 		// The weekly sample checks (apps.activities.verification_sampling).
 		filepath.Join(root, "internal", "iasampling") + sep: {"ia_verification_sample"},
 		filepath.Join(root, "internal", "debriefs") + sep: {

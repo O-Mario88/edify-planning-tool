@@ -50,6 +50,9 @@ message DrawerField {
   // A date field's first and last day that may be picked (ISO, or empty).
   string min_date = 19;
   string max_date = 20;
+  // What a file field's file is for: 'document' admits the Document
+  // Library's presentations and larger files; empty for evidence.
+  string file_purpose = 21;
 }
 
 message DrawerNote {

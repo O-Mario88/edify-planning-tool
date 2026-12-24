@@ -39,13 +39,16 @@ function Facts({ facts }: { facts: readonly { label?: string; value?: string }[]
 
 /** The kinds of file evidence accepts (apps.evidence.validation), as the existing drawers offer them. */
 const FILE_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv';
+/** The Document Library also keeps presentations. */
+const DOCUMENT_ACCEPT = `${FILE_ACCEPT},.ppt,.pptx`;
 
 /**
  * A file field: the chosen file goes to the gateway at once, is checked and
  * kept there, and the field's value becomes the kept file's id, which the
  * drawer's save sends. A refused file says why, and the field stays empty.
  */
-function FileControl({ id, described, required, disabled, onStaged }: {
+function FileControl({ id, described, required, disabled, purpose, onStaged }: {
+  readonly purpose?: string;
   readonly id: string; readonly described?: string; readonly required?: boolean; readonly disabled?: boolean;
   readonly onStaged: (stagedId: string) => void;
 }) {
@@ -60,7 +63,7 @@ function FileControl({ id, described, required, disabled, onStaged }: {
     const form = new FormData();
     form.append('file', file);
     try {
-      const res = await fetch('/api/files/stage', { method: 'POST', body: form });
+      const res = await fetch(purpose ? `/api/files/stage?for=${encodeURIComponent(purpose)}` : '/api/files/stage', { method: 'POST', body: form });
       const answer = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok || !answer.id) {
         setState({ busy: false, name: '', error: answer.error || 'The file could not be kept. Try again.' });
@@ -74,7 +77,7 @@ function FileControl({ id, described, required, disabled, onStaged }: {
   };
   return (
     <div className="space-y-1">
-      <input id={id} type="file" accept={FILE_ACCEPT} required={required} disabled={disabled || state.busy} aria-describedby={described}
+      <input id={id} type="file" accept={purpose === 'document' ? DOCUMENT_ACCEPT : FILE_ACCEPT} required={required} disabled={disabled || state.busy} aria-describedby={described}
         className={CONTROL} onChange={(event) => void choose(event.target.files?.[0])} />
       {state.busy ? <p className="text-[length:var(--edify-text-micro-size)] text-[var(--edify-text-muted)]">Sending {state.name}…</p> : null}
       {state.error ? <p role="alert" className="text-[length:var(--edify-text-micro-size)] text-[var(--edify-danger,#b42318)]">{state.error}</p> : null}
@@ -143,7 +146,7 @@ function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
       );
     }
     case 'file':
-      return <FileControl id={id} described={described} required={field.required} disabled={field.readOnly} onStaged={(staged) => onChange(field, staged)} />;
+      return <FileControl id={id} purpose={field.filePurpose} described={described} required={field.required} disabled={field.readOnly} onStaged={(staged) => onChange(field, staged)} />;
     case 'hidden':
       return null;
     default:

@@ -30,6 +30,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/financeops"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/uploadcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workforceops"
 )
 
@@ -196,6 +197,8 @@ type Service struct {
 	partnerSend *partneroversight.SendDeps
 	// loanRecords is the Loans page's drawers and saves.
 	loanRecords *loanrecords.Desk
+	// documents makes the Document Library's saves.
+	documents *uploadcenter.Desk
 	// gapAsks is the Planning Monitor's "Send to <CCEO>".
 	gapAsks *actionsweep.GapAsks
 	// passwords is the Users page's Reset password save.

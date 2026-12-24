@@ -84,6 +84,8 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/costing_settle_roles.s
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/day_money_roles.sql"
 # Activity evidence uploaded through Go: the staged file and the evidence record.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/evidence_upload_roles.sql"
+# The Document Library saved through Go: responses, reading time, versions, publication.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/documents_roles.sql"
 # The Daily Debrief saved through Go: its rows and the one link removal.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/debriefs_roles.sql"
 # Extra Assigned Work saved through Go: column grants on its row.

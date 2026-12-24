@@ -37,6 +37,7 @@ export interface DrawerFieldJson {
   readonly groupBy?: string;
   readonly minDate?: string;
   readonly maxDate?: string;
+  readonly filePurpose?: string;
 }
 
 export interface DrawerFactJson {

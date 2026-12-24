@@ -231,6 +231,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	// keeps them (local disk in development, private Spaces in production).
 	evidenceSvc := evidence.NewService(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)),
 		evidence.ScannerFromEnv(os.Getenv), time.Now, logger)
+	documentsDesk := &uploadcenter.Desk{DB: pool, Files: privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)),
+		Scanner: evidence.ScannerFromEnv(os.Getenv), Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now}
 	var existingApp screens.Fetcher
 	if cfg.ExistingAppURL != "" {
 		existingApp = feed.NewClient(cfg.ExistingAppURL, logger)
@@ -318,6 +320,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			Logger: logger, Now: time.Now}).
 		WithLoanRecords(loanrecords.Desk{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger, Now: time.Now, SalesforceSync: cfg.SalesforceSync}).
+		WithDocuments(documentsDesk).
 		WithTemporaryPasswords(accountService).
 		WithAccountCreation(accountService, staffService).
 		WithImpactReports(iareports.Reports{DB: pool, Now: time.Now, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger}).
@@ -390,7 +393,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			projectspage.NewService(pool, time.Now),
 			disbursements.NewService(pool, time.Now),
 			fundapprovals.NewService(pool, time.Now),
-			uploadcenter.NewService(pool, time.Now),
+			uploadcenter.NewService(pool, time.Now).WithDesk(documentsDesk),
 			debriefPage,
 			cpdlearning.NewService(pool, time.Now),
 			approvalhistory.NewService(pool),
@@ -540,6 +543,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	exportsMgr.RegisterHTTP(mux, authenticator)
 	uploadsSvc.RegisterHTTP(mux, authenticator)
 	evidenceSvc.RegisterHTTP(mux, authenticator)
+	documentsDesk.RegisterHTTP(mux, authenticator, cfg.Loans.TrustProxyHeaders)
 	ssadecision.NewService(pool, time.Now).RegisterHTTP(mux, authenticator)
 	clusterOversightSvc.RegisterHTTP(mux, authenticator)
 	countryMapSvc.RegisterMapHTTP(mux, authenticator)

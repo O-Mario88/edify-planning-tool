@@ -16,8 +16,18 @@ const securityHeaders = [
 const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // A Document Library file may be 40 MB (the gateway's own limit); the proxy
+  // otherwise cuts a request's body at 10 MB.
+  experimental: { proxyClientMaxBodySize: '42mb' },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // A document's PDF is shown inside its own page, and nowhere else.
+      { source: '/api/documents/:slug/preview', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
+    ];
+  },
+  async rewrites() {
+    return [{ source: '/documents/:slug/download', destination: '/api/documents/:slug/download' }];
   },
 };
 

@@ -180,8 +180,11 @@ type DrawerField struct {
 	// The field whose value picks which of this field's choices apply.
 	GroupBy string `protobuf:"bytes,18,opt,name=group_by,json=groupBy,proto3" json:"group_by,omitempty"`
 	// A date field's first and last day that may be picked (ISO, or empty).
-	MinDate       string `protobuf:"bytes,19,opt,name=min_date,json=minDate,proto3" json:"min_date,omitempty"`
-	MaxDate       string `protobuf:"bytes,20,opt,name=max_date,json=maxDate,proto3" json:"max_date,omitempty"`
+	MinDate string `protobuf:"bytes,19,opt,name=min_date,json=minDate,proto3" json:"min_date,omitempty"`
+	MaxDate string `protobuf:"bytes,20,opt,name=max_date,json=maxDate,proto3" json:"max_date,omitempty"`
+	// What a file field's file is for: 'document' admits the Document
+	// Library's presentations and larger files; empty for evidence.
+	FilePurpose   string `protobuf:"bytes,21,opt,name=file_purpose,json=filePurpose,proto3" json:"file_purpose,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -356,6 +359,13 @@ func (x *DrawerField) GetMaxDate() string {
 	return ""
 }
 
+func (x *DrawerField) GetFilePurpose() string {
+	if x != nil {
+		return x.FilePurpose
+	}
+	return ""
+}
+
 type DrawerNote struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Text  string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
@@ -422,7 +432,7 @@ const file_edify_screens_v1_form_proto_rawDesc = "" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\"?\n" +
 	"\x0fDrawerCondition\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x16\n" +
-	"\x06values\x18\x02 \x03(\tR\x06values\"\x8e\x05\n" +
+	"\x06values\x18\x02 \x03(\tR\x06values\"\xb1\x05\n" +
 	"\vDrawerField\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x12\n" +
@@ -445,7 +455,8 @@ const file_edify_screens_v1_form_proto_rawDesc = "" +
 	"\x0ereloads_target\x18\x11 \x01(\tR\rreloadsTarget\x12\x19\n" +
 	"\bgroup_by\x18\x12 \x01(\tR\agroupBy\x12\x19\n" +
 	"\bmin_date\x18\x13 \x01(\tR\aminDate\x12\x19\n" +
-	"\bmax_date\x18\x14 \x01(\tR\amaxDateB\x06\n" +
+	"\bmax_date\x18\x14 \x01(\tR\amaxDate\x12!\n" +
+	"\ffile_purpose\x18\x15 \x01(\tR\vfilePurposeB\x06\n" +
 	"\x04_minB\x06\n" +
 	"\x04_maxB\a\n" +
 	"\x05_stepB\r\n" +

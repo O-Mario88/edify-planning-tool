@@ -17,6 +17,7 @@ import { PageCalendarView } from './PageCalendarView';
 import { PageChipsView } from './PageChipsView';
 import { PagePanelView } from './PagePanelView';
 import { PageRailView } from './PageRailView';
+import { PageReaderView } from './PageReaderView';
 import { PageRecordView } from './PageRecordView';
 import { PageStripView } from './PageStripView';
 import { EmptyState, Explanation, PageTableView, Pager } from './PageTableView';
@@ -164,6 +165,8 @@ function Block({ block, onFilter, isRaised = true, pagePath = '' }: BlockProps) 
       return <SegmentsCard segments={kind.value} onFilter={onFilter} />;
     case 'record':
       return <PageRecordView record={kind.value} />;
+    case 'reader':
+      return <PageReaderView reader={kind.value} />;
     case 'form':
       return <PageFormView form={kind.value} />;
     case 'pager':

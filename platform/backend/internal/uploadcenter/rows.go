@@ -2,7 +2,6 @@ package uploadcenter
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -13,9 +12,6 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
-
-// errHandOn is a page Go hands on to the existing application.
-var errHandOn = errors.New("uploadcenter: handed on")
 
 // importLimit and documentLimit are the slices the adapters read
 // ([:100] of each import table, [:300] of the documents).
@@ -35,7 +31,10 @@ type row struct {
 // reader is the person asking and what audience rules read of them.
 type reader struct {
 	userID, role, slug, country string
-	doors                       Role
+	// partners are the organisations the reader acts for
+	// (resolve_user_scope.partner_ids).
+	partners []string
+	doors    Role
 }
 
 func names(ctx context.Context, db schooldirectory.Querier) (map[string]string, error) {
@@ -162,21 +161,22 @@ func (r rule) String() string {
 }
 
 // matches is audience_matches for one reader: any rule whose every set
-// field holds (a partner or project rule reached hands the page on).
-func matches(rules []rule, r reader, today time.Time) (bool, error) {
+// field holds. The existing scope carries no projects, so a project rule
+// holds for nobody.
+func matches(rules []rule, r reader, today time.Time) bool {
 	for _, x := range rules {
 		switch {
 		case x.from != nil && x.from.After(today):
 		case x.role != "" && x.role != r.role && x.role != r.slug:
 		case x.country != "" && x.country != r.country:
 		case x.user != "" && x.user != r.userID:
-		case x.partner != "" || x.project != "":
-			return false, errHandOn
+		case x.partner != "" && !slices.Contains(r.partners, x.partner):
+		case x.project != "":
 		default:
-			return true, nil
+			return true
 		}
 	}
-	return false, nil
+	return false
 }
 
 type document struct {
@@ -267,11 +267,7 @@ func documents(ctx context.Context, db schooldirectory.Querier, r reader, names 
 		training := slices.Contains(rules.TrainingTypes, d.docType)
 		manages := (training && r.doors.TrainingCreate) || (!training && r.doors.DocumentsCreate)
 		if !manages {
-			aimed, err := matches(d.rules, r, today)
-			if err != nil {
-				return nil, err
-			}
-			if !aimed || (d.status != "published" && d.status != "effective") {
+			if !matches(d.rules, r, today) || (d.status != "published" && d.status != "effective") {
 				continue
 			}
 		}
