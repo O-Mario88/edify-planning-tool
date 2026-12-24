@@ -972,7 +972,7 @@ GRANT SELECT (other_work_description, what_went_well, what_did_not_go_well, chal
   ON daily_debrief TO edify_gateway_ro;
 -- The Weekly Debrief Report (internal/debriefs/weekly.go): the report the
 -- reader's role lands on for the week, drawn from its locked snapshot.
-GRANT SELECT (scope_kind, scope_id, week_start, status, version, snapshot, commentary)
+GRANT SELECT (id, scope_kind, scope_id, week_start, status, version, snapshot, commentary, signed_at)
   ON weekly_debrief_report TO edify_gateway_ro;
 GRANT SELECT (debrief_id, challenge_type) ON daily_debrief_challenge TO edify_gateway_ro;
 GRANT SELECT (debrief_id, status) ON daily_debrief_commitment TO edify_gateway_ro;

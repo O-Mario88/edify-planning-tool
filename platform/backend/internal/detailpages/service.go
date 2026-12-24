@@ -19,6 +19,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -131,7 +132,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 			return s.documentDetail(ctx, p, rest)
 		}
 	case path == "/accounts/monthly-request":
-		return s.monthlyFundRequest(ctx, p, query)
+		return s.monthlyFundRequest(p, query)
 	case path == "/uploads/bulk-completion/visit":
 		return s.bulkCompletionPage(ctx, p, "visit")
 	case path == "/uploads/bulk-completion/training":
@@ -164,7 +165,7 @@ func recordID(path, prefix string) (string, bool) {
 // reads to the reader's own scope.
 func needsRecordScope(ctx context.Context, path string) bool {
 	switch path {
-	case "/projects/analytics", "/accounts/monthly-request":
+	case "/projects/analytics":
 		return true
 	case "/dashboard":
 		return pagegate.DjangoAbsent(ctx)
@@ -1098,105 +1099,27 @@ ORDER BY da.responded_at DESC NULLS LAST, u.name LIMIT 100`, id)
 
 // ── 7. Accounts Monthly Request (/accounts/monthly-request) ─────────────
 
-func (s *Service) monthlyFundRequest(ctx context.Context, _ auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	fy := strings.TrimSpace(query.Get("fy"))
-	if fy == "" {
-		fy = schooldirectory.OperationalFY(s.now())
+// monthlyFundRequest is finance_operating_views.monthly_request_view opened
+// as a page: behind its own gate, every period is read on Budget, so the
+// reader is sent there with the link's query and its period (the month's when
+// it names none). The workspace the view can still draw is loaded only by
+// itself; no page opens it.
+func (s *Service) monthlyFundRequest(p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	if len(pageaccess.RefusedPages(p.ActiveRole, false, "/accounts/monthly-request")) > 0 {
+		return nil, true, pagegate.ErrForbidden
 	}
-	rows, err := s.db.Query(ctx, `
-SELECT m.month, COALESCE(u.name, m.staff_id), COALESCE(u.id, ''), COALESCE(m.amount, 0), COALESCE(m.status, '')
-FROM monthly_fund_request m
-LEFT JOIN "user" u ON u.id = m.staff_id
-WHERE m.fy = $1
-ORDER BY m.month DESC, u.name LIMIT 100`, fy)
-	if err != nil {
-		return nil, true, fmt.Errorf("detailpages: reading monthly_fund_request: %w", err)
+	to := url.Values{}
+	for key, values := range query {
+		to[key] = values
 	}
-	defer rows.Close()
-	var mRows []*screensv1.PageRow
-	var totalAmt int64
-	for rows.Next() {
-		var month, staffName, uid, status string
-		var amt int64
-		if err := rows.Scan(&month, &staffName, &uid, &amt, &status); err != nil {
-			return nil, true, err
-		}
-		totalAmt += amt
-		mRows = append(mRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: month},
-			{Text: staffName, Href: hrefIf(uid != "", "/staff/"+uid)},
-			{Text: fmtUGX(amt)},
-			{Text: strings.ToUpper(orDash(status))},
-		}})
+	// request.GET.get: a period named twice is read last, one left blank
+	// stays blank.
+	period := "month"
+	if given := query["period"]; len(given) > 0 {
+		period = given[len(given)-1]
 	}
-
-	// Weekly roll-up by month for comparison
-	wRows, err := s.db.Query(ctx, `
-SELECT to_char(week_start_date, 'YYYY-MM') AS ym, count(*),
-       COALESCE(sum(total_amount), 0), COALESCE(sum(disbursed_amount), 0)
-FROM weekly_fund_request
-WHERE fy = $1
-GROUP BY 1 ORDER BY 1 DESC LIMIT 12`, fy)
-	if err != nil {
-		return nil, true, err
-	}
-	defer wRows.Close()
-	var rollupRows []*screensv1.PageRow
-	var weeklyTotal, disbursedTotal int64
-	for wRows.Next() {
-		var ym string
-		var cnt int
-		var tot, disb int64
-		if err := wRows.Scan(&ym, &cnt, &tot, &disb); err != nil {
-			return nil, true, err
-		}
-		weeklyTotal += tot
-		disbursedTotal += disb
-		rollupRows = append(rollupRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: ym},
-			{Text: strconv.Itoa(cnt)},
-			{Text: fmtUGX(tot)},
-			{Text: fmtUGX(disb)},
-		}})
-	}
-
-	header := &screensv1.PageHeader{
-		Eyebrow:     "Finance & Accounts",
-		BackLabel:   "Back to Weekly Fund Requests",
-		BackHref:    "/fund-requests/weekly",
-		Title:       "Monthly Fund Requests",
-		Description: fmt.Sprintf("Consolidated monthly field funding requests and weekly disbursement roll-up for FY %s.", fy),
-		Actions: []*screensv1.PageAction{
-			{Key: "weekly", Label: "Weekly Requests", Enabled: true, Primary: true, Href: "/fund-requests/weekly"},
-			{Key: "disb", Label: "Disbursements", Enabled: true, Href: "/disbursements"},
-		},
-	}
-
-	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
-		Title: "FY " + fy + " Monthly Funding Summary",
-		Metrics: []*screensv1.PageMetric{
-			{Label: "Monthly Requests", Value: strconv.Itoa(len(mRows)), Note: fmtUGX(totalAmt)},
-			{Label: "Weekly Requests Total", Value: fmtUGX(weeklyTotal)},
-			{Label: "Disbursed Total", Value: fmtUGX(disbursedTotal)},
-		},
-	}}}
-
-	blocks := []*screensv1.PageBlock{
-		strip,
-		{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title:        "Monthly Fund Requests (FY " + fy + ")",
-			Columns:      makeCols("Month", "Staff", "Requested Amount", "Status"),
-			Rows:         mRows,
-			EmptyMessage: "No standalone monthly fund requests recorded for FY " + fy + ".",
-		}}},
-		{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title:        "Weekly Request Roll-up by Month",
-			Columns:      makeCols("Month", "Weekly Requests", "Total Requested", "Total Disbursed"),
-			Rows:         rollupRows,
-			EmptyMessage: "No weekly fund requests submitted in FY " + fy + ".",
-		}}},
-	}
-	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: "/accounts/monthly-request"}, true, nil
+	to.Set("period", period)
+	return &screensv1.GetPageResponse{Redirect: "/budget?" + to.Encode()}, true, nil
 }
 
 // Country Planning Oversight's Project Schools table is planningoversight's

@@ -279,6 +279,8 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			"daily_debrief_insight",
 			// The scheduler's weekly team reports (weekly_report_service).
 			"weekly_debrief_report",
+			// The Weekly Debrief Report page's emails.
+			"weekly_debrief_report_distribution",
 		},
 		// My Professional Development's read writes what the existing read
 		// writes (owner, 2026-11-16: "Same writes"; docs/migration/68 §68.7;

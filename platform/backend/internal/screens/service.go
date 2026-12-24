@@ -110,6 +110,7 @@ type Service struct {
 	reimburser Reimburser
 	// dailyDebrief is the Daily Debrief's form, with Django absent.
 	dailyDebrief DailyDebriefer
+	weeklyReport WeeklyReporter
 	// extraWork is Extra Assigned Work's saves, with Django absent.
 	extraWork ExtraWorker
 	// enroller is Add to Project's save, with Django absent.

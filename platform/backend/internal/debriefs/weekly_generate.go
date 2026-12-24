@@ -141,7 +141,7 @@ WHERE sp.deleted_at IS NULL AND sp.id IN (SELECT supervisee_id FROM staff_superv
 	if err != nil {
 		return err
 	}
-	if err := trend(ctx, tx, clusters, userID, start); err != nil {
+	if err := trend(ctx, tx, clusters, "pl_team", userID, start); err != nil {
 		return err
 	}
 	submitted := map[string]bool{}
@@ -329,11 +329,11 @@ WHERE s.id = ANY($1) AND s.deleted_at IS NULL`, schoolIDs)
 	return out, nil
 }
 
-// trend is _trend against the lead's finalized report of the week before.
-func trend(ctx context.Context, tx pgx.Tx, clusters []map[string]any, leadID string, start time.Time) error {
+// trend is _trend against the scope's finalized report of the week before.
+func trend(ctx context.Context, tx pgx.Tx, clusters []map[string]any, scopeKind, scopeID string, start time.Time) error {
 	var raw []byte
-	err := tx.QueryRow(ctx, `SELECT snapshot FROM weekly_debrief_report WHERE scope_kind = 'pl_team' AND scope_id = $1
-  AND week_start = $2 AND status = 'finalized' ORDER BY version DESC LIMIT 1`, leadID,
+	err := tx.QueryRow(ctx, `SELECT snapshot FROM weekly_debrief_report WHERE scope_kind = $1 AND scope_id = $2
+  AND week_start = $3 AND status = 'finalized' ORDER BY version DESC LIMIT 1`, scopeKind, scopeID,
 		start.AddDate(0, 0, -7).Format(time.DateOnly)).Scan(&raw)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("debriefs: reading last week's report: %w", err)

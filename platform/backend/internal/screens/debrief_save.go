@@ -57,3 +57,44 @@ func (s *Service) dailyDebriefInGo(ctx context.Context, message *screensv1.SaveD
 	}
 	return &screensv1.SaveDrawerResponse{Saved: true, Message: said}, true, nil
 }
+
+// WeeklyReporter is the Go save behind the Weekly Debrief Report's forms
+// (internal/debriefs.Service).
+type WeeklyReporter interface {
+	SaveWeekly(ctx context.Context, p auth.Principal, form, week string, values map[string]string) (string, error)
+}
+
+// WithWeeklyReport makes the Weekly Debrief Report's forms Go's, with Django
+// absent.
+func (s *Service) WithWeeklyReport(w WeeklyReporter) *Service {
+	s.weeklyReport = w
+	return s
+}
+
+// weeklyReportInGo generates, signs or emails the report from its page.
+func (s *Service) weeklyReportInGo(ctx context.Context, message *screensv1.SaveDrawerRequest) (*screensv1.SaveDrawerResponse, bool, error) {
+	principal, ok := auth.PrincipalFrom(ctx)
+	if !ok || s.weeklyReport == nil || s.existingApp != nil {
+		return nil, false, nil
+	}
+	form, week, ok := debriefs.WeeklyFormOf(message.GetForm())
+	if !ok {
+		return nil, false, nil
+	}
+	path, _, _ := strings.Cut(message.GetPath(), "?")
+	if strings.TrimSuffix(path, "/") != debriefs.WeeklyPath {
+		return nil, false, nil
+	}
+	said, err := s.weeklyReport.SaveWeekly(ctx, principal, form, week, message.GetValues())
+	var refusal *debriefs.Refusal
+	switch {
+	case errors.As(err, &refusal):
+		return &screensv1.SaveDrawerResponse{Saved: false, Error: refusal.Message}, true, nil
+	case err != nil:
+		if s.logger != nil {
+			s.logger.ErrorContext(ctx, "the weekly report's action failed", slog.String("form", message.GetForm()), slog.String("error", err.Error()))
+		}
+		return nil, true, apierr.New(ctx, connect.CodeUnavailable, apierr.ReasonInternal, "This could not be saved.")
+	}
+	return &screensv1.SaveDrawerResponse{Saved: true, Message: said}, true, nil
+}

@@ -629,6 +629,16 @@ GRANT INSERT (id, created_at, updated_at, fy, scope_kind, scope_id, week_start, 
               generated_by_user_id)
   ON weekly_debrief_report TO edify_activities_rw;
 GRANT UPDATE (snapshot, generated_by_user_id, status, updated_at) ON weekly_debrief_report TO edify_activities_rw;
+-- The Weekly Debrief Report page's own actions (internal/debriefs/
+-- weekly_actions.go): the owner signs it with their commentary, each PDF made
+-- records its checksum, and each email its recipients and outcome.
+GRANT UPDATE (commentary, signed_by_user_id, signed_at, pdf_checksum, pdf_generated_at)
+  ON weekly_debrief_report TO edify_activities_rw;
+GRANT SELECT (id, report_id, report_version, recipients, succeeded, created_at) ON weekly_debrief_report_distribution
+  TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, report_id, sent_by_user_id, recipients, subject, report_version, succeeded, error)
+  ON weekly_debrief_report_distribution TO edify_activities_rw;
+GRANT UPDATE (succeeded, error, updated_at) ON weekly_debrief_report_distribution TO edify_activities_rw;
 GRANT SELECT (id, district_id) ON school TO edify_activities_rw;
 GRANT SELECT (id, name) ON district TO edify_activities_rw;
 

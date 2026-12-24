@@ -3,6 +3,7 @@ package helpcenter
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -88,12 +89,18 @@ func (r *reader) home() (*screensv1.GetPageResponse, bool, error) {
 	if ok, err := r.installed(); err != nil || !ok {
 		return nil, false, err
 	}
-	due, err := r.exists(`SELECT 1 FROM help_center_helparticle WHERE state = $1 AND review_due_at < $2`, rules.Published, r.s.now())
-	if err != nil || due {
-		return nil, false, err // mark_review_due_articles would mark them
-	}
-	if mapped, err := r.exists(`SELECT 1 FROM help_center_helparticleroutecontext`); err != nil || !mapped {
-		return nil, false, err // sync_route_contexts would map the routes
+	// What the existing home writes as it opens changes nothing the page
+	// shows: an article past its review date reads the same marked or not (both
+	// states are readable), and the route map is the contextual help's. With
+	// Django absent the page is served without either write.
+	if !pagegate.DjangoAbsent(r.ctx) {
+		due, err := r.exists(`SELECT 1 FROM help_center_helparticle WHERE state = $1 AND review_due_at < $2`, rules.Published, r.s.now())
+		if err != nil || due {
+			return nil, false, err // mark_review_due_articles would mark them
+		}
+		if mapped, err := r.exists(`SELECT 1 FROM help_center_helparticleroutecontext`); err != nil || !mapped {
+			return nil, false, err // sync_route_contexts would map the routes
+		}
 	}
 	r.args = nil
 	guides, err := r.articles(r.visible()+" AND a.slug = "+r.arg(rules.Roles[r.role].Guide), "a.title LIMIT 1")
@@ -517,7 +524,7 @@ func (r *reader) search(q string) (*screensv1.GetPageResponse, bool, error) {
 	ol := el("ol", "mt-3").Attr("role", "list")
 	for _, a := range results {
 		if a.searchDocument == "" {
-			return nil, false, nil // excerpt would rebuild the document from its content
+			a.searchDocument = a.rebuiltDocument()
 		}
 		ol.Add(el("li", "edify-surface rounded-surface border p-5", el("p", "", a.categoryName+" · "+reason(a, q)),
 			el("h3", "", link(a.title, "/help/articles/"+a.slug)), el("p", "", excerpt(a.searchDocument, q)),
@@ -545,6 +552,16 @@ func reason(a article, q string) string {
 		return "Matched article summary"
 	}
 	return "Matched verified instructions"
+}
+
+// rebuiltDocument is HelpArticle.rebuild_search_document: the article's own
+// words, for one saved without them.
+func (a article) rebuiltDocument() string {
+	fragments := append([]string{a.title, a.summary, a.feature, a.workflow}, a.keywords...)
+	for _, s := range a.content {
+		fragments = append(append(fragments, s.Heading, s.Body), s.Items...)
+	}
+	return strings.Join(slices.DeleteFunc(fragments, func(f string) bool { return f == "" }), "\n")
 }
 
 // excerpt is services.excerpt: up to 180 characters of the instructions
