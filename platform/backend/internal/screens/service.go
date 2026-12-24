@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectprofile"
 	"log/slog"
 	"net/url"
 	"strconv"
@@ -197,6 +198,8 @@ type Service struct {
 	partnerSend *partneroversight.SendDeps
 	// loanRecords is the Loans page's drawers and saves.
 	loanRecords *loanrecords.Desk
+	// projectProfile is a project's page's drawers and saves.
+	projectProfile *projectprofile.Service
 	// documents makes the Document Library's saves.
 	documents *uploadcenter.Desk
 	// gapAsks is the Planning Monitor's "Send to <CCEO>".

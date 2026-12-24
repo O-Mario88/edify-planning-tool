@@ -373,6 +373,8 @@ func (s *Service) handoverTable(ctx context.Context, pr *scopeProfile, stage str
 		args = append(args, rules.Engine.HandoverCompletedStatus)
 		title, filter = "Completed by the partner", "pa.status = $3"
 	}
+	args = append(args, pr.scope.partner)
+	filter += fmt.Sprintf(" AND ($%[1]d = '' OR pa.partner_id = $%[1]d)", len(args))
 	t := scopeRecordTable{key: "handovers", title: title,
 		columns: [][2]string{{"Assigned On", "date"}, {"School ID", ""}, {"School", ""}, {"Partner", ""}, {"Work", ""},
 			{"Partner's Date", "date"}, {"Status", ""}}}
@@ -423,8 +425,8 @@ func (s *Service) partnerTable(ctx context.Context, pr *scopeProfile) (scopeReco
 	rows, err := s.db.Query(ctx, `
 SELECT COALESCE(pa.partner_id, ''), COALESCE(p.name, ''), count(DISTINCT pa.school_id), count(pa.id)
 FROM partner_assignment pa LEFT JOIN partner p ON p.id = pa.partner_id
-WHERE pa.school_id = ANY($1) AND NOT (pa.status = ANY($2))
-GROUP BY pa.partner_id, p.name ORDER BY p.name, pa.partner_id`, idsOf(pr.schools), rules.Engine.HandoverReleasedStatuses)
+WHERE pa.school_id = ANY($1) AND NOT (pa.status = ANY($2)) AND ($3 = '' OR pa.partner_id = $3)
+GROUP BY pa.partner_id, p.name ORDER BY p.name, pa.partner_id`, idsOf(pr.schools), rules.Engine.HandoverReleasedStatuses, pr.scope.partner)
 	if err != nil {
 		return t, fmt.Errorf("schoolprofile: reading the profile's partners: %w", err)
 	}

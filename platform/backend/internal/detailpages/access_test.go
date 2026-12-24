@@ -15,7 +15,6 @@ import (
 // before checking its reader would panic, so a pass proves the refusal came first.
 
 var unscopedPages = []string{
-	"/projects/project-1",
 	"/partners/partner-1",
 	"/activities/activity-1",
 	"/my-plan/activity-1",
@@ -61,7 +60,6 @@ func TestFixedRoutesAreNotReadAsRecordIDs(t *testing.T) {
 	s := NewService(nil, time.Now)
 	admin := auth.Principal{UserID: "a1", ActiveRole: "Admin"}
 	for _, path := range []string{
-		"/projects/capacity/", "/projects/create", "/projects/filter", "/projects/filters-drawer",
 		"/partners/create/", "/activities/closure/", "/my-plan/day-package", "/my-plan/export-drawer", "/my-plan/readiness/",
 	} {
 		t.Run(path, func(t *testing.T) {

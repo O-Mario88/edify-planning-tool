@@ -138,6 +138,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectmonitoring"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectmyplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectplanning"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectspage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/qualityflags"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
@@ -394,6 +395,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			projectmonitoring.NewService(pool, time.Now),
 			projectspage.NewService(pool, time.Now),
 			projectanalytics.NewService(pool, time.Now),
+			projectprofile.NewService(pool, time.Now).WithClusterCards(clusterCards{clusteroversight.CardReader{DB: pool}}),
 			disbursements.NewService(pool, time.Now),
 			fundapprovals.NewService(pool, time.Now),
 			uploadcenter.NewService(pool, time.Now).WithDesk(documentsDesk),
@@ -480,6 +482,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger)
 				screenService.WithEnroller(enroller)
 				screenService.WithBulkEnroller(enroller)
+				screenService.WithProjectProfile(projectprofile.NewService(pool, time.Now).
+					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
 				screenService.WithRecentChanges(recentchanges.New(pool, time.Now))
 				screenService.WithStories(mscs.New(pool, time.Now))
 				screenService.WithRolloutDrawer(programmerollout.NewService(pool, time.Now))

@@ -28,6 +28,10 @@ type scopeOf struct {
 	kind, key, name, covers string
 	where                   string
 	args                    []any
+	// work narrows the activities counted to the record's own; partner, the
+	// hand-overs to one Partner's.
+	work    ownWork
+	partner string
 }
 
 // readScopeSchools is engine._schools: the scope's operating schools by
@@ -166,7 +170,7 @@ func scopeWork(ids, clusters []string, fy string, w window, args *[]any) string 
 	*args = append(*args, ids, clusters, fy, rules.Engine.NotInPlanStatuses)
 	n := len(*args)
 	return fmt.Sprintf(`(a.school_id = ANY($%d) OR (a.school_id IS NULL AND a.cluster_id = ANY($%d))) AND a.fy = $%d
-  AND a.deleted_at IS NULL AND NOT (a.status = ANY($%d)) AND %s`, n-3, n-2, n-1, n, w.sql(args))
+  AND a.deleted_at IS NULL AND NOT (a.status = ANY($%d)) AND %s AND %s`, n-3, n-2, n-1, n, w.sql(args), w.whose.sql(args))
 }
 
 // workByPlace is engine._work_by_place: each school's visits and trainings

@@ -263,6 +263,14 @@ func (s *Service) SaveDrawer(
 		}
 		return connect.NewResponse(answer), nil
 	}
+	if answer, served, err := s.projectProfileSaveInGo(ctx, forwarded, activities.Origin{
+		IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+	}); served {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(answer), nil
+	}
 	if form == "" {
 		if answer, served, err := s.coreVisitInGo(ctx, forwarded, activities.Origin{
 			IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,

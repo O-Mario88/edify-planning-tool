@@ -110,7 +110,7 @@ func (s *Service) readScopeProfile(ctx context.Context, r btReader, sc scopeOf, 
 			pr.unplanned++
 		}
 	}
-	if pr.handovers, err = s.scopeHandovers(ctx, ids, ""); err != nil {
+	if pr.handovers, err = s.scopeHandovers(ctx, ids, sc.partner); err != nil {
 		return nil, err
 	}
 	if pr.projects, err = s.scopeProjectIDs(ctx, ids); err != nil {

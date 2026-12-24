@@ -92,6 +92,8 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/debriefs_roles.sql"
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/extrawork_roles.sql"
 # Add to Project saved through Go: the enrolment, its place, baseline and outbox row.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/project_enrol_roles.sql"
+# A Special Project's page saved through Go: details, partners, priorities, withdrawals, deletion.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/project_profile_roles.sql"
 # SSA scores keyed on a visit through Go: the record, its scores and the school's readiness.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/ssa_entry_roles.sql"
 # The partner a cluster is assigned to facilitate, saved through Go.
