@@ -46,6 +46,16 @@ export function resolveHref(pagePath: string, href: string): string {
   return value;
 }
 
+/**
+ * Where a page sends its reader instead of being drawn (a Programme Lead's
+ * Planning Monitor, the monthly fund request), as a path on this site; empty
+ * when it draws itself, or names the address being read.
+ */
+export function redirectOf(target: string, path: string, query: Readonly<Record<string, string>>): string {
+  const to = resolveHref(path, target);
+  return to === `${path}${queryString(query)}` ? '' : to;
+}
+
 /** The paths src/app answers with a route handler (a route.ts), not a page. */
 const ROUTE_HANDLER_PATH =
   /^\/(?:api|apply|auth|country-admin|exports|loan-applications\/apply|maplibre-worker\.mjs|page-parts|route-planner|ssa\/upload\/template)(?:[/?#]|$)/;

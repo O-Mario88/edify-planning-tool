@@ -2,18 +2,18 @@
  * A page drawn from PageScreenService.GetPage, which Go answers for the
  * pages it has taken over: the header, then the blocks in the page's order,
  * then the bar for ticked rows. A reader the page refuses gets the not-found
- * page; a page (or a reader's version of it) Go does not answer yet, which a
+ * page, one it sends on goes where the page says; a page (or a reader's version of it) Go does not answer yet, which a
  * gateway with no existing application behind it answers "unavailable",
  * says so and opens the existing web.
  */
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import type { PageAction } from '@/gen/edify/screens/v1/page_pb';
 import { PageScreenService } from '@/gen/edify/screens/v1/page_screen_pb';
 import type { GetPageResponse } from '@/gen/edify/screens/v1/page_screen_pb';
 import { asReader } from '@/lib/auth';
 import { environment } from '@/lib/environment';
-import { actionHref, drawerPageHref } from '@/lib/feedPage';
+import { actionHref, drawerPageHref, redirectOf } from '@/lib/feedPage';
 import { gatewayClient, isNotFound, isUnavailable } from '@/lib/gateway';
 import { firstAnswer, type SpellingAnswer } from '@/lib/pageSpellings';
 import { profileTabs } from '@/lib/schoolProfile';
@@ -72,6 +72,8 @@ export async function FeedPage({ path, query, alsoAs = [] }: { path: string; que
   const answer = await askFirst([path, ...alsoAs], query, !phone);
   const existingHref = drawerPageHref(existingWebUrl, path, query);
   if (!answer) return <NotMovedYet href={existingHref} />;
+  const elsewhere = redirectOf(answer.redirect, path, query);
+  if (elsewhere) redirect(elsewhere);
   const pagePath = answer.webPath || path;
   const drawerHref = drawerPageHref(existingWebUrl, pagePath, query);
   const tabsRail = answer.tabs.length ? profileTabs(answer.tabs, pagePath, query.fy || '') : null;

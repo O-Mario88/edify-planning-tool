@@ -246,8 +246,8 @@ function AdminTable({ table, resolve }: { table: PageTable; resolve: (href: stri
           {table.title ? <caption className="sr-only">{table.title}</caption> : null}
           <thead>
             <tr>
-              {table.columns.map((column) => (
-                <th key={column.label} scope="col">
+              {table.columns.map((column, index) => (
+                <th key={`${index}:${column.label}`} scope="col">
                   {titleCase(column.label)}
                 </th>
               ))}
@@ -351,8 +351,8 @@ export function FeedTable({ table, pagePath, drawerHref, selectable, footer, hea
                       />
                     </th>
                   ) : null}
-                  {table.columns.map((column) => (
-                    <th key={column.label} scope="col" className={`${CELL} ${column.numeric ? 'text-right' : ''}`}>
+                  {table.columns.map((column, index) => (
+                    <th key={`${index}:${column.label}`} scope="col" className={`${CELL} ${column.numeric ? 'text-right' : ''}`}>
                       {titleCase(column.label)}
                     </th>
                   ))}
