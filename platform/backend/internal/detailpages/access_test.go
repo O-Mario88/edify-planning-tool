@@ -15,7 +15,6 @@ import (
 // before checking its reader would panic, so a pass proves the refusal came first.
 
 var unscopedPages = []string{
-	"/projects/analytics",
 	"/projects/project-1",
 	"/partners/partner-1",
 	"/activities/activity-1",

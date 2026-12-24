@@ -114,8 +114,6 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 		return s.activityDetail(ctx, p, id, "/my-plan/"+id)
 	}
 	switch {
-	case path == "/projects/analytics":
-		return s.projectAnalytics(ctx, p, query)
 	case strings.HasPrefix(path, "/admin-ops/incidents/"):
 		id := strings.TrimPrefix(path, "/admin-ops/incidents/")
 		if id != "" && !strings.Contains(id, "/") {
@@ -155,8 +153,6 @@ func recordID(path, prefix string) (string, bool) {
 // reads to the reader's own scope.
 func needsRecordScope(ctx context.Context, path string) bool {
 	switch path {
-	case "/projects/analytics":
-		return true
 	case "/dashboard":
 		return pagegate.DjangoAbsent(ctx)
 	}
@@ -432,102 +428,6 @@ ORDER BY COALESCE(a.planned_date, a.scheduled_date) DESC NULLS LAST LIMIT 50`, i
 	}
 
 	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: "/projects/" + id}, true, nil
-}
-
-// ── 2. Project Analytics (/projects/analytics) ──────────────────────────
-
-func (s *Service) projectAnalytics(ctx context.Context, _ auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	fy := strings.TrimSpace(query.Get("fy"))
-	if fy == "" {
-		fy = schooldirectory.OperationalFY(s.now())
-	}
-	projectFilter := strings.TrimSpace(query.Get("project"))
-
-	rows, err := s.db.Query(ctx, `
-SELECT pr.id, COALESCE(pr.code, ''), pr.name, COALESCE(pr.category, ''), COALESCE(pr.status, 'active'),
-       COALESCE(pr.budget_ceiling_ugx, 0),
-       (SELECT count(*) FROM project_school_assignment psa WHERE psa.project_id = pr.id),
-       (SELECT count(*) FROM project_partner_assignment ppa WHERE ppa.project_id = pr.id),
-       (SELECT count(*) FROM activity a WHERE a.project_id = pr.id AND a.deleted_at IS NULL AND ($1 = '' OR a.fy = $1)),
-       (SELECT count(*) FROM activity a WHERE a.project_id = pr.id AND a.deleted_at IS NULL AND ($1 = '' OR a.fy = $1)
-         AND a.status IN ('completed', 'verified', 'approved', 'submitted')),
-       COALESCE((SELECT sum(a.est_cost_cents) FROM activity a WHERE a.project_id = pr.id AND a.deleted_at IS NULL AND ($1 = '' OR a.fy = $1)), 0)
-FROM project pr
-WHERE pr.deleted_at IS NULL AND ($2 = '' OR pr.id = $2)
-ORDER BY pr.name`, fy, projectFilter)
-	if err != nil {
-		return nil, true, fmt.Errorf("detailpages: project analytics query: %w", err)
-	}
-	defer rows.Close()
-
-	var tableRows []*screensv1.PageRow
-	var totalProjects, totalSchools, totalActs, totalDone int64
-	var totalCeiling, totalEstCents int64
-	for rows.Next() {
-		var id, code, name, cat, status string
-		var ceiling, schools, partners, acts, done, estCents int64
-		if err := rows.Scan(&id, &code, &name, &cat, &status, &ceiling, &schools, &partners, &acts, &done, &estCents); err != nil {
-			return nil, true, err
-		}
-		totalProjects++
-		totalSchools += schools
-		totalActs += acts
-		totalDone += done
-		totalCeiling += ceiling
-		totalEstCents += estCents
-		pct := "0%"
-		if acts > 0 {
-			pct = fmt.Sprintf("%d%%", (done*100)/acts)
-		}
-		tableRows = append(tableRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: name, Href: "/projects/" + id},
-			{Text: orDash(cat)},
-			{Text: strings.ToUpper(status)},
-			{Text: commaInt(schools)},
-			{Text: commaInt(partners)},
-			{Text: fmt.Sprintf("%d / %d (%s)", done, acts, pct)},
-			{Text: fmtUGX(ceiling)},
-		}})
-	}
-
-	overallPct := "0%"
-	if totalActs > 0 {
-		overallPct = fmt.Sprintf("%d%%", (totalDone*100)/totalActs)
-	}
-
-	header := &screensv1.PageHeader{
-		Eyebrow:     "Projects & Impact",
-		BackLabel:   "Back to Projects",
-		BackHref:    "/projects",
-		Title:       "Project Analytics",
-		Description: fmt.Sprintf("Portfolio delivery, school participation, and budget execution across FY %s.", fy),
-		Actions: []*screensv1.PageAction{
-			{Key: "export", Label: "Export CSV", Enabled: true, Download: true, Href: "/projects/export?fy=" + url.QueryEscape(fy)},
-		},
-	}
-
-	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
-		Title: "Portfolio Delivery Metrics (FY " + fy + ")",
-		Metrics: []*screensv1.PageMetric{
-			{Label: "Active Projects", Value: commaInt(totalProjects)},
-			{Label: "Schools Enrolled", Value: commaInt(totalSchools)},
-			{Label: "Activity Completion", Value: overallPct, Note: fmt.Sprintf("%d / %d done", totalDone, totalActs)},
-			{Label: "Combined Budget Ceiling", Value: fmtUGX(totalCeiling), Note: "Est. spend " + fmtUGX(totalEstCents/100)},
-		},
-	}}}
-
-	table := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-		Title:        "Project Delivery Comparison",
-		Columns:      makeCols("Project", "Category", "Status", "Schools", "Partners", "Completion", "Budget Ceiling"),
-		Rows:         tableRows,
-		EmptyMessage: "No projects match the current filter.",
-	}}}
-
-	return &screensv1.GetPageResponse{
-		Header:  header,
-		Blocks:  []*screensv1.PageBlock{strip, table},
-		WebPath: "/projects/analytics",
-	}, true, nil
 }
 
 // ── 3. Partner Profile (/partners/{id}) ─────────────────────────────────

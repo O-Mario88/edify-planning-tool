@@ -133,6 +133,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/profilepage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmerollout"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmeschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectanalytics"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectmonitoring"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectmyplan"
@@ -276,6 +277,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		}).
 		WithWorkbook("/budget/export", budgetexport.Export(pool, time.Now)).
 		WithFile("/fund-requests/weekly", weeklyrequest.NewService(pool, time.Now).ExportFile).
+		WithFile(projectanalytics.PagePath, projectanalytics.NewService(pool, time.Now).Export).
 		WithFile("/team-targets/export", teamtargets.NewService(pool, time.Now).Export).
 		WithWorkbook(workplan.ExportPath, workplan.NewService(pool, time.Now).Export).
 		WithFile("/planning", planningpage.NewService(pool, time.Now).ExportCSV).
@@ -391,6 +393,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			teamtargets.NewService(pool, time.Now),
 			projectmonitoring.NewService(pool, time.Now),
 			projectspage.NewService(pool, time.Now),
+			projectanalytics.NewService(pool, time.Now),
 			disbursements.NewService(pool, time.Now),
 			fundapprovals.NewService(pool, time.Now),
 			uploadcenter.NewService(pool, time.Now).WithDesk(documentsDesk),
