@@ -18,6 +18,7 @@ import (
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/oversightfollowup"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolplanning"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teamtargets"
@@ -28,10 +29,7 @@ import (
 // the headline tiles folded from the team's staff work, the people and
 // activity tabs with their counts, the chosen tab's Field Plan with its four
 // tables, the per-person chart, School Oversight and the month's Flagged
-// schools. Handed on (served=false): an advanced filter or a custom period,
-// a reader working as someone else, rows the reader owns (their Actions
-// menu) or that offer Complete, a table or flagged list past its first
-// page, a flagged school whose problem is the recommendation engine's, and
+// schools. Handed on (served=false): a reader working as someone else, and
 // a meals line Go does not price.
 
 const (
@@ -41,10 +39,6 @@ const (
 	// kampala is the application's TIME_ZONE (a date is read in it).
 	kampala = "Africa/Kampala"
 )
-
-// customPeriodKeys are the Export drawer's period fields: this slice does
-// not draw them.
-var customPeriodKeys = []string{"period_type", "from_month", "to_month", "start_date", "end_date"}
 
 var zone = mustZone(kampala)
 
@@ -67,7 +61,7 @@ func (p person) owns(id string) bool { return id != "" && slices.Contains(p.ids,
 
 // teamPlan is what the lens draws.
 type teamPlan struct {
-	period      partneroversight.Period
+	period      pagePeriod
 	periodLabel string
 	fyOptions   []string
 	owner       string // the chosen tab's key
@@ -87,7 +81,10 @@ type teamPlan struct {
 	shown     int            // the open switch
 	// The work: each tab's items, the fold of what is shown, the panel's
 	// fold and tables, and the month's flagged schools.
-	query        url.Values // the query the page was opened with (the pagers')
+	filters      planFilters
+	hidden       map[string]string // the period bar's hidden fields, when not the lens's own
+	unassigned   bool              // a regional reader with no region reads every country
+	query        url.Values        // the query the page was opened with (the pagers')
 	tabItems     map[string][]*item
 	summary      fold
 	panelSummary fold
@@ -111,10 +108,13 @@ func (s *Service) buildTeamPlan(ctx context.Context, p auth.Principal, query url
 // placeholder.
 func (s *Service) buildTeamLens(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	reader, ok := rules.TeamPlan.Readers[p.ActiveRole]
-	if !ok || !reader.Planning || p.Acting != nil || p.InActingAppointment {
+	if !ok || p.Acting != nil || p.InActingAppointment {
 		return nil, false, nil
 	}
 	query = passed(query)
+	if to := movedLens(reader, query); to != "" {
+		return &screensv1.GetPageResponse{Redirect: to}, true, nil
+	}
 	if !plainTeamQuery(query) {
 		return nil, false, nil
 	}
@@ -124,6 +124,10 @@ func (s *Service) buildTeamLens(ctx context.Context, p auth.Principal, query url
 		return s.buildCoverage(ctx, p, reader, query)
 	case "targets":
 		return s.buildTargets(ctx, p, reader, query)
+	case "monitor":
+		return s.buildMonitor(ctx, p, reader, false, query)
+	case "execution":
+		return s.buildMonitor(ctx, p, reader, true, query)
 	default:
 		return nil, false, nil
 	}
@@ -138,10 +142,74 @@ func (s *Service) buildTeamLens(ctx context.Context, p auth.Principal, query url
 	return nil, false, nil
 }
 
+// movedLens is where the page sends a lens another page holds now: Special
+// Projects to Project Monitoring, clusters to Cluster Oversight and, for a
+// reader whose monitors are not tabs here, those to the Planning Monitor.
+func movedLens(r Reader, query url.Values) string {
+	view := strings.ToLower(strings.TrimSpace(query.Get("view")))
+	switch view {
+	case "projects":
+		return withoutView("/projects/monitoring", query)
+	case "clusters":
+		return withoutView("/cluster-oversight/", query)
+	case "monitor", "execution":
+		if !r.Lenses["monitors"] {
+			return toPlanningMonitor(query, view)
+		}
+	}
+	return ""
+}
+
+// withoutView is path on the page's query, its view left out.
+func withoutView(path string, query url.Values) string {
+	out := url.Values{}
+	for key, values := range query {
+		if key != "view" {
+			out[key] = values
+		}
+	}
+	if len(out) == 0 {
+		return path
+	}
+	return path + "?" + out.Encode()
+}
+
+// toPlanningMonitor is _to_planning_monitor for a reader who reads the
+// Planning Monitor on its own page.
+func toPlanningMonitor(query url.Values, view string) string {
+	out := url.Values{}
+	for key, values := range query {
+		out[key] = values
+	}
+	out.Set("view", "planning")
+	if view == "execution" {
+		out.Set("view", "execution")
+	}
+	return planningmonitor.PagePath + "?" + out.Encode()
+}
+
+// buildMonitor is the Planning Monitor and Execution & Completion as tabs
+// of this page, for Impact Assessment.
+func (s *Service) buildMonitor(ctx context.Context, p auth.Principal, reader Reader, execution bool, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	path := rules.Pages[teamKey].Path
+	answer, served, err := planningmonitor.Tab(ctx, s.db, p, planningmonitor.Place{Base: path, Tabs: func(lens string) *screensv1.PageBlock {
+		strip := lensTabs(reader)[0]
+		for _, t := range strip.GetLinkTabs().GetTabs() {
+			t.Active = strings.HasSuffix(t.GetHref(), "?view="+lens)
+		}
+		return strip
+	}}, execution, query, s.now())
+	if answer != nil {
+		answer.WebPath = path
+		answer.Header.Title = pageTitle
+	}
+	return answer, served, err
+}
+
 // buildLeadPlan is the team lens: the Lead's own work and their officers'.
 func (s *Service) buildLeadPlan(ctx context.Context, p auth.Principal, reader Reader, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	now := s.now()
-	per, ok := partneroversight.ReadPeriod(query, now)
+	per, ok := readPagePeriod(query, now)
 	if !ok {
 		return nil, false, nil
 	}
@@ -172,10 +240,8 @@ func (s *Service) buildLeadPlan(ctx context.Context, p auth.Principal, reader Re
 	if err != nil {
 		return nil, true, err
 	}
+	items = w.filters.apply(items, today)
 	flagged, err := s.flaggedFor(ctx, team, per, now)
-	if errors.Is(err, errHandOn) {
-		return nil, false, nil
-	}
 	if err != nil {
 		return nil, true, err
 	}
@@ -197,9 +263,6 @@ func (s *Service) buildLeadPlan(ctx context.Context, p auth.Principal, reader Re
 	visible := inFamily(w.tabItems[w.owner], w.activity)
 	w.summary = summarize(visible, today)
 	groups := rosterFor(roster, w.owner)
-	if len(groups) == 0 {
-		return nil, false, nil
-	}
 	panelItems, single, err := s.panelGroup(ctx, groups, visible)
 	if err != nil {
 		return nil, true, err
@@ -208,28 +271,17 @@ func (s *Service) buildLeadPlan(ctx context.Context, p auth.Principal, reader Re
 	if single != nil {
 		w.panelName, w.panelSummary = single.name, summarize(panelItems, today)
 	}
-	viewer := []string{p.UserID, p.StaffProfileID}
-	for _, it := range panelItems {
-		if it.showsComplete || (it.owner != "" && slices.Contains(viewer, it.owner)) {
-			return nil, false, nil
-		}
+	group := person{name: w.panelName}
+	if single != nil {
+		group = *single
 	}
-	if single != nil && (slices.Contains(viewer, single.id) || strings.EqualFold(single.name, p.Name)) && len(panelItems) > 0 {
-		return nil, false, nil
-	}
+	markMine(p, group, panelItems)
 	w.streams, err = s.streams(ctx, p.Country, panelItems, today)
 	if errors.Is(err, errHandOn) {
 		return nil, false, nil
 	}
 	if err != nil {
 		return nil, true, err
-	}
-	for _, rows := range w.streams {
-		for _, it := range rows {
-			if it.showsComplete {
-				return nil, false, nil
-			}
-		}
 	}
 	w.ownLabel = p.Name
 	if w.ownLabel == "" {
@@ -332,23 +384,12 @@ func (s *Service) peopleOf(ctx context.Context, items []*item) ([]person, error)
 }
 
 // plainTeamQuery is whether the query reads as this lens draws it: one
-// view at most, ASCII alone (a Unicode digit is a number to Python), no
-// custom period, and no advanced filter.
+// view at most, and ASCII alone (a Unicode digit is a number to Python).
 func plainTeamQuery(q url.Values) bool {
 	if v, ok := q["view"]; ok && len(v) != 1 {
 		return false
 	}
 	for key, values := range q {
-		if slices.Contains(customPeriodKeys, key) {
-			return false
-		}
-		if slices.Contains(rules.TeamPlan.FilterKeys, key) {
-			for _, v := range values {
-				if strings.TrimSpace(v) != "" {
-					return false
-				}
-			}
-		}
 		for _, text := range append([]string{key}, values...) {
 			for i := 0; i < len(text); i++ {
 				if text[i] >= 0x80 {
@@ -414,21 +455,24 @@ type periodRead struct {
 
 // planPeriod is _plan_period with _plan_period_label: the years a plan read
 // covers, how the page names the period, and what narrows it.
-func (s *Service) planPeriod(ctx context.Context, place *registry.Work, per partneroversight.Period, fyOptions []string, now time.Time) ([]string, string, periodRead, error) {
+func (s *Service) planPeriod(ctx context.Context, place *registry.Work, per pagePeriod, fyOptions []string, now time.Time) ([]string, string, periodRead, error) {
 	switch per.Kind {
 	case "month":
 		return []string{per.FY}, monthNames[per.Month-1] + " · FY " + per.FY, periodRead{month: per.Month}, nil
 	case "quarter":
 		return []string{per.FY}, per.Quarter + " · FY " + per.FY, periodRead{quarter: per.Quarter}, nil
-	case "week":
+	case "week", customPeriod:
 		start := weekStart(per.Week)
-		end := start.AddDate(0, 0, 7)
+		end, label := start.AddDate(0, 0, 7), "Week of "+start.Format("02 Jan 2006")
+		if per.Kind == customPeriod {
+			start, end, label = per.from, per.to.AddDate(0, 0, 1), per.label
+		}
 		years := []string{schooldirectory.OperationalFY(start)}
 		if last := schooldirectory.OperationalFY(end.AddDate(0, 0, -1)); last != years[0] {
 			years = append(years, last)
 			sort.Strings(years)
 		}
-		return years, "Week of " + start.Format("02 Jan 2006"), periodRead{start: start, end: end}, nil
+		return years, label, periodRead{start: start, end: end}, nil
 	}
 	operational, _ := strconv.Atoi(schooldirectory.OperationalFY(now))
 	years, err := schoolplanning.Horizon(ctx, s.db, place, per.FY, operational, fyOptions, now)
@@ -624,4 +668,14 @@ func (s *Service) buildTargets(ctx context.Context, p auth.Principal, reader Rea
 	page.Blocks = append(tabs, page.Blocks...)
 	page.WebPath = "/team-planning-oversight/"
 	return page, true, nil
+}
+
+// markMine is the partition's is_owner: every row of the reader's own
+// panel, and any row they are answerable for.
+func markMine(p auth.Principal, group person, items []*item) {
+	mine := func(id string) bool { return id != "" && (id == p.UserID || id == p.StaffProfileID) }
+	whole := mine(group.id) || (p.Name != "" && strings.EqualFold(group.name, p.Name))
+	for _, it := range items {
+		it.mine = whole || mine(it.owner)
+	}
 }

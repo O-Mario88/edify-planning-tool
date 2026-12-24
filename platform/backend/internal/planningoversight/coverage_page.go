@@ -10,16 +10,17 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/stafflogs"
 )
 
 // periodDays is coverage_service._period_days: the period's first and last
 // day, a whole year read to the last year of the horizon.
-func periodDays(per partneroversight.Period, years []string) (time.Time, time.Time) {
+func periodDays(per pagePeriod, years []string) (time.Time, time.Time) {
 	fy, _ := strconv.Atoi(per.FY)
 	switch per.Kind {
+	case customPeriod:
+		return per.from, per.to
 	case "week":
 		start := weekStart(per.Week)
 		return start, start.AddDate(0, 0, 6)
@@ -53,7 +54,7 @@ func windowSQL(s, e string) string {
 
 // trainingCoverage is coverage_service.training_coverage over the reader's
 // operating schools (scoping.scoped_school_queryset).
-func (s *Service) trainingCoverage(ctx context.Context, scope schooldirectory.Scope, per partneroversight.Period, years []string) (coverageState, error) {
+func (s *Service) trainingCoverage(ctx context.Context, scope schooldirectory.Scope, per pagePeriod, years []string) (coverageState, error) {
 	c := rules.TeamPlan.Coverage
 	start, end := periodDays(per, years)
 	st := coverageState{periodStart: start, periodEnd: end}

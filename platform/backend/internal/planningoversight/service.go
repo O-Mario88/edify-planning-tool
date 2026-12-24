@@ -84,9 +84,21 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		if key == countryKey && lastValue(query, "view") == "execution" {
 			return s.buildCountryExecution(ctx, p, query)
 		}
-		// Every other lens is handed on (the summary Go used to draw in a
-		// design of its own is gone: docs/migration/189).
-		return nil, false, nil
+		if to := movedCountryLens(query); to != "" {
+			return &screensv1.GetPageResponse{Redirect: to}, true, nil
+		}
+		if lastValue(query, "view") == "monitor" {
+			return &screensv1.GetPageResponse{Redirect: monitorRedirect(p.ActiveRole, query)}, true, nil
+		}
+		if p.Acting != nil || p.InActingAppointment {
+			return nil, false, nil
+		}
+		// What is left is the Country Plan (view=plan, or its own filters).
+		page, served, err := s.buildCountryPlanLens(ctx, p, passed(query))
+		if errors.Is(err, errHandOn) {
+			return nil, false, nil
+		}
+		return page, served, err
 	}
 	return nil, true, pagegate.ErrNotAvailable
 }

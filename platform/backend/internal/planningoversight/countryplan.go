@@ -41,7 +41,7 @@ type officerGroup struct {
 // buildCountryPlan answers the country lens for p, or served=false.
 func (s *Service) buildCountryPlan(ctx context.Context, p auth.Principal, reader Reader, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	now := s.now()
-	per, ok := partneroversight.ReadPeriod(query, now)
+	per, ok := readPagePeriod(query, now)
 	if !ok {
 		return nil, false, nil
 	}
@@ -53,15 +53,16 @@ func (s *Service) buildCountryPlan(ctx context.Context, p auth.Principal, reader
 	var regions []string
 	if reader.Scope == "region" {
 		w.region, w.lensTitle = true, "Regional"
-		regions, err = s.regionalReach(ctx, p, now)
-		if err != nil || regions == nil {
-			return nil, err != nil, err
+		if regions, err = s.regionalReach(ctx, p, now); err != nil {
+			return nil, true, err
 		}
+		w.unassigned = regions == nil
 	}
 	items, err := s.buildItems(ctx, nil, regions, w.years, w.read, w.today)
 	if err != nil {
 		return nil, true, err
 	}
+	items = w.filters.apply(items, w.today)
 	if err := s.stampLeads(ctx, items); err != nil {
 		return nil, true, err
 	}
@@ -69,9 +70,6 @@ func (s *Service) buildCountryPlan(ctx context.Context, p auth.Principal, reader
 	// (its responsible officer must be one of an empty team).
 	if !w.region {
 		w.flagged, err = s.flaggedFor(ctx, nil, per, now)
-		if errors.Is(err, errHandOn) {
-			return nil, false, nil
-		}
 		if err != nil {
 			return nil, true, err
 		}
@@ -97,49 +95,40 @@ func (s *Service) buildCountryPlan(ctx context.Context, p auth.Principal, reader
 	visible := inFamily(w.tabItems[w.owner], w.activity)
 	w.summary = summarize(visible, w.today)
 
-	roster, err := s.roster(ctx, w.owner)
-	if err != nil {
-		return nil, true, err
-	}
-	w.groups, err = s.officerGroups(ctx, roster, visible)
-	if err != nil {
-		return nil, true, err
-	}
-	if len(w.groups) == 0 {
-		return nil, false, nil
-	}
-	w.shown = shownOfficer(w.groups, query.Get("officer"))
-	open := w.groups[w.shown]
-	viewer := []string{p.UserID, p.StaffProfileID}
-	if len(open.items) > 0 && (slices.Contains(viewer, open.id) || strings.EqualFold(open.name, p.Name)) {
-		return nil, false, nil
-	}
-	for _, it := range open.items {
-		if it.owner != "" && slices.Contains(viewer, it.owner) {
-			return nil, false, nil
-		}
-	}
-	w.streams, err = s.streams(ctx, p.Country, open.items, w.today)
-	if errors.Is(err, errHandOn) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, true, err
-	}
-	for _, rows := range w.streams {
-		for _, it := range rows {
-			if it.showsComplete {
-				return nil, false, nil
-			}
-		}
+	served, err = s.openTeam(ctx, p, &w, visible, query.Get("officer"))
+	if !served || err != nil {
+		return nil, served, err
 	}
 	return teamPage(w), true, nil
 }
 
+// openTeam reads the open Lead's officers over their work, and the four
+// tables of the one asked for; false when a table is not drawn here.
+func (s *Service) openTeam(ctx context.Context, p auth.Principal, w *teamPlan, visible []*item, officer string) (bool, error) {
+	roster, err := s.roster(ctx, w.owner)
+	if err != nil {
+		return true, err
+	}
+	if w.groups, err = s.officerGroups(ctx, roster, visible); err != nil {
+		return true, err
+	}
+	if len(w.groups) == 0 {
+		return true, nil
+	}
+	w.shown = shownOfficer(w.groups, officer)
+	open := w.groups[w.shown]
+	markMine(p, person{id: open.id, name: open.name}, open.items)
+	w.streams, err = s.streams(ctx, p.Country, open.items, w.today)
+	if errors.Is(err, errHandOn) {
+		return false, nil
+	}
+	return true, err
+}
+
 // regionalReach is the region lens's regions: the reader's reach
 // (schooldirectory: every country's, the owner's rule for regional roles),
-// nil for a reader with no region or no geography assigned, whose page
-// carries the existing "no countries are assigned" note (handed on).
+// nil for a reader with no region or no geography assigned, whose page reads
+// every country under the "no countries are assigned" note.
 func (s *Service) regionalReach(ctx context.Context, p auth.Principal, now time.Time) ([]string, error) {
 	var assigned bool
 	err := s.db.QueryRow(ctx, `SELECT EXISTS (
@@ -165,8 +154,8 @@ func (s *Service) regionalReach(ctx context.Context, p auth.Principal, now time.
 
 // lensBase is what every lens reads first: the plain query, the period and
 // the years it covers, and today.
-func (s *Service) lensBase(ctx context.Context, p auth.Principal, reader Reader, query url.Values, per partneroversight.Period, now time.Time) (teamPlan, bool, error) {
-	w := teamPlan{period: per, reader: reader, activity: allActivity, query: query}
+func (s *Service) lensBase(ctx context.Context, p auth.Principal, reader Reader, query url.Values, per pagePeriod, now time.Time) (teamPlan, bool, error) {
+	w := teamPlan{period: per, reader: reader, activity: allActivity, query: query, filters: readFilters(query)}
 	w.fyOptions = schooldirectory.FYOptions(now)
 	years, label, read, err := s.planPeriod(ctx, p.Country, per, w.fyOptions, now)
 	if err != nil {
@@ -396,8 +385,7 @@ func shownOfficer(groups []officerGroup, asked string) int {
 // chart: the Lead tabs, the chosen Lead's heading, and the officer
 // switches with the open officer's panel.
 func (w teamPlan) countryMiddle() []*screensv1.PageBlock {
-	p := w.period
-	rest := "&period=" + p.Kind + "&fy=" + p.FY + "&week=" + p.Week + "&month=" + strconv.Itoa(p.Month) + "&quarter=" + p.Quarter
+	rest := w.period.query() + w.filters.query()
 	links := []*screensv1.PageLink{}
 	for _, t := range w.tabs {
 		links = append(links, &screensv1.PageLink{Text: t.Label, Href: "?program_lead=" + t.Key + rest, Caption: strconv.Itoa(len(w.tabItems[t.Key]))})
@@ -409,6 +397,15 @@ func (w teamPlan) countryMiddle() []*screensv1.PageBlock {
 	} else {
 		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: label}})
 	}
+	return append(blocks, w.officers("?program_lead="+w.owner+rest)...)
+}
+
+// officers is the officer switches with the open officer's panel drawn; each
+// other switch links to its own, at base with the officer named.
+func (w teamPlan) officers(base string) []*screensv1.PageBlock {
+	if len(w.groups) == 0 {
+		return []*screensv1.PageBlock{panel("", "", text("No planned work for this team in the selected period."))}
+	}
 	segments := []*screensv1.PageSegment{}
 	for i, g := range w.groups {
 		f := summarize(g.items, w.today)
@@ -418,18 +415,19 @@ func (w teamPlan) countryMiddle() []*screensv1.PageBlock {
 		}
 		seg := &screensv1.PageSegment{Label: strings.Join(parts, " ")}
 		if i == w.shown {
+			seg.Active = true
 			seg.Blocks = []*screensv1.PageBlock{fieldPlan(g.name, g.name+" Field Plan", f, w.streams)}
 			param := "g" + strconv.Itoa(i+1) + "_page"
 			for t := range sections {
 				seg.Blocks = append(seg.Blocks, streamBlocks(t, w.streams[t], g.name, w.query, w.reader, param)...)
 			}
 		} else {
-			seg.Blocks = []*screensv1.PageBlock{panel("", "", text("Loading "+g.name+"’s work…"))}
+			seg.Blocks = []*screensv1.PageBlock{panel("", "", &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{
+				Links: []*screensv1.PageLink{{Text: "Open " + g.name + "’s work", Href: base + "&officer=" + g.id}}}}})}
 		}
 		segments = append(segments, seg)
 	}
-	blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Segments{Segments: &screensv1.PageSegments{
+	return []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Segments{Segments: &screensv1.PageSegments{
 		Subtitle: sections[clientVisits][1], Segments: segments,
-	}}})
-	return blocks
+	}}}}
 }

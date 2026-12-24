@@ -18,9 +18,9 @@ func TestPlainTeamQueryHandsOnWhatThisSliceDoesNotDraw(t *testing.T) {
 		{"the planning lens named", url.Values{"view": {"planning"}}, true},
 		{"two views", url.Values{"view": {"planning", "coverage"}}, false},
 		{"a period, a tab and a family", url.Values{"period": {"week"}, "owner": {"mine"}, "activity": {"visits"}}, true},
-		{"an advanced filter", url.Values{"district_id": {"d1"}}, false},
+		{"an advanced filter", url.Values{"district_id": {"d1"}}, true},
 		{"a blank advanced filter", url.Values{"risk": {"  "}}, true},
-		{"the Export drawer's custom dates", url.Values{"start_date": {"2026-11-01"}}, false},
+		{"the Export drawer's custom dates", url.Values{"start_date": {"2026-11-01"}}, true},
 		{"a Country Director's follow-up (its placeholder is drawn above the lens)", url.Values{"followup": {"f1"}}, true},
 		{"a Unicode digit", url.Values{"month": {"١"}}, false},
 	}
@@ -125,7 +125,7 @@ func TestPeriodWordsAreThePagesOwn(t *testing.T) {
 	}
 	// A week across 1 October reads both years (_plan_period).
 	s := &Service{}
-	years, label, read, err := s.planPeriod(nil, nil, partneroversight.Period{FY: "2027", Kind: "week", Week: "2026-W40"}, nil, time.Now())
+	years, label, read, err := s.planPeriod(nil, nil, pagePeriod{Period: partneroversight.Period{FY: "2027", Kind: "week", Week: "2026-W40"}}, nil, time.Now())
 	if err != nil || len(years) != 2 || years[0] != "2026" || years[1] != "2027" || label != "Week of 28 Sep 2026" || read.start.IsZero() {
 		t.Errorf("week across the year: %v %q %+v %v", years, label, read, err)
 	}
@@ -136,7 +136,7 @@ func TestPeriodWordsAreThePagesOwn(t *testing.T) {
 
 func TestTeamPageTonesOnlyAHelperLine(t *testing.T) {
 	w := teamPlan{
-		period:      partneroversight.Period{FY: "2027", Kind: "fy", Week: "2026-W46", Month: 11, Quarter: "Q1"},
+		period:      pagePeriod{Period: partneroversight.Period{FY: "2027", Kind: "fy", Week: "2026-W46", Month: 11, Quarter: "Q1"}},
 		periodLabel: "FY 2027–2028", fyOptions: []string{"2026", "2027"}, activity: "visits",
 		owner: "mine", panelName: "Program Lead 2", ownLabel: "Program Lead 2 (you)",
 		reader: rules.TeamPlan.Readers[rules.TeamPlan.LeadRole],
@@ -160,9 +160,79 @@ func TestTeamPageTonesOnlyAHelperLine(t *testing.T) {
 // (owner, 2026-11-13; intended.json go-fix-period-select-team-plan).
 func TestTheTeamPlanPeriodSelectShowsThePeriodInUse(t *testing.T) {
 	for _, kind := range []string{"week", "month", "quarter", "fy"} {
-		block := teamFilters(teamPlan{period: partneroversight.Period{FY: "2027", Kind: kind, Quarter: "Q1", Month: 11}})
+		block := teamFilters(teamPlan{period: pagePeriod{Period: partneroversight.Period{FY: "2027", Kind: kind, Quarter: "Q1", Month: 11}}})
 		if got := block.GetFilters().GetFilters()[0]; got.GetName() != "period" || got.GetValue() != kind {
 			t.Fatalf("period %s: the select shows %q", kind, got.GetValue())
+		}
+	}
+}
+
+// A lens another page holds is sent there with the page's own query.
+func TestMovedLensesAreSentToTheirPages(t *testing.T) {
+	lead, ia := rules.TeamPlan.Readers[rules.TeamPlan.LeadRole], rules.TeamPlan.Readers["ImpactAssessment"]
+	for _, tc := range []struct {
+		r           Reader
+		query, want string
+	}{
+		{lead, "view=projects&fy=2026", "/projects/monitoring?fy=2026"},
+		{lead, "view=clusters", "/cluster-oversight/"},
+		{lead, "view=monitor&gap=no_visit", "/planning-monitor/?gap=no_visit&view=planning"},
+		{lead, "view=execution", "/planning-monitor/?view=execution"},
+		{ia, "view=execution", ""},
+		{lead, "view=coverage", ""},
+	} {
+		q, _ := url.ParseQuery(tc.query)
+		if got := movedLens(tc.r, q); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.query, got, tc.want)
+		}
+	}
+}
+
+// read_filters and apply_filters.
+func TestTheLinkFiltersNarrowTheWork(t *testing.T) {
+	today := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
+	past := today.AddDate(0, 0, -30)
+	visit := &item{a: &act{id: "a", costMissing: false}, activityType: "school_visit", status: "scheduled", schoolPK: "s", districtID: "d1", plannedCost: 5, plannedDate: &past}
+	handover := &item{a: &act{}, partner: true, partnerID: "p", assignment: "h", assignmentStatus: "assigned", clusterID: "c", assigned: &today}
+	for raw, want := range map[string]string{
+		"": "vh", "district_id=d1": "v", "executor_type=partner": "h", "executor_type=staff": "v", "partner_id=p": "h",
+		"status=scheduled": "v", "status=assigned": "h", "status=all": "vh", "risk=any": "v", "risk=activity_overdue": "v",
+		"risk=partner_not_scheduled": "", "context=school": "v", "context=cluster": "h", "context=project": "", "context=non_school": "",
+		"activity_type=school_visit": "v", "activity_type=trainings": "vh", "activity_type=nonsense": "",
+	} {
+		q, _ := url.ParseQuery(raw)
+		got := ""
+		for _, it := range readFilters(q).apply([]*item{visit, handover}, today) {
+			if it == visit {
+				got += "v"
+			} else {
+				got += "h"
+			}
+		}
+		if got != want {
+			t.Errorf("%q keeps %q, want %q", raw, got, want)
+		}
+	}
+}
+
+// The Export drawer's periods on a page link.
+func TestAPageLinkReadsTheDrawersPeriods(t *testing.T) {
+	now := time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
+	for raw, want := range map[string]string{
+		"fy=2026&period_type=month_range&from_month=1&to_month=3":                    "custom Jan 2026 – Mar 2026 2026-01-01 2026-03-31",
+		"fy=2026&period_type=custom_dates&start_date=2026-06-30&end_date=2026-01-02": "custom 02 Jan 2026 – 30 Jun 2026 2026-01-02 2026-06-30",
+		"fy=2026&period=week&start_date=bad&end_date=2026-01-02":                     "fy",
+		"fy=2026&period=month&period_type=fy":                                        "fy",
+		"fy=2026&period=month&month=3":                                               "month",
+	} {
+		q, _ := url.ParseQuery(raw)
+		per, ok := readPagePeriod(q, now)
+		got := per.Kind
+		if per.Kind == customPeriod {
+			got += " " + per.label + " " + per.from.Format(time.DateOnly) + " " + per.to.Format(time.DateOnly)
+		}
+		if !ok || got != want {
+			t.Errorf("%s: %q, want %q", raw, got, want)
 		}
 	}
 }

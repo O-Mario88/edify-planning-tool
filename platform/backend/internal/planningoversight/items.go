@@ -163,6 +163,10 @@ type item struct {
 	partner                      bool
 	partnerName                  string
 	assignment, assignmentStatus string
+	partnerID                    string
+	assigned                     *time.Time
+	// The reader's own work: its row offers their Actions menu.
+	mine bool
 }
 
 func (it *item) contextLabel() string {

@@ -3,20 +3,20 @@ package planningoversight
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"slices"
 	"strconv"
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // flagged_schools.team_flagged_schools for the team: the schools the team
 // plans at in the month, each under its highest unresolved problem as
 // urgent_attention.resolve_urgent_issue classifies it, grouped by the
-// officer who owns the first visit. A school whose problem is the
-// recommendation engine's (SSA, visit and training all in) is not drawn
-// here yet: the page is handed on.
+// officer who owns the first visit, five officers and fifty schools a page.
 
 const (
 	flaggedOwnersPerPage = 5
@@ -42,7 +42,7 @@ type flaggedSchools struct {
 
 // monthBounds is the month the flagged schools read: the chosen month,
 // else today's, of the page's year.
-func monthBounds(per partneroversight.Period, now time.Time) (string, time.Time, time.Time) {
+func monthBounds(per pagePeriod, now time.Time) (string, time.Time, time.Time) {
 	month := int(now.In(zone).Month())
 	if per.Kind == "month" {
 		month = per.Month
@@ -55,9 +55,28 @@ func monthBounds(per partneroversight.Period, now time.Time) (string, time.Time,
 	return per.FY, first, first.AddDate(0, 1, 0)
 }
 
-// flaggedFor is team_flagged_schools (team nil: the country's); errHandOn
-// where a school's problem is the recommendation engine's.
-func (s *Service) flaggedFor(ctx context.Context, team []string, per partneroversight.Period, now time.Time) (flaggedSchools, error) {
+// interventionIssue is _resolve_issue's last case: a school with its support
+// in is flagged under its weakest intervention, by the score's band.
+func interventionIssue(top activities.RankedIntervention) (key, label, severity string) {
+	key, severity = "intervention_follow_up", "warning"
+	band := "Strong"
+	switch {
+	case top.Score < 5:
+		key, band, severity = "intervention_critical", "Critical", "critical"
+	case top.Score < 6:
+		key, band = "intervention_warning", "Warning"
+	case top.Score < 8:
+		band = "Improving"
+	}
+	name := top.Intervention
+	if l := schooldirectory.InterventionLabel(top.Intervention); l != "" {
+		name = l
+	}
+	return key, name + " · " + strconv.FormatFloat(top.Score, 'f', 1, 64) + " " + band, severity
+}
+
+// flaggedFor is team_flagged_schools (team nil: the country's).
+func (s *Service) flaggedFor(ctx context.Context, team []string, per pagePeriod, now time.Time) (flaggedSchools, error) {
 	fy, start, end := monthBounds(per, now)
 	rows, err := s.db.Query(ctx, `
 SELECT a.school_id, COALESCE(a.responsible_staff_id, ''), a.planned_date,
@@ -143,7 +162,15 @@ UNION SELECT x FROM activity a, unnest(a.attended_school_ids) x
 		case !visit:
 			row.key, row.label, row.severity = "no_visit", "No Visit", "high"
 		default:
-			return flaggedSchools{}, errHandOn
+			// Everything owed is in: the problem is the weakest intervention.
+			ranked, err := activities.RankedInterventions(ctx, s.db, pk, 1)
+			if err != nil {
+				return flaggedSchools{}, err
+			}
+			if len(ranked) == 0 {
+				continue // "Support complete" is not a flag
+			}
+			row.key, row.label, row.severity = interventionIssue(ranked[0])
 		}
 		owner := sc.owner
 		name := first(names[owner].name, "Unassigned")
@@ -184,14 +211,6 @@ UNION SELECT x FROM activity a, unnest(a.attended_school_ids) x
 		}
 		return compareText(x.name, y.name)
 	})
-	if len(out.groups) > flaggedOwnersPerPage {
-		return flaggedSchools{}, errHandOn
-	}
-	for _, g := range out.groups {
-		if len(g.rows) > tablePageSize {
-			return flaggedSchools{}, errHandOn
-		}
-	}
 	return out, nil
 }
 
@@ -233,13 +252,17 @@ func plural(n int, one, many string) string {
 }
 
 // flaggedBlocks is flagged_schools.html.
-func flaggedBlocks(f flaggedSchools, r Reader) []*screensv1.PageBlock {
+func flaggedBlocks(f flaggedSchools, r Reader, query url.Values) []*screensv1.PageBlock {
 	if len(f.groups) == 0 {
 		return []*screensv1.PageBlock{panel(flaggedTitle, flaggedSubtitle, text(flaggedNone))}
 	}
 	blocks := []*screensv1.PageBlock{panel(flaggedTitle, flaggedSubtitle,
 		text(plural(f.total, "school", "schools")+" · "+plural(len(f.groups), "staff member", "staff members")))}
-	for _, g := range f.groups {
+	const ownersParam = "flagged-owners"
+	ownerPage, ownerPages, from, to := windowOf(query, ownersParam, len(f.groups), flaggedOwnersPerPage)
+	for i, g := range f.groups[from:to] {
+		param := "f" + strconv.Itoa(from+i+1) + "_page"
+		number, pages, start, end := pageOf(query, param, len(g.rows))
 		line := strconv.Itoa(len(g.rows)) + " flagged"
 		if g.critical > 0 {
 			line += " · " + strconv.Itoa(g.critical) + " critical"
@@ -248,7 +271,7 @@ func flaggedBlocks(f flaggedSchools, r Reader) []*screensv1.PageBlock {
 			line += " · " + strconv.Itoa(g.delegated) + " already assigned"
 		}
 		rows := []*screensv1.PageRow{}
-		for _, row := range g.rows {
+		for _, row := range g.rows[start:end] {
 			code := row.code
 			if code == "" {
 				code = "ID unavailable"
@@ -273,12 +296,30 @@ func flaggedBlocks(f flaggedSchools, r Reader) []*screensv1.PageBlock {
 				{Text: code}, schoolCell, {Text: row.label}, {Text: planned}, {Text: status},
 			}})
 		}
-		blocks = append(blocks, panel("", "", text(g.name), text(line)), &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Columns: columns("School ID", "School", "Issue", "Planned", "Status"),
-			Rows:    rows,
-		}}})
+		table := &screensv1.PageTable{Columns: columns("School ID", "School", "Issue", "Planned", "Status"), Rows: rows}
+		if pages > 1 {
+			table.Pager = pager(number, pages, len(g.rows), end-start, query, param)
+			table.Footnote = table.Pager.GetSummary()
+		}
+		blocks = append(blocks, panel("", "", text(g.name), text(line)), &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: table}})
+	}
+	if ownerPages > 1 {
+		blocks = append(blocks, ownersPager(ownerPage, ownerPages, len(f.groups), query, ownersParam))
 	}
 	return blocks
+}
+
+// ownersPager is the staff list's pager: its line, and a link to each page.
+func ownersPager(number, pages, total int, query url.Values, param string) *screensv1.PageBlock {
+	first := (number-1)*flaggedOwnersPerPage + 1
+	links := []*screensv1.PageLink{}
+	for n := 1; n <= pages; n++ {
+		if n != number {
+			links = append(links, &screensv1.PageLink{Text: "Page " + strconv.Itoa(n), Href: "?" + carried(query, param) + param + "=" + strconv.Itoa(n)})
+		}
+	}
+	return panel("", "", text(fmt.Sprintf("Showing %d–%d of %d staff members", first, min(first+flaggedOwnersPerPage-1, total), total)),
+		&screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}})
 }
 
 func columns(labels ...string) []*screensv1.PageColumn {
