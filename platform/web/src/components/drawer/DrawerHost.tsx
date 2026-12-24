@@ -8,12 +8,16 @@
  * An action link carries its drawer in its address (`#drawer=<path>`), so it
  * stays a real link. The dialog is the browser's own, in the top layer.
  */
+import { fromJson } from '@bufbuild/protobuf';
+import type { JsonValue } from '@bufbuild/protobuf';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { loadDrawer, loadDrawerOptions, submitDrawer } from '@/app/(app)/actions/drawer';
+import { FeedTable } from '@/components/page/FeedTable';
 import { EdifyDatePicker } from '@/components/ui/EdifyDatePicker';
-import { choicesFor, clearedBy, drawerLinksOf, initialValues, isShown, missingField, planningDrawerOf, ticked, valuesToSend, withHiddenReset, withTicked } from '@/lib/drawerLogic';
+import { PageTableSchema } from '@/gen/edify/screens/v1/page_pb';
+import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isShown, missingField, planningDrawerOf, ticked, valuesToSend, withHiddenReset, withTicked } from '@/lib/drawerLogic';
 import type { DrawerFieldJson, DrawerItemJson, DrawerJson, DrawerLinkJson, Reloaded, Values } from '@/lib/drawerLogic';
 import { drawerFromHash, withDrawer } from '@/lib/feedPage';
 
@@ -173,9 +177,16 @@ function DrawerLinks({ links }: { links: readonly DrawerLinkJson[] }) {
   );
 }
 
+/** A table a drawer shows (a locked period's figures), drawn as a page draws one. */
+function DrawerTable({ table }: { readonly table: object }) {
+  return <FeedTable table={fromJson(PageTableSchema, table as JsonValue, { ignoreUnknownFields: true })} pagePath="" drawerHref="" selectable={false} />;
+}
+
 function Item({ item, values, reloaded, onChange }: { item: DrawerItemJson } & Omit<FieldProps, 'field'>) {
   const links = drawerLinksOf(item);
   if (links.length > 0) return <DrawerLinks links={links} />;
+  const table = drawerTableOf(item);
+  if (table) return <DrawerTable table={table} />;
   if (item.note) return <Note tone={item.note.tone} text={item.note.text ?? ''} />;
   if (item.heading) return <h3 className="pt-1 text-[length:var(--edify-text-label-size)] font-bold text-[var(--edify-text)]">{item.heading}</h3>;
   if (item.text) return <p className="text-[length:var(--edify-text-label-size)] text-[var(--edify-text-muted)]">{item.text}</p>;

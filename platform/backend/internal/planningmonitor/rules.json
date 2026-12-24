@@ -1804,6 +1804,27 @@
         "ImpactAssessment"
       ],
       "grace_days": 14,
+      "period_names": [
+        [
+          "week",
+          "Week"
+        ],
+        [
+          "month",
+          "Month"
+        ],
+        [
+          "quarter",
+          "Quarter"
+        ],
+        [
+          "fy",
+          "Year"
+        ]
+      ],
+      "revision_roles": [
+        "Admin"
+      ],
       "row_figures": [
         "due",
         "started",

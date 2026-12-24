@@ -611,3 +611,14 @@ func DescribeHandover(purpose, expected, course, catalogue, focus string, hasSou
 	return describe(work{purpose: purpose, activityType: expected, course: course, catalogue: catalogue, focus: focus,
 		hasSource: hasSource, sourceCourse: sourceCourse, sourceSnapshot: sourceSnapshot, sourceType: sourceType})
 }
+
+// DescribeHandedWork is describe_work for a scheduled hand-over: what
+// DescribeHandover reads, with the activity the Partner made of it behind
+// what the hand-over leaves unsaid.
+func DescribeHandedWork(purpose, course, catalogue, focus string, hasSource bool, sourceCourse, sourceSnapshot, sourceType string,
+	actPurpose, actType, actCourse, actSnapshot, actFocus, actPurposeIntervention string) (string, string, string) {
+	return describe(work{purpose: purpose, course: course, catalogue: catalogue, focus: focus,
+		hasSource: hasSource, sourceCourse: sourceCourse, sourceSnapshot: sourceSnapshot, sourceType: sourceType,
+		act: &activity{purposeType: actPurpose, activityType: actType, courseName: actCourse, snapshot: actSnapshot,
+			focus: actFocus, purposeIntervention: actPurposeIntervention}})
+}

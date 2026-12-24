@@ -167,14 +167,14 @@ func tableFor(path string) (string, bool) {
 }
 
 // buildCountryTable is table_view for p: behind the page's own gate, the
-// tables Go draws, and every other handed on.
+// tables of the page, and no page for any other key.
 func (s *Service) buildCountryTable(ctx context.Context, p auth.Principal, key string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	if myplan.FeedRefusesFormat(query) || refused(p.ActiveRole, countryKey) {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	page, served, err := planningmonitor.CountryOversightTable(ctx, s.db, p, key, query, s.now())
 	if errors.Is(err, planningmonitor.ErrNoSuchTable) {
-		return nil, false, nil
+		return nil, true, pagegate.ErrNotAvailable
 	}
 	return page, served, err
 }
@@ -197,7 +197,7 @@ func (s *Service) buildExecutionRecords(ctx context.Context, p auth.Principal, k
 	}
 	page, err := planningmonitor.CountryExecutionRecords(ctx, s.db, p, key, query, s.now())
 	if errors.Is(err, planningmonitor.ErrNoSuchTable) {
-		return nil, false, nil
+		return nil, true, pagegate.ErrNotAvailable
 	}
 	if err != nil {
 		return nil, true, err

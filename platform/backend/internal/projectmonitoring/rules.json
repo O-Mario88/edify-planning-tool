@@ -311,5 +311,49 @@
   "withdraw_any_school_roles": [
     "Admin",
     "ImpactAssessment"
-  ]
+  ],
+  "work": {
+    "activity_states": {
+      "cancelled": "Cancelled",
+      "completed": "Completed",
+      "rescheduled": "Rescheduled",
+      "scheduled": "Scheduled"
+    },
+    "awaiting_scheduling": "Awaiting scheduling",
+    "awaiting_verification": [
+      "awaiting_ia_verification",
+      "completed",
+      "evidence_accepted",
+      "evidence_uploaded",
+      "salesforce_id_required",
+      "submitted_to_pl"
+    ],
+    "costed_states": [
+      "completed",
+      "rescheduled",
+      "scheduled"
+    ],
+    "needs_replanning": [
+      "returned",
+      "returned_by_ia",
+      "returned_by_pl"
+    ],
+    "not_live": [
+      "cancelled",
+      "rejected",
+      "deferred",
+      "awaiting_owner_approval",
+      "not_planned"
+    ],
+    "returned_handover": "returned_to_staff",
+    "unscheduled_handover": [
+      "assigned",
+      "pending_scheduling"
+    ],
+    "verified": [
+      "accountant_confirmed",
+      "closed",
+      "ia_verified"
+    ]
+  }
 }

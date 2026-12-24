@@ -7,6 +7,7 @@ import {
   clearedBy,
   downloadHref,
   drawerLinksOf,
+  drawerTableOf,
   initialValues,
   isDrawerPath,
   isShown,
@@ -145,6 +146,8 @@ describe('drawer logic', () => {
     expect(links).toHaveLength(2);
     expect(links[0]?.href).toBe('/core-schools/schedule-visit?school_id=1');
     expect(links[1]?.href).toBeUndefined();
+    expect(drawerTableOf({ block: { table: { columns: [] } } } as never)).toEqual({ columns: [] });
+    expect(drawerTableOf({ text: 'plain' })).toBeUndefined();
     expect(drawerLinksOf({ text: 'plain' })).toEqual([]);
   });
 

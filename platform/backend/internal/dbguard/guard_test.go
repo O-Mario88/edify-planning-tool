@@ -250,8 +250,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			"impact_edtech_deployment", "impact_edtech_check"},
 		// The Staff Activity follow-ups (apps.staff_activity.follow_ups).
 		filepath.Join(root, "internal", "staffactivity") + sep: {"staff_usage_follow_up"},
-		// Follow Up with PL for execution (apps.planning.country_execution.followups).
-		filepath.Join(root, "internal", "planningmonitor") + sep: {"planning_oversight_follow_up"},
+		// Follow Up with PL for execution (apps.planning.country_execution.followups),
+		// and a revision recorded beside a locked period (snapshots.revise): insert only.
+		filepath.Join(root, "internal", "planningmonitor") + sep: {"planning_oversight_follow_up", "execution_period_snapshot"},
 		// Partner Oversight's hand-over send (apps.planning.partner_oversight_
 		// actions; deploy/db/activities_roles.sql): send_action's TeamAction,
 		// the system message a workflow writes (messaging.services.

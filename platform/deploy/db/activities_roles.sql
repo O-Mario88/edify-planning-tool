@@ -1032,6 +1032,13 @@ GRANT SELECT (id, condition_key, status, instruction_history, history, reminder_
   ON planning_oversight_follow_up TO edify_activities_rw;
 GRANT SELECT (active_role) ON "user" TO edify_activities_rw;
 
+-- ── A revision beside a locked Country Execution period (country_execution.snapshots.revise) ──
+-- A new version only: a locked row is never changed or removed.
+GRANT SELECT (id, country, fy, period_type, period_start, period_end, period_label, version),
+      INSERT (id, country, fy, period_type, period_start, period_end, period_label, version, kind, revises_id, reason, as_of,
+              taken_at, taken_by_id, taken_by_name, stage_policy, figures, channels, hierarchy, follow_ups)
+  ON execution_period_snapshot TO edify_activities_rw;
+
 -- ── The Regional Lead's engagements and monthly reports (apps.cce_leadership.services) ──
 -- Engagements recorded, corrected until shared, shared and acknowledged; an
 -- acknowledged observation passed to the officer as coaching; monthly

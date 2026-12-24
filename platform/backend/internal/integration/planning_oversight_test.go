@@ -44,19 +44,22 @@ func TestPlanningOversightRefusesTheReadersItsGatesRefuse(t *testing.T) {
 	if _, err := pageOf(lead, teamPlanningOversight, map[string]string{"format": "xml"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a format the feed cannot render: %v, want not found", err)
 	}
-	// A lens Go does not draw is the existing application's.
-	if _, err := pageOf(lead, teamPlanningOversight, map[string]string{"view": "monitor"}); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("a Programme Lead opening the monitor lens: %v, want handed on", err)
+	// The monitor lens moved to the Planning Monitor, where the existing
+	// page sends its readers.
+	moved, err := pageOf(lead, teamPlanningOversight, map[string]string{"view": "monitor"})
+	if err != nil || !strings.HasPrefix(moved.GetRedirect(), "/planning-monitor/") {
+		t.Fatalf("a Programme Lead opening the monitor lens: %q %v, want the Planning Monitor", moved.GetRedirect(), err)
 	}
 }
 
 // Piece 2: the Team Plan of a Programme Lead is drawn by Go, with work in
-// the period or none; an advanced filter is handed on.
+// the period or none, and under an advanced filter.
 func TestPlanningOversightTeamPlanIsGosWhenTheTeamHasNothingPlanned(t *testing.T) {
 	borrowAccount(t, "pl1@edify.org")
 	lead := sessionOf(t, "pl1@edify.org", seededPassword).GetAccessToken()
-	if _, err := pageOf(lead, teamPlanningOversight, map[string]string{"fy": "2026", "district_id": "nowhere"}); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("an advanced filter: %v, want handed on", err)
+	nowhere, err := pageOf(lead, teamPlanningOversight, map[string]string{"fy": "2026", "period": "fy", "district_id": "nowhere"})
+	if err != nil || nowhere.GetBlocks()[2].GetStrip().GetMetrics()[0].GetValue() != "0" {
+		t.Fatalf("a district with nothing in it: %v, want no work", err)
 	}
 	busy, err := pageOf(lead, teamPlanningOversight, map[string]string{"fy": "2026", "period": "fy"})
 	if err != nil {
@@ -262,17 +265,17 @@ func TestCountryOversightCoverageIsGosInTheExistingDesign(t *testing.T) {
 	if got := strings.SplitN(country[1].GetText(), " ", 2)[0]; strings.ReplaceAll(got, ",", "") != strconv.Itoa(planned) {
 		t.Fatalf("the country planned %s, its Leads %d", got, planned)
 	}
-	// The Country Plan lens is still the existing application's.
-	if _, err := pageOf(director, countryPlanningOversight, map[string]string{"view": "plan"}); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("the Country Plan lens: %v, want handed on", err)
+	// The Country Plan lens is Go's too.
+	if _, err := pageOf(director, countryPlanningOversight, map[string]string{"view": "plan"}); err != nil {
+		t.Fatalf("the Country Plan lens: %v", err)
 	}
 }
 
 // The school tables behind Country Oversight's figures are Go's
 // (tables.build, country_table.html): the fifteen table tabs, the table
 // page's nine filters, fifty rows a page, and as many schools as the page's
-// own figure counts, Staff Visit Plans as many visits. A table Go does not
-// draw yet is handed on.
+// own figure counts, Staff Visit Plans as many visits. A key that names no
+// table is not a page.
 func TestCountryOversightSchoolTablesAreGos(t *testing.T) {
 	borrowAccount(t, "cd@edify.org")
 	director := sessionOf(t, "cd@edify.org", seededPassword).GetAccessToken()
@@ -328,16 +331,15 @@ func TestCountryOversightSchoolTablesAreGos(t *testing.T) {
 	if got := strings.ReplaceAll(strings.Fields(visits.GetBlocks()[2].GetTable().GetSubtitle())[0], ",", ""); got != planned {
 		t.Fatalf("Staff Visit Plans lists %s visits, the page counts %s", got, planned)
 	}
-	// Every table but Project Schools is Go's; that one is handed on.
 	for key, title := range map[string]string{"partners": "Schools Assigned to Partners", "clusters": "Clustered Schools",
-		"duplicates": "Schools Planned Twice", "plans": "All Activities"} {
+		"duplicates": "Schools Planned Twice", "plans": "All Activities", "projects": "Project Schools"} {
 		page, err := pageOf(director, countryPlanningOversight+"table/"+key, query)
 		if err != nil || !strings.HasPrefix(page.GetBlocks()[2].GetTable().GetTitle(), title+" · ") {
 			t.Fatalf("%s: %v", title, err)
 		}
 	}
-	if _, err := pageOf(director, countryPlanningOversight+"table/projects", query); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("Project Schools: %v, want handed on", err)
+	if _, err := pageOf(director, countryPlanningOversight+"table/nonsense", query); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("an unknown table: %v, want not found", err)
 	}
 }
 
@@ -435,7 +437,7 @@ func pageJSON(t *testing.T, page *screensv1.GetPageResponse) string {
 
 // The consolidated tables behind the execution cards are Go's: behind the
 // page's gate, the seven tabs, the table with what its rows add up to; a
-// key the tables lack is handed on.
+// key the tables lack is not a page.
 func TestCountryExecutionRecordsAreGos(t *testing.T) {
 	borrowAccount(t, "cd@edify.org")
 	director := sessionOf(t, "cd@edify.org", seededPassword).GetAccessToken()
@@ -457,8 +459,8 @@ func TestCountryExecutionRecordsAreGos(t *testing.T) {
 	if !strings.Contains(table.GetSubtitle(), " planned delivered · ") {
 		t.Fatalf("summary %q", table.GetSubtitle())
 	}
-	if _, err := pageOf(director, countryPlanningOversight+"execution/records/nonsense", nil); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("an unknown table: %v, want handed on", err)
+	if _, err := pageOf(director, countryPlanningOversight+"execution/records/nonsense", nil); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("an unknown table: %v, want not found", err)
 	}
 	borrowAccount(t, "cceo@edify.org")
 	cceo := sessionOf(t, "cceo@edify.org", seededPassword).GetAccessToken()

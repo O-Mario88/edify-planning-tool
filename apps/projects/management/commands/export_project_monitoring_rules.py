@@ -84,16 +84,31 @@ def rules() -> dict:
     from apps.core.pagination import TABLE_PAGE_SIZE
     from apps.core.rbac import EdifyRole
     from apps.partners.handover_policy import past_school_rules
-    from apps.projects import monitoring, ssa_impact
+    from apps.projects import monitoring, school_table, ssa_impact
     from apps.projects.models import (
         GENERAL_INTERVENTION,
         LIVE_PROJECT_STATUSES,
         OPEN_PROJECT_STATUSES,
         ProjectStatus,
     )
+    from apps.core.activity_types import NON_FUNDABLE_ACTIVITY_STATUSES
+    from apps.partners.models import PartnerAssignment
+    from apps.planning import school_planning_badges as badges
     from apps.schools.lifecycle_models import OPERATING_STATUSES
 
     return {
+        # What the work at a school says (monitoring._school_rows).
+        "work": {
+            "not_live": [*NON_FUNDABLE_ACTIVITY_STATUSES, "not_planned"],
+            "awaiting_verification": sorted(badges.AWAITING_VERIFICATION_STATUSES),
+            "verified": sorted(badges.VERIFIED_STATUSES),
+            "needs_replanning": sorted(badges.NEEDS_REPLANNING_STATUSES),
+            "unscheduled_handover": list(PartnerAssignment.UNSCHEDULED_STATUSES),
+            "returned_handover": PartnerAssignment.STATUS_RETURNED_TO_STAFF,
+            "activity_states": monitoring.ACTIVITY_STATE_LABELS,
+            "costed_states": sorted(monitoring.COSTED_ACTIVITY_STATES),
+            "awaiting_scheduling": school_table.AWAITING_SCHEDULING,
+        },
         "doors": doors(),
         "whole_project_roles": sorted(monitoring.WHOLE_PROJECT_ROLES),
         "coordinator_role": EdifyRole.PROJECT_COORDINATOR.value,

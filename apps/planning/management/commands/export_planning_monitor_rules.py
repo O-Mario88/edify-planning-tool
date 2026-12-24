@@ -337,6 +337,10 @@ def _country_execution() -> dict:
             "country_roles": warm_roles(),
             "staff_delivery": snapshots.STAFF_DELIVERY_NAME,
             "unrecorded_partner": snapshots.UNRECORDED_PARTNER_NAME,
+            "period_names": [
+                [key, snapshots.PERIOD_NAMES[key]] for key in snapshots.PERIOD_TYPES
+            ],
+            "revision_roles": sorted(snapshots.REVISION_ROLES),
         },
         # The consolidated tables behind the figures (country_execution.tables,
         # records_view), in the order the table page offers them.

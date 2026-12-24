@@ -115,6 +115,11 @@ export function drawerLinksOf(item: DrawerItemJson): readonly DrawerLinkJson[] {
   return (block?.panel?.items ?? []).flatMap((part) => part.links?.links ?? []);
 }
 
+/** The table a drawer's item shows, if that is what it is. */
+export function drawerTableOf(item: DrawerItemJson): object | undefined {
+  return (item.block as { table?: object } | undefined)?.table;
+}
+
 /** The choices a field offers now: reloaded ones first, and only those of the value it is grouped by. */
 export function choicesFor(field: DrawerFieldJson, values: Values, reloaded: Reloaded): readonly DrawerOptionJson[] {
   const choices = reloaded[field.name ?? ''] ?? field.options ?? [];

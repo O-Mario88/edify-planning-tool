@@ -1361,6 +1361,9 @@ GRANT SELECT (id, app, name, applied) ON django_migrations TO edify_gateway_ro;
 -- follow-ups each row counts (followups.open_counts), with the follow-ups
 -- sent for Recent Activity.
 GRANT SELECT (id, taken_at, country, period_type, period_start, version) ON execution_period_snapshot TO edify_gateway_ro;
+-- The Period Snapshots drawers show a locked period whole.
+GRANT SELECT (fy, period_end, period_label, kind, revises_id, reason, as_of, taken_by_name, stage_policy, figures, channels,
+              hierarchy, follow_ups) ON execution_period_snapshot TO edify_gateway_ro;
 GRANT SELECT (program_lead_staff_id, cceo_staff_id, remaining_value) ON planning_oversight_follow_up TO edify_gateway_ro;
 -- Team Targets (apps.targets.team_targets.get_page): the supervision
 -- portfolio and the Lead's catch-up plans (read, and whether a render would
