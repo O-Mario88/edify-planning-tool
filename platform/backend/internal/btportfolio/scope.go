@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -119,6 +120,46 @@ func CasesWhere(ctx context.Context, db schooldirectory.Querier, p auth.Principa
 		ids = []string{}
 	}
 	return "c.deleted_at IS NULL AND c.school_id = ANY(" + a.Add(ids) + ")", nil
+}
+
+// ApplicationsWhere is scoped_applications as a condition on
+// bt_loan_application a: the applications of the schools the reader's role
+// follows, nothing for a lending partner or anyone else.
+func ApplicationsWhere(ctx context.Context, db schooldirectory.Querier, p auth.Principal, now time.Time, a *Args) (string, error) {
+	if !slices.Contains(Rules.Loans.ApplicationUpdateRoles, p.ActiveRole) && p.ActiveRole != "RegionalVicePresident" {
+		return "FALSE", nil
+	}
+	scope, err := schooldirectory.ResolveScope(ctx, db, p, now)
+	if err != nil {
+		return "", fmt.Errorf("btportfolio: resolving the reader's scope: %w", err)
+	}
+	args := []any(*a)
+	reach := schooldirectory.AnalyticsReach(scope, &args)
+	*a = Args(args)
+	return "a.deleted_at IS NULL AND a.school_id IN (SELECT s.id FROM school s WHERE " + reach + ")", nil
+}
+
+// ReferralsWhere is scoped_referrals as a condition on bt_finance_referral
+// r: every referral for a Uganda-wide role, a lending partner's own, and
+// those of the cases anyone else may see.
+func ReferralsWhere(ctx context.Context, db schooldirectory.Querier, p auth.Principal, now time.Time, a *Args) (string, error) {
+	switch {
+	case UgandaWide(p.ActiveRole):
+		return "r.deleted_at IS NULL", nil
+	case SummaryOnly(p.ActiveRole):
+		return "FALSE", nil
+	case MfiUser(p.ActiveRole):
+		ids, err := MfiIDs(ctx, db, p.UserID)
+		if err != nil {
+			return "", err
+		}
+		return "r.deleted_at IS NULL AND r.mfi_id = ANY(" + a.Add(ids) + ")", nil
+	}
+	cases, err := CasesWhere(ctx, db, p, now, a)
+	if err != nil {
+		return "", err
+	}
+	return "r.deleted_at IS NULL AND r.case_id IN (SELECT c.id FROM bt_case c WHERE " + cases + ")", nil
 }
 
 // Partner is one lending partner.

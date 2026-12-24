@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
 	"log/slog"
 	"net"
 	"net/http"
@@ -315,6 +316,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			Logger: logger}).
 		WithGapAsks(actionsweep.GapAsks{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger, Now: time.Now}).
+		WithLoanRecords(loanrecords.Desk{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
+			Logger: logger, Now: time.Now, SalesforceSync: cfg.SalesforceSync}).
 		WithTemporaryPasswords(accountService).
 		WithAccountCreation(accountService, staffService).
 		WithImpactReports(iareports.Reports{DB: pool, Now: time.Now, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger}).

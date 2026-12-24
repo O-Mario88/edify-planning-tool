@@ -161,7 +161,7 @@ BEGIN
 END
 $fn$;
 
--- apps.outbox.services.enqueue for the three events a decision raises: a
+-- apps.outbox.services.enqueue for the events a decision raises: a
 -- repeat of a key converges on the row already there.
 CREATE OR REPLACE FUNCTION gateway_pl_review.enqueue_event(
   event_id varchar, kind varchar, body jsonb, idem_key varchar, at timestamptz
@@ -170,7 +170,8 @@ CREATE OR REPLACE FUNCTION gateway_pl_review.enqueue_event(
 BEGIN
   IF NOT (kind = ANY (ARRAY['bt.activity.state_changed', 'projects.impact.refresh',
                             'integrations.salesforce.activity', 'bt.ssa.confirmed',
-                            'ssa.recommendations.generate', 'projects.baselines.capture']::varchar[])) THEN
+                            'ssa.recommendations.generate', 'projects.baselines.capture',
+                            'integrations.salesforce.school_loan']::varchar[])) THEN
     RAISE EXCEPTION 'plreview: % is not an event a review raises', kind;
   END IF;
   INSERT INTO public.outbox_event (id, created_at, updated_at, event_type, payload, idempotency_key,

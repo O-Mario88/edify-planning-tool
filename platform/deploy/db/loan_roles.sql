@@ -91,3 +91,7 @@ GRANT SELECT (id, loan_id, kind, as_of_date) ON bt_enrolment_snapshot TO edify_g
 -- Staff loan tracking: a Programme Lead's team is the CCEOs they supervise,
 -- read from the existing reporting lines.
 GRANT SELECT (supervisee_id, supervisor_id) ON staff_supervisor_assignment TO edify_gateway_ro;
+-- The Loans page's applications and their follow-up form.
+GRANT SELECT (repayment_frequency, requested_term_months, applicant_name, applicant_phone, next_follow_up_on, linked_loan_id)
+  ON bt_loan_application TO edify_gateway_ro;
+GRANT SELECT (account_owner_name_raw) ON school TO edify_gateway_ro;

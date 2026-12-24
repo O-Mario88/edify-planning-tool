@@ -11,6 +11,7 @@ import (
 	"errors"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/actionsweep"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/home"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
 	"log/slog"
@@ -193,6 +194,8 @@ type Service struct {
 	executionFollowUps *planningmonitor.CEXSendDeps
 	// partnerSend is what Partner Oversight's hand-over send needs.
 	partnerSend *partneroversight.SendDeps
+	// loanRecords is the Loans page's drawers and saves.
+	loanRecords *loanrecords.Desk
 	// gapAsks is the Planning Monitor's "Send to <CCEO>".
 	gapAsks *actionsweep.GapAsks
 	// passwords is the Users page's Reset password save.

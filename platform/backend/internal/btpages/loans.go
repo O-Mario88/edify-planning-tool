@@ -15,9 +15,9 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
 
@@ -38,17 +38,13 @@ const (
 	permExport         = "businessTransformation.export"
 )
 
-// loans is the register. A lending partner's own users get the loan and
-// repayment forms, and a page with loan applications gets their follow-up
-// forms; both stay with the existing page.
+// loans is the register, with a lending partner's own loan and repayment
+// forms and the follow-up of each school's application.
 func (s *Service) loans(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	if !btportfolio.Opens(p.ActiveRole, LoansPath) {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	canWrite, canExecute := btportfolio.Holds(p, permLoanWrite), btportfolio.Holds(p, permRepaymentWrite)
-	if canWrite || canExecute || btportfolio.MfiUser(p.ActiveRole) {
-		return nil, false, nil
-	}
 	now := s.now()
 	raw := btportfolio.ReadFilters(query, loanFilterKeys)
 	fy, ok := fyOf(raw, now)
@@ -60,13 +56,6 @@ func (s *Service) loans(ctx context.Context, p auth.Principal, query url.Values)
 		f[k] = v
 	}
 	f["fy"] = fy
-	applications, err := s.applicationCount(ctx, p, f, now)
-	if err != nil {
-		return nil, true, err
-	}
-	if applications > 0 {
-		return nil, false, nil
-	}
 	metrics, err := btportfolio.PortfolioMetrics(ctx, s.db, p, fy, f, now)
 	if err != nil {
 		return nil, true, err
@@ -79,7 +68,11 @@ func (s *Service) loans(ctx context.Context, p auth.Principal, query url.Values)
 	if err != nil {
 		return nil, true, err
 	}
-	register, err := s.loanRegister(ctx, p, f, now, query)
+	list, err := s.loanRows(ctx, p, f, now)
+	if err != nil {
+		return nil, true, err
+	}
+	register, err := loanRegister(p, list, query)
 	if err != nil {
 		return nil, true, err
 	}
@@ -93,14 +86,30 @@ func (s *Service) loans(ctx context.Context, p auth.Principal, query url.Values)
 		headItems = append(headItems, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{
 			Links: []*screensv1.PageLink{{Text: "Export", Href: href}}}}})
 	}
-	if !btportfolio.Holds(p, permConfirm) {
+	if !btportfolio.Holds(p, permConfirm) && !(canWrite && canExecute) {
 		// The dotted badges (full access, Salesforce confirmation) are not read.
 		headItems = append(headItems, text(access))
 	}
 	blocks := append(nav(p.ActiveRole), panel("", "", headItems...), filters, loanScorecard(metrics))
-	blocks = append(blocks, applicationsBlocks(p)...)
+	if !btportfolio.MfiUser(p.ActiveRole) {
+		applications, err := s.applications(ctx, p, f, now, query)
+		if err != nil {
+			return nil, true, err
+		}
+		blocks = append(blocks, applications...)
+	}
 	blocks = append(blocks, panel("Lending partner dashboard", "", text("All lending partners represented in the governed loan records matching the current filters.")))
 	blocks = append(blocks, partners...)
+	if canWrite {
+		form, err := s.loanForm(ctx, p, now)
+		if err != nil {
+			return nil, true, err
+		}
+		blocks = append(blocks, form...)
+	}
+	if canExecute {
+		blocks = append(blocks, snapshotForm(list))
+	}
 	blocks = append(blocks, panel("Loan register", "Uganda school loans matching the current filters.", text(access)))
 	blocks = append(blocks, register...)
 	return &screensv1.GetPageResponse{
@@ -143,49 +152,6 @@ func loanScorecard(m btportfolio.Metrics) *screensv1.PageBlock {
 		{Label: l["bt_value_disbursed"], Value: ugx(m.ValueDisbursed), Helper: "Net confirmed in FY " + m.FY},
 		{Label: l["bt_active_portfolio"], Value: ugx(m.Outstanding), Helper: "Ledger-derived outstanding principal"},
 	})
-}
-
-// applicationCount is how many applications scoped_applications lists under
-// the application status and report month.
-func (s *Service) applicationCount(ctx context.Context, p auth.Principal, f btportfolio.Filters, now time.Time) (int, error) {
-	if !slices.Contains(btportfolio.Rules.Loans.ApplicationUpdateRoles, p.ActiveRole) && p.ActiveRole != "RegionalVicePresident" {
-		return 0, nil
-	}
-	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, now)
-	if err != nil {
-		return 0, fmt.Errorf("btpages: resolving the reader's scope: %w", err)
-	}
-	args := []any{}
-	where := "a.deleted_at IS NULL AND a.school_id IN (SELECT s.id FROM school s WHERE " + schooldirectory.AnalyticsReach(scope, &args) + ")"
-	a := btportfolio.Args(args)
-	if v := f["application_status"]; v != "" {
-		where += " AND a.status = " + a.Add(v)
-	}
-	if m := f["report_month"]; len(m) == 7 && m[4] == '-' {
-		if start, err := time.Parse(time.DateOnly, m+"-01"); err == nil {
-			local := "(a.submitted_at AT TIME ZONE '" + btportfolio.Zone().String() + "')::date"
-			where += " AND " + local + " >= " + a.Add(start.Format(time.DateOnly)) + "::date AND " + local + " < " +
-				a.Add(start.AddDate(0, 1, 0).Format(time.DateOnly)) + "::date"
-		}
-	}
-	var n int
-	if err := s.db.QueryRow(ctx, `SELECT count(*) FROM bt_loan_application a WHERE `+where, a...).Scan(&n); err != nil {
-		return 0, fmt.Errorf("btpages: counting the loan applications: %w", err)
-	}
-	return n, nil
-}
-
-// applicationsBlocks is the School loan applications card with no
-// applications to list (a page with some is passed on).
-func applicationsBlocks(p auth.Principal) []*screensv1.PageBlock {
-	head := panel("School loan applications", "Share the application link with interested schools, then keep each request moving until it becomes a processed loan.",
-		text("Copy link"), &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{
-			Links: []*screensv1.PageLink{{Text: "Open form", Href: "/loan-applications/apply"}}}}})
-	columns := []string{"School ID", "School", "Request", "Applicant", "Submitted", "Status", "Next follow-up"}
-	if slices.Contains(btportfolio.Rules.Loans.ApplicationUpdateRoles, p.ActiveRole) {
-		columns = append(columns, "Record follow-up")
-	}
-	return []*screensv1.PageBlock{head, emptyTable(columns, "No loan applications found", "Share the application link with an interested school or adjust the filters.")}
 }
 
 // emptyTable is a table whose only row is its empty state.
@@ -353,12 +319,13 @@ func coverage(confirmed, loans int) string {
 }
 
 type loanRow struct {
-	ref, officer, schoolPK, code, school, district, region, mfi, purpose string
-	edtech                                                               bool
-	disbursed, approved, paid, outstanding                               *string
-	status, health, salesforce, salesforceID, ia, impact                 string
-	lastData                                                             *time.Time
-	updated                                                              time.Time
+	id, ref, officer, schoolPK, code, school, district, region, mfi, purpose string
+	edtech                                                                   bool
+	disbursed, approved, paid, outstanding                                   *string
+	status, health, salesforce, salesforceID, ia, impact                     string
+	hasDisbursementDate                                                      bool
+	lastData                                                                 *time.Time
+	updated                                                                  time.Time
 }
 
 // loanRows is loan_register_context's loans: the first 200 the reader may
@@ -369,7 +336,7 @@ func (s *Service) loanRows(ctx context.Context, p auth.Principal, f btportfolio.
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, `SELECT l.external_loan_reference, l.assigned_officer_reference, COALESCE(s.id, ''), COALESCE(s.school_id, ''), COALESCE(s.name, ''),
+	rows, err := s.db.Query(ctx, `SELECT l.id, l.disbursement_date IS NOT NULL, l.external_loan_reference, l.assigned_officer_reference, COALESCE(s.id, ''), COALESCE(s.school_id, ''), COALESCE(s.name, ''),
   COALESCE(d.name, ''), COALESCE(g.name, ''), COALESCE(m.name, ''), COALESCE(p.label, ''), COALESCE(p.is_edtech, FALSE),
   l.disbursed_amount::text, l.approved_amount::text, r.amount_paid_during_period::text, r.outstanding_amount::text,
   l.status, COALESCE(r.status, ''), l.salesforce_status, COALESCE(l.salesforce_loan_id, ''), l.ia_validation_status, l.impact_status,
@@ -384,7 +351,7 @@ WHERE `+where+` ORDER BY l.disbursement_date DESC, l.created_at DESC LIMIT `+str
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (loanRow, error) {
 		var x loanRow
-		return x, r.Scan(&x.ref, &x.officer, &x.schoolPK, &x.code, &x.school, &x.district, &x.region, &x.mfi, &x.purpose, &x.edtech,
+		return x, r.Scan(&x.id, &x.hasDisbursementDate, &x.ref, &x.officer, &x.schoolPK, &x.code, &x.school, &x.district, &x.region, &x.mfi, &x.purpose, &x.edtech,
 			&x.disbursed, &x.approved, &x.paid, &x.outstanding, &x.status, &x.health, &x.salesforce, &x.salesforceID,
 			&x.ia, &x.impact, &x.lastData, &x.updated)
 	})
@@ -395,11 +362,7 @@ WHERE `+where+` ORDER BY l.disbursement_date DESC, l.created_at DESC LIMIT `+str
 }
 
 // loanRegister is the loan register table.
-func (s *Service) loanRegister(ctx context.Context, p auth.Principal, f btportfolio.Filters, now time.Time, query url.Values) ([]*screensv1.PageBlock, error) {
-	list, err := s.loanRows(ctx, p, f, now)
-	if err != nil {
-		return nil, err
-	}
+func loanRegister(p auth.Principal, list []loanRow, query url.Values) ([]*screensv1.PageBlock, error) {
 	columns := []string{"Loan Reference", "School ID", "School", "MFI", "Purpose", "Amount", "Loan Status", "Repayment", "Salesforce", "IA", "Impact", "Last Updated", "Action"}
 	if len(list) == 0 {
 		return []*screensv1.PageBlock{emptyTable(columns, "No loans found", "No Uganda loans match the current filters.")}, nil
@@ -507,6 +470,8 @@ func loanCells(x loanRow, canConfirm bool) ([]*screensv1.PageCell, error) {
 	if canConfirm && x.salesforce == "pending" {
 		action = "Complete"
 	}
+	open := opens(action, loanrecords.LoanDrawerPath(x.id))
+	open.Actions[0].Primary = action == "Complete"
 	return []*screensv1.PageCell{
 		{Text: closedschools.Collapse(ref)}, {Text: x.code},
 		{Text: closedschools.Collapse(x.school + place), Href: "/schools/" + x.code},
@@ -514,6 +479,6 @@ func loanCells(x loanRow, canConfirm bool) ([]*screensv1.PageCell, error) {
 		{Text: closedschools.Collapse(disbursed + "Approved " + approved)},
 		badgeCell(btportfolio.Label(r.LoanStatuses, x.status), ""), repayment, salesforce,
 		badgeCell(ia, ""), badgeCell(btportfolio.Label(r.ImpactStatuses, x.impact), ""),
-		{Text: updated}, {Text: action},
+		{Text: updated}, open,
 	}, nil
 }

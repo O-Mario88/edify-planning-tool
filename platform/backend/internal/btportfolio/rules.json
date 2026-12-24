@@ -155,6 +155,46 @@
         "Converted to loan"
       ]
     ],
+    "application_transitions": {
+      "approved": [
+        "approved",
+        "converted",
+        "withdrawn"
+      ],
+      "converted": [
+        "converted"
+      ],
+      "declined": [
+        "declined"
+      ],
+      "processing": [
+        "processing",
+        "approved",
+        "declined",
+        "withdrawn"
+      ],
+      "referred": [
+        "referred",
+        "processing",
+        "declined",
+        "withdrawn"
+      ],
+      "submitted": [
+        "submitted",
+        "under_review",
+        "declined",
+        "withdrawn"
+      ],
+      "under_review": [
+        "under_review",
+        "referred",
+        "declined",
+        "withdrawn"
+      ],
+      "withdrawn": [
+        "withdrawn"
+      ]
+    },
     "application_update_roles": [
       "BusinessTransformationOfficer",
       "CCEO",
@@ -215,7 +255,12 @@
         "Unknown"
       ]
     ],
-    "row_limit": 200
+    "row_limit": 200,
+    "terminal_application_statuses": [
+      "converted",
+      "declined",
+      "withdrawn"
+    ]
   },
   "metric_labels": {
     "bt_active_portfolio": "Active Portfolio",

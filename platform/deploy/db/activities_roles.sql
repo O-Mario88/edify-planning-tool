@@ -1372,3 +1372,44 @@ GRANT INSERT (assigned_partner_id, monitored_by_staff_id, delivery_contact_name,
 GRANT SELECT (support_type, visit_number, training_number, source_ssa_id, override_reason, outside_ssa)
   ON partner_assignment TO edify_activities_rw;
 GRANT INSERT (project_id) ON activity TO edify_activities_rw;
+
+-- ── The Loans page's saves (apps.business_transformation.services and loan_tracking) ──
+-- A lending partner's loan record made from a referral and its repayment
+-- snapshot, Business Transformation's Salesforce confirmation, Impact
+-- Assessment's validation, and a school application's follow-up. The
+-- ledger's postings are not written here, and nothing is removed.
+GRANT SELECT (id, case_id, mfi_id, purpose_id, status, deleted_at) ON bt_finance_referral TO edify_activities_rw;
+GRANT SELECT (id, active) ON bt_mfi_organization TO edify_activities_rw;
+GRANT SELECT (user_id, mfi_id, role, active, officer_reference) ON bt_mfi_membership TO edify_activities_rw;
+GRANT SELECT (id, status, salesforce_status, school_id, mfi_id, purpose_id, approved_amount, default_reason, certified_at,
+              default_classified_at, deleted_at, external_loan_reference, submitted_at, disbursed_amount, disbursement_date,
+              ia_validation_status, impact_status, registered_by, assigned_officer_reference)
+  ON bt_mfi_loan TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, source, environment, mfi_id, external_loan_reference, registered_by, submitted_by,
+              submitted_at, currency, school_id, case_id, referral_id, purpose_id, assigned_officer_reference, requested_amount,
+              approved_amount, processing_date, approved_at, term_months, repayment_frequency, installment_amount, maturity_date,
+              status, default_classified_at, default_reason, salesforce_status, salesforce_confirmation_note,
+              salesforce_return_reason, salesforce_return_note, ia_validation_status, ia_return_reason, impact_status)
+  ON bt_mfi_loan TO edify_activities_rw;
+GRANT UPDATE (school_id, case_id, referral_id, purpose_id, assigned_officer_reference, requested_amount, approved_amount,
+              processing_date, approved_at, term_months, repayment_frequency, installment_amount, maturity_date, status,
+              default_classified_at, default_reason, disbursed_amount, disbursement_date, disbursement_confirmed_at,
+              salesforce_status, salesforce_loan_id, salesforce_entry_date, salesforce_confirmation_note, salesforce_confirmed_by,
+              salesforce_confirmed_at, submitted_by, submitted_at, ia_validation_status, ia_validated_by, ia_validated_at,
+              ia_return_reason, last_repayment_data_date, updated_at)
+  ON bt_mfi_loan TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, loan_id, dimension, previous_value, new_value, reason, changed_by, effective_at)
+  ON bt_loan_status_history TO edify_activities_rw;
+GRANT SELECT (loan_id, salesforce_loan_id, idempotency_key) ON bt_salesforce_confirmation TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, loan_id, status, salesforce_loan_id, reason, payload_sha256, idempotency_key,
+              recorded_by, recorded_at)
+  ON bt_salesforce_confirmation TO edify_activities_rw;
+GRANT INSERT (amount_due_during_period, amount_paid_during_period, principal_repaid, amount_currently_due, amount_overdue, id,
+              created_at, updated_at, loan_id, as_of_date, reporting_month, outstanding_amount, days_in_arrears, next_payment_date,
+              last_payment_date, status, restructuring_status, submitted_by, certified)
+  ON bt_repayment_snapshot TO edify_activities_rw;
+GRANT SELECT (id, status, school_id, purpose_id, preferred_mfi_id, deleted_at) ON bt_loan_application TO edify_activities_rw;
+GRANT UPDATE (status, next_follow_up_on, reviewed_by, reviewed_at, linked_loan_id, processed_at, updated_at)
+  ON bt_loan_application TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, application_id, previous_status, new_status, note, next_follow_up_on, recorded_by)
+  ON bt_loan_application_follow_up TO edify_activities_rw;

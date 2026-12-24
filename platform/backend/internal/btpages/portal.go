@@ -15,6 +15,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolcode"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
@@ -120,7 +121,7 @@ func (s *Service) portalLoans(ctx context.Context, p auth.Principal, f btportfol
 		out = append(out, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			{Text: closedschools.Collapse(x.ref)}, code, school, {Text: closedschools.Collapse(x.purpose)},
 			{Text: btportfolio.Label(r.LoanStatuses, x.status)}, {Text: btportfolio.Label(r.SalesforceStatuses, x.salesforce)},
-			{Text: btportfolio.Label(r.IAStatuses, x.ia)}, {Text: "View"},
+			{Text: btportfolio.Label(r.IAStatuses, x.ia)}, opens("View", loanrecords.LoanDrawerPath(x.id)),
 		}})
 	}
 	blocks := []*screensv1.PageBlock{head, table(columns, out)}

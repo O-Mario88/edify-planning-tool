@@ -140,6 +140,14 @@ def loan_rules() -> dict:
         "repayment_statuses": choices(m.RepaymentStatus),
         "repayment_frequencies": choices(m.LoanRepaymentFrequency),
         "application_update_roles": sorted(loan_tracking.APPLICATION_UPDATE_ROLES),
+        # What each application state may move to, itself included.
+        "application_transitions": {
+            str(state): [str(s) for s in allowed]
+            for state, allowed in loan_tracking.APPLICATION_TRANSITIONS.items()
+        },
+        "terminal_application_statuses": sorted(
+            str(s) for s in loan_tracking.TERMINAL_APPLICATION_STATUSES
+        ),
         "disbursed_statuses": [str(s) for s in m.DISBURSED_LOAN_STATUSES],
         "at_risk_repayment": [
             str(m.RepaymentStatus.OVERDUE_31_90),
