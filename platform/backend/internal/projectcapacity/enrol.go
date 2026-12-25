@@ -129,16 +129,37 @@ func (s *Service) Enrol(ctx context.Context, p auth.Principal, schoolPK string, 
 // checks on: who may add it, the matched need, whose place it takes, the
 // baseline and the enrolment's writes. Saved, or the refusal as an Error.
 func (s *Service) assignSchool(ctx context.Context, p auth.Principal, pr enrolProject, sc enrolSchool, f EnrolForm) (EnrolAnswer, string, error) {
-	if refusal, err := s.enrolRefusal(ctx, p, pr, sc); err != nil || refusal != "" {
-		return EnrolAnswer{Error: refusal}, "", err
+	if program, err := s.IsProgram(ctx, pr.id); err != nil || program {
+		return EnrolAnswer{Error: programForm(pr.name)}, "", err
 	}
-	matched, err := s.matchedNeed(ctx, pr, sc.id)
-	if err != nil {
-		return EnrolAnswer{}, "", err
+	if refusal, err := s.enrolRefusal(ctx, p, pr, sc, true); err != nil || refusal != "" {
+		return EnrolAnswer{Error: refusal}, "", err
 	}
 	holder, err := s.placeHolder(ctx, p, pr.id, sc.id)
 	if err != nil {
 		return EnrolAnswer{}, "", err
+	}
+	tx, err := s.saves.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
+	if err != nil {
+		return EnrolAnswer{}, "", fmt.Errorf("projectcapacity: opening the enrolment: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	answer, err := s.enrolIn(ctx, tx, p.UserID, pr, sc, holder, f)
+	if err != nil || !answer.Saved {
+		return answer, "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return EnrolAnswer{}, "", fmt.Errorf("projectcapacity: committing the enrolment: %w", err)
+	}
+	return answer, holder, nil
+}
+
+// enrolIn writes the enrolment in a save's transaction: the matched need, the
+// baseline and the row itself. by is who added the school.
+func (s *Service) enrolIn(ctx context.Context, tx pgx.Tx, by string, pr enrolProject, sc enrolSchool, holder string, f EnrolForm) (EnrolAnswer, error) {
+	matched, err := s.matchedNeed(ctx, pr, sc.id)
+	if err != nil {
+		return EnrolAnswer{}, err
 	}
 	intervention := matched
 	if intervention == "" {
@@ -146,7 +167,7 @@ func (s *Service) assignSchool(ctx context.Context, p auth.Principal, pr enrolPr
 	}
 	baselineRecord, baselineScore, band, classification, err := s.baseline(ctx, sc.id, intervention)
 	if err != nil {
-		return EnrolAnswer{}, "", err
+		return EnrolAnswer{}, err
 	}
 	var start any
 	if d, err := time.Parse(time.DateOnly, strings.TrimSpace(f.StartDate)); err == nil {
@@ -156,34 +177,26 @@ func (s *Service) assignSchool(ctx context.Context, p auth.Principal, pr enrolPr
 	coordinator := strings.TrimSpace(f.CoordinatorID)
 	now := s.now()
 	id := cuid.New()
-	tx, err := s.saves.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
-	if err != nil {
-		return EnrolAnswer{}, "", fmt.Errorf("projectcapacity: opening the enrolment: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
 	var answer string
 	if err := tx.QueryRow(ctx, `SELECT gateway_project_enrol.enrol($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
   $15, $16, $17, $18, $19)`,
-		id, pr.id, sc.id, holder, p.UserID, strings.TrimSpace(f.ProjectType), strings.TrimSpace(f.ParticipationType), start,
+		id, pr.id, sc.id, holder, by, strings.TrimSpace(f.ProjectType), strings.TrimSpace(f.ParticipationType), start,
 		strings.TrimSpace(f.SupportArea), notes, matched, notes, baselineRecord, baselineScore, band, classification,
 		coordinator, cuid.New(), now).Scan(&answer); err != nil {
-		return EnrolAnswer{}, "", fmt.Errorf("projectcapacity: enrolling: %w", err)
+		return EnrolAnswer{}, fmt.Errorf("projectcapacity: enrolling: %w", err)
 	}
 	switch {
 	case answer == "already":
-		return EnrolAnswer{Error: "School is already assigned to this project."}, "", nil
+		return EnrolAnswer{Error: "School is already assigned to this project."}, nil
 	case answer == "no_allocation":
 		return EnrolAnswer{Error: fmt.Sprintf("You have no school allocation for %s. Ask its Project Coordinator to set one "+
-			"before adding schools.", pr.name)}, "", nil
+			"before adding schools.", pr.name)}, nil
 	case strings.HasPrefix(answer, "full:"):
 		return EnrolAnswer{Error: fmt.Sprintf("Project capacity reached. You have reached your allocation of %s schools for %s. "+
 			"No additional schools can be added unless the Project Coordinator increases your allocation.",
-			strings.TrimPrefix(answer, "full:"), pr.name)}, "", nil
+			strings.TrimPrefix(answer, "full:"), pr.name)}, nil
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return EnrolAnswer{}, "", fmt.Errorf("projectcapacity: committing the enrolment: %w", err)
-	}
-	return EnrolAnswer{Saved: true}, holder, nil
+	return EnrolAnswer{Saved: true}, nil
 }
 
 func statusLabel(status string) string {
@@ -224,9 +237,10 @@ func (s *Service) readEnrolSchool(ctx context.Context, id string) (enrolSchool, 
 }
 
 // enrolRefusal is assign_school's checks: who may add the school, whether
-// the project takes it, and its focus.
-func (s *Service) enrolRefusal(ctx context.Context, p auth.Principal, pr enrolProject, sc enrolSchool) (string, error) {
-	if !slices.Contains(countryAssignerRoles, p.ActiveRole) {
+// the project takes it, and its focus. reach is whether the school must be
+// in the person's own reach.
+func (s *Service) enrolRefusal(ctx context.Context, p auth.Principal, pr enrolProject, sc enrolSchool, reach bool) (string, error) {
+	if reach && !slices.Contains(countryAssignerRoles, p.ActiveRole) {
 		scope, err := schooldirectory.ResolveScope(ctx, s.db, p, s.now())
 		if err != nil {
 			return "", fmt.Errorf("projectcapacity: resolving the scope: %w", err)

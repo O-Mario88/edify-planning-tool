@@ -29,7 +29,7 @@ var filePath = regexp.MustCompile(`^` + Root + `/files/(readiness|observation|fa
 // Downloads is the route of the EdTech files and of a page as a workbook.
 func (s *Service) Downloads(kept store) func(string) (func(context.Context, auth.Principal, url.Values) (string, []byte, bool, error), bool) {
 	return func(target string) (func(context.Context, auth.Principal, url.Values) (string, []byte, bool, error), bool) {
-		for _, p := range []string{"oversight", "partners"} {
+		for _, p := range []string{"oversight", "partners", "programs"} {
 			if strings.TrimSuffix(target, "/") == Root+"/"+p+"/export" {
 				return func(ctx context.Context, who auth.Principal, q url.Values) (string, []byte, bool, error) {
 					return s.export(ctx, who, p, q)

@@ -577,7 +577,14 @@ var technologyLink = regexp.MustCompile(`"(/edtech/[^"]*)"`)
 // Every EdTech page a person's menu opens answers, and so does every page
 // and form those link to.
 func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
-	r := startTechnology(t)
+	e := startPrograms(t)
+	r := e.technology
+	e.add("cceo", "eft", strings.Join(e.mine[:3], ","))
+	e.add("cceo", "eit", e.mine[0])
+	r.saves("pc", "/edtech/programs/accept?ids="+e.waiting("eft", e.mine[0]), nil)
+	r.saves("pc", "/edtech/programs/return?ids="+e.waiting("eft", e.mine[1]), f("note", "Later"))
+	r.saves("pc", limitsPath, f("project", e.project["eft"], "staff", e.staff, "fy", r.fy, "most", "9"))
+	r.saves("cceo", "/edtech/programs/limits/ask", f("project", e.project["eft"], "more", "2", "why", "More"))
 	r.planned(true)
 	r.saves("pc", "/edtech/schools/"+r.core+"/assess", ready("1", "on", r.day(-3), "note", "Seen"))
 	r.saves("pc", "/edtech/schools/"+r.core+"/equip", f("asset", "tablet", "quantity", "20", "on", r.day(-40), "funding", "school", "reference", "DN"))
@@ -587,7 +594,7 @@ func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
 	r.saves("retl", "/edtech/reviews/new", f("country", r.uganda, "on", r.day(0)))
 	r.saves("pc", "/edtech/events/new", f("title", "Day", "kind", "partner", "country", r.uganda, "on", r.day(-1), "venue", "Kampala", "expected", "10"))
 	r.saves("pc", "/edtech/schools/"+r.core+"/need", f("need", "Reading", "learners", "300"))
-	expect := map[string]int{"retl": 6, "pc": 5, "rvp": 6, "cd": 6, "ia": 4, "bto": 2, "admin": 1, "pl": 2, "otc": 1}
+	expect := map[string]int{"retl": 7, "pc": 6, "rvp": 7, "cd": 7, "ia": 5, "bto": 2, "admin": 1, "pl": 3, "otc": 1, "cceo": 1}
 	for _, who := range []string{"retl", "pc", "rvp", "cd", "ia", "bto", "admin", "pl", "acd", "rpl", "otc", "hrd", "cceo"} {
 		menu, err := navigationOf(r.tokens[who])
 		if err != nil {
@@ -604,10 +611,10 @@ func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
 				}
 			}
 		}
-		if len(queue) < expect[who] || who == "cceo" && len(queue) > 0 {
+		if len(queue) < expect[who] || who == "cceo" && len(queue) != 1 {
 			t.Errorf("%s has %d EdTech pages in the menu: %v", who, len(queue), queue)
 		}
-		for _, tabs := range []string{"strategy?tab=plans", "strategy?tab=priorities", "strategy?tab=milestones", "oversight?tab=core", "oversight?tab=schools", "oversight?tab=training", "oversight?tab=quality", "partners?tab=solutions", "partners?tab=agreements", "partners?tab=financing", "partners?tab=purchases", "partners?tab=events", "reviews?tab=tasks", "reviews?tab=stories", "reports?tab=submitted"} {
+		for _, tabs := range []string{"strategy?tab=plans", "strategy?tab=priorities", "strategy?tab=milestones", "oversight?tab=core", "oversight?tab=schools", "oversight?tab=training", "oversight?tab=quality", "partners?tab=solutions", "partners?tab=agreements", "partners?tab=financing", "partners?tab=purchases", "partners?tab=events", "reviews?tab=tasks", "reviews?tab=stories", "reports?tab=submitted", "programs?tab=eft", "programs?tab=eit", "programs?tab=olp", "programs?tab=limits"} {
 			page, _, _ := strings.Cut(tabs, "?")
 			if slices.Contains(queue, "/edtech/"+page) {
 				queue = append(queue, "/edtech/"+tabs)
@@ -623,7 +630,7 @@ func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
 			seen[at] = true
 			got := r.page(who, at)
 			if strings.HasPrefix(got, "refused") || strings.HasPrefix(got, "redirect") {
-				if form, err := r.drawers.GetDrawer(r.ctx, authed(&screensv1.GetDrawerRequest{Path: at}, r.tokens[who])); err != nil || form.Msg.GetRefusal() != "" {
+				if form, err := r.drawers.GetDrawer(r.ctx, authed(&screensv1.GetDrawerRequest{Path: at}, r.tokens[who])); err != nil || form.Msg.GetRefusal() != "" && form.Msg.GetRefusal() != "Tick the schools first." { // The bar under ticked rows sends them.
 					t.Errorf("%s: %s is linked but opens neither as a page (%s) nor as a form (%v)", who, at, shorten(got), firstOf(form, err))
 				} else {
 					forms++

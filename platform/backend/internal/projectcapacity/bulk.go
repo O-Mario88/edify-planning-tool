@@ -229,6 +229,9 @@ func (s *Service) BulkEnrol(ctx context.Context, p auth.Principal, codes []strin
 		return []Said{{Error, fmt.Sprintf("'%s' is %s — no new schools can be assigned to it.", pr.name,
 			strings.ToLower(statusLabel(pr.status)))}}, nil
 	}
+	if program, err := s.IsProgram(ctx, pr.id); err != nil || program {
+		return []Said{{Error, programForm(pr.name)}}, err
+	}
 	schools, err := s.enrollable(ctx, p, codes, "s.created_at DESC")
 	if err != nil {
 		return nil, err

@@ -40,8 +40,13 @@ func (s *Service) waiting(ctx context.Context, r *reader, today time.Time) ([]It
 	out := []Item{}
 	reach := r.places(func(c string) bool { return r.attends(c) || r.runsOnline(c) })
 	ids := idsOf(reach)
+	schools, err := s.programsWaiting(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, schools...)
 	if len(ids) == 0 && len(r.approves) == 0 {
-		return nil, nil
+		return out, nil
 	}
 	docs, err := readDocuments(ctx, s.db, `d.status IN ('returned', 'lead', 'rvp', 'coo') ORDER BY d.waiting_since NULLS FIRST, d.id`)
 	if err != nil {

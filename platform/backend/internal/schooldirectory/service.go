@@ -115,6 +115,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, req *screensv1.Ge
 		MayTransferSchool: rbac.Grants(p.ActiveRole, "school.ownershipTransfer"),
 		MayOpenProfile:    rules.PageAccess[p.ActiveRole].Profile,
 	}
+	if response.ProgramForm, err = ProgramForm(ctx, s.db, p); err != nil {
+		return nil, err
+	}
 	for _, t := range rules.DirectoryTabs {
 		response.Tabs = append(response.Tabs, &screensv1.DirectoryTab{Key: t[0], Label: t[1], Count: int32(tabCounts[t[0]])})
 	}

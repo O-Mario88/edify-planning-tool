@@ -61,6 +61,13 @@ func DeliveredStatuses() []string { return rules.Delivered }
 // NotInPlanStatuses are those no longer planned.
 func NotInPlanStatuses() []string { return rules.NotInPlan }
 
+// VerifiedStatuses are those Impact Assessment has verified, and
+// NotStartedStatuses those planned and not begun.
+func VerifiedStatuses() []string { return rules.Verified }
+
+// NotStartedStatuses are those planned and not begun.
+func NotStartedStatuses() []string { return rules.NotStarted }
+
 // Forget drops the figures kept, so that whoever just saved one reads it.
 func (s *Service) Forget() {
 	s.memo.Lock()

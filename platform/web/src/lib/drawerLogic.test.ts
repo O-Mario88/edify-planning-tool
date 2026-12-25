@@ -93,6 +93,12 @@ describe('addToProjectDrawer', () => {
     expect(full?.label).toContain('This project has no places left.');
   });
 
+  it('leads to the EdTech programs only for those who may add there', () => {
+    expect(addToProjectDrawer(form, 's1').items?.[0]?.block).toBeUndefined();
+    const first = addToProjectDrawer({ ...form, programForm: '/edtech/programs/add' }, 's1').items?.[0];
+    expect(drawerLinksOf(first ?? {})?.[0]?.href).toBe('/edtech/programs/add?school_ids=s1');
+  });
+
   it('cannot be submitted when no project can be chosen, and says why', () => {
     const out = addToProjectDrawer({ ...form, projects: [], emptyNotice: 'No project is open for enrolment.' });
     expect(out.canSubmit).toBe(false);

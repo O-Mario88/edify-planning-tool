@@ -957,8 +957,11 @@ type AddToProjectForm struct {
 	Coordinators []*ActionChoice `protobuf:"bytes,5,rep,name=coordinators,proto3" json:"coordinators,omitempty"`
 	FocusAreas   []*ActionChoice `protobuf:"bytes,6,rep,name=focus_areas,json=focusAreas,proto3" json:"focus_areas,omitempty"`
 	// Shown when no project is open for enrolment.
-	EmptyNotice   string `protobuf:"bytes,7,opt,name=empty_notice,json=emptyNotice,proto3" json:"empty_notice,omitempty"`
-	Error         string `protobuf:"bytes,8,opt,name=error,proto3" json:"error,omitempty"`
+	EmptyNotice string `protobuf:"bytes,7,opt,name=empty_notice,json=emptyNotice,proto3" json:"empty_notice,omitempty"`
+	Error       string `protobuf:"bytes,8,opt,name=error,proto3" json:"error,omitempty"`
+	// The form that adds schools to the EdTech programs ("/edtech/programs/add"),
+	// which takes school_ids; empty for those who may not.
+	ProgramForm   string `protobuf:"bytes,9,opt,name=program_form,json=programForm,proto3" json:"program_form,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1045,6 +1048,13 @@ func (x *AddToProjectForm) GetEmptyNotice() string {
 func (x *AddToProjectForm) GetError() string {
 	if x != nil {
 		return x.Error
+	}
+	return ""
+}
+
+func (x *AddToProjectForm) GetProgramForm() string {
+	if x != nil {
+		return x.ProgramForm
 	}
 	return ""
 }
@@ -1223,7 +1233,7 @@ const file_edify_screens_v1_school_actions_proto_rawDesc = "" +
 	"\x06reason\x18\x05 \x01(\tR\x06reason\x12%\n" +
 	"\x0econfirm_change\x18\x06 \x01(\bR\rconfirmChange\"5\n" +
 	"\x16GetAddToProjectRequest\x12\x1b\n" +
-	"\tschool_id\x18\x01 \x01(\tR\bschoolId\"\x81\x03\n" +
+	"\tschool_id\x18\x01 \x01(\tR\bschoolId\"\xa4\x03\n" +
 	"\x10AddToProjectForm\x12\x18\n" +
 	"\arefused\x18\x01 \x01(\tR\arefused\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12:\n" +
@@ -1233,7 +1243,8 @@ const file_edify_screens_v1_school_actions_proto_rawDesc = "" +
 	"\vfocus_areas\x18\x06 \x03(\v2\x1e.edify.screens.v1.ActionChoiceR\n" +
 	"focusAreas\x12!\n" +
 	"\fempty_notice\x18\a \x01(\tR\vemptyNotice\x12\x14\n" +
-	"\x05error\x18\b \x01(\tR\x05error\"\xa2\x02\n" +
+	"\x05error\x18\b \x01(\tR\x05error\x12!\n" +
+	"\fprogram_form\x18\t \x01(\tR\vprogramForm\"\xa2\x02\n" +
 	"\x13AddToProjectRequest\x12\x1b\n" +
 	"\tschool_id\x18\x01 \x01(\tR\bschoolId\x12\x1d\n" +
 	"\n" +

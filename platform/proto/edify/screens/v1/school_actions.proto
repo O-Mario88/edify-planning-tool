@@ -135,6 +135,9 @@ message AddToProjectForm {
   // Shown when no project is open for enrolment.
   string empty_notice = 7;
   string error = 8;
+  // The form that adds schools to the EdTech programs ("/edtech/programs/add"),
+  // which takes school_ids; empty for those who may not.
+  string program_form = 9;
 }
 
 message AddToProjectRequest {

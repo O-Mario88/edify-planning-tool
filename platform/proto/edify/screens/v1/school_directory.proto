@@ -45,6 +45,8 @@ message GetSchoolDirectoryResponse {
   bool may_transfer_school = 11;
   // Whether a school's name links to its profile (the row's can_open check).
   bool may_open_profile = 12;
+  // As AddToProjectForm.program_form.
+  string program_form = 13;
 }
 
 message BulkProjectChoice {

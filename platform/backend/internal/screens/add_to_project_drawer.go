@@ -7,6 +7,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 )
 
 // The Add to Project drawer a page links to by its path (the Core Schools
@@ -30,7 +31,16 @@ func (s *Service) addToProjectDrawerInGo(ctx context.Context, p auth.Principal, 
 	if form.GetRefused() != "" {
 		return &screensv1.GetDrawerResponse{Refusal: form.GetRefused()}, true, nil
 	}
-	return &screensv1.GetDrawerResponse{Drawer: addToProjectPageDrawer(form)}, true, nil
+	return &screensv1.GetDrawerResponse{Drawer: withProgramLink(addToProjectPageDrawer(form), form.GetProgramForm(), []string{m[1]})}, true, nil
+}
+
+// withProgramLink puts the EdTech programs' own form above a drawer that adds
+// schools to a project, for those who may add schools to a program.
+func withProgramLink(d *screensv1.PageDrawer, form string, schools []string) *screensv1.PageDrawer {
+	if form != "" && len(schools) > 0 {
+		d.Items = append([]*screensv1.DrawerItem{desk.Link("Add to EdTech Program", form+"?school_ids="+strings.Join(schools, ","))}, d.Items...)
+	}
+	return d
 }
 
 func actionChoiceOptions(empty string, choices []*screensv1.ActionChoice) []*screensv1.DrawerOption {

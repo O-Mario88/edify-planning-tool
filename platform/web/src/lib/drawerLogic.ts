@@ -320,6 +320,8 @@ export interface AddToProjectFormJson {
   readonly focusAreas?: readonly ActionChoiceJson[];
   readonly emptyNotice?: string;
   readonly error?: string;
+  /** The EdTech programs' own form, for those who may add schools there. */
+  readonly programForm?: string;
 }
 
 /** A select's list: its empty first line, then the choices; one that cannot be taken stays, greyed with its reason. */
@@ -335,11 +337,14 @@ function actionOptions(placeholder: string, choices: readonly ActionChoiceJson[]
 }
 
 /** Add to Project's form, in the drawer host's shape, with the fields and words of the existing drawer. */
-export function addToProjectDrawer(form: AddToProjectFormJson): DrawerJson {
+export function addToProjectDrawer(form: AddToProjectFormJson, schoolId = ''): DrawerJson {
   const select = (name: string, label: string, placeholder: string, choices?: readonly ActionChoiceJson[], required = false): DrawerItemJson => ({
     field: { name, label, kind: 'select', value: '', required, options: actionOptions(placeholder, choices) },
   });
   const notes: DrawerItemJson[] = [
+    ...(form.programForm && schoolId
+      ? [{ block: { panel: { items: [{ links: { links: [{ text: 'Add to EdTech Program', href: `${form.programForm}?school_ids=${encodeURIComponent(schoolId)}` }] } }] } } }]
+      : []),
     ...(form.emptyNotice ? [{ note: { text: form.emptyNotice, tone: 'info' } }] : []),
     ...(form.error ? [{ note: { text: form.error, tone: 'danger' } }] : []),
   ];

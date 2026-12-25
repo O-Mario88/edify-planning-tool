@@ -125,6 +125,10 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return under("/edtech/stories", orgstructure.LongID(id)), "Open Story"
 	case event == "edtech.priorities", event == "edtech.milestones":
 		return "/edtech/strategy?tab=" + strings.TrimPrefix(event, "edtech."), "Open Strategy"
+	case event == "edtech.programs":
+		return "/edtech/programs", "Open EdTech Programs"
+	case event == "edtech.limits":
+		return "/edtech/programs?tab=limits", "Open Limits"
 	case event == "edtech.content":
 		return "/edtech/content", "Open Training Content"
 	case event == "edtech.skills":

@@ -10,7 +10,9 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // The page's own two forms and its drawers' drawings.
@@ -148,6 +150,9 @@ func addDrawer(f projectcapacity.AddForm) *screensv1.PageDrawer {
 		return d
 	case f.Closed != "":
 		d.Items = append(d.Items, note(f.Closed, "warning"))
+		if f.Program {
+			d.Items = append(d.Items, desk.Link("Add to EdTech Program", schooldirectory.ProgramFormPath))
+		}
 		return d
 	case len(f.Schools) == 0:
 		d.Items = append(d.Items, note("No schools left to add. Every school in your own portfolio is already in this cohort. A school held by "+

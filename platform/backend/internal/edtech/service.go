@@ -35,7 +35,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the EdTech saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms()) {
+	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms()) {
 		out = append(out, s.route(a))
 	}
 	return out
@@ -85,6 +85,7 @@ func init() {
 		"reviews":   {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, tabs: [][2]string{{"reviews", "Country Reviews"}, {"tasks", "Tasks"}, {"stories", "Stories"}}, build: (*view).reviews},
 		"stories":   {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, build: (*view).story},
 		"reports":   {reads: func(r *reader, c string) bool { return r.leadsIn(c) || r.vpIn(c) || r.is(c, roleCD) }, tabs: [][2]string{{"due", "Due"}, {"submitted", "Submitted"}}, build: (*view).reports},
+		"programs":  {reads: (*reader).follows, tabs: programTabs(), build: (*view).programsPage},
 		"settings":  {opens: func(r *reader) bool { return r.Admin }, build: (*view).settings},
 	}
 }
@@ -269,13 +270,20 @@ func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extr
 	}
 	out := []navigation.Extra{}
 	for _, m := range []struct{ page, label, icon string }{
-		{"workspace", "EdTech Workspace", "dashboard"}, {"strategy", "EdTech Strategy and Plans", "priorities_master"}, {"oversight", "EdTech Oversight", "projects"},
+		{"workspace", "EdTech Workspace", "dashboard"}, {"strategy", "EdTech Strategy and Plans", "priorities_master"}, {"programs", "EdTech Programs", "projects"}, {"oversight", "EdTech Oversight", "projects"},
 		{"partners", "EdTech Partners", "partners"}, {"reviews", "EdTech Reviews and Tasks", "my_actions"}, {"reports", "EdTech Reports", "reports"}, {"content", "EdTech Training Content", "my_actions"}, {"settings", "EdTech Settings", "settings"},
 	} {
 		pg := pages[m.page]
 		if pg.opens != nil && pg.opens(r) || pg.reads != nil && r.anywhere(func(c string) bool { return pg.reads(r, c) }) {
 			if m.page == "content" && r.anywhere(r.watches) {
 				continue // Oversight's Training tab has it.
+			}
+			if m.page == "programs" {
+				if in, err := r.joins(ctx); err != nil {
+					return nil, err
+				} else if !in {
+					continue
+				}
 			}
 			out = append(out, navigation.Extra{Label: m.label, URL: Root + "/" + m.page, Icon: m.icon, Key: "edtech_" + m.page})
 		}

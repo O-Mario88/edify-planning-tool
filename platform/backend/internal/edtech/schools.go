@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strconv"
 	"time"
@@ -753,6 +754,23 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 	if v.plans(s.Country) && !s.Closed && j.TrainedOn != nil {
 		h.Actions = append(h.Actions, desk.Button("Observe teachers", at+"/observe", false))
 	}
+	if v.adds(s.Country) && !s.Closed {
+		in := v.plans(s.Country)
+		if !in {
+			own, err := v.own(v.ctx, v.now)
+			if err != nil {
+				return nil, err
+			}
+			in = slices.Contains(own, s.ID)
+		}
+		if in {
+			if list, err := readPrograms(v.ctx, v.s.db, []string{s.Country}); err != nil {
+				return nil, err
+			} else if slices.ContainsFunc(list, func(p running) bool { return p.Open }) {
+				h.Actions = append(h.Actions, desk.Button("Add to EdTech Program", programsPage+"/add?school_ids="+url.QueryEscape(s.ID), false))
+			}
+		}
+	}
 	step := j.Step()
 	kind := upperFirst(regional.OrNone(s.Type) + " school")
 	blocks := []*screensv1.PageBlock{panel("Where the school is", kind+", "+regional.OrNone(s.District),
@@ -761,6 +779,11 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 	if s.Type == "core" {
 		blocks = append(blocks, v.minimum(j))
 	}
+	joined, err := v.schoolPrograms(s)
+	if err != nil {
+		return nil, err
+	}
+	blocks = append(blocks, joined)
 	if v.watches(s.Country) {
 		waiting, err := v.suggestionsTable([]string{s.Country}, s.ID)
 		if err != nil {

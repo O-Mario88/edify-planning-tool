@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 const (
@@ -96,6 +97,7 @@ SELECT pr.id, pr.name, COALESCE(pr.code, ''),
  WHERE pr.deleted_at IS NULL AND pr.status = ANY($1)
    AND NOT EXISTS (SELECT 1 FROM project_school_assignment a WHERE a.project_id = pr.id AND a.school_id = $2)
    AND pr.school_focus IS DISTINCT FROM $3
+   AND NOT `+schooldirectory.EdTechProgram+`
    AND (pr.manager_staff_id IN (SELECT id FROM coordinators)
         OR EXISTS (SELECT 1 FROM project_staff_assignment sa
                     WHERE sa.project_id = pr.id AND sa.is_active AND sa.staff_id IN (SELECT id FROM coordinators)))

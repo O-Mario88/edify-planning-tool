@@ -106,6 +106,7 @@ export default async function SchoolDirectoryPage({ searchParams }: { searchPara
           readOnly={answer.readOnly}
           mayOpenProfile={answer.mayOpenProfile}
           mayTransfer={answer.mayTransferSchool}
+          programForm={answer.programForm}
           clusters={answer.bulkClusters.map(({ value, label, disabled }) => ({ value, label, disabled }))}
           projects={answer.bulkProjects.map(({ value, label, block }) => ({ value, label: block ? `${label} (${block})` : label, disabled: Boolean(block) }))}
           listed={schoolsListed(directoryTotal(answer))}

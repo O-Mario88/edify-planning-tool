@@ -55,7 +55,7 @@ The phone app keeps a school's forms (readiness, equipment, check, lesson observ
 
 ## Database
 
-A new schema, `edtech`, in four migrations (`internal/edtech/schema/migrations`). No existing table changes. Equipment and equipment checks are the existing School Evidence records.
+A new schema, `edtech`, in four migrations (`internal/edtech/schema/migrations`; doc 194 adds a fifth). No existing table changes. Equipment and equipment checks are the existing School Evidence records.
 
 `deploy/db/edtech_roles.sql` is new: an owner role and a read and write role for this schema only. **It needs the owner's approval before production.**
 
