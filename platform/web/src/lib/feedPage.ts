@@ -113,7 +113,8 @@ export function drawerFromHash(href: string): { path: string; fallback: string }
   if (at < 0) return null;
   let path = '';
   try {
-    path = decodeURIComponent(href.slice(at + '#drawer='.length));
+    // A school's own ID may hold a space, which an address writes as %20.
+    path = decodeURIComponent(href.slice(at + '#drawer='.length)).replaceAll(' ', '%20');
   } catch {
     return null;
   }

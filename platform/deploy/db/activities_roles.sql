@@ -1417,7 +1417,8 @@ GRANT INSERT (id, created_at, updated_at, application_id, previous_status, new_s
 -- ── My Actions and Escalations (internal/actiondesk) ──
 -- A recipient acknowledges a school action or its sender raises it to their
 -- supervisor; an escalation's addressee picks it up and decides it.
-GRANT SELECT (school_id, requested_action, sender_id), UPDATE (acknowledged_at, escalated_at, escalated_to_id)
+GRANT SELECT (school_id, requested_action, sender_id, issue_type, started_at),
+      UPDATE (acknowledged_at, escalated_at, escalated_to_id, started_at, blocked_reason, returned_reason)
   ON team_action TO edify_activities_rw;
 GRANT SELECT (requested_decision, acknowledged_at, acknowledged_by_user_id),
       UPDATE (status, acknowledged_at, acknowledged_by_user_id, decision, decision_note, resolved_at, updated_at)

@@ -133,8 +133,9 @@ const pathPageDrawer = "/api/mobile/v1/drawer"
 // drawerPathShape is pagePath allowing a drawer's deeper paths: a record's
 // step ("/ia/framework/area/<id>/submit") runs to five segments or six.
 // A segment may carry a colon: a cost added for one activity is keyed
-// "activity:<code>:<name>" (/cost-settings/row/<key>).
-var drawerPathShape = regexp.MustCompile(`^(/[a-z0-9][a-z0-9_:-]{0,127}){1,6}/?$`)
+// "activity:<code>:<name>" (/cost-settings/row/<key>). A school may be named by
+// its own ID, which may hold capitals, spaces and dots.
+var drawerPathShape = regexp.MustCompile(`^(/schools/[A-Za-z0-9][A-Za-z0-9_:. -]{0,127}(/[a-z0-9][a-z0-9_:-]{0,127}){0,4}|(/[a-z0-9][a-z0-9_:-]{0,127}){1,6})/?$`)
 
 func drawerPath(ctx context.Context, raw string) (string, error) {
 	parsed, err := url.Parse(raw)
@@ -606,12 +607,6 @@ func (s *Service) SaveDrawer(
 		// A decision's audit rows record where it was made from.
 		reviewCtx := origin.With(ctx, origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID))
 		if answer, served, err := s.plReviewInGo(reviewCtx, forwarded); served {
-			if err != nil {
-				return nil, err
-			}
-			return connect.NewResponse(answer), nil
-		}
-		if answer, served, err := s.opsInGo(ctx, forwarded); served {
 			if err != nil {
 				return nil, err
 			}

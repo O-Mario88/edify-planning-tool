@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ACCESS_COOKIE } from './lib/session';
 import { proxy } from './proxy';
@@ -15,6 +15,37 @@ describe('a request without a session', () => {
     const answer = proxy(new NextRequest('http://localhost:3000/route-planner', { method: 'POST', body: '{}' }));
     expect(answer.status).toBe(401);
     expect(await answer.json()).toEqual({ error: 'signed_out' });
+  });
+});
+
+describe('the school loan application, which needs no account', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('is answered by the gateway, with its forms, files and emailed links', () => {
+    vi.stubEnv('EDIFY_ENV', 'development');
+    vi.stubEnv('EDIFY_GATEWAY_URL', 'http://127.0.0.1:8096');
+    for (const [method, path] of [
+      ['GET', '/loans/apply'],
+      ['POST', '/loans/apply'],
+      ['GET', '/apply/static/apply.js?v=1'],
+      ['GET', '/apply/school-loan/places?district=Mukono'],
+      ['GET', '/loans/track/view'],
+      ['POST', '/lender/code'],
+      ['GET', '/loan/statement/view'],
+    ] as const) {
+      const answer = proxy(new NextRequest(`http://localhost:3000${path}`, method === 'POST' ? { method, body: 'a=b' } : { method }));
+      expect(answer.headers.get('x-middleware-rewrite')).toBe(`http://127.0.0.1:8096${path}`);
+    }
+  });
+
+  it('leaves the signed-in Loans page behind the session', () => {
+    for (const path of ['/loans', '/loans/applyx', '/loan-applications']) {
+      expect(proxy(new NextRequest(`http://localhost:3000${path}`)).headers.get('location')).toContain('/auth/refresh');
+    }
+  });
+
+  it('sends the older address on', () => {
+    expect(proxy(new NextRequest('http://localhost:3000/loan-applications/apply')).headers.get('location')).toBe('http://localhost:3000/loans/apply');
   });
 });
 

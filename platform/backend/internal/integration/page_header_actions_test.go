@@ -9,10 +9,11 @@ import (
 )
 
 // The gateway under test has no existing application behind it, so these
-// header buttons are Go's own.
+// header buttons are Go's own. A Programme Lead may run both exports; an
+// officer, whom they refuse, is not offered them.
 func TestHeaderButtonsCarryTheirKindAndThePagesQuery(t *testing.T) {
-	borrowAccount(t, "cceo@edify.org")
-	token := sessionOf(t, "cceo@edify.org", seededPassword).GetAccessToken()
+	borrowAccount(t, "pl1@edify.org")
+	token := sessionOf(t, "pl1@edify.org", seededPassword).GetAccessToken()
 
 	planning, err := pageOf(token, "/planning", map[string]string{"tab": "core", "search": "a b"})
 	if err != nil {
@@ -34,6 +35,20 @@ func TestHeaderButtonsCarryTheirKindAndThePagesQuery(t *testing.T) {
 	}
 	if last := actions[len(actions)-1]; last.GetKey() != "export" || !last.GetDownload() || last.GetHref() != "/clusters?export=csv" {
 		t.Fatalf("Clusters ends on Export: %v", last)
+	}
+
+	borrowAccount(t, "cceo@edify.org")
+	officer := sessionOf(t, "cceo@edify.org", seededPassword).GetAccessToken()
+	for _, path := range []string{"/planning", "/clusters"} {
+		page, err := pageOf(officer, path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range page.GetHeader().GetActions() {
+			if a.GetDownload() {
+				t.Errorf("%s offers an officer %v", path, a)
+			}
+		}
 	}
 }
 

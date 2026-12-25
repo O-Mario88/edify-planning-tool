@@ -185,6 +185,7 @@ describe('drawer logic', () => {
   });
 
   it('sends a school’s own drawers to their service', () => {
+    expect(schoolDrawerOf('/schools/Browser%20test%203/edit-drawer')).toEqual({ schoolId: 'Browser test 3', kind: 'edit' });
     expect(schoolDrawerOf('/schools/s1/edit-drawer')).toEqual({ schoolId: 's1', kind: 'edit' });
     expect(schoolDrawerOf('/schools/1546/close-drawer')).toEqual({ schoolId: '1546', kind: 'close' });
     expect(schoolDrawerOf('/schools/s1/ssa-entry')).toEqual({ schoolId: 's1', kind: 'ssa-entry' });
@@ -194,7 +195,8 @@ describe('drawer logic', () => {
   it('opens only this site’s own paths and redirects only within it', () => {
     expect(isDrawerPath('/schools/s1/edit-drawer')).toBe(true);
     expect(isDrawerPath('/core-schools/assign-partner?school_id=1546')).toBe(true);
-    for (const bad of ['//evil.test/x', 'https://evil.test', '/a/../b', 'javascript:alert(1)']) expect(isDrawerPath(bad)).toBe(false);
+    expect(isDrawerPath('/schools/Browser%20test%203/transfer-owner?return=%2Fschools')).toBe(true);
+    for (const bad of ['//evil.test/x', 'https://evil.test', '/a/../b', '/a/%2e%2e/b', '/a%2Fb', '/a%5Cb', '/a%0Ab', 'javascript:alert(1)']) expect(isDrawerPath(bad)).toBe(false);
     expect(safeRedirect('/my-plan')).toBe('/my-plan');
     for (const bad of ['//evil.test', 'https://evil.test', '/\\evil.test']) expect(safeRedirect(bad)).toBe('');
   });

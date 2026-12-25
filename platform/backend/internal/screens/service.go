@@ -29,12 +29,9 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fieldops"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/financeops"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/uploadcenter"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workforceops"
 )
 
 const (
@@ -189,9 +186,6 @@ type Service struct {
 	// exports serves ExportService.GetExport natively from Go.
 	exports ExportStore
 	// Native Go operational domain writers wired into SaveDrawer (Batch 21).
-	fieldOps     *fieldops.Service
-	financeOps   *financeops.Service
-	workforceOps *workforceops.Service
 	// Direct PostgreSQL pool + clock for native Go school actions & drawers (Batches 22-23).
 	db  *pgxpool.Pool
 	now func() time.Time

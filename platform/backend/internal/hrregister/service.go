@@ -119,5 +119,5 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	return render(reg, role, query), true, nil
+	return render(reg, role, consoleRole(p.ActiveRole), query), true, nil
 }

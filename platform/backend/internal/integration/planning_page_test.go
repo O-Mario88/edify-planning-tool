@@ -60,8 +60,10 @@ WHERE u.email = 'cceo@edify.org' AND s.deleted_at IS NULL AND s.operational_stat
 	if err != nil || len(recordsOf(clusters)) == 0 {
 		t.Fatalf("the Clusters tab lists the officer's clusters as cards: %v", err)
 	}
-	if _, err := pageOf(token, "/planning", map[string]string{"priority_allocation": "x"}); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("a page opened from a priority allocation is still the existing application's: %v", err)
+	// Opened from a priority allocation that is not the officer's, the page
+	// lists what it always does.
+	if _, err := pageOf(token, "/planning", map[string]string{"priority_allocation": "x"}); err != nil {
+		t.Fatalf("a page opened from a priority allocation: %v", err)
 	}
 }
 

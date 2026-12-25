@@ -17,8 +17,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fieldops"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // ── Native GetMyPlan (delegates to registered Go /my-plan page builder) ──────
@@ -138,30 +136,6 @@ SELECT id, COALESCE(school_id, ''), name, COALESCE(school_phone, ''),
 		return nil, true, apierr.New(ctx, connect.CodeNotFound, apierr.ReasonNotFound, "School not found.")
 	}
 
-	if isSSADrawer(kind) {
-		year := fieldItem("fy", "Fiscal Year", "text", schooldirectory.OperationalFY(s.clock()), true)
-		year.GetField().ReadOnly = true
-		items := []*screensv1.DrawerItem{
-			year,
-			fieldItem("quarter", "Quarter", "select", "Q1", true, "Q1", "Q2", "Q3", "Q4"),
-			fieldItem("new_enrollment", "Current Enrollment", "number", strconv.Itoa(enrollment), false),
-		}
-		for _, iv := range fieldops.SSAInterventions {
-			items = append(items, fieldItem("score_"+iv.Key, iv.Label+" (0–10)", "number", "", true))
-		}
-		return &screensv1.GetSchoolDrawerResponse{
-			Drawer: &screensv1.PageDrawer{
-				Title:       "Record SSA Scores",
-				Subtitle:    fmt.Sprintf("%s · %s", sCode, name),
-				HasRequired: true,
-				SubmitLabel: "Save SSA",
-				CancelLabel: "Cancel",
-				CanSubmit:   true,
-				Items:       items,
-			},
-		}, true, nil
-	}
-
 	return &screensv1.GetSchoolDrawerResponse{
 		Drawer: &screensv1.PageDrawer{
 			Title:       "Edit School Details",
@@ -194,41 +168,6 @@ func (s *Service) saveSchoolDrawerInGo(ctx context.Context, p auth.Principal, re
 		return &screensv1.SaveSchoolDrawerResponse{Saved: false, Error: "This school is outside your portfolio."}, true, nil
 	}
 	vals := req.GetValues()
-	if isSSADrawer(req.GetKind()) && s.fieldOps != nil {
-		var scores []fieldops.SSAScoreInput
-		for k, v := range vals {
-			if strings.HasPrefix(k, "score_") {
-				if parsed, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil {
-					scores = append(scores, fieldops.SSAScoreInput{
-						Intervention: strings.TrimPrefix(k, "score_"),
-						Score:        parsed,
-					})
-				}
-			}
-		}
-		enr, _ := strconv.Atoi(strings.TrimSpace(vals["new_enrollment"]))
-		fy := strings.TrimSpace(vals["fy"])
-		if fy == "" {
-			fy = schooldirectory.OperationalFY(s.clock())
-		}
-		_, err := s.fieldOps.EnterSSA(ctx, p, fieldops.SSAEntryRequest{
-			SchoolID:      req.GetSchoolId(),
-			FY:            fy,
-			Quarter:       vals["quarter"],
-			Date:          s.clock(),
-			NewEnrollment: enr,
-			Scores:        scores,
-			CollectorType: "staff",
-		})
-		if errors.Is(err, fieldops.ErrInvalidInput) {
-			return &screensv1.SaveSchoolDrawerResponse{Saved: false, Error: "Enter a score from 0 to 10 for all eight interventions."}, true, nil
-		}
-		if err != nil {
-			return nil, true, apierr.Internal(ctx, s.logger, err)
-		}
-		return &screensv1.SaveSchoolDrawerResponse{Saved: true, Message: "SSA scores saved."}, true, nil
-	}
-
 	if !canMutateSchoolAssignment(p.ActiveRole) {
 		return &screensv1.SaveSchoolDrawerResponse{Saved: false, Error: "Your role cannot edit school details."}, true, nil
 	}
@@ -474,152 +413,14 @@ func (s *Service) getPageDrawerInGo(ctx context.Context, p auth.Principal, rawPa
 				},
 			},
 		}, true, nil
-
-	case reIADecide.MatchString(pathOnly):
-		return &screensv1.GetDrawerResponse{
-			Drawer: &screensv1.PageDrawer{
-				Title:       "Impact Assessment Verification",
-				HasRequired: true,
-				SubmitLabel: "Save Decision",
-				CancelLabel: "Cancel",
-				CanSubmit:   true,
-				Items: []*screensv1.DrawerItem{
-					fieldItem("decision", "Decision", "select", "verified", true, "verified", "returned"),
-					fieldItem("note", "Verification Note", "textarea", "", false),
-				},
-			},
-		}, true, nil
-
-	case reSSADecide.MatchString(pathOnly):
-		return &screensv1.GetDrawerResponse{
-			Drawer: &screensv1.PageDrawer{
-				Title:       "Review SSA Record",
-				HasRequired: true,
-				SubmitLabel: "Save Decision",
-				CancelLabel: "Cancel",
-				CanSubmit:   true,
-				Items: []*screensv1.DrawerItem{
-					fieldItem("decision", "Decision", "select", "confirmed", true, "confirmed", "returned"),
-					fieldItem("reason", "Review Note / Return Reason", "textarea", "", false),
-				},
-			},
-		}, true, nil
-
-	case rePartnerDate.MatchString(pathOnly):
-		return &screensv1.GetDrawerResponse{
-			Drawer: &screensv1.PageDrawer{
-				Title:       "Schedule Partner Activity",
-				HasRequired: true,
-				SubmitLabel: "Save Date",
-				CancelLabel: "Cancel",
-				CanSubmit:   true,
-				Items: []*screensv1.DrawerItem{
-					fieldItem("date", "Delivery Date", "date", s.clock().Format(time.DateOnly), true),
-				},
-			},
-		}, true, nil
-
-	case rePartnerReturn.MatchString(pathOnly):
-		return &screensv1.GetDrawerResponse{
-			Drawer: &screensv1.PageDrawer{
-				Title:       "Return Partner Assignment",
-				HasRequired: true,
-				SubmitLabel: "Return to Staff",
-				CancelLabel: "Cancel",
-				CanSubmit:   true,
-				Items: []*screensv1.DrawerItem{
-					fieldItem("reason", "Return Reason", "textarea", "", true),
-				},
-			},
-		}, true, nil
-
-	case reWeeklyTransition.MatchString(pathOnly), reAdvanceTransition.MatchString(pathOnly):
-		return &screensv1.GetDrawerResponse{
-			Drawer: &screensv1.PageDrawer{
-				Title:       "Finance Action",
-				HasRequired: false,
-				SubmitLabel: "Confirm",
-				CancelLabel: "Cancel",
-				CanSubmit:   true,
-				Items: []*screensv1.DrawerItem{
-					fieldItem("amount", "Amount (UGX)", "number", "", false),
-					fieldItem("returned", "Returned Amount (UGX)", "number", "0", false),
-					fieldItem("method", "Payment Method", "select", "mobile_money", false, "mobile_money", "bank_transfer", "cash"),
-					fieldItem("reference", "Reference / NetSuite ID", "text", "", false),
-					fieldItem("reason", "Reason / Note", "textarea", "", false),
-				},
-			},
-		}, true, nil
-
-	case reLeaveDecide.MatchString(pathOnly):
-		return &screensv1.GetDrawerResponse{
-			Drawer: &screensv1.PageDrawer{
-				Title:       "Leave Request Decision",
-				HasRequired: true,
-				SubmitLabel: "Save Decision",
-				CancelLabel: "Cancel",
-				CanSubmit:   true,
-				Items: []*screensv1.DrawerItem{
-					fieldItem("decision", "Decision", "select", "approved", true, "approved", "rejected", "hr_review"),
-					fieldItem("note", "Decision Note", "textarea", "", false),
-				},
-			},
-		}, true, nil
-
-	case reEscalationDecide.MatchString(pathOnly):
-		return &screensv1.GetDrawerResponse{
-			Drawer: &screensv1.PageDrawer{
-				Title:       "Leadership Escalation Decision",
-				HasRequired: true,
-				SubmitLabel: "Record Decision",
-				CancelLabel: "Cancel",
-				CanSubmit:   true,
-				Items: []*screensv1.DrawerItem{
-					fieldItem("decision", "Decision", "select", "resolved", true, "resolved", "in_progress", "escalated"),
-					fieldItem("note", "Decision Note", "textarea", "", true),
-				},
-			},
-		}, true, nil
-
-	case reProfileEdit.MatchString(pathOnly):
-		return &screensv1.GetDrawerResponse{
-			Drawer: &screensv1.PageDrawer{
-				Title:       "Edit Profile",
-				HasRequired: true,
-				SubmitLabel: "Save Profile",
-				CancelLabel: "Cancel",
-				CanSubmit:   true,
-				Items: []*screensv1.DrawerItem{
-					fieldItem("name", "Full Name", "text", p.Name, true),
-					fieldItem("phone", "Phone Number", "tel", "", false),
-				},
-			},
-		}, true, nil
-
-	case reHelpFeedback.MatchString(pathOnly):
-		return &screensv1.GetDrawerResponse{
-			Drawer: &screensv1.PageDrawer{
-				Title:       "Article Feedback",
-				HasRequired: false,
-				SubmitLabel: "Submit Feedback",
-				CancelLabel: "Cancel",
-				CanSubmit:   true,
-				Items: []*screensv1.DrawerItem{
-					fieldItem("helpful", "Was this helpful?", "select", "true", true, "true", "false"),
-					fieldItem("comment", "Comments", "textarea", "", false),
-				},
-			},
-		}, true, nil
 	}
 
 	return nil, false, nil
 }
 
-// isSSADrawer names the SSA entry drawer: the clients ask for "ssa-entry".
-func isSSADrawer(kind string) bool { return kind == "ssa" || kind == "ssa-entry" }
-
-// nativeSchoolDrawer is whether Go has its own form for this school drawer.
-func nativeSchoolDrawer(kind string) bool { return kind == "edit" || isSSADrawer(kind) }
+// nativeSchoolDrawer is whether this file has the school drawer's form. A
+// school's SSA is entered through the desk (internal/ssadesk).
+func nativeSchoolDrawer(kind string) bool { return kind == "edit" }
 
 // planDrawer is whether path is the named drawer of an activity on My Plan.
 // Other records have drawers of the same name (a school's, a cluster's, a

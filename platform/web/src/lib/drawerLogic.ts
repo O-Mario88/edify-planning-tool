@@ -240,7 +240,16 @@ export function missingField(drawer: DrawerJson, values: Values): string {
 
 /** A drawer path this web may open: its own origin's plain path. */
 export function isDrawerPath(path: string): boolean {
-  return /^\/[A-Za-z0-9_\-./]*(\?[^#\s]*)?$/.test(path) && !path.startsWith('//') && !path.includes('..') && path.length <= 512;
+  const pathname = path.split('?')[0] ?? '';
+  // A school's own ID may hold a space, which an address writes as %20; an
+  // escaped dot, slash, backslash or control character stays refused.
+  return (
+    /^\/([A-Za-z0-9_\-./:]|%[0-9A-Fa-f]{2})*(\?[^#\s]*)?$/.test(path) &&
+    !path.startsWith('//') &&
+    !path.includes('..') &&
+    !/%(2e|2f|5c|[01][0-9a-f]|7f)/i.test(pathname) &&
+    path.length <= 512
+  );
 }
 
 /**
@@ -264,11 +273,20 @@ export function safeRedirect(redirect: string): string {
 
 const SCHOOL_DRAWERS: Readonly<Record<string, string>> = { 'edit-drawer': 'edit', 'close-drawer': 'close', 'ssa-entry': 'ssa-entry' };
 
+/** The school an address names: its own ID may hold a space, written %20. */
+function schoolInPath(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 /** A school's own drawers have their own service (as in the app's school profile). */
 export function schoolDrawerOf(path: string): { schoolId: string; kind: string } | null {
-  const match = /^\/schools\/([A-Za-z0-9_-]{1,64})\/(edit-drawer|close-drawer|ssa-entry)\/?$/.exec(path.split('?')[0] ?? '');
+  const match = /^\/schools\/([^/]{1,200})\/(edit-drawer|close-drawer|ssa-entry)\/?$/.exec(path.split('?')[0] ?? '');
   const kind = match ? SCHOOL_DRAWERS[match[2] ?? ''] : undefined;
-  return match && kind ? { schoolId: match[1] ?? '', kind } : null;
+  return match && kind ? { schoolId: schoolInPath(match[1] ?? ''), kind } : null;
 }
 
 /** A planning drawer's school (its School ID or record id), kind and the Special Project it is planned under, from the path a Schedule or Assign button opens. */
@@ -282,7 +300,8 @@ export function planningDrawerOf(path: string): { school: string; kind: 'schedul
 
 /** The school an Add to Project button opens the drawer for. */
 export function addToProjectOf(path: string): string | null {
-  return /^\/schools\/([A-Za-z0-9_-]{1,64})\/assign-to-project\/?$/.exec(path.split('?')[0] ?? '')?.[1] ?? null;
+  const match = /^\/schools\/([^/]{1,200})\/assign-to-project\/?$/.exec(path.split('?')[0] ?? '');
+  return match ? schoolInPath(match[1] ?? '') : null;
 }
 
 export interface ActionChoiceJson {

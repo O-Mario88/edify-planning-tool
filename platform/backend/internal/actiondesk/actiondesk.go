@@ -30,7 +30,7 @@ const (
 // Routes are the package's saves.
 func Routes() []desk.Route {
 	return []desk.Route{
-		{Path: `/actions/([^/]+)/(acknowledge|escalate)`, Gate: myactions.Path, Drawer: actionDrawer, Save: stepAction},
+		{Path: `/actions/([^/]+)/(acknowledge|start|block|return|cancel|escalate|resolve)`, Gate: myactions.Path, Drawer: actionDrawer, Save: stepAction},
 		{Path: escalations.Path, Form: "raise", Gate: escalations.Path, Save: raise},
 		{Path: escalations.Path + `/([^/]+)/acknowledge`, Gate: escalations.Path, Drawer: pickUpDrawer, Save: pickUp},
 		{Path: escalations.Path + `/([^/]+)/decide`, Gate: escalations.Path, Drawer: decideDrawer, Save: decide},
@@ -80,8 +80,33 @@ func said(err error) error {
 
 // ── School actions ─────────────────────────────────────────────────────────
 
+// steps are what each party may do with an action: its form's heading, what
+// it means, its button, and whether a reason goes with it.
+var steps = map[string]struct {
+	sender               bool
+	title, means, submit string
+	reason               string
+	needed               bool
+	state, done, moved   string
+}{
+	"acknowledge": {title: "Acknowledge the action", submit: "Acknowledge", state: "acknowledged", done: "Acknowledged.",
+		means: "The sender sees that you have it. It closes on its own once the work is done.", moved: "Nothing to acknowledge: this action has already moved on."},
+	"start": {title: "Start the action", submit: "Start", state: "in_progress", done: "Marked in progress.",
+		means: "The sender sees that you are working on it. It closes on its own once the work is done.", moved: "Nothing to start: this action has already moved on."},
+	"block": {title: "Mark the action blocked", submit: "Mark blocked", state: "blocked", done: "Marked blocked.",
+		means: "It stays yours. The sender sees what stands in the way.", reason: "What is blocking this?", needed: true},
+	"return": {title: "Return the action", submit: "Return to sender", state: "returned", done: "Returned to the sender, who has been told why.",
+		means: "Use this when the work is not yours. The school goes back to be assigned again.", reason: "Why are you returning it?", needed: true},
+	"cancel": {sender: true, title: "Withdraw the action", submit: "Withdraw", state: "cancelled", done: "Withdrawn. The person you sent it to has been told.",
+		means: "The person you sent it to no longer owes this work.", reason: "Reason"},
+	"escalate": {sender: true, title: "Escalate the action", submit: "Escalate", state: "escalated", done: "Escalated to your supervisor.",
+		means: "Your supervisor is told this is overdue. The person you sent it to still owes the work."},
+	"resolve": {sender: true, title: "Resolve the action", submit: "Mark resolved", state: "resolved", done: "Marked resolved.",
+		means: "Only for work no record can show. Everything else closes on its own once the work is done.", reason: "How was this resolved?", needed: true},
+}
+
 // readAction is the action and whether this step is the person's to make: the
-// recipient acknowledges, the sender escalates, Admin does either.
+// recipient's steps and the sender's are not each other's; Admin makes either.
 func readAction(c *desk.Call, lock bool) (*actionsweep.Action, error) {
 	a, err := actionsweep.ReadAction(c, c.Q, c.Args[0], lock)
 	switch {
@@ -90,9 +115,9 @@ func readAction(c *desk.Call, lock bool) (*actionsweep.Action, error) {
 	case a == nil:
 		return nil, desk.Refuse("Action not found.")
 	case c.Is(rbac.Admin):
-	case c.Args[1] == "acknowledge" && a.Recipient != c.Person.UserID:
+	case !steps[c.Args[1]].sender && a.Recipient != c.Person.UserID:
 		return nil, desk.Refuse("This action was not assigned to you.")
-	case c.Args[1] == "escalate" && a.Sender != c.Person.UserID:
+	case steps[c.Args[1]].sender && a.Sender != c.Person.UserID:
 		return nil, desk.Refuse("You did not send this action.")
 	}
 	return a, nil
@@ -103,12 +128,12 @@ func actionDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if err != nil {
 		return nil, err
 	}
-	if c.Args[1] == "escalate" {
-		return desk.Form("Escalate the action", a.Requested, "Escalate",
-			desk.Line("Your supervisor is told this is overdue. The person you sent it to still owes the work.")), nil
+	x := steps[c.Args[1]]
+	items := []*desk.Item{desk.Line(x.means)}
+	if x.reason != "" {
+		items = append(items, desk.Area("reason", x.reason, "", x.needed, 2000, ""))
 	}
-	return desk.Form("Acknowledge the action", a.Requested, "Acknowledge",
-		desk.Line("The sender sees that you have it. It closes on its own once the work is done.")), nil
+	return desk.Form(x.title, a.Requested, x.submit, items...), nil
 }
 
 func stepAction(c *desk.Call) (desk.Answer, error) {
@@ -116,20 +141,30 @@ func stepAction(c *desk.Call) (desk.Answer, error) {
 	if err != nil {
 		return desk.Answer{}, err
 	}
-	audited := func(state string) error {
-		return c.Audit("school_action."+state, actionRow, a.ID, map[string]any{"condition_key": a.ConditionKey})
+	x, reason, changed := steps[c.Args[1]], c.Values.Text("reason"), true
+	switch c.Args[1] {
+	case "acknowledge":
+		changed, err = actionsweep.Acknowledge(c, c.Tx(), a, c.Now)
+	case "start":
+		changed, err = actionsweep.Start(c, c.Tx(), a, c.Now)
+	case "block":
+		err = actionsweep.Block(c, c.Tx(), a, reason, c.Now)
+	case "return":
+		err = actionsweep.Return(c, c.Tx(), c.Push(), a, c.Person.Name, reason, c.Now)
+	case "cancel":
+		err = actionsweep.Cancel(c, c.Tx(), c.Push(), a, c.Person.Name, reason, c.Now)
+	case "escalate":
+		_, err = actionsweep.Escalate(c, c.Tx(), c.Push(), a, c.Now)
+	case "resolve":
+		err = actionsweep.Resolve(c, c.Tx(), a, reason, c.Now)
 	}
-	if c.Args[1] == "acknowledge" {
-		changed, err := actionsweep.Acknowledge(c, c.Tx(), a, c.Now)
-		if err != nil || !changed {
-			return desk.Answer{Message: "Nothing to acknowledge: this action has already moved on."}, err
-		}
-		return desk.Answer{Message: "Acknowledged."}, audited("acknowledged")
-	}
-	if _, err := actionsweep.Escalate(c, c.Tx(), c.Push(), a, c.Now); err != nil {
+	switch {
+	case err != nil:
 		return desk.Answer{}, said(err)
+	case !changed:
+		return desk.Answer{Message: x.moved}, nil
 	}
-	return desk.Answer{Message: "Escalated to your supervisor."}, audited("escalated")
+	return desk.Answer{Message: x.done}, c.Audit("school_action."+x.state, actionRow, a.ID, map[string]any{"condition_key": a.ConditionKey})
 }
 
 // ── Escalations ────────────────────────────────────────────────────────────

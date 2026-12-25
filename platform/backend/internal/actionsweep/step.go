@@ -22,19 +22,19 @@ var ActiveStates = []string{"open", "acknowledged", "in_progress", "blocked", "o
 
 // Action is one team_action as its steps read it.
 type Action struct {
-	ID, ConditionKey, State, School, Requested, Sender, Recipient string
+	ID, ConditionKey, State, Issue, School, Requested, Sender, Recipient string
 }
 
 // ReadAction reads the action, held for the step when lock is set; nil when
 // there is none.
 func ReadAction(ctx context.Context, q activities.Querier, id string, lock bool) (*Action, error) {
-	query := `SELECT id, condition_key, state, COALESCE(school_id, ''), requested_action, COALESCE(sender_id, ''), COALESCE(recipient_id, '')
+	query := `SELECT id, condition_key, state, issue_type, COALESCE(school_id, ''), requested_action, COALESCE(sender_id, ''), COALESCE(recipient_id, '')
 FROM team_action WHERE id = $1`
 	if lock {
 		query += ` FOR UPDATE`
 	}
 	var a Action
-	err := q.QueryRow(ctx, query, id).Scan(&a.ID, &a.ConditionKey, &a.State, &a.School, &a.Requested, &a.Sender, &a.Recipient)
+	err := q.QueryRow(ctx, query, id).Scan(&a.ID, &a.ConditionKey, &a.State, &a.Issue, &a.School, &a.Requested, &a.Sender, &a.Recipient)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -90,4 +90,82 @@ WHERE id = $1`, a.ID, now, told); err != nil {
 	}
 	return told, notify(ctx, tx, push, now, told, a.ID, "school_action_escalated", "Escalated action",
 		fmt.Sprintf("%s at %s is overdue with %s.", a.Requested, or(school, "the school"), or(who, "a colleague")), "/actions/sent")
+}
+
+// Start is start: the recipient is at work on it. It reports whether
+// anything changed.
+func Start(ctx context.Context, tx pgx.Tx, a *Action, now time.Time) (bool, error) {
+	if !slices.Contains([]string{"open", "acknowledged", "blocked", "overdue"}, a.State) {
+		return false, nil
+	}
+	return true, step(ctx, tx, `UPDATE team_action SET state = 'in_progress', started_at = COALESCE(started_at, $2), updated_at = $2 WHERE id = $1`, a.ID, now)
+}
+
+// Block is block: the recipient says what stands in the way.
+func Block(ctx context.Context, tx pgx.Tx, a *Action, reason string, now time.Time) error {
+	switch {
+	case reason == "":
+		return refuse("Say what is blocking this before marking it blocked.")
+	case !slices.Contains(ActiveStates, a.State):
+		return refuse("This action is already closed.")
+	}
+	return step(ctx, tx, `UPDATE team_action SET state = 'blocked', blocked_reason = $3, updated_at = $2 WHERE id = $1`, a.ID, now, reason)
+}
+
+// Return is return_to_sender: the recipient declines the work, which goes
+// back to be routed again.
+func Return(ctx context.Context, tx pgx.Tx, push activities.NoticePush, a *Action, by, reason string, now time.Time) error {
+	switch {
+	case reason == "":
+		return refuse("Say why you are returning this before sending it back.")
+	case !slices.Contains(ActiveStates, a.State):
+		return refuse("This action is already closed.")
+	}
+	if err := step(ctx, tx, `UPDATE team_action SET state = 'returned', returned_reason = $3, resolved_at = $2, updated_at = $2 WHERE id = $1`, a.ID, now, reason); err != nil {
+		return err
+	}
+	school, err := schoolName(ctx, tx, a.School)
+	if err != nil {
+		return err
+	}
+	return notify(ctx, tx, push, now, a.Sender, a.ID, "school_action_returned", "Action returned",
+		fmt.Sprintf("%s returned %s at %s: %s", by, strings.ToLower(a.Requested), school, reason), "/actions/sent")
+}
+
+// Cancel is cancel: the sender withdraws what they asked for.
+func Cancel(ctx context.Context, tx pgx.Tx, push activities.NoticePush, a *Action, by, reason string, now time.Time) error {
+	if !slices.Contains(ActiveStates, a.State) {
+		return refuse("This action is already closed.")
+	}
+	if err := step(ctx, tx, `UPDATE team_action SET state = 'cancelled', returned_reason = $3, resolved_at = $2, updated_at = $2 WHERE id = $1`, a.ID, now, reason); err != nil {
+		return err
+	}
+	school, err := schoolName(ctx, tx, a.School)
+	if err != nil {
+		return err
+	}
+	return notify(ctx, tx, push, now, a.Recipient, a.ID, "school_action_cancelled", "Action withdrawn",
+		fmt.Sprintf("%s withdrew %s at %s.", by, strings.ToLower(a.Requested), school), "/actions/mine")
+}
+
+// Resolve is resolve_manually: the sender closes what no record can show. A
+// condition the records settle closes on its own, never by hand.
+func Resolve(ctx context.Context, tx pgx.Tx, a *Action, reason string, now time.Time) error {
+	switch {
+	case slices.Contains(rules.SystemVerifiable, a.Issue):
+		return refuse("'%s' is verified from the record and closes on its own once the work is done. It cannot be marked resolved by hand.", a.Issue)
+	case reason == "":
+		return refuse("A manual resolution needs a reason.")
+	case !slices.Contains(ActiveStates, a.State):
+		return refuse("This action is already closed.")
+	}
+	return step(ctx, tx, `UPDATE team_action SET state = 'resolved', resolved_at = $2, manual_resolution_reason = $3, resolved_by_system = FALSE, updated_at = $2
+WHERE id = $1`, a.ID, now, reason)
+}
+
+func step(ctx context.Context, tx pgx.Tx, sql string, args ...any) error {
+	if _, err := tx.Exec(ctx, sql, args...); err != nil {
+		return fmt.Errorf("actionsweep: moving the action: %w", err)
+	}
+	return nil
 }

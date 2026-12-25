@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -162,8 +163,10 @@ func TestTeamTargetsRecoveryQueueIsGos(t *testing.T) {
 	if err != nil {
 		t.Fatalf("with a plan open: %v", err)
 	}
-	if q := open.Msg.GetDrawer(); q.GetSubmitLabel() != "Approve" || len(q.GetItems()) < 2 ||
-		!strings.HasSuffix(q.GetItems()[1].GetText(), " Submitted Approve Return") {
+	// The drawer lists the plans; each is approved or returned on the page.
+	if q := open.Msg.GetDrawer(); q.GetSubmitLabel() != "" || !slices.ContainsFunc(q.GetItems(), func(i *screensv1.DrawerItem) bool {
+		return strings.HasSuffix(i.GetText(), " Submitted")
+	}) {
 		t.Fatalf("the queue with a plan %v", q)
 	}
 }

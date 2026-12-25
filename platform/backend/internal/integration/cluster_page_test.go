@@ -49,10 +49,10 @@ WHERE u.email = 'cceo@edify.org' AND c.deleted_at IS NULL AND c.status = 'active
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The header band as the feed reads it (page-header-actions, proved by
-	// parity): Create Cluster, the two scheduling drawers, then Export.
+	// The header band: Create Cluster and the two scheduling drawers. The
+	// officer may not run the list's export, so it is not offered.
 	if page.GetHeader().GetTitle() != "Clusters" || !slices.Equal(headerActionKeys(page),
-		[]string{"create_cluster", "schedule_group_training", "schedule_cluster_meeting", "export"}) {
+		[]string{"create_cluster", "schedule_group_training", "schedule_cluster_meeting"}) {
 		t.Fatalf("the header: %v", page.GetHeader())
 	}
 	if total := page.GetBlocks()[1].GetStrip().GetMetrics()[0].GetValue(); total != fmt.Sprint(owned) {

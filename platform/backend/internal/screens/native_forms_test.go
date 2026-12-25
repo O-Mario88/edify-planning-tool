@@ -55,9 +55,10 @@ func TestPlanDrawerMatchesOnlyAnActivityOnMyPlan(t *testing.T) {
 	}
 }
 
-// Close School must never open the edit form, nor an unknown drawer a form.
+// Close School must never open the edit form, nor an unknown drawer a form. A
+// school's SSA is entered through the desk (internal/ssadesk), under its rules.
 func TestOnlyDrawersWithAGoFormAnswerInGo(t *testing.T) {
-	for kind, want := range map[string]bool{"edit": true, "ssa-entry": true, "ssa": true, "close": false, "": false} {
+	for kind, want := range map[string]bool{"edit": true, "ssa-entry": false, "ssa": false, "close": false, "": false} {
 		if got := nativeSchoolDrawer(kind); got != want {
 			t.Errorf("nativeSchoolDrawer(%q) = %v, want %v", kind, got, want)
 		}

@@ -74,7 +74,7 @@ ORDER BY CASE c.status WHEN 'Expired' THEN 0 WHEN 'Missing' THEN 1 WHEN 'Due Soo
 	for _, g := range gaps {
 		reg.rows = append(reg.rows, []string{dash(g.person), dash(g.requirement), dash(g.country), "—", "No evidence on file",
 			labelOf(rules.ComplianceStatuses, "Missing")})
-		reg.rowActions = append(reg.rowActions, []action{{label: "Record", drawer: "/compliance-register/new?staff=" + g.staff + "&requirement=" + g.requirementID}})
+		reg.rowActions = append(reg.rowActions, recordButton(in, action{label: "Record", drawer: "/compliance-register/new?staff=" + g.staff + "&requirement=" + g.requirementID}))
 	}
 	compliant, dueSoon, remediation := 0, 0, len(gaps)
 	for _, r := range records {
@@ -92,7 +92,7 @@ ORDER BY CASE c.status WHEN 'Expired' THEN 0 WHEN 'Missing' THEN 1 WHEN 'Due Soo
 		}
 		reg.rows = append(reg.rows, []string{dash(r.person), dash(r.requirement), dash(r.country), dash(deref(r.expiry)), dash(verifier),
 			dash(labelOf(rules.ComplianceStatuses, r.status))})
-		reg.rowActions = append(reg.rowActions, []action{{label: "Update", drawer: "/compliance-register/" + r.id}})
+		reg.rowActions = append(reg.rowActions, recordButton(in, action{label: "Update", drawer: "/compliance-register/" + r.id}))
 	}
 	reg.metrics = []metric{
 		{"Requirements", count(requirements), "configured for your countries", "info"},

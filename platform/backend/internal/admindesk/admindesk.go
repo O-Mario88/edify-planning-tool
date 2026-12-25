@@ -26,7 +26,7 @@ const (
 )
 
 // Service saves the Admin's platform work.
-type Service struct{}
+type Service struct{ Tickets Tickets }
 
 // Routes are its actions.
 func (s *Service) Routes() []desk.Route {
@@ -34,7 +34,7 @@ func (s *Service) Routes() []desk.Route {
 		return desk.Route{Path: path, Gate: gate, Roles: []string{rbac.Admin}, Denied: adminOnly, Drawer: drawer, Save: save}
 	}
 	const ticket, item, incident = "/admin-ops/tickets/([^/]+)", "/admin-ops/work-items/([^/]+)", adminops.IncidentsPath + "/([^/]+)"
-	routes := []desk.Route{
+	routes := append(s.ownRoutes(), []desk.Route{
 		of(ticket+"/triage", adminops.SupportPath, s.triageDrawer, s.triage),
 		of(ticket+"/resolve", adminops.SupportPath, s.resolveTicketDrawer, s.resolveTicket),
 		of(item+"/schedule", adminops.PlanningPath, s.scheduleDrawer, s.schedule),
@@ -43,7 +43,8 @@ func (s *Service) Routes() []desk.Route {
 		of(incident+"/acknowledge", adminops.IncidentsPath, s.acknowledgeDrawer, s.acknowledge),
 		of(incident+"/resolve", adminops.IncidentsPath, s.resolveIncidentDrawer, s.resolveIncident),
 		of(adminops.RepairPath+"/([a-z_]+)/apply", adminops.RepairPath, s.repairDrawer, s.repair),
-	}
+	}...)
+
 	return append(routes, catalogueRoutes(s)...)
 }
 

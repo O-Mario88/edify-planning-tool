@@ -1096,3 +1096,28 @@ RESET ROLE;
 
 REVOKE ALL ON FUNCTION gateway_desk.map_activity(varchar, varchar, jsonb, timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION gateway_desk.map_activity(varchar, varchar, jsonb, timestamptz) TO edify_gateway;
+
+-- The HR programmes' records (internal/programmedesk): what a register's own
+-- row opens and takes to its next step. The registers read less than this;
+-- who may open one is decided by Go (people_reach, and for a confidential
+-- case its owner and investigator).
+GRANT SELECT ON hr_vacancy, hr_application, hr_onboarding_plan, hr_onboarding_task, hr_offboarding, hr_safety_incident, hr_relations_case,
+  hr_pulse_survey, hr_pip_plan, hr_recovery_milestone, hr_recovery_check_in TO edify_activities_rw;
+GRANT SELECT (phone) ON hr_candidate TO edify_activities_rw;
+GRANT SELECT (description) ON hr_compliance_requirement TO edify_activities_rw;
+GRANT SELECT (id, staff_id, requirement_id, status, document_url, expiry_date, verified_by_id) ON hr_employee_compliance_record TO edify_activities_rw;
+GRANT UPDATE (status, approved_by_id, approved_at, closed_at, decision_reason, updated_at) ON hr_vacancy TO edify_activities_rw;
+GRANT UPDATE (stage, decision_reason, interview_panel, assessment_result, reference_check_note, offer_approved_by_id, offer_accepted_at, provisioned_user_id,
+              provisioned_at, updated_at) ON hr_application TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, staff_id, status, start_date, target_completion_date, probation_review_date, source_application_id),
+      UPDATE (status, supervisor_confirmed_at, closed_at, updated_at) ON hr_onboarding_plan TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, plan_id, name, category, owner_role, due_date, is_completed),
+      UPDATE (is_completed, completed_at, completed_by_id, updated_at) ON hr_onboarding_task TO edify_activities_rw;
+GRANT UPDATE (due_date) ON hr_performance_review TO edify_activities_rw;
+GRANT UPDATE (status, clearance_completed, updated_at) ON hr_offboarding TO edify_activities_rw;
+GRANT UPDATE (status, corrective_action, closed_at, updated_at) ON hr_safety_incident TO edify_activities_rw;
+GRANT UPDATE (status, investigator_id, findings, action_taken, appeal_note, sanction, hearing_date, closed_at, updated_at) ON hr_relations_case TO edify_activities_rw;
+GRANT UPDATE (status, updated_at) ON hr_pulse_survey TO edify_activities_rw;
+GRANT UPDATE (status, authorized_by_id, authorized_at, action_plan, end_date, outcome, outcome_note, escalated_case_id, closed_at, updated_at) ON hr_pip_plan TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, plan_id, description, due_date, is_complete), UPDATE (is_complete, completed_at, updated_at) ON hr_recovery_milestone TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, plan_id, held_on, note, recorded_by_id) ON hr_recovery_check_in TO edify_activities_rw;

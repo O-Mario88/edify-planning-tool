@@ -67,8 +67,10 @@ WHERE r.citation = $1 AND r.staff_id = $2 AND a.action = 'hr.staff_recognised'`,
 	}
 	borrowAccount(t, "cceo@edify.org")
 	officer := sessionOf(t, "cceo@edify.org", seededPassword).GetAccessToken()
-	if _, err := drawers.GetDrawer(ctx, authed(&screensv1.GetDrawerRequest{Path: "/pulse-surveys/new"}, officer)); err == nil {
-		t.Fatal("an officer opened the pulse survey form")
+	if answer, err := drawers.GetDrawer(ctx, authed(&screensv1.GetDrawerRequest{Path: "/pulse-surveys/new"}, officer)); err == nil {
+		if answer.Msg.GetDrawer() != nil || answer.Msg.GetRefusal() == "" {
+			t.Fatal("an officer opened the pulse survey form")
+		}
 	} else if code := connect.CodeOf(err); code != connect.CodeUnavailable && code != connect.CodeNotFound {
 		t.Fatalf("an officer's pulse survey form: %v", err)
 	}

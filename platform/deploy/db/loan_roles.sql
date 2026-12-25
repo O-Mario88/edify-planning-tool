@@ -95,3 +95,5 @@ GRANT SELECT (supervisee_id, supervisor_id) ON staff_supervisor_assignment TO ed
 GRANT SELECT (repayment_frequency, requested_term_months, applicant_name, applicant_phone, next_follow_up_on, linked_loan_id)
   ON bt_loan_application TO edify_gateway_ro;
 GRANT SELECT (account_owner_name_raw) ON school TO edify_gateway_ro;
+-- The Loans page's Excel export lists each repayment with its reason.
+GRANT SELECT (reason) ON bt_repayment_transaction TO edify_gateway_ro;

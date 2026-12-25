@@ -26,7 +26,6 @@ import { Badge } from '../blocks/Badge';
 import { FeedBlocks } from '../page/FeedBlocks';
 import {
   DonutChart,
-  EDIFY_BTN_OUTLINE,
   EDIFY_BTN_PRIMARY,
   EmptyStatePanel,
   KpiStatCard,

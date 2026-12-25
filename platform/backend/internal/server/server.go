@@ -75,10 +75,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/exports"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/extrawork"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feed"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fieldops"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fieldpages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/financedesks"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/financeops"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/formdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundapprovals"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fyplanning"
@@ -135,6 +133,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/prioritiesmaster"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/profilepage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmedesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmerollout"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmeschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectanalytics"
@@ -176,7 +175,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/uploadtemplates"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitrequests"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/weeklyrequest"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workforceops"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workplan"
 )
 
@@ -280,6 +278,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			return myplan.NewService(pool, time.Now).ExportFile(ctx, p, query)
 		}).
 		WithWorkbook("/budget/export", budgetexport.Export(pool, time.Now)).
+		WithWorkbook(btpages.LoanExportPath, btpages.LoanExport(pool, time.Now)).
 		WithWorkbook(budgetpage.FundAllocationPath, budgetpage.AllocationExport(pool, time.Now)).
 		WithFile("/fund-requests/weekly", weeklyrequest.NewService(pool, time.Now).ExportFile).
 		WithFile(projectanalytics.PagePath, projectanalytics.NewService(pool, time.Now).Export).
@@ -464,8 +463,11 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			detailPagesSvc,
 		)
 	realtimeBroker := realtime.NewBroker(time.Now)
-	screenService.WithHRForms(hrforms.Forms{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
-		Live: realtimeBroker, Logger: logger, Now: time.Now, Kampala: kampalaLocation()})
+	tickets := support.NewService(pool, notificationcenter.NewWriter(pool, time.Now), time.Now).
+		WithNotices(plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger)
+	programmeForms := hrforms.Forms{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
+		Live: realtimeBroker, Logger: logger, Now: time.Now, Kampala: kampalaLocation()}
+	screenService.WithHRForms(programmeForms)
 	if cfg.RedisURL != "" {
 		if err := realtimeBroker.WithRedisPubSub(context.Background(), cfg.RedisURL, logger); err != nil {
 			logger.Warn("realtime: invalid redis pubsub configuration, staying single-node", slog.String("error", err.Error()))
@@ -511,7 +513,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 				screenService.WithPartnerProfile(partnerprofile.NewService(pool, partnerTeams, time.Now).
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
 				screenService.WithDesk(pageDesk(pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership,
-					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), &formdesk.Service{Work: save, Forms: evidenceSvc}, screenService))
+					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), &formdesk.Service{Work: save, Forms: evidenceSvc}, screenService,
+					&programmedesk.Service{Accounts: accountService, Teams: staffService, Forms: programmeForms}, tickets))
 				screenService.WithStories(mscs.New(pool, time.Now))
 				screenService.WithListDrawers(programmerollout.NewService(pool, time.Now), trainingsummary.NewService(pool, time.Now))
 				screenService.WithCostRows(costsettings.NewRows(pool,
@@ -555,11 +558,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			WithPush(plreview.PushReadinessFrom(os.Getenv, os.ReadFile)).WithLogger(logger), logger)
 	}
 	uploadsSvc := uploads.NewService(pool, time.Now).WithRealtime(realtimeBroker)
-	fieldOpsSvc := fieldops.NewService(pool).WithRealtime(realtimeBroker)
-	financeOpsSvc := financeops.NewService(pool).WithRealtime(realtimeBroker)
-	workforceOpsSvc := workforceops.NewService(pool).WithRealtime(realtimeBroker)
-	screenService.WithExports(exportsMgr).
-		WithOpsSaves(fieldOpsSvc, financeOpsSvc, workforceOpsSvc)
+	screenService.WithExports(exportsMgr)
 	if effectiveSaves.SchoolActions {
 		screenService.WithSchoolDB(pool, time.Now)
 	}
@@ -583,19 +582,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	countryMapSvc.RegisterMapHTTP(mux, authenticator)
 	detailPagesSvc.RegisterHTTP(mux, authenticator)
 	realtimeBroker.RegisterHTTP(mux, authenticator)
-	// The operational writers' direct endpoints exist only with the existing
-	// application absent: beside it they would be a second writer of the same
-	// records, past its rules.
-	if cfg.ExistingAppURL == "" {
-		fieldOpsSvc.RegisterHTTP(mux, authenticator)
-		financeOpsSvc.RegisterHTTP(mux, authenticator)
-		workforceOpsSvc.RegisterHTTP(mux, authenticator)
-	}
 	mux.Handle(screensv1connect.NewNotificationCenterServiceHandler(notificationcenter.NewHandler(notificationcenter.NewService(pool, notificationcenter.EmailConfigured(nil)), logger), options...))
 	notificationcenter.RegisterPreferencesHTTP(mux, authenticator, pool, time.Now)
-	support.NewService(pool, notificationcenter.NewWriter(pool, time.Now), time.Now).
-		WithNotices(plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger).
-		Register(mux, authenticator)
+	tickets.Register(mux, authenticator)
 	messaging.NewNativeStore(pool, time.Now).RegisterHTTP(mux, authenticator)
 	activities.NewBulkHTTPHandler(visitSave(cfg, pool, logger, realtimeBroker)).Register(mux, authenticator)
 	// Settings (/settings): the reader's own account, read through the

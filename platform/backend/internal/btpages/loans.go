@@ -79,7 +79,7 @@ func (s *Service) loans(ctx context.Context, p auth.Principal, query url.Values)
 	access := accessLabel(p, canWrite, canExecute)
 	headItems := []*screensv1.PagePanelItem{text("Access follows your active platform role.")}
 	if btportfolio.Holds(p, permExport) {
-		href := "/loans/export.xlsx"
+		href := LoanExportPath
 		if q := loanFilterQuery(raw); q != "" {
 			href += "?" + q
 		}

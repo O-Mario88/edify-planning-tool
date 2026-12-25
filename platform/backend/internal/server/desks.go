@@ -29,6 +29,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pddesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plandesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmedesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/qualitydesk"
@@ -43,7 +44,7 @@ import (
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
-func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver) *desk.Desk {
+func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, tickets admindesk.Tickets) *desk.Desk {
 	zone, err := time.LoadLocation("Africa/Kampala")
 	if err != nil {
 		zone = time.FixedZone("EAT", 3*60*60)
@@ -75,7 +76,7 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	country := &countrydesk.Service{}
 	country.Draw(d)
 	answers := &debriefdesk.Service{Plans: save}
-	platform := &admindesk.Service{}
+	platform := &admindesk.Service{Tickets: tickets}
 	platform.Draw(d)
 	partners := &partnerdesk.Service{Work: partneroversight.NewService(pool, time.Now), Plans: save,
 		Notices: notificationcenter.NewWriter(pool, time.Now), Projects: projectcapacity.NewService(pool, time.Now)}
@@ -89,7 +90,7 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	}
 	actiondesk.Draw(d)
 	d.Add((&messagedesk.Service{Files: files}).Routes()...)
-	return d.Add(actiondesk.Routes()...).Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(country.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
+	return d.Add(actiondesk.Routes()...).Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(programmes.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(country.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
 }
 
 // clusterStaff offers a district's staff to a cluster's own form.
