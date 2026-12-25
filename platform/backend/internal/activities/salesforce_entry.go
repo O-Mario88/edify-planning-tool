@@ -33,6 +33,15 @@ const salesforceIDMissing = "Error: SF ID cannot be blank."
 // EnterSalesforceID saves the ID and hands the visit in, or refuses it in
 // the existing words, or hands it on (ErrHandOn).
 func (s *Service) EnterSalesforceID(ctx context.Context, p auth.Principal, activityID string, form url.Values, origin Origin) (CompleteAnswer, error) {
+	answer, err := s.enterSalesforceIDOwn(ctx, p, activityID, form, origin)
+	if errors.Is(err, ErrHandOn) {
+		return s.enterWorkID(ctx, p, activityID, form, origin)
+	}
+	return answer, err
+}
+
+// enterSalesforceIDOwn is EnterSalesforceID for an officer's own visit.
+func (s *Service) enterSalesforceIDOwn(ctx context.Context, p auth.Principal, activityID string, form url.Values, origin Origin) (CompleteAnswer, error) {
 	for name, values := range form {
 		if !slices.Contains(salesforceEntryFields, name) && slices.ContainsFunc(values, func(v string) bool { return strings.TrimSpace(v) != "" }) {
 			return CompleteAnswer{}, handOn("the drawer posted " + name)

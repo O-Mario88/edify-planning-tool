@@ -18,15 +18,15 @@ import (
 
 var (
 	// startActivityPath is my_plan_views.start_activity_action's route.
-	startActivityPath = regexp.MustCompile(`^/activities/([A-Za-z0-9]{1,30})/start/action/?$`)
+	startActivityPath = regexp.MustCompile(`^/activities/([A-Za-z0-9]{1,30})/start(?:/action)?/?$`)
 	// salesforceEntryPath is my_plan_views.salesforce_id_action's route.
-	salesforceEntryPath = regexp.MustCompile(`^/activities/([A-Za-z0-9]{1,30})/salesforce-id/action/?$`)
+	salesforceEntryPath = regexp.MustCompile(`^/activities/([A-Za-z0-9]{1,30})/salesforce-id(?:/action)?/?$`)
 	// submitReviewPath is my_plan_views.submit_for_review_action's route.
-	submitReviewPath = regexp.MustCompile(`^/activities/([A-Za-z0-9]{1,30})/submit/action/?$`)
+	submitReviewPath = regexp.MustCompile(`^/activities/([A-Za-z0-9]{1,30})/submit(?:/action)?/?$`)
 	// attendancePath is my_plan_views.attendance_upload_action's route.
-	attendancePath = regexp.MustCompile(`^/activities/([A-Za-z0-9]{1,30})/attendance/action/?$`)
+	attendancePath = regexp.MustCompile(`^/activities/([A-Za-z0-9]{1,30})/attendance(?:/action)?/?$`)
 	// ssaUploadPath is my_plan_views.ssa_evidence_upload_action's route.
-	ssaUploadPath = regexp.MustCompile(`^/activities/([A-Za-z0-9]{1,30})/ssa-upload/action/?$`)
+	ssaUploadPath = regexp.MustCompile(`^/activities/([A-Za-z0-9]{1,30})/ssa-upload(?:/action)?/?$`)
 )
 
 // attendanceErrorTitle is error_fragment(exc, action="Attendance Error").

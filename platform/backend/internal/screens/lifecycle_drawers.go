@@ -45,9 +45,6 @@ func (s *Service) lifecycleDrawerInGo(ctx context.Context, p auth.Principal, pat
 	if err != nil {
 		return nil, true, err
 	}
-	if facts.Session && m[2] != "salesforce-id" {
-		return nil, false, nil
-	}
 	var drawer *screensv1.PageDrawer
 	switch m[2] {
 	case "start":
@@ -104,19 +101,28 @@ func salesforceDrawer(f activities.LifecycleFacts, today time.Time) *screensv1.P
 	}
 }
 
-// submitDrawer is submit_drawer.html for a visit: its one readiness line,
-// the Salesforce ID (no SSA or headcount line is asked of these visits).
+// submitDrawer is submit_drawer.html: its readiness lines, and the warning
+// that keeps Submit shut while one is missing.
 func submitDrawer(f activities.LifecycleFacts) *screensv1.PageDrawer {
-	linked := "Missing"
-	if f.SalesforceID != "" {
-		linked = "Completed"
+	state := func(met bool, missing string) string {
+		if met {
+			return "Completed"
+		}
+		return missing
+	}
+	linked := f.SalesforceID != ""
+	lines := []*screensv1.PageFact{{Label: "Salesforce activity ID linked", Value: state(linked, "Missing")}}
+	if f.SSAAsked {
+		lines = append(lines, &screensv1.PageFact{Label: "SSA assessment", Value: state(f.SSAHeld, "Expected")})
+	}
+	if f.HeadcountAsked {
+		lines = append(lines, &screensv1.PageFact{Label: "Participant headcount entered", Value: state(!f.HeadcountMissing, "Missing")})
 	}
 	items := []*screensv1.DrawerItem{
 		drawerText("Readiness"),
-		{Kind: &screensv1.DrawerItem_Lines{Lines: &screensv1.PageFacts{Facts: []*screensv1.PageFact{
-			{Label: "Salesforce activity ID linked", Value: linked}}}}},
+		{Kind: &screensv1.DrawerItem_Lines{Lines: &screensv1.PageFacts{Facts: lines}}},
 	}
-	if f.SalesforceID == "" {
+	if !linked || f.HeadcountMissing || f.SSAAsked && !f.SSAHeld {
 		items = append(items, &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Note{Note: &screensv1.DrawerNote{
 			Text: missingWarning, Tone: "warning"}}})
 	}

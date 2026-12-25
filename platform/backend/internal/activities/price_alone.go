@@ -56,7 +56,7 @@ func (n *NativePricing) PriceAloneForInTx(ctx context.Context, tx pgx.Tx, activi
 	if err != nil {
 		return err
 	}
-	if priced.Path != pricing.PathAlone {
+	if priced.Path == pricing.PathDay {
 		return fmt.Errorf("activities: %s is priced on its %s path, not alone", activityID, priced.Path)
 	}
 	if priced.Cost.CostMissing || len(priced.Cost.MissingItems) > 0 {

@@ -343,8 +343,6 @@ func (s *Service) pairTraining(ctx context.Context, p auth.Principal, req Reques
 	if err != nil {
 		return nil, err
 	}
-	scheduledUTC := day.UTC()
-	fy := schooldirectory.OperationalFY(scheduledUTC)
 	if day.Before(today) {
 		return nil, refuse("%s has passed. Schedule work from %s onwards.", longDate(day), longDate(today))
 	}
@@ -353,10 +351,19 @@ func (s *Service) pairTraining(ctx context.Context, p auth.Principal, req Reques
 			return nil, err
 		}
 	} else {
-		if err := pairTrainingAllowed(ctx, s.db, work, sc, c, fy, now); err != nil {
+		if err := pairTrainingAllowed(ctx, s.db, work, sc, c, schooldirectory.OperationalFY(day.UTC()), now); err != nil {
 			return nil, err
 		}
 	}
+	return s.trainingRow(ctx, p, req, origin, now, today, day, sc, responsible, approvalOwner, c, focus, it, work)
+}
+
+// trainingRow is the training as pairTraining saves it, once it is allowed.
+func (s *Service) trainingRow(ctx context.Context, p auth.Principal, req Request, origin Origin, now, today, day time.Time,
+	sc school, responsible, approvalOwner string, c course, focus string, it *item, work *projectWork) (*plan, error) {
+	kind := rules.Pair.TrainingKind
+	scheduledUTC := day.UTC()
+	fy := schooldirectory.OperationalFY(scheduledUTC)
 	home, err := staffHomeOf(ctx, s.db, responsible)
 	if err != nil {
 		return nil, err

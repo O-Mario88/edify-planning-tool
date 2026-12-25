@@ -7,6 +7,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -213,12 +214,10 @@ func (s *Service) disbursedAdvances(ctx context.Context, activityID string) ([]d
 // writeAccountability submits every advance together: one refused leaves
 // them all as they were.
 func (s *Service) writeAccountability(ctx context.Context, p auth.Principal, advances []disbursedAdvance, netsuite, note string) error {
-	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
-	if err != nil {
-		return fmt.Errorf("activities: opening the accountability: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	now := s.now()
+	return s.inWriteTx(ctx, func(tx pgx.Tx) error { return accountInTx(ctx, tx, p, advances, netsuite, note, s.now()) })
+}
+
+func accountInTx(ctx context.Context, tx pgx.Tx, p auth.Principal, advances []disbursedAdvance, netsuite, note string, now time.Time) error {
 	for _, a := range advances {
 		var answer string
 		if err := tx.QueryRow(ctx, `SELECT gateway_day_money.account_advance($1, $2, $3, $4, $5, $6, $7, $8)`,
@@ -228,9 +227,6 @@ func (s *Service) writeAccountability(ctx context.Context, p auth.Principal, adv
 		if err := accountabilityRefusal(answer, a.accounted[0]); err != nil {
 			return err
 		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("activities: committing the accountability: %w", err)
 	}
 	return nil
 }

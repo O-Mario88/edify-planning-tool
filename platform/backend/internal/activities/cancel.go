@@ -100,6 +100,9 @@ func (s *Service) Cancel(ctx context.Context, p auth.Principal, req CancelReques
 		if answer, partnerErr := s.cancelOwnersPartnerWork(ctx, p, req, origin); !errors.Is(partnerErr, ErrHandOn) {
 			return answer, partnerErr
 		}
+		if answer, planErr := s.cancelPlanned(ctx, p, req, origin); !errors.Is(planErr, ErrHandOn) {
+			return answer, planErr
+		}
 	}
 	var refusal *Refusal
 	if errors.As(err, &refusal) && pl != nil {
@@ -259,7 +262,13 @@ func (s *Service) cancelInTx(ctx context.Context, tx pgx.Tx, pl *cancelPlan) err
 	if err := tx.QueryRow(ctx, `SELECT gateway_money.withdraw_unmoved_advances($1)`, pl.a.id).Scan(&withdrawn); err != nil {
 		return fmt.Errorf("activities: withdrawing the advances: %w", err)
 	}
-	return nil
+	if pl.verdict.Credited {
+		// Work called off is not achieved work (reverse_activity_progress).
+		if _, err := tx.Exec(ctx, `SELECT gateway_money_desk.reverse_credits($1, 'Activity cancelled', $2)`, pl.a.id, pl.now); err != nil {
+			return fmt.Errorf("activities: taking the milestone credit back: %w", err)
+		}
+	}
+	return s.giveBackSlots(ctx, tx, pl.a.id, "", pl.now)
 }
 
 // keepCancelCosts is costs_follow._hand_over's row for a cancel: what the

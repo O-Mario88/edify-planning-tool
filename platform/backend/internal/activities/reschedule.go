@@ -33,6 +33,9 @@ type MoveRequest struct {
 	// Sessions lets the move take a cluster meeting too, which Go does only
 	// with Django absent until it is shadow-proved with Django present.
 	Sessions bool
+	// Edited is a move saved by the activity's Edit form, which writes its own
+	// audit row in place of the reschedule action's.
+	Edited bool
 }
 
 // MoveAnswer is the moved visit and the toast the web shows.
@@ -99,15 +102,21 @@ type movePlan struct {
 	// unnoted is a move made by a completion (completed_day._move): its new
 	// lines carry no reschedule note, which only the reschedule writes.
 	unnoted bool
+	// edited is MoveRequest.Edited.
+	edited bool
 }
 
 // Reschedule makes the move, or refuses it in the existing words, or hands
 // it on (ErrHandOn). Nothing is written by a refusal or a hand-on.
 func (s *Service) Reschedule(ctx context.Context, p auth.Principal, req MoveRequest, origin Origin) (MoveAnswer, error) {
 	pl, err := s.prepareMove(ctx, p, req, origin)
+	if errors.Is(err, ErrHandOn) && req.Sessions {
+		return s.reschedulePlan(ctx, p, req, origin)
+	}
 	if err != nil {
 		return MoveAnswer{}, err
 	}
+	pl.edited = req.Edited
 	rowID, err := s.writeMove(ctx, pl)
 	if err != nil {
 		return MoveAnswer{}, err
@@ -594,6 +603,9 @@ ON CONFLICT (owner_id, fy) DO UPDATE SET marked_at = EXCLUDED.marked_at`, owner,
 // auditMoved is the view's `reschedule_activity` row (my_plan_views 1317),
 // with the stamps log() adds.
 func (s *Service) auditMoved(ctx context.Context, pl *movePlan) error {
+	if pl.edited {
+		return nil
+	}
 	role := pl.p.ActiveRole
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {

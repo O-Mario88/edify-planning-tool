@@ -274,6 +274,7 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// School and district transfers and the cluster score setting
 		// (apps.schools, apps.clusters), a school's scores entered and corrected
 		// (apps.ssa), and the rates cards (apps.budget).
+		filepath.Join(root, "internal", "plandesk") + sep:   {"activity"},
 		filepath.Join(root, "internal", "schooldesk") + sep: {"school_ownership_transfer", "district_portfolio_transfer", "cluster_score_setting"},
 		filepath.Join(root, "internal", "ssadesk") + sep:    {"ssa_record", "ssa_score"},
 		filepath.Join(root, "internal", "iadesk") + sep: {"ia_verification", "ia_verification_checklist", "ia_verification_decision",

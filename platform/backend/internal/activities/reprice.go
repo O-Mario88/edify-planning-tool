@@ -47,7 +47,7 @@ func (n *NativePricing) Reprice(ctx context.Context, id string) (RepriceResult, 
 		return RepriceResult{}, err
 	}
 	switch priced.Path {
-	case pricing.PathAlone:
+	case pricing.PathAlone, pricing.PathPair, pricing.PathOnline:
 		return n.repriceAlone(ctx, id)
 	case pricing.PathDay:
 		return n.repriceDay(ctx, id)

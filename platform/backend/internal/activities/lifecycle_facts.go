@@ -2,6 +2,7 @@ package activities
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -23,11 +24,23 @@ type LifecycleFacts struct {
 	// Session is a cluster session's Salesforce ID drawer: its Start and
 	// Submit drawers are not Go's.
 	Session bool
+	// SSAAsked and HeadcountAsked are the Submit drawer's other readiness
+	// lines; SSAHeld and HeadcountMissing whether each is met.
+	SSAAsked, SSAHeld, HeadcountAsked, HeadcountMissing bool
 }
 
 // LifecycleFacts reads the visit for its drawers, or hands it on (ErrHandOn)
 // when it is not one Go saves.
 func (s *Service) LifecycleFacts(ctx context.Context, p auth.Principal, activityID string) (LifecycleFacts, error) {
+	answer, err := s.lifecycleFactsOwn(ctx, p, activityID)
+	if errors.Is(err, ErrHandOn) || err == nil && answer.Session {
+		return s.lifecycleOfWork(ctx, p, activityID)
+	}
+	return answer, err
+}
+
+// lifecycleFactsOwn is LifecycleFacts for an officer's own visit.
+func (s *Service) lifecycleFactsOwn(ctx context.Context, p auth.Principal, activityID string) (LifecycleFacts, error) {
 	session, err := readCompletedMeeting(ctx, s.db, strings.TrimSpace(activityID))
 	if err != nil {
 		return LifecycleFacts{}, err

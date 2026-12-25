@@ -747,6 +747,109 @@ GRANT SELECT, INSERT, DELETE ON ia_returned_reason TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE ON ia_verification_history TO edify_activities_rw;
 GRANT SELECT ON ia_verification, ia_verification_history, ia_verification_sample, ia_duplicate_activity TO edify_gateway_ro;
 
+-- ── Moving, calling off and editing any staff plan (activities.services) ──
+
+-- give_back_slots with close_gaps: the slots a called-off plan held go back
+-- to their package, and the work still live takes the first slots, in the
+-- order it held them; with a school's code, the slot that school alone gives
+-- back. A hand-over that names its slot is renumbered with it.
+GRANT UPDATE (visit_number, training_number) ON partner_assignment TO edify_action_desk_owner;
+GRANT UPDATE (schools_invited) ON activity TO edify_action_desk_owner;
+GRANT SELECT, INSERT, UPDATE, DELETE ON cluster_activity_attendance TO edify_action_desk_owner;
+GRANT USAGE ON SEQUENCE cluster_activity_attendance_id_seq TO edify_action_desk_owner;
+-- A move shifts the plan's last day with its first, and unmarks a start.
+GRANT UPDATE (end_date, execution_started_at) ON activity TO edify_activities_rw;
+SET ROLE edify_action_desk_owner;
+CREATE OR REPLACE FUNCTION gateway_desk.give_back_slots(p_activity varchar, p_school varchar, p_now timestamptz) RETURNS SETOF varchar
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  v_open text[] := ARRAY['', 'planned', 'not_planned', 'pending'];
+  v_gone text[] := ARRAY['cancelled', 'rejected', 'deferred', 'not_planned'];
+  g record;
+  c public.core_activity_slot%ROWTYPE;
+  v_work public.core_activity_slot[];
+  v_slots public.core_activity_slot[];
+  w public.core_activity_slot%ROWTYPE;
+BEGIN
+  IF p_school = '' AND NOT EXISTS (SELECT 1 FROM public.activity a WHERE a.id = p_activity AND a.status = ANY (v_gone)) THEN
+    RETURN;
+  END IF;
+  FOR g IN SELECT DISTINCT x.core_plan_id AS plan, x.activity_type AS kind, x.school_id AS code
+             FROM public.core_activity_slot x WHERE x.activity_id = p_activity AND (p_school = '' OR x.school_id = p_school) LOOP
+    v_work := '{}';
+    v_slots := '{}';
+    FOR c IN SELECT * FROM public.core_activity_slot x WHERE x.core_plan_id = g.plan AND x.activity_type = g.kind
+              ORDER BY x.sequence_number FOR UPDATE LOOP
+      v_slots := v_slots || c;
+      IF c.activity_id IS DISTINCT FROM p_activity AND NOT (lower(btrim(COALESCE(c.status, ''))) = ANY (v_open || v_gone)) THEN
+        v_work := v_work || c;
+      END IF;
+    END LOOP;
+    FOR i IN 1 .. COALESCE(array_length(v_slots, 1), 0) LOOP
+      c := v_slots[i];
+      IF i <= COALESCE(array_length(v_work, 1), 0) THEN
+        w := v_work[i];
+        CONTINUE WHEN w.id = c.id;
+        UPDATE public.core_activity_slot x SET status = w.status, owner = w.owner, assigned_staff_id = w.assigned_staff_id,
+          assigned_staff_name = w.assigned_staff_name, assigned_partner_id = w.assigned_partner_id,
+          assigned_partner_name = w.assigned_partner_name, scheduled_month = w.scheduled_month, scheduled_week = w.scheduled_week,
+          scheduled_for = w.scheduled_for, salesforce_id = w.salesforce_id, activity_id = w.activity_id, evidence_uri = w.evidence_uri,
+          evidence_notes = w.evidence_notes, pl_verification_status = w.pl_verification_status,
+          ia_verification_status = w.ia_verification_status, accountant_status = w.accountant_status, netsuite_status = w.netsuite_status, teachers = w.teachers, leaders = w.leaders,
+          participants = w.participants, returned_reason = w.returned_reason, completed_at = w.completed_at, updated_at = p_now
+         WHERE x.id = c.id;
+        UPDATE public.partner_assignment p SET visit_number = CASE WHEN g.kind = 'visit' THEN c.sequence_number::text ELSE p.visit_number END,
+          training_number = CASE WHEN g.kind = 'training' THEN c.sequence_number::text ELSE p.training_number END, updated_at = p_now
+         WHERE p.school_id = (SELECT s.id FROM public.school s WHERE s.school_id = g.code)
+           AND NOT (p.status IN ('returned_to_staff', 'returned', 'cancelled'))
+           AND CASE WHEN g.kind = 'visit' THEN p.visit_number ELSE p.training_number END = w.sequence_number::text;
+      ELSIF c.activity_id IS NOT NULL OR NOT (lower(btrim(COALESCE(c.status, ''))) = ANY (v_open)) THEN
+        UPDATE public.core_activity_slot x SET status = 'Planned', owner = 'unassigned', assigned_staff_id = NULL, assigned_staff_name = NULL,
+          assigned_partner_id = NULL, assigned_partner_name = NULL, scheduled_month = NULL, scheduled_week = NULL, scheduled_for = NULL,
+          salesforce_id = NULL, activity_id = NULL, evidence_uri = NULL, evidence_notes = NULL, pl_verification_status = NULL,
+          ia_verification_status = NULL, accountant_status = NULL, netsuite_status = NULL, teachers = NULL, leaders = NULL, participants = NULL,
+          returned_reason = NULL, completed_at = NULL, updated_at = p_now
+         WHERE x.id = c.id;
+      END IF;
+    END LOOP;
+    RETURN NEXT g.plan;
+  END LOOP;
+END
+$fn$;
+
+-- set_invited_schools' rows and head count: the member schools a session now
+-- invites. A row that records attendance, and a guest's, stay. Answers
+-- whether the head count moved, so the session is priced again.
+CREATE OR REPLACE FUNCTION gateway_desk.set_invited(p_activity varchar, p_schools varchar[], p_by varchar, p_now timestamptz) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  a public.activity%ROWTYPE;
+  v_per integer;
+  v_total integer;
+  v_invited integer := COALESCE(array_length(p_schools, 1), 0);
+BEGIN
+  SELECT * INTO a FROM public.activity x WHERE x.id = p_activity FOR UPDATE;
+  INSERT INTO public.cluster_activity_attendance (created_at, updated_at, invited, attended, is_guest, teachers, leaders, other,
+    recorded_by, activity_id, school_id)
+  SELECT p_now, p_now, true, false, false, a.teachers_per_school, a.leaders_per_school, a.other_per_school, p_by, a.id, i
+    FROM unnest(p_schools) i WHERE NOT EXISTS (SELECT 1 FROM public.cluster_activity_attendance c WHERE c.activity_id = a.id AND c.school_id = i);
+  UPDATE public.cluster_activity_attendance c SET invited = true, updated_at = p_now
+   WHERE c.activity_id = a.id AND c.school_id = ANY (p_schools) AND NOT c.invited;
+  DELETE FROM public.cluster_activity_attendance c
+   WHERE c.activity_id = a.id AND c.invited AND NOT c.attended AND NOT c.is_guest AND NOT (c.school_id = ANY (p_schools));
+  v_per := COALESCE(a.teachers_per_school, 0) + COALESCE(a.leaders_per_school, 0) + COALESCE(a.other_per_school, 0);
+  IF v_per > 0 THEN
+    SELECT v_per * count(*) INTO v_total FROM public.cluster_activity_attendance c WHERE c.activity_id = a.id AND c.invited AND NOT c.is_guest;
+  ELSE
+    v_total := COALESCE(NULLIF(COALESCE(a.participants_per_school, 0) * v_invited, 0), a.expected_participants);
+  END IF;
+  UPDATE public.activity x SET expected_participants = v_total, schools_invited = v_invited, updated_at = p_now
+   WHERE x.id = a.id AND (x.expected_participants IS DISTINCT FROM v_total OR x.schools_invited IS DISTINCT FROM v_invited);
+  RETURN a.expected_participants IS DISTINCT FROM v_total;
+END
+$fn$;
+RESET ROLE;
+
 -- ── The functions are the gateway's to call, and nobody else's ─────────────
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA gateway_desk FROM PUBLIC;

@@ -88,6 +88,11 @@ func (s *Service) completeInGo(
 		if form.Has(registerField) {
 			form[registerField] = ticks(form.Get(registerField))
 		}
+		if form.Has(visitorsField) {
+			form[visitorsField] = ticks(form.Get(visitorsField))
+			form[registerField] = append(form[registerField], form[visitorsField]...)
+			form.Set("visiting_register", "1")
+		}
 		origin = activities.Origin{CorrelationID: trace.FromContext(ctx).RequestID}
 	}
 	completed, err := s.completions.Complete(ctx, principal, activities.CompleteRequest{

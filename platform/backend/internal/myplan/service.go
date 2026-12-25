@@ -155,7 +155,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	// Go does not draw: handed on whichever readiness reader is attached.
 	planned := 0
 	if target > 0 {
-		if planned, err = yearVisits(ctx, s.db, owners, period.FY); err != nil || planned > target {
+		if planned, err = yearVisits(ctx, s.db, owners, period.FY); err != nil || (planned > target && !pagegate.DjangoAbsent(ctx)) {
 			return nil, false, err
 		}
 	}

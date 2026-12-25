@@ -129,7 +129,16 @@ export function choicesFor(field: DrawerFieldJson, values: Values, reloaded: Rel
   return choices.filter((choice) => !choice.group || choice.group === owner);
 }
 
-/** The fields a change to `name` empties: the one it reloads, and every field tied to that one. */
+/** The choices a search found, after the ones already ticked: a school ticked stays on the list while another is looked for. */
+export function withTickedKept(drawer: DrawerJson, target: string, values: Values, reloaded: Reloaded, found: DrawerOptionJson[]): DrawerOptionJson[] {
+  const field = fieldsOf(drawer).find((one) => one.name === target);
+  if (field?.kind !== 'checklist') return found;
+  const on = ticked(values[target] ?? '');
+  const kept = choicesFor(field, values, reloaded).filter((choice) => on.includes(choice.value ?? ''));
+  return [...kept, ...found.filter((choice) => !on.includes(choice.value ?? ''))];
+}
+
+/** The fields a change to `name` empties: the one it reloads (a search only adds to it), and every field tied to that one. */
 export function clearedBy(drawer: DrawerJson, name: string): string[] {
   const fields = fieldsOf(drawer);
   const cleared: string[] = [];
@@ -139,7 +148,7 @@ export function clearedBy(drawer: DrawerJson, name: string): string[] {
     const source = fields.find((field) => field.name === current);
     for (const field of fields) {
       const fieldName = field.name ?? '';
-      if ((source?.reloadsTarget === fieldName || field.groupBy === current) && !cleared.includes(fieldName)) {
+      if (((source?.kind !== 'search' && source?.reloadsTarget === fieldName) || field.groupBy === current) && !cleared.includes(fieldName)) {
         cleared.push(fieldName);
         queue.push(fieldName);
       }

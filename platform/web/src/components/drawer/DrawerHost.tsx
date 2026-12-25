@@ -17,7 +17,7 @@ import { loadDrawer, loadDrawerOptions, submitDrawer } from '@/app/(app)/actions
 import { FeedTable } from '@/components/page/FeedTable';
 import { EdifyDatePicker } from '@/components/ui/EdifyDatePicker';
 import { PageTableSchema } from '@/gen/edify/screens/v1/page_pb';
-import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isShown, missingField, planningDrawerOf, ticked, valuesToSend, withHiddenReset, withTicked } from '@/lib/drawerLogic';
+import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isShown, missingField, planningDrawerOf, ticked, valuesToSend, withHiddenReset, withTicked, withTickedKept } from '@/lib/drawerLogic';
 import type { DrawerFieldJson, DrawerItemJson, DrawerJson, DrawerLinkJson, Reloaded, Values } from '@/lib/drawerLogic';
 import { drawerFromHash, withDrawer } from '@/lib/feedPage';
 
@@ -289,7 +289,7 @@ export function DrawerHost() {
     if (field.reloadsPath && field.reloadsTarget) {
       const target = field.reloadsTarget;
       loadDrawerOptions(field.reloadsPath, field.name ?? '', value)
-        .then((options) => setReloaded((current) => ({ ...current, [target]: options })))
+        .then((options) => setReloaded((current) => ({ ...current, [target]: withTickedKept(drawer, target, values, current, options) })))
         .catch(() => setError('The choices could not be loaded. Please try again.'));
     }
   };
