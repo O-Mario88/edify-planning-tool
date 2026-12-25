@@ -301,6 +301,13 @@ func TestSchoolTechnologyIsRecordedByTheCoordinatorAndConfirmed(t *testing.T) {
 	kit := "/edtech/equipment/" + deployment
 	check := f("on", r.day(-1), "working", "9", "teachers", "4", "learners", "180", "hours", "12.5", "reference", "Log book")
 	r.refuses("pc", kit+"/check", check, "once it is confirmed")
+	// Returned from the School Evidence page, it is corrected where the coordinator can: on the school's own page.
+	r.saves("ia", "/ia/school-evidence/edtech/"+deployment+"/decide", f("decision", "return", "reason", "Which delivery note?"))
+	if got := r.text(`SELECT target_route FROM notification WHERE recipient_id = $1 AND title = 'EdTech deployment returned for correction'`, r.ids["pc"]); got != at {
+		t.Errorf("the coordinator was sent to %q to correct returned equipment", got)
+	}
+	r.shows("pc", at, "Which delivery note?")
+	r.saves("pc", kit+"/correct", f("asset", "laptop", "quantity", "10", "on", r.day(-5), "funding", "school", "teachers", "2", "learners", "200", "reference", "DN-1 of 5"))
 	r.saves("ia", kit+"/confirm", nil)
 	r.refuses("pc", kit+"/check", f("on", r.day(-10), "working", "9", "teachers", "4", "hours", "10"), "A check comes after")
 	r.refuses("pc", kit+"/check", f("on", r.day(-1), "working", "11", "teachers", "4", "hours", "10"), "")
