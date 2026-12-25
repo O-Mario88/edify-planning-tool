@@ -29,3 +29,8 @@ GRANT edify_edtech_owner TO CURRENT_USER;
 
 GRANT USAGE ON SCHEMA edtech TO edify_edtech_rw;
 GRANT edify_edtech_rw TO edify_gateway;
+
+-- Equipment that a loan paid for names the loan
+-- (docs/migration/198-edtech-equipment-and-results.md). The rest of the row
+-- is granted in activities_roles.sql.
+GRANT INSERT (loan_id), UPDATE (loan_id) ON impact_edtech_deployment TO edify_edtech_rw;

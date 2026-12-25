@@ -55,6 +55,11 @@ func (s *Service) waiting(ctx context.Context, r *reader, today time.Time) ([]It
 		return nil, err
 	}
 	out = append(out, shows...)
+	lent, err := s.loansWaiting(ctx, r, today)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, lent...)
 	if len(ids) == 0 && len(r.approves) == 0 {
 		return out, nil
 	}

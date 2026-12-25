@@ -19,8 +19,9 @@ var notices = []int{90, 60, 30}
 // Sweep is what the clock says rather than a person: an approval left for
 // five working days is asked for once more, an agreement near its end is
 // said at 90, 60 and 30 days, a task past its day is said once, a school its
-// partner has given no day is asked for, then said to the coordinator, and
-// each coordinator gets the week's follow-ups once.
+// partner has given no day is asked for, then said to the coordinator, an
+// EdTech loan paid out is told once, a supported school's enrollment is kept
+// for the year, and each coordinator gets the week's follow-ups once.
 func Sweep(ctx context.Context, d *desk.Desk) error {
 	c := d.System(ctx)
 	return c.InTx(func() error {
@@ -108,6 +109,12 @@ func Sweep(ctx context.Context, d *desk.Desk) error {
 			c.Tells(desk.Notice{Event: "edtech.tasks", Category: "extra_work", Priority: "high", Title: "Task overdue", Body: fmt.Sprintf("%s was due %s.", strings.TrimSuffix(t.Title, "."), dayWords(t.Due)), Kind: "extra_assignment", ID: t.ID}, t.Assignee, t.Assigner)
 		}
 		if err := x.remindPartners(today); err != nil {
+			return err
+		}
+		if err := x.tellLoans(today); err != nil {
+			return err
+		}
+		if err := x.keepReach(today); err != nil {
 			return err
 		}
 		if err := x.remindExhibitions(today); err != nil {

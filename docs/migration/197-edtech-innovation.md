@@ -62,4 +62,4 @@ On local synthetic data only.
 
 - An exhibition cannot be changed once completed, its costs included.
 - Only schools in the innovation program, or invited, can be named as having come.
-- Equipment and results are a later stage.
+- Equipment and results are in doc 198.

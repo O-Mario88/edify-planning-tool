@@ -143,16 +143,51 @@ type record struct {
 
 // recordsSQL is all of them as one list, filtered by where on x. A month of
 // online learning is among them once it is with Impact Assessment.
-const recordsSQL = `SELECT x.kind, x.id, x.school, s.name, s.school_id, x.country, x.recorder, x.status, x.day, x.at, x.says, x.reason FROM (
+var recordsSQL = `SELECT x.kind, x.id, x.school, s.name, s.school_id, x.country, x.recorder, x.status, x.day, x.at, x.says, x.reason FROM (
  SELECT 'readiness' AS kind, r.id::text AS id, r.school_id AS school, r.country_id::text AS country, r.recorded_by AS recorder, r.status::text AS status, r.assessed_on AS day, r.recorded_at AS at,
    (SELECT count(*) FILTER (WHERE a.value::int = 2) FROM jsonb_each_text(r.areas) a)::text || ' of 10 areas ready' AS says, r.return_reason AS reason FROM edtech.readiness r
  UNION ALL SELECT 'observations', o.id::text, o.school_id, o.country_id::text, o.recorded_by, o.status, o.observed_on, o.recorded_at, o.applying || ' of ' || o.observed || ' teachers applying what they learned', o.return_reason FROM edtech.observation o
  UNION ALL SELECT 'projects', l.id::text, l.school_id, l.country_id::text, l.recorded_by, l.status, l.seen_on, l.recorded_at, l.title || ', ' || l.stage, l.return_reason FROM edtech.project_look l
  UNION ALL SELECT 'online', w.id::text, w.school_id, g.country_id::text, w.entered_by, w.status, (w.month + interval '1 month' - interval '1 day')::date, w.entered_at, CASE WHEN w.used THEN 'In use, enrollment ' || w.learners ELSE 'Not in use' END, w.return_reason FROM edtech.online_use w JOIN edtech.program g ON g.project_id = w.project_id WHERE w.status <> 'entered'
- UNION ALL SELECT 'equipment', d.id, d.school_id, al.country_id::text, d.recorded_by_user_id, d.verification_status, d.deployed_on, d.created_at, d.quantity || ' ' || replace(d.asset_type, '_', ' ') || CASE WHEN d.quantity = 1 THEN '' ELSE 's' END, d.return_reason
+ UNION ALL SELECT 'equipment', d.id, d.school_id, al.country_id::text, d.recorded_by_user_id, d.verification_status, d.deployed_on, d.created_at, ` + countSQL("d.quantity", "d.asset_type") + `, d.return_reason
    FROM impact_edtech_deployment d JOIN country_registry.country_alias al ON al.alias = d.country WHERE d.deleted_at IS NULL
  UNION ALL SELECT 'checks', k.id, k.school_id, al.country_id::text, k.recorded_by_user_id, k.verification_status, k.checked_on, k.created_at, k.units_functional || ' working, ' || COALESCE(k.weekly_use_hours, 0) || ' hours of use a week', k.return_reason
    FROM impact_edtech_check k JOIN country_registry.country_alias al ON al.alias = k.country WHERE k.deleted_at IS NULL) x JOIN school s ON s.id = x.school WHERE `
+
+// kindOne is one of a kind, for a record of a single thing.
+func kindOne(kind string) string {
+	if kind == "computer_lab" {
+		return "computer laboratory"
+	}
+	return strings.TrimSuffix(lower1(assets.Label(kind)), "s")
+}
+
+// itemsOf is a number of a kind, as a person says it.
+func itemsOf(n int, kind string) string {
+	if n == 1 {
+		return "1 " + kindOne(kind)
+	}
+	return strconv.Itoa(n) + " " + lower1(assets.Label(kind))
+}
+
+// countSQL is the same, in SQL.
+func countSQL(number, column string) string {
+	out := "CASE WHEN " + number + " = 1 THEN CASE " + column
+	for _, k := range assets {
+		out += " WHEN '" + k[0] + "' THEN '1 " + kindOne(k[0]) + "'"
+	}
+	return "(" + out + " ELSE '1 ' || " + column + " END ELSE " + number + " || ' ' || " + kindSQL(column) + " END)"
+}
+
+// kindSQL is a kind of equipment by its name. The names are the
+// application's own, never a person's words.
+func kindSQL(column string) string {
+	out := "CASE " + column
+	for _, k := range assets {
+		out += " WHEN '" + k[0] + "' THEN '" + lower1(k[1]) + "'"
+	}
+	return out + " ELSE " + column + " END"
+}
 
 func readRecords(ctx context.Context, q orgstructure.Querier, where string, args ...any) ([]record, error) {
 	rows, err := q.Query(ctx, recordsSQL+where, args...)
@@ -301,6 +336,7 @@ func (s school) enrolled() *int {
 type equipment struct {
 	of                                school
 	ID, Asset, Funding, Project, Note string
+	Loan                              string
 	Quantity                          int64
 	On                                time.Time
 	Teachers                          *int64
@@ -312,7 +348,11 @@ func (c *call) equipFields(e equipment) ([]in, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []in{
+	loans, err := c.Pairs(`SELECT l.id, m.name || ', ' || u.label || ', paid out ' || to_char(l.disbursement_date, 'DD Mon YYYY') FROM bt_mfi_loan l JOIN bt_loan_purpose u ON u.id = l.purpose_id AND u.is_edtech JOIN bt_mfi_organization m ON m.id = l.mfi_id WHERE l.school_id = $1 AND l.deleted_at IS NULL AND (l.id = $2 OR `+isPaid+`) ORDER BY l.disbursement_date DESC, l.id`, e.of.ID, e.Loan)
+	if err != nil {
+		return nil, err
+	}
+	out := []in{
 		{name: "asset", label: "Technology", kind: "select", value: e.Asset, must: true, pick: assets, blank: "Choose"},
 		{name: "quantity", label: "How many", kind: "number", value: number(e.Quantity), must: true, least: 1, most: 100000},
 		{name: "on", label: "Delivered on", kind: "date", value: e.On.Format(time.DateOnly), must: true, past: true},
@@ -321,7 +361,11 @@ func (c *call) equipFields(e equipment) ([]in, error) {
 		{name: "teachers", label: "Teachers trained on it", kind: "number", value: onFile(e.Teachers), most: 100000},
 		{name: "reference", label: "Delivery note or serial numbers", value: e.Reference, long: 512, must: true},
 		{name: "note", label: "Notes", kind: "textarea", value: e.Note, long: 4000},
-	}, nil
+	}
+	if len(loans) > 0 {
+		out = slices.Insert(out, 4, in{name: "loan", label: "The loan", kind: "select", value: e.Loan, pick: loans, blank: "None of these", help: "Choose it when a school loan paid. What the lender has reported already is not recorded again."})
+	}
+	return out, nil
 }
 
 func equipForm(c *call) (*sheet, error) {
@@ -329,13 +373,16 @@ func equipForm(c *call) (*sheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	fields, err := c.equipFields(equipment{On: c.Today()})
+	fields, err := c.equipFields(equipment{of: s, On: c.Today()})
 	return &sheet{title: "Record equipment", sub: s.Name, submit: "Save", about: equipment{of: s}, above: []*desk.Item{desk.Line(confirmLine)}, in: fields}, err
 }
 
 func (c *call) equipped() error {
 	if c.text("funding") == "project" && c.text("project") == "" {
 		return desk.Refuse("Choose the special project that paid.")
+	}
+	if c.text("funding") != "loan" && c.text("loan") != "" {
+		return desk.Refuse("You chose a loan and said that something else paid. Correct one of the two.")
 	}
 	return nil
 }
@@ -355,18 +402,31 @@ func (c *call) equip(s school, project string) (string, error) {
 	if err := c.equipped(); err != nil {
 		return "", err
 	}
+	return c.keepEquipment(s, delivered{Kind: c.text("asset"), N: c.whole("quantity"), On: *c.day("on"), Funding: c.text("funding"), Loan: c.text("loan"), Project: project, Reference: c.text("reference"), Note: c.text("note"), Teachers: c.maybe("teachers")})
+}
+
+// delivered is one kind of equipment that reached a school.
+type delivered struct {
+	Kind                                    string
+	N                                       int64
+	On                                      time.Time
+	Funding, Loan, Project, Reference, Note string
+	Teachers                                *int64
+}
+
+func (c *call) keepEquipment(s school, d delivered) (string, error) {
 	id := cuid.New()
 	_, err := c.Exec(`INSERT INTO impact_edtech_deployment (id, created_at, updated_at, source, environment, deleted_at, country, fy, evidence_reference, notes, recorded_by_user_id, verification_status, verified_by_user_id, verified_at, return_reason,
- school_id, source_activity_id, asset_type, quantity, deployed_on, funding, project_id, teachers_trained, learners_with_access) VALUES ($1, $2, $2, 'manual_upload', 'production', NULL, $3, $4, $5, $6, $7, 'pending', NULL, NULL, '', $8, NULL, $9, $10, $11, $12, NULLIF($13, ''), $14, $15)`,
-		id, c.Now, s.CountryName, fiscal(*c.day("on")), c.text("reference"), c.text("note"), c.Person.UserID, s.ID, c.text("asset"), c.whole("quantity"), c.day("on"), c.text("funding"), project, c.maybe("teachers"), s.enrolled())
+ school_id, source_activity_id, asset_type, quantity, deployed_on, funding, project_id, teachers_trained, learners_with_access, loan_id) VALUES ($1, $2, $2, 'manual_upload', 'production', NULL, $3, $4, $5, $6, $7, 'pending', NULL, NULL, '', $8, NULL, $9, $10, $11, $12, NULLIF($13, ''), $14, $15, NULLIF($16, ''))`,
+		id, c.Now, s.CountryName, fiscal(d.On), d.Reference, d.Note, c.Person.UserID, s.ID, d.Kind, d.N, d.On, d.Funding, d.Project, d.Teachers, s.enrolled(), d.Loan)
 	return id, err
 }
 
 func (c *call) theEquipment(id string) (equipment, error) {
 	var e equipment
 	var schoolID string
-	found, err := c.One(`SELECT d.id, d.school_id, d.asset_type, d.funding, COALESCE(d.project_id, ''), d.notes, d.quantity, d.deployed_on, d.teachers_trained, d.evidence_reference, d.verification_status, d.recorded_by_user_id
- FROM impact_edtech_deployment d WHERE d.id = $1 AND d.deleted_at IS NULL`+c.lock("d"), []any{id}, &e.ID, &schoolID, &e.Asset, &e.Funding, &e.Project, &e.Note, &e.Quantity, &e.On, &e.Teachers, &e.Reference, &e.Status, &e.Recorder)
+	found, err := c.One(`SELECT d.id, d.school_id, d.asset_type, d.funding, COALESCE(d.project_id, ''), d.notes, d.quantity, d.deployed_on, d.teachers_trained, d.evidence_reference, d.verification_status, d.recorded_by_user_id, COALESCE(d.loan_id, '')
+ FROM impact_edtech_deployment d WHERE d.id = $1 AND d.deleted_at IS NULL`+c.lock("d"), []any{id}, &e.ID, &schoolID, &e.Asset, &e.Funding, &e.Project, &e.Note, &e.Quantity, &e.On, &e.Teachers, &e.Reference, &e.Status, &e.Recorder, &e.Loan)
 	if err != nil {
 		return e, err
 	}
@@ -378,7 +438,7 @@ func (c *call) theEquipment(id string) (equipment, error) {
 }
 
 func (e equipment) says() string {
-	return strconv.FormatInt(e.Quantity, 10) + " " + lower1(assets.Label(e.Asset))
+	return itemsOf(int(e.Quantity), e.Asset)
 }
 
 // Checks.
@@ -702,9 +762,9 @@ func saveCorrection(kind string) func(*call, *sheet) (desk.Answer, error) {
 			if err := c.equipped(); err != nil {
 				return desk.Answer{}, err
 			}
-			_, err = c.Exec(`UPDATE impact_edtech_deployment SET asset_type = $2, quantity = $3, deployed_on = $4, funding = $5, project_id = NULLIF($6, ''), teachers_trained = $7, learners_with_access = $8, evidence_reference = $9, notes = $10, fy = $11,
+			_, err = c.Exec(`UPDATE impact_edtech_deployment SET asset_type = $2, quantity = $3, deployed_on = $4, funding = $5, project_id = NULLIF($6, ''), teachers_trained = $7, learners_with_access = $8, evidence_reference = $9, notes = $10, fy = $11, loan_id = NULLIF($13, ''),
  verification_status = 'pending', return_reason = '', verified_by_user_id = NULL, verified_at = NULL, updated_at = $12 WHERE id = $1`,
-				id, c.text("asset"), c.whole("quantity"), c.day("on"), c.text("funding"), c.text("project"), c.maybe("teachers"), x.of.enrolled(), c.text("reference"), c.text("note"), fiscal(*c.day("on")), c.Now)
+				id, c.text("asset"), c.whole("quantity"), c.day("on"), c.text("funding"), c.text("project"), c.maybe("teachers"), x.of.enrolled(), c.text("reference"), c.text("note"), fiscal(*c.day("on")), c.Now, c.text("loan"))
 		case "checks":
 			if err := c.checked(x.kit); err != nil {
 				return desk.Answer{}, err
@@ -744,6 +804,13 @@ func decideForm(kind string, confirm bool) func(*call) (*sheet, error) {
 			if photo != "" {
 				f.above = append(f.above, desk.Link("Open what was attached", Root+"/files/"+strings.TrimSuffix(table, "_look")+"/"+r.ID))
 			}
+		}
+		if kind == "equipment" {
+			more, err := c.equipmentSays(r.ID)
+			if err != nil {
+				return nil, err
+			}
+			f.above = append(f.above, more...)
 		}
 		if kind == "online" {
 			var project string
@@ -791,7 +858,18 @@ func saveDecision(kind string, confirm bool) func(*call, *sheet) (desk.Answer, e
 			}
 		}
 		if !confirm {
-			c.says("schools", r.School, recordNames[kind]+" returned", r.SchoolName+": "+reason, "high", r.Recorder)
+			page, about := "schools", r.School
+			if kind == "equipment" {
+				// The lender opens the loan, and not the school.
+				var loan string
+				if _, err := c.One(`SELECT COALESCE(loan_id, '') FROM impact_edtech_deployment WHERE id = $1`, []any{r.ID}, &loan); err != nil {
+					return desk.Answer{}, err
+				}
+				if loan != "" {
+					page, about = "loans", loan
+				}
+			}
+			c.says(page, about, recordNames[kind]+" returned", r.SchoolName+": "+reason, "high", r.Recorder)
 		}
 		return done(upperFirst(status)+".", schoolPage(r.School)), c.Audit("edtech."+kind+"_"+status, recordNames[kind], r.ID, map[string]any{"school": r.School, "note": c.text("note")})
 	}
@@ -859,7 +937,7 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 	kind := upperFirst(regional.OrNone(s.Type) + " school")
 	blocks := []*screensv1.PageBlock{panel("Where the school is", kind+", "+regional.OrNone(s.District),
 		facts("Step", regional.StepNames[step], "Needs next", j.Need(), "Readiness", regional.When(j.AssessedOn), "Trained", regional.When(j.TrainedOn), "Equipment", regional.Plural(j.Units, "device", "devices"),
-			"Working at the last check", working(j), "Last check", regional.When(j.CheckedOn), "Teachers applying it", applying(j), "Next planned visit", regional.When(j.Next)))}
+			"Working at the last report", working(j), "Last report", regional.When(j.CheckedOn), "Teachers applying it", applying(j), "Next planned visit", regional.When(j.Next)))}
 	if s.Type == "core" {
 		blocks = append(blocks, v.minimum(j))
 	}
@@ -879,6 +957,17 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 			return nil, err
 		}
 		blocks = append(blocks, waiting)
+	}
+	if v.trades(s.Country) {
+		kit, err := v.s.region.Equipment(v.ctx, []string{s.Country}, s.ID)
+		if err != nil {
+			return nil, err
+		}
+		lent, err := readLoans(v.ctx, v.s.db, []string{s.Country}, `s.id = $2`, s.ID)
+		if err != nil {
+			return nil, err
+		}
+		blocks = append(blocks, v.equipmentTable("Equipment", "Not reported. Nothing is recorded or counted here yet.", kit, false), v.loansTable("EdTech loans", "No EdTech loan.", lent))
 	}
 	more, err := v.schoolRecords(s)
 	if err != nil {
@@ -906,8 +995,11 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 }
 
 func working(j regional.Journey) string {
-	if j.UnitsChecked == 0 {
-		return "Not checked in six months"
+	switch {
+	case j.UnitsChecked == 0 && j.CheckedOn == nil:
+		return "Not reported yet"
+	case j.UnitsChecked == 0:
+		return "Not reported in six months"
 	}
 	return regional.Of(j.Working, j.UnitsChecked)
 }
@@ -1018,6 +1110,6 @@ func (s *Service) Panel(ctx context.Context, schoolID string) (*screensv1.PageBl
 	if err != nil {
 		return nil, err
 	}
-	return panel("Education technology", "", facts("Step", regional.StepNames[j.Step()], "Needs next", j.Need(), "Devices", regional.Count(j.Units), "Working at the last check", working(j), "Teachers applying it", applying(j)),
+	return panel("Education technology", "", facts("Step", regional.StepNames[j.Step()], "Needs next", j.Need(), "Devices", regional.Count(j.Units), "Working at the last report", working(j), "Teachers applying it", applying(j)),
 		links(&screensv1.PageLink{Text: "Open the school's technology page", Href: schoolPage(of.ID), Caption: "Report a fault there"})), nil
 }

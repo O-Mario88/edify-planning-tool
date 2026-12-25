@@ -77,7 +77,7 @@ func faultForm(c *call) (*sheet, error) {
 	if s.Closed {
 		return nil, desk.Refuse("%s is closed.", s.Name)
 	}
-	kit, err := c.Pairs(`SELECT id, quantity || ' ' || replace(asset_type, '_', ' ') || ', delivered ' || to_char(deployed_on, 'DD Mon YYYY') FROM impact_edtech_deployment WHERE school_id = $1 AND deleted_at IS NULL AND verification_status = 'confirmed' ORDER BY deployed_on DESC, id`, s.ID)
+	kit, err := c.Pairs(`SELECT id, `+countSQL("quantity", "asset_type")+` || ', delivered ' || to_char(deployed_on, 'DD Mon YYYY') FROM impact_edtech_deployment WHERE school_id = $1 AND deleted_at IS NULL AND verification_status = 'confirmed' ORDER BY deployed_on DESC, id`, s.ID)
 	if err != nil {
 		return nil, err
 	}

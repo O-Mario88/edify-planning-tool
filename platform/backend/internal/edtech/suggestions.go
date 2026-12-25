@@ -34,8 +34,8 @@ var rules = []rule{
 	{"untrained", "Equipment and no training", "days after delivery", 30, officeCoordinator, true},
 	{"unobserved", "Trained and teachers not observed", "days after training", 90, officeCoordinator, true},
 	{"applying", "Few teachers applying what they learned", "per cent, below which it is suggested", 50, officeCoordinator, true},
-	{"unchecked", "Equipment not checked", "days since the last check", regional.CheckDays, officeCoordinator, true},
-	{"loan", "EdTech loan paid out and no equipment", "days after payment", 60, roleBTO, true},
+	{"unchecked", "No report on a school's devices", "days since the last report", regional.CheckDays, officeCoordinator, true},
+	{"loan", "EdTech loan paid out and no equipment confirmed", "days after payment", 60, roleBTO, true},
 	{"agreement", "Vendor agreement ending", "days before it ends", 90, officeLead, true},
 	{"fault", "Fault still open", "days since it was reported", 14, officeLead, true},
 	{"country", "Country behind its numbers", "per cent of what is due, below which it is suggested", 80, officeLead, true},
@@ -132,11 +132,11 @@ func (s *Service) suggestions(ctx context.Context, countries []place, today time
 				since = *j.CheckedOn
 			}
 			if days(since) >= is["unchecked"].Amount {
-				says := "Never checked since delivery on " + dayWords(since) + "."
+				says := "Nobody has reported on the devices since delivery on " + dayWords(since) + "."
 				if j.CheckedOn != nil {
-					says = "Last checked on " + dayWords(since) + "."
+					says = "The last report on the devices is from " + dayWords(since) + "."
 				}
-				add(j, "unchecked", since, 12, says, "Check the equipment")
+				add(j, "unchecked", since, 12, says, "Assign an Equipment visit")
 			}
 		}
 	}
@@ -181,9 +181,9 @@ func (s *Service) suggestions(ctx context.Context, countries []place, today time
 // elsewhere are those that come from loans, agreements and faults.
 func (s *Service) elsewhere(ctx context.Context, ids []string, is map[string]rule, today time.Time) ([]suggestion, error) {
 	rows, err := s.db.Query(ctx, `WITH `+regional.PlacedSchools+`
- SELECT 'loan', l.id, p.country, s.id, s.name, COALESCE(s.school_type, ''), l.disbursement_date, '' FROM bt_mfi_loan l JOIN bt_loan_purpose u ON u.id = l.purpose_id AND u.is_edtech JOIN placed p ON p.id = l.school_id JOIN school s ON s.id = p.id
+ SELECT 'loan', l.id, p.country, s.id, s.name, COALESCE(s.school_type, ''), l.disbursement_date, CASE WHEN EXISTS (SELECT 1 FROM impact_edtech_deployment d WHERE d.loan_id = l.id AND d.deleted_at IS NULL AND d.verification_status = 'pending') THEN 'waiting' ELSE '' END FROM bt_mfi_loan l JOIN bt_loan_purpose u ON u.id = l.purpose_id AND u.is_edtech JOIN placed p ON p.id = l.school_id JOIN school s ON s.id = p.id
   WHERE l.deleted_at IS NULL AND l.disbursement_date <= $2::date - $3::int AND l.status IN ('disbursed', 'active', 'repaid')
-   AND NOT EXISTS (SELECT 1 FROM impact_edtech_deployment d WHERE d.school_id = s.id AND d.deleted_at IS NULL AND d.verification_status <> 'returned' AND d.deployed_on >= l.disbursement_date)
+   AND NOT EXISTS (SELECT 1 FROM impact_edtech_deployment d WHERE d.school_id = s.id AND d.deleted_at IS NULL AND d.verification_status = 'confirmed' AND (d.loan_id = l.id OR d.loan_id IS NULL AND d.deployed_on >= l.disbursement_date))
  UNION ALL SELECT 'agreement', a.id::text, (SELECT x::text FROM unnest(a.countries) x WHERE x::text = ANY($1::text[]) LIMIT 1), '', '', '', a.ends_on, v.id::text || '|' || v.name || ': ' || a.title FROM edtech.agreement a JOIN edtech.vendor v ON v.id = a.vendor_id
   WHERE a.status = 'active' AND a.ends_on <= $2::date + $4::int AND a.countries && $1::text[]::uuid[]
  UNION ALL SELECT 'fault', f.id::text, f.country_id::text, s.id, s.name, COALESCE(s.school_type, ''), f.reported_at::date, f.what FROM edtech.fault f JOIN school s ON s.id = f.school_id
@@ -201,7 +201,11 @@ func (s *Service) elsewhere(ctx context.Context, ids []string, is map[string]rul
 		x := suggestion{Key: code + ":" + id, Rule: code, Country: country, School: schoolID, SchoolName: name, Type: kind, To: is[code].To, Href: schoolPage(schoolID), Since: on, rank: 12}
 		switch code {
 		case "loan":
+			x.Href = loanPage(id)
 			x.Says, x.Do = "The EdTech loan was paid out on "+dayWords(on)+" and no equipment is recorded.", "Ask the school what was bought"
+			if more != "" {
+				x.Says, x.Do = "The EdTech loan was paid out on "+dayWords(on)+" and Impact Assessment has not confirmed what was bought.", "Check the purchase with Impact Assessment"
+			}
 		case "agreement":
 			vendor, words, _ := strings.Cut(more, "|")
 			x.Says, x.Do, x.Href, x.rank = words+" ends on "+dayWords(on)+".", "Renew it or end it", Root+"/vendors/"+vendor, 15

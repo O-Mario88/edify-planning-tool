@@ -16,6 +16,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolevidence"
 )
 
 // The oversight pages: one per field of work, each by country.
@@ -565,9 +566,10 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	first, last := yearDays(v.fy)
 	devices, err := v.keptRows("devices", func() ([]*screensv1.PageRow, error) {
-		kit, err := v.s.db.Query(v.ctx, `WITH `+placed+` SELECT d.asset_type, count(DISTINCT d.school_id), COALESCE(sum(d.quantity), 0)::int, COALESCE(sum(d.enrollment) FILTER (WHERE d.nth = 1), 0)::int, count(*) FILTER (WHERE d.fy = $2)
-	 FROM (SELECT k.*, p.enrollment, row_number() OVER (PARTITION BY k.asset_type, k.school_id ORDER BY k.id) AS nth FROM impact_edtech_deployment k JOIN placed p ON p.id = k.school_id WHERE k.deleted_at IS NULL AND k.verification_status = 'confirmed') d GROUP BY 1 ORDER BY 3 DESC, 1`, v.ids(), v.fy)
+		kit, err := v.s.db.Query(v.ctx, `WITH `+placed+`, `+Gear("gear", inPlaced, "current_date", false)+`
+ SELECT g.kind, count(*), sum(g.units)::int, sum(p.enrollment)::int, count(*) FILTER (WHERE g.equipped BETWEEN $2::date AND $3::date) FROM gear g JOIN placed p ON p.id = g.school_id GROUP BY 1 ORDER BY g.kind IN `+DevicesSQL+` DESC, 3 DESC, 1`, v.ids(), first, last)
 		if err != nil {
 			return nil, fmt.Errorf("regional: reading the out: %w", err)
 		}
@@ -575,7 +577,11 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 		var at, units, learners, fresh int
 		out := []*screensv1.PageRow{}
 		if _, err := pgx.ForEachRow(kit, []any{&kind, &at, &units, &learners, &fresh}, func() error {
-			out = append(out, row(cell(desk.Upper1(strings.ReplaceAll(kind, "_", " "))), cell(count(at)), cell(count(units)), cell(count(learners)), cell(count(fresh))))
+			counted := "Device"
+			if !Device(kind) {
+				counted = "Listed apart"
+			}
+			out = append(out, row(cell(desk.Choices(schoolevidence.AssetChoices()).Label(kind)), cell(counted), cell(count(at)), cell(count(units)), cell(count(learners)), cell(count(fresh))))
 			return nil
 		}); err != nil {
 			return nil, fmt.Errorf("regional: reading the out: %w", err)
@@ -594,9 +600,9 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 	return v.answer(h, v.filters(true), strip("",
 		metric("Schools with technology", count(t.Schools), percent(share(t.Schools, open))+" of open schools", ""), metric("Devices", count(t.Units), worksOf(t)+" working, of "+count(t.UnitsChecked)+" checked in the last six months", ""),
 		metric("Teachers using it", count(t.Teachers), "At checks of the last six months", ""), metric("Learners in schools using it", count(t.Learners), "Enrollment where a check found it working", ""),
-		metric("Teacher attendances", count(t.Attendances), plural(t.Trainings, "EdTech training held", "EdTech trainings held")+", "+count(len(t.Sessions))+" online", ""), metric("Checks due", count(t.Due), "Deliveries not checked in six months. "+count(t.Waiting)+" more wait to be confirmed", "")),
+		metric("Teacher attendances", count(t.Attendances), plural(t.Trainings, "EdTech training held", "EdTech trainings held")+", "+count(len(t.Sessions))+" online", ""), metric("Checks due", count(t.Due), "Schools with devices not checked in six months. "+plural(t.Waiting, "record waits", "records wait")+" to be confirmed", "")),
 		table("Readiness and use by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools with technology"), num("Devices"), num("Working"), num("Checks due"), num("Teachers using"), num("Learners in those schools"), num("Hours a week"), num("To confirm")}, rows),
-		table("Devices", "No confirmed technology yet.", []*screensv1.PageColumn{col("Kind"), num("Schools"), num("Units"), num("Enrollment"), num("New this year")}, devices),
+		table("Equipment by kind", "No confirmed technology yet.", []*screensv1.PageColumn{col("Kind"), col("Counted as"), num("Schools"), num("Units"), num("Enrollment"), num("Schools new this year")}, devices),
 		table("Training, projects and financing", "", []*screensv1.PageColumn{col("Country"), num("Trainings held"), num("Of them online"), num("Teacher attendances"), num("EdTech projects"), num("Project activities delivered"), num("EdTech loans"), num("Loans with devices confirmed")}, second),
 		courses), nil
 }

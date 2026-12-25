@@ -330,6 +330,11 @@ func TestImpactAssessmentSeesTheDevicesThatDifferAndWhatLooksWrong(t *testing.T)
 	// The same training a second time, and by somebody not on the team.
 	b := r.started("eft", school)
 	r.exec(`UPDATE activity SET delivery_contact_name = 'A Stranger' WHERE id = $1`, b)
+	// What the first visit found beside the records is asked for too.
+	r.refuses("partner", "/edtech/programs/visits/"+b+"/devices", count, "Fill this in")
+	for name, n := range map[string]string{"found_laptop": "3", "working_laptop": "3", "in_use_laptop": "0", "damaged_laptop": "0"} {
+		count[name] = n
+	}
 	r.saves("partner", "/edtech/programs/visits/"+b+"/devices", count)
 	r.saves("partner", "/partner/activities/"+b+"/submit", answers)
 	r.shows("ia", "/ia/partner-evidence", "The same training was given at this school already", "A Stranger did this and is not on the partner's team.")

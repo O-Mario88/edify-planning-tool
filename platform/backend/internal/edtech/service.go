@@ -43,7 +43,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the EdTech saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms(), partnerWorkForms(), deliveryForms(), followForms(), onlineForms(), innovationForms(), exhibitionForms()) {
+	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms(), partnerWorkForms(), deliveryForms(), loanForms(), followForms(), onlineForms(), innovationForms(), exhibitionForms()) {
 		out = append(out, s.route(a))
 	}
 	return out
@@ -71,6 +71,8 @@ type page struct {
 	reads func(*reader, string) bool
 	opens func(*reader) bool
 	tabs  [][2]string
+	// shows, when set, is whether the reader has a tab.
+	shows func(*view, string) bool
 	build func(*view, []string) (*screensv1.GetPageResponse, error)
 }
 
@@ -81,15 +83,20 @@ func init() {
 	approves := func(r *reader) bool { return len(r.approves) > 0 }
 	signedIn := func(r *reader) bool { return r.p.UserID != "" && !r.p.InActingAppointment } // The page itself decides.
 	pages = map[string]page{
-		"workspace":   {reads: (*reader).attends, opens: approves, build: (*view).workspace},
-		"strategy":    {reads: watches, tabs: [][2]string{{"strategy", "Strategy"}, {"plans", "Country Plans"}, {"priorities", "Priorities"}, {"milestones", "Milestones"}}, build: (*view).strategy},
-		"documents":   {reads: watches, opens: approves, build: (*view).document},
-		"oversight":   {reads: watches, tabs: [][2]string{{"countries", "Countries"}, {"core", "Core Schools"}, {"schools", "Schools"}, {"training", "Training"}, {"quality", "Data Quality"}}, build: (*view).oversight},
-		"content":     {reads: func(r *reader, c string) bool { return r.watches(c) || r.runsOnline(c) }, build: (*view).content},
-		"schools":     {opens: signedIn, build: (*view).school},
-		"partners":    {reads: trades, tabs: [][2]string{{"vendors", "Vendors"}, {"solutions", "Solutions"}, {"agreements", "Agreements"}, {"financing", "Financing"}, {"purchases", "Purchases"}, {"events", "Events"}}, build: (*view).partners},
+		"workspace": {reads: (*reader).attends, opens: approves, build: (*view).workspace},
+		"strategy":  {reads: watches, tabs: [][2]string{{"strategy", "Strategy"}, {"plans", "Country Plans"}, {"priorities", "Priorities"}, {"milestones", "Milestones"}}, build: (*view).strategy},
+		"documents": {reads: watches, opens: approves, build: (*view).document},
+		"oversight": {reads: watches, tabs: [][2]string{{"countries", "Countries"}, {"core", "Core Schools"}, {"schools", "Schools"}, {"training", "Training"}, {"results", "Results"}, {"quality", "Data Quality"}}, build: (*view).oversight},
+		"content":   {reads: func(r *reader, c string) bool { return r.watches(c) || r.runsOnline(c) }, build: (*view).content},
+		"schools":   {opens: signedIn, build: (*view).school},
+		"partners": {reads: func(r *reader, c string) bool { return r.trades(c) || r.lends(c) }, tabs: [][2]string{{"vendors", "Vendors"}, {"solutions", "Solutions"}, {"agreements", "Agreements"}, {"financing", "Financing"}, {"purchases", "Purchases"}, {"loans", "Loans"}, {"equipment", "Equipment"}, {"events", "Events"}},
+			// A country's Business Transformation Officer has the money's part.
+			shows: func(v *view, tab string) bool {
+				return tab == "financing" || tab == "loans" || !slices.ContainsFunc(v.allowed, func(p place) bool { return !v.trades(p.ID) })
+			}, build: (*view).partners},
 		"vendors":     {reads: trades, build: (*view).vendor},
 		"purchases":   {reads: trades, build: (*view).purchase},
+		"loans":       {opens: signedIn, build: (*view).loan},
 		"events":      {reads: trades, build: (*view).event},
 		"innovations": {opens: signedIn, build: (*view).innovation},
 		"reviews":     {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, tabs: [][2]string{{"reviews", "Country Reviews"}, {"tasks", "Tasks"}, {"stories", "Stories"}}, build: (*view).reviews},
@@ -123,7 +130,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		out.WebPath = v.path
 	}
 	if len(parts) == 1 {
-		for _, t := range pg.tabs {
+		for _, t := range v.tabsOf(pg) {
 			out.Tabs = append(out.Tabs, &screensv1.PageTab{Key: t[0], Label: t[1], Active: t[0] == v.tab})
 		}
 	}
@@ -157,15 +164,23 @@ func (s *Service) view(ctx context.Context, p auth.Principal, pg page, path stri
 	if !slices.Contains(schooldirectory.FYOptions(v.now), v.fy) {
 		v.fy = schooldirectory.OperationalFY(v.now)
 	}
-	if len(pg.tabs) > 0 {
-		v.tab = pg.tabs[0][0]
-		for _, t := range pg.tabs {
+	if tabs := v.tabsOf(pg); len(tabs) > 0 {
+		v.tab = tabs[0][0]
+		for _, t := range tabs {
 			if t[0] == query.Get("tab") {
 				v.tab = t[0]
 			}
 		}
 	}
 	return v, nil
+}
+
+// tabsOf are a page's tabs that the reader has.
+func (v *view) tabsOf(pg page) [][2]string {
+	if pg.shows == nil {
+		return pg.tabs
+	}
+	return slices.DeleteFunc(slices.Clone(pg.tabs), func(t [2]string) bool { return !pg.shows(v, t[0]) })
 }
 
 func (v *view) ids() []string { return idsOf(v.countries) }

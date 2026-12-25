@@ -63,6 +63,7 @@ var rules = func() (r struct {
 	StatusTones       map[string]string `json:"status_tones"`
 	AssessmentTypes   [][2]string       `json:"assessment_types"`
 	AssetTypes        [][2]string       `json:"asset_types"`
+	Devices           []string          `json:"devices"`
 	Funding           [][2]string       `json:"funding"`
 	MinLearners       int               `json:"min_learners"`
 	LearningRuleLabel string            `json:"learning_rule_label"`
@@ -446,6 +447,9 @@ func table(title string, headings []string, rows [][]*screensv1.PageCell, action
 // AssetChoices and FundingChoices are the technology a school can receive
 // and who can have paid for it, as every page that records it offers them.
 func AssetChoices() [][2]string { return rules.AssetTypes }
+
+// DeviceKinds are the technologies that are counted as devices.
+func DeviceKinds() []string { return rules.Devices }
 
 // FundingChoices are who can have paid.
 func FundingChoices() [][2]string { return rules.Funding }

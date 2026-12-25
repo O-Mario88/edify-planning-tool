@@ -117,6 +117,8 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return under("/edtech/schools", id), "Open School"
 	case event == "edtech.vendors" && id != "":
 		return under("/edtech/vendors", orgstructure.LongID(id)), "Open Vendor"
+	case event == "edtech.loans" && id != "":
+		return under("/edtech/loans", id), "Open Loan"
 	case event == "edtech.events" && id != "":
 		return under("/edtech/events", orgstructure.LongID(id)), "Open Event"
 	case event == "edtech.reviews" && id != "":

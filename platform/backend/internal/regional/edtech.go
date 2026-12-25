@@ -19,7 +19,7 @@ import (
 // one reading of every school, and the priorities' own records. Both are
 // read once and kept a minute, like the region's other figures.
 
-// CheckDays is how long a confirmed check of the equipment speaks for a
+// CheckDays is how long a confirmed check or count of the devices speaks for a
 // school: six months. InUseHours is the least weekly use that counts.
 const (
 	CheckDays  = 183
@@ -101,18 +101,16 @@ const taught = `taught AS MATERIALIZED (
     WHERE s.catalogue_item_id = i.id AND s.status = 'completed' AND COALESCE(o.teachers_attended, 0) + COALESCE(o.leaders_attended, 0) > 0) x ON true
  WHERE i.training_category = 'EdTech' OR i.stable_code = 'LEARNER_CENTERED_APPROACHES')`
 
+// inPlaced is every school of the countries asked for.
+const inPlaced = `school_id IN (SELECT id FROM placed)`
+
 // Journeys are every open school of some countries, by name.
 func (s *Service) Journeys(ctx context.Context, countries []string, today time.Time) ([]Journey, error) {
 	return cached(s, "journeys/"+today.Format(time.DateOnly)+"/"+strings.Join(countries, ","), func() ([]Journey, error) {
 		rows, err := s.db.Query(ctx, `WITH `+placed+`, `+taught+`,
- kit AS MATERIALIZED (SELECT d.id, d.school_id, d.quantity, d.deployed_on FROM impact_edtech_deployment d WHERE d.deleted_at IS NULL AND d.verification_status = 'confirmed'),
- seen AS MATERIALIZED (SELECT k.deployment_id, k.school_id, k.checked_on, k.units_functional AS working, k.units_functional >= 1 AND COALESCE(k.teachers_using, 0) >= 1 AND COALESCE(k.weekly_use_hours, 0) >= $6::int AS used,
-   row_number() OVER (PARTITION BY k.deployment_id ORDER BY k.checked_on DESC, k.id) AS back
-  FROM impact_edtech_check k WHERE k.deleted_at IS NULL AND k.verification_status = 'confirmed'),
- has AS (SELECT kit.school_id, sum(kit.quantity) AS units, max(kit.deployed_on) AS day, max(n.checked_on) AS checked,
-   COALESCE(sum(kit.quantity) FILTER (WHERE n.checked_on > $2::date - $5::int), 0) AS checked_units, COALESCE(sum(n.working) FILTER (WHERE n.checked_on > $2::date - $5::int), 0) AS working,
-   COALESCE(bool_or(n.used AND n.checked_on > $2::date - $5::int), false) AS used FROM kit LEFT JOIN seen n ON n.deployment_id = kit.id AND n.back = 1 GROUP BY 1),
- kept AS (SELECT school_id, max(checked_on) - min(checked_on) >= $5::int AS held FROM seen WHERE used GROUP BY 1),
+`+Gear("gear", inPlaced, "$2::date - $5::int", false)+`, `+used("gear", inPlaced, "$2::date - $5::int", "$6::int")+`,
+ has AS (SELECT school_id, sum(units) AS units, max(equipped) AS day, max(last) AS checked, sum(spoken) AS checked_units, sum(working) AS working, COALESCE(sum(damaged), 0) AS damaged FROM gear WHERE kind IN `+DevicesSQL+` GROUP BY 1),
+ kept AS (SELECT school_id, max(day) - min(day) >= $5::int AS held FROM uses WHERE used GROUP BY 1),
  ready AS (SELECT DISTINCT ON (school_id) school_id, assessed_on, safe_use, maintainer <> '' AS maintained, maintenance_plan <> '' AS planned FROM edtech.readiness WHERE status = 'confirmed' ORDER BY school_id, assessed_on DESC, id),
  learnt AS (SELECT school, max(day) FILTER (WHERE day <= $2::date) AS day, bool_or(course = 'EDTECH_FOUNDATIONS') AS foundations FROM taught WHERE course <> 'LEARNER_CENTERED_APPROACHES' GROUP BY 1),
  watched AS (SELECT o.school_id, max(o.observed_on) AS day, max(o.observed_on) FILTER (WHERE o.round = 2) AS again, sum(o.observed) FILTER (WHERE o.observed_on > $2::date - 365) AS observed,
@@ -120,9 +118,9 @@ func (s *Service) Journeys(ctx context.Context, countries []string, today time.T
  broken AS (SELECT school_id, count(*) AS n FROM edtech.fault WHERE status <> 'closed' GROUP BY 1),
  next AS (SELECT a.school_id, min(a.planned_date) AS day FROM activity a WHERE a.planned_date >= $2::date AND a.deleted_at IS NULL AND a.school_id IS NOT NULL AND a.status = ANY($7::text[]) GROUP BY 1)
  SELECT p.id, s.school_id, s.name, COALESCE(d.name, ''), p.country, COALESCE(p.school_type, ''), p.enrollment, r.assessed_on, r.safe_use, COALESCE(r.maintained, false), COALESCE(r.planned, false),
-  COALESCE(h.units, 0)::int, h.day, l.day, COALESCE(l.foundations, false), h.checked, COALESCE(h.checked_units, 0)::int, COALESCE(h.working, 0)::int, COALESCE(h.used, false), COALESCE(k.held, false),
+  COALESCE(h.units, 0)::int, h.day, l.day, COALESCE(l.foundations, false), h.checked, COALESCE(h.checked_units, 0)::int, COALESCE(h.working, 0)::int, COALESCE(u.used, false), COALESCE(k.held, false),
   w.day, w.again, COALESCE(w.observed, 0)::int, COALESCE(w.applying, 0)::int, COALESCE(b.n, 0)::int, n.day
- FROM placed p JOIN school s ON s.id = p.id LEFT JOIN district d ON d.id = s.district_id LEFT JOIN ready r ON r.school_id = p.id LEFT JOIN has h ON h.school_id = p.id LEFT JOIN kept k ON k.school_id = p.id
+ FROM placed p JOIN school s ON s.id = p.id LEFT JOIN district d ON d.id = s.district_id LEFT JOIN ready r ON r.school_id = p.id LEFT JOIN has h ON h.school_id = p.id LEFT JOIN kept k ON k.school_id = p.id LEFT JOIN now_used u ON u.school_id = p.id
  LEFT JOIN learnt l ON l.school = p.id LEFT JOIN watched w ON w.school_id = p.id LEFT JOIN broken b ON b.school_id = p.id LEFT JOIN next n ON n.school_id = p.id
  WHERE NOT p.closed ORDER BY s.name, p.id`, countries, today, rules.Delivered, rules.Verified, CheckDays, InUseHours, rules.NotStarted)
 		if err != nil {
@@ -206,17 +204,16 @@ func (s *Service) Accepted(ctx context.Context, countries []string, fy string, t
 				courses, codes = append(courses, p.Course), append(codes, p.Code)
 			}
 		}
-		rows, err := s.db.Query(ctx, `WITH `+placed+`, `+taught+`, found AS (
+		rows, err := s.db.Query(ctx, `WITH `+placed+`, `+taught+`, `+Gear("gear", inPlaced, "$5::date - 1", false)+`, found AS (
  SELECT c.code, t.school AS ref, t.day FROM taught t JOIN unnest($7::text[], $8::text[]) AS c (course, code) ON c.course = t.course WHERE t.fy = $2 AND t.verified
  UNION ALL SELECT 'LEARNING_PLATFORM', school_id, (month + interval '1 month' - interval '1 day')::date FROM edtech.online_use WHERE status = 'confirmed' AND used AND fy = $2
  UNION ALL SELECT 'EDTECH_PIPELINE', school_id, assessed_on FROM edtech.readiness WHERE status = 'confirmed' AND assessed_on BETWEEN $5::date AND $6::date
  UNION ALL SELECT 'SAFE_USE', school_id, assessed_on FROM (SELECT DISTINCT ON (school_id) school_id, assessed_on, safe_use FROM edtech.readiness WHERE status = 'confirmed' AND assessed_on BETWEEN $5::date AND $6::date ORDER BY school_id, assessed_on DESC, id) x WHERE safe_use = 2
  UNION ALL SELECT 'EDTECH_ACCESS', school_id, deployed_on FROM impact_edtech_deployment WHERE deleted_at IS NULL AND verification_status = 'confirmed' AND deployed_on BETWEEN $5::date AND $6::date
  UNION ALL SELECT '`+ChecksDone+`', school_id, checked_on FROM impact_edtech_check WHERE deleted_at IS NULL AND verification_status = 'confirmed' AND checked_on BETWEEN $5::date AND $6::date
+ UNION ALL SELECT DISTINCT '`+ChecksDone+`', school_id, day FROM gear_said WHERE day BETWEEN $5::date AND $6::date
  UNION ALL SELECT '`+ObservationsDone+`', school_id, observed_on FROM edtech.observation WHERE status = 'confirmed' AND observed_on BETWEEN $5::date AND $6::date
- UNION ALL SELECT 'KEPT_WORKING', d.school_id, max(k.checked_on) FROM impact_edtech_deployment d JOIN LATERAL (SELECT x.checked_on, x.units_functional FROM impact_edtech_check x
-    WHERE x.deployment_id = d.id AND x.deleted_at IS NULL AND x.verification_status = 'confirmed' ORDER BY x.checked_on DESC, x.id LIMIT 1) k ON k.checked_on BETWEEN $5::date AND $6::date
-   WHERE d.deleted_at IS NULL AND d.verification_status = 'confirmed' GROUP BY 2 HAVING sum(k.units_functional) * 100 >= sum(d.quantity) * 80)
+ UNION ALL SELECT 'KEPT_WORKING', school_id, max(last) FROM gear WHERE kind IN `+DevicesSQL+` AND spoken > 0 AND last <= $6::date GROUP BY 2 HAVING sum(working) * 100 >= sum(spoken) * 80)
  SELECT f.code, p.country, COALESCE(p.school_type, ''), f.ref, min(COALESCE(f.day, $5::date)) FROM found f JOIN placed p ON p.id = f.ref WHERE cardinality($3::text[]) + cardinality($4::text[]) > 0 GROUP BY 1, 2, 3, 4
  UNION ALL SELECT 'VENDOR_LENDING', country_id::text, '', id::text, taken_on FROM edtech.offer WHERE way = 'vendor_loan' AND country_id::text = ANY($1::text[]) AND taken_on BETWEEN $5::date AND $6::date
  UNION ALL SELECT 'EDTECH_CONFERENCE', country_id::text, '', id::text, held_on FROM edtech.event WHERE kind = 'conference' AND status = 'held' AND country_id::text = ANY($1::text[]) AND held_on BETWEEN $5::date AND $6::date

@@ -279,9 +279,11 @@ func found(ctx context.Context, q orgstructure.Querier, activity string) ([]devi
 	return rowsOf[device](ctx, q, "reading the devices found", `SELECT kind, on_loan, listed, found, working, in_use, damaged, status, true FROM edtech.device_report WHERE activity_id = $1 AND status <> 'removed' ORDER BY on_loan DESC, kind`, activity)
 }
 
-// listed are the devices the school's confirmed records hold, a loan's first.
+// listed is what is known to be at the school, a loan's own first: the
+// confirmed records, and what an earlier visit found beside them.
 func listed(ctx context.Context, q orgstructure.Querier, school string) ([]device, error) {
-	return rowsOf[device](ctx, q, "reading the school's devices", `SELECT asset_type, loan_id IS NOT NULL OR funding = 'loan', sum(quantity)::int, 0, 0, 0, 0, '', false FROM impact_edtech_deployment WHERE school_id = $1 AND deleted_at IS NULL AND verification_status = 'confirmed' AND quantity > 0 GROUP BY 1, 2 ORDER BY 2 DESC, 1`, school)
+	return rowsOf[device](ctx, q, "reading the school's devices", `WITH `+regional.Gear("gear", "school_id = $1", "'-infinity'::date", false)+`
+ SELECT g.kind, k.on_loan, k.n, 0, 0, 0, 0, '', false FROM gear g CROSS JOIN LATERAL (VALUES (true, g.loaned), (false, g.units - g.loaned)) k (on_loan, n) WHERE k.n > 0 ORDER BY 2 DESC, 1`, school)
 }
 
 // lines puts what was counted on what the records list.
@@ -383,7 +385,12 @@ func devicesForm(c *call) (*sheet, error) {
 			words += fmt.Sprintf(" (the records say %d)", d.Listed)
 		}
 		f.in = append(f.in, in{kind: headingLine, label: words})
-		f.in = append(f.in, countFields(d.key(), d)...)
+		fields := countFields(d.key(), d)
+		for i := range fields {
+			// Ticking that there are none answers for every kind.
+			fields[i].must = !c.saving || !c.Values.On(noDevices)
+		}
+		f.in = append(f.in, fields...)
 		if !d.OnLoan {
 			other = slices.DeleteFunc(slices.Clone(other), func(x [2]string) bool { return x[0] == d.Kind })
 		}
@@ -429,6 +436,11 @@ func saveDevices(c *call, f *sheet) (desk.Answer, error) {
 	}
 	for _, d := range x.lines {
 		if d.Kind == noDevices {
+			continue
+		}
+		if none && c.text("found_"+d.key()) == "" {
+			d.Found, d.Working, d.InUse, d.Damaged = 0, 0, 0, d.Listed
+			keep = append(keep, d)
 			continue
 		}
 		d, err := read(d, d.key())

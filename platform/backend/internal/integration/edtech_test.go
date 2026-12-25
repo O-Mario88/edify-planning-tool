@@ -330,7 +330,7 @@ func TestSchoolTechnologyIsRecordedByTheCoordinatorAndConfirmed(t *testing.T) {
 
 	r.shows("retl", at, "10", "Confirmed")
 	profile, err := profileClient().GetSchoolProfile(r.ctx, authed(&screensv1.GetSchoolProfileRequest{SchoolId: r.core, Tab: "activities"}, r.tokens["cd"]))
-	if err != nil || !strings.Contains(protojson.Format(profile.Msg), "Working at the last check") {
+	if err != nil || !strings.Contains(protojson.Format(profile.Msg), "Working at the last report") {
 		t.Errorf("the school's profile does not say where its technology stands: %v", err)
 	}
 	r.shows("retl", "/edtech/oversight?tab=core", "1 of ", "Needs next")

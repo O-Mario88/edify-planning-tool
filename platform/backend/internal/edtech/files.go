@@ -24,7 +24,7 @@ type store interface {
 	Get(ctx context.Context, namespace, name string) ([]byte, error)
 }
 
-var filePath = regexp.MustCompile(`^` + Root + `/files/(?:(readiness|observation|project|fault|agreement|consent|photo|content|exhibition)/` + ref + `|(online)/([0-9a-zA-Z-]{1,30}_[0-9]{4}-[0-9]{2}))/?$`)
+var filePath = regexp.MustCompile(`^` + Root + `/files/(?:(readiness|observation|project|fault|agreement|consent|photo|content|exhibition|loan)/` + ref + `|(online)/([0-9a-zA-Z-]{1,30}_[0-9]{4}-[0-9]{2}))/?$`)
 
 // Downloads is the route of the EdTech files and of a page as a workbook.
 func (s *Service) Downloads(kept store) func(string) (func(context.Context, auth.Principal, url.Values) (string, []byte, bool, error), bool) {
@@ -100,6 +100,10 @@ func (s *Service) fileOf(ctx context.Context, p auth.Principal, kind, id string)
 			return "", "", fail("reading the month's report", err)
 		}
 		may = r.watches(country)
+	case "loan":
+		if name, stored, may, err = s.loanFile(ctx, r, id); err != nil {
+			return "", "", err
+		}
 	case "exhibition":
 		var country string
 		if err := one(`SELECT f.name, f.stored, e.country_id::text FROM edtech.exhibition_file f JOIN edtech.event e ON e.id = f.event_id WHERE f.id::text = $1`, &name, &stored, &country); err != nil {

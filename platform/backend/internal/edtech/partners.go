@@ -603,6 +603,10 @@ func (v *view) partners([]string) (*screensv1.GetPageResponse, error) {
 		if list, err = v.purchases(`p.country_id::text = ANY($1)`, v.ids()); err == nil {
 			blocks = []*screensv1.PageBlock{v.purchaseTable("Schools getting technology", "No school has recorded a need yet.", list)}
 		}
+	case "loans":
+		blocks, err = v.loansTab()
+	case "equipment":
+		blocks, err = v.equipmentTab()
 	case "events":
 		if v.anywhere(v.holdsEvents) {
 			h.Actions = append(h.Actions, desk.Button("Plan an event", Root+"/events/new", !v.plans(v.home.ID)))

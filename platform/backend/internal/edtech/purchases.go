@@ -464,7 +464,7 @@ func deliverForm(c *call) (*sheet, error) {
 	}
 	funding = map[string]string{"loan": "loan", "instalments": "school", "own": "school", "grant": "grant"}[way]
 	asset := map[string]string{"projector": "projector", "content": "digital_library", "connectivity": "connectivity", "computer_lab": "desktop"}[p.Kind]
-	fields, err := c.equipFields(equipment{Asset: asset, Quantity: int64(p.Units), On: c.Today(), Funding: funding})
+	fields, err := c.equipFields(equipment{of: s, Loan: p.Loan, Asset: asset, Quantity: int64(p.Units), On: c.Today(), Funding: funding})
 	if err != nil {
 		return nil, err
 	}

@@ -83,4 +83,4 @@ On local synthetic data only.
 - The School Evidence page outside EdTech still has its own optional boxes for learners.
 - A partner's visit can carry a follow-up only when it is work of an EdTech program. A staff member's can whatever it is for.
 - The workload is measured from real use, so it says nothing until a pilot has run for some weeks.
-- The Innovation stage is doc 197. Equipment and results are a later stage.
+- The Innovation stage is doc 197. Equipment and results are in doc 198.
