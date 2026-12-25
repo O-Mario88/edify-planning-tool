@@ -9,7 +9,6 @@
  * is a heading between groups. Tables stay tables on a phone and scroll
  * whole, with no frozen column (owner, 2026-09-30).
  */
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useId, useState, useTransition } from 'react';
 import type { ReactNode } from 'react';
@@ -23,6 +22,7 @@ import { Badge } from '../blocks/Badge';
 import { PlanningChips } from '../blocks/PlanningChips';
 import { RowActions } from '../blocks/RowActions';
 import { edifyTone, textTone } from '../blocks/tones';
+import Link from './FeedLink';
 import { Explanation } from './Explanation';
 import { FeedPanel } from './FeedPanel';
 import { Pager } from '../blocks/Pager';

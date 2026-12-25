@@ -8,6 +8,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { environment } from './lib/environment';
+import { isFileAddress } from './lib/fileAddress';
 import { ACCESS_COOKIE } from './lib/session';
 
 const PUBLIC = [/^\/login$/, /^\/auth\//, /^\/_next\//, /^\/favicon/, /^\/static\//];
@@ -54,48 +55,7 @@ export function proxy(request: NextRequest) {
   }
   // A page's own Export (?export=xlsx) whose workbook the gateway makes.
   const params = request.nextUrl.searchParams;
-  // My Plan's Export (_export_format): export=csv|xlsx|excel, format=xlsx|excel,
-  // or the Export options drawer's period fields.
-  const myPlanExport =
-    /^\/my-plan\/?$/.test(pathname) &&
-    (['csv', 'xlsx', 'excel'].includes((params.get('export') ?? '').trim().toLowerCase()) ||
-      ['xlsx', 'excel'].includes((params.get('format') ?? '').trim().toLowerCase()) ||
-      ['from_month', 'to_month', 'start_date', 'end_date', 'period_type'].some((key) => params.has(key)));
-  // The Weekly Advance Requests' Export (export=csv|xlsx|excel).
-  const weeklyExport =
-    /^\/fund-requests\/weekly\/?$/.test(pathname) &&
-    ['csv', 'xlsx', 'excel'].includes((params.get('export') ?? '').trim().toLowerCase());
-  // The Clusters list's and the School Directory's Export (export=csv|xlsx).
-  const clustersExport =
-    /^\/(clusters|schools)\/?$/.test(pathname) && ['csv', 'xlsx'].includes((params.get('export') ?? '').trim());
-  // The Planning page's CSV (export=csv).
-  const planningExport = /^\/planning\/?$/.test(pathname) && (params.get('export') ?? '').trim() === 'csv';
-  // Special Project Analytics' Export and Download Snapshot.
-  const projectAnalyticsExport =
-    /^\/projects\/analytics\/?$/.test(pathname) && ['csv', 'snapshot'].includes((params.get('export') ?? '').trim());
-  // The finance desks' and project planning's files, on the page's own address.
-  const deskExport =
-    /^\/(accounts\/batch-payments|disbursements|finance\/fund-allocation|fund-approvals|projects\/planning)\/?$/.test(pathname) && Boolean(params.get('export')?.trim());
-  const exportsPage =
-    request.method === 'GET' &&
-    (deskExport ||
-      myPlanExport ||
-      clustersExport ||
-      planningExport ||
-      projectAnalyticsExport ||
-      weeklyExport ||
-      (Boolean(params.get('export')?.trim()) &&
-      /^\/ia\/(returned|partner-evidence|history|verification)\/?$/.test(pathname)) ||
-      (/^\/core-schools-oversight\/?$/.test(pathname) &&
-        (params.get('format') === 'csv' ||
-          (params.get('format') === 'xlsx' && /^core_(visits|trainings)$/.test(params.get('tab') ?? '')))));
-  if (
-    exportsPage ||
-    (request.method === 'GET' &&
-      /^\/(ia\/analytics\/export|ia\/impact-report\/download|ia\/impact-reports\/[^/]+\/annex\.csv|ia\/impact-reports\/[^/]+\/releases\/[^/]+\/download|my-professional-development\/export|my-professional-development\/(evidence|certificate)\/[^/]+(\/pdf)?|my-targets\/export|leave\/[^/]+\/attachment|messages\/attachments\/[^/]+|projects\/export|projects\/[^/]+\/export|team-planning-oversight\/projects\/export|team-planning-oversight\/projects\/[^/]+\/export|staff-activity\/export|work-plan\/export\.xlsx|partner-oversight\/export|accounts\/partner-invoices\/[^/]+\/download|fund-approvals\/invoices\/[^/]+\/download|schools\/upload\/template|clusters\/[^/]+\/schools\/export|country-planning-oversight\/table-export\/[a-z-]+|team-planning-oversight\/export|country-planning-oversight\/export|country-planning-oversight\/coverage-export|country-planning-oversight\/execution\/records-export\/[a-z_-]+|country-planning-oversight\/execution\/export|budget\/export|loans\/export\.xlsx|ssa\/upload\/template|ia\/school-evidence\/learning\/template\.csv|target-distribution\/import\/template|team-targets\/export|debriefs\/weekly-report\/pdf|api\/evidence\/activity\/[^/]+\/form|api\/evidence\/[^/]+\/file)\/?$/.test(
-        pathname,
-      ))
-  ) {
+  if (request.method === 'GET' && isFileAddress(pathname, params)) {
     const clean = pathname.replace(/\/$/, '');
     const target = new URL('/api/quick-export', request.url);
     target.searchParams.set('target', clean);

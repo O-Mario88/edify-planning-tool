@@ -11,7 +11,6 @@
 import { fromJson } from '@bufbuild/protobuf';
 import type { JsonValue } from '@bufbuild/protobuf';
 import { LocateFixed } from 'lucide-react';
-import Link from 'next/link';
 import { useId, useState } from 'react';
 
 import type { PageAction, PageRecord } from '@/gen/edify/screens/v1/page_pb';
@@ -24,6 +23,7 @@ import { Badge } from '../blocks/Badge';
 import { RowActions } from '../blocks/RowActions';
 import { recordFactTone } from '../blocks/tones';
 import { GpsCaptureModal } from '../route/GpsCaptureModal';
+import Link from './FeedLink';
 import { FeedFacts } from './FeedFacts';
 import { FeedPanel } from './FeedPanel';
 import { FeedTable } from './FeedTable';

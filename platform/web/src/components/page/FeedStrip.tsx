@@ -8,7 +8,6 @@
  * the gateway's; nothing is counted here.
  */
 import { Info } from 'lucide-react';
-import Link from 'next/link';
 
 import type { PageMetric, PageStrip } from '@/gen/edify/screens/v1/page_pb';
 import { figureIcon } from '@/lib/figureIcon';
@@ -17,6 +16,8 @@ import { foldFigures } from '@/lib/heroStrip';
 import { FIGURE_ICONS, figureTint } from '../phone/PhoneTiles';
 import { Icon } from '../shell/icons';
 import type { FigureTint } from '../phone/PhoneTiles';
+
+import Link from './FeedLink';
 
 /** A tint's icon colour, and the colour its line under the label takes. */
 const TINTS: Readonly<Record<FigureTint, { icon: string; line: string }>> = {

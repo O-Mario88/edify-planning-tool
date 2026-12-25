@@ -34,6 +34,7 @@ The per-address list is `190-save-ledger.md`. Its "unproved" rows that name this
 - **Pressed with Django off.** A script opened every page as each role and sent every form and drawer it found: 3,347 saves tried, 2,338 saved, 1,008 refused in words. The remainder were defects, since fixed.
 - **In the browser.** A production build of the web app over the gateway: about 800 pages opened by clicking. The bar for ticked rows was tested through its requests, not clicked.
 - **Row menus, clicked as eleven roles.** Every kind of entry in the rows' Actions menus was opened in a browser on 40-odd pages. That found two defects, both fixed: the menu opened off the screen on a scrolled page, and the Salesforce ID was refused for work already handed in. Django takes the ID from anyone who may see the work.
+- **CI's UI sweep** found that Loans, Target Distribution and Batch Payments fetched their export file as soon as the page opened. A feed's link to a file is now a plain link (`FeedLink`), fetched only when pressed.
 - **Integration tests** in `internal/integration`, on a database built afresh by Django's migrations.
 
 Some buttons appear only when a record is in a rare state, and the first sweeps missed those because the seed had none. They were found again by comparing every control in Django's templates with Go's routes, and by seeding the state. A button that needs a state nobody has thought of could still be missing.
@@ -59,6 +60,7 @@ Four failed in Django and save in Go: a milestone's Define, the Business Transfo
 - A save that is refused keeps nothing. Django sometimes keeps the first half.
 - Refused attempts do not write Django's `unauthorized_*` rows or raise an Admin incident.
 - Long lists on one record are shown whole, without a pager.
+- A loan's reference and officer, school and place, and money lines are parted by a dot. Django's feed runs them together ("Not disbursedApproved").
 
 ### Schools, clusters and SSA
 - A new school does not refile SSA rows parked under its ID; the Unmatched queue links them.

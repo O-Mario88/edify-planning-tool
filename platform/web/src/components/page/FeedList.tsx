@@ -7,11 +7,11 @@
  * them. Each row carries its keys so the page's chips (FeedChips) can hide
  * the rows another chip excludes.
  */
-import Link from 'next/link';
 
 import type { PageAction, PageForm, PageList, PageListItem } from '@/gen/edify/screens/v1/page_pb';
 
 import { Badge } from '../blocks/Badge';
+import Link from './FeedLink';
 import { PageFormInline } from './PageFormInline';
 import { BUTTON_OUTLINE, BUTTON_PRIMARY } from '../blocks/buttons';
 

@@ -3,11 +3,12 @@
  * right-hand rail, 2026-10-10): a title, then parts, each a figure with its
  * note, meters out of their scale, a note and links with a chevron.
  */
-import Link from 'next/link';
 
 import type { PageRail, PageRailPart } from '@/gen/edify/screens/v1/page_pb';
 
 import { Icon } from '../shell/icons';
+
+import Link from './FeedLink';
 
 type Resolve = (href: string) => string;
 

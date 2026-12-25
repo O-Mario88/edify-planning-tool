@@ -3,7 +3,6 @@
  * sub-heading, a paragraph, label/value fields, rows, links, a meter. The
  * Planning page's workload line and its empty states arrive as panels.
  */
-import Link from 'next/link';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 
@@ -14,6 +13,7 @@ import { noteTone, sentenceParts } from '@/lib/sentence';
 
 import { Badge } from '../blocks/Badge';
 import { SsaDetailPanel, isSsaDetailPanel, ssaModelFromPanel } from '../blocks/SsaDetailPanel';
+import Link from './FeedLink';
 import { PeriodStepper } from './PeriodStepper';
 import { textTone } from '../blocks/tones';
 

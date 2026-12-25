@@ -3,11 +3,12 @@
  * partials/profiles/_facts.html): School ID, Type, District…; two a row on a
  * phone. A fact with a link opens that record's own page.
  */
-import Link from 'next/link';
 
 import type { PageFacts } from '@/gen/edify/screens/v1/page_pb';
 
 import { textTone } from '../blocks/tones';
+
+import Link from './FeedLink';
 
 export function FeedFacts({ facts, resolve }: { facts: PageFacts; resolve: (href: string) => string }) {
   return (

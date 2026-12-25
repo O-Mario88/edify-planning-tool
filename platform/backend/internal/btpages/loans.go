@@ -405,12 +405,13 @@ func badgeCell(label, after string) *screensv1.PageCell {
 	return &screensv1.PageCell{Text: closedschools.Collapse(label + " " + after)}
 }
 
-// loanCells is one loan register row as the feed reads loans.html.
+// loanCells is one loan register row as the feed reads loans.html, with a dot
+// between the two lines of a cell the feed runs together.
 func loanCells(x loanRow, canConfirm bool) ([]*screensv1.PageCell, error) {
 	r := btportfolio.Rules
 	ref := x.ref
 	if x.officer != "" {
-		ref += "Officer " + x.officer
+		ref = strings.TrimPrefix(ref+" · Officer "+x.officer, " · ")
 	}
 	place := x.district
 	if place == "" {
@@ -418,6 +419,9 @@ func loanCells(x loanRow, canConfirm bool) ([]*screensv1.PageCell, error) {
 	}
 	if x.region != "" {
 		place += " · " + x.region
+	}
+	if x.school != "" {
+		place = x.school + " · " + place
 	}
 	purpose := x.purpose
 	if x.edtech {
@@ -474,9 +478,9 @@ func loanCells(x loanRow, canConfirm bool) ([]*screensv1.PageCell, error) {
 	open.Actions[0].Primary = action == "Complete"
 	return []*screensv1.PageCell{
 		{Text: closedschools.Collapse(ref)}, {Text: x.code},
-		{Text: closedschools.Collapse(x.school + place), Href: "/schools/" + x.code},
+		{Text: closedschools.Collapse(place), Href: "/schools/" + x.code},
 		{Text: closedschools.Collapse(x.mfi), Strong: x.mfi != ""}, {Text: closedschools.Collapse(purpose)},
-		{Text: closedschools.Collapse(disbursed + "Approved " + approved)},
+		{Text: closedschools.Collapse(disbursed + " · Approved " + approved)},
 		badgeCell(btportfolio.Label(r.LoanStatuses, x.status), ""), repayment, salesforce,
 		badgeCell(ia, ""), badgeCell(btportfolio.Label(r.ImpactStatuses, x.impact), ""),
 		{Text: updated}, open,
