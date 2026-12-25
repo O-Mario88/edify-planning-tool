@@ -4,7 +4,9 @@ package integration
 
 import (
 	"context"
+	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -389,4 +391,151 @@ func firstOf(form *connect.Response[screensv1.GetDrawerResponse], err error) str
 		return err.Error()
 	}
 	return form.Msg.GetRefusal()
+}
+
+// A priority's targets never add up to more than the priority, and only
+// accepted progress counts.
+func TestARegionalPriorityCountsOnlyAcceptedProgress(t *testing.T) {
+	r := startRegion(t)
+	r.furnish()
+	goal := r.text(`SELECT id::text FROM org_structure.goal WHERE region_id = $1::uuid`, r.region)
+	at := "/regional/priorities/"
+	share := r.text(`SELECT id::text FROM org_structure.goal_share WHERE goal_id = $1::uuid AND user_id = $2`, goal, r.ids["rpl"])
+	other := r.text(`SELECT id::text FROM org_structure.goal_share WHERE goal_id = $1::uuid AND user_id = $2`, goal, r.ids["otc"])
+	today := time.Now().In(mustNairobi(t)).Format(time.DateOnly)
+	r.shows("rpl", "/my-performance", "Strengthen teaching")
+	r.refuses("bto", at+goal+"/assign", map[string]string{"person": r.ids["bto"], "target": "1", "weight": "1"}, "")
+	r.refuses("otc", at+share+"/report", map[string]string{"amount": "5", "achieved_on": today, "evidence": "x"}, "not yours")
+	r.refuses("rvp", at+share+"/share", map[string]string{"target": "61", "weight": "1", "reason": "More"}, "60")
+	r.saves("rvp", at+other+"/share", map[string]string{"target": "30", "weight": "2", "reason": "Fewer sessions"})
+	r.saves("rvp", at+share+"/share", map[string]string{"target": "70", "weight": "1", "reason": "Takes the rest"})
+	r.saves("rpl", at+share+"/report", map[string]string{"amount": "35", "achieved_on": today, "evidence": "The list of schools"})
+	report := r.text(`SELECT id::text FROM org_structure.goal_progress WHERE share_id = $1::uuid`, share)
+	r.shows("rvp", "/todos", "Accept Reported Progress")
+	if got := r.page("rpl", at+goal); strings.Contains(got, "50%") {
+		t.Error("progress counts before it is accepted")
+	}
+	r.refuses("rpl", at+report+"/review", map[string]string{"answer": "accepted"}, "not waiting for you")
+	r.saves("rvp", at+report+"/review", map[string]string{"answer": "accepted"})
+	r.refuses("rvp", at+report+"/review", map[string]string{"answer": "accepted"}, "not waiting for you")
+	r.shows("rpl", at+goal, "50%")
+	r.shows("rvp", "/regional/direct-reports", "50%")
+	r.saves("rvp", at+share+"/unassign", map[string]string{"reason": "Changed plan"})
+	if got := r.page("rpl", "/my-performance"); strings.Contains(got, "Strengthen teaching") {
+		t.Error("a withdrawn target still shows on the person's performance")
+	}
+}
+
+// An online session's attendance is recorded once held, for schools of its
+// own countries only.
+func TestAnOnlineSessionIsHeldAndFollowedUp(t *testing.T) {
+	r := startRegion(t)
+	r.furnish()
+	session := r.text(`SELECT id::text FROM org_structure.online_session WHERE region_id = $1::uuid`, r.region)
+	at := "/regional/online-training/sessions/" + session
+	code := r.text(`SELECT school_id FROM school WHERE school_type = 'core' AND deleted_at IS NULL ORDER BY id LIMIT 1`)
+	school := r.text(`SELECT id FROM school WHERE school_id = $1`, code)
+	r.refuses("retl", at+"/invite", map[string]string{"codes": code}, "")
+	r.saves("otc", at+"/invite", map[string]string{"codes": code})
+	r.refuses("otc", at+"/invite", map[string]string{"codes": code}, "No school to invite")
+	attend := "/regional/online-training/attendance/" + session + "/" + school
+	r.refuses("otc", attend, map[string]string{"teachers": "4", "leaders": "1", "completed": "5"}, "not started")
+	r.exec(`UPDATE org_structure.online_session SET starts_at = now() - interval '2 hours' WHERE id = $1::uuid`, session)
+	r.refuses("otc", attend, map[string]string{"teachers": "4", "leaders": "1", "completed": "6"}, "More people completed")
+	r.saves("otc", attend, map[string]string{"teachers": "4", "leaders": "1", "completed": "5", "evaluation": "4.5", "follow_up": "Send the guide", "follow_up_due": time.Now().AddDate(0, 0, 2).Format(time.DateOnly)})
+	r.shows("otc", "/todos", "Follow Up Online Training")
+	for _, who := range []string{"cd", "otc"} {
+		profile, err := profileOf(r.tokens[who], school, "activities")
+		if err != nil || !strings.Contains(protojson.Format(profile), "Reading online") {
+			t.Errorf("%s: the school's activities leave its online training out: %v", who, err)
+		}
+	}
+	r.saves("otc", "/regional/online-training/followed-up/"+session+"/"+school, nil)
+	r.saves("otc", at+"/complete", map[string]string{"outcome": "Held"})
+	r.shows("rvp", "/regional/online-training", "Reading online")
+}
+
+// Authority lent, a permission taken away and one given reach the pages at
+// once, and confidential records are never lent.
+func TestLentAndChangedAuthority(t *testing.T) {
+	r := startRegion(t)
+	const structure = "/regional/structure"
+	today, week := time.Now().In(mustNairobi(t)).Format(time.DateOnly), time.Now().AddDate(0, 0, 7).Format(time.DateOnly)
+	lend := func(what string) map[string]string {
+		return map[string]string{"region_id": r.region, "from": r.ids["rvp"], "to": r.ids["cceo"], "permissions": what, "starts_on": today, "ends_on": week, "reason": "Leave"}
+	}
+	r.hides("cceo", "/regional/budget")
+	r.refuses("admin", structure+"/delegate", lend("regional.hr_sensitive"), "")
+	r.saves("admin", structure+"/delegate", lend("regional.budget"))
+	r.shows("cceo", "/regional/budget", "Test Region")
+	r.hides("cceo", "/regional/hr")
+	if n := r.text(`SELECT count(*)::text FROM notification WHERE recipient_id = $1 AND source_event_type = 'regional.authority_lent' AND created_at > now() - interval '5 minutes'`, r.ids["cceo"]); n == "0" {
+		t.Error("the person was not told")
+	}
+	r.saves("admin", structure+"/"+r.text(`SELECT id::text FROM org_structure.delegation WHERE region_id = $1::uuid`, r.region)+"/revoke", map[string]string{"reason": "Back"})
+	r.hides("cceo", "/regional/budget")
+
+	mine := r.text(`SELECT id::text FROM org_structure.appointment WHERE user_id = $1 AND region_id = $2::uuid`, r.ids["bto"], r.region)
+	r.saves("admin", structure+"/"+mine+"/permissions", map[string]string{"permissions": "regional.reports"})
+	r.hides("bto", "/regional/business-transformation")
+	// The holder of the region never approves or pays: no such permission
+	// exists to be given.
+	r.refuses("admin", structure+"/"+mine+"/permissions", map[string]string{"permissions": "payments.approve"}, "from the list")
+}
+
+// The Regional Vice President reviews all seven in the existing performance
+// conversation, and recommendations come back answered.
+func TestTheRegionalVicePresidentReviewsAndAnswers(t *testing.T) {
+	r := startRegion(t)
+	r.furnish()
+	for _, p := range regionalPeople[1:] {
+		staff := r.text(`SELECT id FROM staff_profile WHERE user_id = $1`, r.ids[p.position])
+		name := r.text(`SELECT name FROM "user" WHERE id = $1`, r.ids[p.position])
+		r.shows("rvp", "/performance-conversation?staff="+staff, name)
+		if p.position != "hrd" {
+			r.hides("cceo", "/performance-conversation?staff="+staff)
+		}
+	}
+	advice := r.text(`SELECT id::text FROM org_structure.recommendation WHERE region_id = $1::uuid`, r.region)
+	r.shows("rvp", "/todos", "Answer a Direct Report", "Rains")
+	r.refuses("bto", "/regional/recommendations/"+advice+"/answer", map[string]string{"answer": "accepted"}, "")
+	r.refuses("rvp", "/regional/recommendations/"+advice+"/answer", map[string]string{"answer": "declined"}, "Say why")
+	r.saves("rvp", "/regional/recommendations/"+advice+"/answer", map[string]string{"answer": "accepted"})
+	r.shows("acd", "/regional/workspace", "Rains", "ccepted")
+}
+
+// Each report downloads as a workbook for those whose position opens it.
+func TestRegionalReportsDownload(t *testing.T) {
+	r := startRegion(t)
+	r.furnish()
+	get := func(who, report string) (int, []byte) {
+		q := url.Values{"target": {"/regional/reports/export"}, "report": {report}}
+		req, _ := http.NewRequestWithContext(r.ctx, http.MethodGet, baseURL+"/api/v1/quick-export?"+q.Encode(), nil)
+		req.Header.Set("Authorization", "Bearer "+r.tokens[who])
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		body, _ := io.ReadAll(res.Body)
+		return res.StatusCode, body
+	}
+	keys := map[string]bool{}
+	for _, m := range regexp.MustCompile(`/regional/reports/export\?[^"]*report=([a-z-]+)`).FindAllStringSubmatch(strings.ReplaceAll(r.page("rvp", "/regional/reports"), `\u0026`, "&"), -1) {
+		keys[m[1]] = true
+	}
+	if len(keys) < 6 {
+		t.Fatalf("the reports page offers %d downloads", len(keys))
+	}
+	for key := range keys {
+		if code, body := get("rvp", key); code != http.StatusOK || !strings.HasPrefix(string(body), "PK") {
+			t.Errorf("%s: %d %.120s", key, code, body)
+		}
+		if code, _ := get("cceo", key); code == http.StatusOK {
+			t.Errorf("an officer downloaded %s", key)
+		}
+	}
+	if code, _ := get("bto", "hr"); code == http.StatusOK {
+		t.Error("Business Transformation downloaded the HR report")
+	}
 }

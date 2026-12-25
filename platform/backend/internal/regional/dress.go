@@ -55,8 +55,7 @@ func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extr
 }
 
 // Draw adds the region to the existing pages a position's work also shows
-// on: the person's performance, the conversation about it, and a school's
-// online training.
+// on: the person's performance and the conversation about it.
 func (s *Service) Draw(d *desk.Desk) {
 	d.Draw("/my-performance", func(c *desk.Call, page *screensv1.GetPageResponse) error {
 		return s.addTargets(c, c.Person.UserID, "", c.Query.Get("fy"), page)
@@ -67,13 +66,6 @@ func (s *Service) Draw(d *desk.Desk) {
 			staff = c.Person.StaffProfileID
 		}
 		return s.addTargets(c, "", staff, c.Query.Get("fy"), page)
-	})
-	d.Draw("/schools/([^/]+)", func(c *desk.Call, page *screensv1.GetPageResponse) error {
-		b, err := s.schoolSessions(c, c.Args[0])
-		if err == nil && b != nil && page.GetRedirect() == "" {
-			page.Blocks = append(page.Blocks, b)
-		}
-		return err
 	})
 }
 
@@ -129,8 +121,8 @@ func (s *Service) addTargets(ctx context.Context, user, staff, fy string, page *
 	return nil
 }
 
-// schoolSessions is the online training a school was invited to.
-func (s *Service) schoolSessions(ctx context.Context, school string) (*screensv1.PageBlock, error) {
+// SchoolSessions is the online training a school was invited to.
+func (s *Service) SchoolSessions(ctx context.Context, school string) (*screensv1.PageBlock, error) {
 	rows, err := s.db.Query(ctx, `SELECT x.title, COALESCE(i.display_name, ''), x.starts_at, x.status, o.teachers_attended, o.leaders_attended, o.completed, o.follow_up, o.follow_up_done_at FROM org_structure.online_session_school o
  JOIN org_structure.online_session x ON x.id = o.session_id LEFT JOIN activity_catalogue_item i ON i.id = x.catalogue_item_id WHERE o.school_id = $1 ORDER BY x.starts_at DESC, x.id LIMIT 25`, school)
 	if err != nil {
