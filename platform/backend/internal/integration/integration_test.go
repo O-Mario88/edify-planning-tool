@@ -210,7 +210,7 @@ func run(m *testing.M) int {
 		return 1
 	}
 
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	logger := slog.New(slog.NewTextHandler(testLog(), nil))
 	// Private files (evidence, documents) a test keeps go here.
 	files, err := os.MkdirTemp("", "edify-private-files-")
 	if err != nil {
@@ -1212,4 +1212,13 @@ func seedCountries(ctx context.Context, conn *pgx.Conn) error {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// testLog is where the gateway's log goes: nowhere, unless a run asks to see
+// why a request failed.
+func testLog() io.Writer {
+	if os.Getenv("EDIFY_TEST_GATEWAY_LOG") != "" {
+		return os.Stderr
+	}
+	return io.Discard
 }

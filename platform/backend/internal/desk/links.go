@@ -2,6 +2,7 @@ package desk
 
 import (
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"strings"
 	"time"
 
@@ -108,6 +109,18 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return under("/staff-activity/follow-ups", id), "Open Follow-up"
 	case begins("acting."):
 		return "/acting-leadership", "Open Acting Leadership"
+	case begins("regional_task."):
+		return under("/regional/tasks", id), "Open Task"
+	case begins("regional_goal."):
+		return under("/regional/priorities", orgstructure.LongID(id)), "Open Priority"
+	case event == "regional_advice.sent":
+		return under("/regional/direct-reports", id), "Open Direct Report"
+	case event == "regional_advice.answered", event == "regional.appointed":
+		return "/regional/workspace", "Open My Workspace"
+	case event == "regional.authority_lent":
+		return "/notifications", "Open Notifications"
+	case event == "online_training.scheduled":
+		return "/calendar", "Open Calendar"
 	case event == "daily_plan_today":
 		return "/dashboard?view=today", "Open Today"
 	case event == "activity_on_day_off":

@@ -14,12 +14,16 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
+// workspace is a regional officer's own page (internal/regional).
+const workspace = "/regional/workspace"
+
 // Where /dashboard takes a role whose day starts on another page
 // (dashboard_views.dashboard_view). HR's and the Project Coordinator's own
 // dashboards are not in Go, so they open the page their work is on.
 var homes = map[string]string{
 	"Accountant": "/disbursements", "ImpactAssessment": "/ia/dashboard/", "CountryDirector": "/country-planning-oversight/",
-	"PartnerAdmin": "/partner/assigned-schools", "PartnerFieldOfficer": "/partner/assigned-schools", "HumanResources": "/hr-today", "ProjectCoordinator": "/projects",
+	"PartnerAdmin": "/partner/assigned-schools", "PartnerFieldOfficer": "/partner/assigned-schools", "HumanResources": "/hr-today", "RegionalProgramLead": workspace, "AssociateCountryDirector": workspace,
+	"RegionalEducationTechnologyLead": workspace, "OnlineTrainingCoordinator": workspace, "ProjectCoordinator": "/projects",
 	"BusinessTransformationOfficer": "/business-transformation/overview", "MfiPartnerAdmin": "/mfi-portal/dashboard", "MfiLoanOfficer": "/mfi-portal/dashboard",
 }
 
@@ -27,13 +31,31 @@ var kampala = time.FixedZone("EAT", 3*60*60)
 
 const regionalVP = "RegionalVicePresident"
 
+// WithRegion adds the region to its leaders' dashboard: overview is the top
+// of the Regional Vice President's, for one who leads a region.
+func (s *Service) WithRegion(overview func(context.Context, auth.Principal, url.Values) ([]*screensv1.PageBlock, bool, error)) *Service {
+	s.region = overview
+	return s
+}
+
 func (s *Service) home(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	if to := homes[p.ActiveRole]; to != "" {
 		return &screensv1.GetPageResponse{Redirect: to}, true, nil
 	}
 	switch p.ActiveRole {
 	case regionalVP:
-		return s.regionalHome(ctx, query)
+		page, served, err := s.regionalHome(ctx, query)
+		if err != nil || s.region == nil {
+			return page, served, err
+		}
+		top, leads, err := s.region(ctx, p, query)
+		if err != nil {
+			return nil, true, err
+		}
+		if leads {
+			page.Blocks = append(top, page.Blocks...)
+		}
+		return page, true, nil
 	case "Admin":
 		return s.executiveDashboard(ctx, p, query)
 	}

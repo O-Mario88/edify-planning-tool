@@ -146,6 +146,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectspage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/qualityflags"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/reports"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rolesmatrix"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan"
@@ -231,6 +232,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	weeklyPage := weeklyrequest.NewService(pool, time.Now)
 	debriefPage := debriefs.NewService(pool, time.Now)
 	extraWorkPage := extrawork.NewService(pool, time.Now)
+	regionPages := regional.NewService(pool, time.Now)
 	// Files people upload as evidence, kept where the existing application
 	// keeps them (local disk in development, private Spaces in production).
 	evidenceSvc := evidence.NewService(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)),
@@ -251,7 +253,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		staffActivity = staffActivity.WithFollowUpPage()
 	}
 	countryMapSvc := oversightportfolio.NewCountryMap(oversightportfolio.NewService(pool, time.Now))
-	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
+	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithRegion(regionPages.Overview).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
 		WithWorkbook("/staff-activity/export", staffActivity.Export).
 		WithFile(debriefs.WeeklyPDFPath, debriefPage.WeeklyPDF).
 		WithFile("/my-targets/export", mytargets.NewService(pool, time.Now).Export).
@@ -302,6 +304,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			if route, ok := hrdesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), time.Now)(target); ok {
 				return route, true
 			}
+			if route, ok := regionPages.Files(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target); ok {
+				return route, true
+			}
 			route, ok := pddesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target)
 			return route, ok
 		}).
@@ -327,7 +332,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		WithDirectory(schooldirectory.NewService(pool, time.Now), logger).
 		WithProfile(schoolprofile.NewService(pool, time.Now), logger).
 		WithHome(home.NewService(pool, time.Now), logger).
-		WithNavigation(navigation.NewService(pool)).
+		WithNavigation(navigation.NewService(pool).WithRegion(regionPages.Menu, logger)).
 		WithActingDrawers(actingService).
 		WithCoachingDrawers(ccelead.Coaching{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger, Now: time.Now, Kampala: kampalaLocation()}).
@@ -392,6 +397,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			partnerworkspace.NewService(pool, time.Now),
 			myteam.NewService(pool, time.Now),
 			myperformance.NewService(pool, time.Now),
+			regionPages,
 			costsettings.NewService(pool, time.Now),
 			budgetpage.NewService(pool, time.Now),
 			platformhealth.NewService(pool, platformhealth.Facts{

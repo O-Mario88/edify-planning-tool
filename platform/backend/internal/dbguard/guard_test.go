@@ -226,7 +226,10 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// DailyDebriefFlowService): the day's row, its work and who it is
 		// routed to.
 		// Extra Assigned Work (apps.hr.extra_work): the assignment's row.
-		filepath.Join(root, "internal", "extrawork") + sep: {"hr_extra_assignment"},
+		filepath.Join(root, "internal", "extrawork") + sep: {"hr_extra_assignment", "org_structure.task_event"},
+		// The regional organization (internal/orgstructure): its own schema, the
+		// assignments its tasks are, and the reporting line an appointment sets.
+		filepath.Join(root, "internal", "regionaldesk") + sep: {"org_structure.", "hr_extra_assignment", "staff_supervisor_assignment"},
 		// A Most Significant Change Story submitted from My Targets
 		// (staff_views.mscs_submit_view; deploy/db/mscs_roles.sql).
 		filepath.Join(root, "internal", "mscs") + sep: {"mscs_story"},
@@ -421,9 +424,11 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "countrydesk") + sep: {"leadership_decision_insight", "budget_intelligence_insight"},
 		filepath.Join(root, "internal", "teams") + sep:       {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
 		filepath.Join(root, "internal", "admindesk") + sep:   {"secondary_district_group_member"},
-		filepath.Join(root, "internal", "ssadesk") + sep:     {"ssa_score"},
-		filepath.Join(root, "internal", "iadesk") + sep:      {"ia_returned_reason"},
-		filepath.Join(root, "internal", "hrdesk") + sep:      {"public_holiday", "calendar_block", "monthly_personal_target"},
+		// An appointment replaces the person's supervisor, as Teams does.
+		filepath.Join(root, "internal", "regionaldesk") + sep: {"staff_supervisor_assignment"},
+		filepath.Join(root, "internal", "ssadesk") + sep:      {"ssa_score"},
+		filepath.Join(root, "internal", "iadesk") + sep:       {"ia_returned_reason"},
+		filepath.Join(root, "internal", "hrdesk") + sep:       {"public_holiday", "calendar_block", "monthly_personal_target"},
 		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling", "country_report_target", "hr_strategic_priority",
 			"hr_strategic_priority_role_rule", "hr_priority_milestone", "hr_milestone_target_component", "hr_milestone_activity_rule",
 			"hr_milestone_allocation", "hr_milestone_period_target", "cce_team_guidance_receipt"},
@@ -459,7 +464,7 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 				continue
 			}
 			for _, table := range tables {
-				if strings.HasPrefix(target, table+" ") || strings.HasPrefix(target, table+"(") {
+				if strings.HasPrefix(target, table+" ") || strings.HasPrefix(target, table+"(") || strings.HasSuffix(table, ".") && strings.HasPrefix(target, table) {
 					return true
 				}
 			}

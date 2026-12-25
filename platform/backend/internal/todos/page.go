@@ -54,7 +54,9 @@ type queue struct {
 func buildQueue(role string, rows []todo) (queue, error) {
 	kept := make([]todo, 0, len(rows))
 	for _, t := range rows {
-		if t.ActionURL != "" {
+		// A regional page opens by the person's position (regionTodos), not by
+		// their role, so no role gate knows it.
+		if t.ActionURL != "" && !strings.HasPrefix(t.Shape, "/regional/") {
 			gate, ok := rules.OpenLinks[t.Shape]
 			if !ok {
 				return queue{}, fmt.Errorf("todos: no gate for the link shape %q", t.Shape)

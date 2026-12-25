@@ -29,8 +29,10 @@ import (
 
 // Service answers entity detail and sub-pages directly from PostgreSQL.
 type Service struct {
-	db  schooldirectory.Querier
-	now func() time.Time
+	// region is the top of the Regional Vice President's dashboard.
+	region func(context.Context, auth.Principal, url.Values) ([]*screensv1.PageBlock, bool, error)
+	db     schooldirectory.Querier
+	now    func() time.Time
 	// annex is an impact report's evidence annex (internal/iareports), for
 	// /ia/impact-reports/<id>/annex.csv.
 	annex ReportAnnex

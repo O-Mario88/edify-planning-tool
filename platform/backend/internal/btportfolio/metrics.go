@@ -61,19 +61,26 @@ func ScopedLoanIDs(ctx context.Context, db schooldirectory.Querier, p auth.Princ
 
 // PortfolioMetrics is portfolio_metrics over the reader's filtered loans.
 func PortfolioMetrics(ctx context.Context, db schooldirectory.Querier, p auth.Principal, fy string, f Filters, now time.Time) (Metrics, error) {
-	m := Metrics{FY: fy}
 	ids, err := ScopedLoanIDs(ctx, db, p, f, now)
 	if err != nil {
-		return m, err
+		return Metrics{FY: fy}, err
 	}
+	return MetricsOf(ctx, db, ids, fy, f, now)
+}
+
+// MetricsOf is portfolio_metrics over these loans, for a reader whose loans
+// another package bounded (the regional pages').
+func MetricsOf(ctx context.Context, db schooldirectory.Querier, ids []string, fy string, f Filters, now time.Time) (Metrics, error) {
+	m := Metrics{FY: fy}
 	start, end := Period(fy, f)
 	var value *string
-	if err := db.QueryRow(ctx, `SELECT count(DISTINCT d.loan_id), sum(d.amount)::text, count(DISTINCT l.school_id),
+	err := db.QueryRow(ctx, `SELECT count(DISTINCT d.loan_id), sum(d.amount)::text, count(DISTINCT l.school_id),
   count(DISTINCT d.loan_id) FILTER (WHERE p.is_edtech)
 FROM bt_loan_disbursement d JOIN bt_mfi_loan l ON l.id = d.loan_id LEFT JOIN bt_loan_purpose p ON p.id = l.purpose_id
 WHERE d.loan_id = ANY($1) AND NOT EXISTS (SELECT 1 FROM bt_loan_disbursement_reversal r WHERE r.disbursement_id = d.id)
   AND d.value_date >= $2::date AND d.value_date < $3::date`, ids, start.Format(time.DateOnly), end.Format(time.DateOnly)).
-		Scan(&m.LoansDisbursed, &value, &m.SchoolsImpacted, &m.EdtechLoans); err != nil {
+		Scan(&m.LoansDisbursed, &value, &m.SchoolsImpacted, &m.EdtechLoans)
+	if err != nil {
 		return m, fmt.Errorf("btportfolio: reading the disbursements: %w", err)
 	}
 	if m.ValueDisbursed, err = money(value); err != nil {

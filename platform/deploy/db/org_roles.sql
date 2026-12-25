@@ -28,3 +28,8 @@ GRANT edify_org_owner TO CURRENT_USER;
 
 GRANT USAGE ON SCHEMA org_structure TO edify_org_rw;
 GRANT edify_org_rw TO edify_gateway;
+
+-- A regional task is an existing extra assignment. Its page also says what
+-- should be delivered, whether evidence is needed, the related priority and
+-- when it was made and accepted.
+GRANT SELECT (expected_output, evidence_required, linked_priority_id, verified_at, created_at) ON hr_extra_assignment TO edify_gateway_ro;

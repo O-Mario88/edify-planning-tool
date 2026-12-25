@@ -38,8 +38,8 @@ const (
 type Appointment struct {
 	// ID is empty for a Country Director who leads their country by their
 	// existing account and has no appointment of their own.
-	ID       string
-	Position Position
+	ID                           string
+	Position                     Position
 	UserID, StaffID, Name, Email string
 	RegionID, Kind, Department   string
 	Countries                    []Country
@@ -100,7 +100,7 @@ func Load(ctx context.Context, q Querier, day time.Time) (*Structure, error) {
 	var region, regionName, regionCode string
 	var id, code, name *string
 	rows, err := q.Query(ctx, `SELECT r.id::text, r.name, r.code, c.id::text, c.code, c.name FROM org_structure.region r
-  LEFT JOIN org_structure.region_country rc ON rc.region_id = r.id AND `+fmt.Sprintf(inForce, "rc")+`
+  LEFT JOIN org_structure.region_country rc ON rc.region_id = r.id AND rc.starts_on <= $1 AND (rc.ends_on IS NULL OR rc.ends_on > $1)
   LEFT JOIN country_registry.country c ON c.id = rc.country_id AND c.state <> 'archived'
  WHERE r.active ORDER BY r.name, r.id, c.name`, day)
 	if err != nil {
@@ -424,7 +424,7 @@ func (a *Access) Countries(regionID, permission string) []Country {
 // May is whether the person holds a permission anywhere in a region. A
 // region with no country yet still opens to its holders.
 func (a *Access) May(regionID, permission string) bool {
-	if permission == StructureManage && a.Admin {
+	if (permission == StructureManage || permission == StructureView) && a.Admin {
 		return true
 	}
 	for _, x := range a.Held {

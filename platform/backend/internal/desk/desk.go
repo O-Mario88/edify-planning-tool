@@ -718,3 +718,8 @@ func (c *Call) Push() activities.NoticePush { return c.desk.Push }
 // Reached adds people another package's send told, so their open pages are
 // told once the save is kept.
 func (c *Call) Reached(people ...string) { c.live = append(c.live, people...) }
+
+// System is a call no person makes: the platform's own scheduled work.
+func (d *Desk) System(ctx context.Context) *Call {
+	return d.call(ctx, auth.Principal{}, "", nil, url.Values{})
+}
