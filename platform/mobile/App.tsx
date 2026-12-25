@@ -16,6 +16,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { MenuScreen, WebOnlyScreen } from './src/screens/MoreScreen';
 import { SchoolProfileScreen } from './src/screens/SchoolProfileScreen';
 import { PageScreen } from './src/screens/PageScreen';
+import { schoolOf as schoolAt } from './src/ui/page/pageLinks';
 import { PAGE_PATHS, isEdTechPage } from './src/nativePages';
 import { HOME_URL, landingUrl } from './src/landing';
 import { SchoolsScreen } from './src/screens/SchoolsScreen';
@@ -80,11 +81,8 @@ function pathOf(url: string): string {
 }
 
 /** A school's profile: /schools/<record id>. */
-const SCHOOL_PROFILE = /^\/schools\/([^/]+)$/;
-
 function schoolOf(url: string): string | null {
-  const match = SCHOOL_PROFILE.exec(pathOf(url));
-  return match && match[1] !== 'closed' ? decodeURIComponent(match[1]) : null;
+  return schoolAt(pathOf(url)) || null;
 }
 
 /** The query a route opened with, as a page's own parameters. */

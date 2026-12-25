@@ -16,6 +16,23 @@ export function railTabs(tabs: readonly PageLinkTab[]): { shown: PageLinkTab[]; 
   };
 }
 
+/** The school whose profile a path is, or ''. The closed register and the
+ * school file upload are pages of their own. */
+export function schoolOf(pathname: string): string {
+  const school = /^\/schools\/([^/]+)$/.exec(pathname)?.[1] ?? '';
+  return school === 'closed' || school === 'upload' ? '' : decodeURIComponent(school);
+}
+
+/** Where a save sends its reader on to, or '' when that is the page they are on. */
+export function onwardFrom(path: string, redirect: string): string {
+  if (!redirect) {
+    return '';
+  }
+  const url = new URL(redirect, 'http://edify.local');
+  const own = url.pathname.replace(/\/+$/, '') === path.replace(/\/+$/, '');
+  return own && !url.search ? '' : url.pathname + url.search;
+}
+
 /** The web page an activity's drawer belongs to: its activity page. */
 export function webPageFor(href: string): string {
   const url = new URL(href, 'http://edify.local');

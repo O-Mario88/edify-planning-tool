@@ -380,87 +380,100 @@ type Changes struct {
 
 // Update is update_user.
 func (s *Service) Update(ctx context.Context, principal auth.Principal, id string, in Changes) (Account, error) {
-	now := s.deps.Now()
-	if in.Role == "" && len(in.AdditionalRoles) > 0 {
-		return Account{}, refuse(msgRoleRequired)
-	}
-	rolesChanged := false
-	err := s.deps.Store.write(ctx, func(tx pgx.Tx) error {
-		var roles []string
-		var email, activeRole string
-		err := tx.QueryRow(ctx, `SELECT roles, email, active_role FROM "user" WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id).
-			Scan(&roles, &email, &activeRole)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return refuse(msgNotFound)
-		}
-		if err != nil {
-			return err
-		}
-		if reason := mayAdminister(principal, roles, nil); reason != "" {
-			return refuse(reason)
-		}
-		requested := rolesOf(in.Role, in.AdditionalRoles)
-		if in.Role != "" && (in.Role != activeRole || !sameSet(requested, roles)) {
-			if id == principal.UserID {
-				return refuse(msgOwnRole)
-			}
-			if bad := unknownRole(requested); bad != "" {
-				return refuse(fmt.Sprintf("%q is not a role.", bad))
-			}
-			if reason := mayAdminister(principal, roles, requested); reason != "" {
-				return refuse(reason)
-			}
-			if rbac.AdminIsAlsoCCEO(requested) {
-				return refuse(msgAdminNotCCEO)
-			}
-			rolesChanged, roles, activeRole = true, requested, in.Role
-		}
-		if next := normalEmail(in.Email); next != "" && next != email {
-			if _, err := mail.ParseAddress(next); err != nil {
-				return refuse("Enter a valid email address.")
-			}
-			taken, err := emailTaken(ctx, tx, next, id)
-			if err != nil {
-				return err
-			}
-			if taken {
-				return &Refused{Message: msgEmailTaken, Conflict: true}
-			}
-			email = next
-		}
-		_, err = tx.Exec(ctx, `
-UPDATE "user" SET email = $2, name = COALESCE(NULLIF($3, ''), name), phone = COALESCE($4, phone),
-       roles = $5, active_role = $6, updated_at = $7
-WHERE id = $1`, id, email, strings.TrimSpace(in.Name), trimmed(in.Phone), roles, activeRole, now)
-		if isUniqueViolation(err) {
-			return &Refused{Message: msgEmailTaken, Conflict: true}
-		}
-		if err != nil {
-			return fmt.Errorf("accounts: updating: %w", err)
-		}
-		if rolesChanged {
-			// The staff profile's title follows the role, as before.
-			if _, err := tx.Exec(ctx, `UPDATE staff_profile SET title = $2, updated_at = $3 WHERE user_id = $1`,
-				id, activeRole, now); err != nil {
-				return err
-			}
-		}
-		_, err = audit.Append(ctx, tx, audit.Entry{
-			Action: "admin.user_updated", SubjectKind: audit.Text("user"), SubjectID: audit.Text(id),
-			ActorID: audit.Text(principal.UserID), ActorRole: audit.Text(principal.ActiveRole), Success: true,
-			Payload: map[string]any{"email": email, "roles": toAny(roles)},
-		}, now)
+	var settle func()
+	err := s.deps.Store.write(ctx, func(tx pgx.Tx) (err error) {
+		settle, err = s.UpdateInTx(ctx, tx, principal, id, in)
 		return err
 	})
 	if err != nil {
 		return Account{}, err
 	}
-	if rolesChanged {
-		// The post decides a night's rate and whether a district is home
-		// (owner, 2026-10-05 and 2026-10-15): open planned days are re-priced.
-		s.relay(Event{Kind: "roles_changed", UserID: id})
-	}
+	settle()
 	return s.Get(ctx, id)
+}
+
+// UpdateInTx is Update inside the caller's transaction (an account changed
+// with its districts). The caller runs settle once tx commits.
+func (s *Service) UpdateInTx(ctx context.Context, tx pgx.Tx, principal auth.Principal, id string, in Changes) (settle func(), err error) {
+	now := s.deps.Now()
+	if in.Role == "" && len(in.AdditionalRoles) > 0 {
+		return nil, refuse(msgRoleRequired)
+	}
+	var roles []string
+	rolesChanged := false
+	var email, activeRole string
+	err = tx.QueryRow(ctx, `SELECT roles, email, active_role FROM "user" WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id).
+		Scan(&roles, &email, &activeRole)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, refuse(msgNotFound)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if reason := mayAdminister(principal, roles, nil); reason != "" {
+		return nil, refuse(reason)
+	}
+	requested := rolesOf(in.Role, in.AdditionalRoles)
+	if in.Role != "" && (in.Role != activeRole || !sameSet(requested, roles)) {
+		if id == principal.UserID {
+			return nil, refuse(msgOwnRole)
+		}
+		if bad := unknownRole(requested); bad != "" {
+			return nil, refuse(fmt.Sprintf("%q is not a role.", bad))
+		}
+		if reason := mayAdminister(principal, roles, requested); reason != "" {
+			return nil, refuse(reason)
+		}
+		if rbac.AdminIsAlsoCCEO(requested) {
+			return nil, refuse(msgAdminNotCCEO)
+		}
+		rolesChanged, roles, activeRole = true, requested, in.Role
+	}
+	if next := normalEmail(in.Email); next != "" && next != email {
+		if _, err := mail.ParseAddress(next); err != nil {
+			return nil, refuse("Enter a valid email address.")
+		}
+		taken, err := emailTaken(ctx, tx, next, id)
+		if err != nil {
+			return nil, err
+		}
+		if taken {
+			return nil, &Refused{Message: msgEmailTaken, Conflict: true}
+		}
+		email = next
+	}
+	_, err = tx.Exec(ctx, `
+UPDATE "user" SET email = $2, name = COALESCE(NULLIF($3, ''), name), phone = COALESCE($4, phone),
+       roles = $5, active_role = $6, updated_at = $7
+WHERE id = $1`, id, email, strings.TrimSpace(in.Name), trimmed(in.Phone), roles, activeRole, now)
+	if isUniqueViolation(err) {
+		return nil, &Refused{Message: msgEmailTaken, Conflict: true}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("accounts: updating: %w", err)
+	}
+	if rolesChanged {
+		// The staff profile's title follows the role, as before.
+		if _, err := tx.Exec(ctx, `UPDATE staff_profile SET title = $2, updated_at = $3 WHERE user_id = $1`,
+			id, activeRole, now); err != nil {
+			return nil, err
+		}
+	}
+	_, err = audit.Append(ctx, tx, audit.Entry{
+		Action: "admin.user_updated", SubjectKind: audit.Text("user"), SubjectID: audit.Text(id),
+		ActorID: audit.Text(principal.UserID), ActorRole: audit.Text(principal.ActiveRole), Success: true,
+		Payload: map[string]any{"email": email, "roles": toAny(roles)},
+	}, now)
+	if err != nil {
+		return nil, err
+	}
+	return func() {
+		if rolesChanged {
+			// The post decides a night's rate and whether a district is home
+			// (owner, 2026-10-05 and 2026-10-15): open planned days are re-priced.
+			s.relay(Event{Kind: "roles_changed", UserID: id})
+		}
+	}, nil
 }
 
 // ResendInvitation is resend_invite, for an account still waiting on its

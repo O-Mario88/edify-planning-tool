@@ -52,7 +52,7 @@ export function PageFormView({ form }: { readonly form: PageForm }) {
       if (answer.saved) {
         setValues(initialValues(drawer));
         setFiles([]);
-        host.onSaved(savedWords(answer.message));
+        host.onSaved(savedWords(answer.message), answer.redirect);
         return;
       }
       setError(answer.error || 'This could not be saved.');

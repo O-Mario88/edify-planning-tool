@@ -12,6 +12,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/decisionlog"
 )
@@ -107,3 +108,9 @@ var rules = func() (r struct {
 	}
 	return r
 }()
+
+// SSAUploadRoles are the roles that may upload official SSA.
+func SSAUploadRoles() []string { return slices.Clone(rules.SSAUploadRoles) }
+
+// MayUploadSSA says whether a role may upload official SSA.
+func MayUploadSSA(role string) bool { return slices.Contains(rules.SSAUploadRoles, role) }

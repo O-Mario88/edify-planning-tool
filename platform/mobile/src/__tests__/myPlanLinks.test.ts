@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 
 import { PageLinkTabSchema } from '../gen/edify/screens/v1/page_pb';
-import { isShownFor, railTabs, selectionPath, webPageFor } from '../ui/page/pageLinks';
+import { isShownFor, onwardFrom, railTabs, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
 
 const tab = (label: string, active = false) => create(PageLinkTabSchema, { label, href: `?period=${label}`, active });
 
@@ -59,5 +59,23 @@ describe('selectionPath', () => {
   test('sends a list of schools the same way, for the feed to send one per school', () => {
     const assign = { href: '/planning/bulk-assign-partner-drawer', param: 'school_ids' };
     expect(selectionPath(assign, ['1693'])).toBe('/planning/bulk-assign-partner-drawer?school_ids=1693');
+  });
+});
+
+describe('schoolOf', () => {
+  test('is a school profile, never the closed register or the file upload', () => {
+    expect(schoolOf('/schools/abc')).toBe('abc');
+    expect(schoolOf('/schools/closed')).toBe('');
+    expect(schoolOf('/schools/upload')).toBe('');
+    expect(schoolOf('/schools/upload/b1/preview')).toBe('');
+  });
+});
+
+describe('onwardFrom', () => {
+  test("goes on to a file's preview, and stays when the save names its own page", () => {
+    expect(onwardFrom('/schools/upload', '/schools/upload/b1/preview')).toBe('/schools/upload/b1/preview');
+    expect(onwardFrom('/ssa/upload/', '/ssa/upload')).toBe('');
+    expect(onwardFrom('/pulse/p1', '')).toBe('');
+    expect(onwardFrom('/uploads/bulk-completion/visit', '/uploads/bulk-completion/visit?period=range')).toBe('/uploads/bulk-completion/visit?period=range');
   });
 });

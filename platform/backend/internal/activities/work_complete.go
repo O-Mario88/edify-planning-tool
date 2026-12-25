@@ -784,6 +784,13 @@ func (s *Service) afterWork(ctx context.Context, pl *workPlan) {
 // afterHandIn is _handed_in for work just handed in, with the notices, the
 // ledger's mark and the package credit its save makes.
 func (s *Service) afterHandIn(ctx context.Context, p auth.Principal, origin Origin, w *work, delivered time.Time, next string) {
+	s.afterHandInBy(ctx, p, origin, w, delivered, next, nil)
+}
+
+// afterHandInBy is afterHandIn for work approve approves as it lands: whoever
+// would have reviewed it is told only when that fails.
+func (s *Service) afterHandInBy(ctx context.Context, p auth.Principal, origin Origin, w *work, delivered time.Time, next string,
+	approve func(context.Context) error) {
 	warn := func(what string, err error) {
 		if err != nil {
 			s.logger.Warn("activities: "+what, "activity", w.id, "err", err)
@@ -800,7 +807,15 @@ func (s *Service) afterHandIn(ctx context.Context, p auth.Principal, origin Orig
 			days = append(days, done.move.newDay)
 		}
 	}
-	if leadsOwn(p) && ownsVisit(p, w.responsible) && next == handedInStatus && s.leadApproval != nil {
+	approved := false
+	if approve != nil {
+		err := approve(ctx)
+		warn("the uploaded completion was not approved", err)
+		approved = err == nil
+	}
+	if approved {
+		warn("the overdue reminder was not closed", s.settlePlanNotices(ctx, w.id))
+	} else if leadsOwn(p) && ownsVisit(p, w.responsible) && next == handedInStatus && s.leadApproval != nil {
 		warn("the lead's own completion was not approved", s.leadApproval.ApproveLeadsOwn(ctx, w.id, p.UserID))
 		warn("the overdue reminder was not closed", s.settlePlanNotices(ctx, w.id))
 	} else if next == handedInStatus {

@@ -253,12 +253,12 @@ WHERE staff_id = $1 AND fy = $2 AND review_type = 'annual_priorities' ORDER BY i
 	}
 	caps := rv != nil && fy == operational && hasCycle && (window == nil || *window != "none")
 	manager := slices.Contains(rules.ManagerRoles, p.ActiveRole)
-	records := []string{}
+	records := []*screensv1.PagePanelItem{}
 	if rv != nil {
 		if records, err = s.records(ctx, rv.id); err != nil {
 			return nil, err
 		}
-		if !absent && (len(records) > 1 || records[0] != noRecords || manager && !caps) {
+		if !absent && (len(records) > 1 || records[0].GetText() != noRecords || manager && !caps) {
 			return nil, errPassOn
 		}
 	}
@@ -280,7 +280,7 @@ WHERE staff_id = $1 AND fy = $2 AND review_type = 'annual_priorities' ORDER BY i
 	blocks = append(blocks, content...)
 	if rv != nil {
 		blocks = append(blocks, panel("Conversation records and amendments", "Frozen conversation snapshots and the amendments made since."),
-			panel("", "", records...))
+			&screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Items: records}}})
 	}
 	return &screensv1.GetPageResponse{Header: header(p.ActiveRole, fy, rv != nil && !(manager && !caps)), Blocks: blocks, WebPath: Path}, nil
 }

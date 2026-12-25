@@ -6,8 +6,6 @@ import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Upload } from 'lu
 
 import { EDIFY_BTN_OUTLINE, EDIFY_BTN_PRIMARY, PageHeroHeader } from './EdifyDashboardChrome';
 
-type UploadTab = 'ssa' | 'planned-activities';
-
 interface RowError {
   row: number;
   message: string;
@@ -21,20 +19,6 @@ interface ImportResult {
   error?: string;
 }
 
-const SSA_COLUMNS: ReadonlyArray<readonly [string, string, string]> = [
-  ['School ID', 'Must match an authoritative Edify School ID in your country', 'UG-0001'],
-  ['Assessment Date', 'Date of the SSA assessment (YYYY-MM-DD)', '2026-11-22'],
-  ['SSA Year', 'Operational FY ("last", "current", or 4-digit FY such as 2027)', '2027'],
-  ['Christlike Behaviour (0-10)', 'SSA score from 0 to 10', '7.5'],
-  ['Exposure to the Word of God (0-10)', 'SSA score from 0 to 10', '7.5'],
-  ['Financial Health (0-10)', 'SSA score from 0 to 10', '7.5'],
-  ['Leadership (0-10)', 'SSA score from 0 to 10', '7.5'],
-  ['Government Requirements (0-10)', 'SSA score from 0 to 10', '7.5'],
-  ['Learning Environment (0-10)', 'SSA score from 0 to 10', '7.5'],
-  ["Teacher's Environment (0-10)", 'SSA score from 0 to 10', '7.5'],
-  ['Enrolment (0-10)', 'SSA performance score (0–10; headcount belongs on School Profile)', '7.5'],
-];
-
 const ACTIVITY_COLUMNS: ReadonlyArray<readonly [string, string, string]> = [
   ['activity_id', 'Authoritative activity ID exported from the template', 'act_12345'],
   ['edify_school_id', 'Authoritative Edify School ID (reference column)', 'UG-0001'],
@@ -42,24 +26,18 @@ const ACTIVITY_COLUMNS: ReadonlyArray<readonly [string, string, string]> = [
   ['completion_notes', 'Optional field completion notes saved with the record', 'Completed visit with head teacher'],
 ];
 
+/** The planned activities' completion sheet and where it goes. */
+const SHEET = '/api/uploads/planned-activities';
+
+/**
+ * The completion sheet for planned activities (/ssa/upload?tab=planned-activities).
+ * SSA scores have a page of their own, with a preview before anything is saved.
+ */
 export function SsaUploadCenterView() {
-  const [activeTab, setActiveTab] = useState<UploadTab>('ssa');
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [fatalError, setFatalError] = useState<string | null>(null);
-
-  const isSSA = activeTab === 'ssa';
-  const templateHref = isSSA ? '/ssa/upload/template' : '/api/uploads/planned-activities';
-  const postEndpoint = isSSA ? '/api/uploads/ssa' : '/api/uploads/planned-activities';
-  const columns = isSSA ? SSA_COLUMNS : ACTIVITY_COLUMNS;
-
-  function handleTabChange(next: UploadTab) {
-    setActiveTab(next);
-    setFile(null);
-    setResult(null);
-    setFatalError(null);
-  }
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     setFile(e.target.files?.[0] ?? null);
@@ -79,7 +57,7 @@ export function SsaUploadCenterView() {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await fetch(postEndpoint, {
+      const res = await fetch(SHEET, {
         method: 'POST',
         body: formData,
       });
@@ -101,7 +79,7 @@ export function SsaUploadCenterView() {
       <PageHeroHeader
         eyebrow="Quality & Bulk Operations"
         title="Bulk Upload Center"
-        description="Download official templates and import validated SSA scores or planned-activity completions directly into the Go operational ledger. Imported SSA scores wait for independent verification."
+        description="Download official templates and import planned-activity completions. SSA scores are uploaded, previewed and confirmed on their own page."
         icon={<Upload className="h-5 w-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -111,7 +89,7 @@ export function SsaUploadCenterView() {
             <Link href="/ia/verification/" className={EDIFY_BTN_OUTLINE}>
               <span>Verification Queue</span>
             </Link>
-            <a href={templateHref} download className={EDIFY_BTN_PRIMARY}>
+            <a href={SHEET} download className={EDIFY_BTN_PRIMARY}>
               <Download className="h-4 w-4" aria-hidden="true" />
               <span>Download CSV Template</span>
             </a>
@@ -119,35 +97,20 @@ export function SsaUploadCenterView() {
         }
       />
 
-      {/* Mode Switcher */}
-      <div className="flex flex-wrap gap-2 border-b border-[var(--edify-border)] pb-2" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={isSSA}
-          onClick={() => handleTabChange('ssa')}
-          className={`rounded-[10px] px-4 py-2 text-[13px] font-semibold transition-colors ${
-            isSSA
-              ? 'bg-[var(--brand-primary)] text-white shadow-xs'
-              : 'border border-[var(--edify-border)] bg-[var(--edify-card-surface)] text-[var(--edify-text)] hover:border-[var(--brand-primary-border)]'
-          }`}
+      <nav aria-label="Upload" className="flex flex-wrap gap-2 border-b border-[var(--edify-border)] pb-2">
+        <Link
+          href="/ssa/upload/"
+          className="rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-card-surface)] px-4 py-2 text-[13px] font-semibold text-[var(--edify-text)] transition-colors hover:border-[var(--brand-primary-border)]"
         >
-          Official SSA Scores CSV
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!isSSA}
-          onClick={() => handleTabChange('planned-activities')}
-          className={`rounded-[10px] px-4 py-2 text-[13px] font-semibold transition-colors ${
-            !isSSA
-              ? 'bg-[var(--brand-primary)] text-white shadow-xs'
-              : 'border border-[var(--edify-border)] bg-[var(--edify-card-surface)] text-[var(--edify-text)] hover:border-[var(--brand-primary-border)]'
-          }`}
+          Official SSA Scores
+        </Link>
+        <span
+          aria-current="page"
+          className="rounded-[10px] bg-[var(--brand-primary)] px-4 py-2 text-[13px] font-semibold text-white shadow-xs"
         >
           Planned Activities Completion CSV
-        </button>
-      </div>
+        </span>
+      </nav>
 
       {/* Upload Form Card */}
       <section className="rounded-[16px] border border-[var(--edify-border)] bg-[var(--edify-card-surface)] p-5 shadow-[var(--edify-shadow-xs)]">
@@ -155,17 +118,15 @@ export function SsaUploadCenterView() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-[15px] font-bold text-[var(--edify-navy-950,#001d39)] dark:text-[var(--edify-text)]">
-                {isSSA ? 'Upload Official SSA Scores (.csv)' : 'Upload Planned Activities Completion Sheet (.csv)'}
+                Upload Planned Activities Completion Sheet (.csv)
               </h2>
               <p className="text-[13px] text-[var(--edify-text-muted)]">
-                {isSSA
-                  ? 'Every row is validated against your country’s School Directory and queued for independent verification.'
-                  : 'Download your pre-populated planned activities template, fill completion_status, and re-import.'}
+                Download your pre-populated planned activities template, fill completion_status, and re-import.
               </p>
             </div>
-            <a href={templateHref} download className={EDIFY_BTN_OUTLINE}>
+            <a href={SHEET} download className={EDIFY_BTN_OUTLINE}>
               <FileSpreadsheet className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
-              <span>{isSSA ? 'SSA Template (.csv)' : 'Planned Activities Template (.csv)'}</span>
+              <span>Planned Activities Template (.csv)</span>
             </a>
           </div>
 
@@ -252,7 +213,7 @@ export function SsaUploadCenterView() {
               </tr>
             </thead>
             <tbody>
-              {columns.map(([col, desc, ex]) => (
+              {ACTIVITY_COLUMNS.map(([col, desc, ex]) => (
                 <tr key={col} className="border-b border-[var(--edify-border)]/60">
                   <td className="py-2 pr-4 font-semibold text-[var(--edify-text)]">{col}</td>
                   <td className="py-2 pr-4 text-[var(--edify-text-muted)]">{desc}</td>

@@ -120,10 +120,6 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 		}
 	case path == "/accounts/monthly-request":
 		return s.monthlyFundRequest(p, query)
-	case path == "/uploads/bulk-completion/visit":
-		return s.bulkCompletionPage(ctx, p, "visit")
-	case path == "/uploads/bulk-completion/training":
-		return s.bulkCompletionPage(ctx, p, "training")
 	}
 	return nil, false, nil
 }
@@ -506,42 +502,6 @@ func (s *Service) monthlyFundRequest(p auth.Principal, query url.Values) (*scree
 // Country Planning Oversight's Project Schools table is planningoversight's
 // (country_oversight.tables), handed on until it is ported; the analytics
 // page this package once drew under its address is gone (docs/migration/189).
-
-// ── 9. Bulk Completion Upload Guide Pages ───────────────────────────────
-
-func (s *Service) bulkCompletionPage(_ context.Context, _ auth.Principal, kind string) (*screensv1.GetPageResponse, bool, error) {
-	label := "School Visits"
-	if kind == "training" {
-		label = "Trainings"
-	}
-	header := &screensv1.PageHeader{
-		Eyebrow:     "Upload Center · Bulk Completion",
-		BackLabel:   "Back to Upload Center",
-		BackHref:    "/uploads?tab=imports",
-		Title:       "Bulk Completion Upload — " + label,
-		Description: fmt.Sprintf("Import verified %s completions in batch using the Upload Center structured import workflow.", strings.ToLower(label)),
-		Actions: []*screensv1.PageAction{
-			{Key: "open", Label: "Open Upload Center", Enabled: true, Primary: true, Href: "/uploads?tab=imports"},
-			{Key: "template", Label: "Download School Template CSV", Enabled: true, Download: true, Href: "/schools/upload/template"},
-		},
-	}
-	panel := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
-		Title: "Bulk Import Checklist",
-		Items: []*screensv1.PagePanelItem{
-			{Kind: &screensv1.PagePanelItem_Text{Text: "1. Ensure each row includes a valid School ID, Activity Date (YYYY-MM-DD), Salesforce Activity ID, and Responsible Staff email."}},
-			{Kind: &screensv1.PagePanelItem_Text{Text: "2. Upload your validated CSV or Excel workbook in the Upload Center under Structured Imports to preview validation errors before committing."}},
-			{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{
-				{Text: "Go to Upload Center (Structured Imports)", Href: "/uploads?tab=imports"},
-				{Text: "View SSA Upload Center", Href: "/ssa/upload"},
-			}}}},
-		},
-	}}}
-	return &screensv1.GetPageResponse{
-		Header:  header,
-		Blocks:  []*screensv1.PageBlock{panel},
-		WebPath: "/uploads/bulk-completion/" + kind,
-	}, true, nil
-}
 
 // ── 10. Executive Operations Dashboard (/dashboard fallback) ──────────────
 
