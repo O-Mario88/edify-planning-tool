@@ -43,7 +43,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the EdTech saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms(), partnerWorkForms(), deliveryForms(), followForms(), onlineForms(), innovationForms(), judgingForms(), exhibitionForms()) {
+	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms(), partnerWorkForms(), deliveryForms(), followForms(), onlineForms(), innovationForms(), exhibitionForms()) {
 		out = append(out, s.route(a))
 	}
 	return out
@@ -90,7 +90,7 @@ func init() {
 		"partners":    {reads: trades, tabs: [][2]string{{"vendors", "Vendors"}, {"solutions", "Solutions"}, {"agreements", "Agreements"}, {"financing", "Financing"}, {"purchases", "Purchases"}, {"events", "Events"}}, build: (*view).partners},
 		"vendors":     {reads: trades, build: (*view).vendor},
 		"purchases":   {reads: trades, build: (*view).purchase},
-		"events":      {reads: trades, opens: signedIn, build: (*view).event},
+		"events":      {reads: trades, build: (*view).event},
 		"innovations": {opens: signedIn, build: (*view).innovation},
 		"reviews":     {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, tabs: [][2]string{{"reviews", "Country Reviews"}, {"tasks", "Tasks"}, {"stories", "Stories"}}, build: (*view).reviews},
 		"stories":     {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, build: (*view).story},

@@ -21,7 +21,7 @@ The owner's decisions behind it:
 |---|---|---|
 | EFT | lesson observation | readiness for Integration training |
 | EIT | lesson observation | lesson observation |
-| Innovation | student project | the same project, ready for the competition |
+| Innovation | student project | the same project, ready for the exhibition |
 | Online Learning | the month's answer | the month's answer |
 
 ## Learners are the school's enrollment

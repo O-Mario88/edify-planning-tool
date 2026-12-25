@@ -594,10 +594,10 @@ func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
 	r := e.technology
 	e.joined("eic", e.mine[:2]...)
 	e.joined("olp", e.mine[2])
-	show := e.exhibits([]string{"pl", "ia", "John Okot"})
+	show := e.exhibits()
 	r.saves("pc", show+"/send", nil)
 	e.approvedBy(show, "retl")
-	e.enters(e.innovates(e.mine[0], "Rain gauge"), show)
+	e.innovates(e.mine[0], "Rain gauge")
 	e.add("cceo", "eft", strings.Join(e.mine[:3], ","))
 	e.add("cceo", "eit", e.mine[0])
 	r.saves("pc", "/edtech/programs/accept?ids="+e.waiting("eft", e.mine[0]), nil)

@@ -63,7 +63,7 @@ func (l look) question() string {
 	return map[string][2]string{
 		"eft": {"Can teachers use the basics?", "Is the school ready for Integration training?"},
 		"eit": {"Is technology used in a lesson?", "Is it still used after 180 days?"},
-		"eic": {"Is there a student project under way?", "Is it ready for the competition?"},
+		"eic": {"Is there a student project under way?", "Is it ready for the exhibition?"},
 		"olp": {"Is online learning in use?", "Is it used every month?"},
 	}[l.Code][l.Round-1]
 }

@@ -217,7 +217,7 @@ func TestStudentProjectsAndTheSampleOfClientSchools(t *testing.T) {
 	r.refuses("pc", "/edtech/projects/"+id+"/confirm", nil, "not open to you")
 	r.saves("ia", "/edtech/projects/"+id+"/return", f("note", "The stage is wrong"))
 	r.shows("pc", followPath, "Is there a student project under way?")
-	p["stage"] = "submitted"
+	p["stage"] = "exhibited"
 	r.saves("pc", "/edtech/projects/"+id+"/correct", p)
 	r.saves("ia", "/edtech/projects/"+id+"/confirm", nil)
 	r.shows("pc", "/edtech/programs?tab=eic", "Followed up")

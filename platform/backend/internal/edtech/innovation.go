@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
@@ -16,8 +15,8 @@ import (
 
 // The students' projects of the innovation program
 // (docs/migration/197-edtech-innovation.md). The Project Coordinator keeps
-// them; a school may learn the skills and never enter the competition. From
-// "Submitted" on, the stage follows from what was done with the project.
+// them; a school may learn the skills and never show a project. How projects
+// are judged is settled outside the tool.
 
 const innovationsPage = Root + "/innovations"
 
@@ -28,9 +27,6 @@ func innovationForms() []act {
 	return []act{
 		{"/innovations/new", innovationForm, saveInnovation},
 		{at + "/change", innovationChange, saveInnovationChange},
-		{at + "/submit", submissionForm, saveSubmission},
-		{at + "/take-back", submissionBack, saveSubmissionBack},
-		{at + "/photo-off", photoOff, savePhotoOff},
 		{at + "/support", supportForm, saveSupport},
 		{at + "/stop", innovationStop, saveInnovationStop},
 		{"/settings/categories/new", categoryForm, saveCategory},
@@ -125,32 +121,25 @@ type innovation struct {
 	Learners                                                 int
 	FY, Title, Category, About, Mentor, MentorUser           string
 	Stage, Support, EndedWhy, EndedFY                        string
-	// Entry is its last entry to a competition that was not taken back.
-	Entry, Event, EventTitle, EventStatus, Results string
-	Scores                                         int
-	Score                                          *float64
-	Qualified                                      bool
+	// Event is the last exhibition it was shown at.
+	Event, EventTitle string
 }
 
 const innovationSQL = `SELECT i.id::text, i.project_id, i.country_id::text, s.id, s.school_id, s.name, COALESCE(d.name, ''), COALESCE(s.enrollment, 0), i.fy, i.title, i.category, i.about, i.mentor, i.mentor_user_id, i.stage, i.support, i.ended_why,
-  COALESCE(to_char((i.ended_at AT TIME ZONE 'Africa/Kampala') + interval '3 months', 'YYYY'), ''), COALESCE(n.id::text, ''), COALESCE(n.event_id::text, ''), COALESCE(n.title, ''), COALESCE(n.status, ''), COALESCE(n.results, ''), COALESCE(m.n, 0)::int, COALESCE(n.score, m.mean)::float8, COALESCE(n.qualified, false)
+  COALESCE(to_char((i.ended_at AT TIME ZONE 'Africa/Kampala') + interval '3 months', 'YYYY'), ''), COALESCE(n.id::text, ''), COALESCE(n.title, '')
  FROM edtech.innovation i JOIN school s ON s.id = i.school_id LEFT JOIN district d ON d.id = s.district_id
- LEFT JOIN LATERAL (SELECT e.id, e.event_id, e.score, e.qualified, v.title, v.status, x.results FROM edtech.entry e JOIN edtech.event v ON v.id = e.event_id JOIN edtech.exhibition x ON x.event_id = e.event_id
-   WHERE e.innovation_id = i.id AND e.withdrawn_at IS NULL ORDER BY e.submitted_at DESC, e.id LIMIT 1) n ON true
- LEFT JOIN LATERAL (SELECT count(*) AS n, round(avg(k.total), 2) AS mean FROM edtech.score k WHERE k.entry_id = n.id AND k.void_at IS NULL) m ON true WHERE `
+ LEFT JOIN LATERAL (SELECT v.id, v.title FROM edtech.exhibition_project e JOIN edtech.event v ON v.id = e.event_id WHERE e.innovation_id = i.id ORDER BY v.held_on DESC, v.id LIMIT 1) n ON true WHERE `
 
 func readInnovations(ctx context.Context, q orgstructure.Querier, where string, args ...any) ([]innovation, error) {
 	return rowsOf[innovation](ctx, q, "reading the students' projects", innovationSQL+where, args...)
 }
 
-// competes is whether it is in a competition whose results are not known.
-func (p innovation) competes() bool {
-	return p.Entry != "" && p.EventStatus == "planned" && p.Results != "confirmed"
-}
+// shown is whether it was at an exhibition.
+func (p innovation) shown() bool { return p.Stage == "exhibited" || p.Stage == "supported" }
 
 func (p innovation) ended() bool { return p.EndedFY != "" }
 
-var stageTones = map[string]string{"submitted": "info", "judged": "info", "qualified": "success", "exhibited": "success", "supported": "success"}
+var stageTones = map[string]string{"exhibited": "success", "supported": "success"}
 
 func (p innovation) badge() *screensv1.PageCell {
 	if p.ended() {
@@ -163,69 +152,26 @@ func (p innovation) badge() *screensv1.PageCell {
 	return regional.Badge(projectStages.Label(p.Stage), tone)
 }
 
-// marksIn is who sees the marks before they are announced.
-func (r *reader) marksIn(country string) bool { return r.plans(country) || r.leadsIn(country) }
-
-func points(n *float64) string {
-	if n == nil {
-		return regional.None
-	}
-	return strconv.FormatFloat(*n, 'f', 2, 64)
-}
-
-func (v *view) scoreOf(p innovation) string {
-	switch {
-	case p.Entry == "":
-		return regional.None
-	case p.Results == "confirmed" || v.marksIn(p.Country) && p.Scores > 0:
-		return points(p.Score)
-	}
-	return "Not announced"
-}
-
-func (p innovation) qualifiedCell() *screensv1.PageCell {
-	switch {
-	case p.Entry == "":
-		return regional.Cell("Not entered")
-	case p.Results != "confirmed":
-		return regional.Cell("Not known yet")
-	case p.Qualified:
-		return regional.Badge("Yes", "success")
-	}
-	return regional.Badge("No", "neutral")
-}
-
 func (v *view) innovationTable(title, none string, list []innovation, kinds desk.Choices) *screensv1.PageBlock {
 	rows := []*screensv1.PageRow{}
 	for _, p := range list {
-		row := regional.RowOf(regional.Link(p.Title, innovationPage(p.ID)), regional.Link(p.SchoolName, schoolPage(p.School)), regional.Cell(p.Code), regional.Cell(regional.OrNone(p.District)), regional.Cell(kinds.Label(p.Category)), regional.Cell(p.Mentor), p.badge(), regional.Cell(v.scoreOf(p)), p.qualifiedCell())
+		row := regional.RowOf(regional.Link(p.Title, innovationPage(p.ID)), regional.Link(p.SchoolName, schoolPage(p.School)), regional.Cell(p.Code), regional.Cell(regional.OrNone(p.District)), regional.Cell(kinds.Label(p.Category)), regional.Cell(p.Mentor), p.badge(), regional.Cell(regional.OrNone(p.EventTitle)))
 		desk.Act(row, v.innovationActions(p)...)
 		rows = append(rows, row)
 	}
-	return regional.Paged(title, none, cols("Project", "School", "School ID", "District", "Category", "Mentor", "Stage", "#Score", "Qualified"), rows, v.query, "projects_page")
+	return regional.Paged(title, none, cols("Project", "School", "School ID", "District", "Category", "Mentor", "Stage", "Shown at"), rows, v.query, "projects_page")
 }
 
 func (v *view) innovationActions(p innovation) []*screensv1.PageAction {
 	if !v.plans(p.Country) || p.ended() {
 		return nil
 	}
-	at, out := innovationPage(p.ID), []*screensv1.PageAction{}
-	if p.enters() == nil {
-		out = append(out, desk.Menu("Submit to a competition", at+"/submit"))
-	}
-	if p.competes() {
-		if p.Results != "waiting" {
-			out = append(out, desk.Menu("Take it back from the competition", at+"/take-back"))
-		}
-	} else if p.Stage == "idea" || p.Stage == "building" {
-		out = append(out, desk.Menu("Change", at+"/change"))
-	}
-	if slices.Contains([]string{"qualified", "exhibited", "supported"}, p.Stage) {
+	at := innovationPage(p.ID)
+	out := []*screensv1.PageAction{desk.Menu("Change", at+"/change")}
+	if p.shown() {
 		out = append(out, desk.Menu("Say how it is supported further", at+"/support"))
 	}
-	if !p.competes() && p.Stage != "qualified" {
-		out = append(out, desk.Menu("Stop the project", at+"/stop"))
-	}
+	out = append(out, desk.Menu("Stop the project", at+"/stop"))
 	return out
 }
 
@@ -246,23 +192,20 @@ func (v *view) innovationTables(list []running, members []member, kind string) (
 	if err != nil {
 		return nil, err
 	}
-	at, entered, qualified, shown := map[string]bool{}, 0, 0, 0
+	at, shown, supported := map[string]bool{}, 0, 0
 	for _, p := range found {
 		at[p.School] = true
-		if p.Entry != "" {
-			entered++
-		}
-		if p.Entry != "" && p.Results == "confirmed" && p.Qualified {
-			qualified++
-		}
-		if p.Stage == "exhibited" || p.Stage == "supported" {
+		if p.shown() {
 			shown++
+		}
+		if p.Stage == "supported" {
+			supported++
 		}
 	}
 	t := v.innovationTable("Student projects", "No student project is registered yet.", found, kinds)
-	t.GetTable().Footnote = "A school can learn the skills without entering the competition. No student is named, and a school's learners are its enrollment."
-	return []*screensv1.PageBlock{regional.Strip("Student projects", regional.MetricOf("Projects", regional.Count(len(found)), "At "+regional.Plural(len(at), "school", "schools"), ""), regional.MetricOf("Entered", regional.Count(entered), "In a competition", ""),
-		regional.MetricOf("Qualified", regional.Count(qualified), "Confirmed by the EdTech Lead", ""), regional.MetricOf("Exhibited", regional.Count(shown), "Shown or supported further", "")), t}, nil
+	t.GetTable().Footnote = "A school can learn the skills without showing a project. No student is named, and a school's learners are its enrollment."
+	return []*screensv1.PageBlock{regional.Strip("Student projects", regional.MetricOf("Projects", regional.Count(len(found)), "At "+regional.Plural(len(at), "school", "schools"), ""), regional.MetricOf("Exhibited", regional.Count(shown), "Shown at an exhibition", ""),
+		regional.MetricOf("Supported further", regional.Count(supported), "After an exhibition", "")), t}, nil
 }
 
 // ── Registering ─────────────────────────────────────────────────────────────
@@ -328,9 +271,9 @@ func innovationFields(p innovation, kinds, staff desk.Choices, early bool) []in 
 	out := []in{{name: "title", label: "Title of the project", value: p.Title, must: true, long: 200}, {name: "category", label: "Category", kind: "select", value: p.Category, must: true, pick: kinds, blank: "Choose"},
 		{name: "about", label: "What it is about", kind: "textarea", value: p.About, long: 4000, help: "Do not name a student."}}
 	if early {
-		out = append(out, in{name: "stage", label: "Stage", kind: "select", value: p.Stage, must: true, pick: projectStages[:2], help: "Later stages follow from the competition."})
+		out = append(out, in{name: "stage", label: "Stage", kind: "select", value: p.Stage, must: true, pick: projectStages[:2], help: "It is exhibited once an exhibition it was shown at is completed."})
 	}
-	return append(out, in{name: "mentor", label: "Mentor", kind: "select", value: p.MentorUser, pick: staff, blank: "Somebody outside Edify", help: "A mentor never judges a project of a school they supported."}, in{name: "mentor_name", label: "Mentor's name, if outside Edify", value: outside, long: 160})
+	return append(out, in{name: "mentor", label: "Mentor", kind: "select", value: p.MentorUser, pick: staff, blank: "Somebody outside Edify"}, in{name: "mentor_name", label: "Mentor's name, if outside Edify", value: outside, long: 160})
 }
 
 func innovationForm(c *call) (*sheet, error) {
@@ -410,17 +353,11 @@ func saveInnovation(c *call, f *sheet) (desk.Answer, error) {
 	return done("Registered.", innovationPage(id)), c.Audit("edtech.innovation_registered", "EdTechInnovation", id, map[string]any{"school": school, "category": c.text("category")})
 }
 
-// theInnovation is a project the coordinator works on. Every change of one
-// holds its row, and an exhibition's changes hold the exhibition first.
+// theInnovation is a project the coordinator works on; a save holds it.
 func (c *call) theInnovation() (innovation, error) {
 	id := orgstructure.LongID(c.Args[0])
 	list, err := readInnovations(c, c.Q, `i.id::text = $1`, id)
 	if err == nil && len(list) == 1 && c.saving {
-		if list[0].Event != "" {
-			if _, err := c.theExhibition(list[0].Event); err != nil {
-				return innovation{}, err
-			}
-		}
 		if _, err := c.Exec(`SELECT 1 FROM edtech.innovation WHERE id = $1::uuid FOR UPDATE`, id); err != nil {
 			return innovation{}, err
 		}
@@ -443,9 +380,6 @@ func innovationChange(c *call) (*sheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	if p.Stage != "idea" && p.Stage != "building" {
-		return nil, desk.Refuse("It is %s. Take it back from the competition to change it.", lower1(projectStages.Label(p.Stage)))
-	}
 	kinds, err := readKinds(c, c.Q, false)
 	if err != nil {
 		return nil, err
@@ -457,7 +391,7 @@ func innovationChange(c *call) (*sheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &sheet{title: "Change the project", sub: p.SchoolName, submit: "Save", about: registering{was: p, staff: staff}, in: innovationFields(p, kinds, staff, true)}, nil
+	return &sheet{title: "Change the project", sub: p.SchoolName, submit: "Save", about: registering{was: p, staff: staff}, in: innovationFields(p, kinds, staff, !p.shown())}, nil
 }
 
 func saveInnovationChange(c *call, f *sheet) (desk.Answer, error) {
@@ -466,182 +400,17 @@ func saveInnovationChange(c *call, f *sheet) (desk.Answer, error) {
 	if err != nil {
 		return desk.Answer{}, err
 	}
+	stage := x.was.Stage
+	if !x.was.shown() {
+		stage = c.text("stage")
+	}
 	if err := c.twin(x.was.School, c.text("title"), x.was.ID); err != nil {
 		return desk.Answer{}, err
 	}
-	if _, err := c.Exec(`UPDATE edtech.innovation SET title = $2, category = $3, about = $4, mentor = $5, mentor_user_id = $6, stage = $7, updated_at = $8 WHERE id = $1::uuid`, x.was.ID, c.text("title"), c.text("category"), c.text("about"), name, mentor, c.text("stage"), c.Now); err != nil {
+	if _, err := c.Exec(`UPDATE edtech.innovation SET title = $2, category = $3, about = $4, mentor = $5, mentor_user_id = $6, stage = $7, updated_at = $8 WHERE id = $1::uuid`, x.was.ID, c.text("title"), c.text("category"), c.text("about"), name, mentor, stage, c.Now); err != nil {
 		return desk.Answer{}, err
 	}
-	return done("Saved.", innovationPage(x.was.ID)), c.Audit("edtech.innovation_changed", "EdTechInnovation", x.was.ID, map[string]any{"title": c.text("title"), "stage": c.text("stage"), "before": x.was.Title, "stage_before": x.was.Stage, "mentor_before": x.was.Mentor})
-}
-
-// ── Submitting ──────────────────────────────────────────────────────────────
-
-// enters is why the project cannot be submitted now, or nil.
-func (p innovation) enters() error {
-	switch {
-	case p.competes():
-		return desk.Refuse("It is in the competition of %s already.", p.EventTitle)
-	case p.Stage == "idea" || p.Stage == "building" || p.Stage == "judged":
-		return nil
-	}
-	return desk.Refuse("It has qualified once. Say how it is supported further instead.")
-}
-
-type submitting struct {
-	was  innovation
-	open []exhibition
-}
-
-func submissionForm(c *call) (*sheet, error) {
-	p, err := c.theInnovation()
-	if err != nil {
-		return nil, err
-	}
-	if err := p.enters(); err != nil {
-		return nil, err
-	}
-	open, err := readExhibitions(c, c.Q, `e.country_id::text = $1 AND e.status = 'planned' AND e.held_on >= $2 AND x.results IN ('open', 'returned') ORDER BY e.held_on, e.id`, p.Country, c.Today())
-	if err != nil {
-		return nil, err
-	}
-	if len(open) == 0 {
-		return nil, desk.Refuse("No exhibition takes projects now. Plan one under Events in EdTech Partners first.")
-	}
-	pick := desk.Choices{}
-	for _, x := range open {
-		pick = append(pick, [2]string{x.ID, x.Title + ", " + dayWords(x.On)})
-	}
-	return &sheet{title: "Submit to a competition", sub: p.Title, submit: "Submit", about: submitting{p, open}, above: []*desk.Item{desk.Line("At least two judges mark it. Its title and category stay as they are once it is submitted.")}, in: []in{
-		{name: "event", label: "Exhibition", kind: "select", value: open[0].ID, must: true, pick: pick},
-		{name: "problem", label: "The problem it solves", kind: "textarea", must: true, long: 4000}, {name: "does", label: "What it does, and how the students built it", kind: "textarea", value: p.About, must: true, long: 4000, help: "Do not name a student."},
-		{name: "document", label: "Document", kind: "file", help: "Optional. Drawings, a report or a presentation."}, {name: "photo", label: "Photo", kind: "file", help: "Optional."},
-		{name: "child", label: "Does the photo show a child?", kind: "select", pick: yesNo, blank: "There is no photo"},
-		{name: "consent", label: "Signed consent, when a child is shown", kind: "file"}, {name: "guardian", label: "When a child is shown: the parent or guardian signed", kind: "checkbox"}}}, nil
-}
-
-func saveSubmission(c *call, f *sheet) (desk.Answer, error) {
-	s := f.about.(submitting)
-	p := s.was
-	x, err := c.theExhibition(c.text("event"))
-	if err != nil {
-		return desk.Answer{}, err
-	}
-	if err := x.takes(); err != nil {
-		return desk.Answer{}, err
-	}
-	if !slices.Contains(x.Categories, p.Category) {
-		return desk.Answer{}, desk.Refuse("%s does not take this category. Its categories are in its plan.", x.Title)
-	}
-	shown := c.Values.Text("photo") != ""
-	switch {
-	case shown && c.text("child") == "":
-		return desk.Answer{}, desk.Refuse("Say whether the photo shows a child.")
-	case !shown && (c.text("child") != "" || c.Values.Text("consent") != ""):
-		return desk.Answer{}, desk.Refuse("Attach the photo too, or leave the questions about it empty.")
-	case shown && c.text("child") == "yes" && c.Values.Text("consent") == "":
-		return desk.Answer{}, desk.Refuse("The photo shows a child. Attach the signed consent of the parent or guardian.")
-	}
-	if err := c.consented(); err != nil {
-		return desk.Answer{}, err
-	}
-	kept := map[string][2]string{}
-	for _, name := range []string{"document", "photo", "consent"} {
-		stored, original, err := c.keep(name)
-		if err != nil {
-			return desk.Answer{}, err
-		}
-		kept[name] = [2]string{stored, original}
-	}
-	var id string
-	if _, err := c.One(`INSERT INTO edtech.entry (event_id, innovation_id, problem, does, document, document_name, photo, photo_name, child_shown, consent, consent_name, submitted_by, submitted_at) VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
- ON CONFLICT (event_id, innovation_id) DO UPDATE SET problem = excluded.problem, does = excluded.does, document = excluded.document, document_name = excluded.document_name, photo = excluded.photo, photo_name = excluded.photo_name, child_shown = excluded.child_shown,
-  consent = excluded.consent, consent_name = excluded.consent_name, submitted_by = excluded.submitted_by, submitted_at = excluded.submitted_at, withdrawn_at = NULL, score = NULL, place = NULL RETURNING id::text`,
-		[]any{x.ID, p.ID, c.text("problem"), c.text("does"), kept["document"][0], kept["document"][1], kept["photo"][0], kept["photo"][1], c.text("child") == "yes", kept["consent"][0], kept["consent"][1], c.Person.UserID, c.Now}, &id); err != nil {
-		return desk.Answer{}, err
-	}
-	if err := c.stage(p.ID, "submitted"); err != nil {
-		return desk.Answer{}, err
-	}
-	// A school with a project in it comes to the exhibition.
-	if _, err := c.Exec(`INSERT INTO edtech.exhibition_school (event_id, school_id, invited_at, registered_at) VALUES ($1::uuid, $2, $3, $3) ON CONFLICT (event_id, school_id) DO UPDATE SET registered_at = COALESCE(edtech.exhibition_school.registered_at, excluded.registered_at)`, x.ID, p.School, c.Now); err != nil {
-		return desk.Answer{}, err
-	}
-	return done("Submitted.", innovationPage(p.ID)), c.Audit("edtech.innovation_submitted", "EdTechInnovation", p.ID, map[string]any{"event": x.ID, "entry": id})
-}
-
-func (c *call) stage(innovation, stage string) error {
-	_, err := c.Exec(`UPDATE edtech.innovation SET stage = $2, updated_at = $3 WHERE id = $1::uuid`, innovation, stage, c.Now)
-	return err
-}
-
-// undecided is a project in a competition whose results are still open.
-func (c *call) undecided() (innovation, error) {
-	p, err := c.theInnovation()
-	if err != nil {
-		return p, err
-	}
-	if !p.competes() {
-		return p, desk.Refuse("It is in no open competition.")
-	}
-	if p.Results == "waiting" {
-		return p, desk.Refuse("The results are with the Regional EdTech Lead. Wait for the answer.")
-	}
-	return p, nil
-}
-
-func submissionBack(c *call) (*sheet, error) {
-	p, err := c.undecided()
-	if err != nil {
-		return nil, err
-	}
-	return &sheet{title: "Take it back from the competition", sub: p.Title, submit: "Take it back", about: p, above: []*desk.Item{desk.Line("Marks already given no longer count. It can be submitted again.")}, in: []in{{name: "why", label: "Why", kind: "textarea", must: true, long: 2000}}}, nil
-}
-
-func saveSubmissionBack(c *call, f *sheet) (desk.Answer, error) {
-	p := f.about.(innovation)
-	if err := c.withdraw(`e.id = $1::uuid`, p.Entry); err != nil {
-		return desk.Answer{}, err
-	}
-	return done("Taken back.", innovationPage(p.ID)), c.Audit("edtech.innovation_taken_back", "EdTechInnovation", p.ID, map[string]any{"event": p.Event, "why": c.text("why")})
-}
-
-// withdraw takes entries out of a competition: their marks are void and the
-// projects are being built again.
-func (c *call) withdraw(where, id string) error {
-	if _, err := c.Exec(`UPDATE edtech.score k SET void_at = $2 FROM edtech.entry e WHERE k.entry_id = e.id AND k.void_at IS NULL AND e.withdrawn_at IS NULL AND `+where, id, c.Now); err != nil {
-		return err
-	}
-	if _, err := c.Exec(`UPDATE edtech.innovation i SET stage = 'building', updated_at = $2 FROM edtech.entry e WHERE i.id = e.innovation_id AND e.withdrawn_at IS NULL AND i.ended_at IS NULL AND `+where, id, c.Now); err != nil {
-		return err
-	}
-	_, err := c.Exec(`UPDATE edtech.entry e SET withdrawn_at = $2, qualified = false WHERE e.withdrawn_at IS NULL AND `+where, id, c.Now)
-	return err
-}
-
-func photoOff(c *call) (*sheet, error) {
-	p, err := c.theInnovation()
-	if err != nil {
-		return nil, err
-	}
-	var name string
-	if p.Entry != "" {
-		if _, err := c.One(`SELECT photo_name FROM edtech.entry WHERE id = $1::uuid`, []any{p.Entry}, &name); err != nil {
-			return nil, err
-		}
-	}
-	if name == "" {
-		return nil, desk.Refuse("There is no photo to take down.")
-	}
-	return &sheet{title: "Take the photo down", sub: p.Title, submit: "Take it down", about: p, above: []*desk.Item{desk.Line("The photo and its consent leave the tool at once. This cannot be undone.")}, in: []in{{name: "why", label: "Who asked, and when", kind: "textarea", must: true, long: 2000}}}, nil
-}
-
-func savePhotoOff(c *call, f *sheet) (desk.Answer, error) {
-	p := f.about.(innovation)
-	if _, err := c.Exec(`UPDATE edtech.entry SET photo = '', photo_name = '', child_shown = false, consent = '', consent_name = '' WHERE innovation_id = $1::uuid`, p.ID); err != nil {
-		return desk.Answer{}, err
-	}
-	return done("Taken down.", innovationPage(p.ID)), c.Audit("edtech.innovation_photo_removed", "EdTechInnovation", p.ID, map[string]any{"why": c.text("why")})
+	return done("Saved.", innovationPage(x.was.ID)), c.Audit("edtech.innovation_changed", "EdTechInnovation", x.was.ID, map[string]any{"title": c.text("title"), "stage": stage, "before": x.was.Title, "stage_before": x.was.Stage, "mentor_before": x.was.Mentor})
 }
 
 // ── After the exhibition ────────────────────────────────────────────────────
@@ -651,8 +420,8 @@ func supportForm(c *call) (*sheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !slices.Contains([]string{"qualified", "exhibited", "supported"}, p.Stage) {
-		return nil, desk.Refuse("Only a project that qualified is supported further.")
+	if !p.shown() {
+		return nil, desk.Refuse("Only a project that was shown at an exhibition is supported further.")
 	}
 	return &sheet{title: "Say how it is supported further", sub: p.Title, submit: "Save", about: p, in: []in{{name: "support", label: "Who supports it, and with what", kind: "textarea", value: p.Support, must: true, long: 4000}}}, nil
 }
@@ -670,12 +439,6 @@ func innovationStop(c *call) (*sheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	if p.competes() {
-		return nil, desk.Refuse("Take it back from the competition first.")
-	}
-	if p.Stage == "qualified" {
-		return nil, desk.Refuse("It has a place at %s. Say after the exhibition whether it was shown.", p.EventTitle)
-	}
 	return &sheet{title: "Stop the project", sub: p.Title, submit: "Stop it", about: p, in: []in{{name: "why", label: "Why", kind: "textarea", must: true, long: 2000}}}, nil
 }
 
@@ -690,18 +453,12 @@ func saveInnovationStop(c *call, f *sheet) (desk.Answer, error) {
 // ── Its page ────────────────────────────────────────────────────────────────
 
 // seesProject is whether a project is open to the reader: those who watch
-// the country, those whose school it is, its mentor and the judges of its
-// competition.
+// the country, those whose school it is and its mentor.
 func (r *reader) seesProject(ctx context.Context, s *Service, p innovation) (bool, error) {
 	if r.watches(p.Country) || p.MentorUser != "" && p.MentorUser == r.p.UserID {
 		return true, nil
 	}
-	if in, err := r.visits(ctx, school{ID: p.School, Country: p.Country}, s.now()); in || err != nil {
-		return in, err
-	}
-	var judge bool
-	err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM edtech.entry e JOIN edtech.judge j ON j.event_id = e.event_id AND j.removed_at IS NULL WHERE e.innovation_id = $1::uuid AND e.withdrawn_at IS NULL AND j.user_id = $2)`, p.ID, r.p.UserID).Scan(&judge)
-	return judge, err
+	return r.visits(ctx, school{ID: p.School, Country: p.Country}, s.now())
 }
 
 func (v *view) innovation(args []string) (*screensv1.GetPageResponse, error) {
@@ -733,67 +490,17 @@ func (v *view) innovation(args []string) (*screensv1.GetPageResponse, error) {
 	if p.ended() {
 		stage = "Stopped. " + p.EndedWhy
 	}
-	items := []*screensv1.PagePanelItem{facts("Stage", stage, "Category", kinds.Label(p.Category), "School ID", p.Code, "District", p.District, "Enrollment", regional.Count(p.Learners), "Mentor", p.Mentor, "Score", v.scoreOf(p))}
+	items := []*screensv1.PagePanelItem{facts("Stage", stage, "Category", kinds.Label(p.Category), "School ID", p.Code, "District", p.District, "Enrollment", regional.Count(p.Learners), "Mentor", p.Mentor, "Shown at", p.EventTitle)}
 	if p.About != "" {
 		items = append(items, heading("What it is about"), words(p.About))
 	}
 	if p.Support != "" {
 		items = append(items, heading("Supported further"), words(p.Support))
 	}
-	blocks := []*screensv1.PageBlock{panel("The project", "", items...)}
-	entries, err := readEntries(v.ctx, v.s.db, `n.innovation_id = $1::uuid ORDER BY n.submitted_at DESC, n.id`, p.ID)
-	if err != nil {
-		return nil, err
+	if p.Event != "" && v.trades(p.Country) {
+		items = append(items, links(&screensv1.PageLink{Text: "Open the exhibition", Href: Root + "/events/" + p.Event}))
 	}
-	for _, e := range entries {
-		if e.Withdrawn {
-			continue
-		}
-		about := facts("Submitted", dayWords(e.At), "Judges who marked it", regional.Count(e.Scores), "Place", regional.None)
-		if e.Results == "confirmed" {
-			about = facts("Submitted", dayWords(e.At), "Judges who marked it", regional.Count(e.Scores), "Score", points(e.Score), "Place", counted(e.Place), "Qualified", map[bool]string{true: "Yes", false: "No"}[e.Qualified])
-		}
-		items := []*screensv1.PagePanelItem{about, heading("The problem it solves"), words(e.Problem), heading("What it does"), words(e.Does)}
-		open := []*screensv1.PageLink{}
-		if e.Document != "" {
-			open = append(open, file("Open the document", "submission", e.ID))
-		}
-		if e.Photo != "" {
-			open = append(open, file("Open the photo", "picture", e.ID))
-		}
-		if e.Consent != "" && v.marksIn(p.Country) {
-			open = append(open, file("Open the signed consent", "permission", e.ID))
-		}
-		if e.Photo != "" && v.plans(p.Country) && !p.ended() {
-			open = append(open, &screensv1.PageLink{Text: "Take the photo down", Href: innovationPage(p.ID) + "/photo-off", Caption: "When the consent is withdrawn"})
-		}
-		if v.trades(p.Country) {
-			open = append(open, &screensv1.PageLink{Text: "Open the exhibition", Href: Root + "/events/" + e.Event})
-		}
-		if len(open) > 0 {
-			items = append(items, links(open...))
-		}
-		blocks = append(blocks, panel("Entered in "+e.EventTitle, "", items...))
-		if v.marksIn(p.Country) {
-			t, err := v.marksTable(e)
-			if err != nil {
-				return nil, err
-			}
-			blocks = append(blocks, t)
-			marks, err := givenIn(v.ctx, v.s.db, `k.entry_id = $1::uuid AND k.sheet <> ''`, e.ID)
-			if err != nil {
-				return nil, err
-			}
-			signed := []*screensv1.PageLink{}
-			for _, g := range marks {
-				signed = append(signed, file("The sheet "+g.JudgeName+" signed", "sheet", g.ID))
-			}
-			if len(signed) > 0 {
-				blocks = append(blocks, panel("Signed sheets", "", links(signed...)))
-			}
-		}
-	}
-	return answer(h, blocks...), nil
+	return answer(h, panel("The project", "", items...)), nil
 }
 
 // schoolInnovations are a school's projects, on its own page.

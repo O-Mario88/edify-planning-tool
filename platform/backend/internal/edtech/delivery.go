@@ -67,7 +67,7 @@ func (v *visit) followUp() bool { return workOf(v.Work).Purpose == activities.Pr
 var projectKinds = desk.Choices{{"robotics", "Robotics"}, {"coding", "Coding"}, {"agriculture", "Agriculture"}, {"environment", "Environment"}, {"education", "Education"}, {"business", "Business"}, {"ai", "Artificial intelligence"},
 	{"digital", "Digital creativity"}, {"community", "Community problems"}, {"assistive", "Assistive technology"}, {"other", "Other"}}
 
-var projectStages = desk.Choices{{"idea", "Idea"}, {"building", "Building"}, {"submitted", "Submitted"}, {"judged", "Judged"}, {"qualified", "Qualified"}, {"exhibited", "Exhibited"}, {"supported", "Supported further"}}
+var projectStages = desk.Choices{{"idea", "Idea"}, {"building", "Building"}, {"exhibited", "Exhibited"}, {"supported", "Supported further"}}
 
 const askTeachers, askReached, askUsed = "p_teachers", "p_reached", "p_used"
 

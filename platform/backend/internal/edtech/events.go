@@ -112,40 +112,31 @@ func (v *view) event(args []string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, fail("reading the event", err)
 	}
-	if len(list) == 0 {
+	if len(list) == 0 || !v.trades(list[0].Country) {
 		return nil, pagegate.ErrNotAvailable
 	}
 	e := list[0]
-	me, err := v.judgesIn(v.ctx, v.s.db, e.ID)
-	if err != nil {
-		return nil, err
-	}
-	if !v.trades(e.Country) && me == nil {
-		return nil, pagegate.ErrNotAvailable
-	}
 	shows, err := readExhibitions(v.ctx, v.s.db, `e.id = $1::uuid`, e.ID)
 	if err != nil {
 		return nil, err
 	}
 	if len(shows) == 1 {
-		h, blocks, err := v.exhibition(shows[0], me)
+		h, blocks, err := v.exhibition(shows[0])
 		if err != nil {
 			return nil, err
 		}
-		if v.trades(e.Country) {
-			if e.Status == "held" {
-				t, err := v.pledgeTable(e)
-				if err != nil {
-					return nil, err
-				}
-				blocks = append(blocks, t)
-			}
-			past, err := v.decisions("exhibition", e.ID)
+		if e.Status == "held" {
+			t, err := v.pledgeTable(e)
 			if err != nil {
 				return nil, err
 			}
-			blocks = append(blocks, history(past))
+			blocks = append(blocks, t)
 		}
+		past, err := v.decisions("exhibition", e.ID)
+		if err != nil {
+			return nil, err
+		}
+		blocks = append(blocks, history(past))
 		return answer(h, blocks...), nil
 	}
 	at := Root + "/events/" + e.ID
@@ -309,10 +300,6 @@ func saveCancel(c *call, f *sheet) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	if x != nil {
-		// Its projects are free to enter another one.
-		if err := c.withdraw(`e.event_id = $1::uuid`, e.ID); err != nil {
-			return desk.Answer{}, err
-		}
 		if err := c.decide("exhibition", e.ID, "cancelled", "cancelled", c.text("outcome")); err != nil {
 			return desk.Answer{}, err
 		}
