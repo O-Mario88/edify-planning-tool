@@ -140,7 +140,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM partner_invoice WHERE status = 'submitted_to_pl'`).Scan(&invoices); err != nil {
 		return nil, true, fmt.Errorf("fundapprovals: reading the partner invoices: %w", err)
 	}
-	if invoices > 0 {
+	if invoices > 0 && !pagegate.DjangoAbsent(ctx) {
 		return nil, false, nil
 	}
 	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, now)
@@ -151,7 +151,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	if len(officers) == 0 {
+	if len(officers) == 0 && !pagegate.DjangoAbsent(ctx) {
 		return nil, false, nil
 	}
 	awaiting := "submitted_to_pl"
@@ -196,8 +196,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			continue
 		}
 		req, ok := reqs[o.userID]
-		if !ok {
-			// The existing page writes the missing request as it opens.
+		if !ok && !pagegate.DjangoAbsent(ctx) {
+			// The existing page writes the missing request as it opens; Go's
+			// own is made when the work is scheduled.
 			return nil, false, nil
 		}
 		plans = append(plans, buildPlan(o, ls, req, awaiting))
@@ -439,7 +440,10 @@ func strip(plans []plan, awaiting, code string) *screensv1.PageBlock {
 // request waits on this approver, else what it waits on) and the request's
 // submitted ledger.
 func detailTable(ctx context.Context, db schooldirectory.Querier, pl plan) (*screensv1.PageBlock, bool, error) {
-	rows, ok, err := budgetpage.WeeklyRequestLedger(ctx, db, pl.req.id)
+	rows, ok, err := []*screensv1.PageRow(nil), true, error(nil)
+	if pl.req.id != "" {
+		rows, ok, err = budgetpage.WeeklyRequestLedger(ctx, db, pl.req.id)
+	}
 	if err != nil || !ok {
 		return nil, ok, err
 	}

@@ -142,4 +142,5 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/presence_roles.sql"
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/mypd_roles.sql"
 # The pages' remaining actions through Go (internal/desk): last, as it calls earlier files' functions.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/action_desk_roles.sql"
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/money_desk_roles.sql"
 echo "done"

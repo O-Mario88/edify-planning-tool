@@ -156,3 +156,6 @@ func activityTypeLabel(t string) string {
 	}
 	return t
 }
+
+// ActivityTypeLabel is an activity type in the existing choices' words.
+func ActivityTypeLabel(t string) string { return activityTypeLabel(t) }

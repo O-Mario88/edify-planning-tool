@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clustercreate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneydesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldesk"
@@ -30,7 +31,9 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	schools.Draw(d)
 	scores := &ssadesk.Service{}
 	scores.Draw(d)
-	return d.Add(schools.Routes()...).Add(scores.Routes()...)
+	money := moneydesk.New(save)
+	money.Draw(d)
+	return d.Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...)
 }
 
 // clusterStaff offers a district's staff to a cluster's own form.

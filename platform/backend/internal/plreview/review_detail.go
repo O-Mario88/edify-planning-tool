@@ -95,6 +95,11 @@ func salesforceKind(recordType, activityType string) string {
 	return "visit"
 }
 
+// SalesforceKind is salesforceKind for the closure and payment gates.
+func SalesforceKind(recordType, activityType string) string {
+	return salesforceKind(recordType, activityType)
+}
+
 // uploadedFormName is form_document.form_name: the governed form the profile
 // requires, else the activity type's, else the one its type is completed with.
 func uploadedFormName(profile, activityType string) string {

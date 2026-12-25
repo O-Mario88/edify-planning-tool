@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/disbursements"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -290,3 +291,93 @@ func forEach(rows pgx.Rows, each func(pgx.Rows) error) error {
 func sortPlans(plans []plan) {
 	sort.SliceStable(plans, func(i, j int) bool { return plans[i].total > plans[j].total })
 }
+
+// Plan is an officer's week as its approver decides it: the request, when
+// there is one, and what the checks found.
+type Plan struct {
+	UserID, Name, RequestID, Status string
+	Issues                          []string
+}
+
+// Label is the plan's status in the approver's words.
+func (p Plan) Label() string { return statusLabel(p.Status) }
+
+// Awaiting is the status whose requests wait on a role (awaiting_status).
+func Awaiting(role string) string {
+	if role == "CountryDirector" {
+		return "submitted_to_cd"
+	}
+	return "submitted_to_pl"
+}
+
+// Week is every plan the approver may decide in a week, with
+// pl_approval_service._validate's findings on the staff-funded lines.
+func Week(ctx context.Context, db schooldirectory.Querier, scope schooldirectory.Scope, week time.Time) ([]Plan, error) {
+	officers, err := team(ctx, db, scope)
+	if err != nil {
+		return nil, err
+	}
+	reqs, err := requests(ctx, db, userIDs(officers), floor(week))
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.Query(ctx, `SELECT COALESCE(a.responsible_staff_id, ''), a.id, COALESCE(a.activity_type, ''), COALESCE(a.status, ''), a.cost_missing,
+		       COALESCE(a.teachers_attended, 0) + COALESCE(a.leaders_attended, 0) + COALESCE(a.other_participants, 0), l.catalogue_id IS NOT NULL
+		FROM activity_schedule_cost_line l JOIN activity a ON a.id = l.activity_id
+		WHERE a.responsible_staff_id = ANY($1) AND l.week_start_date = $2 AND a.deleted_at IS NULL AND l.partner_id IS NULL
+		  AND COALESCE(a.delivery_type, '') <> 'partner' ORDER BY l.created_at, l.id`, teamIDs(officers), floor(week))
+	if err != nil {
+		return nil, fmt.Errorf("fundapprovals: reading the week's plans: %w", err)
+	}
+	found := map[string][]string{}
+	uncatalogued, seen := map[string]bool{}, map[string]bool{}
+	note := func(user, issue string) {
+		if !slices.Contains(found[user], issue) {
+			found[user] = append(found[user], issue)
+		}
+	}
+	err = forEach(rows, func(r pgx.Rows) error {
+		var staff, id, kind, status string
+		var costMissing, catalogued bool
+		var attended int64
+		if err := r.Scan(&staff, &id, &kind, &status, &costMissing, &attended, &catalogued); err != nil {
+			return err
+		}
+		at := slices.IndexFunc(officers, func(o officer) bool { return o.holds(staff) })
+		if at < 0 {
+			return nil
+		}
+		user := officers[at].userID
+		uncatalogued[user] = uncatalogued[user] || !catalogued
+		if seen[id] {
+			return nil
+		}
+		seen[id] = true
+		label := disbursements.ActivityTypeLabel(kind)
+		if costMissing {
+			note(user, label+" has no cost rate (Cost Catalogue).")
+		}
+		if status == "cancelled" || status == "rejected" {
+			note(user, "Cancelled activity included: "+label+".")
+		}
+		if slices.Contains(rules.ClusterTrainingTypes, kind) && attended == 0 && slices.Contains([]string{"completed", "closed", "submitted_to_pl"}, status) {
+			note(user, "Cluster training is missing a participant count.")
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("fundapprovals: reading the week's plans: %w", err)
+	}
+	out := []Plan{}
+	for _, o := range officers {
+		if uncatalogued[o.userID] {
+			note(o.userID, "A budget line has no Cost Catalogue version.")
+		}
+		q := reqs[o.userID]
+		out = append(out, Plan{UserID: o.userID, Name: o.name, RequestID: q.id, Status: q.status, Issues: found[o.userID]})
+	}
+	return out, nil
+}
+
+// Hint is what a request this approver cannot act on waits for.
+func Hint(status string) string { return rules.Hints[status] }

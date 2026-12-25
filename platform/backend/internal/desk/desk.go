@@ -645,3 +645,12 @@ func (c *Call) Pairs(sql string, args ...any) (Choices, error) {
 	}
 	return out, nil
 }
+
+// Said is a refusal's own words; ok is false for any other error.
+func Said(err error) (words string, ok bool) {
+	var r *Refused
+	if errors.As(err, &r) {
+		return r.Message, true
+	}
+	return "", false
+}

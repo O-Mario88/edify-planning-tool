@@ -101,6 +101,7 @@ const (
 	projectProfileRolesFile = "../../../deploy/db/project_profile_roles.sql"
 	// The pages' remaining actions through Go (internal/desk).
 	actionDeskRolesFile     = "../../../deploy/db/action_desk_roles.sql"
+	moneyDeskRolesFile      = "../../../deploy/db/money_desk_roles.sql"
 	partnerProfileRolesFile = "../../../deploy/db/partner_profile_roles.sql"
 	// SSA scores keyed on a visit through Go.
 	ssaEntryRolesFile = "../../../deploy/db/ssa_entry_roles.sql"
@@ -599,6 +600,13 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(actionDeskRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	moneyDeskRoles, err := os.ReadFile(filepath.FromSlash(moneyDeskRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(moneyDeskRoles)).ReadAll(); err != nil {
 		return "", err
 	}
 	buffer := make([]byte, 24)

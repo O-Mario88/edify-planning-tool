@@ -32,16 +32,22 @@ type view struct {
 	returned, pendingAcct          tally
 	active                         *weekRequest
 	owner, canApprove, canDisburse bool
-	statusLabel                    string
-	ledger                         []*screensv1.PageRow
-	mission                        *mission
-	sources                        []source
-	insights                       insights
-	breakdown                      [4]tally
-	districts, staffOptions        [][2]string
-	teamTabs                       [][3]string // id, name, active
-	showTeamFilters                bool
-	ownerButtons                   bool
+	// claims are the week's accountabilities waiting on the Program Lead,
+	// which canReviewClaims lets the reader decide.
+	claims          []claim
+	canReviewClaims bool
+	// accountsHref opens the advance whose accountability is due.
+	accountsHref            string
+	statusLabel             string
+	ledger                  []*screensv1.PageRow
+	mission                 *mission
+	sources                 []source
+	insights                insights
+	breakdown               [4]tally
+	districts, staffOptions [][2]string
+	teamTabs                [][3]string // id, name, active
+	showTeamFilters         bool
+	ownerButtons            bool
 	// receiptPlans are the reader's disbursed monthly plans waiting for
 	// their receipt (budget_views: receipt_pending_plans), drawn only when
 	// Go saves the confirmation.
@@ -284,6 +290,38 @@ func (s *Service) figures(ctx context.Context, v *view, p auth.Principal, sc sch
 	return nil
 }
 
+const supervisesSQL = `SELECT EXISTS (SELECT 1 FROM staff_supervisor_assignment a
+JOIN staff_profile sup ON sup.id = a.supervisor_id JOIN staff_profile sub ON sub.id = a.supervisee_id
+WHERE sup.user_id = $1 AND sub.user_id = $2)`
+
+// claim is an accountability waiting on the owner's Program Lead.
+type claim struct {
+	id, item, netsuite string
+	amount             int64
+	selfFunded         bool
+}
+
+func (s *Service) readClaims(ctx context.Context, requestID string) ([]claim, error) {
+	rows, err := s.db.Query(ctx, `SELECT r.id, COALESCE(NULLIF(b.description, ''), NULLIF(b.label, ''), 'Budget line'), COALESCE(r.accountability_netsuite_id, ''),
+  COALESCE(NULLIF(r.accounted_amount, 0), r.amount, 0), r.status = 'reimbursement_pl_pending'
+  FROM weekly_fund_request_line l JOIN advance_request r ON r.budget_line_id = l.activity_budget_line_id
+  JOIN activity_schedule_cost_line b ON b.id = r.budget_line_id
+ WHERE l.weekly_fund_request_id = $1 AND r.status IN ('accountability_pl_pending', 'reimbursement_pl_pending') ORDER BY r.created_at DESC, r.id`, requestID)
+	if err != nil {
+		return nil, fmt.Errorf("weeklyrequest: reading the accountability awaiting approval: %w", err)
+	}
+	defer rows.Close()
+	out := []claim{}
+	for rows.Next() {
+		var c claim
+		if err := rows.Scan(&c.id, &c.item, &c.netsuite, &c.amount, &c.selfFunded); err != nil {
+			return nil, fmt.Errorf("weeklyrequest: reading an accountability: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 // request is the week's request, what the reader may do with it and its
 // submitted ledger; a week with costed lines and no request is handed on.
 func (s *Service) request(ctx context.Context, v *view, p auth.Principal, sc schooldirectory.Scope) error {
@@ -323,23 +361,38 @@ func (s *Service) request(ctx context.Context, v *view, p auth.Principal, sc sch
 		case v.r.ClearsEscalated:
 			v.canApprove = true
 		case active.status == "submitted_to_pl" && p.ActiveRole == "Program Lead":
-			if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM staff_supervisor_assignment a
-JOIN staff_profile sup ON sup.id = a.supervisor_id JOIN staff_profile sub ON sub.id = a.supervisee_id
-WHERE sup.user_id = $1 AND sub.user_id = $2)`, p.UserID, active.owner).Scan(&v.canApprove); err != nil {
+			if err := s.db.QueryRow(ctx, supervisesSQL, p.UserID, active.owner).Scan(&v.canApprove); err != nil {
 				return fmt.Errorf("weeklyrequest: reading the supervision: %w", err)
 			}
 		}
 	}
-	var pendingClaims bool
-	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM advance_request r JOIN weekly_fund_request_line l
-ON l.activity_budget_line_id = r.budget_line_id WHERE l.weekly_fund_request_id = $1
-AND r.status IN ('accountability_pl_pending', 'reimbursement_pl_pending'))`, active.id).Scan(&pendingClaims); err != nil {
-		return fmt.Errorf("weeklyrequest: reading the accountability awaiting approval: %w", err)
+	if v.claims, err = s.readClaims(ctx, active.id); err != nil {
+		return err
 	}
-	if pendingClaims || active.status == "disbursed" {
+	if (len(v.claims) > 0 || active.status == "disbursed") && !v.ownerButtons {
 		// The accountability approvals and the receipt and accountability
-		// steps: not drawn here yet.
+		// steps are the existing page's while it answers their saves.
 		return errPassOn
+	}
+	if len(v.claims) > 0 && !v.owner {
+		v.canReviewClaims = p.ActiveRole == "CountryDirector" || p.ActiveRole == "Admin"
+		if p.ActiveRole == "Program Lead" {
+			if err := s.db.QueryRow(ctx, supervisesSQL, p.UserID, active.owner).Scan(&v.canReviewClaims); err != nil {
+				return fmt.Errorf("weeklyrequest: reading the supervision: %w", err)
+			}
+		}
+	}
+	v.accountsHref = "/my-plan"
+	if v.owner && active.status == "disbursed" && active.receiptConfirmed {
+		var due string
+		if err := s.db.QueryRow(ctx, `SELECT COALESCE((SELECT r.activity_id FROM weekly_fund_request_line l
+JOIN advance_request r ON r.budget_line_id = l.activity_budget_line_id WHERE l.weekly_fund_request_id = $1 AND r.status = 'disbursed'
+ORDER BY r.created_at LIMIT 1), '')`, active.id).Scan(&due); err != nil {
+			return fmt.Errorf("weeklyrequest: reading the accountability due: %w", err)
+		}
+		if due != "" {
+			v.accountsHref = "/my-plan/" + due + "/accountability"
+		}
 	}
 	rows, ok, err := budgetpage.WeeklyRequestLedger(ctx, s.db, active.id)
 	if err != nil {

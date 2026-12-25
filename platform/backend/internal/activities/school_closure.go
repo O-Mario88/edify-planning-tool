@@ -125,3 +125,16 @@ func (s *Service) RepriceSession(ctx context.Context, activityID string) {
 		s.logger.Warn("activities: the session was not priced again", "activity", activityID, "err", err)
 	}
 }
+
+// RepriceDay prices a day's visits again, best effort: the split its money
+// was planned on went stale while its week was locked.
+func (s *Service) RepriceDay(ctx context.Context, batchID string) {
+	var visit string
+	err := s.db.QueryRow(ctx, `SELECT id FROM activity WHERE daily_visit_batch_id = $1 AND deleted_at IS NULL
+  AND NOT (status = ANY (gateway_day_money.not_fundable())) ORDER BY id LIMIT 1`, batchID).Scan(&visit)
+	if err != nil {
+		s.logger.Warn("activities: the day was not priced again", "day", batchID, "err", err)
+		return
+	}
+	s.RepriceSession(ctx, visit)
+}
