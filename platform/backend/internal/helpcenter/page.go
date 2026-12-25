@@ -9,10 +9,12 @@
 // Handed on while Django is present: whatever would write on a read (the home and an article when
 // no article exists yet, so the canonical content is installed; the home
 // when a published article is past its review date, which it marks, or no
-// route has its article yet, which it maps). Handed on always: the contextual help (its route
-// sync is timed by a cache Go cannot read), the print view, the exports, the
-// Help manager's pages and every save; a reader the view's page permission
-// refuses (the refusal is audited).
+// route has its article yet, which it maps). Handed on always: the print view
+// and a reader the view's page permission refuses (the refusal is audited).
+//
+// The Help manager (views.manage, edit_article: manage.go), the documentation
+// health it shows (drift.go) and the manuals to download (manual.go) are here
+// too; internal/helpdesk saves them.
 //
 // The rules are exported to rules.json by `manage.py
 // export_help_center_rules`; apps/help_center/test_help_center_rules_export.py
@@ -98,6 +100,12 @@ func route(path string) (page, bool) {
 	case "/help/getting-started":
 		return page{kind: "article", slug: "getting-started"}, true
 	}
+	if path == ManagePath {
+		return page{kind: "manage"}, true
+	}
+	if rest, ok := strings.CutPrefix(path, ManagePath+"/"); ok && slugPart.MatchString(rest) {
+		return page{kind: "manage", slug: rest}, true
+	}
 	for _, p := range prefixes {
 		if rest, ok := strings.CutPrefix(path, p[0]); ok && slugPart.MatchString(rest) {
 			return page{kind: p[1], slug: rest}, true
@@ -116,8 +124,6 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			if slugPart.MatchString(slug) {
 				at, ok = page{kind: "article", slug: slug}, true
 			}
-		} else if path == "/help/export/complete" {
-			at, ok = page{kind: "home"}, true
 		}
 	}
 	if !ok {
@@ -140,6 +146,8 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		err    error
 	)
 	switch at.kind {
+	case "manage":
+		resp, served, err = r.managed(at, query)
 	case "home":
 		resp, served, err = r.home()
 	case "article":
@@ -165,6 +173,11 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, served, err
 	}
 	resp.WebPath = path
+	if at.kind == "home" && pagegate.DjangoAbsent(ctx) {
+		if err := r.offerManuals(resp); err != nil {
+			return nil, true, err
+		}
+	}
 	return resp, true, nil
 }
 

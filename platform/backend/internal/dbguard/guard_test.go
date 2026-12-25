@@ -303,6 +303,10 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "programmedesk") + sep: {"hr_vacancy", "hr_application", "hr_onboarding_plan", "hr_onboarding_task", "hr_performance_review", "hr_offboarding", "staff_profile",
 			"hr_safety_incident", "hr_relations_case", "hr_pulse_survey", "hr_pip_plan", "hr_recovery_milestone", "hr_recovery_check_in"},
 		filepath.Join(root, "internal", "partnerdesk") + sep: {"partner_assignment"},
+		// The help manager (apps.help_center): a draft, who reads it, the
+		// pages it explains and the version each step of its review keeps.
+		filepath.Join(root, "internal", "helpdesk") + sep: {"help_center_helparticle", "help_center_helparticleversion",
+			"help_center_helparticleroleaccess", "help_center_helparticleroutecontext"},
 		filepath.Join(root, "internal", "admindesk") + sep: {`"user"`, "admin_ops_work_item", "admin_system_incident", "notification", "activity_catalogue_item", "activity_catalogue_version",
 			"activity_catalogue_alias", "activity_catalogue_review_queue", "activity_intervention_mapping", "activity_eligibility_rule", "partner_assignment",
 			"district", "secondary_district_group", "secondary_district_group_member",
@@ -438,9 +442,11 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 	// district assignments, replaced by a profile save (apps.accounts); and a monthly
 	// target an agreement no longer carries (apps.hr.performance_engine); and
 	// the unreviewed recommendations a rescan replaces (apps.leadership,
-	// apps.budget_intelligence).
+	// apps.budget_intelligence); and a help draft's readers and pages, which
+	// its form replaces whole (apps.help_center).
 	removable := map[string][]string{
 		filepath.Join(root, "internal", "countrydesk") + sep: {"leadership_decision_insight", "budget_intelligence_insight"},
+		filepath.Join(root, "internal", "helpdesk") + sep:    {"help_center_helparticleroleaccess", "help_center_helparticleroutecontext"},
 		filepath.Join(root, "internal", "teams") + sep:       {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
 		filepath.Join(root, "internal", "admindesk") + sep:   {"secondary_district_group_member", "staff_geography_assignment"},
 		// An appointment replaces the person's supervisor, as Teams does.

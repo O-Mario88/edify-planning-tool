@@ -335,6 +335,10 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			route, ok := pddesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target)
 			return route, ok
 		}).
+		WithFileRoute(func(target string) (detailpages.FileExport, bool) {
+			route, ok := helpcenter.NewService(pool, time.Now).Manual(target)
+			return route, ok
+		}).
 		WithViewRoute((&formdesk.Service{Forms: evidenceSvc}).File(pool, time.Now)).
 		WithFile(strings.TrimSuffix(batchpayments.PagePath, "/"), batchpayments.NewService(pool, time.Now).Export).
 		WithFile(disbursements.PagePath, disbursements.NewService(pool, time.Now).Export).
