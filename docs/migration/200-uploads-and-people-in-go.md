@@ -17,9 +17,9 @@
 | Performance conversation document | `/performance-conversation/<review>/document/<stage>` | The frozen conversation, to read, print or download in Word |
 | Pulse survey answer page | `/pulse/<id>` | One answer per person, kept without a name |
 
-## Needs approval before production
+## Approved for production, not applied yet
 
-`platform/deploy/db/upload_people_roles.sql` (new) is applied to test databases only. **Edwin has not approved it for production yet.** It grants named columns and changes no table or row. The one thing it lets the gateway delete is a user's own district assignments.
+`platform/deploy/db/upload_people_roles.sql` (new) is applied to test databases only. Edwin approved it for production on 2026-12-26, as it stands at commit db84b8bc; a later change needs asking again. It grants named columns and changes no table or row. The one thing it lets the gateway delete is a user's own district assignments.
 
 ## A setting to give at cutover
 

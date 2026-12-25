@@ -15,9 +15,9 @@
 | Coordinator's dashboard | `/dashboard` | Today, Operations, Map |
 | HR dashboard | `/dashboard` | Seven views, and the report in Excel or CSV |
 
-## Needs approval before production
+## Approved for production, not applied yet
 
-`platform/deploy/db/review_help_roles.sql` (new) is applied to test databases only. **Edwin has not approved it for production yet.** It grants named columns and changes no table or row. The only rows it lets the gateway delete are a help draft's own readers and pages, which its form replaces whole.
+`platform/deploy/db/review_help_roles.sql` (new) is applied to test databases only. Edwin approved it for production on 2026-12-26, as it stands at commit db84b8bc; a later change needs asking again. It grants named columns and changes no table or row. The only rows it lets the gateway delete are a help draft's own readers and pages, which its form replaces whole.
 
 ## How it was checked
 
@@ -27,12 +27,9 @@
 - Every page and view was opened in a browser at desktop and phone width with Django off. An article was taken from draft to published there, partner evidence and an assignment were returned, and the manuals and the HR report were downloaded.
 - Not checked: production data, or a real phone. The Coordinator's and Regional Lead's figures were compared with Django by reading its code, not side by side.
 
-## Needs a decision
-
-**The Map view for HR and the Coordinator.** Django draws them a country map. A rule already in Go (`TestCanReadMapData`) keeps the map's data, which pins single schools, from both roles. That rule was left as it is, so their Map view shows the same figures by sub-region in a table, without the drawing.
-
 ## Differences kept on purpose
 
+- **The Map view for HR and the Coordinator** is a table by sub-region. Django draws them a country map, but a Go rule (`TestCanReadMapData`) keeps the map's data, which pins single schools, from both roles. Edwin decided on 2026-12-26 to keep it that way.
 - **Article editor.** The text is written plainly: `# ` starts a heading and `- ` a list item. Each step of a review has its own button, and the article shows its history. Django has no button for some of the steps.
 - **Manuals.** The file carries its own styles, so it opens anywhere. Django could not match some roles to their address; every role's manual opens in Go.
 - **Coverage in the Help manager** counts a page as covered only when a guide names it.
