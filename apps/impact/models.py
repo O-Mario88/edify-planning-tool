@@ -297,7 +297,7 @@ class EdTechAssetType(models.TextChoices):
 
 
 #: The technologies that are counted as devices. The rest is listed apart: a
-#: router, a licence or a laboratory is not a device a learner uses.
+#: router, a licence or a laboratory is not a device.
 EDTECH_DEVICES = (
     EdTechAssetType.TABLET,
     EdTechAssetType.LAPTOP,
@@ -306,6 +306,7 @@ EDTECH_DEVICES = (
     EdTechAssetType.PROJECTOR,
     EdTechAssetType.TELEVISION,
     EdTechAssetType.WHITEBOARD,
+    EdTechAssetType.PRINTER,
 )
 
 

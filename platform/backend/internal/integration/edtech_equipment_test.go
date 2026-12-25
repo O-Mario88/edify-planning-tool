@@ -140,6 +140,11 @@ func (r *lending) supported(what, want string) {
 func TestALoansDevicesAreFollowedFromPaymentToTheFigures(t *testing.T) {
 	r := startLending(t)
 	r.supported("before", "")
+	for kind, device := range map[string]bool{"tablet": true, "projector": true, "printer": true, "connectivity": false, "licence": false, "computer_lab": false} {
+		if regional.Device(kind) != device {
+			t.Errorf("%s counted as a device: %t", kind, !device)
+		}
+	}
 
 	// Before the money: what is planned.
 	r.refuses("lender", loanAt+"/report", f("on", r.day(-1), "n_tablet", "1", "reference", "x"), "has not been paid out yet")

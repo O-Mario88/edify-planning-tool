@@ -20,7 +20,7 @@ A partner counts everything at a school, a loan's items among them. So its confi
 - A device a partner did not find stays in the total, as damaged or missing.
 - Ticking that the school has no devices answers for every kind. What was delivered is then all missing.
 - Where nobody has checked or counted, the pages say Not reported, never zero.
-- Tablets, laptops, desktops, phones, projectors, televisions and interactive whiteboards are devices. Connectivity, printers, solar power, licences, laboratories, digital libraries and anything else are listed apart.
+- Tablets, laptops, desktops, phones, projectors, televisions, interactive whiteboards and printers are devices (the owner added printers on 25 December 2026). Connectivity, solar power, licences, laboratories, digital libraries and anything else are listed apart.
 
 **This changes figures shown before.** Every count of devices, and the priorities that rest on it, now leaves out what is not a device and includes what partners found.
 
