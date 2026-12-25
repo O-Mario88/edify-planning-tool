@@ -60,6 +60,11 @@ type Request struct {
 	SourceActivityID string
 	// Justification is why a requester needs to visit; only a request reads it.
 	Justification string
+	// ProjectID files the work under a Special Project.
+	ProjectID string
+	// Own puts the visit on the planner's own plan whoever owns the school,
+	// as the bulk Schedules do.
+	Own bool
 }
 
 // Answer is the saved visit and the confirmation the web shows.
@@ -135,6 +140,7 @@ type plan struct {
 	home          staffHome
 	verdict       DayVerdict
 	origin        Origin
+	project       *projectWork
 	now           time.Time
 }
 
@@ -249,7 +255,21 @@ func (s *Service) prepare(ctx context.Context, p auth.Principal, req Request, or
 		if err != nil {
 			return nil, err
 		}
+		if req.Own {
+			responsible = p.StaffProfileID
+		}
 		target = &visitTarget{school: *sc, responsible: responsible}
+	}
+	if target.project, err = s.projectOf(ctx, req.ProjectID); err != nil {
+		return nil, err
+	}
+	if target.project != nil {
+		// Project work keeps its own costing: it is saved as itself and
+		// credited to the package once it commits.
+		if target.core, err = s.routeProjectVisit(ctx, target.project, target.school, purpose, day); err != nil {
+			return nil, err
+		}
+		return s.create(ctx, p, req, origin, now, today, day, *target, itemID, recReason, purpose, activityType)
 	}
 	booking, err := s.routeCoreVisit(ctx, *target, purpose, day, now)
 	if err != nil {
@@ -302,9 +322,9 @@ func (s *Service) targetSchool(ctx context.Context, p auth.Principal, schoolID, 
 	if err != nil {
 		return nil, false, err
 	}
-	if sc == nil || sc.Code != strings.TrimSpace(schoolID) ||
+	if sc == nil ||
 		(in(rules.Gate.CoreRuleTypes, sc.Type) && !in(inScopePurposes, purpose) && !IsPairPurpose(purpose)) {
-		return nil, false, handOn("not a school code, or a purpose Go does not take at a Core school")
+		return nil, false, handOn("no such school, or a purpose Go does not take at a Core school")
 	}
 	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, now)
 	if err != nil {
@@ -321,6 +341,7 @@ func dateOnly(t time.Time) time.Time {
 func (s *Service) create(ctx context.Context, p auth.Principal, req Request, origin Origin, now, today, day time.Time,
 	target visitTarget, itemID, recReason, purpose, activityType string) (*plan, error) {
 	sc, responsible, isRequest := target.school, target.responsible, target.approvalOwner != ""
+	work := target.project
 	it, err := selectableItem(ctx, s.db, itemID, day)
 	if err != nil {
 		return nil, err
@@ -353,7 +374,7 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 		if err := requestEntitlement(sc, activityType); err != nil {
 			return nil, err
 		}
-	} else if err := entitlement(ctx, s.db, sc, activityType, purpose, fy, now); err != nil {
+	} else if err := planEntitlement(ctx, s.db, work, sc, activityType, purpose, fy, now); err != nil {
 		return nil, err
 	}
 	home, err := staffHomeOf(ctx, s.db, responsible)
@@ -385,7 +406,14 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 		// apply_catalogue_snapshot would borrow the session's own SSA.
 		return nil, handOn("the follow-up takes its SSA from the session")
 	}
-	focus, focusSource := plannedFocus(req.Focus, activityType, it.Modes, need, collects)
+	named := ""
+	if req.Focus != "" {
+		named = "planner"
+	}
+	focus, focusSource, supporting := work.aim(req.Focus, named)
+	if focus == "" && !work.outside() {
+		focus, focusSource = plannedFocus("", activityType, it.Modes, need, collects)
+	}
 	if followed != nil {
 		// The session, not the form, owns the intervention and its lineage.
 		focus, focusSource = followed.inherited(), sourceFocus
@@ -433,7 +461,7 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 	if focusSource == "" && focus != "" {
 		focusSource = "catalogue"
 	}
-	ev := assess(activityType, focus, focusOrPlanner(focusSource), it.Modes, need, collects, today)
+	ev := assess(activityType, focus, focusOrPlanner(focusSource), work.modes(it.Modes), need, collects, today)
 	row := newRow(rowInput{
 		now: now, day: day, fy: fy, quarter: quarterOf(scheduledUTC), activityType: activityType,
 		purpose: purpose, school: sc, responsible: responsible, item: *it, version: version,
@@ -442,6 +470,7 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 		followUpOf: followUpOf, secondary: secondary,
 		approvalOwner: target.approvalOwner, justification: req.Justification,
 	})
+	work.file(&row, supporting)
 	if isRequest && req.Justification == "" {
 		return nil, refuse(justificationRequired)
 	}
@@ -466,7 +495,7 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 		}
 	}
 	return &plan{p: p, school: sc, item: *it, version: version, firstVersion: firstVersion, need: need, focus: focus,
-		core: target.core, interventionRefusal: interventionRefusal, evidence: ev, row: row, ownerUID: ownerUID, home: home, verdict: verdict, origin: origin, now: now}, nil
+		core: target.core, interventionRefusal: interventionRefusal, evidence: ev, row: row, ownerUID: ownerUID, home: home, verdict: verdict, origin: origin, now: now, project: work}, nil
 }
 
 // plannedFocus is _create's target: the intervention the planner named, else
@@ -602,9 +631,17 @@ func (s *Service) answer(ctx context.Context, pl *plan) (Answer, error) {
 	return Answer{
 		ActivityID: pl.row.id, Status: "scheduled", ActivityType: pl.row.activityType,
 		PlannedDate: day.Format(time.DateOnly), FY: pl.row.fy, Message: scheduledMessage, Notice: notice,
-		PlanURL:       "/my-plan?fy=" + url.QueryEscape(fy) + "&month=" + strconv.Itoa(int(day.Month())) + "&period=month",
+		PlanURL:       myPlanURL(pl, fy, day),
 		PlanLinkLabel: myPlanLabel,
 	}, nil
+}
+
+// myPlanURL is where the saved visit is seen.
+func myPlanURL(pl *plan, fy string, day time.Time) string {
+	if pl.project != nil {
+		return projectPlanLink
+	}
+	return "/my-plan?fy=" + url.QueryEscape(fy) + "&month=" + strconv.Itoa(int(day.Month())) + "&period=month"
 }
 
 func thousands(n int) string {

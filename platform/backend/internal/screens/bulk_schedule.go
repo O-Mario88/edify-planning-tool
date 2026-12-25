@@ -32,6 +32,7 @@ const (
 // BulkScheduler is the bulk Schedule's read and save (internal/activities.Service).
 type BulkScheduler interface {
 	TickedSchools(ctx context.Context, p auth.Principal, values []string) ([]activities.TickedSchool, int, error)
+	StaffTrainings(ctx context.Context, projects []string) ([]activities.Training, error)
 	BulkSchedule(ctx context.Context, p auth.Principal, req activities.BulkScheduleRequest, origin activities.Origin) (activities.Answer, error)
 }
 
@@ -76,12 +77,16 @@ func (s *Service) bulkScheduleDrawerInGo(ctx context.Context, p auth.Principal, 
 	if err != nil {
 		return nil, true, fmt.Errorf("screens: reading the year's follow-up rule: %w", err)
 	}
-	return &screensv1.GetDrawerResponse{Drawer: bulkScheduleDrawer(schools, posted-len(schools), followUpNamed,
+	trainings, err := s.bulkSchedule.StaffTrainings(ctx, nil)
+	if err != nil {
+		return nil, true, err
+	}
+	return &screensv1.GetDrawerResponse{Drawer: bulkScheduleDrawer(schools, posted-len(schools), followUpNamed, trainings,
 		coreforms.SchedulesVisitsOnly(p.ActiveRole))}, true, nil
 }
 
 // bulkScheduleDrawer is bulk_schedule_drawer.html as the feed reads it.
-func bulkScheduleDrawer(schools []activities.TickedSchool, outside int, followUpNamed, visitsOnly bool) *screensv1.PageDrawer {
+func bulkScheduleDrawer(schools []activities.TickedSchool, outside int, followUpNamed bool, trainings []activities.Training, visitsOnly bool) *screensv1.PageDrawer {
 	n := len(schools)
 	label := fmt.Sprintf("Schedule %d %s", n, pluralWord(n, "school", "schools"))
 	d := &screensv1.PageDrawer{Title: label, HasRequired: true, CancelLabel: "Cancel",
@@ -107,11 +112,37 @@ func bulkScheduleDrawer(schools []activities.TickedSchool, outside int, followUp
 	if followUpNamed {
 		purpose.Help = "A Training Follow Up names the training it follows, so it is scheduled from each school's own Schedule."
 	}
-	d.Items = append(d.Items, drawerField(purpose),
+	training := &screensv1.DrawerField{Name: "training_course_id", Label: "Training", Kind: "select", Required: true,
+		Options:  []*screensv1.DrawerOption{{Label: "Select a training…"}},
+		ShowWhen: []*screensv1.DrawerCondition{{Field: "purpose_of_visit", Values: activities.PairPurposes()}}}
+	for _, t := range trainings {
+		training.Options = append(training.Options, &screensv1.DrawerOption{Value: t.ID, Label: t.Label})
+	}
+	focus := &screensv1.DrawerField{Name: "focus_intervention", Label: "SSA intervention", Kind: "select",
+		Help:     "Choose one and every school ticked is planned against it.",
+		Options:  []*screensv1.DrawerOption{{Label: "Each school's own weakest area"}},
+		ShowWhen: []*screensv1.DrawerCondition{{Field: "purpose_of_visit", Values: focusPurposes()}}}
+	for _, choice := range activities.Interventions() {
+		focus.Options = append(focus.Options, &screensv1.DrawerOption{Value: choice[0], Label: choice[1]})
+	}
+	d.Items = append(d.Items, drawerField(purpose), drawerField(training), drawerField(focus),
 		drawerField(&screensv1.DrawerField{Name: "scheduled_date", Label: "Delivery date", Kind: "date", Required: true}),
 		&screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Note{Note: &screensv1.DrawerNote{Text: bulkScheduleNote, Tone: "warning"}}})
 	d.SubmitLabel, d.CanSubmit = label, true
 	return d
+}
+
+// focusPurposes are the purposes a bulk Schedule may name one SSA
+// intervention for: not a training, whose course decides it, nor a purpose
+// that works on none.
+func focusPurposes() []string {
+	var named []string
+	for _, choice := range activities.StaffPurposes() {
+		if !slices.Contains(activities.PairPurposes(), choice[0]) && !activities.InterventionFree(choice[0]) {
+			named = append(named, choice[0])
+		}
+	}
+	return named
 }
 
 func pluralWord(n int, one, many string) string {

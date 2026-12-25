@@ -79,3 +79,9 @@ func title(s string) string {
 	}
 	return strings.Join(words, " ")
 }
+
+// Vocabulary is what a project's form offers: its categories, school
+// focuses and target interventions.
+func Vocabulary() (categories, focuses, interventions [][2]string) {
+	return rules.Categories, rules.SchoolFocuses, rules.Interventions
+}

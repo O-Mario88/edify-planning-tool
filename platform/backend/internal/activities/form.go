@@ -8,7 +8,7 @@ import (
 // The drawer's form as Planning's Schedule drawer posts it to
 // /planning/schedule-action. formFields are the fields 27.3's case posts:
 // the contract's, and the drawer's own constants. Any other field carrying a
-// value names a case Go does not take (a partner, a project, a source
+// value names a case Go does not take (a partner, a source
 // activity, a cluster, a training, an SSA collection flag), and the request
 // is handed on whole.
 var formFields = map[string]bool{
@@ -16,7 +16,7 @@ var formFields = map[string]bool{
 	"activity_goal": true, "activity_purpose_text": true, "expected_outcome": true,
 	"ssa_deviation_reason": true, "catalogue_item_id": true, "recommendation_reason": true,
 	"require_catalogue": true, "activity_type": true, "delivery_type": true, "executor_type": true,
-	"focus_intervention": true, "source_activity_id": true, "visit_justification": true,
+	"focus_intervention": true, "source_activity_id": true, "visit_justification": true, "project_id": true,
 }
 
 // RequestFromForm reads the drawer's form; false when Go does not take it.
@@ -51,5 +51,6 @@ func RequestFromForm(form url.Values) (Request, bool) {
 		Focus:            strings.TrimSpace(one("focus_intervention")),
 		SourceActivityID: strings.TrimSpace(one("source_activity_id")),
 		Justification:    strings.TrimSpace(one("visit_justification")),
+		ProjectID:        strings.TrimSpace(one("project_id")),
 	}, true
 }

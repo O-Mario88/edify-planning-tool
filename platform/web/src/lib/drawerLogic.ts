@@ -212,12 +212,13 @@ export function schoolDrawerOf(path: string): { schoolId: string; kind: string }
   return match && kind ? { schoolId: match[1] ?? '', kind } : null;
 }
 
-/** A planning drawer's school (its School ID or record id) and kind, from the path a Schedule or Assign button opens. */
-export function planningDrawerOf(path: string): { school: string; kind: 'schedule' | 'assign' } | null {
+/** A planning drawer's school (its School ID or record id), kind and the Special Project it is planned under, from the path a Schedule or Assign button opens. */
+export function planningDrawerOf(path: string): { school: string; kind: 'schedule' | 'assign'; project: string } | null {
   const [route, query = ''] = path.split('?');
   const kind = route === '/planning/schedule-modal' ? 'schedule' : route === '/planning/assign-partner-modal' ? 'assign' : null;
-  const school = new URLSearchParams(query).get('school_id') ?? '';
-  return kind && school ? { school, kind } : null;
+  const asked = new URLSearchParams(query);
+  const school = asked.get('school_id') ?? '';
+  return kind && school ? { school, kind, project: asked.get('project_id') ?? '' } : null;
 }
 
 /** The school an Add to Project button opens the drawer for. */

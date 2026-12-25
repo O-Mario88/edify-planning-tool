@@ -48,6 +48,8 @@ type visitTarget struct {
 	responsible, approvalOwner string
 	// core is the Core package the visit counts against, if any.
 	core *coreBooking
+	// project is the Special Project the visit is filed under, if any.
+	project *projectWork
 }
 
 // requestTarget is the view's school for a requester. A school nobody owns

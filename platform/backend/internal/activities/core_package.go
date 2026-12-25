@@ -215,7 +215,7 @@ func (s *Service) routeCoreVisit(ctx context.Context, target visitTarget, purpos
 // routeCorePair is what an In-school Training at a Core school asks of its
 // package: the plan its training and visit are credited to, "" when none is.
 // A universal training is on top of the package and takes no slot.
-func (s *Service) routeCorePair(ctx context.Context, sc school, c course, day, now time.Time) (string, error) {
+func (s *Service) routeCorePair(ctx context.Context, sc school, c course, day, now time.Time, work *projectWork) (string, error) {
 	if !in(rules.Gate.CoreRuleTypes, sc.Type) || c.Universal {
 		return "", nil
 	}
@@ -225,8 +225,10 @@ func (s *Service) routeCorePair(ctx context.Context, sc school, c course, day, n
 		return "", err
 	}
 	// The half's limit first, as for a visit.
-	if err := coreTrainingSideOpen(ctx, s.db, sc, c, fy, now); err != nil {
-		return "", err
+	if work == nil {
+		if err := coreTrainingSideOpen(ctx, s.db, sc, c, fy, now); err != nil {
+			return "", err
+		}
 	}
 	for _, kind := range []string{coreSlotTraining, coreSlotVisit} {
 		slots, err := readCoreSlots(ctx, s.db, planID, kind, "")

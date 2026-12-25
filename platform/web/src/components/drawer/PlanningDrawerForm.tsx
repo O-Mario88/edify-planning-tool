@@ -25,6 +25,8 @@ const TRAINING_PURPOSES = ['in_school_training', 'in_school_training_ssa'];
 interface PlanningDrawerFormProps {
   readonly school: string;
   readonly kind: PlanningKind;
+  /** The Special Project the work is planned under, when the button names one. */
+  readonly project?: string;
   readonly onRequestClose: () => void;
   readonly onDirty: () => void;
   readonly onSaved: (message: string, redirect: string) => void;
@@ -32,7 +34,7 @@ interface PlanningDrawerFormProps {
   readonly onNotHere: () => void;
 }
 
-export function PlanningDrawerForm({ school, kind, onRequestClose, onDirty, onSaved, onNotHere }: PlanningDrawerFormProps) {
+export function PlanningDrawerForm({ school, kind, project = '', onRequestClose, onDirty, onSaved, onNotHere }: PlanningDrawerFormProps) {
   const [drawer, setDrawer] = useState<PlanningDrawer | null>(null);
   const [state, setState] = useState<PlanningState | null>(null);
   const [capacity, setCapacity] = useState<TrainingCapacity | null>(null);
@@ -98,7 +100,8 @@ export function PlanningDrawerForm({ school, kind, onRequestClose, onDirty, onSa
     if (empty) return;
     setBusy(true);
     try {
-      const answer = await savePlanningDrawer(school, kind, parts ? scheduleValues(drawer, state, parts) : assignValues(state));
+      const values = parts ? scheduleValues(drawer, state, parts) : assignValues(state);
+      const answer = await savePlanningDrawer(school, kind, project ? { ...values, project_id: project } : values);
       if (answer.saved) {
         onSaved(answer.message || 'Saved.', answer.redirect);
         return;

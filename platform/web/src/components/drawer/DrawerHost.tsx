@@ -359,6 +359,7 @@ export function DrawerHost() {
             key={open?.path}
             school={planning.school}
             kind={planning.kind}
+            project={planning.project}
             onRequestClose={requestClose}
             onDirty={markDirty}
             onSaved={planningSaved}

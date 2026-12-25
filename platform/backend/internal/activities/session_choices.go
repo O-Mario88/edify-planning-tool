@@ -55,3 +55,7 @@ func (s *Service) ClusterFocus(ctx context.Context, clusterID string, schools []
 	}
 	return out, nil
 }
+
+// InterventionFree says whether a visit's purpose works on no SSA
+// intervention (apps/partners/purposes.INTERVENTION_FREE_PURPOSES).
+func InterventionFree(purpose string) bool { return in(rules.Purposes.InterventionFree, purpose) }

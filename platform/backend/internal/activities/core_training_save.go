@@ -123,7 +123,7 @@ func (s *Service) ScheduleCoreTraining(ctx context.Context, p auth.Principal, re
 	if err != nil {
 		return Answer{}, err
 	}
-	planID, err := s.routeCorePair(ctx, *sc, *c, day, now)
+	planID, err := s.routeCorePair(ctx, *sc, *c, day, now, nil)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -131,7 +131,7 @@ func (s *Service) ScheduleCoreTraining(ctx context.Context, p auth.Principal, re
 		return Answer{}, refuse(noActivePackage)
 	}
 	pl, err := s.pairTraining(ctx, p, Request{Goal: req.Goal, RecReason: strings.TrimSpace(req.RecReason)}, origin,
-		now, today, day, *sc, p.StaffProfileID, "", *c, focus, profile.ID)
+		now, today, day, *sc, p.StaffProfileID, "", *c, focus, profile.ID, nil)
 	if err != nil {
 		return Answer{}, err
 	}

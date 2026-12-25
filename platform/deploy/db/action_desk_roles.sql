@@ -503,6 +503,61 @@ $fn$;
 
 RESET ROLE;
 
+-- ── Special Projects (projects.services, projects.capacity) ────────────────
+
+GRANT SELECT, INSERT ON project, activity_project_mapping, project_partner_assignment TO edify_action_desk_owner;
+GRANT SELECT, INSERT, UPDATE (max_schools, set_by, set_by_role, updated_at) ON project_staff_capacity TO edify_action_desk_owner;
+GRANT SELECT ON project_school_assignment, activity_catalogue_item TO edify_action_desk_owner;
+
+SET ROLE edify_action_desk_owner;
+
+-- A proposed project with its approved activities and its partners.
+CREATE OR REPLACE FUNCTION gateway_desk.create_project(
+  p_id varchar, p_name varchar, p_code varchar, p_category varchar, p_targets jsonb, p_start varchar, p_end varchar, p_manager varchar,
+  p_ceiling bigint, p_focus varchar, p_item_rows varchar[], p_items varchar[], p_partner_rows varchar[], p_partners varchar[],
+  p_now timestamptz) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  INSERT INTO public.project (id, created_at, updated_at, code, name, category, manager_staff_id, environment, source,
+    measurement_start_fy, measurement_end_fy, target_interventions, budget_ceiling_ugx, status, school_focus)
+  VALUES (p_id, p_now, p_now, p_code, p_name, p_category, p_manager, 'production', 'manual_upload', p_start, p_end, p_targets, p_ceiling,
+    'proposed', p_focus);
+  INSERT INTO public.activity_project_mapping (id, created_at, updated_at, project_id, catalogue_item_id, required_or_optional,
+    eligible_school_levels, eligible_school_types, staff_delivery_allowed, partner_delivery_allowed, active)
+  SELECT n.id, p_now, p_now, p_id, i.id, 'optional', '{}', '{}', i.staff_delivery_allowed, i.partner_delivery_allowed, true
+    FROM unnest(p_item_rows, p_items) AS n(id, item) JOIN public.activity_catalogue_item i ON i.id = n.item;
+  INSERT INTO public.project_partner_assignment (id, created_at, updated_at, project_id, partner_id)
+  SELECT n.id, p_now, p_now, p_id, n.partner FROM unnest(p_partner_rows, p_partners) AS n(id, partner);
+END
+$fn$;
+
+-- A staff member's allocation held for a change: how many places are used,
+-- and its maximum (null when there is none).
+CREATE OR REPLACE FUNCTION gateway_desk.hold_capacity(p_project varchar, p_staff varchar, OUT held integer, OUT previous integer)
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  SELECT c.max_schools INTO previous FROM public.project_staff_capacity c WHERE c.project_id = p_project AND c.staff_id = p_staff FOR UPDATE;
+  SELECT count(*) INTO held FROM public.project_school_assignment a WHERE a.project_id = p_project AND a.assigned_staff_id = p_staff;
+END
+$fn$;
+
+-- public is on the path because the table's own floor trigger names its
+-- tables without a schema.
+CREATE OR REPLACE FUNCTION gateway_desk.set_capacity(
+  p_id varchar, p_project varchar, p_staff varchar, p_most integer, p_by varchar, p_role varchar, p_now timestamptz) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $fn$
+BEGIN
+  UPDATE public.project_staff_capacity SET max_schools = p_most, set_by = p_by, set_by_role = p_role, updated_at = p_now
+   WHERE project_id = p_project AND staff_id = p_staff;
+  IF NOT FOUND THEN
+    INSERT INTO public.project_staff_capacity (id, created_at, updated_at, project_id, staff_id, max_schools, set_by, set_by_role)
+    VALUES (p_id, p_now, p_now, p_project, p_staff, p_most, p_by, p_role);
+  END IF;
+END
+$fn$;
+
+RESET ROLE;
+
 GRANT SELECT, INSERT ON cluster_score_setting TO edify_activities_rw;
 
 -- ── The functions are the gateway's to call, and nobody else's ─────────────

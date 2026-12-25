@@ -57,6 +57,8 @@ type activityRow struct {
 	// partner is a Partner's own first dating of its hand-over: delivered
 	// by the partner, owned by no staff member, watched by the officer.
 	partner *partnerColumns
+	// projectID is the Special Project the work is filed under, its driver.
+	projectID string
 }
 
 // partnerColumns are a partner-dated activity's own columns
@@ -273,7 +275,7 @@ func (s *Service) write(ctx context.Context, pl *plan) (int64, error) {
 		if err := requestEntitlement(pl.school, pl.row.activityType); err != nil {
 			return 0, err
 		}
-	} else if err := entitlement(ctx, tx, pl.school, pl.row.activityType, pl.row.purpose, pl.row.fy, pl.now); err != nil {
+	} else if err := planEntitlement(ctx, tx, pl.project, pl.school, pl.row.activityType, pl.row.purpose, pl.row.fy, pl.now); err != nil {
 		return 0, err
 	}
 	if pl.core != nil && pl.core.route == corePackageTraining {
@@ -503,19 +505,24 @@ func insertActivity(ctx context.Context, tx pgx.Tx, r activityRow) error {
 	}
 	columns = append(columns, r.groupFields()...)
 	columns = append(columns, r.onlineFields()...)
-	if pc := r.partner; pc != nil {
-		set := func(name string, value any) {
-			for i := range columns {
-				if columns[i].name == name {
-					columns[i].value = value
-					return
-				}
+	set := func(name string, value any) {
+		for i := range columns {
+			if columns[i].name == name {
+				columns[i].value = value
+				return
 			}
-			columns = append(columns, struct {
-				name  string
-				value any
-			}{name, value})
 		}
+		columns = append(columns, struct {
+			name  string
+			value any
+		}{name, value})
+	}
+	if r.projectID != "" {
+		set("project_id", r.projectID)
+		set("primary_driver_type", "special_project")
+		set("primary_driver_id", r.projectID)
+	}
+	if pc := r.partner; pc != nil {
 		set("delivery_type", "partner")
 		set("responsible_staff_id", nil)
 		set("assigned_partner_id", pc.partnerID)
@@ -743,7 +750,7 @@ func (s *Service) auditScheduled(ctx context.Context, pl *plan) error {
 	r := pl.row
 	payload := map[string]any{
 		"activity_type": r.activityType, "catalogue_item": r.item.ID, "catalogue_version": r.version,
-		"school_id": optString(r.schoolID), "cluster_id": nil, "project_id": nil, "fy": r.fy,
+		"school_id": optString(r.schoolID), "cluster_id": nil, "project_id": optString(r.projectID), "fy": r.fy,
 		"planned_date": r.plannedDate.Format(time.DateOnly), "delivery_type": "staff",
 		"executor_type": "staff", "focus_intervention": r.focus,
 	}

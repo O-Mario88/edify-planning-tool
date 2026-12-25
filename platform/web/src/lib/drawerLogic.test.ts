@@ -33,8 +33,12 @@ describe('downloadHref', () => {
 
 describe('planningDrawerOf', () => {
   it('reads the school and the kind from a planning drawer path', () => {
-    expect(planningDrawerOf('/planning/schedule-modal?school_id=1000')).toEqual({ school: '1000', kind: 'schedule' });
-    expect(planningDrawerOf('/planning/assign-partner-modal?school_id=1546')).toEqual({ school: '1546', kind: 'assign' });
+    expect(planningDrawerOf('/planning/schedule-modal?school_id=1000')).toEqual({ school: '1000', kind: 'schedule', project: '' });
+    expect(planningDrawerOf('/planning/assign-partner-modal?school_id=1546')).toEqual({ school: '1546', kind: 'assign', project: '' });
+  });
+
+  it('keeps the Special Project the visit is planned under', () => {
+    expect(planningDrawerOf('/planning/schedule-modal?school_id=1000&project_id=p1')).toEqual({ school: '1000', kind: 'schedule', project: 'p1' });
   });
 
   it('is nothing for any other path, or one with no school', () => {

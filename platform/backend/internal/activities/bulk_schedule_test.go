@@ -27,26 +27,21 @@ func TestTheBulkScheduleSaysWhatItDid(t *testing.T) {
 func TestTheBulkPlanIsReadAsTheExistingPlan(t *testing.T) {
 	tests := []struct {
 		purpose, course, refusal string
-		handOn                   bool
 		wantType                 string
 	}{
-		{"", "", "Select the purpose of the visit before scheduling.", false, ""},
-		{"in_school_training", "", "Select the Training to deliver.", false, ""},
-		{"in_school_training_ssa", "", "Select the Training to deliver.", false, ""},
-		{"in_school_training", "c1", "", true, ""},
-		{"in_school_coaching", "", "In-school Coaching Visit is no longer scheduled on its own. Choose In-school Training for this work.", false, ""},
-		{"made_up", "", "made_up cannot be assigned to a staff member.", false, ""},
-		{"ssa_support", "", "", false, "school_visit_ssa_collection"},
-		{"donor_visit", "", "", false, "donor_visit"},
+		{"", "", "Select the purpose of the visit before scheduling.", ""},
+		{"in_school_training", "", "Select the Training to deliver.", ""},
+		{"in_school_training_ssa", "", "Select the Training to deliver.", ""},
+		{"in_school_training", "c1", "", "in_school_training"},
+		{"in_school_coaching", "", "In-school Coaching Visit is no longer scheduled on its own. Choose In-school Training for this work.", ""},
+		{"made_up", "", "made_up cannot be assigned to a staff member.", ""},
+		{"ssa_support", "", "", "school_visit_ssa_collection"},
+		{"donor_visit", "", "", "donor_visit"},
 	}
 	for _, tt := range tests {
 		got, err := bulkPurposeOf(tt.purpose, tt.course)
 		var refusal *Refusal
 		switch {
-		case tt.handOn:
-			if !errors.Is(err, ErrHandOn) {
-				t.Fatalf("%q: want hand-on, got %v", tt.purpose, err)
-			}
 		case tt.refusal != "":
 			if !errors.As(err, &refusal) || refusal.Message != tt.refusal {
 				t.Fatalf("%q: got %v", tt.purpose, err)

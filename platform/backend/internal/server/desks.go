@@ -14,6 +14,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneydesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ssadesk"
@@ -33,7 +35,9 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	scores.Draw(d)
 	money := moneydesk.New(save)
 	money.Draw(d)
-	return d.Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...)
+	projects := projectdesk.New(save, projectcapacity.NewService(pool, time.Now))
+	projects.Draw(d)
+	return d.Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...)
 }
 
 // clusterStaff offers a district's staff to a cluster's own form.
