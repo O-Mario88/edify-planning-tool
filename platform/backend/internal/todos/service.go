@@ -81,7 +81,7 @@ var Handled = map[string]func(ctx context.Context, s *Service, r *reader) ([]tod
 // over the seed (an overdue monthly report). The Cluster Leader has no
 // account in the seed to compare and stays the existing application's.
 var PortedRoles = []string{"CCEO", leadRole, roleIA, adminRole, coordinatorRole, btRole,
-	"Accountant", "HumanResources", "MfiLoanOfficer", "MfiPartnerAdmin", "PartnerAdmin", "PartnerFieldOfficer",
+	"Accountant", "AssociateCountryDirector", "RegionalEducationTechnologyLead", "OnlineTrainingCoordinator", "HumanResources", "MfiLoanOfficer", "MfiPartnerAdmin", "PartnerAdmin", "PartnerFieldOfficer",
 	rvpRole, cdRole, regionalLeadRole}
 
 // Served is whether Go answers a role at all: Go has built the role's queue

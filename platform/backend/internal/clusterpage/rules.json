@@ -35,6 +35,18 @@
       "schedule": false,
       "schools_list": true
     },
+    "AssociateCountryDirector": {
+      "add_schools": false,
+      "assign_partner": false,
+      "bulk_schedule": false,
+      "create": false,
+      "data_export": true,
+      "open_school": false,
+      "page": false,
+      "plan": false,
+      "schedule": false,
+      "schools_list": false
+    },
     "BusinessTransformationOfficer": {
       "add_schools": false,
       "assign_partner": false,
@@ -131,6 +143,18 @@
       "schedule": false,
       "schools_list": false
     },
+    "OnlineTrainingCoordinator": {
+      "add_schools": false,
+      "assign_partner": false,
+      "bulk_schedule": false,
+      "create": false,
+      "data_export": true,
+      "open_school": true,
+      "page": false,
+      "plan": false,
+      "schedule": false,
+      "schools_list": false
+    },
     "PartnerAdmin": {
       "add_schools": false,
       "assign_partner": false,
@@ -178,6 +202,18 @@
       "plan": true,
       "schedule": true,
       "schools_list": true
+    },
+    "RegionalEducationTechnologyLead": {
+      "add_schools": false,
+      "assign_partner": false,
+      "bulk_schedule": false,
+      "create": false,
+      "data_export": true,
+      "open_school": true,
+      "page": false,
+      "plan": false,
+      "schedule": false,
+      "schools_list": false
     },
     "RegionalProgramLead": {
       "add_schools": false,

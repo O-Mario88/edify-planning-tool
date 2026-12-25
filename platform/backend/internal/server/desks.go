@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/extrawork"
 	"log/slog"
 	"time"
 
@@ -33,6 +34,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/qualitydesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regionaldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolevidence"
@@ -90,6 +93,8 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	}
 	actiondesk.Draw(d)
 	d.Add((&messagedesk.Service{Files: files}).Routes()...)
+	d.Add((&regionaldesk.Service{Files: files, Work: extrawork.NewService(pool, time.Now)}).Routes()...)
+	regional.NewService(pool, time.Now).Draw(d)
 	return d.Add(actiondesk.Routes()...).Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(programmes.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(country.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
 }
 

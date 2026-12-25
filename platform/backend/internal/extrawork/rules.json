@@ -38,9 +38,14 @@
       "page": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "can_assign": false,
+      "page": true,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "can_assign": false,
-      "page": false,
+      "page": true,
       "strip": null
     },
     "CCEO": {
@@ -60,7 +65,7 @@
     },
     "HumanResources": {
       "can_assign": false,
-      "page": false,
+      "page": true,
       "strip": null
     },
     "ImpactAssessment": {
@@ -76,6 +81,11 @@
     "MfiPartnerAdmin": {
       "can_assign": false,
       "page": false,
+      "strip": null
+    },
+    "OnlineTrainingCoordinator": {
+      "can_assign": false,
+      "page": true,
       "strip": null
     },
     "PartnerAdmin": {
@@ -113,14 +123,19 @@
       "page": false,
       "strip": null
     },
+    "RegionalEducationTechnologyLead": {
+      "can_assign": false,
+      "page": true,
+      "strip": null
+    },
     "RegionalProgramLead": {
       "can_assign": false,
-      "page": false,
+      "page": true,
       "strip": null
     },
     "RegionalVicePresident": {
       "can_assign": false,
-      "page": false,
+      "page": true,
       "strip": null
     }
   },

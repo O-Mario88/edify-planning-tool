@@ -596,6 +596,12 @@ def dashboard_view(request):
     if role == "RegionalProgramLead":
         return _regional_lead_dashboard(request)
 
+    # The Regional Vice President's other officers work from their regional
+    # workspace, which only the new platform serves (docs/migration/192). Here
+    # their home is their own performance, never the country's admin cards.
+    if role in ("AssociateCountryDirector", "RegionalEducationTechnologyLead", "OnlineTrainingCoordinator"):
+        return redirect("/my-performance")
+
     if role in ("PartnerAdmin", "PartnerFieldOfficer"):
         # Partner logins have no StaffProfile/country-cluster scope, so the
         # generic internal-staff dashboard below (schools/clusters/team

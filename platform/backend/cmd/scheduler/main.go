@@ -18,6 +18,9 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regionaldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/scheduler"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
 )
@@ -25,6 +28,7 @@ import (
 const (
 	lockClusterFollowUp = 400101
 	lockHealthHeartbeat = 400102
+	lockRegionalSweep   = 400103
 )
 
 func main() {
@@ -40,7 +44,8 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if _, err := time.LoadLocation("Africa/Kampala"); err != nil {
+	kampala, err := time.LoadLocation("Africa/Kampala")
+	if err != nil {
 		return fmt.Errorf("scheduler: loading Africa/Kampala timezone: %w", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -71,6 +76,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	actions, noticeSender, clusterReady := server.ClusterActionFollowUp(cfg, pool, logger)
+	region := &desk.Desk{Pool: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now, Zone: kampala}
 	jobs := append([]scheduler.Job{
 		{
 			Name:     "cluster_action_followup",
@@ -96,6 +102,16 @@ func run(logger *slog.Logger) error {
 			Interval: 5 * time.Minute,
 			Run: func(jctx context.Context) error {
 				return pool.Ping(jctx)
+			},
+		},
+		{
+			// Reporting lines follow appointments that took effect, and a
+			// regional task that became overdue is said once.
+			Name:     "regional_structure",
+			LockKey:  lockRegionalSweep,
+			Interval: time.Hour,
+			Run: func(jctx context.Context) error {
+				return regionaldesk.Sweep(jctx, region)
 			},
 		},
 	}, scheduler.BuildUgandaJobs(pool)...)

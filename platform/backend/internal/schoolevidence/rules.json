@@ -121,6 +121,11 @@
         ]
       }
     },
+    "AssociateCountryDirector": {
+      "page": false,
+      "record": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "page": false,
       "record": false,
@@ -241,6 +246,11 @@
       "record": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "page": false,
+      "record": false,
+      "strip": null
+    },
     "PartnerAdmin": {
       "page": false,
       "record": false,
@@ -257,6 +267,11 @@
       "strip": null
     },
     "ProjectCoordinator": {
+      "page": false,
+      "record": false,
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
       "page": false,
       "record": false,
       "strip": null

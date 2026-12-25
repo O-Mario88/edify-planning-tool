@@ -40,6 +40,15 @@ type Service struct {
 	// clusterWorkspace is who may read a cluster and its school roster; nil
 	// leaves the Cluster Profile to the existing application.
 	clusterWorkspace ClusterWorkspace
+	// online is the online training a school was invited to, below its
+	// activities; nil leaves it out.
+	online func(ctx context.Context, schoolID string) (*screensv1.PageBlock, error)
+}
+
+// WithOnlineTraining adds a school's online training to its activities.
+func (s *Service) WithOnlineTraining(read func(ctx context.Context, schoolID string) (*screensv1.PageBlock, error)) *Service {
+	s.online = read
+	return s
 }
 
 // NewService reads db; now is the clock (time.Now).
@@ -97,6 +106,12 @@ func (s *Service) section(ctx context.Context, p auth.Principal, scope schooldir
 		blocks, err = s.ssaTab(ctx, sc, l)
 	case "activities":
 		blocks, selection, err = s.participationTab(ctx, p, scope, d, sc, l, now)
+		if err == nil && s.online != nil {
+			var online *screensv1.PageBlock
+			if online, err = s.online(ctx, sc.ID); online != nil {
+				blocks = append(blocks, online)
+			}
+		}
 	}
 	if err != nil {
 		return nil, nil, err

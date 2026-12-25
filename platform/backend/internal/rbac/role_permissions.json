@@ -107,6 +107,18 @@
       "uploads.view",
       "user.manage"
     ],
+    "AssociateCountryDirector": [
+      "activityCatalogue.view",
+      "analytics.view",
+      "budget.viewSummary",
+      "cluster.view",
+      "data.export",
+      "milestones.viewProgress",
+      "partner.view",
+      "planning.view",
+      "ssa.view",
+      "strategicPriorities.view"
+    ],
     "BusinessTransformationOfficer": [
       "activityCatalogue.view",
       "analytics.view",
@@ -381,6 +393,18 @@
       "businessTransformation.sensitive.view",
       "businessTransformation.view"
     ],
+    "OnlineTrainingCoordinator": [
+      "activityCatalogue.view",
+      "analytics.view",
+      "data.export",
+      "milestones.viewProgress",
+      "planning.view",
+      "school.view",
+      "schoolDirectory.view",
+      "ssa.view",
+      "ssaActivityMapping.view",
+      "strategicPriorities.view"
+    ],
     "PartnerAdmin": [
       "activity.complete",
       "activityCatalogue.view",
@@ -458,6 +482,18 @@
       "project.configurePriorities",
       "project.manage",
       "rateCard.operational.view",
+      "school.view",
+      "schoolDirectory.view",
+      "ssa.view",
+      "ssaActivityMapping.view",
+      "strategicPriorities.view"
+    ],
+    "RegionalEducationTechnologyLead": [
+      "activityCatalogue.view",
+      "analytics.view",
+      "data.export",
+      "milestones.viewProgress",
+      "planning.view",
       "school.view",
       "schoolDirectory.view",
       "ssa.view",
@@ -660,6 +696,9 @@
     "CountryDirector",
     "RegionalVicePresident",
     "RegionalProgramLead",
+    "AssociateCountryDirector",
+    "RegionalEducationTechnologyLead",
+    "OnlineTrainingCoordinator",
     "ImpactAssessment",
     "Accountant",
     "HumanResources",

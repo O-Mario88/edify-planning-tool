@@ -31,7 +31,7 @@
    "audit_id": "KPI-SOURCE-001",
    "kind": "breakdown-row",
    "module": "apps/accounts/hr_dashboard_service.py",
-   "line": 529,
+   "line": 532,
    "label": null,
    "keys": [
     "count",
@@ -49,7 +49,7 @@
    "audit_id": "KPI-SOURCE-002",
    "kind": "breakdown-row",
    "module": "apps/accounts/hr_dashboard_service.py",
-   "line": 664,
+   "line": 667,
    "label": null,
    "keys": [
     "count",
@@ -68,7 +68,7 @@
    "audit_id": "KPI-SOURCE-003",
    "kind": "breakdown-row",
    "module": "apps/accounts/hr_dashboard_service.py",
-   "line": 713,
+   "line": 716,
    "label": null,
    "keys": [
     "count",
@@ -87,7 +87,7 @@
    "audit_id": "KPI-SOURCE-004",
    "kind": "breakdown-row",
    "module": "apps/accounts/hr_dashboard_service.py",
-   "line": 1319,
+   "line": 1322,
    "label": null,
    "keys": [
     "count",
@@ -105,7 +105,7 @@
    "audit_id": "KPI-SOURCE-005",
    "kind": "breakdown-row",
    "module": "apps/accounts/hr_dashboard_service.py",
-   "line": 519,
+   "line": 522,
    "label": null,
    "keys": [
     "count",
@@ -7018,7 +7018,7 @@
    "audit_id": "KPI-SOURCE-384",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1010,
+   "line": 1012,
    "label": "School",
    "keys": [
     "label",
@@ -7035,7 +7035,7 @@
    "audit_id": "KPI-SOURCE-385",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1011,
+   "line": 1013,
    "label": "Financial year",
    "keys": [
     "label",
@@ -7052,7 +7052,7 @@
    "audit_id": "KPI-SOURCE-386",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1088,
+   "line": 1090,
    "label": "Evidence reference",
    "keys": [
     "label",
@@ -7069,7 +7069,7 @@
    "audit_id": "KPI-SOURCE-387",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1089,
+   "line": 1091,
    "label": "Notes",
    "keys": [
     "label",
@@ -7086,7 +7086,7 @@
    "audit_id": "KPI-SOURCE-388",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1090,
+   "line": 1092,
    "label": "Recorded by",
    "keys": [
     "label",
@@ -7103,7 +7103,7 @@
    "audit_id": "KPI-SOURCE-389",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1091,
+   "line": 1093,
    "label": "Status",
    "keys": [
     "label",
@@ -7120,7 +7120,7 @@
    "audit_id": "KPI-SOURCE-390",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1449,
+   "line": 1451,
    "label": "School",
    "keys": [
     "label",
@@ -7137,7 +7137,7 @@
    "audit_id": "KPI-SOURCE-391",
    "kind": "other",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 397,
+   "line": 399,
    "label": "Subject",
    "keys": [
     "blank",
@@ -7157,7 +7157,7 @@
    "audit_id": "KPI-SOURCE-392",
    "kind": "other",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 681,
+   "line": 683,
    "label": "Technology",
    "keys": [
     "blank",
@@ -7177,7 +7177,7 @@
    "audit_id": "KPI-SOURCE-393",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1015,
+   "line": 1017,
    "label": "Assessment",
    "keys": [
     "label",
@@ -7194,7 +7194,7 @@
    "audit_id": "KPI-SOURCE-394",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1019,
+   "line": 1021,
    "label": "Assessed on",
    "keys": [
     "label",
@@ -7211,7 +7211,7 @@
    "audit_id": "KPI-SOURCE-395",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1020,
+   "line": 1022,
    "label": "Class \u00b7 subject",
    "keys": [
     "label",
@@ -7228,7 +7228,7 @@
    "audit_id": "KPI-SOURCE-396",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1024,
+   "line": 1026,
    "label": "Learners tested",
    "keys": [
     "label",
@@ -7245,7 +7245,7 @@
    "audit_id": "KPI-SOURCE-397",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1025,
+   "line": 1027,
    "label": "Mean score",
    "keys": [
     "label",
@@ -7262,7 +7262,7 @@
    "audit_id": "KPI-SOURCE-398",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1026,
+   "line": 1028,
    "label": "Maximum score",
    "keys": [
     "label",
@@ -7279,7 +7279,7 @@
    "audit_id": "KPI-SOURCE-399",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1027,
+   "line": 1029,
    "label": "Learners proficient",
    "keys": [
     "label",
@@ -7296,7 +7296,7 @@
    "audit_id": "KPI-SOURCE-400",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1082,
+   "line": 1084,
    "label": "Recorded from",
    "keys": [
     "label",
@@ -7313,7 +7313,7 @@
    "audit_id": "KPI-SOURCE-401",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1095,
+   "line": 1097,
    "label": null,
    "keys": [
     "label",
@@ -7330,7 +7330,7 @@
    "audit_id": "KPI-SOURCE-402",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1103,
+   "line": 1105,
    "label": "What to correct",
    "keys": [
     "label",
@@ -7347,7 +7347,7 @@
    "audit_id": "KPI-SOURCE-403",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1455,
+   "line": 1457,
    "label": "{\u2026} \u00b7 {\u2026}",
    "keys": [
     "label",
@@ -7364,7 +7364,7 @@
    "audit_id": "KPI-SOURCE-404",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1031,
+   "line": 1033,
    "label": "Observed on",
    "keys": [
     "label",
@@ -7381,7 +7381,7 @@
    "audit_id": "KPI-SOURCE-405",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1032,
+   "line": 1034,
    "label": "Devotions a week",
    "keys": [
     "label",
@@ -7398,7 +7398,7 @@
    "audit_id": "KPI-SOURCE-406",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1033,
+   "line": 1035,
    "label": "Active groups",
    "keys": [
     "label",
@@ -7415,7 +7415,7 @@
    "audit_id": "KPI-SOURCE-407",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1037,
+   "line": 1039,
    "label": "Learners in groups",
    "keys": [
     "label",
@@ -7432,7 +7432,7 @@
    "audit_id": "KPI-SOURCE-408",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1038,
+   "line": 1040,
    "label": "Learners enrolled",
    "keys": [
     "label",
@@ -7449,7 +7449,7 @@
    "audit_id": "KPI-SOURCE-409",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1039,
+   "line": 1041,
    "label": "Staff in devotions",
    "keys": [
     "label",
@@ -7466,7 +7466,7 @@
    "audit_id": "KPI-SOURCE-410",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1043,
+   "line": 1045,
    "label": "Spiritual lead in post",
    "keys": [
     "label",
@@ -7483,7 +7483,7 @@
    "audit_id": "KPI-SOURCE-411",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1047,
+   "line": 1049,
    "label": "Bible lessons timetabled",
    "keys": [
     "label",
@@ -7500,7 +7500,7 @@
    "audit_id": "KPI-SOURCE-412",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1054,
+   "line": 1056,
    "label": "Technology",
    "keys": [
     "label",
@@ -7517,7 +7517,7 @@
    "audit_id": "KPI-SOURCE-413",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1058,
+   "line": 1060,
    "label": "Deployed on",
    "keys": [
     "label",
@@ -7534,7 +7534,7 @@
    "audit_id": "KPI-SOURCE-414",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1059,
+   "line": 1061,
    "label": "Funded by",
    "keys": [
     "label",
@@ -7551,7 +7551,7 @@
    "audit_id": "KPI-SOURCE-415",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1060,
+   "line": 1062,
    "label": "Special project",
    "keys": [
     "label",
@@ -7568,7 +7568,7 @@
    "audit_id": "KPI-SOURCE-416",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1061,
+   "line": 1063,
    "label": "Teachers trained",
    "keys": [
     "label",
@@ -7585,7 +7585,7 @@
    "audit_id": "KPI-SOURCE-417",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1062,
+   "line": 1064,
    "label": "Learners with access",
    "keys": [
     "label",
@@ -7602,7 +7602,7 @@
    "audit_id": "KPI-SOURCE-418",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1069,
+   "line": 1071,
    "label": "Deployment",
    "keys": [
     "label",
@@ -7619,7 +7619,7 @@
    "audit_id": "KPI-SOURCE-419",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1073,
+   "line": 1075,
    "label": "Checked on",
    "keys": [
     "label",
@@ -7636,7 +7636,7 @@
    "audit_id": "KPI-SOURCE-420",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1074,
+   "line": 1076,
    "label": "Units working",
    "keys": [
     "label",
@@ -7653,7 +7653,7 @@
    "audit_id": "KPI-SOURCE-421",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1075,
+   "line": 1077,
    "label": "Teachers using",
    "keys": [
     "label",
@@ -7670,7 +7670,7 @@
    "audit_id": "KPI-SOURCE-422",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1076,
+   "line": 1078,
    "label": "Learners using",
    "keys": [
     "label",
@@ -7687,7 +7687,7 @@
    "audit_id": "KPI-SOURCE-423",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1077,
+   "line": 1079,
    "label": "Hours of use a week",
    "keys": [
     "label",
@@ -7704,7 +7704,7 @@
    "audit_id": "KPI-SOURCE-424",
    "kind": "breakdown-row",
    "module": "apps/frontend/views/ia_school_evidence_views.py",
-   "line": 1078,
+   "line": 1080,
    "label": "Issues",
    "keys": [
     "label",
@@ -11552,7 +11552,7 @@
    "audit_id": "KPI-SOURCE-635",
    "kind": "breakdown-row",
    "module": "apps/professional_development/hr_dashboard_service.py",
-   "line": 649,
+   "line": 654,
    "label": null,
    "keys": [
     "count",
@@ -11569,7 +11569,7 @@
    "audit_id": "KPI-SOURCE-636",
    "kind": "breakdown-row",
    "module": "apps/professional_development/hr_dashboard_service.py",
-   "line": 586,
+   "line": 591,
    "label": null,
    "keys": [
     "count",
@@ -11588,7 +11588,7 @@
    "audit_id": "KPI-SOURCE-637",
    "kind": "breakdown-row",
    "module": "apps/professional_development/hr_dashboard_service.py",
-   "line": 753,
+   "line": 758,
    "label": null,
    "keys": [
     "count",
@@ -12123,7 +12123,7 @@
    "audit_id": "KPI-SOURCE-667",
    "kind": "breakdown-row",
    "module": "apps/staff_activity/services.py",
-   "line": 976,
+   "line": 979,
    "label": null,
    "keys": [
     "count",
@@ -12142,7 +12142,7 @@
    "audit_id": "KPI-SOURCE-668",
    "kind": "breakdown-row",
    "module": "apps/staff_activity/services.py",
-   "line": 1016,
+   "line": 1019,
    "label": null,
    "keys": [
     "count",
@@ -12160,7 +12160,7 @@
    "audit_id": "KPI-SOURCE-669",
    "kind": "breakdown-row",
    "module": "apps/staff_activity/services.py",
-   "line": 1037,
+   "line": 1040,
    "label": null,
    "keys": [
     "count",
@@ -13129,14 +13129,17 @@
    "page_title": "Impact & Reports",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
     "CD",
     "HR",
     "IA",
+    "OTC",
     "PARTNER",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -13336,6 +13339,7 @@
    "page_title": "Dashboard",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -13344,9 +13348,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -13373,6 +13379,7 @@
    "page_title": "Dashboard",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -13381,9 +13388,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -13432,6 +13441,7 @@
    "page_title": "Dashboard",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -13440,9 +13450,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -13469,6 +13481,7 @@
    "page_title": "Dashboard",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -13477,9 +13490,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -13733,13 +13748,18 @@
    "page_title": "Priorities \u00b7 Edify",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
+    "BUSINESS_TRANSFORMATION",
     "CCEO",
     "CD",
     "HR",
     "IA",
+    "OTC",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
+    "RPL",
     "RVP"
    ],
    "page_purpose": "My Performance \u2014 the employee's agreement, live progress, development and values. Progress is derived on read from the verified ledger; the page never shows a typed number.",
@@ -14054,6 +14074,7 @@
    "page_title": "Personal Time Off \u00b7 Edify",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -14062,8 +14083,10 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -14090,6 +14113,7 @@
    "page_title": "Personal Time Off \u00b7 Edify",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -14098,8 +14122,10 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -14151,6 +14177,7 @@
    "page_title": "Notifications",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -14159,9 +14186,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -14240,6 +14269,7 @@
    "page_title": "Partner Activities",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -14248,9 +14278,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -14307,6 +14339,7 @@
    "page_title": "My Profile",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -14315,9 +14348,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -14653,6 +14688,7 @@
    "page_title": "To-Do",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -14661,9 +14697,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -14939,6 +14977,7 @@
    "page_title": "Dashboard",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -14947,9 +14986,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -14976,6 +15017,7 @@
    "page_title": "Dashboard",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -14984,9 +15026,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -15013,6 +15057,7 @@
    "page_title": "Dashboard",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -15021,9 +15066,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -15050,6 +15097,7 @@
    "page_title": "Dashboard",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -15058,9 +15106,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -15087,6 +15137,7 @@
    "page_title": "Dashboard",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
     "BUSINESS_TRANSFORMATION",
     "CCEO",
@@ -15095,9 +15146,11 @@
     "IA",
     "MFI_ADMIN",
     "MFI_OFFICER",
+    "OTC",
     "PARTNER",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL",
     "RVP"
    ],
@@ -16402,13 +16455,18 @@
    "page_title": "My Professional Development",
    "roles": [
     "ACCOUNTANT",
+    "ACD",
     "ADMIN",
+    "BUSINESS_TRANSFORMATION",
     "CCEO",
     "CD",
     "HR",
     "IA",
+    "OTC",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
+    "RPL",
     "RVP"
    ],
    "page_purpose": "Request, track and close out your professional development \u2014 the same workflow for every role.",
@@ -16550,8 +16608,10 @@
     "CCEO",
     "CD",
     "IA",
+    "OTC",
     "PL",
-    "PROJECT_COORDINATOR"
+    "PROJECT_COORDINATOR",
+    "RETL"
    ],
    "page_purpose": "School ID:",
    "primary_action": "Edit Details",
@@ -16579,8 +16639,10 @@
     "CCEO",
     "CD",
     "IA",
+    "OTC",
     "PL",
     "PROJECT_COORDINATOR",
+    "RETL",
     "RPL"
    ],
    "page_purpose": "Your region's schools by Programme Lead: ownership, clustering, SSA readiness and planning status. Read-only. Manage uploaded schools, ownership, clustering, SSA readiness, and planning status.",
@@ -42128,7 +42190,7 @@
   {
    "audit_id": "KPI-PAYLOAD-011",
    "module": "apps/frontend/views/dashboard_views.py",
-   "line": 1578,
+   "line": 1584,
    "function": "dashboard_view",
    "target": "unknown",
    "source_item_count": 7,
@@ -42415,7 +42477,7 @@
   {
    "audit_id": "KPI-PAYLOAD-021",
    "module": "apps/professional_development/hr_dashboard_service.py",
-   "line": 392,
+   "line": 397,
    "function": "get_dashboard",
    "target": "kpis",
    "source_item_count": 8,

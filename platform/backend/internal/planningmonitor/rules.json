@@ -202,11 +202,14 @@
       "export_roles": [
         "Accountant",
         "Admin",
+        "AssociateCountryDirector",
         "BusinessTransformationOfficer",
         "CountryDirector",
         "ImpactAssessment",
+        "OnlineTrainingCoordinator",
         "Program Lead",
         "ProjectCoordinator",
+        "RegionalEducationTechnologyLead",
         "RegionalProgramLead",
         "RegionalVicePresident"
       ],
@@ -312,11 +315,14 @@
       "export_roles": [
         "Accountant",
         "Admin",
+        "AssociateCountryDirector",
         "BusinessTransformationOfficer",
         "CountryDirector",
         "ImpactAssessment",
+        "OnlineTrainingCoordinator",
         "Program Lead",
         "ProjectCoordinator",
+        "RegionalEducationTechnologyLead",
         "RegionalProgramLead",
         "RegionalVicePresident"
       ],
@@ -2382,11 +2388,14 @@
       "export_roles": [
         "Accountant",
         "Admin",
+        "AssociateCountryDirector",
         "BusinessTransformationOfficer",
         "CountryDirector",
         "ImpactAssessment",
+        "OnlineTrainingCoordinator",
         "Program Lead",
         "ProjectCoordinator",
+        "RegionalEducationTechnologyLead",
         "RegionalProgramLead",
         "RegionalVicePresident"
       ],

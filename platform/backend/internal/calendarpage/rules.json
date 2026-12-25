@@ -12009,6 +12009,13 @@
    "page": true,
    "strip": null
   },
+  "AssociateCountryDirector": {
+   "add_event": false,
+   "leave": true,
+   "my_plan": false,
+   "page": true,
+   "strip": null
+  },
   "BusinessTransformationOfficer": {
    "add_event": false,
    "leave": true,
@@ -12065,6 +12072,13 @@
    "page": true,
    "strip": null
   },
+  "OnlineTrainingCoordinator": {
+   "add_event": false,
+   "leave": true,
+   "my_plan": false,
+   "page": true,
+   "strip": null
+  },
   "PartnerAdmin": {
    "add_event": false,
    "leave": false,
@@ -12107,6 +12121,13 @@
      }
     ]
    }
+  },
+  "RegionalEducationTechnologyLead": {
+   "add_event": false,
+   "leave": true,
+   "my_plan": false,
+   "page": true,
+   "strip": null
   },
   "RegionalProgramLead": {
    "add_event": false,

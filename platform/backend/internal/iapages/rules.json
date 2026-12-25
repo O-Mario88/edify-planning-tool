@@ -305,11 +305,14 @@
   "export_roles": [
     "Accountant",
     "Admin",
+    "AssociateCountryDirector",
     "BusinessTransformationOfficer",
     "CountryDirector",
     "ImpactAssessment",
+    "OnlineTrainingCoordinator",
     "Program Lead",
     "ProjectCoordinator",
+    "RegionalEducationTechnologyLead",
     "RegionalProgramLead",
     "RegionalVicePresident"
   ],
@@ -380,6 +383,7 @@
     "scope": {
       "Accountant": "none",
       "Admin": "none",
+      "AssociateCountryDirector": "none",
       "BusinessTransformationOfficer": "country_bound",
       "CCEO": "portfolio",
       "ClusterLeader": "none",
@@ -388,10 +392,12 @@
       "ImpactAssessment": "country_bound",
       "MfiLoanOfficer": "mfi",
       "MfiPartnerAdmin": "mfi",
+      "OnlineTrainingCoordinator": "none",
       "PartnerAdmin": "none",
       "PartnerFieldOfficer": "none",
       "Program Lead": "portfolio",
       "ProjectCoordinator": "none",
+      "RegionalEducationTechnologyLead": "none",
       "RegionalProgramLead": "none",
       "RegionalVicePresident": "country"
     },
@@ -454,6 +460,10 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -486,6 +496,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -499,6 +513,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -522,6 +540,10 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -554,6 +576,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -567,6 +593,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -630,6 +660,10 @@
             ]
           }
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -742,6 +776,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -755,6 +793,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -778,6 +820,10 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -810,6 +856,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -823,6 +873,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -846,6 +900,10 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -878,6 +936,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -891,6 +953,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -954,6 +1020,10 @@
             ]
           }
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -1066,6 +1136,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -1079,6 +1153,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -1157,6 +1235,10 @@
             ]
           }
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -1269,6 +1351,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -1282,6 +1368,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -1305,6 +1395,10 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -1337,6 +1431,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -1350,6 +1448,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -1373,6 +1475,10 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -1405,6 +1511,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -1418,6 +1528,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -1441,6 +1555,10 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -1473,6 +1591,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -1486,6 +1608,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -1549,6 +1675,10 @@
             ]
           }
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -1661,6 +1791,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -1674,6 +1808,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -1737,6 +1875,10 @@
             ]
           }
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -1849,6 +1991,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -1862,6 +2008,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -1925,6 +2075,10 @@
             ]
           }
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -2037,6 +2191,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -2050,6 +2208,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -2073,6 +2235,10 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "page": false,
           "strip": null
@@ -2105,6 +2271,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -2118,6 +2288,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -2139,6 +2313,10 @@
         },
         "Admin": {
           "page": true,
+          "strip": null
+        },
+        "AssociateCountryDirector": {
+          "page": false,
           "strip": null
         },
         "BusinessTransformationOfficer": {
@@ -2213,6 +2391,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -2226,6 +2408,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -2247,6 +2433,10 @@
         },
         "Admin": {
           "page": true,
+          "strip": null
+        },
+        "AssociateCountryDirector": {
+          "page": false,
           "strip": null
         },
         "BusinessTransformationOfficer": {
@@ -2281,6 +2471,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -2294,6 +2488,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -2315,6 +2513,10 @@
         },
         "Admin": {
           "page": true,
+          "strip": null
+        },
+        "AssociateCountryDirector": {
+          "page": false,
           "strip": null
         },
         "BusinessTransformationOfficer": {
@@ -2389,6 +2591,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -2402,6 +2608,10 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "page": false,
           "strip": null
         },
@@ -2573,8 +2783,10 @@
     "CCEO",
     "CountryDirector",
     "ImpactAssessment",
+    "OnlineTrainingCoordinator",
     "Program Lead",
-    "ProjectCoordinator"
+    "ProjectCoordinator",
+    "RegionalEducationTechnologyLead"
   ],
   "spiritual_domains": [
     "christlike_behaviour",

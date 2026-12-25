@@ -11,6 +11,9 @@
     "Admin": {
       "page": true
     },
+    "AssociateCountryDirector": {
+      "page": true
+    },
     "BusinessTransformationOfficer": {
       "page": true
     },
@@ -35,6 +38,9 @@
     "MfiPartnerAdmin": {
       "page": true
     },
+    "OnlineTrainingCoordinator": {
+      "page": true
+    },
     "PartnerAdmin": {
       "page": true
     },
@@ -45,6 +51,9 @@
       "page": true
     },
     "ProjectCoordinator": {
+      "page": true
+    },
+    "RegionalEducationTechnologyLead": {
       "page": true
     },
     "RegionalProgramLead": {

@@ -16,19 +16,19 @@ Each requirement's covering test is executed with the platform instrumented; eve
 | Req | Title | Test | Routes | Services | Models written | Permissions | Roles | Notifications | Audit | Metrics moved |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `journey-01` | Priority to verified performance | ✓ | 2 | 133 | 31 | 2 | 2 | 6 | 19 | 80 |
-| `journey-02` | SSA to school improvement | ✓ | 1 | 53 | 10 | 1 | 11 | 0 | 0 | 29 |
-| `journey-03` | Standard staff school visit | ✓ | 12 | 142 | 34 | 3 | 8 | 10 | 29 | 80 |
+| `journey-02` | SSA to school improvement | ✓ | 1 | 53 | 10 | 1 | 14 | 0 | 0 | 29 |
+| `journey-03` | Standard staff school visit | ✓ | 12 | 141 | 34 | 3 | 8 | 10 | 29 | 80 |
 | `journey-04` | Cluster training | ✓ | 1 | 97 | 17 | 2 | 6 | 0 | 1 | 76 |
 | `journey-05` | Partner assignment and payment | ✓ | 1 | 78 | 27 | 2 | 2 | 1 | 4 | 91 |
-| `journey-06` | Special Project | ✓ | 1 | 146 | 29 | 4 | 9 | 6 | 19 | 80 |
-| `journey-07` | Fund overspending and reimbursement | ✓ | 5 | 112 | 27 | 4 | 11 | 9 | 23 | 80 |
+| `journey-06` | Special Project | ✓ | 1 | 146 | 29 | 4 | 12 | 6 | 19 | 80 |
+| `journey-07` | Fund overspending and reimbursement | ✓ | 5 | 112 | 27 | 4 | 14 | 9 | 23 | 80 |
 | `journey-08` | Activity canceled after disbursement | ✓ | 2 | 105 | 25 | 3 | 7 | 7 | 18 | 79 |
 | `journey-09` | Leave and temporary coverage | ✓ | 1 | 71 | 15 | 0 | 0 | 1 | 4 | 25 |
 | `journey-10` | Quarterly Performance Conversation | ✓ | 1 | 130 | 35 | 2 | 2 | 7 | 25 | 80 |
-| `journey-11` | Professional Development | ✓ | 1 | 56 | 9 | 1 | 9 | 1 | 1 | 1 |
+| `journey-11` | Professional Development | ✓ | 1 | 56 | 9 | 1 | 12 | 1 | 1 | 1 |
 | `journey-12` | Policy lifecycle | ✓ | 1 | 51 | 12 | 0 | 0 | 1 | 10 | 5 |
 | `journey-13` | PIP | ✓ | 1 | 48 | 7 | 0 | 0 | 0 | 3 | 1 |
-| `journey-14` | Team Oversight and Send School to | ✓ | 1 | 75 | 16 | 1 | 9 | 2 | 3 | 25 |
+| `journey-14` | Team Oversight and Send School to | ✓ | 1 | 75 | 16 | 1 | 12 | 2 | 3 | 25 |
 | `journey-15` | Financial Health | ✓ | 1 | 69 | 17 | 2 | 4 | 1 | 5 | 29 |
 | `journey-16` | Government Requirements | ✓ | 1 | 68 | 17 | 2 | 4 | 1 | 5 | 29 |
 | `journey-17` | Loan | ✓ | 1 | 60 | 25 | 11 | 7 | 3 | 17 | 37 |
@@ -68,7 +68,7 @@ Steps: IA confirms SSA → Recommendation generated → School prioritized → A
 
 | Dimension | Traced to |
 | --- | --- |
-| Roles that hold the checked permissions | `Accountant`, `Admin`, `BusinessTransformationOfficer`, `CCEO`, `CountryDirector`, `HumanResources`, `ImpactAssessment`, `Program Lead`, `ProjectCoordinator`, `RegionalProgramLead`, `RegionalVicePresident` |
+| Roles that hold the checked permissions | `Accountant`, `Admin`, `AssociateCountryDirector`, `BusinessTransformationOfficer`, `CCEO`, `CountryDirector`, `HumanResources`, `ImpactAssessment`, `OnlineTrainingCoordinator`, `Program Lead`, `ProjectCoordinator`, `RegionalEducationTechnologyLead` _+2 more_ |
 | Routes / API | `GET /api/analytics/role-overview` |
 | Permissions checked | `analytics.view` |
 | Page gates checked | `country_planning_oversight` |
@@ -93,7 +93,7 @@ Steps: Plan → Cost → Schedule → Fund request → Approval → Disbursement
 | Permissions checked | `fundRequest.approveEscalated`, `payment.act`, `planning.manualActivity.create` |
 | Page gates checked | `acting_leadership`, `actions_sent`, `calendar`, `cce_training_feedback`, `closed_schools`, `cluster_oversight`, `clusters`, `core_schools` _+44 more_ |
 | Object-level guards | — |
-| Services executed | `apps/accounts/middleware.py`, `apps/accounts/models.py`, `apps/accounts/presence.py`, `apps/acting/middleware.py`, `apps/acting/models.py`, `apps/acting/services.py`, `apps/activities/closure_services.py`, `apps/activities/completed_day.py`, `apps/activities/duplicate_visits.py`, `apps/activities/facilitation.py` _+132 more_ |
+| Services executed | `apps/accounts/middleware.py`, `apps/accounts/models.py`, `apps/accounts/presence.py`, `apps/acting/middleware.py`, `apps/acting/models.py`, `apps/acting/services.py`, `apps/activities/closure_services.py`, `apps/activities/completed_day.py`, `apps/activities/duplicate_visits.py`, `apps/activities/facilitation.py` _+131 more_ |
 | Models written | `accounts.StaffProfile`, `accounts.StaffSchoolAssignment`, `accounts.StaffSupervisorAssignment`, `accounts.User`, `activities.Activity`, `activities.ActivityClosure`, `activities.ActivityCompletionVerification`, `activities.ActivitySalesforceReference`, `activities.ActivityScheduleChange`, `activities.ActivityTimelineEvent`, `activities.AnalyticsPublishRecord`, `activities.ClosureBlocker` _+22 more_ |
 | Notifications raised | `accountability_pl_approved`, `activity_closed`, `activity_submitted_for_review`, `activity_verified_by_pl`, `advance_accountability_ready`, `advance_accountability_submitted`, `weekly_fund_request_approved`, `weekly_fund_request_disbursed` _+2 more_ |
 | Audit actions (evidence) | `accountability_submitted`, `activity.closed`, `activity.cost.calculated`, `activity.salesforce_id_entered`, `activity.scheduled`, `activity_completed_on_another_day`, `advance_request.approve_accountability`, `advance_request.pl_approve_accountability` _+21 more_ |
@@ -148,7 +148,7 @@ Steps: IA maps SSA intervention → Assigns Project Coordinator → Staff adds e
 
 | Dimension | Traced to |
 | --- | --- |
-| Roles that hold the checked permissions | `Accountant`, `Admin`, `BusinessTransformationOfficer`, `CountryDirector`, `ImpactAssessment`, `Program Lead`, `ProjectCoordinator`, `RegionalProgramLead`, `RegionalVicePresident` |
+| Roles that hold the checked permissions | `Accountant`, `Admin`, `AssociateCountryDirector`, `BusinessTransformationOfficer`, `CountryDirector`, `ImpactAssessment`, `OnlineTrainingCoordinator`, `Program Lead`, `ProjectCoordinator`, `RegionalEducationTechnologyLead`, `RegionalProgramLead`, `RegionalVicePresident` |
 | Routes / API | `GET /projects/{id}` |
 | Permissions checked | `data.export`, `fundRequest.approveEscalated`, `payment.act`, `project.configurePriorities` |
 | Page gates checked | `acting_leadership`, `actions_sent`, `calendar`, `cce_training_feedback`, `closed_schools`, `cluster_oversight`, `clusters`, `core_schools_oversight` _+53 more_ |
@@ -168,7 +168,7 @@ Steps: Advance → Actual spend exceeds advance → Accountability → Reimburse
 
 | Dimension | Traced to |
 | --- | --- |
-| Roles that hold the checked permissions | `Accountant`, `Admin`, `BusinessTransformationOfficer`, `CCEO`, `CountryDirector`, `ImpactAssessment`, `PartnerAdmin`, `PartnerFieldOfficer`, `Program Lead`, `ProjectCoordinator`, `RegionalProgramLead` |
+| Roles that hold the checked permissions | `Accountant`, `Admin`, `AssociateCountryDirector`, `BusinessTransformationOfficer`, `CCEO`, `CountryDirector`, `ImpactAssessment`, `OnlineTrainingCoordinator`, `PartnerAdmin`, `PartnerFieldOfficer`, `Program Lead`, `ProjectCoordinator` _+2 more_ |
 | Routes / API | `POST /api/fund-requests/advances/{id}/account`, `POST /api/fund-requests/advances/{id}/account-approve`, `POST /api/fund-requests/advances/{id}/pl-approve`, `POST /api/fund-requests/advances/{id}/reimburse`, `POST /my-plan/{id}/confirm-reimbursement-receipt` |
 | Permissions checked | `budget.approve`, `fundRequest.approveEscalated`, `payment.act`, `planning.view` |
 | Page gates checked | `my_plan` |
@@ -248,7 +248,7 @@ Steps: Request → Manager review → HR review → Financial approval → Compl
 
 | Dimension | Traced to |
 | --- | --- |
-| Roles that hold the checked permissions | `Accountant`, `Admin`, `BusinessTransformationOfficer`, `CountryDirector`, `ImpactAssessment`, `Program Lead`, `ProjectCoordinator`, `RegionalProgramLead`, `RegionalVicePresident` |
+| Roles that hold the checked permissions | `Accountant`, `Admin`, `AssociateCountryDirector`, `BusinessTransformationOfficer`, `CountryDirector`, `ImpactAssessment`, `OnlineTrainingCoordinator`, `Program Lead`, `ProjectCoordinator`, `RegionalEducationTechnologyLead`, `RegionalProgramLead`, `RegionalVicePresident` |
 | Routes / API | `GET /my-professional-development` |
 | Permissions checked | `data.export` |
 | Page gates checked | `calendar`, `closed_schools`, `cluster_oversight`, `clusters`, `core_schools`, `core_schools_oversight`, `dashboard`, `debriefs_list` _+28 more_ |
@@ -271,7 +271,7 @@ Steps: Upload → Review → Return → Approval → Publication → Employee ac
 | Roles that hold the checked permissions | — |
 | Routes / API | `GET /policy-agreement` |
 | Permissions checked | — |
-| Page gates checked | — |
+| Page gates checked | `school_directory` |
 | Object-level guards | — |
 | Services executed | `apps/accounts/middleware.py`, `apps/accounts/models.py`, `apps/accounts/presence.py`, `apps/acting/middleware.py`, `apps/acting/models.py`, `apps/acting/services.py`, `apps/admin_ops/detection.py`, `apps/audit/services.py`, `apps/core/acting.py`, `apps/core/audit_hash.py` _+41 more_ |
 | Models written | `accounts.StaffProfile`, `accounts.User`, `audit.AuditLog`, `documents.DocumentAcknowledgement`, `documents.DocumentAsset`, `documents.DocumentAudienceRule`, `documents.DocumentVersion`, `help_center.HelpArticle`, `help_center.HelpArticleRoleAccess`, `help_center.HelpCategory`, `notifications.Notification`, `sessions.Session` |
@@ -291,7 +291,7 @@ Steps: Concern → Verified context → Manager proposal → HR fairness review 
 | Roles that hold the checked permissions | — |
 | Routes / API | `GET /recovery-plans` |
 | Permissions checked | — |
-| Page gates checked | `acting_leadership`, `calendar`, `candidate_pipeline`, `compensation_benefits`, `compliance_register`, `cpd_learning`, `dashboard`, `decision_log` _+35 more_ |
+| Page gates checked | `acting_leadership`, `calendar`, `candidate_pipeline`, `compensation_benefits`, `compliance_register`, `cpd_learning`, `dashboard`, `decision_log` _+36 more_ |
 | Object-level guards | — |
 | Services executed | `apps/accounts/middleware.py`, `apps/accounts/models.py`, `apps/accounts/presence.py`, `apps/acting/middleware.py`, `apps/acting/models.py`, `apps/acting/services.py`, `apps/admin_ops/detection.py`, `apps/audit/services.py`, `apps/core/acting.py`, `apps/core/audit_hash.py` _+38 more_ |
 | Models written | `accounts.StaffProfile`, `accounts.StaffSupervisorAssignment`, `accounts.User`, `audit.AuditLog`, `hr.PerformanceImprovementPlan`, `hr.RecoveryMilestone`, `sessions.Session` |
@@ -308,7 +308,7 @@ Steps: CCEO school appears under team → Not in PL personal portfolio → Urgen
 
 | Dimension | Traced to |
 | --- | --- |
-| Roles that hold the checked permissions | `Accountant`, `Admin`, `BusinessTransformationOfficer`, `CountryDirector`, `ImpactAssessment`, `Program Lead`, `ProjectCoordinator`, `RegionalProgramLead`, `RegionalVicePresident` |
+| Roles that hold the checked permissions | `Accountant`, `Admin`, `AssociateCountryDirector`, `BusinessTransformationOfficer`, `CountryDirector`, `ImpactAssessment`, `OnlineTrainingCoordinator`, `Program Lead`, `ProjectCoordinator`, `RegionalEducationTechnologyLead`, `RegionalProgramLead`, `RegionalVicePresident` |
 | Routes / API | `GET /team-planning-oversight/` |
 | Permissions checked | `data.export` |
 | Page gates checked | `acting_leadership`, `actions_sent`, `calendar`, `cce_training_feedback`, `closed_schools`, `cluster_oversight`, `clusters`, `core_schools` _+37 more_ |
@@ -331,7 +331,7 @@ Steps: SSA weakness → BT recommendation → Training → Verification → Prac
 | Roles that hold the checked permissions | `CCEO`, `CountryDirector`, `ImpactAssessment`, `Program Lead` |
 | Routes / API | `GET /business-transformation/business-accounting-finance` |
 | Permissions checked | `businessTransformation.ia.validate`, `businessTransformation.schoolSupport.manage` |
-| Page gates checked | `business_transformation`, `business_transformation_finance`, `business_transformation_government`, `business_transformation_reports`, `calendar`, `dashboard`, `decision_log`, `help` _+9 more_ |
+| Page gates checked | `business_transformation`, `business_transformation_finance`, `business_transformation_government`, `business_transformation_reports`, `calendar`, `dashboard`, `decision_log`, `extra_work` _+12 more_ |
 | Object-level guards | `apps/core/scoping.py::assert_may_plan_school` |
 | Services executed | `apps/accounts/middleware.py`, `apps/accounts/models.py`, `apps/accounts/presence.py`, `apps/acting/middleware.py`, `apps/acting/models.py`, `apps/acting/services.py`, `apps/admin_ops/detection.py`, `apps/analytics/platform_engine.py`, `apps/audit/services.py`, `apps/business_transformation/frontend_views.py` _+59 more_ |
 | Models written | `accounts.StaffProfile`, `accounts.StaffSchoolAssignment`, `accounts.User`, `audit.AuditLog`, `business_transformation.CaseRecommendation`, `business_transformation.CaseTrigger`, `business_transformation.FinancialPracticeAssessment`, `business_transformation.TransformationCase`, `geography.District`, `geography.Region`, `notifications.Notification`, `outbox.OutboxEvent` _+5 more_ |
@@ -351,7 +351,7 @@ Steps: SSA weakness → Requirement assessment → Registration, tax, or NSSF su
 | Roles that hold the checked permissions | `CCEO`, `CountryDirector`, `ImpactAssessment`, `Program Lead` |
 | Routes / API | `GET /business-transformation/government-requirements` |
 | Permissions checked | `businessTransformation.ia.validate`, `businessTransformation.schoolSupport.manage` |
-| Page gates checked | `business_transformation`, `business_transformation_finance`, `business_transformation_government`, `business_transformation_reports`, `calendar`, `dashboard`, `decision_log`, `help` _+9 more_ |
+| Page gates checked | `business_transformation`, `business_transformation_finance`, `business_transformation_government`, `business_transformation_reports`, `calendar`, `dashboard`, `decision_log`, `extra_work` _+12 more_ |
 | Object-level guards | `apps/core/scoping.py::assert_may_plan_school` |
 | Services executed | `apps/accounts/middleware.py`, `apps/accounts/models.py`, `apps/accounts/presence.py`, `apps/acting/middleware.py`, `apps/acting/models.py`, `apps/acting/services.py`, `apps/admin_ops/detection.py`, `apps/audit/services.py`, `apps/business_transformation/frontend_views.py`, `apps/business_transformation/handlers.py` _+58 more_ |
 | Models written | `accounts.StaffProfile`, `accounts.StaffSchoolAssignment`, `accounts.User`, `audit.AuditLog`, `business_transformation.CaseRecommendation`, `business_transformation.CaseTrigger`, `business_transformation.SchoolComplianceAssessment`, `business_transformation.TransformationCase`, `geography.District`, `geography.Region`, `notifications.Notification`, `outbox.OutboxEvent` _+5 more_ |
@@ -371,7 +371,7 @@ Steps: Funding Facility → MFI loan entry → Enrolment → Purpose → Disburs
 | Roles that hold the checked permissions | `Accountant`, `BusinessTransformationOfficer`, `CountryDirector`, `ImpactAssessment`, `MfiLoanOfficer`, `MfiPartnerAdmin`, `RegionalVicePresident` |
 | Routes / API | `GET /business-transformation/impact-reports` |
 | Permissions checked | `businessTransformation.allocation.manage`, `businessTransformation.disbursement.write`, `businessTransformation.facility.approve`, `businessTransformation.facility.manage`, `businessTransformation.facility.transfer`, `businessTransformation.ia.validate`, `businessTransformation.loan.write`, `businessTransformation.referral.manage`, `businessTransformation.repayment.write`, `businessTransformation.salesforce.confirm`, `businessTransformation.sensitive.view` |
-| Page gates checked | `business_transformation`, `business_transformation_finance`, `business_transformation_government`, `business_transformation_reports`, `calendar`, `dashboard`, `decision_log`, `help` _+9 more_ |
+| Page gates checked | `business_transformation`, `business_transformation_finance`, `business_transformation_government`, `business_transformation_reports`, `calendar`, `dashboard`, `decision_log`, `extra_work` _+12 more_ |
 | Object-level guards | — |
 | Services executed | `apps/accounts/middleware.py`, `apps/accounts/models.py`, `apps/accounts/presence.py`, `apps/acting/middleware.py`, `apps/acting/models.py`, `apps/acting/services.py`, `apps/admin_ops/detection.py`, `apps/audit/services.py`, `apps/business_transformation/frontend_views.py`, `apps/business_transformation/lending_impact.py` _+50 more_ |
 | Models written | `accounts.User`, `audit.AuditLog`, `business_transformation.EnrolmentSnapshot`, `business_transformation.FinanceReferral`, `business_transformation.FundingFacility`, `business_transformation.FundingFacilityAllocation`, `business_transformation.FundingFacilityTranche`, `business_transformation.LoanDisbursement`, `business_transformation.LoanImpactAssessment`, `business_transformation.LoanPurposeAllocation`, `business_transformation.LoanRepaymentInstallment`, `business_transformation.LoanStatusHistory` _+13 more_ |
@@ -391,7 +391,7 @@ Steps: Second loan → Loan count increases → Unique school does not duplicate
 | Roles that hold the checked permissions | `Accountant`, `BusinessTransformationOfficer`, `CountryDirector`, `ImpactAssessment`, `MfiLoanOfficer`, `MfiPartnerAdmin` |
 | Routes / API | `GET /business-transformation/overview` |
 | Permissions checked | `businessTransformation.allocation.manage`, `businessTransformation.case.manage`, `businessTransformation.disbursement.write`, `businessTransformation.facility.approve`, `businessTransformation.facility.manage`, `businessTransformation.facility.transfer`, `businessTransformation.ia.validate`, `businessTransformation.loan.write`, `businessTransformation.mfi.manage` |
-| Page gates checked | `business_transformation`, `business_transformation_finance`, `business_transformation_government`, `business_transformation_reports`, `calendar`, `dashboard`, `decision_log`, `help` _+10 more_ |
+| Page gates checked | `business_transformation`, `business_transformation_finance`, `business_transformation_government`, `business_transformation_reports`, `calendar`, `dashboard`, `decision_log`, `extra_work` _+13 more_ |
 | Object-level guards | — |
 | Services executed | `apps/accounts/middleware.py`, `apps/accounts/models.py`, `apps/accounts/presence.py`, `apps/acting/middleware.py`, `apps/acting/models.py`, `apps/acting/services.py`, `apps/admin_ops/detection.py`, `apps/audit/services.py`, `apps/business_transformation/frontend_views.py`, `apps/business_transformation/lending_impact.py` _+53 more_ |
 | Models written | `accounts.User`, `audit.AuditLog`, `business_transformation.EnrolmentSnapshot`, `business_transformation.FundingFacility`, `business_transformation.FundingFacilityAllocation`, `business_transformation.FundingFacilityTranche`, `business_transformation.LoanDisbursement`, `business_transformation.LoanImpactAssessment`, `business_transformation.LoanPurpose`, `business_transformation.LoanPurposeAllocation`, `business_transformation.LoanStatusHistory`, `business_transformation.LoanVerificationRequirement` _+9 more_ |

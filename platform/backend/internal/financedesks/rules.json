@@ -76,6 +76,20 @@
       },
       "open_school": true
     },
+    "AssociateCountryDirector": {
+      "desks": {
+        "/accounts/accountability": false,
+        "/accounts/advances": false,
+        "/accounts/audit-log": false,
+        "/accounts/blocked": false,
+        "/accounts/budget-amendments": false,
+        "/accounts/cleared": false,
+        "/accounts/returned": false,
+        "/accounts/variance-review": false,
+        "/accounts/weekly-requests": false
+      },
+      "open_school": false
+    },
     "BusinessTransformationOfficer": {
       "desks": {
         "/accounts/accountability": false,
@@ -188,6 +202,20 @@
       },
       "open_school": false
     },
+    "OnlineTrainingCoordinator": {
+      "desks": {
+        "/accounts/accountability": false,
+        "/accounts/advances": false,
+        "/accounts/audit-log": false,
+        "/accounts/blocked": false,
+        "/accounts/budget-amendments": false,
+        "/accounts/cleared": false,
+        "/accounts/returned": false,
+        "/accounts/variance-review": false,
+        "/accounts/weekly-requests": false
+      },
+      "open_school": true
+    },
     "PartnerAdmin": {
       "desks": {
         "/accounts/accountability": false,
@@ -231,6 +259,20 @@
       "open_school": true
     },
     "ProjectCoordinator": {
+      "desks": {
+        "/accounts/accountability": false,
+        "/accounts/advances": false,
+        "/accounts/audit-log": false,
+        "/accounts/blocked": false,
+        "/accounts/budget-amendments": false,
+        "/accounts/cleared": false,
+        "/accounts/returned": false,
+        "/accounts/variance-review": false,
+        "/accounts/weekly-requests": false
+      },
+      "open_school": true
+    },
+    "RegionalEducationTechnologyLead": {
       "desks": {
         "/accounts/accountability": false,
         "/accounts/advances": false,

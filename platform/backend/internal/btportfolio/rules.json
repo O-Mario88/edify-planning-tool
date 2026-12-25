@@ -485,6 +485,12 @@
       ],
       "permissions": []
     },
+    "AssociateCountryDirector": {
+      "pages": [
+        "/business-transformation/impact-reports"
+      ],
+      "permissions": []
+    },
     "BusinessTransformationOfficer": {
       "pages": [
         "/business-transformation",
@@ -604,6 +610,12 @@
         "businessTransformation.view"
       ]
     },
+    "OnlineTrainingCoordinator": {
+      "pages": [
+        "/business-transformation/impact-reports"
+      ],
+      "permissions": []
+    },
     "PartnerAdmin": {
       "pages": [
         "/business-transformation",
@@ -631,6 +643,12 @@
         "/business-transformation",
         "/business-transformation/impact-reports",
         "/business-transformation/overview"
+      ],
+      "permissions": []
+    },
+    "RegionalEducationTechnologyLead": {
+      "pages": [
+        "/business-transformation/impact-reports"
       ],
       "permissions": []
     },
@@ -676,8 +694,10 @@
     "CCEO",
     "CountryDirector",
     "ImpactAssessment",
+    "OnlineTrainingCoordinator",
     "Program Lead",
-    "ProjectCoordinator"
+    "ProjectCoordinator",
+    "RegionalEducationTechnologyLead"
   ],
   "summary_only_roles": [],
   "uganda_wide_roles": [

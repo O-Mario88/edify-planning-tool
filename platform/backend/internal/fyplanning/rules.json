@@ -9,6 +9,10 @@
       "manages": true,
       "page": true
     },
+    "AssociateCountryDirector": {
+      "manages": false,
+      "page": false
+    },
     "BusinessTransformationOfficer": {
       "manages": false,
       "page": false
@@ -41,6 +45,10 @@
       "manages": false,
       "page": false
     },
+    "OnlineTrainingCoordinator": {
+      "manages": false,
+      "page": false
+    },
     "PartnerAdmin": {
       "manages": false,
       "page": false
@@ -54,6 +62,10 @@
       "page": false
     },
     "ProjectCoordinator": {
+      "manages": false,
+      "page": false
+    },
+    "RegionalEducationTechnologyLead": {
       "manages": false,
       "page": false
     },

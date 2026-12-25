@@ -21,6 +21,14 @@
       "setup_queue": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "district_profiles": false,
+      "duplicates": false,
+      "page": false,
+      "school_profiles": false,
+      "setup_queue": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "district_profiles": false,
       "duplicates": false,
@@ -125,6 +133,14 @@
       "setup_queue": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "district_profiles": false,
+      "duplicates": false,
+      "page": false,
+      "school_profiles": true,
+      "setup_queue": false,
+      "strip": null
+    },
     "PartnerAdmin": {
       "district_profiles": false,
       "duplicates": false,
@@ -151,6 +167,14 @@
     },
     "ProjectCoordinator": {
       "district_profiles": true,
+      "duplicates": false,
+      "page": false,
+      "school_profiles": true,
+      "setup_queue": false,
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
+      "district_profiles": false,
       "duplicates": false,
       "page": false,
       "school_profiles": true,

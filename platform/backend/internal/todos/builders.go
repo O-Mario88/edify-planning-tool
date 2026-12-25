@@ -367,7 +367,8 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 	}
 	var out []todo
 	read := func(sql string, args []any, each func(id string, due time.Time, status, title, urgency string)) error {
-		rows, err := s.db.Query(ctx, `SELECT id, due_date, status, title, urgency FROM hr_extra_assignment WHERE `+sql, args...)
+		rows, err := s.db.Query(ctx, `SELECT id, due_date, status, title, urgency, EXISTS (SELECT 1 FROM org_structure.task t WHERE t.task_id = hr_extra_assignment.id)
+ FROM hr_extra_assignment WHERE `+sql, args...)
 		if err != nil {
 			return err
 		}
@@ -375,10 +376,18 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 		for rows.Next() {
 			var due time.Time
 			var id, status, title, urgency string
-			if err := rows.Scan(&id, &due, &status, &title, &urgency); err != nil {
+			var regional bool
+			if err := rows.Scan(&id, &due, &status, &title, &urgency, &regional); err != nil {
 				return err
 			}
+			n := len(out)
 			each(id, due, status, title, urgency)
+			if regional {
+				// A task of the region has a page of its own.
+				t := &out[n]
+				t.Category, t.ActionURL, t.Shape = "Regional Task", "/regional/tasks/"+id, "/regional/tasks/{id}"
+				t.Title = strings.NewReplacer("Extra Work", "Task", "Extra Assignment", "Task").Replace(t.Title)
+			}
 		}
 		return rows.Err()
 	}
@@ -412,7 +421,11 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 		func(id string, due time.Time, status, title, _ string) {
 			out = append(out, row(id, due, status, "Chase Overdue Extra Work", "Follow up", "medium", title, "Overdue", "warning"))
 		})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	more, err := regionTodos(ctx, s, r)
+	return append(out, more...), err
 }
 
 // returnedAssignmentTodos is _returned_assignment_todos: partner work handed

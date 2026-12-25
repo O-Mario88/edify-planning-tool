@@ -45,8 +45,10 @@
     "CCEO",
     "CountryDirector",
     "ImpactAssessment",
+    "OnlineTrainingCoordinator",
     "Program Lead",
-    "ProjectCoordinator"
+    "ProjectCoordinator",
+    "RegionalEducationTechnologyLead"
   ],
   "school_types": {
     "champion": "Champion",

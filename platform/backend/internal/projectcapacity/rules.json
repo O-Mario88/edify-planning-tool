@@ -44,6 +44,11 @@
       "staff_links": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "page": false,
+      "staff_links": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "page": false,
       "staff_links": false,
@@ -84,6 +89,11 @@
       "staff_links": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "page": false,
+      "staff_links": false,
+      "strip": null
+    },
     "PartnerAdmin": {
       "page": false,
       "staff_links": false,
@@ -118,6 +128,11 @@
           }
         ]
       }
+    },
+    "RegionalEducationTechnologyLead": {
+      "page": false,
+      "staff_links": false,
+      "strip": null
     },
     "RegionalProgramLead": {
       "page": false,

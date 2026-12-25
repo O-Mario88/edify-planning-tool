@@ -110,6 +110,14 @@
       "school_links": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "can_assign_partner": false,
+      "can_export": true,
+      "can_schedule": false,
+      "page": false,
+      "school_links": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "can_assign_partner": false,
       "can_export": true,
@@ -174,6 +182,14 @@
       "school_links": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "can_assign_partner": false,
+      "can_export": true,
+      "can_schedule": false,
+      "page": false,
+      "school_links": true,
+      "strip": null
+    },
     "PartnerAdmin": {
       "can_assign_partner": false,
       "can_export": false,
@@ -203,6 +219,14 @@
       "can_export": true,
       "can_schedule": true,
       "page": true,
+      "school_links": true,
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
+      "can_assign_partner": false,
+      "can_export": true,
+      "can_schedule": false,
+      "page": false,
       "school_links": true,
       "strip": null
     },

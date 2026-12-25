@@ -2874,6 +2874,29 @@
       "page": true,
       "workspace": null
     },
+    "AssociateCountryDirector": {
+      "actions_enabled": true,
+      "add_activity": false,
+      "export": true,
+      "opens": {
+        "accountability": false,
+        "complete": false,
+        "evidence": false,
+        "message": true,
+        "partner_evidence": false,
+        "record": false,
+        "reimbursement_receipt": false,
+        "reschedule": false,
+        "salesforce_id": false,
+        "school_profile": false,
+        "start": false,
+        "submit": false,
+        "visit_requests": false
+      },
+      "operational_admin": false,
+      "page": false,
+      "workspace": null
+    },
     "BusinessTransformationOfficer": {
       "actions_enabled": true,
       "add_activity": false,
@@ -3058,6 +3081,29 @@
       "page": false,
       "workspace": null
     },
+    "OnlineTrainingCoordinator": {
+      "actions_enabled": true,
+      "add_activity": false,
+      "export": true,
+      "opens": {
+        "accountability": false,
+        "complete": false,
+        "evidence": false,
+        "message": true,
+        "partner_evidence": false,
+        "record": false,
+        "reimbursement_receipt": false,
+        "reschedule": false,
+        "salesforce_id": false,
+        "school_profile": true,
+        "start": false,
+        "submit": false,
+        "visit_requests": false
+      },
+      "operational_admin": false,
+      "page": false,
+      "workspace": null
+    },
     "PartnerAdmin": {
       "actions_enabled": true,
       "add_activity": false,
@@ -3172,6 +3218,29 @@
           }
         ]
       }
+    },
+    "RegionalEducationTechnologyLead": {
+      "actions_enabled": true,
+      "add_activity": false,
+      "export": true,
+      "opens": {
+        "accountability": false,
+        "complete": false,
+        "evidence": false,
+        "message": true,
+        "partner_evidence": false,
+        "record": false,
+        "reimbursement_receipt": false,
+        "reschedule": false,
+        "salesforce_id": false,
+        "school_profile": true,
+        "start": false,
+        "submit": false,
+        "visit_requests": false
+      },
+      "operational_admin": false,
+      "page": false,
+      "workspace": null
     },
     "RegionalProgramLead": {
       "actions_enabled": true,

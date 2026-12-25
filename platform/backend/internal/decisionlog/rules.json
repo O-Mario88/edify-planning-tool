@@ -176,6 +176,12 @@
       "scope_label": "All decisions across the deployment",
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "page": true,
+      "reach": "own",
+      "scope_label": "Your own decisions",
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "page": true,
       "reach": "own",
@@ -359,6 +365,12 @@
       "scope_label": "Your own decisions",
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "page": true,
+      "reach": "own",
+      "scope_label": "Your own decisions",
+      "strip": null
+    },
     "PartnerAdmin": {
       "page": true,
       "reach": "own",
@@ -378,6 +390,12 @@
       "strip": null
     },
     "ProjectCoordinator": {
+      "page": true,
+      "reach": "own",
+      "scope_label": "Your own decisions",
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
       "page": true,
       "reach": "own",
       "scope_label": "Your own decisions",

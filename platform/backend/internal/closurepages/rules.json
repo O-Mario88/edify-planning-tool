@@ -72,6 +72,14 @@
       "publishing_strip": null,
       "queue": true
     },
+    "AssociateCountryDirector": {
+      "completed": false,
+      "completed_strip": null,
+      "open_school": false,
+      "publishing": false,
+      "publishing_strip": null,
+      "queue": false
+    },
     "BusinessTransformationOfficer": {
       "completed": false,
       "completed_strip": null,
@@ -271,6 +279,14 @@
       "publishing_strip": null,
       "queue": false
     },
+    "OnlineTrainingCoordinator": {
+      "completed": false,
+      "completed_strip": null,
+      "open_school": true,
+      "publishing": false,
+      "publishing_strip": null,
+      "queue": false
+    },
     "PartnerAdmin": {
       "completed": false,
       "completed_strip": null,
@@ -302,6 +318,14 @@
       "publishing": false,
       "publishing_strip": null,
       "queue": true
+    },
+    "RegionalEducationTechnologyLead": {
+      "completed": false,
+      "completed_strip": null,
+      "open_school": true,
+      "publishing": false,
+      "publishing_strip": null,
+      "queue": false
     },
     "RegionalProgramLead": {
       "completed": false,

@@ -50,6 +50,18 @@
       "profiles": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "create": false,
+      "export": true,
+      "opens": {
+        "/clusters": false,
+        "/projects/my-plan": false,
+        "/projects/planning": false
+      },
+      "page": false,
+      "profiles": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "create": false,
       "export": true,
@@ -146,6 +158,18 @@
       "profiles": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "create": false,
+      "export": true,
+      "opens": {
+        "/clusters": false,
+        "/projects/my-plan": false,
+        "/projects/planning": false
+      },
+      "page": false,
+      "profiles": true,
+      "strip": null
+    },
     "PartnerAdmin": {
       "create": false,
       "export": false,
@@ -208,6 +232,18 @@
           }
         ]
       }
+    },
+    "RegionalEducationTechnologyLead": {
+      "create": false,
+      "export": true,
+      "opens": {
+        "/clusters": false,
+        "/projects/my-plan": false,
+        "/projects/planning": false
+      },
+      "page": false,
+      "profiles": true,
+      "strip": null
     },
     "RegionalProgramLead": {
       "create": false,

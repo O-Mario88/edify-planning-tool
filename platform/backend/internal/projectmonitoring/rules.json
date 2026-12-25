@@ -26,6 +26,13 @@
       "profiles": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "consolidated": false,
+      "export": true,
+      "page": false,
+      "profiles": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "consolidated": false,
       "export": true,
@@ -82,6 +89,13 @@
       "profiles": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "consolidated": false,
+      "export": true,
+      "page": false,
+      "profiles": true,
+      "strip": null
+    },
     "PartnerAdmin": {
       "consolidated": false,
       "export": false,
@@ -124,6 +138,13 @@
           }
         ]
       }
+    },
+    "RegionalEducationTechnologyLead": {
+      "consolidated": false,
+      "export": true,
+      "page": false,
+      "profiles": true,
+      "strip": null
     },
     "RegionalProgramLead": {
       "consolidated": true,

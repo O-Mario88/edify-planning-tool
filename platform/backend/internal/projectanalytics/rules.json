@@ -91,6 +91,11 @@
       "page": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "can_export": false,
       "page": false,
@@ -131,6 +136,11 @@
       "page": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    },
     "PartnerAdmin": {
       "can_export": false,
       "page": false,
@@ -165,6 +175,11 @@
           }
         ]
       }
+    },
+    "RegionalEducationTechnologyLead": {
+      "can_export": false,
+      "page": false,
+      "strip": null
     },
     "RegionalProgramLead": {
       "can_export": false,

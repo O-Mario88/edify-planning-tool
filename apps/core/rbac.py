@@ -28,6 +28,14 @@ class EdifyRole(str, Enum):
     # Oversees the Programme Leads of one region: reads their work and their
     # CCEOs' work, follows both up, and decides nothing (owner, 2026-09-12).
     REGIONAL_PROGRAM_LEAD = "RegionalProgramLead"
+    # Three of the Regional Vice President's direct reports (owner,
+    # 2026-12-25). Who holds the position, where and from when is an
+    # appointment in Go's org_structure schema, never this account role alone.
+    # The Associate Country Director follows assigned countries for the RVP
+    # and decides nothing there: Country Directors keep reporting to the RVP.
+    ASSOCIATE_COUNTRY_DIRECTOR = "AssociateCountryDirector"
+    REGIONAL_EDTECH_LEAD = "RegionalEducationTechnologyLead"
+    ONLINE_TRAINING_COORDINATOR = "OnlineTrainingCoordinator"
     IMPACT_ASSESSMENT = "ImpactAssessment"
     PROGRAM_ACCOUNTANT = "Accountant"
     HUMAN_RESOURCES = "HumanResources"
@@ -601,6 +609,47 @@ ROLE_PERMISSIONS: dict[EdifyRole, list[Permission]] = {
         P.STRATEGIC_PRIORITIES_VIEW,
         P.MILESTONES_VIEW_PROGRESS,
         P.STAFF_PERFORMANCE_VIEW,
+    ],
+    # The country's figures, for the countries they are assigned; no approval,
+    # no planning, no school-level rows and no authority over a Country
+    # Director's team (owner, 2026-12-25).
+    EdifyRole.ASSOCIATE_COUNTRY_DIRECTOR: [
+        P.CLUSTER_VIEW,
+        P.SSA_VIEW,
+        P.PLANNING_VIEW,
+        P.ACTIVITY_CATALOGUE_VIEW,
+        P.BUDGET_VIEW_SUMMARY,
+        P.PARTNER_VIEW,
+        P.ANALYTICS_VIEW,
+        P.EXPORT,
+        P.STRATEGIC_PRIORITIES_VIEW,
+        P.MILESTONES_VIEW_PROGRESS,
+    ],
+    # Reads schools, their SSA and what is planned with them; the EdTech
+    # records themselves stay Impact Assessment's to add and verify.
+    EdifyRole.REGIONAL_EDTECH_LEAD: [
+        P.SCHOOL_VIEW,
+        P.SCHOOL_DIRECTORY_VIEW,
+        P.SSA_VIEW,
+        P.SSA_ACTIVITY_MAPPING_VIEW,
+        P.PLANNING_VIEW,
+        P.ACTIVITY_CATALOGUE_VIEW,
+        P.ANALYTICS_VIEW,
+        P.EXPORT,
+        P.STRATEGIC_PRIORITIES_VIEW,
+        P.MILESTONES_VIEW_PROGRESS,
+    ],
+    EdifyRole.ONLINE_TRAINING_COORDINATOR: [
+        P.SCHOOL_VIEW,
+        P.SCHOOL_DIRECTORY_VIEW,
+        P.SSA_VIEW,
+        P.SSA_ACTIVITY_MAPPING_VIEW,
+        P.PLANNING_VIEW,
+        P.ACTIVITY_CATALOGUE_VIEW,
+        P.ANALYTICS_VIEW,
+        P.EXPORT,
+        P.STRATEGIC_PRIORITIES_VIEW,
+        P.MILESTONES_VIEW_PROGRESS,
     ],
     EdifyRole.COUNTRY_PROGRAM_LEAD: [
         P.SSA_ACTIVITY_MAPPING_VIEW,

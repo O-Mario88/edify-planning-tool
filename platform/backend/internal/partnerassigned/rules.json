@@ -247,8 +247,10 @@
       "CCEO",
       "CountryDirector",
       "ImpactAssessment",
+      "OnlineTrainingCoordinator",
       "Program Lead",
-      "ProjectCoordinator"
+      "ProjectCoordinator",
+      "RegionalEducationTechnologyLead"
     ]
   },
   "purpose_labels": {

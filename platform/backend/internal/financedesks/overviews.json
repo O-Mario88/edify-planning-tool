@@ -65,6 +65,11 @@
       "history_reads": true,
       "overview": true
     },
+    "AssociateCountryDirector": {
+      "history": false,
+      "history_reads": false,
+      "overview": false
+    },
     "BusinessTransformationOfficer": {
       "history": false,
       "history_reads": false,
@@ -105,6 +110,11 @@
       "history_reads": false,
       "overview": false
     },
+    "OnlineTrainingCoordinator": {
+      "history": false,
+      "history_reads": false,
+      "overview": false
+    },
     "PartnerAdmin": {
       "history": false,
       "history_reads": false,
@@ -121,6 +131,11 @@
       "overview": false
     },
     "ProjectCoordinator": {
+      "history": false,
+      "history_reads": false,
+      "overview": false
+    },
+    "RegionalEducationTechnologyLead": {
       "history": false,
       "history_reads": false,
       "overview": false

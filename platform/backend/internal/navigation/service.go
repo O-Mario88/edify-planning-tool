@@ -2,6 +2,9 @@ package navigation
 
 import (
 	"context"
+	"log/slog"
+	"maps"
+	"slices"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
@@ -13,6 +16,54 @@ import (
 type Service struct {
 	db    schooldirectory.Querier
 	rules Rules
+	// region is what a reader's regional position adds to their menu.
+	region func(context.Context, auth.Principal) ([]Extra, error)
+	logger *slog.Logger
+}
+
+// Extra is a page a reader's position opens beyond their role's menu. Icon
+// is the page key of the existing item whose drawing it uses.
+type Extra struct{ Label, URL, Icon, Key string }
+
+// WithRegion adds the regional organization's pages to a reader's menu.
+func (s *Service) WithRegion(region func(context.Context, auth.Principal) ([]Extra, error), logger *slog.Logger) *Service {
+	s.region, s.logger = region, logger
+	return s
+}
+
+// addRegion puts the regional pages after the menu's first group. A menu
+// without them still serves, so a failure only leaves them out.
+func (s *Service) addRegion(ctx context.Context, p auth.Principal, out *screensv1.GetNavigationResponse) {
+	if s.region == nil {
+		return
+	}
+	list, err := s.region(ctx, p)
+	if err != nil {
+		s.logger.WarnContext(ctx, "the regional pages were left out of a menu", slog.String("error", err.Error()))
+		return
+	}
+	if len(list) == 0 {
+		return
+	}
+	section := &screensv1.NavSection{Label: "REGION"}
+	for _, x := range list {
+		section.Items = append(section.Items, &screensv1.NavItem{Label: x.Label, Url: x.URL, IconSvg: s.rules.Icons[s.icon(x.Icon)], PageKey: x.Key})
+	}
+	at := min(1, len(out.Sections))
+	out.Sections = slices.Insert(out.Sections, at, section)
+}
+
+// icon is the drawing the existing item with a page key uses.
+func (s *Service) icon(key string) int {
+	for _, role := range slices.Sorted(maps.Keys(s.rules.Roles)) {
+		menu := s.rules.Roles[role]
+		for _, item := range menu.items() {
+			if item.PageKey == key {
+				return item.Icon
+			}
+		}
+	}
+	return 0
 }
 
 // NewService reads partner teams through db.
@@ -51,7 +102,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal) (*screensv1.GetNa
 			return nil, false, nil
 		}
 	}
-	return s.response(menu), true, nil
+	out := s.response(menu)
+	s.addRegion(ctx, p, out)
+	return out, true, nil
 }
 
 // response is a fresh message for one menu; nothing in it is shared.

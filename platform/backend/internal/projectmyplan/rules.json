@@ -105,6 +105,10 @@
       "page": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "page": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "page": false,
       "strip": null
@@ -134,6 +138,10 @@
       "strip": null
     },
     "MfiPartnerAdmin": {
+      "page": false,
+      "strip": null
+    },
+    "OnlineTrainingCoordinator": {
       "page": false,
       "strip": null
     },
@@ -167,6 +175,10 @@
           }
         ]
       }
+    },
+    "RegionalEducationTechnologyLead": {
+      "page": false,
+      "strip": null
     },
     "RegionalProgramLead": {
       "page": false,

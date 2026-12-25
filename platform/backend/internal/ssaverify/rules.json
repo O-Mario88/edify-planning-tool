@@ -29,6 +29,11 @@
       "page": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "ia_verify": false,
+      "page": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "ia_verify": false,
       "page": false,
@@ -109,6 +114,11 @@
       "page": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "ia_verify": false,
+      "page": false,
+      "strip": null
+    },
     "PartnerAdmin": {
       "ia_verify": false,
       "page": false,
@@ -125,6 +135,11 @@
       "strip": null
     },
     "ProjectCoordinator": {
+      "ia_verify": false,
+      "page": false,
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
       "ia_verify": false,
       "page": false,
       "strip": null

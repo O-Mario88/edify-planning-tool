@@ -18,6 +18,10 @@
       "page": true,
       "person": true
     },
+    "AssociateCountryDirector": {
+      "page": false,
+      "person": false
+    },
     "BusinessTransformationOfficer": {
       "page": false,
       "person": false
@@ -50,6 +54,10 @@
       "page": false,
       "person": false
     },
+    "OnlineTrainingCoordinator": {
+      "page": false,
+      "person": false
+    },
     "PartnerAdmin": {
       "page": false,
       "person": false
@@ -63,6 +71,10 @@
       "person": true
     },
     "ProjectCoordinator": {
+      "page": false,
+      "person": false
+    },
+    "RegionalEducationTechnologyLead": {
       "page": false,
       "person": false
     },
@@ -849,6 +861,18 @@
       "Regional PL"
     ],
     [
+      "AssociateCountryDirector",
+      "Associate CD"
+    ],
+    [
+      "RegionalEducationTechnologyLead",
+      "EdTech Lead"
+    ],
+    [
+      "OnlineTrainingCoordinator",
+      "Online Training"
+    ],
+    [
       "CountryDirector",
       "Country Director"
     ],
@@ -880,6 +904,7 @@
   "role_titles": {
     "Accountant": "Accountant",
     "Admin": "Admin",
+    "AssociateCountryDirector": "ACD",
     "BusinessTransformationOfficer": "BT Officer",
     "CCEO": "CCEO",
     "CountryDirector": "CD",
@@ -887,10 +912,12 @@
     "ImpactAssessment": "IA",
     "MfiLoanOfficer": "MFI Loan Officer",
     "MfiPartnerAdmin": "MFI Admin",
+    "OnlineTrainingCoordinator": "OTC",
     "PartnerAdmin": "Partner Admin",
     "PartnerFieldOfficer": "Partner Officer",
     "Program Lead": "PL",
     "ProjectCoordinator": "Project Coordinator",
+    "RegionalEducationTechnologyLead": "RETL",
     "RegionalProgramLead": "RPL",
     "RegionalVicePresident": "RVP"
   },

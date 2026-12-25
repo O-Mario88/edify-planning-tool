@@ -47,6 +47,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
 	loanschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/schema"
+	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
 
@@ -67,6 +68,8 @@ const (
 	routesRolesFile = "../../../deploy/db/routes_roles.sql"
 	// Edify Global's country registry.
 	countryRolesFile = "../../../deploy/db/country_roles.sql"
+	// The regional organization's schema and roles.
+	orgRolesFile = "../../../deploy/db/org_roles.sql"
 	// Signing in, which Go owns: exactly the existing sign-in's columns.
 	identityRolesFile = "../../../deploy/db/identity_roles.sql"
 	// The Decision Log's narrow view of the audit chain.
@@ -207,7 +210,7 @@ func run(m *testing.M) int {
 		return 1
 	}
 
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	logger := slog.New(slog.NewTextHandler(testLog(), nil))
 	// Private files (evidence, documents) a test keeps go here.
 	files, err := os.MkdirTemp("", "edify-private-files-")
 	if err != nil {
@@ -320,6 +323,16 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if err := seedCountries(ctx, conn.Conn()); err != nil {
+		return "", err
+	}
+	orgRoles, err := os.ReadFile(filepath.FromSlash(orgRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(orgRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	if _, err := orgschema.Spec.Apply(ctx, conn.Conn(), conn.Conn().Config().Database); err != nil {
 		return "", err
 	}
 	identityRoles, err := os.ReadFile(filepath.FromSlash(identityRolesFile))
@@ -1199,4 +1212,13 @@ func seedCountries(ctx context.Context, conn *pgx.Conn) error {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// testLog is where the gateway's log goes: nowhere, unless a run asks to see
+// why a request failed.
+func testLog() io.Writer {
+	if os.Getenv("EDIFY_TEST_GATEWAY_LOG") != "" {
+		return os.Stderr
+	}
+	return io.Discard
 }

@@ -1,0 +1,57 @@
+{
+  "approved_budget_statuses": [
+    "approved_by_rvp",
+    "closed",
+    "disbursed",
+    "sent_to_accountant"
+  ],
+  "delivered_statuses": [
+    "accountant_confirmed",
+    "closed",
+    "completed",
+    "ia_verified"
+  ],
+  "not_in_plan_statuses": [
+    "cancelled",
+    "deferred",
+    "not_planned",
+    "rejected"
+  ],
+  "not_started_statuses": [
+    "assigned_to_partner",
+    "partner_scheduled",
+    "planned",
+    "rescheduled",
+    "scheduled"
+  ],
+  "training_types": [
+    "cluster_training",
+    "cluster_training_ssa_collection",
+    "core_training",
+    "in_school_training",
+    "school_improvement_training",
+    "training"
+  ],
+  "verified_statuses": [
+    "accountant_confirmed",
+    "closed",
+    "ia_verified"
+  ],
+  "visit_types": [
+    "baseline_ssa_visit",
+    "coaching_visit",
+    "core_assessment_visit",
+    "core_visit",
+    "donor_visit",
+    "follow_up_visit",
+    "in_school_coaching_visit",
+    "in_school_support",
+    "partner_ssa_collection",
+    "school_invitation",
+    "school_visit",
+    "school_visit_ssa_collection",
+    "social_visit",
+    "story_gathering_visit",
+    "training_follow_up_visit"
+  ]
+}

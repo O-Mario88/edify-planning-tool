@@ -101,6 +101,13 @@
       "raises_to": "RVP",
       "reads_country_board": false
     },
+    "AssociateCountryDirector": {
+      "decides_all": false,
+      "decides_for": "",
+      "page": false,
+      "raises_to": "",
+      "reads_country_board": false
+    },
     "BusinessTransformationOfficer": {
       "decides_all": false,
       "decides_for": "",
@@ -157,6 +164,13 @@
       "raises_to": "",
       "reads_country_board": false
     },
+    "OnlineTrainingCoordinator": {
+      "decides_all": false,
+      "decides_for": "",
+      "page": false,
+      "raises_to": "",
+      "reads_country_board": false
+    },
     "PartnerAdmin": {
       "decides_all": false,
       "decides_for": "",
@@ -183,6 +197,13 @@
       "decides_for": "",
       "page": true,
       "raises_to": "PL",
+      "reads_country_board": false
+    },
+    "RegionalEducationTechnologyLead": {
+      "decides_all": false,
+      "decides_for": "",
+      "page": false,
+      "raises_to": "",
       "reads_country_board": false
     },
     "RegionalProgramLead": {

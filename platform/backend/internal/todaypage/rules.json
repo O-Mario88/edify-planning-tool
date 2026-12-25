@@ -383,6 +383,12 @@
       "page": true,
       "verifies_ssa": false
     },
+    "AssociateCountryDirector": {
+      "desk": true,
+      "home": "/today",
+      "page": false,
+      "verifies_ssa": false
+    },
     "BusinessTransformationOfficer": {
       "desk": true,
       "home": "/today",
@@ -431,6 +437,12 @@
       "page": false,
       "verifies_ssa": false
     },
+    "OnlineTrainingCoordinator": {
+      "desk": true,
+      "home": "/today",
+      "page": false,
+      "verifies_ssa": false
+    },
     "PartnerAdmin": {
       "desk": true,
       "home": "/today",
@@ -453,6 +465,12 @@
       "desk": false,
       "home": "/dashboard?view=today",
       "page": true,
+      "verifies_ssa": false
+    },
+    "RegionalEducationTechnologyLead": {
+      "desk": true,
+      "home": "/today",
+      "page": false,
       "verifies_ssa": false
     },
     "RegionalProgramLead": {

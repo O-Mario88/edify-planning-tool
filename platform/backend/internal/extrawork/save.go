@@ -193,6 +193,22 @@ type assignmentRow struct {
 	startDate                                                         *time.Time
 }
 
+// lockAssignment reads an assignment and holds its row.
+func lockAssignment(ctx context.Context, tx pgx.Tx, id string) (assignmentRow, error) {
+	var a assignmentRow
+	err := tx.QueryRow(ctx, `SELECT title, assigner_id, assignee_id, reviewer_id, COALESCE(supervising_pl_id, ''), status, fy,
+  COALESCE(complexity, ''), evidence_required, due_date, started_at, start_date
+  FROM hr_extra_assignment WHERE id = $1 FOR UPDATE`, id).Scan(&a.title, &a.assigner, &a.assignee, &a.reviewer, &a.lead,
+		&a.status, &a.fy, &a.complexity, &a.evidenceRequired, &a.due, &a.started, &a.startDate)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return a, refuse("Assignment not found.")
+	}
+	if err != nil {
+		return a, fmt.Errorf("extrawork: reading the assignment: %w", err)
+	}
+	return a, nil
+}
+
 // Act is extra_work_action: one transition by its role's person.
 func (s *Service) Act(ctx context.Context, p auth.Principal, id, action string, v map[string]string, origin activities.Origin) error {
 	if s.saves == nil {
@@ -203,16 +219,9 @@ func (s *Service) Act(ctx context.Context, p auth.Principal, id, action string, 
 		return fmt.Errorf("extrawork: opening the transition: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	var a assignmentRow
-	err = tx.QueryRow(ctx, `SELECT title, assigner_id, assignee_id, reviewer_id, COALESCE(supervising_pl_id, ''), status, fy,
-  COALESCE(complexity, ''), evidence_required, due_date, started_at, start_date
-  FROM hr_extra_assignment WHERE id = $1 FOR UPDATE`, id).Scan(&a.title, &a.assigner, &a.assignee, &a.reviewer, &a.lead,
-		&a.status, &a.fy, &a.complexity, &a.evidenceRequired, &a.due, &a.started, &a.startDate)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return refuse("Assignment not found.")
-	}
+	a, err := lockAssignment(ctx, tx, id)
 	if err != nil {
-		return fmt.Errorf("extrawork: reading the assignment: %w", err)
+		return err
 	}
 	if refusal := a.gate(p.UserID, action); refusal != nil {
 		return refusal
@@ -250,9 +259,44 @@ func (a assignmentRow) gate(userID, action string) error {
 	return nil
 }
 
+// Move makes one transition in the caller's transaction, for a caller that
+// tells people and writes the audit row itself: the region's tasks
+// (regionaldesk), which are assignments of this engine.
+func (s *Service) Move(ctx context.Context, tx pgx.Tx, userID, id, action string, v map[string]string, now time.Time) error {
+	a, err := lockAssignment(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if refusal := a.gate(userID, action); refusal != nil {
+		return refusal
+	}
+	_, err = s.transition(ctx, tx, a, id, action, v, now, userID)
+	return err
+}
+
 type afterward func(ctx context.Context, p auth.Principal, origin activities.Origin)
 
+// eventOf is a transition's line in a regional task's history.
+var eventOf = map[string][2]string{"acknowledge": {"acknowledged", ""}, "start": {"started", ""}, "submit": {"submitted", "outcome"}, "return": {"returned", "reason"},
+	"verify": {"accepted", "note"}, "cancel": {"cancelled", "reason"}}
+
+// transition makes one, and keeps it in the task's history when the
+// assignment is a regional task, whichever page it was made from.
 func (s *Service) transition(ctx context.Context, tx pgx.Tx, a assignmentRow, id, action string, v map[string]string,
+	now time.Time, actor string) (afterward, error) {
+	after, err := s.move(ctx, tx, a, id, action, v, now, actor)
+	if err != nil {
+		return nil, err
+	}
+	e := eventOf[action]
+	if _, err := tx.Exec(ctx, `INSERT INTO org_structure.task_event (task_id, kind, body, by_user_id, at) SELECT task_id, $2, $3, $4, $5 FROM org_structure.task WHERE task_id = $1`,
+		id, e[0], strings.TrimSpace(v[e[1]]), actor, now); err != nil {
+		return nil, fmt.Errorf("extrawork: keeping the task's history: %w", err)
+	}
+	return after, nil
+}
+
+func (s *Service) move(ctx context.Context, tx pgx.Tx, a assignmentRow, id, action string, v map[string]string,
 	now time.Time, actor string) (afterward, error) {
 	exec := func(sql string, args ...any) error {
 		if _, err := tx.Exec(ctx, sql, append([]any{id, now}, args...)...); err != nil {

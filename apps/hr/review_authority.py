@@ -36,6 +36,11 @@ IMPACT_ASSESSMENT = "ImpactAssessment"
 ACCOUNTANT = "Accountant"
 HUMAN_RESOURCES = "HumanResources"
 PROJECT_COORDINATOR = "ProjectCoordinator"
+REGIONAL_PROGRAM_LEAD = "RegionalProgramLead"
+BUSINESS_TRANSFORMATION_OFFICER = "BusinessTransformationOfficer"
+ASSOCIATE_COUNTRY_DIRECTOR = "AssociateCountryDirector"
+REGIONAL_EDTECH_LEAD = "RegionalEducationTechnologyLead"
+ONLINE_TRAINING_COORDINATOR = "OnlineTrainingCoordinator"
 ADMIN = "Admin"
 
 # Reviewee role → the role that conducts their performance review.
@@ -45,8 +50,16 @@ REVIEWER_ROLE_FOR = {
     IMPACT_ASSESSMENT: (COUNTRY_DIRECTOR,),
     ACCOUNTANT: (COUNTRY_DIRECTOR,),
     PROJECT_COORDINATOR: (COUNTRY_DIRECTOR,),
-    HUMAN_RESOURCES: (COUNTRY_DIRECTOR,),
+    # A country's HR officer reports to its Country Director; the HR Director
+    # an administrator appoints reports to the RVP (owner, 2026-12-25). Which
+    # of the two holds the reporting line says which one this person is.
+    HUMAN_RESOURCES: (COUNTRY_DIRECTOR, RVP),
     COUNTRY_DIRECTOR: (RVP,),
+    ASSOCIATE_COUNTRY_DIRECTOR: (RVP,),
+    REGIONAL_PROGRAM_LEAD: (RVP,),
+    BUSINESS_TRANSFORMATION_OFFICER: (COUNTRY_DIRECTOR, RVP),
+    REGIONAL_EDTECH_LEAD: (RVP,),
+    ONLINE_TRAINING_COORDINATOR: (RVP,),
     RVP: (ADMIN,),
 }
 

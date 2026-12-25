@@ -87,6 +87,7 @@
   "page_roles": [
     "Accountant",
     "Admin",
+    "AssociateCountryDirector",
     "BusinessTransformationOfficer",
     "CCEO",
     "CountryDirector",
@@ -94,10 +95,12 @@
     "ImpactAssessment",
     "MfiLoanOfficer",
     "MfiPartnerAdmin",
+    "OnlineTrainingCoordinator",
     "PartnerAdmin",
     "PartnerFieldOfficer",
     "Program Lead",
     "ProjectCoordinator",
+    "RegionalEducationTechnologyLead",
     "RegionalProgramLead",
     "RegionalVicePresident"
   ],
@@ -111,6 +114,7 @@
     "partners": [
       "Accountant",
       "Admin",
+      "AssociateCountryDirector",
       "BusinessTransformationOfficer",
       "CCEO",
       "CountryDirector",
@@ -118,10 +122,12 @@
       "ImpactAssessment",
       "MfiLoanOfficer",
       "MfiPartnerAdmin",
+      "OnlineTrainingCoordinator",
       "PartnerAdmin",
       "PartnerFieldOfficer",
       "Program Lead",
       "ProjectCoordinator",
+      "RegionalEducationTechnologyLead",
       "RegionalProgramLead",
       "RegionalVicePresident"
     ],
@@ -131,8 +137,10 @@
       "CCEO",
       "CountryDirector",
       "ImpactAssessment",
+      "OnlineTrainingCoordinator",
       "Program Lead",
-      "ProjectCoordinator"
+      "ProjectCoordinator",
+      "RegionalEducationTechnologyLead"
     ]
   },
   "purpose_labels": {

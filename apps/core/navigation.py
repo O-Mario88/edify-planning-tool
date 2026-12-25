@@ -13,6 +13,10 @@ IA = "IA"
 RVP = "RVP"
 # The Regional Programme Lead: reads one region's Programme Leads and CCEOs.
 RPL = "RPL"
+# Direct reports of the RVP (owner, 2026-12-25).
+ACD = "ACD"
+RETL = "RETL"
+OTC = "OTC"
 HR = "HR"
 ACCOUNTANT = "ACCOUNTANT"
 PARTNER = "PARTNER"
@@ -29,6 +33,9 @@ ALL_ROLES = {
     IA,
     RVP,
     RPL,
+    ACD,
+    RETL,
+    OTC,
     HR,
     ACCOUNTANT,
     PARTNER,
@@ -120,6 +127,9 @@ def get_user_role_slug(user) -> str:
         "Regional Vice President": "RVP",
         "RegionalProgramLead": "RPL",
         "Regional Program Lead": "RPL",
+        "AssociateCountryDirector": "ACD",
+        "RegionalEducationTechnologyLead": "RETL",
+        "OnlineTrainingCoordinator": "OTC",
         "HumanResources": "HR",
         "Human Resources": "HR",
         "Accountant": "ACCOUNTANT",
@@ -305,6 +315,11 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
         IA,
         ACCOUNTANT,
         PROJECT_COORDINATOR,
+        RPL,
+        ACD,
+        RETL,
+        OTC,
+        BUSINESS_TRANSFORMATION,
         ADMIN,
     },
     # The My Performance group's sibling links share my_performance's audience:
@@ -318,6 +333,11 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
         IA,
         ACCOUNTANT,
         PROJECT_COORDINATOR,
+        RPL,
+        ACD,
+        RETL,
+        OTC,
+        BUSINESS_TRANSFORMATION,
         ADMIN,
     },
     "performance_development": {
@@ -329,6 +349,11 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
         IA,
         ACCOUNTANT,
         PROJECT_COORDINATOR,
+        RPL,
+        ACD,
+        RETL,
+        OTC,
+        BUSINESS_TRANSFORMATION,
         ADMIN,
     },
     "performance_values": {
@@ -340,6 +365,11 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
         IA,
         ACCOUNTANT,
         PROJECT_COORDINATOR,
+        RPL,
+        ACD,
+        RETL,
+        OTC,
+        BUSINESS_TRANSFORMATION,
         ADMIN,
     },
     "performance_documents": {
@@ -351,6 +381,11 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
         IA,
         ACCOUNTANT,
         PROJECT_COORDINATOR,
+        RPL,
+        ACD,
+        RETL,
+        OTC,
+        BUSINESS_TRANSFORMATION,
         ADMIN,
     },
     # Every Edify employee is PD-eligible (Partners are external org staff, not
@@ -364,6 +399,11 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
         ACCOUNTANT,
         HR,
         PROJECT_COORDINATOR,
+        RPL,
+        ACD,
+        RETL,
+        OTC,
+        BUSINESS_TRANSFORMATION,
         ADMIN,
     },
     # CD, IA and the Accountant hold My Plan since 2026-09-03: an owner-approved
@@ -393,13 +433,23 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     "team_availability": {PL, CD, RVP, HR, ADMIN},
     # The Regional Programme Lead reads the directory — grouped by Programme
     # Lead, like every other country-or-wider role — and edits nothing.
-    "schools": {CCEO, PL, PROJECT_COORDINATOR, IA, CD, RPL, ADMIN},
+    "schools": {CCEO, PL, PROJECT_COORDINATOR, IA, CD, RPL, RETL, OTC, ADMIN},
     # CD and the Accountant since 2026-09-02, for the same reason as
     # `planning`: a core visit they schedule is filed as a request the school's
     # owner approves (apps.planning.visit_requests). Core trainings stay the
     # owner's; the drawer refuses those roles.
     "core_schools": {CCEO, PL, IA, CD, ACCOUNTANT, ADMIN},
-    "school_directory": {CCEO, PL, PROJECT_COORDINATOR, IA, CD, RPL, ADMIN},
+    "school_directory": {
+        CCEO,
+        PL,
+        PROJECT_COORDINATOR,
+        IA,
+        CD,
+        RPL,
+        RETL,
+        OTC,
+        ADMIN,
+    },
     "school_profile": {
         CCEO,
         PL,
@@ -407,6 +457,8 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
         IA,
         CD,
         BUSINESS_TRANSFORMATION,
+        RETL,
+        OTC,
         ADMIN,
     },
     # The archive. IA and CD are here because closure data quality and country
@@ -769,13 +821,40 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     "target_distribution": {IA, CD, ADMIN},
     # The canonical master table (§9): every staff role reads the SAME rows;
     # the target column is role-scoped (PL/CCEO see their own allocation).
-    "priorities_master": {CCEO, PL, CD, IA, RVP, RPL, HR, PROJECT_COORDINATOR, ADMIN},
+    "priorities_master": {
+        CCEO,
+        PL,
+        CD,
+        IA,
+        RVP,
+        RPL,
+        ACD,
+        RETL,
+        OTC,
+        HR,
+        PROJECT_COORDINATOR,
+        ADMIN,
+    },
     # A section of Priorities, not a separate system. Everyone who reads
     # priorities can see what each activity is measured against; only Impact
     # Assessment can change it, which the page enforces per control.
     "ssa_mapping": {CD, IA, RVP, PL, PROJECT_COORDINATOR, ADMIN},
     # §18 Extra Assigned Work: CD/PL assign, CCEO executes; Admin supports.
-    "extra_work": {CD, PL, CCEO, ADMIN},
+    # The RVP assigns to their direct reports, who carry the work out (owner,
+    # 2026-12-25); apps.hr.extra_work decides who may assign to whom.
+    "extra_work": {
+        RVP,
+        CD,
+        PL,
+        CCEO,
+        HR,
+        RPL,
+        ACD,
+        BUSINESS_TRANSFORMATION,
+        RETL,
+        OTC,
+        ADMIN,
+    },
     # HR's exception queue. Its items link to HR-only pages, so a Programme
     # Lead met a dead end on every row; the manager-owned exceptions reach the
     # PL on My Team instead (2026-09-13).
@@ -1843,6 +1922,8 @@ SIDEBAR_ITEMS = [
                     IA,
                     CD,
                     RPL,
+                    RETL,
+                    OTC,
                     RVP,
                     HR,
                     ACCOUNTANT,

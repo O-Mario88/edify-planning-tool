@@ -45,6 +45,10 @@
       "page": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "page": true,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "page": true,
       "strip": null
@@ -74,6 +78,10 @@
       "strip": null
     },
     "MfiPartnerAdmin": {
+      "page": true,
+      "strip": null
+    },
+    "OnlineTrainingCoordinator": {
       "page": true,
       "strip": null
     },
@@ -123,6 +131,10 @@
         ]
       }
     },
+    "RegionalEducationTechnologyLead": {
+      "page": true,
+      "strip": null
+    },
     "RegionalProgramLead": {
       "page": true,
       "strip": null
@@ -147,6 +159,10 @@
     },
     "Admin": {
       "page": true,
+      "strip": null
+    },
+    "AssociateCountryDirector": {
+      "page": false,
       "strip": null
     },
     "BusinessTransformationOfficer": {
@@ -181,6 +197,10 @@
       "page": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "page": false,
+      "strip": null
+    },
     "PartnerAdmin": {
       "page": false,
       "strip": null
@@ -209,6 +229,10 @@
       }
     },
     "ProjectCoordinator": {
+      "page": false,
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
       "page": false,
       "strip": null
     },
