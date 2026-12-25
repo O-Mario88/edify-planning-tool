@@ -208,7 +208,7 @@ func (s *Service) Accepted(ctx context.Context, countries []string, fy string, t
 		}
 		rows, err := s.db.Query(ctx, `WITH `+placed+`, `+taught+`, found AS (
  SELECT c.code, t.school AS ref, t.day FROM taught t JOIN unnest($7::text[], $8::text[]) AS c (course, code) ON c.course = t.course WHERE t.fy = $2 AND t.verified
- UNION ALL SELECT 'LEARNING_PLATFORM', school_id, (month + interval '1 month' - interval '1 day')::date FROM edtech.online_figure WHERE status = 'confirmed' AND active > 0 AND fy = $2
+ UNION ALL SELECT 'LEARNING_PLATFORM', school_id, (month + interval '1 month' - interval '1 day')::date FROM edtech.online_use WHERE status = 'confirmed' AND used AND fy = $2
  UNION ALL SELECT 'EDTECH_PIPELINE', school_id, assessed_on FROM edtech.readiness WHERE status = 'confirmed' AND assessed_on BETWEEN $5::date AND $6::date
  UNION ALL SELECT 'SAFE_USE', school_id, assessed_on FROM (SELECT DISTINCT ON (school_id) school_id, assessed_on, safe_use FROM edtech.readiness WHERE status = 'confirmed' AND assessed_on BETWEEN $5::date AND $6::date ORDER BY school_id, assessed_on DESC, id) x WHERE safe_use = 2
  UNION ALL SELECT 'EDTECH_ACCESS', school_id, deployed_on FROM impact_edtech_deployment WHERE deleted_at IS NULL AND verification_status = 'confirmed' AND deployed_on BETWEEN $5::date AND $6::date

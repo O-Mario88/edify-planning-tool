@@ -8,8 +8,6 @@ import {
   downloadHref,
   drawerLinksOf,
   drawerTableOf,
-  hasRows,
-  inRows,
   initialValues,
   isDrawerPath,
   isExportDrawer,
@@ -255,15 +253,5 @@ describe('what follows a save', () => {
   it('knows a form that asks for a file', () => {
     expect(isExportDrawer('/my-plan/export-drawer?fy=2027')).toBe(true);
     expect(isExportDrawer('/my-plan/a1/edit-drawer')).toBe(false);
-  });
-});
-
-describe('fields side by side', () => {
-  it('keeps the fields of one row together and everything else apart', () => {
-    const items = [{ text: 'Read these off the platform.' }, { field: { name: 'a1', row: 'A' } }, { field: { name: 'a2', row: 'A' } }, { field: { name: 'b1', row: 'B' } }, { field: { name: 'note' } }, { field: { name: 'more' } }];
-    expect(inRows(items).map((group) => [group.row, group.items.length])).toEqual([['', 1], ['A', 2], ['B', 1], ['', 1], ['', 1]]);
-    expect(hasRows(items)).toBe(true);
-    expect(hasRows([{ field: { name: 'note' } }])).toBe(false);
-    expect(hasRows(undefined)).toBe(false);
   });
 });

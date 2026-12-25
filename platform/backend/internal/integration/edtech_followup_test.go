@@ -206,7 +206,7 @@ func TestStudentProjectsAndTheSampleOfClientSchools(t *testing.T) {
 	r.typed(school, "core")
 	r.typed(client, "client")
 	project := "/edtech/schools/" + school + "/project"
-	p := f("on", r.day(0), "title", "Rain gauge", "kind", "environment", "stage", "building", "learners", "12")
+	p := f("on", r.day(0), "title", "Rain gauge", "kind", "environment", "stage", "building")
 	r.joined("eic", school)
 	r.refuses("pc", project, p, "no verified training")
 	r.made("in_school_training", "ia_verified", school, r.project["eic"], "", r.day(-80))
@@ -230,102 +230,82 @@ func TestStudentProjectsAndTheSampleOfClientSchools(t *testing.T) {
 	r.shows("pc", "/edtech/programs?tab=eft", "Late, by")
 }
 
-// Every school's month is typed on one form, wrong rows are refused, and
-// Impact Assessment confirms a school the first time it counts.
-func TestAMonthOfOnlineLearningIsTypedCheckedAndConfirmed(t *testing.T) {
+// The coordinator says once a month where online learning was in use. No
+// learner has an account: a school's learners are its enrollment.
+func TestAMonthOfOnlineLearningIsSaidAndConfirmed(t *testing.T) {
 	r := startAllPartnerWork(t)
 	in := r.joined("olp", r.mine[:3]...)
-	for _, s := range r.mine[:3] {
+	for i, s := range r.mine[:3] {
 		r.made("in_school_training", "ia_verified", s, r.project["olp"], "", r.day(-80))
+		r.exec(`UPDATE school SET enrollment = $2 WHERE id = $1`, s, 4100+i)
 	}
 	first := time.Date(r.today.Year(), r.today.Month(), 1, 0, 0, 0, 0, time.UTC)
 	last, before := first.AddDate(0, -1, 0), first.AddDate(0, -2, 0)
-	fill := func(form map[string]string, member string, v ...string) {
-		for i, k := range []string{"registered_", "activated_", "active_", "teachers_", "courses_", "last_"} {
-			form[k+member] = v[i]
+	at := func(m time.Time) string { return "/edtech/programs/online/month?month=" + m.Format("2006-01") }
+	const page = "/edtech/programs?tab=olp"
+	r.shows("pc", page, "Not entered", "Use of online learning", last.Format("January 2006"), "Learners reached", "12,303")
+	r.waits("pc", "Say which schools used online learning")
+	form := map[string]string{"used_" + in[0]: "yes", "used_" + in[1]: "no"}
+	for _, who := range []string{"cceo", "ia", "pl", "retl", "partner"} {
+		r.refuses(who, at(last), form, "not open to you")
+	}
+	r.refuses("pc", at(last), map[string]string{}, "Fill in at least one school")
+	r.refuses("pc", at(last), f("used_"+in[0], "often"), "Choose from the list")
+	d := r.drawer("pc", at(last))
+	for _, w := range []string{"Registered", "Activated", "Active learners", "accounts"} {
+		if strings.Contains(d, w) {
+			t.Errorf("the form asks for %q", w)
 		}
 	}
-	used := first.AddDate(0, 0, -3).Format(time.DateOnly)
-	month := "/edtech/programs/online/month?month=" + last.Format("2006-01")
-	page := "/edtech/programs?tab=olp"
-	r.shows("pc", page, "Not entered", "Use of the platform", last.Format("January 2006"))
-	r.waits("pc", "Enter the online learning figures")
-	form := map[string]string{}
-	fill(form, in[0], "40", "50", "20", "3", "5", used)
-	for _, who := range []string{"cceo", "ia", "pl", "retl", "partner"} {
-		r.refuses(who, month, form, "not open to you")
+	if !strings.Contains(d, "Enrollment 4,100") {
+		t.Error("the form does not show the enrollment")
 	}
-	r.refuses("pc", month, form, "Attach the file")
-	form["report"] = r.attach("pc", "november.pdf")
-	r.refuses("pc", month, form, "50 accounts activated, but only 40 registered")
-	fill(form, in[0], "40", "30", "31", "3", "5", used)
-	r.refuses("pc", month, form, "31 active learners, but only 30 activated")
-	fill(form, in[0], "40", "30", "20", "3", "5", "")
-	r.refuses("pc", month, form, "say when it was last used")
-	fill(form, in[0], "40", "30", "20", "3", "5", first.AddDate(0, 0, -45).Format(time.DateOnly))
-	r.refuses("pc", month, form, "more than 30 days before the end of the month")
-	fill(form, in[0], "40", "30", "", "3", "5", used)
-	r.refuses("pc", month, form, "Missing: active learners")
-	// More registered than enrolled is said, and kept.
-	fill(form, in[0], "99000", "30", "20", "3", "5", used)
-	fill(form, in[1], "10", "5", "0", "1", "0", "")
-	if a := r.send("pc", month, form); !a.GetSaved() || !strings.Contains(a.GetMessage(), "More learners registered than enrolled at") {
-		t.Fatalf("a month: %v %q %q", a.GetSaved(), a.GetError(), a.GetMessage())
-	}
-	r.counts("standing", "entered,pending", `SELECT string_agg(status, ',' ORDER BY status) FROM edtech.online_figure`)
+	r.saves("pc", at(last), form) // nothing need be attached
+	r.counts("standing", "entered,pending", `SELECT string_agg(status, ',' ORDER BY status) FROM edtech.online_use`)
+	r.counts("learners", "4100", `SELECT learners::text FROM edtech.online_use WHERE used`)
 	r.told("ia", "Online learning to confirm")
-	r.shows("pc", page, "more than enrolled", "Partly entered", "Accounts active", "Not entered", "november.pdf")
+	r.shows("pc", page, "Partly entered", "In use", "Not in use", "Not entered", "4,100")
+	r.refuses("pc", at(last), f("used_"+in[0], "", "used_"+in[1], "no"), "but not emptied")
+
+	// A month past keeps the enrollment it was entered with.
+	r.exec(`UPDATE school SET enrollment = 9000 WHERE id = $1`, r.mine[0])
+	form["report"] = r.attach("pc", "november.pdf")
+	r.saves("pc", at(last), form)
+	r.counts("learners then", "4100", `SELECT learners::text FROM edtech.online_use WHERE used`)
 	report := "/edtech/files/online/" + r.project["olp"] + "_" + last.Format("2006-01")
 	if code, _ := r.download("ia", report); code != http.StatusOK {
-		t.Errorf("Impact Assessment opens the report: %d", code)
+		t.Errorf("Impact Assessment opens what was attached: %d", code)
 	}
 	if code, _ := r.download("cceo", report); code == http.StatusOK {
-		t.Error("a CCEO opens the platform's report")
+		t.Error("a CCEO opens what was attached")
 	}
 
-	// The next month, last month's figures stand beside the boxes.
-	if d := r.drawer("pc", month); !strings.Contains(d, "99000") {
-		t.Error("the month does not open with what was entered")
-	}
-	r.refuses("pc", month, f("registered_"+in[0], "", "report", ""), "but not emptied")
-
-	target := func(want string) {
-		t.Helper()
-		r.saves("pc", month, form) // nothing changed, and the figures are read afresh
-		r.counts("counted schools", want, `SELECT count(*)::text FROM edtech.online_figure WHERE status = 'confirmed'`)
-	}
 	confirm := "/edtech/programs/online/confirm?month=" + last.Format("2006-01")
-	id := r.text(`SELECT id::text FROM edtech.online_figure WHERE status = 'pending'`)
+	id := r.text(`SELECT id::text FROM edtech.online_use WHERE status = 'pending'`)
 	r.refuses("pc", confirm, f("which", id), "not open to you")
-	form["report"] = r.attach("pc", "november-2.pdf")
-	target("0")
-	r.saves("ia", "/edtech/online/"+id+"/return", f("note", "The report says 18"))
+	r.saves("ia", "/edtech/online/"+id+"/return", f("note", "The head teacher says it stopped"))
 	r.waits("pc", "Correct a returned record")
 	form["report"] = ""
-	fill(form, in[0], "500", "30", "18", "3", "5", used)
-	r.saves("pc", month, form)
+	r.saves("pc", at(last), form) // said again, so it goes back
 	r.shows("ia", page, "Confirm schools")
 	r.saves("ia", confirm, f("which", id))
-	r.counts("confirmed", "confirmed", `SELECT status FROM edtech.online_figure WHERE id = $1::uuid`, id)
+	r.counts("confirmed", "confirmed", `SELECT status FROM edtech.online_use WHERE id = $1::uuid`, id)
 	r.shows("pc", page, "Followed up", "Impact Assessment confirms a school once a year")
 
 	// A second month of the year needs nobody, and makes the use regular.
-	early := map[string]string{"report": r.attach("pc", "october.pdf")}
-	fill(early, in[0], "400", "20", "10", "2", "1", last.AddDate(0, 0, -2).Format(time.DateOnly))
-	r.saves("pc", "/edtech/programs/online/month?month="+before.Format("2006-01"), early)
+	r.saves("pc", at(before), map[string]string{"used_" + in[0]: "yes", "used_" + in[1]: "no"})
 	r.shows("pc", page, "In regular use")
-	if d := r.drawer("pc", month); !strings.Contains(d, before.Format("Jan")+": 400") {
-		t.Error("the month before does not stand beside the box")
+	if d := r.drawer("pc", at(last)); !strings.Contains(d, before.Format("January")+": in use") {
+		t.Error("the month before does not stand beside the school")
 	}
-	// Changing a confirmed month sends it again.
-	fill(form, in[0], "500", "30", "19", "3", "5", used)
-	r.saves("pc", month, form)
-	r.counts("again with Impact Assessment", "1", `SELECT count(*)::text FROM edtech.online_figure WHERE status = 'pending'`)
-	r.counts("nothing confirmed now", "0", `SELECT count(*)::text FROM edtech.online_figure WHERE status = 'confirmed'`)
+	// The school not used for sixty days is on the coordinator's list; the one
+	// never entered is not, since nobody knows.
+	r.waits("pc", "Ask why online learning stopped", "1 school without use")
 
-	// The school nobody used for sixty days is on the coordinator's list; the
-	// one never entered is not, since nobody knows.
-	r.waits("pc", "Ask why nobody uses the platform", "1 school with no active learner")
+	// Changing a confirmed month takes the confirmation away.
+	form["used_"+in[0]] = "no"
+	r.saves("pc", at(last), form)
+	r.counts("nothing confirmed now", "0", `SELECT count(*)::text FROM edtech.online_use WHERE status = 'confirmed'`)
 }
 
 // The learning platform's number counts schools that use it, not trainings.
@@ -333,8 +313,7 @@ func TestTheLearningPlatformCountsUseAndNotTraining(t *testing.T) {
 	r := startAllPartnerWork(t)
 	r.taughtAt(r.mine[0], "LEARNER_CENTERED_APPROACHES", r.day(-5), "ia_verified")
 	in := r.joined("olp", r.mine[1])
-	first := time.Date(r.today.Year(), r.today.Month(), 1, 0, 0, 0, 0, time.UTC)
-	form := map[string]string{"report": r.attach("pc", "x.pdf"), "registered_" + in[0]: "20", "activated_" + in[0]: "20", "active_" + in[0]: "9", "teachers_" + in[0]: "1", "courses_" + in[0]: "0", "last_" + in[0]: first.AddDate(0, 0, -2).Format(time.DateOnly)}
+	form := map[string]string{"used_" + in[0]: "yes"}
 	count := func() int { return r.counted("LEARNING_PLATFORM") }
 	if n := count(); n != 0 {
 		t.Errorf("a training counts: %d", n)
@@ -343,7 +322,7 @@ func TestTheLearningPlatformCountsUseAndNotTraining(t *testing.T) {
 	if n := count(); n != 0 {
 		t.Errorf("an unconfirmed month counts: %d", n)
 	}
-	r.saves("ia", "/edtech/online/"+r.text(`SELECT id::text FROM edtech.online_figure`)+"/confirm", nil)
+	r.saves("ia", "/edtech/online/"+r.text(`SELECT id::text FROM edtech.online_use`)+"/confirm", nil)
 	if n := count(); n != 1 {
 		t.Errorf("a confirmed month: %d", n)
 	}

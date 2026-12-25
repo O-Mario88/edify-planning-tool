@@ -13,7 +13,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { loadDrawerOptions, submitPageForm } from '@/app/(app)/actions/drawer';
-import { DrawerItems } from '@/components/drawer/DrawerHost';
+import { DrawerFormItem } from '@/components/drawer/DrawerHost';
 import { PageFormSchema } from '@/gen/edify/screens/v1/page_pb';
 import type { PageForm } from '@/gen/edify/screens/v1/page_pb';
 import { downloadHref, initialValues, savedWords, suggests, valuesToSend } from '@/lib/drawerLogic';
@@ -70,7 +70,9 @@ export function PageFormInline({ form, pagePath }: PageFormInlineProps) {
       {form.title ? <h2 className="text-[length:var(--edify-text-title-size)] font-bold">{form.title}</h2> : null}
       {form.text ? <p className="mt-1 text-[var(--edify-text-muted)]">{form.text}</p> : null}
       <form onSubmit={(event) => void save(event)} className="mt-3 space-y-3">
-        <DrawerItems items={drawer.items ?? []} values={values} reloaded={reloaded} onChange={change} />
+        {(drawer.items ?? []).map((item, index) => (
+          <DrawerFormItem key={index} item={item} values={values} reloaded={reloaded} onChange={change} />
+        ))}
         {said.error ? <p role="alert" className="text-[length:var(--edify-text-label-size)] font-semibold text-[var(--edify-danger-text,inherit)]">{said.error}</p> : null}
         {said.message ? <p role="status" className="text-[length:var(--edify-text-label-size)] font-semibold text-[var(--edify-success-text,inherit)]">{said.message}</p> : null}
         <button type="submit" disabled={said.busy} className={`${BUTTON_PRIMARY} h-10 px-4`}>

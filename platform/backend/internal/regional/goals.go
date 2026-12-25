@@ -149,7 +149,7 @@ var measures = []measure{
 	}},
 	{"edtech_schools", "Schools with confirmed technology", "schools", false, func(f facts) (*float64, error) { t, err := f.technology(); return whole(t.Schools, err) }},
 	{"edtech_teachers", "Teacher attendances at EdTech training", "attendances", false, func(f facts) (*float64, error) { t, err := f.technology(); return whole(t.Attendances, err) }},
-	{"edtech_learners", "Learners using technology", "learners", false, func(f facts) (*float64, error) { t, err := f.technology(); return whole(t.Learners, err) }},
+	{"edtech_learners", "Learners in schools using technology", "learners", false, func(f facts) (*float64, error) { t, err := f.technology(); return whole(t.Learners, err) }},
 	{"online_schools", "Schools reached online", "schools", false, func(f facts) (*float64, error) { o, err := f.online(); return whole(o.Schools, err) }},
 	{"online_participants", "Online training participants", "people", false, func(f facts) (*float64, error) { o, err := f.online(); return whole(o.Teachers+o.Leaders, err) }},
 	{"online_completed", "Online training completions", "people", false, func(f facts) (*float64, error) { o, err := f.online(); return whole(o.Completed, err) }},

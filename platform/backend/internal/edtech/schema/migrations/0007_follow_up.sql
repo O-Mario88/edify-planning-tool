@@ -1,6 +1,6 @@
 -- What comes after a training: the follow-ups added to a visit that was
 -- planned for something else, the students' projects seen at a school, and
--- the online learning figures the Project Coordinator types each month.
+-- the schools the Project Coordinator says used online learning each month.
 
 -- A program's follow-up that is made at a visit planned for something else.
 -- answers is what a member of staff said of it; a partner's own are with the
@@ -34,7 +34,6 @@ CREATE TABLE edtech.project_look (
   title varchar(255) NOT NULL,
   kind varchar(20) NOT NULL,
   stage varchar(20) NOT NULL,
-  learners integer NOT NULL,
   note text NOT NULL DEFAULT '',
   photo varchar(120) NOT NULL DEFAULT '',
   activity_id varchar(30) NOT NULL DEFAULT '',
@@ -44,8 +43,7 @@ CREATE TABLE edtech.project_look (
   decided_by varchar(30),
   decided_at timestamptz,
   return_reason text NOT NULL DEFAULT '',
-  CONSTRAINT project_look_status CHECK (status IN ('pending', 'confirmed', 'returned')),
-  CONSTRAINT project_look_learners CHECK (learners >= 0)
+  CONSTRAINT project_look_status CHECK (status IN ('pending', 'confirmed', 'returned'))
 );
 CREATE INDEX project_look_school ON edtech.project_look (school_id, seen_on);
 
@@ -58,7 +56,7 @@ CREATE TABLE edtech.weekly_list (
   PRIMARY KEY (country_id, week)
 );
 
--- A month of the online program, and the platform's own report of it.
+-- A month of the online program, and what was attached to show it.
 CREATE TABLE edtech.online_month (
   project_id varchar(30) NOT NULL REFERENCES edtech.program (project_id),
   month date NOT NULL,
@@ -70,21 +68,18 @@ CREATE TABLE edtech.online_month (
   CONSTRAINT online_month_first CHECK (date_part('day', month) = 1)
 );
 
--- One school's figures for a month. A month with no row was not entered. The
--- first month of a fiscal year with active learners waits for Impact
--- Assessment; the others stand as they were entered.
-CREATE TABLE edtech.online_figure (
+-- Whether one school used online learning in a month. A month with no row was
+-- not entered. learners is the school's enrollment when it was entered. The
+-- first month in use of a fiscal year waits for Impact Assessment; the others
+-- stand as they were entered.
+CREATE TABLE edtech.online_use (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id varchar(30) NOT NULL,
   school_id varchar(30) NOT NULL,
   month date NOT NULL,
   fy varchar(4) NOT NULL,
-  registered integer NOT NULL,
-  activated integer NOT NULL,
-  active integer NOT NULL,
-  teachers integer NOT NULL,
-  courses integer NOT NULL,
-  last_used date,
+  used boolean NOT NULL,
+  learners integer NOT NULL,
   status varchar(12) NOT NULL DEFAULT 'entered',
   entered_by varchar(30) NOT NULL,
   entered_at timestamptz NOT NULL,
@@ -93,9 +88,9 @@ CREATE TABLE edtech.online_figure (
   return_reason text NOT NULL DEFAULT '',
   UNIQUE (project_id, school_id, month),
   FOREIGN KEY (project_id, month) REFERENCES edtech.online_month (project_id, month),
-  CONSTRAINT online_figure_status CHECK (status IN ('entered', 'pending', 'confirmed', 'returned')),
-  CONSTRAINT online_figure_counts CHECK (active >= 0 AND active <= activated AND activated <= registered AND teachers >= 0 AND courses >= 0)
+  CONSTRAINT online_use_status CHECK (status IN ('entered', 'pending', 'confirmed', 'returned')),
+  CONSTRAINT online_use_learners CHECK (learners >= 0)
 );
-CREATE INDEX online_figure_school ON edtech.online_figure (school_id, month);
+CREATE INDEX online_use_school ON edtech.online_use (school_id, month);
 
-GRANT SELECT, INSERT, UPDATE ON edtech.follow_up, edtech.project_look, edtech.weekly_list, edtech.online_month, edtech.online_figure TO edify_edtech_rw;
+GRANT SELECT, INSERT, UPDATE ON edtech.follow_up, edtech.project_look, edtech.weekly_list, edtech.online_month, edtech.online_use TO edify_edtech_rw;

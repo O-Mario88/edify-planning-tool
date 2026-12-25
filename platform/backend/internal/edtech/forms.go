@@ -23,9 +23,7 @@ import (
 // in is one field.
 type in struct {
 	name, label, kind, value, help, place string
-	// row puts the field beside the others of the same row, under its words.
-	row  string
-	must bool
+	must                                  bool
 	// long is the most characters of a text, 255 when not said.
 	long        int
 	least, most float64
@@ -128,7 +126,7 @@ func (i in) draw() *desk.Item {
 	if i.kind == headingLine {
 		return desk.Heading(i.label)
 	}
-	f := &desk.F{Name: i.name, Label: i.label, Kind: i.kind, Value: i.value, Required: i.must, Help: i.help, Placeholder: i.place, Row: i.row}
+	f := &desk.F{Name: i.name, Label: i.label, Kind: i.kind, Value: i.value, Required: i.must, Help: i.help, Placeholder: i.place}
 	switch i.kind {
 	case "":
 		f.Kind = "text"
@@ -161,14 +159,6 @@ func (i in) draw() *desk.Item {
 	return desk.Field(f)
 }
 
-// words name the field in a refusal.
-func (i in) words() string {
-	if i.row != "" {
-		return i.row + ", " + lower1(i.label)
-	}
-	return lower1(i.label)
-}
-
 func (i in) limit() int {
 	if i.long > 0 {
 		return i.long
@@ -187,65 +177,65 @@ func (c *call) read(f *sheet) error {
 		}
 		if i.kind == "file" || i.kind == "photo" {
 			if i.must && c.Values.Text(i.name) == "" {
-				return desk.Refuse("Attach the file: %s.", i.words())
+				return desk.Refuse("Attach the file: %s.", lower1(i.label))
 			}
 			continue
 		}
 		if i.kind == "checklist" {
 			for _, x := range c.Values.List(i.name) {
 				if !i.pick.Has(x) {
-					return desk.Refuse("Choose from the list: %s.", i.words())
+					return desk.Refuse("Choose from the list: %s.", lower1(i.label))
 				}
 			}
 			if i.must && len(c.Values.List(i.name)) == 0 {
-				return desk.Refuse("Tick at least one: %s.", i.words())
+				return desk.Refuse("Tick at least one: %s.", lower1(i.label))
 			}
 			continue
 		}
 		if i.kind == "checkbox" {
 			if i.must && !c.Values.On(i.name) {
-				return desk.Refuse("Tick this first: %s.", i.words())
+				return desk.Refuse("Tick this first: %s.", lower1(i.label))
 			}
 			continue
 		}
 		v := c.Values.Text(i.name)
 		if v == "" {
 			if i.must {
-				return desk.Refuse("Fill this in: %s.", i.words())
+				return desk.Refuse("Fill this in: %s.", lower1(i.label))
 			}
 			continue
 		}
 		switch i.kind {
 		case "select":
 			if !i.pick.Has(v) {
-				return desk.Refuse("Choose from the list: %s.", i.words())
+				return desk.Refuse("Choose from the list: %s.", lower1(i.label))
 			}
 		case "date":
 			d, ok := desk.ISODay(v)
 			if !ok {
-				return desk.Refuse("Give a day: %s.", i.words())
+				return desk.Refuse("Give a day: %s.", lower1(i.label))
 			}
 			if i.past && d.After(c.Today()) {
-				return desk.Refuse("This day has not come yet: %s.", i.words())
+				return desk.Refuse("This day has not come yet: %s.", lower1(i.label))
 			}
 			if i.ahead && d.Before(c.Today()) {
-				return desk.Refuse("Choose a day from today on: %s.", i.words())
+				return desk.Refuse("Choose a day from today on: %s.", lower1(i.label))
 			}
 		case "number":
 			v = strings.ReplaceAll(v, ",", "")
 			n, err := strconv.ParseFloat(v, 64)
 			if err != nil || n != n || i.long >= 0 && n != float64(int64(n)) {
-				return desk.Refuse("Give a whole number: %s.", i.words())
+				return desk.Refuse("Give a whole number: %s.", lower1(i.label))
 			}
 			if n < i.least || i.most > 0 && n > i.most || n > 1e15 {
 				if i.most > 0 {
-					return desk.Refuse("Give a number from %s to %s: %s.", trimmed(i.least), trimmed(i.most), i.words())
+					return desk.Refuse("Give a number from %s to %s: %s.", trimmed(i.least), trimmed(i.most), lower1(i.label))
 				}
-				return desk.Refuse("Give a number of %s or more: %s.", trimmed(i.least), i.words())
+				return desk.Refuse("Give a number of %s or more: %s.", trimmed(i.least), lower1(i.label))
 			}
 		default:
 			if len([]rune(v)) > i.limit() {
-				return desk.Refuse("Keep this under %d characters: %s.", i.limit(), i.words())
+				return desk.Refuse("Keep this under %d characters: %s.", i.limit(), lower1(i.label))
 			}
 		}
 		c.sent[i.name] = v

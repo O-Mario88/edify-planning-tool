@@ -93,7 +93,7 @@ func (v *view) programsPage(args []string) (*screensv1.GetPageResponse, error) {
 		blocks = append([]*screensv1.PageBlock{v.filters()}, blocks...)
 	default:
 		if v.tab == "olp" && runs && slices.ContainsFunc(list, func(p running) bool { return p.Country == home && p.Code == "olp" && p.Open }) {
-			h.Actions = append(h.Actions, desk.Button("Enter last month's figures", programsPage+"/online/month", false))
+			h.Actions = append(h.Actions, desk.Button("Enter last month", programsPage+"/online/month", false))
 		}
 		steps := desk.Choices{}
 		for i, n := range memberSteps[1:] {
@@ -394,10 +394,13 @@ func (v *view) programTab(k kind, all []running, step, kind string) ([]*screensv
 	if err := looksOf(v.ctx, v.s.db, members, v.today); err != nil {
 		return nil, err
 	}
-	reached := [stepFollowed + 1]int{}
+	reached, learners := [stepFollowed + 1]int{}, 0
 	for _, m := range members {
 		for i := stepAccepted; i <= m.Step(); i++ {
 			reached[i]++
+		}
+		if m.Step() >= stepVerified {
+			learners += m.Learners
 		}
 	}
 	waiting, target := 0, (*int)(nil)
@@ -445,6 +448,9 @@ func (v *view) programTab(k kind, all []running, step, kind string) ([]*screensv
 	// The page shows the first four before the rest are opened.
 	for _, i := range []int{stepAccepted, stepVerified, stepAssigned, stepScheduled, stepDelivered, stepFollowed} {
 		strip = append(strip, regional.MetricOf(memberSteps[i], regional.Count(reached[i]), "", ""))
+		if i == stepVerified {
+			strip = append(strip, regional.MetricOf("Learners reached", regional.Count(learners), "Enrollment of the verified schools", ""))
+		}
 	}
 	if target != nil {
 		strip = append(strip, regional.MetricOf("Remaining", regional.Count(max(*target-reached[stepVerified], 0)), "Target less verified", ""))

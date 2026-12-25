@@ -299,10 +299,10 @@ func TestSchoolTechnologyIsRecordedByTheCoordinatorAndConfirmed(t *testing.T) {
 	r.saves("ia", first+"/confirm", nil)
 	r.refuses("pc", first+"/correct", assessed, "no longer changed")
 
-	r.saves("pc", at+"/equip", f("asset", "laptop", "quantity", "10", "on", r.day(-5), "funding", "school", "teachers", "2", "learners", "200", "reference", "DN-1"))
+	r.saves("pc", at+"/equip", f("asset", "laptop", "quantity", "10", "on", r.day(-5), "funding", "school", "teachers", "2", "reference", "DN-1"))
 	deployment := r.text(`SELECT id FROM impact_edtech_deployment`)
 	kit := "/edtech/equipment/" + deployment
-	check := f("on", r.day(-1), "working", "9", "teachers", "4", "learners", "180", "hours", "12.5", "reference", "Log book")
+	check := f("on", r.day(-1), "working", "9", "teachers", "4", "hours", "12.5", "reference", "Log book")
 	r.refuses("pc", kit+"/check", check, "once it is confirmed")
 	// Returned from the School Evidence page, it is corrected where the coordinator can: on the school's own page.
 	r.saves("ia", "/ia/school-evidence/edtech/"+deployment+"/decide", f("decision", "return", "reason", "Which delivery note?"))
@@ -310,12 +310,22 @@ func TestSchoolTechnologyIsRecordedByTheCoordinatorAndConfirmed(t *testing.T) {
 		t.Errorf("the coordinator was sent to %q to correct returned equipment", got)
 	}
 	r.shows("pc", at, "Which delivery note?")
-	r.saves("pc", kit+"/correct", f("asset", "laptop", "quantity", "10", "on", r.day(-5), "funding", "school", "teachers", "2", "learners", "200", "reference", "DN-1 of 5"))
+	r.saves("pc", kit+"/correct", f("asset", "laptop", "quantity", "10", "on", r.day(-5), "funding", "school", "teachers", "2", "reference", "DN-1 of 5"))
 	r.saves("ia", kit+"/confirm", nil)
 	r.refuses("pc", kit+"/check", f("on", r.day(-10), "working", "9", "teachers", "4", "hours", "10"), "A check comes after")
 	r.refuses("pc", kit+"/check", f("on", r.day(-1), "working", "11", "teachers", "4", "hours", "10"), "")
 	r.saves("pc", kit+"/check", check)
 	r.saves("ia", "/edtech/checks/"+r.text(`SELECT id FROM impact_edtech_check`)+"/confirm", nil)
+	// Learners are the school's enrollment; no form asks for them.
+	for _, form := range []string{at + "/equip", kit + "/check", at + "/need"} {
+		answer, err := r.drawers.GetDrawer(r.ctx, authed(&screensv1.GetDrawerRequest{Path: form}, r.tokens["pc"]))
+		if err != nil || answer.Msg.GetRefusal() != "" || strings.Contains(protojson.Format(answer.Msg), "Learners") {
+			t.Errorf("%s does not open, or asks for learners: %v", form, err)
+		}
+	}
+	if got := r.text(`SELECT (d.learners_with_access = s.enrollment AND k.learners_using = s.enrollment AND s.enrollment > 0)::text FROM impact_edtech_check k JOIN impact_edtech_deployment d ON d.id = k.deployment_id JOIN school s ON s.id = d.school_id`); got != "true" {
+		t.Error("the learners on file are not the enrollment")
+	}
 	r.refuses("pc", at+"/observe", f("on", r.day(-1), "round", "1", "observed", "3", "applying", "2", "lesson", "P5 English"), "no EdTech training")
 
 	r.shows("retl", at, "10", "Confirmed")
@@ -377,9 +387,9 @@ func TestAnEdTechPurchaseRunsFromNeedToConfirmedDelivery(t *testing.T) {
 	vendor := r.text(`SELECT id::text FROM edtech.vendor`)
 	r.saves("retl", "/edtech/vendors/"+vendor+"/solutions/new", f("name", "Tablet set", "kind", "devices", "about", "20 tablets", "price", "9000000", "currency", "UGX", "priced_on", r.day(-10), "warranty", "12", "active", "yes"))
 	solution := r.text(`SELECT id::text FROM edtech.solution`)
-	r.saves("pc", "/edtech/schools/"+r.core+"/need", f("need", "Reading practice", "learners", "300"))
+	r.saves("pc", "/edtech/schools/"+r.core+"/need", f("need", "Reading practice"))
 	purchase := "/edtech/purchases/" + r.text(`SELECT id::text FROM edtech.purchase`)
-	choice := f("solution", solution, "units", "20", "price", "9000000", "currency", "UGX", "learners", "300")
+	choice := f("solution", solution, "units", "20", "price", "9000000", "currency", "UGX")
 	r.refuses("pc", purchase+"/choose", choice, "approved no solution")
 	r.saves("retl", "/edtech/solutions/"+solution+"/offer", f("countries", r.uganda, "note", "Works without internet"))
 	r.shows("cd", "/edtech/workspace", "Decide on an EdTech solution")
@@ -596,7 +606,7 @@ func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
 	r.saves("retl", "/edtech/vendors/new", f("name", "Bright", "about", "Tablets", "contact", "Desk", "active", "yes", "countries", r.uganda))
 	r.saves("retl", "/edtech/reviews/new", f("country", r.uganda, "on", r.day(0)))
 	r.saves("pc", "/edtech/events/new", f("title", "Day", "kind", "partner", "country", r.uganda, "on", r.day(-1), "venue", "Kampala", "expected", "10"))
-	r.saves("pc", "/edtech/schools/"+r.core+"/need", f("need", "Reading", "learners", "300"))
+	r.saves("pc", "/edtech/schools/"+r.core+"/need", f("need", "Reading"))
 	expect := map[string]int{"retl": 7, "pc": 6, "rvp": 7, "cd": 7, "ia": 5, "bto": 2, "admin": 1, "pl": 3, "otc": 1, "cceo": 1}
 	for _, who := range []string{"retl", "pc", "rvp", "cd", "ia", "bto", "admin", "pl", "acd", "rpl", "otc", "hrd", "cceo"} {
 		menu, err := navigationOf(r.tokens[who])
@@ -689,7 +699,7 @@ func TestASchoolClimbsOnlyOnConfirmedEdTechWork(t *testing.T) {
 	r.saves("pc", at+"/observe", f("on", r.day(-1), "round", "1", "observed", "3", "applying", "1", "lesson", "P5 English"))
 	r.saves("ia", "/edtech/observations/"+r.text(`SELECT id::text FROM edtech.observation`)+"/confirm", nil)
 	r.shows("pc", "/edtech/workspace", "Plan coaching")
-	r.saves("pc", "/edtech/equipment/"+r.text(`SELECT id FROM impact_edtech_deployment`)+"/check", f("on", r.day(-1), "working", "9", "teachers", "4", "learners", "80", "hours", "10"))
+	r.saves("pc", "/edtech/equipment/"+r.text(`SELECT id FROM impact_edtech_deployment`)+"/check", f("on", r.day(-1), "working", "9", "teachers", "4", "hours", "10"))
 	r.saves("ia", "/edtech/checks/"+r.text(`SELECT id FROM impact_edtech_check`)+"/confirm", nil)
 	step("In use")
 	r.shows("retl", "/edtech/oversight?tab=core", "1 of ")

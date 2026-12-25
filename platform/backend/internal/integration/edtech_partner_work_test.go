@@ -179,7 +179,7 @@ var programAnswers = map[string]map[string]string{
 	"eft": f("p_teachers", "20", "p_modules", "Files and folders", "p_skills", "Typing a lesson plan", "p_reached", "7"),
 	"eit": f("p_teachers", "20", "p_subjects", "Science, P5", "p_technology", "Projector", "p_used", "6"),
 	"eic": f("p_teachers", "20", "p_skills", "Scratch", "p_mentor", "Sarah K.", "p_project", "Rain gauge", "p_kind", "environment", "p_stage", "building"),
-	"olp": f("p_teachers", "20", "p_started", "8", "p_learners", "40", "p_accounts", "45", "p_technical", "Slow internet"),
+	"olp": f("p_teachers", "20", "p_started", "8", "p_technical", "Slow internet"),
 }
 
 func handIn(day string, more map[string]string) map[string]string {

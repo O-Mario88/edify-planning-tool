@@ -64,12 +64,12 @@ func (l look) question() string {
 		"eft": {"Can teachers use the basics?", "Is the school ready for Integration training?"},
 		"eit": {"Is technology used in a lesson?", "Is it still used after 180 days?"},
 		"eic": {"Is there a student project under way?", "Is it ready for the competition?"},
-		"olp": {"Are accounts active?", "Are learners active each month?"},
+		"olp": {"Is online learning in use?", "Is it used every month?"},
 	}[l.Code][l.Round-1]
 }
 
-// record is which record meets it; the online program's monthly figures do
-// for the platform.
+// record is which record meets it; the coordinator's monthly answers do
+// for online learning.
 func (l look) record() string {
 	switch {
 	case l.Code == "olp":
@@ -186,14 +186,14 @@ func looksOf(ctx context.Context, q orgstructure.Querier, members []member, toda
 	if err != nil {
 		return err
 	}
-	figures, err := figuresOf(ctx, q, projects)
+	uses, err := usesOf(ctx, q, projects)
 	if err != nil {
 		return err
 	}
 	for i := range members {
 		m := &members[i]
 		if m.Program == "olp" {
-			m.Online = onlineStep(*m, figures[m.Project+"|"+m.School], today)
+			m.Online = onlineStep(*m, uses[m.Project+"|"+m.School], today)
 		}
 		on, ok := at[m.Project+"|"+m.School]
 		if !ok {
@@ -207,7 +207,7 @@ func looksOf(ctx context.Context, q orgstructure.Querier, members []member, toda
 		// next is the look the records of one kind meet from a day on.
 		next := func(l look, from time.Time) look {
 			if l.Code == "olp" {
-				l.metByFigures(figures[m.Project+"|"+m.School], today)
+				l.metByUse(uses[m.Project+"|"+m.School], today)
 			} else {
 				for _, status := range []string{"confirmed", "pending"} {
 					j := slices.IndexFunc(records, func(x seen) bool {
@@ -627,7 +627,6 @@ type seenProject struct {
 	ID                       string
 	On                       time.Time
 	Title, Kind, Stage, Note string
-	Learners                 string
 }
 
 func projectFields(p seenProject) []in {
@@ -636,7 +635,6 @@ func projectFields(p seenProject) []in {
 		{name: "title", label: "Title of the project", value: p.Title, must: true},
 		{name: "kind", label: "Kind of project", kind: "select", value: p.Kind, must: true, pick: projectKinds, blank: "Choose"},
 		{name: "stage", label: "Stage", kind: "select", value: p.Stage, must: true, pick: projectStages, blank: "Choose"},
-		{name: "learners", label: "Learners in it", kind: "number", value: p.Learners, must: true, most: 10000, help: "Only how many. Do not name them."},
 		{name: "note", label: "What you saw, and what comes next", kind: "textarea", value: p.Note, long: 4000},
 		{name: "photo", label: "Photo or document", kind: "file", help: "Optional. Do not show a child without the guardian's written consent."},
 	}
@@ -666,8 +664,8 @@ func saveSeenProject(c *call, f *sheet) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	var id string
-	if _, err := c.One(`INSERT INTO edtech.project_look (school_id, country_id, seen_on, title, kind, stage, learners, note, photo, activity_id, recorded_by, recorded_at) VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id::text`,
-		[]any{s.ID, s.Country, c.day("on"), c.text("title"), c.text("kind"), c.text("stage"), c.whole("learners"), c.text("note"), photo, c.text("visit"), c.Person.UserID, c.Now}, &id); err != nil {
+	if _, err := c.One(`INSERT INTO edtech.project_look (school_id, country_id, seen_on, title, kind, stage, note, photo, activity_id, recorded_by, recorded_at) VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id::text`,
+		[]any{s.ID, s.Country, c.day("on"), c.text("title"), c.text("kind"), c.text("stage"), c.text("note"), photo, c.text("visit"), c.Person.UserID, c.Now}, &id); err != nil {
 		return desk.Answer{}, err
 	}
 	return c.recorded("projects", id, s, "recorded")
@@ -685,7 +683,7 @@ func (l look) recordLink(school string) (string, string) {
 	case "readiness":
 		path, label = schoolPage(school)+"/assess", "Assess readiness"
 	case "online":
-		return onlinePath("month", l.Project, ""), "Enter monthly figures"
+		return onlinePath("month", l.Project, ""), "Say if it was in use"
 	}
 	if l.Told != nil {
 		path += "?visit=" + url.QueryEscape(l.Told.Activity)
@@ -887,7 +885,7 @@ func (v *view) workload(all []running, members []member) []*screensv1.PageBlock 
 	t := regional.Table("Workload in FY"+v.fy, "", cols("Program", "#Needed", "#Done", "#In time", "#Late now", "#Done on another visit", "#Visits of their own"), rows)
 	first, last := regional.YearDays(v.fy)
 	left := total.needed - total.done
-	words := "Needed counts every look due this year and those still late from before. The online program is followed up from its monthly figures, without a visit."
+	words := "Needed counts every look due this year and those still late from before. The online program is followed up from what is said of it each month, without a visit."
 	if !v.today.Before(first) && !v.today.After(last) && left > 0 {
 		weeks := max(int(last.Sub(v.today).Hours()/24)/7, 1)
 		pace := float64(left) / float64(weeks)

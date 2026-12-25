@@ -111,7 +111,7 @@ func (v *visit) asked() []in {
 		return append(of, askMuch("p_skills", "Skills taught"), askFor("p_mentor", "Mentor"), in{name: "p_project", label: "Title of the students' project", help: "Leave it empty while there is none."},
 			in{name: "p_kind", label: "Kind of project", kind: "select", pick: projectKinds, blank: "No project yet"}, in{name: "p_stage", label: "Stage of the project", kind: "select", pick: projectStages, blank: "No project yet"})
 	case "olp":
-		return append(of, askCount("p_started", "Teachers who started"), askCount("p_learners", "Learners who started"), askCount("p_accounts", "Accounts that work"),
+		return append(of, askCount("p_started", "Teachers who started"),
 			in{name: "p_technical", label: "Technical problems", kind: "textarea", long: 2000})
 	}
 	return of

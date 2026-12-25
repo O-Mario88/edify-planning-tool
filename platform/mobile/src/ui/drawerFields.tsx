@@ -14,7 +14,7 @@ import { Checklist } from './Checklist';
 import { DateField } from './DateField';
 import { FileField } from './fileField';
 import { DrawerHeading, DrawerInput, DrawerNote, DrawerText, FieldShell, partStyles as styles } from './drawerParts';
-import { choicesFor, inRows, isShown } from './drawerLogic';
+import { choicesFor, isShown } from './drawerLogic';
 import type { Reloaded, Values } from './drawerLogic';
 import { PageBlockView } from './page/PageBlocksView';
 import { Select } from './Select';
@@ -25,37 +25,6 @@ interface ItemProps {
   readonly reloaded: Reloaded;
   readonly onChange: (field: DrawerField, value: string) => void;
 }
-
-/** A form's items, the fields of one row two by two under its words. */
-export function DrawerItemsView({ items, values, reloaded, onChange }: Omit<ItemProps, 'item'> & { readonly items: readonly DrawerItem[] }) {
-  const { colors } = useTheme();
-  return inRows(items).map((group, index) =>
-    group.row ? (
-      <View key={`row-${index}`} style={[rowStyles.row, { borderTopColor: colors.border }]}>
-        <DrawerHeading text={group.row} />
-        <View style={rowStyles.fields}>
-          {group.items.map((item, at) => (
-            <View key={at} style={rowStyles.field}>
-              <DrawerItemView item={item} values={values} reloaded={reloaded} onChange={onChange} />
-            </View>
-          ))}
-        </View>
-      </View>
-    ) : (
-      group.items.map((item) =>
-        isShown(item.showWhen, values) ? (
-          <DrawerItemView key={`${item.kind.case}-${index}`} item={item} values={values} reloaded={reloaded} onChange={onChange} />
-        ) : null,
-      )
-    ),
-  );
-}
-
-const rowStyles = StyleSheet.create({
-  row: { borderTopWidth: 1, paddingTop: 12, gap: 8 },
-  fields: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  field: { flexBasis: '45%', flexGrow: 1 },
-});
 
 export function DrawerItemView({ item, values, reloaded, onChange }: ItemProps) {
   const { colors } = useTheme();
@@ -146,7 +115,7 @@ function Field({ field, values, reloaded, onChange }: FieldProps) {
       <DateField
         value={value}
         onChange={(next) => onChange(field, next)}
-        label={field.row ? `${field.row}, ${field.label}` : field.label}
+        label={field.label}
         min={field.minDate}
         max={field.maxDate}
         isRequired={field.required}
@@ -196,7 +165,7 @@ function Field({ field, values, reloaded, onChange }: FieldProps) {
         keyboardType={keyboardOf(field)}
         maxLength={field.maxLength}
         placeholder={field.placeholder}
-        accessibilityLabel={field.row ? `${field.row}, ${field.label}` : field.label}
+        accessibilityLabel={field.label}
       />
     );
   }

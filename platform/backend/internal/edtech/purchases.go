@@ -107,7 +107,7 @@ func (p purchase) perLearner() (string, []string) {
 		}
 	}
 	if p.Learners == nil || *p.Learners == 0 {
-		return "Give the learners who will use it", missing
+		return "The school has no enrollment on file", missing
 	}
 	return regional.MoneyOf(p.Currency, sum/(*p.Learners*3)), missing
 }
@@ -212,7 +212,7 @@ func (v *view) purchase(args []string) (*screensv1.GetPageResponse, error) {
 			cost.GetTable().Footnote += " Not counted, because nobody has given it: " + join(missing) + "."
 		}
 	}
-	blocks := []*screensv1.PageBlock{panel("Where it stands", "", facts("School", p.SchoolName+", "+p.SchoolCode, "Need", p.Need, "Solution", p.SolutionName, "Vendor", p.VendorName, "Devices", number(int64(p.Units)), "Learners who will use it", onFile(p.Learners),
+	blocks := []*screensv1.PageBlock{panel("Where it stands", "", facts("School", p.SchoolName+", "+p.SchoolCode, "Need", p.Need, "Solution", p.SolutionName, "Vendor", p.VendorName, "Devices", number(int64(p.Units)), "Enrollment", onFile(p.Learners),
 		"Ordered", regional.When(p.Ordered), "Expected", regional.When(p.Expected), "Delivered", regional.When(p.Delivered), "Stopped because", p.Reason),
 		links(&screensv1.PageLink{Text: "Open the school", Href: schoolPage(p.School)}))}
 	if p.Status == "need" {
@@ -292,13 +292,13 @@ func needForm(c *call) (*sheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &sheet{title: "Record a need", sub: s.Name, submit: "Save", about: s, in: []in{{name: "need", label: "What the school needs, and for what", kind: "textarea", must: true, long: 2000}, {name: "learners", label: "Learners who would use it", kind: "number", value: number(int64(s.Learners)), must: true, least: 1, most: 1000000}}}, nil
+	return &sheet{title: "Record a need", sub: s.Name, submit: "Save", about: s, in: []in{{name: "need", label: "What the school needs, and for what", kind: "textarea", must: true, long: 2000}}}, nil
 }
 
 func saveNeed(c *call, f *sheet) (desk.Answer, error) {
 	s := f.about.(school)
 	var id string
-	if _, err := c.One(`INSERT INTO edtech.purchase (school_id, country_id, need, learners, created_by, created_at, updated_at) VALUES ($1, $2::uuid, $3, $4, $5, $6, $6) RETURNING id::text`, []any{s.ID, s.Country, c.text("need"), c.whole("learners"), c.Person.UserID, c.Now}, &id); err != nil {
+	if _, err := c.One(`INSERT INTO edtech.purchase (school_id, country_id, need, learners, created_by, created_at, updated_at) VALUES ($1, $2::uuid, $3, $4, $5, $6, $6) RETURNING id::text`, []any{s.ID, s.Country, c.text("need"), s.enrolled(), c.Person.UserID, c.Now}, &id); err != nil {
 		return desk.Answer{}, err
 	}
 	return done("Need recorded.", Root+"/purchases/"+id), c.stepped(purchase{ID: id, School: s.ID}, "need", c.text("need"))
@@ -348,8 +348,7 @@ func chooseForm(c *call) (*sheet, error) {
 	}
 	f := &sheet{title: "Choose a solution", sub: p.SchoolName, submit: "Save", about: p, above: []*desk.Item{desk.Line("The choice is the school's. Give every cost you know: a cost left empty is shown as missing, never as nothing.")}, in: []in{
 		{name: "solution", label: "Solution", kind: "select", value: p.Solution, must: true, pick: pick, blank: "Choose"}, {name: "units", label: "How many devices", kind: "number", value: number(int64(p.Units)), must: true, least: 1, most: 100000},
-		{name: "price", label: "Price agreed for all of it", kind: "number", value: number(p.Price), must: true, least: 1}, {name: "currency", label: "Currency", kind: "select", value: p.Currency, must: true, pick: money},
-		{name: "learners", label: "Learners who will use it", kind: "number", value: onFile(p.Learners), must: true, least: 1, most: 1000000}}}
+		{name: "price", label: "Price agreed for all of it", kind: "number", value: number(p.Price), must: true, least: 1}, {name: "currency", label: "Currency", kind: "select", value: p.Currency, must: true, pick: money}}}
 	for i, x := range costs {
 		label := x[1] + ", three years"
 		if x[0] == "resale" || x[0] == "installation" || x[0] == "interest" {
@@ -362,11 +361,11 @@ func chooseForm(c *call) (*sheet, error) {
 
 func saveChoice(c *call, f *sheet) (desk.Answer, error) {
 	p := f.about.(purchase)
-	args := []any{p.ID, c.text("solution"), c.whole("units"), c.whole("price"), c.text("currency"), c.whole("learners"), c.Now}
+	args := []any{p.ID, c.text("solution"), c.whole("units"), c.whole("price"), c.text("currency"), c.Now}
 	for _, x := range costs {
 		args = append(args, c.maybe(x[0]))
 	}
-	if _, err := c.Exec(`UPDATE edtech.purchase SET status = 'chosen', solution_id = $2::uuid, units = $3, price = $4, currency = $5, learners = $6, updated_at = $7, installation = $8, training = $9, repairs = $10, internet = $11, licences = $12, power = $13, interest = $14, resale = $15 WHERE id = $1::uuid`, args...); err != nil {
+	if _, err := c.Exec(`UPDATE edtech.purchase SET status = 'chosen', solution_id = $2::uuid, units = $3, price = $4, currency = $5, learners = (SELECT NULLIF(s.enrollment, 0) FROM school s WHERE s.id = purchase.school_id), updated_at = $6, installation = $7, training = $8, repairs = $9, internet = $10, licences = $11, power = $12, interest = $13, resale = $14 WHERE id = $1::uuid`, args...); err != nil {
 		return desk.Answer{}, err
 	}
 	return done("Saved. Now say how it is paid.", Root+"/purchases/"+p.ID), c.stepped(p, "chosen", regional.MoneyOf(c.text("currency"), c.whole("price")))
@@ -465,7 +464,7 @@ func deliverForm(c *call) (*sheet, error) {
 	}
 	funding = map[string]string{"loan": "loan", "instalments": "school", "own": "school", "grant": "grant"}[way]
 	asset := map[string]string{"projector": "projector", "content": "digital_library", "connectivity": "connectivity", "computer_lab": "desktop"}[p.Kind]
-	fields, err := c.equipFields(equipment{Asset: asset, Quantity: int64(p.Units), On: c.Today(), Funding: funding, Learners: p.Learners})
+	fields, err := c.equipFields(equipment{Asset: asset, Quantity: int64(p.Units), On: c.Today(), Funding: funding})
 	if err != nil {
 		return nil, err
 	}

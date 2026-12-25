@@ -53,9 +53,6 @@ message DrawerField {
   // What a file field's file is for: 'document' admits the Document
   // Library's presentations and larger files; empty for evidence.
   string file_purpose = 21;
-  // Fields that follow one another with the same row are drawn side by side
-  // under these words, as a line of a table; empty for a field of its own.
-  string row = 22;
 }
 
 message DrawerNote {
