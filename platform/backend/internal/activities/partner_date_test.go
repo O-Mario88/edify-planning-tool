@@ -2,51 +2,66 @@ package activities
 
 import "testing"
 
-// A Core school's hand-over is dated in Go only when the package plays no
-// part: no slot named, and work the package does not hold for a partner.
-func TestOutsideCorePackage(t *testing.T) {
-	client, core := &school{Type: "client"}, &school{Type: "core"}
+// The Core package slot a hand-over names: by its kind, else by whichever
+// number it carries, and the first when the number does not read.
+func TestHandOverSlot(t *testing.T) {
 	cases := []struct {
-		name string
-		sc   *school
-		h    datingHandOver
-		kind string
-		want bool
+		name   string
+		h      datingHandOver
+		kind   string
+		number int
 	}{
-		{"a client school's", client, datingHandOver{support: "visit"}, "core_visit", true},
-		{"a partner's SSA collection at a Core school", core, datingHandOver{}, "school_visit_ssa_collection", true},
-		{"a package visit at a Core school", core, datingHandOver{}, "core_visit", false},
-		{"a slot named by its kind", core, datingHandOver{support: " Visit "}, "school_visit_ssa_collection", false},
-		{"a slot named by its number", core, datingHandOver{visitNumber: "2"}, "school_visit_ssa_collection", false},
-		{"a training slot named", core, datingHandOver{trainingNumber: "1"}, "school_visit_ssa_collection", false},
+		{"none named", datingHandOver{}, "", 0},
+		{"a kind and its number", datingHandOver{support: " Visit ", visitNumber: "2"}, "visit", 2},
+		{"a kind alone", datingHandOver{support: "training"}, "training", 1},
+		{"a visit number alone", datingHandOver{visitNumber: "3"}, "visit", 3},
+		{"a training number alone", datingHandOver{trainingNumber: "4"}, "training", 4},
+		{"a number that does not read", datingHandOver{trainingNumber: "T1"}, "training", 1},
+		{"another kind of support", datingHandOver{support: "assessment"}, "", 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := c.h.outsideCorePackage(c.sc, c.kind); got != c.want {
-				t.Fatalf("outsideCorePackage = %v, want %v", got, c.want)
+			if kind, number := c.h.slot(); kind != c.kind || number != c.number {
+				t.Fatalf("slot = %q %d, want %q %d", kind, number, c.kind, c.number)
 			}
 		})
 	}
 }
 
-// An unmeasured project's hand-over is handed on only where the SSA would
-// judge its work: collection work is judged alike either way.
-func TestJudgedOutsideSSA(t *testing.T) {
+// The item's mapping settles the intervention the work records; none of
+// these reads the database.
+func TestSettledIntervention(t *testing.T) {
+	session := &followedSession{Focus: "leadership"}
+	silent := &followedSession{}
 	cases := []struct {
-		name string
-		h    datingHandOver
-		kind string
-		want bool
+		name, mode, requested string
+		followed              *followedSession
+		optional              bool
+		want, refusal         string
 	}{
-		{"a measured project's support", datingHandOver{purposeOfVisit: "support"}, "school_visit", false},
-		{"SSA Support under an unmeasured project", datingHandOver{outsideSSA: true, purposeOfVisit: partnerSSASupport}, "school_visit", false},
-		{"an SSA collection visit under an unmeasured project", datingHandOver{outsideSSA: true, purposeOfVisit: "support"}, "school_visit_ssa_collection", false},
-		{"support under an unmeasured project", datingHandOver{outsideSSA: true, purposeOfVisit: "support"}, "school_visit", true},
+		{"standard support names one", "any_ssa_intervention", "leadership", nil, false, "leadership", ""},
+		{"standard support names none", "any_ssa_intervention", "", nil, false, "", ""},
+		{"standard support names nonsense", "any_ssa_intervention", "nonsense", nil, false, "", "Choose a valid canonical SSA intervention."},
+		{"administrative work drops it", "administrative", "leadership", nil, false, "", ""},
+		{"a follow-up takes its session's", "inherit_from_source_activity", "", session, false, "leadership", ""},
+		{"a follow-up of a session with none", "inherit_from_source_activity", "", silent, true, "", ""},
+		{"a follow-up that needs one", "inherit_from_source_activity", "", nil, false, "",
+			"Choose the Training or support Activity being followed up, or select one current unresolved SSA intervention."},
+		{"no mapping", "", "", nil, false, "", "This Catalogue item has no active intervention mapping."},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := c.h.judgedOutsideSSA(c.kind); got != c.want {
-				t.Fatalf("judgedOutsideSSA = %v, want %v", got, c.want)
+			it := &item{}
+			if c.mode != "" {
+				it.Modes = []string{c.mode}
+			}
+			got, err := settledIntervention(t.Context(), nil, it, c.requested, c.followed, c.optional)
+			said := ""
+			if err != nil {
+				said = err.Error()
+			}
+			if got != c.want || said != c.refusal {
+				t.Fatalf("got %q, %q; want %q, %q", got, said, c.want, c.refusal)
 			}
 		})
 	}

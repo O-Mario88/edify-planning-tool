@@ -589,7 +589,9 @@ func (s *Service) writePair(ctx context.Context, pp *pairPlan) (int64, error) {
 		}
 		open := openCoreSlotAt(slots, pp.trainingSlotAsked, coreSlotTaken)
 		if open == nil {
-			return 0, handOn("the Core package has no open slot for the training")
+			if open, err = addCoreSlot(ctx, tx, pp.corePlanID, coreSlotTraining, t.now); err != nil {
+				return 0, err
+			}
 		}
 		pp.trainingSlotNumber = open.Sequence
 		if err := bookCoreSlot(ctx, tx, open.ID, "Scheduled", t); err != nil {

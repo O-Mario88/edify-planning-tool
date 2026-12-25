@@ -200,7 +200,7 @@ func OfExcluding(ctx context.Context, q Querier, r Rules, school School, fy, ope
 		return g, err
 	}
 	if g.Rule == "core" {
-		if g.Split, err = splitOf(ctx, q, r, school, fy, operational, outside); err != nil {
+		if g.Split, err = splitOf(ctx, q, r, school, fy, operational, outside, ""); err != nil {
 			return g, err
 		}
 	} else {

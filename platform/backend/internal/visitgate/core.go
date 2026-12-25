@@ -94,8 +94,10 @@ func (s *CoreSplit) add(kind, delivery string) {
 	}
 }
 
-// splitOf is package_splits for one Core school.
-func splitOf(ctx context.Context, q Querier, r Rules, school School, fy, operational string, outside []string) (CoreSplit, error) {
+// splitOf is package_splits for one Core school, the hand-over leftOut
+// (exclude_assignment_id) not counted.
+func splitOf(ctx context.Context, q Querier, r Rules, school School, fy, operational string, outside []string,
+	leftOut string) (CoreSplit, error) {
 	c := r.Core
 	var split CoreSplit
 	rows, err := q.Query(ctx, `
@@ -218,7 +220,7 @@ SELECT COALESCE(pa.project_id, ''), COALESCE(pa.support_type, ''), COALESCE(pa.v
   COALESCE(ci.is_training_course AND ci.universal_training, false)
 FROM partner_assignment pa
 LEFT JOIN activity_catalogue_item ci ON ci.id = pa.training_course_id
-WHERE pa.school_id = $1 AND pa.status = ANY($2)`, school.ID, r.UnscheduledHandoverStatuses)
+WHERE pa.school_id = $1 AND pa.status = ANY($2) AND pa.id <> $3`, school.ID, r.UnscheduledHandoverStatuses, leftOut)
 		if err != nil {
 			return split, fmt.Errorf("visitgate: reading the package's hand-overs: %w", err)
 		}
@@ -343,6 +345,12 @@ func (g *Gate) decideCore(r Rules) {
 // SplitOf is package_split.package_split(school, fy): a Core school's split
 // for fy, the running year being operational. Any other school's is empty.
 func SplitOf(ctx context.Context, q Querier, r Rules, school School, fy, operational string) (CoreSplit, error) {
+	return SplitWithout(ctx, q, r, school, fy, operational, "")
+}
+
+// SplitWithout is SplitOf with one hand-over left out: the one being dated,
+// which already holds its place in the split it is checked against.
+func SplitWithout(ctx context.Context, q Querier, r Rules, school School, fy, operational, handOver string) (CoreSplit, error) {
 	if ruleFor(r, school.Type) != "core" {
 		return CoreSplit{}, nil
 	}
@@ -350,5 +358,5 @@ func SplitOf(ctx context.Context, q Querier, r Rules, school School, fy, operati
 	if err != nil {
 		return CoreSplit{}, err
 	}
-	return splitOf(ctx, q, r, school, fy, operational, outside)
+	return splitOf(ctx, q, r, school, fy, operational, outside, handOver)
 }

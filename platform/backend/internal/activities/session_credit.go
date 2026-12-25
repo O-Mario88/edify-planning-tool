@@ -55,14 +55,9 @@ func (s *Service) sessionCredits(ctx context.Context, tx pgx.Tx, gp *groupPlan) 
 func (s *Service) creditSession(ctx context.Context, tx pgx.Tx, gp *groupPlan, schools []school) error {
 	pl := gp.plan
 	for _, sc := range schools {
-		planID, _, err := planForCredit(ctx, tx, sc.Code, pl.row.fy, s.kampala, pl.now)
-		if errors.Is(err, ErrPackageCreditHandedOn) {
-			if _, err := tx.Exec(ctx, `SELECT gateway_desk.heal_core_packages($1, $2, $3, $4)`, pl.row.fy, pl.p.UserID, pl.p.Name, pl.now); err != nil {
-				return fmt.Errorf("activities: making the year's Core packages: %w", err)
-			}
-			if planID, _, err = planForCredit(ctx, tx, sc.Code, pl.row.fy, s.kampala, pl.now); errors.Is(err, ErrPackageCreditHandedOn) {
-				continue
-			}
+		planID, err := planForCredit(ctx, tx, sc.Code, pl.row.fy, s.kampala, pl.now)
+		if errors.Is(err, errPackageToMake) {
+			planID, err = makeCorePackage(ctx, tx, sc.Code, pl.row.fy, s.kampala, pl.now)
 		}
 		if err != nil {
 			return err

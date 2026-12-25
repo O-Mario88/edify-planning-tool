@@ -33,10 +33,12 @@ type activityRow struct {
 	source                                                        map[string]any
 	alignment                                                     string
 	sourceSSA                                                     *ssaRecord
-	sourceScore                                                   *float64
-	sourceBand                                                    string
-	batchID                                                       string
-	recommendationID                                              string
+	// sourceState is the SSA's verification status; blank is "confirmed".
+	sourceState      string
+	sourceScore      *float64
+	sourceBand       string
+	batchID          string
+	recommendationID string
 	// The In-school Training pair (docs/migration/32): the course a
 	// training delivers, the name it is saved under, and the visit beside it.
 	trainingCourseID, nameSnapshot, pairedVisitID string
@@ -203,17 +205,7 @@ func newRow(in rowInput) activityRow {
 		followUpOf: in.followUpOf, secondary: in.secondary,
 		approvalOwner: in.approvalOwner, justification: in.justification,
 	}
-	// The snapshot's SSA score for the focus (apply_catalogue_snapshot).
-	if r.sourceSSA != nil && r.focus != "" {
-		for _, s := range r.sourceSSA.Scores {
-			if s.Intervention == r.focus && s.Score != nil {
-				score := *s.Score
-				r.sourceScore = &score
-				r.sourceBand, _ = schooldirectory.SSABand(score)
-				break
-			}
-		}
-	}
+	r.scoreSource()
 	// The stamp's verdict on the source (plan_alignment.stamp).
 	ssa := map[string]any{}
 	for k, v := range in.evidence.Data {
@@ -230,6 +222,23 @@ func newRow(in rowInput) activityRow {
 	source["ssa"] = ssa
 	r.source = source
 	return r
+}
+
+// scoreSource is the snapshot's SSA score for the focus
+// (apply_catalogue_snapshot).
+func (r *activityRow) scoreSource() {
+	r.sourceScore, r.sourceBand = nil, ""
+	if r.sourceSSA == nil || r.focus == "" {
+		return
+	}
+	for _, s := range r.sourceSSA.Scores {
+		if s.Intervention == r.focus && s.Score != nil {
+			score := *s.Score
+			r.sourceScore = &score
+			r.sourceBand, _ = schooldirectory.SSABand(score)
+			return
+		}
+	}
 }
 
 func (r activityRow) salesforceType() any {
@@ -477,7 +486,7 @@ func insertActivity(ctx context.Context, tx pgx.Tx, r activityRow) error {
 	}
 	var sourceSSA, sourceState, band any
 	if r.sourceSSA != nil {
-		sourceSSA, sourceState = r.sourceSSA.ID, "confirmed"
+		sourceSSA, sourceState = r.sourceSSA.ID, firstNonEmpty(r.sourceState, "confirmed")
 	}
 	if r.sourceBand != "" {
 		band = r.sourceBand
@@ -596,7 +605,7 @@ func markPlanned(ctx context.Context, tx pgx.Tx, pl *plan, ids []string) error {
 	_, err := audit.Append(ctx, tx, audit.Entry{
 		Action: "ssa.recommendation_planned", SubjectKind: audit.Text("Activity"), SubjectID: audit.Text(pl.row.id),
 		ActorID: audit.Text("system"), ActorRole: &empty, Success: true,
-		Payload:   map[string]any{"recommendationIds": listed, "intervention": pl.row.focus, "status": "scheduled"},
+		Payload:   map[string]any{"recommendationIds": listed, "intervention": pl.row.focus, "status": pl.row.status()},
 		IPAddress: nilIfEmpty(pl.origin.IP), UserAgent: nilIfEmpty(pl.origin.UserAgent),
 		CorrelationID: nilIfEmpty(pl.origin.CorrelationID),
 	}, pl.now)
@@ -692,7 +701,9 @@ func takeCoreSlot(ctx context.Context, tx pgx.Tx, pl *plan) error {
 	}
 	open := openCoreSlotAt(slots, pl.core.preferred, coreSlotTaken)
 	if open == nil {
-		return handOn("the Core package has no open slot")
+		if open, err = addCoreSlot(ctx, tx, pl.core.planID, pl.core.slotKind(), pl.now); err != nil {
+			return err
+		}
 	}
 	pl.core.slotNumber = open.Sequence
 	return bookCoreSlot(ctx, tx, open.ID, "Scheduled", pl)
@@ -728,7 +739,9 @@ func (s *Service) creditCoreSlot(ctx context.Context, pl *plan, planID, kind str
 	}
 	open := openCoreSlot(slots, coreSlotTaken)
 	if open == nil {
-		return fmt.Errorf("the package has no open %s slot", kind)
+		if open, err = addCoreSlot(ctx, tx, planID, kind, s.now()); err != nil {
+			return err
+		}
 	}
 	if err := bookCoreSlot(ctx, tx, open.ID, pl.row.status(), pl); err != nil {
 		return err

@@ -142,16 +142,9 @@ func (s *Service) routeProjectVisit(ctx context.Context, w *projectWork, sc scho
 	if w.outside() || !in(rules.Gate.CoreRuleTypes, sc.Type) || coreRouteFor(purpose) == coreOutsidePackage {
 		return nil, nil
 	}
-	planID, err := readCorePlan(ctx, s.db, sc.Code, schooldirectory.FYOfDay(day))
+	planID, err := s.corePlanFor(ctx, sc.Code, schooldirectory.FYOfDay(day), s.now())
 	if err != nil || planID == "" {
 		return nil, err
-	}
-	slots, err := readCoreSlots(ctx, s.db, planID, coreSlotVisit, "")
-	if err != nil {
-		return nil, err
-	}
-	if openCoreSlot(slots, coreSlotTaken) == nil {
-		return nil, handOn("the Core package has no open visit slot")
 	}
 	return &coreBooking{planID: planID, route: coreCreditedVisit}, nil
 }

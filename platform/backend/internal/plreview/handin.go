@@ -56,7 +56,7 @@ func (s *ReviewService) HandInEnteredWork(ctx context.Context, kampala *time.Loc
 		if lead != "" {
 			final = statusVerified
 		}
-		left, err := activities.SlotMirrorHandedOn(ctx, s.pool, c.id, final, kampala, s.now())
+		left, err := activities.SlotMirrorHandedOn(ctx, s.pool, c.id, final)
 		if err != nil {
 			return done, err
 		}

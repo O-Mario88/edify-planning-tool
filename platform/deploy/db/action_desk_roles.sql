@@ -361,6 +361,47 @@ BEGIN
 END
 $fn$;
 
+-- package_year.ensure_plan: a Core school's package for a year, made from its
+-- newest live one the first time work is planned into the year. A school that
+-- never had a package gets none here; ids are deterministic.
+CREATE OR REPLACE FUNCTION gateway_desk.ensure_core_package(p_code varchar, p_fy varchar, p_operational varchar, p_now timestamptz) RETURNS varchar
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  e public.core_plan%ROWTYPE;
+  v_plan varchar := gateway_desk.core_id('cplan', p_code, p_fy, '');
+  v_names jsonb := '["christlike_behaviour"]';
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.school s WHERE s.school_id = p_code AND s.school_type = 'core') THEN
+    RETURN NULL;
+  END IF;
+  SELECT * INTO e FROM public.core_plan p WHERE p.school_id = p_code
+     AND p.status NOT IN ('Archived', 'archived', 'Cancelled', 'cancelled', 'Exited', 'exited') ORDER BY p.fy DESC LIMIT 1;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  INSERT INTO public.core_plan (id, created_at, updated_at, school_id, fy, status, visits_target, trainings_target, visits_completed,
+    trainings_completed, assessment_completed, baseline_average, baseline_ssa_record_id, interventions, created_by_name)
+  VALUES (v_plan, p_now, p_now, p_code, p_fy, 'Active', COALESCE(NULLIF(e.visits_target, 0), 4), COALESCE(NULLIF(e.trainings_target, 0), 4),
+    0, 0, 0, COALESCE(e.follow_up_average, e.baseline_average), COALESCE(NULLIF(e.follow_up_ssa_record_id, ''), e.baseline_ssa_record_id),
+    e.interventions, 'System (package for the year its work is planned in)') ON CONFLICT DO NOTHING;
+  IF jsonb_typeof(e.interventions) = 'array' AND jsonb_array_length(e.interventions) > 0 THEN
+    v_names := e.interventions;
+  END IF;
+  INSERT INTO public.core_activity_slot (id, created_at, updated_at, core_plan_id, school_id, intervention, activity_type, sequence_number, status, owner)
+  SELECT gateway_desk.core_id('cslot', p_code, p_fy, k.short || n.seq), p_now, p_now, v_plan, p_code,
+         v_names ->> ((n.seq - 1) % jsonb_array_length(v_names)), k.kind, n.seq, 'Planned', 'unassigned'
+    FROM (VALUES ('a', 'assessment', 1), ('v', 'visit', 4), ('t', 'training', 4)) AS k (short, kind, many)
+    CROSS JOIN LATERAL generate_series(1, k.many) AS n (seq)
+  ON CONFLICT DO NOTHING;
+  IF p_fy = p_operational THEN
+    INSERT INTO public.core_school_profile (id, created_at, updated_at, school_id, core_start_fy, champion_status, status, core_plan_id)
+    VALUES ('cprof-' || p_code, p_now, p_now, p_code, p_fy, 'Not Eligible', 'Active', v_plan)
+    ON CONFLICT (id) DO UPDATE SET core_plan_id = EXCLUDED.core_plan_id, core_start_fy = EXCLUDED.core_start_fy, updated_at = EXCLUDED.updated_at;
+  END IF;
+  RETURN v_plan;
+END
+$fn$;
+
 -- ChampionEligibilityService.approve and reject: the school's champion
 -- status, and for a graduation the event on its first activity. The school's
 -- type is save_school's.

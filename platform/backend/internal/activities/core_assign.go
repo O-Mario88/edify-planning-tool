@@ -261,7 +261,7 @@ func (s *Service) prepareHandOver(ctx context.Context, p auth.Principal, req Cor
 		return nil, handOn("a purpose a partner is not handed")
 	}
 	fy := schooldirectory.OperationalFY(now)
-	planID, err := readCorePlan(ctx, s.db, sc.Code, fy)
+	planID, err := s.corePlanFor(ctx, sc.Code, fy, now)
 	if err != nil {
 		return nil, err
 	}
@@ -424,17 +424,26 @@ func (s *Service) reserveHandOverSlot(ctx context.Context, h *handOver, sc schoo
 	if err != nil {
 		return err
 	}
-	open := openCoreSlotAt(slots, number, coreSlotTaken)
-	if open == nil {
-		return handOn("the Core package has no open slot for the hand-over")
+	if open := openCoreSlotAt(slots, number, coreSlotTaken); open != nil {
+		h.takes(open.Sequence)
+		return nil
 	}
-	h.preferred = open.Sequence
-	if c != nil {
-		h.trainingNumber = strconv.Itoa(open.Sequence)
-	} else {
-		h.visitNumber = strconv.Itoa(open.Sequence)
+	last := 0
+	for _, slot := range slots {
+		last = max(last, slot.Sequence)
 	}
+	h.takes(last + 1)
 	return nil
+}
+
+// takes numbers the hand-over by the slot it holds.
+func (h *handOver) takes(sequence int) {
+	h.preferred = sequence
+	if h.slotKind == coreSlotTraining {
+		h.trainingNumber = strconv.Itoa(sequence)
+	} else {
+		h.visitNumber = strconv.Itoa(sequence)
+	}
 }
 
 // assertHandOverRoom is _assert_school_has_room, and what the model's save
@@ -495,9 +504,12 @@ func (s *Service) writeHandOver(ctx context.Context, h *handOver, sc school, now
 		if err != nil {
 			return err
 		}
-		if slot = openCoreSlotAt(slots, h.preferred, coreSlotTaken); slot == nil || slot.Sequence != h.preferred {
-			return handOn("the hand-over's slot was taken")
+		if slot = openCoreSlotAt(slots, h.preferred, coreSlotTaken); slot == nil {
+			if slot, err = addCoreSlot(ctx, tx, h.planID, h.slotKind, now); err != nil {
+				return err
+			}
 		}
+		h.takes(slot.Sequence)
 	}
 	if err := insertHandOver(ctx, tx, h, now); err != nil {
 		return err

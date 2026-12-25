@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -130,16 +131,19 @@ func coreSlotStatus(activityStatus string) string {
 	return activityStatus
 }
 
-// readCorePlan is core_plan_for_visit without its write: the year's package,
-// nil for a school with none. A year's package still to be made, or one not
-// plainly active, is handed on.
+// errPackageToMake is a year with no package yet at a school that has had
+// one: the year's is made from the newest (ensure_core_plan).
+var errPackageToMake = errors.New("activities: the year's Core package is still to be made")
+
+// readCorePlan is the year's package, "" for a school with none and for a
+// year whose package is closed.
 func readCorePlan(ctx context.Context, q Querier, code, fy string) (string, error) {
 	var id, status string
 	err := q.QueryRow(ctx, `SELECT id, COALESCE(status, '') FROM core_plan WHERE school_id = $1 AND fy = $2 ORDER BY id LIMIT 1`,
 		code, fy).Scan(&id, &status)
 	if err == nil {
-		if status != activePlanStatus {
-			return "", handOn("the year's Core package is not active")
+		if slices.Contains(creditRules.CorePlanClosedStatuses, status) {
+			return "", nil
 		}
 		return id, nil
 	}
@@ -147,13 +151,65 @@ func readCorePlan(ctx context.Context, q Querier, code, fy string) (string, erro
 		return "", fmt.Errorf("activities: reading the Core package: %w", err)
 	}
 	var earlier bool
-	if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM core_plan WHERE school_id = $1)`, code).Scan(&earlier); err != nil {
+	if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM core_plan WHERE school_id = $1 AND NOT (COALESCE(status, '') = ANY($2)))`,
+		code, creditRules.CorePlanClosedStatuses).Scan(&earlier); err != nil {
 		return "", fmt.Errorf("activities: reading the school's packages: %w", err)
 	}
 	if earlier {
-		return "", handOn("the year's Core package is still to be made")
+		return "", errPackageToMake
 	}
 	return "", nil
+}
+
+// corePlanFor is core_plan_for_visit: the year's package, made the first
+// time work is planned into the year. It stays made when the work is then
+// refused, as the Core Schools page makes it for the running year.
+func (s *Service) corePlanFor(ctx context.Context, code, fy string, now time.Time) (string, error) {
+	id, err := readCorePlan(ctx, s.db, code, fy)
+	if !errors.Is(err, errPackageToMake) {
+		return id, err
+	}
+	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
+	if err != nil {
+		return "", fmt.Errorf("activities: opening the year's Core package: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if id, err = makeCorePackage(ctx, tx, code, fy, s.kampala, now); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", fmt.Errorf("activities: committing the year's Core package: %w", err)
+	}
+	return id, nil
+}
+
+// makeCorePackage is package_year.ensure_plan inside a save: the package it
+// made, "" for a school that never had one.
+func makeCorePackage(ctx context.Context, tx pgx.Tx, code, fy string, kampala *time.Location, now time.Time) (string, error) {
+	var id string
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(gateway_desk.ensure_core_package($1, $2, $3, $4), '')`, code, fy,
+		schooldirectory.OperationalFY(now.In(kampala)), now).Scan(&id); err != nil {
+		return "", fmt.Errorf("activities: making the year's Core package: %w", err)
+	}
+	return id, nil
+}
+
+// addCoreSlot is _free_slot past the package's last slot: a slot says which
+// visit or training this is, and is never what refuses one.
+func addCoreSlot(ctx context.Context, tx pgx.Tx, planID, kind string, now time.Time) (*coreSlot, error) {
+	letter := map[string]string{coreSlotVisit: "v", coreSlotTraining: "t"}[kind]
+	slot := coreSlot{Status: "Planned"}
+	if err := tx.QueryRow(ctx, `INSERT INTO core_activity_slot (id, created_at, updated_at, core_plan_id, school_id, intervention,
+  activity_type, sequence_number, status, owner)
+SELECT 'cslot-' || p.school_id || CASE WHEN p.fy = $5 THEN '' ELSE '-' || p.fy END || '-' || $3::text || n.next, $4, $4, p.id, p.school_id,
+       CASE WHEN jsonb_typeof(p.interventions) = 'array' THEN COALESCE(p.interventions ->> 0, 'christlike_behaviour') ELSE 'christlike_behaviour' END,
+       $2, n.next, 'Planned', 'unassigned'
+FROM core_plan p CROSS JOIN LATERAL (SELECT COALESCE(max(x.sequence_number), 0) + 1 AS next FROM core_activity_slot x
+  WHERE x.core_plan_id = p.id AND x.activity_type = $2) n
+WHERE p.id = $1 RETURNING id, sequence_number`, planID, kind, letter, now, creditRules.LegacyFY).Scan(&slot.ID, &slot.Sequence); err != nil {
+		return nil, fmt.Errorf("activities: adding a package slot: %w", err)
+	}
+	return &slot, nil
 }
 
 func readCoreSlots(ctx context.Context, q Querier, planID, kind, lock string) ([]coreSlot, error) {
@@ -173,8 +229,7 @@ WHERE core_plan_id = $1 AND activity_type = $2 ORDER BY sequence_number`+lock, p
 }
 
 // routeCoreVisit is schedule_as_core_visit up to the save. A nil booking is
-// work outside any package, saved in the ordinary way. A package past its
-// slots would make a new one: handed on.
+// work outside any package, saved in the ordinary way.
 func (s *Service) routeCoreVisit(ctx context.Context, target visitTarget, purpose string, day, now time.Time) (*coreBooking, error) {
 	route := coreRouteFor(purpose)
 	if route == coreOutsidePackage || !in(rules.Gate.CoreRuleTypes, target.school.Type) {
@@ -185,12 +240,10 @@ func (s *Service) routeCoreVisit(ctx context.Context, target visitTarget, purpos
 		return nil, nil
 	}
 	fy := schooldirectory.FYOfDay(day)
-	planID, err := readCorePlan(ctx, s.db, target.school.Code, fy)
+	planID, err := s.corePlanFor(ctx, target.school.Code, fy, now)
 	if err != nil || planID == "" {
 		return nil, err
 	}
-	// The half's limit is the refusal people see, so it is asked before
-	// whether the package would need a new slot.
 	if route == corePackageVisit {
 		sc := target.school
 		split, err := visitgate.SplitOf(ctx, s.db, schoolprofile.GateRules(),
@@ -201,13 +254,6 @@ func (s *Service) routeCoreVisit(ctx context.Context, target visitTarget, purpos
 		if split.HasPackage && split.StaffVisits >= coreSideCap {
 			return nil, refuse("%s", coreStaffSideRefusal(sc.Name, split.StaffVisits))
 		}
-	}
-	slots, err := readCoreSlots(ctx, s.db, planID, coreSlotVisit, "")
-	if err != nil {
-		return nil, err
-	}
-	if openCoreSlot(slots, coreSlotTaken) == nil {
-		return nil, handOn("the Core package has no open visit slot")
 	}
 	return &coreBooking{planID: planID, route: route}, nil
 }
@@ -220,7 +266,7 @@ func (s *Service) routeCorePair(ctx context.Context, sc school, c course, day, n
 		return "", nil
 	}
 	fy := schooldirectory.FYOfDay(day)
-	planID, err := readCorePlan(ctx, s.db, sc.Code, fy)
+	planID, err := s.corePlanFor(ctx, sc.Code, fy, now)
 	if err != nil || planID == "" {
 		return "", err
 	}
@@ -228,15 +274,6 @@ func (s *Service) routeCorePair(ctx context.Context, sc school, c course, day, n
 	if work == nil {
 		if err := coreTrainingSideOpen(ctx, s.db, sc, c, fy, now); err != nil {
 			return "", err
-		}
-	}
-	for _, kind := range []string{coreSlotTraining, coreSlotVisit} {
-		slots, err := readCoreSlots(ctx, s.db, planID, kind, "")
-		if err != nil {
-			return "", err
-		}
-		if openCoreSlot(slots, coreSlotTaken) == nil {
-			return "", handOn("the Core package has no open slot for the training")
 		}
 	}
 	return planID, nil

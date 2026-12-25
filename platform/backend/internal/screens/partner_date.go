@@ -74,6 +74,9 @@ func (s *Service) partnerDatingDrawerInGo(ctx context.Context, p auth.Principal,
 	case err != nil:
 		return nil, true, apierr.Internal(ctx, s.logger, err)
 	}
+	if d.Blocked != "" {
+		return &screensv1.GetDrawerResponse{Refusal: d.Blocked}, true, nil
+	}
 	var preview *pricing.PartnerPreview
 	if !member {
 		if preview, err = pricing.PreviewPartnerWork(ctx, s.db, d.WorkflowKind, d.ItemID, d.Profile); err != nil {
