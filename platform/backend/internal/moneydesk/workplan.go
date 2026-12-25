@@ -107,48 +107,61 @@ func (s *Service) decidePlan(c *desk.Call) (desk.Answer, error) {
 	if !c.May("countryBudget.approve") || !c.Is(regional, "Admin") {
 		return desk.Answer{}, desk.Refuse("Only the RVP can decide this Work Plan.")
 	}
-	id, approve := c.Query.Get("budget_id"), c.Args[0] == "approve"
+	approve := c.Args[0] == "approve"
+	fy, err := decideAnnual(c, c.Query.Get("budget_id"), approve)
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	if approve {
+		return desk.Answer{Message: fmt.Sprintf("FY %s Work Plan approved and baseline locked.", fy)}, nil
+	}
+	return desk.Answer{Message: fmt.Sprintf("FY %s Work Plan returned to the Country Director.", fy)}, nil
+}
+
+// decideAnnual is rvp_annual_decide on one submitted annual budget; it
+// answers the budget's year.
+func decideAnnual(c *desk.Call, id string, approve bool) (string, error) {
 	var fy, country, status, sender string
 	if _, err := c.Exec(`SELECT gateway_money_desk.hold_annual($1)`, id); err != nil {
-		return desk.Answer{}, err
+		return "", err
 	}
 	found, err := c.One(`SELECT fy, COALESCE(country_id, ''), status, COALESCE(submitted_by_user_id, '') FROM country_annual_budget WHERE id = $1`,
 		[]any{id}, &fy, &country, &status, &sender)
 	place, _ := home(c)
 	switch {
 	case err != nil:
-		return desk.Answer{}, err
+		return "", err
 	case !found:
-		return desk.Answer{}, desk.Refuse(noAnnual)
+		return "", desk.Refuse(noAnnual)
 	case country != "" && country != place:
-		return desk.Answer{}, desk.Refuse("This annual budget is outside your region.")
+		return "", desk.Refuse("This annual budget is outside your region.")
 	case status != "submitted_to_rvp":
-		return desk.Answer{}, desk.Refuse(notWaiting)
+		return "", desk.Refuse(notWaiting)
 	}
 	var reason any
 	note := strings.TrimSpace(c.Values.Text("note"))
 	if !approve {
 		if note == "" {
-			return desk.Answer{}, desk.Refuse("A return reason is required.")
+			return "", desk.Refuse("A return reason is required.")
 		}
 		reason = note
 	}
 	var said string
 	if _, err := c.One(`SELECT gateway_money_desk.decide_annual($1, $2, $3, $4)`, []any{id, c.Person.UserID, reason, c.Now}, &said); err != nil {
-		return desk.Answer{}, err
+		return "", err
 	}
 	if err := c.Settle("annual_budget_submitted", annual, id); err != nil {
-		return desk.Answer{}, err
+		return "", err
 	}
-	event, word, answer := "annual_budget_returned", "returned", fmt.Sprintf("FY %s Work Plan returned to the Country Director.", fy)
+	event, word := "annual_budget_returned", "returned"
 	if approve {
-		event, word, answer = "annual_budget_approved", "approved", fmt.Sprintf("FY %s Work Plan approved and baseline locked.", fy)
+		event, word = "annual_budget_approved", "approved"
 	}
 	if said == "" {
 		said = "Annual baseline locked."
 	}
 	tell(c, annual, id, event, "Annual budget "+word+" by RVP", said, sender)
-	return desk.Answer{Message: answer}, nil
+	return fy, nil
 }
 
 // drawPlan puts the submission and the decision on the approval panel.

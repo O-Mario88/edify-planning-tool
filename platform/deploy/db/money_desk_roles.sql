@@ -40,6 +40,9 @@ GRANT SELECT (id, milestone_id) ON hr_milestone_activity_rule TO edify_money_des
 GRANT SELECT, INSERT, UPDATE ON monthly_work_plan_budget, country_strategic_activity_reserve TO edify_money_desk_owner;
 GRANT SELECT, INSERT, UPDATE ON country_annual_budget TO edify_money_desk_owner;
 GRANT SELECT, INSERT ON monthly_budget_submission_snapshot, rvp_approval_decision TO edify_money_desk_owner;
+GRANT SELECT, INSERT ON rvp_strategy_note TO edify_money_desk_owner;
+GRANT SELECT (id, name, status, deleted_at), UPDATE (status, status_changed_at, status_changed_by, status_reason, updated_at)
+  ON project TO edify_money_desk_owner;
 GRANT SELECT ON monthly_work_plan_budget, monthly_budget_submission_snapshot, country_strategic_activity_reserve TO edify_activities_rw;
 -- What the desk's rules read, and the note a carried rate card is made with.
 GRANT SELECT (project_id) ON activity_schedule_cost_line TO edify_activities_rw;
@@ -735,6 +738,42 @@ BEGIN
 END
 $fn$;
 
+-- The RVP's decision on a Special Project (rvp_project_decision_view,
+-- projects.apply_decision): p_status is the stage the decision moves it to,
+-- null when it moves nothing. Answers the project's name and its stage before.
+CREATE OR REPLACE FUNCTION gateway_money_desk.decide_project(p_id varchar, p_action varchar, p_status varchar, p_user varchar,
+  p_reason text, p_now timestamptz, OUT name text, OUT was text) RETURNS record
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  SELECT x.name, x.status INTO name, was FROM public.project x WHERE x.id = p_id AND x.deleted_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  UPDATE public.project x SET status = p_status, status_changed_at = p_now, status_changed_by = p_user, status_reason = p_reason,
+    updated_at = p_now WHERE x.id = p_id AND p_status IS NOT NULL AND x.status <> p_status;
+  INSERT INTO public.rvp_approval_decision (id, created_at, updated_at, decision_type, subject_id, subject_label, action, reason,
+      decided_by, amount, fy)
+  VALUES (gateway_day_money.new_id(), p_now, p_now, 'special_project', p_id, left(name, 255), p_action, left(p_reason, 512), p_user, 0, '');
+END
+$fn$;
+
+-- The RVP's strategy note to a Country Director (create_strategy_note).
+CREATE OR REPLACE FUNCTION gateway_money_desk.strategy_note(p_user varchar, p_priority varchar, p_scope varchar, p_instruction text,
+  p_outcome text, p_director varchar, p_deadline date, p_review date, p_now timestamptz) RETURNS varchar
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  v_id varchar := gateway_day_money.new_id();
+BEGIN
+  INSERT INTO public.rvp_strategy_note (id, created_at, updated_at, author_id, priority_label, scope, instruction, expected_outcome,
+      responsible_cd_id, deadline, review_date, status)
+  VALUES (v_id, p_now, p_now, p_user, p_priority, p_scope, p_instruction, p_outcome, p_director, p_deadline, p_review, 'open');
+  INSERT INTO public.rvp_approval_decision (id, created_at, updated_at, decision_type, subject_id, subject_label, action, reason,
+      decided_by, amount, fy)
+  VALUES (gateway_day_money.new_id(), p_now, p_now, 'strategy_note', v_id, p_priority, 'create', left(p_instruction, 512), p_user, 0, '');
+  RETURN v_id;
+END
+$fn$;
+
 -- The functions are the gateway's to call; these two only by the others.
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA gateway_money_desk FROM PUBLIC;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA gateway_money_desk TO edify_activities_rw;
@@ -743,3 +782,8 @@ RESET ROLE;
 
 GRANT USAGE ON SCHEMA gateway_money_desk TO edify_activities_rw;
 GRANT SELECT (id, fy, country_id, status, submitted_by_user_id) ON country_annual_budget TO edify_activities_rw;
+-- The RVP's own dashboard (internal/detailpages/regional.go): what was
+-- decided, and how each strategy note stands.
+GRANT SELECT (id, created_at, decision_type, subject_label, action, reason, amount) ON rvp_approval_decision TO edify_gateway_ro;
+GRANT SELECT (expected_outcome, review_date) ON rvp_strategy_note TO edify_gateway_ro;
+GRANT SELECT (category) ON project TO edify_gateway_ro;

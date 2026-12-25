@@ -122,6 +122,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, _ ur
 	if !known || !role.Page {
 		return nil, true, pagegate.ErrNotAvailable
 	}
+	if role.Home != Path && pagegate.DjangoAbsent(ctx) {
+		return &screensv1.GetPageResponse{Redirect: role.Home}, true, nil
+	}
 	if role.Home != Path || !role.Desk || role.VerifiesSSA {
 		return nil, false, nil
 	}

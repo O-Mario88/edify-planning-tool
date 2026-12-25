@@ -99,7 +99,10 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 	// These pages read records with no check of the reader's schools, team or
 	// country yet. Until each has its scope, only Admin (who may read every
 	// record) is served; everyone else is handed on to the existing rules.
-	if needsRecordScope(ctx, path) && p.ActiveRole != rbac.Admin {
+	if path == "/dashboard" && pagegate.DjangoAbsent(ctx) {
+		return s.home(ctx, p, query)
+	}
+	if needsRecordScope(path) && p.ActiveRole != rbac.Admin {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	if id, ok := recordID(path, "/activities/"); ok {
@@ -120,8 +123,6 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 		return s.bulkCompletionPage(ctx, p, "visit")
 	case path == "/uploads/bulk-completion/training":
 		return s.bulkCompletionPage(ctx, p, "training")
-	case path == "/dashboard" && pagegate.DjangoAbsent(ctx):
-		return s.executiveDashboard(ctx, p, query)
 	}
 	return nil, false, nil
 }
@@ -144,11 +145,7 @@ func recordID(path, prefix string) (string, bool) {
 
 // needsRecordScope is whether path is a page that does not yet limit what it
 // reads to the reader's own scope.
-func needsRecordScope(ctx context.Context, path string) bool {
-	switch path {
-	case "/dashboard":
-		return pagegate.DjangoAbsent(ctx)
-	}
+func needsRecordScope(path string) bool {
 	for prefix := range fixedRoutes {
 		if _, ok := recordID(path, prefix); ok {
 			return true
