@@ -483,7 +483,7 @@ const askObserved, askApplying, askProject, askKind, askStage = "p_observed", "p
 
 // sawFields are what a visitor is asked for the programs' looks. They name
 // no teacher and no learner.
-func sawFields(codes []string) []in {
+func sawFields(codes []string, kinds desk.Choices) []in {
 	out := []in{}
 	lesson := slices.ContainsFunc(codes, func(c string) bool { return c == "eft" || c == "eit" })
 	if lesson {
@@ -492,7 +492,7 @@ func sawFields(codes []string) []in {
 		out = append(out, seen, applying, askFor("p_lesson", "Class and subject you saw"))
 	}
 	if slices.Contains(codes, "eic") {
-		out = append(out, in{name: askProject, label: "Title of the students' project", help: "Leave it empty while there is none."}, in{name: askKind, label: "Kind of project", kind: "select", pick: projectKinds, blank: "No project yet"},
+		out = append(out, in{name: askProject, label: "Title of the students' project", help: "Leave it empty while there is none."}, in{name: askKind, label: "Kind of project", kind: "select", pick: kinds, blank: "No project yet"},
 			in{name: askStage, label: "Stage of the project", kind: "select", pick: projectStages, blank: "No project yet"})
 	}
 	return out
@@ -541,7 +541,11 @@ func sayForm(c *call) (*sheet, error) {
 		names = append(names, kindOf(code).Title)
 	}
 	f := &sheet{title: "Say what you saw", sub: x.Name + ", " + dayWords(x.On), submit: "Send", about: saying{c.Args[0], x.School, x.Name}, above: []*desk.Item{desk.Line("Follow-up of " + strings.Join(names, ", ") + ". The Project Coordinator records it. Do not name teachers or learners.")}}
-	f.in = append(sawFields(x.Codes), askMuch("p_changed", "What changed since the training"), in{name: "p_support", label: "Support still needed", kind: "textarea", long: 2000})
+	kinds, err := readKinds(c, c.Q, false)
+	if err != nil {
+		return nil, err
+	}
+	f.in = append(sawFields(x.Codes, kinds), askMuch("p_changed", "What changed since the training"), in{name: "p_support", label: "Support still needed", kind: "textarea", long: 2000})
 	before := (&told{Body: x.Body}).answers()
 	for i := range f.in {
 		f.in[i].value = before[f.in[i].name]
@@ -629,11 +633,11 @@ type seenProject struct {
 	Title, Kind, Stage, Note string
 }
 
-func projectFields(p seenProject) []in {
+func projectFields(p seenProject, kinds desk.Choices) []in {
 	return []in{
 		{name: "on", label: "Seen on", kind: "date", value: p.On.Format(time.DateOnly), must: true, past: true},
 		{name: "title", label: "Title of the project", value: p.Title, must: true},
-		{name: "kind", label: "Kind of project", kind: "select", value: p.Kind, must: true, pick: projectKinds, blank: "Choose"},
+		{name: "kind", label: "Kind of project", kind: "select", value: p.Kind, must: true, pick: kinds, blank: "Choose"},
 		{name: "stage", label: "Stage", kind: "select", value: p.Stage, must: true, pick: projectStages, blank: "Choose"},
 		{name: "note", label: "What you saw, and what comes next", kind: "textarea", value: p.Note, long: 4000},
 		{name: "photo", label: "Photo or document", kind: "file", help: "Optional. Do not show a child without the guardian's written consent."},
@@ -653,8 +657,12 @@ func seenProjectForm(c *call) (*sheet, error) {
 	if err != nil {
 		return nil, err
 	}
+	kinds, err := readKinds(c, c.Q, false)
+	if err != nil {
+		return nil, err
+	}
 	p := seenProject{of: s, On: on, Title: said[askProject], Kind: said[askKind], Stage: said[askStage], Note: lookWords(said)}
-	return &sheet{title: "Record a student project", sub: s.Name, submit: "Save", about: p, above: []*desk.Item{desk.Line(confirmLine)}, in: append(projectFields(p), visit)}, nil
+	return &sheet{title: "Record a student project", sub: s.Name, submit: "Save", about: p, above: []*desk.Item{desk.Line(confirmLine)}, in: append(projectFields(p, kinds), visit)}, nil
 }
 
 func saveSeenProject(c *call, f *sheet) (desk.Answer, error) {

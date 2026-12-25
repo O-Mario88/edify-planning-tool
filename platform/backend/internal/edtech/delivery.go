@@ -36,6 +36,8 @@ type visit struct {
 	FollowUps                                      int
 	// Also are the other programs whose follow-up was added to the visit.
 	Also []string
+	// Kinds are the categories of students' projects.
+	Kinds desk.Choices `db:"-"`
 }
 
 const visitSQL = `SELECT a.id, g.project_id, g.code, COALESCE(NULLIF(x.work, ''), CASE COALESCE(h.purpose_of_visit, '') WHEN 'in_school_training' THEN 'training' WHEN 'training_follow_up' THEN 'observe' WHEN 'equipment_visit' THEN 'check'
@@ -52,7 +54,8 @@ func visitOf(ctx context.Context, q orgstructure.Querier, activity string) (*vis
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
-	return &list[0], nil
+	list[0].Kinds, err = readKinds(ctx, q, true)
+	return &list[0], err
 }
 
 func (v *visit) training() bool { return workOf(v.Work).Purpose == activities.ProgramTraining }
@@ -83,7 +86,7 @@ func askCount(name, label string) in {
 // those of a follow-up added to the visit.
 func (v *visit) questions() []in {
 	out := v.asked()
-	for _, i := range sawFields(v.Also) {
+	for _, i := range sawFields(v.Also, v.Kinds) {
 		if !slices.ContainsFunc(out, func(o in) bool { return o.name == i.name }) {
 			out = append(out, i)
 		}
@@ -97,7 +100,7 @@ func (v *visit) asked() []in {
 	case v.followUp():
 		hours := askCount("p_hours", "Hours a week the devices are used")
 		hours.most, hours.long = 168, -1
-		return append(sawFields([]string{v.Code}), askMuch("p_changed", "What changed since the training"), askMuch("p_skills", "Skills teachers are using"), askFor("p_devices", "Devices they are using"), hours, support)
+		return append(sawFields([]string{v.Code}, v.Kinds), askMuch("p_changed", "What changed since the training"), askMuch("p_skills", "Skills teachers are using"), askFor("p_devices", "Devices they are using"), hours, support)
 	case !v.training():
 		return []in{askMuch("p_done", "What was done"), support}
 	}
@@ -109,7 +112,7 @@ func (v *visit) asked() []in {
 		return append(of, askFor("p_subjects", "Subjects and classes"), askFor("p_technology", "Technology used"), askCount(askUsed, "Teachers who used it in a lesson"))
 	case "eic":
 		return append(of, askMuch("p_skills", "Skills taught"), askFor("p_mentor", "Mentor"), in{name: "p_project", label: "Title of the students' project", help: "Leave it empty while there is none."},
-			in{name: "p_kind", label: "Kind of project", kind: "select", pick: projectKinds, blank: "No project yet"}, in{name: "p_stage", label: "Stage of the project", kind: "select", pick: projectStages, blank: "No project yet"})
+			in{name: "p_kind", label: "Kind of project", kind: "select", pick: v.Kinds, blank: "No project yet"}, in{name: "p_stage", label: "Stage of the project", kind: "select", pick: projectStages, blank: "No project yet"})
 	case "olp":
 		return append(of, askCount("p_started", "Teachers who started"),
 			in{name: "p_technical", label: "Technical problems", kind: "textarea", long: 2000})

@@ -537,7 +537,7 @@ func TestReviewsStoriesSkillsAndContent(t *testing.T) {
 		t.Errorf("after three reviews the guide is %q", got)
 	}
 
-	r.saves("pc", "/edtech/events/new", f("title", "EdTech Day", "kind", "conference", "country", r.uganda, "on", r.day(-1), "venue", "Kampala", "expected", "100"))
+	r.saves("pc", "/edtech/events/new", f("title", "EdTech Day", "kind", "demonstration", "country", r.uganda, "on", r.day(-1), "venue", "Kampala", "expected", "100"))
 	event := "/edtech/events/" + r.text(`SELECT id::text FROM edtech.event`)
 	r.saves("pc", event+"/held", f("attended", "80", "schools", "30", "outcome", "Six schools asked for tablets"))
 	r.saves("pc", event+"/pledge", f("giver", "A company", "gift", "Tablets", "promised", "5000000", "currency", "UGX", "due", r.day(30)))
@@ -590,8 +590,14 @@ var technologyLink = regexp.MustCompile(`"(/edtech/[^"]*)"`)
 // Every EdTech page a person's menu opens answers, and so does every page
 // and form those link to.
 func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
-	e := startPrograms(t)
+	e := startAllPartnerWork(t)
 	r := e.technology
+	e.joined("eic", e.mine[:2]...)
+	e.joined("olp", e.mine[2])
+	show := e.exhibits([]string{"pl", "ia", "John Okot"})
+	r.saves("pc", show+"/send", nil)
+	e.approvedBy(show, "retl")
+	e.enters(e.innovates(e.mine[0], "Rain gauge"), show)
 	e.add("cceo", "eft", strings.Join(e.mine[:3], ","))
 	e.add("cceo", "eit", e.mine[0])
 	r.saves("pc", "/edtech/programs/accept?ids="+e.waiting("eft", e.mine[0]), nil)
@@ -627,7 +633,7 @@ func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
 		if len(queue) < expect[who] || who == "cceo" && len(queue) != 1 {
 			t.Errorf("%s has %d EdTech pages in the menu: %v", who, len(queue), queue)
 		}
-		for _, tabs := range []string{"strategy?tab=plans", "strategy?tab=priorities", "strategy?tab=milestones", "oversight?tab=core", "oversight?tab=schools", "oversight?tab=training", "oversight?tab=quality", "partners?tab=solutions", "partners?tab=agreements", "partners?tab=financing", "partners?tab=purchases", "partners?tab=events", "reviews?tab=tasks", "reviews?tab=stories", "reports?tab=submitted", "programs?tab=eft", "programs?tab=eit", "programs?tab=olp", "programs?tab=limits"} {
+		for _, tabs := range []string{"strategy?tab=plans", "strategy?tab=priorities", "strategy?tab=milestones", "oversight?tab=core", "oversight?tab=schools", "oversight?tab=training", "oversight?tab=quality", "partners?tab=solutions", "partners?tab=agreements", "partners?tab=financing", "partners?tab=purchases", "partners?tab=events", "reviews?tab=tasks", "reviews?tab=stories", "reports?tab=submitted", "programs?tab=eft", "programs?tab=eit", "programs?tab=eic", "programs?tab=olp", "programs?tab=limits"} {
 			page, _, _ := strings.Cut(tabs, "?")
 			if slices.Contains(queue, "/edtech/"+page) {
 				queue = append(queue, "/edtech/"+tabs)

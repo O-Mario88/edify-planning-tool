@@ -95,6 +95,9 @@ func (v *view) programsPage(args []string) (*screensv1.GetPageResponse, error) {
 		if v.tab == "olp" && runs && slices.ContainsFunc(list, func(p running) bool { return p.Country == home && p.Code == "olp" && p.Open }) {
 			h.Actions = append(h.Actions, desk.Button("Enter last month", programsPage+"/online/month", false))
 		}
+		if v.tab == "eic" && runs && slices.ContainsFunc(list, func(p running) bool { return p.Country == home && p.Code == "eic" && p.Open }) {
+			h.Actions = append(h.Actions, desk.Button("Register a student project", innovationsPage+"/new", false), desk.Button("Plan an exhibition", Root+"/events/exhibition", false))
+		}
 		steps := desk.Choices{}
 		for i, n := range memberSteps[1:] {
 			steps = append(steps, [2]string{strconv.Itoa(i + 1), n})
@@ -390,6 +393,7 @@ func (v *view) programTab(k kind, all []running, step, kind string) ([]*screensv
 	if members, _, err = v.mine(members); err != nil {
 		return nil, err
 	}
+	every := slices.Clone(members)
 	members = slices.DeleteFunc(members, func(m member) bool { return !m.In(v.fy) || kind != "" && m.Type != kind })
 	if err := looksOf(v.ctx, v.s.db, members, v.today); err != nil {
 		return nil, err
@@ -501,6 +505,9 @@ func (v *view) programTab(k kind, all []running, step, kind string) ([]*screensv
 			row.PickId, row.PickLabel = m.ID, "Select "+m.Name
 			desk.Act(row, desk.Menu(label, assignPath+"?assignments="+url.QueryEscape(m.ID)))
 		}
+		if k.Code == "eic" && v.plans(m.Country) && slices.ContainsFunc(list, func(p running) bool { return p.Project == m.Project && p.Open }) {
+			desk.Act(row, desk.Menu("Register a student project", registerLink(m.School)))
+		}
 		if m.Step() == stepAccepted && (v.plans(m.Country) || v.placed(m)) {
 			desk.Act(row, desk.Menu("Withdraw", programsPage+"/members/"+m.ID+"/withdraw"))
 		}
@@ -519,6 +526,13 @@ func (v *view) programTab(k kind, all []running, step, kind string) ([]*screensv
 			return nil, err
 		}
 		out = append(out, use...)
+	}
+	if k.Code == "eic" {
+		projects, err := v.innovationTables(list, every, kind)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, projects...)
 	}
 	flags, err := v.flagged(list)
 	if err != nil {

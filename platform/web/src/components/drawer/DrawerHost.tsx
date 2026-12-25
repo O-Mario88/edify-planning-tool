@@ -247,6 +247,15 @@ export function DrawerHost() {
   /** The last redraw asked for: an earlier one's answer, or one for a drawer since closed, is dropped. */
   const redraw = useRef(0);
 
+  /** The address a drawer was last opened from, so that it opens once. */
+  const arrived = useRef('');
+
+  /** After a save: on to the page it names, or this one drawn again. */
+  const goOn = (redirect: string) => {
+    if (redirect && redirect !== window.location.pathname + window.location.search) router.push(redirect);
+    else router.refresh();
+  };
+
   const close = useCallback(() => {
     dialog.current?.close();
     redraw.current += 1;
@@ -291,9 +300,17 @@ export function DrawerHost() {
   useEffect(() => {
     const target = drawerFromHash(window.location.hash);
     if (!target) return;
-    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is outside React
-    show(target, null);
+    // After this effect, because Next starts following the address only then.
+    const later = window.setTimeout(() => {
+      const address = window.location.pathname + window.location.hash;
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      // Next remembers a page by the address it was loaded with, so coming back
+      // to it brings the drawer's address along. That is not a second request.
+      if (arrived.current === address) return;
+      arrived.current = address;
+      show(target, null);
+    }, 0);
+    return () => window.clearTimeout(later);
   }, [pathname, show]);
 
   useEffect(() => {
@@ -365,8 +382,7 @@ export function DrawerHost() {
         close();
         setSaved(savedWords(answer.message));
         if (answer.redirect && isExportDrawer(open.path)) window.location.assign(answer.redirect);
-        else if (answer.redirect) router.push(answer.redirect);
-        else router.refresh();
+        else goOn(answer.redirect);
         return;
       }
       if (answer.drawer) {
@@ -393,8 +409,7 @@ export function DrawerHost() {
   const planningSaved = (message: string, redirect: string) => {
     close();
     setSaved(savedWords(message));
-    if (redirect) router.push(redirect);
-    else router.refresh();
+    goOn(redirect);
   };
 
   return (

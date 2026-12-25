@@ -43,7 +43,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the EdTech saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms(), partnerWorkForms(), deliveryForms(), followForms(), onlineForms()) {
+	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms(), partnerWorkForms(), deliveryForms(), followForms(), onlineForms(), innovationForms(), judgingForms(), exhibitionForms()) {
 		out = append(out, s.route(a))
 	}
 	return out
@@ -79,22 +79,24 @@ var pages map[string]page
 func init() {
 	watches, trades, meets := (*reader).watches, (*reader).trades, (*reader).meets
 	approves := func(r *reader) bool { return len(r.approves) > 0 }
+	signedIn := func(r *reader) bool { return r.p.UserID != "" && !r.p.InActingAppointment } // The page itself decides.
 	pages = map[string]page{
-		"workspace": {reads: (*reader).attends, opens: approves, build: (*view).workspace},
-		"strategy":  {reads: watches, tabs: [][2]string{{"strategy", "Strategy"}, {"plans", "Country Plans"}, {"priorities", "Priorities"}, {"milestones", "Milestones"}}, build: (*view).strategy},
-		"documents": {reads: watches, opens: approves, build: (*view).document},
-		"oversight": {reads: watches, tabs: [][2]string{{"countries", "Countries"}, {"core", "Core Schools"}, {"schools", "Schools"}, {"training", "Training"}, {"quality", "Data Quality"}}, build: (*view).oversight},
-		"content":   {reads: func(r *reader, c string) bool { return r.watches(c) || r.runsOnline(c) }, build: (*view).content},
-		"schools":   {opens: func(r *reader) bool { return r.p.UserID != "" && !r.p.InActingAppointment }, build: (*view).school},
-		"partners":  {reads: trades, tabs: [][2]string{{"vendors", "Vendors"}, {"solutions", "Solutions"}, {"agreements", "Agreements"}, {"financing", "Financing"}, {"purchases", "Purchases"}, {"events", "Events"}}, build: (*view).partners},
-		"vendors":   {reads: trades, build: (*view).vendor},
-		"purchases": {reads: trades, build: (*view).purchase},
-		"events":    {reads: trades, build: (*view).event},
-		"reviews":   {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, tabs: [][2]string{{"reviews", "Country Reviews"}, {"tasks", "Tasks"}, {"stories", "Stories"}}, build: (*view).reviews},
-		"stories":   {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, build: (*view).story},
-		"reports":   {reads: func(r *reader, c string) bool { return r.leadsIn(c) || r.vpIn(c) || r.is(c, roleCD) }, tabs: [][2]string{{"due", "Due"}, {"submitted", "Submitted"}}, build: (*view).reports},
-		"programs":  {reads: (*reader).follows, tabs: programTabs(), build: (*view).programsPage},
-		"settings":  {opens: func(r *reader) bool { return r.Admin }, build: (*view).settings},
+		"workspace":   {reads: (*reader).attends, opens: approves, build: (*view).workspace},
+		"strategy":    {reads: watches, tabs: [][2]string{{"strategy", "Strategy"}, {"plans", "Country Plans"}, {"priorities", "Priorities"}, {"milestones", "Milestones"}}, build: (*view).strategy},
+		"documents":   {reads: watches, opens: approves, build: (*view).document},
+		"oversight":   {reads: watches, tabs: [][2]string{{"countries", "Countries"}, {"core", "Core Schools"}, {"schools", "Schools"}, {"training", "Training"}, {"quality", "Data Quality"}}, build: (*view).oversight},
+		"content":     {reads: func(r *reader, c string) bool { return r.watches(c) || r.runsOnline(c) }, build: (*view).content},
+		"schools":     {opens: signedIn, build: (*view).school},
+		"partners":    {reads: trades, tabs: [][2]string{{"vendors", "Vendors"}, {"solutions", "Solutions"}, {"agreements", "Agreements"}, {"financing", "Financing"}, {"purchases", "Purchases"}, {"events", "Events"}}, build: (*view).partners},
+		"vendors":     {reads: trades, build: (*view).vendor},
+		"purchases":   {reads: trades, build: (*view).purchase},
+		"events":      {reads: trades, opens: signedIn, build: (*view).event},
+		"innovations": {opens: signedIn, build: (*view).innovation},
+		"reviews":     {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, tabs: [][2]string{{"reviews", "Country Reviews"}, {"tasks", "Tasks"}, {"stories", "Stories"}}, build: (*view).reviews},
+		"stories":     {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, build: (*view).story},
+		"reports":     {reads: func(r *reader, c string) bool { return r.leadsIn(c) || r.vpIn(c) || r.is(c, roleCD) }, tabs: [][2]string{{"due", "Due"}, {"submitted", "Submitted"}}, build: (*view).reports},
+		"programs":    {reads: (*reader).follows, tabs: programTabs(), build: (*view).programsPage},
+		"settings":    {opens: func(r *reader) bool { return r.Admin }, build: (*view).settings},
 	}
 }
 

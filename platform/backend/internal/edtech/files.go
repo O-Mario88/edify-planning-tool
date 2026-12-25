@@ -24,7 +24,7 @@ type store interface {
 	Get(ctx context.Context, namespace, name string) ([]byte, error)
 }
 
-var filePath = regexp.MustCompile(`^` + Root + `/files/(?:(readiness|observation|project|fault|agreement|consent|photo|content)/` + ref + `|(online)/([0-9a-zA-Z-]{1,30}_[0-9]{4}-[0-9]{2}))/?$`)
+var filePath = regexp.MustCompile(`^` + Root + `/files/(?:(readiness|observation|project|fault|agreement|consent|photo|content|submission|picture|permission|sheet|exhibition)/` + ref + `|(online)/([0-9a-zA-Z-]{1,30}_[0-9]{4}-[0-9]{2}))/?$`)
 
 // Downloads is the route of the EdTech files and of a page as a workbook.
 func (s *Service) Downloads(kept store) func(string) (func(context.Context, auth.Principal, url.Values) (string, []byte, bool, error), bool) {
@@ -100,6 +100,34 @@ func (s *Service) fileOf(ctx context.Context, p auth.Principal, kind, id string)
 			return "", "", fail("reading the month's report", err)
 		}
 		may = r.watches(country)
+	case "submission", "picture", "permission":
+		column := map[string]string{"submission": "document", "picture": "photo", "permission": "consent"}[kind]
+		var of string
+		if err := one(`SELECT `+column+`_name, `+column+`, innovation_id::text FROM edtech.entry WHERE id::text = $1`, &name, &stored, &of); err != nil {
+			return "", "", err
+		}
+		list, err := readInnovations(ctx, s.db, `i.id = $1::uuid`, of)
+		if err != nil || len(list) == 0 {
+			return "", "", err
+		}
+		// The signed consent names people.
+		if may = r.marksIn(list[0].Country); !may && kind != "permission" {
+			if may, err = r.seesProject(ctx, s, list[0]); err != nil {
+				return "", "", err
+			}
+		}
+	case "sheet":
+		var country string
+		if err := one(`SELECT k.sheet_name, k.sheet, e.country_id::text FROM edtech.score k JOIN edtech.entry n ON n.id = k.entry_id JOIN edtech.event e ON e.id = n.event_id WHERE k.id::text = $1`, &name, &stored, &country); err != nil {
+			return "", "", err
+		}
+		may = r.marksIn(country)
+	case "exhibition":
+		var country string
+		if err := one(`SELECT f.name, f.stored, e.country_id::text FROM edtech.exhibition_file f JOIN edtech.event e ON e.id = f.event_id WHERE f.id::text = $1`, &name, &stored, &country); err != nil {
+			return "", "", err
+		}
+		may = r.trades(country)
 	case "agreement":
 		var countries []string
 		var region string

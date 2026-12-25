@@ -1,6 +1,7 @@
 package edtech
 
 import (
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -12,8 +13,9 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
-// Conferences, demonstrations and meetings with partners, and what people
-// promised there.
+// Exhibitions, demonstrations and meetings with partners, and what people
+// promised there. An exhibition is a conference with more to it
+// (exhibition.go).
 
 func eventForms() []act {
 	at := "/events/" + ref
@@ -35,6 +37,9 @@ func (r *reader) promises(country string) bool {
 }
 
 var eventKinds = desk.Choices{{"conference", "EdTech conference"}, {"demonstration", "Demonstration"}, {"partner", "Meeting with partners"}, {"fundraising", "Fundraising"}}
+
+// plainKinds are the events that nobody has to approve.
+var plainKinds = eventKinds[1:]
 
 type event struct {
 	ID, Country, Kind, Title string
@@ -58,11 +63,18 @@ func (v *view) eventsTab() ([]*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, fail("reading the events", err)
 	}
+	shows, err := readExhibitions(v.ctx, v.s.db, `e.country_id::text = ANY($1) ORDER BY e.id`, v.ids())
+	if err != nil {
+		return nil, err
+	}
 	out := []*screensv1.PageRow{}
 	for _, e := range list {
 		state := eventStates[e.Status]
 		if e.Status == "planned" && e.On.Before(v.today) {
 			state = [2]string{"Say how it went", "warning"}
+		}
+		if i := slices.IndexFunc(shows, func(x exhibition) bool { return x.ID == e.ID }); i >= 0 {
+			state[0], state[1] = shows[i].state(v.today)
 		}
 		out = append(out, regional.RowOf(regional.Link(e.Title, Root+"/events/"+e.ID), regional.Cell(eventKinds.Label(e.Kind)), regional.Cell(v.nameOfCountry(e.Country)), regional.Cell(dayWords(e.On)), regional.Cell(regional.Count(e.Expected)), regional.Cell(counted(e.Attended)), regional.Badge(state[0], state[1])))
 	}
@@ -100,10 +112,42 @@ func (v *view) event(args []string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, fail("reading the event", err)
 	}
-	if len(list) == 0 || !v.trades(list[0].Country) {
+	if len(list) == 0 {
 		return nil, pagegate.ErrNotAvailable
 	}
 	e := list[0]
+	me, err := v.judgesIn(v.ctx, v.s.db, e.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !v.trades(e.Country) && me == nil {
+		return nil, pagegate.ErrNotAvailable
+	}
+	shows, err := readExhibitions(v.ctx, v.s.db, `e.id = $1::uuid`, e.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(shows) == 1 {
+		h, blocks, err := v.exhibition(shows[0], me)
+		if err != nil {
+			return nil, err
+		}
+		if v.trades(e.Country) {
+			if e.Status == "held" {
+				t, err := v.pledgeTable(e)
+				if err != nil {
+					return nil, err
+				}
+				blocks = append(blocks, t)
+			}
+			past, err := v.decisions("exhibition", e.ID)
+			if err != nil {
+				return nil, err
+			}
+			blocks = append(blocks, history(past))
+		}
+		return answer(h, blocks...), nil
+	}
 	at := Root + "/events/" + e.ID
 	h := &screensv1.PageHeader{Eyebrow: v.nameOfCountry(e.Country), Title: e.Title, Description: eventKinds.Label(e.Kind) + ", " + dayWords(e.On) + "."}
 	if v.holdsEvents(e.Country) {
@@ -114,7 +158,16 @@ func (v *view) event(args []string) (*screensv1.GetPageResponse, error) {
 			h.Actions = append(h.Actions, desk.Button("Add a pledge", at+"/pledge", true))
 		}
 	}
-	rows, err = v.s.db.Query(v.ctx, pledgeSQL+`p.event_id = $1::uuid ORDER BY p.due_on, p.id`, e.ID)
+	t, err := v.pledgeTable(e)
+	if err != nil {
+		return nil, err
+	}
+	return answer(h, panel("The event", "", facts("State", eventStates[e.Status][0], "Venue", e.Venue, "Expected", regional.Count(e.Expected), "Attended", counted(e.Attended), "Schools that came", counted(e.Schools), "What came of it", e.Outcome)), t), nil
+}
+
+// pledgeTable is what people promised at an event, and what came.
+func (v *view) pledgeTable(e event) (*screensv1.PageBlock, error) {
+	rows, err := v.s.db.Query(v.ctx, pledgeSQL+`p.event_id = $1::uuid ORDER BY p.due_on, p.id`, e.ID)
 	if err != nil {
 		return nil, fail("reading the pledges", err)
 	}
@@ -154,7 +207,7 @@ func (v *view) event(args []string) (*screensv1.GetPageResponse, error) {
 	if !all {
 		title = "Pledges received"
 	}
-	return answer(h, panel("The event", "", facts("State", eventStates[e.Status][0], "Venue", e.Venue, "Expected", regional.Count(e.Expected), "Attended", counted(e.Attended), "Schools that came", counted(e.Schools), "What came of it", e.Outcome)), regional.Table(title, "None yet.", cols(labels...), out)), nil
+	return regional.Table(title, "None yet.", cols(labels...), out), nil
 }
 
 func eventForm(c *call) (*sheet, error) {
@@ -163,7 +216,7 @@ func eventForm(c *call) (*sheet, error) {
 		return nil, closed()
 	}
 	return &sheet{title: "Plan an event", submit: "Save", about: list, above: []*desk.Item{desk.Line("Its budget is requested the usual way.")}, in: []in{
-		{name: "title", label: "Name", must: true, long: 200}, {name: "kind", label: "Kind", kind: "select", must: true, pick: eventKinds, blank: "Choose"}, {name: "country", label: "Country", kind: "select", value: list[0].ID, must: true, pick: countryChoices(list)},
+		{name: "title", label: "Name", must: true, long: 200}, {name: "kind", label: "Kind", kind: "select", must: true, pick: plainKinds, blank: "Choose", help: "An EdTech conference is planned as an exhibition."}, {name: "country", label: "Country", kind: "select", value: list[0].ID, must: true, pick: countryChoices(list)},
 		{name: "on", label: "Day", kind: "date", must: true}, {name: "venue", label: "Venue", must: true}, {name: "expected", label: "People expected", kind: "number", must: true, least: 1, most: 100000}}}, nil
 }
 
@@ -197,6 +250,15 @@ func (c *call) theEvent(status string) (event, error) {
 	return list[0], nil
 }
 
+// exhibitionOf is the exhibition an event is, or nil for any other event.
+func (c *call) exhibitionOf(e event) (*exhibition, error) {
+	list, err := readExhibitions(c, c.Q, `e.id = $1::uuid`+c.lock("x"), e.ID)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	return &list[0], nil
+}
+
 func heldForm(c *call) (*sheet, error) {
 	e, err := c.theEvent("planned")
 	if err != nil {
@@ -205,10 +267,18 @@ func heldForm(c *call) (*sheet, error) {
 	if e.On.After(c.Today()) {
 		return nil, desk.Refuse("It is on %s. Say how it went after that.", dayWords(e.On))
 	}
+	if x, err := c.exhibitionOf(e); err != nil {
+		return nil, err
+	} else if x != nil {
+		return c.exhibitionHeld(*x)
+	}
 	return &sheet{title: "Say how it went", sub: e.Title, submit: "Save", about: e, in: []in{{name: "attended", label: "People who came", kind: "number", must: true, least: 1, most: 100000}, {name: "schools", label: "Schools that came", kind: "number", must: true, most: 100000}, {name: "outcome", label: "What came of it", kind: "textarea", must: true, long: 4000}}}, nil
 }
 
 func saveHeld(c *call, f *sheet) (desk.Answer, error) {
+	if h, ok := f.about.(holding); ok {
+		return c.saveExhibitionHeld(h)
+	}
 	e := f.about.(event)
 	if _, err := c.Exec(`UPDATE edtech.event SET status = 'held', attended = $2, schools = $3, outcome = $4 WHERE id = $1::uuid`, e.ID, c.whole("attended"), c.whole("schools"), c.text("outcome")); err != nil {
 		return desk.Answer{}, err
@@ -221,6 +291,11 @@ func cancelForm(c *call) (*sheet, error) {
 	if err != nil {
 		return nil, err
 	}
+	if x, err := c.exhibitionOf(e); err != nil {
+		return nil, err
+	} else if x != nil && !c.who.plans(e.Country) {
+		return nil, closed()
+	}
 	return &sheet{title: "Cancel the event", sub: e.Title, submit: "Cancel the event", about: e, in: []in{{name: "outcome", label: "Why", kind: "textarea", must: true, long: 2000}}}, nil
 }
 
@@ -228,6 +303,26 @@ func saveCancel(c *call, f *sheet) (desk.Answer, error) {
 	e := f.about.(event)
 	if _, err := c.Exec(`UPDATE edtech.event SET status = 'cancelled', outcome = $2 WHERE id = $1::uuid`, e.ID, c.text("outcome")); err != nil {
 		return desk.Answer{}, err
+	}
+	x, err := c.exhibitionOf(e)
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	if x != nil {
+		// Its projects are free to enter another one.
+		if err := c.withdraw(`e.event_id = $1::uuid`, e.ID); err != nil {
+			return desk.Answer{}, err
+		}
+		if err := c.decide("exhibition", e.ID, "cancelled", "cancelled", c.text("outcome")); err != nil {
+			return desk.Answer{}, err
+		}
+		if x.SentAt != nil {
+			for _, o := range []office{{officeLead, x.Country}, {roleCD, x.Country}} {
+				if err := c.tell(o, x.Region, "events", e.ID, "Exhibition cancelled", x.Title+": "+c.text("outcome"), "high"); err != nil {
+					return desk.Answer{}, err
+				}
+			}
+		}
 	}
 	return done("Cancelled.", Root+"/events/"+e.ID), c.Audit("edtech.event_cancelled", "EdTechEvent", e.ID, map[string]any{"why": c.text("outcome")})
 }

@@ -605,7 +605,10 @@ func (v *view) partners([]string) (*screensv1.GetPageResponse, error) {
 		}
 	case "events":
 		if v.anywhere(v.holdsEvents) {
-			h.Actions = append(h.Actions, desk.Button("Plan an event", Root+"/events/new", true))
+			h.Actions = append(h.Actions, desk.Button("Plan an event", Root+"/events/new", !v.plans(v.home.ID)))
+		}
+		if v.plans(v.home.ID) {
+			h.Actions = append(h.Actions, desk.Button("Plan an exhibition", Root+"/events/exhibition", true))
 		}
 		blocks, err = v.eventsTab()
 	default:

@@ -110,6 +110,9 @@ func Sweep(ctx context.Context, d *desk.Desk) error {
 		if err := x.remindPartners(today); err != nil {
 			return err
 		}
+		if err := x.remindExhibitions(today); err != nil {
+			return err
+		}
 		return x.weeklyLooks(today)
 	})
 }

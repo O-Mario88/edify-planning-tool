@@ -113,7 +113,7 @@ func saveApproverEnd(c *call, f *sheet) (desk.Answer, error) {
 }
 
 func (v *view) settings([]string) (*screensv1.GetPageResponse, error) {
-	h := &screensv1.PageHeader{Title: "EdTech Settings", Description: "Which projects are EdTech ones, who approves for the organization and what the platform suggests.", Actions: []*screensv1.PageAction{desk.Button("Appoint an approver", Root+"/settings/approvers/new", true)}}
+	h := &screensv1.PageHeader{Title: "EdTech Settings", Description: "Which projects are EdTech ones, who approves for the organization, what the platform suggests and the categories of student projects.", Actions: []*screensv1.PageAction{desk.Button("Appoint an approver", Root+"/settings/approvers/new", true)}}
 	rows, err := v.s.db.Query(v.ctx, settingSQL+`j.status NOT IN ('closed', 'cancelled', 'archived') ORDER BY 5 DESC, j.name, j.id`)
 	if err != nil {
 		return nil, fail("reading the projects", err)
@@ -171,6 +171,11 @@ func (v *view) settings([]string) (*screensv1.GetPageResponse, error) {
 		desk.Act(row, desk.Menu("Change", Root+"/settings/rules/"+r.Code))
 		suggested = append(suggested, row)
 	}
+	categories, err := v.categoriesTable()
+	if err != nil {
+		return nil, err
+	}
+	h.Actions = append(h.Actions, desk.Button("Add a project category", Root+"/settings/categories/new", false))
 	return answer(h, regional.Table("Approvers", "Nobody is appointed yet. A strategy waits after the Regional Vice President until a Chief Operating Officer is.", cols("Person", "Office", "From", "Until"), approvers),
-		regional.Table("Projects", "No open project.", cols("Project", "Code", "Project Coordinator", "EdTech project"), projects), regional.Table("Suggestions", "", cols("What is noticed", "#Amount", "Counted in", "For", "State"), suggested)), nil
+		regional.Table("Projects", "No open project.", cols("Project", "Code", "Project Coordinator", "EdTech project"), projects), regional.Table("Suggestions", "", cols("What is noticed", "#Amount", "Counted in", "For", "State"), suggested), categories), nil
 }

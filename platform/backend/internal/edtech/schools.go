@@ -634,7 +634,11 @@ func correctForm(kind string) func(*call) (*sheet, error) {
 			if _, err := c.One(`SELECT title, kind, stage, note FROM edtech.project_look WHERE id = $1::uuid`, []any{r.ID}, &p.Title, &p.Kind, &p.Stage, &p.Note); err != nil {
 				return nil, err
 			}
-			f.in = projectFields(p)
+			kinds, err := readKinds(c, c.Q, true)
+			if err != nil {
+				return nil, err
+			}
+			f.in = projectFields(p, kinds)
 		case "equipment":
 			if x.kit, err = c.theEquipment(r.ID); err != nil {
 				return nil, err
@@ -864,6 +868,11 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	blocks = append(blocks, joined)
+	projects, err := v.schoolInnovations(s)
+	if err != nil {
+		return nil, err
+	}
+	blocks = append(blocks, projects)
 	if v.watches(s.Country) {
 		waiting, err := v.suggestionsTable([]string{s.Country}, s.ID)
 		if err != nil {
