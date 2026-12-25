@@ -60,7 +60,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			return nil, true, err
 		}
 	}
-	return page(p, role, flags, leads, query), true, nil
+	return page(p, role, flags, leads, query, pagegate.DjangoAbsent(ctx)), true, nil
 }
 
 // visible is flags_visible_to, narrowed for Impact Assessment as the view
@@ -173,4 +173,34 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// Flag is one flag as its assignee answers it.
+type Flag struct{ ID, AssignedTo, RaisedBy, RaisedByName, Status, About, Scope, Category, Note, Recommended, Resolution string }
+
+// Read is one flag the reader may see (flags_visible_to), nil when they may
+// not.
+func (s *Service) Read(ctx context.Context, p auth.Principal, id string) (*Flag, error) {
+	where, args, err := s.visible(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	found, err := s.flags(ctx, where+fmt.Sprintf(" AND f.id = $%d", len(args)+1), append(args, id))
+	if err != nil || len(found) == 0 {
+		return nil, err
+	}
+	f := found[0]
+	return &Flag{ID: f.ID, AssignedTo: f.AssignedTo, RaisedBy: f.RaisedBy, RaisedByName: deref(f.RaisedByName), Status: f.Status, About: name(f),
+		Scope: deref(f.ScopeName), Category: f.Category, Note: f.Note, Recommended: deref(f.RecommendedAction), Resolution: deref(f.ResolutionNote)}, nil
+}
+
+// Leads are the Programme Leads the reader may raise a flag to, by id and
+// name (flags.services.program_leads).
+func (s *Service) Leads(ctx context.Context, p auth.Principal) ([][2]string, error) {
+	leads, err := s.programmeLeads(ctx, p)
+	out := [][2]string{}
+	for _, l := range leads {
+		out = append(out, [2]string{l.ID, l.Name})
+	}
+	return out, err
 }

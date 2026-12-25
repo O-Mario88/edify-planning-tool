@@ -46,10 +46,16 @@ func TestCountryOversightProjectSchoolsIsNotThisPackages(t *testing.T) {
 	}
 }
 
-func TestTheDjangoAbsentDashboardIsNotOpenToEveryRole(t *testing.T) {
+func TestTheDjangoAbsentDashboardIsEachRolesOwn(t *testing.T) {
 	s := NewService(nil, time.Now)
 	ctx := pagegate.WithDjangoAbsent(context.Background(), true)
-	_, served, err := s.Build(ctx, auth.Principal{UserID: "u1", ActiveRole: "MfiLoanOfficer"}, "/dashboard", url.Values{})
+	for role, to := range homes {
+		page, served, err := s.Build(ctx, auth.Principal{UserID: "u1", ActiveRole: role}, "/dashboard", url.Values{})
+		if !served || err != nil || page.GetRedirect() != to {
+			t.Fatalf("%s: served=%v err=%v to %q, want %q", role, served, err, page.GetRedirect(), to)
+		}
+	}
+	_, served, err := s.Build(ctx, auth.Principal{UserID: "u1", ActiveRole: "ClusterLeader"}, "/dashboard", url.Values{})
 	if !served || !errors.Is(err, pagegate.ErrNotAvailable) {
 		t.Fatalf("served=%v err=%v, want it handed on", served, err)
 	}

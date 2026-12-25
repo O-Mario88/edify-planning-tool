@@ -71,7 +71,7 @@ func formText(text string) *screensv1.PageFormItem {
 
 // raiseForm is the "Raise a Flag" card, opening with what an analytics
 // drill-down handed it.
-func raiseForm(leads []lead, query url.Values) *screensv1.PageBlock {
+func raiseForm(leads []lead, query url.Values, absent bool) *screensv1.PageBlock {
 	prefill := func(key string) string { return closedschools.StripSpace(query.Get(key)) }
 	items := []*screensv1.PageFormItem{}
 	if scope := prefill("scope_name"); scope != "" {
@@ -92,6 +92,13 @@ func raiseForm(leads []lead, query url.Values) *screensv1.PageBlock {
 		field(&screensv1.DrawerField{Name: "note", Label: "Note", Kind: "textarea", Value: prefill("note"), Required: true}),
 		field(&screensv1.DrawerField{Name: "recommended_action", Label: "Recommended Action", Kind: "text"}),
 	)
+	if absent {
+		for _, key := range []string{"scope_type", "scope_id", "scope_name"} {
+			if v := prefill(key); v != "" {
+				items = append(items, field(&screensv1.DrawerField{Name: key, Kind: "hidden", Value: v}))
+			}
+		}
+	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Form{Form: &screensv1.PageForm{
 		Title: "Raise a Flag", Items: items, SubmitLabel: "Raise Flag", Key: "raise",
 	}}}
@@ -108,10 +115,11 @@ func name(f flag) string {
 }
 
 // actions is the row's Actions cell: an open flag's Acknowledge and Resolve
-// menu (the feed reads the Resolve drawer alone, not the Acknowledge form),
+// menu (the feed reads the Resolve drawer alone, not the Acknowledge form,
+// which is a drawer of its own with the existing application absent),
 // an acknowledged flag's Resolve button, nothing once resolved or not the
 // reader's.
-func actions(p auth.Principal, f flag) *screensv1.PageCell {
+func actions(p auth.Principal, f flag, absent bool) *screensv1.PageCell {
 	cell := &screensv1.PageCell{}
 	mine := f.AssignedTo == p.UserID || p.ActiveRole == roleAdmin
 	if f.Status == "resolved" || !mine {
@@ -121,12 +129,16 @@ func actions(p auth.Principal, f flag) *screensv1.PageCell {
 		Href: Path + "?resolve=" + f.ID, Drawer: true}
 	if f.Status == "open" {
 		resolve.Key, resolve.Primary = "menu", false
+		if absent {
+			cell.Actions = append(cell.Actions, &screensv1.PageAction{Key: "menu", Label: "Acknowledge", Enabled: true,
+				Href: Path + "?acknowledge=" + f.ID, Drawer: true})
+		}
 	}
-	cell.Actions = []*screensv1.PageAction{resolve}
+	cell.Actions = append(cell.Actions, resolve)
 	return cell
 }
 
-func row(p auth.Principal, role Role, f flag) *screensv1.PageRow {
+func row(p auth.Principal, role Role, f flag, absent bool) *screensv1.PageRow {
 	note := orDash(f.Note)
 	if ra := deref(f.RecommendedAction); ra != "" {
 		note += " · " + ra
@@ -148,7 +160,7 @@ func row(p auth.Principal, role Role, f flag) *screensv1.PageRow {
 		cells = append(cells, &screensv1.PageCell{Text: collapse(text)})
 	}
 	if role.Acts {
-		cells = append(cells, actions(p, f))
+		cells = append(cells, actions(p, f, absent))
 	}
 	return &screensv1.PageRow{Cells: cells}
 }
@@ -156,7 +168,7 @@ func row(p auth.Principal, role Role, f flag) *screensv1.PageRow {
 // register is the "Quality flags" card: its title as a panel (the count
 // beside it is a span the feed does not read), then the table, or the empty
 // state's one cell.
-func register(p auth.Principal, role Role, flags []flag) []*screensv1.PageBlock {
+func register(p auth.Principal, role Role, flags []flag, absent bool) []*screensv1.PageBlock {
 	blocks := []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Quality flags"}}}}
 	t := &screensv1.PageTable{}
 	if len(flags) == 0 {
@@ -173,18 +185,18 @@ func register(p auth.Principal, role Role, flags []flag) []*screensv1.PageBlock 
 		t.Columns = append(t.Columns, &screensv1.PageColumn{Label: l})
 	}
 	for _, f := range flags {
-		t.Rows = append(t.Rows, row(p, role, f))
+		t.Rows = append(t.Rows, row(p, role, f, absent))
 	}
 	return append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}})
 }
 
 // page is the whole answer. The register lists at most rules.Limit flags,
 // so its 50-row pager never shows.
-func page(p auth.Principal, role Role, flags []flag, leads []lead, query url.Values) *screensv1.GetPageResponse {
+func page(p auth.Principal, role Role, flags []flag, leads []lead, query url.Values, absent bool) *screensv1.GetPageResponse {
 	blocks := []*screensv1.PageBlock{}
 	if role.Raises {
-		blocks = append(blocks, raiseForm(leads, query))
+		blocks = append(blocks, raiseForm(leads, query, absent))
 	}
-	blocks = append(blocks, register(p, role, flags)...)
+	blocks = append(blocks, register(p, role, flags, absent)...)
 	return &screensv1.GetPageResponse{Header: header(), Blocks: blocks, WebPath: Path}
 }

@@ -927,3 +927,9 @@ GRANT INSERT (id, created_at, updated_at, debrief_id, author_user_id, suggestion
       UPDATE (endorsed_by_user_ids, status, pl_classification, pl_classified_by_user_id, pl_classified_at)
   ON daily_debrief_peer_solution TO edify_activities_rw;
 GRANT UPDATE (status) ON daily_debrief_insight TO edify_activities_rw;
+
+-- Quality Flags and the Data Quality Center (internal/qualitydesk): a flag
+-- raised, acknowledged or resolved; an issue taken or resolved.
+GRANT SELECT, INSERT, UPDATE (status, updated_at, resolution_note, resolved_at) ON cd_flag TO edify_activities_rw;
+GRANT SELECT (id, issue_type, suggested_fix, status), UPDATE (assigned_to, status, resolved_at, updated_at) ON data_quality_issue TO edify_activities_rw;
+GRANT SELECT (id) ON data_quality_issue TO edify_gateway_ro;
