@@ -778,7 +778,7 @@ GRANT UPDATE (execution_started_at) ON activity TO edify_action_desk_owner;
 SET ROLE edify_action_desk_owner;
 CREATE OR REPLACE FUNCTION gateway_desk.unmark_start(p_activity varchar) RETURNS void
   LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
-  UPDATE public.activity SET execution_started_at = NULL WHERE id = p_activity AND status = 'rescheduled' AND deleted_at IS NULL;
+  UPDATE public.activity SET execution_started_at = NULL WHERE id = p_activity AND status IN ('rescheduled', 'partner_scheduled') AND deleted_at IS NULL;
 $fn$;
 CREATE OR REPLACE FUNCTION gateway_desk.give_back_slots(p_activity varchar, p_school varchar, p_now timestamptz) RETURNS SETOF varchar
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$

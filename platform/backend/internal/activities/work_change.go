@@ -320,10 +320,8 @@ func (s *Service) movePlanInTx(ctx context.Context, tx pgx.Tx, pl *movePlan, a *
 		pl.newBatch, end, pl.now); err != nil {
 		return fmt.Errorf("activities: moving the plan: %w", err)
 	}
-	if in(begunStatuses, a.status) {
-		if _, err := tx.Exec(ctx, `SELECT gateway_desk.unmark_start($1)`, a.id); err != nil {
-			return fmt.Errorf("activities: unmarking the start: %w", err)
-		}
+	if err := unmarkStart(ctx, tx, a.id, a.status); err != nil {
+		return err
 	}
 	if !sameDay(a.plannedDate, pl.newDay) {
 		if err := writeTrail(ctx, tx, a.id, "rescheduled", a.plannedDate, pl.newDay, a.status, "rescheduled", truncateRunes(pl.reason, 512), pl.now); err != nil {
@@ -331,6 +329,18 @@ func (s *Service) movePlanInTx(ctx context.Context, tx pgx.Tx, pl *movePlan, a *
 		}
 	}
 	return MirrorSlots(ctx, tx, a.id, s.kampala, pl.now)
+}
+
+// unmarkStart takes back the start of moved work that had begun: it starts
+// again on its new day.
+func unmarkStart(ctx context.Context, tx pgx.Tx, id, was string) error {
+	if !in(begunStatuses, was) {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `SELECT gateway_desk.unmark_start($1)`, id); err != nil {
+		return fmt.Errorf("activities: unmarking the start: %w", err)
+	}
+	return nil
 }
 
 // afterPlanMove is what follows the commit: the ledger, the money, the audit

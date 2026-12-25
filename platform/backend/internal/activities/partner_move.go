@@ -247,11 +247,13 @@ func (s *Service) partnerMoveInTx(ctx context.Context, tx pgx.Tx, mv *partnerMov
 	}
 	if _, err := tx.Exec(ctx, `UPDATE activity SET scheduled_date = $2, fy = $3, quarter = $4, planned_date = $5,
   planned_month = $6, planned_week = $7, reschedule_count = reschedule_count + 1, last_reason = $8,
-  status = $9, partner_date_set_by = $10, updated_at = $11,
-  execution_started_at = CASE WHEN $12 THEN NULL ELSE execution_started_at END WHERE id = $1`,
+  status = $9, partner_date_set_by = $10, updated_at = $11 WHERE id = $1`,
 		w.id, pl.scheduled, pl.fy, pl.quarter, pl.newDay.Format(time.DateOnly), pl.month, pl.week,
-		pl.reason, partnerDated, mv.datedBy(), pl.now, in(begunStatuses, w.status)); err != nil {
+		pl.reason, partnerDated, mv.datedBy(), pl.now); err != nil {
 		return fmt.Errorf("activities: moving the partner's work: %w", err)
+	}
+	if err := unmarkStart(ctx, tx, w.id, w.status); err != nil {
+		return err
 	}
 	if !sameDay(pl.a.plannedDate, pl.newDay) {
 		if _, err := tx.Exec(ctx, `INSERT INTO activity_schedule_change (id, kind, from_day, to_day, from_status,

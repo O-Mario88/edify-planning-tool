@@ -174,7 +174,10 @@ func (s *Service) enterWorkID(ctx context.Context, p auth.Principal, activityID 
 		}
 	}
 	if err := s.inWriteTx(ctx, func(tx pgx.Tx) error {
-		return s.reserveID(ctx, tx, pl, w.id, raw, salesforceKindOf("", w.activityType), staffSelfEntry)
+		if err := s.reserveID(ctx, tx, pl, w.id, raw, salesforceKindOf("", w.activityType), staffSelfEntry); err != nil {
+			return err
+		}
+		return MirrorSlots(ctx, tx, w.id, s.kampala, pl.now)
 	}); err != nil {
 		return CompleteAnswer{}, err
 	}
