@@ -1,6 +1,7 @@
 package adminops
 
 import (
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -87,25 +88,46 @@ func resolvable(t ticket) bool { return slices.Contains(rules.ResolvableTicketSt
 // when it holds exactly one and shows no more than formIntroLimit characters
 // around it (page_forms._form_of); otherwise as a list of its tickets, each
 // with its status, and none of their forms.
-func supportPage(tickets []ticket, untriaged, open int) *screensv1.GetPageResponse {
+func supportPage(tickets []ticket, untriaged, open int, alone bool) *screensv1.GetPageResponse {
 	h := header("Support Tickets", "Every user request for platform help, in one canonical workflow — submitted through triage and verification to a resolution the reporter is told about.")
 	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{Title: "Support attention", Metrics: []*screensv1.PageMetric{
 		metric("Awaiting triage", untriaged, "Needs an owner"),
 		metric("Open tickets", open, "Active support workload"),
 	}}}}
 	blocks := []*screensv1.PageBlock{strip}
-	if form := supportForm(tickets); form != nil {
+	if form := supportForm(tickets); form != nil && !alone {
 		return &screensv1.GetPageResponse{Header: h, Blocks: append(blocks, form), WebPath: SupportPath}
 	}
 	items := []*screensv1.PageListItem{}
 	for _, t := range tickets {
-		items = append(items, item(t.Title, []string{ticketLine(t)},
-			[]*screensv1.PageBadge{badge(label(rules.TicketStatuses, t.Status), "plain")}, ""))
+		it := item(t.Title, []string{ticketLine(t)},
+			[]*screensv1.PageBadge{badge(label(rules.TicketStatuses, t.Status), "plain")}, "")
+		if alone {
+			it.Actions = ticketActions(t)
+		}
+		items = append(items, it)
 	}
 	if len(tickets) == 0 {
 		items = append(items, item("No support tickets", []string{"Users raise these from Report a Problem on any page."}, nil, ""))
 	}
 	return &screensv1.GetPageResponse{Header: h, Blocks: append(blocks, list(items)), WebPath: SupportPath}
+}
+
+// ticketActions are what an Admin can do with a ticket where it stands.
+func ticketActions(t ticket) []*screensv1.PageAction {
+	at := "/admin-ops/tickets/" + url.PathEscape(t.ID)
+	switch t.Status {
+	case rules.UntriagedTicketStatus:
+		return []*screensv1.PageAction{open("Triage", at+"/triage", true)}
+	case "planned", "in_progress", "fix_ready", "verification":
+		return []*screensv1.PageAction{open(resolveLabel, at+"/resolve", true)}
+	}
+	return nil
+}
+
+// open is a button that opens a drawer.
+func open(label, path string, primary bool) *screensv1.PageAction {
+	return &screensv1.PageAction{Key: "button", Label: label, Primary: primary, Enabled: true, Href: path, Drawer: true}
 }
 
 // supportForm is the queue's card read as its one resolve form, or nil. Its
@@ -219,7 +241,7 @@ func maintenancePage(templates []template, open []work) *screensv1.GetPageRespon
 // title, its description, outcome and (for a referred one) why, whether it
 // applies itself or is referred, and its Dry Run link. The count of records
 // each affects is drawn beside it but is not a pill, so it is not read.
-func repairPage() *screensv1.GetPageResponse {
+func repairPage(alone bool) *screensv1.GetPageResponse {
 	items := []*screensv1.PageListItem{}
 	for _, r := range rules.Repairs {
 		kind, tone := "Referred", "caution"
@@ -232,6 +254,9 @@ func repairPage() *screensv1.GetPageResponse {
 		}
 		it := item(r.Title, lines, []*screensv1.PageBadge{badge(kind, tone)}, "")
 		it.Actions = []*screensv1.PageAction{{Key: "button", Label: "Dry Run", Enabled: true, Href: RepairPath + "?repair=" + r.Key}}
+		if alone {
+			it.Actions = []*screensv1.PageAction{open("Dry Run", RepairPath+"/"+r.Key+"/apply", false)}
+		}
 		items = append(items, it)
 	}
 	if len(items) == 0 {

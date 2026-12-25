@@ -11,6 +11,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
 // openIncident is a system incident as Planning lists it.
@@ -68,7 +69,7 @@ WHERE status = $1 ORDER BY created_at DESC LIMIT $2`, rules.UntriagedTicketStatu
 	if err != nil {
 		return nil, true, fmt.Errorf("adminops: reading the untriaged tickets: %w", err)
 	}
-	return planningPage(backlog, incidents, tickets, query), true, nil
+	return planningPage(backlog, incidents, tickets, query, pagegate.DjangoAbsent(ctx)), true, nil
 }
 
 func cells(texts ...string) []*screensv1.PageCell {
@@ -79,6 +80,22 @@ func cells(texts ...string) []*screensv1.PageCell {
 	return out
 }
 
+// joined is two parts of a cell the existing page stacks.
+func joined(a, b string) string {
+	if a == "" || b == "" {
+		return a + b
+	}
+	return a + " · " + b
+}
+
+// act puts a button in a row's last cell and leaves out the column before
+// it, whose choice the button's drawer asks for.
+func act(row *screensv1.PageRow, action *screensv1.PageAction) {
+	n := len(row.Cells)
+	row.Cells[n-1] = &screensv1.PageCell{Actions: []*screensv1.PageAction{action}}
+	row.Cells = slices.Delete(row.Cells, n-2, n-1)
+}
+
 func columns(labels ...string) []*screensv1.PageColumn {
 	out := make([]*screensv1.PageColumn, 0, len(labels))
 	for _, l := range labels {
@@ -87,7 +104,7 @@ func columns(labels ...string) []*screensv1.PageColumn {
 	return out
 }
 
-func planningPage(backlog []workItem, incidents []openIncident, tickets []triageTicket, query url.Values) *screensv1.GetPageResponse {
+func planningPage(backlog []workItem, incidents []openIncident, tickets []triageTicket, query url.Values, alone bool) *screensv1.GetPageResponse {
 	header := &screensv1.PageHeader{Eyebrow: "Platform Operations", Title: "Admin Planning",
 		Description: "Platform work that is not yet scheduled: maintenance, incidents, support, security, performance, data repair, features and releases. Scheduling an item moves it into Admin My Plan."}
 	blocks := []*screensv1.PageBlock{
@@ -102,10 +119,18 @@ func planningPage(backlog []workItem, incidents []openIncident, tickets []triage
 	} else {
 		number, pages := closedschools.PageOf(query.Get("backlog_page"), len(backlog), size)
 		t := &screensv1.PageTable{Title: "Unscheduled Platform Work", Columns: columns("Work item", "Reference", "Severity", "Category", "Schedule for", "Action")}
+		if alone {
+			t.Columns = columns("Work item", "Reference", "Severity", "Category", "Action")
+		}
 		for _, w := range backlog[(number-1)*size : min(number*size, len(backlog))] {
 			// The title and route are two spans in one cell, read with no space.
-			t.Rows = append(t.Rows, &screensv1.PageRow{Cells: cells(w.Title+w.Route, w.Reference,
-				label(rules.Severities, w.Severity), label(rules.WorkItemCategories, w.Category), "", "Schedule")})
+			row := &screensv1.PageRow{Cells: cells(w.Title+w.Route, w.Reference,
+				label(rules.Severities, w.Severity), label(rules.WorkItemCategories, w.Category), "", "Schedule")}
+			if alone {
+				row.Cells[0].Text = collapse(joined(w.Title, w.Route))
+				act(row, open("Schedule", "/admin-ops/work-items/"+url.PathEscape(w.ID)+"/schedule", true))
+			}
+			t.Rows = append(t.Rows, row)
 		}
 		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}})
 		if pages > 1 {
@@ -133,9 +158,17 @@ func planningPage(backlog []workItem, incidents []openIncident, tickets []triage
 		}
 		number, pages := closedschools.PageOf(query.Get("triage_page"), len(tickets), size)
 		t := &screensv1.PageTable{Title: "Tickets Awaiting Triage", Columns: columns("Ticket", "Category", "Severity", "Action")}
+		if alone {
+			t.Columns = columns("Ticket", "Category", "Action")
+		}
 		for _, k := range tickets[(number-1)*size : min(number*size, len(tickets))] {
-			t.Rows = append(t.Rows, &screensv1.PageRow{Cells: cells(k.Reference+k.Title,
-				label(rules.TicketCategories, k.Category)+" · "+orDefault(k.ReporterRole, "user"), severities, "Triage")})
+			row := &screensv1.PageRow{Cells: cells(k.Reference+k.Title,
+				label(rules.TicketCategories, k.Category)+" · "+orDefault(k.ReporterRole, "user"), severities, "Triage")}
+			if alone {
+				row.Cells[0].Text = collapse(joined(k.Reference, k.Title))
+				act(row, open("Triage", "/admin-ops/tickets/"+url.PathEscape(k.ID)+"/triage", true))
+			}
+			t.Rows = append(t.Rows, row)
 		}
 		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}})
 		if pages > 1 {

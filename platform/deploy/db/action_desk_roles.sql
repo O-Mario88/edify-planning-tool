@@ -977,3 +977,69 @@ GRANT SELECT (annual_entitlement) ON leave_type_policy TO edify_gateway_ro;
 GRANT SELECT (id, author_role, author_country, status, body, response, document_id, version_id, created_at) ON document_comment TO edify_gateway_ro;
 GRANT SELECT (id, title) ON document_asset TO edify_gateway_ro;
 GRANT SELECT (id, version_number) ON document_version TO edify_gateway_ro;
+
+-- The Admin's own work: work items, incidents, repairs of platform records,
+-- the Activity Catalogue and its mapping review (internal/admindesk). A
+-- ticket still changes only through gateway_support.transition_ticket.
+GRANT SELECT, INSERT ON admin_ops_work_item TO edify_activities_rw;
+GRANT UPDATE (status, scheduled_date, owner_id, next_action, verification_note, completed_at, updated_at) ON admin_ops_work_item TO edify_activities_rw;
+GRANT SELECT, UPDATE (status, acknowledged_at, resolved_at, owner_id, updated_at) ON admin_system_incident TO edify_activities_rw;
+GRANT SELECT ON admin_support_ticket TO edify_activities_rw;
+GRANT SELECT (id, title, created_at, status, source_event_type, context_id), UPDATE (status, read_at, updated_at) ON notification TO edify_activities_rw;
+GRANT SELECT (description) ON admin_support_ticket TO edify_gateway_ro;
+GRANT SELECT (resolved_at) ON admin_system_incident TO edify_gateway_ro;
+GRANT SELECT (id, title, created_at, status, source_event_type, context_id) ON notification TO edify_gateway_ro;
+GRANT SELECT (activity_name_snapshot, cost_missing) ON activity TO edify_gateway_ro;
+GRANT SELECT, INSERT ON activity_catalogue_item, activity_catalogue_version, activity_catalogue_alias, activity_eligibility_rule TO edify_activities_rw;
+GRANT UPDATE (status, display_name, description, training_category, ssa_indicator_label, target_audience, edited_fields, updated_by, updated_at)
+  ON activity_catalogue_item TO edify_activities_rw;
+GRANT SELECT, UPDATE (status, resolution_note, resolved_by, resolved_at, updated_at) ON activity_catalogue_review_queue TO edify_activities_rw;
+GRANT UPDATE (catalogue_item_id, assignment_mode, catalogue_snapshot, expected_activity_type, updated_at) ON partner_assignment TO edify_activities_rw;
+GRANT SELECT (description, universal_training, edited_fields, training_category, ssa_indicator_label, target_audience) ON activity_catalogue_item TO edify_gateway_ro;
+GRANT SELECT (status) ON activity_catalogue_review_queue TO edify_gateway_ro;
+GRANT SELECT ON activity_catalogue_item, activity_catalogue_version TO edify_action_desk_owner;
+GRANT UPDATE (catalogue_item_id, catalogue_version, activity_name_snapshot, activity_type_snapshot, delivery_method_snapshot, evidence_profile_snapshot,
+    salesforce_record_type_snapshot, salesforce_activity_type, costing_profile_snapshot, recommendation_reason, recommendation_source, override_reason,
+    focus_intervention, purpose_intervention, secondary_focus_interventions, source_ssa_id, source_ssa_verification_state, source_score,
+    source_classification, updated_at)
+  ON activity TO edify_action_desk_owner;
+
+SET ROLE edify_action_desk_owner;
+
+-- apply_catalogue_snapshot over an activity recorded before the catalogue
+-- knew it: the item's own words, and the intervention, reason and source the
+-- caller worked out.
+CREATE OR REPLACE FUNCTION gateway_desk.map_activity(p_activity varchar, p_item varchar, p_facts jsonb, p_now timestamptz) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  i public.activity_catalogue_item%ROWTYPE;
+  f public.activity%ROWTYPE;
+BEGIN
+  SELECT * INTO i FROM public.activity_catalogue_item WHERE id = p_item;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'gateway_desk.map_activity: no such catalogue item';
+  END IF;
+  SELECT s.* INTO f FROM public.activity a JOIN public.activity s ON s.id = a.follow_up_of_activity_id WHERE a.id = p_activity;
+  UPDATE public.activity a SET catalogue_item_id = i.id,
+    catalogue_version = (SELECT max(v.version) FROM public.activity_catalogue_version v WHERE v.catalogue_item_id = i.id),
+    activity_name_snapshot = i.display_name, activity_type_snapshot = i.activity_type, delivery_method_snapshot = i.delivery_method,
+    evidence_profile_snapshot = i.evidence_profile, salesforce_record_type_snapshot = i.salesforce_record_type,
+    salesforce_activity_type = CASE i.salesforce_record_type WHEN 'TRAINING' THEN 'training' WHEN 'VISIT' THEN 'visit' END,
+    costing_profile_snapshot = i.costing_profile, recommendation_reason = p_facts ->> 'recommendation_reason',
+    recommendation_source = CASE WHEN f.id IS NULL THEN '{}'::jsonb
+      ELSE COALESCE(f.recommendation_source, '{}'::jsonb) || jsonb_build_object('inheritedFromActivityId', f.id) END,
+    override_reason = p_facts ->> 'override_reason', focus_intervention = NULLIF(p_facts ->> 'intervention', ''),
+    purpose_intervention = NULLIF(p_facts ->> 'intervention', ''),
+    secondary_focus_interventions = CASE WHEN f.id IS NULL THEN a.secondary_focus_interventions ELSE COALESCE(f.secondary_focus_interventions, '{}') END,
+    source_ssa_id = CASE WHEN p_facts ? 'source_ssa_id' THEN p_facts ->> 'source_ssa_id' ELSE a.source_ssa_id END,
+    source_ssa_verification_state = CASE WHEN p_facts ? 'source_ssa_id' THEN p_facts ->> 'source_ssa_verification_state' ELSE a.source_ssa_verification_state END,
+    source_score = CASE WHEN p_facts ? 'source_ssa_id' THEN (p_facts ->> 'source_score')::numeric ELSE a.source_score END,
+    source_classification = COALESCE(p_facts ->> 'source_classification', a.source_classification), updated_at = p_now
+  WHERE a.id = p_activity;
+END
+$fn$;
+
+RESET ROLE;
+
+REVOKE ALL ON FUNCTION gateway_desk.map_activity(varchar, varchar, jsonb, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION gateway_desk.map_activity(varchar, varchar, jsonb, timestamptz) TO edify_gateway;

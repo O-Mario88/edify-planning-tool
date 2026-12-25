@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/admindesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clustercreate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clustermembership"
@@ -63,7 +64,9 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	leads.Draw(d)
 	quality := &qualitydesk.Service{Files: files, Results: schoolevidence.Evidence{DB: pool, Push: push, Logger: logger, Now: time.Now}}
 	answers := &debriefdesk.Service{Plans: save}
-	return d.Add(people.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
+	platform := &admindesk.Service{}
+	platform.Draw(d)
+	return d.Add(platform.Routes()...).Add(people.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
 }
 
 // clusterStaff offers a district's staff to a cluster's own form.

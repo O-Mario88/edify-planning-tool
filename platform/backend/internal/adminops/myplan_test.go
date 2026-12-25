@@ -62,7 +62,7 @@ func TestMyPlanReadsALoneCompleteRowAsItsForm(t *testing.T) {
 		{title: "Needs Attention", items: []workItem{{ID: "w2", Reference: "OPS-2", Title: "Item 2", Status: "in_progress", Severity: "medium"}}},
 		{title: "Due Today", items: []workItem{{Reference: "a", Status: "in_progress"}, {Reference: "b", Status: "in_progress"}}},
 		{title: "Planned Later", empty: "Nothing is planned beyond this week."},
-	}, nil)
+	}, nil, false)
 	f := r.Blocks[0].GetForm()
 	if f == nil || f.Title != "Needs Attention 1" || f.Text != "Item 2" || f.Key != "/admin-ops/work-items/w2/complete" || f.SubmitLabel != "Complete" {
 		t.Fatalf("form: %v", r.Blocks[0])
@@ -100,7 +100,7 @@ func TestPlanningReadsTheBacklogIncidentsAndTickets(t *testing.T) {
 	r := planningPage(
 		[]workItem{{Title: "Item 9", Route: "/r", Reference: "OPS-9", Severity: "critical", Category: "preventive_maintenance"}},
 		[]openIncident{{ID: "i0", Reference: "INC-1", Title: "Broken  route", Seen: 2}, {ID: "i1", Reference: "INC-2", Title: "B", Seen: 1}},
-		nil, url.Values{})
+		nil, url.Values{}, false)
 	if m := r.Blocks[0].GetStrip().Metrics; m[0].Value != "2" || m[1].Value != "0" {
 		t.Errorf("strip: %v", m)
 	}
@@ -115,7 +115,7 @@ func TestPlanningReadsTheBacklogIncidentsAndTickets(t *testing.T) {
 	if p := r.Blocks[3].GetPanel(); p.Title != "Tickets Awaiting Triage" || p.Items[0].GetText() != "No tickets are waiting for triage." {
 		t.Errorf("no tickets: %v", p)
 	}
-	r = planningPage(nil, nil, []triageTicket{{Reference: "TCK-1", Title: "Help me", Category: "other"}}, url.Values{})
+	r = planningPage(nil, nil, []triageTicket{{Reference: "TCK-1", Title: "Help me", Category: "other"}}, url.Values{}, false)
 	if row := r.Blocks[3].GetTable().Rows[0].Cells; row[0].Text != "TCK-1Help me" || row[1].Text != "Other · user" || row[2].Text != "CriticalHighMediumLow" {
 		t.Errorf("ticket row: %v", row)
 	}

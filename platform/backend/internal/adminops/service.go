@@ -55,18 +55,19 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !page.Roles[p.ActiveRole].Page {
 		return nil, true, pagegate.ErrNotAvailable
 	}
+	alone := pagegate.DjangoAbsent(ctx)
 	switch path {
 	case SupportPath:
 		return s.support(ctx, query.Get("status"))
 	case IncidentsPath:
 		return s.incidents(ctx, query.Get("status"))
 	case RepairPath:
-		if query.Get("repair") != "" {
+		if query.Get("repair") != "" && !alone {
 			// A dry run writes an audit row (DataRepairService.dry_run): the
 			// existing application answers it.
 			return nil, false, nil
 		}
-		return repairPage(), true, nil
+		return repairPage(alone), true, nil
 	case MyPlanPath:
 		return s.myPlan(ctx)
 	case PlanningPath:
@@ -102,7 +103,7 @@ WHERE $1 = '' OR status = $1 ORDER BY created_at DESC LIMIT $2`, status, rules.L
 	if err != nil {
 		return nil, true, fmt.Errorf("adminops: reading the tickets: %w", err)
 	}
-	return supportPage(tickets, untriaged, open), true, nil
+	return supportPage(tickets, untriaged, open, pagegate.DjangoAbsent(ctx)), true, nil
 }
 
 // incident is an admin_system_incident row as the list writes it.

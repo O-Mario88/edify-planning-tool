@@ -73,6 +73,22 @@ type Service struct {
 	now func() time.Time
 }
 
+// Vocabulary is the catalogue's own choices, each in its order.
+func Vocabulary() struct{ Statuses, ActivityTypes, DeliveryMethods, Interventions [][2]string } {
+	return struct{ Statuses, ActivityTypes, DeliveryMethods, Interventions [][2]string }{rules.Statuses, rules.ActivityTypes, rules.DeliveryMethods, rules.Interventions}
+}
+
+// Managers are the roles that change the catalogue.
+func Managers() []string {
+	out := []string{}
+	for role, may := range rules.Roles {
+		if may.Page && may.Manage {
+			out = append(out, role)
+		}
+	}
+	return out
+}
+
 // NewService wires the service to the database it reads.
 func NewService(db schooldirectory.Querier, now func() time.Time) *Service {
 	return &Service{db: db, now: now}
@@ -116,7 +132,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !role.View {
 		return nil, true, pagegate.ErrForbidden
 	}
-	if query.Get("new") != "" {
+	if query.Get("new") != "" && !pagegate.DjangoAbsent(ctx) {
 		return nil, false, nil
 	}
 	resp, err := s.page(ctx, p, role.Manage, query)
@@ -172,6 +188,9 @@ func (s *Service) page(ctx context.Context, p auth.Principal, manage bool, query
 	el := feeddom.El
 	for _, it := range items {
 		blocks = feeddom.Walk(el("div", "", card(it, manage)), blocks)
+		if manage && pagegate.DjangoAbsent(ctx) {
+			blocks = link(blocks, "Change lifecycle", "/settings/activity-catalogue/"+it.id+"/lifecycle")
+		}
 	}
 	if len(items) == 0 {
 		blocks = feeddom.Walk(el("div", "", el("div", "card", "No Catalogue items match these filters.")), blocks)
@@ -181,6 +200,17 @@ func (s *Service) page(ctx context.Context, p auth.Principal, manage bool, query
 
 // filter is one of the filter bar's selects: its choices, the one asked for
 // chosen when it is among them.
+// link ends the last panel with a link to a drawer; a list of the reviews
+// that wait gets one block each.
+func link(blocks []*screensv1.PageBlock, text, path string) []*screensv1.PageBlock {
+	links := &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{{Text: text, Href: path, Drawer: true}}}}}
+	if n := len(blocks); n > 0 && blocks[n-1].GetPanel() != nil {
+		blocks[n-1].GetPanel().Items = append(blocks[n-1].GetPanel().Items, links)
+		return blocks
+	}
+	return append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Items: []*screensv1.PagePanelItem{links}}}})
+}
+
 func filter(name, caption, blank string, choices [][2]string, query url.Values) *screensv1.PageFilter {
 	f := &screensv1.PageFilter{Name: name, Label: caption, Options: []*screensv1.PageFilterOption{{Label: blank}}}
 	for _, c := range choices {
@@ -382,6 +412,15 @@ FROM activity_catalogue_review_queue WHERE status = 'needs_review' ORDER BY crea
 		}); err != nil {
 			return nil, fmt.Errorf("catalogue: reading the items to choose from: %w", err)
 		}
+	}
+	if pagegate.DjangoAbsent(ctx) && len(reviews) > 0 {
+		t := &screensv1.PageTable{Title: "Catalogue Mapping Review", Columns: []*screensv1.PageColumn{{Label: "Record"}, {Label: "Source"}, {Label: "Candidates"}, {Label: "Action"}}}
+		for _, rv := range reviews {
+			t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: rv.kind + " · " + rv.model + " #" + rv.record}, {Text: rv.value},
+				{Text: strings.Join(rv.candidates, ", ")}, {Actions: []*screensv1.PageAction{{Key: "button", Label: "Resolve", Primary: true, Enabled: true,
+					Href: "/settings/activity-catalogue/reviews/" + rv.id + "/resolve", Drawer: true}}}}})
+		}
+		return []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Table{Table: t}}}, nil
 	}
 	el := feeddom.El
 	list := el("div", "mt-3")

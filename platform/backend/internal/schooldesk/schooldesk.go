@@ -47,7 +47,7 @@ func New(visits *activities.Service, partners *partneroversight.Service, notices
 // Routes are the school paths.
 func (s *Service) Routes() []desk.Route {
 	const id = `/schools/([^/]+)`
-	return []desk.Route{
+	return append(setupRoutes(), []desk.Route{
 		{Path: "/schools/create-drawer", Gate: directoryGate, Drawer: s.addDrawer, Save: s.add},
 		{Path: "/schools/bulk-match-staff", Gate: directoryGate, Drawer: s.matchDrawer, Save: s.matchStaff},
 		{Path: "/schools/bulk-transfer-owner", Gate: directoryGate, Drawer: s.bulkTransferDrawer, Save: s.bulkTransfer},
@@ -73,7 +73,7 @@ func (s *Service) Routes() []desk.Route {
 		{Path: id + "/add-to-cluster", Gate: directoryGate, Drawer: s.joinDrawer, Save: s.join, Own: true},
 		{Path: id + "/take", Gate: directoryGate, Drawer: s.takeDrawer},
 		{Path: id + "/transfer-owner", Gate: directoryGate, Drawer: s.transferDrawer, Save: s.transfer},
-	}
+	}...)
 }
 
 // Offer answers the school forms' dependent choices.
