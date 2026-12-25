@@ -770,9 +770,16 @@ GRANT UPDATE (visit_number, training_number) ON partner_assignment TO edify_acti
 GRANT UPDATE (schools_invited) ON activity TO edify_action_desk_owner;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cluster_activity_attendance TO edify_action_desk_owner;
 GRANT USAGE ON SEQUENCE cluster_activity_attendance_id_seq TO edify_action_desk_owner;
--- A move shifts the plan's last day with its first, and unmarks a start.
-GRANT UPDATE (end_date, execution_started_at) ON activity TO edify_activities_rw;
+-- A move shifts the plan's last day with its first. It unmarks a start through
+-- the function below: the start's moment is a protected column (dbguard).
+GRANT UPDATE (end_date) ON activity TO edify_activities_rw;
+REVOKE UPDATE (execution_started_at) ON activity FROM edify_activities_rw;
+GRANT UPDATE (execution_started_at) ON activity TO edify_action_desk_owner;
 SET ROLE edify_action_desk_owner;
+CREATE OR REPLACE FUNCTION gateway_desk.unmark_start(p_activity varchar) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.activity SET execution_started_at = NULL WHERE id = p_activity AND status = 'rescheduled' AND deleted_at IS NULL;
+$fn$;
 CREATE OR REPLACE FUNCTION gateway_desk.give_back_slots(p_activity varchar, p_school varchar, p_now timestamptz) RETURNS SETOF varchar
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE

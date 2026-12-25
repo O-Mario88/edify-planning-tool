@@ -839,6 +839,7 @@ func TestGatewayRoleCanNeitherWriteNorReadSecrets(t *testing.T) {
 		"move an activity to another school":    rw + `UPDATE activity SET school_id = school_id`,
 		"give an activity to a partner":         rw + `UPDATE activity SET assigned_partner_id = assigned_partner_id`,
 		"change what an activity is":            rw + `UPDATE activity SET activity_type = activity_type`,
+		"start an activity":                     rw + `UPDATE activity SET execution_started_at = execution_started_at`,
 		"record an activity as paid":            rw + `UPDATE activity SET payment_status = payment_status`,
 		"confirm an activity":                   rw + `UPDATE activity SET ia_confirmed_at = ia_confirmed_at`,
 		"review an activity":                    rw + `UPDATE activity SET pl_reviewed_at = pl_reviewed_at`,

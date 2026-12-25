@@ -252,7 +252,9 @@ func TestAFollowUpLinkOpensItsPlaceholder(t *testing.T) {
 			t.Fatalf("%s %q with a follow-up: %v", c.path, c.view, err)
 		}
 		blocks := page.GetBlocks()
-		if len(blocks) != len(plain.GetBlocks())+1 || blocks[0].GetPanel().GetItems()[0].GetText() != "Opening the follow-up…" {
+		// The follow-up itself is drawn above the lens; one nobody sent is
+		// not, and leaves no placeholder waiting for it.
+		if len(blocks) != len(plain.GetBlocks()) {
 			t.Fatalf("%s %q: %d blocks against %d, first %v", c.path, c.view, len(blocks), len(plain.GetBlocks()), blocks[0])
 		}
 	}

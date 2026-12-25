@@ -42,8 +42,12 @@ func record(c *desk.Call) (*planningoversight.Record, error) {
 }
 
 // riskDrawer is the record with what may be sent about it. A record with
-// nothing to send is the page's own drawer.
+// nothing to send, and any record for a reader who is not a Programme Lead,
+// is the page's own drawer.
 func (s *Service) riskDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
+	if !c.Is(rbac.ProgramLead) {
+		return nil, desk.ErrPass
+	}
 	rec, err := record(c)
 	if err != nil {
 		return nil, err
@@ -68,6 +72,9 @@ func (s *Service) riskDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 }
 
 func (s *Service) sendRisk(c *desk.Call) (desk.Answer, error) {
+	if !c.Is(rbac.ProgramLead) {
+		return desk.Answer{}, desk.Refuse(notSupervisor)
+	}
 	rec, err := record(c)
 	if err != nil {
 		return desk.Answer{}, err

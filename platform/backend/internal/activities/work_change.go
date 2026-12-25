@@ -316,10 +316,14 @@ func (s *Service) movePlanInTx(ctx context.Context, tx pgx.Tx, pl *movePlan, a *
 	}
 	if _, err := tx.Exec(ctx, `UPDATE activity SET scheduled_date = $2, fy = $3, quarter = $4, planned_date = $5, planned_month = $6,
   planned_week = $7, reschedule_count = reschedule_count + 1, last_reason = $8, status = 'rescheduled',
-  daily_visit_batch_id = NULLIF($9, ''), end_date = $10::date, execution_started_at = CASE WHEN $11 THEN NULL ELSE execution_started_at END,
-  updated_at = $12 WHERE id = $1`, a.id, pl.scheduled, pl.fy, pl.quarter, pl.newDay.Format(time.DateOnly), pl.month, pl.week, pl.reason,
-		pl.newBatch, end, in(begunStatuses, a.status), pl.now); err != nil {
+  daily_visit_batch_id = NULLIF($9, ''), end_date = $10::date, updated_at = $11 WHERE id = $1`, a.id, pl.scheduled, pl.fy, pl.quarter, pl.newDay.Format(time.DateOnly), pl.month, pl.week, pl.reason,
+		pl.newBatch, end, pl.now); err != nil {
 		return fmt.Errorf("activities: moving the plan: %w", err)
+	}
+	if in(begunStatuses, a.status) {
+		if _, err := tx.Exec(ctx, `SELECT gateway_desk.unmark_start($1)`, a.id); err != nil {
+			return fmt.Errorf("activities: unmarking the start: %w", err)
+		}
 	}
 	if !sameDay(a.plannedDate, pl.newDay) {
 		if err := writeTrail(ctx, tx, a.id, "rescheduled", a.plannedDate, pl.newDay, a.status, "rescheduled", truncateRunes(pl.reason, 512), pl.now); err != nil {

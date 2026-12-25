@@ -146,13 +146,14 @@ func TestAPersonsStaffActivityDetailShowsTheirDay(t *testing.T) {
 	}
 
 	// A refused request is named by its audit reason, which the gateway does
-	// not read: the reader is passed on (unavailable with nothing behind).
+	// not read: with nothing behind the gateway the page is served without
+	// that reason, never refused whole.
 	if _, err := admin.Exec(ctx, `INSERT INTO audit_log (id, action, subject_kind, actor_id, success, reason, created_at)
 VALUES ('gpsba3', 'request_failed', 'Request', $1, false, 'Unhandled ValueError', '2025-06-11 09:15+03')`, officer); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pageOf(token, path, query); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("a refused request was answered: %v", err)
+	if page, err = pageOf(token, path, query); err != nil || len(page.GetBlocks()) == 0 {
+		t.Fatalf("a day with a refused request: %v", err)
 	}
 }
 
