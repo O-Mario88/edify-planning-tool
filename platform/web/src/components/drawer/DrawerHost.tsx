@@ -20,6 +20,7 @@ import { PageTableSchema } from '@/gen/edify/screens/v1/page_pb';
 import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isExportDrawer, isShown, missingField, planningDrawerOf, redrawPath, redrawnValues, savedWords, suggests, ticked, valuesToSend, withHiddenReset, withTicked, withTickedKept } from '@/lib/drawerLogic';
 import type { DrawerFieldJson, DrawerItemJson, DrawerJson, DrawerLinkJson, Reloaded, Values } from '@/lib/drawerLogic';
 import { drawerFromHash, isRouteHandlerHref, withDrawer } from '@/lib/feedPage';
+import '@/lib/fieldOutbox';
 import { stageFile } from '@/lib/stageFile';
 
 import { CONTROL, Note } from './drawerParts';
@@ -372,6 +373,23 @@ export function DrawerHost() {
     const missing = missingField(drawer, values);
     if (missing) {
       setError(`${missing} is required.`);
+      return;
+    }
+    // Without a signal a field action is kept on the phone and sent later;
+    // anything else says the connection is needed.
+    if (!navigator.onLine) {
+      const outbox = window.EdifyFieldOutbox;
+      if (!outbox?.takes(open.path)) {
+        setError('You are offline. Reconnect, then try again. Nothing was changed.');
+        return;
+      }
+      try {
+        await outbox.queue({ path: open.path, subject: drawer.subtitle || drawer.title || '', values: valuesToSend(drawer, values) });
+        close();
+        setSaved('Saved offline. It will send when you are back online.');
+      } catch {
+        setError('This could not be saved on your phone. Reconnect and try again.');
+      }
       return;
     }
     setBusy(true);

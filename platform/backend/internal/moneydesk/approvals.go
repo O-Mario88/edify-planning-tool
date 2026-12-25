@@ -10,6 +10,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closurepages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundapprovals"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerpayments"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -158,6 +159,7 @@ func (s *Service) Draw(d *desk.Desk) {
 	d.Draw(workPlan, s.drawPlan)
 	d.Draw(desksGate, drawDesk)
 	d.Draw(strings.TrimSuffix(partnersGate, "/"), drawPartners)
+	d.Draw(partnerpayments.InvoicePath, s.drawInvoice)
 	d.Draw(closureQueue, drawClosure)
 	d.Draw(closurepages.CompletedPath, drawCompleted)
 }
@@ -359,6 +361,23 @@ func drawDesk(c *desk.Call, page *screensv1.GetPageResponse) error {
 			Href: "/disbursements?export=voucher&" + at.Encode()})
 	}
 	controls(page, buttons, note)
+	return nil
+}
+
+// drawInvoice adds what its reader may do with one invoice to its page.
+func (s *Service) drawInvoice(c *desk.Call, page *screensv1.GetPageResponse) error {
+	i, err := readInvoice(c, false)
+	if err != nil {
+		return err
+	}
+	h := page.GetHeader()
+	switch {
+	case i.Status == "confirmed_by_pl" && c.May(payAct):
+		h.Actions = append([]*screensv1.PageAction{desk.Button("Pay Invoice", "/accounts/partner-invoices/"+i.ID+"/pay", true)}, h.Actions...)
+	case s.reviewer(c, i) == nil && c.Opens(approvalsGate):
+		path := "/fund-approvals/invoices/" + i.ID
+		h.Actions = append([]*screensv1.PageAction{desk.Button("Confirm Invoice", path+"/confirm", true), desk.Button("Return Invoice", path+"/return", false)}, h.Actions...)
+	}
 	return nil
 }
 

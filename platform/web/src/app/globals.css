@@ -284,3 +284,23 @@ main [data-directory-name]:not(#edify-wrap) {
   gap: 1rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
+
+/* On paper, the page alone: no navigation, no buttons, and the whole record
+   rather than the part the window scrolls to. */
+@media print {
+  .edify-shell,
+  .edify-shell > div,
+  .edify-shell .edify-workspace { display: block !important; height: auto !important; overflow: visible !important; }
+  html, body { height: auto !important; overflow: visible !important; }
+  .edify-shell .app-sidebar,
+  .edify-shell .edify-topbar,
+  .edify-shell nav,
+  .edify-shell [data-action] { display: none !important; }
+  /* A wide table folds its words to the paper instead of scrolling off it
+     (by id, over the table styles' own !important rules). */
+  #main-content .overflow-x-auto { overflow: visible !important; }
+  #main-content table { width: 100% !important; min-width: 0 !important; white-space: normal !important; }
+  #main-content :is(th, td),
+  #main-content :is(th, td) * { min-width: 0 !important; white-space: normal !important; font-size: 7.5pt !important; }
+  #main-content :is(th, td) { padding: 3px 4px !important; }
+}

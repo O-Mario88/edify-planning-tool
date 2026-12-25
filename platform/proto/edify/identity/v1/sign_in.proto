@@ -23,6 +23,8 @@ service SignInService {
   // answer is the same either way.
   rpc RequestPasswordReset(RequestPasswordResetRequest) returns (RequestPasswordResetResponse);
   rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
+  // Whether a reset link can still be used, without spending it.
+  rpc CheckPasswordReset(CheckPasswordResetRequest) returns (CheckPasswordResetResponse);
   // An invitation's state, without spending it.
   rpc CheckInvitation(CheckInvitationRequest) returns (CheckInvitationResponse);
   // A first password from an invitation; activates the account.
@@ -112,6 +114,14 @@ message ResetPasswordRequest {
 }
 
 message ResetPasswordResponse {}
+
+message CheckPasswordResetRequest {
+  string token = 1;
+}
+
+message CheckPasswordResetResponse {
+  bool valid = 1;
+}
 
 message CheckInvitationRequest {
   string token = 1;

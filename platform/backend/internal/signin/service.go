@@ -301,6 +301,12 @@ func (s *Service) ResetPassword(ctx context.Context, token, password, confirm st
 	return s.deps.Store.resetPassword(ctx, token, encoded, s.deps.Now())
 }
 
+// CheckPasswordReset is password_reset_token_is_valid: whether a link can
+// still be used, without spending it.
+func (s *Service) CheckPasswordReset(ctx context.Context, token string) (bool, error) {
+	return s.deps.Store.resetTokenIsValid(ctx, token, s.deps.Now())
+}
+
 // InvitationState is validate_invite.
 type InvitationState struct {
 	Valid       bool

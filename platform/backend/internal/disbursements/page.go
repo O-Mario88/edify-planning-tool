@@ -61,8 +61,12 @@ type ask struct {
 	monthAsked                   bool
 }
 
-// Build answers /disbursements.
+// Build answers /disbursements and the Finance Command Center (command.go).
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	if strings.TrimSuffix(path, "/") == CommandPath {
+		page, err := s.command(ctx, p, query)
+		return page, true, err
+	}
 	if path != PagePath {
 		return nil, false, nil
 	}

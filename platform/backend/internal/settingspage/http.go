@@ -168,8 +168,9 @@ FROM "user" u WHERE u.id = $1 AND u.deleted_at IS NULL`, p.UserID).Scan(
 			return
 		}
 		secret := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw)
-		label := url.PathEscape("Edify:" + p.Email)
-		uri := fmt.Sprintf("otpauth://totp/%s?secret=%s&issuer=Edify&digits=6&period=30", label, secret)
+		// As the existing page names the account (mfa_service.otpauth_uri).
+		label := url.PathEscape("Edify Planning:" + p.Email)
+		uri := fmt.Sprintf("otpauth://totp/%s?secret=%s&issuer=Edify%%20Planning&algorithm=SHA1&digits=6&period=30", label, secret)
 		writeSettingsJSON(w, http.StatusOK, map[string]any{
 			"secret":      secret,
 			"otpauth_uri": uri,
@@ -245,6 +246,43 @@ FROM "user" u WHERE u.id = $1 AND u.deleted_at IS NULL`, p.UserID).Scan(
 			"enrolled": true,
 			"channel":  "app",
 		})
+	})
+
+	mux.HandleFunc("POST /api/v1/settings/two-step/totp/remove", func(w http.ResponseWriter, r *http.Request) {
+		p, err := auther.Authenticate(r.Context(), r.Header.Get("Authorization"))
+		if err != nil {
+			writeSettingsJSON(w, http.StatusUnauthorized, map[string]string{"error": "Sign in first."})
+			return
+		}
+		if role, ok := rules.Roles[p.ActiveRole]; !ok || !role.Page {
+			writeSettingsJSON(w, http.StatusForbidden, map[string]string{"error": "Your role cannot change these settings."})
+			return
+		}
+		if err := removeTOTP(r.Context(), pool, p, now().UTC()); err != nil {
+			writeSettingsJSON(w, http.StatusInternalServerError, map[string]string{"error": "The authenticator app could not be removed. Please try again."})
+			return
+		}
+		writeSettingsJSON(w, http.StatusOK, map[string]any{"removed": true})
+	})
+}
+
+// removeTOTP is mfa_app_remove_view: the app's key is forgotten and its
+// codes go by email.
+func removeTOTP(ctx context.Context, pool *pgxpool.Pool, p auth.Principal, at time.Time) error {
+	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{AccessMode: pgx.ReadWrite}, func(tx pgx.Tx) error {
+		var ok bool
+		if err := tx.QueryRow(ctx, `SELECT gateway_settings.remove_totp($1, $2)`, p.UserID, at).Scan(&ok); err != nil {
+			return err
+		}
+		if !ok {
+			return pgx.ErrNoRows
+		}
+		_, err := audit.Append(ctx, tx, audit.Entry{
+			Action: "auth.mfa_totp_removed", SubjectKind: audit.Text("user"), SubjectID: audit.Text(p.UserID),
+			ActorID: audit.Text(p.UserID), ActorRole: audit.Text(p.ActiveRole), Success: true,
+			Payload: map[string]any{"app_removed": true},
+		}, at)
+		return err
 	})
 }
 

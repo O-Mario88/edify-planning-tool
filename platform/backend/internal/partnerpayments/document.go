@@ -55,11 +55,10 @@ func document(ctx context.Context, db schooldirectory.Querier, files Files, p au
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	var stored, original string
-	var leadUser *string
-	var hasLead bool
-	err := db.QueryRow(ctx, `SELECT COALESCE(i.stored_name, ''), COALESCE(i.original_name, ''), i.program_lead_staff_id IS NOT NULL,
-  (SELECT sp.user_id FROM staff_profile sp WHERE sp.id = i.program_lead_staff_id)
-FROM partner_invoice i WHERE i.id = $1`, id).Scan(&stored, &original, &hasLead, &leadUser)
+	var lead, leadUser string
+	err := db.QueryRow(ctx, `SELECT COALESCE(i.stored_name, ''), COALESCE(i.original_name, ''), COALESCE(i.program_lead_staff_id, ''),
+  COALESCE((SELECT sp.user_id FROM staff_profile sp WHERE sp.id = i.program_lead_staff_id), '')
+FROM partner_invoice i WHERE i.id = $1`, id).Scan(&stored, &original, &lead, &leadUser)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil, true, workbook.BadRequest(invoiceNotFound)
 	}
@@ -72,12 +71,16 @@ FROM partner_invoice i WHERE i.id = $1`, id).Scan(&stored, &original, &hasLead, 
 	case in(d.FinanceRoles, p.ActiveRole):
 	case p.ActiveRole != d.LeadRole:
 		return "", nil, true, workbook.Refusal(invoiceNotYours)
-	case !hasLead:
-		// An invoice raised before it named its Lead: every Lead of its
-		// schools reads it (invoice_routing), which Go does not resolve here.
-		return "", nil, false, nil
-	case leadUser == nil || *leadUser != p.UserID:
-		return "", nil, true, workbook.Refusal(invoiceNotYours)
+	default:
+		// The Lead it names, else (raised before it named one) every Lead of
+		// its schools.
+		leads, _, err := leadsOf(ctx, db, id, lead, leadUser)
+		if err != nil {
+			return "", nil, true, err
+		}
+		if !in(leads, p.UserID) {
+			return "", nil, true, workbook.Refusal(invoiceNotYours)
+		}
 	}
 	if stored == "" {
 		return "", nil, true, workbook.BadRequest(invoiceNoDocument)

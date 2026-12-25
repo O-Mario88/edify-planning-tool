@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // The partner's period invoice (apps.fund_requests.partner_invoices): one
@@ -214,7 +216,7 @@ func (s *Service) invoiceGroups(ctx context.Context, items []InvoiceItem) ([]Inv
 	if len(items) == 0 {
 		return nil, nil
 	}
-	resolver, err := s.newLeadResolver(ctx, items)
+	resolver, err := newLeadResolver(ctx, s.db, items)
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +262,7 @@ type leadResolver struct {
 	reportsTo map[string]*InvoiceLead
 }
 
-func (s *Service) newLeadResolver(ctx context.Context, items []InvoiceItem) (*leadResolver, error) {
+func newLeadResolver(ctx context.Context, db schooldirectory.Querier, items []InvoiceItem) (*leadResolver, error) {
 	r := &leadResolver{holders: map[string][]string{}, lead: map[string]*InvoiceLead{}, staffFor: map[string]string{},
 		reportsTo: map[string]*InvoiceLead{}}
 	schools, officers := []string{}, []string{}
@@ -275,7 +277,7 @@ func (s *Service) newLeadResolver(ctx context.Context, items []InvoiceItem) (*le
 		}
 	}
 	role := rules.PartnerInvoice.LeadRole
-	rows, err := s.db.Query(ctx, `SELECT a.school_id, a.staff_id FROM staff_school_assignment a
+	rows, err := db.Query(ctx, `SELECT a.school_id, a.staff_id FROM staff_school_assignment a
 JOIN staff_profile sp ON sp.id = a.staff_id JOIN "user" u ON u.id = sp.user_id
 WHERE a.school_id = ANY($1) ORDER BY u.name, a.staff_id`, schools)
 	if err != nil {
@@ -295,7 +297,7 @@ WHERE a.school_id = ANY($1) ORDER BY u.name, a.staff_id`, schools)
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows, err = s.db.Query(ctx, `SELECT sp.id, sp.user_id, COALESCE(NULLIF(u.name, ''), u.email, ''),
+	rows, err = db.Query(ctx, `SELECT sp.id, sp.user_id, COALESCE(NULLIF(u.name, ''), u.email, ''),
   (u.active_role = $3 OR COALESCE($3 = ANY(u.roles), false))
 FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
 WHERE (sp.id = ANY($1) OR sp.id = ANY($2) OR sp.user_id = ANY($2)) AND sp.deleted_at IS NULL`,
@@ -324,7 +326,7 @@ WHERE (sp.id = ANY($1) OR sp.id = ANY($2) OR sp.user_id = ANY($2)) AND sp.delete
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows, err = s.db.Query(ctx, `SELECT l.supervisee_id, sup.id, sup.user_id, COALESCE(NULLIF(u.name, ''), u.email, '')
+	rows, err = db.Query(ctx, `SELECT l.supervisee_id, sup.id, sup.user_id, COALESCE(NULLIF(u.name, ''), u.email, '')
 FROM staff_supervisor_assignment l JOIN staff_profile sup ON sup.id = l.supervisor_id JOIN "user" u ON u.id = sup.user_id
 WHERE (u.active_role = $2 OR COALESCE($2 = ANY(u.roles), false)) AND l.supervisee_id = ANY($1) AND sup.deleted_at IS NULL
 ORDER BY u.name, l.supervisor_id`, staffIDs, role)
@@ -381,7 +383,20 @@ func (r *leadResolver) leadOf(it InvoiceItem) *InvoiceLead {
 // InvoiceLeads are the people who confirm an invoice that names no Lead:
 // every Lead of its schools (partner_invoices._supervising_pl_user_ids).
 func (s *Service) InvoiceLeads(ctx context.Context, invoiceID string) ([]string, error) {
-	rows, err := s.db.Query(ctx, `SELECT COALESCE(a.school_id, ''), COALESCE(a.monitored_by_staff_id, ''), COALESCE(a.responsible_staff_id, '')
+	leads, err := LeadsOfInvoice(ctx, s.db, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, l := range leads {
+		out = append(out, l.UserID)
+	}
+	return out, nil
+}
+
+// LeadsOfInvoice are InvoiceLeads with their names, each once.
+func LeadsOfInvoice(ctx context.Context, db schooldirectory.Querier, invoiceID string) ([]InvoiceLead, error) {
+	rows, err := db.Query(ctx, `SELECT COALESCE(a.school_id, ''), COALESCE(a.monitored_by_staff_id, ''), COALESCE(a.responsible_staff_id, '')
 FROM partner_invoice_item i JOIN activity a ON a.id = i.activity_id WHERE i.invoice_id = $1`, invoiceID)
 	if err != nil {
 		return nil, fmt.Errorf("activities: reading the invoice's work: %w", err)
@@ -392,14 +407,14 @@ FROM partner_invoice_item i JOIN activity a ON a.id = i.activity_id WHERE i.invo
 	if err != nil {
 		return nil, fmt.Errorf("activities: reading the invoice's work: %w", err)
 	}
-	resolver, err := s.newLeadResolver(ctx, items)
+	resolver, err := newLeadResolver(ctx, db, items)
 	if err != nil {
 		return nil, err
 	}
-	out := []string{}
+	out := []InvoiceLead{}
 	for _, it := range items {
-		if l := resolver.leadOf(it); l != nil && !slices.Contains(out, l.UserID) {
-			out = append(out, l.UserID)
+		if l := resolver.leadOf(it); l != nil && !slices.ContainsFunc(out, func(have InvoiceLead) bool { return have.UserID == l.UserID }) {
+			out = append(out, *l)
 		}
 	}
 	return out, nil

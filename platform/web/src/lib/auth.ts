@@ -6,7 +6,7 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { isUnauthenticated } from './gateway';
+import { isPasswordOwed, isUnauthenticated } from './gateway';
 import { ACCESS_COOKIE, safeNext } from './session';
 
 /** The path being drawn (set by src/proxy.ts). */
@@ -20,13 +20,17 @@ export async function accessToken(): Promise<string> {
   return token;
 }
 
-/** Runs a gateway call as the reader; an expired session renews or signs in. */
+/**
+ * Runs a gateway call as the reader; an expired session renews or signs in,
+ * and a password someone else chose is replaced before anything else.
+ */
 export async function asReader<T>(call: (token: string) => Promise<T>): Promise<T> {
   const token = await accessToken();
   try {
     return await call(token);
   } catch (error) {
     if (isUnauthenticated(error)) redirect(`/auth/refresh?next=${encodeURIComponent(await currentPath())}`);
+    if (isPasswordOwed(error)) redirect('/change-password');
     throw error;
   }
 }

@@ -329,6 +329,17 @@ func TestAResetLinkSetsANewPasswordOnceAndEndsEverySession(t *testing.T) {
 	if link == nil {
 		t.Fatal("the mail holds no reset link")
 	}
+	valid := func(token string) bool {
+		t.Helper()
+		answer, err := client.CheckPasswordReset(ctx, connect.NewRequest(&identityv1.CheckPasswordResetRequest{Token: token}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return answer.Msg.GetValid()
+	}
+	if !valid(link[1]) || valid(strings.Repeat("0", 64)) || valid("") {
+		t.Fatal("the reset page cannot tell a live link from a dead one")
+	}
 
 	_, err = client.ResetPassword(ctx, connect.NewRequest(&identityv1.ResetPasswordRequest{
 		Token: link[1], Password: "weak", Confirm: "weak"}))
@@ -345,6 +356,9 @@ func TestAResetLinkSetsANewPasswordOnceAndEndsEverySession(t *testing.T) {
 		Token: link[1], Password: "Kampala#2027", Confirm: "Kampala#2027"}))
 	if err == nil || !strings.Contains(err.Error(), "invalid or has expired") {
 		t.Fatalf("the link worked twice: %v", err)
+	}
+	if valid(link[1]) {
+		t.Fatal("a spent link still reads as valid")
 	}
 
 	_, err = client.RefreshSession(ctx, connect.NewRequest(&identityv1.RefreshSessionRequest{

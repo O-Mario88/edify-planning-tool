@@ -25,6 +25,7 @@ const (
 	SignInService_SignOut_FullMethodName              = "/edify.identity.v1.SignInService/SignOut"
 	SignInService_RequestPasswordReset_FullMethodName = "/edify.identity.v1.SignInService/RequestPasswordReset"
 	SignInService_ResetPassword_FullMethodName        = "/edify.identity.v1.SignInService/ResetPassword"
+	SignInService_CheckPasswordReset_FullMethodName   = "/edify.identity.v1.SignInService/CheckPasswordReset"
 	SignInService_CheckInvitation_FullMethodName      = "/edify.identity.v1.SignInService/CheckInvitation"
 	SignInService_AcceptInvitation_FullMethodName     = "/edify.identity.v1.SignInService/AcceptInvitation"
 	SignInService_GetSignInFigures_FullMethodName     = "/edify.identity.v1.SignInService/GetSignInFigures"
@@ -55,6 +56,8 @@ type SignInServiceClient interface {
 	// answer is the same either way.
 	RequestPasswordReset(ctx context.Context, in *RequestPasswordResetRequest, opts ...grpc.CallOption) (*RequestPasswordResetResponse, error)
 	ResetPassword(ctx context.Context, in *ResetPasswordRequest, opts ...grpc.CallOption) (*ResetPasswordResponse, error)
+	// Whether a reset link can still be used, without spending it.
+	CheckPasswordReset(ctx context.Context, in *CheckPasswordResetRequest, opts ...grpc.CallOption) (*CheckPasswordResetResponse, error)
 	// An invitation's state, without spending it.
 	CheckInvitation(ctx context.Context, in *CheckInvitationRequest, opts ...grpc.CallOption) (*CheckInvitationResponse, error)
 	// A first password from an invitation; activates the account.
@@ -131,6 +134,16 @@ func (c *signInServiceClient) ResetPassword(ctx context.Context, in *ResetPasswo
 	return out, nil
 }
 
+func (c *signInServiceClient) CheckPasswordReset(ctx context.Context, in *CheckPasswordResetRequest, opts ...grpc.CallOption) (*CheckPasswordResetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckPasswordResetResponse)
+	err := c.cc.Invoke(ctx, SignInService_CheckPasswordReset_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *signInServiceClient) CheckInvitation(ctx context.Context, in *CheckInvitationRequest, opts ...grpc.CallOption) (*CheckInvitationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CheckInvitationResponse)
@@ -186,6 +199,8 @@ type SignInServiceServer interface {
 	// answer is the same either way.
 	RequestPasswordReset(context.Context, *RequestPasswordResetRequest) (*RequestPasswordResetResponse, error)
 	ResetPassword(context.Context, *ResetPasswordRequest) (*ResetPasswordResponse, error)
+	// Whether a reset link can still be used, without spending it.
+	CheckPasswordReset(context.Context, *CheckPasswordResetRequest) (*CheckPasswordResetResponse, error)
 	// An invitation's state, without spending it.
 	CheckInvitation(context.Context, *CheckInvitationRequest) (*CheckInvitationResponse, error)
 	// A first password from an invitation; activates the account.
@@ -219,6 +234,9 @@ func (UnimplementedSignInServiceServer) RequestPasswordReset(context.Context, *R
 }
 func (UnimplementedSignInServiceServer) ResetPassword(context.Context, *ResetPasswordRequest) (*ResetPasswordResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResetPassword not implemented")
+}
+func (UnimplementedSignInServiceServer) CheckPasswordReset(context.Context, *CheckPasswordResetRequest) (*CheckPasswordResetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckPasswordReset not implemented")
 }
 func (UnimplementedSignInServiceServer) CheckInvitation(context.Context, *CheckInvitationRequest) (*CheckInvitationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckInvitation not implemented")
@@ -358,6 +376,24 @@ func _SignInService_ResetPassword_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SignInService_CheckPasswordReset_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckPasswordResetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SignInServiceServer).CheckPasswordReset(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SignInService_CheckPasswordReset_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SignInServiceServer).CheckPasswordReset(ctx, req.(*CheckPasswordResetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _SignInService_CheckInvitation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CheckInvitationRequest)
 	if err := dec(in); err != nil {
@@ -442,6 +478,10 @@ var SignInService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResetPassword",
 			Handler:    _SignInService_ResetPassword_Handler,
+		},
+		{
+			MethodName: "CheckPasswordReset",
+			Handler:    _SignInService_CheckPasswordReset_Handler,
 		},
 		{
 			MethodName: "CheckInvitation",

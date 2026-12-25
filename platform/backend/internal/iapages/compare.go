@@ -124,6 +124,9 @@ ORDER BY date_of_ssa DESC NULLS LAST LIMIT 1`, *c.schoolID).Scan(&ssa.found, &ss
 	return comparePage(p, list, &c, files, ssa), true, nil
 }
 
+// Filesize is filesize for the pages that list an activity's files.
+func Filesize(n *int64) string { return filesize(n) }
+
 // filesize is |filesizeformat, its non-breaking space read as a space.
 func filesize(n *int64) string {
 	b := int64(0)

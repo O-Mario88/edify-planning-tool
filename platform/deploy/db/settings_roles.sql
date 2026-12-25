@@ -92,3 +92,30 @@ ALTER FUNCTION gateway_settings.enroll_totp(text, text, timestamptz)
   OWNER TO edify_settings_owner;
 REVOKE ALL ON FUNCTION gateway_settings.enroll_totp(text, text, timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION gateway_settings.enroll_totp(text, text, timestamptz) TO edify_gateway;
+
+-- The authenticator app is given up: its key is forgotten, and codes that
+-- went to it go by email (mfa_service.remove_app). Two-step verification
+-- itself stays as it was.
+CREATE OR REPLACE FUNCTION gateway_settings.remove_totp(
+  p_user_id text,
+  p_at      timestamptz
+) RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+  UPDATE public."user"
+     SET mfa_secret  = NULL,
+         mfa_channel = CASE WHEN mfa_channel = 'app' THEN 'email' ELSE mfa_channel END,
+         updated_at  = p_at
+   WHERE id = p_user_id
+     AND deleted_at IS NULL;
+  RETURN FOUND;
+END
+$$;
+
+ALTER FUNCTION gateway_settings.remove_totp(text, timestamptz)
+  OWNER TO edify_settings_owner;
+REVOKE ALL ON FUNCTION gateway_settings.remove_totp(text, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION gateway_settings.remove_totp(text, timestamptz) TO edify_gateway;

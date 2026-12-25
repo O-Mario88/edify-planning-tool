@@ -179,6 +179,18 @@ func (h *Handler) ResetPassword(ctx context.Context, req *connect.Request[identi
 	return connect.NewResponse(&identityv1.ResetPasswordResponse{}), nil
 }
 
+// CheckPasswordReset implements SignInService.
+func (h *Handler) CheckPasswordReset(ctx context.Context, req *connect.Request[identityv1.CheckPasswordResetRequest]) (*connect.Response[identityv1.CheckPasswordResetResponse], error) {
+	if err := h.allow(ctx, "check-reset", h.caller(req.Peer(), req.Header()), signInLimit, signInPeriod); err != nil {
+		return nil, err
+	}
+	valid, err := h.service.CheckPasswordReset(ctx, req.Msg.GetToken())
+	if err != nil {
+		return nil, h.fail(ctx, err)
+	}
+	return connect.NewResponse(&identityv1.CheckPasswordResetResponse{Valid: valid}), nil
+}
+
 // CheckInvitation implements SignInService.
 func (h *Handler) CheckInvitation(ctx context.Context, req *connect.Request[identityv1.CheckInvitationRequest]) (*connect.Response[identityv1.CheckInvitationResponse], error) {
 	if err := h.allow(ctx, "invitation", h.caller(req.Peer(), req.Header()), signInLimit, signInPeriod); err != nil {

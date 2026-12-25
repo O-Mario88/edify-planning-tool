@@ -8,6 +8,7 @@ import { Icon } from '../shell/icons';
 import type { IconName } from '../shell/icons';
 import { Badge } from './Badge';
 import { BUTTON_OUTLINE, BUTTON_PRIMARY } from './buttons';
+import { PrintButton } from './PrintButton';
 
 const ACTION_ICONS: Readonly<Record<string, IconName>> = {
   add_school: 'plus',
@@ -36,6 +37,7 @@ export function HeaderAction({ action, href }: { action: PageAction; href: strin
       </button>
     );
   }
+  if (action.key === 'print') return <PrintButton className={className}>{content}</PrintButton>;
   return (
     // An export downloads its file (PageAction.download); the rest open a page.
     <a href={href} className={className} data-action={action.key} download={action.download || undefined}>

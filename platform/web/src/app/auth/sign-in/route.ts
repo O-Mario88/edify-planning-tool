@@ -14,11 +14,12 @@ export async function POST(request: NextRequest) {
   const back = (error: string) => seeOther(request, `/login?error=${error}&next=${encodeURIComponent(next)}`);
   if (!email.trim() || !password) return back('credentials');
   try {
-    const client = gatewayClient(SignInService, undefined, request.headers.get('user-agent') ?? undefined);
+    const client = gatewayClient(SignInService, undefined, request.headers.get('user-agent') ?? undefined, request.headers.get('x-forwarded-for'));
     const answer = await client.signIn({ email: email.trim().toLowerCase(), password });
     const result = answer.result;
     if (result.case === 'codeRequired') {
-      const response = seeOther(request, `/login?step=code&next=${encodeURIComponent(next)}`);
+      const from = result.value.channel === 'app' ? '&from=app' : '';
+      const response = seeOther(request, `/login?step=code${from}&next=${encodeURIComponent(next)}`);
       response.cookies.set(CHALLENGE_COOKIE, result.value.challengeToken, challengeCookie(isSecureRequest(request)));
       return response;
     }

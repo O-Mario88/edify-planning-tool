@@ -193,3 +193,15 @@ func (p PolicyError) Error() string {
 	}
 	return out
 }
+
+// resetTokenIsValid is password_reset_token_is_valid: a live account's
+// unexpired link, read without spending it.
+func (s *Store) resetTokenIsValid(ctx context.Context, raw string, now time.Time) (valid bool, err error) {
+	err = s.db.QueryRow(ctx, `
+SELECT EXISTS (SELECT 1 FROM "user" WHERE password_reset_token_hash = $1 AND password_reset_expires >= $2 AND deleted_at IS NULL)`,
+		hashToken(raw), now).Scan(&valid)
+	if err != nil {
+		return false, fmt.Errorf("signin: reading the reset link: %w", err)
+	}
+	return valid, nil
+}

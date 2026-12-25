@@ -12,7 +12,7 @@ import { ChangePasswordForm, TwoStepForm } from '@/components/settings/SecurityF
 import { asReader } from '@/lib/auth';
 import { environment } from '@/lib/environment';
 import { gatewayClient, isNotFound, isUnavailable } from '@/lib/gateway';
-import { SETTINGS_PATH, channelLines, sessionLine } from '@/lib/settingsPage';
+import { SETTINGS_PATH, channelLines, sessionLine, settingsNotice } from '@/lib/settingsPage';
 
 export const metadata: Metadata = { title: 'Settings · Edify' };
 
@@ -39,7 +39,9 @@ function Muted({ children }: { children: ReactNode }) {
  * Settings, drawn from the gateway's answer (SettingsScreenService) and saved
  * directly through Go AccountService.SetNewPassword and POST /api/v1/settings/two-step.
  */
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const told = (await searchParams).notice;
+  const notice = settingsNotice(typeof told === 'string' ? told : undefined);
   const existingWebUrl = environment().existingWebUrl;
   const answer = await asReader(async (token): Promise<GetSettingsResponse | null> => {
     try {
@@ -67,6 +69,12 @@ export default async function SettingsPage() {
           Your account, security and appearance preferences.
         </p>
       </div>
+
+      {notice ? (
+        <p role="status" className="rounded-[8px] border border-emerald-200 bg-emerald-50 px-3 py-2 font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+          {notice}
+        </p>
+      ) : null}
 
       <Section title="Account security">
         <div className="rounded-[8px] border border-[var(--edify-border)] px-3 py-2">
