@@ -243,33 +243,36 @@ func textOrNil(value *string) any {
 }
 
 // recordProgress is record_activity_progress, run once the approval has
-// committed: credits brought back, credits earned, and each moved milestone's
-// period figures recomputed.
+// committed.
 func (s *ReviewService) recordProgress(ctx context.Context, activityID string, plan progressPlan, now time.Time) error {
 	if len(plan.credits) == 0 && len(plan.revive) == 0 {
 		return nil
 	}
+	return s.inTransaction(ctx, func(tx pgx.Tx) error { return writeProgress(ctx, tx, activityID, plan, now) })
+}
+
+// writeProgress writes the plan: credits brought back, credits earned, and
+// each moved milestone's period figures recomputed.
+func writeProgress(ctx context.Context, tx pgx.Tx, activityID string, plan progressPlan, now time.Time) error {
 	snapshot, err := json.Marshal(plan.snapshot)
 	if err != nil {
 		return fmt.Errorf("encoding the credit's snapshot: %w", err)
 	}
-	return s.inTransaction(ctx, func(tx pgx.Tx) error {
-		if len(plan.revive) > 0 {
-			if _, err := tx.Exec(ctx, `SELECT gateway_pl_review.revive_credits($1)`, plan.revive); err != nil {
-				return fmt.Errorf("bringing back the reversed credits: %w", err)
-			}
+	if len(plan.revive) > 0 {
+		if _, err := tx.Exec(ctx, `SELECT gateway_pl_review.revive_credits($1)`, plan.revive); err != nil {
+			return fmt.Errorf("bringing back the reversed credits: %w", err)
 		}
-		for _, credit := range plan.credits {
-			if _, err := tx.Exec(ctx, `SELECT gateway_pl_review.record_credit($1, $2, $3, $4::numeric, $5::jsonb, $6)`,
-				cuid.New(), credit.ID, activityID, credit.Weight, string(snapshot), now); err != nil {
-				return fmt.Errorf("recording the credit on rule %s: %w", credit.ID, err)
-			}
+	}
+	for _, credit := range plan.credits {
+		if _, err := tx.Exec(ctx, `SELECT gateway_pl_review.record_credit($1, $2, $3, $4::numeric, $5::jsonb, $6)`,
+			cuid.New(), credit.ID, activityID, credit.Weight, string(snapshot), now); err != nil {
+			return fmt.Errorf("recording the credit on rule %s: %w", credit.ID, err)
 		}
-		for _, milestone := range plan.refresh {
-			if err := refreshPeriodTargets(ctx, tx, milestone, now); err != nil {
-				return err
-			}
+	}
+	for _, milestone := range plan.refresh {
+		if err := refreshPeriodTargets(ctx, tx, milestone, now); err != nil {
+			return err
 		}
-		return nil
-	})
+	}
+	return nil
 }

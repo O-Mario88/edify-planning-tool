@@ -626,6 +626,127 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON cce_team_guidance_receipt TO edify_activ
 GRANT SELECT ON cce_team_guidance, cce_team_guidance_receipt, target_catchup_plan, hr_priority_import_batch, hr_priority_import_row TO edify_gateway_ro;
 GRANT SELECT ON target_area TO edify_activities_rw;
 
+-- ── Impact Assessment's decisions and partner work (internal/iadesk) ───────
+
+GRANT SELECT, UPDATE (status, ia_verification_status, ia_confirmed_at, ia_confirmed_by, payment_status, pl_review_note, salesforce_activity_id,
+  salesforce_activity_type, ssa_collection_expected, ssa_not_collected_reason, updated_at) ON activity TO edify_action_desk_owner;
+GRANT SELECT, INSERT, UPDATE, DELETE ON activity_salesforce_reference TO edify_action_desk_owner;
+GRANT SELECT, UPDATE (status, ia_actor_id, ia_action_at) ON activity_completion_verification TO edify_action_desk_owner;
+GRANT SELECT, INSERT, UPDATE ON school_enrollment_history TO edify_action_desk_owner;
+GRANT SELECT, INSERT ON school_change_log TO edify_action_desk_owner;
+
+SET ROLE edify_action_desk_owner;
+
+-- The row a verification decision is made on, held; false once it no longer
+-- waits for one (_lock_awaiting_ia_verification).
+CREATE OR REPLACE FUNCTION gateway_desk.hold_awaiting(p_activity varchar) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  waits boolean;
+BEGIN
+  SELECT a.status = 'awaiting_ia_verification' INTO waits FROM public.activity a WHERE a.id = p_activity AND a.deleted_at IS NULL FOR UPDATE;
+  RETURN COALESCE(waits, false);
+END
+$fn$;
+
+-- reserve_salesforce_id: '' once the ID is this work's, 'held:<activity>'
+-- when live work has it, 'released:<activity>' when called-off work gave it up.
+CREATE OR REPLACE FUNCTION gateway_desk.reserve_salesforce(
+  p_activity varchar, p_id varchar, p_raw varchar, p_normalized varchar, p_kind varchar, p_source varchar, p_by varchar, p_now timestamptz)
+  RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  holder record;
+  released text := '';
+  prefix varchar := CASE WHEN p_kind = 'training' THEN 'TS-' ELSE 'SVE-' END;
+BEGIN
+  PERFORM 1 FROM public.activity WHERE id = p_activity FOR UPDATE;
+  SELECT r.id AS reference, h.id, h.status, h.deleted_at INTO holder
+    FROM public.activity_salesforce_reference r JOIN public.activity h ON h.id = r.activity_id
+   WHERE r.normalized_value = p_normalized AND r.activity_id <> p_activity;
+  IF FOUND THEN
+    IF holder.deleted_at IS NULL AND holder.status NOT IN ('cancelled', 'deferred') THEN
+      RETURN 'held:' || holder.id;
+    END IF;
+    DELETE FROM public.activity_salesforce_reference WHERE id = holder.reference;
+    UPDATE public.activity SET salesforce_activity_id = NULL, salesforce_activity_type = NULL, updated_at = p_now WHERE id = holder.id;
+    released := 'released:' || holder.id;
+  END IF;
+  INSERT INTO public.activity_salesforce_reference (id, created_at, updated_at, raw_value, normalized_value, activity_type, expected_prefix,
+    entry_source, entered_by, entered_at, activity_id)
+  SELECT p_id, p_now, p_now, p_raw, p_normalized, a.activity_type, prefix, p_source, p_by, p_now, a.id FROM public.activity a WHERE a.id = p_activity
+  ON CONFLICT (activity_id) DO UPDATE SET raw_value = EXCLUDED.raw_value, normalized_value = EXCLUDED.normalized_value,
+    activity_type = EXCLUDED.activity_type, expected_prefix = EXCLUDED.expected_prefix, entry_source = EXCLUDED.entry_source,
+    entered_by = EXCLUDED.entered_by, entered_at = EXCLUDED.entered_at, updated_at = p_now;
+  UPDATE public.activity SET salesforce_activity_id = p_normalized, salesforce_activity_type = p_kind, updated_at = p_now WHERE id = p_activity;
+  RETURN released;
+END
+$fn$;
+
+-- Verified work. p_workspace is the staff queue's own Verify
+-- (certify_activity); otherwise ia_confirm, which also settles the
+-- completion's own record and the work's package slot.
+CREATE OR REPLACE FUNCTION gateway_desk.verify_work(p_activity varchar, p_note text, p_workspace boolean, p_slot varchar, p_by varchar, p_now timestamptz)
+  RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  UPDATE public.activity SET status = 'ia_verified', ia_verification_status = 'confirmed', ia_confirmed_at = p_now, ia_confirmed_by = p_by,
+    payment_status = CASE WHEN delivery_type <> 'partner' THEN 'pending_ia' WHEN payment_status = 'disbursed' THEN payment_status ELSE 'ia_confirmed' END,
+    pl_review_note = CASE WHEN p_note = '' THEN pl_review_note ELSE p_note END, updated_at = p_now
+  WHERE id = p_activity AND status = 'awaiting_ia_verification';
+  IF p_workspace THEN
+    RETURN;
+  END IF;
+  UPDATE public.activity_completion_verification SET status = 'confirmed', ia_actor_id = p_by, ia_action_at = p_now WHERE activity_id = p_activity;
+  UPDATE public.core_activity_slot SET status = 'Completed', updated_at = p_now WHERE activity_id = p_activity;
+  IF NOT FOUND AND p_slot <> '' THEN
+    UPDATE public.core_activity_slot SET status = 'Completed', activity_id = COALESCE(NULLIF(activity_id, ''), p_activity), updated_at = p_now WHERE id = p_slot;
+  END IF;
+END
+$fn$;
+
+CREATE OR REPLACE FUNCTION gateway_desk.send_work_back(p_activity varchar, p_status varchar, p_note varchar, p_workspace boolean, p_now timestamptz)
+  RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  IF p_status NOT IN ('returned_by_ia', 'returned') THEN
+    RAISE EXCEPTION 'not a return';
+  END IF;
+  UPDATE public.activity SET status = p_status, ia_verification_status = 'returned', pl_review_note = p_note, updated_at = p_now
+  WHERE id = p_activity AND status = 'awaiting_ia_verification';
+  IF NOT p_workspace THEN
+    UPDATE public.activity_completion_verification SET status = 'returned' WHERE activity_id = p_activity;
+  END IF;
+END
+$fn$;
+
+-- A partner's SSA visit carries scores after all, and the school its
+-- counted learners (complete_partner_ssa_support).
+CREATE OR REPLACE FUNCTION gateway_desk.count_learners(
+  p_activity varchar, p_school varchar, p_learners integer, p_day date, p_fy varchar, p_history varchar, p_change varchar, p_by varchar, p_now timestamptz)
+  RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  before integer;
+BEGIN
+  SELECT enrollment INTO before FROM public.school WHERE id = p_school FOR UPDATE;
+  UPDATE public.school SET enrollment = p_learners, last_enrollment_date = p_day, updated_at = p_now WHERE id = p_school;
+  INSERT INTO public.school_enrollment_history (id, created_at, updated_at, fy, enrollment, recorded_at, school_id)
+  VALUES (p_history, p_now, p_now, p_fy, p_learners, p_now, p_school)
+  ON CONFLICT (school_id, fy) DO UPDATE SET enrollment = EXCLUDED.enrollment, recorded_at = EXCLUDED.recorded_at, updated_at = p_now;
+  IF before IS DISTINCT FROM p_learners THEN
+    INSERT INTO public.school_change_log (id, created_at, updated_at, field_name, old_value, new_value, changed_by, changed_at, school_id)
+    VALUES (p_change, p_now, p_now, 'enrollment', before::text, p_learners::text, p_by, p_now, p_school);
+  END IF;
+  UPDATE public.activity SET ssa_collection_expected = true, ssa_not_collected_reason = NULL, updated_at = p_now
+  WHERE id = p_activity AND (NOT ssa_collection_expected OR COALESCE(ssa_not_collected_reason, '') <> '');
+END
+$fn$;
+
+RESET ROLE;
+
+GRANT SELECT, INSERT, UPDATE ON ia_verification, ia_verification_checklist, ia_duplicate_activity, ia_verification_sample TO edify_activities_rw;
+GRANT SELECT, INSERT ON ia_verification_decision, ia_verification_comment TO edify_activities_rw;
+GRANT SELECT, INSERT, DELETE ON ia_returned_reason TO edify_activities_rw;
+GRANT SELECT, INSERT, UPDATE ON ia_verification_history TO edify_activities_rw;
+GRANT SELECT ON ia_verification, ia_verification_history, ia_verification_sample, ia_duplicate_activity TO edify_gateway_ro;
+
 -- ── The functions are the gateway's to call, and nobody else's ─────────────
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA gateway_desk FROM PUBLIC;

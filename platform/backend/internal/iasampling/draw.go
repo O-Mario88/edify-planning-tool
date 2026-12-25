@@ -39,6 +39,12 @@ type frame struct {
 // Draw is draw_samples(days=7) for every country; it says how many samples
 // it made.
 func Draw(ctx context.Context, tx pgx.Tx, now time.Time, kampala *time.Location) (int, error) {
+	return DrawFor(ctx, tx, now, kampala, nil, system)
+}
+
+// DrawFor is Draw for one country, asked for by a person: nil draws every
+// country.
+func DrawFor(ctx context.Context, tx pgx.Tx, now time.Time, kampala *time.Location, country *string, by string) (int, error) {
 	since := now.AddDate(0, 0, -windowDays)
 	histories, err := readHistories(ctx, tx, since)
 	if err != nil {
@@ -76,7 +82,10 @@ func Draw(ctx context.Context, tx pgx.Tx, now time.Time, kampala *time.Location)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, kampala)
 	created := 0
 	for _, place := range places {
-		n, err := drawCountry(ctx, tx, place, frames[place], today, now)
+		if country != nil && place != *country {
+			continue
+		}
+		n, err := drawCountry(ctx, tx, place, frames[place], today, now, by)
 		if err != nil {
 			return created, err
 		}
@@ -196,7 +205,7 @@ func take(count int) int {
 	return min(count, max(1, int(math.Ceil(float64(count)*sharePct/100))))
 }
 
-func drawCountry(ctx context.Context, tx pgx.Tx, place string, f *frame, today, now time.Time) (int, error) {
+func drawCountry(ctx context.Context, tx pgx.Tx, place string, f *frame, today, now time.Time, by string) (int, error) {
 	if drawn, err := drawnToday(ctx, tx, place, today); err != nil || drawn {
 		return 0, err
 	}
@@ -205,7 +214,7 @@ func drawCountry(ctx context.Context, tx pgx.Tx, place string, f *frame, today, 
 	if len(f.activities) > 0 {
 		for _, i := range rng.Sample(len(f.activities), take(len(f.activities))) {
 			h := f.activities[i]
-			made, err := addSample(ctx, tx, "activity_id", h.activityID, "activity", h.verifiedBy, now)
+			made, err := addSample(ctx, tx, "activity_id", h.activityID, "activity", h.verifiedBy, by, now)
 			if err != nil {
 				return created, err
 			}
@@ -215,7 +224,7 @@ func drawCountry(ctx context.Context, tx pgx.Tx, place string, f *frame, today, 
 	if len(f.ssa) > 0 {
 		for _, i := range rng.Sample(len(f.ssa), take(len(f.ssa))) {
 			r := f.ssa[i]
-			made, err := addSample(ctx, tx, "ssa_record_id", r.id, "ssa_record", r.verifier, now)
+			made, err := addSample(ctx, tx, "ssa_record_id", r.id, "ssa_record", r.verifier, by, now)
 			if err != nil {
 				return created, err
 			}
@@ -226,7 +235,7 @@ func drawCountry(ctx context.Context, tx pgx.Tx, place string, f *frame, today, 
 }
 
 // addSample is get_or_create on the subject.
-func addSample(ctx context.Context, tx pgx.Tx, column, subjectID, subjectType, verifier string, now time.Time) (int, error) {
+func addSample(ctx context.Context, tx pgx.Tx, column, subjectID, subjectType, verifier, by string, now time.Time) (int, error) {
 	if !slices.Contains([]string{"activity_id", "ssa_record_id"}, column) {
 		return 0, fmt.Errorf("iasampling: no sample subject %q", column)
 	}
@@ -240,7 +249,7 @@ func addSample(ctx context.Context, tx pgx.Tx, column, subjectID, subjectType, v
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO ia_verification_sample (created_at, updated_at, id, original_verifier, sampled_at,
   sampled_by, status, outcome_note, `+column+`, method, subject_type)
-VALUES ($1, $1, $2, $3, $1, $4, 'pending', '', $5, 'desk', $6)`, now, cuid.New(), verifier, system, subjectID, subjectType); err != nil {
+VALUES ($1, $1, $2, $3, $1, $4, 'pending', '', $5, 'desk', $6)`, now, cuid.New(), verifier, by, subjectID, subjectType); err != nil {
 		return 0, fmt.Errorf("iasampling: recording the sample: %w", err)
 	}
 	return 1, nil

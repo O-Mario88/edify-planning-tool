@@ -303,9 +303,16 @@ type visited struct{ Status, Delivery, Reviewer, OwnerRole string }
 // pending until another verifier confirms them, or confirmed at once when a
 // Programme Lead enters them or approved their visit already.
 func (s *Service) record(c *desk.Call, sc school, day time.Time, given map[string]float64, channel, visit string) (string, float64, error) {
+	_, fy, average, err := s.keep(c, sc, day, given, channel, visit, "")
+	return fy, average, err
+}
+
+// keep is record, naming the partner who did the fieldwork, and says which
+// record holds the scores.
+func (s *Service) keep(c *desk.Call, sc school, day time.Time, given map[string]float64, channel, visit, partner string) (string, string, float64, error) {
 	at := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, c.Zone)
 	fy, quarter := schooldirectory.OperationalFY(at.UTC()), quarterOf(at.UTC())
-	fail := func(err error) (string, float64, error) { return "", 0, err }
+	fail := func(err error) (string, string, float64, error) { return "", "", 0, err }
 	if fy == schooldirectory.OperationalFY(c.Now) {
 		year, _ := strconv.Atoi(fy)
 		before := strconv.Itoa(year - 1)
@@ -356,16 +363,16 @@ func (s *Service) record(c *desk.Call, sc school, day time.Time, given map[strin
 	var err error
 	if was != nil {
 		if _, err = c.Exec(`UPDATE ssa_record SET date_of_ssa = $2, fy = $3, quarter = $4, average_score = $5, uploaded_by = $6, collector_type = $7,
-  collected_by_user_id = $6, collected_by_partner_id = NULL, verification_status = 'pending', verification_source = $8, verified_by_user_id = NULL,
+  collected_by_user_id = $6, collected_by_partner_id = NULLIF($10, ''), verification_status = 'pending', verification_source = $8, verified_by_user_id = NULL,
   verified_at = NULL, return_reason = '', returned_by_user_id = NULL, returned_at = NULL, updated_at = $9 WHERE id = $1`,
-			id, at, fy, quarter, average, c.Person.UserID, collector, source, c.Now); err == nil {
+			id, at, fy, quarter, average, c.Person.UserID, collector, source, c.Now, partner); err == nil {
 			_, err = c.Exec(`DELETE FROM ssa_score WHERE ssa_record_id = $1`, id)
 		}
 	} else {
 		_, err = c.Exec(`INSERT INTO ssa_record (id, created_at, updated_at, school_id, source_activity_id, date_of_ssa, fy, quarter, average_score, uploaded_by,
-  collector_type, collected_by_user_id, verification_status, verification_source, return_reason, environment, source)
- VALUES ($1, $2, $2, $3, NULLIF($4, ''), $5, $6, $7, $8, $9, $10, $9, 'pending', $11, '', 'production', 'manual_upload')`,
-			id, c.Now, sc.ID, visit, at, fy, quarter, average, c.Person.UserID, collector, source)
+  collector_type, collected_by_user_id, verification_status, verification_source, return_reason, environment, source, collected_by_partner_id)
+ VALUES ($1, $2, $2, $3, NULLIF($4, ''), $5, $6, $7, $8, $9, $10, $9, 'pending', $11, '', 'production', 'manual_upload', NULLIF($12, ''))`,
+			id, c.Now, sc.ID, visit, at, fy, quarter, average, c.Person.UserID, collector, source, partner)
 	}
 	if err != nil {
 		return fail(raced(err, fy))
@@ -376,7 +383,7 @@ func (s *Service) record(c *desk.Call, sc school, day time.Time, given map[strin
 			return fail(err)
 		}
 	}
-	if err := settle(c, sc.ID, fy, c.Person.UserID, false); err != nil {
+	if err := settle(c, id, sc.ID, fy, c.Person.UserID, false); err != nil {
 		return fail(err)
 	}
 	by, basis, err := s.confirmer(c, visit)
@@ -399,7 +406,7 @@ func (s *Service) record(c *desk.Call, sc school, day time.Time, given map[strin
 		err = c.Audit("ssa_create", "SsaRecord", id, map[string]any{"schoolId": sc.ID, "fy": fy, "dateOfSsa": day.Format(time.DateOnly), "averageScore": average,
 			"scores": kept, "source": source, "channel": channel, "sourceActivityId": orNil(visit)})
 	}
-	return fy, average, err
+	return id, fy, average, err
 }
 
 // confirmer is who confirms the scores as they are keyed, and why.
@@ -450,9 +457,13 @@ func raced(err error, fy string) error {
 
 // settle reads the school's status again from its records, and marks the
 // collector's year for the targets ledger to rebuild.
-func settle(c *desk.Call, schoolID, fy, collector string, core bool) error {
+func settle(c *desk.Call, id, schoolID, fy, collector string, core bool) error {
 	if collector != "" {
-		if _, err := c.Exec(`SELECT gateway_pl_review.mark_ledger($1, $2, $3)`, collector, fy, c.Now); err != nil {
+		var day time.Time
+		if _, err := c.One(`SELECT date_of_ssa FROM ssa_record WHERE id = $1`, []any{id}, &day); err != nil {
+			return err
+		}
+		if _, err := c.Exec(`SELECT gateway_pl_review.mark_ledger($1, $2, $3)`, collector, schooldirectory.OperationalFY(day.UTC()), c.Now); err != nil {
 			return err
 		}
 	}
@@ -461,7 +472,10 @@ func settle(c *desk.Call, schoolID, fy, collector string, core bool) error {
 }
 
 // decide is _assert_may_decide: the record, and on what ground.
-func (s *Service) decide(c *desk.Call) (*ssaverify.Found, string, error) {
+func (s *Service) decide(c *desk.Call) (*ssaverify.Found, string, error) { return s.May(c, c.Args[0]) }
+
+// May is a record the reader may confirm or return, and on what ground.
+func (s *Service) May(c *desk.Call, id string) (*ssaverify.Found, string, error) {
 	if !ssaverify.MayConfirmAny(c.Person) {
 		return nil, "", desk.Refuse(iaOnly)
 	}
@@ -469,7 +483,7 @@ func (s *Service) decide(c *desk.Call) (*ssaverify.Found, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	f, err := ssaverify.Find(c, c.Q, c.Person, scope, c.Args[0])
+	f, err := ssaverify.Find(c, c.Q, c.Person, scope, id)
 	if err != nil {
 		return nil, "", err
 	}
@@ -519,7 +533,7 @@ func (s *Service) confirm(c *desk.Call, f *ssaverify.Found, by, basis, role stri
 	if n == 0 {
 		return nil
 	}
-	if err := settle(c, f.SchoolID, f.FY, f.Collector, true); err != nil {
+	if err := settle(c, f.ID, f.SchoolID, f.FY, f.Collector, true); err != nil {
 		return err
 	}
 	if err := plreview.ConfirmedSSA(c, c.Tx(), f.ID, f.SchoolID, c.Now); err != nil {
@@ -551,38 +565,69 @@ func (s *Service) giveBack(c *desk.Call) (desk.Answer, error) {
 	if reason == "" {
 		return desk.Answer{}, desk.Refuse(needsReason)
 	}
+	return said, s.sendBack(c, f, basis, reason)
+}
+
+// sendBack is return_record once the reader may.
+func (s *Service) sendBack(c *desk.Call, f *ssaverify.Found, basis, reason string) error {
 	var was string
 	var day time.Time
 	if _, err := c.One(`SELECT verification_status, date_of_ssa FROM ssa_record WHERE id = $1 FOR UPDATE`, []any{f.ID}, &was, &day); err != nil {
-		return desk.Answer{}, err
+		return err
 	}
 	if was == "returned" {
-		return said, nil
+		return nil
 	}
 	if _, err := c.Exec(`UPDATE ssa_record SET verification_status = 'returned', return_reason = $2, returned_by_user_id = $3, returned_at = $4, updated_at = $4
  WHERE id = $1`, f.ID, reason, c.Person.UserID, c.Now); err != nil {
-		return desk.Answer{}, err
+		return err
 	}
-	if err := settle(c, f.SchoolID, f.FY, f.Collector, true); err != nil {
-		return desk.Answer{}, err
+	if err := settle(c, f.ID, f.SchoolID, f.FY, f.Collector, true); err != nil {
+		return err
 	}
 	if err := c.AuditRow(desk.Row{Action: "ssa_return", Kind: "SsaRecord", ID: f.ID, Reason: reason, Payload: map[string]any{"schoolId": f.SchoolID, "schoolName": f.School,
 		"basis": basis, "wasConfirmed": was == "confirmed", "sourceActivityId": orNil(f.Visit)}}); err != nil {
-		return desk.Answer{}, err
+		return err
 	}
 	to := f.Collector
 	if to == "" {
 		to = f.Uploader
 	}
 	if to == "" || to == c.Person.UserID {
-		return said, nil
+		return nil
 	}
 	kind, id := "School", f.SchoolID
 	if f.Visit != "" {
 		kind, id = "Activity", f.Visit
 	}
-	return said, c.Trigger(desk.Notice{Event: "ssa_returned", Category: "ssa", Priority: "high", Title: "SSA returned: " + f.School,
+	return c.Trigger(desk.Notice{Event: "ssa_returned", Category: "ssa", Priority: "high", Title: "SSA returned: " + f.School,
 		Body: "The SSA scores for " + f.School + " dated " + day.In(c.Zone).Format("2 Jan 2006") + " were returned for correction: " + reason, Kind: kind, ID: id}, to)
+}
+
+// Scores are the eight given on a form, or what is wrong with them.
+func Scores(v desk.Values) (map[string]float64, error) { return scores(v) }
+
+// ScoreItems are the eight score fields of a form.
+func ScoreItems() []*desk.Item { return scoreItems() }
+
+// PartnerVisit keeps the scores a partner's visit collected, keyed by who
+// monitors or verifies it, and says which record holds them.
+func (s *Service) PartnerVisit(c *desk.Call, schoolID, visit, partner string, day time.Time, given map[string]float64) (string, error) {
+	sc, err := one(c, `id = $1`, schoolID)
+	if err != nil {
+		return "", err
+	}
+	if sc == nil {
+		return "", desk.Refuse(notSchool)
+	}
+	id, _, _, err := s.keep(c, *sc, day, given, "", visit, partner)
+	return id, err
+}
+
+// Return sends a record back to its collector, whoever may decide it having
+// been settled by the caller.
+func (s *Service) Return(c *desk.Call, f *ssaverify.Found, basis, reason string) error {
+	return s.sendBack(c, f, basis, reason)
 }
 
 func orNil(s string) any {

@@ -276,7 +276,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// (apps.ssa), and the rates cards (apps.budget).
 		filepath.Join(root, "internal", "schooldesk") + sep: {"school_ownership_transfer", "district_portfolio_transfer", "cluster_score_setting"},
 		filepath.Join(root, "internal", "ssadesk") + sep:    {"ssa_record", "ssa_score"},
-		filepath.Join(root, "internal", "moneydesk") + sep:  {"cost_catalogue", "cost_setting"},
+		filepath.Join(root, "internal", "iadesk") + sep: {"ia_verification", "ia_verification_checklist", "ia_verification_decision",
+			"ia_verification_comment", "ia_returned_reason", "ia_verification_history", "ia_verification_sample", "ia_duplicate_activity", "ssa_record"},
+		filepath.Join(root, "internal", "moneydesk") + sep: {"cost_catalogue", "cost_setting"},
 		filepath.Join(root, "internal", "pddesk") + sep: {"pd_request", "pd_evidence", "pd_certificate", "pd_fund_request",
 			"pd_disbursement", "pd_allocation", "pd_role_allocation", "calendar_block", "hr_cpd_assignment", "hr_skill",
 			"hr_employee_skill"},
@@ -396,6 +398,7 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 	removable := map[string][]string{
 		filepath.Join(root, "internal", "teams") + sep:   {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
 		filepath.Join(root, "internal", "ssadesk") + sep: {"ssa_score"},
+		filepath.Join(root, "internal", "iadesk") + sep:  {"ia_returned_reason"},
 		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling", "hr_strategic_priority",
 			"hr_strategic_priority_role_rule", "hr_priority_milestone", "hr_milestone_target_component", "hr_milestone_activity_rule",
 			"hr_milestone_allocation", "hr_milestone_period_target", "cce_team_guidance_receipt"},
