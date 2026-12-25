@@ -68,6 +68,7 @@ func (s *Service) bulkScheduleDrawerInGo(ctx context.Context, p auth.Principal, 
 	}
 	schools, posted, err := s.bulkSchedule.TickedSchools(ctx, p, query["school_ids"])
 	if errors.Is(err, activities.ErrHandOn) {
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	}
 	if err != nil {
@@ -172,6 +173,7 @@ func (s *Service) bulkScheduleInGo(ctx context.Context, message *screensv1.SaveD
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		return &screensv1.SaveDrawerResponse{Saved: false, Error: collapse(refusal.Message)}, true, nil

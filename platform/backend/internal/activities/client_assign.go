@@ -252,7 +252,7 @@ func (s *Service) AssignClientPartner(ctx context.Context, p auth.Principal, req
 		return Answer{}, err
 	}
 	if partner == nil {
-		return Answer{}, handOn("a partner who may not take new work")
+		return Answer{}, partnerRefusal(ctx, s.db, req.PartnerID)
 	}
 	refusal, found, err := s.requests.OperationalRefusal(ctx, p, req.SchoolCode)
 	if err != nil {

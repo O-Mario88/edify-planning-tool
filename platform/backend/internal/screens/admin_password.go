@@ -56,6 +56,7 @@ func (s *Service) adminPasswordDrawerInGo(ctx context.Context, p auth.Principal,
 	d, err := adminusers.PasswordDrawer(ctx, s.db, p, id)
 	switch {
 	case errors.Is(err, adminusers.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.Is(err, adminusers.ErrNoAccount):
 		return nil, true, apierr.New(ctx, connect.CodeNotFound, apierr.ReasonNotFound, "This drawer is not available.")
@@ -77,6 +78,7 @@ func (s *Service) adminPasswordSaveInGo(ctx context.Context, message *screensv1.
 	if _, err := adminusers.PasswordDrawer(ctx, s.db, p, id); err != nil {
 		switch {
 		case errors.Is(err, adminusers.ErrHandOn):
+			s.handedOn(ctx, err)
 			return nil, false, nil
 		case errors.Is(err, adminusers.ErrNoAccount):
 			return &screensv1.SaveDrawerResponse{Error: "This drawer is not available."}, true, nil

@@ -82,6 +82,21 @@ func (s *Service) Draw(d *desk.Desk) {
 	})
 }
 
+// Offer registers the directory's schools the manual entry looks up.
+func (s *Service) Offer(d *desk.Desk) {
+	d.Offer("/ssa/manual/schools", manualPath, func(c *desk.Call, typed string) (desk.Choices, error) {
+		if !c.Is("CCEO", leadRole, iaRole) {
+			return nil, desk.Refuse(entryOnly)
+		}
+		scope, err := schooldirectory.ResolveScope(c, c.Pool, c.Person, c.Now)
+		if err != nil {
+			return nil, err
+		}
+		found, err := schooldirectory.LookUp(c, c.Pool, scope, typed)
+		return desk.Choices(found), err
+	})
+}
+
 // school is the school the scores are for.
 type school struct {
 	ID, Code, Name, Status string

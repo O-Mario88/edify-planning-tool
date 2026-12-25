@@ -40,6 +40,7 @@ func (s *Service) lifecycleDrawerInGo(ctx context.Context, p auth.Principal, pat
 	}
 	facts, err := reader.LifecycleFacts(ctx, p, m[1])
 	if errors.Is(err, activities.ErrHandOn) {
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	}
 	if err != nil {

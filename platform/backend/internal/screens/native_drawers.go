@@ -107,59 +107,6 @@ SELECT EXISTS(
 	}, true, nil
 }
 
-// ── Native GetDrawerOptions ──────────────────────────────────────────────────
-
-func (s *Service) getDrawerOptionsInGo(ctx context.Context, source, name, value string) (*screensv1.GetDrawerOptionsResponse, bool, error) {
-	if !s.nativeForms() {
-		return nil, false, nil
-	}
-	var opts []*screensv1.DrawerOption
-	switch {
-	case strings.Contains(source, "sub-count") || name == "district" || name == "district_id":
-		rows, err := s.db.Query(ctx, `
-SELECT id, name FROM cluster
- WHERE deleted_at IS NULL AND ($1 = '' OR district_id = $1)
- ORDER BY name ASC LIMIT 200`, value)
-		if err == nil {
-			for rows.Next() {
-				var id, label string
-				if rows.Scan(&id, &label) == nil {
-					opts = append(opts, &screensv1.DrawerOption{Value: id, Label: label})
-				}
-			}
-			rows.Close()
-		}
-	case strings.Contains(source, "school") || name == "cluster" || name == "cluster_id":
-		rows, err := s.db.Query(ctx, `
-SELECT id, name, COALESCE(school_id, '') FROM school
- WHERE deleted_at IS NULL AND ($1 = '' OR cluster_id = $1)
- ORDER BY name ASC LIMIT 200`, value)
-		if err == nil {
-			for rows.Next() {
-				var id, label, code string
-				if rows.Scan(&id, &label, &code) == nil {
-					opts = append(opts, &screensv1.DrawerOption{Value: id, Label: label, Detail: code})
-				}
-			}
-			rows.Close()
-		}
-	default:
-		rows, err := s.db.Query(ctx, `
-SELECT id, name FROM training_course
- WHERE deleted_at IS NULL ORDER BY name ASC LIMIT 100`)
-		if err == nil {
-			for rows.Next() {
-				var id, label string
-				if rows.Scan(&id, &label) == nil {
-					opts = append(opts, &screensv1.DrawerOption{Value: id, Label: label})
-				}
-			}
-			rows.Close()
-		}
-	}
-	return &screensv1.GetDrawerOptionsResponse{Options: opts}, true, nil
-}
-
 // ── Native School Drawers (GetSchoolDrawer & SaveSchoolDrawer) ───────────────
 
 func (s *Service) getSchoolDrawerInGo(ctx context.Context, p auth.Principal, schoolID, kind string) (*screensv1.GetSchoolDrawerResponse, bool, error) {

@@ -157,6 +157,42 @@ export function clearedBy(drawer: DrawerJson, name: string): string[] {
   return cleared;
 }
 
+/** A field whose change draws the whole drawer again (it names no field to reload), as against a typed one, which looks its own suggestions up. */
+function redraws(field: DrawerFieldJson): boolean {
+  return Boolean(field.reloadsPath) && !field.reloadsTarget && ['select', 'radio', 'date', 'checkbox'].includes(field.kind ?? '');
+}
+
+/** Whether a field looks up suggestions for what is typed in it. */
+export function suggests(field: DrawerFieldJson): boolean {
+  return Boolean(field.reloadsPath) && !field.reloadsTarget && !redraws(field) && !field.readOnly;
+}
+
+/** The address a drawer is read from again once `field` changed: its own, carrying every field that shapes the drawer. '' when the change does not. */
+export function redrawPath(drawer: DrawerJson, field: DrawerFieldJson, values: Values): string {
+  if (!redraws(field)) return '';
+  const [route = '', query = ''] = (field.reloadsPath ?? '').split('?');
+  const asked = new URLSearchParams(query);
+  for (const one of fieldsOf(drawer)) {
+    if (one.name && redraws(one)) asked.set(one.name, values[one.name] ?? '');
+  }
+  return `${route}?${asked.toString()}`;
+}
+
+/** The values of a drawer drawn again: as it opens now, with what the person had entered kept wherever it can still be chosen. */
+export function redrawnValues(before: DrawerJson, after: DrawerJson, values: Values): Record<string, string> {
+  const opened = initialValues(before);
+  const next = initialValues(after);
+  for (const field of fieldsOf(after)) {
+    const name = field.name ?? '';
+    const typed = values[name];
+    if (typed === undefined || typed === (opened[name] ?? '')) continue;
+    const offered = (field.options ?? []).map((choice) => choice.value ?? '');
+    const isListed = field.kind === 'checklist' ? ticked(typed).every((one) => offered.includes(one)) : offered.includes(typed);
+    if (offered.length === 0 || isListed) next[name] = typed;
+  }
+  return next;
+}
+
 /** What a save sends: every shown field's value, as a browser sends no hidden, disabled field. */
 export function valuesToSend(drawer: DrawerJson, values: Values): Record<string, string> {
   const sent: Record<string, string> = {};

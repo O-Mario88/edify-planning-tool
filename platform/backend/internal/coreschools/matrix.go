@@ -436,7 +436,7 @@ func (pg *page) record(r row) *screensv1.PageBlock {
 		actions = append(actions, &screensv1.PageAction{Key: "menu", Label: "Training", Enabled: true, Drawer: true,
 			Href: "/core-schools/schedule-training?school_id=" + r.code})
 	}
-	if r.available && r.gate.CanAssignPartner {
+	if r.available && r.gate.CanAssignPartner && d.AssignPartner {
 		actions = append(actions, &screensv1.PageAction{Key: "menu", Label: "Assign", Enabled: true, Drawer: true,
 			Href: "/core-schools/assign-partner?school_id=" + r.code})
 	}

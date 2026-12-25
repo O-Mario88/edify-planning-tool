@@ -25,9 +25,9 @@ func countryTargetRoutes() []desk.Route {
 
 // One row's fields: its annual figure and either twelve months or, in the
 // form of every row, the twelve on one line.
-func annualField(n int) string        { return "annual_" + strconv.Itoa(n) }
-func monthsField(n int) string        { return "months_" + strconv.Itoa(n) }
-func monthField(n, month int) string  { return fmt.Sprintf("month_%d_%d", n, month) }
+func annualField(n int) string       { return "annual_" + strconv.Itoa(n) }
+func monthsField(n int) string       { return "months_" + strconv.Itoa(n) }
+func monthField(n, month int) string { return fmt.Sprintf("month_%d_%d", n, month) }
 func figureInput(name, label, value string) *desk.Item {
 	item := desk.Input("text", name, label, value, false)
 	item.GetField().Placeholder = "Plan figure"

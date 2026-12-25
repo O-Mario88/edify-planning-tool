@@ -161,7 +161,7 @@ func (s *Service) BulkAssignPartner(ctx context.Context, p auth.Principal, req B
 		return Answer{}, err
 	}
 	if partner == nil {
-		return Answer{}, handOn("a partner who may not take new work")
+		return Answer{}, partnerRefusal(ctx, s.db, strings.TrimSpace(req.PartnerID))
 	}
 	plan, it, err := s.bulkHandOverPlan(ctx, p, req)
 	if err != nil {

@@ -85,6 +85,7 @@ func (s *Service) groupInGo(
 				ready, _, err = mover.PartnerGroupSelection(ctx, principal, raw, reach)
 			}
 			if errors.Is(err, activities.ErrHandOn) {
+				s.handedOn(ctx, err)
 				return nil, false, nil
 			}
 			for _, pick := range ready {
@@ -191,6 +192,7 @@ func groupOutcomeOf(ctx context.Context, logger *slog.Logger, cancel bool, done 
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		handedOn(ctx, logger, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		words := refusal.Message

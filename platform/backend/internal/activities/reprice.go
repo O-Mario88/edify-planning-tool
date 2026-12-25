@@ -8,8 +8,7 @@ package activities
 // rebuilds its weekly request and monthly draft). The writer's finance
 // guards keep a plan whose money has moved or whose request has left its
 // owner's hands at the cost it was approved at. A plan priced online, as an
-// in-school Training carried by its visit, or with a missing rate or a
-// regional reference card, is not re-priced here yet: it is left.
+// in-school Training carried by its visit or with a missing rate, is not re-priced here yet: it is left.
 
 import (
 	"context"
@@ -43,6 +42,9 @@ type RepriceResult struct {
 // Reprice re-prices the plan id.
 func (n *NativePricing) Reprice(ctx context.Context, id string) (RepriceResult, error) {
 	priced, err := pricing.PriceStored(ctx, n.pool, id)
+	if errors.Is(err, pricing.ErrLockedWeek) {
+		return RepriceResult{Outcome: Kept, Refusal: weekAlreadySent}, nil
+	}
 	if err != nil {
 		return RepriceResult{}, err
 	}
@@ -74,7 +76,7 @@ func (n *NativePricing) repriceAlone(ctx context.Context, id string) (RepriceRes
 		return RepriceResult{}, err
 	}
 	if err := n.PriceAloneInTx(ctx, tx, id, "", "", inputs); err != nil {
-		if errors.Is(err, errCostMissing) || errors.Is(err, errReferenceCard) {
+		if errors.Is(err, errCostMissing) {
 			return RepriceResult{Outcome: Left}, nil
 		}
 		return RepriceResult{}, err
@@ -102,7 +104,8 @@ func (n *NativePricing) repriceDay(ctx context.Context, id string) (RepriceResul
   COALESCE((SELECT p.user_id FROM staff_profile p WHERE p.id = a.responsible_staff_id), (SELECT u.id FROM "user" u WHERE u.id = a.responsible_staff_id), ''),
   COALESCE(d.id, ''), COALESCE(d.name, '')
 FROM activity a LEFT JOIN daily_visit_batch b ON b.id = a.daily_visit_batch_id LEFT JOIN school s ON s.id = a.school_id
-LEFT JOIN district d ON d.id = s.district_id WHERE a.id = $1`, id).Scan(&batch, &held, &on, &day, &owner, &districtID, &districtName); err != nil {
+LEFT JOIN cluster c ON c.id = a.cluster_id
+LEFT JOIN district d ON d.id = COALESCE(s.district_id, c.district_id, a.event_district_id) WHERE a.id = $1`, id).Scan(&batch, &held, &on, &day, &owner, &districtID, &districtName); err != nil {
 		return RepriceResult{}, fmt.Errorf("activities: reading the plan's day: %w", err)
 	}
 	if day == nil || owner == "" {
@@ -178,6 +181,33 @@ VALUES ($1, $1, $2, '', '', $3, $4, 0, '') RETURNING id`, n.clock(), ownersJSON,
 		return RepriceResult{Outcome: Left, Day: joined}, nil
 	}
 	return RepriceResult{Outcome: Repriced, Day: joined}, nil
+}
+
+// JoinDayInTx puts work with no school on its owner's day, made when the
+// owner has none, and answers the day and the owner's user id.
+func (n *NativePricing) JoinDayInTx(ctx context.Context, tx pgx.Tx, activityID, responsible, districtID string, day time.Time) (string, string, error) {
+	prof, err := n.loadStaffProfile(ctx, responsible)
+	if err != nil {
+		return "", "", err
+	}
+	owner := prof.UserID
+	if owner == "" {
+		owner = responsible
+	}
+	var name string
+	if districtID != "" {
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(name, '') FROM district WHERE id = $1`, districtID).Scan(&name); err != nil {
+			return "", "", fmt.Errorf("activities: reading the work's district: %w", err)
+		}
+	}
+	batch, err := n.ownDay(ctx, tx, owner, day, n.resolveDistrictType(prof, districtID, name))
+	if err != nil {
+		return "", "", err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE activity SET daily_visit_batch_id = $2 WHERE id = $1`, activityID, batch); err != nil {
+		return "", "", fmt.Errorf("activities: joining the owner's day: %w", err)
+	}
+	return batch, owner, nil
 }
 
 // ownDay is the owner's day, locked, or a new one with its defaults.

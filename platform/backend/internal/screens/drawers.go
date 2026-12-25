@@ -117,12 +117,6 @@ func (s *Service) GetDrawerOptions(
 		}
 		return connect.NewResponse(resp), nil
 	}
-	if resp, served, err := s.getDrawerOptionsInGo(ctx, message.GetSource(), message.GetName(), message.GetValue()); served {
-		if err != nil {
-			return nil, err
-		}
-		return connect.NewResponse(resp), nil
-	}
 	query := url.Values{"source": {message.GetSource()}, message.GetName(): {message.GetValue()}}
 	return fetch[screensv1.GetDrawerOptionsResponse](ctx, s, pathDrawerOptions+"?"+query.Encode())
 }

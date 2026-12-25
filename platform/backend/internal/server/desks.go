@@ -54,6 +54,7 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	schools.Draw(d)
 	scores := &ssadesk.Service{}
 	scores.Draw(d)
+	scores.Offer(d)
 	money := moneydesk.New(save)
 	money.Draw(d)
 	projects := projectdesk.New(save, projectcapacity.NewService(pool, time.Now))

@@ -21,7 +21,12 @@ const (
 
 // capacitySetForm is project_capacity_set_view opened.
 func capacitySetForm(ctx context.Context, s *Service, p auth.Principal, req fieldFormRequest) (*screensv1.PageDrawer, error) {
-	form, err := projectcapacity.NewService(s.db, s.now).SetCapacityForm(ctx, p, strings.TrimSpace(req.query.Get("project")))
+	// The form drawn again for another project carries it by the field's name.
+	chosen := req.query.Get("project")
+	if req.query.Has("project_id") {
+		chosen = req.query.Get("project_id")
+	}
+	form, err := projectcapacity.NewService(s.db, s.now).SetCapacityForm(ctx, p, strings.TrimSpace(chosen))
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +68,7 @@ func capacitySetDrawer(form projectcapacity.SetForm) *screensv1.PageDrawer {
 		CanSubmit:   true,
 		Items: []*screensv1.DrawerItem{
 			formField(&screensv1.DrawerField{Name: "project_id", Label: "Project", Kind: "select", Value: form.Project,
-				Required: true, Options: projects}),
+				Required: true, Options: projects, ReloadsPath: "/projects/capacity/set"}),
 			formField(staffField),
 			formField(&screensv1.DrawerField{Name: "max_schools", Label: "Maximum schools", Kind: "number", Required: true,
 				Help: "The most schools this staff member can add to this project. Assigned and remaining are counted for you.",

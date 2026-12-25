@@ -230,7 +230,7 @@ func (f Framework) indicatorFields(ctx context.Context, r *record) ([]*screensv1
 		&screensv1.DrawerField{Name: "outcome_area", Label: "Outcome area", Kind: "select", Value: area, Options: options(areas, "None")},
 		&screensv1.DrawerField{Name: "source", Label: "Evidence source", Kind: "select", Required: true, Value: value("source"),
 			Options: options(rules.Saves.SourceChoices, "Choose a source")},
-		&screensv1.DrawerField{Name: "unit", Label: "Unit", Kind: "text", Required: true, Value: value("unit"), MaxLength: maxLen(48)},
+		&screensv1.DrawerField{Name: "unit", Label: "Unit", Kind: "text", Required: true, Value: value("unit"), MaxLength: maxLen(32)},
 		&screensv1.DrawerField{Name: "calculation", Label: "Calculation", Kind: "textarea", Required: true, Value: value("calculation")},
 		&screensv1.DrawerField{Name: "population", Label: "Population", Kind: "textarea", Value: value("population")},
 		&screensv1.DrawerField{Name: "denominator", Label: "Denominator", Kind: "textarea", Value: value("denominator")},

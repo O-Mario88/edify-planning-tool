@@ -532,8 +532,8 @@ func (s *Service) writeDating(ctx context.Context, p auth.Principal, pl *datingP
 	// _apply_schedule_cost_snapshot: priced in the saver's name, as the work
 	// has no responsible staff (_funding_owner_id).
 	if err := pricer.PriceAloneForInTx(ctx, tx, pl.row.id, "", "", p.UserID, inputs); err != nil {
-		if errors.Is(err, errCostMissing) || errors.Is(err, errReferenceCard) {
-			return handOn("work the catalogue cannot price alone")
+		if errors.Is(err, errCostMissing) {
+			return refuse("The Cost Catalogue has no rate for this work yet. Ask your Country Director to set it, then schedule the work.")
 		}
 		return err
 	}

@@ -231,8 +231,8 @@ func (s *Service) preparePlanMove(ctx context.Context, p auth.Principal, a *plan
 		return nil, refuse(awaitingOwner)
 	case in(executedStatuses, a.status):
 		return nil, refuse("This activity has already been carried out, so it can no longer be rescheduled. Only an activity that is still scheduled can be.")
-	case !isPlan(a.status):
-		return nil, handOn("not a live plan")
+	case !isPlan(a.status) && !strings.HasPrefix(a.status, "returned"):
+		return nil, refuse("This activity is no longer planned, so it has no day to move. Schedule it again instead.")
 	}
 	posted, reason := strings.TrimSpace(req.Date), strings.TrimSpace(req.Reason)
 	newDay, err := time.ParseInLocation(time.DateOnly, posted, s.kampala)

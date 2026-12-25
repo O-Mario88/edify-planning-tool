@@ -28,7 +28,7 @@ const (
 	staffRun       = "staff"
 )
 
-var meetingKinds = desk.Choices{{trainingKey, "Training"}, {"meeting_only", "Only Meeting"}, {"cluster_leaders", "Cluster Leaders Meeting"}}
+var meetingKinds = desk.Choices{{trainingKey, "Training"}, {"only_meeting", "Only Meeting"}, {"cluster_leaders", "Cluster Leaders Meeting"}}
 
 // sessionKind is what a drawer's address plans: training, online or meeting.
 func sessionKind(c *desk.Call) string {
@@ -118,8 +118,8 @@ func (s *Service) sessionDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		course := desk.Select("training_course_id", "Training to deliver", "", false, trainings.Options("Select a training"))
 		course.GetField().ShowWhen = []*screensv1.DrawerCondition{{Field: "meeting_kind", Values: []string{trainingKey}}}
 		focus := desk.Select("focus_intervention", "SSA intervention", "", false, desk.Choices(activities.Interventions()).Options("The schools' weakest"))
-		focus.GetField().ShowWhen = []*screensv1.DrawerCondition{{Field: "meeting_kind", Values: []string{"meeting_only", "cluster_leaders"}}}
-		items = append(items, desk.Select("meeting_kind", "Meeting type", "meeting_only", true, meetingKinds.Options("")), course, focus)
+		focus.GetField().ShowWhen = []*screensv1.DrawerCondition{{Field: "meeting_kind", Values: []string{"only_meeting", "cluster_leaders"}}}
+		items = append(items, desk.Select("meeting_kind", "Meeting type", "only_meeting", true, meetingKinds.Options("")), course, focus)
 	default:
 		if kind == "online" {
 			title = "Schedule Online Training"

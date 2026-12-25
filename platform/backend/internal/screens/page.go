@@ -5,8 +5,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/url"
-	"strings"
 	"regexp"
+	"strings"
 
 	"connectrpc.com/connect"
 

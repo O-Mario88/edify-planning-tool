@@ -45,6 +45,7 @@ func (s *Service) teamTargetsDrawerInGo(ctx context.Context, p auth.Principal, r
 	var refused *teamtargets.RefusedError
 	switch {
 	case errors.Is(err, teamtargets.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refused):
 		return &screensv1.GetDrawerResponse{Refusal: refused.Message}, true, nil

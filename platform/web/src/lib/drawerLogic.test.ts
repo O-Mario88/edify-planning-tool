@@ -13,8 +13,11 @@ import {
   isShown,
   missingField,
   planningDrawerOf,
+  redrawPath,
+  redrawnValues,
   safeRedirect,
   schoolDrawerOf,
+  suggests,
   ticked,
   valuesToSend,
   withHiddenReset,
@@ -204,5 +207,28 @@ describe('a search over a checklist', () => {
 
   it('replaces the choices of a field that is not a checklist', () => {
     expect(withTickedKept(drawer, 'one', { one: 'b' }, {}, [{ value: 'c' }])).toEqual([{ value: 'c' }]);
+  });
+});
+
+describe('a drawer drawn again for a choice', () => {
+  const period = { name: 'period_kind', kind: 'select', value: 'month', reloadsPath: '/invoice?lot=7', options: [{ value: 'month' }, { value: 'week' }] };
+  const anchor = { name: 'anchor', kind: 'date', value: '2026-12-01', reloadsPath: '/invoice?lot=7' };
+  const before = { items: [{ field: period }, { field: anchor }, { field: { name: 'note', kind: 'text' } }, { field: { name: 'item', kind: 'select', value: 'a', options: [{ value: 'a' }, { value: 'b' }] } }] };
+
+  it('asks for the drawer with every choice that shapes it', () => {
+    expect(redrawPath(before, period, { period_kind: 'week', anchor: '2026-12-01', note: 'x' })).toBe('/invoice?lot=7&period_kind=week&anchor=2026-12-01');
+  });
+
+  it('leaves a field that reloads another, or looks its own suggestions up', () => {
+    expect(redrawPath(before, { name: 'district', kind: 'select', reloadsPath: '/subs', reloadsTarget: 'sub' }, {})).toBe('');
+    const school = { name: 'school_id', kind: 'text', reloadsPath: '/schools' };
+    expect(redrawPath(before, school, {})).toBe('');
+    expect(suggests(school)).toBe(true);
+    expect(suggests(period)).toBe(false);
+  });
+
+  it('keeps what was entered where it can still be chosen, and takes the new defaults elsewhere', () => {
+    const after = { items: [{ field: { ...period, value: 'week' } }, { field: { ...anchor, value: '2026-12-07' } }, { field: { name: 'note', kind: 'text' } }, { field: { name: 'item', kind: 'select', value: 'c', options: [{ value: 'c' }] } }] };
+    expect(redrawnValues(before, after, { period_kind: 'week', anchor: '2026-12-01', note: 'Typed', item: 'b' })).toEqual({ period_kind: 'week', anchor: '2026-12-07', note: 'Typed', item: 'c' });
   });
 });

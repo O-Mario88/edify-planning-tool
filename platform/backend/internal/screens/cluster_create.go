@@ -56,6 +56,7 @@ func (s *Service) createClusterDrawerInGo(ctx context.Context, p auth.Principal,
 	d, err := s.creator.Drawer(ctx, p, query)
 	switch {
 	case errors.Is(err, clustercreate.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		return nil, true, err
@@ -74,6 +75,7 @@ func (s *Service) eligibleStaffInGo(ctx context.Context, source, value string) (
 	options, err := s.creator.StaffChoices(ctx, p, value)
 	switch {
 	case errors.Is(err, clustercreate.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		return nil, true, err
@@ -90,6 +92,7 @@ func (s *Service) createClusterSaveInGo(ctx context.Context, message *screensv1.
 	said, refusal, err := s.creator.Create(ctx, p, message.GetValues(), query, from)
 	switch {
 	case errors.Is(err, clustercreate.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		if s.logger != nil {

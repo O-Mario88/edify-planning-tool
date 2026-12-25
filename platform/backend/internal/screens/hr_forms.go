@@ -228,6 +228,7 @@ func (s *Service) hrFormDrawerInGo(ctx context.Context, p auth.Principal, rawPat
 	}
 	d, err := hrDrawerFor(ctx, s.hrForms, p, path, queryValues(query))
 	if errors.Is(err, hrforms.ErrHandOn) {
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	}
 	if err != nil || d == nil {
@@ -298,6 +299,7 @@ func (s *Service) hrFormSaveInGo(ctx context.Context, message *screensv1.SaveDra
 	case errors.As(err, &refusal):
 		return &screensv1.SaveDrawerResponse{Error: refusal.Message}, true, nil
 	case errors.Is(err, hrforms.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		if s.logger != nil {

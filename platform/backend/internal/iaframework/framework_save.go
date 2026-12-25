@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -435,6 +436,9 @@ func (f Framework) saveIndicator(ctx context.Context, tx pgx.Tx, p auth.Principa
 		if fields[k] == "" {
 			missing = append(missing, k)
 		}
+	}
+	if utf8.RuneCountInString(fields["unit"]) > 32 {
+		return "", 0, refuse("The unit takes at most 32 characters.")
 	}
 	if len(missing) > 0 {
 		return "", 0, refuse("An indicator needs its " + strings.Join(missing, ", ") + ".")

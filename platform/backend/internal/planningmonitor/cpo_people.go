@@ -30,16 +30,16 @@ type cpoNarrow struct {
 type cpoPerson struct {
 	key, name, role, teamKey, teamName string
 	// roleInUse is the working role of somebody the roster does not name.
-	roleInUse                          string
-	schools                            map[string]int
-	visits                             map[string]int
-	visitsByType                       map[string]int
-	outreach, trainings                int
-	clusterTrainings, meetings         int
-	partnerSchools                     map[string]bool
-	partnerAssigned, partnerPlanned    int
-	byPartner                          map[string]*cpoHand
-	partnerOrder                       []string
+	roleInUse                       string
+	schools                         map[string]int
+	visits                          map[string]int
+	visitsByType                    map[string]int
+	outreach, trainings             int
+	clusterTrainings, meetings      int
+	partnerSchools                  map[string]bool
+	partnerAssigned, partnerPlanned int
+	byPartner                       map[string]*cpoHand
+	partnerOrder                    []string
 }
 
 type cpoHand struct {

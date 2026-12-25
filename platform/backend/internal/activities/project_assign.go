@@ -285,7 +285,7 @@ func (s *Service) AssignProjectPartner(ctx context.Context, p auth.Principal, re
 		return Answer{}, err
 	}
 	if partner == nil {
-		return Answer{}, handOn("a partner who may not take new work")
+		return Answer{}, partnerRefusal(ctx, s.db, strings.TrimSpace(req.PartnerID))
 	}
 	purpose, it, err := s.bulkHandOverPlan(ctx, p, BulkAssignRequest{Purpose: req.Purpose, Course: req.CourseID})
 	var refusal *Refusal

@@ -37,6 +37,7 @@ func (s *Service) mscsInGo(ctx context.Context, message *screensv1.SaveDrawerReq
 	said, refusal, err := s.stories.Submit(ctx, p, message.GetValues())
 	switch {
 	case errors.Is(err, mscs.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		if s.logger != nil {

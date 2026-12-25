@@ -78,7 +78,7 @@ func (s *Service) serveWorkbook(w http.ResponseWriter, r *http.Request, p auth.P
 	}
 	switch {
 	case !handled:
-		http.Error(w, "This export is not available here yet. Use the Edify web app.", http.StatusServiceUnavailable)
+		http.Error(w, "This export could not be made with these choices.", http.StatusServiceUnavailable)
 	default:
 		w.Header().Set("Cache-Control", "no-store")
 		if werr := workbook.Download(w, r, stem, sheets); werr != nil {
@@ -166,7 +166,7 @@ func (s *Service) serveFile(w http.ResponseWriter, r *http.Request, p auth.Princ
 	}
 	switch {
 	case !handled:
-		http.Error(w, "This export is not available here yet. Use the Edify web app.", http.StatusServiceUnavailable)
+		http.Error(w, "This export could not be made with these choices.", http.StatusServiceUnavailable)
 	default:
 		// The view's own content type: a CSV is "text/csv"; a stored
 		// document is its own kind (FileResponse's guess from its name).

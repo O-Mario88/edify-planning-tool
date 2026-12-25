@@ -11,6 +11,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/mytargets"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
@@ -155,6 +156,9 @@ func Recovery(ctx context.Context, db schooldirectory.Querier, p auth.Principal,
 	for _, r := range d.t.rows {
 		names[r.member.UserID] = r.member.Name
 	}
+	// With the existing application absent a plan is decided from the page's
+	// own queue, whose rows carry Approve and Return.
+	waiting := false
 	drawer := &screensv1.PageDrawer{Title: "Recovery approval queue", HasRequired: true, CancelLabel: "Cancel"}
 	if len(plans) == 0 {
 		drawer.Items = []*screensv1.DrawerItem{text("No catch-up plans yet."), text("Create one from any behind row in Target Recovery Focus.")}
@@ -181,13 +185,20 @@ func Recovery(ctx context.Context, db schooldirectory.Querier, p auth.Principal,
 			}
 			line += " " + label
 			if c.status == "submitted" {
-				line += " Approve Return"
-				if !drawer.CanSubmit {
+				if pagegate.DjangoAbsent(ctx) {
+					waiting = true
+				} else {
+					line += " Approve Return"
+				}
+				if !waiting && !drawer.CanSubmit {
 					drawer.SubmitLabel, drawer.CanSubmit = "Approve", true
 				}
 			}
 			drawer.Items = append(drawer.Items, text(line))
 		}
+	}
+	if waiting {
+		drawer.Items = append(drawer.Items, text("Approve or return each submitted plan from the Recovery approval queue on this page."))
 	}
 	if len(found) > 0 {
 		drawer.Items = append(drawer.Items, &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Heading{Heading: "Currently behind — candidates for recovery"}})

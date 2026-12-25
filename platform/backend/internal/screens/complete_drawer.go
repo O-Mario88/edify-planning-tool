@@ -51,6 +51,7 @@ func (s *Service) completeDrawerInGo(ctx context.Context, p auth.Principal, path
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		return &screensv1.GetDrawerResponse{Drawer: &screensv1.PageDrawer{Title: "Cannot complete", CancelLabel: "Close",

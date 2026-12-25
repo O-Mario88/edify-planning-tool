@@ -364,23 +364,63 @@ func (s *Service) Routes() []desk.Route {
 	}, s.partnerRoutes(), s.sampleRoutes())
 }
 
+// reviewLink is the review page a queue row's last cell opens, and the
+// activity it reviews ("" for another link).
+func reviewLink(cell *screensv1.PageCell, path string) (string, string) {
+	review := cell.GetHref()
+	if len(cell.GetActions()) > 0 {
+		review = cell.GetActions()[0].GetHref()
+	}
+	rest, ok := strings.CutPrefix(review, strings.TrimSuffix(path, "/")+"/")
+	if !ok {
+		return review, ""
+	}
+	id, _, _ := strings.Cut(rest, "/")
+	return review, id
+}
+
+// reviewed is every activity the queue's rows review.
+func reviewed(page *screensv1.GetPageResponse, path string) map[string]bool {
+	out := map[string]bool{}
+	desk.Tables(page, func(t *screensv1.PageTable) {
+		for _, row := range t.GetRows() {
+			if cells := row.GetCells(); len(cells) > 0 {
+				if _, id := reviewLink(cells[len(cells)-1], path); id != "" {
+					out[id] = true
+				}
+			}
+		}
+	})
+	return out
+}
+
 // Draw puts the decisions on the queues' own rows: the review pages they
 // open are not in Go yet.
 func (s *Service) Draw(d *desk.Desk) {
 	onRows := func(verify, giveBack string) func(*desk.Call, *screensv1.GetPageResponse) error {
 		return func(c *desk.Call, page *screensv1.GetPageResponse) error {
+			// Only work waiting for the check can be decided: a search also
+			// finds work already decided.
+			ids := []string{}
+			for id := range reviewed(page, c.Path) {
+				ids = append(ids, id)
+			}
+			waiting, err := desk.Column[string](c, `SELECT id FROM activity WHERE id = ANY($1) AND status = $2`, ids, awaiting)
+			if err != nil {
+				return err
+			}
 			desk.Tables(page, func(t *screensv1.PageTable) {
 				for _, row := range t.GetRows() {
 					cells := row.GetCells()
 					if len(cells) == 0 {
 						continue
 					}
-					last := cells[len(cells)-1]
-					review := last.GetHref()
-					if len(last.GetActions()) > 0 {
-						review = last.GetActions()[0].GetHref()
+					review, id := reviewLink(cells[len(cells)-1], c.Path)
+					if id == "" {
+						continue
 					}
-					if !strings.HasPrefix(review, strings.TrimSuffix(c.Path, "/")+"/") {
+					if !slices.Contains(waiting, id) {
+						cells[len(cells)-1] = &screensv1.PageCell{Text: "—"}
 						continue
 					}
 					cells[len(cells)-1] = &screensv1.PageCell{Actions: []*screensv1.PageAction{desk.Menu(verify, review+strings.ToLower(verify)),

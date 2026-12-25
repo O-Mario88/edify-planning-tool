@@ -43,6 +43,7 @@ func (s *Service) schoolClusterFormInGo(ctx context.Context, p auth.Principal, s
 	form, err := c.SchoolForm(ctx, p, schoolID)
 	switch {
 	case errors.Is(err, clustermembership.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		return nil, true, apierr.Internal(ctx, s.logger, err)
@@ -59,6 +60,7 @@ func (s *Service) schoolClusterSaveInGo(ctx context.Context, p auth.Principal, r
 	result, err := c.SchoolSave(ctx, p, request.Msg, activities.Origin{IP: read.IP, UserAgent: read.UserAgent, CorrelationID: read.CorrelationID})
 	switch {
 	case errors.Is(err, clustermembership.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		return nil, true, apierr.Internal(ctx, s.logger, err)
@@ -83,6 +85,7 @@ func (s *Service) bulkClusterInGo(ctx context.Context, p auth.Principal, request
 	result, err := c.BulkAssign(ctx, p, request.Msg.GetSchoolIds(), request.Msg.GetClusterId(), activities.Origin{IP: read.IP, UserAgent: read.UserAgent, CorrelationID: read.CorrelationID})
 	switch {
 	case errors.Is(err, clustermembership.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		return nil, true, apierr.Internal(ctx, s.logger, err)

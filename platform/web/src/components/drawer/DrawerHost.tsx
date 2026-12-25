@@ -17,7 +17,7 @@ import { loadDrawer, loadDrawerOptions, submitDrawer } from '@/app/(app)/actions
 import { FeedTable } from '@/components/page/FeedTable';
 import { EdifyDatePicker } from '@/components/ui/EdifyDatePicker';
 import { PageTableSchema } from '@/gen/edify/screens/v1/page_pb';
-import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isShown, missingField, planningDrawerOf, ticked, valuesToSend, withHiddenReset, withTicked, withTickedKept } from '@/lib/drawerLogic';
+import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isShown, missingField, planningDrawerOf, redrawPath, redrawnValues, suggests, ticked, valuesToSend, withHiddenReset, withTicked, withTickedKept } from '@/lib/drawerLogic';
 import type { DrawerFieldJson, DrawerItemJson, DrawerJson, DrawerLinkJson, Reloaded, Values } from '@/lib/drawerLogic';
 import { drawerFromHash, isRouteHandlerHref, withDrawer } from '@/lib/feedPage';
 import { stageFile } from '@/lib/stageFile';
@@ -144,8 +144,15 @@ function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
       return <FileControl id={id} purpose={field.filePurpose} described={described} required={field.required} disabled={field.readOnly} onStaged={(staged) => onChange(field, staged)} />;
     case 'hidden':
       return null;
-    default:
-      return <input {...common} type={field.kind === 'number' || field.kind === 'tel' || field.kind === 'email' ? field.kind : 'text'} step={field.kind === 'number' ? 'any' : undefined} className={CONTROL} value={value} placeholder={field.placeholder} onChange={(event) => onChange(field, event.target.value)} />;
+    default: {
+      const list = suggests(field) ? `${id}-suggestions` : undefined;
+      return (
+        <>
+          <input {...common} list={list} autoComplete={list ? 'off' : undefined} type={field.kind === 'number' || field.kind === 'tel' || field.kind === 'email' ? field.kind : 'text'} step={field.kind === 'number' ? 'any' : undefined} className={CONTROL} value={value} placeholder={field.placeholder} onChange={(event) => onChange(field, event.target.value)} />
+          {list ? <datalist id={list}>{choices.map((choice) => <option key={choice.value} value={choice.value ?? ''}>{choice.label}</option>)}</datalist> : null}
+        </>
+      );
+    }
   }
 }
 
@@ -232,9 +239,12 @@ export function DrawerHost() {
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState('');
+  /** The last redraw asked for: an earlier one's answer, or one for a drawer since closed, is dropped. */
+  const redraw = useRef(0);
 
   const close = useCallback(() => {
     dialog.current?.close();
+    redraw.current += 1;
     setOpen(null);
     setDrawer(null);
     setError('');
@@ -300,6 +310,33 @@ export function DrawerHost() {
     setDirty(true);
     const cleared = clearedBy(drawer, field.name ?? '');
     setValues((current) => withHiddenReset(drawer, { ...current, [field.name ?? '']: value, ...Object.fromEntries(cleared.map((name) => [name, ''])) }));
+    const again = redrawPath(drawer, field, { ...values, [field.name ?? '']: value });
+    if (again) {
+      redraw.current += 1;
+      const turn = redraw.current;
+      loadDrawer(again)
+        .then((answer) => {
+          const next = answer.drawer;
+          if (turn !== redraw.current) return;
+          if (!next) {
+            setError(answer.refusal || 'This could not be loaded. Please try again.');
+            return;
+          }
+          setError('');
+          setDrawer(next);
+          setReloaded({});
+          setValues((current) => redrawnValues(drawer, next, current));
+        })
+        .catch(() => setError('This could not be loaded. Please try again.'));
+      return;
+    }
+    if (suggests(field)) {
+      const own = field.name ?? '';
+      loadDrawerOptions(field.reloadsPath ?? '', own, value)
+        .then((options) => setReloaded((current) => ({ ...current, [own]: options })))
+        .catch(() => undefined); // suggestions only: what is typed can still be saved
+      return;
+    }
     if (field.reloadsPath && field.reloadsTarget) {
       const target = field.reloadsTarget;
       loadDrawerOptions(field.reloadsPath, field.name ?? '', value)

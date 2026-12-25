@@ -46,7 +46,7 @@ const (
 
 // partnerPurposes are PARTNER_VISIT_PURPOSES.
 var (
-	coreAssignRoles  = []string{"CCEO", "Program Lead"}
+	coreAssignRoles  = []string{"CCEO", "Program Lead", "ProjectCoordinator", "Admin"}
 	partnerPurposes  = []string{"in_school_training", followUpPurpose, ssaSupportPurpose}
 	coreAssignFields = map[string]bool{
 		"csrfmiddlewaretoken": true, "school_id": true, "partner_id": true, "purpose_of_visit": true, "notes": true,
@@ -162,6 +162,25 @@ WHERE p.id = $1 AND p.deleted_at IS NULL AND p.active_status AND p.partner_role 
 	return &a, nil
 }
 
+// partnerRefusal says why the partner id takes no new work
+// (assert_partner_accepts_new_work for one on hold).
+func partnerRefusal(ctx context.Context, q Querier, id string) error {
+	var name string
+	var review *time.Time
+	var usable bool
+	err := q.QueryRow(ctx, `SELECT p.name, (SELECT h.review_on FROM partner_hold h WHERE h.partner_id = p.id AND h.lifted_at IS NULL LIMIT 1),
+  p.active_status AND p.partner_role <> 'loan' FROM partner p WHERE p.id = $1 AND p.deleted_at IS NULL`, id).Scan(&name, &review, &usable)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return refuse("Select an active partner.")
+	case err != nil:
+		return fmt.Errorf("activities: reading the partner: %w", err)
+	case review != nil && usable:
+		return refuse("%s is on hold for new assignments until %s. Their existing work is unaffected.", name, shortDate(*review))
+	}
+	return refuse("%s does not take visits or trainings. Choose another partner.", name)
+}
+
 // handOver is the row the save writes, decided before its transaction.
 type handOver struct {
 	id, school, schoolName, partnerID, partnerName, partnerUser string
@@ -189,8 +208,11 @@ type handOver struct {
 // AssignCorePartner makes the Core assign form's save, or refuses it in the
 // existing words, or hands it on (ErrHandOn).
 func (s *Service) AssignCorePartner(ctx context.Context, p auth.Principal, req CoreAssignRequest, origin Origin) (Answer, error) {
-	if s.requests == nil || p.InActingAppointment || p.StaffProfileID == "" || !in(coreAssignRoles, p.ActiveRole) {
-		return Answer{}, handOn("not a role Go saves the Core assign form for")
+	if s.requests == nil || p.InActingAppointment || p.StaffProfileID == "" {
+		return Answer{}, handOn("not a person Go saves the Core assign form for")
+	}
+	if !in(coreAssignRoles, p.ActiveRole) {
+		return Answer{}, &Refusal{Message: "You do not have permission to assign to a partner.", Forbidden: true}
 	}
 	now := s.now()
 	today := dateOnly(now.In(s.kampala))
@@ -216,7 +238,7 @@ func (s *Service) AssignCorePartner(ctx context.Context, p auth.Principal, req C
 		return Answer{}, err
 	}
 	if partner == nil {
-		return Answer{}, handOn("a partner who may not take new work")
+		return Answer{}, partnerRefusal(ctx, s.db, req.PartnerID)
 	}
 	h, err := s.prepareHandOver(ctx, p, req, *sc, *partner, now, today)
 	if err != nil {

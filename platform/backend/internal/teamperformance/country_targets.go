@@ -167,7 +167,6 @@ func (s *Service) countryTargets(ctx context.Context, p auth.Principal, query ur
 	return page, nil
 }
 
-
 // isCountryTargets is whether path is the Country Targets page.
 func isCountryTargets(path string) bool {
 	return strings.TrimSuffix(path, "/") == strings.TrimSuffix(CountryTargetsPath, "/")
