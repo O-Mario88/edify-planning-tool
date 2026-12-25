@@ -17,3 +17,4 @@ DELETE FROM leave WHERE id LIKE 'db%';
 DELETE FROM hr_compensation WHERE id LIKE 'db%';
 DELETE FROM notification WHERE id LIKE 'db%';
 DELETE FROM activity WHERE id LIKE 'db%';
+DELETE FROM document_acknowledgement WHERE id LIKE 'db%';

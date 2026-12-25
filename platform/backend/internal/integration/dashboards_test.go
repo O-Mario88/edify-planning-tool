@@ -60,7 +60,9 @@ func TestTheHRDashboardCountsEachRegisterOnce(t *testing.T) {
 	r.shows("hr", "/dashboard?view=talent", "Review cycle", "1 formal · 1 informal", "Professional development", "0 to sign off")
 	r.shows("hr", "/dashboard?view=wellbeing", "Quagga pulse · 5 anonymous answers", "2.4 of 5", "My workload is manageable. · 1.0", "4 answers so far",
 		"1 disciplinary · 1 grievance or dispute · 1 high or critical", "1 near miss reported")
-	r.shows("hr", "/dashboard?view=compliance", "Quagga permit", "Policies", "of 10 asked")
+	answered := r.one(`SELECT count(*) FILTER (WHERE a.state = 'agreed') || ' of ' || count(*) || ' asked' FROM document_acknowledgement a
+JOIN document_asset d ON d.current_version_id = a.version_id JOIN "user" u ON u.id = a.user_id WHERE d.document_type IN ('policy', 'manual') AND u.is_active`)
+	r.shows("hr", "/dashboard?view=compliance", "Quagga permit", "Policies", answered)
 	r.shows("hr", "/dashboard?view=rewards", "2 days of approved leave", "Coverage clashes", "Sick leave", "1 in HR review", "Headcount by role")
 	r.shows("hr", "/dashboard?view=map", "Delivery by sub-region", "Average SSA")
 	// A figure never names the person, the case or the pay behind it, and a

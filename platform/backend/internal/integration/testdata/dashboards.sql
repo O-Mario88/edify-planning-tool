@@ -48,6 +48,12 @@ INSERT INTO hr_compliance_requirement (id, created_at, updated_at, country, name
 INSERT INTO hr_employee_compliance_record (id, created_at, updated_at, status, expiry_date, requirement_id, staff_id) VALUES
  ('dbrecord', now(), now(), 'Expired', current_date - 1, 'dbreq', pg_temp.staff('cceo'));
 
+-- One policy as two people answered it.
+INSERT INTO document_acknowledgement (id, created_at, updated_at, user_id, state, choice, statement, comment, role_at_acknowledgement, country_at_acknowledgement, active_reading_seconds, session_count,
+  viewer_completed, download_initiated, print_initiated, offline_attestation, offline_attestation_note, typed_full_name, reminder_count, document_id, version_id)
+SELECT 'dback' || who, now(), now(), u.id, state, '', '', '', '', '', 0, 0, false, false, false, false, '', '', 0, a.id, a.current_version_id
+FROM (SELECT id, current_version_id FROM document_asset WHERE document_type = 'policy' AND current_version_id IS NOT NULL ORDER BY id LIMIT 1) a, (VALUES ('cceo', 'agreed'), ('pl1', 'pending')) v (who, state)
+JOIN "user" u ON u.email = v.who || '@edify.org' ON CONFLICT DO NOTHING;
 -- Work on one of the Coordinator's projects: late, today, sent back, waiting
 -- on a partner and on Impact Assessment; and a visit over the CCEO's leave.
 CREATE TEMP TABLE db_project AS SELECT p.id FROM project p WHERE p.manager_staff_id = pg_temp.staff('coordinator') AND p.deleted_at IS NULL ORDER BY p.name LIMIT 1;
