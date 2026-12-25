@@ -243,8 +243,8 @@ func (s *Service) planBulkHandOver(ctx context.Context, p auth.Principal, t Tick
 	if err != nil {
 		return bulkHandOver{}, err
 	}
-	if sc == nil || in(rules.Gate.CoreRuleTypes, sc.Type) {
-		return bulkHandOver{}, handOn("a Core school's hand-over holds a package slot")
+	if sc == nil {
+		return bulkHandOver{}, handOn("a ticked school gone")
 	}
 	var open bool
 	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM partner_assignment WHERE school_id = $1 AND partner_id = $2
@@ -303,7 +303,12 @@ func (s *Service) planBulkHandOver(ctx context.Context, p auth.Principal, t Tick
 		return bulkHandOver{}, err
 	}
 	if !h.isDataCollection {
-		if err := anotherPartnerHolds(ctx, s.db, h); err != nil {
+		err := takesAnotherPartner(ctx, s.db, h.school, h.partnerID, s.now())
+		var refusal *Refusal
+		if errors.As(err, &refusal) {
+			return bulkHandOver{refusal: refusal}, nil
+		}
+		if err != nil {
 			return bulkHandOver{}, err
 		}
 	}

@@ -359,8 +359,7 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 		// calendar that refuses: not ported.
 		return nil, handOn("the catalogue item is not one Go saves for the purpose")
 	}
-	scheduledUTC := day.UTC()
-	fy := schooldirectory.OperationalFY(scheduledUTC)
+	fy := schooldirectory.FYOfDay(day)
 	if target.undated != nil {
 		fy = target.undated.FY
 	}
@@ -466,7 +465,7 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 	}
 	ev := assess(activityType, focus, focusOrPlanner(focusSource), work.modes(it.Modes), need, collects, today)
 	row := newRow(rowInput{
-		now: now, day: day, fy: fy, quarter: quarterOf(scheduledUTC), activityType: activityType,
+		now: now, day: day, fy: fy, quarter: quarterOf(day), activityType: activityType,
 		purpose: purpose, school: sc, responsible: responsible, item: *it, version: version,
 		goal: req.Goal, outcome: req.Outcome, deviation: req.DeviationReason, collects: collects,
 		focus: focus, reason: reason, source: source, need: need, evidence: ev,
@@ -545,9 +544,10 @@ func shortDate(t time.Time) string {
 	return fmt.Sprintf("%d %s %d", t.Day(), t.Month().String()[:3], t.Year())
 }
 
-// quarterOf is core.fy.get_quarter_for_date on the UTC month.
+// quarterOf is core.fy.get_quarter_for_date for a planned day, read on its
+// own calendar day.
 func quarterOf(t time.Time) string {
-	switch m := t.UTC().Month(); {
+	switch m := t.Month(); {
 	case m >= 10:
 		return "Q1"
 	case m <= 3:
@@ -604,7 +604,7 @@ func entitlement(ctx context.Context, q Querier, sc school, activityType, purpos
 // answer is the view's confirmation (2476–2528).
 func (s *Service) answer(ctx context.Context, pl *plan) (Answer, error) {
 	day := pl.row.plannedDate
-	fy := schooldirectory.OperationalFY(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC))
+	fy := schooldirectory.FYOfDay(day)
 	if pl.row.isRequest() {
 		name, err := staffName(ctx, s.db, pl.row.approvalOwner, schoolOwnerStandIn)
 		if err != nil {

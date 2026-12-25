@@ -311,7 +311,7 @@ func (s *Service) record(c *desk.Call, sc school, day time.Time, given map[strin
 // record holds the scores.
 func (s *Service) keep(c *desk.Call, sc school, day time.Time, given map[string]float64, channel, visit, partner string) (string, string, float64, error) {
 	at := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, c.Zone)
-	fy, quarter := schooldirectory.OperationalFY(at.UTC()), quarterOf(at.UTC())
+	fy, quarter := schooldirectory.FYOfDay(day), quarterOf(day)
 	fail := func(err error) (string, string, float64, error) { return "", "", 0, err }
 	if fy == schooldirectory.OperationalFY(c.Now) {
 		year, _ := strconv.Atoi(fy)
@@ -463,7 +463,7 @@ func settle(c *desk.Call, id, schoolID, fy, collector string, core bool) error {
 		if _, err := c.One(`SELECT date_of_ssa FROM ssa_record WHERE id = $1`, []any{id}, &day); err != nil {
 			return err
 		}
-		if _, err := c.Exec(`SELECT gateway_pl_review.mark_ledger($1, $2, $3)`, collector, schooldirectory.OperationalFY(day.UTC()), c.Now); err != nil {
+		if _, err := c.Exec(`SELECT gateway_pl_review.mark_ledger($1, $2, $3)`, collector, schooldirectory.FYOfDay(day), c.Now); err != nil {
 			return err
 		}
 	}

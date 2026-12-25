@@ -191,8 +191,7 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	if in(rules.Gate.OutreachOnlyTypes, sc.Type) {
 		return nil, handOn("a school that takes no partner work")
 	}
-	scheduledUTC := day.UTC()
-	fy := schooldirectory.OperationalFY(scheduledUTC)
+	fy := schooldirectory.FYOfDay(day)
 	f, err := s.planDatingFocus(ctx, sc, h, activityType, it.Modes, now)
 	if err != nil {
 		return nil, err
@@ -242,7 +241,7 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 		reason = reasonFor(ev)
 	}
 	row := newRow(rowInput{
-		now: now, day: day, fy: fy, quarter: quarterOf(scheduledUTC), activityType: activityType,
+		now: now, day: day, fy: fy, quarter: quarterOf(day), activityType: activityType,
 		purpose: h.purposeOfVisit, school: *sc, item: *it, version: version, goal: goal, collects: collects,
 		focus: focus, reason: reason, source: source, need: need, evidence: ev,
 		followUpOf: followUpOf, secondary: secondary,

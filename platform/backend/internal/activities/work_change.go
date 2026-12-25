@@ -274,11 +274,10 @@ func (s *Service) preparePlanMove(ctx context.Context, p auth.Principal, a *plan
 	if err != nil {
 		return nil, err
 	}
-	at := newDay.UTC()
 	mv := a.moved
 	mv.nameSnapshot = a.name
 	return &movePlan{p: p, a: mv, school: a.school, item: it, home: home, ownerUID: ownerUID, reason: reason, posted: posted,
-		scheduled: newDay, newDay: newDay, fy: schooldirectory.OperationalFY(at), quarter: quarterOf(at), month: int(newDay.Month()),
+		scheduled: newDay, newDay: newDay, fy: schooldirectory.FYOfDay(newDay), quarter: quarterOf(newDay), month: int(newDay.Month()),
 		week: min(5, (newDay.Day()-1)/7+1), weeks: weeks, months: months, verdict: verdict, origin: origin, now: now,
 		session: a.schoolID == "" && a.clusterID != "", clusterName: a.school.Name}, nil
 }
@@ -294,6 +293,9 @@ func (s *Service) movePlanInTx(ctx context.Context, tx pgx.Tx, pl *movePlan, a *
 	}
 	if status != a.status || batch != a.batchID || count != a.count {
 		return refuse("This activity changed while you were moving it. Open it again.")
+	}
+	if err := reserveForMove(ctx, tx, a.id, pl.fy, pl.now); err != nil {
+		return err
 	}
 	if a.schoolID != "" {
 		if err := moveDuplicate(ctx, tx, pl); err != nil {

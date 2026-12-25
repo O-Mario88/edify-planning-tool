@@ -82,7 +82,13 @@ LEFT JOIN "user" u ON u.id = p.user_id WHERE p.id = $1 AND p.deleted_at IS NULL`
 		return nil, refuse("%s is not currently active.", partner.Name)
 	}
 	if o.project != nil {
-		return nil, handOn("a Special Project's replacement")
+		var name, status string
+		if err := s.db.QueryRow(ctx, `SELECT name, status FROM project WHERE id = $1`, *o.project).Scan(&name, &status); err != nil {
+			return nil, fmt.Errorf("activities: reading the hand-over's project: %w", err)
+		}
+		if status == "paused" || status == "closed" {
+			return nil, refuse(projectClosed, name, status)
+		}
 	}
 	partner.UserID, partner.UserRole = deref(user), deref(role)
 	var clash bool
@@ -95,7 +101,8 @@ LEFT JOIN "user" u ON u.id = p.user_id WHERE p.id = $1 AND p.deleted_at IS NULL`
 	if clash {
 		return nil, refuse("%s already holds this support slot at this school.", partner.Name)
 	}
-	if o.school != "" {
+	// A project's hand-over goes past the school's rules (past_school_rules).
+	if o.school != "" && (o.project == nil || rules.ProjectHandOversKeepSchoolRules) {
 		if err := s.assertReplacementRoom(ctx, p, o); err != nil {
 			return nil, err
 		}
@@ -155,13 +162,8 @@ func (s *Service) assertReplacementRoom(ctx context.Context, p auth.Principal, o
 // on hold, a school another partner holds, an open duplicate), then the new
 // hand-over. It answers the new hand-over's id.
 func (s *Service) ReplaceInTx(ctx context.Context, tx pgx.Tx, r *Replacement, now time.Time) (string, error) {
-	var held bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM partner_hold WHERE partner_id = $1 AND lifted_at IS NULL)`,
-		r.partner.ID).Scan(&held); err != nil {
-		return "", fmt.Errorf("activities: reading the partner's hold: %w", err)
-	}
-	if held {
-		return "", handOn("a replacement partner on hold")
+	if err := heldPartner(ctx, tx, r.partner.ID); err != nil {
+		return "", err
 	}
 	gate := schoolprofile.GateRules()
 	dataCollection := slices.Contains(gate.DataCollectionTypes, deref(r.old.expected)) ||
@@ -169,8 +171,8 @@ func (s *Service) ReplaceInTx(ctx context.Context, tx pgx.Tx, r *Replacement, no
 	h := &handOver{school: r.old.school, partnerID: r.partner.ID, partnerName: r.partner.Name, isDataCollection: dataCollection,
 		supportType: deref(r.old.support), visitNumber: deref(r.old.visit), trainingNumber: deref(r.old.training)}
 	if r.old.school != "" {
-		if !dataCollection {
-			if err := anotherPartnerHolds(ctx, tx, h); err != nil {
+		if !dataCollection && (r.old.project == nil || rules.ProjectHandOversKeepSchoolRules) {
+			if err := takesAnotherPartner(ctx, tx, h.school, h.partnerID, now); err != nil {
 				return "", err
 			}
 		}
@@ -188,7 +190,7 @@ INSERT INTO partner_assignment (id, created_at, updated_at, school_id, cluster_i
 SELECT $2, $3, $3, school_id, cluster_id, $4, COALESCE(NULLIF($5, ''), assigning_staff_id),
   COALESCE(NULLIF(monitoring_staff_id, ''), assigning_staff_id), assignment_mode, catalogue_item_id, source_ssa_id,
   source_activity_id, project_id, purpose, focus_intervention, purpose_of_visit, expected_activity_type, support_type,
-  visit_number, training_number, catalogue_snapshot, $6, id, COALESCE(reassignment_sequence, 0) + 1, '', '', '', '', false
+  visit_number, training_number, catalogue_snapshot, $6, id, COALESCE(reassignment_sequence, 0) + 1, '', '', '', '', COALESCE(outside_ssa, false)
 FROM partner_assignment WHERE id = $1`, r.old.id, r.id, now, r.partner.ID, r.by, handOverAssigned); err != nil {
 		return "", fmt.Errorf("activities: writing the replacement hand-over: %w", err)
 	}
@@ -207,7 +209,7 @@ func (s *Service) AfterReplacement(ctx context.Context, p auth.Principal, r *Rep
 	}
 	if err := s.auditHandOver(ctx, "partner.assigned", actor, "", h, Origin{}, map[string]any{
 		"partner_id": r.partner.ID, "school_id": nilIfEmpty(r.old.school), "cluster_id": nilIfEmpty(r.old.cluster),
-		"project_id": nil,
+		"project_id": nilIfEmpty(deref(r.old.project)),
 	}); err != nil {
 		s.logger.Warn("activities: the replacement's audit row was not written", "assignment", r.id, "err", err)
 	}

@@ -249,7 +249,7 @@ func (s *Service) prepareSSAKey(ctx context.Context, a *completedVisit, scores [
 	if refusal := scoreRangeRefusal(scores); refusal != "" {
 		return nil, refuse("%s", refusal)
 	}
-	k := &ssaKey{day: day, fy: schooldirectory.OperationalFY(day), operational: schooldirectory.OperationalFY(now)}
+	k := &ssaKey{day: day, fy: schooldirectory.FYOfDay(day), operational: schooldirectory.OperationalFY(now)}
 	if k.fy == k.operational {
 		blocked, err := previousYearUnverified(ctx, s.db, a.schoolID, k.fy)
 		if err != nil {

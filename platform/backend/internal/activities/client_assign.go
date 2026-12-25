@@ -268,8 +268,8 @@ func (s *Service) AssignClientPartner(ctx context.Context, p auth.Principal, req
 	if err != nil {
 		return Answer{}, err
 	}
-	if sc == nil || in(rules.Gate.CoreRuleTypes, sc.Type) {
-		return Answer{}, handOn("a Core school's hand-over from the Planning page holds a package slot")
+	if sc == nil {
+		return Answer{}, handOn("no such school")
 	}
 	c, err := s.prepareClientHandOver(ctx, p, req, *sc, *partner)
 	if err != nil {
@@ -399,6 +399,8 @@ func (s *Service) clientFollowUp(ctx context.Context, p auth.Principal, req Clie
 	return nil, focus, nil
 }
 
+func (c *clientHandOver) universal() bool { return c.course != nil && c.course.Universal }
+
 // recentHandOver is _recent_duplicate: the same hand-over made moments ago
 // by the same staff member.
 func recentHandOver(ctx context.Context, q Querier, h *handOver, now time.Time) (bool, error) {
@@ -427,6 +429,9 @@ func (s *Service) assertClientDoors(ctx context.Context, c *clientHandOver, part
 	}
 	if in(rules.Gate.OutreachOnlyTypes, c.sc.Type) {
 		return refuse("%s", programmeSchoolPartnerRefusal(c.sc.Name, c.sc.Type))
+	}
+	if err := s.partnerHalfOpen(ctx, c.h, c.sc, c.universal()); err != nil {
+		return err
 	}
 	if c.course != nil && !partnerDelivers(partner.Codes, c.course.Code) {
 		return refuse("%s", clientCourseNotDelivered(partner.Name, c.course.Name))
@@ -510,7 +515,7 @@ func (s *Service) writeClientHandOver(ctx context.Context, c *clientHandOver) er
 		}
 	}
 	if !c.h.isDataCollection {
-		if err := anotherPartnerHolds(ctx, tx, c.h); err != nil {
+		if err := takesAnotherPartner(ctx, tx, c.h.school, c.h.partnerID, s.now()); err != nil {
 			return err
 		}
 	}
@@ -520,25 +525,11 @@ func (s *Service) writeClientHandOver(ctx context.Context, c *clientHandOver) er
 	if err := insertHandOver(ctx, tx, c.h, s.now()); err != nil {
 		return err
 	}
+	if err := s.holdNextSlot(ctx, tx, c.h, c.sc, c.universal(), s.now()); err != nil {
+		return err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("activities: committing the hand-over: %w", err)
-	}
-	return nil
-}
-
-// anotherPartnerHolds is assert_school_accepts_another_partner: a school
-// another partner holds is handed on, as the Core hand-over does.
-func anotherPartnerHolds(ctx context.Context, q Querier, h *handOver) error {
-	var another bool
-	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM partner_assignment
-    WHERE school_id = $1 AND partner_id <> $2 AND status <> $3)
-  OR EXISTS (SELECT 1 FROM data_quality_issue WHERE school_id = $1 AND field_name = 'partner_assignment' AND status = 'open')`,
-		h.school, h.partnerID, handOverReturned).Scan(&another)
-	if err != nil {
-		return fmt.Errorf("activities: reading the school's partners: %w", err)
-	}
-	if another {
-		return handOn("another partner holds this school")
 	}
 	return nil
 }

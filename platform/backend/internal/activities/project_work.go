@@ -142,7 +142,7 @@ func (s *Service) routeProjectVisit(ctx context.Context, w *projectWork, sc scho
 	if w.outside() || !in(rules.Gate.CoreRuleTypes, sc.Type) || coreRouteFor(purpose) == coreOutsidePackage {
 		return nil, nil
 	}
-	planID, err := readCorePlan(ctx, s.db, sc.Code, schooldirectory.OperationalFY(day.UTC()))
+	planID, err := readCorePlan(ctx, s.db, sc.Code, schooldirectory.FYOfDay(day))
 	if err != nil || planID == "" {
 		return nil, err
 	}

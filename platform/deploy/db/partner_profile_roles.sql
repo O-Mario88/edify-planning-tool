@@ -38,6 +38,7 @@ GRANT SELECT (id, deleted_at, active_status, loan_lender_id),
       UPDATE (name, notes, contact_person, email, phone, region_names, region_name, expertise_areas, partner_role,
               ssa_intervention, ssa_interventions, activity_codes, active_status, loan_lender_id, updated_at)
   ON partner TO edify_partner_profile_owner;
+GRANT INSERT ON partner TO edify_partner_profile_owner;
 GRANT SELECT (id, name, code, deleted_at),
       INSERT (id, created_at, updated_at, source, environment, code, name, country_code, contact_name, contact_email,
               contact_phone, active, data_sharing_agreement_active, onboarded_by, onboarded_at)
@@ -48,6 +49,16 @@ CREATE SCHEMA IF NOT EXISTS gateway_partner_profile AUTHORIZATION edify_partner_
 REVOKE ALL ON SCHEMA gateway_partner_profile FROM PUBLIC;
 
 SET ROLE edify_partner_profile_owner;
+
+-- onboard: an organisation of the name alone, inactive and without a login.
+CREATE OR REPLACE FUNCTION gateway_partner_profile.add(p_partner varchar, p_name varchar, p_by varchar, p_now timestamptz) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  INSERT INTO public.partner (id, created_at, updated_at, name, partner_role, active_status, trains_on, coverage_districts, contract_status,
+    is_certified, region_names, expertise_areas, ssa_interventions, activity_codes, notes, contact_person, email, phone, user_setup_status, environment, source,
+    onboarded_by_user_id, onboarded_at)
+  VALUES (p_partner, p_now, p_now, p_name, 'delivery', false, '{}', '{}', 'pending', false, '{}', '{}', '{}', '{}', '', '', '', '', 'pending', 'production', 'manual_upload',
+    p_by, p_now);
+$fn$;
 
 -- What the organisation's own login may change too. False: no such partner.
 CREATE OR REPLACE FUNCTION gateway_partner_profile.save_contact(

@@ -764,7 +764,7 @@ func (s *Service) markLedger(ctx context.Context, pl *plan) error {
 		return nil
 	}
 	day := pl.row.plannedDate
-	fy := schooldirectory.OperationalFY(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC))
+	fy := schooldirectory.FYOfDay(day)
 	if pl.row.undated {
 		fy = pl.row.fy
 	}

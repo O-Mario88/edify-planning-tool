@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // Each expectation below is the existing code's answer, read from Python
@@ -214,19 +215,21 @@ func TestPythonFormatting(t *testing.T) {
 	}
 }
 
-func TestTheYearAndQuarterAreReadInUTC(t *testing.T) {
+func TestTheYearAndQuarterAreReadOnTheirOwnDay(t *testing.T) {
 	kampala, err := time.LoadLocation("Africa/Kampala")
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Midnight on 1 October in Kampala is still 30 September in UTC: the
-	// existing get_operational_fy and get_quarter_for_date read UTC.
-	day := time.Date(2026, 10, 1, 0, 0, 0, 0, kampala)
-	if q := quarterOf(day); q != "Q4" {
-		t.Fatalf("quarter %s", q)
-	}
-	if q := quarterOf(time.Date(2026, 10, 2, 0, 0, 0, 0, kampala)); q != "Q1" {
-		t.Fatalf("quarter %s", q)
+	// Midnight on 1 October in Kampala is still 30 September in UTC; a planned
+	// day is read on its own calendar day (apps/core/fy.py).
+	for day, want := range map[time.Time][2]string{
+		time.Date(2026, 9, 30, 0, 0, 0, 0, kampala): {"2026", "Q4"},
+		time.Date(2026, 10, 1, 0, 0, 0, 0, kampala): {"2027", "Q1"},
+		time.Date(2027, 4, 1, 0, 0, 0, 0, kampala):  {"2027", "Q3"},
+	} {
+		if fy, q := schooldirectory.FYOfDay(day), quarterOf(day); fy != want[0] || q != want[1] {
+			t.Errorf("%s: %s %s, want %v", day.Format(time.DateOnly), fy, q, want)
+		}
 	}
 }
 

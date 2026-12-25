@@ -177,7 +177,7 @@ func aloneLines(cost costing.Cost) ([]aloneLine, int64) {
 }
 
 // fyOf is the operational year of a day.
-func fyOf(day time.Time) string { return schooldirectory.OperationalFY(day) }
+func fyOf(day time.Time) string { return schooldirectory.FYOfDay(day) }
 
 // pricingInput is pricing.StoredInput, for the snapshot's inputs.
 func pricingInput(ctx context.Context, tx pgx.Tx, id string) (pricing.Input, error) {

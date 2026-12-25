@@ -509,6 +509,7 @@ RESET ROLE;
 -- ── Special Projects (projects.services, projects.capacity) ────────────────
 
 GRANT SELECT, INSERT ON project, activity_project_mapping, project_partner_assignment TO edify_action_desk_owner;
+GRANT SELECT (id, name) ON partner TO edify_action_desk_owner;
 GRANT SELECT, INSERT, UPDATE (max_schools, set_by, set_by_role, updated_at) ON project_staff_capacity TO edify_action_desk_owner;
 GRANT SELECT ON project_school_assignment, activity_catalogue_item TO edify_action_desk_owner;
 GRANT SELECT, DELETE, UPDATE (updated_at) ON partner_assignment, project_school_assignment TO edify_action_desk_owner;
@@ -577,15 +578,23 @@ BEGIN
 END
 $fn$;
 
-CREATE OR REPLACE FUNCTION gateway_desk.release_held_slot(p_assignment varchar, p_kind varchar, p_sequence integer, p_now timestamptz) RETURNS void
+-- With p_replacement the slot passes to that hand-over's partner instead.
+DROP FUNCTION IF EXISTS gateway_desk.release_held_slot(varchar, varchar, integer, timestamptz);
+CREATE OR REPLACE FUNCTION gateway_desk.release_held_slot(p_assignment varchar, p_kind varchar, p_sequence integer, p_now timestamptz,
+  p_replacement varchar DEFAULT NULL) RETURNS void
   LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
-  UPDATE public.core_activity_slot SET status = 'Planned', owner = 'unassigned', assigned_partner_id = NULL, assigned_partner_name = NULL,
-    assigned_staff_id = NULL, scheduled_for = NULL, scheduled_month = NULL, scheduled_week = NULL, updated_at = p_now
-   WHERE id = (SELECT x.id FROM public.partner_assignment a JOIN public.school s ON s.id = a.school_id
+  UPDATE public.core_activity_slot SET status = CASE WHEN n.id IS NULL THEN 'Planned' ELSE status END,
+    owner = CASE WHEN n.id IS NULL THEN 'unassigned' ELSE owner END, assigned_partner_id = n.partner_id, assigned_partner_name = n.name,
+    assigned_staff_id = CASE WHEN n.id IS NOT NULL THEN assigned_staff_id END, scheduled_for = CASE WHEN n.id IS NOT NULL THEN scheduled_for END,
+    scheduled_month = CASE WHEN n.id IS NOT NULL THEN scheduled_month END, scheduled_week = CASE WHEN n.id IS NOT NULL THEN scheduled_week END,
+    updated_at = p_now
+   FROM (SELECT 1) one LEFT JOIN (SELECT r.id, r.partner_id, o.name FROM public.partner_assignment r JOIN public.partner o ON o.id = r.partner_id
+     WHERE r.id = p_replacement) n ON true
+   WHERE core_activity_slot.id = (SELECT x.id FROM public.partner_assignment a JOIN public.school s ON s.id = a.school_id
       JOIN public.core_activity_slot x ON x.school_id = s.school_id AND x.activity_type = p_kind AND x.sequence_number = p_sequence
        AND x.assigned_partner_id = a.partner_id JOIN public.core_plan p ON p.id = x.core_plan_id
      WHERE a.id = p_assignment AND a.scheduled_activity_id IS NULL ORDER BY p.fy DESC, x.id LIMIT 1)
-     AND activity_id IS NULL AND lower(btrim(COALESCE(status, ''))) = 'assigned';
+     AND core_activity_slot.activity_id IS NULL AND lower(btrim(COALESCE(core_activity_slot.status, ''))) = 'assigned';
 $fn$;
 
 CREATE OR REPLACE FUNCTION gateway_desk.drop_change(p_kind varchar, p_id varchar) RETURNS void
@@ -606,6 +615,7 @@ $fn$;
 RESET ROLE;
 
 GRANT SELECT, INSERT ON cluster_score_setting TO edify_activities_rw;
+GRANT SELECT (id, review_on) ON partner_hold TO edify_activities_rw;
 
 -- ── Professional Development (apps.professional_development) ───────────────
 
@@ -756,7 +766,7 @@ GRANT SELECT ON ia_verification, ia_verification_history, ia_verification_sample
 -- to their package, and the work still live takes the first slots, in the
 -- order it held them; with a school's code, the slot that school alone gives
 -- back. A hand-over that names its slot is renumbered with it.
-GRANT UPDATE (visit_number, training_number) ON partner_assignment TO edify_action_desk_owner;
+GRANT UPDATE (visit_number, training_number) ON partner_assignment TO edify_action_desk_owner, edify_activities_rw;
 GRANT UPDATE (schools_invited) ON activity TO edify_action_desk_owner;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cluster_activity_attendance TO edify_action_desk_owner;
 GRANT USAGE ON SEQUENCE cluster_activity_attendance_id_seq TO edify_action_desk_owner;

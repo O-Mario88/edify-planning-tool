@@ -85,7 +85,7 @@ func confirmVisitSSA(ctx context.Context, tx pgx.Tx, r Review, reviewerID string
 			day := record.day.UTC()
 			marks = append(marks, ledgerMark{
 				owner: *record.collectedBy,
-				fy:    schooldirectory.OperationalFY(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)),
+				fy:    schooldirectory.FYOfDay(day),
 			})
 		}
 		entry := stamped(ctx, audit.Entry{

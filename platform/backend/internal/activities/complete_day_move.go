@@ -86,7 +86,7 @@ func (s *Service) prepareDoneDay(ctx context.Context, pl *completionPlan, sessio
 		return nil, handOn("done on another day: work not on a day of its own")
 	}
 	done := &doneDay{planned: a.plannedDate, lastReason: lastReason}
-	if schooldirectory.OperationalFY(pl.delivered) != fy {
+	if schooldirectory.FYOfDay(pl.delivered) != fy {
 		done.kept = otherFinancialYear
 		return done, nil
 	}

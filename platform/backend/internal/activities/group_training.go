@@ -363,8 +363,7 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 		// item. Or a calendar that refuses. Not ported.
 		return nil, handOn("the item is not one Go takes for this cluster session")
 	}
-	scheduledUTC := day.UTC()
-	fy := schooldirectory.OperationalFY(scheduledUTC)
+	fy := schooldirectory.FYOfDay(day)
 	if day.Before(today) {
 		return nil, refuse("%s has passed. Schedule work from %s onwards.", longDate(day), longDate(today))
 	}
@@ -446,7 +445,7 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 		reason = reasonFor(ev)
 	}
 	row := newRow(rowInput{
-		now: now, day: day, fy: fy, quarter: quarterOf(scheduledUTC), activityType: ss.activityType,
+		now: now, day: day, fy: fy, quarter: quarterOf(day), activityType: ss.activityType,
 		purpose: ss.purpose, school: school{}, responsible: p.StaffProfileID, item: *it, version: version,
 		goal: req.Goal, outcome: req.Outcome, deviation: req.DeviationReason, collects: false,
 		focus: focus, reason: reason, source: source, evidence: ev,

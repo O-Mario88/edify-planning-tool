@@ -184,7 +184,7 @@ func (s *Service) routeCoreVisit(ctx context.Context, target visitTarget, purpos
 		// A request holds no slot until its owner approves it.
 		return nil, nil
 	}
-	fy := schooldirectory.OperationalFY(day.UTC())
+	fy := schooldirectory.FYOfDay(day)
 	planID, err := readCorePlan(ctx, s.db, target.school.Code, fy)
 	if err != nil || planID == "" {
 		return nil, err
@@ -219,7 +219,7 @@ func (s *Service) routeCorePair(ctx context.Context, sc school, c course, day, n
 	if !in(rules.Gate.CoreRuleTypes, sc.Type) || c.Universal {
 		return "", nil
 	}
-	fy := schooldirectory.OperationalFY(day.UTC())
+	fy := schooldirectory.FYOfDay(day)
 	planID, err := readCorePlan(ctx, s.db, sc.Code, fy)
 	if err != nil || planID == "" {
 		return "", err

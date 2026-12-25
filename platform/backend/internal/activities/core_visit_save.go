@@ -236,7 +236,7 @@ func (s *Service) coreDoorPackageVisit(ctx context.Context, p auth.Principal, re
 	if it == nil {
 		return Answer{}, refuse(noCoreVisitCosting)
 	}
-	fy := schooldirectory.OperationalFY(day.UTC())
+	fy := schooldirectory.FYOfDay(day)
 	planID, err := readCorePlan(ctx, s.db, target.school.Code, fy)
 	if err != nil {
 		return Answer{}, err

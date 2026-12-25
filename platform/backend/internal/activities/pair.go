@@ -351,7 +351,7 @@ func (s *Service) pairTraining(ctx context.Context, p auth.Principal, req Reques
 			return nil, err
 		}
 	} else {
-		if err := pairTrainingAllowed(ctx, s.db, work, sc, c, schooldirectory.OperationalFY(day.UTC()), now); err != nil {
+		if err := pairTrainingAllowed(ctx, s.db, work, sc, c, schooldirectory.FYOfDay(day), now); err != nil {
 			return nil, err
 		}
 	}
@@ -362,8 +362,7 @@ func (s *Service) pairTraining(ctx context.Context, p auth.Principal, req Reques
 func (s *Service) trainingRow(ctx context.Context, p auth.Principal, req Request, origin Origin, now, today, day time.Time,
 	sc school, responsible, approvalOwner string, c course, focus string, it *item, work *projectWork) (*plan, error) {
 	kind := rules.Pair.TrainingKind
-	scheduledUTC := day.UTC()
-	fy := schooldirectory.OperationalFY(scheduledUTC)
+	fy := schooldirectory.FYOfDay(day)
 	home, err := staffHomeOf(ctx, s.db, responsible)
 	if err != nil {
 		return nil, err
@@ -393,7 +392,7 @@ func (s *Service) trainingRow(ctx context.Context, p auth.Principal, req Request
 	source["trainingCourseCode"], source["trainingCategory"], source["ssaIndicator"] = c.Code, c.Category, c.Indicator
 	ev := assess(kind, focus, focusSource, work.modes(c.modes()), need, false, today)
 	row := newRow(rowInput{
-		now: now, day: day, fy: fy, quarter: quarterOf(scheduledUTC), activityType: kind,
+		now: now, day: day, fy: fy, quarter: quarterOf(day), activityType: kind,
 		purpose: rules.Pair.TrainingPurpose, school: sc, responsible: responsible, item: *it, version: version,
 		goal: req.Goal, outcome: req.Outcome, deviation: req.DeviationReason, collects: false,
 		focus: focus, reason: reason, source: source, need: need, evidence: ev,

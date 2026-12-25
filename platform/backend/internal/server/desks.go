@@ -21,6 +21,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leaddesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneydesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pddesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plandesk"
@@ -66,7 +67,8 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	answers := &debriefdesk.Service{Plans: save}
 	platform := &admindesk.Service{}
 	platform.Draw(d)
-	return d.Add(platform.Routes()...).Add(people.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
+	partners := &partnerdesk.Service{}
+	return d.Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
 }
 
 // clusterStaff offers a district's staff to a cluster's own form.

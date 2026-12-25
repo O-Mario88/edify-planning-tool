@@ -337,6 +337,20 @@ func (s *Service) afterCancel(ctx context.Context, pl *cancelPlan, rowID int64) 
 		}
 	}
 	s.auditCancel(ctx, pl, true, cancelledAuditReason)
+	s.settleCancel(ctx, pl, rowID)
+}
+
+// settleCancel closes the reminder a cancel answers, tells the people whose
+// sent request still holds its money, and settles the costs to follow.
+func (s *Service) settleCancel(ctx context.Context, pl *cancelPlan, rowID int64) {
+	if err := s.settlePlanNotices(ctx, pl.a.id); err != nil {
+		s.logger.Warn("activities: the overdue reminder was not closed", "activity", pl.a.id, "err", err)
+	}
+	if pl.verdict.FrozenWeeks {
+		if err := s.tellFrozenWeek(ctx, pl); err != nil {
+			s.logger.Warn("activities: the sent weekly request's people were not told", "activity", pl.a.id, "err", err)
+		}
+	}
 	if rowID == 0 {
 		return
 	}

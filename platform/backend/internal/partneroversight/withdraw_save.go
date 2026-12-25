@@ -30,6 +30,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
 )
 
 // Recaller cancels the recalled work inside the withdrawal's transaction
@@ -85,8 +87,12 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 		// the reader's lens (DrawerFeedView).
 		return "", refused("%s", drawerNotAvailable)
 	}
-	if it.projectID != "" {
-		return "", ErrDetailHandOn
+	if it.projectID != "" && !directsProjects(p) {
+		name, err := s.projectNamed(ctx, it)
+		if err != nil {
+			return "", err
+		}
+		return "", projectRefusal(name)
 	}
 	pv, err := s.previewOf(ctx, it)
 	if err != nil {
@@ -114,9 +120,7 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 // withdrawable is whether Go makes this withdrawal at all: the kinds and
 // shapes it carries out, before any form is read.
 func withdrawable(it *item, pv preview, recaller Recaller) error {
-	// A hold releases nothing, so a Core school's package slot is not its
-	// concern (_perform returns before release_assignment_slot).
-	if (it.assignmentID == "" && it.activityID == "") || (it.isCoreSchoolWork() && !isHold(pv.kind)) {
+	if it.assignmentID == "" && it.activityID == "" {
 		return ErrDetailHandOn
 	}
 	switch {
@@ -193,6 +197,10 @@ func (s *Service) prepareWithdrawal(ctx context.Context, p auth.Principal, recal
 			"Partner withdrawal: "+first(w.ReasonLabels[reason], reason), activities.Origin{})
 		if errors.Is(err, activities.ErrHandOn) {
 			return nil, ErrDetailHandOn
+		}
+		var no *activities.Refusal
+		if errors.As(err, &no) {
+			return nil, refused("%s", no.Message)
 		}
 		if err != nil {
 			return nil, err
@@ -375,6 +383,11 @@ func performInTx(ctx context.Context, tx pgx.Tx, recaller Recaller, p auth.Princ
 			return err
 		}
 	}
+	// The package slot an undated hand-over holds, read while it holds it.
+	held, err := visitgate.HeldSlots(ctx, tx, schoolprofile.GateRules(), []string{rec.assignment})
+	if err != nil {
+		return err
+	}
 	decided := sv.Decisions[rec.disposition]
 	label := rules.Work.Withdrawal.DispositionLabels[rec.disposition]
 	if _, err := tx.Exec(ctx, `UPDATE partner_assignment SET status = $2, return_reason_category = $3, return_reason = $4,
@@ -403,6 +416,11 @@ func performInTx(ctx context.Context, tx pgx.Tx, recaller Recaller, p auth.Princ
 			return err
 		}
 		rec.replacementID = id
+	}
+	if slot, ok := held[rec.assignment]; ok && rec.activity == "" {
+		if err := visitgate.ReleaseSlot(ctx, tx, rec.assignment, slot, rec.replacementID, now); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE partner_assignment_withdrawal SET state = $2, effective_at = $3, updated_at = $3,
   replacement_assignment_id = NULLIF($4, '') WHERE id = $1`, rec.id, rec.state, now, rec.replacementID); err != nil {

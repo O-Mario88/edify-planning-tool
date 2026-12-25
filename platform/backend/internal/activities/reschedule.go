@@ -111,6 +111,14 @@ type movePlan struct {
 func (s *Service) Reschedule(ctx context.Context, p auth.Principal, req MoveRequest, origin Origin) (MoveAnswer, error) {
 	pl, err := s.prepareMove(ctx, p, req, origin)
 	if errors.Is(err, ErrHandOn) && req.Sessions {
+		var partners bool
+		if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM activity WHERE id = $1 AND deleted_at IS NULL AND delivery_type = 'partner')`,
+			strings.TrimSpace(req.ActivityID)).Scan(&partners); err != nil {
+			return MoveAnswer{}, fmt.Errorf("activities: reading whose work is moved: %w", err)
+		}
+		if partners {
+			return s.moveAgencyBooking(ctx, p, req, origin)
+		}
 		return s.reschedulePlan(ctx, p, req, origin)
 	}
 	if err != nil {
@@ -228,11 +236,10 @@ func (s *Service) prepareMove(ctx context.Context, p auth.Principal, req MoveReq
 	if err != nil {
 		return nil, err
 	}
-	scheduledUTC := newDay.UTC()
 	return &movePlan{
 		p: p, a: *a, school: *sc, item: it, home: home, ownerUID: ownerUID, reason: reason, posted: posted,
-		scheduled: newDay, newDay: newDay, fy: schooldirectory.OperationalFY(scheduledUTC),
-		quarter: quarterOf(scheduledUTC), month: int(newDay.Month()), week: min(5, (newDay.Day()-1)/7+1),
+		scheduled: newDay, newDay: newDay, fy: schooldirectory.FYOfDay(newDay),
+		quarter: quarterOf(newDay), month: int(newDay.Month()), week: min(5, (newDay.Day()-1)/7+1),
 		weeks: weeks, months: months, verdict: verdict, origin: origin, now: now,
 	}, nil
 }
@@ -583,7 +590,7 @@ func (s *Service) afterMove(ctx context.Context, pl *movePlan, rowID int64) {
 func (s *Service) markOwnerYears(ctx context.Context, owner string, days ...time.Time) error {
 	fys := []string{}
 	for _, day := range days {
-		fys = append(fys, schooldirectory.OperationalFY(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)))
+		fys = append(fys, schooldirectory.FYOfDay(day))
 	}
 	sort.Strings(fys)
 	fys = slices.Compact(fys)

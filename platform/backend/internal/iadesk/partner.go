@@ -460,7 +460,7 @@ func (s *Service) keepScores(c *desk.Call, w *work) (desk.Answer, error) {
 	}
 	date := day.Format(time.DateOnly)
 	if _, err := c.Exec(`SELECT gateway_desk.count_learners($1, $2, $3, $4::date, $5, $6, $7, $8, $9)`, w.ID, w.School, learners, date,
-		schooldirectory.OperationalFY(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)), cuid.New(), cuid.New(), c.Person.UserID, c.Now); err != nil {
+		schooldirectory.FYOfDay(day), cuid.New(), cuid.New(), c.Person.UserID, c.Now); err != nil {
 		return fail(err)
 	}
 	w.SSA, w.NotCollected = true, ""

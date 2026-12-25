@@ -835,7 +835,7 @@ SELECT visit_date
 	}
 	returnDay := isAway && awayNeighbours[yesterday.Format(time.DateOnly)] && !awayNeighbours[tomorrow.Format(time.DateOnly)]
 
-	fy := schooldirectory.OperationalFY(visitDate)
+	fy := schooldirectory.FYOfDay(visitDate)
 	card, err := n.loadRateCard(ctx, fy, "operational")
 	if err != nil {
 		return err
@@ -1207,7 +1207,7 @@ SELECT COALESCE(s.district_id, ''), COALESCE(d.name, '')
 		}
 		dt := n.resolveDistrictType(prof, districtID, districtName)
 		accommKey := daypool.AccommodationKeyForUser(prof.Roles, prof.ActiveRole)
-		card, err := n.loadRateCard(ctx, schooldirectory.OperationalFY(newDay), "operational")
+		card, err := n.loadRateCard(ctx, schooldirectory.FYOfDay(newDay), "operational")
 		if err != nil {
 			return MoveVerdict{}, err
 		}

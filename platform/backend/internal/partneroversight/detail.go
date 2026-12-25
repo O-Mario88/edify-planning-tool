@@ -15,6 +15,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
 )
 
 // DetailPath is partner_oversight_detail_view's address.
@@ -164,9 +166,14 @@ WHERE pa.id = $1`, id).Scan(&it.assignmentStatus, &it.partnerID, &it.partnerName
 		return nil, nil, fmt.Errorf("partneroversight: the hand-over: %w", err)
 	}
 	if it.targetIntervention == "" && it.projectID != "" {
-		// intervention_or_general: General for a project outside the SSA,
-		// which Go reads only with the project work it hands on.
-		return nil, nil, ErrDetailHandOn
+		// intervention_or_general.
+		outside, err := visitgate.ProjectsOutsideSSA(ctx, db, schoolprofile.GateRules())
+		if err != nil {
+			return nil, nil, err
+		}
+		if contains(outside, it.projectID) {
+			it.targetIntervention = "general"
+		}
 	}
 	var a *activity
 	if activityID != "" {

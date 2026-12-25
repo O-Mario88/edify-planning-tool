@@ -184,7 +184,7 @@ func releaseHeldSlot(c *desk.Call, handOver string) error {
 		return err
 	}
 	if slot, ok := held[handOver]; ok {
-		_, err = c.Exec(`SELECT gateway_desk.release_held_slot($1, $2, $3, $4)`, handOver, slot.Kind, slot.Sequence, c.Now)
+		return visitgate.ReleaseSlot(c, c.Tx(), handOver, slot, "", c.Now)
 	}
 	return err
 }

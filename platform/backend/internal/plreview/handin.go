@@ -262,7 +262,7 @@ func workMark(r Review) (ledgerMark, bool) {
 	day := r.Planned.UTC()
 	return ledgerMark{
 		owner: r.ResponsibleStaffID,
-		fy:    schooldirectory.OperationalFY(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)),
+		fy:    schooldirectory.FYOfDay(day),
 	}, true
 }
 

@@ -842,7 +842,7 @@ func (s *Service) dayMove(ctx context.Context, p auth.Principal, origin Origin, 
 	if err := s.db.QueryRow(ctx, `SELECT COALESCE(last_reason, '') FROM activity WHERE id = $1`, w.id).Scan(&done.lastReason); err != nil {
 		return nil, fmt.Errorf("activities: reading the work's last reason: %w", err)
 	}
-	if schooldirectory.OperationalFY(delivered) != w.fy {
+	if schooldirectory.FYOfDay(delivered) != w.fy {
 		done.kept = otherFinancialYear
 		return done, nil
 	}

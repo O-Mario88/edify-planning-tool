@@ -187,7 +187,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			kept = append(kept, a)
 		}
 	}
-	return page(path, schoolScoped, !member, kept, query), true, nil
+	return page(path, schoolScoped, !member, pagegate.DjangoAbsent(ctx), kept, query), true, nil
 }
 
 // PartnerIDs is apps.core.scoping.resolve_partner_ids: the organisation the
@@ -378,7 +378,7 @@ func or(text, fallback string) string {
 
 func collapse(text string) string { return closedschools.Collapse(text) }
 
-func page(path string, schoolScoped, canReturn bool, rows []assignment, query url.Values) *screensv1.GetPageResponse {
+func page(path string, schoolScoped, canReturn, alone bool, rows []assignment, query url.Values) *screensv1.GetPageResponse {
 	header := &screensv1.PageHeader{Eyebrow: "Field Work", Title: "Assigned Activities",
 		Description: "Trainings, cluster meetings and other group work assigned to your organisation."}
 	labels := []string{"Date Assigned", "Activity", "Cluster / Area", "Status"}
@@ -433,7 +433,14 @@ func page(path string, schoolScoped, canReturn bool, rows []assignment, query ur
 				{Text: status, Tone: "primary", Badge: true},
 			}
 		}
-		cells = append(cells, &screensv1.PageCell{Text: decision})
+		last := &screensv1.PageCell{Text: decision}
+		if alone {
+			last = &screensv1.PageCell{Actions: []*screensv1.PageAction{{Key: "button", Label: "Schedule", Enabled: true, Drawer: true, Href: open + "/schedule-drawer"}}}
+			if canReturn {
+				last.Actions = append([]*screensv1.PageAction{{Key: "button", Label: "Return", Enabled: true, Drawer: true, Href: open + "/return-drawer"}}, last.Actions...)
+			}
+		}
+		cells = append(cells, last)
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: cells})
 	}
 	if pages > 1 {

@@ -632,7 +632,7 @@ func (l *leave) approve(c *desk.Call) (desk.Answer, error) {
 	years := []string{}
 	for _, d := range []string{l.Start, l.End} {
 		if day, ok := desk.ISODay(d); ok {
-			if fy := schooldirectory.OperationalFY(day); !slices.Contains(years, fy) {
+			if fy := schooldirectory.FYOfDay(day); !slices.Contains(years, fy) {
 				years = append(years, fy)
 			}
 		}

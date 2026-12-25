@@ -416,7 +416,7 @@ func (s *Service) reserveHandOverSlot(ctx context.Context, h *handOver, sc schoo
 }
 
 // assertHandOverRoom is _assert_school_has_room, and what the model's save
-// asks of a school another partner already holds: that case is handed on.
+// asks of a school other partners already hold.
 func (s *Service) assertHandOverRoom(ctx context.Context, q Querier, h *handOver, sc school, now time.Time) error {
 	if h.isDataCollection {
 		gate, err := visitgate.Of(ctx, q, schoolprofile.GateRules(),
@@ -428,19 +428,9 @@ func (s *Service) assertHandOverRoom(ctx context.Context, q Querier, h *handOver
 		if !gate.CanAssignSSA {
 			return refuse("%s", gate.AssignSSAReason)
 		}
+		return nil // data collection is not a school's support
 	}
-	var another bool
-	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM partner_assignment
-    WHERE school_id = $1 AND partner_id <> $2 AND status <> $3)
-  OR EXISTS (SELECT 1 FROM data_quality_issue WHERE school_id = $1 AND field_name = 'partner_assignment' AND status = 'open')`,
-		h.school, h.partnerID, handOverReturned).Scan(&another)
-	if err != nil {
-		return fmt.Errorf("activities: reading the school's partners: %w", err)
-	}
-	if another {
-		return handOn("another partner holds this school")
-	}
-	return nil
+	return takesAnotherPartner(ctx, q, h.school, h.partnerID, now)
 }
 
 // assertNoOpenHandOver is PartnerAssignment.open_duplicate's refusal.
@@ -491,9 +481,8 @@ func (s *Service) writeHandOver(ctx context.Context, h *handOver, sc school, now
 		return err
 	}
 	if slot != nil {
-		if _, err := tx.Exec(ctx, `UPDATE core_activity_slot SET status = 'Assigned', assigned_partner_id = $2,
-  assigned_partner_name = $3, owner = 'partner', updated_at = $4 WHERE id = $1`, slot.ID, h.partnerID, h.partnerName, now); err != nil {
-			return fmt.Errorf("activities: reserving the package slot: %w", err)
+		if err := holdSlot(ctx, tx, slot.ID, h, now); err != nil {
+			return err
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -546,6 +535,7 @@ func (s *Service) afterHandOver(ctx context.Context, p auth.Principal, h *handOv
 // announceHandOver is the hand-over's post_save signals (apps/partners/
 // signals.py): its audit row, then the partner's queue notice.
 func (s *Service) announceHandOver(ctx context.Context, p auth.Principal, h *handOver, origin Origin) {
+	s.SyncPartnerReview(ctx, h.school)
 	if err := s.auditHandOver(ctx, "partner.assigned", h.staff, "", h, origin, map[string]any{
 		"partner_id": h.partnerID, "school_id": h.school, "cluster_id": nil, "project_id": optString(h.projectID),
 	}); err != nil {

@@ -115,7 +115,7 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		if err != nil {
 			return "/my-plan", "Reschedule in My Plan"
 		}
-		return fmt.Sprintf("/my-plan?fy=%s&month=%d", schooldirectory.OperationalFY(day.In(zone)), day.Month()), "Reschedule in My Plan"
+		return fmt.Sprintf("/my-plan?fy=%s&month=%d", schooldirectory.FYOfDay(day.In(zone)), day.Month()), "Reschedule in My Plan"
 	case event == "pl_team_daily_monitor":
 		return "/team-planning-oversight/", "Monitor Team Plans"
 	case event == "field_debrief_reviewed":
