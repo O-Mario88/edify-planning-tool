@@ -34,11 +34,13 @@ type visit struct {
 	Quarter                                        int
 	FY, Evidence                                   string
 	FollowUps                                      int
+	// Also are the other programs whose follow-up was added to the visit.
+	Also []string
 }
 
 const visitSQL = `SELECT a.id, g.project_id, g.code, COALESCE(NULLIF(x.work, ''), CASE COALESCE(h.purpose_of_visit, '') WHEN 'in_school_training' THEN 'training' WHEN 'training_follow_up' THEN 'observe' WHEN 'equipment_visit' THEN 'check'
    ELSE CASE WHEN a.activity_type = 'training_follow_up_visit' THEN 'observe' WHEN a.activity_type LIKE '%training%' THEN 'training' ELSE 'check' END END),
-  a.status, COALESCE(a.assigned_partner_id, ''), s.id, s.name, COALESCE(a.programme_delivery_mode, '') = 'online', COALESCE(x.quarter, 0), COALESCE(x.fy, ''), COALESCE(x.evidence, ''), COALESCE(x.follow_ups, 0)
+  a.status, COALESCE(a.assigned_partner_id, ''), s.id, s.name, COALESCE(a.programme_delivery_mode, '') = 'online', COALESCE(x.quarter, 0), COALESCE(x.fy, ''), COALESCE(x.evidence, ''), COALESCE(x.follow_ups, 0), ARRAY(SELECT k.code::text FROM edtech.follow_up f JOIN edtech.program k ON k.project_id = f.project_id WHERE f.activity_id = a.id AND f.dropped_at IS NULL AND f.project_id <> g.project_id ORDER BY 1)
  FROM activity a JOIN school s ON s.id = a.school_id
  LEFT JOIN LATERAL (SELECT p.id, p.project_id, p.partner_id, p.purpose_of_visit, p.training_course_id FROM partner_assignment p WHERE p.scheduled_activity_id = a.id ORDER BY p.created_at DESC, p.id LIMIT 1) h ON true
  LEFT JOIN edtech.assignment x ON x.assignment_id = h.id JOIN edtech.program g ON g.project_id = COALESCE(h.project_id, a.project_id)
@@ -77,14 +79,25 @@ func askCount(name, label string) in {
 }
 
 // questions are the program's own, beside the day, who attended, the
-// evidence, the problems and the advice that every activity is asked for.
+// evidence, the problems and the advice that every activity is asked for, and
+// those of a follow-up added to the visit.
 func (v *visit) questions() []in {
+	out := v.asked()
+	for _, i := range sawFields(v.Also) {
+		if !slices.ContainsFunc(out, func(o in) bool { return o.name == i.name }) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func (v *visit) asked() []in {
 	support := in{name: "p_support", label: "Support still needed", kind: "textarea", long: 2000}
 	switch {
 	case v.followUp():
 		hours := askCount("p_hours", "Hours a week the devices are used")
 		hours.most, hours.long = 168, -1
-		return []in{askMuch("p_changed", "What changed since the training"), askMuch("p_skills", "Skills teachers are using"), askFor("p_devices", "Devices they are using"), hours, support}
+		return append(sawFields([]string{v.Code}), askMuch("p_changed", "What changed since the training"), askMuch("p_skills", "Skills teachers are using"), askFor("p_devices", "Devices they are using"), hours, support)
 	case !v.training():
 		return []in{askMuch("p_done", "What was done"), support}
 	}
@@ -179,8 +192,8 @@ func (s *Service) Answers(c *desk.Call, activity string) (func(context.Context, 
 			return nil, desk.Refuse("%d teachers %s, but %d attended. Check the two numbers.", n, words, came)
 		}
 	}
-	if (x.text("p_project") != "") != (x.text("p_kind") != "") || (x.text("p_project") != "") != (x.text("p_stage") != "") {
-		return nil, desk.Refuse("Give the project's title, kind and stage together, or none of them.")
+	if err := x.sawRight(); err != nil {
+		return nil, err
 	}
 	delete(x.sent, "actual_observations")
 	delete(x.sent, "follow_up_note")

@@ -65,4 +65,4 @@ The browser check found that forms linked from inside a panel opened a failing p
 - The kinds of student project are a fixed list until the Innovation stage.
 - Impact Assessment's full review page (`/ia/partner-evidence/<id>`) has no Go version (doc 191). Complete and Return work from the queue's Actions menu. The school's name there still links to the missing page.
 - The Django pages do not know partners' limits or the program questions while they still serve.
-- Follow-up and online learning, Innovation, and equipment and results are later stages.
+- Follow-up and online learning are in doc 196. Innovation, and equipment and results, are later stages.

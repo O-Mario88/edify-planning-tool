@@ -7,6 +7,7 @@ import {
   choicesFor,
   clearedBy,
   initialValues,
+  inRows,
   isShown,
   asDrawer,
   missingField,
@@ -212,5 +213,14 @@ describe('asDrawer', () => {
     expect(initialValues(drawer)).toEqual({ subject: '' });
     expect(missingField(drawer, { subject: '' })).toBe('Subject');
     expect(valuesToSend(drawer, { subject: 'Funding gap' })).toEqual({ subject: 'Funding gap' });
+  });
+});
+
+describe('fields side by side', () => {
+  it('keeps the fields of one row together and everything else apart', () => {
+    const field = (name: string, row = '') => create(DrawerItemSchema, { kind: { case: 'field', value: create(DrawerFieldSchema, { name, row }) } });
+    const text = create(DrawerItemSchema, { kind: { case: 'text', value: 'Read these off the platform.' } });
+    const groups = inRows([text, field('a1', 'A'), field('a2', 'A'), field('b1', 'B'), field('note'), field('more')]);
+    expect(groups.map((group) => [group.row, group.items.length])).toEqual([['', 1], ['A', 2], ['B', 1], ['', 1], ['', 1]]);
   });
 });

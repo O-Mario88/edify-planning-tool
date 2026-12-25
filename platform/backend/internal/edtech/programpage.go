@@ -25,7 +25,7 @@ func programTabs() [][2]string {
 	for _, k := range programs {
 		out = append(out, [2]string{k.Code, k.Short})
 	}
-	return append(out, [2]string{limitsTab, "Partners and Limits"})
+	return append(out, [2]string{followTab, "Follow-up"}, [2]string{limitsTab, "Partners and Limits"})
 }
 
 func (r *reader) follows(country string) bool { return r.watches(country) || r.adds(country) }
@@ -73,6 +73,14 @@ func (v *view) programsPage(args []string) (*screensv1.GetPageResponse, error) {
 		if runs {
 			selection = &screensv1.PageSelection{Noun: "schools selected", Actions: []*screensv1.PageSelectionAction{{Label: "Accept", Href: programsPage + "/accept", Param: "ids", Joined: true}, {Label: "Return", Href: programsPage + "/return", Param: "ids", Joined: true}, {Label: "Move", Href: programsPage + "/move", Param: "ids", Joined: true}}}
 		}
+	case followTab:
+		standing, kind := v.filter("look", "Standing", "Every standing", lookStandings), v.filter("type", "Schools", "Core and client", schoolTypes)
+		if len(list) == 0 {
+			blocks = []*screensv1.PageBlock{panel("No EdTech program is set up yet", "", words("Follow-ups start after the first verified training."))}
+		} else if blocks, err = v.followUps(list, standing.Value, kind.Value); err != nil {
+			return nil, err
+		}
+		blocks = append([]*screensv1.PageBlock{v.filters(standing, kind)}, blocks...)
 	case limitsTab:
 		if runs && open {
 			h.Actions = append(h.Actions, desk.Button("Limit a partner", programsPage+"/partners/limit", false), desk.Button("Give places", programsPage+"/limits/set", false))
@@ -84,6 +92,9 @@ func (v *view) programsPage(args []string) (*screensv1.GetPageResponse, error) {
 		}
 		blocks = append([]*screensv1.PageBlock{v.filters()}, blocks...)
 	default:
+		if v.tab == "olp" && runs && slices.ContainsFunc(list, func(p running) bool { return p.Country == home && p.Code == "olp" && p.Open }) {
+			h.Actions = append(h.Actions, desk.Button("Enter last month's figures", programsPage+"/online/month", false))
+		}
 		steps := desk.Choices{}
 		for i, n := range memberSteps[1:] {
 			steps = append(steps, [2]string{strconv.Itoa(i + 1), n})
@@ -245,6 +256,9 @@ func (v *view) mySchools(list []running) ([]*screensv1.PageBlock, []string, erro
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := looksOf(v.ctx, v.s.db, members, v.today); err != nil {
+		return nil, nil, err
+	}
 	journeys, err := v.byID()
 	if err != nil {
 		return nil, nil, err
@@ -275,7 +289,7 @@ func (v *view) mySchools(list []running) ([]*screensv1.PageBlock, []string, erro
 			if m.Partner != "" && !slices.Contains(partner, m.Partner) {
 				partner = append(partner, m.Partner)
 			}
-			if next == "" && m.Step() < stepVerified {
+			if next == "" && (m.Step() < stepVerified || m.lookNext() != "") {
 				next = k.Short + ": " + lower1(m.next())
 			}
 		}
@@ -304,10 +318,13 @@ func (v *view) byID() (map[string]regional.Journey, error) {
 func (m member) badge() *screensv1.PageCell {
 	tone := "neutral"
 	switch m.Step() {
-	case stepVerified:
+	case stepVerified, stepFollowed:
 		tone = "success"
 	case stepDelivered, stepScheduled:
 		tone = "info"
+	}
+	if m.Online != "" {
+		return regional.Badge(m.Online, map[bool]string{true: "success", false: "info"}[m.Online == onlineSteps[3]])
 	}
 	return regional.Badge(memberSteps[m.Step()], tone)
 }
@@ -333,6 +350,15 @@ func (m member) next() string {
 		return "Deliver it on " + regional.When(m.ScheduledOn)
 	case stepDelivered:
 		return "Impact Assessment verifies it"
+	}
+	if words := m.lookNext(); words != "" {
+		return words
+	}
+	if m.Unsampled {
+		return "Nothing more. It is not among the client schools followed up"
+	}
+	if m.Step() == stepFollowed {
+		return "Think about the next program"
 	}
 	return "Follow up its use"
 }
@@ -365,7 +391,10 @@ func (v *view) programTab(k kind, all []running, step, kind string) ([]*screensv
 		return nil, err
 	}
 	members = slices.DeleteFunc(members, func(m member) bool { return !m.In(v.fy) || kind != "" && m.Type != kind })
-	reached := [stepVerified + 1]int{}
+	if err := looksOf(v.ctx, v.s.db, members, v.today); err != nil {
+		return nil, err
+	}
+	reached := [stepFollowed + 1]int{}
 	for _, m := range members {
 		for i := stepAccepted; i <= m.Step(); i++ {
 			reached[i]++
@@ -414,13 +443,13 @@ func (v *view) programTab(k kind, all []running, step, kind string) ([]*screensv
 	}
 	strip = append(strip, regional.MetricOf("Waiting", regional.Count(waiting), "For an answer", ""))
 	// The page shows the first four before the rest are opened.
-	for _, i := range []int{stepAccepted, stepVerified, stepAssigned, stepScheduled, stepDelivered} {
+	for _, i := range []int{stepAccepted, stepVerified, stepAssigned, stepScheduled, stepDelivered, stepFollowed} {
 		strip = append(strip, regional.MetricOf(memberSteps[i], regional.Count(reached[i]), "", ""))
 	}
 	if target != nil {
 		strip = append(strip, regional.MetricOf("Remaining", regional.Count(max(*target-reached[stepVerified], 0)), "Target less verified", ""))
 	}
-	labels := []string{"School", "School ID", "Core or client", "District", "CCEO", "#Enrollment", "Partner", "Step", "Next action"}
+	labels := []string{"School", "School ID", "Core or client", "District", "CCEO", "#Enrollment", "Partner", "Step", "First look", "Next action"}
 	var journeys map[string]regional.Journey
 	first := map[string]bool{}
 	if k.Code == "eit" {
@@ -443,7 +472,7 @@ func (v *view) programTab(k kind, all []running, step, kind string) ([]*screensv
 		if step != "" && strconv.Itoa(m.Step()) != step {
 			continue
 		}
-		row := regional.RowOf(regional.Link(m.Name, schoolPage(m.School)), regional.Cell(m.Code), regional.Cell(upperFirst(regional.OrNone(m.Type))), regional.Cell(regional.OrNone(m.District)), regional.Cell(regional.OrNone(m.Officer)), regional.Cell(regional.Count(m.Learners)), regional.Cell(regional.OrNone(m.Partner)), m.badge(), regional.Cell(m.next()))
+		row := regional.RowOf(regional.Link(m.Name, schoolPage(m.School)), regional.Cell(m.Code), regional.Cell(upperFirst(regional.OrNone(m.Type))), regional.Cell(regional.OrNone(m.District)), regional.Cell(regional.OrNone(m.Officer)), regional.Cell(regional.Count(m.Learners)), regional.Cell(regional.OrNone(m.Partner)), m.badge(), m.lookCell(1), regional.Cell(m.next()))
 		if k.Code == "eit" {
 			yes := regional.Badge("Not yet", "warning")
 			if first[m.School] || journeys[m.School].Foundations {
@@ -478,6 +507,13 @@ func (v *view) programTab(k kind, all []running, step, kind string) ([]*screensv
 	t := regional.Paged(title, "No school here for this year and these filters.", cols(labels...), rows, v.query, "schools_page")
 	t.GetTable().Footnote = "Each step counts the schools that reached it or went further. The steps come from the plans, the partner's work and Impact Assessment's verification; nobody types them."
 	out := []*screensv1.PageBlock{regional.Strip("", strip...)}
+	if k.Code == "olp" {
+		use, err := v.onlineTables(list, members, step)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, use...)
+	}
 	flags, err := v.flagged(list)
 	if err != nil {
 		return nil, err
@@ -636,6 +672,9 @@ func (v *view) schoolPrograms(s school) (*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := looksOf(v.ctx, v.s.db, members, v.today); err != nil {
+		return nil, err
+	}
 	reqs, err := readRequests(v.ctx, v.s.db, `r.school_id = $1 AND g.ended_at IS NULL ORDER BY r.added_at DESC, r.id`, s.ID)
 	if err != nil {
 		return nil, err
@@ -643,7 +682,7 @@ func (v *view) schoolPrograms(s school) (*screensv1.PageBlock, error) {
 	rows := []*screensv1.PageRow{}
 	for _, m := range members {
 		i := slices.IndexFunc(list, func(p running) bool { return p.Project == m.Project })
-		rows = append(rows, regional.RowOf(regional.Cell(list[i].kind().Title), regional.Cell("FY"+m.FY), regional.Cell(regional.OrNone(m.ByName)), regional.Cell(regional.OrNone(m.Partner)), regional.Cell(regional.When(m.ScheduledOn)), regional.Cell(regional.When(m.VerifiedOn)), m.badge(), regional.Cell(m.next())))
+		rows = append(rows, regional.RowOf(regional.Cell(list[i].kind().Title), regional.Cell("FY"+m.FY), regional.Cell(regional.OrNone(m.ByName)), regional.Cell(regional.OrNone(m.Partner)), regional.Cell(regional.When(m.ScheduledOn)), regional.Cell(regional.When(m.VerifiedOn)), m.lookCell(1), m.lookCell(2), m.badge(), regional.Cell(m.next())))
 	}
 	for _, r := range reqs {
 		state, tone := "Waiting", "warning"
@@ -657,7 +696,7 @@ func (v *view) schoolPrograms(s school) (*screensv1.PageBlock, error) {
 		case "withdrawn":
 			state, tone = "Withdrawn", "neutral"
 		}
-		rows = append(rows, regional.RowOf(regional.Cell(kindOf(r.Program).Title), regional.Cell("FY"+r.FY), regional.Cell(r.ByName), regional.Cell("None"), regional.Cell("None"), regional.Cell("None"), regional.Badge(state, tone), regional.Cell(regional.OrNone(r.Said))))
+		rows = append(rows, regional.RowOf(regional.Cell(kindOf(r.Program).Title), regional.Cell("FY"+r.FY), regional.Cell(r.ByName), regional.Cell("None"), regional.Cell("None"), regional.Cell("None"), regional.Cell("None"), regional.Cell("None"), regional.Badge(state, tone), regional.Cell(regional.OrNone(r.Said))))
 	}
-	return regional.Table("EdTech programs", "Not in a program yet.", cols("Program", "Year", "Added by", "Partner", "Scheduled", "Verified", "Step", "Next, or why"), rows), nil
+	return regional.Table("EdTech programs", "Not in a program yet.", cols("Program", "Year", "Added by", "Partner", "Scheduled", "Verified", "First look", "Second look", "Step", "Next, or why"), rows), nil
 }

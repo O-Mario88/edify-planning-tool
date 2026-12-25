@@ -68,6 +68,13 @@ func VerifiedStatuses() []string { return rules.Verified }
 // NotStartedStatuses are those planned and not begun.
 func NotStartedStatuses() []string { return rules.NotStarted }
 
+// TrainingTypes and VisitTypes are the activities that are a training, and a
+// visit to a school.
+func TrainingTypes() []string { return rules.Training }
+
+// VisitTypes are the activities that are a visit to a school.
+func VisitTypes() []string { return rules.Visits }
+
 // Forget drops the figures kept, so that whoever just saved one reads it.
 func (s *Service) Forget() {
 	s.memo.Lock()

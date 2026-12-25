@@ -38,6 +38,8 @@ export interface DrawerFieldJson {
   readonly minDate?: string;
   readonly maxDate?: string;
   readonly filePurpose?: string;
+  /** The words fields side by side share; empty for a field of its own. */
+  readonly row?: string;
 }
 
 export interface DrawerFactJson {
@@ -73,6 +75,22 @@ export type Reloaded = Readonly<Record<string, readonly DrawerOptionJson[]>>;
 export function isShown(conditions: readonly DrawerConditionJson[] | undefined, values: Values): boolean {
   if (!conditions?.length) return true;
   return conditions.some((condition) => (condition.values ?? ['']).includes(values[condition.field ?? ''] ?? ''));
+}
+
+/** Consecutive fields of the same row belong side by side; every other item is a group of its own, with no row. */
+export function inRows(items: readonly DrawerItemJson[]): { readonly row: string; readonly items: DrawerItemJson[] }[] {
+  const out: { row: string; items: DrawerItemJson[] }[] = [];
+  for (const item of items) {
+    const row = item.field?.row ?? '';
+    const last = out.at(-1);
+    if (row && last?.row === row) last.items.push(item);
+    else out.push({ row, items: [item] });
+  }
+  return out;
+}
+
+export function hasRows(items: readonly DrawerItemJson[] | undefined): boolean {
+  return Boolean(items?.some((item) => item.field?.row));
 }
 
 export function fieldsOf(drawer: DrawerJson): DrawerFieldJson[] {

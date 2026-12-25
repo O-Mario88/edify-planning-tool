@@ -107,11 +107,12 @@ func TestAFullPartnerStopsTheAssignmentUntilItsLimitIsRaised(t *testing.T) {
 	r.refuses("cceo", path, form, "not open to you")
 	r.refuses("ia", path, form, "not open to you")
 	r.refuses("partner", path, form, "")
+	before := r.text(`SELECT now()::text`)
 	r.saves("pc", path, form)
 	r.counts("hand-overs", "2", `SELECT count(*)::text FROM partner_assignment WHERE project_id = $1 AND partner_id = $2 AND status = 'pending_scheduling' AND purpose_of_visit = 'in_school_training' AND training_course_id IS NOT NULL`, r.project["eft"], r.partner)
 	r.counts("what they ask", "2", `SELECT count(*)::text FROM edtech.assignment WHERE project_id = $1 AND work = 'training' AND follow_ups = 2 AND NOT online`, r.project["eft"])
 	r.told("partner", "Schools assigned to you")
-	r.counts("one message for the batch", "1", `SELECT count(*)::text FROM notification WHERE recipient_id = $1 AND title = 'Schools assigned to you' AND created_at > now() - interval '5 minutes'`, r.ids["partner"])
+	r.counts("one message for the batch", "1", `SELECT count(*)::text FROM notification WHERE recipient_id = $1 AND title = 'Schools assigned to you' AND created_at > $2::text::timestamptz`, r.ids["partner"], before)
 
 	path, form = assignTo(r.partner, "training", in[2:4])
 	full := r.send("pc", path, form)
@@ -466,7 +467,7 @@ func TestFollowUpsAndEquipmentVisitsAskTheirOwnQuestions(t *testing.T) {
 		answers  map[string]string
 		shows    []string
 	}{
-		{"observe", "SV-9970002", f("p_changed", "Lessons use pictures", "p_skills", "Slides", "p_devices", "Projector", "p_hours", "4.5", "p_support", "A spare lamp"), []string{"Hours a week the devices are used", "4.5"}},
+		{"observe", "SV-9970002", f("p_observed", "4", "p_applying", "3", "p_lesson", "Science, P5", "p_changed", "Lessons use pictures", "p_skills", "Slides", "p_devices", "Projector", "p_hours", "4.5", "p_support", "A spare lamp"), []string{"Hours a week the devices are used", "4.5"}},
 		{"install", "SV-9970003", f("p_done", "Put up two solar panels"), []string{"What was done", "Put up two solar panels"}},
 	} {
 		path, form := assignTo(r.partner, x.work, []string{r.member("eit", school)})
@@ -476,7 +477,7 @@ func TestFollowUpsAndEquipmentVisitsAskTheirOwnQuestions(t *testing.T) {
 		r.saves("partner", "/activities/"+b+"/evidence", f("pages", r.stage("partner", "form.pdf", "pages")))
 		r.saves("partner", "/edtech/programs/visits/"+b+"/devices", none)
 		if i == 0 {
-			r.refuses("partner", "/partner/activities/"+b+"/submit", handIn(r.day(0), nil), "Fill this in: what changed")
+			r.refuses("partner", "/partner/activities/"+b+"/submit", handIn(r.day(0), nil), "Fill this in: trained teachers you saw teach")
 		}
 		r.saves("partner", "/partner/activities/"+b+"/submit", handIn(r.day(0), x.answers))
 		seen := r.drawer("ia", "/ia/partner-evidence/"+b+"/complete")

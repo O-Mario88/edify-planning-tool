@@ -13,9 +13,9 @@ import type { PageForm } from '../../gen/edify/screens/v1/page_pb';
 import { withFiles } from '../../offline/forms';
 import type { FormFile } from '../../offline/store';
 import { fonts, useTheme } from '../../theme';
-import { DrawerItemView } from '../drawerFields';
+import { DrawerItemsView } from '../drawerFields';
 import { FileContext, withFile } from '../fileField';
-import { asDrawer, initialValues, isShown, missingField, valuesToSend } from '../drawerLogic';
+import { asDrawer, initialValues, missingField, valuesToSend } from '../drawerLogic';
 import { DrawerButton, DrawerNote } from '../drawerParts';
 import type { DrawerField } from '../../gen/edify/screens/v1/form_pb';
 import { PageFormContext, cardStyles } from './shared';
@@ -73,11 +73,7 @@ export function PageFormView({ form }: { readonly form: PageForm }) {
       {form.text ? <Text style={[styles.text, { color: colors.textMuted }]}>{form.text}</Text> : null}
       {error ? <DrawerNote tone="danger" text={error} /> : null}
       <FileContext.Provider value={hold}>
-        {drawer.items.map((item, index) =>
-          isShown(item.showWhen, values) ? (
-            <DrawerItemView key={`${item.kind.case}-${index}`} item={item} values={values} reloaded={{}} onChange={change} />
-          ) : null,
-        )}
+        <DrawerItemsView items={drawer.items} values={values} reloaded={{}} onChange={change} />
       </FileContext.Provider>
       {host ? (
         <View style={styles.footer}>

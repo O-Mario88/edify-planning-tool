@@ -108,14 +108,15 @@ const (
 	stepScheduled
 	stepDelivered
 	stepVerified
+	stepFollowed
 )
 
-var memberSteps = []string{"", "Accepted", "Assigned", "Scheduled", "Delivered", "Verified"}
+var memberSteps = []string{"", "Accepted", "Assigned", "Scheduled", "Delivered", "Verified", "Followed up"}
 
 // member is a school in a program and what its records say.
 type member struct {
-	ID, Project, School, Code, Name, Type, District, Country string
-	Learners                                                 int
+	ID, Project, Program, School, Code, Name, Type, District, Country string
+	Learners                                                          int
 	// Staff is whose place it uses, Officer who holds the school, By the
 	// account that added it.
 	Staff, Officer, By, ByName, FY     string
@@ -131,12 +132,19 @@ type member struct {
 	// Back is who last returned the school, and BackWhy why, when nobody
 	// has taken it since.
 	Back, BackCategory, BackWhy string
+	// Looks are the follow-ups after the training and Unsampled a client
+	// school that has none (looksOf); Online is the step on the platform.
+	Looks     []look `db:"-"`
+	Unsampled bool   `db:"-"`
+	Online    string `db:"-"`
 }
 
 // Step is the furthest the school has come; each step counts as the ones
 // before it.
 func (m member) Step() int {
 	switch {
+	case m.Verified != "" && m.followed() != nil:
+		return stepFollowed
 	case m.Verified != "":
 		return stepVerified
 	case m.Delivered:
@@ -176,7 +184,7 @@ func membersOf(ctx context.Context, q orgstructure.Querier, projects []string, s
    WHERE h.project_id = ANY($1) AND h.school_id IS NOT NULL AND h.status IS DISTINCT FROM 'returned_to_staff' ORDER BY h.project_id, h.school_id, h.created_at DESC, h.id),
  back AS (SELECT DISTINCT ON (h.project_id, h.school_id) h.project_id, h.school_id, h.created_at, t.name, COALESCE(h.return_reason_category, '') AS category, COALESCE(h.return_reason, '') AS why FROM partner_assignment h JOIN partner t ON t.id = h.partner_id
    WHERE h.project_id = ANY($1) AND h.school_id IS NOT NULL AND h.status = 'returned_to_staff' AND NOT EXISTS (SELECT 1 FROM partner_assignment_withdrawal w WHERE w.assignment_id = h.id) ORDER BY h.project_id, h.school_id, h.created_at DESC, h.id)
- SELECT a.id, a.project_id, s.id, COALESCE(s.school_id, ''), s.name, COALESCE(s.school_type, ''), COALESCE(d.name, ''), g.country_id::text, COALESCE(s.enrollment, 0), COALESCE(a.assigned_staff_id, ''), COALESCE(ou.name, ''),
+ SELECT a.id, a.project_id, g.code, s.id, COALESCE(s.school_id, ''), s.name, COALESCE(s.school_type, ''), COALESCE(d.name, ''), g.country_id::text, COALESCE(s.enrollment, 0), COALESCE(a.assigned_staff_id, ''), COALESCE(ou.name, ''),
   COALESCE(a.assigned_by, ''), COALESCE(bu.name, ''), to_char((a.created_at AT TIME ZONE 'Africa/Kampala') + interval '3 months', 'YYYY'), COALESCE(v.name, ''), w.school IS NOT NULL, COALESCE(w.scheduled, false), COALESCE(w.delivered, false),
   COALESCE(w.verified, ''), w.scheduled_on, w.verified_on, w.next,
   COALESCE(v.undated, ''), v.created_at, COALESCE(v.asked, false), COALESCE(b.name, ''), COALESCE(b.category, ''), COALESCE(b.why, '')

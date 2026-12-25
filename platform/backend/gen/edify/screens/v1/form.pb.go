@@ -184,7 +184,10 @@ type DrawerField struct {
 	MaxDate string `protobuf:"bytes,20,opt,name=max_date,json=maxDate,proto3" json:"max_date,omitempty"`
 	// What a file field's file is for: 'document' admits the Document
 	// Library's presentations and larger files; empty for evidence.
-	FilePurpose   string `protobuf:"bytes,21,opt,name=file_purpose,json=filePurpose,proto3" json:"file_purpose,omitempty"`
+	FilePurpose string `protobuf:"bytes,21,opt,name=file_purpose,json=filePurpose,proto3" json:"file_purpose,omitempty"`
+	// Fields that follow one another with the same row are drawn side by side
+	// under these words, as a line of a table; empty for a field of its own.
+	Row           string `protobuf:"bytes,22,opt,name=row,proto3" json:"row,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -366,6 +369,13 @@ func (x *DrawerField) GetFilePurpose() string {
 	return ""
 }
 
+func (x *DrawerField) GetRow() string {
+	if x != nil {
+		return x.Row
+	}
+	return ""
+}
+
 type DrawerNote struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Text  string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
@@ -432,7 +442,7 @@ const file_edify_screens_v1_form_proto_rawDesc = "" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\"?\n" +
 	"\x0fDrawerCondition\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x16\n" +
-	"\x06values\x18\x02 \x03(\tR\x06values\"\xb1\x05\n" +
+	"\x06values\x18\x02 \x03(\tR\x06values\"\xc3\x05\n" +
 	"\vDrawerField\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x12\n" +
@@ -456,7 +466,8 @@ const file_edify_screens_v1_form_proto_rawDesc = "" +
 	"\bgroup_by\x18\x12 \x01(\tR\agroupBy\x12\x19\n" +
 	"\bmin_date\x18\x13 \x01(\tR\aminDate\x12\x19\n" +
 	"\bmax_date\x18\x14 \x01(\tR\amaxDate\x12!\n" +
-	"\ffile_purpose\x18\x15 \x01(\tR\vfilePurposeB\x06\n" +
+	"\ffile_purpose\x18\x15 \x01(\tR\vfilePurpose\x12\x10\n" +
+	"\x03row\x18\x16 \x01(\tR\x03rowB\x06\n" +
 	"\x04_minB\x06\n" +
 	"\x04_maxB\a\n" +
 	"\x05_stepB\r\n" +

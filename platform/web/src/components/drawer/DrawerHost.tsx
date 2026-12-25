@@ -17,7 +17,7 @@ import { loadDrawer, loadDrawerOptions, submitDrawer } from '@/app/(app)/actions
 import { FeedTable } from '@/components/page/FeedTable';
 import { EdifyDatePicker } from '@/components/ui/EdifyDatePicker';
 import { PageTableSchema } from '@/gen/edify/screens/v1/page_pb';
-import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isExportDrawer, isShown, missingField, planningDrawerOf, redrawPath, redrawnValues, savedWords, suggests, ticked, valuesToSend, withHiddenReset, withTicked, withTickedKept } from '@/lib/drawerLogic';
+import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, hasRows, inRows, initialValues, isExportDrawer, isShown, missingField, planningDrawerOf, redrawPath, redrawnValues, savedWords, suggests, ticked, valuesToSend, withHiddenReset, withTicked, withTickedKept } from '@/lib/drawerLogic';
 import type { DrawerFieldJson, DrawerItemJson, DrawerJson, DrawerLinkJson, Reloaded, Values } from '@/lib/drawerLogic';
 import { drawerFromHash, isRouteHandlerHref, withDrawer } from '@/lib/feedPage';
 import { stageFile } from '@/lib/stageFile';
@@ -217,8 +217,21 @@ function Item({ item, values, reloaded, onChange }: { item: DrawerItemJson } & O
   );
 }
 
-/** One drawer item as the drawer draws it, for a form a page shows itself (components/page/PageFormInline). */
-export const DrawerFormItem = Item;
+/** Fields of one row side by side under its words, as a line of a table; anything else as it is (lib/drawerLogic inRows). */
+export function DrawerItems({ items, values, reloaded, onChange }: { items: readonly DrawerItemJson[] } & Omit<FieldProps, 'field'>) {
+  return inRows(items).map((group, index) =>
+    group.row ? (
+      <fieldset key={index} className="border-t border-[var(--edify-border)] pt-3">
+        <legend className="float-left mb-2 w-full text-[length:var(--edify-text-label-size)] font-bold text-[var(--edify-text)]">{group.row}</legend>
+        <div className="clear-left grid grid-cols-2 items-start gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-6">
+          {group.items.map((item, at) => <Item key={at} item={item} values={values} reloaded={reloaded} onChange={onChange} />)}
+        </div>
+      </fieldset>
+    ) : (
+      group.items.map((item, at) => (isShown(item.showWhen, values) ? <Item key={`${index}-${at}`} item={item} values={values} reloaded={reloaded} onChange={onChange} /> : null))
+    ),
+  );
+}
 
 interface Open {
   readonly path: string;
@@ -409,7 +422,7 @@ export function DrawerHost() {
         onClick={(event) => {
           if (event.target === dialog.current) requestClose();
         }}
-        className="edify-action-drawer m-auto w-[min(36rem,calc(100vw-1.5rem))] max-h-[min(88dvh,48rem)] overflow-hidden rounded-[var(--edify-drawer-radius,12px)] border border-[var(--edify-border)] bg-[var(--edify-surface-raised)] p-0 text-[var(--edify-text)] shadow-[var(--edify-shadow-lg)] backdrop:bg-[var(--drawer-backdrop-color,rgba(15,23,42,.45))] max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none"
+        className={`edify-action-drawer m-auto ${hasRows(drawer?.items) ? 'w-[min(64rem,calc(100vw-1.5rem))]' : 'w-[min(36rem,calc(100vw-1.5rem))]'} max-h-[min(88dvh,48rem)] overflow-hidden rounded-[var(--edify-drawer-radius,12px)] border border-[var(--edify-border)] bg-[var(--edify-surface-raised)] p-0 text-[var(--edify-text)] shadow-[var(--edify-shadow-lg)] backdrop:bg-[var(--drawer-backdrop-color,rgba(15,23,42,.45))] max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none`}
       >
         {planning ? (
           <PlanningDrawerForm
@@ -444,7 +457,7 @@ export function DrawerHost() {
             {error ? <Note tone="danger" text={error} /> : null}
             {drawer?.hasRequired ? <p className="text-[length:var(--edify-text-micro-size)] text-[var(--edify-text-muted)]">Fields marked * are required.</p> : null}
             {drawer
-              ? (drawer.items ?? []).map((item, index) => (isShown(item.showWhen, values) ? <Item key={index} item={item} values={values} reloaded={reloaded} onChange={change} /> : null))
+              ? <DrawerItems items={drawer.items ?? []} values={values} reloaded={reloaded} onChange={change} />
               : !error ? <div role="status" className="h-24 animate-pulse rounded-[var(--radius-control)] bg-[var(--edify-surface-muted)]"><span className="sr-only">Loading</span></div> : null}
           </div>
           <footer className="flex flex-wrap justify-end gap-2 border-t border-[var(--edify-border)] px-5 py-3">

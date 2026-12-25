@@ -45,6 +45,11 @@ func (s *Service) waiting(ctx context.Context, r *reader, today time.Time) ([]It
 		return nil, err
 	}
 	out = append(out, schools...)
+	looks, followed, err := s.looksWaiting(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, looks...)
 	if len(ids) == 0 && len(r.approves) == 0 {
 		return out, nil
 	}
@@ -173,7 +178,8 @@ func (s *Service) waiting(ctx context.Context, r *reader, today time.Time) ([]It
 	// What one school needs is one visit, so it is one line.
 	at := map[string]int{}
 	for _, x := range open {
-		if !r.answersTo(x) {
+		// A school on the follow-up list is not asked about twice.
+		if !r.answersTo(x) || x.Rule == "unobserved" && followed[x.School] {
 			continue
 		}
 		if i, seen := at[x.School]; seen && x.School != "" {

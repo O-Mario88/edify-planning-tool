@@ -87,12 +87,14 @@ func (j Journey) Need() string {
 }
 
 // taught is every EdTech course a school had: the plan's activities, and
-// the Online Training Coordinator's sessions it came to.
+// the Online Training Coordinator's sessions it came to. A partner's training
+// is a standard one that names its course; a follow-up names it too and is not
+// a training.
 const taught = `taught AS MATERIALIZED (
  SELECT x.school, i.stable_code AS course, x.day, x.fy, x.verified, x.who, x.ref FROM activity_catalogue_item i JOIN LATERAL (
    SELECT u.school, COALESCE(a.actual_delivery_date, a.planned_date) AS day, a.fy, a.status = ANY($4::text[]) AS verified, COALESCE(a.teachers_attended, 0) AS who, a.id AS ref
     FROM activity a CROSS JOIN LATERAL (SELECT a.school_id AS school WHERE a.school_id IS NOT NULL UNION SELECT unnest(a.attended_school_ids)) u
-    WHERE a.catalogue_item_id = i.id AND a.deleted_at IS NULL AND a.status = ANY($3::text[])
+    WHERE (a.catalogue_item_id = i.id OR a.training_course_id = i.id AND a.activity_type LIKE '%training%' AND a.activity_type NOT LIKE '%follow_up%') AND a.deleted_at IS NULL AND a.status = ANY($3::text[])
    UNION ALL
    SELECT o.school_id, (s.starts_at AT TIME ZONE 'Africa/Kampala')::date, s.fy, true, COALESCE(o.teachers_attended, 0), s.id::text
     FROM org_structure.online_session s JOIN org_structure.online_session_school o ON o.session_id = s.id
@@ -143,7 +145,10 @@ type EdTechPriority struct {
 	Course string
 	// ByType is a number of schools, which core and client schools share.
 	ByType, Added bool
-	codes         []string
+	// ByUse counts the platform's use and not the course, which stays the one
+	// its trainings are given in.
+	ByUse bool
+	codes []string
 }
 
 // EdTechPriorities are them, in the plan's order.
@@ -153,7 +158,7 @@ var EdTechPriorities = []EdTechPriority{
 	{Code: "EDTECH_ACCESS", Title: "EdTech access", Unit: "schools", Role: "ProjectCoordinator", ByType: true, Counts: "Schools with confirmed equipment delivered this year"},
 	{Code: "EDTECH_INTEGRATION", Title: "EdTech Integration", Unit: "schools", Role: "ProjectCoordinator", ByType: true, Course: "EDTECH_INTEGRATION", Counts: "Schools with a verified Integration training this year"},
 	{Code: "EDTECH_SKILLING", Title: "EdTech skilling", Unit: "schools", Role: "ProjectCoordinator", ByType: true, Course: "TECH_SKILLS_EMPLOYABLE_FUTURE", Counts: "Schools with a verified digital skills training this year"},
-	{Code: "LEARNING_PLATFORM", Title: "Learning platform with local content", Unit: "schools", Role: "ProjectCoordinator", ByType: true, Course: "LEARNER_CENTERED_APPROACHES", Counts: "Schools with a verified training on the platform this year", codes: []string{"LEARNING_PLATFORM_USAGE"}},
+	{Code: "LEARNING_PLATFORM", Title: "Learning platform with local content", Unit: "schools", Role: "ProjectCoordinator", ByType: true, Course: "LEARNER_CENTERED_APPROACHES", Counts: "Schools confirmed with learners active on the platform this year", ByUse: true, codes: []string{"LEARNING_PLATFORM_USAGE"}},
 	{Code: "VENDOR_LENDING", Title: "Lending to EdTech vendors", Unit: "loans", Role: "BusinessTransformationOfficer", Counts: "Loans to vendors recorded as taken this year"},
 	{Code: "EDTECH_CONFERENCE", Title: "EdTech conference", Unit: "events", Role: "ProjectCoordinator", Counts: "Conferences recorded as held this year", codes: []string{"EDTECH_CONFERENCES"}},
 	{Code: "SAFE_USE", Title: "Safe and wise use", Unit: "schools", Role: "ProjectCoordinator", ByType: true, Added: true, Counts: "Schools confirmed ready for safe and wise use this year"},
@@ -197,12 +202,13 @@ func (s *Service) Accepted(ctx context.Context, countries []string, fy string, t
 		first, last := yearDays(fy)
 		courses, codes := []string{}, []string{}
 		for _, p := range EdTechPriorities {
-			if p.Course != "" {
+			if p.Course != "" && !p.ByUse {
 				courses, codes = append(courses, p.Course), append(codes, p.Code)
 			}
 		}
 		rows, err := s.db.Query(ctx, `WITH `+placed+`, `+taught+`, found AS (
  SELECT c.code, t.school AS ref, t.day FROM taught t JOIN unnest($7::text[], $8::text[]) AS c (course, code) ON c.course = t.course WHERE t.fy = $2 AND t.verified
+ UNION ALL SELECT 'LEARNING_PLATFORM', school_id, (month + interval '1 month' - interval '1 day')::date FROM edtech.online_figure WHERE status = 'confirmed' AND active > 0 AND fy = $2
  UNION ALL SELECT 'EDTECH_PIPELINE', school_id, assessed_on FROM edtech.readiness WHERE status = 'confirmed' AND assessed_on BETWEEN $5::date AND $6::date
  UNION ALL SELECT 'SAFE_USE', school_id, assessed_on FROM (SELECT DISTINCT ON (school_id) school_id, assessed_on, safe_use FROM edtech.readiness WHERE status = 'confirmed' AND assessed_on BETWEEN $5::date AND $6::date ORDER BY school_id, assessed_on DESC, id) x WHERE safe_use = 2
  UNION ALL SELECT 'EDTECH_ACCESS', school_id, deployed_on FROM impact_edtech_deployment WHERE deleted_at IS NULL AND verification_status = 'confirmed' AND deployed_on BETWEEN $5::date AND $6::date

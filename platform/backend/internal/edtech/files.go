@@ -24,7 +24,7 @@ type store interface {
 	Get(ctx context.Context, namespace, name string) ([]byte, error)
 }
 
-var filePath = regexp.MustCompile(`^` + Root + `/files/(readiness|observation|fault|agreement|consent|photo|content)/` + ref + `/?$`)
+var filePath = regexp.MustCompile(`^` + Root + `/files/(?:(readiness|observation|project|fault|agreement|consent|photo|content)/` + ref + `|(online)/([0-9a-zA-Z-]{1,30}_[0-9]{4}-[0-9]{2}))/?$`)
 
 // Downloads is the route of the EdTech files and of a page as a workbook.
 func (s *Service) Downloads(kept store) func(string) (func(context.Context, auth.Principal, url.Values) (string, []byte, bool, error), bool) {
@@ -41,7 +41,7 @@ func (s *Service) Downloads(kept store) func(string) (func(context.Context, auth
 			return nil, false
 		}
 		return func(ctx context.Context, p auth.Principal, _ url.Values) (string, []byte, bool, error) {
-			name, stored, err := s.fileOf(ctx, p, m[1], orgstructure.LongID(m[2]))
+			name, stored, err := s.fileOf(ctx, p, m[1]+m[3], orgstructure.LongID(m[2])+m[4])
 			if err != nil {
 				return "", nil, true, err
 			}
@@ -72,9 +72,9 @@ func (s *Service) fileOf(ctx context.Context, p auth.Principal, kind, id string)
 	}
 	may := false
 	switch kind {
-	case "readiness", "observation", "fault":
+	case "readiness", "observation", "fault", "project":
 		var country, schoolID string
-		sql := map[string]string{"readiness": `SELECT photo, country_id::text, school_id FROM edtech.readiness WHERE id::text = $1`, "observation": `SELECT photo, country_id::text, school_id FROM edtech.observation WHERE id::text = $1`, "fault": `SELECT photo, country_id::text, school_id FROM edtech.fault WHERE id::text = $1`}[kind]
+		sql := map[string]string{"readiness": `SELECT photo, country_id::text, school_id FROM edtech.readiness WHERE id::text = $1`, "observation": `SELECT photo, country_id::text, school_id FROM edtech.observation WHERE id::text = $1`, "project": `SELECT photo, country_id::text, school_id FROM edtech.project_look WHERE id::text = $1`, "fault": `SELECT photo, country_id::text, school_id FROM edtech.fault WHERE id::text = $1`}[kind]
 		if err := one(sql, &stored, &country, &schoolID); err != nil {
 			return "", "", err
 		}
@@ -90,6 +90,16 @@ func (s *Service) fileOf(ctx context.Context, p auth.Principal, kind, id string)
 				}
 			}
 		}
+	case "online":
+		project, month := splitReport(id)
+		var country string
+		id = project
+		if err := s.db.QueryRow(ctx, `SELECT m.report_name, m.report, g.country_id::text FROM edtech.online_month m JOIN edtech.program g ON g.project_id = m.project_id WHERE m.project_id = $1 AND m.month::text = $2`, project, month).Scan(&name, &stored, &country); errors.Is(err, pgx.ErrNoRows) {
+			return "", "", pagegate.ErrNotAvailable
+		} else if err != nil {
+			return "", "", fail("reading the month's report", err)
+		}
+		may = r.watches(country)
 	case "agreement":
 		var countries []string
 		var region string

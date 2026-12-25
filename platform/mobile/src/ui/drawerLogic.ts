@@ -7,7 +7,7 @@
 import { create } from '@bufbuild/protobuf';
 
 import { DrawerItemSchema, PageDrawerSchema } from '../gen/edify/screens/v1/drawer_pb';
-import type { PageDrawer } from '../gen/edify/screens/v1/drawer_pb';
+import type { DrawerItem, PageDrawer } from '../gen/edify/screens/v1/drawer_pb';
 import type { DrawerCondition, DrawerField, DrawerOption } from '../gen/edify/screens/v1/form_pb';
 import type { PageForm } from '../gen/edify/screens/v1/page_pb';
 
@@ -21,6 +21,21 @@ export function isShown(conditions: readonly DrawerCondition[], values: Values):
     conditions.length === 0 ||
     conditions.some((condition) => condition.values.includes(values[condition.field] ?? ''))
   );
+}
+
+/** Consecutive fields of the same row belong side by side; every other item is a group of its own, with no row. */
+export function inRows(items: readonly DrawerItem[]): { readonly row: string; readonly items: DrawerItem[] }[] {
+  const out: { row: string; items: DrawerItem[] }[] = [];
+  for (const item of items) {
+    const row = item.kind.case === 'field' ? item.kind.value.row : '';
+    const last = out[out.length - 1];
+    if (row && last?.row === row) {
+      last.items.push(item);
+    } else {
+      out.push({ row, items: [item] });
+    }
+  }
+  return out;
 }
 
 export function fieldsOf(drawer: PageDrawer): DrawerField[] {

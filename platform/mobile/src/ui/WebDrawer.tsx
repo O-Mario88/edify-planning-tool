@@ -23,10 +23,10 @@ import type { FormFile, QueuedForm } from '../offline/store';
 import { useTheme } from '../theme';
 import { Drawer } from './Drawer';
 import { DiscardPrompt, DrawerButton, DrawerNote } from './drawerParts';
-import { DrawerItemView } from './drawerFields';
+import { DrawerItemsView } from './drawerFields';
 import { FileContext, withFile } from './fileField';
 import { ExportProgress } from './ExportProgress';
-import { clearedBy, initialValues, isShown, missingField, redrawPath, redrawnValues, valuesToSend, withHiddenReset } from './drawerLogic';
+import { clearedBy, initialValues, missingField, redrawPath, redrawnValues, valuesToSend, withHiddenReset } from './drawerLogic';
 import type { Reloaded } from './drawerLogic';
 import { savedWords } from './page/savedWords';
 
@@ -250,11 +250,7 @@ export function WebDrawer({ source, onClose, onSaved, onUnavailable }: WebDrawer
       ) : drawer ? (
         <FileContext.Provider value={hold}>
           {isKept ? <DrawerNote tone="info" text="This form is saved on this phone first and sent when there is a connection." /> : null}
-          {drawer.items.map((item, index) =>
-            isShown(item.showWhen, values) ? (
-              <DrawerItemView key={`${item.kind.case}-${index}`} item={item} values={values} reloaded={reloaded} onChange={change} />
-            ) : null,
-          )}
+          <DrawerItemsView items={drawer.items} values={values} reloaded={reloaded} onChange={change} />
         </FileContext.Provider>
       ) : error ? null : (
         <ActivityIndicator color={colors.primary} accessibilityLabel="Loading" />
