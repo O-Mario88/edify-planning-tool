@@ -1,13 +1,15 @@
 import { expect, it } from 'vitest';
+
+import { drawerFromHash } from '@/lib/feedPage';
+
 import { selectionHref } from './selectionHref';
 
 it.each([
-  ['/activity-selection/cancel', 'ids', true, ['first,second']],
-  ['/planning/bulk-schedule-drawer', 'school_ids', false, ['first', 'second']],
-] as const)('passes the selected rows to %s', (href, param, joined, expected) => {
-  const page = new URL(selectionHref('https://legacy.example/planning?fy=2026', { href, param, joined }, ['first', 'second']));
-  expect(page.search).toBe('?fy=2026');
-  const preview = new URL(new URLSearchParams(page.hash.slice(1)).get('selection')!, page.origin);
-  expect(preview.pathname).toBe(href);
-  expect(preview.searchParams.getAll(param)).toEqual(expected);
+  ['/projects/planning/bulk-schedule', 'assignments', '/projects/planning/bulk-schedule?assignments=first,second'],
+  ['/planning/bulk-schedule-drawer', 'school_ids', '/planning/bulk-schedule-drawer?school_ids=first,second'],
+  ['/planning/bulk-schedule-drawer?fy=2027', 'school_ids', '/planning/bulk-schedule-drawer?fy=2027&school_ids=first,second'],
+])('opens %s over the page for the ticked rows', (href, param, expected) => {
+  const link = selectionHref('https://legacy.example/planning?fy=2026', { href, param }, ['first', 'second']);
+  expect(link.startsWith('https://legacy.example/planning?fy=2026#drawer=')).toBe(true);
+  expect(drawerFromHash(link)?.path).toBe(expected);
 });
