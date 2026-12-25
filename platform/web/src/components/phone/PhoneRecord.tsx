@@ -28,7 +28,7 @@ type Part = { state: 'idle' | 'loading' } | { state: 'ready'; answer: GetPageRes
 
 const PART_FAILURES: Readonly<Record<number, string>> = {
   404: 'This was not found, or it is not yours to view.',
-  503: 'This list has not moved to the new web app yet. Open it in the existing web app.',
+  503: 'This list is not available here yet. Open the record to see it.',
 };
 
 const INTERACTIVE_SELECTOR = 'a, button, input, label, select, textarea, [role="menu"], [role="menuitem"], [data-row-actions]';

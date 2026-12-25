@@ -165,7 +165,7 @@ func (s *Service) priorityCounts(ctx context.Context, p auth.Principal, specs []
 			if err != nil {
 				return err
 			}
-			past, err := myplan.ReadTeamPastDue(ctx, s.db, myplan.OwnerIDs(p), team, now, "")
+			past, err := myplan.ReadTeamPastDue(ctx, s.db, myplan.OwnerIDs(p), team, now, "", myplan.Asked{})
 			if err != nil {
 				return err
 			}

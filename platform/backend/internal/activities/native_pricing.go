@@ -386,6 +386,8 @@ SELECT COALESCE(s.district_id, ''), COALESCE(d.name, '')
 SELECT COALESCE(c.district_id, ''), COALESCE(d.name, '')
   FROM cluster c LEFT JOIN district d ON d.id = c.district_id
  WHERE c.id = $1`, clusterID).Scan(&districtID, &districtName)
+	} else if event := stringFromAny(activity["event_district_id"]); event != "" {
+		_ = n.pool.QueryRow(ctx, `SELECT id, COALESCE(name, '') FROM district WHERE id = $1`, event).Scan(&districtID, &districtName)
 	}
 
 	dt := n.resolveDistrictType(prof, districtID, districtName)
@@ -747,8 +749,8 @@ SELECT responsible_user, visit_date, district_type, school_count
 SELECT a.id, a.activity_type, COALESCE(a.delivery_type, 'staff'),
        COALESCE(a.costing_profile_snapshot, ''),
        COALESCE(a.school_id, ''), COALESCE(a.cluster_id, ''),
-       COALESCE(s.district_id, c.district_id, ''),
-       COALESCE(sd.name, cd.name, ''),
+       COALESCE(s.district_id, c.district_id, a.event_district_id, ''),
+       COALESCE(sd.name, cd.name, ed.name, ''),
        a.expected_participants,
        COALESCE(a.printing_pages, 0), COALESCE(a.photocopy_pages, 0), COALESCE(a.photocopy_copies, 0),
        a.status, COALESCE(a.payment_status, 'none')
@@ -757,6 +759,7 @@ SELECT a.id, a.activity_type, COALESCE(a.delivery_type, 'staff'),
   LEFT JOIN district sd ON sd.id = s.district_id
   LEFT JOIN cluster c ON c.id = a.cluster_id
   LEFT JOIN district cd ON cd.id = c.district_id
+  LEFT JOIN district ed ON ed.id = a.event_district_id
  WHERE a.daily_visit_batch_id = $1
    AND a.deleted_at IS NULL
    AND NOT (a.status = ANY($2))
@@ -835,7 +838,7 @@ SELECT visit_date
 	}
 	returnDay := isAway && awayNeighbours[yesterday.Format(time.DateOnly)] && !awayNeighbours[tomorrow.Format(time.DateOnly)]
 
-	fy := schooldirectory.OperationalFY(visitDate)
+	fy := schooldirectory.FYOfDay(visitDate)
 	card, err := n.loadRateCard(ctx, fy, "operational")
 	if err != nil {
 		return err
@@ -1207,7 +1210,7 @@ SELECT COALESCE(s.district_id, ''), COALESCE(d.name, '')
 		}
 		dt := n.resolveDistrictType(prof, districtID, districtName)
 		accommKey := daypool.AccommodationKeyForUser(prof.Roles, prof.ActiveRole)
-		card, err := n.loadRateCard(ctx, schooldirectory.OperationalFY(newDay), "operational")
+		card, err := n.loadRateCard(ctx, schooldirectory.FYOfDay(newDay), "operational")
 		if err != nil {
 			return MoveVerdict{}, err
 		}

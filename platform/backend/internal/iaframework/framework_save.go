@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -435,6 +436,9 @@ func (f Framework) saveIndicator(ctx context.Context, tx pgx.Tx, p auth.Principa
 		if fields[k] == "" {
 			missing = append(missing, k)
 		}
+	}
+	if utf8.RuneCountInString(fields["unit"]) > 32 {
+		return "", 0, refuse("The unit takes at most 32 characters.")
 	}
 	if len(missing) > 0 {
 		return "", 0, refuse("An indicator needs its " + strings.Join(missing, ", ") + ".")
@@ -1051,4 +1055,15 @@ func pick(kind, area, indicator string) string {
 		return indicator
 	}
 	return area
+}
+
+// Reviewer is assert_can_review for another kind of record (a measurement
+// rule): how the reader may review what author wrote, or the refusal.
+func (f Framework) Reviewer(ctx context.Context, p auth.Principal, author, country string) (string, error) {
+	return f.canReview(ctx, p, author, country)
+}
+
+// Asked is intervention_mapping.reviewer_ids: who is asked to review.
+func (f Framework) Asked(ctx context.Context, country, author string) ([]string, error) {
+	return f.reviewerIDs(ctx, country, author)
 }

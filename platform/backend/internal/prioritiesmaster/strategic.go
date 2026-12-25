@@ -11,6 +11,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/jackc/pgx/v5"
@@ -48,11 +49,11 @@ func (s *Service) buildStrategic(ctx context.Context, p auth.Principal, query ur
 
 	now := s.now()
 	cycleStatus := "not_configured"
-	var statusRaw string
+	var cycleID, statusRaw string
 	err = s.db.QueryRow(ctx, `
-SELECT COALESCE(status, '') FROM hr_strategic_priority_cycle
+SELECT id, COALESCE(status, '') FROM hr_strategic_priority_cycle
 WHERE financial_year = $1
-ORDER BY status ASC LIMIT 1`, fy).Scan(&statusRaw)
+ORDER BY status ASC LIMIT 1`, fy).Scan(&cycleID, &statusRaw)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, true, fmt.Errorf("prioritiesmaster: reading strategic cycle: %w", err)
 	}
@@ -77,6 +78,14 @@ ORDER BY status ASC LIMIT 1`, fy).Scan(&statusRaw)
 			Text: cycleStatusLabel(cycleStatus),
 			Tone: cycleStatusTone(cycleStatus),
 		}},
+	}
+
+	var acts *controls
+	if pagegate.DjangoAbsent(ctx) {
+		if acts, err = readControls(ctx, s.db, p.ActiveRole, fy); err != nil {
+			return nil, true, err
+		}
+		header.Actions = append(header.Actions, acts.cycle(cycleID, cycleStatus)...)
 	}
 
 	blocks := []*screensv1.PageBlock{yearFilter(fy, schooldirectory.FYOptions(now))}
@@ -105,7 +114,7 @@ ORDER BY status ASC LIMIT 1`, fy).Scan(&statusRaw)
 		priorityCount = len(emptyGroups)
 		blocks = append(blocks, strategicSummaryStrip(priorityCount, 0, cycleStatus))
 		if len(emptyGroups) > 0 {
-			blocks = append(blocks, prioritiesOnlyTable(emptyGroups))
+			blocks = append(blocks, prioritiesOnlyTable(emptyGroups, acts))
 		} else {
 			blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Empty{
 				Empty: fmt.Sprintf("No strategic priorities are configured for FY %s yet.", fy),
@@ -120,7 +129,7 @@ ORDER BY status ASC LIMIT 1`, fy).Scan(&statusRaw)
 			Empty: fmt.Sprintf("No strategic priorities are configured for FY %s yet.", fy),
 		}})
 	} else {
-		blocks = append(blocks, m.blocks(displayRole)...)
+		blocks = append(blocks, m.blocks(displayRole, acts)...)
 	}
 
 	return &screensv1.GetPageResponse{
@@ -197,7 +206,7 @@ func strategicSummaryStrip(priorities, milestones int, status string) *screensv1
 	}
 }
 
-func prioritiesOnlyTable(groups []*priority) *screensv1.PageBlock {
+func prioritiesOnlyTable(groups []*priority, acts *controls) *screensv1.PageBlock {
 	t := &screensv1.PageTable{
 		Columns: []*screensv1.PageColumn{
 			{Label: "Priority"},
@@ -205,12 +214,16 @@ func prioritiesOnlyTable(groups []*priority) *screensv1.PageBlock {
 		},
 	}
 	for _, g := range groups {
-		t.Rows = append(t.Rows, &screensv1.PageRow{
+		row := &screensv1.PageRow{
 			Cells: []*screensv1.PageCell{
 				{Text: g.title},
 				{Text: "0 milestones configured"},
 			},
-		})
+		}
+		if acts != nil {
+			desk.Act(row, acts.group(g.id)...)
+		}
+		t.Rows = append(t.Rows, row)
 	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}}
 }

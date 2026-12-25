@@ -35,8 +35,8 @@ type holidaysRole struct {
 
 // calendarBlock is one active CalendarBlock.
 type calendarBlock struct {
-	title, description, kind, region string
-	start, end                       time.Time
+	id, title, description, kind, region string
+	start, end                           time.Time
 }
 
 // apMonths are Django's "N" month names.
@@ -50,7 +50,7 @@ func djangoDate(t time.Time) string {
 // readBlocks is CalendarBlock.objects.filter(is_active=True).order_by("start_date").
 func (s *Service) readBlocks(ctx context.Context) ([]calendarBlock, error) {
 	rows, err := s.db.Query(ctx, `
-SELECT b.title, COALESCE(b.description, ''), b.block_type, COALESCE(r.name, ''), b.start_date, b.end_date
+SELECT b.id, b.title, COALESCE(b.description, ''), b.block_type, COALESCE(r.name, ''), b.start_date, b.end_date
 FROM calendar_block b LEFT JOIN region r ON r.id = b.region_id
 WHERE b.is_active ORDER BY b.start_date`)
 	if err != nil {
@@ -60,7 +60,7 @@ WHERE b.is_active ORDER BY b.start_date`)
 	out := []calendarBlock{}
 	for rows.Next() {
 		var b calendarBlock
-		if err := rows.Scan(&b.title, &b.description, &b.kind, &b.region, &b.start, &b.end); err != nil {
+		if err := rows.Scan(&b.id, &b.title, &b.description, &b.kind, &b.region, &b.start, &b.end); err != nil {
 			return nil, fmt.Errorf("personaltimeoff: reading a calendar block: %w", err)
 		}
 		out = append(out, b)
@@ -79,7 +79,8 @@ func (s *Service) holidays(ctx context.Context, p auth.Principal, query url.Valu
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	// An editor's ?action=seed files the default blocks: a write.
-	if h.Editor && query.Get("action") == "seed" {
+	alone := pagegate.DjangoAbsent(ctx)
+	if h.Editor && query.Get("action") == "seed" && !alone {
 		return nil, false, nil
 	}
 	now := s.now().In(kampala)
@@ -96,7 +97,7 @@ func (s *Service) holidays(ctx context.Context, p auth.Principal, query url.Valu
 	if st := h.Strip; st != nil {
 		out = append(out, stripBlock(st))
 	}
-	out = append(out, holidayPanels(blocks, upcoming, today)...)
+	out = append(out, holidayPanels(blocks, upcoming, today, alone && h.Editor)...)
 	header := &screensv1.PageHeader{Eyebrow: "Time & Availability", Title: "Public Holidays & Blackout Dates",
 		Description: "Configure organization blackout dates, public holidays, and staff conference weeks",
 		Badges:      []*screensv1.PageBadge{}, Actions: []*screensv1.PageAction{}}
@@ -109,11 +110,23 @@ func (s *Service) holidays(ctx context.Context, p auth.Principal, query url.Valu
 	// offered the button that opens it.
 	dialogs := []*screensv1.PageDialog{{Key: "showAddDrawer", Title: "Add Calendar Block",
 		Blocks: []*screensv1.PageBlock{panel("Add Calendar Block", "")}}}
+	if alone && h.Editor {
+		dialogs = nil
+		header.Actions = []*screensv1.PageAction{
+			{Key: "seed_default_blocks", Label: "Seed Default Blocks", Enabled: true, Href: HolidaysPath + "/seed", Drawer: true},
+			{Key: "add_block", Label: "Add Block", Enabled: true, Href: HolidaysPath + "/add", Drawer: true}}
+	}
 	return &screensv1.GetPageResponse{Header: header, Dialogs: dialogs, Blocks: out, WebPath: HolidaysPath}, true, nil
 }
 
 // holidayPanels are the four cards.
-func holidayPanels(blocks []calendarBlock, upcoming []calendarpage.Holiday, today time.Time) []*screensv1.PageBlock {
+func holidayPanels(blocks []calendarBlock, upcoming []calendarpage.Holiday, today time.Time, edits bool) []*screensv1.PageBlock {
+	remove := func(items []*screensv1.PagePanelItem, b calendarBlock) []*screensv1.PagePanelItem {
+		if !edits {
+			return items
+		}
+		return append(items, links(&screensv1.PageLink{Text: "Remove " + b.title, Href: HolidaysPath + "/" + b.id + "/remove", Drawer: true}))
+	}
 	of := func(kind string) []calendarBlock {
 		list := []calendarBlock{}
 		for _, b := range blocks {
@@ -132,7 +145,7 @@ func holidayPanels(blocks []calendarBlock, upcoming []calendarpage.Holiday, toda
 		if !b.start.Equal(b.end) {
 			when += " to " + djangoDate(b.end)
 		}
-		public = append(public, text(b.title), text(when))
+		public = remove(append(public, text(b.title), text(when)), b)
 	}
 	for _, n := range upcoming {
 		if !n.Recorded {
@@ -146,6 +159,7 @@ func holidayPanels(blocks []calendarBlock, upcoming []calendarpage.Holiday, toda
 			if line := extra(b); line != "" {
 				items = append(items, text(line))
 			}
+			items = remove(items, b)
 		}
 		if len(items) == 0 {
 			items = append(items, text(empty))
@@ -160,11 +174,15 @@ func holidayPanels(blocks []calendarBlock, upcoming []calendarpage.Holiday, toda
 		}
 		return "Applies to: Region " + name
 	}
-	return []*screensv1.PageBlock{
+	out := []*screensv1.PageBlock{
 		panel("Public Holidays", "", public...),
 		panel("Organizational Blackout Dates", "", listed(of("BLACKOUT_DATE"), "No blackout dates active.", description)...),
 		panel("Staff Conference Weeks", "", listed(of("STAFF_CONFERENCE"), "No staff conference weeks scheduled.", description)...),
 		// The custom blocks the view reads are not drawn by the template.
 		panel("Regional Events & Custom Blocks", "", listed(of("REGIONAL_EVENT"), "No regional calendar blocks.", region)...),
 	}
+	if own := of("CUSTOM_BLOCK"); edits && len(own) > 0 {
+		out = append(out, panel("Custom Blocks", "", listed(own, "", description)...))
+	}
+	return out
 }

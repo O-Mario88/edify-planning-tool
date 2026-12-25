@@ -129,7 +129,16 @@ export function choicesFor(field: DrawerFieldJson, values: Values, reloaded: Rel
   return choices.filter((choice) => !choice.group || choice.group === owner);
 }
 
-/** The fields a change to `name` empties: the one it reloads, and every field tied to that one. */
+/** The choices a search found, after the ones already ticked: a school ticked stays on the list while another is looked for. */
+export function withTickedKept(drawer: DrawerJson, target: string, values: Values, reloaded: Reloaded, found: readonly DrawerOptionJson[]): readonly DrawerOptionJson[] {
+  const field = fieldsOf(drawer).find((one) => one.name === target);
+  if (field?.kind !== 'checklist') return found;
+  const on = ticked(values[target] ?? '');
+  const kept = choicesFor(field, values, reloaded).filter((choice) => on.includes(choice.value ?? ''));
+  return [...kept, ...found.filter((choice) => !on.includes(choice.value ?? ''))];
+}
+
+/** The fields a change to `name` empties: the one it reloads (a search only adds to it), and every field tied to that one. */
 export function clearedBy(drawer: DrawerJson, name: string): string[] {
   const fields = fieldsOf(drawer);
   const cleared: string[] = [];
@@ -139,13 +148,49 @@ export function clearedBy(drawer: DrawerJson, name: string): string[] {
     const source = fields.find((field) => field.name === current);
     for (const field of fields) {
       const fieldName = field.name ?? '';
-      if ((source?.reloadsTarget === fieldName || field.groupBy === current) && !cleared.includes(fieldName)) {
+      if (((source?.kind !== 'search' && source?.reloadsTarget === fieldName) || field.groupBy === current) && !cleared.includes(fieldName)) {
         cleared.push(fieldName);
         queue.push(fieldName);
       }
     }
   }
   return cleared;
+}
+
+/** A field whose change draws the whole drawer again (it names no field to reload), as against a typed one, which looks its own suggestions up. */
+function redraws(field: DrawerFieldJson): boolean {
+  return Boolean(field.reloadsPath) && !field.reloadsTarget && ['select', 'radio', 'date', 'checkbox'].includes(field.kind ?? '');
+}
+
+/** Whether a field looks up suggestions for what is typed in it. */
+export function suggests(field: DrawerFieldJson): boolean {
+  return Boolean(field.reloadsPath) && !field.reloadsTarget && !redraws(field) && !field.readOnly;
+}
+
+/** The address a drawer is read from again once `field` changed: its own, carrying every field that shapes the drawer. '' when the change does not. */
+export function redrawPath(drawer: DrawerJson, field: DrawerFieldJson, values: Values): string {
+  if (!redraws(field)) return '';
+  const [route = '', query = ''] = (field.reloadsPath ?? '').split('?');
+  const asked = new URLSearchParams(query);
+  for (const one of fieldsOf(drawer)) {
+    if (one.name && redraws(one)) asked.set(one.name, values[one.name] ?? '');
+  }
+  return `${route}?${asked.toString()}`;
+}
+
+/** The values of a drawer drawn again: as it opens now, with what the person had entered kept wherever it can still be chosen. */
+export function redrawnValues(before: DrawerJson, after: DrawerJson, values: Values): Record<string, string> {
+  const opened = initialValues(before);
+  const next = initialValues(after);
+  for (const field of fieldsOf(after)) {
+    const name = field.name ?? '';
+    const typed = values[name];
+    if (typed === undefined || typed === (opened[name] ?? '')) continue;
+    const offered = (field.options ?? []).map((choice) => choice.value ?? '');
+    const isListed = field.kind === 'checklist' ? ticked(typed).every((one) => offered.includes(one)) : offered.includes(typed);
+    if (offered.length === 0 || isListed) next[name] = typed;
+  }
+  return next;
 }
 
 /** What a save sends: every shown field's value, as a browser sends no hidden, disabled field. */
@@ -195,7 +240,30 @@ export function missingField(drawer: DrawerJson, values: Values): string {
 
 /** A drawer path this web may open: its own origin's plain path. */
 export function isDrawerPath(path: string): boolean {
-  return /^\/[A-Za-z0-9_\-./]*(\?[^#\s]*)?$/.test(path) && !path.startsWith('//') && !path.includes('..') && path.length <= 512;
+  const pathname = path.split('?')[0] ?? '';
+  // A school's own ID may hold a space, which an address writes as %20; an
+  // escaped dot, slash, backslash or control character stays refused.
+  return (
+    /^\/([A-Za-z0-9_\-./:]|%[0-9A-Fa-f]{2})*(\?[^#\s]*)?$/.test(path) &&
+    !path.startsWith('//') &&
+    !path.includes('..') &&
+    !/%(2e|2f|5c|[01][0-9a-f]|7f)/i.test(pathname) &&
+    path.length <= 512
+  );
+}
+
+/**
+ * What is said once a save lands. The existing web's "Saved. Press Refresh
+ * to see it on the page. ×" is true of its own pages, which do not redraw;
+ * this web reads the page again, so only the rest of the sentence is kept.
+ */
+export function savedWords(message: string): string {
+  return message.replace(/\s*Press Refresh to see it on the page\.?/i, '').replace(/\s*×\s*$/, '').trim() || 'Saved.';
+}
+
+/** Whether a drawer asks for a file (an Export options form): its save answers with the file's address, which the browser opens as a download. */
+export function isExportDrawer(path: string): boolean {
+  return /\/export-drawer\/?(?:\?|$)/.test(path);
 }
 
 /** Where a save may send the reader: a path on this site. */
@@ -205,24 +273,35 @@ export function safeRedirect(redirect: string): string {
 
 const SCHOOL_DRAWERS: Readonly<Record<string, string>> = { 'edit-drawer': 'edit', 'close-drawer': 'close', 'ssa-entry': 'ssa-entry' };
 
-/** A school's own drawers have their own service (as in the app's school profile). */
-export function schoolDrawerOf(path: string): { schoolId: string; kind: string } | null {
-  const match = /^\/schools\/([A-Za-z0-9_-]{1,64})\/(edit-drawer|close-drawer|ssa-entry)\/?$/.exec(path.split('?')[0] ?? '');
-  const kind = match ? SCHOOL_DRAWERS[match[2] ?? ''] : undefined;
-  return match && kind ? { schoolId: match[1] ?? '', kind } : null;
+/** The school an address names: its own ID may hold a space, written %20. */
+function schoolInPath(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
 }
 
-/** A planning drawer's school (its School ID or record id) and kind, from the path a Schedule or Assign button opens. */
-export function planningDrawerOf(path: string): { school: string; kind: 'schedule' | 'assign' } | null {
+/** A school's own drawers have their own service (as in the app's school profile). */
+export function schoolDrawerOf(path: string): { schoolId: string; kind: string } | null {
+  const match = /^\/schools\/([^/]{1,200})\/(edit-drawer|close-drawer|ssa-entry)\/?$/.exec(path.split('?')[0] ?? '');
+  const kind = match ? SCHOOL_DRAWERS[match[2] ?? ''] : undefined;
+  return match && kind ? { schoolId: schoolInPath(match[1] ?? ''), kind } : null;
+}
+
+/** A planning drawer's school (its School ID or record id), kind and the Special Project it is planned under, from the path a Schedule or Assign button opens. */
+export function planningDrawerOf(path: string): { school: string; kind: 'schedule' | 'assign'; project: string } | null {
   const [route, query = ''] = path.split('?');
   const kind = route === '/planning/schedule-modal' ? 'schedule' : route === '/planning/assign-partner-modal' ? 'assign' : null;
-  const school = new URLSearchParams(query).get('school_id') ?? '';
-  return kind && school ? { school, kind } : null;
+  const asked = new URLSearchParams(query);
+  const school = asked.get('school_id') ?? '';
+  return kind && school ? { school, kind, project: asked.get('project_id') ?? '' } : null;
 }
 
 /** The school an Add to Project button opens the drawer for. */
 export function addToProjectOf(path: string): string | null {
-  return /^\/schools\/([A-Za-z0-9_-]{1,64})\/assign-to-project\/?$/.exec(path.split('?')[0] ?? '')?.[1] ?? null;
+  const match = /^\/schools\/([^/]{1,200})\/assign-to-project\/?$/.exec(path.split('?')[0] ?? '');
+  return match ? schoolInPath(match[1] ?? '') : null;
 }
 
 export interface ActionChoiceJson {

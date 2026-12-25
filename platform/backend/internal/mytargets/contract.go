@@ -2,7 +2,6 @@ package mytargets
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
 
@@ -11,10 +10,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
-
-// pageRows is the paginated tables' page size; a list longer than one page
-// is handed on (its pager is not drawn).
-const pageRows = 50
 
 // contract is what the page reads of the reader's approved allocations: the
 // contract over the month, each quarter and the year
@@ -43,22 +38,13 @@ func readContract(ctx context.Context, db schooldirectory.Querier, pg *page) (co
 		}
 		c.periods = append(c.periods, period)
 	}
-	if len(c.annual().Rows) > pageRows {
-		return c, errPassOn
-	}
 	if pg.p.StaffProfileID == "" {
 		// personal_milestone_targets is read only for a People record.
 		return c, nil
 	}
 	milestones, err := allocations.Personal(ctx, db, pg.p.StaffProfileID, pg.fy, pg.month)
-	if errors.Is(err, allocations.ErrNotDrawn) {
-		return c, errPassOn
-	}
 	if err != nil {
 		return c, err
-	}
-	if len(milestones) > pageRows {
-		return c, errPassOn
 	}
 	c.milestones = milestones
 	return c, nil

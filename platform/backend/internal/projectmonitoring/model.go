@@ -1,6 +1,7 @@
 package projectmonitoring
 
 import (
+	"fmt"
 	"strings"
 	"time"
 )
@@ -30,8 +31,8 @@ func (f focus) change() *float64 {
 	return &v
 }
 
-// schoolRow is one ProjectSchoolRow of a school awaiting the Project
-// Coordinator: no work planned, handed over or done.
+// schoolRow is one ProjectSchoolRow: the school, the work there and what its
+// focus interventions read.
 type schoolRow struct {
 	e                       enrolment
 	ProjectName             string
@@ -43,6 +44,11 @@ type schoolRow struct {
 	ImpactLabel             string
 	LeaveURL                string
 	ScheduleURL, PartnerURL string
+	// site is the project work at the school; Cost what the speaking piece is
+	// priced at; Overdue whether its day has passed undelivered.
+	site    siteWork
+	Cost    *int
+	Overdue bool
 }
 
 // improvement is ProjectSchoolRow.ssa_improvement.
@@ -61,13 +67,17 @@ func (r schoolRow) value(key string) string {
 		return r.e.District
 	case "purpose":
 		return r.Purpose
+	case "partner":
+		return r.site.partner
+	case "training":
+		return r.site.training
+	case "activity":
+		return rules.Work.ActivityStates[r.site.state]
 	}
-	// partner, training and activity status: nothing until work exists.
 	return ""
 }
 
-// matches is ProjectSchoolRow.matches for a row with no work: its plan stage
-// is not planned and its execution none.
+// matches is ProjectSchoolRow.matches.
 func (r schoolRow) matches(stage string, picks map[string]string) bool {
 	for _, f := range rules.RowFilters {
 		if want := picks[f[0]]; want != "" && r.value(f[0]) != want {
@@ -78,28 +88,60 @@ func (r schoolRow) matches(stage string, picks map[string]string) bool {
 		return true
 	}
 	if _, ok := rules.ExecLabels[stage]; ok {
-		return stage == "none"
+		return r.site.execution == stage
 	}
-	return stage == "not_planned"
+	return r.site.stage == stage
 }
+
+// minCohort is ssa_impact.MIN_COHORT_FOR_A_RATE.
+const minCohort = 5
 
 // impact is ssa_impact.project_impact, the parts the page reads.
 type impact struct {
-	Added, Cohort, Improved int
+	Added, Cohort, Improved, NoChange, Declined, AwaitingFollowUp int
+	Baseline, FollowUp, Change                                    *float64
 }
 
 func projectImpact(rows []enrolment) impact {
 	out := impact{Added: len(rows)}
+	var baselines, followUps, changes []float64
 	for _, r := range rows {
-		if r.Baseline == nil || !in(rules.Measured, r.Impact) {
+		if r.Baseline == nil {
+			continue
+		}
+		if !in(rules.Measured, r.Impact) {
+			out.AwaitingFollowUp++
 			continue
 		}
 		out.Cohort++
-		if r.Impact == "improved" {
+		baselines = append(baselines, *r.Baseline)
+		if r.FollowUp != nil {
+			followUps = append(followUps, *r.FollowUp)
+			changes = append(changes, pyRound(*r.FollowUp-*r.Baseline, 2))
+		}
+		switch r.Impact {
+		case "improved":
 			out.Improved++
+		case "no_change":
+			out.NoChange++
+		case "declined":
+			out.Declined++
 		}
 	}
+	out.Baseline, out.FollowUp, out.Change = average(baselines), average(followUps), average(changes)
 	return out
+}
+
+func average(list []float64) *float64 {
+	if len(list) == 0 {
+		return nil
+	}
+	sum := 0.0
+	for _, v := range list {
+		sum += v
+	}
+	v := pyRound(sum/float64(len(list)), 2)
+	return &v
 }
 
 // projectRow is one ProjectMonitoringRow.
@@ -110,6 +152,48 @@ type projectRow struct {
 	impact   impact
 	rows     []schoolRow
 	everyone []schoolRow
+	totals   totals
+	// capacity is the pill over the project's school allocations, empty for a
+	// project that is not capacity-managed.
+	capacity string
+}
+
+// totals is _activity_totals: the project's own activities.
+type totals struct {
+	trainings, trainingsDone, visits, visitsDone, other, otherDone, partner, staff int
+}
+
+// completion is ProjectMonitoringRow.completion_label.
+func (t totals) completion() string {
+	scheduled := t.trainings + t.visits + t.other
+	if scheduled == 0 {
+		return "Nothing planned yet"
+	}
+	return fmt.Sprintf("%d of %d delivered", t.trainingsDone+t.visitsDone+t.otherDone, scheduled)
+}
+
+// planned, awaiting and delivered count the project's schools, whatever the
+// page's filters show of them.
+func (r projectRow) planned() int {
+	return r.count(func(w siteWork) bool { return w.isPlanned() })
+}
+
+func (r projectRow) awaiting() int {
+	return r.count(func(w siteWork) bool { return w.stage == "partner_awaiting" })
+}
+
+func (r projectRow) delivered() int {
+	return r.count(func(w siteWork) bool { return w.delivered > 0 })
+}
+
+func (r projectRow) count(is func(siteWork) bool) int {
+	n := 0
+	for _, s := range r.everyone {
+		if is(s.site) {
+			n++
+		}
+	}
+	return n
 }
 
 // enrolmentCode is monitoring._enrolment_code; enrolmentLabel is
@@ -176,10 +260,10 @@ func readingOf(code string, e enrolment, entered time.Time, history []reading, m
 	return f
 }
 
-// schoolRowOf builds the row of one enrolment with no work (monitoring.
-// _school_rows, _attach_ssa, _attach_work and _attach_scores).
-func schoolRowOf(e enrolment, p project, names map[string]string, readings map[string]map[string][]reading, l lens) schoolRow {
-	r := schoolRow{e: e, ProjectName: p.Name, AddedBy: names[e.AssignedBy]}
+// schoolRowOf builds the row of one enrolment (monitoring._school_rows,
+// _attach_ssa and _attach_scores) with the work read at its school.
+func schoolRowOf(e enrolment, p project, site siteWork, names map[string]string, readings map[string]map[string][]reading) schoolRow {
+	r := schoolRow{e: e, ProjectName: p.Name, AddedBy: names[e.AssignedBy], site: site}
 	if r.AddedBy == "" {
 		r.AddedBy = "—"
 	}
@@ -209,13 +293,12 @@ func schoolRowOf(e enrolment, p project, names map[string]string, readings map[s
 		r.ImpactLabel = "No focus set"
 	case e.Baseline == nil && !anyBaseline:
 		r.ImpactLabel = "Previous FY SSA missing"
-	default:
-		// Nothing verified yet: no work exists in view.
+	case site.verified == 0:
 		r.ImpactLabel = "Awaiting delivery"
+	default:
+		r.ImpactLabel = "Awaiting follow-up"
 	}
-	r.Purpose = e.Participation
-	r.Intervention = enrolmentLabel(e, p)
-	r.Code = enrolmentCode(e, p)
+	r.Purpose, r.Intervention, r.Code = site.purpose, site.label, site.impCode
 	if r.Code != "" {
 		var reading *focus
 		for i := range r.Focus {

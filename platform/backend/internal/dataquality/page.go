@@ -68,8 +68,8 @@ func NewService(db schooldirectory.Querier) *Service { return &Service{db: db} }
 
 // issue is one open issue's row.
 type issue struct {
-	schoolPK, code, school, field, value, fix string
-	assigned                                  bool
+	id, schoolPK, code, school, field, value, fix string
+	assigned                                      bool
 }
 
 func text(t string) *screensv1.PagePanelItem {
@@ -163,21 +163,29 @@ WHERE i.status = 'open' AND s.deleted_at IS NULL AND s.operational_status = ANY(
 	}
 	size := rules.PageSize
 	number, pages := closedschools.PageOf(query.Get(pageParam), total, size)
-	rows, err := s.db.Query(ctx, `SELECT s.id, COALESCE(s.school_id, ''), s.name, COALESCE(i.field_name, ''), COALESCE(i.current_value, ''),
+	rows, err := s.db.Query(ctx, `SELECT i.id, s.id, COALESCE(s.school_id, ''), s.name, COALESCE(i.field_name, ''), COALESCE(i.current_value, ''),
   COALESCE(i.suggested_fix, ''), COALESCE(i.assigned_to, '') <> '' `+where+` ORDER BY i.created_at DESC LIMIT $3 OFFSET $4`, rules.OperatingStatuses, kind, size, (number-1)*size)
 	if err != nil {
 		return nil, fmt.Errorf("dataquality: reading the %s issues: %w", kind, err)
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (issue, error) {
 		var x issue
-		return x, r.Scan(&x.schoolPK, &x.code, &x.school, &x.field, &x.value, &x.fix, &x.assigned)
+		return x, r.Scan(&x.id, &x.schoolPK, &x.code, &x.school, &x.field, &x.value, &x.fix, &x.assigned)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("dataquality: reading the %s issues: %w", kind, err)
 	}
 	t := &screensv1.PageTable{Columns: []*screensv1.PageColumn{{Label: "School ID"}, {Label: "School"}, {Label: "Suggested Fix"}, {Label: "Status"}, {Label: "Actions", Numeric: true}}}
 	for _, x := range list {
-		t.Rows = append(t.Rows, issueRow(x, links))
+		row := issueRow(x, links)
+		if pagegate.DjangoAbsent(ctx) {
+			at := "/data-quality/issue/" + x.id
+			last := row.Cells[len(row.Cells)-1]
+			last.Text = ""
+			last.Actions = []*screensv1.PageAction{{Key: "button", Label: "Assign to me", Enabled: true, Href: at + "/assign", Drawer: true},
+				{Key: "button", Label: "Resolve", Enabled: true, Primary: true, Href: at + "/resolve", Drawer: true}}
+		}
+		t.Rows = append(t.Rows, row)
 	}
 	out := []*screensv1.PageBlock{
 		{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: title}}},

@@ -146,12 +146,11 @@ func (s *Service) prepareSessionMove(ctx context.Context, p auth.Principal, req 
 	if err != nil {
 		return nil, err
 	}
-	scheduledUTC := newDay.UTC()
 	where := school{Name: clusterName, DistrictID: cl.DistrictID, DistrictName: cl.DistrictName, DistrictType: cl.DistrictType}
 	return &movePlan{
 		p: p, a: *a, school: where, item: it, home: home, ownerUID: ownerUID, reason: reason, posted: posted,
-		scheduled: newDay, newDay: newDay, fy: schooldirectory.OperationalFY(scheduledUTC),
-		quarter: quarterOf(scheduledUTC), month: int(newDay.Month()), week: min(5, (newDay.Day()-1)/7+1),
+		scheduled: newDay, newDay: newDay, fy: schooldirectory.FYOfDay(newDay),
+		quarter: quarterOf(newDay), month: int(newDay.Month()), week: min(5, (newDay.Day()-1)/7+1),
 		weeks: weeks, months: months, verdict: verdict, origin: origin, now: now,
 		session: true, clusterName: clusterName,
 	}, nil

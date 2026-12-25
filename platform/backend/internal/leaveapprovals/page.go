@@ -4,10 +4,12 @@
 // existing page draws them (apps.frontend.views.leave_views
 // .leave_approvals_view over apps.hr.leave_services, and
 // pages/leave/leave_approvals.html with partials/leave/impact_panel.html) and
-// the app's feed reads them. Deciding stays with the existing application.
+// the app's feed reads them. The saves are internal/hrdesk's.
 //
 // A reader working in an acting appointment, and a chosen request that
-// carries a supporting document, are passed on to the existing page.
+// carries a supporting document, are passed on to the existing page; where
+// there is none, the page draws them itself with the buttons that decide
+// (act.go).
 //
 // The doors, strips, figure labels and statuses are exported to rules.json
 // by `manage.py export_leave_approvals_rules`;
@@ -150,7 +152,8 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !ok || !role.Page {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	if p.InActingAppointment {
+	alone := pagegate.DjangoAbsent(ctx)
+	if p.InActingAppointment && !alone {
 		return nil, false, nil
 	}
 	now := s.now()
@@ -177,7 +180,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	}
 	queue := []leave{}
 	for _, l := range listed {
-		if rev.authorized(l) {
+		if rev.authorized(l) && !p.InActingAppointment {
 			queue = append(queue, l)
 		}
 	}
@@ -198,7 +201,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 				break
 			}
 		}
-		if pick.hasAttachment {
+		if pick.hasAttachment && !alone {
 			return nil, false, nil
 		}
 		if chosen, err = s.choose(ctx, p, rev, pick, now); err != nil {
@@ -209,7 +212,11 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	return page(role.Strip, q, kind, status, f, queue, chosen, holidays, recent, query), true, nil
+	out := page(role.Strip, q, kind, status, f, queue, chosen, holidays, recent, query)
+	if alone && chosen != nil {
+		act(out, queue, *chosen, query)
+	}
+	return out, true, nil
 }
 
 // choose reads the chosen request's impact, conflicts, cover and the

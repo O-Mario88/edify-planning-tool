@@ -28,12 +28,10 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fieldops"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/financeops"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/uploadcenter"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workforceops"
 )
 
 const (
@@ -83,6 +81,8 @@ type Service struct {
 	existingApp Fetcher // nil when no existing application is configured
 	// acting is Acting Leadership's drawers, with Django absent.
 	acting ActingDrawers
+	// desk is the page actions of internal/desk, with Django absent.
+	desk *desk.Desk
 	// coaching is Team Coaching's drawers, with Django absent.
 	coaching CoachingDrawers
 	// evidence is School Evidence's drawers, with Django absent.
@@ -142,15 +142,14 @@ type Service struct {
 	creator ClusterCreator
 	// bulkEnroller is bulk Add to Project, with Django absent.
 	bulkEnroller BulkEnroller
-	// recent is the Planning page's Recent changes, with Django absent.
-	recent RecentChanges
 	// stories is My Targets' MSCS dialog, with Django absent.
 	stories StorySubmitter
 	// rollout is Programme Rollout's schools drawer, with Django absent.
-	rollout  RolloutDrawer
+	lists    map[string]ListDrawer
 	costRows CostRows
 	// activityDetail draws an activity's detail drawer.
 	activityDetail ActivityDetail
+	activityPage   ActivityPage
 	// activityFacilitator draws and saves an activity's facilitator.
 	// planDrawers draws My Plan's Reschedule and Cancel drawers.
 	planDrawers         PlanDrawers
@@ -187,9 +186,6 @@ type Service struct {
 	// exports serves ExportService.GetExport natively from Go.
 	exports ExportStore
 	// Native Go operational domain writers wired into SaveDrawer (Batch 21).
-	fieldOps     *fieldops.Service
-	financeOps   *financeops.Service
-	workforceOps *workforceops.Service
 	// Direct PostgreSQL pool + clock for native Go school actions & drawers (Batches 22-23).
 	db  *pgxpool.Pool
 	now func() time.Time
@@ -285,7 +281,7 @@ func fetch[T any, M interface {
 	if s.strictReads || s.existingApp == nil {
 		s.fallbacks.Record(ctx, s.logger, "GET", path, FallbackBlocked)
 		return nil, apierr.New(ctx, connect.CodeUnavailable, apierr.ReasonScreenUnavailable,
-			"This screen is not available here yet. Use the Edify web app.")
+			"This page is not available here yet.")
 	}
 	message := new(T)
 	if err := s.existingApp.Get(ctx, path, M(message)); err != nil {
@@ -423,6 +419,20 @@ func (s *Service) GetSchoolProfile(
 		case err != nil:
 			return nil, apierr.Internal(ctx, s.logger, err)
 		case served:
+			if s.nativeForms() {
+				page := &screensv1.GetPageResponse{Header: response.GetHeader(), Blocks: response.GetBlocks(), WebPath: "/schools/" + message.GetSchoolId()}
+				if err := s.reachable(ctx, principal, page); err != nil {
+					return nil, apierr.Internal(ctx, s.logger, err)
+				}
+				response.Header, response.Blocks = page.GetHeader(), page.GetBlocks()
+			}
+			if s.desk != nil && s.nativeForms() {
+				page := &screensv1.GetPageResponse{Header: response.GetHeader(), Blocks: response.GetBlocks(), Dialogs: response.GetDialogs()}
+				if err := s.desk.Dress(ctx, principal, "/schools/"+message.GetSchoolId(), url.Values{"tab": {message.GetTab()}}, page); err != nil {
+					return nil, apierr.Internal(ctx, s.logger, err)
+				}
+				response.Blocks, response.Dialogs = page.GetBlocks(), page.GetDialogs()
+			}
 			return connect.NewResponse(response), nil
 		}
 	}
@@ -455,6 +465,20 @@ func requireSchool(ctx context.Context, schoolID string) error {
 	return nil
 }
 
+// handedOn records why Go left a request to the existing application: with
+// none behind the gateway, it is what the person could not do.
+func (s *Service) handedOn(ctx context.Context, err error) {
+	if s.existingApp == nil {
+		handedOn(ctx, s.logger, err)
+	}
+}
+
+func handedOn(ctx context.Context, logger *slog.Logger, err error) {
+	if logger != nil {
+		logger.InfoContext(ctx, "the save is left to the existing application", slog.String("why", err.Error()))
+	}
+}
+
 const maxSchoolIDLength = 64
 
 func send[T any, M interface {
@@ -464,7 +488,7 @@ func send[T any, M interface {
 	if s.existingApp == nil {
 		s.fallbacks.Record(ctx, s.logger, "POST", path, FallbackBlocked)
 		return nil, apierr.New(ctx, connect.CodeUnavailable, apierr.ReasonScreenUnavailable,
-			"This action is not available here yet. Use the Edify web app.")
+			"This could not be saved as entered. Check the form and try again, or ask your administrator for help.")
 	}
 	message := new(T)
 	if err := s.existingApp.Post(ctx, path, in, M(message)); err != nil {

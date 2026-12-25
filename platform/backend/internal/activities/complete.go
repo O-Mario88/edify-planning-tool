@@ -147,6 +147,15 @@ type completionPlan struct {
 // hands it on (ErrHandOn). A refusal and a hand-on write nothing, as the
 // existing completion's refusals roll its one transaction back.
 func (s *Service) Complete(ctx context.Context, p auth.Principal, req CompleteRequest, origin Origin) (CompleteAnswer, error) {
+	answer, err := s.completeOwn(ctx, p, req, origin)
+	if errors.Is(err, ErrHandOn) && req.Sessions {
+		return s.completeWork(ctx, p, req, origin)
+	}
+	return answer, err
+}
+
+// completeOwn is Complete for an officer's own visit, meeting and pair.
+func (s *Service) completeOwn(ctx context.Context, p auth.Principal, req CompleteRequest, origin Origin) (CompleteAnswer, error) {
 	if req.Sessions {
 		pr, err := s.pairInCase(ctx, p, strings.TrimSpace(req.ActivityID))
 		if err != nil {

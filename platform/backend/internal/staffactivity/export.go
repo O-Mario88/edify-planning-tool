@@ -29,12 +29,22 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	if p.ActiveRole != rules.Roles.CountryDirector && p.ActiveRole != rules.Roles.Admin {
-		if p.ActiveRole == rules.Dashboard.Role {
+		if p.ActiveRole != rules.Dashboard.Role {
+			return "", nil, true, workbook.Refusal(exportRefusal)
+		}
+		if !pagegate.DjangoAbsent(ctx) {
 			return "", nil, false, nil
 		}
-		return "", nil, true, workbook.Refusal(exportRefusal)
 	}
-	l, _, err := s.log(ctx, p, query)
+	var l *theLog
+	var err error
+	if p.ActiveRole == rules.Dashboard.Role {
+		if l, err = s.teamLog(ctx, p, query); err == nil {
+			err = s.fileLeads(ctx, l.everyone)
+		}
+	} else {
+		l, _, err = s.log(ctx, p, query)
+	}
 	if errors.Is(err, errPassOn) {
 		return "", nil, false, nil
 	}

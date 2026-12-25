@@ -38,6 +38,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
@@ -116,10 +117,20 @@ const (
 )
 
 // Service answers both queues from the existing database.
-type Service struct{ db schooldirectory.Querier }
+type Service struct {
+	db          schooldirectory.Querier
+	facilitated Facilitated
+}
 
 // NewService is the queues over db.
 func NewService(db schooldirectory.Querier) *Service { return &Service{db: db} }
+
+// WithFacilitated gives My Plan the trainings and meetings the organisation
+// facilitates.
+func (s *Service) WithFacilitated(read Facilitated) *Service {
+	s.facilitated = read
+	return s
+}
 
 // assignment is one queued hand-over with what its row shows.
 type assignment struct {
@@ -177,7 +188,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			kept = append(kept, a)
 		}
 	}
-	return page(path, schoolScoped, !member, kept, query), true, nil
+	return page(path, schoolScoped, !member, pagegate.DjangoAbsent(ctx), kept, query), true, nil
 }
 
 // PartnerIDs is apps.core.scoping.resolve_partner_ids: the organisation the
@@ -191,6 +202,23 @@ func PartnerIDs(ctx context.Context, db schooldirectory.Querier, p auth.Principa
 func IsTeamMember(ctx context.Context, db schooldirectory.Querier, p auth.Principal) (bool, error) {
 	member, _, err := (&Service{db: db}).teamMember(ctx, p)
 	return member, err
+}
+
+// Reach is what a partner login's group change may take: its organisations'
+// work, a team member's at its own schools. ok is false for anyone else.
+func Reach(ctx context.Context, db schooldirectory.Querier, p auth.Principal) (activities.PartnerReach, bool, error) {
+	if p.StaffProfileID != "" || (p.ActiveRole != "PartnerAdmin" && p.ActiveRole != "PartnerFieldOfficer") {
+		return activities.PartnerReach{}, false, nil
+	}
+	partners, err := PartnerIDs(ctx, db, p)
+	if err != nil || len(partners) == 0 {
+		return activities.PartnerReach{}, false, err
+	}
+	schools, err := MemberSchools(ctx, db, p)
+	if err != nil {
+		return activities.PartnerReach{}, false, err
+	}
+	return activities.PartnerReach{Partners: partners, Schools: schools}, true, nil
 }
 
 // MemberSchools is member_scope.member_school_ids: the schools given to a
@@ -368,7 +396,7 @@ func or(text, fallback string) string {
 
 func collapse(text string) string { return closedschools.Collapse(text) }
 
-func page(path string, schoolScoped, canReturn bool, rows []assignment, query url.Values) *screensv1.GetPageResponse {
+func page(path string, schoolScoped, canReturn, alone bool, rows []assignment, query url.Values) *screensv1.GetPageResponse {
 	header := &screensv1.PageHeader{Eyebrow: "Field Work", Title: "Assigned Activities",
 		Description: "Trainings, cluster meetings and other group work assigned to your organisation."}
 	labels := []string{"Date Assigned", "Activity", "Cluster / Area", "Status"}
@@ -423,7 +451,14 @@ func page(path string, schoolScoped, canReturn bool, rows []assignment, query ur
 				{Text: status, Tone: "primary", Badge: true},
 			}
 		}
-		cells = append(cells, &screensv1.PageCell{Text: decision})
+		last := &screensv1.PageCell{Text: decision}
+		if alone {
+			last = &screensv1.PageCell{Actions: []*screensv1.PageAction{{Key: "button", Label: "Schedule", Enabled: true, Drawer: true, Href: open + "/schedule-drawer"}}}
+			if canReturn {
+				last.Actions = append([]*screensv1.PageAction{{Key: "button", Label: "Return", Enabled: true, Drawer: true, Href: open + "/return-drawer"}}, last.Actions...)
+			}
+		}
+		cells = append(cells, last)
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: cells})
 	}
 	if pages > 1 {

@@ -57,6 +57,7 @@ func (s *Service) costRowDrawerInGo(ctx context.Context, p auth.Principal, rawPa
 	}
 	switch {
 	case errors.Is(err, costsettings.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		return nil, true, apierr.Internal(ctx, s.logger, err)
@@ -82,6 +83,7 @@ func (s *Service) costRowSaveInGo(ctx context.Context, message *screensv1.SaveDr
 	var refused *costsettings.Refusal
 	switch {
 	case errors.Is(err, costsettings.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refused):
 		return &screensv1.SaveDrawerResponse{Error: refused.Message}, true, nil

@@ -44,8 +44,7 @@ func (s *Service) PrepareRecall(ctx context.Context, p auth.Principal, activityI
 	}
 	pl, err := s.partnerCancelChecks(ctx, p, w, PartnerCancelRequest{ActivityID: w.id, Reason: reason}, origin)
 	if err != nil {
-		// A refusal of the cancel is the existing withdrawal's to answer.
-		return nil, handOn("the recall's cancel is refused or handed on: " + err.Error())
+		return nil, err
 	}
 	return &Recall{pl: pl, w: w}, nil
 }
@@ -73,13 +72,7 @@ func (s *Service) AfterRecall(ctx context.Context, r *Recall) {
 			s.logger.Warn("activities: the target ledger was not marked", "activity", pl.a.id, "err", err)
 		}
 	}
-	if r.rowID == 0 {
-		return
-	}
-	if err := s.pricing.Settle(ctx, []int64{r.rowID}, pl.a.id); err != nil {
-		s.logger.Warn("activities: the costs to follow were not settled; the sweep takes them",
-			"activity", pl.a.id, "row", r.rowID, "err", err)
-	}
+	s.settleCancel(ctx, pl, r.rowID)
 }
 
 // HoldInTx is a withdrawal's hold (withdrawal_service._hold) inside its

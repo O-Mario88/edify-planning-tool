@@ -9,11 +9,16 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
 
 // GuidancePath is the Programme Lead "Team Guidance" workspace (/priorities/guidance).
 const GuidancePath = "/priorities/guidance"
+
+// kampala is the application's own zone.
+var kampala = time.FixedZone("EAT", 3*60*60)
 
 var guidanceRoles = map[string]bool{
 	"Program Lead":     true,
@@ -88,7 +93,7 @@ LIMIT 40`
 		if reviewOn != nil {
 			reviewText = reviewOn.Format("02 Jan 2006")
 		}
-		tbl.Rows = append(tbl.Rows, &screensv1.PageRow{
+		row := &screensv1.PageRow{
 			Cells: []*screensv1.PageCell{
 				{Text: title},
 				{Text: author},
@@ -96,7 +101,12 @@ LIMIT 40`
 				{Text: reviewText},
 				{Text: fmt.Sprintf("%d / %d", ackedRec, totalRec)},
 			},
-		})
+		}
+		if pagegate.DjangoAbsent(ctx) {
+			due := reviewOn != nil && !reviewOn.After(targets.Day(s.now().In(kampala)))
+			desk.Act(row, guidanceActions(id, p.ActiveRole == "Program Lead", issuedAt != nil, due)...)
+		}
+		tbl.Rows = append(tbl.Rows, row)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, true, fmt.Errorf("prioritiesmaster: guidance rows: %w", err)
@@ -131,13 +141,33 @@ LIMIT 40`
 		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: tbl}})
 	}
 
+	header := &screensv1.PageHeader{
+		Eyebrow:     "Strategy",
+		Title:       "Team Guidance",
+		Description: "Priority guidance issued to field officers and acknowledgement status.",
+	}
+	if pagegate.DjangoAbsent(ctx) && p.ActiveRole == "Program Lead" {
+		header.Actions = append(header.Actions, desk.Button("New guidance", GuidancePath+"/new", true))
+	}
 	return &screensv1.GetPageResponse{
-		Header: &screensv1.PageHeader{
-			Eyebrow:     "Strategy",
-			Title:       "Team Guidance",
-			Description: "Priority guidance issued to field officers and acknowledgement status.",
-		},
+		Header:  header,
 		WebPath: GuidancePath,
 		Blocks:  blocks,
 	}, true, nil
+}
+
+// guidanceActions are a piece of guidance's buttons, as its state allows.
+func guidanceActions(id string, lead, issued, due bool) []*screensv1.PageAction {
+	base := GuidancePath + "/" + url.PathEscape(id)
+	switch {
+	case !lead:
+		return []*screensv1.PageAction{desk.Button("Open", base, false)}
+	case !issued:
+		return []*screensv1.PageAction{desk.Button("Issue", base+"/issue", true), desk.Menu("Edit", base+"/edit"), desk.Menu("Withdraw", base+"/withdraw")}
+	}
+	out := []*screensv1.PageAction{desk.Button("Open", base, false)}
+	if due {
+		out = append(out, desk.Button("Review", base+"/review", true))
+	}
+	return append(out, desk.Menu("Withdraw", base+"/withdraw"))
 }

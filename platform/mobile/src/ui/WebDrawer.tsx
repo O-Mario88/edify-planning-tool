@@ -7,7 +7,7 @@
  * to another field's choice) follows drawerLogic. A refused save comes back
  * as the drawer again, the web's errors in it.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
 import { ApiError } from '../api/connect';
@@ -19,7 +19,7 @@ import { Drawer } from './Drawer';
 import { DiscardPrompt, DrawerButton, DrawerNote } from './drawerParts';
 import { DrawerItemView } from './drawerFields';
 import { ExportProgress } from './ExportProgress';
-import { clearedBy, initialValues, isShown, missingField, valuesToSend, withHiddenReset } from './drawerLogic';
+import { clearedBy, initialValues, isShown, missingField, redrawPath, redrawnValues, valuesToSend, withHiddenReset } from './drawerLogic';
 import type { Reloaded } from './drawerLogic';
 import { savedWords } from './page/savedWords';
 
@@ -46,6 +46,8 @@ export function WebDrawer({ source, onClose, onSaved, onUnavailable }: WebDrawer
   const [isBusy, setIsBusy] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
+  /** The last redraw asked for: an earlier one's answer is dropped. */
+  const redraw = useRef(0);
   const [refusals, setRefusals] = useState(0);
   /** An export drawer's file being prepared (the drawer stays open on it, as on the web). */
   const [exportJob, setExportJob] = useState('');
@@ -99,6 +101,29 @@ export function WebDrawer({ source, onClose, onSaved, onUnavailable }: WebDrawer
         ...Object.fromEntries(cleared.map((name) => [name, ''])),
       }),
     );
+    const again = redrawPath(drawer, field, { ...values, [field.name]: value });
+    if (again) {
+      redraw.current += 1;
+      const turn = redraw.current;
+      api
+        .getDrawer(again)
+        .then((answer) => {
+          const next = answer.drawer;
+          if (turn !== redraw.current) {
+            return;
+          }
+          if (!next) {
+            setError(answer.refusal || 'This drawer could not be loaded. Please try again.');
+            return;
+          }
+          setError('');
+          setDrawer(next);
+          setReloaded({});
+          setValues((current) => redrawnValues(drawer, next, current));
+        })
+        .catch((cause: unknown) => setError(describe(cause)));
+      return;
+    }
     if (field.reloadsPath && field.reloadsTarget) {
       const target = field.reloadsTarget;
       api

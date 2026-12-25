@@ -90,6 +90,42 @@ export function withHiddenReset(drawer: PageDrawer, values: Values): Record<stri
   return next;
 }
 
+/** A field whose change draws the whole drawer again (it names no field to reload). */
+function redraws(field: DrawerField): boolean {
+  return Boolean(field.reloadsPath) && !field.reloadsTarget && ['select', 'radio', 'date', 'checkbox'].includes(field.kind);
+}
+
+/** The address a drawer is read from again once `field` changed: its own, carrying every field that shapes the drawer. '' when the change does not. */
+export function redrawPath(drawer: PageDrawer, field: DrawerField, values: Values): string {
+  if (!redraws(field)) {
+    return '';
+  }
+  const [route = '', query = ''] = field.reloadsPath.split('?');
+  const shaping = fieldsOf(drawer).filter(redraws);
+  const kept = query.split('&').filter((part) => part && !shaping.some((one) => part.startsWith(`${one.name}=`)));
+  const asked = shaping.map((one) => `${one.name}=${encodeURIComponent(values[one.name] ?? '')}`);
+  return `${route}?${[...kept, ...asked].join('&')}`;
+}
+
+/** The values of a drawer drawn again: as it opens now, with what the person had entered kept wherever it can still be chosen. */
+export function redrawnValues(before: PageDrawer, after: PageDrawer, values: Values): Record<string, string> {
+  const opened = initialValues(before);
+  const next = initialValues(after);
+  for (const field of fieldsOf(after)) {
+    const { name } = field;
+    const typed = values[name];
+    if (typed === undefined || typed === (opened[name] ?? '')) {
+      continue;
+    }
+    const offered = field.options.map((choice) => choice.value);
+    const isListed = field.kind === 'checklist' ? ticked(typed).every((one) => offered.includes(one)) : offered.includes(typed);
+    if (offered.length === 0 || isListed) {
+      next[name] = typed;
+    }
+  }
+  return next;
+}
+
 /** What a save sends: every shown field's value. A hidden field is not sent,
  * as a browser does not send a field its script has hidden and disabled. */
 export function valuesToSend(drawer: PageDrawer, values: Values): Record<string, string> {

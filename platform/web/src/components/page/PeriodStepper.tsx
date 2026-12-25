@@ -6,10 +6,11 @@
  * which links are a stepper.
  */
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import Link from 'next/link';
 
 import type { PageLink } from '@/gen/edify/screens/v1/page_pb';
 import { stepOf } from '@/lib/presentBlocks';
+
+import Link from './FeedLink';
 
 const DESKTOP_STEP =
   'inline-flex h-8 items-center gap-1 whitespace-nowrap px-3 text-[length:var(--edify-text-label-size)] font-semibold text-[var(--edify-text)] ' +

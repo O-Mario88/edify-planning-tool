@@ -111,7 +111,7 @@ SELECT u.name, u.email FROM staff_profile sp INNER JOIN "user" u ON u.id = sp.us
 			return nil, true, fmt.Errorf("staffsetup: reading the staff: %w", err)
 		}
 	}
-	return page(p, schools, people, query), true, nil
+	return page(p, schools, people, query, pagegate.DjangoAbsent(ctx)), true, nil
 }
 
 func collapse(text string) string { return closedschools.Collapse(text) }
@@ -149,9 +149,14 @@ func row(p auth.Principal, sc school, pick string) *screensv1.PageRow {
 	}}
 }
 
-func page(p auth.Principal, schools []school, people []staff, query url.Values) *screensv1.GetPageResponse {
+func page(p auth.Principal, schools []school, people []staff, query url.Values, alone bool) *screensv1.GetPageResponse {
 	t := &screensv1.PageTable{}
-	for _, c := range []string{"School Record Name", "District / Region", "Status", "Link to Registered Staff"} {
+	labels := []string{"School Record Name", "District / Region", "Status", "Link to Registered Staff"}
+	if alone {
+		// The Match drawer asks who.
+		labels = labels[:3]
+	}
+	for _, c := range labels {
 		t.Columns = append(t.Columns, &screensv1.PageColumn{Label: c})
 	}
 	t.Columns = append(t.Columns, &screensv1.PageColumn{Label: "Resolve", Numeric: true})
@@ -162,7 +167,14 @@ func page(p auth.Principal, schools []school, people []staff, query url.Values) 
 		pick := picker(people)
 		number, pages := closedschools.PageOf(query.Get(pageParam), len(schools), rules.PageSize)
 		for _, sc := range schools[(number-1)*rules.PageSize : min(number*rules.PageSize, len(schools))] {
-			t.Rows = append(t.Rows, row(p, sc, pick))
+			r := row(p, sc, pick)
+			if alone {
+				at := Path + "/" + url.PathEscape(sc.ID)
+				r.Cells = append(r.Cells[:3], &screensv1.PageCell{Actions: []*screensv1.PageAction{
+					{Key: "button", Label: "Match", Primary: true, Enabled: true, Href: at + "/match", Drawer: true},
+					{Key: "button", Label: "Ignore", Enabled: true, Href: at + "/ignore", Drawer: true}}})
+			}
+			t.Rows = append(t.Rows, r)
 		}
 		if pages > 1 {
 			blocks = append(blocks, closedschools.PagerPanel(pageParam, number, pages, len(schools), rules.PageSize, query, rules.QueryKeysNotPassed))

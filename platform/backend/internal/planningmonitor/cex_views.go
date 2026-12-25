@@ -262,7 +262,7 @@ func (s *cexSnapshot) pagerNodes(table string, total, page, pages int) *node {
 	q := s.filters.query()
 	p := &screensv1.PagePager{Pages: []*screensv1.PagePagerPage{{Label: fmt.Sprintf("%d in all · page %d of %d", total, page, pages)}}}
 	link := func(label string, to int) *screensv1.PagePagerPage {
-		return &screensv1.PagePagerPage{Label: label, Href: fmt.Sprintf("%s/table?table=%s&%s&page=%d", cexBase, table, q, to)}
+		return &screensv1.PagePagerPage{Label: label, Href: fmt.Sprintf("%s?%s&table=%s&page=%d", cpoPath, q, table, to)}
 	}
 	if page > 1 {
 		p.Pages = append(p.Pages, link("Previous", page-1))

@@ -66,7 +66,7 @@ type officer struct {
 func WeeklyProposals(ctx context.Context, tx pgx.Tx, now time.Time, kampala *time.Location, logger *slog.Logger) (int, error) {
 	local := now.In(kampala)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
-	weekStart := today.AddDate(0, 0, 7-((int(today.Weekday())+6)%7))
+	weekStart := nextWeek(today)
 	rows, err := tx.Query(ctx, `SELECT DISTINCT sp.id, u.id, COALESCE(u.name, ''), COALESCE(u.active_role, ''), COALESCE(sp.country, '')
 FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
 WHERE sp.deleted_at IS NULL AND u.status = 'active' AND 'CCEO' = ANY(u.roles)
@@ -111,6 +111,31 @@ WHERE sp.deleted_at IS NULL AND u.status = 'active' AND 'CCEO' = ANY(u.roles)
 		}
 	}
 	return generated, nil
+}
+
+// nextWeek is _next_week_start: the coming Monday.
+func nextWeek(today time.Time) time.Time {
+	return today.AddDate(0, 0, 7-((int(today.Weekday())+6)%7))
+}
+
+// Prepare drafts next week for one person, as they ask on Today, inside the
+// caller's transaction. made is false for a week already accepted.
+func Prepare(ctx context.Context, tx pgx.Tx, staffID string, now time.Time, kampala *time.Location) (weekStart time.Time, visits int, made bool, err error) {
+	local := now.In(kampala)
+	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+	weekStart = nextWeek(today)
+	var o officer
+	if err = tx.QueryRow(ctx, `SELECT sp.id, u.id, COALESCE(u.name, ''), COALESCE(u.active_role, ''), COALESCE(sp.country, '')
+FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id WHERE sp.id = $1`, staffID).
+		Scan(&o.staffID, &o.userID, &o.name, &o.role, &o.country); err != nil {
+		return weekStart, 0, false, fmt.Errorf("autopilotjobs: reading the officer: %w", err)
+	}
+	if made, err = weekProposal(ctx, tx, o, weekStart, today, now, kampala); err != nil || !made {
+		return weekStart, 0, made, err
+	}
+	err = tx.QueryRow(ctx, `SELECT COUNT(*) FROM autopilot_proposed_activity i JOIN autopilot_proposed_plan p ON p.id = i.plan_id
+WHERE p.staff_id = $1 AND p.week_start = $2 AND p.status = 'proposed'`, staffID, weekStart.Format(time.DateOnly)).Scan(&visits)
+	return weekStart, visits, true, err
 }
 
 // weekProposal is generate_week_proposal; false for an accepted week.

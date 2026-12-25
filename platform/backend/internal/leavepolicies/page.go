@@ -27,6 +27,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/decisionlog"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leaveapprovals"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -108,16 +109,22 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, _ ur
 	if err != nil {
 		return nil, true, fmt.Errorf("leavepolicies: reading the policies: %w", err)
 	}
+	alone := pagegate.DjangoAbsent(ctx)
 	if len(policies) == 0 {
-		return nil, false, nil
+		if !alone {
+			return nil, false, nil // the existing page files the starting ones
+		}
+		for _, d := range leaveapprovals.DefaultPolicies() {
+			policies = append(policies, [2]string{d.Label, d.Kind})
+		}
 	}
-	rows, err = s.db.Query(ctx, `SELECT name, date FROM public_holiday ORDER BY date`)
+	rows, err = s.db.Query(ctx, `SELECT id, name, date FROM public_holiday ORDER BY date`)
 	if err != nil {
 		return nil, true, fmt.Errorf("leavepolicies: reading the recorded holidays: %w", err)
 	}
 	recorded, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (added, error) {
 		var a added
-		err := r.Scan(&a.name, &a.date)
+		err := r.Scan(&a.id, &a.name, &a.date)
 		return a, err
 	})
 	if err != nil {
@@ -135,13 +142,18 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, _ ur
 			national = append(national, h)
 		}
 	}
-	return page(role, policies, recorded, national), true, nil
+	return page(role, policies, recorded, national, alone), true, nil
+}
+
+// opens is a line that opens one of the page's drawers.
+func opens(label, path string) *screensv1.PagePanelItem {
+	return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{{Text: label, Href: path, Drawer: true}}}}}
 }
 
 // added is a holiday recorded on the platform.
 type added struct {
-	name string
-	date time.Time
+	id, name string
+	date     time.Time
 }
 
 // recordedDate is {{ h.date }}: Django's DATE_FORMAT for en-us, "N j, Y"
@@ -151,7 +163,7 @@ func recordedDate(d time.Time) string {
 	return fmt.Sprintf("%s %d, %d", months[d.Month()-1], d.Day(), d.Year())
 }
 
-func page(role Role, policies [][2]string, recorded []added, national []calendarpage.Holiday) *screensv1.GetPageResponse {
+func page(role Role, policies [][2]string, recorded []added, national []calendarpage.Holiday, alone bool) *screensv1.GetPageResponse {
 	blocks := []*screensv1.PageBlock{}
 	if role.Strip != nil {
 		tabs := &screensv1.PageLinkTabs{Label: role.Strip.Label, Scrolls: role.Strip.Scrolls}
@@ -163,6 +175,9 @@ func page(role Role, policies [][2]string, recorded []added, national []calendar
 	items := []*screensv1.PagePanelItem{}
 	for _, p := range policies {
 		items = append(items, heading(p[0]), text("Key: "+p[1]))
+		if alone {
+			items = append(items, opens("Edit "+p[0], Path+"/"+p[1]+"/edit"))
+		}
 	}
 	blocks = append(blocks,
 		panel("Leave Entitlement Policies", "Days per year, who approves, whether a supporting document is required and whether weekends count.", items...),
@@ -172,6 +187,9 @@ func page(role Role, policies [][2]string, recorded []added, national []calendar
 	days := []*screensv1.PagePanelItem{}
 	for _, h := range recorded {
 		days = append(days, text(h.name), text("Date: "+recordedDate(h.date)))
+		if alone {
+			days = append(days, opens("Remove "+h.name, Path+"/holidays/"+h.id+"/remove"))
+		}
 	}
 	for _, h := range national {
 		days = append(days, text(h.Label), text("Date: "+h.Date.Format("Monday 2 January 2006")), text("National calendar"))
@@ -179,10 +197,15 @@ func page(role Role, policies [][2]string, recorded []added, national []calendar
 	if len(days) > 0 {
 		blocks = append(blocks, panel("", "", days...))
 	}
-	blocks = append(blocks, panel("Add Public Holiday", ""))
+	actions := []*screensv1.PageAction{}
+	if alone {
+		actions = append(actions, &screensv1.PageAction{Key: "add_holiday", Label: "Add public holiday", Enabled: true, Href: Path + "/holidays/add", Drawer: true})
+	} else {
+		blocks = append(blocks, panel("Add Public Holiday", ""))
+	}
 	return &screensv1.GetPageResponse{
 		Header: &screensv1.PageHeader{Eyebrow: "Time & Availability", Title: "HR Leave Policies & Holiday Settings",
-			Description: "Configure entitlements, required documents, approval roles, and global public holidays"},
+			Description: "Configure entitlements, required documents, approval roles, and global public holidays", Actions: actions},
 		Blocks: blocks, WebPath: Path,
 	}
 }

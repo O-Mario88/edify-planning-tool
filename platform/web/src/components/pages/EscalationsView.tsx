@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { Fragment, useMemo, useState, useTransition } from 'react';
 import { EdifyDatePicker } from '@/components/ui/EdifyDatePicker';
 import {
   AlertTriangle,
@@ -23,7 +23,11 @@ import { raiseEscalationAction } from '@/app/(app)/escalations/actions';
 import type { GetPageResponse } from '@/gen/edify/screens/v1/page_screen_pb';
 import type { PageBlock, PageRow, PageTable } from '@/gen/edify/screens/v1/page_pb';
 
+import { actionHref } from '@/lib/feedPage';
+
 import { Badge } from '../blocks/Badge';
+import { FeedPanel } from '../page/FeedPanel';
+import { CellActions } from '../page/FeedTable';
 import {
   EDIFY_BTN_OUTLINE,
   EDIFY_BTN_PRIMARY,
@@ -34,6 +38,7 @@ import {
   findForm,
   resolveSafeHref,
 } from './EdifyDashboardChrome';
+import { ExportLinks } from './ExportLinks';
 
 interface Bucket {
   readonly key: string;
@@ -54,9 +59,15 @@ function classifyStatus(row: PageRow): 'open' | 'review' | 'resolved' | 'returne
 function extractBuckets(blocks: readonly PageBlock[]): Bucket[] {
   const buckets: Bucket[] = [];
   let currentHeading = '';
+  const heads: { label: string; text: string }[] = [];
   for (const block of blocks) {
     if (block.kind.case === 'section') {
       currentHeading = block.kind.value;
+    } else if (block.kind.case === 'panel' && block.kind.value.title) {
+      // A list's card: its title, then either its table or its empty state's lines.
+      const lines = block.kind.value.items.flatMap((item) => (item.kind.case === 'text' ? [item.kind.value] : []));
+      currentHeading = block.kind.value.title;
+      heads.push({ label: currentHeading, text: lines.join(' ') });
     } else if (block.kind.case === 'table') {
       const t: PageTable = block.kind.value;
       const title = t.title || currentHeading || 'Escalations';
@@ -79,6 +90,16 @@ function extractBuckets(blocks: readonly PageBlock[]): Bucket[] {
       });
       currentHeading = '';
     }
+  }
+  for (const head of heads) {
+    if (buckets.some((bucket) => bucket.label === head.label)) continue;
+    buckets.push({
+      key: head.label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      label: head.label,
+      columns: [],
+      rows: [],
+      emptyText: head.text || 'No escalations in this view.',
+    });
   }
   return buckets;
 }
@@ -184,7 +205,8 @@ export function EscalationsView({
   }, [allRows, buckets, decidedBucket, raisedBucket, teamBuckets]);
 
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<string>('raised');
+  // Someone with a decision to make opens on it.
+  const [activeTab, setActiveTab] = useState<string>(() => (!raisedBucket || teamBuckets.some((b) => /awaiting/i.test(b.label) && b.rows.length > 0) ? 'team' : 'raised'));
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [showRaisePanel, setShowRaisePanel] = useState(false);
@@ -239,15 +261,7 @@ export function EscalationsView({
         icon={<AlertTriangle className="h-5 w-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <a href="/exports/escalations" download className={EDIFY_BTN_OUTLINE}>
-              <span>Export CSV</span>
-            </a>
-            <a href="/exports/escalations?format=xlsx" download className={EDIFY_BTN_OUTLINE}>
-              <span>Excel</span>
-            </a>
-            <a href="/exports/escalations?format=pdf" download className={EDIFY_BTN_OUTLINE}>
-              <span>PDF</span>
-            </a>
+            <ExportLinks actions={answer.header?.actions ?? []} />
           </div>
         }
       />
@@ -314,7 +328,7 @@ export function EscalationsView({
               <div>
                 <h3 className="text-[14px] font-bold text-[var(--edify-text)]">{form.title}</h3>
                 <p className="text-[12px] text-[var(--edify-text-muted)]">
-                  Submit directly to the Go gateway — your escalation is recorded in the audit chain and routed to your lead.
+                  It goes straight to the person above you, and stays on record with their decision.
                 </p>
               </div>
               <button
@@ -330,6 +344,7 @@ export function EscalationsView({
               {form.items.map((item, idx) => {
                 if (item.kind.case !== 'field') return null;
                 const f = item.kind.value;
+                if (f.kind === 'hidden') return <input key={`${f.name}-${idx}`} type="hidden" name={f.name} value={f.value} />;
                 return (
                   <div key={`${f.name}-${idx}`} className={f.kind === 'textarea' ? 'sm:col-span-2' : ''}>
                     <label className="mb-1 block text-[12px] font-semibold text-[var(--edify-text)]">
@@ -525,8 +540,9 @@ export function EscalationsView({
                   const hasDetail = row.details.length > 0 || row.detailBlocks.length > 0;
                   const isOpen = expandedRow === rowIndex;
                   return (
+                    <Fragment key={rowIndex}>
                     <tr
-                      key={rowIndex}
+                      aria-expanded={hasDetail ? isOpen : undefined}
                       onClick={hasDetail ? () => setExpandedRow(isOpen ? null : rowIndex) : undefined}
                       className={`transition-colors hover:bg-[color-mix(in_srgb,var(--brand-primary)_4%,transparent)] ${
                         hasDetail ? 'cursor-pointer' : ''
@@ -550,16 +566,12 @@ export function EscalationsView({
                                 {cell.text}
                               </Link>
                             ) : cell.actions.length > 0 ? (
-                              <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                                {cell.actions.map((act, ai) => (
-                                  <a
-                                    key={ai}
-                                    href={act.drawer ? drawerHref : resolveSafeHref(pagePath, act.href) || drawerHref}
-                                    className="rounded-md border border-[var(--brand-primary-border)] bg-[var(--brand-primary-soft)] px-2.5 py-1 text-[12px] font-semibold text-[var(--brand-primary-text)] hover:bg-[var(--brand-primary)] hover:text-white"
-                                  >
-                                    {act.label}
-                                  </a>
-                                ))}
+                              <div onClick={(e) => e.stopPropagation()}>
+                                <CellActions
+                                  actions={cell.actions}
+                                  subject={row.cells[1]?.text ?? ''}
+                                  hrefOf={(action) => actionHref(action, pagePath, drawerHref)}
+                                />
                               </div>
                             ) : (
                               <span className={cell.strong ? 'font-semibold' : ''}>{cell.text || '—'}</span>
@@ -568,6 +580,18 @@ export function EscalationsView({
                         );
                       })}
                     </tr>
+                    {isOpen ? (
+                      <tr className="whitespace-normal bg-[var(--edify-surface)]">
+                        <td colSpan={displayColumns.length} className="space-y-3 px-4 py-3">
+                          {row.detailBlocks.map((block, index) =>
+                            block.kind.case === 'panel' ? (
+                              <FeedPanel key={index} panel={block.kind.value} resolve={(href) => resolveSafeHref(pagePath, href)} drawerHref={drawerHref} nested />
+                            ) : null,
+                          )}
+                        </td>
+                      </tr>
+                    ) : null}
+                    </Fragment>
                   );
                 })}
               </tbody>

@@ -45,6 +45,7 @@ type side struct {
 }
 
 type flag struct {
+	id       string
 	reason   string
 	flagged  time.Time
 	activity side
@@ -126,7 +127,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	}
 	// DuplicateActivity has no order of its own; the view reads it unordered.
 	rows, err := s.db.Query(ctx, fmt.Sprintf(`
-SELECT d.reason, d.created_at,
+SELECT d.id, d.reason, d.created_at,
        a.id, a.activity_type, sa.name, a.salesforce_activity_id, a.responsible_staff_id, a.planned_date,
        b.id, b.activity_type, sb.name, b.salesforce_activity_id, b.responsible_staff_id, b.planned_date
 FROM ia_duplicate_activity d
@@ -141,7 +142,7 @@ WHERE d.status = 'potential' AND d.activity_id IN (
 	flags, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (flag, error) {
 		var f flag
 		var aSchool, bSchool, aSF, bSF, aStaff, bStaff *string
-		err := r.Scan(&f.reason, &f.flagged,
+		err := r.Scan(&f.id, &f.reason, &f.flagged,
 			&f.activity.id, &f.activity.kind, &aSchool, &aSF, &aStaff, &f.activity.planned,
 			&f.matching.id, &f.matching.kind, &bSchool, &bSF, &bStaff, &f.matching.planned)
 		f.activity.school, f.activity.sfID, f.activity.staff = deref(aSchool), deref(aSF), deref(aStaff)
@@ -159,7 +160,7 @@ WHERE d.status = 'potential' AND d.activity_id IN (
 	if err != nil {
 		return nil, true, err
 	}
-	return duplicatesPage(flags, names), true, nil
+	return duplicatesPage(flags, names, pagegate.DjangoAbsent(ctx)), true, nil
 }
 
 func deref(s *string) string {
@@ -205,14 +206,19 @@ func details(heading string, a side, names map[string]string) []*screensv1.PageP
 // duplicatesPage is pages/ia/duplicate_review.html as the feed reads it: one
 // card a flagged pair (the reason, when it was flagged, each side's details
 // and the link to compare them), or the empty state.
-func duplicatesPage(flags []flag, names map[string]string) *screensv1.GetPageResponse {
+func duplicatesPage(flags []flag, names map[string]string, decides bool) *screensv1.GetPageResponse {
 	blocks := []*screensv1.PageBlock{}
 	for _, f := range flags {
 		items := []*screensv1.PagePanelItem{text(f.reason), text("Flagged " + f.flagged.In(zone).Format("Jan 02, 2006"))}
 		items = append(items, details("Submitted Activity Detail", f.activity, names)...)
 		items = append(items, details("Matching Activity Detail", f.matching, names)...)
-		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{
-			{Text: "Compare Evidence side-by-side", Href: "/ia/compare/?activity_id=" + f.activity.id}}}}})
+		links := []*screensv1.PageLink{{Text: "Compare Evidence side-by-side", Href: "/ia/compare/?activity_id=" + f.activity.id}}
+		if decides {
+			for _, d := range [][2]string{{"Ignore Flag", "ignore"}, {"Return to Plan", "return"}, {"Flag Investigation", "flag"}} {
+				links = append(links, &screensv1.PageLink{Text: d[0], Href: DuplicatesPath + f.id + "/" + d[1], Drawer: true})
+			}
+		}
+		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}})
 		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Items: items}}})
 	}
 	if len(flags) == 0 {

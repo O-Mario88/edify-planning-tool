@@ -3,6 +3,7 @@ package policycompliance
 import (
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	_ "time/tzdata" // the first-opened day is Nairobi's wherever the gateway runs
@@ -19,6 +20,17 @@ var zone = func() *time.Location {
 	}
 	return z
 }()
+
+// statusLabel is CommentStatus's word for a comment's state.
+func statusLabel(s string) string {
+	words := strings.Split(s, "_")
+	for i, w := range words {
+		if w != "" {
+			words[i] = strings.ToUpper(w[:1]) + w[1:]
+		}
+	}
+	return strings.Join(words, " ")
+}
 
 const pageParam = "rows_page"
 
@@ -142,7 +154,7 @@ func table(r report, query url.Values) []*screensv1.PageBlock {
 	return out
 }
 
-func page(role Role, r report, f filters, options []option, query url.Values) *screensv1.GetPageResponse {
+func page(role Role, r report, f filters, options []option, queue []comment, query url.Values) *screensv1.GetPageResponse {
 	header := &screensv1.PageHeader{Eyebrow: "People", Title: "Policy and Manual Compliance", Description: role.ScopeNote}
 	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{Title: "Policy compliance", Metrics: []*screensv1.PageMetric{
 		{Label: rules.MetricLabels[acceptedKey], Value: thousands(r.Accepted), Href: rules.MetricDrilldowns[acceptedKey]},
@@ -163,10 +175,19 @@ func page(role Role, r report, f filters, options []option, query url.Values) *s
 	}
 	blocks = append(blocks, table(r, query)...)
 	if role.Comments {
-		// The queue is empty here: a reader with comments waiting is passed on.
-		blocks = append(blocks, panel("Policy Comments",
-			text("Private to HR and the Country Director. A line manager sees whether their team answered, never what they wrote."),
-			text("No comments awaiting review.")))
+		items := []*screensv1.PagePanelItem{text("Private to HR and the Country Director. A line manager sees whether their team answered, never what they wrote.")}
+		for _, k := range queue {
+			items = append(items, text(k.title+" v"+k.version+" · "+k.role+" · "+k.at.In(zone).Format("02 Jan 2006")+" · "+statusLabel(k.status)), text(k.body))
+			if k.response != "" {
+				items = append(items, text("Response: "+k.response))
+			}
+			items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{
+				{Text: "Reply", Href: Path + "/comments/" + k.id, Drawer: true}}}}})
+		}
+		if len(queue) == 0 {
+			items = append(items, text("No comments awaiting review."))
+		}
+		blocks = append(blocks, panel("Policy Comments", items...))
 	}
 	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: Path}
 }

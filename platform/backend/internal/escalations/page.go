@@ -129,10 +129,17 @@ func raiseForm(role Role, b board, query url.Values) *screensv1.PageBlock {
 		}
 		severity.Options = append(severity.Options, option(s[0], s[1]))
 	}
+	// From an analytics drill-down: the entity comes along.
+	var scope []*screensv1.PageFormItem
+	if prefill("scope_name") != "" {
+		for _, key := range []string{"scope_type", "scope_id", "scope_name"} {
+			scope = append(scope, field(&screensv1.DrawerField{Name: key, Kind: "hidden", Value: prefill(key)}))
+		}
+	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Form{Form: &screensv1.PageForm{
 		Title: collapse(title),
 		Text:  collapse(text),
-		Items: []*screensv1.PageFormItem{
+		Items: append([]*screensv1.PageFormItem{
 			field(category),
 			field(severity),
 			field(&screensv1.DrawerField{Name: "subject", Label: "Subject", Kind: "text", Value: prefill("subject"), Required: true,
@@ -142,7 +149,7 @@ func raiseForm(role Role, b board, query url.Values) *screensv1.PageBlock {
 			field(&screensv1.DrawerField{Name: "requested_decision", Label: "Decision you are asking for", Kind: "text",
 				Placeholder: "e.g. Approve a 12M reallocation from Q3 to Q2", MaxLength: proto.Int32(512)}),
 			field(&screensv1.DrawerField{Name: "due_date", Label: "Needed by", Kind: "date"}),
-		},
+		}, scope...),
 		SubmitLabel: collapse("Send to " + label),
 		Key:         "raise",
 		CanSave:     true,
@@ -241,7 +248,7 @@ func row(e escalation, showRaiser bool) *screensv1.PageRow {
 }
 
 // table is one list's table, one page of it, and its pager past one page.
-func table(rows []escalation, showRaiser bool, query url.Values) []*screensv1.PageBlock {
+func table(rows []escalation, showRaiser, act bool, query url.Values) []*screensv1.PageBlock {
 	t := &screensv1.PageTable{}
 	labels := []string{"Severity", "Subject", "Category"}
 	if showRaiser {
@@ -253,7 +260,11 @@ func table(rows []escalation, showRaiser bool, query url.Values) []*screensv1.Pa
 	t.Columns = append(t.Columns, &screensv1.PageColumn{Numeric: true})
 	number, pages := closedschools.PageOf(query.Get(pageParam), len(rows), rules.PageSize)
 	for _, e := range rows[(number-1)*rules.PageSize : min(number*rules.PageSize, len(rows))] {
-		t.Rows = append(t.Rows, row(e, showRaiser))
+		r := row(e, showRaiser)
+		if act && e.CanDecide && e.IsOpen {
+			decideActions(r, e)
+		}
+		t.Rows = append(t.Rows, r)
 	}
 	out := []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Table{Table: t}}}
 	if pages > 1 {
@@ -262,8 +273,20 @@ func table(rows []escalation, showRaiser bool, query url.Values) []*screensv1.Pa
 	return out
 }
 
-// page is the whole answer.
-func page(role Role, b board, query url.Values) *screensv1.GetPageResponse {
+// decideActions are the two answers of the person an escalation waits on.
+func decideActions(r *screensv1.PageRow, e escalation) {
+	last := r.Cells[len(r.Cells)-1]
+	last.Actions = append(last.Actions, &screensv1.PageAction{Key: "button", Label: "Decide", Primary: true, Enabled: true, Drawer: true,
+		Href: Path + "/" + e.ID + "/decide"})
+	if e.Status == rules.Statuses.Open {
+		last.Actions = append(last.Actions, &screensv1.PageAction{Key: "menu", Label: "Acknowledge", Enabled: true, Drawer: true,
+			Href: Path + "/" + e.ID + "/acknowledge"})
+	}
+}
+
+// page is the whole answer. act draws the decider's own controls, which only
+// a gateway that saves them does.
+func page(role Role, b board, act bool, query url.Values) *screensv1.GetPageResponse {
 	canDecide, canRaise := role.DecidesFor != "" || role.DecidesAll, role.RaisesTo != ""
 	open := func(e escalation) bool { return e.IsOpen }
 	inbox := b.filter(func(e escalation) bool { return open(e) && e.CanDecide })
@@ -280,7 +303,7 @@ func page(role Role, b board, query url.Values) *screensv1.GetPageResponse {
 		switch {
 		case len(inbox) > 0:
 			blocks = append(blocks, card("Awaiting your decision"))
-			blocks = append(blocks, table(inbox, true, query)...)
+			blocks = append(blocks, table(inbox, true, act, query)...)
 		case role.DecidesFor == rules.RegionalLevel:
 			blocks = append(blocks, card("Awaiting your decision", "Nothing is waiting on your decision", "The Country Director has not escalated anything."))
 		default:
@@ -290,18 +313,18 @@ func page(role Role, b board, query url.Values) *screensv1.GetPageResponse {
 	if canRaise {
 		if len(raised) > 0 {
 			blocks = append(blocks, card("Raised by you"))
-			blocks = append(blocks, table(raised, false, query)...)
+			blocks = append(blocks, table(raised, false, false, query)...)
 		} else {
 			blocks = append(blocks, card("Raised by you", "No escalations yet", "Nothing is currently escalated to the "+addresseeLabel(role.RaisesTo)+"."))
 		}
 	}
 	if len(watching) > 0 {
 		blocks = append(blocks, card("Received by your Programme Leads", "Read-only — the Programme Lead each item is addressed to decides it."))
-		blocks = append(blocks, table(watching, true, query)...)
+		blocks = append(blocks, table(watching, true, false, query)...)
 	}
 	if len(decided) > 0 {
 		blocks = append(blocks, card("Recently decided"))
-		blocks = append(blocks, table(decided, true, query)...)
+		blocks = append(blocks, table(decided, true, false, query)...)
 	}
 	return &screensv1.GetPageResponse{Header: header(role), Blocks: blocks, WebPath: Path}
 }

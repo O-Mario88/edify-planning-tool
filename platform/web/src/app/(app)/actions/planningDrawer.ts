@@ -31,7 +31,8 @@ export interface PlanningSaved {
 }
 
 const isKind = (kind: string): kind is PlanningKind => kind === 'schedule' || kind === 'assign';
-const isSchool = (school: string) => /^[A-Za-z0-9_-]{1,64}$/.test(school);
+// A School ID may hold a space or a dot; it is a query value, never a path.
+const isSchool = (school: string) => /^[A-Za-z0-9][A-Za-z0-9_. -]{0,63}$/.test(school);
 
 export async function loadPlanningDrawer(school: string, kind: string): Promise<PlanningLoad> {
   if (!isKind(kind) || !isSchool(school)) return { refusal: 'This action cannot be opened here.' };

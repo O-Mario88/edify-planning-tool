@@ -284,12 +284,6 @@ func (s *Service) workTable(ctx context.Context, l lens, key, title string, reco
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}}, nil
 }
 
-// recordsInGo are the records beside the work's that Go draws.
-var recordsInGo = map[string]bool{"enrolment": true, "enrolment_growth": true, "learning": true, "ssa": true, "intervention": true,
-	"stories": true, "stories_approved": true, "handovers": true, "handovers_awaiting": true, "handovers_dated": true,
-	"handovers_completed": true, "partners": true, "teachers_trained": true, "leaders_trained": true, "at_meetings": true,
-	"cases": true, "loans": true}
-
 // recordBlocks is profile_records.records for what: its tables, or the
 // note that none is open to the reader.
 func (s *Service) recordBlocks(ctx context.Context, r btReader, pr *scopeProfile, l lens, what, key string, today time.Time) ([]*screensv1.PageBlock, error) {
@@ -331,6 +325,8 @@ func (s *Service) recordBlocks(ctx context.Context, r btReader, pr *scopeProfile
 			blocks = append(blocks, t.block(l))
 		}
 		return blocks, nil
+	case "cluster_sessions", "cluster_attendance", "cluster_absent":
+		t, err = s.clusterTable(ctx, pr, l, what, today)
 	case "cases":
 		// Read by those who may open the loan register.
 		if !d.Loans {

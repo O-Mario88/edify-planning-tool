@@ -77,7 +77,7 @@ WHERE sp.deleted_at IS NULL AND u.deleted_at IS NULL AND %s AND NOT (sp.onboardi
 		}
 		reg.rows = append(reg.rows, []string{dash(r.name), dash(r.country), dash(deref(r.band)), dash(labelOf(rules.MedicalCovers, r.cover)),
 			pension, dash(review), dash(labelOf(rules.CompensationStatuses, r.status))})
-		reg.rowActions = append(reg.rowActions, []action{{label: "Update", drawer: "/compensation-benefits/" + r.staff}})
+		reg.rowActions = append(reg.rowActions, recordButton(in, action{label: "Update", drawer: "/compensation-benefits/" + r.staff}))
 	}
 	reg.metrics = []metric{
 		{"Compensation profiles", count(len(records)), "configured records", "info"},

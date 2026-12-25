@@ -9,7 +9,9 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -75,6 +77,7 @@ LIMIT 60`
 		},
 	}
 	var distributed, pending int
+	divides := pagegate.DjangoAbsent(ctx) && rbac.Grants(p.ActiveRole, "milestones.allocate")
 	for rows.Next() {
 		var id, title, target, unit, status string
 		var childCount int
@@ -87,14 +90,22 @@ LIMIT 60`
 			pending++
 		}
 		display := strings.TrimSpace(target + " " + unit)
-		tbl.Rows = append(tbl.Rows, &screensv1.PageRow{
+		row := &screensv1.PageRow{
 			Cells: []*screensv1.PageCell{
 				{Text: title},
 				{Text: display},
 				{Text: status},
 				{Text: strconv.Itoa(childCount) + " officer(s)"},
 			},
-		})
+		}
+		if divides && status == "approved" {
+			label := "Distribute within team"
+			if childCount > 0 {
+				label = "Continue distribution"
+			}
+			desk.Act(row, desk.Button(label, TeamPath+"/"+url.PathEscape(id)+"/distribute", childCount == 0))
+		}
+		tbl.Rows = append(tbl.Rows, row)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, true, fmt.Errorf("targetdistribution: team allocation rows: %w", err)
@@ -133,6 +144,16 @@ LIMIT 60`
 		}})
 	} else {
 		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: tbl}})
+	}
+
+	if divides && p.StaffProfileID != "" {
+		spreads, err := s.memberSpreads(ctx, p.StaffProfileID, fy)
+		if err != nil {
+			return nil, true, err
+		}
+		if spreads != nil {
+			blocks = append(blocks, spreads)
+		}
 	}
 
 	return &screensv1.GetPageResponse{

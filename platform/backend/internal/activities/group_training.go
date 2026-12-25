@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +29,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -183,6 +185,8 @@ type session struct {
 	activityType, purpose string
 	// A Group Training's course (nil for a meeting) and its intervention.
 	course *course
+	// The training a Training meeting delivers.
+	taught *course
 	// A meeting's kind and the focus its planner named (blank: none).
 	meetingKind, focus string
 	// A meeting's item: the one the view resolves for its kind.
@@ -276,15 +280,10 @@ func (s *Service) prepareGroup(ctx context.Context, p auth.Principal, req GroupT
 		return nil, handOn("a course Go does not take (its intervention mapping or kind)")
 	}
 	// The schools ticked (2396–2415).
-	if !req.InvitedShown {
-		return nil, handOn("no checklist: the whole cluster is invited")
-	}
-	if len(req.Invited) == 0 {
+	if !req.InvitedShown || len(req.Invited) == 0 {
 		return nil, refuse(noSchoolTicked)
 	}
-	if hasDuplicate(req.Invited) {
-		return nil, handOn("a school ticked twice")
-	}
+	req.Invited = distinct(req.Invited)
 	cl, err := clusterOf(ctx, s.db, req.ClusterID)
 	if err != nil {
 		return nil, err
@@ -296,15 +295,45 @@ func (s *Service) prepareGroup(ctx context.Context, p auth.Principal, req GroupT
 		session{activityType: g.ActivityType, purpose: groupPurposeType, course: c, focus: focus})
 }
 
-func hasDuplicate(ids []string) bool {
-	seen := map[string]bool{}
-	for _, id := range ids {
-		if seen[id] {
-			return true
-		}
-		seen[id] = true
+// mayPlanCluster refuses a cluster outside the person's own portfolio: one
+// they only oversee, or one they cannot see.
+func (s *Service) mayPlanCluster(ctx context.Context, p auth.Principal, id string, now time.Time) error {
+	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, now)
+	if err != nil {
+		return err
 	}
-	return false
+	for _, direct := range []bool{true, false} {
+		args := []any{id}
+		where, err := clusterpage.ScopedClusters(ctx, s.db, scope, direct, func(v any) string {
+			args = append(args, v)
+			return "$" + strconv.Itoa(len(args))
+		})
+		if err != nil {
+			return err
+		}
+		var in bool
+		if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM cluster c WHERE c.id = $1 AND c.deleted_at IS NULL AND (`+where+`))`, args...).Scan(&in); err != nil {
+			return fmt.Errorf("activities: reading who plans the cluster: %w", err)
+		}
+		if in && direct {
+			return nil
+		}
+		if in {
+			return refuse("You have read-only supervisory oversight of this record. Operational planning must be completed by the responsible CCEO.")
+		}
+	}
+	return refuse("That cluster is outside your portfolio.")
+}
+
+// distinct is the ids named once each, in their order.
+func distinct(ids []string) []string {
+	var once []string
+	for _, id := range ids {
+		if !slices.Contains(once, id) {
+			once = append(once, id)
+		}
+	}
+	return once
 }
 
 // createGroup is `_create` for the cluster session, to its transaction.
@@ -330,8 +359,7 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 		// item. Or a calendar that refuses. Not ported.
 		return nil, handOn("the item is not one Go takes for this cluster session")
 	}
-	scheduledUTC := day.UTC()
-	fy := schooldirectory.OperationalFY(scheduledUTC)
+	fy := schooldirectory.FYOfDay(day)
 	if day.Before(today) {
 		return nil, refuse("%s has passed. Schedule work from %s onwards.", longDate(day), longDate(today))
 	}
@@ -359,11 +387,11 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 	if err != nil {
 		return nil, err
 	}
-	// The scope (2578): a cluster the person is responsible for. Any other
-	// reading of the portfolio (a cluster reached through one of their
-	// schools, or one nobody holds) is handed on.
+	// The scope (2578): a cluster in the person's own portfolio.
 	if !ownsVisit(p, cl.Responsible) {
-		return nil, handOn("a cluster the person is not responsible for")
+		if err := s.mayPlanCluster(ctx, p, cl.ID, now); err != nil {
+			return nil, err
+		}
 	}
 	home, err := staffHomeOf(ctx, s.db, p.StaffProfileID)
 	if err != nil {
@@ -371,15 +399,6 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 	}
 	if !home.Found {
 		return nil, handOn("no staff profile")
-	}
-	invitedSchools, err := schoolsByID(ctx, s.db, req.Invited)
-	if err != nil {
-		return nil, err
-	}
-	for _, sc := range invitedSchools {
-		if sc.Type == coreSchoolType {
-			return nil, handOn("a Core school is invited: its package slot is the existing application's")
-		}
 	}
 	// The SSA need of the schools invited (2847).
 	need, err := clusterNeedOf(ctx, s.db, cl.ID, req.Invited, now)
@@ -395,7 +414,7 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 		return nil, err
 	}
 	if !ok {
-		return nil, handOn("the course has no version yet")
+		version = 1
 	}
 	focus, focusSource, modes := sessionFocus(ss, it.Modes, need)
 	// The governed recommendation (3041–3100), unless the course's
@@ -405,6 +424,10 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 	if ss.course == nil {
 		reason, source = standardSupport("", focus, it.ID, nil)
 		source["context"] = "cluster"
+		if t := ss.taught; t != nil {
+			source["trainingCourseId"], source["trainingCourseName"] = t.ID, t.Name
+			source["trainingCourseCode"], source["trainingCategory"], source["ssaIndicator"] = t.Code, t.Category, t.Indicator
+		}
 	} else if !intersects(it.Modes, g.UngatedModes) {
 		rec, err := recommendForCluster(ctx, s.db, cl.ID, it.ID, now, today)
 		if err != nil {
@@ -418,16 +441,24 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 		reason = reasonFor(ev)
 	}
 	row := newRow(rowInput{
-		now: now, day: day, fy: fy, quarter: quarterOf(scheduledUTC), activityType: ss.activityType,
+		now: now, day: day, fy: fy, quarter: quarterOf(day), activityType: ss.activityType,
 		purpose: ss.purpose, school: school{}, responsible: p.StaffProfileID, item: *it, version: version,
 		goal: req.Goal, outcome: req.Outcome, deviation: req.DeviationReason, collects: false,
 		focus: focus, reason: reason, source: source, evidence: ev,
 	})
 	row.schoolID, row.planningSource, row.contextType = "", "cluster_planning", "cluster"
 	row.meetingKind = ss.meetingKind
+	if ss.taught != nil {
+		row.trainingCourseID = ss.taught.ID
+	}
+	invited := len(req.Invited)
+	if invited == 0 {
+		// Left unstated, the whole cluster is invited.
+		invited = members
+	}
 	row.group = &groupColumns{
-		clusterID: cl.ID, perSchool: perSchool, schoolCount: members, invited: len(req.Invited),
-		expected: perSchool * len(req.Invited), teachers: categories[0], leaders: categories[1], other: categories[2],
+		clusterID: cl.ID, perSchool: perSchool, schoolCount: members, invited: invited,
+		expected: perSchool * invited, teachers: categories[0], leaders: categories[1], other: categories[2],
 		printing: materials[0], photocopyPages: materials[1], photocopyCopies: materials[2],
 		online: req.Online,
 	}
@@ -456,17 +487,14 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 	courseID := ""
 	if ss.course != nil {
 		courseID = ss.course.ID
-		if set, err := ceilingSet(ctx, s.db, p.StaffProfileID, courseID, fy); err != nil || set {
-			if err != nil {
-				return nil, err
-			}
-			return nil, handOn("a training ceiling is set for the course")
-		}
+	}
+	if ss.taught != nil {
+		courseID = ss.taught.ID
 	}
 	// The day's batch is made where the cluster is (attach_activity_to_batch
 	// reads the session's district).
 	where := school{DistrictID: cl.DistrictID, DistrictName: cl.DistrictName, DistrictType: cl.DistrictType}
-	pl := &plan{p: p, school: where, item: *it, version: version, focus: focus, evidence: ev, row: row,
+	pl := &plan{p: p, school: where, item: *it, version: version, firstVersion: !ok, focus: focus, evidence: ev, row: row,
 		ownerUID: ownerUID, home: home, verdict: verdict, origin: origin, now: now}
 	return &groupPlan{plan: pl, cluster: cl, invited: req.Invited, courseID: courseID, ceilingFY: fy}, nil
 }
@@ -494,6 +522,12 @@ func sessionFocus(ss session, itemModes []string, need clusterNeed) (string, str
 			return ss.focus, "course", ss.course.modes()
 		}
 		return "", "planner", ss.course.modes()
+	}
+	if ss.taught != nil {
+		if ss.focus != "" {
+			return ss.focus, "course", ss.taught.modes()
+		}
+		return "", "planner", ss.taught.modes()
 	}
 	if ss.focus != "" {
 		return ss.focus, "planner", itemModes
@@ -563,10 +597,10 @@ func materialsOf(req GroupTrainingRequest) ([3]int, error) {
 // day: an effective course staff may deliver to a cluster, or nil.
 func clusterCourse(ctx context.Context, q Querier, id string, on time.Time) (*course, error) {
 	var c course
-	err := q.QueryRow(ctx, `SELECT i.id, i.stable_code, i.display_name, i.workflow_kind
+	err := q.QueryRow(ctx, `SELECT i.id, i.stable_code, i.display_name, i.workflow_kind, i.training_category, i.ssa_indicator_label
 FROM activity_catalogue_item i
 WHERE `+effective+` AND i.is_training_course AND i.cluster_delivery_allowed AND i.staff_delivery_allowed AND i.id = $2`,
-		on.Format(time.DateOnly), id).Scan(&c.ID, &c.Code, &c.Name, &c.Kind)
+		on.Format(time.DateOnly), id).Scan(&c.ID, &c.Code, &c.Name, &c.Kind, &c.Category, &c.Indicator)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -624,19 +658,6 @@ func activeSchoolCount(ctx context.Context, q Querier, clusterID string) (int, e
 	return n, nil
 }
 
-// schoolsByID reads the ticked schools that exist (any cluster).
-func schoolsByID(ctx context.Context, q Querier, ids []string) ([]school, error) {
-	rows, err := q.Query(ctx, `SELECT id, school_type, operational_status, COALESCE(cluster_id, '') FROM school
-WHERE id = ANY($1) AND deleted_at IS NULL`, ids)
-	if err != nil {
-		return nil, fmt.Errorf("activities: reading the ticked schools: %w", err)
-	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (school, error) {
-		var sc school
-		return sc, r.Scan(&sc.ID, &sc.Type, &sc.Status, &sc.ClusterID)
-	})
-}
-
 // writeGroup is `_create`'s transaction for the session (3207–3561): the
 // cluster's lock, the duplicate guard, the invitations' checks, the day it
 // joins, the row, its invitations, the recommendations it answers and the
@@ -652,14 +673,6 @@ func (s *Service) writeGroup(ctx context.Context, gp *groupPlan) (int64, error) 
 	if _, err := tx.Exec(ctx, `SELECT gateway_lock.lock_cluster($1)`, gp.cluster.ID); err != nil {
 		return 0, fmt.Errorf("activities: locking the cluster: %w", err)
 	}
-	if gp.courseID != "" {
-		if set, err := ceilingSet(ctx, tx, pl.row.responsible, gp.courseID, gp.ceilingFY); err != nil || set {
-			if err != nil {
-				return 0, err
-			}
-			return 0, handOn("a training ceiling is set for the course")
-		}
-	}
 	var identical bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM activity WHERE activity_type = $1 AND planned_date = $2
   AND deleted_at IS NULL AND responsible_staff_id = $3 AND assigned_partner_id IS NULL
@@ -672,6 +685,15 @@ func (s *Service) writeGroup(ctx context.Context, gp *groupPlan) (int64, error) 
 		return 0, refuse(identicalActivity)
 	}
 	if err := checkInvitations(ctx, tx, gp.cluster.ID, gp.invited); err != nil {
+		return 0, err
+	}
+	if gp.courseID != "" {
+		if err := reserveCeiling(ctx, tx, pl.row.responsible, gp.courseID, gp.ceilingFY, gp.invited, pl.now); err != nil {
+			return 0, err
+		}
+	}
+	credits, err := s.sessionCredits(ctx, tx, gp)
+	if err != nil {
 		return 0, err
 	}
 	online := pl.row.group.online
@@ -688,13 +710,21 @@ func (s *Service) writeGroup(ctx context.Context, gp *groupPlan) (int64, error) 
 		}
 		pl.row.batchID = batchID
 	}
+	if pl.firstVersion {
+		if err := establishVersion(ctx, tx, pl.item.ID, pl.now); err != nil {
+			return 0, err
+		}
+	}
 	if err := insertActivity(ctx, tx, pl.row); err != nil {
 		return 0, err
 	}
 	if err := insertInvitations(ctx, tx, pl, gp.invited); err != nil {
 		return 0, err
 	}
-	recIDs, err := clusterRecommendations(ctx, tx, pl.row.focus, gp.invited)
+	if err := s.creditSession(ctx, tx, gp, credits); err != nil {
+		return 0, err
+	}
+	recIDs, err := clusterRecommendations(ctx, tx, pl.row.focus, gp.cluster.ID, gp.invited)
 	if err != nil {
 		return 0, err
 	}
@@ -720,8 +750,7 @@ func (s *Service) writeGroup(ctx context.Context, gp *groupPlan) (int64, error) 
 }
 
 // checkInvitations is set_invited_schools' refusals: no Champion school,
-// members only (live, operating, of this cluster), and a Core school among
-// them handed on (credit_cluster_session would take its slot).
+// members only (live, operating, of this cluster).
 func checkInvitations(ctx context.Context, q Querier, clusterID string, invited []string) error {
 	g := rules.GroupTraining
 	rows, err := q.Query(ctx, `SELECT id, school_type FROM school WHERE cluster_id = $1 AND deleted_at IS NULL
@@ -740,21 +769,16 @@ func checkInvitations(ctx context.Context, q Querier, clusterID string, invited 
 	for _, m := range members {
 		types[m.ID] = m.Type
 	}
-	core := false
 	for _, id := range invited {
 		kind, member := types[id]
 		if member && in(g.ChampionTypes, kind) {
 			return refuse(championInvited)
 		}
-		core = core || (member && kind == coreSchoolType)
 	}
 	for _, id := range invited {
 		if _, member := types[id]; !member {
 			return refuse(notAMember)
 		}
-	}
-	if core {
-		return handOn("a Core school is invited")
 	}
 	return nil
 }
@@ -776,13 +800,17 @@ VALUES ($1, $1, true, false, false, $2, $3, $4, $5, $6, $7)`,
 }
 
 // clusterRecommendations is link_recommendations' read for a session: the
-// invited schools' open recommendations for its intervention.
-func clusterRecommendations(ctx context.Context, tx pgx.Tx, focus string, invited []string) ([]string, error) {
+// invited schools' open recommendations for its intervention, every member's
+// when none was invited by name.
+func clusterRecommendations(ctx context.Context, tx pgx.Tx, focus, clusterID string, invited []string) ([]string, error) {
 	if focus == "" {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT id FROM ssa_recommendation WHERE school_id = ANY($1) AND intervention = $2
-  AND state = ANY($3) ORDER BY school_id, created_at DESC`, invited, focus, []string{"generated", "accepted", "deferred"})
+	rows, err := tx.Query(ctx, `SELECT id FROM ssa_recommendation WHERE intervention = $2 AND state = ANY($3) AND (school_id = ANY($1)
+  OR cardinality($1::varchar[]) = 0 AND school_id IN (SELECT id FROM school WHERE cluster_id = $4 AND deleted_at IS NULL
+    AND operational_status = ANY($5)))
+ORDER BY school_id, created_at DESC`, append([]string{}, invited...), focus, []string{"generated", "accepted", "deferred"}, clusterID,
+		rules.GroupTraining.OperatingStatuses)
 	if err != nil {
 		return nil, fmt.Errorf("activities: reading the open recommendations: %w", err)
 	}

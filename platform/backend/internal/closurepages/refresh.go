@@ -92,23 +92,29 @@ type openActivity struct {
 // openBatch is the next 500 open activities by id, with their facts.
 func openBatch(ctx context.Context, tx pgx.Tx, after string) ([]openActivity, error) {
 	q := rules.Queue
-	moved := `SELECT 1 FROM advance_request r WHERE r.activity_id = a.id AND r.status = ANY($3)`
+	return readFacts(ctx, tx, `a.deleted_at IS NULL AND NOT (a.status = ANY($4)) AND a.id > $1
+ORDER BY a.id LIMIT `+strconv.Itoa(refreshBatch), after, q.MovedAdvance, q.ClearedAdvance, openExcluded)
+}
+
+// readFacts reads the facts of the activities the condition names; $2 and $3
+// are the moved and the cleared advance statuses.
+func readFacts(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]openActivity, error) {
+	moved := `SELECT 1 FROM advance_request r WHERE r.activity_id = a.id AND r.status = ANY($2)`
 	rows, err := tx.Query(ctx, `
 SELECT a.id, a.activity_type, a.status, COALESCE(a.delivery_type, ''), COALESCE(a.payment_status, ''),
   COALESCE(a.salesforce_activity_id, ''), UPPER(COALESCE(a.salesforce_record_type_snapshot, '')),
   EXISTS (SELECT 1 FROM evidence_record e WHERE e.activity_id = a.id AND NOT e.quarantined),
   EXISTS (SELECT 1 FROM activity_schedule_cost_line l WHERE l.activity_id = a.id),
   EXISTS (SELECT 1 FROM netsuite_expense_record n WHERE n.activity_id = a.id),
-  EXISTS (SELECT 1 FROM advance_request r WHERE r.activity_id = a.id AND r.status = ANY($4)),
+  EXISTS (SELECT 1 FROM advance_request r WHERE r.activity_id = a.id AND r.status = ANY($3)),
   EXISTS (`+moved+`),
   EXISTS (`+moved+` AND (r.accountability_netsuite_id IS NULL OR r.accountability_netsuite_id = '')),
   COALESCE((SELECT pr.status FROM analytics_publish_record pr WHERE pr.activity_id = a.id LIMIT 1), ''),
   EXISTS (SELECT 1 FROM activity_timeline_event t WHERE t.activity_id = a.id)
 FROM activity a
-WHERE a.deleted_at IS NULL AND NOT (a.status = ANY($2)) AND a.id > $1
-ORDER BY a.id LIMIT `+strconv.Itoa(refreshBatch), after, openExcluded, q.MovedAdvance, q.ClearedAdvance)
+WHERE `+where, args...)
 	if err != nil {
-		return nil, fmt.Errorf("closurepages: reading the open activities: %w", err)
+		return nil, fmt.Errorf("closurepages: reading the activities' closure facts: %w", err)
 	}
 	defer rows.Close()
 	var out []openActivity
@@ -242,4 +248,23 @@ func equalBools(a, b []bool) bool {
 		}
 	}
 	return true
+}
+
+// Evaluate is ClosureEligibilityService.is_eligible for one activity: its
+// checklist and blockers written from its facts, and whether everything a
+// closure needs is there. Inside the caller's transaction.
+func Evaluate(ctx context.Context, tx pgx.Tx, activityID string, now time.Time) (bool, error) {
+	one, err := readFacts(ctx, tx, `a.id = $1`, activityID, rules.Queue.MovedAdvance, rules.Queue.ClearedAdvance)
+	if err != nil || len(one) == 0 {
+		return false, err
+	}
+	if _, err := persistBatch(ctx, tx, one, now); err != nil {
+		return false, err
+	}
+	// update_or_create stamps an unchanged checklist too.
+	if _, err := tx.Exec(ctx, `UPDATE closure_checklist SET last_evaluated_at = $2, updated_at = $2 WHERE activity_id = $1`, activityID, now); err != nil {
+		return false, fmt.Errorf("closurepages: stamping the checklist: %w", err)
+	}
+	f := one[0].facts
+	return f.executed && f.evidence && f.salesforce && f.verified && (!f.financeRequired || (f.accountsCleared && f.netsuiteEntered)), nil
 }

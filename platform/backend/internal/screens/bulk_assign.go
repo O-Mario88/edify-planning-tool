@@ -67,6 +67,7 @@ func (s *Service) bulkAssignDrawerInGo(ctx context.Context, p auth.Principal, pa
 	}
 	rows, outside, err := s.bulkAssign.BulkAssignRows(ctx, p, query["school_ids"])
 	if errors.Is(err, activities.ErrHandOn) {
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	}
 	if err != nil {
@@ -149,6 +150,7 @@ func (s *Service) bulkAssignInGo(ctx context.Context, message *screensv1.SaveDra
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		return &screensv1.SaveDrawerResponse{Saved: false, Error: collapse(refusal.Message)}, true, nil

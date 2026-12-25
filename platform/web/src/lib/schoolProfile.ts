@@ -6,25 +6,21 @@
  */
 import type { PageBlock, PageChart, PageLinkTabs, PageTab } from '@/gen/edify/screens/v1/page_pb';
 
-/** The query keys the profile request carries; any other key is a view Go does not draw (a list a figure opens, `what=`). */
-export const PROFILE_KEYS = ['tab', 'fy', 'period'] as const;
-
 export interface ProfileAsk {
   readonly tab: string;
   readonly fy: string;
   readonly period: string;
-  /** The address asks for something the profile request cannot carry (`what=…&key=…`): the existing web draws it. */
+  /** The address asks for the list behind a figure (`what=…&key=…`), which the page request draws. */
   readonly elsewhere: boolean;
 }
 
 /** The profile request a page query asks for (the query as pageQuery bounded it). */
 export function profileAsk(query: Readonly<Record<string, string>>): ProfileAsk {
-  const keys = Object.keys(query);
   return {
     tab: query.tab ?? '',
     fy: query.fy ?? '',
     period: query.period ?? '',
-    elsewhere: keys.some((key) => !(PROFILE_KEYS as readonly string[]).includes(key)),
+    elsewhere: Boolean(query.what),
   };
 }
 

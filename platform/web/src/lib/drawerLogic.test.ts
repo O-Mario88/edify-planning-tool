@@ -10,15 +10,21 @@ import {
   drawerTableOf,
   initialValues,
   isDrawerPath,
+  isExportDrawer,
   isShown,
   missingField,
   planningDrawerOf,
+  redrawPath,
+  redrawnValues,
   safeRedirect,
+  savedWords,
   schoolDrawerOf,
+  suggests,
   ticked,
   valuesToSend,
   withHiddenReset,
   withTicked,
+  withTickedKept,
 } from './drawerLogic';
 import type { DrawerJson } from './drawerLogic';
 
@@ -33,8 +39,12 @@ describe('downloadHref', () => {
 
 describe('planningDrawerOf', () => {
   it('reads the school and the kind from a planning drawer path', () => {
-    expect(planningDrawerOf('/planning/schedule-modal?school_id=1000')).toEqual({ school: '1000', kind: 'schedule' });
-    expect(planningDrawerOf('/planning/assign-partner-modal?school_id=1546')).toEqual({ school: '1546', kind: 'assign' });
+    expect(planningDrawerOf('/planning/schedule-modal?school_id=1000')).toEqual({ school: '1000', kind: 'schedule', project: '' });
+    expect(planningDrawerOf('/planning/assign-partner-modal?school_id=1546')).toEqual({ school: '1546', kind: 'assign', project: '' });
+  });
+
+  it('keeps the Special Project the visit is planned under', () => {
+    expect(planningDrawerOf('/planning/schedule-modal?school_id=1000&project_id=p1')).toEqual({ school: '1000', kind: 'schedule', project: 'p1' });
   });
 
   it('is nothing for any other path, or one with no school', () => {
@@ -175,6 +185,7 @@ describe('drawer logic', () => {
   });
 
   it('sends a school’s own drawers to their service', () => {
+    expect(schoolDrawerOf('/schools/Browser%20test%203/edit-drawer')).toEqual({ schoolId: 'Browser test 3', kind: 'edit' });
     expect(schoolDrawerOf('/schools/s1/edit-drawer')).toEqual({ schoolId: 's1', kind: 'edit' });
     expect(schoolDrawerOf('/schools/1546/close-drawer')).toEqual({ schoolId: '1546', kind: 'close' });
     expect(schoolDrawerOf('/schools/s1/ssa-entry')).toEqual({ schoolId: 's1', kind: 'ssa-entry' });
@@ -184,8 +195,57 @@ describe('drawer logic', () => {
   it('opens only this site’s own paths and redirects only within it', () => {
     expect(isDrawerPath('/schools/s1/edit-drawer')).toBe(true);
     expect(isDrawerPath('/core-schools/assign-partner?school_id=1546')).toBe(true);
-    for (const bad of ['//evil.test/x', 'https://evil.test', '/a/../b', 'javascript:alert(1)']) expect(isDrawerPath(bad)).toBe(false);
+    expect(isDrawerPath('/schools/Browser%20test%203/transfer-owner?return=%2Fschools')).toBe(true);
+    for (const bad of ['//evil.test/x', 'https://evil.test', '/a/../b', '/a/%2e%2e/b', '/a%2Fb', '/a%5Cb', '/a%0Ab', 'javascript:alert(1)']) expect(isDrawerPath(bad)).toBe(false);
     expect(safeRedirect('/my-plan')).toBe('/my-plan');
     for (const bad of ['//evil.test', 'https://evil.test', '/\\evil.test']) expect(safeRedirect(bad)).toBe('');
+  });
+});
+
+describe('a search over a checklist', () => {
+  const drawer = { items: [{ field: { name: 'schools', kind: 'checklist', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] } }, { field: { name: 'one', kind: 'select' } }] };
+
+  it('keeps what is ticked ahead of what it found', () => {
+    expect(withTickedKept(drawer, 'schools', { schools: 'b' }, {}, [{ value: 'c' }, { value: 'b' }]).map((choice) => choice.value)).toEqual(['b', 'c']);
+  });
+
+  it('replaces the choices of a field that is not a checklist', () => {
+    expect(withTickedKept(drawer, 'one', { one: 'b' }, {}, [{ value: 'c' }])).toEqual([{ value: 'c' }]);
+  });
+});
+
+describe('a drawer drawn again for a choice', () => {
+  const period = { name: 'period_kind', kind: 'select', value: 'month', reloadsPath: '/invoice?lot=7', options: [{ value: 'month' }, { value: 'week' }] };
+  const anchor = { name: 'anchor', kind: 'date', value: '2026-12-01', reloadsPath: '/invoice?lot=7' };
+  const before = { items: [{ field: period }, { field: anchor }, { field: { name: 'note', kind: 'text' } }, { field: { name: 'item', kind: 'select', value: 'a', options: [{ value: 'a' }, { value: 'b' }] } }] };
+
+  it('asks for the drawer with every choice that shapes it', () => {
+    expect(redrawPath(before, period, { period_kind: 'week', anchor: '2026-12-01', note: 'x' })).toBe('/invoice?lot=7&period_kind=week&anchor=2026-12-01');
+  });
+
+  it('leaves a field that reloads another, or looks its own suggestions up', () => {
+    expect(redrawPath(before, { name: 'district', kind: 'select', reloadsPath: '/subs', reloadsTarget: 'sub' }, {})).toBe('');
+    const school = { name: 'school_id', kind: 'text', reloadsPath: '/schools' };
+    expect(redrawPath(before, school, {})).toBe('');
+    expect(suggests(school)).toBe(true);
+    expect(suggests(period)).toBe(false);
+  });
+
+  it('keeps what was entered where it can still be chosen, and takes the new defaults elsewhere', () => {
+    const after = { items: [{ field: { ...period, value: 'week' } }, { field: { ...anchor, value: '2026-12-07' } }, { field: { name: 'note', kind: 'text' } }, { field: { name: 'item', kind: 'select', value: 'c', options: [{ value: 'c' }] } }] };
+    expect(redrawnValues(before, after, { period_kind: 'week', anchor: '2026-12-01', note: 'Typed', item: 'b' })).toEqual({ period_kind: 'week', anchor: '2026-12-07', note: 'Typed', item: 'c' });
+  });
+});
+
+describe('what follows a save', () => {
+  it('says the page is saved without asking for a refresh the page does itself', () => {
+    expect(savedWords('Saved. Press Refresh to see it on the page. ×')).toBe('Saved.');
+    expect(savedWords('')).toBe('Saved.');
+    expect(savedWords('Week of 28 Dec prepared: 9 visits to review.')).toBe('Week of 28 Dec prepared: 9 visits to review.');
+  });
+
+  it('knows a form that asks for a file', () => {
+    expect(isExportDrawer('/my-plan/export-drawer?fy=2027')).toBe(true);
+    expect(isExportDrawer('/my-plan/a1/edit-drawer')).toBe(false);
   });
 });

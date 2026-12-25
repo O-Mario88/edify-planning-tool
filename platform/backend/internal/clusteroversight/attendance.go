@@ -1,6 +1,9 @@
 package clusteroversight
 
-import "sort"
+import (
+	"sort"
+	"strconv"
+)
 
 // session is one delivered meeting or group training with a register
 // (profile_insights.SessionRow).
@@ -27,6 +30,26 @@ type schoolAttendance struct {
 	invited, attended int
 	lastAttended      string
 	missedInARow      int
+	// teachers and leaders are those recorded for the school at the year's
+	// sessions it attended.
+	teachers, leaders int
+}
+
+// standing is what a row says about the school, and the tone to say it in.
+func (s schoolAttendance) standing() (words, tone string) {
+	switch {
+	case s.isDrifting():
+		return "Missed " + strconv.Itoa(s.missedInARow) + " in a row", "danger"
+	case s.missedInARow > 1:
+		return "Missed " + strconv.Itoa(s.missedInARow) + " in a row", "warning"
+	case s.missedInARow == 1:
+		return "Missed the last session", "warning"
+	case s.attended > 0:
+		return "Attending", "success"
+	case s.invited > 0:
+		return "Not yet attended", "warning"
+	}
+	return "Not invited", "neutral"
 }
 
 func (s schoolAttendance) rate() *int {
@@ -126,6 +149,8 @@ func attendanceOf(members []memberRow, sessions []sessionRow, register map[strin
 			if came[school] {
 				rows[i].attended++
 				if row, ok := register[activity.ID][school]; ok {
+					rows[i].teachers += row.Teachers
+					rows[i].leaders += row.Leaders
 					out.teachers += row.Teachers
 					out.leaders += row.Leaders
 				}

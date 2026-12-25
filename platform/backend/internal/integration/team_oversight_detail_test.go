@@ -93,7 +93,7 @@ VALUES (now(), now(), $1, 'school_visit', $2, '', 'staff', 'scheduled', 'none', 
 	}
 	if items := risky.GetDrawer().GetItems(); len(items) < 2 || items[0].GetHeading() != "Needs attention" ||
 		!strings.HasPrefix(items[1].GetText(), "Complete the activity or reschedule it Planned for ") {
-		t.Fatalf("the Director's risks %v", risky.GetDrawer())
+		t.Fatalf("the Director's risks %v", risky)
 	}
 	borrowAccount(t, "cceo@edify.org")
 	cceo := sessionOf(t, "cceo@edify.org", seededPassword).GetAccessToken()

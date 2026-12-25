@@ -403,6 +403,8 @@ type metrics struct {
 	score     float64
 	eligible  bool
 	latestAvg float64
+	// evidence is the closed work with clean evidence, as a share of one.
+	evidence float64
 }
 
 // scoreValues is the official formula. Each step is rounded on its own (no
@@ -435,6 +437,7 @@ func scoreValues(earliestAvg, latestAvg float64, latest []float64, slots, comple
 		score:     pyRound(total, 1),
 		eligible:  latestAvg >= 8.0 && lowest >= 7.0 && completed >= rules.Champion.PackageWorkSlots,
 		latestAvg: latestAvg,
+		evidence:  evidence,
 	}
 }
 
@@ -443,7 +446,7 @@ type judged struct {
 	code                   string
 	earliestAvg, latestAvg float64
 	latestScores           []scanScoreRow
-	total, completed       int
+	total, completed, ssas int
 	metrics                metrics
 }
 
@@ -483,7 +486,7 @@ func judge(r *records, operational string) []judged {
 		}
 		latest := confirmed[len(confirmed)-1]
 		j := judged{code: code, earliestAvg: orZero(confirmed[0].Average), latestAvg: orZero(latest.Average),
-			latestScores: scores[latest.ID], total: plan.Total, completed: plan.Completed}
+			latestScores: scores[latest.ID], total: plan.Total, completed: plan.Completed, ssas: len(confirmed)}
 		values := make([]float64, len(j.latestScores))
 		for i, row := range j.latestScores {
 			values[i] = orZero(row.Score)

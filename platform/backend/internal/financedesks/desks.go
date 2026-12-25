@@ -13,6 +13,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/budgetpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/stafflogs"
 )
 
@@ -182,14 +183,16 @@ ORDER BY l.timestamp DESC NULLS FIRST, l.id`)
 // amendmentLimit is how many amendments the page lists.
 const amendmentLimit = 100
 
-// amendmentOpen is an amendment still to decide; Go draws only those (a
-// decided one's reviewer line is the existing page's).
+// amendmentOpen is an amendment still to decide; a decided one names its
+// reviewer (the existing page prints the reviewer's id), drawn only with
+// the existing application absent.
 const amendmentOpen = "submitted"
 
 func (s *Service) budgetAmendments(ctx context.Context, d role, query url.Values) (*screensv1.GetPageResponse, error) {
 	rows, err := s.db.Query(ctx, `
-SELECT a.activity_type, COALESCE(a.school_id, ''), COALESCE(sc.name, ''), COALESCE(CASE WHEN sc.deleted_at IS NULL THEN sc.school_id END, ''), m.original_date, m.new_date,
-  m.original_fy, m.original_quarter, m.new_fy, m.new_quarter, m.original_amount, m.reason, m.status, COALESCE(m.review_note, '')
+SELECT m.id, a.activity_type, COALESCE(a.school_id, ''), COALESCE(sc.name, ''), COALESCE(CASE WHEN sc.deleted_at IS NULL THEN sc.school_id END, ''), m.original_date, m.new_date,
+  m.original_fy, m.original_quarter, m.new_fy, m.new_quarter, m.original_amount, m.reason, m.status, COALESCE(m.review_note, ''),
+  COALESCE((SELECT u.name FROM "user" u WHERE u.id = m.reviewed_by), '')
 FROM budget_amendment m JOIN activity a ON a.id = m.activity_id LEFT JOIN school sc ON sc.id = a.school_id
 ORDER BY m.created_at DESC, m.id LIMIT $1`, amendmentLimit)
 	if err != nil {
@@ -202,12 +205,13 @@ ORDER BY m.created_at DESC, m.id LIMIT $1`, amendmentLimit)
 		fromFY, fromQ, toFY, toQ *string
 		amount                   int64
 		reason, status, note     string
+		id, reviewer             string
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (amendment, error) {
 		var m amendment
 		var schoolID, name string
-		err := row.Scan(&m.kind, &schoolID, &name, &m.filled, &m.from, &m.to, &m.fromFY, &m.fromQ, &m.toFY, &m.toQ,
-			&m.amount, &m.reason, &m.status, &m.note)
+		err := row.Scan(&m.id, &m.kind, &schoolID, &name, &m.filled, &m.from, &m.to, &m.fromFY, &m.fromQ, &m.toFY, &m.toQ,
+			&m.amount, &m.reason, &m.status, &m.note, &m.reviewer)
 		m.schoolID, m.name = &schoolID, &name
 		return m, err
 	})
@@ -224,7 +228,8 @@ ORDER BY m.created_at DESC, m.id LIMIT $1`, amendmentLimit)
 	}
 	var out []*screensv1.PageRow
 	for _, m := range list {
-		if m.status != amendmentOpen {
+		decided := m.status != amendmentOpen && m.status != "under_review"
+		if m.status != amendmentOpen && !pagegate.DjangoAbsent(ctx) {
 			return nil, errHandOn
 		}
 		code, where := "—", cell("—")
@@ -244,9 +249,25 @@ ORDER BY m.created_at DESC, m.id LIMIT $1`, amendmentLimit)
 		if m.note != "" {
 			status += " · " + m.note
 		}
+		action := &screensv1.PageCell{Actions: []*screensv1.PageAction{}}
+		if !decided && pagegate.DjangoAbsent(ctx) {
+			at := "/accounts/budget-amendments/" + m.id
+			action.Actions = []*screensv1.PageAction{
+				{Key: "menu", Label: "Approve & Apply", Enabled: true, Drawer: true, Href: at + "/approve"},
+				{Key: "menu", Label: "Return", Enabled: true, Drawer: true, Href: at + "/return"},
+				{Key: "danger", Label: "Reject", Enabled: true, Drawer: true, Href: at + "/reject"},
+			}
+		}
+		if decided {
+			reviewer := m.reviewer
+			if reviewer == "" {
+				reviewer = "—"
+			}
+			action = cell("Reviewed by " + reviewer)
+		}
 		out = append(out, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			cell(pyStr(m.kind)), cell(code), where, cell(move), cell(strconv.FormatInt(m.amount, 10)), cell(m.reason),
-			cell(status), {Actions: []*screensv1.PageAction{}},
+			cell(status), action,
 		}})
 	}
 	return page(h, table(columns([]string{"Activity", "School ID", "School", "Move", "Amount (UGX)", "Reason", "Status",

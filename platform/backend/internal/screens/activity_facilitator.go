@@ -51,6 +51,7 @@ func (s *Service) activityFacilitatorDrawerInGo(ctx context.Context, p auth.Prin
 	f, err := s.activityFacilitator.FacilitatorDrawer(ctx, p, id)
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		return nil, true, err
@@ -90,6 +91,7 @@ func (s *Service) activityFacilitatorSaveInGo(ctx context.Context, message *scre
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		return &screensv1.SaveDrawerResponse{Saved: false, Error: collapse(refusal.Message)}, true, nil

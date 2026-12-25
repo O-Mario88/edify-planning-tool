@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolplanning"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -14,18 +17,61 @@ import (
 
 const noCoordinator = "Not assigned"
 
-// ErrWorkNotBuilt is a school whose project has work, allocations or partner
-// hand-overs. The page's own work lines are not built in Go yet, so the form
-// says it is unavailable rather than showing a school as untouched.
-var ErrWorkNotBuilt = errors.New("projectmonitoring: this project's work is not drawn in Go yet")
+// WorkLine is one piece of project work in the drawer, with the Project
+// Coordinator's doors on it.
+type WorkLine struct {
+	Title, Detail, Status string
+	ResolveURL            string
+	WithdrawURL           string
+}
 
-// SchoolForm is the row's View drawer (monitoring_school_drawer.html) for a
-// school with nothing planned yet.
+// SchoolForm is the row's View drawer (monitoring_school_drawer.html).
 type SchoolForm struct {
 	School, Subtitle, Status, AddedBy, Coordinator string
 	AddedFor, Impact                               string
 	Focus                                          []string
 	Controls                                       bool
+	// Date is the row's activity day, or what it waits for; Work every piece
+	// at the school, and Cancelled whether what was planned was called off.
+	Date      string
+	Work      []WorkLine
+	Cancelled bool
+}
+
+func workLines(list []*workLine, controls bool) []WorkLine {
+	out := []WorkLine{}
+	for _, l := range list {
+		line := WorkLine{Title: first(l.purpose, "Project work"), Status: rules.RowStatusLabels[l.status]}
+		if l.training != "" {
+			line.Title += " · " + l.training
+		}
+		line.Detail = "Staff"
+		if l.byPartner {
+			line.Detail = "Partner"
+		}
+		if l.deliveredBy != "" {
+			line.Detail += ": " + l.deliveredBy
+		}
+		if l.intervention != "" {
+			line.Detail += " · " + l.intervention
+		}
+		switch {
+		case l.day != nil:
+			line.Detail += " · " + dayLabel(*l.day)
+		case l.status == "awaiting_partner":
+			line.Detail += " · " + rules.Work.AwaitingScheduling
+		default:
+			line.Detail += " · No date"
+		}
+		if controls && l.resolve != "" {
+			line.ResolveURL = ResolvePath + "?handover=" + url.QueryEscape(l.resolve)
+		}
+		if controls && l.withdraw != "" {
+			line.WithdrawURL = WithdrawPath + "?handover=" + url.QueryEscape(l.withdraw)
+		}
+		out = append(out, line)
+	}
+	return out
 }
 
 // focusLine is one Focus SSA line of the drawer.
@@ -56,11 +102,20 @@ func schoolFormOf(r schoolRow, projectName, coordinator string, controls bool) S
 	form := SchoolForm{
 		School:      r.e.SchoolName,
 		Subtitle:    subtitle,
-		Status:      rules.RowStatusLabels["awaiting_coordinator"],
+		Status:      r.site.rowStatus(),
 		AddedBy:     r.AddedBy + " · " + dayLabel(r.e.enrolledOn()),
 		Coordinator: coordinator,
 		Impact:      r.ImpactLabel,
 		Controls:    controls,
+		Date:        "—",
+		Work:        workLines(r.site.lines, controls),
+		Cancelled:   r.site.state == "cancelled",
+	}
+	switch {
+	case r.site.day != nil:
+		form.Date = dayLabel(*r.site.day)
+	case r.site.awaitingDate:
+		form.Date = rules.Work.AwaitingScheduling
 	}
 	parts := []string{}
 	for _, part := range []string{r.Purpose, r.Intervention} {
@@ -79,7 +134,7 @@ func schoolFormOf(r schoolRow, projectName, coordinator string, controls bool) S
 
 // SchoolDrawer is monitoring.find_school_row through the page's own lens: nil
 // when this reader's page would not show the school.
-func (s *Service) SchoolDrawer(ctx context.Context, p auth.Principal, enrolmentID string) (*SchoolForm, error) {
+func (s *Service) SchoolDrawer(ctx context.Context, p auth.Principal, enrolmentID, fy string) (*SchoolForm, error) {
 	var projectID string
 	err := s.db.QueryRow(ctx, `SELECT project_id FROM project_school_assignment WHERE id = $1`, enrolmentID).Scan(&projectID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -107,14 +162,17 @@ func (s *Service) SchoolDrawer(ctx context.Context, p auth.Principal, enrolmentI
 	if len(chosen) == 0 {
 		return nil, nil
 	}
-	busy, err := hasWork(ctx, s.db, []string{projectID}, l.staffID)
+	// _monitoring_fy: the year asked for, if the selector offers it.
+	options := schooldirectory.FYOptions(now)
+	if !in(options, fy) {
+		fy = schooldirectory.OperationalFY(now)
+	}
+	op, _ := strconv.Atoi(schooldirectory.OperationalFY(now))
+	years, err := schoolplanning.Horizon(ctx, s.db, p.Country, fy, op, options, now)
 	if err != nil {
 		return nil, err
 	}
-	if busy {
-		return nil, ErrWorkNotBuilt
-	}
-	rows, err := s.projectRows(ctx, view{l: l, fy: schooldirectory.OperationalFY(now), picks: map[string]string{}}, chosen, []string{projectID})
+	rows, err := s.projectRows(ctx, view{l: l, fy: fy, years: years, picks: map[string]string{}}, chosen, []string{projectID})
 	if err != nil {
 		return nil, err
 	}

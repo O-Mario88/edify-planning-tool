@@ -74,7 +74,7 @@ func TestTheMonitoringDrawerDrawsASchoolAwaitingTheCoordinator(t *testing.T) {
 		t.Fatal("the monitoring school form is not served")
 	}
 	form := projectmonitoring.SchoolForm{
-		School: "Goma", Subtitle: "EdTech · 1699", Status: "Awaiting Project Coordinator Action", AddedBy: "— · 9 Nov 2026",
+		School: "Goma", Subtitle: "EdTech · 1699", Status: "Awaiting Project Coordinator Action", AddedBy: "— · 9 Nov 2026", Date: "—",
 		Coordinator: "Allan", AddedFor: "Added for Leadership.", Impact: "Awaiting delivery",
 		Focus: []string{"Leadership: 3.9 · no confirmed follow-up yet"},
 	}

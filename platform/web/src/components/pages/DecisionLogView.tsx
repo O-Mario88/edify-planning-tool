@@ -33,6 +33,7 @@ import {
   findFilters,
   resolveSafeHref,
 } from './EdifyDashboardChrome';
+import { ExportLinks } from './ExportLinks';
 
 function initialsOf(name: string): string {
   const parts = name
@@ -243,12 +244,7 @@ export function DecisionLogView({
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Export Report</span>
             </button>
-            <a href="/exports/decision_log?format=xlsx" download className={EDIFY_BTN_OUTLINE}>
-              <span>Excel</span>
-            </a>
-            <a href="/exports/decision_log?format=pdf" download className={EDIFY_BTN_OUTLINE}>
-              <span>PDF</span>
-            </a>
+            <ExportLinks actions={answer.header?.actions ?? []} only={['export_xlsx', 'export_pdf']} />
           </div>
         }
       />

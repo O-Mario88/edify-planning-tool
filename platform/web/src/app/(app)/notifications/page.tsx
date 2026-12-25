@@ -14,6 +14,7 @@ import { KpiStrip } from '@/components/blocks/KpiStrip';
 import { PageHeader } from '@/components/blocks/PageHeader';
 import { Pager } from '@/components/blocks/Pager';
 import { DeliverySettings } from '@/components/notifications/DeliverySettings';
+import { NotMovedYet } from '@/components/page/NotMovedYet';
 import { NotificationList } from '@/components/notifications/NotificationList';
 import { asReader } from '@/lib/auth';
 import { environment } from '@/lib/environment';
@@ -41,20 +42,6 @@ function isUnavailable(error: unknown): boolean {
   return error instanceof ConnectError && error.code === Code.Unavailable;
 }
 
-function NotServedHere({ href }: { href: string }) {
-  return (
-    <div className="mx-auto max-w-[1500px] px-4 pt-5 sm:px-6">
-      <div className="card p-6">
-        <h1 className="text-[length:var(--edify-text-title-size)] font-bold">This page has not moved to the new web app yet</h1>
-        <p className="mt-1 text-[var(--edify-text-muted)]">It still opens in the existing web app, with the same workflow.</p>
-        <a href={href} className="mt-4 inline-flex h-10 items-center rounded-[var(--radius-control)] bg-[var(--edify-accent)] px-4 font-semibold text-white">
-          Open it in the existing web app
-        </a>
-      </div>
-    </div>
-  );
-}
-
 /*
  * The notification centre, drawn from the gateway's answer, which Go reads
  * (NotificationCenterService; docs/migration/43-notifications.md).
@@ -71,7 +58,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       throw error;
     }
   });
-  if (answer === null) return <NotServedHere href={`${existingWebUrl}${NOTIFICATIONS_PATH}`} />;
+  if (answer === null) return <NotMovedYet href={`${existingWebUrl}${NOTIFICATIONS_PATH}`} />;
 
   const filters = answer.filters;
   const pager = notificationPager(answer, query);

@@ -73,7 +73,7 @@ func TestCEXPagerReadsAsScopedPager(t *testing.T) {
 	}
 	pages := blocks[0].GetPager().GetPages()
 	if len(pages) != 3 || pages[0].GetLabel() != "120 in all · page 2 of 3" || pages[0].GetHref() != "" ||
-		pages[1].GetLabel() != "Previous" || pages[2].GetHref() != cexBase+"/table?table=school&view=execution&fy=2027&period=fy&page=3" {
+		pages[1].GetLabel() != "Previous" || pages[2].GetHref() != cpoPath+"?view=execution&fy=2027&period=fy&table=school&page=3" {
 		t.Errorf("pages %v", pages)
 	}
 }

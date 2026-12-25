@@ -26,7 +26,7 @@ func TestAMeetingsCompleteDrawerIsTheTemplates(t *testing.T) {
 		ActivityID: "m1", ActivityType: "cluster_meeting", Delivered: "2026-11-25", Today: "2026-11-25",
 		SalesforceKind: "training", Attendance: true, Cluster: true, Teachers: "0", Leaders: "2",
 		Register: []activities.RegisterSchool{{ID: "s1", Name: "A", Code: "1", Ticked: true}, {ID: "s2", Name: "B", Code: "2"}},
-	}, true)
+	}, true, nil)
 	if d.GetTitle() != "Complete cluster meeting" || d.GetSubmitLabel() != "Submit completion" {
 		t.Fatalf("title %q submit %q", d.GetTitle(), d.GetSubmitLabel())
 	}
@@ -40,7 +40,7 @@ func TestAMeetingsCompleteDrawerIsTheTemplates(t *testing.T) {
 	if f["leaders_attended"].GetValue() != "2" || f["teachers_attended"].GetMin() != 0 {
 		t.Errorf("counts %v %v", f["teachers_attended"], f["leaders_attended"])
 	}
-	if got := f["q"]; got.GetReloadsPath() != "/my-plan/m1/register-school-search" || got.GetHelp() != registerAddHelp || got.GetReloadsTarget() != "" {
+	if got := f["q"]; got.GetReloadsPath() != RegisterSearchPath || got.GetHelp() != registerAddHelp || got.GetReloadsTarget() != visitorsField {
 		t.Errorf("search %v", got)
 	}
 	register := f["attended_school_ids"]
@@ -54,7 +54,7 @@ func TestAMeetingsCompleteDrawerIsTheTemplates(t *testing.T) {
 	if f["actual_observations"].GetMaxLength() != 2000 || f["follow_up_note"].GetLabel() != "Follow-up needed (optional)" {
 		t.Errorf("notes %v %v", f["actual_observations"], f["follow_up_note"])
 	}
-	if help := fieldsOf(completionDrawer(activities.CompleteFacts{ActivityType: "cluster_meeting", Attendance: true, Cluster: true}, false))["q"].GetHelp(); help != "" {
+	if help := fieldsOf(completionDrawer(activities.CompleteFacts{ActivityType: "cluster_meeting", Attendance: true, Cluster: true}, false, nil))["q"].GetHelp(); help != "" {
 		t.Errorf("a reader who may not add a school is told %q", help)
 	}
 }
@@ -64,7 +64,7 @@ func TestAVisitsCompleteDrawerIsTheTemplates(t *testing.T) {
 	d := completionDrawer(activities.CompleteFacts{
 		ActivityType: "school_visit", SchoolName: "Central Division Primary School", Delivered: "2026-11-25",
 		Today: "2026-11-25", SalesforceKind: "visit",
-	}, true)
+	}, true, nil)
 	if d.GetTitle() != "Complete school visit at Central Division Primary School" {
 		t.Fatalf("title %q", d.GetTitle())
 	}

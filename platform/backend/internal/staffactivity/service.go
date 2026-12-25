@@ -150,14 +150,8 @@ func (s *Service) log(ctx context.Context, p auth.Principal, query url.Values) (
 	if err != nil {
 		return nil, nil, err
 	}
-	leadOf, names, err := programLeads(ctx, s.db)
-	if err != nil {
+	if err := s.fileLeads(ctx, everyone); err != nil {
 		return nil, nil, err
-	}
-	for _, x := range everyone {
-		if id, ok := leadOf[x.id]; ok {
-			x.lead = &lead{id: id, name: names[id]}
-		}
 	}
 	l := &theLog{
 		period: chosen, everyone: everyone, total: len(everyone), filters: f, today: today,
@@ -170,7 +164,7 @@ func (s *Service) log(ctx context.Context, p auth.Principal, query url.Values) (
 			l.roleOptions = append(l.roleOptions, [2]string{role, name})
 		}
 	}
-	if l.leadOptions, err = leadOptions(everyone); err != nil {
+	if l.leadOptions, err = leadOptions(ctx, everyone); err != nil {
 		return nil, nil, err
 	}
 	if l.canFollowUp {
@@ -179,7 +173,7 @@ func (s *Service) log(ctx context.Context, p auth.Principal, query url.Values) (
 		}
 	}
 	gs := groups(l.people)
-	if len(gs) > rules.PageSize {
+	if len(gs) > rules.PageSize && !pagegate.DjangoAbsent(ctx) {
 		// More groups than one page: the pager is not drawn here.
 		return nil, nil, errPassOn
 	}
@@ -189,10 +183,24 @@ func (s *Service) log(ctx context.Context, p auth.Principal, query url.Values) (
 	return l, gs, nil
 }
 
+// fileLeads files each person under their Programme Lead.
+func (s *Service) fileLeads(ctx context.Context, everyone []*person) error {
+	leadOf, names, err := programLeads(ctx, s.db)
+	if err != nil {
+		return err
+	}
+	for _, x := range everyone {
+		if id, ok := leadOf[x.id]; ok {
+			x.lead = &lead{id: id, name: names[id]}
+		}
+	}
+	return nil
+}
+
 // leadOptions is activity_log's program_lead_options: every Programme Lead
 // a person is filed under and every Programme Lead listed, by name. Two of
 // one name are ordered by a set the page does not fix: passed on.
-func leadOptions(everyone []*person) ([][2]string, error) {
+func leadOptions(ctx context.Context, everyone []*person) ([][2]string, error) {
 	seen := map[[2]string]bool{}
 	out := [][2]string{}
 	add := func(o [2]string) {
@@ -213,7 +221,7 @@ func leadOptions(everyone []*person) ([][2]string, error) {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i][1] < out[j][1] })
 	for i := 1; i < len(out); i++ {
-		if out[i][1] == out[i-1][1] {
+		if out[i][1] == out[i-1][1] && !pagegate.DjangoAbsent(ctx) {
 			return nil, errPassOn
 		}
 	}

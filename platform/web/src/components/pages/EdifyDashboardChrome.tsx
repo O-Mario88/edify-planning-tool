@@ -9,6 +9,7 @@
  * and dark themes stay consistent.
  */
 import Link from 'next/link';
+import { withDrawer } from '@/lib/feedPage';
 import type { ReactNode } from 'react';
 import { ChevronRight, Home, Info } from 'lucide-react';
 
@@ -648,6 +649,6 @@ export function resolveSafeHref(pagePath: string, href: string): string {
 }
 
 export function resolveActionHref(action: PageAction, pagePath: string, drawerHref: string): string {
-  if (action.drawer) return drawerHref;
+  if (action.drawer) return withDrawer(drawerHref, resolveSafeHref(pagePath, action.href));
   return resolveSafeHref(pagePath, action.href) || drawerHref;
 }

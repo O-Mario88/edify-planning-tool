@@ -120,3 +120,15 @@ func PeopleReachCountries(ctx context.Context, db schooldirectory.Querier, p aut
 	}
 	return append([]string{}, r.countries...), r.kind == reachAll, nil
 }
+
+// PeopleReachCountryRows is people_reach read through scope_by_country, for
+// the records that carry their own country in col: every row for the
+// organisation's reach, those of the reach's countries, or none.
+func PeopleReachCountryRows(ctx context.Context, db schooldirectory.Querier, p auth.Principal, col string, args []any) (string, []any, error) {
+	r, err := peopleReach(ctx, db, p)
+	if err != nil {
+		return "", nil, err
+	}
+	where, args := r.byCountry(col, args)
+	return where, args, nil
+}

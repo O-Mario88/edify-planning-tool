@@ -2,8 +2,8 @@
 // Tickets (/admin-ops/support), System Incidents (/admin-ops/incidents) and
 // the Maintenance Calendar (/admin-ops/maintenance), as the existing pages
 // draw them (apps.admin_ops.views and pages/admin_ops/) and the app's feed
-// reads them (apps.mobile_feed). Triage, resolving, acknowledging and the
-// incident's own page stay with the existing application.
+// reads them (apps.mobile_feed). With the existing application gone, each row
+// carries the actions internal/admindesk saves.
 //
 // The doors, labels and limits are exported to rules.json by
 // `manage.py export_admin_ops_rules`;
@@ -41,10 +41,7 @@ var rules = func() (r struct {
 	DoneWorkItemStatus       string            `json:"done_work_item_status"`
 	MaintenanceCategories    []string          `json:"maintenance_categories"`
 	// Repairs are the Data Repair Center's catalogue, in its order.
-	Repairs []struct {
-		Key, Title, Description, Outcome, Referral string
-		Automatic                                  bool
-	} `json:"repairs"`
+	Repairs []Repair `json:"repairs"`
 	// Admin My Plan and Admin Planning: the severities in order, the
 	// statuses My Plan's sections list, how much closed work it shows, how
 	// many open incidents and untriaged tickets Planning lists, the backlog
@@ -79,6 +76,26 @@ var rules = func() (r struct {
 	}
 	return r
 }()
+
+// Repair is one entry of the Data Repair Center's catalogue. One that is not
+// automatic is referred to the role that owns the decision.
+type Repair struct {
+	Key, Title, Description, Outcome, Referral string
+	Automatic                                  bool
+}
+
+// RepairNamed is the repair of a key, and whether there is one.
+func RepairNamed(key string) (Repair, bool) {
+	for _, r := range rules.Repairs {
+		if r.Key == key {
+			return r, true
+		}
+	}
+	return Repair{}, false
+}
+
+// Severities are how severe platform work is, worst first.
+func Severities() [][2]string { return rules.SeverityChoices }
 
 // label is a choice's display, or the stored value when it is not one
 // (get_FOO_display).

@@ -5,8 +5,7 @@ package activities
 // a visit or training at a Core School that holds no slot takes the slot a
 // partner holds for it, else the package's next open one, else a new one past
 // the last, in the package of its own year; the package's counters follow.
-// A year whose package is still to be made is handed on, as the booking
-// doors hand it on.
+// A year whose package is still to be made gets it first.
 
 import (
 	"context"
@@ -51,10 +50,6 @@ var creditRules = func() packageCreditRules {
 	}
 	return r
 }()
-
-// ErrPackageCreditHandedOn is a credit whose year's package is still to be
-// made (ensure_core_plan would make it).
-var ErrPackageCreditHandedOn = errors.New("activities: the work's Core package is still to be made")
 
 // creditWork is what the credit reads of the work.
 type creditWork struct {
@@ -101,47 +96,41 @@ func slotKindFor(w creditWork) string {
 // kind it takes and the package it is credited to, or ok false when there is
 // nothing to credit.
 func creditTarget(ctx context.Context, q Querier, activityID string, kampala *time.Location, now time.Time) (
-	w creditWork, kind, planID string, interventions []string, ok bool, err error) {
+	w creditWork, kind, planID string, ok bool, err error) {
 	w, found, err := readCreditWork(ctx, q, activityID)
 	if err != nil || !found || w.deleted || w.schoolType != "core" || slices.Contains(creditRules.UncreditedStatuses, w.status) {
-		return w, "", "", nil, false, err
+		return w, "", "", false, err
 	}
 	if universal, err := namesUniversalCourse(ctx, q, w); err != nil || universal {
-		return w, "", "", nil, false, err
+		return w, "", "", false, err
 	}
 	if kind = slotKindFor(w); kind == "" {
-		return w, "", "", nil, false, nil
+		return w, "", "", false, nil
 	}
 	if outside, err := outsidePackage(ctx, q, w.project); err != nil || outside {
-		return w, "", "", nil, false, err
+		return w, "", "", false, err
 	}
 	if beside, err := besideUniversalTraining(ctx, q, activityID, w); err != nil || beside {
-		return w, "", "", nil, false, err
+		return w, "", "", false, err
 	}
 	if held, err := holdsSlot(ctx, q, activityID); err != nil || held {
-		return w, "", "", nil, false, err
+		return w, "", "", false, err
 	}
-	planID, interventions, err = planForCredit(ctx, q, w.schoolCode, w.fy, kampala, now)
+	planID, err = planForCredit(ctx, q, w.schoolCode, w.fy, kampala, now)
 	if err != nil || planID == "" {
-		return w, "", "", nil, false, err
+		return w, kind, "", false, err
 	}
-	return w, kind, planID, interventions, true, nil
-}
-
-// PackageCreditHandedOn says whether the package credit that follows a save
-// of this work would make a year's package, which Go does not.
-func PackageCreditHandedOn(ctx context.Context, q Querier, activityID string, kampala *time.Location, now time.Time) (bool, error) {
-	_, _, _, _, _, err := creditTarget(ctx, q, activityID, kampala, now)
-	if errors.Is(err, ErrPackageCreditHandedOn) {
-		return true, nil
-	}
-	return false, err
+	return w, kind, planID, true, nil
 }
 
 // CreditSchoolActivity is credit_school_activity, in a transaction of its
 // own after the save's commit. It says whether a slot was linked.
 func CreditSchoolActivity(ctx context.Context, tx pgx.Tx, activityID string, kampala *time.Location, now time.Time) (bool, error) {
-	w, kind, planID, interventions, ok, err := creditTarget(ctx, tx, activityID, kampala, now)
+	w, kind, planID, ok, err := creditTarget(ctx, tx, activityID, kampala, now)
+	if errors.Is(err, errPackageToMake) {
+		planID, err = makeCorePackage(ctx, tx, w.schoolCode, w.fy, kampala, now)
+		ok = planID != ""
+	}
 	if err != nil || !ok {
 		return false, err
 	}
@@ -152,7 +141,7 @@ func CreditSchoolActivity(ctx context.Context, tx pgx.Tx, activityID string, kam
 	if held, err := holdsSlot(ctx, tx, activityID); err != nil || held {
 		return false, err
 	}
-	slotID, err := openSlotFor(ctx, tx, planID, w, kind, slots, interventions, now)
+	slotID, err := openSlotFor(ctx, tx, planID, w, kind, slots, now)
 	if err != nil {
 		return false, err
 	}
@@ -232,40 +221,35 @@ func holdsSlot(ctx context.Context, tx Querier, activityID string) (bool, error)
 
 // planForCredit is plan_for_activity: the package of the work's own year.
 // An earlier year's is read as it is; a running or later year's still to be
-// made is handed on.
-func planForCredit(ctx context.Context, tx Querier, code, fy string, kampala *time.Location, now time.Time) (string, []string, error) {
+// made is errPackageToMake.
+func planForCredit(ctx context.Context, tx Querier, code, fy string, kampala *time.Location, now time.Time) (string, error) {
 	if fy == "" {
-		return "", nil, nil
+		return "", nil
 	}
 	var id, status string
-	var interventions []byte
-	err := tx.QueryRow(ctx, `SELECT id, COALESCE(status, ''), interventions FROM core_plan WHERE school_id = $1 AND fy = $2
-ORDER BY id LIMIT 1`, code, fy).Scan(&id, &status, &interventions)
+	err := tx.QueryRow(ctx, `SELECT id, COALESCE(status, '') FROM core_plan WHERE school_id = $1 AND fy = $2
+ORDER BY id LIMIT 1`, code, fy).Scan(&id, &status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if fy < schooldirectory.OperationalFY(now.In(kampala)) {
-			return "", nil, nil
+			return "", nil
 		}
 		var earlier bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM core_plan WHERE school_id = $1 AND NOT (status = ANY($2)))`,
 			code, creditRules.CorePlanClosedStatuses).Scan(&earlier); err != nil {
-			return "", nil, fmt.Errorf("activities: reading the school's packages: %w", err)
+			return "", fmt.Errorf("activities: reading the school's packages: %w", err)
 		}
 		if earlier {
-			return "", nil, ErrPackageCreditHandedOn
+			return "", errPackageToMake
 		}
-		return "", nil, nil
+		return "", nil
 	}
 	if err != nil {
-		return "", nil, fmt.Errorf("activities: reading the work's Core package: %w", err)
+		return "", fmt.Errorf("activities: reading the work's Core package: %w", err)
 	}
 	if slices.Contains(creditRules.CorePlanClosedStatuses, status) {
-		return "", nil, nil
+		return "", nil
 	}
-	var names []string
-	if len(interventions) > 0 {
-		_ = json.Unmarshal(interventions, &names)
-	}
-	return id, names, nil
+	return id, nil
 }
 
 // creditSlot is one of the package's slots of the work's kind.
@@ -290,8 +274,7 @@ FROM core_activity_slot WHERE core_plan_id = $1 AND activity_type = $2 ORDER BY 
 }
 
 // openSlotFor is _open_slot.
-func openSlotFor(ctx context.Context, tx pgx.Tx, planID string, w creditWork, kind string, slots []creditSlot,
-	interventions []string, now time.Time) (string, error) {
+func openSlotFor(ctx context.Context, tx pgx.Tx, planID string, w creditWork, kind string, slots []creditSlot, now time.Time) (string, error) {
 	if w.delivery == "partner" && w.partner != "" {
 		for _, s := range slots {
 			if strings.EqualFold(strings.TrimSpace(s.status), "assigned") && s.partner == w.partner && !s.linked {
@@ -304,26 +287,11 @@ func openSlotFor(ctx context.Context, tx pgx.Tx, planID string, w creditWork, ki
 			return s.id, nil
 		}
 	}
-	sequence := 1
-	for _, s := range slots {
-		sequence = max(sequence, s.sequence+1)
+	slot, err := addCoreSlot(ctx, tx, planID, kind, now)
+	if err != nil {
+		return "", err
 	}
-	letter := map[string]string{"visit": "v", "training": "t"}[kind]
-	id := "cslot-" + w.schoolCode + "-" + w.fy + "-" + letter + strconv.Itoa(sequence)
-	if w.fy == creditRules.LegacyFY {
-		id = "cslot-" + w.schoolCode + "-" + letter + strconv.Itoa(sequence)
-	}
-	intervention := "christlike_behaviour"
-	if len(interventions) > 0 {
-		intervention = interventions[0]
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO core_activity_slot (id, created_at, updated_at, core_plan_id, school_id, intervention,
-  activity_type, sequence_number, status, owner)
-VALUES ($1, $2, $2, $3, $4, $5, $6, $7, 'Planned', 'unassigned') ON CONFLICT (id) DO NOTHING`,
-		id, now, planID, w.schoolCode, intervention, kind, sequence); err != nil {
-		return "", fmt.Errorf("activities: adding a package slot: %w", err)
-	}
-	return id, nil
+	return slot.ID, nil
 }
 
 // linkSlot writes the work onto the slot, as credit_school_activity's

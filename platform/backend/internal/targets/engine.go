@@ -85,34 +85,28 @@ func Prepare(ctx context.Context, db schooldirectory.Querier, people []Person, f
 	return r, nil
 }
 
-// activeAreas is active_target_areas: the active areas' keys. A missing
-// official area is repaired on read by the existing engine (ErrHandOn); one
-// recorded inactive is an administrator's choice and stays out.
+// activeAreas is active_target_areas: the active areas' keys. The official
+// areas come with the database's migrations; one recorded inactive is an
+// administrator's choice and stays out.
 func activeAreas(ctx context.Context, db schooldirectory.Querier) (map[string]bool, error) {
 	rows, err := db.Query(ctx, `SELECT key, active FROM target_area`)
 	if err != nil {
 		return nil, fmt.Errorf("targets: reading the target areas: %w", err)
 	}
 	defer rows.Close()
-	active, known := map[string]bool{}, map[string]bool{}
+	active := map[string]bool{}
 	for rows.Next() {
 		var key string
 		var on bool
 		if err := rows.Scan(&key, &on); err != nil {
 			return nil, fmt.Errorf("targets: reading a target area: %w", err)
 		}
-		known[key] = true
 		if on {
 			active[key] = true
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("targets: reading the target areas: %w", err)
-	}
-	for _, key := range rules.OfficialAreas {
-		if !active[key] && !known[key] {
-			return nil, fmt.Errorf("%w: the official area %s is missing", ErrHandOn, key)
-		}
 	}
 	return active, nil
 }

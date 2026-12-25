@@ -1,0 +1,121 @@
+package server
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/actiondesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/admindesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clustercreate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clustermembership"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countrydesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/debriefdesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/formdesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrdesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iadesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iaframework"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leaddesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/messagedesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneydesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerdesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pddesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plandesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmedesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectdesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/qualitydesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolevidence"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ssadesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targetdesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todaydesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todaypage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todosnooze"
+)
+
+// pageDesk gathers the page actions of every domain (internal/desk).
+func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, tickets admindesk.Tickets) *desk.Desk {
+	zone, err := time.LoadLocation("Africa/Kampala")
+	if err != nil {
+		zone = time.FixedZone("EAT", 3*60*60)
+	}
+	d := &desk.Desk{Pool: pool, Push: push, Live: live, Logger: logger, Now: time.Now, Zone: zone}
+	schools := schooldesk.New(save, partneroversight.NewService(pool, time.Now), notificationcenter.NewWriter(pool, time.Now), clusterStaff(pool, logger), joins)
+	schools.Offer(d)
+	schools.Draw(d)
+	scores := &ssadesk.Service{Schools: schools}
+	scores.Draw(d)
+	scores.Offer(d)
+	money := moneydesk.New(save)
+	money.Draw(d)
+	projects := projectdesk.New(save, projectcapacity.NewService(pool, time.Now))
+	projects.Draw(d)
+	people := &hrdesk.Service{Files: files}
+	learning := &pddesk.Service{Files: files}
+	aims := &targetdesk.Service{Files: files, Save: save, Reviews: iaframework.Framework{DB: pool, Push: push, Logger: logger, Now: time.Now}}
+	aims.Draw(d)
+	verifying := &iadesk.Service{Scores: scores}
+	verifying.Draw(d)
+	plans := &plandesk.Service{Plans: save, Joins: joins}
+	plans.Draw(d)
+	plans.Offer(d)
+	leads := &leaddesk.Service{}
+	leads.Draw(d)
+	quality := &qualitydesk.Service{Files: files, Results: schoolevidence.Evidence{DB: pool, Push: push, Logger: logger, Now: time.Now}}
+	quality.Draw(d)
+	country := &countrydesk.Service{}
+	country.Draw(d)
+	answers := &debriefdesk.Service{Plans: save}
+	platform := &admindesk.Service{Tickets: tickets, Accounts: programmes.Accounts}
+	platform.Draw(d)
+	partners := &partnerdesk.Service{Work: partneroversight.NewService(pool, time.Now), Plans: save,
+		Notices: notificationcenter.NewWriter(pool, time.Now), Projects: projectcapacity.NewService(pool, time.Now)}
+	snoozes, err := todosnooze.NewService(pool, time.Now)
+	if err != nil {
+		logger.Error("Today's snoozes are off", slog.String("error", err.Error()))
+	} else {
+		today := &todaydesk.Service{Save: decisions, Plans: save, Snoozes: snoozes, Page: todaypage.NewService(pool, time.Now)}
+		today.Draw(d)
+		d.Add(today.Routes()...)
+	}
+	actiondesk.Draw(d)
+	d.Add((&messagedesk.Service{Files: files}).Routes()...)
+	return d.Add(actiondesk.Routes()...).Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(programmes.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(country.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
+}
+
+// clusterStaff offers a district's staff to a cluster's own form.
+func clusterStaff(pool *pgxpool.Pool, logger *slog.Logger) schooldesk.StaffOf {
+	create := clustercreate.New(pool, nil, logger, time.Now)
+	return func(ctx context.Context, district string) (desk.Choices, error) {
+		staff, err := create.EligibleStaff(ctx, district)
+		out := desk.Choices{}
+		for _, m := range staff {
+			out = append(out, [2]string{m.UserID, m.Name + " (" + m.Role + ")"})
+		}
+		return out, err
+	}
+}
+
+// coreHeal gives Core schools without this year's package one when the Core
+// Schools page opens, once the existing application no longer does.
+func coreHeal(alone bool, pool *pgxpool.Pool, logger *slog.Logger) func(context.Context, auth.Principal) {
+	if !alone {
+		return nil
+	}
+	return func(ctx context.Context, p auth.Principal) {
+		now := time.Now()
+		if err := desk.Write(ctx, pool, schooldesk.HealCore, schooldirectory.OperationalFY(now), p.UserID, p.Name, now); err != nil {
+			logger.WarnContext(ctx, "the Core schools' packages were not made", "error", err.Error())
+		}
+	}
+}

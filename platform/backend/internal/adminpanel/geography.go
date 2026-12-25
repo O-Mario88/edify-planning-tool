@@ -17,9 +17,14 @@ import (
 // (extended_views.admin_region_district_setup_view,
 // pages/admin/region_district_setup.html): the districts not yet classified,
 // every region's districts by name, the Secondary District Groups and the
-// new-district form. Classifying, creating and approving stay the existing
-// page's.
+// new-district form. Go's own saves are internal/admindesk's.
 const GeographyPath = "/admin-panel/region-district-setup"
+
+// The keys of the page's two forms.
+const (
+	NewDistrictForm = "/admin/region-district-setup"
+	NewGroupForm    = "create_group"
+)
 
 type region struct {
 	id, name  string
@@ -68,7 +73,7 @@ func (s *Service) geography(ctx context.Context, p auth.Principal) (*screensv1.G
 		return &screensv1.PageFormItem{Kind: &screensv1.PageFormItem_Field{Field: f}}
 	}
 	blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Form{Form: &screensv1.PageForm{
-		Title: "Add New District", SubmitLabel: "Create District", Key: "/admin/region-district-setup",
+		Title: "Add New District", SubmitLabel: "Create District", Key: NewDistrictForm,
 		Items: []*screensv1.PageFormItem{
 			field(&screensv1.DrawerField{Name: "district_name", Label: "District Name", Kind: "text", Required: true, Placeholder: "e.g. Mukono"}),
 			field(&screensv1.DrawerField{Name: "region_id", Label: "Region Assignment", Kind: "select", Required: true, Options: options}),
@@ -85,7 +90,7 @@ const groupsLine = "Optional names for nearby secondary districts often visited 
 func groupsBlock(groups []districtGroup, links bool) *screensv1.PageBlock {
 	if len(groups) == 0 {
 		return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Form{Form: &screensv1.PageForm{
-			Title: "Secondary District Groups", Text: groupsLine, SubmitLabel: "Create Group", Key: "create_group",
+			Title: "Secondary District Groups", Text: groupsLine, SubmitLabel: "Create Group", Key: NewGroupForm,
 			Items: []*screensv1.PageFormItem{{Kind: &screensv1.PageFormItem_Field{Field: &screensv1.DrawerField{
 				Name: "group_name", Kind: "text", Required: true, Placeholder: "e.g. Kitgum Secondary Route"}}}}}}}
 	}

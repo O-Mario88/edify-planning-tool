@@ -109,6 +109,7 @@ func moveOutcomeOf(ctx context.Context, logger *slog.Logger, moved activities.Mo
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		handedOn(ctx, logger, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		return &screensv1.SaveDrawerResponse{Saved: false, Error: collapse(refusal.Message)}, true, nil

@@ -4,20 +4,17 @@ package activities
 // partner_schedule_assignment_action over activities.services.
 // _partner_schedule_from_assignment): one locked hand-over turned into one
 // costed Activity the partner delivers, the hand-over marked scheduled and
-// paired with it, the work priced on its own in the saver's name, and the
-// officer who handed it over told. Go makes it for a client-rule or Core
-// school's hand-over that names its approved standard Catalogue Activity,
-// under a project the SSA measures or none, a follow-up of another activity
-// among them; a Core school's package work (a slot named, or work the
-// package holds), a cluster's, a training's, one stamped from an SSA other
-// than the school's confirmed latest, an unmeasured project's support, an
-// item the assigner left open, and a plan that would link SSA
-// recommendations stay the existing application's.
+// paired with it, the Core package slot it names booked, the school's open
+// SSA recommendations it answers planned, the work priced on its own in the
+// saver's name, and the officer who handed it over told. A cluster's
+// hand-over, which no form makes, stays the existing application's.
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +22,8 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
 )
 
 // PartnerDateRequest is the Schedule drawer's save as posted.
@@ -47,6 +46,7 @@ const (
 	partnerQueueOpen    = "pending_scheduling"
 	partnerSSASupport   = "ssa_support"
 	scheduledPartnerFor = "Scheduled partner support"
+	datingNoItem        = "This assignment has no approved Activity Catalogue item. Ask the managing staff member to repair the assignment."
 )
 
 // datingHandOver is the hand-over as the dating reads it.
@@ -95,13 +95,16 @@ FROM partner_assignment WHERE id = $1 AND partner_id = ANY($2) AND status = ANY(
 
 // datingPlan is the dating decided before its transaction.
 type datingPlan struct {
-	h        *datingHandOver
-	school   school
-	row      activityRow
-	first    bool
+	h      *datingHandOver
+	school school
+	row    activityRow
+	first  bool
+	// resolved: the hand-over named no approved item, and is given this one.
+	resolved bool
 	monitor  string
 	day      time.Time
 	itemName string
+	origin   Origin
 }
 
 // DatePartnerHandOver makes the save, or refuses it in the existing words,
@@ -112,6 +115,7 @@ func (s *Service) DatePartnerHandOver(ctx context.Context, p auth.Principal, req
 	if err != nil {
 		return Answer{}, err
 	}
+	pl.origin = origin
 	if err := s.writeDating(ctx, p, pl); err != nil {
 		return Answer{}, err
 	}
@@ -132,15 +136,9 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 		// The view's get_object_or_404: the drawer is not drawn.
 		return nil, refuse("%s", notAvailable)
 	}
-	if h.outsideDatingSlice() {
-		return nil, handOn("a cluster's, training's or follow-up's hand-over, or one with no approved item")
-	}
-	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
+	sc, err := s.datedSchool(ctx, h)
 	if err != nil {
 		return nil, err
-	}
-	if sc == nil || sc.ID != h.school || !datedSchool(sc) {
-		return nil, handOn("not a client-rule or Core school")
 	}
 	// The view: one of the organisation's team.
 	contact, err := onTeam(ctx, h.partner, req.Contact)
@@ -155,7 +153,7 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	today := dateOnly(now.In(s.kampala))
 	posted := strings.TrimSpace(req.Date)
 	if !isoDate.MatchString(posted) {
-		return nil, handOn("a date in another form")
+		return nil, refuse("Invalid date: %s", posted)
 	}
 	day, err := time.ParseInLocation(time.DateOnly, posted, s.kampala)
 	if err != nil {
@@ -167,47 +165,32 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	if len([]rune(contact)) > 255 {
 		return nil, refuse("Visitor name must be 255 characters or fewer.")
 	}
-	it, err := itemByID(ctx, s.db, h.itemID)
+	it, resolved, err := s.datingItem(ctx, h, today)
 	if err != nil {
 		return nil, err
-	}
-	if it == nil {
-		return nil, handOn("the approved item is gone")
-	}
-	if it.Modes, err = mappingModes(ctx, s.db, it.ID); err != nil {
-		return nil, err
-	}
-	if !standardDatingItem(it) {
-		return nil, handOn("an item that is not standard support")
-	}
-	if !h.outsideCorePackage(sc, it.WorkflowKind) || h.judgedOutsideSSA(it.WorkflowKind) {
-		return nil, handOn("a Core school's package work, or an unmeasured project's support")
 	}
 	// validate_context.
 	if it.RequiresCluster {
 		return nil, refuse("This Catalogue Activity requires a Cluster.")
 	}
 	activityType := it.WorkflowKind
-	if in(rules.Gate.OutreachOnlyTypes, sc.Type) {
-		return nil, handOn("a school that takes no partner work")
-	}
-	scheduledUTC := day.UTC()
-	fy := schooldirectory.OperationalFY(scheduledUTC)
-	f, err := s.planDatingFocus(ctx, sc, h, activityType, it.Modes, now)
+	fy := schooldirectory.FYOfDay(day)
+	c, err := readDatingCourse(ctx, s.db, h.course)
 	if err != nil {
 		return nil, err
 	}
-	focus, focusSource, need, collects := f.focus, f.source, f.need, f.collects
+	if err := s.datingRoom(ctx, h, sc, activityType, fy, c != nil && c.Universal, now); err != nil {
+		return nil, err
+	}
 	followed, err := s.datingFollowUp(ctx, h, sc)
 	if err != nil {
 		return nil, err
 	}
-	if same, err := s.sourceIsTheNeed(ctx, handOverSSA(h, followed), need); err != nil || !same {
-		if err != nil {
-			return nil, err
-		}
-		return nil, handOn("a hand-over made from an SSA the work is not stamped from")
+	f, err := s.planDatingFocus(ctx, sc, h, it, followed, now)
+	if err != nil {
+		return nil, err
 	}
+	focus, focusSource, need, collects := f.focus, f.source, f.need, f.collects
 	version, ok, err := latestVersion(ctx, s.db, it.ID)
 	if err != nil {
 		return nil, err
@@ -221,7 +204,7 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	case focusSource == "":
 		focusSource = "catalogue"
 	}
-	ev := assess(activityType, focus, focusSource, it.Modes, need, collects, today)
+	ev := assess(activityType, focus, focusSource, f.modes, need, collects, today)
 	// apply_catalogue_snapshot: a follow-up takes its session's
 	// recommendation source with the link back, and its secondary
 	// interventions.
@@ -229,6 +212,10 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	var secondary []string
 	if followed != nil {
 		source, followUpOf, secondary = followed.inheritInto(source), followed.ID, followed.Secondary
+	}
+	if c != nil {
+		source["trainingCourseId"], source["trainingCourseCode"] = c.ID, c.Code
+		source["trainingCategory"], source["ssaIndicator"] = c.Category, c.Indicator
 	}
 	goal := h.notes
 	if goal == "" {
@@ -242,12 +229,18 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 		reason = reasonFor(ev)
 	}
 	row := newRow(rowInput{
-		now: now, day: day, fy: fy, quarter: quarterOf(scheduledUTC), activityType: activityType,
+		now: now, day: day, fy: fy, quarter: quarterOf(day), activityType: activityType,
 		purpose: h.purposeOfVisit, school: *sc, item: *it, version: version, goal: goal, collects: collects,
 		focus: focus, reason: reason, source: source, need: need, evidence: ev,
 		followUpOf: followUpOf, secondary: secondary,
 	})
 	row.noOutcomeField = true
+	if c != nil {
+		row.trainingCourseID, row.nameSnapshot = c.ID, c.Name
+	}
+	if err := stampSource(ctx, s.db, &row, handOverSSA(h, followed), f.linked); err != nil {
+		return nil, err
+	}
 	row.planningSource, row.contextType = "partner_assignment", "school"
 	monitor, err := canonicalStaff(ctx, s.db, firstNonEmpty(h.monitoring, h.assigning))
 	if err != nil {
@@ -255,7 +248,125 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	}
 	row.partner = &partnerColumns{partnerID: h.partner, monitor: monitor, contact: contact, dateSetBy: partnerDateAuthor,
 		projectID: h.project, override: h.override}
-	return &datingPlan{h: h, school: *sc, row: row, first: !ok, monitor: monitor, day: day, itemName: it.DisplayName}, nil
+	return &datingPlan{h: h, school: *sc, row: row, first: !ok, resolved: resolved, monitor: monitor, day: day, itemName: it.DisplayName}, nil
+}
+
+// datedSchool reads the hand-over's school. A cluster's hand-over, and one
+// with no school, are handed on: no form makes them.
+func (s *Service) datedSchool(ctx context.Context, h *datingHandOver) (*school, error) {
+	if h.school == "" || h.cluster != "" {
+		return nil, handOn("a cluster's hand-over")
+	}
+	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
+	if err != nil {
+		return nil, err
+	}
+	if sc == nil || sc.ID != h.school {
+		return nil, handOn("the hand-over's school is gone")
+	}
+	return sc, nil
+}
+
+// datingItem is the hand-over's approved item with its mapping modes, or the
+// standard one its purpose or type names (resolve_assignment_item): resolved
+// says the hand-over is still to be given it.
+func (s *Service) datingItem(ctx context.Context, h *datingHandOver, today time.Time) (it *item, resolved bool, err error) {
+	if h.itemID != "" {
+		it, err = itemByID(ctx, s.db, h.itemID)
+	} else {
+		resolved = true
+		for _, kind := range []string{rules.Purposes.ActivityTypes[h.purposeOfVisit], h.expected} {
+			if kind == "" {
+				continue
+			}
+			if it, err = standardPartnerItem(ctx, s.db, kind, today); err != nil || it != nil {
+				break
+			}
+		}
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if it == nil {
+		return nil, false, refuse("%s", datingNoItem)
+	}
+	if it.Modes, err = mappingModes(ctx, s.db, it.ID); err != nil {
+		return nil, false, err
+	}
+	return it, resolved, nil
+}
+
+// standardPartnerItem is the first effective standard item of a kind that a
+// partner may deliver.
+func standardPartnerItem(ctx context.Context, q Querier, kind string, on time.Time) (*item, error) {
+	it, err := scanItem(q.QueryRow(ctx, `SELECT `+itemColumns+` FROM activity_catalogue_item i
+WHERE `+effective+` AND i.partner_delivery_allowed AND i.standard_support AND i.workflow_kind = $2
+ORDER BY i.display_name, i.stable_code LIMIT 1`, on.Format(time.DateOnly), kind))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("activities: reading the hand-over's standard item: %w", err)
+	}
+	return &it, nil
+}
+
+// readDatingCourse is the training the hand-over names, whatever its state
+// now: staff chose it, the partner only dates it.
+func readDatingCourse(ctx context.Context, q Querier, id string) (*course, error) {
+	if id == "" {
+		return nil, nil
+	}
+	var c course
+	err := q.QueryRow(ctx, `SELECT id, stable_code, display_name, workflow_kind, training_category, ssa_indicator_label,
+  is_training_course AND universal_training FROM activity_catalogue_item WHERE id = $1`, id).
+		Scan(&c.ID, &c.Code, &c.Name, &c.Kind, &c.Category, &c.Indicator, &c.Universal)
+	if err != nil {
+		return nil, fmt.Errorf("activities: reading the hand-over's training: %w", err)
+	}
+	return &c, nil
+}
+
+// datingRoom is whether the school still has room for the work: a Champion
+// school takes none from a partner, and a Core package's partner half holds
+// two of each. A project's hand-over goes past both, and a universal
+// training is on top of the package.
+func (s *Service) datingRoom(ctx context.Context, h *datingHandOver, sc *school, activityType, fy string, universal bool,
+	now time.Time) error {
+	if h.outsideSSA || h.project != "" {
+		return nil
+	}
+	if reason := partnerNeverDates(sc); reason != "" {
+		return refuse("%s", reason)
+	}
+	kind := packageKindFor(activityType, h.purposeOfVisit, "", "partner")
+	if kind == "" || universal || !in(rules.Gate.CoreRuleTypes, sc.Type) {
+		return nil
+	}
+	split, err := visitgate.SplitWithout(ctx, s.db, schoolprofile.GateRules(),
+		visitgate.School{ID: sc.ID, Code: sc.Code, Name: sc.Name, Type: sc.Type}, fy,
+		schooldirectory.OperationalFY(now.In(s.kampala)), h.id)
+	if err != nil {
+		return fmt.Errorf("activities: reading the package's split: %w", err)
+	}
+	used := split.PartnerHeldVisits()
+	if kind == coreSlotTraining {
+		used = split.PartnerHeldTrainings()
+	}
+	if split.HasPackage && used >= coreSideCap {
+		return refuse("%s", corePartnerSideRefusal(sc.Name, kind, used))
+	}
+	return nil
+}
+
+// partnerNeverDates is programme_school_partner_refusal for a school only
+// staff deliver to, or "".
+func partnerNeverDates(sc *school) string {
+	if !in(rules.Gate.OutreachOnlyTypes, sc.Type) {
+		return ""
+	}
+	return fmt.Sprintf("%s is a %s school. Edify staff deliver its visits and trainings themselves; it is never assigned to a partner.",
+		sc.Name, firstNonEmpty(rules.Gate.SchoolTypeLabels[sc.Type], "Programme"))
 }
 
 // datingFocus is the intervention the dated work answers and what it reads.
@@ -263,14 +374,21 @@ type datingFocus struct {
 	focus, source string
 	need          schoolNeed
 	collects      bool
+	// modes are what the SSA judges the work by (projectWork.modes).
+	modes []string
+	// linked: the focus is the course's own, filled in after the hand-over's
+	// SSA was scored for none.
+	linked bool
 }
 
 // planDatingFocus is the dating's focus: the planner's, else the one the
-// school's need suggests. A focus that is not canonical is refused; a plan
-// that would link the school's open SSA recommendations is handed on.
-func (s *Service) planDatingFocus(ctx context.Context, sc *school, h *datingHandOver, activityType string, modes []string,
+// school's need suggests, as the item's mapping settles it.
+func (s *Service) planDatingFocus(ctx context.Context, sc *school, h *datingHandOver, it *item, followed *followedSession,
 	now time.Time) (datingFocus, error) {
-	f := datingFocus{collects: h.purposeOfVisit == partnerSSASupport || in(ssaCollectionTypes, activityType)}
+	f := datingFocus{collects: h.purposeOfVisit == partnerSSASupport || in(ssaCollectionTypes, it.WorkflowKind), modes: it.Modes}
+	if h.outsideSSA {
+		f.modes = []string{rules.Pair.AdministrativeMode}
+	}
 	var err error
 	if f.need, err = schoolNeedOf(ctx, pgNeed{s.db}, sc.ID, sc.ClusterID, now); err != nil {
 		return f, err
@@ -279,36 +397,104 @@ func (s *Service) planDatingFocus(ctx context.Context, sc *school, h *datingHand
 	switch {
 	case f.focus != "":
 		f.source = "planner"
-	case h.sourceActivity != "":
-		// A follow-up's session decides its own intervention: the SSA lends
-		// it none.
+	case h.sourceActivity != "" || h.course != "":
+		// A follow-up's session, or the course, decides its own
+		// intervention: the SSA lends it none.
 	default:
-		if f.focus, f.source = plannedFocus("", activityType, modes, f.need, f.collects); f.focus == "" {
-			f.source = ""
-		}
+		f.focus, f.source = plannedFocus("", it.WorkflowKind, f.modes, f.need, f.collects)
 	}
-	if !canonicalFocus(f.focus) {
-		return f, refuse("Choose a valid canonical SSA intervention.")
+	optional := f.collects || in(rules.Purposes.InterventionFree, h.purposeOfVisit) || h.course != "" ||
+		(followed != nil && followed.inherited() == "")
+	if f.focus, err = settledIntervention(ctx, s.db, it, f.focus, followed, optional); err != nil || f.focus != "" ||
+		!in(schoolTrainingTypes, it.WorkflowKind) {
+		return f, err
 	}
-	if f.focus == "" {
-		return f, nil
-	}
-	var open bool
-	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ssa_recommendation WHERE school_id = $1 AND intervention = $2
-  AND state = ANY($3))`, sc.ID, f.focus, []string{"generated", "accepted", "deferred"}).Scan(&open); err != nil {
-		return f, fmt.Errorf("activities: reading the open recommendations: %w", err)
-	}
-	if open {
-		return f, handOn("a plan that links SSA recommendations")
-	}
-	return f, nil
+	// Activity.save: a training saved without one carries its course's.
+	f.focus, err = fixedIntervention(ctx, s.db, h.course, it.ID)
+	f.linked = f.focus != ""
+	return f, err
 }
 
-// outsideDatingSlice is a hand-over Go does not date: a cluster's,
-// training's or follow-up's, one with no approved item, one whose item the
-// assigner left open.
-func (h *datingHandOver) outsideDatingSlice() bool {
-	return h.cluster != "" || h.course != "" || h.itemID == "" || h.mode != "specific_activity" || h.school == ""
+// fixedIntervention is training_intervention.intervention_for: the one
+// intervention the course taught is fixed to, else the item's, or "".
+func fixedIntervention(ctx context.Context, q Querier, courseID, itemID string) (string, error) {
+	var fixed string
+	err := q.QueryRow(ctx, `SELECT intervention FROM activity_intervention_mapping
+WHERE active AND mapping_mode = 'fixed' AND COALESCE(intervention, '') <> '' AND catalogue_item_id IN ($1, $2)
+ORDER BY catalogue_item_id = $1 DESC, is_primary DESC, priority, id LIMIT 1`, courseID, itemID).Scan(&fixed)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("activities: reading the training's fixed intervention: %w", err)
+	}
+	return fixed, nil
+}
+
+// settledIntervention is resolve_activity_intervention: the one intervention
+// the work records for this item.
+func settledIntervention(ctx context.Context, q Querier, it *item, requested string, followed *followedSession, optional bool) (string, error) {
+	if len(it.Modes) == 0 {
+		return "", refuse("This Catalogue item has no active intervention mapping.")
+	}
+	switch it.Modes[0] {
+	case "ssa_completion_prerequisite", rules.Pair.AdministrativeMode:
+		return "", nil
+	case "inherit_from_source_activity":
+		switch {
+		case followed != nil && followed.inherited() != "":
+			return followed.inherited(), nil
+		case followed != nil && optional:
+			return "", nil
+		case followed != nil:
+			return "", refuse("The selected source Activity has no intervention to inherit. Choose a valid source Training or ask IA to repair its mapping.")
+		case requested == "" && optional:
+			return "", nil
+		case requested == "":
+			return "", refuse("Choose the Training or support Activity being followed up, or select one current unresolved SSA intervention.")
+		}
+	}
+	if !canonicalFocus(requested) {
+		return "", refuse("Choose a valid canonical SSA intervention.")
+	}
+	if requested != "" || it.Modes[0] == "any_ssa_intervention" || it.Modes[0] == "inherit_from_source_activity" {
+		return requested, nil
+	}
+	// The item's primary intervention, else its first by name.
+	var own string
+	err := q.QueryRow(ctx, `SELECT COALESCE(intervention, '') FROM activity_intervention_mapping
+WHERE catalogue_item_id = $1 AND active AND COALESCE(intervention, '') <> ''
+ORDER BY is_primary DESC, CASE WHEN is_primary THEN priority END, intervention COLLATE "C" LIMIT 1`, it.ID).Scan(&own)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("activities: reading the item's interventions: %w", err)
+	}
+	return own, nil
+}
+
+// stampSource stamps the SSA a hand-over names, its verification status and
+// its score for the focus; none named leaves the school's need stamped.
+func stampSource(ctx context.Context, q Querier, row *activityRow, ssa string, unscored bool) error {
+	if ssa == "" {
+		return nil
+	}
+	rec := ssaRecord{ID: ssa}
+	if err := q.QueryRow(ctx, `SELECT COALESCE(verification_status, '') FROM ssa_record WHERE id = $1`, ssa).
+		Scan(&row.sourceState); err != nil {
+		return fmt.Errorf("activities: reading the hand-over's SSA: %w", err)
+	}
+	rows, err := q.Query(ctx, `SELECT intervention, score FROM ssa_score WHERE ssa_record_id = $1 ORDER BY intervention, id`, ssa)
+	if err != nil {
+		return fmt.Errorf("activities: reading the hand-over's SSA scores: %w", err)
+	}
+	if rec.Scores, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (ssaScore, error) {
+		var v ssaScore
+		return v, r.Scan(&v.Intervention, &v.Score)
+	}); err != nil {
+		return fmt.Errorf("activities: reading the hand-over's SSA scores: %w", err)
+	}
+	row.sourceSSA = &rec
+	row.scoreSource()
+	if unscored {
+		row.sourceScore, row.sourceBand = nil, ""
+	}
+	return nil
 }
 
 // datingFollowUp is the session a follow-up hand-over names, or nil for a
@@ -336,76 +522,19 @@ func handOverSSA(h *datingHandOver, followed *followedSession) string {
 	return h.sourceSSA
 }
 
-// judgedOutsideSSA is a project's hand-over no SSA intervention measures
-// whose work the SSA would judge: plan_alignment's outside_ssa makes such
-// support "not_applicable", which Go's assessment does not read. Work that
-// collects the SSA is "collection" either way, so it is dated alike.
-func (h *datingHandOver) judgedOutsideSSA(activityType string) bool {
-	return h.outsideSSA && h.purposeOfVisit != partnerSSASupport && !in(ssaCollectionTypes, activityType)
-}
-
-// sourceIsTheNeed is whether the SSA a hand-over stamps (handOverSSA) is the
-// record the dated work is stamped from anyway: apply_catalogue_snapshot
-// stamps it, its verification state and its score for the focus, which Go's
-// row stamps from the school's need (the record, "confirmed", its score).
-// The same record, confirmed, stamps the same; any other is handed on. No
-// SSA named is the need's.
-func (s *Service) sourceIsTheNeed(ctx context.Context, ssa string, need schoolNeed) (bool, error) {
-	if ssa == "" {
-		return true, nil
-	}
-	if need.Record == nil || need.Record.ID != ssa {
-		return false, nil
-	}
-	var state string
-	if err := s.db.QueryRow(ctx, `SELECT COALESCE(verification_status, '') FROM ssa_record WHERE id = $1`, ssa).
-		Scan(&state); err != nil {
-		return false, fmt.Errorf("activities: reading the hand-over's SSA: %w", err)
-	}
-	return state == "confirmed", nil
-}
-
-// datedSchool is a school whose hand-over Go dates: a client-rule school
-// or a Core school.
-func datedSchool(sc *school) bool {
-	return in(rules.Gate.ClientRuleTypes, sc.Type) || in(rules.Gate.CoreRuleTypes, sc.Type)
-}
-
-// outsideCorePackage is a hand-over the Core package plays no part in: any
-// school's but a Core school's, and at a Core school one that names no
-// package slot (support_type, visit_number, training_number) for work the
-// package does not hold when a partner delivers it (package_kind_for), so
-// neither the partner's half (assert_side_open) nor a slot is touched.
-func (h *datingHandOver) outsideCorePackage(sc *school, activityType string) bool {
-	if !in(rules.Gate.CoreRuleTypes, sc.Type) {
-		return true
-	}
-	support := strings.ToLower(strings.TrimSpace(h.support))
-	if support == "visit" || support == "training" || h.visitNumber != "" || h.trainingNumber != "" {
-		return false
-	}
-	return packageKindFor(activityType, h.purposeOfVisit, "", "partner") == ""
-}
-
-// standardDatingItem is an approved item Go dates: standard support, no
-// training, no client visit, no participants, any SSA intervention first.
-func standardDatingItem(it *item) bool {
-	return it.StandardSupport && !it.IsTrainingCourse && !it.CountsTowardClientVisit &&
-		(it.ParticipantMode == "" || it.ParticipantMode == "none") && len(it.Modes) > 0 && it.Modes[0] == "any_ssa_intervention"
-}
-
 // DatingDrawer is what the Schedule drawer shows of a hand-over Go dates.
 type DatingDrawer struct {
 	PartnerID, SchoolID, SchoolName         string
 	ItemID, ItemName, WorkflowKind, Profile string
 	PurposeOfVisit                          string
+	// Blocked is why the partner cannot date the work; the drawer says only
+	// that.
+	Blocked string
 }
 
 // PartnerDatingDrawer reads the hand-over the Schedule drawer dates
-// (partner_schedule_assignment_drawer), or refuses as the view's 404, or
-// hands on (ErrHandOn) whatever the save would hand on, and a closed
-// school, whose drawer is the gate's refusal. Schools narrow a team
-// member's login as PartnerDateRequest's do.
+// (partner_schedule_assignment_drawer), or refuses as the view's 404. Schools
+// narrow a team member's login as PartnerDateRequest's do.
 func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, assignmentID string, partners, schools []string) (*DatingDrawer, error) {
 	if p.InActingAppointment || len(partners) == 0 || rules.CalendarBlocksRefuse {
 		return nil, handOn("not a partner login dating its own hand-over")
@@ -417,46 +546,28 @@ func (s *Service) PartnerDatingDrawer(ctx context.Context, p auth.Principal, ass
 	if h == nil {
 		return nil, refuse("%s", notAvailable)
 	}
-	if h.outsideDatingSlice() {
-		return nil, handOn("a cluster's, training's or follow-up's hand-over, or one with no approved item")
-	}
-	sc, err := schoolByIDOrCode(ctx, s.db, h.school)
+	sc, err := s.datedSchool(ctx, h)
 	if err != nil {
 		return nil, err
 	}
-	if sc == nil || sc.ID != h.school || !datedSchool(sc) || in(rules.Gate.OutreachOnlyTypes, sc.Type) || sc.closed() {
-		return nil, handOn("not an open client-rule or Core school that takes partner work")
+	if sc.closed() {
+		return &DatingDrawer{Blocked: rules.ClosedSchoolMessage}, nil
 	}
-	it, err := itemByID(ctx, s.db, h.itemID)
-	if err != nil {
-		return nil, err
-	}
-	if it == nil {
-		return nil, handOn("the approved item is gone")
-	}
-	if it.Modes, err = mappingModes(ctx, s.db, it.ID); err != nil {
-		return nil, err
-	}
-	if !standardDatingItem(it) || !h.outsideCorePackage(sc, it.WorkflowKind) || h.judgedOutsideSSA(it.WorkflowKind) {
-		return nil, handOn("an item that is not standard support, or a Core school's package work")
-	}
-	// The save's own refusals (a cluster item, a focus that is not
-	// canonical) come after the date: the drawer is drawn as it is.
-	var refusal *Refusal
-	f, err := s.planDatingFocus(ctx, sc, h, it.WorkflowKind, it.Modes, s.now())
-	if err != nil && !errors.As(err, &refusal) {
-		return nil, err
-	}
-	followed, err := s.datingFollowUp(ctx, h, sc)
-	if err != nil {
-		return nil, err
-	}
-	if same, err := s.sourceIsTheNeed(ctx, handOverSSA(h, followed), f.need); err != nil || !same {
-		if err != nil {
-			return nil, err
+	if h.project == "" {
+		if reason := partnerNeverDates(sc); reason != "" {
+			return &DatingDrawer{Blocked: reason}, nil
 		}
-		return nil, handOn("a hand-over made from an SSA the work is not stamped from")
 	}
+	it, _, err := s.datingItem(ctx, h, dateOnly(s.now().In(s.kampala)))
+	var refusal *Refusal
+	if errors.As(err, &refusal) {
+		return &DatingDrawer{Blocked: refusal.Message}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	// The save's own refusals come after the date: the drawer is drawn as it
+	// is.
 	return &DatingDrawer{PartnerID: h.partner, SchoolID: sc.ID, SchoolName: sc.Name, ItemID: it.ID, ItemName: it.DisplayName,
 		WorkflowKind: firstNonEmpty(it.WorkflowKind, h.expected, "school_visit"), Profile: it.CostingProfile,
 		PurposeOfVisit: h.purposeOfVisit}, nil
@@ -518,13 +629,32 @@ func (s *Service) writeDating(ctx context.Context, p auth.Principal, pl *datingP
 			return err
 		}
 	}
-	if err := insertActivity(ctx, tx, pl.row); err != nil {
+	answered := &plan{row: pl.row, origin: pl.origin, now: pl.row.now}
+	recommendations, err := planRecommendations(ctx, tx, answered)
+	if err != nil {
 		return err
+	}
+	if err := insertActivity(ctx, tx, answered.row); err != nil {
+		return err
+	}
+	if len(recommendations) > 0 {
+		if err := markPlanned(ctx, tx, answered, recommendations); err != nil {
+			return err
+		}
+	}
+	if pl.resolved {
+		if _, err := tx.Exec(ctx, `UPDATE partner_assignment SET catalogue_item_id = i.id, catalogue_snapshot = `+catalogueSnapshotSQL+`
+FROM activity_catalogue_item i WHERE partner_assignment.id = $1 AND i.id = $2`, h.id, pl.row.item.ID); err != nil {
+			return fmt.Errorf("activities: giving the hand-over its item: %w", err)
+		}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE partner_assignment SET status = 'partner_scheduled', scheduled_date = $2,
   scheduled_activity_id = $3, assigning_staff_id = COALESCE(NULLIF($4, ''), assigning_staff_id), updated_at = $5 WHERE id = $1`,
 		h.id, pl.day.Format(time.DateOnly), pl.row.id, pl.monitor, pl.row.now); err != nil {
 		return fmt.Errorf("activities: scheduling the hand-over: %w", err)
+	}
+	if err := bookHandOverSlot(ctx, tx, pl); err != nil {
+		return err
 	}
 	inputs, err := storedCostInputs(ctx, tx, pl.row.id)
 	if err != nil {
@@ -533,9 +663,12 @@ func (s *Service) writeDating(ctx context.Context, p auth.Principal, pl *datingP
 	// _apply_schedule_cost_snapshot: priced in the saver's name, as the work
 	// has no responsible staff (_funding_owner_id).
 	if err := pricer.PriceAloneForInTx(ctx, tx, pl.row.id, "", "", p.UserID, inputs); err != nil {
-		if errors.Is(err, errCostMissing) || errors.Is(err, errReferenceCard) {
-			return handOn("work the catalogue cannot price alone")
+		if errors.Is(err, errCostMissing) {
+			return refuse("The Cost Catalogue has no rate for this work yet. Ask your Country Director to set it, then schedule the work.")
 		}
+		return err
+	}
+	if err := MirrorSlots(ctx, tx, pl.row.id, s.kampala, pl.row.now); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -544,9 +677,77 @@ func (s *Service) writeDating(ctx context.Context, p auth.Principal, pl *datingP
 	return nil
 }
 
+// bookHandOverSlot puts the work on the Core package slot its hand-over
+// names: the one held for this partner, else the year's own, else the only
+// one of that number. One carrying other live work is left, and the work is
+// credited after the save like any other.
+func bookHandOverSlot(ctx context.Context, tx pgx.Tx, pl *datingPlan) error {
+	kind, number := pl.h.slot()
+	if pl.school.Type != "core" || kind == "" {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `SELECT sl.id, COALESCE(sl.status, ''), COALESCE(sl.activity_id, ''), COALESCE(sl.assigned_partner_id, '') = $4,
+  COALESCE(p.fy, '') = $5 FROM core_activity_slot sl JOIN core_plan p ON p.id = sl.core_plan_id
+WHERE sl.school_id = $1 AND sl.activity_type = $2 AND sl.sequence_number = $3 ORDER BY sl.id FOR UPDATE OF sl`,
+		pl.school.Code, kind, number, pl.h.partner, pl.row.fy)
+	if err != nil {
+		return fmt.Errorf("activities: reading the hand-over's package slot: %w", err)
+	}
+	type candidate struct {
+		id, status, activity string
+		held, thisYear       bool
+	}
+	slots, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (candidate, error) {
+		var c candidate
+		return c, r.Scan(&c.id, &c.status, &c.activity, &c.held, &c.thisYear)
+	})
+	if err != nil {
+		return fmt.Errorf("activities: reading the hand-over's package slot: %w", err)
+	}
+	at := slices.IndexFunc(slots, func(c candidate) bool { return c.held })
+	if at < 0 {
+		at = slices.IndexFunc(slots, func(c candidate) bool { return c.thisYear })
+	}
+	if at < 0 && len(slots) == 1 {
+		at = 0
+	}
+	if at < 0 || (slots[at].activity != "" && coreSlotTaken(slots[at].status)) {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `UPDATE core_activity_slot SET status = 'Scheduled', activity_id = $2, scheduled_for = $3,
+  scheduled_month = $4, scheduled_week = $5, updated_at = $6 WHERE id = $1`, slots[at].id, pl.row.id,
+		pl.day.Format(time.DateOnly), strconv.Itoa(pl.row.plannedMonth), pl.row.plannedWeek, pl.row.now); err != nil {
+		return fmt.Errorf("activities: booking the hand-over's package slot: %w", err)
+	}
+	return nil
+}
+
+// slot is the package slot the hand-over names, kind "" for none.
+func (h *datingHandOver) slot() (kind string, number int) {
+	kind = strings.ToLower(strings.TrimSpace(h.support))
+	if kind != coreSlotVisit && kind != coreSlotTraining {
+		switch {
+		case h.visitNumber != "":
+			kind = coreSlotVisit
+		case h.trainingNumber != "":
+			kind = coreSlotTraining
+		default:
+			return "", 0
+		}
+	}
+	named := h.trainingNumber
+	if kind == coreSlotVisit {
+		named = h.visitNumber
+	}
+	if number, err := strconv.Atoi(strings.TrimSpace(named)); err == nil && number != 0 {
+		return kind, number
+	}
+	return kind, 1
+}
+
 // datingDuplicate is assert_not_duplicate_client_visit for the new day.
 func datingDuplicate(ctx context.Context, q Querier, pl *datingPlan) error {
-	if pl.row.purpose == rules.Gate.CompanionPurpose {
+	if pl.row.purpose == rules.Gate.CompanionPurpose || !in(rules.Gate.ClientRuleTypes, pl.school.Type) {
 		return nil
 	}
 	if !pl.row.item.CountsTowardClientVisit && !in(rules.Gate.FollowUpVisitTypes, pl.row.activityType) {
@@ -592,6 +793,12 @@ func (s *Service) afterDating(ctx context.Context, p auth.Principal, pl *datingP
 				s.logger.Warn("activities: the officer was not told of the date", "activity", pl.row.id, "err", err)
 			}
 		}
+	}
+	if err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{AccessMode: pgx.ReadWrite}, func(tx pgx.Tx) error {
+		_, err := CreditSchoolActivity(ctx, tx, pl.row.id, s.kampala, s.now())
+		return err
+	}); err != nil {
+		s.logger.Warn("activities: the Core package was not credited", "activity", pl.row.id, "err", err)
 	}
 	s.SyncPartnerReview(ctx, pl.school.ID)
 }

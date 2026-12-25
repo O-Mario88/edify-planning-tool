@@ -30,6 +30,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -117,7 +118,12 @@ func NewService(db schooldirectory.Querier, now func() time.Time) *Service {
 // served is whether Go draws the page this query asks for: This Week (the
 // view named, or none), the officer's own tab, no figure pressed and no
 // table paged. Every other key the page reads is handed on.
-func served(query url.Values) bool {
+func served(query url.Values, absent bool) bool {
+	if absent {
+		// The page Go draws alone answers every pick but the map, which the
+		// web application draws itself.
+		return !strings.EqualFold(strings.TrimSpace(query.Get("view")), "map")
+	}
 	for key, values := range query {
 		value := ""
 		if len(values) > 0 {
@@ -162,7 +168,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if path == Path && p.ActiveRole == rules.Lead.Role {
 		return s.buildLead(ctx, p, query)
 	}
-	if path != Path || p.ActiveRole != rules.Officer.Role || !served(query) {
+	if path != Path || p.ActiveRole != rules.Officer.Role || !served(query, pagegate.DjangoAbsent(ctx)) {
 		return nil, false, nil
 	}
 	now := s.now()
@@ -172,7 +178,8 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if strings.EqualFold(strings.TrimSpace(query.Get("view")), "operations") {
 		return s.buildOfficerOperationsView(ctx, p, owners, today)
 	}
-	past, err := myplan.ReadPastDue(ctx, s.db, owners, now)
+	asked := myplan.AskedOf(pagegate.DjangoAbsent(ctx), query)
+	past, err := myplan.ReadPastDue(ctx, s.db, owners, now, asked)
 	if err != nil {
 		return nil, true, err
 	}
@@ -180,7 +187,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, false, nil
 	}
 	start := myplan.ResolveWeek(query.Get("week"), today)
-	week, err := myplan.ReadWeek(ctx, s.db, owners, p.StaffProfileID, start, now, operationalFY(now.UTC()), past.Total())
+	week, err := myplan.ReadWeek(ctx, s.db, owners, p.StaffProfileID, start, now, operationalFY(now.UTC()), past.Total(), asked)
 	if err != nil {
 		return nil, true, err
 	}
@@ -193,7 +200,15 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	}
 	blocks := []*screensv1.PageBlock{home.strip()}
 	blocks = append(blocks, home.doNext(past.Total())...)
-	blocks = append(blocks, views(past, week)...)
+	drawn := views(past, week)
+	if asked.Partners {
+		partners, err := partneroversight.WeekBlocks(ctx, s.db, p, start, now, query, true)
+		if err != nil {
+			return nil, true, err
+		}
+		drawn = append(drawn, partners...)
+	}
+	blocks = append(blocks, drawn...)
 	return &screensv1.GetPageResponse{
 		Header:    home.header(today),
 		Blocks:    blocks,
@@ -215,7 +230,7 @@ func operationalFY(now time.Time) string {
 // the week's own rail from it); without, as link tabs above the blocks.
 func views(past myplan.PastDue, week myplan.Week) []*screensv1.PageBlock {
 	body := append(myplan.PastDueBlocks(past), myplan.WeekBlocks(week)...)
-	if past.Total() == 0 {
+	if past.Total() == 0 || week.Native {
 		tabs := &screensv1.PageLinkTabs{Scrolls: true}
 		for _, v := range rules.Officer.Views {
 			tabs.Tabs = append(tabs.Tabs, &screensv1.PageLinkTab{Label: v[1], Href: Path + "?view=" + v[0], Active: v[0] == "week"})

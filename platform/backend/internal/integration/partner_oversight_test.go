@@ -63,7 +63,7 @@ func TestPartnerOversightALeadWithNoPartnerWorkSeesTheirTeamAndRegister(t *testi
 	}
 }
 
-func TestPartnerOversightPassesOnWhatGoDoesNotDrawAndRefusesOthers(t *testing.T) {
+func TestPartnerOversightDrawsEachPeriodAndRefusesOthers(t *testing.T) {
 	borrowAccount(t, "cceo1@edify.org")
 	borrowAccount(t, "cd@edify.org")
 	borrowAccount(t, "business-transformation@edify.org")
@@ -84,8 +84,8 @@ JOIN "user" u ON u.id = pa.monitoring_staff_id WHERE u.email = 'cceo1@edify.org'
 		}
 	}
 	// A custom period from the export drawer is too.
-	if _, err := pageOf(officer, partnerOversightPath, map[string]string{"period_type": "fy"}); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Errorf("custom period: got %v, want the page passed on", err)
+	if _, err := pageOf(officer, partnerOversightPath, map[string]string{"period_type": "fy"}); err != nil {
+		t.Errorf("custom period: %v", err)
 	}
 	// The country's lens and a region's are Go's.
 	if _, err := pageOf(sessionOf(t, "cd@edify.org", seededPassword).GetAccessToken(), partnerOversightPath, nil); err != nil {

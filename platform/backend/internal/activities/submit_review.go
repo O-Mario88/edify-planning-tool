@@ -58,6 +58,15 @@ func submitAnswer(answer string) error {
 // SubmitForReview hands the visit in, or refuses it in the existing words, or
 // hands it on (ErrHandOn).
 func (s *Service) SubmitForReview(ctx context.Context, p auth.Principal, activityID string, origin Origin) (Answer, error) {
+	answer, err := s.submitForReviewOwn(ctx, p, activityID, origin)
+	if errors.Is(err, ErrHandOn) {
+		return s.submitWork(ctx, p, activityID, origin)
+	}
+	return answer, err
+}
+
+// submitForReviewOwn is SubmitForReview for an officer's own visit.
+func (s *Service) submitForReviewOwn(ctx context.Context, p auth.Principal, activityID string, origin Origin) (Answer, error) {
 	if p.InActingAppointment || p.StaffProfileID == "" || p.ActiveRole != officerRole || slices.Contains(p.Roles, programmeLeadRole) {
 		return Answer{}, handOn("not an officer submitting their own visit")
 	}

@@ -120,13 +120,26 @@ type School struct{ ID, Name, AccountOwner string }
 // service's words and writes nothing.
 func (s *Service) Join(ctx context.Context, p auth.Principal, school School, clusterID, clusterName, reason string, origin activities.Origin) (Joined, string, error) {
 	now := s.now()
-	j := Joined{NewCluster: clusterID}
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {
-		return j, "", fmt.Errorf("clustermembership: opening the save: %w", err)
+		return Joined{NewCluster: clusterID}, "", fmt.Errorf("clustermembership: opening the save: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	err = tx.QueryRow(ctx, `SELECT answer, old_cluster, relationship, school_district, cluster_district
+	j, refusal, err := s.JoinInTx(ctx, tx, p, school, clusterID, reason, now, origin)
+	if err != nil || refusal != "" {
+		return j, refusal, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return j, "", fmt.Errorf("clustermembership: committing the membership: %w", err)
+	}
+	s.Tell(ctx, p, school, clusterName, j, now, origin)
+	return j, "", nil
+}
+
+// JoinInTx is Join's writes inside a larger save; Tell follows its commit.
+func (s *Service) JoinInTx(ctx context.Context, tx pgx.Tx, p auth.Principal, school School, clusterID, reason string, now time.Time, origin activities.Origin) (Joined, string, error) {
+	j := Joined{NewCluster: clusterID}
+	err := tx.QueryRow(ctx, `SELECT answer, old_cluster, relationship, school_district, cluster_district
 FROM gateway_cluster_membership.join($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 		school.ID, clusterID, p.UserID, p.ActiveRole, reason, now, now.In(s.kampala).Format(time.DateOnly),
 		cuid.New(), cuid.New(), cuid.New(), origin.CorrelationID).
@@ -142,7 +155,7 @@ FROM gateway_cluster_membership.join($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $1
 		return j, refusal, nil
 	}
 	if j.Answer != "joined" {
-		return j, "", tx.Commit(ctx)
+		return j, "", nil
 	}
 	cover, err := audit.CoverageStamp(ctx, tx, p.UserID, now)
 	if err != nil {
@@ -156,11 +169,14 @@ FROM gateway_cluster_membership.join($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $1
 	}, now); err != nil {
 		return j, "", fmt.Errorf("clustermembership: writing the audit row: %w", err)
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return j, "", fmt.Errorf("clustermembership: committing the membership: %w", err)
-	}
-	s.notify(ctx, p, school, clusterName, j, now, origin)
 	return j, "", nil
+}
+
+// Tell sends a changed membership's notices; nothing changed, nobody is told.
+func (s *Service) Tell(ctx context.Context, p auth.Principal, school School, clusterName string, j Joined, now time.Time, origin activities.Origin) {
+	if j.Answer == "joined" {
+		s.notify(ctx, p, school, clusterName, j, now, origin)
+	}
 }
 
 // notify is _notify_membership_change: the school's owner when someone else

@@ -32,10 +32,6 @@ type AlonePricer interface {
 // create refuses it in words Go does not draw.
 var errCostMissing = errors.New("activities: the activity's cost is missing a rate")
 
-// errReferenceCard is a published regional reference card, which the create
-// also prices against for its warnings: not ported, so handed on.
-var errReferenceCard = errors.New("activities: a regional reference card is published")
-
 const (
 	referenceMissingWarning = "Regional Standard Funding Rate Card has not been configured."
 	belowMinimumWarning     = "One or more operational rates are below an approved minimum."
@@ -53,10 +49,13 @@ func (n *NativePricing) PriceAloneInTx(ctx context.Context, tx pgx.Tx, activityI
 func (n *NativePricing) PriceAloneForInTx(ctx context.Context, tx pgx.Tx, activityID, actorID, actorRole, fallback string,
 	inputs map[string]any) error {
 	priced, err := pricing.PriceStored(ctx, tx, activityID)
+	if errors.Is(err, pricing.ErrLockedWeek) {
+		return refuse("%s", weekAlreadySent)
+	}
 	if err != nil {
 		return err
 	}
-	if priced.Path != pricing.PathAlone {
+	if priced.Path == pricing.PathDay {
 		return fmt.Errorf("activities: %s is priced on its %s path, not alone", activityID, priced.Path)
 	}
 	if priced.Cost.CostMissing || len(priced.Cost.MissingItems) > 0 {
@@ -87,13 +86,6 @@ func (n *NativePricing) PriceAloneForInTx(ctx context.Context, tx pgx.Tx, activi
 	}
 	if card == nil {
 		return fmt.Errorf("activities: no active operational cost catalogue for FY %s", periods.fy)
-	}
-	var reference bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM cost_catalogue WHERE kind = 'reference' AND status = 'published')`).Scan(&reference); err != nil {
-		return fmt.Errorf("activities: reading the reference card: %w", err)
-	}
-	if reference {
-		return errReferenceCard
 	}
 	lines, total := aloneLines(priced.Cost)
 	linesJSON, err := json.Marshal(lines)
@@ -177,14 +169,18 @@ func aloneLines(cost costing.Cost) ([]aloneLine, int64) {
 }
 
 // fyOf is the operational year of a day.
-func fyOf(day time.Time) string { return schooldirectory.OperationalFY(day) }
+func fyOf(day time.Time) string { return schooldirectory.FYOfDay(day) }
 
 // pricingInput is pricing.StoredInput, for the snapshot's inputs.
 func pricingInput(ctx context.Context, tx pgx.Tx, id string) (pricing.Input, error) {
 	return pricing.StoredInput(ctx, tx, id)
 }
 
-// noteAloneSnapshot is costing_service.preview's warnings for the lines
+// noteAloneSnapshot is costing_service.preview's warnings for the lines. A
+// published regional reference card only stops the "not configured" warning:
+// the snapshot does not keep the reference cost (docs/migration/189).
+//
+// They are for the lines
 // priced, with no recalculation reason, as the create writes them.
 func noteAloneSnapshot(ctx context.Context, tx pgx.Tx, snapshotID, cardID string, lines []aloneLine) error {
 	keys := make([]string, 0, len(lines))
@@ -200,7 +196,13 @@ func noteAloneSnapshot(ctx context.Context, tx pgx.Tx, snapshotID, cardID string
 	if below {
 		warnings = append(warnings, belowMinimumWarning)
 	}
-	warnings = append(warnings, referenceMissingWarning)
+	var reference bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM cost_catalogue WHERE kind = 'reference' AND status = 'published')`).Scan(&reference); err != nil {
+		return fmt.Errorf("activities: reading the reference card: %w", err)
+	}
+	if !reference {
+		warnings = append(warnings, referenceMissingWarning)
+	}
 	raw, err := json.Marshal(warnings)
 	if err != nil {
 		return err

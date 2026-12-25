@@ -11,7 +11,6 @@
 import { fromJson } from '@bufbuild/protobuf';
 import type { JsonValue } from '@bufbuild/protobuf';
 import { LocateFixed } from 'lucide-react';
-import Link from 'next/link';
 import { useId, useState } from 'react';
 
 import type { PageAction, PageRecord } from '@/gen/edify/screens/v1/page_pb';
@@ -24,6 +23,7 @@ import { Badge } from '../blocks/Badge';
 import { RowActions } from '../blocks/RowActions';
 import { recordFactTone } from '../blocks/tones';
 import { GpsCaptureModal } from '../route/GpsCaptureModal';
+import Link from './FeedLink';
 import { FeedFacts } from './FeedFacts';
 import { FeedPanel } from './FeedPanel';
 import { FeedTable } from './FeedTable';
@@ -33,7 +33,7 @@ type Part = { state: 'idle' | 'loading' } | { state: 'ready'; answer: GetPageRes
 
 const PART_FAILURES: Readonly<Record<number, string>> = {
   404: 'This was not found, or it is not yours to view.',
-  503: 'This list has not moved to the new web app yet. Open the cluster in the existing web app.',
+  503: 'This list is not available here yet. Open the record to see it.',
 };
 
 const INTERACTIVE_SELECTOR = 'a, button, input, label, select, textarea, [role="menu"], [role="menuitem"], [data-row-actions]';

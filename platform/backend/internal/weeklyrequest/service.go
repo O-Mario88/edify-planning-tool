@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -139,6 +140,12 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	}
 	if p.InActingAppointment {
 		return nil, false, nil
+	}
+	if tab := query.Get("period_tab"); pagegate.DjangoAbsent(ctx) && in([]string{"month", "quarter", "fy"}, tab) {
+		// The longer horizons are the Budget's (_budget_redirect).
+		to := maps.Clone(query)
+		to.Set("period", tab)
+		return &screensv1.GetPageResponse{Redirect: "/budget?" + to.Encode()}, true, nil
 	}
 	strip, err := stripOf(r.Strip)
 	if err != nil {

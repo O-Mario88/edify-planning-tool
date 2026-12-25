@@ -26,7 +26,8 @@ REVOKE ALL ON ALL TABLES IN SCHEMA public FROM edify_evidence_upload_owner;
 GRANT USAGE ON SCHEMA public TO edify_evidence_upload_owner;
 GRANT SELECT (id, deleted_at) ON activity TO edify_evidence_upload_owner;
 GRANT UPDATE (evidence_status, updated_at) ON activity TO edify_evidence_upload_owner;
-GRANT INSERT ON evidence_record TO edify_evidence_upload_owner;
+GRANT INSERT, SELECT, DELETE ON evidence_record TO edify_evidence_upload_owner;
+GRANT UPDATE (view_count) ON evidence_record TO edify_evidence_upload_owner;
 
 CREATE SCHEMA IF NOT EXISTS gateway_evidence AUTHORIZATION edify_evidence_upload_owner;
 REVOKE ALL ON SCHEMA gateway_evidence FROM PUBLIC;
@@ -98,6 +99,42 @@ BEGIN
 END
 $fn$;
 
+-- form_records: the activity's usable files, oldest first, with where each is
+-- kept. Asked only by the gateway's evidence service, which has decided the
+-- reader may open the activity's evidence.
+CREATE OR REPLACE FUNCTION gateway_evidence.files(p_activity varchar)
+  RETURNS TABLE(id varchar, kind varchar, uri varchar, original_name varchar, mime_type varchar, file_extension varchar)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT e.id, e.kind, e.uri, COALESCE(e.original_name, ''), COALESCE(e.mime_type, ''), COALESCE(e.file_extension, '')
+    FROM public.evidence_record e WHERE e.activity_id = p_activity AND NOT e.quarantined ORDER BY e.created_at, e.id
+$fn$;
+
+-- One file and its activity, quarantined or not.
+CREATE OR REPLACE FUNCTION gateway_evidence.file(p_id varchar)
+  RETURNS TABLE(activity_id varchar, uri varchar, original_name varchar, mime_type varchar, rendition varchar, quarantined boolean)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT e.activity_id, e.uri, COALESCE(e.original_name, ''), COALESCE(e.mime_type, ''), COALESCE(e.pdf_rendition_storage_key, ''), e.quarantined
+    FROM public.evidence_record e WHERE e.id = p_id
+$fn$;
+
+CREATE OR REPLACE FUNCTION gateway_evidence.viewed(p_ids varchar[]) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.evidence_record SET view_count = view_count + 1 WHERE id = ANY(p_ids)
+$fn$;
+
+-- add_form_pages: the records the joined PDF p_kept replaces go; their
+-- stored names come back, to be deleted once the save is kept. Refused
+-- (no rows) unless p_kept is a newer record of the same activity and form.
+CREATE OR REPLACE FUNCTION gateway_evidence.retire(p_activity varchar, p_kept varchar, p_ids varchar[]) RETURNS SETOF varchar
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  WITH gone AS (
+    DELETE FROM public.evidence_record e USING public.evidence_record k
+     WHERE k.id = p_kept AND k.activity_id = p_activity AND NOT k.quarantined
+       AND e.activity_id = p_activity AND e.kind = k.kind AND e.id <> k.id AND NOT e.quarantined AND e.id = ANY(p_ids)
+    RETURNING e.uri, e.pdf_rendition_storage_key)
+  SELECT uri FROM gone UNION ALL SELECT pdf_rendition_storage_key FROM gone WHERE COALESCE(pdf_rendition_storage_key, '') <> ''
+$fn$;
+
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA gateway_evidence FROM PUBLIC;
 RESET ROLE;
 
@@ -105,6 +142,10 @@ GRANT USAGE ON SCHEMA gateway_evidence TO edify_activities_rw;
 GRANT EXECUTE ON FUNCTION
   gateway_evidence.stage(varchar, varchar, varchar, varchar, varchar, varchar, integer, timestamptz),
   gateway_evidence.take(varchar, varchar, timestamptz),
+  gateway_evidence.files(varchar),
+  gateway_evidence.file(varchar),
+  gateway_evidence.viewed(varchar[]),
+  gateway_evidence.retire(varchar, varchar, varchar[]),
   gateway_evidence.record(varchar, varchar, varchar, varchar, varchar, varchar, varchar, integer, varchar, varchar,
                           varchar, varchar, varchar, varchar, timestamptz)
 TO edify_activities_rw;

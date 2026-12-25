@@ -75,28 +75,87 @@ type exportForm struct {
 	path, title, subtitle, pageName, whoseName, whoseLabel, statusLabel string
 	pages                                                               []string
 	needsExport, finance, planning, country, requests                   bool
+	// file is the address of the workbook the form downloads; kept are the
+	// page's own query keys the form carries to it.
+	file string
+	kept []string
 }
 
 var exportForms = []exportForm{
 	{path: "/budget/export-drawer", title: "Export Budget", pageName: "Monthly Budget", pages: []string{"monthly_budget"}, needsExport: true,
+		file: "/budget/export", kept: []string{"budget_scope", "district", "staff", "date"},
 		subtitle: "The Activity cost plan of the period as the Budget page lays it out, with the planned activities and cost lines behind it, as one Excel workbook"},
-	{path: "/finance/fund-allocation/export-drawer", pageName: "Consolidated Fund Allocation", pages: []string{"consolidated_fund_allocation"}, finance: true},
+	{path: "/finance/fund-allocation/export-drawer", pageName: "Consolidated Fund Allocation", pages: []string{"consolidated_fund_allocation"}, finance: true,
+		file: "/finance/fund-allocation?export=xlsx", kept: []string{"month", "fy"}},
 	{path: "/fund-requests/weekly/export-drawer", title: "Export Weekly Advance Requests", pageName: "Fund Requests", pages: []string{"fund_requests"}, needsExport: true,
+		file: "/fund-requests/weekly?export=xlsx", kept: []string{"district", "staff", "q"},
 		subtitle: "The requests of the period and the planned activities' cost lines behind them, as one Excel workbook",
 		requests: true, statusLabel: "Request Status", whoseName: "staff", whoseLabel: "Whose Requests"},
-	{path: "/team-planning-oversight/export-drawer", title: "Export Team Planning Oversight", pageName: "Team Planning Oversight", subtitle: planningSubtitle,
+	{path: "/team-planning-oversight/export-drawer", file: "/team-planning-oversight/export", kept: oversightKept, title: "Export Team Planning Oversight", pageName: "Team Planning Oversight", subtitle: planningSubtitle,
 		pages: []string{"team_planning_oversight", "country_planning_oversight"}, needsExport: true, planning: true,
 		whoseName: "program_lead", whoseLabel: "Whose Plans"},
-	{path: "/country-planning-oversight/export-drawer", title: "Export Country Planning Oversight", pageName: "Team Planning Oversight", subtitle: planningSubtitle,
+	{path: "/country-planning-oversight/export-drawer", file: "/country-planning-oversight/export", kept: oversightKept, title: "Export Country Planning Oversight", pageName: "Team Planning Oversight", subtitle: planningSubtitle,
 		pages: []string{"team_planning_oversight", "country_planning_oversight"}, needsExport: true, planning: true, country: true,
 		whoseName: "program_lead", whoseLabel: "Whose Plans"},
 	// My Plan's (my_plan_views.my_plan_export_drawer_view): the page gate
 	// only, and the kind always opens on the first.
 	{path: myPlanExportPath, title: "Export My Plan", pageName: "My Plan", pages: []string{"my_plan"},
+		file: "/my-plan/?export=xlsx", kept: []string{"district", "staff", "q"},
 		subtitle: "Customize period from (Month) to (Month) and download to Excel"},
 }
 
 const myPlanExportPath = "/my-plan/export-drawer"
+
+// oversightKept are what a Planning Oversight export carries from its page:
+// whose work, the view, and the page's own filters. The kind of work and the
+// plan status are the form's own questions.
+var oversightKept = []string{"owner", "program_lead", "team_member", "view", "tab", "executor_type", "partner_id", "district_id", "risk", "context"}
+
+// exportDrawerSave answers the form with the address of its file, which the
+// reader's app opens: the form asks for a file and changes nothing.
+func (s *Service) exportDrawerSave(ctx context.Context, request *screensv1.SaveDrawerRequest) (*screensv1.SaveDrawerResponse, bool, error) {
+	path, rawQuery, _ := strings.Cut(request.GetPath(), "?")
+	form, ok := exportFormFor(path)
+	p, signedIn := auth.PrincipalFrom(ctx)
+	if !ok || !signedIn || s.existingApp != nil {
+		return nil, false, nil
+	}
+	if reason := form.refusal(p); reason != "" {
+		return &screensv1.SaveDrawerResponse{Error: reason}, true, nil
+	}
+	asked, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return nil, true, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "This export link is not valid.")
+	}
+	file, fixed, _ := strings.Cut(form.file, "?")
+	query, _ := url.ParseQuery(fixed)
+	for _, name := range form.kept {
+		if v := asked.Get(name); v != "" {
+			query.Set(name, v)
+		}
+	}
+	values := request.GetValues()
+	if values["period_type"] == "custom_dates" {
+		start, errStart := time.Parse(time.DateOnly, values["start_date"])
+		end, errEnd := time.Parse(time.DateOnly, values["end_date"])
+		if errStart != nil || errEnd != nil {
+			return &screensv1.SaveDrawerResponse{Error: "Choose the start and end dates."}, true, nil
+		}
+		if end.Before(start) {
+			return &screensv1.SaveDrawerResponse{Error: "The end date is before the start date."}, true, nil
+		}
+	}
+	for _, name := range []string{"period_type", "from_month", "to_month", "start_date", "end_date", "fy", "status", "activity_type", "export_mode",
+		"staff", "program_lead"} {
+		if v := strings.TrimSpace(values[name]); v != "" {
+			query.Set(name, v)
+		}
+	}
+	if values[form.whoseName] != "" && form.planning {
+		query.Del("owner") // the form's own choice of whose plans
+	}
+	return &screensv1.SaveDrawerResponse{Saved: true, Message: "Your file is downloading.", Redirect: file + "?" + query.Encode()}, true, nil
+}
 
 func exportFormFor(path string) (exportForm, bool) {
 	path = strings.TrimSuffix(path, "/")

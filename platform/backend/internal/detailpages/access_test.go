@@ -14,19 +14,21 @@ import (
 // The service has no database in these tests: a page that reached for one
 // before checking its reader would panic, so a pass proves the refusal came first.
 
-var unscopedPages = []string{
+var activityPages = []string{
 	"/activities/activity-1",
 	"/my-plan/activity-1",
 }
 
-func TestPagesWithoutRecordScopeAreHandedOnForEveryoneButAdmin(t *testing.T) {
+// An activity's own page is read by whoever opens My Plan and may read the
+// activity: who may not open My Plan is refused before anything is read.
+func TestAnActivityIsRefusedToWhoeverMayNotOpenMyPlan(t *testing.T) {
 	s := NewService(nil, time.Now)
-	for _, role := range []string{"MfiLoanOfficer", "PartnerFieldOfficer", "CCEO", "Program Lead", "CountryDirector", "Accountant"} {
-		for _, path := range unscopedPages {
+	for _, role := range []string{"MfiLoanOfficer", "MfiAdmin", "ClusterLeader"} {
+		for _, path := range activityPages {
 			t.Run(role+" "+path, func(t *testing.T) {
 				_, served, err := s.Build(context.Background(), auth.Principal{UserID: "u1", ActiveRole: role}, path, url.Values{})
 				if !served || !errors.Is(err, pagegate.ErrNotAvailable) {
-					t.Fatalf("served=%v err=%v, want it handed on", served, err)
+					t.Fatalf("served=%v err=%v, want it refused", served, err)
 				}
 			})
 		}
@@ -46,10 +48,16 @@ func TestCountryOversightProjectSchoolsIsNotThisPackages(t *testing.T) {
 	}
 }
 
-func TestTheDjangoAbsentDashboardIsNotOpenToEveryRole(t *testing.T) {
+func TestTheDjangoAbsentDashboardIsEachRolesOwn(t *testing.T) {
 	s := NewService(nil, time.Now)
 	ctx := pagegate.WithDjangoAbsent(context.Background(), true)
-	_, served, err := s.Build(ctx, auth.Principal{UserID: "u1", ActiveRole: "MfiLoanOfficer"}, "/dashboard", url.Values{})
+	for role, to := range homes {
+		page, served, err := s.Build(ctx, auth.Principal{UserID: "u1", ActiveRole: role}, "/dashboard", url.Values{})
+		if !served || err != nil || page.GetRedirect() != to {
+			t.Fatalf("%s: served=%v err=%v to %q, want %q", role, served, err, page.GetRedirect(), to)
+		}
+	}
+	_, served, err := s.Build(ctx, auth.Principal{UserID: "u1", ActiveRole: "ClusterLeader"}, "/dashboard", url.Values{})
 	if !served || !errors.Is(err, pagegate.ErrNotAvailable) {
 		t.Fatalf("served=%v err=%v, want it handed on", served, err)
 	}

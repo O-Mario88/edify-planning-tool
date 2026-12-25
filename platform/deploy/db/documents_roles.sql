@@ -30,7 +30,13 @@ GRANT SELECT (id, title, slug, description, document_type, status, owner_id, agr
               acknowledgement_required, agreement_required, comment_required, blocks_application_access,
               require_reacknowledgement_on_new_version, download_allowed, print_allowed, help_visible, required_reading_minutes,
               acknowledgement_due_days, current_version_id, help_article_id, help_keywords),
+      INSERT (id, created_at, updated_at, title, slug, description, document_type, category, owner_id, country, confidentiality, status,
+              acknowledgement_required, agreement_required, comment_required, agreement_statement, acknowledgement_reason,
+              blocks_application_access, require_reacknowledgement_on_new_version, acknowledgement_due_days, required_reading_minutes,
+              download_allowed, print_allowed, help_visible, help_category, help_keywords, created_by),
       UPDATE (status, current_version_id, updated_at) ON document_asset TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, document_id, role, country, region_id, team_lead_staff_id, partner_id, project_id, user_id)
+  ON document_audience_rule TO edify_activities_rw;
 GRANT SELECT (document_id, role, country, partner_id, project_id, user_id, effective_from) ON document_audience_rule TO edify_activities_rw;
 GRANT SELECT (id, document_id, version_number, original_filename, file_extension, uri, mime_type, preview_status, preview_uri, preview_error,
               scan_status, review_decision, uploaded_by, material_change, page_count, effective_date, review_date, expiry_date,

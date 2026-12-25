@@ -126,85 +126,14 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !known || !doors.Page {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	for key := range query {
-		if !slices.Contains(ownQuery, key) {
-			return nil, false, nil
-		}
+	v, err := s.view(ctx, p, query)
+	if err != nil {
+		return nil, true, err
 	}
-	now := s.now()
-	a, ok := readAsk(query, now)
-	if !ok {
+	if v == nil {
 		return nil, false, nil
 	}
-	var invoices int
-	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM partner_invoice WHERE status = 'submitted_to_pl'`).Scan(&invoices); err != nil {
-		return nil, true, fmt.Errorf("fundapprovals: reading the partner invoices: %w", err)
-	}
-	if invoices > 0 {
-		return nil, false, nil
-	}
-	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, now)
-	if err != nil {
-		return nil, true, err
-	}
-	officers, err := team(ctx, s.db, scope)
-	if err != nil {
-		return nil, true, err
-	}
-	if len(officers) == 0 {
-		return nil, false, nil
-	}
-	awaiting := "submitted_to_pl"
-	if p.ActiveRole == "CountryDirector" {
-		awaiting = "submitted_to_cd"
-	}
-	ids := teamIDs(officers)
-	week, weeks, err := s.pickWeek(ctx, &a, officers, ids, awaiting, now)
-	if errors.Is(err, errHandOn) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, true, err
-	}
-	lines, err := weekLines(ctx, s.db, ids, a.fy, week)
-	if err != nil {
-		return nil, true, err
-	}
-	byOfficer := map[string][]line{}
-	for _, l := range lines {
-		for _, o := range officers {
-			if o.holds(l.staffID) {
-				byOfficer[o.userID] = append(byOfficer[o.userID], l)
-				break
-			}
-		}
-	}
-	withWork := []string{}
-	for _, o := range officers {
-		if len(byOfficer[o.userID]) > 0 {
-			withWork = append(withWork, o.userID)
-		}
-	}
-	reqs, err := requests(ctx, s.db, withWork, week)
-	if err != nil {
-		return nil, true, err
-	}
-	plans := []plan{}
-	for _, o := range officers {
-		ls := byOfficer[o.userID]
-		if len(ls) == 0 {
-			continue
-		}
-		req, ok := reqs[o.userID]
-		if !ok {
-			// The existing page writes the missing request as it opens.
-			return nil, false, nil
-		}
-		plans = append(plans, buildPlan(o, ls, req, awaiting))
-	}
-	sortPlans(plans)
-	queue := filtered(a, plans)
-
+	now, a, officers, ids, awaiting, week, weeks, plans, queue := v.now, v.ask, v.officers, v.ids, v.awaiting, v.week, v.weeks, v.plans, v.queue
 	month, err := s.month(ctx, a, officers, ids, awaiting, now)
 	if err != nil {
 		return nil, true, err
@@ -402,6 +331,103 @@ func (s *Service) filters(a ask, plans []plan, week time.Time, weeks []*screensv
 		}}}}
 }
 
+// view is one reading of the week's fund plans.
+type view struct {
+	now      time.Time
+	ask      ask
+	officers []officer
+	ids      []string
+	awaiting string
+	week     time.Time
+	weeks    []*screensv1.PageFilterOption
+	plans    []plan // every plan of the week
+	queue    []plan // those the filters leave
+}
+
+// view reads the plans the query asks for; nil for a query Go does not read.
+func (s *Service) view(ctx context.Context, p auth.Principal, query url.Values) (*view, error) {
+	for key := range query {
+		if !slices.Contains(ownQuery, key) {
+			return nil, nil
+		}
+	}
+	now := s.now()
+	a, ok := readAsk(query, now)
+	if !ok {
+		return nil, nil
+	}
+	var invoices int
+	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM partner_invoice WHERE status = 'submitted_to_pl'`).Scan(&invoices); err != nil {
+		return nil, fmt.Errorf("fundapprovals: reading the partner invoices: %w", err)
+	}
+	if invoices > 0 && !pagegate.DjangoAbsent(ctx) {
+		return nil, nil
+	}
+	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, now)
+	if err != nil {
+		return nil, err
+	}
+	officers, err := team(ctx, s.db, scope)
+	if err != nil {
+		return nil, err
+	}
+	if len(officers) == 0 && !pagegate.DjangoAbsent(ctx) {
+		return nil, nil
+	}
+	awaiting := "submitted_to_pl"
+	if p.ActiveRole == "CountryDirector" {
+		awaiting = "submitted_to_cd"
+	}
+	ids := teamIDs(officers)
+	week, weeks, err := s.pickWeek(ctx, &a, officers, ids, awaiting, now)
+	if errors.Is(err, errHandOn) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	lines, err := weekLines(ctx, s.db, ids, a.fy, week)
+	if err != nil {
+		return nil, err
+	}
+	byOfficer := map[string][]line{}
+	for _, l := range lines {
+		for _, o := range officers {
+			if o.holds(l.staffID) {
+				byOfficer[o.userID] = append(byOfficer[o.userID], l)
+				break
+			}
+		}
+	}
+	withWork := []string{}
+	for _, o := range officers {
+		if len(byOfficer[o.userID]) > 0 {
+			withWork = append(withWork, o.userID)
+		}
+	}
+	reqs, err := requests(ctx, s.db, withWork, week)
+	if err != nil {
+		return nil, err
+	}
+	plans := []plan{}
+	for _, o := range officers {
+		ls := byOfficer[o.userID]
+		if len(ls) == 0 {
+			continue
+		}
+		req, ok := reqs[o.userID]
+		if !ok && !pagegate.DjangoAbsent(ctx) {
+			// The existing page writes the missing request as it opens; Go's
+			// own is made when the work is scheduled.
+			return nil, nil
+		}
+		plans = append(plans, buildPlan(o, ls, req, awaiting))
+	}
+	sortPlans(plans)
+	queue := filtered(a, plans)
+	return &view{now: now, ask: a, officers: officers, ids: ids, awaiting: awaiting, week: week, weeks: weeks, plans: plans, queue: queue}, nil
+}
+
 func requestsWord(n int) string {
 	if n == 1 {
 		return "1 request"
@@ -439,7 +465,10 @@ func strip(plans []plan, awaiting, code string) *screensv1.PageBlock {
 // request waits on this approver, else what it waits on) and the request's
 // submitted ledger.
 func detailTable(ctx context.Context, db schooldirectory.Querier, pl plan) (*screensv1.PageBlock, bool, error) {
-	rows, ok, err := budgetpage.WeeklyRequestLedger(ctx, db, pl.req.id)
+	rows, ok, err := []*screensv1.PageRow(nil), true, error(nil)
+	if pl.req.id != "" {
+		rows, ok, err = budgetpage.WeeklyRequestLedger(ctx, db, pl.req.id)
+	}
 	if err != nil || !ok {
 		return nil, ok, err
 	}

@@ -46,7 +46,8 @@ type memberRecord struct {
 // invited members' latest confirmed records, the out-of-date ones set aside.
 func clusterNeedOf(ctx context.Context, q Querier, clusterID string, invited []string, now time.Time) (clusterNeed, error) {
 	rows, err := q.Query(ctx, `SELECT id FROM school WHERE cluster_id = $1 AND deleted_at IS NULL
-  AND operational_status = ANY($2) AND id = ANY($3) ORDER BY id`, clusterID, rules.GroupTraining.OperatingStatuses, invited)
+  AND operational_status = ANY($2) AND (id = ANY($3) OR cardinality($3::varchar[]) = 0) ORDER BY id`, clusterID, rules.GroupTraining.OperatingStatuses,
+		append([]string{}, invited...))
 	if err != nil {
 		return clusterNeed{}, fmt.Errorf("activities: reading the invited members: %w", err)
 	}

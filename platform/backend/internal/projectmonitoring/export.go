@@ -3,9 +3,12 @@ package projectmonitoring
 import (
 	"context"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolplanning"
 	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -17,10 +20,8 @@ import (
 )
 
 // The project table's workbook (oversight_views.special_project_export_view
-// with apps.projects.school_table.sheets), for what this page draws: projects
-// that have no work yet. Projects with work, a filter on the work, an export
-// kind other than the whole table and a reader the page is not drawn for are
-// handed on.
+// with apps.projects.school_table.sheets). An export kind other than the
+// whole table and a reader the page is not drawn for are handed on.
 
 // exportColumns are school_table.EXPORT_COLUMNS.
 var exportColumns = []string{"Project Name", "School ID", "School Name", "District", "District Type", "Training",
@@ -98,8 +99,9 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, projectID string
 	for i, pr := range projects {
 		ids[i] = pr.ID
 	}
-	if busy, err := hasWork(ctx, s.db, ids, v.l.staffID); err != nil || busy {
-		return "", nil, err != nil, err
+	op, _ := strconv.Atoi(schooldirectory.OperationalFY(now))
+	if v.years, err = schoolplanning.Horizon(ctx, s.db, p.Country, fy, op, schooldirectory.FYOptions(now), now); err != nil {
+		return "", nil, true, err
 	}
 	rows := []projectRow{}
 	if len(projects) > 0 {
@@ -154,12 +156,37 @@ func rowFilterKey(key string) bool {
 	return false
 }
 
-// exportSheets is school_table.sheets for projects with no work: every
+// exportSheets is school_table.sheets: every
 // school in one sheet, a line a project on the second.
 func (s *Service) exportSheets(ctx context.Context, rows []projectRow) ([]workbook.Sheet, error) {
-	schools := [][]workbook.Cell{}
+	schools, first := [][]workbook.Cell{}, []string{}
 	for _, pr := range rows {
 		for _, r := range pr.rows {
+			if f := r.site.speaks; f != nil && len(f.costOf) > 0 {
+				first = append(first, f.costOf[0])
+			}
+		}
+	}
+	types, err := myplan.DistrictTypeLabels(ctx, s.db, first)
+	if err != nil {
+		return nil, err
+	}
+	for _, pr := range rows {
+		for _, r := range pr.rows {
+			w := r.site
+			kind, date, cost := "", workbook.Text(""), workbook.Text("")
+			if f := w.speaks; f != nil && len(f.costOf) > 0 {
+				kind = types[f.costOf[0]]
+			}
+			switch {
+			case w.day != nil:
+				date = workbook.Date(*w.day)
+			case w.awaitingDate:
+				date = workbook.Text(rules.Work.AwaitingScheduling)
+			}
+			if r.Cost != nil {
+				cost = workbook.Int(int64(*r.Cost))
+			}
 			number := func(f *float64) workbook.Cell {
 				if f == nil {
 					return workbook.Text("")
@@ -168,11 +195,11 @@ func (s *Service) exportSheets(ctx context.Context, rows []projectRow) ([]workbo
 			}
 			schools = append(schools, []workbook.Cell{
 				workbook.Text(r.ProjectName), workbook.Text(r.e.SchoolCode), workbook.Text(r.e.SchoolName),
-				workbook.Text(r.e.District), workbook.Text(""), workbook.Text(""), workbook.Text(r.Purpose),
+				workbook.Text(r.e.District), workbook.Text(kind), workbook.Text(w.training), workbook.Text(r.Purpose),
 				workbook.Text(r.Intervention), number(r.Previous), number(r.Current), number(r.improvement()),
-				workbook.Text(rules.RowStatusLabels["awaiting_coordinator"]), workbook.Text(""),
-				workbook.Date(r.e.enrolledOn()), workbook.Text(rules.PlanLabels["not_planned"]), workbook.Text(""),
-				workbook.Text(rules.ExecLabels["none"]), workbook.Text(""), workbook.Text(""),
+				workbook.Text(w.rowStatus()), date, workbook.Date(r.e.enrolledOn()), workbook.Text(w.planningStage()),
+				workbook.Text(w.plannedByName()), workbook.Text(w.executionSummary()),
+				workbook.Text(rules.Work.ActivityStates[w.state]), cost,
 			})
 		}
 	}
@@ -196,8 +223,10 @@ func (s *Service) exportSheets(ctx context.Context, rows []projectRow) ([]workbo
 		}
 		line := []workbook.Cell{workbook.Text(pr.p.ID), workbook.Text(pr.p.Code), workbook.Text(pr.p.Name),
 			workbook.Text(coordinator), workbook.Text(pr.p.statusLabel()), workbook.Text(names), workbook.Int(int64(pr.schools))}
-		for range 11 {
-			line = append(line, workbook.Int(0))
+		t := pr.totals
+		for _, n := range []int{pr.planned(), pr.awaiting(), pr.delivered(), t.trainings, t.trainingsDone, t.visits, t.visitsDone,
+			t.other, t.otherDone, t.staff, t.partner} {
+			line = append(line, workbook.Int(int64(n)))
 		}
 		summary = append(summary, line)
 	}

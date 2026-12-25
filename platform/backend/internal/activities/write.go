@@ -33,10 +33,12 @@ type activityRow struct {
 	source                                                        map[string]any
 	alignment                                                     string
 	sourceSSA                                                     *ssaRecord
-	sourceScore                                                   *float64
-	sourceBand                                                    string
-	batchID                                                       string
-	recommendationID                                              string
+	// sourceState is the SSA's verification status; blank is "confirmed".
+	sourceState      string
+	sourceScore      *float64
+	sourceBand       string
+	batchID          string
+	recommendationID string
 	// The In-school Training pair (docs/migration/32): the course a
 	// training delivers, the name it is saved under, and the visit beside it.
 	trainingCourseID, nameSnapshot, pairedVisitID string
@@ -57,6 +59,14 @@ type activityRow struct {
 	// partner is a Partner's own first dating of its hand-over: delivered
 	// by the partner, owned by no staff member, watched by the officer.
 	partner *partnerColumns
+	// projectID is the Special Project the work is filed under, its driver.
+	projectID string
+	// undated: recovery work put into Planning for its month, for the officer
+	// to date there. It joins no day and draws no money until then.
+	undated bool
+	// draft: undated work that keeps the day it is meant for, and names no
+	// catalogue item until its owner schedules it (draft.go).
+	draft bool
 }
 
 // partnerColumns are a partner-dated activity's own columns
@@ -79,6 +89,9 @@ func (r activityRow) outcomeValue() any {
 // isRequest is whether the row waits for the school owner's decision.
 func (r activityRow) isRequest() bool { return r.approvalOwner != "" }
 
+// priced is whether the row joins a day and draws its cost now.
+func (r activityRow) priced() bool { return !r.isRequest() && !r.undated }
+
 // status is the row's first status.
 func (r activityRow) status() string {
 	if r.partner != nil {
@@ -86,6 +99,9 @@ func (r activityRow) status() string {
 	}
 	if r.isRequest() {
 		return awaitingOwnerApproval
+	}
+	if r.undated {
+		return "planned"
 	}
 	return "scheduled"
 }
@@ -189,17 +205,7 @@ func newRow(in rowInput) activityRow {
 		followUpOf: in.followUpOf, secondary: in.secondary,
 		approvalOwner: in.approvalOwner, justification: in.justification,
 	}
-	// The snapshot's SSA score for the focus (apply_catalogue_snapshot).
-	if r.sourceSSA != nil && r.focus != "" {
-		for _, s := range r.sourceSSA.Scores {
-			if s.Intervention == r.focus && s.Score != nil {
-				score := *s.Score
-				r.sourceScore = &score
-				r.sourceBand, _ = schooldirectory.SSABand(score)
-				break
-			}
-		}
-	}
+	r.scoreSource()
 	// The stamp's verdict on the source (plan_alignment.stamp).
 	ssa := map[string]any{}
 	for k, v := range in.evidence.Data {
@@ -216,6 +222,23 @@ func newRow(in rowInput) activityRow {
 	source["ssa"] = ssa
 	r.source = source
 	return r
+}
+
+// scoreSource is the snapshot's SSA score for the focus
+// (apply_catalogue_snapshot).
+func (r *activityRow) scoreSource() {
+	r.sourceScore, r.sourceBand = nil, ""
+	if r.sourceSSA == nil || r.focus == "" {
+		return
+	}
+	for _, s := range r.sourceSSA.Scores {
+		if s.Intervention == r.focus && s.Score != nil {
+			score := *s.Score
+			r.sourceScore = &score
+			r.sourceBand, _ = schooldirectory.SSABand(score)
+			return
+		}
+	}
 }
 
 func (r activityRow) salesforceType() any {
@@ -273,7 +296,7 @@ func (s *Service) write(ctx context.Context, pl *plan) (int64, error) {
 		if err := requestEntitlement(pl.school, pl.row.activityType); err != nil {
 			return 0, err
 		}
-	} else if err := entitlement(ctx, tx, pl.school, pl.row.activityType, pl.row.purpose, pl.row.fy, pl.now); err != nil {
+	} else if err := planEntitlement(ctx, tx, pl.project, pl.school, pl.row.activityType, pl.row.purpose, pl.row.fy, pl.now); err != nil {
 		return 0, err
 	}
 	if pl.core != nil && pl.core.route == corePackageTraining {
@@ -282,16 +305,14 @@ func (s *Service) write(ctx context.Context, pl *plan) (int64, error) {
 		}
 	}
 	if pl.ceilingCourse != "" {
-		set, err := ceilingSet(ctx, tx, pl.row.responsible, pl.ceilingCourse, pl.row.fy)
-		if err != nil {
+		if err := reserveCeiling(ctx, tx, pl.row.responsible, pl.ceilingCourse, pl.row.fy, []string{pl.school.ID}, pl.now); err != nil {
 			return 0, err
 		}
-		if set {
-			return 0, handOn("a training ceiling is set for the course")
-		}
 	}
-	if err := duplicates(ctx, tx, pl); err != nil {
-		return 0, err
+	if !pl.row.undated {
+		if err := duplicates(ctx, tx, pl); err != nil {
+			return 0, err
+		}
 	}
 	// apply_catalogue_snapshot refuses a named focus once the row is made,
 	// and the save's transaction takes the row back.
@@ -307,7 +328,7 @@ func (s *Service) write(ctx context.Context, pl *plan) (int64, error) {
 		return 0, &Refusal{Message: pl.verdict.Refusal}
 	}
 	// A request joins no day and keeps no cost until it is approved.
-	if !pl.row.isRequest() {
+	if pl.row.priced() {
 		batchID, _, err := s.joinDay(ctx, tx, pl)
 		if err != nil {
 			return 0, err
@@ -337,7 +358,7 @@ func (s *Service) write(ctx context.Context, pl *plan) (int64, error) {
 		}
 	}
 	var rowID int64
-	if !pl.row.isRequest() {
+	if pl.row.priced() {
 		if rowID, err = keepCosts(ctx, tx, pl); err != nil {
 			return 0, err
 		}
@@ -465,7 +486,7 @@ func insertActivity(ctx context.Context, tx pgx.Tx, r activityRow) error {
 	}
 	var sourceSSA, sourceState, band any
 	if r.sourceSSA != nil {
-		sourceSSA, sourceState = r.sourceSSA.ID, "confirmed"
+		sourceSSA, sourceState = r.sourceSSA.ID, firstNonEmpty(r.sourceState, "confirmed")
 	}
 	if r.sourceBand != "" {
 		band = r.sourceBand
@@ -507,19 +528,24 @@ func insertActivity(ctx context.Context, tx pgx.Tx, r activityRow) error {
 	}
 	columns = append(columns, r.groupFields()...)
 	columns = append(columns, r.onlineFields()...)
-	if pc := r.partner; pc != nil {
-		set := func(name string, value any) {
-			for i := range columns {
-				if columns[i].name == name {
-					columns[i].value = value
-					return
-				}
+	set := func(name string, value any) {
+		for i := range columns {
+			if columns[i].name == name {
+				columns[i].value = value
+				return
 			}
-			columns = append(columns, struct {
-				name  string
-				value any
-			}{name, value})
 		}
+		columns = append(columns, struct {
+			name  string
+			value any
+		}{name, value})
+	}
+	if r.projectID != "" {
+		set("project_id", r.projectID)
+		set("primary_driver_type", "special_project")
+		set("primary_driver_id", r.projectID)
+	}
+	if pc := r.partner; pc != nil {
 		set("delivery_type", "partner")
 		set("responsible_staff_id", nil)
 		set("assigned_partner_id", pc.partnerID)
@@ -528,6 +554,22 @@ func insertActivity(ctx context.Context, tx pgx.Tx, r activityRow) error {
 		set("partner_date_set_by", pc.dateSetBy)
 		set("project_id", optString(pc.projectID))
 		set("override_reason", pc.override)
+	}
+	if r.undated {
+		set("scheduled_date", nil)
+		if !r.draft {
+			set("planned_date", nil)
+			set("planned_week", nil)
+		}
+	}
+	if r.draft {
+		// Every draft is a visit.
+		set("salesforce_activity_type", "visit")
+		for _, name := range []string{"purpose_type", "expected_outcome", "catalogue_item_id", "catalogue_version", "activity_name_snapshot",
+			"activity_type_snapshot", "delivery_method_snapshot", "evidence_profile_snapshot", "costing_profile_snapshot",
+			"salesforce_record_type_snapshot"} {
+			set(name, nil)
+		}
 	}
 	if r.followUpOf != "" {
 		columns = append(columns, struct {
@@ -563,7 +605,7 @@ func markPlanned(ctx context.Context, tx pgx.Tx, pl *plan, ids []string) error {
 	_, err := audit.Append(ctx, tx, audit.Entry{
 		Action: "ssa.recommendation_planned", SubjectKind: audit.Text("Activity"), SubjectID: audit.Text(pl.row.id),
 		ActorID: audit.Text("system"), ActorRole: &empty, Success: true,
-		Payload:   map[string]any{"recommendationIds": listed, "intervention": pl.row.focus, "status": "scheduled"},
+		Payload:   map[string]any{"recommendationIds": listed, "intervention": pl.row.focus, "status": pl.row.status()},
 		IPAddress: nilIfEmpty(pl.origin.IP), UserAgent: nilIfEmpty(pl.origin.UserAgent),
 		CorrelationID: nilIfEmpty(pl.origin.CorrelationID),
 	}, pl.now)
@@ -636,6 +678,9 @@ func (s *Service) afterCommit(ctx context.Context, pl *plan, rowID int64) {
 	if err := s.auditCoreDoor(ctx, pl); err != nil {
 		s.logger.Warn("activities: the form's audit row was not written", "activity", pl.row.id, "err", err)
 	}
+	if pl.row.undated {
+		return
+	}
 	if err := s.pricing.Settle(ctx, []int64{rowID}, pl.row.id); err != nil {
 		s.logger.Warn("activities: the costs to follow were not settled; the sweep takes them",
 			"activity", pl.row.id, "row", rowID, "err", err)
@@ -656,7 +701,9 @@ func takeCoreSlot(ctx context.Context, tx pgx.Tx, pl *plan) error {
 	}
 	open := openCoreSlotAt(slots, pl.core.preferred, coreSlotTaken)
 	if open == nil {
-		return handOn("the Core package has no open slot")
+		if open, err = addCoreSlot(ctx, tx, pl.core.planID, pl.core.slotKind(), pl.now); err != nil {
+			return err
+		}
 	}
 	pl.core.slotNumber = open.Sequence
 	return bookCoreSlot(ctx, tx, open.ID, "Scheduled", pl)
@@ -692,7 +739,9 @@ func (s *Service) creditCoreSlot(ctx context.Context, pl *plan, planID, kind str
 	}
 	open := openCoreSlot(slots, coreSlotTaken)
 	if open == nil {
-		return fmt.Errorf("the package has no open %s slot", kind)
+		if open, err = addCoreSlot(ctx, tx, planID, kind, s.now()); err != nil {
+			return err
+		}
 	}
 	if err := bookCoreSlot(ctx, tx, open.ID, pl.row.status(), pl); err != nil {
 		return err
@@ -728,7 +777,10 @@ func (s *Service) markLedger(ctx context.Context, pl *plan) error {
 		return nil
 	}
 	day := pl.row.plannedDate
-	fy := schooldirectory.OperationalFY(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC))
+	fy := schooldirectory.FYOfDay(day)
+	if pl.row.undated {
+		fy = pl.row.fy
+	}
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {
 		return err
@@ -747,12 +799,21 @@ func (s *Service) auditScheduled(ctx context.Context, pl *plan) error {
 	r := pl.row
 	payload := map[string]any{
 		"activity_type": r.activityType, "catalogue_item": r.item.ID, "catalogue_version": r.version,
-		"school_id": optString(r.schoolID), "cluster_id": nil, "project_id": nil, "fy": r.fy,
+		"school_id": optString(r.schoolID), "cluster_id": nil, "project_id": optString(r.projectID), "fy": r.fy,
 		"planned_date": r.plannedDate.Format(time.DateOnly), "delivery_type": "staff",
 		"executor_type": "staff", "focus_intervention": r.focus,
 	}
 	if r.group != nil {
 		payload["cluster_id"] = r.group.clusterID
+	}
+	action := "activity.scheduled"
+	if r.undated {
+		action = "activity.planned"
+		if r.draft {
+			payload["catalogue_item"], payload["catalogue_version"] = nil, nil
+		} else {
+			payload["planned_date"] = nil
+		}
 	}
 	role := pl.p.ActiveRole
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
@@ -765,7 +826,7 @@ func (s *Service) auditScheduled(ctx context.Context, pl *plan) error {
 		return err
 	}
 	if _, err := audit.Append(ctx, tx, audit.Entry{
-		Action: "activity.scheduled", SubjectKind: audit.Text("Activity"), SubjectID: audit.Text(r.id),
+		Action: action, SubjectKind: audit.Text("Activity"), SubjectID: audit.Text(r.id),
 		ActorID: audit.Text(pl.p.UserID), ActorRole: &role, Success: true, Payload: withStamps(payload, cover),
 		IPAddress: nilIfEmpty(pl.origin.IP), UserAgent: nilIfEmpty(pl.origin.UserAgent),
 		CorrelationID: nilIfEmpty(pl.origin.CorrelationID),

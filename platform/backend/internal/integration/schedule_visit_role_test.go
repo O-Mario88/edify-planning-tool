@@ -152,7 +152,8 @@ func TestTheVisitSaveRefusesAndHandsOnInTheExistingWords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc.WithVisitRequests(coreforms.NewService(gateway, func() time.Time { return time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC) }))
+	forms := coreforms.NewService(gateway, func() time.Time { return time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC) })
+	svc.WithVisitRequests(forms).WithGovernedSupport(forms)
 	principal := func(email string) auth.Principal {
 		account, err := identity.NewStore(gateway).LoadAccount(ctx, borrowAccount(t, email))
 		if err != nil {

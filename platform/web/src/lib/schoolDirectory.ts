@@ -16,6 +16,7 @@ import {
 } from '@/gen/edify/screens/v1/page_pb';
 import type { PageFilters, PageHeader, PageLinkTabs, PagePager } from '@/gen/edify/screens/v1/page_pb';
 
+import { withDrawer } from './feedPage';
 import { elidedPageNumbers, hrefWith, showingSummary } from './pager';
 
 export const DIRECTORY_PATH = '/schools';
@@ -147,4 +148,26 @@ export function emptyMessage(answer: GetSchoolDirectoryResponse, query: Director
 
 export function schoolsListed(total: number): string {
   return `${total} school${total === 1 ? '' : 's'} listed`;
+}
+
+/** Where a row's action opens: its drawer over the directory, or the school's details to complete. */
+export function rowActionHref(key: string, school: { readonly id: string; readonly schoolId: string }): string {
+  const record = `/schools/${encodeURIComponent(school.id)}`;
+  const code = `/schools/${encodeURIComponent(school.schoolId)}`;
+  const drawers: Record<string, string> = {
+    schedule: `/planning/schedule-modal?school_id=${encodeURIComponent(school.schoolId)}`,
+    add_to_cluster: `${record}/add-to-cluster`,
+    change_cluster: `${record}/add-to-cluster`,
+    reassign_owner: `${code}/transfer-owner`,
+    assign_to_project: `${record}/assign-to-project`,
+    take: `${record}/take`,
+  };
+  const drawer = drawers[key];
+  if (drawer) return withDrawer(DIRECTORY_PATH, drawer);
+  return key === 'complete' ? `${code}?tab=details` : code;
+}
+
+/** A drawer over the directory for the ticked schools. */
+export function tickedDrawerHref(drawer: string, schoolIds: readonly string[]): string {
+  return withDrawer(DIRECTORY_PATH, `${drawer}?school_ids=${schoolIds.map(encodeURIComponent).join(',')}`);
 }

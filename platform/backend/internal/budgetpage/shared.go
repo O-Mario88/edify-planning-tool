@@ -3,6 +3,8 @@ package budgetpage
 import (
 	"context"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -70,7 +72,7 @@ func ledgerFrom(ctx context.Context, db schooldirectory.Querier, sql string, arg
 		return nil, false, err
 	}
 	gs := groups(lines, dayRates)
-	if len(gs) > groupsPageSize {
+	if len(gs) > groupsPageSize && !pagegate.DjangoAbsent(ctx) {
 		return nil, false, nil
 	}
 	if len(gs) == 0 {
@@ -130,3 +132,26 @@ func Percentage(a, b int64) int64 {
 	}
 	return pyPercentage(a, b)
 }
+
+// MonthStart is a month's first day in a fiscal year; MonthKey its key
+// (2026-10) and MonthName its short name.
+func MonthStart(fy, month int) time.Time {
+	if month >= 10 {
+		fy--
+	}
+	return date(fy, time.Month(month), 1)
+}
+
+// MonthKey is the month's key: 2026-10.
+func MonthKey(fy, month int) string { return monthKey(fy, month) }
+
+// MonthName is the month as the General Budget names it.
+func MonthName(month int) string {
+	if month < 1 || month > 12 {
+		return ""
+	}
+	return rules.Country.Months[month]
+}
+
+// NonFundable are the states of work no budget counts.
+func NonFundable() []string { return rules.NonFundableStatuses }

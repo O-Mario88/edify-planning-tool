@@ -57,6 +57,7 @@ type TeamWeek struct {
 	overdue, due      [3][]*weekRow
 	// Paged is a table longer than one page: the caller passes the page on.
 	Paged bool
+	Asked
 }
 
 // tableIndex is table_of: trainings, meetings, and every other type with
@@ -81,10 +82,10 @@ type teamListed struct {
 // ReadTeamWeek is PLWeek.build for the lead and people (the lead first),
 // drawing who's tab ("everyone" when who names nobody on the page).
 func ReadTeamWeek(ctx context.Context, db schooldirectory.Querier, people []TeamPerson, start, now time.Time,
-	fy, who string) (TeamWeek, error) {
+	fy, who string, asked Asked) (TeamWeek, error) {
 	local := now.In(kampala)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
-	w := TeamWeek{Start: start, End: start.AddDate(0, 0, 6), Today: today, FY: fy, Who: "everyone"}
+	w := TeamWeek{Start: start, End: start.AddDate(0, 0, 6), Today: today, FY: fy, Who: "everyone", Asked: asked}
 	keyOf := map[string]string{}
 	var ids, own []string
 	for _, p := range people {
@@ -139,11 +140,19 @@ func ReadTeamWeek(ctx context.Context, db schooldirectory.Querier, people []Team
 		w.shown = *stats[w.Who]
 		weekRows, lateRows = mine(listedWeek, w.Who), mine(listedLate, w.Who)
 	}
+	if w.Partners {
+		w.Who, w.everyone = "partners", false
+		return w, nil
+	}
 	var open []teamListed
 	for _, l := range weekRows {
-		if l.state.open {
+		if w.keeps(l.state, activityDay(l.a), today) {
 			open = append(open, l)
 		}
+	}
+	if w.Show != "" {
+		// Overdue from the week before is not one of the week's figures.
+		lateRows = nil
 	}
 	if err := w.readLeave(ctx, db, people); err != nil {
 		return TeamWeek{}, err
@@ -263,7 +272,7 @@ func (w *TeamWeek) fillTables(ctx context.Context, db schooldirectory.Querier, l
 	}
 	for _, c := range counts {
 		for _, n := range c {
-			if n > rules.Week.RowsPerPage {
+			if n > rules.Week.RowsPerPage && !w.Native {
 				w.Paged = true
 				return nil
 			}
@@ -390,10 +399,13 @@ func TeamWeekBlocks(w TeamWeek) []*screensv1.PageBlock {
 		}
 		tabs.Tabs = append(tabs.Tabs, &screensv1.PageLinkTab{Label: label, Href: w.query(p.Key, w.Start, ""), Active: !w.everyone && p.Key == w.Who})
 	}
-	tabs.Tabs = append(tabs.Tabs, &screensv1.PageLinkTab{Label: "Partners", Href: w.query("partners", w.Start, "")})
+	tabs.Tabs = append(tabs.Tabs, &screensv1.PageLinkTab{Label: "Partners", Href: w.query("partners", w.Start, ""), Active: w.Partners})
 	blocks := []*screensv1.PageBlock{
 		{Kind: &screensv1.PageBlock_Panel{Panel: head}},
 		{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: tabs}},
+	}
+	if w.Partners {
+		return blocks
 	}
 	if len(w.leave) > 0 {
 		words := "On approved leave " + strings.Join(w.leave, ", ") + "."
@@ -406,15 +418,18 @@ func TeamWeekBlocks(w TeamWeek) []*screensv1.PageBlock {
 	who := w.Who
 	s := w.shown
 	facts := []*screensv1.PageLink{
-		{Text: fmt.Sprintf("%d planned this week", s.planned), Href: w.query(who, w.Start, "planned")},
-		{Text: fmt.Sprintf("%d verified", s.closed), Href: w.query(who, w.Start, "verified")},
+		{Text: fmt.Sprintf("%d planned this week", s.planned), Href: w.query(who, w.Start, w.pressed("planned"))},
+		{Text: fmt.Sprintf("%d verified", s.closed), Href: w.query(who, w.Start, w.pressed("verified"))},
 	}
 	if !s.Me {
-		facts = append(facts, &screensv1.PageLink{Text: fmt.Sprintf("%d awaiting your verification", s.awaiting), Href: w.query(who, w.Start, "awaiting")})
+		facts = append(facts, &screensv1.PageLink{Text: fmt.Sprintf("%d awaiting your verification", s.awaiting), Href: w.query(who, w.Start, w.pressed("awaiting"))})
 	}
-	facts = append(facts, &screensv1.PageLink{Text: fmt.Sprintf("%d past their day, not completed", s.behind), Href: w.query(who, w.Start, "behind")})
+	facts = append(facts, &screensv1.PageLink{Text: fmt.Sprintf("%d past their day, not completed", s.behind), Href: w.query(who, w.Start, w.pressed("behind"))})
 	blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
 		Items: []*screensv1.PagePanelItem{linksItem(facts...)}}}})
+	if w.Show != "" {
+		return append(blocks, w.sectionBlocks(showLabels[w.Show], w.due, false)...)
+	}
 	blocks = append(blocks, w.sectionBlocks(w.overdueLabel(), w.overdue, true)...)
 	return append(blocks, w.sectionBlocks("Due this week", w.due, false)...)
 }
@@ -429,23 +444,23 @@ func (w TeamWeek) sectionBlocks(label string, tables [3][]*weekRow, overdue bool
 			Items: []*screensv1.PagePanelItem{panelText("Nothing " + strings.ToLower(label) + ".")}}}}}
 	}
 	blocks := []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Section{Section: fmt.Sprintf("%s %d", label, count)}}}
-	prefix, empty := "", "None left this week"
+	prefix, empty, param := "", "None left this week", "wk_"
 	if overdue {
-		prefix, empty = "Overdue ", "None overdue"
+		prefix, empty, param = "Overdue ", "None overdue", "od_"
 	}
 	titles := map[string]string{}
 	for _, t := range rules.Week.Tables {
 		titles[t[0]] = t[1]
 	}
-	blocks = append(blocks, weekTable(prefix+titles["visits"], empty, !overdue, tables[0],
+	blocks = append(blocks, w.pages(param, rules.Week.RowsPerPage, w.weekTable(prefix+titles["visits"], empty, !overdue, tables[0],
 		columns("School ID", "School Name", "Activity", "Planned Date", "Completed Date", "Executor", "Purpose of Visit",
-			"Focus Intervention", "Cost", "Salesforce ID", "Status", "Actions"), weekVisitCells)...)
-	blocks = append(blocks, weekTable(prefix+titles["trainings"], empty, !overdue, tables[1],
+			"Focus Intervention", "Cost", "Salesforce ID", "Status", "Actions"), weekVisitCells))...)
+	blocks = append(blocks, w.pages(param, rules.Week.RowsPerPage, w.weekTable(prefix+titles["trainings"], empty, !overdue, tables[1],
 		columns("School ID", "School / Cluster", "Cluster Planned From", "Executor", "Training Name", "Planned Date",
-			"Completed Date", "SSA Intervention", "Participants", "Cost", "Salesforce ID", "Status", "Actions"), weekTrainingCells)...)
-	return append(blocks, weekTable(prefix+titles["meetings"], empty, !overdue, tables[2],
+			"Completed Date", "SSA Intervention", "Participants", "Cost", "Salesforce ID", "Status", "Actions"), weekTrainingCells))...)
+	return append(blocks, w.pages(param, rules.Week.RowsPerPage, w.weekTable(prefix+titles["meetings"], empty, !overdue, tables[2],
 		columns("Cluster Name", "District", "Planned Date", "Completed Date", "Executor", "Purpose (Meeting Topic)",
-			"SSA Intervention", "Participants", "Cost", "Salesforce ID", "Status", "Actions"), weekMeetingCells)...)
+			"SSA Intervention", "Participants", "Cost", "Salesforce ID", "Status", "Actions"), weekMeetingCells))...)
 }
 
 // ResponsibleWithWork is which of ids own work of their own delivery, not

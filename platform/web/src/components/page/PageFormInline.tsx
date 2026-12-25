@@ -12,12 +12,12 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { submitPageForm } from '@/app/(app)/actions/drawer';
+import { loadDrawerOptions, submitPageForm } from '@/app/(app)/actions/drawer';
 import { DrawerFormItem } from '@/components/drawer/DrawerHost';
 import { PageFormSchema } from '@/gen/edify/screens/v1/page_pb';
 import type { PageForm } from '@/gen/edify/screens/v1/page_pb';
-import { downloadHref, initialValues, valuesToSend } from '@/lib/drawerLogic';
-import type { DrawerFieldJson, DrawerJson } from '@/lib/drawerLogic';
+import { downloadHref, initialValues, savedWords, suggests, valuesToSend } from '@/lib/drawerLogic';
+import type { DrawerFieldJson, DrawerJson, Reloaded } from '@/lib/drawerLogic';
 
 import { BUTTON_PRIMARY } from '../blocks/buttons';
 
@@ -37,7 +37,16 @@ export function PageFormInline({ form, pagePath }: PageFormInlineProps) {
   const drawer = toJson(PageFormSchema, form) as DrawerJson;
   const [values, setValues] = useState<Record<string, string>>(() => initialValues(drawer));
   const [said, setSaid] = useState<Said>({ busy: false, error: '', message: '' });
-  const change = (field: DrawerFieldJson, value: string) => setValues((current) => ({ ...current, [field.name ?? '']: value }));
+  const [reloaded, setReloaded] = useState<Reloaded>({});
+  const change = (field: DrawerFieldJson, value: string) => {
+    const name = field.name ?? '';
+    setValues((current) => ({ ...current, [name]: value }));
+    const target = suggests(field) ? name : (field.reloadsTarget ?? '');
+    if (!field.reloadsPath || !target) return;
+    loadDrawerOptions(field.reloadsPath, name, value)
+      .then((options) => setReloaded((current) => ({ ...current, [target]: options })))
+      .catch(() => undefined); // the choices as they were; the save checks what is sent
+  };
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -51,7 +60,7 @@ export function PageFormInline({ form, pagePath }: PageFormInlineProps) {
       setSaid({ busy: false, error: answer.error || 'This could not be saved. Nothing was changed.', message: '' });
       return;
     }
-    setSaid({ busy: false, error: '', message: answer.message || 'Saved.' });
+    setSaid({ busy: false, error: '', message: savedWords(answer.message) });
     if (answer.redirect) router.push(answer.redirect);
     else router.refresh();
   };
@@ -62,7 +71,7 @@ export function PageFormInline({ form, pagePath }: PageFormInlineProps) {
       {form.text ? <p className="mt-1 text-[var(--edify-text-muted)]">{form.text}</p> : null}
       <form onSubmit={(event) => void save(event)} className="mt-3 space-y-3">
         {(drawer.items ?? []).map((item, index) => (
-          <DrawerFormItem key={index} item={item} values={values} reloaded={{}} onChange={change} />
+          <DrawerFormItem key={index} item={item} values={values} reloaded={reloaded} onChange={change} />
         ))}
         {said.error ? <p role="alert" className="text-[length:var(--edify-text-label-size)] font-semibold text-[var(--edify-danger-text,inherit)]">{said.error}</p> : null}
         {said.message ? <p role="status" className="text-[length:var(--edify-text-label-size)] font-semibold text-[var(--edify-success-text,inherit)]">{said.message}</p> : null}

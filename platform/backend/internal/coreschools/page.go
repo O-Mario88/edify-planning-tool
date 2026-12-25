@@ -24,6 +24,15 @@ const Path = "/core-schools"
 type Service struct {
 	db  schooldirectory.Querier
 	now func() time.Time
+	// heal gives Core schools their year's package before the page is read
+	// (self_heal_plans); nil while the existing application does.
+	heal func(context.Context, auth.Principal)
+}
+
+// WithHeal sets what gives Core schools their year's package.
+func (s *Service) WithHeal(heal func(context.Context, auth.Principal)) *Service {
+	s.heal = heal
+	return s
 }
 
 // NewService is the page over db, its moment read from now.
@@ -72,6 +81,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			return nil, false, nil
 		}
 		return resp, true, err
+	}
+	if s.heal != nil {
+		s.heal(ctx, p)
 	}
 	resp, err := s.build(ctx, p, d, query)
 	if errors.Is(err, errPassOn) {

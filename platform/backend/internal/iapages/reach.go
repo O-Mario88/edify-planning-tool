@@ -39,6 +39,11 @@ WHERE u.roles @> ARRAY['ImpactAssessment']::varchar[] AND sp.deleted_at IS NULL`
 	return where, args, nil
 }
 
+// Reach is reach for the decisions made on what these pages list.
+func Reach(ctx context.Context, db schooldirectory.Querier, p auth.Principal, now time.Time, args []any) (string, []any, error) {
+	return reach(ctx, db, p, now, args)
+}
+
 // staffNames is verification_analytics._staff_names: each id's person's name
 // (a live People record's account, else the record's own id), or for a
 // legacy row holding an account id, that account's name.

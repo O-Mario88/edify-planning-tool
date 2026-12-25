@@ -22,8 +22,8 @@ import (
 // (extended_views.unmatched_ssa_queue_view over
 // unmatched_service.get_unmatched_queue, pages/admin/unmatched_ssa_queue.html):
 // the imported SSA rows no school matched, in the reader's country, by the
-// filters asked, newest first, fifty a page. Linking, creating a school,
-// holding and ignoring stay the existing page's.
+// filters asked, newest first, fifty a page. A waiting row's four decisions
+// are internal/ssadesk's.
 const UnmatchedPath = "/ssa/unmatched"
 
 // unmatchedFilters are the queue's filters, in the order its pager carries
@@ -31,16 +31,16 @@ const UnmatchedPath = "/ssa/unmatched"
 var unmatchedFilters = []string{"status", "batch", "district", "school_id", "min_confidence", "date_from", "date_to"}
 
 type unmatchedRow struct {
-	schoolID, name, district, date, reason, status string
-	suggestedID, suggested, suggestedCode          string
-	confidence                                     *float64
-	hasSuggestion                                  bool
+	id, schoolID, name, district, date, reason, status string
+	suggestedID, suggested, suggestedCode              string
+	confidence                                         *float64
+	hasSuggestion                                      bool
 }
 
-// unmatchedReach is unmatched_rows_in_reach(statuses=None) over `u`: a
+// UnmatchedReach is unmatched_rows_in_reach(statuses=None) over `u`: a
 // country-bound reader's rows placed in their country by the batch's
 // uploader or the suggested school.
-func unmatchedReach(scope schooldirectory.Scope, args *[]any) string {
+func UnmatchedReach(scope schooldirectory.Scope, args *[]any) string {
 	if !countryBound(scope) {
 		return "TRUE"
 	}
@@ -61,7 +61,7 @@ func (s *Service) unmatched(ctx context.Context, p auth.Principal, role Role, qu
 	}
 	var args []any
 	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
-	where := unmatchedReach(scope, &args)
+	where := UnmatchedReach(scope, &args)
 	if f["status"] != "" {
 		where += " AND u.status = " + arg(f["status"])
 	} else {
@@ -94,7 +94,7 @@ func (s *Service) unmatched(ctx context.Context, p auth.Principal, role Role, qu
 		where += " AND (u.created_at AT TIME ZONE '" + zone.String() + "')::date " + d[1] + " " + arg(f[d[0]]) + "::date"
 	}
 	rows, err := s.db.Query(ctx, `
-SELECT u.school_id, COALESCE(u.school_name_raw, ''), COALESCE(u.district_raw, ''), COALESCE(u.date_of_ssa, 'None'),
+SELECT u.id, u.school_id, COALESCE(u.school_name_raw, ''), COALESCE(u.district_raw, ''), COALESCE(u.date_of_ssa, 'None'),
   COALESCE(u.reason, 'None'), u.status, ss.id IS NOT NULL, COALESCE(ss.id, ''), COALESCE(ss.name, ''),
   COALESCE(ss.school_id, 'None'), u.match_confidence
 FROM unmatched_ssa_record u LEFT JOIN school ss ON ss.id = u.suggested_school_id
@@ -104,7 +104,7 @@ WHERE `+where+` ORDER BY u.created_at DESC`, args...)
 	}
 	all, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (unmatchedRow, error) {
 		var u unmatchedRow
-		return u, r.Scan(&u.schoolID, &u.name, &u.district, &u.date, &u.reason, &u.status, &u.hasSuggestion,
+		return u, r.Scan(&u.id, &u.schoolID, &u.name, &u.district, &u.date, &u.reason, &u.status, &u.hasSuggestion,
 			&u.suggestedID, &u.suggested, &u.suggestedCode, &u.confidence)
 	})
 	if err != nil {
@@ -138,7 +138,7 @@ func likeOf(v string) string {
 // first.
 func (s *Service) unmatchedBatches(ctx context.Context, scope schooldirectory.Scope) ([][2]string, error) {
 	var args []any
-	reach := unmatchedReach(scope, &args)
+	reach := UnmatchedReach(scope, &args)
 	rows, err := s.db.Query(ctx, `SELECT b.id, b.file_name FROM ssa_import_batch b
 WHERE b.id IN (SELECT u.batch_id FROM unmatched_ssa_record u WHERE `+reach+`)
 ORDER BY b.created_at DESC`, args...)
@@ -193,15 +193,28 @@ func unmatchedPage(p auth.Principal, role Role, f map[string]string, query url.V
 				suggested.Href = "/schools/" + u.suggestedID
 			}
 		}
-		state := "Pending"
+		state, at, actions := "Pending", UnmatchedPath+"/"+u.id, []*screensv1.PageAction{}
+		decide := func(label, step string) {
+			actions = append(actions, &screensv1.PageAction{Key: "menu", Label: label, Enabled: true, Drawer: true, Href: at + "/" + step})
+		}
 		if u.status == "hold" {
 			state = "Held"
+		} else if u.status != "pending" {
+			state = closedschools.Collapse(strings.ToUpper(u.status[:1]) + u.status[1:])
+		}
+		if u.status == "hold" || u.status == "pending" {
+			decide("Link", "link")
+			decide("Create School", "create-school")
+			if u.status == "pending" {
+				decide("Hold", "hold")
+			}
+			decide("Ignore", "ignore")
 		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			{Text: closedschools.Collapse("ID: " + u.schoolID)}, {Text: closedschools.Collapse(orDash(u.name))},
 			{Text: closedschools.Collapse(orDash(u.district))}, {Text: closedschools.Collapse(u.date)},
 			{Text: closedschools.Collapse(u.reason)}, suggested, {Text: state, Tone: "primary", Badge: true},
-			{Actions: []*screensv1.PageAction{}},
+			{Actions: actions},
 		}})
 	}
 	if len(all) == 0 {

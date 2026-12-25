@@ -109,6 +109,12 @@ SELECT t.id, t.scope, COALESCE(t.employee_id, ''), COALESCE(t.team_id, ''), COAL
 	return nil
 }
 
+// RefreshPeriodTargets brings a milestone's period targets up to date with
+// what has been verified, for a save that wrote or moved them.
+func RefreshPeriodTargets(ctx context.Context, tx pgx.Tx, milestone string, now time.Time) error {
+	return refreshPeriodTargets(ctx, tx, milestone, now)
+}
+
 // periodActual is _scoped_credits and _aggregate_credits for one target: the
 // verified figure its credits produce, in their counting basis' own unit.
 func periodActual(ctx context.Context, tx pgx.Tx, milestone string, t periodTarget) (pydecimal.Decimal, error) {

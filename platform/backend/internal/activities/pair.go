@@ -149,6 +149,11 @@ func IsPairPurpose(purpose string) bool {
 	return purpose == rules.Pair.TrainingPurpose || purpose == rules.Pair.CollectsSSAPurpose
 }
 
+// PairPurposes are the purposes that plan the pair, and so ask for a course.
+func PairPurposes() []string {
+	return []string{rules.Pair.TrainingPurpose, rules.Pair.CollectsSSAPurpose}
+}
+
 // schedulePair makes the pair, or refuses it in the existing words, or
 // hands it on (ErrHandOn).
 func (s *Service) schedulePair(ctx context.Context, p auth.Principal, req Request, origin Origin) (Answer, error) {
@@ -229,7 +234,14 @@ func (s *Service) preparePair(ctx context.Context, p auth.Principal, req Request
 		if err != nil {
 			return nil, err
 		}
+		if req.Own {
+			owner = p.StaffProfileID
+		}
 		target = visitTarget{school: *visited, responsible: owner}
+	}
+	work, err := s.projectOf(ctx, req.ProjectID)
+	if err != nil {
+		return nil, err
 	}
 	sc, responsible, approvalOwner := &target.school, target.responsible, target.approvalOwner
 	// schedule_in_school_training_pair (689–719): the course offered on the
@@ -254,16 +266,16 @@ func (s *Service) preparePair(ctx context.Context, p auth.Principal, req Request
 	}
 	// A request holds no package slot until its owner approves it.
 	corePlanID := ""
-	if approvalOwner == "" {
-		if corePlanID, err = s.routeCorePair(ctx, *sc, *c, day, now); err != nil {
+	if approvalOwner == "" && !work.outside() {
+		if corePlanID, err = s.routeCorePair(ctx, *sc, *c, day, now, work); err != nil {
 			return nil, err
 		}
 	}
-	training, err := s.pairTraining(ctx, p, req, origin, now, today, day, *sc, responsible, approvalOwner, *c, focus, trainingProfile.ID)
+	training, err := s.pairTraining(ctx, p, req, origin, now, today, day, *sc, responsible, approvalOwner, *c, focus, trainingProfile.ID, work)
 	if err != nil {
 		return nil, err
 	}
-	visit, err := s.pairVisit(ctx, p, req, origin, now, today, day, *sc, responsible, approvalOwner, *c, focus, collects, visitProfile.ID, training)
+	visit, err := s.pairVisit(ctx, p, req, origin, now, today, day, *sc, responsible, approvalOwner, *c, focus, collects, visitProfile.ID, training, work)
 	if err != nil {
 		return nil, err
 	}
@@ -325,14 +337,12 @@ func standardItem(ctx context.Context, q Querier, id, kind string, day time.Time
 // skip_cost_snapshot=True)): the profile prices nothing, the course names
 // it and decides its intervention.
 func (s *Service) pairTraining(ctx context.Context, p auth.Principal, req Request, origin Origin, now, today, day time.Time,
-	sc school, responsible, approvalOwner string, c course, focus, profileID string) (*plan, error) {
+	sc school, responsible, approvalOwner string, c course, focus, profileID string, work *projectWork) (*plan, error) {
 	kind := rules.Pair.TrainingKind
 	it, err := standardItem(ctx, s.db, profileID, kind, day)
 	if err != nil {
 		return nil, err
 	}
-	scheduledUTC := day.UTC()
-	fy := schooldirectory.OperationalFY(scheduledUTC)
 	if day.Before(today) {
 		return nil, refuse("%s has passed. Schedule work from %s onwards.", longDate(day), longDate(today))
 	}
@@ -341,25 +351,24 @@ func (s *Service) pairTraining(ctx context.Context, p auth.Principal, req Reques
 			return nil, err
 		}
 	} else {
-		if err := trainingEntitlement(ctx, s.db, sc, c, fy, now); err != nil {
-			return nil, err
-		}
-		if err := coreTrainingSideOpen(ctx, s.db, sc, c, fy, now); err != nil {
+		if err := pairTrainingAllowed(ctx, s.db, work, sc, c, schooldirectory.FYOfDay(day), now); err != nil {
 			return nil, err
 		}
 	}
+	return s.trainingRow(ctx, p, req, origin, now, today, day, sc, responsible, approvalOwner, c, focus, it, work)
+}
+
+// trainingRow is the training as pairTraining saves it, once it is allowed.
+func (s *Service) trainingRow(ctx context.Context, p auth.Principal, req Request, origin Origin, now, today, day time.Time,
+	sc school, responsible, approvalOwner string, c course, focus string, it *item, work *projectWork) (*plan, error) {
+	kind := rules.Pair.TrainingKind
+	fy := schooldirectory.FYOfDay(day)
 	home, err := staffHomeOf(ctx, s.db, responsible)
 	if err != nil {
 		return nil, err
 	}
 	if !home.Found {
 		return nil, handOn("no staff profile")
-	}
-	if set, err := ceilingSet(ctx, s.db, responsible, c.ID, fy); err != nil || set {
-		if err != nil {
-			return nil, err
-		}
-		return nil, handOn("a training ceiling is set for the course")
 	}
 	need, err := schoolNeedOf(ctx, pgNeed{s.db}, sc.ID, sc.ClusterID, now)
 	if err != nil {
@@ -372,35 +381,37 @@ func (s *Service) pairTraining(ctx context.Context, p auth.Principal, req Reques
 	if !ok {
 		return nil, handOn("the profile has no version yet")
 	}
-	reason, source := standardSupport(req.RecReason, focus, it.ID, need.Record)
-	// The course's identity on the plan (3479–3488).
-	source["trainingCourseId"], source["trainingCourseName"] = c.ID, c.Name
-	source["trainingCourseCode"], source["trainingCategory"], source["ssaIndicator"] = c.Code, c.Category, c.Indicator
 	focusSource := "planner"
 	if focus != "" {
 		focusSource = "course"
 	}
-	ev := assess(kind, focus, focusSource, c.modes(), need, false, today)
+	focus, focusSource, supporting := work.aim(focus, focusSource)
+	reason, source := standardSupport(req.RecReason, focus, it.ID, need.Record)
+	// The course's identity on the plan (3479–3488).
+	source["trainingCourseId"], source["trainingCourseName"] = c.ID, c.Name
+	source["trainingCourseCode"], source["trainingCategory"], source["ssaIndicator"] = c.Code, c.Category, c.Indicator
+	ev := assess(kind, focus, focusSource, work.modes(c.modes()), need, false, today)
 	row := newRow(rowInput{
-		now: now, day: day, fy: fy, quarter: quarterOf(scheduledUTC), activityType: kind,
+		now: now, day: day, fy: fy, quarter: quarterOf(day), activityType: kind,
 		purpose: rules.Pair.TrainingPurpose, school: sc, responsible: responsible, item: *it, version: version,
 		goal: req.Goal, outcome: req.Outcome, deviation: req.DeviationReason, collects: false,
 		focus: focus, reason: reason, source: source, need: need, evidence: ev,
 	})
 	row.trainingCourseID, row.nameSnapshot = c.ID, c.Name
+	work.file(&row, supporting)
 	row.approvalOwner, row.justification = approvalOwner, req.Justification
 	if approvalOwner != "" && req.Justification == "" {
 		return nil, refuse(justificationRequired)
 	}
 	return &plan{p: p, school: sc, item: *it, version: version, need: need, focus: focus, evidence: ev,
-		row: row, home: home, origin: origin, now: now}, nil
+		row: row, home: home, origin: origin, now: now, project: work}, nil
 }
 
 // pairVisit is `_create` for the visit beside it (ssa_default_focus=False):
 // the companion purpose, the course's intervention, the default words, the
 // day's join and its costs.
 func (s *Service) pairVisit(ctx context.Context, p auth.Principal, req Request, origin Origin, now, today, day time.Time,
-	sc school, responsible, approvalOwner string, c course, focus string, collects bool, profileID string, training *plan) (*plan, error) {
+	sc school, responsible, approvalOwner string, c course, focus string, collects bool, profileID string, training *plan, work *projectWork) (*plan, error) {
 	kind := rules.Pair.VisitKind
 	it, err := standardItem(ctx, s.db, profileID, kind, day)
 	if err != nil {
@@ -411,7 +422,7 @@ func (s *Service) pairVisit(ctx context.Context, p auth.Principal, req Request, 
 		if err := requestEntitlement(sc, kind); err != nil {
 			return nil, err
 		}
-	} else if err := entitlement(ctx, s.db, sc, kind, rules.Gate.CompanionPurpose, fy, now); err != nil {
+	} else if err := planEntitlement(ctx, s.db, work, sc, kind, rules.Gate.CompanionPurpose, fy, now); err != nil {
 		return nil, err
 	}
 	version, ok, err := latestVersion(ctx, s.db, it.ID)
@@ -422,18 +433,20 @@ func (s *Service) pairVisit(ctx context.Context, p auth.Principal, req Request, 
 		return nil, handOn("the profile has no version yet")
 	}
 	need := training.need
+	focus, focusSource, supporting := work.aim(focus, "planner")
 	reason, source := standardSupport(req.RecReason, focus, it.ID, need.Record)
 	outcome := strings.TrimSpace(req.Outcome)
 	if outcome == "" {
 		outcome = fmt.Sprintf("Complete the school visit and %s training.", c.Name)
 	}
-	ev := assess(kind, focus, "planner", it.Modes, need, collects, today)
+	ev := assess(kind, focus, focusSource, work.modes(it.Modes), need, collects, today)
 	row := newRow(rowInput{
 		now: now, day: day, fy: fy, quarter: training.row.quarter, activityType: kind,
 		purpose: rules.Gate.CompanionPurpose, school: sc, responsible: responsible, item: *it, version: version,
 		goal: "School visit accompanying " + c.Name, outcome: outcome, deviation: req.DeviationReason,
 		collects: collects, focus: focus, reason: reason, source: source, need: need, evidence: ev,
 	})
+	work.file(&row, supporting)
 	// One mission, one SSA verdict: the visit carries the training's
 	// (planning/services.py 787–797).
 	ssa := map[string]any{}
@@ -462,7 +475,7 @@ func (s *Service) pairVisit(ctx context.Context, p auth.Principal, req Request, 
 		}
 	}
 	return &plan{p: p, school: sc, item: *it, version: version, need: need, focus: focus, evidence: ev,
-		row: row, ownerUID: ownerUID, home: training.home, verdict: verdict, origin: origin, now: now}, nil
+		row: row, ownerUID: ownerUID, home: training.home, verdict: verdict, origin: origin, now: now, project: work}, nil
 }
 
 // trainingEntitlement is _assert_schedule_entitlement for the training: a
@@ -478,6 +491,18 @@ func trainingEntitlement(ctx context.Context, q Querier, sc school, c course, fy
 		return nil
 	}
 	return entitlement(ctx, q, sc, kind, rules.Pair.TrainingPurpose, fy, now)
+}
+
+// pairTrainingAllowed is the training's entitlement and its half of a Core
+// package; a project's training is asked neither.
+func pairTrainingAllowed(ctx context.Context, q Querier, work *projectWork, sc school, c course, fy string, now time.Time) error {
+	if work != nil {
+		return planEntitlement(ctx, q, work, sc, rules.Pair.TrainingKind, rules.Pair.TrainingPurpose, fy, now)
+	}
+	if err := trainingEntitlement(ctx, q, sc, c, fy, now); err != nil {
+		return err
+	}
+	return coreTrainingSideOpen(ctx, q, sc, c, fy, now)
 }
 
 // writePair is the pair's one transaction (planning/services.py 661, the
@@ -503,18 +528,15 @@ func (s *Service) writePair(ctx context.Context, pp *pairPlan) (int64, error) {
 			return 0, err
 		}
 	} else {
-		if err := trainingEntitlement(ctx, tx, t.school, pp.course, t.row.fy, t.now); err != nil {
-			return 0, err
-		}
-		if err := coreTrainingSideOpen(ctx, tx, t.school, pp.course, t.row.fy, t.now); err != nil {
+		if err := pairTrainingAllowed(ctx, tx, t.project, t.school, pp.course, t.row.fy, t.now); err != nil {
 			return 0, err
 		}
 	}
-	if set, err := ceilingSet(ctx, tx, t.row.responsible, pp.course.ID, t.row.fy); err != nil || set {
-		if err != nil {
+	// A project's schools are counted against its own capacity instead.
+	if t.project == nil {
+		if err := reserveCeiling(ctx, tx, t.row.responsible, pp.course.ID, t.row.fy, []string{t.school.ID}, t.now); err != nil {
 			return 0, err
 		}
-		return 0, handOn("a training ceiling is set for the course")
 	}
 	if err := duplicates(ctx, tx, t); err != nil {
 		return 0, err
@@ -528,7 +550,7 @@ func (s *Service) writePair(ctx context.Context, pp *pairPlan) (int64, error) {
 		if err := requestEntitlement(v.school, v.row.activityType); err != nil {
 			return 0, err
 		}
-	} else if err := entitlement(ctx, tx, v.school, v.row.activityType, v.row.purpose, v.row.fy, v.now); err != nil {
+	} else if err := planEntitlement(ctx, tx, v.project, v.school, v.row.activityType, v.row.purpose, v.row.fy, v.now); err != nil {
 		return 0, err
 	}
 	if err := duplicates(ctx, tx, v); err != nil {
@@ -567,7 +589,9 @@ func (s *Service) writePair(ctx context.Context, pp *pairPlan) (int64, error) {
 		}
 		open := openCoreSlotAt(slots, pp.trainingSlotAsked, coreSlotTaken)
 		if open == nil {
-			return 0, handOn("the Core package has no open slot for the training")
+			if open, err = addCoreSlot(ctx, tx, pp.corePlanID, coreSlotTraining, t.now); err != nil {
+				return 0, err
+			}
 		}
 		pp.trainingSlotNumber = open.Sequence
 		if err := bookCoreSlot(ctx, tx, open.ID, "Scheduled", t); err != nil {

@@ -14,6 +14,7 @@ import (
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todaypage"
 )
 
 // DashboardPath is Impact Assessment's home (ia_dashboard_view).
@@ -98,6 +99,12 @@ func (s *Service) dashboard(ctx context.Context, p auth.Principal, role Role, qu
 	}
 	viewBlocks := []*screensv1.PageBlock{panelOf("", textItem("Loading your day…"))}
 	switch view {
+	case "today":
+		if pagegate.DjangoAbsent(ctx) {
+			if viewBlocks, err = todaypage.NewService(s.db, s.now).Workbench(ctx, p); err != nil {
+				return nil, true, err
+			}
+		}
 	case "outcomes":
 		blocks, served, err := s.outcomes(ctx, scope, query, now)
 		if err != nil || !served {

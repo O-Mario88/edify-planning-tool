@@ -85,6 +85,7 @@ func (s *Service) projectAssignDrawerInGo(ctx context.Context, p auth.Principal,
 	}
 	sel, err := s.projectAssign.ProjectAssignSelectionFor(ctx, p, query.Get("assignments"))
 	if errors.Is(err, activities.ErrHandOn) {
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	}
 	if err != nil {
@@ -194,6 +195,7 @@ func (s *Service) projectAssignInGo(ctx context.Context, message *screensv1.Save
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		return &screensv1.SaveDrawerResponse{Saved: false, Error: collapse(refusal.Message)}, true, nil

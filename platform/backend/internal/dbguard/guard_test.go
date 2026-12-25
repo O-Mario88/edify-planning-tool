@@ -220,6 +220,8 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// Snoozing a To-Do from Today (docs/migration/50;
 		// deploy/db/todo_roles.sql): the person's snooze row.
 		filepath.Join(root, "internal", "todosnooze") + sep: {"command_center_todo_snooze"},
+		// Today's decisions and the week accepted there (today_views).
+		filepath.Join(root, "internal", "todaydesk") + sep: {"command_center_today_action", "autopilot_proposed_plan", "autopilot_proposed_activity"},
 		// The Daily Debrief (apps.debriefs.field_debrief_service
 		// DailyDebriefFlowService): the day's row, its work and who it is
 		// routed to.
@@ -255,6 +257,12 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "staffactivity") + sep: {"staff_usage_follow_up"},
 		// Follow Up with PL for execution (apps.planning.country_execution.followups),
 		// and a revision recorded beside a locked period (snapshots.revise): insert only.
+		filepath.Join(root, "internal", "leaddesk") + sep:    {"planning_oversight_follow_up", "ssa_recommendation"},
+		filepath.Join(root, "internal", "debriefdesk") + sep: {"daily_debrief", "daily_debrief_commitment", "daily_debrief_support_request", "daily_debrief_action", "daily_debrief_peer_solution", "daily_debrief_insight"},
+		// What the country's leadership decides: the two decision engines'
+		// recommendations, a Business Transformation case's triage and the
+		// calendar's organization events (deploy/db/activities_roles.sql).
+		filepath.Join(root, "internal", "countrydesk") + sep:     {"leadership_decision_insight", "budget_intelligence_insight", "bt_case", "calendar_block"},
 		filepath.Join(root, "internal", "planningmonitor") + sep: {"planning_oversight_follow_up", "execution_period_snapshot"},
 		// Partner Oversight's hand-over send (apps.planning.partner_oversight_
 		// actions; deploy/db/activities_roles.sql): send_action's TeamAction,
@@ -269,6 +277,38 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// (apps.partners.withdrawal_service.withdraw; deploy/db/
 		// activities_roles.sql): the withdrawal and the hand-over returned.
 		filepath.Join(root, "internal", "partneroversight") + sep: {"partner_assignment", "partner_assignment_withdrawal"},
+		// Professional Development requests, the learning they lead to and the
+		// CPD Learning desk (apps.professional_development.services).
+		// School and district transfers and the cluster score setting
+		// (apps.schools, apps.clusters), a school's scores entered and corrected
+		// (apps.ssa), and the rates cards (apps.budget).
+		filepath.Join(root, "internal", "plandesk") + sep:   {"activity"},
+		filepath.Join(root, "internal", "schooldesk") + sep: {"school_ownership_transfer", "district_portfolio_transfer", "cluster_score_setting"},
+		filepath.Join(root, "internal", "ssadesk") + sep:    {"ssa_record", "ssa_score", "unmatched_ssa_record"},
+		filepath.Join(root, "internal", "iadesk") + sep: {"ia_verification", "ia_verification_checklist", "ia_verification_decision",
+			"ia_verification_comment", "ia_returned_reason", "ia_verification_history", "ia_verification_sample", "ia_duplicate_activity", "ssa_record"},
+		filepath.Join(root, "internal", "moneydesk") + sep: {"cost_catalogue", "cost_setting"},
+		filepath.Join(root, "internal", "hrdesk") + sep: {"leave", "leave_balance", "leave_type_policy", "temporary_coverage_assignment", "public_holiday", "calendar_block", "document_comment", "hr_performance_cycle", "hr_performance_review", "hr_performance_priority", "hr_value_commitment",
+			"hr_performance_snapshot", "hr_pip_plan", "monthly_personal_target"},
+		filepath.Join(root, "internal", "programmedesk") + sep: {"hr_vacancy", "hr_application", "hr_onboarding_plan", "hr_onboarding_task", "hr_performance_review", "hr_offboarding", "staff_profile",
+			"hr_safety_incident", "hr_relations_case", "hr_pulse_survey", "hr_pip_plan", "hr_recovery_milestone", "hr_recovery_check_in"},
+		filepath.Join(root, "internal", "partnerdesk") + sep: {"partner_assignment"},
+		filepath.Join(root, "internal", "admindesk") + sep: {`"user"`, "admin_ops_work_item", "admin_system_incident", "notification", "activity_catalogue_item", "activity_catalogue_version",
+			"activity_catalogue_alias", "activity_catalogue_review_queue", "activity_intervention_mapping", "activity_eligibility_rule", "partner_assignment",
+			"district", "secondary_district_group", "secondary_district_group_member"},
+		filepath.Join(root, "internal", "qualitydesk") + sep: {"cd_flag", "data_quality_issue"},
+		filepath.Join(root, "internal", "pddesk") + sep: {"pd_request", "pd_evidence", "pd_certificate", "pd_fund_request",
+			"pd_disbursement", "pd_allocation", "pd_role_allocation", "calendar_block", "hr_cpd_assignment", "hr_skill",
+			"hr_employee_skill"},
+		// Training ceilings, fiscal years, measurement rules, the year's
+		// priorities and how their targets are distributed (apps.hr).
+		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling", "country_report_target",
+			"fiscal_year_planning_policy", "activity_intervention_mapping", "hr_strategic_priority_cycle",
+			"hr_strategic_priority", "hr_priority_milestone", "hr_milestone_metric_definition", "hr_milestone_allocation",
+			"hr_milestone_allocation_amendment", "hr_milestone_period_target", "hr_milestone_target_component",
+			"hr_milestone_activity_rule", "hr_priority_import_batch", "hr_priority_import_row", "target_catchup_plan",
+			"hr_strategic_priority_role_rule", "hr_extra_assignment", "cce_team_guidance", "cce_team_guidance_receipt",
+			"messaging_messagethread", "message"},
 		// The Country Director's rate edit (budget_services.upsert_cost_setting;
 		// deploy/db/activities_roles.sql): the card superseded by its next
 		// version, the rates carried onto it, the rate's history.
@@ -283,7 +323,7 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// The Document Library's saves (apps.documents.services): responses,
 		// reading time, comments, versions and publication
 		// (deploy/db/documents_roles.sql).
-		filepath.Join(root, "internal", "uploadcenter") + sep: {"document_acknowledgement", "document_engagement_session",
+		filepath.Join(root, "internal", "uploadcenter") + sep: {"document_asset", "document_audience_rule", "document_acknowledgement", "document_engagement_session",
 			"document_comment", "document_asset", "document_version"},
 		// The weekly sample checks (apps.activities.verification_sampling).
 		filepath.Join(root, "internal", "iasampling") + sep: {"ia_verification_sample"},
@@ -365,22 +405,41 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		}
 		return after
 	}
-	// The one removal allowed: team link rows the existing code itself
-	// deletes when a reporting line or a school split changes, and a roster
-	// entry removed (apps/accounts/supervisor_service.py, apps/partners). The
-	// role grants DELETE on these three tables and no other.
-	teamsDir := filepath.Join(root, "internal", "teams") + sep
-	removableLinks := []string{"staff_supervisor_assignment", "partner_member", "partner_school_member"}
+	// The removals allowed are the ones the existing code itself makes, each
+	// table granted DELETE for it alone (deploy/db): team link rows when a
+	// reporting line or a school split changes and a roster entry removed
+	// (apps/accounts/supervisor_service.py, apps/partners); a record's scores
+	// rewritten by its correction (apps.ssa); a ceiling taken off
+	// (apps.targets.training_ceilings); a country target
+	// left blank (apps.team_performance.country_targets); a draft priority, milestone or
+	// distribution replaced or removed (apps.hr); and an officer taken off
+	// guidance not issued yet (apps.cce_leadership.guidance); and a monthly
+	// target an agreement no longer carries (apps.hr.performance_engine); and
+	// the unreviewed recommendations a rescan replaces (apps.leadership,
+	// apps.budget_intelligence).
+	removable := map[string][]string{
+		filepath.Join(root, "internal", "countrydesk") + sep: {"leadership_decision_insight", "budget_intelligence_insight"},
+		filepath.Join(root, "internal", "teams") + sep:       {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
+		filepath.Join(root, "internal", "admindesk") + sep:   {"secondary_district_group_member"},
+		filepath.Join(root, "internal", "ssadesk") + sep:     {"ssa_score"},
+		filepath.Join(root, "internal", "iadesk") + sep:      {"ia_returned_reason"},
+		filepath.Join(root, "internal", "hrdesk") + sep:      {"public_holiday", "calendar_block", "monthly_personal_target"},
+		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling", "country_report_target", "hr_strategic_priority",
+			"hr_strategic_priority_role_rule", "hr_priority_milestone", "hr_milestone_target_component", "hr_milestone_activity_rule",
+			"hr_milestone_allocation", "hr_milestone_period_target", "cce_team_guidance_receipt"},
+	}
 	allowed := func(path string, source []byte, match []int) bool {
 		statement := string(source[match[0]:match[1]])
 		if removes(statement) {
-			if !strings.HasPrefix(path, teamsDir) || !strings.HasPrefix(strings.ToUpper(statement), "DELETE FROM") {
+			if !strings.HasPrefix(strings.ToUpper(statement), "DELETE FROM") {
 				return false
 			}
 			target := targetOf(source, match)
-			for _, table := range removableLinks {
-				if strings.HasPrefix(target, table+" ") {
-					return true
+			for dir, tables := range removable {
+				for _, table := range tables {
+					if strings.HasPrefix(path, dir) && strings.HasPrefix(target, table+" ") {
+						return true
+					}
 				}
 			}
 			return false

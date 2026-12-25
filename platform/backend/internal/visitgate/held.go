@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pynum"
 )
@@ -183,4 +186,27 @@ ORDER BY cp.fy DESC, cas.sequence_number, cas.id`, codes)
 		out[code] = append(out[code], s)
 	}
 	return out, rows.Err()
+}
+
+// HandOverKind is assignment_kind for a hand-over about to be made that
+// names no slot: the half of a Core package it uses, "" for none.
+func HandOverKind(ctx context.Context, q Querier, r Rules, expected, purpose, project string, universal bool) (string, error) {
+	var outside []string
+	if project != "" {
+		var err error
+		if outside, err = projectsOutsideSSA(ctx, q, r); err != nil {
+			return "", err
+		}
+	}
+	return assignmentKind(r, handover{project: project, purpose: purpose, expected: expected, universal: universal}, outside), nil
+}
+
+// ReleaseSlot is release_assignment_slot for a hand-over whose slot was read
+// (HeldSlots) before it was called off: the slot goes back to the package,
+// or to the hand-over replacing it when there is one.
+func ReleaseSlot(ctx context.Context, tx pgx.Tx, handOver string, held HeldSlot, replacement string, now time.Time) error {
+	if _, err := tx.Exec(ctx, `SELECT gateway_desk.release_held_slot($1, $2, $3, $4, NULLIF($5, ''))`, handOver, held.Kind, held.Sequence, now, replacement); err != nil {
+		return fmt.Errorf("visitgate: giving the package slot back: %w", err)
+	}
+	return nil
 }

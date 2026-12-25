@@ -100,6 +100,9 @@ func (s *Service) Cancel(ctx context.Context, p auth.Principal, req CancelReques
 		if answer, partnerErr := s.cancelOwnersPartnerWork(ctx, p, req, origin); !errors.Is(partnerErr, ErrHandOn) {
 			return answer, partnerErr
 		}
+		if answer, planErr := s.cancelPlanned(ctx, p, req, origin); !errors.Is(planErr, ErrHandOn) {
+			return answer, planErr
+		}
 	}
 	var refusal *Refusal
 	if errors.As(err, &refusal) && pl != nil {
@@ -240,7 +243,10 @@ func (s *Service) cancelInTx(ctx context.Context, tx pgx.Tx, pl *cancelPlan) err
 		return fmt.Errorf("activities: cancelling the visit: %w", err)
 	}
 	if !in(offPlanStatuses, pl.a.status) {
-		day := pl.a.plannedDate.Format(time.DateOnly)
+		var day *string
+		if !pl.a.plannedDate.IsZero() {
+			day = audit.Text(pl.a.plannedDate.Format(time.DateOnly))
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO activity_schedule_change (id, kind, from_day, to_day, from_status,
   to_status, reason, changed_at, activity_id) VALUES ($1, 'cancelled', $2, $2, $3, 'cancelled', '', $4, $5)`,
 			cuid.New(), day, pl.a.status, pl.now, pl.a.id); err != nil {
@@ -259,7 +265,13 @@ func (s *Service) cancelInTx(ctx context.Context, tx pgx.Tx, pl *cancelPlan) err
 	if err := tx.QueryRow(ctx, `SELECT gateway_money.withdraw_unmoved_advances($1)`, pl.a.id).Scan(&withdrawn); err != nil {
 		return fmt.Errorf("activities: withdrawing the advances: %w", err)
 	}
-	return nil
+	if pl.verdict.Credited {
+		// Work called off is not achieved work (reverse_activity_progress).
+		if _, err := tx.Exec(ctx, `SELECT gateway_money_desk.reverse_credits($1, 'Activity cancelled', $2)`, pl.a.id, pl.now); err != nil {
+			return fmt.Errorf("activities: taking the milestone credit back: %w", err)
+		}
+	}
+	return s.giveBackSlots(ctx, tx, pl.a.id, "", pl.now)
 }
 
 // keepCancelCosts is costs_follow._hand_over's row for a cancel: what the
@@ -328,6 +340,20 @@ func (s *Service) afterCancel(ctx context.Context, pl *cancelPlan, rowID int64) 
 		}
 	}
 	s.auditCancel(ctx, pl, true, cancelledAuditReason)
+	s.settleCancel(ctx, pl, rowID)
+}
+
+// settleCancel closes the reminder a cancel answers, tells the people whose
+// sent request still holds its money, and settles the costs to follow.
+func (s *Service) settleCancel(ctx context.Context, pl *cancelPlan, rowID int64) {
+	if err := s.settlePlanNotices(ctx, pl.a.id); err != nil {
+		s.logger.Warn("activities: the overdue reminder was not closed", "activity", pl.a.id, "err", err)
+	}
+	if pl.verdict.FrozenWeeks {
+		if err := s.tellFrozenWeek(ctx, pl); err != nil {
+			s.logger.Warn("activities: the sent weekly request's people were not told", "activity", pl.a.id, "err", err)
+		}
+	}
 	if rowID == 0 {
 		return
 	}

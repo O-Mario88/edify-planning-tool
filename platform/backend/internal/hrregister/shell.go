@@ -215,6 +215,15 @@ var hrToday = &action{label: "HR Today", href: "/hr-today"}
 // consoleRole is CONSOLE_ROLES: the roles the performance console is for.
 func consoleRole(role string) bool { return role == "HumanResources" || role == "Admin" }
 
+// recordButton is a row's button for whoever may record there; nobody else is
+// offered a form that would only be refused.
+func recordButton(in input, a action) []action {
+	if !consoleRole(in.principal.ActiveRole) {
+		return nil
+	}
+	return []action{a}
+}
+
 // opens is the template's can_open over a header button: a drawer the role
 // may open, or a page among the role's links (by its path).
 func (r Role) opens(a action) bool {
@@ -225,14 +234,19 @@ func (r Role) opens(a action) bool {
 	return slices.Contains(r.Links, path)
 }
 
+const recommendPlan = "/recovery-plans/new"
+
 // render is _render_workspace as the feed reads the page: its header
 // buttons the role may open (each a primary button), the lead link (primary
 // unless the first header button is drawn) and the way back to HR overview,
 // or My Team on a team register.
-func render(reg register, role Role, query url.Values) *screensv1.GetPageResponse {
+//
+// A form HR's services keep to HR is offered only when manages; a Programme
+// Lead recommends a recovery plan.
+func render(reg register, role Role, manages bool, query url.Values) *screensv1.GetPageResponse {
 	header := &screensv1.PageHeader{Eyebrow: reg.eyebrow, Title: reg.title, Description: reg.description}
 	for _, a := range reg.actions {
-		if !role.opens(a) {
+		if !role.opens(a) || (!manages && a.drawer != recommendPlan && a.href == "") {
 			continue
 		}
 		if a.href != "" {
@@ -244,7 +258,7 @@ func render(reg register, role Role, query url.Values) *screensv1.GetPageRespons
 			Key: slug(a.label), Label: a.label, Primary: true, Enabled: true, Href: a.drawer, Drawer: true})
 	}
 	if p := reg.primary; p != nil && role.opens(*p) {
-		lead := len(reg.actions) == 0 || !role.opens(reg.actions[0])
+		lead := len(reg.actions) == 0 || !role.opens(reg.actions[0]) || (!manages && reg.actions[0].drawer != recommendPlan)
 		header.Actions = append(header.Actions, &screensv1.PageAction{
 			Key: slug(p.label), Label: p.label + " →", Primary: lead, Enabled: true, Href: p.href})
 	}

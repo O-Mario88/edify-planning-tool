@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -280,7 +281,7 @@ SELECT actor_id, COUNT(DISTINCT (`+actKey+`)) FILTER (WHERE action = ANY($4) AND
 AND (subject_kind IS NULL OR NOT subject_kind = ANY($5)))`, actors, start, end, schoolKeys, named).Scan(&unnamed); err != nil {
 		return nil, fmt.Errorf("staffactivity: reading the actions' records: %w", err)
 	}
-	if unnamed {
+	if unnamed && !pagegate.DjangoAbsent(ctx) {
 		return nil, errPassOn
 	}
 	addSchool := func(r pgx.Rows) error {
@@ -297,6 +298,12 @@ AND (subject_kind IS NULL OR NOT subject_kind = ANY($5)))`, actors, start, end, 
 	if err := collect(ctx, db, "the schools acted on", `SELECT DISTINCT actor_id, subject_id `+base+`
 AND action = ANY($4) AND success AND subject_kind = ANY($5)`, addSchool, actors, start, end, schoolKeys, rules.SchoolSubjects); err != nil {
 		return nil, err
+	}
+	if unnamed {
+		if err := collect(ctx, db, "the schools their records name",
+			`SELECT actor, school FROM gateway_desk.schools_acted_on($1, $2, $3, $4, $5)`, addSchool, actors, start, end, schoolKeys, named); err != nil {
+			return nil, err
+		}
 	}
 	if err := collect(ctx, db, "the activities acted on", `SELECT DISTINCT a.actor_id,
   (SELECT u0.school_id FROM activity u0 WHERE u0.id = a.subject_id ORDER BY u0.created_at DESC LIMIT 1)

@@ -47,7 +47,13 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		// API answers it with a 403.
 		return nil, true, pagegate.ErrForbidden
 	}
-	if role.Comments {
+	alone, queue := pagegate.DjangoAbsent(ctx), []comment{}
+	if role.Comments && alone {
+		if queue, err = s.comments(ctx, p); err != nil {
+			return nil, true, err
+		}
+	}
+	if role.Comments && !alone {
 		waiting, err := s.commentsWaiting(ctx, p)
 		if err != nil {
 			return nil, true, err
@@ -66,7 +72,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	return page(role, r, f, options, query), true, nil
+	return page(role, r, f, options, queue, query), true, nil
 }
 
 // scope is _scope_user_ids as a condition on the acknowledgement `a`'s
@@ -110,6 +116,34 @@ func (s *Service) scope(ctx context.Context, p auth.Principal) (string, []any, b
   WHERE l.supervisor_id = $1 AND su.user_id IS NOT NULL)`, []any{staff}, true, nil
 	}
 	return "", nil, false, nil
+}
+
+// comment is one entry of the policy comment queue.
+type comment struct {
+	id, title, version, role, status, body, response string
+	at                                               time.Time
+}
+
+// mostComments is how many the queue lists.
+const mostComments = 200
+
+// comments is CommentService.queue, read only where this page answers them.
+func (s *Service) comments(ctx context.Context, p auth.Principal) ([]comment, error) {
+	where := "k.status <> 'archived'"
+	if p.ActiveRole == "CountryDirector" {
+		where += " AND k.author_country = ''"
+	}
+	rows, err := s.db.Query(ctx, `SELECT k.id, d.title, v.version_number::text, k.author_role, k.status, k.body, k.response, k.created_at
+FROM document_comment k JOIN document_asset d ON d.id = k.document_id JOIN document_version v ON v.id = k.version_id
+WHERE `+where+` ORDER BY k.created_at DESC LIMIT $1`, mostComments)
+	if err != nil {
+		return nil, fmt.Errorf("policycompliance: reading the comments: %w", err)
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (comment, error) {
+		var k comment
+		err := r.Scan(&k.id, &k.title, &k.version, &k.role, &k.status, &k.body, &k.response, &k.at)
+		return k, err
+	})
 }
 
 // commentsWaiting is whether CommentService.queue holds a comment for the

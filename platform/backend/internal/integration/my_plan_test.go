@@ -190,7 +190,7 @@ WHERE u.email = 'ia@edify.org'`).Scan(&staffID); err != nil {
 					started = true
 				}
 				if table.GetTitle() == "Returned — Needs Correction" && a.GetLabel() == "Fix Now" &&
-					a.GetHref() == "/activities/goparitymyplanreturned/complete" && row.GetCells()[3].GetText() == "Programme Lead" {
+					a.GetHref() == "/my-plan/goparitymyplanreturned/complete-drawer" && row.GetCells()[3].GetText() == "Programme Lead" {
 					returned = true
 				}
 			}

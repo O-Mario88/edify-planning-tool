@@ -57,9 +57,23 @@ type bulkConfirmCacheEntry struct {
 // idempotent confirm (rechecks eligibility + stale-preview safe) endpoints,
 // removing the SelectionBar.tsx handoff to Django.
 type BulkHTTPHandler struct {
-	svc   *Service
+	svc *Service
+	// reach is a partner login's organisations and schools; it is set, and
+	// every kind of work is taken, only with Django absent.
+	reach BulkReach
 	mu    sync.Mutex
 	cache map[string]bulkConfirmCacheEntry
+}
+
+// BulkReach reads the organisations a partner login works for, ok false for
+// anyone else.
+type BulkReach func(ctx context.Context, p auth.Principal) (reach PartnerReach, ok bool, err error)
+
+// WithNative makes the handler take what the group drawers take with Django
+// absent: every kind of the reader's work, and a partner login's own.
+func (h *BulkHTTPHandler) WithNative(reach BulkReach) *BulkHTTPHandler {
+	h.reach = reach
+	return h
 }
 
 // NewBulkHTTPHandler constructs a native Go bulk activity preview/confirm handler.
@@ -84,6 +98,9 @@ func (h *BulkHTTPHandler) Preview(ctx context.Context, p auth.Principal, kind st
 	}
 	if kind != "reschedule" && kind != "cancel" {
 		return BulkPreviewResponse{}, refuse("Unsupported bulk action %q.", kind)
+	}
+	if h.reach != nil {
+		return h.previewNative(ctx, p, kind, ids, strings.TrimSpace(dateStr), reason)
 	}
 	var allowedStatuses []string
 	if kind == "reschedule" {
@@ -175,6 +192,89 @@ SELECT COALESCE(NULLIF(a.activity_name_snapshot, ''), a.activity_type),
 	}, nil
 }
 
+// previewNative is the group drawer's own two lists, a tick already on the
+// day asked for and one the money refuses among those left.
+func (h *BulkHTTPHandler) previewNative(ctx context.Context, p auth.Principal, kind string, ids []string, day, reason string) (BulkPreviewResponse, error) {
+	out := BulkPreviewResponse{Kind: kind, Eligible: []BulkPreviewItem{}, Excluded: []BulkPreviewItem{},
+		PreviewToken: previewDigest(p.UserID, kind, day, ids)}
+	reach, partner, err := h.reach(ctx, p)
+	if err != nil {
+		return out, err
+	}
+	cancel := kind == "cancel"
+	var ready, left []GroupPick
+	switch {
+	case partner && cancel:
+		ready, left, _, err = h.svc.PartnerGroupCancelSelection(ctx, p, ids, reach)
+	case partner:
+		ready, left, err = h.svc.PartnerGroupSelection(ctx, p, ids, reach)
+	default:
+		ready, left, _, err = h.svc.GroupSelection(ctx, p, ids, cancel)
+	}
+	if err != nil {
+		return out, err
+	}
+	seen := map[string]bool{}
+	item := func(pick GroupPick) BulkPreviewItem {
+		seen[pick.ActivityID] = true
+		row := BulkPreviewItem{ID: pick.ActivityID, Title: pick.Title, Where: pick.Where}
+		if !pick.Day.IsZero() {
+			row.Day = pick.Day.Format(time.DateOnly)
+		}
+		return row
+	}
+	for _, pick := range ready {
+		row := item(pick)
+		if row.Reason, err = h.wouldRefuse(ctx, pick, row.Day, day, reason, cancel, partner); err != nil {
+			return out, err
+		}
+		if row.Eligible = row.Reason == ""; row.Eligible {
+			out.Eligible = append(out.Eligible, row)
+		} else {
+			out.Excluded = append(out.Excluded, row)
+		}
+	}
+	for _, pick := range left {
+		row := item(pick)
+		row.Reason = pick.Refusal
+		out.Excluded = append(out.Excluded, row)
+	}
+	for _, id := range ids {
+		if !seen[id] {
+			out.Excluded = append(out.Excluded, BulkPreviewItem{ID: id, Reason: "Activity not found."})
+		}
+	}
+	return out, nil
+}
+
+// wouldRefuse is what is known before the save of a tick the group would
+// change: it is on the day already, or the money's own refusal.
+func (h *BulkHTTPHandler) wouldRefuse(ctx context.Context, pick GroupPick, from, day, reason string, cancel, partner bool) (string, error) {
+	if cancel {
+		asker, ok := h.svc.pricing.(CancelPricing)
+		if !ok || partner {
+			return "", nil
+		}
+		verdict, err := asker.CancelCheck(ctx, pick.ActivityID, reason)
+		return verdict.Refusal, err
+	}
+	if day == "" {
+		return "", nil
+	}
+	if from == day {
+		return groupAlreadyOnDay, nil
+	}
+	asker, ok := h.svc.pricing.(MovePricing)
+	if !ok || partner {
+		return "", nil
+	}
+	verdict, err := asker.MoveCheck(ctx, pick.ActivityID, day, reason)
+	if err == nil && verdict.Refusal == "" && verdict.LeftFrozen {
+		return weekAlreadySent, nil
+	}
+	return verdict.Refusal, err
+}
+
 // Confirm rechecks eligibility, prevents double-click / replay duplicates via
 // idempotencyKey, and executes GroupReschedule or GroupCancel natively in Go.
 func (h *BulkHTTPHandler) Confirm(
@@ -193,13 +293,24 @@ func (h *BulkHTTPHandler) Confirm(
 		h.mu.Unlock()
 	}
 
-	req := GroupRequest{ActivityIDs: ids, Date: strings.TrimSpace(dateStr), Reason: strings.TrimSpace(reason)}
+	req := GroupRequest{ActivityIDs: ids, Date: strings.TrimSpace(dateStr), Reason: strings.TrimSpace(reason), Sessions: h.reach != nil}
 	var ans GroupAnswer
 	var err error
-	switch kind {
-	case "reschedule":
+	var reach PartnerReach
+	var partner bool
+	if h.reach != nil {
+		if reach, partner, err = h.reach(ctx, p); err != nil {
+			return BulkConfirmResponse{}, err
+		}
+	}
+	switch {
+	case partner && kind == "reschedule":
+		ans, err = h.svc.PartnerGroupReschedule(ctx, p, req, reach, origin)
+	case partner && kind == "cancel":
+		ans, err = h.svc.PartnerGroupCancel(ctx, p, req, reach, origin)
+	case kind == "reschedule":
 		ans, err = h.svc.GroupReschedule(ctx, p, req, origin)
-	case "cancel":
+	case kind == "cancel":
 		ans, err = h.svc.GroupCancel(ctx, p, req, origin)
 	default:
 		return BulkConfirmResponse{}, refuse("Unsupported bulk action %q.", kind)

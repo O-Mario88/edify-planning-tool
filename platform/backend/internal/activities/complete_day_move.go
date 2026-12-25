@@ -38,6 +38,8 @@ type doneDay struct {
 	kept       string    // why it stays, when it does
 	planned    time.Time // the day it was planned for
 	lastReason string    // the trail row's reason (schedule_trail keeps last_reason)
+	// end is the work's last day, which keeps its distance from the first.
+	end *time.Time
 }
 
 // doneDayWork reads the work a completion moves: dated, on a day, staff's,
@@ -84,7 +86,7 @@ func (s *Service) prepareDoneDay(ctx context.Context, pl *completionPlan, sessio
 		return nil, handOn("done on another day: work not on a day of its own")
 	}
 	done := &doneDay{planned: a.plannedDate, lastReason: lastReason}
-	if schooldirectory.OperationalFY(pl.delivered) != fy {
+	if schooldirectory.FYOfDay(pl.delivered) != fy {
 		done.kept = otherFinancialYear
 		return done, nil
 	}
@@ -216,16 +218,24 @@ func (s *Service) writeDoneDay(ctx context.Context, done *doneDay) (int64, error
 	if err := tx.QueryRow(ctx, `SELECT status FROM activity WHERE id = $1 FOR UPDATE`, pl.a.id).Scan(&status); err != nil {
 		return 0, fmt.Errorf("activities: locking the work: %w", err)
 	}
-	newBatch, err := s.joinMovedDay(ctx, tx, pl)
-	if err != nil {
-		return 0, err
+	if pl.a.batchID != "" {
+		newBatch, err := s.joinMovedDay(ctx, tx, pl)
+		if err != nil {
+			return 0, err
+		}
+		pl.newBatch = newBatch
 	}
-	pl.newBatch = newBatch
+	var end *string
+	if done.end != nil {
+		day := pl.newDay.AddDate(0, 0, int(dateOnly(*done.end).Sub(dateOnly(done.planned)).Hours()/24)).Format(time.DateOnly)
+		end = &day
+	}
 	if _, err := tx.Exec(ctx, `UPDATE activity SET scheduled_date = $2, quarter = $3, planned_date = $4,
-  planned_month = $5, planned_week = $6, daily_visit_batch_id = $7,
-  planned_date_before_completion = COALESCE(planned_date_before_completion, $8), updated_at = $9 WHERE id = $1`,
-		pl.a.id, pl.scheduled, pl.quarter, pl.newDay.Format(time.DateOnly), pl.month, pl.week, newBatch,
-		done.planned.Format(time.DateOnly), pl.now); err != nil {
+  planned_month = $5, planned_week = $6, daily_visit_batch_id = NULLIF($7, ''),
+  planned_date_before_completion = COALESCE(planned_date_before_completion, $8), updated_at = $9, end_date = COALESCE($10::date, end_date)
+  WHERE id = $1`,
+		pl.a.id, pl.scheduled, pl.quarter, pl.newDay.Format(time.DateOnly), pl.month, pl.week, pl.newBatch,
+		done.planned.Format(time.DateOnly), pl.now, end); err != nil {
 		return 0, fmt.Errorf("activities: moving the work to the day done: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO activity_schedule_change (id, kind, from_day, to_day, from_status,
@@ -234,9 +244,14 @@ func (s *Service) writeDoneDay(ctx context.Context, done *doneDay) (int64, error
 		truncateRunes(done.lastReason, 512), pl.now, pl.a.id); err != nil {
 		return 0, fmt.Errorf("activities: writing the schedule trail: %w", err)
 	}
-	rowID, err := keepMoveCosts(ctx, tx, pl)
-	if err != nil {
+	if err := MirrorSlots(ctx, tx, pl.a.id, s.kampala, pl.now); err != nil {
 		return 0, err
+	}
+	var rowID int64
+	if pl.a.batchID != "" {
+		if rowID, err = keepMoveCosts(ctx, tx, pl); err != nil {
+			return 0, err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return 0, fmt.Errorf("activities: committing the move to the day done: %w", err)

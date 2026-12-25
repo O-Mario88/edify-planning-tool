@@ -53,6 +53,7 @@ func (s *Service) addSchoolsDrawerInGo(ctx context.Context, p auth.Principal, pa
 	d, err := s.membership.Drawer(ctx, p, id)
 	switch {
 	case errors.Is(err, clustermembership.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		return nil, true, err
@@ -81,6 +82,7 @@ func (s *Service) addSchoolsSaveInGo(ctx context.Context, message *screensv1.Sav
 	said, refusal, err := s.membership.AddSchools(ctx, p, id, tickedIDs(message.GetValues()["school_ids"]), from)
 	switch {
 	case errors.Is(err, clustermembership.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		if s.logger != nil {

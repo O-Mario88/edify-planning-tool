@@ -2,6 +2,7 @@ package activities
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -23,6 +24,15 @@ const notStartable = "Activity must be scheduled before completion can start."
 // StartActivity starts the visit, or refuses it in the existing words, or
 // hands it on (ErrHandOn).
 func (s *Service) StartActivity(ctx context.Context, p auth.Principal, activityID, notes string, origin Origin) (Answer, error) {
+	answer, err := s.startActivityOwn(ctx, p, activityID, notes, origin)
+	if errors.Is(err, ErrHandOn) {
+		return s.startWork(ctx, p, activityID, notes, origin)
+	}
+	return answer, err
+}
+
+// startActivityOwn is StartActivity for an officer's own visit.
+func (s *Service) startActivityOwn(ctx context.Context, p auth.Principal, activityID, notes string, origin Origin) (Answer, error) {
 	if p.InActingAppointment || p.StaffProfileID == "" || p.ActiveRole != officerRole || slices.Contains(p.Roles, programmeLeadRole) {
 		return Answer{}, handOn("not an officer starting their own visit")
 	}

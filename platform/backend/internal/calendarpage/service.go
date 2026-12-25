@@ -168,13 +168,12 @@ func (s *Service) view(ctx context.Context, p auth.Principal, role Role, r reque
 		}
 	}
 	partnerCalendar := len(partners) > 0 && shown == nil
+	closed := map[string]bool{}
 	if partnerCalendar {
-		// A training it facilitates is the officer's record, a link only
-		// where it opens (can_view_record): not drawn by Go yet.
+		// A training it facilitates is the officer's record, which its own
+		// login does not open.
 		for _, a := range rows {
-			if a.delivery != "partner" {
-				return nil, errHandOn
-			}
+			closed[a.id] = a.delivery != "partner"
 		}
 	}
 	sp := spans(rows)
@@ -198,7 +197,6 @@ func (s *Service) view(ctx context.Context, p auth.Principal, role Role, r reque
 			}
 		}
 	}
-	closed := map[string]bool{}
 	if shown != nil {
 		if closed, err = unopened(ctx, s.db, p, scope, rows, now); err != nil {
 			return nil, err

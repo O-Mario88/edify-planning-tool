@@ -99,6 +99,9 @@ const (
 	projectEnrolRolesFile = "../../../deploy/db/project_enrol_roles.sql"
 	// A Special Project's page saved through Go.
 	projectProfileRolesFile = "../../../deploy/db/project_profile_roles.sql"
+	// The pages' remaining actions through Go (internal/desk).
+	actionDeskRolesFile     = "../../../deploy/db/action_desk_roles.sql"
+	moneyDeskRolesFile      = "../../../deploy/db/money_desk_roles.sql"
 	partnerProfileRolesFile = "../../../deploy/db/partner_profile_roles.sql"
 	// SSA scores keyed on a visit through Go.
 	ssaEntryRolesFile = "../../../deploy/db/ssa_entry_roles.sql"
@@ -592,6 +595,20 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(mypdRoles)).ReadAll(); err != nil {
 		return "", err
 	}
+	actionDeskRoles, err := os.ReadFile(filepath.FromSlash(actionDeskRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(actionDeskRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	moneyDeskRoles, err := os.ReadFile(filepath.FromSlash(moneyDeskRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(moneyDeskRoles)).ReadAll(); err != nil {
+		return "", err
+	}
 	buffer := make([]byte, 24)
 	if _, err := rand.Read(buffer); err != nil {
 		return "", err
@@ -823,6 +840,9 @@ func TestGatewayRoleCanNeitherWriteNorReadSecrets(t *testing.T) {
 		"give an activity to a partner":         rw + `UPDATE activity SET assigned_partner_id = assigned_partner_id`,
 		"change what an activity is":            rw + `UPDATE activity SET activity_type = activity_type`,
 		"start an activity":                     rw + `UPDATE activity SET execution_started_at = execution_started_at`,
+		"record an activity as paid":            rw + `UPDATE activity SET payment_status = payment_status`,
+		"confirm an activity":                   rw + `UPDATE activity SET ia_confirmed_at = ia_confirmed_at`,
+		"review an activity":                    rw + `UPDATE activity SET pl_reviewed_at = pl_reviewed_at`,
 		"record an activity's delivery":         rw + `UPDATE activity SET actual_delivery_date = actual_delivery_date`,
 		"give an activity its Salesforce ID":    rw + `UPDATE activity SET salesforce_activity_id = salesforce_activity_id`,
 		"remove an activity softly":             rw + `UPDATE activity SET deleted_at = deleted_at`,
@@ -881,16 +901,16 @@ func TestGatewayRoleCanNeitherWriteNorReadSecrets(t *testing.T) {
 		"remove time on a page":             rw + "DELETE FROM presence_time",
 		"lengthen a sign-in":                rw + `UPDATE login_event SET active_seconds = active_seconds`,
 		"become the presence owner":         rw + `SET ROLE edify_presence_owner`,
-		"read a snooze's words":             `SELECT title FROM command_center_todo_snooze LIMIT 1`,
-		"write a Today decision":            rw + `INSERT INTO command_center_today_action (id) VALUES ('x')`,
-		// My Professional Development's read (deploy/db/mypd_roles.sql): a
-		// course's status alone, a new allocation alone, reminders only
-		// through gateway_pd.close_course_reminders.
-		"change a PD course's words":   rw + `UPDATE pd_request SET course_name = course_name`,
-		"change an allocation's money": rw + `UPDATE pd_allocation SET annual_allocation = annual_allocation`,
-		"remove an allocation":         rw + `DELETE FROM pd_allocation`,
-		"remove a PD course":           rw + `DELETE FROM pd_request`,
-		"become the reminders owner":   rw + `SET ROLE edify_pd_reminders_owner`,
+		// A Today decision and a snooze are added by the person they belong
+		// to (deploy/db/todo_roles.sql); a decision is never changed after.
+		"change a Today decision": rw + `UPDATE command_center_today_action SET reason = reason`,
+		"remove a Today decision": rw + `DELETE FROM command_center_today_action`,
+		// Professional Development's requests and allocations are edited by
+		// its own page (deploy/db/action_desk_roles.sql) and never removed;
+		// reminders are closed only through gateway_pd.close_course_reminders.
+		"remove an allocation":       rw + `DELETE FROM pd_allocation`,
+		"remove a PD course":         rw + `DELETE FROM pd_request`,
+		"become the reminders owner": rw + `SET ROLE edify_pd_reminders_owner`,
 	}
 	for name, statement := range statements {
 		t.Run(name, func(t *testing.T) {

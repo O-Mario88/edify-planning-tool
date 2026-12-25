@@ -47,6 +47,18 @@ type CompleteFacts struct {
 	SchoolID, FY   string
 	Planned        time.Time
 	CurrentPurpose string
+	// What only the general drawer shows: why the work came back, a session's
+	// visiting schools, the training a follow-up answers, the IDs already
+	// entered, a disbursed advance to account for, a pair planned to collect
+	// the SSA, and an SSA section with no purpose to choose.
+	ReturnedBy, ReturnNote              string
+	Visitors                            []RegisterSchool
+	FollowsUp                           bool
+	FollowUpOf                          string
+	SalesforceID, VisitSalesforceID     string
+	Accountable                         bool
+	Disbursed                           int64
+	PairCollects, SSAOnly, NoSalesforce bool
 }
 
 // RegisterSchool is one of the cluster's schools on the register.
@@ -57,6 +69,16 @@ type RegisterSchool struct {
 
 // CompleteDrawer reads the drawer's facts, or ErrHandOn.
 func (s *Service) CompleteDrawer(ctx context.Context, p auth.Principal, id string) (CompleteFacts, error) {
+	f, err := s.completeDrawerOwn(ctx, p, id)
+	if errors.Is(err, ErrHandOn) {
+		return s.completeFactsOfWork(ctx, p, strings.TrimSpace(id))
+	}
+	return f, err
+}
+
+// completeDrawerOwn is CompleteDrawer for an officer's own visit, session
+// and pair.
+func (s *Service) completeDrawerOwn(ctx context.Context, p auth.Principal, id string) (CompleteFacts, error) {
 	id = strings.TrimSpace(id)
 	pr, err := s.pairInCase(ctx, p, id)
 	if err != nil {
@@ -178,7 +200,11 @@ func (s *Service) visitFacts(ctx context.Context, id string) (CompleteFacts, err
 // attendance recorded at an earlier submission, else who was invited, else
 // every member.
 func (s *Service) meetingFacts(ctx context.Context, m *completedMeeting) (CompleteFacts, error) {
-	f, teachers, leaders, attended, err := s.workFacts(ctx, m.id)
+	return s.registerFacts(ctx, m.id, m.clusterID)
+}
+
+func (s *Service) registerFacts(ctx context.Context, id, clusterID string) (CompleteFacts, error) {
+	f, teachers, leaders, attended, err := s.workFacts(ctx, id)
 	if err != nil {
 		return f, err
 	}
@@ -189,7 +215,7 @@ SELECT s.id, s.name, COALESCE(s.school_id, ''), x.invited, x.attended
 FROM school s
 LEFT JOIN cluster_activity_attendance x ON x.activity_id = $1 AND x.school_id = s.id
 WHERE s.cluster_id = $2 AND s.deleted_at IS NULL AND s.operational_status = ANY($3)
-ORDER BY s.name`, m.id, m.clusterID, rules.OperatingStatuses)
+ORDER BY s.name`, id, clusterID, rules.OperatingStatuses)
 	if err != nil {
 		return f, fmt.Errorf("activities: reading the register: %w", err)
 	}
@@ -211,7 +237,7 @@ ORDER BY s.name`, m.id, m.clusterID, rules.OperatingStatuses)
 	}
 	var anyRow, anyAttended bool
 	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM cluster_activity_attendance WHERE activity_id = $1),
-  EXISTS (SELECT 1 FROM cluster_activity_attendance WHERE activity_id = $1 AND attended)`, m.id).Scan(&anyRow, &anyAttended); err != nil {
+  EXISTS (SELECT 1 FROM cluster_activity_attendance WHERE activity_id = $1 AND attended)`, id).Scan(&anyRow, &anyAttended); err != nil {
 		return f, fmt.Errorf("activities: reading the attendance rows: %w", err)
 	}
 	recorded := teachers != nil || len(attended) > 0 || anyAttended

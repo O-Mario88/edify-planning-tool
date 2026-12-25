@@ -3,17 +3,17 @@
  * sub-heading, a paragraph, label/value fields, rows, links, a meter. The
  * Planning page's workload line and its empty states arrive as panels.
  */
-import Link from 'next/link';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 
 import type { PagePanel, PagePanelItem } from '@/gen/edify/screens/v1/page_pb';
-import { isRouteHandlerHref } from '@/lib/feedPage';
+import { isRouteHandlerHref, withDrawer } from '@/lib/feedPage';
 import { isStepper } from '@/lib/presentBlocks';
 import { noteTone, sentenceParts } from '@/lib/sentence';
 
 import { Badge } from '../blocks/Badge';
 import { SsaDetailPanel, isSsaDetailPanel, ssaModelFromPanel } from '../blocks/SsaDetailPanel';
+import Link from './FeedLink';
 import { PeriodStepper } from './PeriodStepper';
 import { textTone } from '../blocks/tones';
 
@@ -86,12 +86,12 @@ function Item({ item, resolve, drawerHref }: { item: PagePanelItem; resolve: (hr
       return (
         <ul className="space-y-1">
           {kind.value.links.map((link, index) => {
-            // A drawer is never opened from here (some write when opened): its page on the existing web.
-            const href = link.drawer ? drawerHref : resolve(link.href);
+            const href = link.drawer ? withDrawer(drawerHref, resolve(link.href)) : resolve(link.href);
+            const file = !link.drawer && href.startsWith('/api/');
             return (
               <li key={index} className="text-[13px]">
                 {href && (link.drawer || isRouteHandlerHref(href)) ? (
-                  <a href={href} className="font-semibold text-[var(--brand-primary-text)] underline dark:text-[var(--edify-accent-text)]">{link.text}</a>
+                  <a href={href} target={file ? '_blank' : undefined} rel={file ? 'noopener' : undefined} className="font-semibold text-[var(--brand-primary-text)] underline dark:text-[var(--edify-accent-text)]">{link.text}</a>
                 ) : href ? (
                   <Link href={href} className="font-semibold text-[var(--brand-primary-text)] underline dark:text-[var(--edify-accent-text)]">{link.text}</Link>
                 ) : (

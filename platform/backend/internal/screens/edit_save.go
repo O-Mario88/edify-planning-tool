@@ -78,6 +78,7 @@ func (s *Service) editInGo(
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		// error_fragment's words, read back as the feed reads them.

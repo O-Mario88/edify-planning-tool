@@ -89,7 +89,7 @@ func periodsOf(planned time.Time) onlinePeriods {
 	start := day.AddDate(0, 0, -((int(day.Weekday()) + 6) % 7))
 	return onlinePeriods{
 		weekStart: start, weekEnd: start.AddDate(0, 0, 6), month: int(day.Month()),
-		quarter: quarterOf(day), fy: schooldirectory.OperationalFY(day),
+		quarter: quarterOf(day), fy: schooldirectory.FYOfDay(day),
 	}
 }
 

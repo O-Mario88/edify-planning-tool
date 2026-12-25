@@ -3,8 +3,10 @@ package screens
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/url"
 	"regexp"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -70,8 +72,12 @@ func (s *Service) GetPage(
 		// A page whose reading is itself audited records who read it from
 		// where (Employee Relations).
 		ctx = origin.With(ctx, origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID))
-		for _, pages := range s.pages {
-			response, served, err := pages.Build(ctx, effective, message.GetPath(), query)
+		for _, ask := range s.asks(query) {
+			if len(ask) < len(query) {
+				s.logger.InfoContext(ctx, "screens: page opened without its query",
+					slog.String("path", redactPath(message.GetPath())))
+			}
+			response, served, err := s.buildPage(ctx, effective, message.GetPath(), ask)
 			if (served && err == nil && response.GetError() != "") || errors.Is(err, pagegate.ErrForbidden) {
 				o, _ := origin.From(ctx)
 				s.auditRefusedPage(ctx, effective, message.GetPath(), o)
@@ -86,8 +92,46 @@ func (s *Service) GetPage(
 			case err != nil:
 				return nil, apierr.Internal(ctx, s.logger, err)
 			case served:
+				if message.GetDesktop() {
+					offerExports(effective, message.GetPath(), response)
+				}
+				if s.nativeForms() {
+					if err := s.reachable(ctx, effective, response); err != nil {
+						return nil, apierr.Internal(ctx, s.logger, err)
+					}
+				}
+				if s.desk != nil && s.nativeForms() {
+					if err := s.desk.Dress(ctx, effective, message.GetPath(), ask, response); err != nil {
+						return nil, apierr.Internal(ctx, s.logger, err)
+					}
+				}
 				return connect.NewResponse(response), nil
 			}
+		}
+	}
+	// With no existing application behind it, the gateway itself says that a
+	// page is not the reader's; otherwise only that it has not moved yet.
+	if principal, ok := auth.PrincipalFrom(ctx); ok && s.existingApp == nil {
+		opens, err := s.opens(ctx, principal)
+		if err != nil {
+			return nil, apierr.Internal(ctx, s.logger, err)
+		}
+		if !opens(message.GetPath()) {
+			return nil, apierr.New(ctx, connect.CodeNotFound, apierr.ReasonNotFound,
+				"This was not found, or it is not yours to view.")
+		}
+		// Its other spelling, with or without the closing slash, answers for
+		// it, as the existing application's redirect did.
+		other := strings.TrimSuffix(message.GetPath(), "/")
+		if other == message.GetPath() {
+			other += "/"
+		}
+		if ctx.Value(otherSpelling{}) == nil && other != "" {
+			again := connect.NewRequest(&screensv1.GetPageRequest{Path: other, Query: message.GetQuery(), Desktop: message.GetDesktop()})
+			for key, values := range request.Header() {
+				again.Header()[key] = values
+			}
+			return s.GetPage(context.WithValue(ctx, otherSpelling{}, true), again)
 		}
 	}
 	full := url.Values{"path": {message.GetPath()}}
@@ -100,4 +144,28 @@ func (s *Service) GetPage(
 		full.Set("_desktop", "1")
 	}
 	return fetch[screensv1.GetPageResponse](ctx, s, pathPage+"?"+full.Encode())
+}
+
+// otherSpelling marks a page being asked for under its other spelling.
+type otherSpelling struct{}
+
+// asks is the readings of a page's query to try in turn. With no existing
+// application behind the gateway, a query no page can read (a date that is
+// not one, a key it does not have) opens the page as it first opens rather
+// than not at all; an export is never answered with a page.
+func (s *Service) asks(query url.Values) []url.Values {
+	if s.existingApp != nil || len(query) == 0 || query.Has("export") {
+		return []url.Values{query}
+	}
+	return []url.Values{query, {}}
+}
+
+// buildPage is the first answer among the pages Go draws.
+func (s *Service) buildPage(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	for _, pages := range s.pages {
+		if response, served, err := pages.Build(ctx, p, path, query); served || err != nil {
+			return response, served, err
+		}
+	}
+	return nil, false, nil
 }

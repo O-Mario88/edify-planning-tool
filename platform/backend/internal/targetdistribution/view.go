@@ -26,13 +26,15 @@ type selection struct {
 	query url.Values
 	// role is the reader's door: who confirms and who distributes.
 	role door
+	// acts: the rows carry the buttons their saves need.
+	acts bool
 }
 
 // selectionOf reads the ask; any key the view does not read is handed on.
-func selectionOf(query url.Values) (selection, error) {
+func selectionOf(query url.Values, alone bool) (selection, error) {
 	known := []string{"fy", "q", "carry_q", "tab", "priority", "portfolio", "status", "page"}
 	for key, values := range query {
-		if !slices.Contains(known, key) && strings.Join(values, "") != "" {
+		if !alone && !slices.Contains(known, key) && strings.Join(values, "") != "" {
 			return selection{}, fmt.Errorf("the query %q: %w", key, errPassOn)
 		}
 	}
@@ -48,7 +50,7 @@ func selectionOf(query url.Values) (selection, error) {
 	sel := selection{q: strings.TrimSpace(q), tab: strings.TrimSpace(tab), priority: strings.TrimSpace(first("priority")),
 		portfolio: strings.TrimSpace(first("portfolio")), status: strings.TrimSpace(first("status")), page: first("page"), query: query}
 	// The search is matched case-folded; Go folds only ASCII as Python does.
-	if strings.IndexFunc(sel.q, func(r rune) bool { return r > unicode.MaxASCII }) >= 0 {
+	if !alone && strings.IndexFunc(sel.q, func(r rune) bool { return r > unicode.MaxASCII }) >= 0 {
 		return selection{}, fmt.Errorf("a search beyond ASCII: %w", errPassOn)
 	}
 	return sel, nil
@@ -223,7 +225,7 @@ func (ws *workspace) action(role door) (*screensv1.PageBlock, error) {
 			next = first
 		}
 		if next == nil {
-			return nil, fmt.Errorf("a published master with nothing to distribute: %w", errPassOn)
+			return panel("", text("No milestone of this master is distributed to teams.")), nil
 		}
 		return panel("", text("Next: "+truncate(next.title, 54))), nil
 	}

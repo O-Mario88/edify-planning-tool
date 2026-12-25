@@ -2,6 +2,7 @@ package projectmonitoring
 
 import (
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 	"net/url"
 	"sort"
 	"strings"
@@ -13,6 +14,12 @@ import (
 
 // The words below live in pages/projects/monitoring.html and
 // partials/projects/monitoring_school_table.html.
+
+// The Project Coordinator's two decisions on partner work.
+const (
+	WithdrawPath = Path + "/withdraw"
+	ResolvePath  = Path + "/resolve"
+)
 
 const (
 	describeControls = "Every school in your projects: whether it is planned by you or handed to a partner and scheduled, whether the work happened, and whether its focus SSA interventions moved. You schedule the work, assign it to a partner, and withdraw it from a partner or reassign it."
@@ -45,9 +52,12 @@ func page(v view) *screensv1.GetPageResponse {
 	if v.workload != nil {
 		blocks = append(blocks, v.workload)
 	}
+	if own := v.ownAllocations(); own != nil {
+		blocks = append(blocks, own)
+	}
 	switch {
 	case v.open != nil:
-		blocks = append(blocks, projectTabs(v), table(v))
+		blocks = append(blocks, projectTabs(v), table(v), contribution(v.open))
 		if !v.l.controls {
 			blocks = append(blocks, panel(readOnlyNote))
 		}
@@ -145,8 +155,9 @@ func filters(v view) *screensv1.PageBlock {
 // figures is the KPI strip: every project in view, then the open project's
 // own activity, each figure naming the project it counts.
 func figures(v view) *screensv1.PageBlock {
-	schools, improved := 0, 0
+	schools, improved, planned, awaiting, delivered := 0, 0, 0, 0, 0
 	for _, pr := range v.projects {
+		planned, awaiting, delivered = planned+pr.planned(), awaiting+pr.awaiting(), delivered+pr.delivered()
 		schools += pr.mine
 		improved += pr.impact.Improved
 	}
@@ -157,23 +168,22 @@ func figures(v view) *screensv1.PageBlock {
 	list := []schoolprofile.StripFigure{
 		{Label: "Projects", Value: intcomma(len(v.projects)), Helper: "Live projects in this lens"},
 		{Label: "Schools", Value: intcomma(schools), Helper: helper},
-		// Nothing is planned, awaiting a partner or delivered: no work exists.
-		{Label: "Schools planned", Value: "0 / " + intcomma(schools), Helper: "By the coordinator or a partner"},
-		{Label: "Awaiting partner schedule", Value: "0", Helper: "Assigned to a partner, no date yet"},
-		{Label: "Schools delivered", Value: "0", Helper: "At least one activity carried out"},
+		{Label: "Schools planned", Value: intcomma(planned) + " / " + intcomma(schools), Helper: "By the coordinator or a partner"},
+		{Label: "Awaiting partner schedule", Value: intcomma(awaiting), Helper: "Assigned to a partner, no date yet"},
+		{Label: "Schools delivered", Value: intcomma(delivered), Helper: "At least one activity carried out"},
 		{Label: "Schools improved", Value: intcomma(improved), Helper: "Confirmed SSA movement on the target intervention"},
 	}
 	if v.open != nil {
-		name := v.open.p.Name
+		name, t := v.open.p.Name, v.open.totals
 		period := v.period
 		if period == "" {
 			period = "this financial year"
 		}
 		list = append(list,
-			schoolprofile.StripFigure{Label: "Trainings", Value: "0 / 0", Helper: "Delivered of scheduled · " + name},
-			schoolprofile.StripFigure{Label: "School visits", Value: "0 / 0", Helper: "Delivered of scheduled · " + name},
-			schoolprofile.StripFigure{Label: "Other project work", Value: "0 / 0", Helper: "Nothing planned yet · " + name},
-			schoolprofile.StripFigure{Label: "Who delivered", Value: "0 staff · 0 partner", Helper: "Activities in " + period + " · " + name},
+			schoolprofile.StripFigure{Label: "Trainings", Value: intcomma(t.trainingsDone) + " / " + intcomma(t.trainings), Helper: "Delivered of scheduled · " + name},
+			schoolprofile.StripFigure{Label: "School visits", Value: intcomma(t.visitsDone) + " / " + intcomma(t.visits), Helper: "Delivered of scheduled · " + name},
+			schoolprofile.StripFigure{Label: "Other project work", Value: intcomma(t.otherDone) + " / " + intcomma(t.other), Helper: t.completion() + " · " + name},
+			schoolprofile.StripFigure{Label: "Who delivered", Value: intcomma(t.staff) + " staff · " + intcomma(t.partner) + " partner", Helper: "Activities in " + period + " · " + name},
 		)
 	}
 	return schoolprofile.Strip("Performance overview", list)
@@ -213,19 +223,27 @@ func table(v view) *screensv1.PageBlock {
 		title += " " + pr.p.Code
 	}
 	pills := []string{pr.p.statusLabel()}
+	if pr.capacity != "" {
+		pills = append(pills, pr.capacity)
+	}
 	if v.l.whole || v.l.controls {
 		pills = append(pills, fmt.Sprintf("%d schools", pr.mine))
 	} else {
 		pills = append(pills, fmt.Sprintf("%d of %d schools yours", pr.mine, pr.schools))
 	}
-	pills = append(pills, "0 planned", "0 delivered")
+	pills = append(pills, fmt.Sprintf("%d planned", pr.planned()))
+	if n := pr.awaiting(); n > 0 {
+		pills = append(pills, fmt.Sprintf("%d awaiting partner", n))
+	}
+	pills = append(pills, fmt.Sprintf("%d delivered", pr.delivered()))
 	cols := make([]*screensv1.PageColumn, len(columns))
 	for i, c := range columns {
 		cols[i] = &screensv1.PageColumn{Label: c}
 	}
 	selectable := v.l.controls && in(rules.OpenStatuses, pr.p.Status) && len(pr.rows) > 0
 	rows := []*screensv1.PageRow{}
-	for _, r := range pr.rows {
+	shown := tablepager.Paginate(len(pr.rows), rules.PageSize, v.query, "schools_page-"+pr.p.ID)
+	for _, r := range pr.rows[shown.Start:shown.End] {
 		rows = append(rows, schoolLine(v, r, selectable))
 	}
 	if len(rows) == 0 {
@@ -243,8 +261,7 @@ func table(v view) *screensv1.PageBlock {
 		Subtitle: strings.Join(pills, " "),
 		Columns:  cols,
 		Rows:     rows,
-		Footnote: fmt.Sprintf("Not measured yet: %d of %d school%s have a baseline, a verified delivery and a confirmed follow-up.",
-			pr.impact.Cohort, pr.impact.Added, plural(pr.impact.Added)),
+		Pager:    shown.Pager,
 	}}}
 }
 
@@ -274,10 +291,27 @@ func schoolLine(v view, r schoolRow, selectable bool) *screensv1.PageRow {
 			improvement = "+" + improvement
 		}
 	}
+	w := r.site
+	date := "—"
+	switch {
+	case w.day != nil:
+		date = dayLabel(*w.day)
+	case w.awaitingDate:
+		date = rules.Work.AwaitingScheduling
+	}
+	cost := "—"
+	if r.Cost != nil {
+		cost = "UGX " + intcomma(*r.Cost)
+	}
+	status := w.rowStatus()
+	if r.Overdue {
+		status += " · Overdue"
+	}
 	texts := []string{
-		r.ProjectName, r.e.SchoolCode, "", orDash(r.e.District), "—", orDash(r.Purpose), orDash(r.Intervention),
-		score(r.Previous), score(r.Current), improvement, rules.RowStatusLabels["awaiting_coordinator"], "—",
-		dayLabel(r.e.enrolledOn()), rules.PlanLabels["not_planned"], "—", rules.ExecLabels["none"], "—", "—",
+		r.ProjectName, r.e.SchoolCode, "", orDash(r.e.District), orDash(w.training), orDash(r.Purpose), orDash(r.Intervention),
+		score(r.Previous), score(r.Current), improvement, status, date,
+		dayLabel(r.e.enrolledOn()), w.planningStage(), orDash(w.plannedByName()), w.executionSummary(),
+		orDash(rules.Work.ActivityStates[w.state]), cost,
 	}
 	cells := make([]*screensv1.PageCell, 0, len(texts)+1)
 	for i, t := range texts {
@@ -297,15 +331,19 @@ func schoolLine(v view, r schoolRow, selectable bool) *screensv1.PageRow {
 
 func actions(v view, r schoolRow) *screensv1.PageCell {
 	view := "/projects/monitoring/school?enrolment=" + url.QueryEscape(r.e.ID) + "&fy=" + v.fy
-	if !(v.l.controls && r.ScheduleURL != "") && r.LeaveURL == "" {
-		// View alone, as its own button: a plain cell to the feed.
-		return &screensv1.PageCell{Text: "View"}
-	}
 	item := func(key, label, href string) *screensv1.PageAction {
 		return &screensv1.PageAction{Key: key, Label: label, Enabled: true, Href: href, Drawer: true}
 	}
 	cell := &screensv1.PageCell{Actions: []*screensv1.PageAction{item("menu", "View", view)}}
 	if v.l.controls {
+		if f := r.site.speaks; f != nil {
+			if f.resolve != "" {
+				cell.Actions = append(cell.Actions, item("menu", "Resolve", ResolvePath+"?handover="+url.QueryEscape(f.resolve)))
+			}
+			if f.withdraw != "" {
+				cell.Actions = append(cell.Actions, item("danger", "Withdraw / Reassign", WithdrawPath+"?handover="+url.QueryEscape(f.withdraw)))
+			}
+		}
 		if r.ScheduleURL != "" {
 			cell.Actions = append(cell.Actions, item("menu", "Schedule", r.ScheduleURL), item("menu", "Assign", r.PartnerURL))
 		} else {
@@ -346,7 +384,84 @@ func details(r schoolRow) []*screensv1.PageFact {
 		}
 		out = append(out, &screensv1.PageFact{Label: label, Value: value})
 	}
+	if r.site.last != nil {
+		out = append(out, &screensv1.PageFact{Label: "Last delivered", Value: dayLabel(*r.site.last)})
+	}
+	if n := len(r.site.lines); n > 1 {
+		out = append(out, &screensv1.PageFact{Label: "Project work here", Value: fmt.Sprintf("%d pieces — View lists each", n)})
+	}
 	return out
+}
+
+// contribution is the project's Contribution to SSA improvement: its target
+// interventions, and what its measured schools did.
+func contribution(pr *projectRow) *screensv1.PageBlock {
+	text := func(s string) *screensv1.PagePanelItem {
+		return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: s}}
+	}
+	names := []string{}
+	primary, supporting := pr.p.plan()
+	for _, code := range append([]string{primary}, supporting...) {
+		if code != "" {
+			names = append(names, choiceLabel(code))
+		}
+	}
+	targets := "No target intervention declared"
+	if len(names) > 0 {
+		targets = strings.Join(names, ", ")
+	}
+	i := pr.impact
+	items := []*screensv1.PagePanelItem{}
+	if i.Cohort == 0 {
+		items = append(items, text(fmt.Sprintf("Not measured yet: %d of %d school%s have a baseline, a verified delivery and a confirmed follow-up.",
+			i.Cohort, i.Added, plural(i.Added))))
+	} else {
+		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Fields{Fields: &screensv1.PageFacts{Facts: []*screensv1.PageFact{
+			{Label: "Improved", Value: intcomma(i.Improved)}, {Label: "No change", Value: intcomma(i.NoChange)},
+			{Label: "Declined", Value: intcomma(i.Declined)},
+			{Label: "Measured of enrolled", Value: intcomma(i.Cohort) + " / " + intcomma(i.Added)}}}}},
+			text("Measured: previous FY SSA, verified delivery and a confirmed current FY SSA."))
+		if i.Change != nil {
+			items = append(items, text(fmt.Sprintf("Average movement on the target intervention: %s points, from %s to %s.",
+				score(i.Change), score(i.Baseline), score(i.FollowUp))))
+		}
+		if i.Cohort < minCohort {
+			items = append(items, text(fmt.Sprintf("%d school%s have a baseline, verified delivery and a confirmed follow-up. That is not enough to state a project-level rate.",
+				i.Cohort, plural(i.Cohort))))
+		}
+	}
+	if n := i.AwaitingFollowUp; n > 0 {
+		items = append(items, text(fmt.Sprintf("%d school%s awaiting a confirmed follow-up assessment. Not yet measured is not the same as no improvement.", n, plural(n))))
+	}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
+		Title: "Contribution to SSA improvement", Subtitle: targets, Items: items}}}
+}
+
+// ownAllocations is My project allocations: how many schools the reader may
+// add to each project that shares its places out, nil when none does.
+func (v view) ownAllocations() *screensv1.PageBlock {
+	own := []allocation{}
+	for _, a := range v.held {
+		if v.l.staffID != "" && a.staff == v.l.staffID {
+			own = append(own, a)
+		}
+	}
+	if len(own) == 0 {
+		return nil
+	}
+	shown := tablepager.Paginate(len(own), rules.PageSize, v.query, "allocations_page")
+	t := &screensv1.PageTable{Title: "My project allocations", Pager: shown.Pager}
+	for _, c := range []string{"Project", "Maximum", "Assigned", "Remaining", "Capacity", "Action"} {
+		t.Columns = append(t.Columns, &screensv1.PageColumn{Label: c})
+	}
+	for _, a := range own[shown.Start:shown.End] {
+		label, tone := a.status()
+		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
+			{Text: strings.TrimSpace(a.name + " " + a.code), Strong: true}, {Text: intcomma(a.maximum)}, {Text: intcomma(a.assigned)},
+			{Text: intcomma(a.remaining()), Strong: true}, {Text: label, Tone: tone, Badge: true},
+			{Text: "View", Href: Path + "?project=" + url.QueryEscape(a.project) + "&fy=" + url.QueryEscape(v.fy)}}})
+	}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}}
 }
 
 // sortedFold is sorted(values, key=str.casefold).

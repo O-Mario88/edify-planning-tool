@@ -196,9 +196,8 @@ func (s *Service) Keep(ctx context.Context, p auth.Principal, stagedID, activity
 	if err != nil {
 		return "", err
 	}
-	stored, original, mime, ext, size := taken.Stored, taken.Name, taken.MIME, taken.Extension, taken.Size
 	if kind == "" {
-		kind = InferKind(original, mime, "photo")
+		kind = InferKind(taken.Name, taken.MIME, "photo")
 	}
 	if !slices.Contains(validKinds, kind) {
 		return "", refuse("Invalid evidence kind: %s", kind)
@@ -206,44 +205,64 @@ func (s *Service) Keep(ctx context.Context, p auth.Principal, stagedID, activity
 	if err := s.inScope(ctx, p, activityID); err != nil {
 		return "", err
 	}
-	if (kind == "visit_form" || kind == "attendance_form") && !slices.Contains([]string{".pdf", ".jpg", ".jpeg", ".png", ".webp"}, ext) {
-		label := "Visit Form"
-		if kind == "attendance_form" {
-			label = "Training Attendance"
-		}
-		return "", refuse("The %s must be uploaded as a PDF or photo (JPG, PNG) — other formats are not accepted for governed forms.", label)
+	if err := governed(kind, taken.Extension); err != nil {
+		return "", err
 	}
-	body, err := s.store.Get(ctx, Namespace, stored)
+	id, clean, err := s.record(ctx, tx, p, activityID, kind, taken)
 	if err != nil {
-		return "", fmt.Errorf("evidence: reading the kept file: %w", err)
-	}
-	scan, threat := s.scanner.Scan(body)
-	isImage := len(mime) > 6 && mime[:6] == "image/"
-	preview := "not_required"
-	switch {
-	case ext == ".pdf" || mime == "application/pdf" || isImage:
-		preview = "ready"
-	case slices.Contains(convertible, ext):
-		preview = "pending"
-	}
-	id := cuid.New()
-	var found bool
-	if err := tx.QueryRow(ctx, `SELECT gateway_evidence.record($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
-		id, activityID, kind, stored, original, mime, ext, size, p.UserID, p.ActiveRole, scan, threat, preview,
-		s.store.Provider(), s.now()).Scan(&found); err != nil {
-		return "", fmt.Errorf("evidence: recording the file: %w", err)
-	}
-	if !found {
-		return "", refuse("Activity not found")
+		return "", err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return "", fmt.Errorf("evidence: committing the file: %w", err)
 	}
-	if scan == "infected" {
-		return "", refuse("%s", "This file was flagged as a security threat by the malware scanner "+
-			"and has been rejected. Contact IT if you believe this is an error.")
+	if !clean {
+		return "", refuse("%s", flaggedWords)
 	}
 	return id, nil
+}
+
+const flaggedWords = "This file was flagged as a security threat by the malware scanner " +
+	"and has been rejected. Contact IT if you believe this is an error."
+
+// pageExtensions are the kinds of file a form's page may be.
+var pageExtensions = []string{".pdf", ".jpg", ".jpeg", ".png", ".webp"}
+
+// governed holds the Visit Form and the Training Attendance to a PDF or a
+// photo.
+func governed(kind, ext string) error {
+	name, is := formNames[kind]
+	if !is || slices.Contains(pageExtensions, ext) {
+		return nil
+	}
+	return refuse("The %s must be uploaded as a PDF or photo (JPG, PNG) — other formats are not accepted for governed forms.", name)
+}
+
+// record scans the kept file and records it against the activity; clean is
+// false for one the scanner flags, which is kept in quarantine.
+func (s *Service) record(ctx context.Context, tx pgx.Tx, p auth.Principal, activityID, kind string, f Taken) (id string, clean bool, err error) {
+	body, err := s.store.Get(ctx, Namespace, f.Stored)
+	if err != nil {
+		return "", false, fmt.Errorf("evidence: reading the kept file: %w", err)
+	}
+	scan, threat := s.scanner.Scan(body)
+	preview := "not_required"
+	switch {
+	case f.Extension == ".pdf" || f.MIME == "application/pdf" || len(f.MIME) > 6 && f.MIME[:6] == "image/":
+		preview = "ready"
+	case slices.Contains(convertible, f.Extension):
+		preview = "pending"
+	}
+	id = cuid.New()
+	var found bool
+	if err := tx.QueryRow(ctx, `SELECT gateway_evidence.record($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+		id, activityID, kind, f.Stored, f.Name, f.MIME, f.Extension, f.Size, p.UserID, p.ActiveRole, scan, threat, preview,
+		s.store.Provider(), s.now()).Scan(&found); err != nil {
+		return "", false, fmt.Errorf("evidence: recording the file: %w", err)
+	}
+	if !found {
+		return "", false, refuse("Activity not found")
+	}
+	return id, scan != "infected", nil
 }
 
 // inScope is _assert_activity_in_scope.

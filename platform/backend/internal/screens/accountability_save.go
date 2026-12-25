@@ -43,6 +43,7 @@ func (s *Service) accountabilityDrawerInGo(ctx context.Context, p auth.Principal
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		return nil, true, apierr.New(ctx, connect.CodeNotFound, apierr.ReasonNotFound, refusal.Message)
@@ -119,6 +120,7 @@ func (s *Service) accountabilityInGo(ctx context.Context, message *screensv1.Sav
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		return &screensv1.SaveDrawerResponse{Saved: false, Error: collapse(refusal.Message)}, true, nil
@@ -156,6 +158,7 @@ func (s *Service) reimbursementDrawerInGo(ctx context.Context, p auth.Principal,
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		return nil, true, apierr.New(ctx, connect.CodeNotFound, apierr.ReasonNotFound, refusal.Message)
@@ -209,6 +212,7 @@ func (s *Service) reimbursementInGo(ctx context.Context, message *screensv1.Save
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		return &screensv1.SaveDrawerResponse{Saved: false, Error: collapse(refusal.Message)}, true, nil

@@ -131,6 +131,7 @@ func (s *Service) partnerCancelInGo(ctx context.Context, message *screensv1.Save
 	var r *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case errors.As(err, &r):
 		return &screensv1.SaveDrawerResponse{Saved: false, Error: collapse(cancelErrorTitle + r.Message)}, true, nil

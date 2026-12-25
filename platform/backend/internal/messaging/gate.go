@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -11,12 +12,14 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
-// ErrHandOn is a thread whose record Go does not yet decide on (an activity
-// outside a country lens, a partner hand-over for a partner, officer or
-// lead): the inbox is the existing application's to answer.
+// ErrHandOn is a reader the inbox is not drawn for yet: someone working in an
+// acting capacity.
 var ErrHandOn = errors.New("messaging: the inbox is handed on to the existing application")
 
 // record kinds a context resolves to (resolve_context_record).
@@ -40,6 +43,7 @@ type record struct {
 	owner string // a fund request's responsible user; a leave's staff profile
 	// A cluster's lead, district and region.
 	clusterLead, districtID, regionID string
+	label                             string // resolve_context_label
 }
 
 // gate is can_access_context for one reader, remembering each answer and the
@@ -108,8 +112,12 @@ func (g *gate) decide(ctx context.Context, contextType, contextID string) (bool,
 		}
 		return g.p.StaffProfileID != "" && rec.owner == g.p.StaffProfileID, nil
 	case kindPartnerAssignment:
-		if role == slugPartner || in(rules.PartnerAssignmentScoped, role) {
-			return false, ErrHandOn
+		if role == slugPartner {
+			partners, err := partnerassigned.PartnerIDs(ctx, g.db, g.p)
+			return in(partners, rec.owner), err
+		}
+		if in(rules.PartnerAssignmentScoped, role) {
+			return partneroversight.HandoverInTeam(ctx, g.db, g.p, rec.id, g.now)
 		}
 		return in(rules.PartnerAssignmentReaders, role), nil
 	}
@@ -162,35 +170,46 @@ func resolve(ctx context.Context, db schooldirectory.Querier, contextType, conte
 	switch {
 	case contextType == "school":
 		// .first() on an unordered queryset orders by the primary key.
-		rec.kind, statement = kindSchool, `SELECT id, '', '', '', '' FROM school WHERE deleted_at IS NULL AND (id = $1 OR school_id = $1) ORDER BY id ASC LIMIT 1`
+		rec.kind, statement = kindSchool, `SELECT id, '', '', '', '', name FROM school WHERE deleted_at IS NULL AND (id = $1 OR school_id = $1) ORDER BY id ASC LIMIT 1`
 	case contextType == "cluster":
-		rec.kind, statement = kindCluster, `SELECT id, '', COALESCE(responsible_staff_id, ''), COALESCE(district_id, ''), COALESCE(region_id, '') FROM cluster WHERE deleted_at IS NULL AND id = $1 ORDER BY id ASC LIMIT 1`
+		rec.kind, statement = kindCluster, `SELECT id, '', COALESCE(responsible_staff_id, ''), COALESCE(district_id, ''), COALESCE(region_id, ''), name FROM cluster WHERE deleted_at IS NULL AND id = $1 ORDER BY id ASC LIMIT 1`
 	case in(rules.ActivityContexts, contextType):
-		rec.kind, statement = kindActivity, `SELECT id, '', '', '', '' FROM activity WHERE deleted_at IS NULL AND id = $1 ORDER BY id ASC LIMIT 1`
+		rec.kind, statement = kindActivity, `SELECT a.id, '', '', '', '', a.activity_type || ' — ' || COALESCE(s.name, cl.name, '—') FROM activity a
+LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster cl ON cl.id = a.cluster_id
+WHERE a.deleted_at IS NULL AND a.id = $1 ORDER BY a.id ASC LIMIT 1`
 	case contextType == "fund_request" || contextType == "accountant_disbursement":
-		rec.kind, statement = kindFundRequest, `SELECT id, COALESCE(responsible_user, ''), '', '', '' FROM weekly_fund_request WHERE id = $1 ORDER BY id ASC LIMIT 1`
+		rec.kind, statement = kindFundRequest, `SELECT id, COALESCE(responsible_user, ''), '', '', '', 'Fund Request — week of ' || week_start_date FROM weekly_fund_request WHERE id = $1 ORDER BY id ASC LIMIT 1`
 	case contextType == "leave":
 		// The label reads the leave's staff member's name; a leave whose
 		// person cannot be read resolves to nothing.
-		rec.kind, statement = kindLeave, `SELECT l.id, l.staff_id, '', '', '' FROM leave l
+		rec.kind, statement = kindLeave, `SELECT l.id, l.staff_id, '', '', '', 'Leave — ' || u.name || ' (' || l.start_date || ')' FROM leave l
 JOIN staff_profile sp ON sp.id = l.staff_id JOIN "user" u ON u.id = sp.user_id
 WHERE l.id = $1 ORDER BY l.id ASC LIMIT 1`
 	case contextType == "project":
-		rec.kind, statement = kindProject, `SELECT id, '', '', '', '' FROM project WHERE deleted_at IS NULL AND id = $1 ORDER BY id ASC LIMIT 1`
+		rec.kind, statement = kindProject, `SELECT id, '', '', '', '', name FROM project WHERE deleted_at IS NULL AND id = $1 ORDER BY id ASC LIMIT 1`
 	case contextType == "partner_assignment":
-		rec.kind, statement = kindPartnerAssignment, `SELECT id, '', '', '', '' FROM partner_assignment WHERE id = $1 ORDER BY id ASC LIMIT 1`
+		rec.kind, statement = kindPartnerAssignment, `SELECT pa.id, COALESCE(pa.partner_id, ''), '', '', '', `+handoverLabel+` FROM partner_assignment pa
+LEFT JOIN partner p ON p.id = pa.partner_id LEFT JOIN school s ON s.id = pa.school_id LEFT JOIN cluster cl ON cl.id = pa.cluster_id
+WHERE pa.id = $1 ORDER BY pa.id ASC LIMIT 1`
 	default:
 		return record{}, nil
 	}
-	err := db.QueryRow(ctx, statement, contextID).Scan(&rec.id, &rec.owner, &rec.clusterLead, &rec.districtID, &rec.regionID)
+	err := db.QueryRow(ctx, statement, contextID).Scan(&rec.id, &rec.owner, &rec.clusterLead, &rec.districtID, &rec.regionID, &rec.label)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return record{}, nil
 	}
 	if err != nil {
 		return record{}, fmt.Errorf("messaging: reading the thread's record: %w", err)
 	}
+	if kind, place, ok := strings.Cut(rec.label, " — "); ok && rec.kind == kindActivity {
+		rec.label = myplan.TitleWords(kind) + " — " + place
+	}
 	return rec, nil
 }
+
+// handoverLabel is _partner_assignment_label: the partner, and the school or
+// cluster it is for.
+const handoverLabel = `COALESCE(NULLIF(p.name, ''), 'Partner') || ' — ' || COALESCE(s.name, cl.name || ' (cluster)', '—')`
 
 // canViewRecord is RolePermissionService.can_view_record for a school, a
 // cluster or an activity.
@@ -221,11 +240,7 @@ func (g *gate) canViewRecord(ctx context.Context, rec record) (bool, error) {
 	case kindCluster:
 		return clusterpage.ClusterReadable(ctx, g.db, scope, rec.id, rec.clusterLead, rec.districtID, rec.regionID)
 	}
-	if scope.CountryScope {
-		return g.inCountry(ctx, scope, `SELECT EXISTS (SELECT 1 FROM activity a LEFT JOIN school s ON s.id = a.school_id
-  LEFT JOIN cluster cl ON cl.id = a.cluster_id WHERE a.id = $1 AND `+registry.ActivityHeldIn("a", "s", "cl", "$2")+`)`, rec.id)
-	}
-	return false, ErrHandOn
+	return partnerassigned.ActivityVisible(ctx, g.db, g.p, rec.id, g.now)
 }
 
 // inCountry runs check (its $1 the record's id, $2 the scope's country) for

@@ -19,7 +19,7 @@ func TestARowReadsAsTheQueueWritesIt(t *testing.T) {
 }
 
 func TestAnEmptyQueueIsOneCellUnderItsColumns(t *testing.T) {
-	got := page(auth.Principal{}, nil, nil, nil).GetBlocks()[0].GetTable()
+	got := page(auth.Principal{}, nil, nil, nil, false).GetBlocks()[0].GetTable()
 	if len(got.GetColumns()) != 5 || len(got.GetRows()) != 1 || got.GetRows()[0].GetCells()[0].GetText() != emptyLine {
 		t.Fatalf("empty %v", got)
 	}

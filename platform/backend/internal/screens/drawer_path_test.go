@@ -22,6 +22,10 @@ func TestADrawerPathMayNameARecordsStep(t *testing.T) {
 			t.Errorf("%s refused: %v", path, err)
 		}
 	}
+	// A school may be named by its own ID, spaces and capitals included.
+	if got, err := drawerPath(context.Background(), "/schools/Browser%20test%203/transfer-owner"); err != nil || got != "/schools/Browser test 3/transfer-owner" {
+		t.Errorf("a school ID with spaces: %q, %v", got, err)
+	}
 	refused := []string{
 		"https://elsewhere.example/x",
 		"/a/b/c/d/e/f/g",

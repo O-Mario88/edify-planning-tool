@@ -2,10 +2,10 @@ package teamtargets
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -14,6 +14,10 @@ import (
 // catch-up plan advanced (PLCatchUpPlanService.sync_completion). Go writes
 // nothing on a read, so such a render is handed on.
 func wouldWrite(ctx context.Context, db schooldirectory.Querier, leadUserID, fy string, current bool, t team) (bool, error) {
+	if pagegate.DjangoAbsent(ctx) {
+		// The page's own desk brings them up to date (targetdesk).
+		return false, nil
+	}
 	if current {
 		if raised, err := riskWouldChange(ctx, db, leadUserID, t); err != nil || raised {
 			return raised, err
@@ -26,11 +30,9 @@ func riskWouldChange(ctx context.Context, db schooldirectory.Querier, leadUserID
 	atRisk := map[string]bool{}
 	for _, r := range t.where("High Risk", "Critical") {
 		atRisk[r.member.UserID] = true
-		var live bool
-		if err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM notification WHERE recipient_id = $1 AND source_event_type = $2
-			AND context_type = 'staff_risk' AND context_id = $3 AND title = $4 AND resolved_at IS NULL AND status <> 'archived')`,
-			leadUserID, rules.RiskEvents[0], r.member.UserID, r.member.Name+" is "+r.Status+" on targets").Scan(&live); err != nil {
-			return false, fmt.Errorf("teamtargets: the risk notices: %w", err)
+		live, err := riskTold(ctx, db, leadUserID, r)
+		if err != nil {
+			return false, err
 		}
 		if !live {
 			return true, nil
@@ -45,37 +47,33 @@ func riskWouldChange(ctx context.Context, db schooldirectory.Querier, leadUserID
 	if len(recovered) == 0 {
 		return false, nil
 	}
+	return riskStale(ctx, db, recovered)
+}
+
+// riskTold is whether the Lead holds a live notice of the member's risk level.
+func riskTold(ctx context.Context, db schooldirectory.Querier, leadUserID string, r *row) (bool, error) {
+	var live bool
+	if err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM notification WHERE recipient_id = $1 AND source_event_type = $2
+		AND context_type = 'staff_risk' AND context_id = $3 AND title = $4 AND resolved_at IS NULL AND status <> 'archived')`,
+		leadUserID, rules.RiskEvents[0], r.member.UserID, r.member.Name+" is "+r.Status+" on targets").Scan(&live); err != nil {
+		return false, fmt.Errorf("teamtargets: the risk notices: %w", err)
+	}
+	return live, nil
+}
+
+// riskStale is whether a member back on pace still holds a live risk notice.
+func riskStale(ctx context.Context, db schooldirectory.Querier, members []string) (bool, error) {
 	var stale bool
 	if err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM notification WHERE source_event_type = ANY($1)
-		AND context_type = 'staff_risk' AND context_id = ANY($2) AND resolved_at IS NULL)`, rules.RiskEvents, recovered).Scan(&stale); err != nil {
+		AND context_type = 'staff_risk' AND context_id = ANY($2) AND resolved_at IS NULL)`, rules.RiskEvents, members).Scan(&stale); err != nil {
 		return false, fmt.Errorf("teamtargets: the recovered members' notices: %w", err)
 	}
 	return stale, nil
 }
 
 func plansWouldAdvance(ctx context.Context, db schooldirectory.Querier, leadUserID, fy string) (bool, error) {
-	rows, err := db.Query(ctx, `SELECT status, COALESCE(created_activity_ids, '[]'::jsonb) FROM target_catchup_plan
-		WHERE pl_user_id = $1 AND fy = $2 AND status IN ('approved', 'scheduled', 'in_progress')`, leadUserID, fy)
+	plans, err := runningPlans(ctx, db, leadUserID, fy)
 	if err != nil {
-		return false, fmt.Errorf("teamtargets: the catch-up plans: %w", err)
-	}
-	type plan struct {
-		status string
-		ids    []string
-	}
-	plans := []plan{}
-	for rows.Next() {
-		var p plan
-		var raw []byte
-		if err := rows.Scan(&p.status, &raw); err != nil {
-			rows.Close()
-			return false, err
-		}
-		_ = json.Unmarshal(raw, &p.ids)
-		plans = append(plans, p)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return false, err
 	}
 	for _, p := range plans {

@@ -9,6 +9,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -245,13 +246,16 @@ func planTablesFor(ctx context.Context, db schooldirectory.Querier, place *regis
 	}
 	var all []*planRow
 	core := false
+	// With the existing application switched off, Go draws every row: the
+	// parts it hands on are drawn plainly, never refused.
+	absent := pagegate.DjangoAbsent(ctx)
 	for _, a := range acts {
 		x := extras[a.id]
 		table := tableOf(a, pg.slots)
 		// Work in no table still reaches the attention cards.
 		// A partner's delivery hands the page on for its actions alone, which
 		// an export does not draw.
-		if x == nil || table == -1 || (!export && unportedRow(a, x) != "") {
+		if x == nil || table == -1 || (!export && !absent && unportedRow(a, x) != "") {
 			return res, false, nil
 		}
 		if a.hasSchool && str(a.schoolType) == "core" {
@@ -260,7 +264,11 @@ func planTablesFor(ctx context.Context, db schooldirectory.Querier, place *regis
 		isCore := table == tableCoreVisits || table == tableCoreTrainings
 		next, known := computeNextAction(a, x, x.advances, pg.today)
 		if !known && !export {
-			return res, false, nil
+			if !absent {
+				return res, false, nil
+			}
+			// A partner's delivery is read here: the partner acts on it.
+			next = nextAction{text: "View Details", action: "view", url: "/my-plan/" + a.id}
 		}
 		r := &planRow{row: pg.newRow(a, isCore), x: *x, table: table, inTable: table >= 0, next: next}
 		r.tone = baseTone(a, r.statusLabel, isCore)
@@ -317,7 +325,7 @@ func planTablesFor(ctx context.Context, db schooldirectory.Querier, place *regis
 	// last slot's status in the Status filter (25.3): shown as "all" when no
 	// slot's status is one of the select's values; otherwise which slot is
 	// last is the table's order, which Go does not read.
-	if core && len(pg.slots.statuses) > 0 && !export {
+	if core && len(pg.slots.statuses) > 0 && !export && !absent {
 		for _, s := range pg.slots.statuses {
 			if s != nil && in(statusOptions, *s) {
 				return res, false, nil

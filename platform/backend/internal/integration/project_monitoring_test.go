@@ -63,7 +63,7 @@ func TestProjectMonitoringIsRefusedToRolesWithoutIt(t *testing.T) {
 
 // A school allocation is not drawn by Go yet: the page is passed on to the
 // existing application (absent here), never answered short.
-func TestProjectMonitoringPassesOnAPageWithAllocations(t *testing.T) {
+func TestProjectMonitoringDrawsAPageWithAllocations(t *testing.T) {
 	ctx := context.Background()
 	var projectID, staffID string
 	if err := admin.QueryRow(ctx, `
@@ -84,7 +84,7 @@ VALUES ('goparitypm1', now(), now(), 3, 'goparity', 'ProjectCoordinator', $1, $2
 	borrowAccount(t, "ia@edify.org")
 	token := sessionOf(t, "ia@edify.org", seededPassword).GetAccessToken()
 	page, err := pageOf(token, "/projects/monitoring", nil)
-	if err == nil || connect.CodeOf(err) == connect.CodeNotFound {
-		t.Fatalf("a page with an allocation: %v %v, want it passed on", page, err)
+	if err != nil || page.GetHeader().GetTitle() != "Project Monitoring" {
+		t.Fatalf("a page with an allocation: %v %v", page, err)
 	}
 }

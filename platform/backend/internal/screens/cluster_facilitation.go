@@ -52,6 +52,7 @@ func (s *Service) facilitatorDrawerInGo(ctx context.Context, p auth.Principal, p
 	d, refusal, err := s.facilitation.Drawer(ctx, p, id)
 	switch {
 	case errors.Is(err, clusterfacilitation.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		return nil, true, err
@@ -70,6 +71,7 @@ func (s *Service) facilitatorSaveInGo(ctx context.Context, message *screensv1.Sa
 	said, refusal, err := s.facilitation.Assign(ctx, p, id, message.GetValues()["facilitating_partner_id"], from)
 	switch {
 	case errors.Is(err, clusterfacilitation.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		if s.logger != nil {

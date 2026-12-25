@@ -46,7 +46,7 @@ const (
 
 // partnerPurposes are PARTNER_VISIT_PURPOSES.
 var (
-	coreAssignRoles  = []string{"CCEO", "Program Lead"}
+	coreAssignRoles  = []string{"CCEO", "Program Lead", "ProjectCoordinator", "Admin"}
 	partnerPurposes  = []string{"in_school_training", followUpPurpose, ssaSupportPurpose}
 	coreAssignFields = map[string]bool{
 		"csrfmiddlewaretoken": true, "school_id": true, "partner_id": true, "purpose_of_visit": true, "notes": true,
@@ -162,6 +162,25 @@ WHERE p.id = $1 AND p.deleted_at IS NULL AND p.active_status AND p.partner_role 
 	return &a, nil
 }
 
+// partnerRefusal says why the partner id takes no new work
+// (assert_partner_accepts_new_work for one on hold).
+func partnerRefusal(ctx context.Context, q Querier, id string) error {
+	var name string
+	var review *time.Time
+	var usable bool
+	err := q.QueryRow(ctx, `SELECT p.name, (SELECT h.review_on FROM partner_hold h WHERE h.partner_id = p.id AND h.lifted_at IS NULL LIMIT 1),
+  p.active_status AND p.partner_role <> 'loan' FROM partner p WHERE p.id = $1 AND p.deleted_at IS NULL`, id).Scan(&name, &review, &usable)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return refuse("Select an active partner.")
+	case err != nil:
+		return fmt.Errorf("activities: reading the partner: %w", err)
+	case review != nil && usable:
+		return refuse("%s is on hold for new assignments until %s. Their existing work is unaffected.", name, shortDate(*review))
+	}
+	return refuse("%s does not take visits or trainings. Choose another partner.", name)
+}
+
 // handOver is the row the save writes, decided before its transaction.
 type handOver struct {
 	id, school, schoolName, partnerID, partnerName, partnerUser string
@@ -189,8 +208,11 @@ type handOver struct {
 // AssignCorePartner makes the Core assign form's save, or refuses it in the
 // existing words, or hands it on (ErrHandOn).
 func (s *Service) AssignCorePartner(ctx context.Context, p auth.Principal, req CoreAssignRequest, origin Origin) (Answer, error) {
-	if s.requests == nil || p.InActingAppointment || p.StaffProfileID == "" || !in(coreAssignRoles, p.ActiveRole) {
-		return Answer{}, handOn("not a role Go saves the Core assign form for")
+	if s.requests == nil || p.InActingAppointment || p.StaffProfileID == "" {
+		return Answer{}, handOn("not a person Go saves the Core assign form for")
+	}
+	if !in(coreAssignRoles, p.ActiveRole) {
+		return Answer{}, &Refusal{Message: "You do not have permission to assign to a partner.", Forbidden: true}
 	}
 	now := s.now()
 	today := dateOnly(now.In(s.kampala))
@@ -216,7 +238,7 @@ func (s *Service) AssignCorePartner(ctx context.Context, p auth.Principal, req C
 		return Answer{}, err
 	}
 	if partner == nil {
-		return Answer{}, handOn("a partner who may not take new work")
+		return Answer{}, partnerRefusal(ctx, s.db, req.PartnerID)
 	}
 	h, err := s.prepareHandOver(ctx, p, req, *sc, *partner, now, today)
 	if err != nil {
@@ -239,7 +261,7 @@ func (s *Service) prepareHandOver(ctx context.Context, p auth.Principal, req Cor
 		return nil, handOn("a purpose a partner is not handed")
 	}
 	fy := schooldirectory.OperationalFY(now)
-	planID, err := readCorePlan(ctx, s.db, sc.Code, fy)
+	planID, err := s.corePlanFor(ctx, sc.Code, fy, now)
 	if err != nil {
 		return nil, err
 	}
@@ -299,12 +321,8 @@ func (s *Service) prepareHandOver(ctx context.Context, p auth.Principal, req Cor
 		if !partnerDelivers(partner.Codes, c.Code) {
 			return nil, refuse("%s is not recorded as delivering %s. Choose a partner who delivers it, or add it to this partner's activities on their profile.", partner.Name, c.Name)
 		}
-		set, err := ceilingSet(ctx, s.db, p.StaffProfileID, c.ID, fy)
-		if err != nil {
+		if err := ceilingRoom(ctx, s.db, p.StaffProfileID, c.ID, fy, []string{sc.ID}, now); err != nil {
 			return nil, err
-		}
-		if set {
-			return nil, handOn("a training ceiling is set for the course")
 		}
 	}
 	if err := s.assertHandOverRoom(ctx, s.db, h, sc, now); err != nil {
@@ -406,21 +424,30 @@ func (s *Service) reserveHandOverSlot(ctx context.Context, h *handOver, sc schoo
 	if err != nil {
 		return err
 	}
-	open := openCoreSlotAt(slots, number, coreSlotTaken)
-	if open == nil {
-		return handOn("the Core package has no open slot for the hand-over")
+	if open := openCoreSlotAt(slots, number, coreSlotTaken); open != nil {
+		h.takes(open.Sequence)
+		return nil
 	}
-	h.preferred = open.Sequence
-	if c != nil {
-		h.trainingNumber = strconv.Itoa(open.Sequence)
-	} else {
-		h.visitNumber = strconv.Itoa(open.Sequence)
+	last := 0
+	for _, slot := range slots {
+		last = max(last, slot.Sequence)
 	}
+	h.takes(last + 1)
 	return nil
 }
 
+// takes numbers the hand-over by the slot it holds.
+func (h *handOver) takes(sequence int) {
+	h.preferred = sequence
+	if h.slotKind == coreSlotTraining {
+		h.trainingNumber = strconv.Itoa(sequence)
+	} else {
+		h.visitNumber = strconv.Itoa(sequence)
+	}
+}
+
 // assertHandOverRoom is _assert_school_has_room, and what the model's save
-// asks of a school another partner already holds: that case is handed on.
+// asks of a school other partners already hold.
 func (s *Service) assertHandOverRoom(ctx context.Context, q Querier, h *handOver, sc school, now time.Time) error {
 	if h.isDataCollection {
 		gate, err := visitgate.Of(ctx, q, schoolprofile.GateRules(),
@@ -432,19 +459,9 @@ func (s *Service) assertHandOverRoom(ctx context.Context, q Querier, h *handOver
 		if !gate.CanAssignSSA {
 			return refuse("%s", gate.AssignSSAReason)
 		}
+		return nil // data collection is not a school's support
 	}
-	var another bool
-	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM partner_assignment
-    WHERE school_id = $1 AND partner_id <> $2 AND status <> $3)
-  OR EXISTS (SELECT 1 FROM data_quality_issue WHERE school_id = $1 AND field_name = 'partner_assignment' AND status = 'open')`,
-		h.school, h.partnerID, handOverReturned).Scan(&another)
-	if err != nil {
-		return fmt.Errorf("activities: reading the school's partners: %w", err)
-	}
-	if another {
-		return handOn("another partner holds this school")
-	}
-	return nil
+	return takesAnotherPartner(ctx, q, h.school, h.partnerID, now)
 }
 
 // assertNoOpenHandOver is PartnerAssignment.open_duplicate's refusal.
@@ -487,17 +504,19 @@ func (s *Service) writeHandOver(ctx context.Context, h *handOver, sc school, now
 		if err != nil {
 			return err
 		}
-		if slot = openCoreSlotAt(slots, h.preferred, coreSlotTaken); slot == nil || slot.Sequence != h.preferred {
-			return handOn("the hand-over's slot was taken")
+		if slot = openCoreSlotAt(slots, h.preferred, coreSlotTaken); slot == nil {
+			if slot, err = addCoreSlot(ctx, tx, h.planID, h.slotKind, now); err != nil {
+				return err
+			}
 		}
+		h.takes(slot.Sequence)
 	}
 	if err := insertHandOver(ctx, tx, h, now); err != nil {
 		return err
 	}
 	if slot != nil {
-		if _, err := tx.Exec(ctx, `UPDATE core_activity_slot SET status = 'Assigned', assigned_partner_id = $2,
-  assigned_partner_name = $3, owner = 'partner', updated_at = $4 WHERE id = $1`, slot.ID, h.partnerID, h.partnerName, now); err != nil {
-			return fmt.Errorf("activities: reserving the package slot: %w", err)
+		if err := holdSlot(ctx, tx, slot.ID, h, now); err != nil {
+			return err
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -550,6 +569,7 @@ func (s *Service) afterHandOver(ctx context.Context, p auth.Principal, h *handOv
 // announceHandOver is the hand-over's post_save signals (apps/partners/
 // signals.py): its audit row, then the partner's queue notice.
 func (s *Service) announceHandOver(ctx context.Context, p auth.Principal, h *handOver, origin Origin) {
+	s.SyncPartnerReview(ctx, h.school)
 	if err := s.auditHandOver(ctx, "partner.assigned", h.staff, "", h, origin, map[string]any{
 		"partner_id": h.partnerID, "school_id": h.school, "cluster_id": nil, "project_id": optString(h.projectID),
 	}); err != nil {

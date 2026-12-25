@@ -87,7 +87,7 @@ func (s *Service) bulkGate(p auth.Principal) (Role, bool) {
 	return role, true
 }
 
-// bulkPlan is _bulk_withdrawal_plan. Project work hands the whole drawer on.
+// bulkPlan is _bulk_withdrawal_plan.
 func (s *Service) bulkPlan(ctx context.Context, p auth.Principal, role Role, ids []string) ([]bulkRow, error) {
 	now := s.now()
 	rows := make([]bulkRow, 0, len(ids))
@@ -100,8 +100,14 @@ func (s *Service) bulkPlan(ctx context.Context, p auth.Principal, role Role, ids
 			rows = append(rows, bulkRow{assignmentID: id, mode: withdrawNotInTeam})
 			continue
 		}
-		if it.projectID != "" {
-			return nil, ErrDetailHandOn
+		if it.projectID != "" && !directsProjects(p) {
+			name, err := s.projectNamed(ctx, it)
+			if err != nil {
+				return nil, err
+			}
+			rows = append(rows, bulkRow{assignmentID: id, school: it.schoolName,
+				mode: first(name, "A Special Project") + "'s work: only its Project Coordinator can withdraw it."})
+			continue
 		}
 		pv, err := s.previewOf(ctx, it)
 		if err != nil {

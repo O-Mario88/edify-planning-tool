@@ -10,18 +10,20 @@
  */
 import { fromJson } from '@bufbuild/protobuf';
 import type { JsonValue } from '@bufbuild/protobuf';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { loadDrawer, loadDrawerOptions, submitDrawer } from '@/app/(app)/actions/drawer';
 import { FeedTable } from '@/components/page/FeedTable';
 import { EdifyDatePicker } from '@/components/ui/EdifyDatePicker';
 import { PageTableSchema } from '@/gen/edify/screens/v1/page_pb';
-import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isShown, missingField, planningDrawerOf, ticked, valuesToSend, withHiddenReset, withTicked } from '@/lib/drawerLogic';
+import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isExportDrawer, isShown, missingField, planningDrawerOf, redrawPath, redrawnValues, savedWords, suggests, ticked, valuesToSend, withHiddenReset, withTicked, withTickedKept } from '@/lib/drawerLogic';
 import type { DrawerFieldJson, DrawerItemJson, DrawerJson, DrawerLinkJson, Reloaded, Values } from '@/lib/drawerLogic';
-import { drawerFromHash, withDrawer } from '@/lib/feedPage';
+import { drawerFromHash, isRouteHandlerHref, withDrawer } from '@/lib/feedPage';
+import { stageFile } from '@/lib/stageFile';
 
 import { CONTROL, Note } from './drawerParts';
+import { PagesControl } from './PagesControl';
 import { PlanningDrawerForm } from './PlanningDrawerForm';
 
 function Facts({ facts }: { facts: readonly { label?: string; value?: string }[] }) {
@@ -39,6 +41,8 @@ function Facts({ facts }: { facts: readonly { label?: string; value?: string }[]
 
 /** The kinds of file evidence accepts (apps.evidence.validation), as the existing drawers offer them. */
 const FILE_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv';
+/** What one message carries (message_views._validated_attachments). */
+const MESSAGE_FILES = { most: 5, accept: FILE_ACCEPT };
 /** The Document Library also keeps presentations. */
 const DOCUMENT_ACCEPT = `${FILE_ACCEPT},.ppt,.pptx`;
 
@@ -60,20 +64,9 @@ function FileControl({ id, described, required, disabled, purpose, onStaged }: {
       return;
     }
     setState({ busy: true, name: file.name, error: '' });
-    const form = new FormData();
-    form.append('file', file);
-    try {
-      const res = await fetch(purpose ? `/api/files/stage?for=${encodeURIComponent(purpose)}` : '/api/files/stage', { method: 'POST', body: form });
-      const answer = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
-      if (!res.ok || !answer.id) {
-        setState({ busy: false, name: '', error: answer.error || 'The file could not be kept. Try again.' });
-        return;
-      }
-      onStaged(answer.id);
-      setState({ busy: false, name: file.name, error: '' });
-    } catch {
-      setState({ busy: false, name: '', error: 'The file could not be sent. Check your connection and try again.' });
-    }
+    const answer = await stageFile(file, purpose);
+    if (answer.id) onStaged(answer.id);
+    setState({ busy: false, name: answer.id ? file.name : '', error: answer.error });
   };
   return (
     <div className="space-y-1">
@@ -146,15 +139,24 @@ function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
       );
     }
     case 'file':
+      if (field.filePurpose === 'pages') return <PagesControl id={id} described={described} disabled={field.readOnly} onPages={(staged) => onChange(field, staged)} />;
+      if (field.filePurpose === 'files') return <PagesControl id={id} described={described} disabled={field.readOnly} files={MESSAGE_FILES} onPages={(staged) => onChange(field, staged)} />;
       return <FileControl id={id} purpose={field.filePurpose} described={described} required={field.required} disabled={field.readOnly} onStaged={(staged) => onChange(field, staged)} />;
     case 'hidden':
       return null;
-    default:
-      return <input {...common} type={field.kind === 'number' || field.kind === 'tel' || field.kind === 'email' ? field.kind : 'text'} step={field.kind === 'number' ? 'any' : undefined} className={CONTROL} value={value} placeholder={field.placeholder} onChange={(event) => onChange(field, event.target.value)} />;
+    default: {
+      const list = suggests(field) ? `${id}-suggestions` : undefined;
+      return (
+        <>
+          <input {...common} list={list} autoComplete={list ? 'off' : undefined} type={field.kind === 'number' || field.kind === 'tel' || field.kind === 'email' ? field.kind : 'text'} step={field.kind === 'number' ? 'any' : undefined} className={CONTROL} value={value} placeholder={field.placeholder} onChange={(event) => onChange(field, event.target.value)} />
+          {list ? <datalist id={list}>{choices.map((choice) => <option key={choice.value} value={choice.value ?? ''}>{choice.label}</option>)}</datalist> : null}
+        </>
+      );
+    }
   }
 }
 
-/** A drawer's choices that lead to another drawer. One without an address is shown, and cannot be taken. */
+/** A drawer's choices that lead to another drawer, or open a file. One without an address is shown, and cannot be taken. */
 function DrawerLinks({ links }: { links: readonly DrawerLinkJson[] }) {
   const words = (link: DrawerLinkJson) => (
     <>
@@ -166,7 +168,11 @@ function DrawerLinks({ links }: { links: readonly DrawerLinkJson[] }) {
   return (
     <div className="grid gap-2">
       {links.map((link) =>
-        link.href ? (
+        link.href && isRouteHandlerHref(link.href) ? (
+          <a key={`${link.text}-${link.caption}`} href={link.href} target="_blank" rel="noopener" className={`${box} text-[var(--edify-text)] hover:bg-[var(--edify-surface-muted)]`}>
+            {words(link)}
+          </a>
+        ) : link.href ? (
           <a key={`${link.text}-${link.caption}`} href={withDrawer('', link.href)} className={`${box} text-[var(--edify-text)] hover:bg-[var(--edify-surface-muted)]`}>
             {words(link)}
           </a>
@@ -222,6 +228,7 @@ interface Open {
 
 export function DrawerHost() {
   const router = useRouter();
+  const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
@@ -232,9 +239,12 @@ export function DrawerHost() {
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState('');
+  /** The last redraw asked for: an earlier one's answer, or one for a drawer since closed, is dropped. */
+  const redraw = useRef(0);
 
   const close = useCallback(() => {
     dialog.current?.close();
+    redraw.current += 1;
     setOpen(null);
     setDrawer(null);
     setError('');
@@ -248,6 +258,39 @@ export function DrawerHost() {
     close();
   }, [close, dirty]);
 
+  const show = useCallback((target: Open, from: HTMLElement | null) => {
+    opener.current = from;
+    setSaved('');
+    setError('');
+    setDrawer(null);
+    setOpen(target);
+    if (!dialog.current?.open) dialog.current?.showModal();
+    // A planning drawer's form loads itself.
+    if (planningDrawerOf(target.path)) return;
+    loadDrawer(target.path)
+      .then((answer) => {
+        if (answer.drawer) {
+          setDrawer(answer.drawer);
+          setValues(initialValues(answer.drawer));
+        } else if (answer.notHere && target.fallback) {
+          window.location.assign(target.fallback);
+        } else {
+          setError(answer.notHere ? 'This action is not available here yet.' : answer.refusal || 'This action could not be opened.');
+        }
+      })
+      .catch(() => setError('This action could not be opened. Please try again.'));
+  }, []);
+
+  // A page reached with a drawer in its address (a notification's link, one
+  // opened in a new tab) opens it once, and drops it from the address.
+  useEffect(() => {
+    const target = drawerFromHash(window.location.hash);
+    if (!target) return;
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is outside React
+    show(target, null);
+  }, [pathname, show]);
+
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -256,40 +299,48 @@ export function DrawerHost() {
       const target = drawerFromHash(link.getAttribute('href') ?? '');
       if (!target) return;
       event.preventDefault();
-      opener.current = link;
-      setSaved('');
-      setError('');
-      setDrawer(null);
-      setOpen(target);
-      if (!dialog.current?.open) dialog.current?.showModal();
-      // A planning drawer's form loads itself.
-      if (planningDrawerOf(target.path)) return;
-      loadDrawer(target.path)
-        .then((answer) => {
-          if (answer.drawer) {
-            setDrawer(answer.drawer);
-            setValues(initialValues(answer.drawer));
-          } else if (answer.notHere && target.fallback) {
-            window.location.assign(target.fallback);
-          } else {
-            setError(answer.notHere ? 'This action is not available here yet.' : answer.refusal || 'This action could not be opened.');
-          }
-        })
-        .catch(() => setError('This action could not be opened. Please try again.'));
+      show(target, link);
     };
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
-  }, []);
+  }, [show]);
 
   const change = (field: DrawerFieldJson, value: string) => {
     if (!drawer) return;
     setDirty(true);
     const cleared = clearedBy(drawer, field.name ?? '');
     setValues((current) => withHiddenReset(drawer, { ...current, [field.name ?? '']: value, ...Object.fromEntries(cleared.map((name) => [name, ''])) }));
+    const again = redrawPath(drawer, field, { ...values, [field.name ?? '']: value });
+    if (again) {
+      redraw.current += 1;
+      const turn = redraw.current;
+      loadDrawer(again)
+        .then((answer) => {
+          const next = answer.drawer;
+          if (turn !== redraw.current) return;
+          if (!next) {
+            setError(answer.refusal || 'This could not be loaded. Please try again.');
+            return;
+          }
+          setError('');
+          setDrawer(next);
+          setReloaded({});
+          setValues((current) => redrawnValues(drawer, next, current));
+        })
+        .catch(() => setError('This could not be loaded. Please try again.'));
+      return;
+    }
+    if (suggests(field)) {
+      const own = field.name ?? '';
+      loadDrawerOptions(field.reloadsPath ?? '', own, value)
+        .then((options) => setReloaded((current) => ({ ...current, [own]: options })))
+        .catch(() => undefined); // suggestions only: what is typed can still be saved
+      return;
+    }
     if (field.reloadsPath && field.reloadsTarget) {
       const target = field.reloadsTarget;
       loadDrawerOptions(field.reloadsPath, field.name ?? '', value)
-        .then((options) => setReloaded((current) => ({ ...current, [target]: options })))
+        .then((options) => setReloaded((current) => ({ ...current, [target]: withTickedKept(drawer, target, values, current, options) })))
         .catch(() => setError('The choices could not be loaded. Please try again.'));
     }
   };
@@ -307,8 +358,9 @@ export function DrawerHost() {
       const answer = await submitDrawer(open.path, valuesToSend(drawer, values));
       if (answer.saved) {
         close();
-        setSaved(answer.message || 'Saved.');
-        if (answer.redirect) router.push(answer.redirect);
+        setSaved(savedWords(answer.message));
+        if (answer.redirect && isExportDrawer(open.path)) window.location.assign(answer.redirect);
+        else if (answer.redirect) router.push(answer.redirect);
         else router.refresh();
         return;
       }
@@ -335,7 +387,7 @@ export function DrawerHost() {
   }, [close, open]);
   const planningSaved = (message: string, redirect: string) => {
     close();
-    setSaved(message);
+    setSaved(savedWords(message));
     if (redirect) router.push(redirect);
     else router.refresh();
   };
@@ -359,6 +411,7 @@ export function DrawerHost() {
             key={open?.path}
             school={planning.school}
             kind={planning.kind}
+            project={planning.project}
             onRequestClose={requestClose}
             onDirty={markDirty}
             onSaved={planningSaved}

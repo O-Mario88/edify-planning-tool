@@ -31,6 +31,7 @@ import { honestSsa, interventionRows, readinessWord, schoolIdentity, trendPoints
 
 import { PhoneBlocks } from '../phone/PhoneBlocks';
 import { FeedBlocks } from './FeedBlocks';
+import { FeedPage } from './FeedPage';
 import { NotMovedYet } from './NotMovedYet';
 import { SelectionBar } from './SelectionBar';
 
@@ -84,8 +85,8 @@ export async function ProfilePage({ schoolId, query }: { schoolId: string; query
   const existingWebUrl = environment().existingWebUrl;
   const asked = profileAsk(query);
   const ownPath = `/schools/${encodeURIComponent(schoolId)}`;
-  // A list a figure opens (`what=…`) is not part of the profile request: the existing web draws it.
-  if (asked.elsewhere) return <NotMovedYet href={drawerPageHref(existingWebUrl, ownPath, query)} />;
+  // A list a figure opens (`what=…`) is a page of its own under the school's header.
+  if (asked.elsewhere) return <FeedPage path={ownPath} query={query} />;
   // The Core School and Details tabs carry no school facts, so the header reads them from the Overview;
   // the Overview's trend is the SSA tab's yearly chart.
   const needsFacts = asked.tab === 'core' || asked.tab === 'details';

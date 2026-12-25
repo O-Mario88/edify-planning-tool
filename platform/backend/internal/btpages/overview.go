@@ -23,6 +23,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -295,7 +296,7 @@ WHERE `+where+` ORDER BY c.created_at DESC LIMIT `+strconv.Itoa(casesShown), *a.
 			{Text: c.code}, {Text: closedschools.Collapse(c.name), Href: "/schools/" + c.code},
 			location(p.ActiveRole, district, c.districtID, region), {Text: closedschools.Collapse(rec)},
 			{Text: btportfolio.Label(btportfolio.Rules.CaseStatuses, c.status), Tone: "primary", Badge: true},
-			{Text: "FY " + c.fy}, {},
+			{Text: "FY " + c.fy}, s.caseActions(ctx, p, c.id, c.status),
 		}})
 	}
 	if len(cases) == 0 {
@@ -307,6 +308,16 @@ WHERE `+where+` ORDER BY c.created_at DESC LIMIT `+strconv.Itoa(casesShown), *a.
 		blocks = append(blocks, closedschools.PagerPanel("cases_page", number, pages, len(cases), casesShown, query, nil))
 	}
 	return blocks, nil
+}
+
+// caseActions is the row's Accept review, for a case still waiting and a
+// reader who may triage it.
+func (s *Service) caseActions(ctx context.Context, p auth.Principal, id, status string) *screensv1.PageCell {
+	if status != "recommended" || !pagegate.DjangoAbsent(ctx) || !rbac.Grants(p.ActiveRole, "businessTransformation.case.manage") {
+		return &screensv1.PageCell{}
+	}
+	return &screensv1.PageCell{Actions: []*screensv1.PageAction{{Key: "button", Label: "Accept review", Primary: true, Enabled: true,
+		Href: WorkspacePath + "/cases/" + id + "/triage", Drawer: true}}}
 }
 
 // location is the case's district (a link to its profile for a reader who

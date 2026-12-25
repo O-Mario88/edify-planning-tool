@@ -159,11 +159,11 @@ WHERE request_id = ANY($1) AND status = $2`, closed, certificateUploaded).Scan(&
 
 // person is one PD-eligible staff member with their fund position.
 type person struct {
-	staffID, name, role, country string
-	cents                        int64
-	currency                     string
-	req                          *request
-	certificateID                string
+	staffID, userID, name, role, country string
+	cents                                int64
+	currency                             string
+	req                                  *request
+	certificateID                        string
 }
 
 // people is staff_fund_rows before it is sorted and drawn: every scoped,
@@ -181,14 +181,14 @@ func (r reader) people(ctx context.Context, country, role string) ([]person, err
 		where += fmt.Sprintf(" AND u.active_role = $%d", len(args))
 	}
 	rows, err := r.db.Query(ctx, `
-SELECT sp.id, u.name, u.active_role, COALESCE(sp.country, '') FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
+SELECT sp.id, u.id, u.name, u.active_role, COALESCE(sp.country, '') FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
 WHERE sp.deleted_at IS NULL AND u.active_role = ANY($1) AND `+where+` ORDER BY u.name`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("cpdlearning: reading the eligible staff: %w", err)
 	}
 	people, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (person, error) {
 		var p person
-		err := row.Scan(&p.staffID, &p.name, &p.role, &p.country)
+		err := row.Scan(&p.staffID, &p.userID, &p.name, &p.role, &p.country)
 		return p, err
 	})
 	if err != nil {

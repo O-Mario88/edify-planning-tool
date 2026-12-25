@@ -175,6 +175,10 @@ func (d *Desk) Save(ctx context.Context, p auth.Principal, path, form string, va
 	if m := attestForm.FindStringSubmatch(form); m != nil {
 		return "Recorded that you reviewed this outside the viewer.", "", true, d.attest(ctx, p, m[1], values["note"], origin)
 	}
+	if path == NewDocumentPath && form == newDocumentKey {
+		said, next, err = d.create(ctx, p, values, origin)
+		return said, next, true, err
+	}
 	at := documentPath.FindStringSubmatch(path)
 	if at == nil || at[2] == "" {
 		return "", "", false, nil
@@ -435,72 +439,90 @@ func orNil(s string) any {
 // addVersion is new_version_view and DocumentService.add_version: a staged
 // file becomes the document's next version.
 func (d *Desk) addVersion(ctx context.Context, p auth.Principal, slug string, v map[string]string, origin activities.Origin) (string, error) {
-	var said, kept, staged string
+	var said, kept string
 	err := d.run(ctx, p, origin, func(s *save) error {
 		a, err := s.administers(ctx, slug)
 		if err != nil {
 			return err
 		}
-		dates := map[string]any{}
-		for _, name := range []string{"effective_date", "review_date", "expiry_date"} {
-			raw := strings.TrimSpace(v[name])
-			if raw != "" {
-				if _, err := time.Parse(time.DateOnly, raw); err != nil {
-					return refuse("Enter each date as a day on the calendar.")
-				}
+		number, err := s.fileVersion(ctx, a.id, v, ticked(v["material_change"]), &kept)
+		said = fmt.Sprintf("Version %d uploaded. Submit it for review when it is ready — the published version stays live until this one is published.", number)
+		return err
+	})
+	d.settleFile(ctx, kept, err)
+	if err != nil {
+		return "", err
+	}
+	return said, nil
+}
+
+func ticked(v string) bool { return v == "on" || v == "true" }
+
+// settleFile leaves one copy of a sent file: the document store's when the
+// save stands, the staged one when it does not.
+func (d *Desk) settleFile(ctx context.Context, kept string, err error) {
+	if kept == "" {
+		return
+	}
+	if err != nil {
+		_ = d.Files.Delete(ctx, Namespace, kept)
+		return
+	}
+	if err := d.Files.Delete(ctx, evidence.Namespace, kept); err != nil {
+		d.Logger.WarnContext(ctx, "uploadcenter: the staged copy was not removed", slog.String("error", err.Error()))
+	}
+}
+
+// fileVersion is DocumentService.add_version's own work: the staged file
+// kept as the document's next version, and its number. kept is set once the
+// document store holds a copy.
+func (s *save) fileVersion(ctx context.Context, document string, v map[string]string, material bool, kept *string) (int, error) {
+	dates := map[string]any{}
+	for _, name := range []string{"effective_date", "review_date", "expiry_date"} {
+		raw := strings.TrimSpace(v[name])
+		if raw != "" {
+			if _, err := time.Parse(time.DateOnly, raw); err != nil {
+				return 0, refuse("Enter each date as a day on the calendar.")
 			}
-			dates[name] = orNil(raw)
 		}
-		if strings.TrimSpace(v["file"]) == "" {
-			return refuse("A file is required.")
+		dates[name] = orNil(raw)
+	}
+	if strings.TrimSpace(v["file"]) == "" {
+		return 0, refuse("A file is required.")
+	}
+	file, err := evidence.Take(ctx, s.tx, v["file"], s.p.UserID, s.now)
+	if err != nil {
+		var gone *evidence.Refusal
+		if errors.As(err, &gone) {
+			return 0, refuse("%s", gone.Message)
 		}
-		file, err := evidence.Take(ctx, s.tx, v["file"], p.UserID, s.now)
-		if err != nil {
-			var gone *evidence.Refusal
-			if errors.As(err, &gone) {
-				return refuse("%s", gone.Message)
-			}
-			return err
-		}
-		body, err := d.Files.Get(ctx, evidence.Namespace, file.Stored)
-		if err != nil {
-			return fmt.Errorf("uploadcenter: reading the sent file: %w", err)
-		}
-		if err := d.Files.Put(ctx, Namespace, file.Stored, body, file.MIME); err != nil {
-			return fmt.Errorf("uploadcenter: keeping the file: %w", err)
-		}
-		kept, staged = file.Stored, file.Stored
-		scan, threat := d.Scanner.Scan(body)
-		var number int
-		if err := s.tx.QueryRow(ctx, `SELECT COALESCE(max(version_number), 0) + 1 FROM document_version WHERE document_id = $1`, a.id).Scan(&number); err != nil {
-			return fmt.Errorf("uploadcenter: numbering the version: %w", err)
-		}
-		material := v["material_change"] == "on" || v["material_change"] == "true"
-		id := cuid.New()
-		if err := s.exec(ctx, "filing the version", `INSERT INTO document_version (id, created_at, updated_at, document_id, version_number, uri,
+		return 0, err
+	}
+	body, err := s.Files.Get(ctx, evidence.Namespace, file.Stored)
+	if err != nil {
+		return 0, fmt.Errorf("uploadcenter: reading the sent file: %w", err)
+	}
+	if err := s.Files.Put(ctx, Namespace, file.Stored, body, file.MIME); err != nil {
+		return 0, fmt.Errorf("uploadcenter: keeping the file: %w", err)
+	}
+	*kept = file.Stored
+	scan, threat := s.Scanner.Scan(body)
+	var number int
+	if err := s.tx.QueryRow(ctx, `SELECT COALESCE(max(version_number), 0) + 1 FROM document_version WHERE document_id = $1`, document).Scan(&number); err != nil {
+		return 0, fmt.Errorf("uploadcenter: numbering the version: %w", err)
+	}
+	id := cuid.New()
+	if err := s.exec(ctx, "filing the version", `INSERT INTO document_version (id, created_at, updated_at, document_id, version_number, uri,
   original_filename, mime_type, file_extension, file_size, checksum, effective_date, review_date, expiry_date, change_summary, material_change,
   uploaded_by, review_decision, review_note, preview_status, preview_uri, preview_error, scan_status, scan_detail)
 VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text::date, $12::text::date, $13::text::date, $14, $15, $16, '', '', 'pending', '', '', $17, $18)`,
-			id, s.now, a.id, number, file.Stored, file.Name, file.MIME, file.Extension, int64(len(body)), digest(body),
-			dates["effective_date"], dates["review_date"], dates["expiry_date"], strings.TrimSpace(v["change_summary"]), material,
-			p.UserID, scan, threat); err != nil {
-			return err
-		}
-		said = fmt.Sprintf("Version %d uploaded. Submit it for review when it is ready — the published version stays live until this one is published.", number)
-		return s.log(ctx, "documents.version_uploaded", "document_version", id, "",
-			map[string]any{"document": a.id, "version": number, "scan_status": scan})
-	})
-	if err != nil {
-		if kept != "" {
-			_ = d.Files.Delete(ctx, Namespace, kept)
-		}
-		return "", err
+		id, s.now, document, number, file.Stored, file.Name, file.MIME, file.Extension, int64(len(body)), digest(body),
+		dates["effective_date"], dates["review_date"], dates["expiry_date"], strings.TrimSpace(v["change_summary"]), material,
+		s.p.UserID, scan, threat); err != nil {
+		return 0, err
 	}
-	// The document store has its own copy now; the staged one is spent.
-	if err := d.Files.Delete(ctx, evidence.Namespace, staged); err != nil {
-		d.Logger.WarnContext(ctx, "uploadcenter: the staged copy was not removed", slog.String("error", err.Error()))
-	}
-	return said, nil
+	return number, s.log(ctx, "documents.version_uploaded", "document_version", id, "",
+		map[string]any{"document": document, "version": number, "scan_status": scan})
 }
 
 // advance is document_action_view.

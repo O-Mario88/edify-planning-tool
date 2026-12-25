@@ -56,8 +56,8 @@ func (s *Service) openSchool(ctx context.Context, p auth.Principal, schoolID str
 	if err != nil {
 		return nil, "", err
 	}
-	if scope.CountryScope || scope.SummaryOnly {
-		return nil, "", ErrHandOn
+	if scope.SummaryOnly {
+		return nil, schoolNotFound, nil
 	}
 	var args []any
 	arg := numbered(&args)

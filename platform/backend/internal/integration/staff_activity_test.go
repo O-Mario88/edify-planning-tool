@@ -127,15 +127,19 @@ func TestTheStaffActivityLogCountsAnOfficersDay(t *testing.T) {
 		t.Errorf("the devices: %v", last)
 	}
 
-	// A hand-over names its school only in its payload, which the gateway
-	// may not read: the reader is passed on, and with nothing behind this
-	// gateway the page is unavailable rather than wrong.
-	if _, err := admin.Exec(context.Background(), `INSERT INTO audit_log (id, action, subject_kind, subject_id, actor_id, success, created_at)
-VALUES ('gpsaa4', 'partner.assigned', 'PartnerAssignment', 'gpsa-pa', $1, true, '2025-06-10 12:00+03')`, officer); err != nil {
+	// A hand-over names its school only in its payload, which the gateway may
+	// not read: gateway_desk.schools_acted_on names the school alone, so it
+	// counts beside the first.
+	if _, err := admin.Exec(context.Background(), `INSERT INTO audit_log (id, action, subject_kind, subject_id, actor_id, success, payload, created_at)
+VALUES ('gpsaa4', 'partner.assigned', 'PartnerAssignment', 'gpsa-pa', $1, true, '{"schoolId": "gpsa-other"}', '2025-06-10 12:00+03')`, officer); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pageOf(token, "/staff-activity", map[string]string{"on": staffActivityDay}); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("a payload-named school was answered: %v", err)
+	page, err = pageOf(token, "/staff-activity", map[string]string{"on": staffActivityDay})
+	if err != nil {
+		t.Fatalf("a day with a hand-over: %v", err)
+	}
+	if m := page.GetBlocks()[0].GetStrip().GetMetrics()[5]; m.GetHelper() != "2 schools acted on" {
+		t.Errorf("Meaningful Actions with a hand-over: %v", m)
 	}
 }
 

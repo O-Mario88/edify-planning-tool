@@ -63,6 +63,7 @@ func (s *Service) addUserDrawerInGo(ctx context.Context, p auth.Principal, rawPa
 	d, err := adminusers.AddUserDrawer(ctx, s.db, p)
 	switch {
 	case errors.Is(err, adminusers.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
 	case err != nil:
 		return nil, true, apierr.Internal(ctx, s.logger, err)

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // The partner's period invoice (apps.fund_requests.partner_invoices): one
@@ -374,4 +376,31 @@ func (r *leadResolver) leadOf(it InvoiceItem) *InvoiceLead {
 		}
 	}
 	return nil
+}
+
+// InvoiceLeads are the people who confirm an invoice that names no Lead:
+// every Lead of its schools (partner_invoices._supervising_pl_user_ids).
+func (s *Service) InvoiceLeads(ctx context.Context, invoiceID string) ([]string, error) {
+	rows, err := s.db.Query(ctx, `SELECT COALESCE(a.school_id, ''), COALESCE(a.monitored_by_staff_id, ''), COALESCE(a.responsible_staff_id, '')
+FROM partner_invoice_item i JOIN activity a ON a.id = i.activity_id WHERE i.invoice_id = $1`, invoiceID)
+	if err != nil {
+		return nil, fmt.Errorf("activities: reading the invoice's work: %w", err)
+	}
+	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (it InvoiceItem, err error) {
+		return it, r.Scan(&it.schoolID, &it.monitor, &it.responsible)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("activities: reading the invoice's work: %w", err)
+	}
+	resolver, err := s.newLeadResolver(ctx, items)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, it := range items {
+		if l := resolver.leadOf(it); l != nil && !slices.Contains(out, l.UserID) {
+			out = append(out, l.UserID)
+		}
+	}
+	return out, nil
 }

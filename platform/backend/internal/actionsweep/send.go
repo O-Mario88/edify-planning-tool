@@ -63,10 +63,12 @@ func Send(ctx context.Context, tx pgx.Tx, push activities.NoticePush, logger *sl
 	if !ok {
 		return Sent{}, refuse("'%s' has no defined follow-up action, so it cannot be delegated. Register it in ISSUE_PLAYBOOK first.", ask.IssueType)
 	}
-	if ask.IssueType == "core_assessment_missing" {
-		// sendable_issue_keys withholds this ask only while no catalogue item
-		// can schedule a core assessment; Go does not read that gap yet.
-		return Sent{}, ErrSendHandOn
+	can, err := canBeDone(ctx, tx, ask.IssueType, today)
+	if err != nil {
+		return Sent{}, err
+	}
+	if !can {
+		return Sent{}, refuse("'%s' cannot be delegated while the platform gives nobody a way to do it. No active Activity Catalogue item can schedule a core assessment, so this is a Country Director configuration gap rather than a school's outstanding work — see the Scheduling Health check 'Mandatory Core package slot with no schedulable Catalogue item'.", ask.IssueType)
 	}
 	if ask.Recipient == "" {
 		return Sent{}, refuse("This school has no assigned staff member, so there is nobody to hold responsible. Assign the school first.")
@@ -75,7 +77,7 @@ func Send(ctx context.Context, tx pgx.Tx, push activities.NoticePush, logger *sl
 		recipient string
 		created   time.Time
 	}
-	err := tx.QueryRow(ctx, `SELECT recipient_id, created_at FROM team_action WHERE condition_key = $1 AND state = ANY($2)
+	err = tx.QueryRow(ctx, `SELECT recipient_id, created_at FROM team_action WHERE condition_key = $1 AND state = ANY($2)
 ORDER BY id LIMIT 1`, ask.ConditionKey, rules.ActiveStates).Scan(&existing.recipient, &existing.created)
 	switch {
 	case err == nil:
@@ -177,9 +179,6 @@ VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $1
 	return sent, nil
 }
 
-// ErrSendHandOn is an ask Go does not make yet; the caller forwards it.
-var ErrSendHandOn = errors.New("actionsweep: this send is Django's")
-
 // dayMonth is strftime("%-d %b").
 func dayMonth(t time.Time) string { return t.Format("2 Jan") }
 
@@ -211,8 +210,6 @@ func PartnerDelegate(push activities.NoticePush, logger *slog.Logger) partnerove
 		switch {
 		case errors.As(err, &refusal):
 			return "", nil, refusal.Message, nil
-		case errors.Is(err, ErrSendHandOn):
-			return "", nil, "", partneroversight.ErrDetailHandOn
 		case err != nil:
 			return "", nil, "", err
 		}

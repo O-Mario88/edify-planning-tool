@@ -18,8 +18,8 @@ import (
 const Path = "/team-performance/"
 
 // under is every other address of the page: the same without its slash and
-// anything below it (the Country Targets editor among them), which the feed
-// does not read.
+// anything below it, which the feed does not read. Country Targets is drawn
+// here only when the existing application is gone.
 const under = "/team-performance"
 
 // ErrNotAvailable is the page refused to the reader.
@@ -55,6 +55,10 @@ func localToday(now time.Time) day {
 // access-denied page rather than the feed's not-found.
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	if path != Path {
+		if isCountryTargets(path) && pagegate.DjangoAbsent(ctx) {
+			page, err := s.countryTargets(ctx, p, query)
+			return page, true, err
+		}
 		if path == under || strings.HasPrefix(path, Path) {
 			return nil, true, ErrNotAvailable
 		}

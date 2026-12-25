@@ -103,7 +103,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if path == CalendarPath {
 		return s.calendarPage(ctx, p, query)
 	}
-	if path != Path {
+	if strings.TrimSuffix(path, "/")+"/" != Path {
 		return nil, false, nil
 	}
 	r, ok := rules.Roles[p.ActiveRole]
@@ -142,7 +142,7 @@ type balance struct {
 }
 
 // cover is one coverage assignment or request.
-type cover struct{ name, start, end string }
+type cover struct{ id, name, start, end string }
 
 type view struct {
 	r                                      role
@@ -160,6 +160,10 @@ type view struct {
 	impact                                 *impact
 	ptoRemaining, ptoEntitlement, ptoUsed  int
 	pendingCount, upcomingCount, pastCount int
+	// alone is set where no other application draws the page, so its buttons
+	// open Go's own drawers; clashes is the work booked on a day off.
+	alone   bool
+	clashes int
 }
 
 // impact is LeaveImpactPreviewService.preview_impact's figures.
@@ -171,7 +175,7 @@ type impact struct {
 
 func (s *Service) build(ctx context.Context, p auth.Principal, r role) (*screensv1.GetPageResponse, error) {
 	now := s.now()
-	v := &view{r: r, today: day(now.In(kampala)), reviewers: map[string]string{}, labels: map[string]string{}}
+	v := &view{r: r, today: day(now.In(kampala)), reviewers: map[string]string{}, labels: map[string]string{}, alone: pagegate.DjangoAbsent(ctx)}
 	var staffID, country string
 	err := s.db.QueryRow(ctx, `SELECT id, COALESCE(country, '') FROM staff_profile WHERE user_id = $1 ORDER BY id LIMIT 1`, p.UserID).Scan(&staffID, &country)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -203,9 +207,10 @@ func (s *Service) build(ctx context.Context, p auth.Principal, r role) (*screens
 	if err != nil {
 		return nil, err
 	}
-	if conflicts > 0 && !pagegate.DjangoAbsent(ctx) {
+	if conflicts > 0 && !v.alone {
 		return nil, errPassOn
 	}
+	v.clashes = conflicts
 	if v.heat, err = leavetracker.Heatmap(ctx, s.db, p, false, 10, 4, now.In(kampala)); err != nil {
 		return nil, err
 	}
@@ -249,9 +254,8 @@ func (s *Service) readBalances(ctx context.Context, v *view, staffID string) err
 		if !pagegate.DjangoAbsent(ctx) {
 			return errPassOn // the existing page seeds them
 		}
-		policies = [][2]string{
-			{"personal_time_off", "Personal Time Off"},
-			{"sick_leave", "Sick Leave"},
+		for _, d := range leaveapprovals.DefaultPolicies() {
+			policies = append(policies, [2]string{d.Kind, d.Label})
 		}
 	}
 	for _, p := range policies {
@@ -295,12 +299,12 @@ FROM leave_balance b WHERE b.staff_id = $1 AND b.year = $2`, staffID, year, fmt.
 		if !absent {
 			return errPassOn // the existing page creates them
 		}
-		defaults := map[string]int{"personal_time_off": 21, "sick_leave": 10}
+		yearly, err := s.entitlements(ctx)
+		if err != nil {
+			return err
+		}
 		for _, p := range policies {
-			ent := defaults[p[0]]
-			if ent == 0 {
-				ent = 10
-			}
+			ent := yearly[p[0]]
 			var approved, pending int
 			_ = s.db.QueryRow(ctx, `
 SELECT
@@ -346,6 +350,30 @@ FROM leave WHERE staff_id = $1 AND type = $2 AND start_date LIKE $3`,
 	})
 	v.balances = list
 	return nil
+}
+
+// entitlements is each leave type's days a year.
+func (s *Service) entitlements(ctx context.Context) (map[string]int, error) {
+	out := map[string]int{}
+	rows, err := s.db.Query(ctx, `SELECT leave_type, annual_entitlement FROM leave_type_policy`)
+	if err != nil {
+		return nil, fmt.Errorf("personaltimeoff: reading the entitlements: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var kind string
+		var days int
+		if err := rows.Scan(&kind, &days); err != nil {
+			return nil, fmt.Errorf("personaltimeoff: reading the entitlements: %w", err)
+		}
+		out[kind] = days
+	}
+	if len(out) == 0 {
+		for _, d := range leaveapprovals.DefaultPolicies() {
+			out[d.Kind] = d.Entitlement
+		}
+	}
+	return out, rows.Err()
 }
 
 func pyTitle(s string) string {
@@ -436,17 +464,17 @@ func (s *Service) readCovers(ctx context.Context, v *view, staffID string, now t
 		}
 		return pgx.CollectRows(rows, func(row pgx.CollectableRow) (cover, error) {
 			var c cover
-			err := row.Scan(&c.name, &c.start, &c.end)
+			err := row.Scan(&c.id, &c.name, &c.start, &c.end)
 			return c, err
 		})
 	}
 	var err error
-	if v.pending, err = read(`SELECT COALESCE(u.name, ''), l.start_date, l.end_date FROM leave l
+	if v.pending, err = read(`SELECT l.id, COALESCE(u.name, ''), l.start_date, l.end_date FROM leave l
 JOIN staff_profile sp ON sp.id = l.staff_id LEFT JOIN "user" u ON u.id = sp.user_id
 WHERE l.covering_staff_id = $1 AND l.coverage_status = 'Awaiting Acceptance' AND l.status = 'pending'`, staffID); err != nil {
 		return err
 	}
-	assignment := `SELECT COALESCE(u.name, ''), COALESCE(l.start_date, ''), COALESCE(l.end_date, '') FROM temporary_coverage_assignment t
+	assignment := `SELECT t.id, COALESCE(u.name, ''), COALESCE(l.start_date, ''), COALESCE(l.end_date, '') FROM temporary_coverage_assignment t
 JOIN staff_profile sp ON sp.id = t.%s LEFT JOIN "user" u ON u.id = sp.user_id LEFT JOIN leave l ON l.id = t.leave_request_id
 WHERE t.%s = $1 AND t.status = 'active' AND t.start_datetime <= $2 AND t.end_datetime >= $2`
 	if v.mine, err = read(fmt.Sprintf(assignment, "original_staff_id", "covering_staff_id"), staffID, now); err != nil {

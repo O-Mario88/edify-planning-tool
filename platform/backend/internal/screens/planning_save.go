@@ -109,6 +109,7 @@ func outcomeOf(ctx context.Context, logger *slog.Logger, saved activities.Answer
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		handedOn(ctx, logger, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		// error_fragment's words, read back as the feed reads them.

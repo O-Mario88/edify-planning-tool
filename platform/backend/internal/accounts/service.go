@@ -529,43 +529,47 @@ func (s *Service) RevokeInvitation(ctx context.Context, principal auth.Principal
 
 // SetStatus is suspend / disable / reactivate (_set_status).
 func (s *Service) SetStatus(ctx context.Context, principal auth.Principal, id, status string) (Account, error) {
-	if status != statusActive && status != statusSuspended && status != statusDisabled {
-		return Account{}, refuse("Status must be active, suspended or disabled.")
-	}
-	now := s.deps.Now()
-	active := status == statusActive
-	err := s.deps.Store.write(ctx, func(tx pgx.Tx) error {
-		roles, email, _, err := lockAccount(ctx, tx, id)
-		if errors.Is(err, errNotFound) {
-			return refuse(msgNotFound)
-		}
-		if err != nil {
-			return err
-		}
-		if reason := mayAdminister(principal, roles, nil); reason != "" {
-			return refuse(reason)
-		}
-		if !active {
-			// A live invitation is a second way back into a closed account.
-			if err := revokeOpenInvitations(ctx, tx, id, now); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.Exec(ctx, `UPDATE "user" SET status = $2, is_active = $3 WHERE id = $1`, id, status, active); err != nil {
-			return err
-		}
-		if !active {
-			if err := revokeSessions(ctx, tx, id, now); err != nil {
-				return err
-			}
-		}
-		_, err = audit.Append(ctx, tx, lifecycle("admin.user_"+status, id, email, actorOf(principal)), now)
-		return err
-	})
+	err := s.deps.Store.write(ctx, func(tx pgx.Tx) error { return s.SetStatusInTx(ctx, tx, principal, id, status) })
 	if err != nil {
 		return Account{}, err
 	}
 	return s.Get(ctx, id)
+}
+
+// SetStatusInTx is SetStatus inside the caller's transaction (an account
+// closed with its person's offboarding).
+func (s *Service) SetStatusInTx(ctx context.Context, tx pgx.Tx, principal auth.Principal, id, status string) error {
+	if status != statusActive && status != statusSuspended && status != statusDisabled {
+		return refuse("Status must be active, suspended or disabled.")
+	}
+	now := s.deps.Now()
+	active := status == statusActive
+	roles, email, _, err := lockAccount(ctx, tx, id)
+	if errors.Is(err, errNotFound) {
+		return refuse(msgNotFound)
+	}
+	if err != nil {
+		return err
+	}
+	if reason := mayAdminister(principal, roles, nil); reason != "" {
+		return refuse(reason)
+	}
+	if !active {
+		// A live invitation is a second way back into a closed account.
+		if err := revokeOpenInvitations(ctx, tx, id, now); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE "user" SET status = $2, is_active = $3 WHERE id = $1`, id, status, active); err != nil {
+		return err
+	}
+	if !active {
+		if err := revokeSessions(ctx, tx, id, now); err != nil {
+			return err
+		}
+	}
+	_, err = audit.Append(ctx, tx, lifecycle("admin.user_"+status, id, email, actorOf(principal)), now)
+	return err
 }
 
 // SendPasswordReset is force_password_reset: a single-use link mailed, and

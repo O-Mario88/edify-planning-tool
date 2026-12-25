@@ -70,69 +70,15 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !known || !doors.Page {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	for key := range query {
-		if !slices.Contains(ownQuery, key) {
-			return nil, false, nil
-		}
-	}
-	now := s.now()
-	today := now.In(zone)
-	a := ask{
-		fy: query.Get("fy"), status: query.Get("status"),
-		search:   strings.ToLower(strings.TrimSpace(query.Get("q"))),
-		selected: query.Get("item"), month: int(today.Month()),
-	}
-	if a.fy == "" {
-		a.fy = schooldirectory.OperationalFY(now)
-	} else if !plainYear.MatchString(a.fy) {
-		return nil, false, nil
-	}
-	if m := query.Get("month"); m != "" {
-		n, err := strconv.Atoi(m)
-		if !plainMonth.MatchString(m) || err != nil || n < 1 || n > 12 {
-			return nil, false, nil
-		}
-		a.month, a.monthAsked = n, true
-	}
-
-	// The request's country's money only (docs/migration/80, §19); the
-	// Admin and the regional roles read the country they work in.
-	q := &queue{db: s.db, names: map[string]string{}}
-	if p.Country != nil {
-		q.countryID, q.countryIDs = p.Country.ID, []string{p.Country.ID}
-	}
-	code := budgetpage.CurrencyCode(p.Country)
-	all, err := q.read(ctx, a.fy, a.month)
+	v, err := s.view(ctx, p, query)
 	if err != nil {
 		return nil, true, err
 	}
-	if len(all) == 0 && !a.monthAsked {
-		m, err := busiestMonth(ctx, s.db, a.fy, q.countryID)
-		if err != nil {
-			return nil, true, err
-		}
-		if m != 0 && m != a.month {
-			if m < 1 || m > 12 {
-				return nil, false, nil
-			}
-			a.month = m
-			if all, err = q.read(ctx, a.fy, a.month); err != nil {
-				return nil, true, err
-			}
-		}
+	if v == nil {
+		return nil, false, nil
 	}
-	visible := []item{}
-	for _, it := range all {
-		if a.status != "" && it.status != a.status {
-			continue
-		}
-		if a.search != "" && !strings.Contains(strings.ToLower(it.name), a.search) &&
-			!strings.Contains(strings.ToLower(it.kindLabel), a.search) &&
-			!strings.Contains(strings.ToLower(it.subtitle), a.search) {
-			continue
-		}
-		visible = append(visible, it)
-	}
+	a, q, all, visible, now, today := v.ask, v.queue, v.all, v.visible, v.now, v.today
+	code := budgetpage.CurrencyCode(p.Country)
 
 	f, err := s.figures(ctx, a, q, all, today)
 	if err != nil {
@@ -184,6 +130,82 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			Href: fmt.Sprintf("/disbursements?export=csv&fy=%s&month=%d", a.fy, a.month)}}
 	}
 	return &screensv1.GetPageResponse{Header: h, Blocks: blocks, WebPath: PagePath}, true, nil
+}
+
+// view is one reading of the queue: what was asked, everything in it and
+// what the filters leave.
+type view struct {
+	ask          ask
+	queue        *queue
+	all, visible []item
+	now, today   time.Time
+}
+
+// view reads the queue the query asks for; nil for a query Go does not read.
+func (s *Service) view(ctx context.Context, p auth.Principal, query url.Values) (*view, error) {
+	for key := range query {
+		if !slices.Contains(ownQuery, key) {
+			return nil, nil
+		}
+	}
+	now := s.now()
+	today := now.In(zone)
+	a := ask{
+		fy: query.Get("fy"), status: query.Get("status"),
+		search:   strings.ToLower(strings.TrimSpace(query.Get("q"))),
+		selected: query.Get("item"), month: int(today.Month()),
+	}
+	if a.fy == "" {
+		a.fy = schooldirectory.OperationalFY(now)
+	} else if !plainYear.MatchString(a.fy) {
+		return nil, nil
+	}
+	if m := query.Get("month"); m != "" {
+		n, err := strconv.Atoi(m)
+		if !plainMonth.MatchString(m) || err != nil || n < 1 || n > 12 {
+			return nil, nil
+		}
+		a.month, a.monthAsked = n, true
+	}
+
+	// The request's country's money only (docs/migration/80, §19); the
+	// Admin and the regional roles read the country they work in.
+	q := &queue{db: s.db, names: map[string]string{}}
+	if p.Country != nil {
+		q.countryID, q.countryIDs = p.Country.ID, []string{p.Country.ID}
+	}
+	all, err := q.read(ctx, a.fy, a.month)
+	if err != nil {
+		return nil, err
+	}
+	if len(all) == 0 && !a.monthAsked {
+		m, err := busiestMonth(ctx, s.db, a.fy, q.countryID)
+		if err != nil {
+			return nil, err
+		}
+		if m != 0 && m != a.month {
+			if m < 1 || m > 12 {
+				return nil, nil
+			}
+			a.month = m
+			if all, err = q.read(ctx, a.fy, a.month); err != nil {
+				return nil, err
+			}
+		}
+	}
+	visible := []item{}
+	for _, it := range all {
+		if a.status != "" && it.status != a.status {
+			continue
+		}
+		if a.search != "" && !strings.Contains(strings.ToLower(it.name), a.search) &&
+			!strings.Contains(strings.ToLower(it.kindLabel), a.search) &&
+			!strings.Contains(strings.ToLower(it.subtitle), a.search) {
+			continue
+		}
+		visible = append(visible, it)
+	}
+	return &view{ask: a, queue: q, all: all, visible: visible, now: now, today: today}, nil
 }
 
 func filterBlock(a ask, now time.Time) *screensv1.PageBlock {

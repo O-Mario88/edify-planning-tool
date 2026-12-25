@@ -1413,3 +1413,25 @@ GRANT UPDATE (status, next_follow_up_on, reviewed_by, reviewed_at, linked_loan_i
   ON bt_loan_application TO edify_activities_rw;
 GRANT INSERT (id, created_at, updated_at, application_id, previous_status, new_status, note, next_follow_up_on, recorded_by)
   ON bt_loan_application_follow_up TO edify_activities_rw;
+
+-- ── My Actions and Escalations (internal/actiondesk) ──
+-- A recipient acknowledges a school action or its sender raises it to their
+-- supervisor; an escalation's addressee picks it up and decides it.
+GRANT SELECT (school_id, requested_action, sender_id, issue_type, started_at),
+      UPDATE (acknowledged_at, escalated_at, escalated_to_id, started_at, blocked_reason, returned_reason)
+  ON team_action TO edify_activities_rw;
+GRANT SELECT (requested_decision, acknowledged_at, acknowledged_by_user_id),
+      UPDATE (status, acknowledged_at, acknowledged_by_user_id, decision, decision_note, resolved_at, updated_at)
+  ON leadership_escalation TO edify_activities_rw;
+GRANT SELECT (created_at) ON staff_supervisor_assignment TO edify_activities_rw;
+
+-- ── What the country's leadership decides (internal/countrydesk) ──
+-- A Business Transformation case is accepted into the portfolio. The two
+-- decision engines' recommendations are read, written afresh by a rescan (the
+-- unreviewed ones it replaces are deleted) and answered by a reviewer.
+GRANT UPDATE (status, triage_decision, triage_reason, triaged_by, triaged_at, deferred_until, updated_at) ON bt_case TO edify_activities_rw;
+GRANT SELECT, INSERT, DELETE, UPDATE (status, reviewed_by_user_id, reviewed_by_role, reviewed_at, review_note)
+  ON leadership_decision_insight, budget_intelligence_insight TO edify_activities_rw;
+GRANT SELECT (id, fy, week_start_date, status, responsible_user, total_amount, disbursed_amount, accounted_amount, returned_amount,
+              disbursed_at, accountability_submitted_at) ON weekly_fund_request TO edify_activities_rw;
+GRANT SELECT (staff_id, fy, max_direct_schools_supported) ON staff_support_capacity TO edify_activities_rw;

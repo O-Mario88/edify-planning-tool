@@ -3,6 +3,7 @@ package screens
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
@@ -47,32 +48,30 @@ func (s *Service) completeDrawerInGo(ctx context.Context, p auth.Principal, path
 		return nil, false, nil
 	}
 	f, err := s.completeDrawers.CompleteDrawer(ctx, p, m[1])
+	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		s.handedOn(ctx, err)
 		return nil, false, nil
+	case errors.As(err, &refusal):
+		return &screensv1.GetDrawerResponse{Drawer: &screensv1.PageDrawer{Title: "Cannot complete", CancelLabel: "Close",
+			Items: []*screensv1.DrawerItem{note(refusal.Message, "danger")}}}, true, nil
 	case err != nil:
 		return nil, true, err
 	}
 	var courses []coreforms.Course
-	if f.SSA {
-		var followUps []coreforms.FollowUp
+	var followUps []coreforms.FollowUp
+	if f.SSA || f.FollowsUp {
 		courses, followUps, err = coreforms.NewService(s.db, s.clock).CompletionLists(ctx, f.SchoolID, f.Planned, f.FY, ssaInterventionChoices)
 		if err != nil {
 			return nil, true, err
 		}
-		if len(followUps) > 0 {
-			// The follow-up picker is drawn by the existing application until
-			// it is compared.
-			return nil, false, nil
-		}
 	}
-	return &screensv1.GetDrawerResponse{Drawer: completionDrawer(f, rbac.Grants(p.ActiveRole, schoolCreatePerm), courses...)}, true, nil
+	return &screensv1.GetDrawerResponse{Drawer: completionDrawer(f, rbac.Grants(p.ActiveRole, schoolCreatePerm), followUps, courses...)}, true, nil
 }
 
-// completionDrawer is complete_drawer.html as the feed reads it, for a work
-// with one Salesforce ID, no purpose to choose, no SSA scores, no
-// accountability and no return note.
-func completionDrawer(f activities.CompleteFacts, canAddSchool bool, courses ...coreforms.Course) *screensv1.PageDrawer {
+// completionDrawer is complete_drawer.html as the feed reads it.
+func completionDrawer(f activities.CompleteFacts, canAddSchool bool, followUps []coreforms.FollowUp, courses ...coreforms.Course) *screensv1.PageDrawer {
 	if f.Pair {
 		return pairCompletionDrawer(f)
 	}
@@ -80,22 +79,24 @@ func completionDrawer(f activities.CompleteFacts, canAddSchool bool, courses ...
 	if f.SchoolName != "" {
 		title += " at " + f.SchoolName
 	}
-	items := []*screensv1.DrawerItem{
-		drawerField(&screensv1.DrawerField{
-			Name: "actual_delivery_date", Label: completedOnLabel(f.ActivityType), Kind: "date", Value: f.Delivered,
-			Required: true, Help: completedOnHelp, MaxDate: f.Today,
-		}),
-	}
+	items := append(returnItems(f), drawerField(&screensv1.DrawerField{
+		Name: "actual_delivery_date", Label: completedOnLabel(f.ActivityType), Kind: "date", Value: f.Delivered,
+		Required: true, Help: completedOnHelp, MaxDate: f.Today,
+	}))
 	if f.SSA {
 		items = append(items, purposeItems(f, courses)...)
+	}
+	if f.SSA || f.SSAOnly {
 		items = append(items, ssaItems()...)
 	}
-	items = append(items, salesforceField(f.SalesforceKind))
-	if f.SSA {
-		followUpShown := []*screensv1.DrawerCondition{{Field: "purpose_type", Values: []string{"training_follow_up"}}}
-		items = append(items,
-			&screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Heading{Heading: "Training followed up"}, ShowWhen: followUpShown},
-			shownWhen(note("This school is not recorded as attending any training or cluster session in FY"+f.FY+". Submit that session's completion with the school ticked as attended first — a follow-up visit is completed against the session it answers.", "danger"), followUpShown))
+	if f.NoSalesforce {
+		items = append(items, drawerText("This activity has no Salesforce record, so it needs no ID. Submit to complete it."))
+	} else {
+		items = append(items, salesforceField(f.SalesforceKind, f.SalesforceID))
+	}
+	items = append(items, accountabilityItems(f)...)
+	if f.SSA || f.FollowsUp {
+		items = append(items, followedUpItems(f, followUps)...)
 	}
 	if f.Attendance {
 		zero := 0.0
@@ -131,21 +132,21 @@ func completedOnLabel(activityType string) string {
 	return "Date completed"
 }
 
-func salesforceField(kind string) *screensv1.DrawerItem {
+func salesforceField(kind, value string) *screensv1.DrawerItem {
 	if kind == "training" {
-		return drawerField(&screensv1.DrawerField{Name: "salesforce_id", Label: "Training ID", Kind: "text", Required: true,
+		return drawerField(&screensv1.DrawerField{Name: "salesforce_id", Label: "Training ID", Kind: "text", Required: true, Value: value,
 			Help: "The training ID from Salesforce completes this activity.", Placeholder: "e.g. TS-998877"})
 	}
-	return drawerField(&screensv1.DrawerField{Name: "salesforce_id", Label: "Visit ID", Kind: "text", Required: true,
+	return drawerField(&screensv1.DrawerField{Name: "salesforce_id", Label: "Visit ID", Kind: "text", Required: true, Value: value,
 		Help: "The visit ID from Salesforce completes this activity.", Placeholder: "e.g. SV-11223344 or SVE-11223344"})
 }
 
-// registerItems are the register: its search (which the app does not
-// reload, as the feed names no target) and the cluster's schools, after the
-// "Select all" box the feed reads as one more, unnamed, option.
+// registerItems are the register: the cluster's schools, after the "Select
+// all" box the feed reads as one more, unnamed, option, then the schools from
+// outside the cluster that came, found by the search.
 func registerItems(f activities.CompleteFacts, canAddSchool bool) []*screensv1.DrawerItem {
 	search := &screensv1.DrawerField{Name: "q", Label: "Find a school already in Edify", Kind: "search",
-		Placeholder: "School name or ID", ReloadsPath: "/my-plan/" + f.ActivityID + "/register-school-search"}
+		Placeholder: "School name or ID", ReloadsPath: RegisterSearchPath, ReloadsTarget: visitorsField}
 	if canAddSchool {
 		search.Help = registerAddHelp
 	}
@@ -160,11 +161,74 @@ func registerItems(f activities.CompleteFacts, canAddSchool bool) []*screensv1.D
 	if len(options) > 0 {
 		options = append(options, &screensv1.DrawerOption{Value: "on"})
 	}
+	var visitors []*screensv1.DrawerOption
+	var came []string
+	for _, school := range f.Visitors {
+		visitors = append(visitors, &screensv1.DrawerOption{Value: school.ID, Label: school.Name, Detail: school.Code + " · visiting"})
+		if school.Ticked {
+			came = append(came, school.ID)
+		}
+	}
 	return []*screensv1.DrawerItem{
 		drawerText("Schools that attended"),
-		drawerField(search),
 		drawerField(&screensv1.DrawerField{Name: registerField, Kind: "checklist", Options: options, Value: strings.Join(ticked, ",")}),
+		drawerField(search),
+		drawerField(&screensv1.DrawerField{Name: visitorsField, Label: "Visiting schools that attended", Kind: "checklist",
+			Options: visitors, Value: strings.Join(came, ",")}),
 	}
+}
+
+// returnItems say why returned work came back.
+func returnItems(f activities.CompleteFacts) []*screensv1.DrawerItem {
+	if f.ReturnNote == "" {
+		return nil
+	}
+	return []*screensv1.DrawerItem{note("Returned by "+f.ReturnedBy+": "+f.ReturnNote, "danger"),
+		drawerText("Fix this, then submit again — it goes back to the same reviewer.")}
+}
+
+// accountabilityItems ask for the expense behind a disbursed advance.
+func accountabilityItems(f activities.CompleteFacts) []*screensv1.DrawerItem {
+	if !f.Accountable {
+		return nil
+	}
+	zero, given := 0.0, ""
+	if f.Disbursed > 0 {
+		given = " (UGX " + strconv.FormatInt(f.Disbursed, 10) + ")"
+	}
+	return []*screensv1.DrawerItem{
+		{Kind: &screensv1.DrawerItem_Heading{Heading: "Accountability"}},
+		drawerText("This activity was disbursed" + given + ". The Accountant clears it once you account for it."),
+		drawerField(&screensv1.DrawerField{Name: "netsuite_id", Label: "NetSuite expense ID", Kind: "text", Required: true, Placeholder: "e.g. EXP-2026-00889"}),
+		drawerField(&screensv1.DrawerField{Name: "amount_spent", Label: "Amount spent (UGX)", Kind: "number", Required: true, Min: &zero,
+			Placeholder: strconv.FormatInt(f.Disbursed, 10)}),
+		drawerField(&screensv1.DrawerField{Name: "amount_returned", Label: "Amount returned (UGX)", Kind: "number", Min: &zero, Placeholder: "0"}),
+		drawerField(&screensv1.DrawerField{Name: "variance_note", Label: "Variance explanation", Kind: "textarea", Placeholder: "Why the amounts differ",
+			Help: "Needed when the amount spent and the amount returned do not add up to the amount given."}),
+	}
+}
+
+// followedUpItems name the training a follow-up visit answers, shown with the
+// purpose when the drawer offers one.
+func followedUpItems(f activities.CompleteFacts, followUps []coreforms.FollowUp) []*screensv1.DrawerItem {
+	var shown []*screensv1.DrawerCondition
+	if f.SSA {
+		shown = []*screensv1.DrawerCondition{{Field: "purpose_type", Values: []string{"training_follow_up"}}}
+	}
+	heading := &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Heading{Heading: "Training followed up"}, ShowWhen: shown}
+	if len(followUps) == 0 {
+		return []*screensv1.DrawerItem{heading, shownWhen(note("This school is not recorded as attending any training or cluster session in FY"+f.FY+
+			". Submit that session's completion with the school ticked as attended first — a follow-up visit is completed against the session it answers.", "danger"), shown)}
+	}
+	options, value := []*screensv1.DrawerOption{{Value: "", Label: "Select the training"}}, ""
+	for _, x := range followUps {
+		options = append(options, &screensv1.DrawerOption{Value: x.ID, Label: x.Label + " · " + x.InterventionLabel})
+		if x.ID == f.FollowUpOf {
+			value = x.ID
+		}
+	}
+	return []*screensv1.DrawerItem{heading, drawerField(&screensv1.DrawerField{Name: "follow_up_of_activity_id", Label: "Which training did this visit follow up?",
+		Kind: "select", Value: value, Required: true, Options: options, Help: "The follow-up is reported against this session.", ShowWhen: shown})}
 }
 
 func length(n int32) *int32 { return &n }
@@ -180,6 +244,12 @@ var (
 		{"Data collection postponed", "Data collection postponed"}, {"Wrong school visited", "Wrong school visited"},
 		{"Other", "Other"}}
 )
+
+// RegisterSearchPath answers the register's search: the operating schools
+// in the directory that match.
+const RegisterSearchPath = "/my-plan/register-school-search"
+
+const visitorsField = "visiting_school_ids"
 
 const completionPurposeHelp = "What the visit was for. Completing it as an In-school Training (with or without SSA Collection) adds the training to this visit, and each takes its own Salesforce ID."
 
@@ -222,9 +292,13 @@ func ssaItems() []*screensv1.DrawerItem {
 		items = append(items, drawerField(&screensv1.DrawerField{Name: "score_" + c[0], Label: c[1], Kind: "number",
 			Min: &zero, Max: &ten, Step: &tenth, ShowWhen: collected}))
 	}
-	return append(items, drawerField(&screensv1.DrawerField{Name: "ssa_not_collected_reason",
+	return append(items, ssaReasonItem())
+}
+
+func ssaReasonItem() *screensv1.DrawerItem {
+	return drawerField(&screensv1.DrawerField{Name: "ssa_not_collected_reason",
 		Label: "Reason SSA was not collected (optional)", Kind: "select", Options: choiceOptions(ssaNotCollectedReasons),
-		ShowWhen: []*screensv1.DrawerCondition{{Field: "ssa_collected", Values: []string{"no"}}}}))
+		ShowWhen: []*screensv1.DrawerCondition{{Field: "ssa_collected", Values: []string{"no"}}}})
 }
 
 // shownWhen is the item, shown only under the conditions.
@@ -258,19 +332,18 @@ func pairCompletionDrawer(f activities.CompleteFacts) *screensv1.PageDrawer {
 	if f.SchoolName != "" {
 		title += " at " + f.SchoolName
 	}
-	items := []*screensv1.DrawerItem{
-		drawerField(&screensv1.DrawerField{
-			Name: "actual_delivery_date", Label: completedOnLabel(f.ActivityType), Kind: "date", Value: f.Delivered,
-			Required: true, Help: completedOnHelp, MaxDate: f.Today,
-		}),
-	}
-	items = append(items, pairSSAItems()...)
+	items := append(returnItems(f), drawerField(&screensv1.DrawerField{
+		Name: "actual_delivery_date", Label: completedOnLabel(f.ActivityType), Kind: "date", Value: f.Delivered,
+		Required: true, Help: completedOnHelp, MaxDate: f.Today,
+	}))
+	items = append(items, pairSSAItems(f.PairCollects)...)
+	items = append(items, accountabilityItems(f)...)
 	zero := 0.0
 	items = append(items,
 		&screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Heading{Heading: "Salesforce records"}},
 		drawerText("Both IDs are checked together. Neither record completes unless both are valid."),
-		drawerField(&screensv1.DrawerField{Name: "salesforce_id", Label: "Training ID", Kind: "text", Required: true, Placeholder: "TS-…"}),
-		drawerField(&screensv1.DrawerField{Name: "visit_salesforce_id", Label: "School visit ID", Kind: "text", Required: true, Placeholder: "SV-… or SVE-…"}),
+		drawerField(&screensv1.DrawerField{Name: "salesforce_id", Label: "Training ID", Kind: "text", Required: true, Value: f.SalesforceID, Placeholder: "TS-…"}),
+		drawerField(&screensv1.DrawerField{Name: "visit_salesforce_id", Label: "School visit ID", Kind: "text", Required: true, Value: f.VisitSalesforceID, Placeholder: "SV-… or SVE-…"}),
 		drawerField(&screensv1.DrawerField{Name: "teachers_attended", Label: "Teachers attended", Kind: "number", Value: f.Teachers, Min: &zero}),
 		drawerField(&screensv1.DrawerField{Name: "leaders_attended", Label: "Leaders attended", Kind: "number", Value: f.Leaders, Min: &zero}),
 		&screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Heading{Heading: "What you observed (optional)"}},
@@ -285,23 +358,30 @@ func pairCompletionDrawer(f activities.CompleteFacts) *screensv1.PageDrawer {
 	}
 }
 
-// pairSSAItems are the SSA section on a pair whose visit was not planned to
-// collect it: no answer chosen, and no reason asked.
-func pairSSAItems() []*screensv1.DrawerItem {
+// pairSSAItems are the SSA section on a pair: when its visit was not planned
+// to collect it, no answer chosen and no reason asked.
+func pairSSAItems(collects bool) []*screensv1.DrawerItem {
 	const asked = "Were SSA scores collected on this activity?"
 	zero, ten, tenth := 0.0, 10.0, 0.1
 	collected := []*screensv1.DrawerCondition{{Field: "ssa_collected", Values: []string{"yes"}}}
+	answer := ""
+	if collects {
+		answer = "yes"
+	}
 	items := []*screensv1.DrawerItem{
 		{Kind: &screensv1.DrawerItem_Heading{Heading: asked}},
 		{Kind: &screensv1.DrawerItem_Heading{Heading: "SSA scores (optional)"}},
 		drawerText("If the school's SSA was collected at this training, enter all eight scores. They are recorded on the school visit. The Salesforce IDs below are what complete the training and the visit."),
-		drawerField(&screensv1.DrawerField{Name: "ssa_collected", Label: asked, Kind: "radio",
+		drawerField(&screensv1.DrawerField{Name: "ssa_collected", Label: asked, Kind: "radio", Value: answer,
 			Options: choiceOptions([][2]string{{"yes", "SSA data collected"}, {"no", "No, not collected"}})}),
 		shownWhen(drawerText("Each score is from 0 to 10."), collected),
 	}
 	for _, c := range ssaInterventionChoices {
 		items = append(items, drawerField(&screensv1.DrawerField{Name: "score_" + c[0], Label: c[1], Kind: "number",
 			Min: &zero, Max: &ten, Step: &tenth, ShowWhen: collected}))
+	}
+	if collects {
+		items = append(items, ssaReasonItem())
 	}
 	return items
 }

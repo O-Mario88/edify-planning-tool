@@ -4,11 +4,11 @@
   "controls": 483,
   "controls_without_a_destination": 92,
   "go": {
-   "django": 156,
+   "retired": 8,
+   "unproved": 163,
    "go-owned": 9,
    "proved": 40,
-   "unproved": 19,
-   "retired": 1
+   "django": 5
   },
   "size": {
    "small": 120,
@@ -24,7 +24,7 @@
    "8 finance and money": 22,
    "9 admin and the rest": 10
   },
-  "field_staff_left": 106
+  "field_staff_left": 102
  },
  "saves": [
   {
@@ -43,8 +43,8 @@
    ],
    "field_staff": false,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "retired",
+   "evidence": "no control reaches it, or it never saves (doc 191)",
    "templates": [
     "pages/accounts/activity_finance_detail.html"
    ]
@@ -70,8 +70,8 @@
    ],
    "field_staff": true,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "retired",
+   "evidence": "no control reaches it, or it never saves (doc 191)",
    "templates": [
     "partials/finance/monthly_request/root.html"
    ]
@@ -92,8 +92,8 @@
    ],
    "field_staff": false,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/accounts/partner_payments.html"
    ]
@@ -203,8 +203,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/actions/table.html"
    ]
@@ -257,8 +257,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/closure/activity_closure_detail.html"
    ]
@@ -285,8 +285,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/my_plan/evidence_drawer.html",
     "partials/my_plan/offline_evidence_drawer.html"
@@ -342,8 +342,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/my_plan/partner_ssa_completion_drawer.html"
    ]
@@ -368,8 +368,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/closure/activity_closure_detail.html"
    ]
@@ -556,8 +556,8 @@
    ],
    "field_staff": false,
    "phase": "9 admin and the rest",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/admin_ops/incident_detail.html"
    ]
@@ -576,8 +576,8 @@
    ],
    "field_staff": false,
    "phase": "9 admin and the rest",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/admin_ops/incident_detail.html"
    ]
@@ -596,8 +596,8 @@
    ],
    "field_staff": false,
    "phase": "9 admin and the rest",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/admin_ops/support_queue.html"
    ]
@@ -616,8 +616,8 @@
    ],
    "field_staff": false,
    "phase": "9 admin and the rest",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/admin_ops/planning.html"
    ]
@@ -636,8 +636,8 @@
    ],
    "field_staff": false,
    "phase": "9 admin and the rest",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/admin_ops/_work_section.html"
    ]
@@ -656,8 +656,8 @@
    ],
    "field_staff": false,
    "phase": "9 admin and the rest",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/admin_ops/planning.html"
    ]
@@ -676,8 +676,8 @@
    ],
    "field_staff": false,
    "phase": "9 admin and the rest",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/admin_ops/_work_section.html"
    ]
@@ -749,8 +749,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "retired",
+   "evidence": "no control reaches it, or it never saves (doc 191)",
    "templates": [
     "partials/analytics/customize_dashboard_drawer.html"
    ]
@@ -778,8 +778,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "retired",
+   "evidence": "no control reaches it, or it never saves (doc 191)",
    "templates": [
     "partials/analytics/schedule_report_drawer.html"
    ]
@@ -815,8 +815,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/documents/agreement_center.html",
     "pages/documents/canonical_document.html",
@@ -852,8 +852,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/documents/agreement_center.html"
    ]
@@ -997,8 +997,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/clusters/bulk_schedule_drawer.html"
    ]
@@ -1021,8 +1021,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/clusters/catchment_drawer.html"
    ]
@@ -1045,8 +1045,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/clusters/catchment_end_drawer.html"
    ]
@@ -1071,8 +1071,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/clusters/_page_header.html"
    ]
@@ -1123,8 +1123,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/clusters/detail.html",
     "partials/clusters/cluster_schools_table.html"
@@ -1176,8 +1176,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/clusters/cluster_action_planner_drawer.html"
    ]
@@ -1226,8 +1226,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/core_schools/team_oversight.html"
    ]
@@ -1253,8 +1253,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/schools/_core_school.html"
    ]
@@ -1347,8 +1347,8 @@
    ],
    "field_staff": false,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/cost_settings/index.html"
    ]
@@ -1369,8 +1369,8 @@
    ],
    "field_staff": false,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/cost_settings/index.html"
    ]
@@ -1391,8 +1391,8 @@
    ],
    "field_staff": false,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/cost_settings/edit_drawer.html"
    ]
@@ -1417,8 +1417,8 @@
    ],
    "field_staff": false,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/budgets/monthly.html",
     "partials/dashboards/rvp/approvals_drawer.html",
@@ -1442,8 +1442,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/country_execution/drawer_follow_up.html"
    ]
@@ -1465,8 +1465,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/country_execution/drawer_snapshot.html"
    ]
@@ -1488,8 +1488,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/country_oversight/drawer_follow_up.html"
    ]
@@ -1513,8 +1513,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/country_oversight/drawer_followups.html"
    ]
@@ -1537,8 +1537,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/country_oversight/drawer_lead.html",
     "partials/oversight/cd_workspace.html",
@@ -1566,8 +1566,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/hr/pd_dashboard/body.html",
     "partials/hr/pd_dashboard/fund_table.html",
@@ -1593,8 +1593,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/hr/pd_dashboard/adjust_allocation_drawer.html"
    ]
@@ -1615,8 +1615,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "retired",
+   "evidence": "no control reaches it, or it never saves (doc 191)",
    "templates": [
     "partials/dashboards/cd/operations.html"
    ]
@@ -1637,8 +1637,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "retired",
+   "evidence": "no control reaches it, or it never saves (doc 191)",
    "templates": [
     "partials/dashboards/cd/operations.html"
    ]
@@ -1671,8 +1671,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/dashboards/pl/_past_due_popup_table.html",
     "partials/dashboards/what_needs_you_now.html"
@@ -1706,8 +1706,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/dashboards/urgent_schools_table.html"
    ]
@@ -1740,8 +1740,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/dashboards/pl/_week_action.html"
    ]
@@ -1762,8 +1762,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/data_quality/issue_row.html"
    ]
@@ -1782,8 +1782,8 @@
    ],
    "field_staff": false,
    "phase": "9 admin and the rest",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/admin_ops/data_repair.html"
    ]
@@ -1813,8 +1813,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/debriefs/detail.html",
     "partials/debriefs/dashboard_body.html"
@@ -1867,8 +1867,8 @@
    ],
    "field_staff": false,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/disbursements/_actions.html",
     "partials/disbursements/disburse_drawer.html",
@@ -1895,8 +1895,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/documents/manage_document.html"
    ]
@@ -1919,8 +1919,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/documents/manage_document.html"
    ]
@@ -1954,8 +1954,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/oversight/export_customization_drawer.html"
    ]
@@ -2027,8 +2027,8 @@
    ],
    "field_staff": false,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/finance/finance_action_drawer.html"
    ]
@@ -2051,8 +2051,8 @@
    ],
    "field_staff": false,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/fund_approvals/_actions.html",
     "partials/fund_approvals/return_drawer.html"
@@ -2076,8 +2076,8 @@
    ],
    "field_staff": false,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/fund_approvals/root.html"
    ]
@@ -2102,8 +2102,8 @@
    ],
    "field_staff": true,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/fund_requests/weekly_request_workflow.html"
    ]
@@ -2128,8 +2128,8 @@
    ],
    "field_staff": true,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/fund_requests/weekly_request_workflow.html"
    ]
@@ -2206,8 +2206,8 @@
    ],
    "field_staff": true,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/fund_requests/weekly_request_workflow.html"
    ]
@@ -2310,8 +2310,8 @@
    ],
    "field_staff": true,
    "phase": "8 finance and money",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/fund_requests/return_drawer.html"
    ]
@@ -2372,8 +2372,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/help/article.html"
    ]
@@ -2432,8 +2432,8 @@
    ],
    "field_staff": false,
    "phase": "7 HR, compliance and coaching",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/hr/performance_console.html"
    ]
@@ -2455,8 +2455,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/duplicate_review.html"
    ]
@@ -2477,8 +2477,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/impact_reports_detail.html"
    ]
@@ -2500,8 +2500,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/impact_reports_detail.html"
    ]
@@ -2523,8 +2523,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/impact_reports_detail.html"
    ]
@@ -2546,8 +2546,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/impact_reports_detail.html"
    ]
@@ -2569,8 +2569,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/impact_reports_detail.html"
    ]
@@ -2590,8 +2590,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/ia/partner_complete_drawer.html"
    ]
@@ -2611,8 +2611,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/ia/partner_return_drawer.html"
    ]
@@ -2633,8 +2633,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/verification_samples.html"
    ]
@@ -2655,8 +2655,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/verification_samples.html"
    ]
@@ -2677,8 +2677,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/verification_samples.html"
    ]
@@ -2699,8 +2699,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/verification_samples.html"
    ]
@@ -2721,8 +2721,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/school_evidence.html"
    ]
@@ -2743,8 +2743,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/review_workspace.html"
    ]
@@ -2765,8 +2765,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/review_workspace.html"
    ]
@@ -2791,8 +2791,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/ia/impact_reports_brief.html"
    ]
@@ -2817,8 +2817,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/business_transformation/loans.html"
    ]
@@ -2843,8 +2843,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/business_transformation/loan_drawer.html"
    ]
@@ -2869,8 +2869,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/business_transformation/loan_drawer.html"
    ]
@@ -2978,8 +2978,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/messages/conversation.html"
    ]
@@ -3012,8 +3012,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/messages/conversation.html"
    ]
@@ -3046,8 +3046,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/messages/conversation.html"
    ]
@@ -3214,8 +3214,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/my_plan/invite_school_results.html"
    ]
@@ -3244,8 +3244,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/professional_development/request_form.html"
    ]
@@ -3304,8 +3304,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/professional_development/request_form.html"
    ]
@@ -3333,8 +3333,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/professional_development/completion_upload.html",
     "partials/professional_development/request_form.html"
@@ -3526,8 +3526,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "retired",
+   "evidence": "no control reaches it, or it never saves (doc 191)",
    "templates": [
     "partials/oversight/allowance_grant_drawer.html"
    ]
@@ -3553,8 +3553,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/oversight/partner_return_drawer.html"
    ]
@@ -3581,8 +3581,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/oversight/partner_detail_drawer.html"
    ]
@@ -3608,8 +3608,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/oversight/partner_verify_drawer.html"
    ]
@@ -3663,8 +3663,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/oversight/partner_workspace.html"
    ]
@@ -3686,8 +3686,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/partners/delivery_member_drawer.html"
    ]
@@ -3710,8 +3710,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/partner/activity_workroom.html",
     "pages/partner/my_plan.html"
@@ -3734,8 +3734,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/partner/activity_workroom.html"
    ]
@@ -3757,8 +3757,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/partners/return_assignment_drawer.html"
    ]
@@ -3780,8 +3780,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/partners/schedule_assignment_drawer.html"
    ]
@@ -3803,8 +3803,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/partner/invoice_drawer.html"
    ]
@@ -3837,8 +3837,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/partners/edit_drawer.html"
    ]
@@ -3872,8 +3872,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/partners/member_drawer.html",
     "partials/partners/team_table.html"
@@ -3909,8 +3909,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/partners/member_login_drawer.html",
     "partials/partners/team_table.html"
@@ -3944,8 +3944,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/partners/member_schools_drawer.html"
    ]
@@ -3978,8 +3978,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/partners/detail.html"
    ]
@@ -4012,8 +4012,8 @@
    ],
    "field_staff": true,
    "phase": "6 partners and loans",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/partners/user_setup_drawer.html"
    ]
@@ -4040,8 +4040,8 @@
    ],
    "field_staff": true,
    "phase": "7 HR, compliance and coaching",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/hr/performance_conversation.html"
    ]
@@ -4068,8 +4068,8 @@
    ],
    "field_staff": true,
    "phase": "7 HR, compliance and coaching",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/hr/performance_conversation.html"
    ]
@@ -4098,8 +4098,8 @@
    ],
    "field_staff": true,
    "phase": "7 HR, compliance and coaching",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/hr/performance_conversation.html"
    ]
@@ -4127,8 +4127,8 @@
    ],
    "field_staff": true,
    "phase": "7 HR, compliance and coaching",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/hr/_value_commitment_row.html"
    ]
@@ -4155,8 +4155,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/country_oversight/followup_banner.html"
    ]
@@ -4180,8 +4180,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/oversight/monitor_workspace.html"
    ]
@@ -4338,8 +4338,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/planning/recent_changes_list.html",
     "partials/planning/undo_button.html"
@@ -4391,8 +4391,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/documents/compliance.html"
    ]
@@ -4417,8 +4417,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/hr/ssa_mapping_drawer.html"
    ]
@@ -4442,8 +4442,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/projects/detail.html"
    ]
@@ -4467,8 +4467,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/projects/edit_project_drawer.html"
    ]
@@ -4492,8 +4492,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/projects/detail.html"
    ]
@@ -4517,8 +4517,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/projects/bulk_assign_drawer.html"
    ]
@@ -4542,8 +4542,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/projects/bulk_withdraw_drawer.html"
    ]
@@ -4567,8 +4567,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/projects/detail.html"
    ]
@@ -4640,8 +4640,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/projects/create_project_drawer.html"
    ]
@@ -4690,8 +4690,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/projects/bulk_schedule_drawer.html"
    ]
@@ -4737,8 +4737,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/dashboards/rvp/approvals_drawer.html",
     "partials/dashboards/rvp/operations.html"
@@ -4760,8 +4760,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/dashboards/rvp/operations.html"
    ]
@@ -4838,8 +4838,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/schools/directory_intelligence.html"
    ]
@@ -4864,8 +4864,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/schools/close_drawer.html"
    ]
@@ -4890,8 +4890,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/schools/edit_drawer.html"
    ]
@@ -4916,8 +4916,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/schools/detail.html"
    ]
@@ -4942,8 +4942,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/schools/ssa_entry_drawer.html"
    ]
@@ -4994,8 +4994,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/schools/owner_transfer_drawer.html"
    ]
@@ -5074,8 +5074,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/schools/index.html"
    ]
@@ -5100,8 +5100,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/schools/index.html"
    ]
@@ -5127,8 +5127,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/schools/_onboard_form.html"
    ]
@@ -5183,8 +5183,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/catalogue/edit_training_drawer.html"
    ]
@@ -5218,8 +5218,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/settings/activity_catalogue.html"
    ]
@@ -5288,8 +5288,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/settings/activity_catalogue.html"
    ]
@@ -5372,8 +5372,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/staff_activity/_follow_up_body.html"
    ]
@@ -5395,8 +5395,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/staff_activity/_follow_up_new_drawer.html"
    ]
@@ -5430,8 +5430,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/priorities/setting_view.html"
    ]
@@ -5465,8 +5465,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/hr/priority_milestone_detail.html"
    ]
@@ -5500,8 +5500,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/hr/priority_milestone_detail.html"
    ]
@@ -5535,8 +5535,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/hr/priority_milestone_detail.html"
    ]
@@ -5570,8 +5570,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/hr/priority_milestone_detail.html"
    ]
@@ -5648,8 +5648,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/hr/target_distribution_form.html",
     "partials/priorities/distribution_view.html"
@@ -5673,8 +5673,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/hr/team_target_distribution_form.html",
     "partials/priorities/team_view.html"
@@ -5700,8 +5700,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/oversight/detail_drawer.html"
    ]
@@ -5725,8 +5725,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/targets/team/workspace.html"
    ]
@@ -5751,8 +5751,8 @@
    ],
    "field_staff": false,
    "phase": "5 supervisors and leadership",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/targets/team/recovery_drawer.html"
    ]
@@ -5775,8 +5775,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/today/queue_item.html",
     "partials/today/queue_row.html"
@@ -5802,8 +5802,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/today/workbench.html"
    ]
@@ -5982,8 +5982,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/work_plan/non_school_activity_drawer.html"
    ]
@@ -6019,8 +6019,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "partials/work_plan/non_school_activity_drawer.html"
    ]
@@ -6055,8 +6055,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/work_plan/index.html"
    ]
@@ -6090,8 +6090,8 @@
    ],
    "field_staff": true,
    "phase": "3 field staff",
-   "go": "django",
-   "evidence": "",
+   "go": "unproved",
+   "evidence": "saved in Go, pressed with Django off (doc 191)",
    "templates": [
     "pages/work_plan/index.html"
    ]

@@ -31,7 +31,7 @@ func TestTheSubtypeAndPurposeFallBackAsThePageDoes(t *testing.T) {
 
 func TestATeamMemberIsOfferedScheduleAlone(t *testing.T) {
 	rows := []assignment{{ID: "a", SchoolID: "s", Item: str("X"), HasItem: true}}
-	cells := page(SchoolsPath, true, false, rows, nil).GetBlocks()[0].GetTable().GetRows()[0].GetCells()
+	cells := page(SchoolsPath, true, false, false, rows, nil).GetBlocks()[0].GetTable().GetRows()[0].GetCells()
 	if cells[len(cells)-1].GetText() != "Schedule" {
 		t.Fatalf("team member decision %q", cells[len(cells)-1].GetText())
 	}

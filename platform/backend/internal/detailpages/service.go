@@ -4,6 +4,7 @@
 package detailpages
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -19,9 +20,10 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -41,6 +43,7 @@ type Service struct {
 	workbookRoutes []WorkbookRoute
 	// fileRoutes name the file exports at patterned paths.
 	fileRoutes []FileRoute
+	viewRoutes []FileRoute
 	// files are the other file exports Go makes, by export path.
 	files map[string]FileExport
 	// logger records an export that failed.
@@ -50,6 +53,9 @@ type Service struct {
 	// proxy's header.
 	refusals   audit.Beginner
 	trustProxy bool
+	// djangoAbsent says no existing application is behind the gateway, so an
+	// export is made whole rather than handed on.
+	djangoAbsent bool
 }
 
 // WithRefusalAudit audits the exports the page gate refuses, as
@@ -95,11 +101,8 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 	if path == "" {
 		path = "/"
 	}
-	// These pages read records with no check of the reader's schools, team or
-	// country yet. Until each has its scope, only Admin (who may read every
-	// record) is served; everyone else is handed on to the existing rules.
-	if needsRecordScope(ctx, path) && p.ActiveRole != rbac.Admin {
-		return nil, true, pagegate.ErrNotAvailable
+	if path == "/dashboard" && pagegate.DjangoAbsent(ctx) {
+		return s.home(ctx, p, query)
 	}
 	if id, ok := recordID(path, "/activities/"); ok {
 		return s.activityDetail(ctx, p, id, "/activities/"+id)
@@ -119,8 +122,6 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 		return s.bulkCompletionPage(ctx, p, "visit")
 	case path == "/uploads/bulk-completion/training":
 		return s.bulkCompletionPage(ctx, p, "training")
-	case path == "/dashboard" && pagegate.DjangoAbsent(ctx):
-		return s.executiveDashboard(ctx, p, query)
 	}
 	return nil, false, nil
 }
@@ -139,21 +140,6 @@ func recordID(path, prefix string) (string, bool) {
 		return "", false
 	}
 	return id, true
-}
-
-// needsRecordScope is whether path is a page that does not yet limit what it
-// reads to the reader's own scope.
-func needsRecordScope(ctx context.Context, path string) bool {
-	switch path {
-	case "/dashboard":
-		return pagegate.DjangoAbsent(ctx)
-	}
-	for prefix := range fixedRoutes {
-		if _, ok := recordID(path, prefix); ok {
-			return true
-		}
-	}
-	return false
 }
 
 func orDash(v string) string {
@@ -220,7 +206,24 @@ func makeCols(labels ...string) []*screensv1.PageColumn {
 
 // ── 4. Activity Detail (/activities/{id} and /my-plan/{id}) ─────────────
 
-func (s *Service) activityDetail(ctx context.Context, _ auth.Principal, id, webPath string) (*screensv1.GetPageResponse, bool, error) {
+// activityDetail is my_plan_views.activity_detail_view: for whoever opens My
+// Plan and may read this activity (can_view_record). What a reader may change
+// is offered by internal/plandesk.
+func (s *Service) activityDetail(ctx context.Context, p auth.Principal, id, webPath string) (*screensv1.GetPageResponse, bool, error) {
+	if !pageaccess.CanOpen(p.ActiveRole, p.InActingAppointment, "/my-plan") {
+		return nil, true, pagegate.ErrNotAvailable
+	}
+	visible, err := partnerassigned.ActivityVisible(ctx, s.db, p, id, s.now())
+	if err != nil {
+		return nil, true, err
+	}
+	if visible {
+		visible, err = myplan.EvidenceReached(ctx, s.db, p, id)
+	}
+	if err != nil || !visible {
+		return nil, true, cmp.Or(err, pagegate.ErrNotAvailable)
+	}
+	partner := p.ActiveRole == "PartnerAdmin" || p.ActiveRole == "PartnerFieldOfficer"
 	var title, actType, status, evidenceStatus, iaStatus, sfID, fy, quarter, purpose, outcome, obs, venue string
 	var schoolID, schoolCode, schoolName, clusterID, clusterName, projectID, projectName string
 	var ownerID, ownerName, partnerID, partnerName string
@@ -228,7 +231,7 @@ func (s *Service) activityDetail(ctx context.Context, _ auth.Principal, id, webP
 	var teachers, leaders, other int
 	var estCents int64
 
-	err := s.db.QueryRow(ctx, `
+	err = s.db.QueryRow(ctx, `
 SELECT COALESCE(NULLIF(a.activity_name_snapshot, ''), NULLIF(a.purpose_intervention, ''), a.activity_type, 'Activity'),
        COALESCE(a.activity_type, ''), COALESCE(a.status, ''), COALESCE(a.evidence_status, ''),
        COALESCE(a.ia_verification_status, ''), COALESCE(a.salesforce_activity_id, ''),
@@ -249,7 +252,8 @@ FROM activity a
 LEFT JOIN school s ON s.id = a.school_id
 LEFT JOIN cluster c ON c.id = a.cluster_id
 LEFT JOIN project pr ON pr.id = a.project_id
-LEFT JOIN "user" u ON u.id = a.responsible_staff_id
+LEFT JOIN staff_profile sp ON sp.id = a.responsible_staff_id
+LEFT JOIN "user" u ON u.id = COALESCE(sp.user_id, a.responsible_staff_id)
 LEFT JOIN partner pt ON pt.id = COALESCE(a.assigned_partner_id, a.facilitating_partner_id)
 WHERE a.id = $1 AND a.deleted_at IS NULL`, id).Scan(
 		&title, &actType, &status, &evidenceStatus, &iaStatus, &sfID, &fy, &quarter, &purpose, &outcome, &obs, &venue,
@@ -289,7 +293,6 @@ WHERE a.id = $1 AND a.deleted_at IS NULL`, id).Scan(
 	if schoolRef != "" {
 		header.Actions = append(header.Actions,
 			&screensv1.PageAction{Key: "school", Label: "Open School Profile", Enabled: true, Primary: true, Href: "/schools/" + url.PathEscape(schoolRef)},
-			&screensv1.PageAction{Key: "directions", Label: "Get Directions (In-App)", Enabled: true, Href: "/my-plan/smart-route?navigate=" + url.QueryEscape(schoolID)},
 		)
 	}
 
@@ -307,7 +310,10 @@ WHERE a.id = $1 AND a.deleted_at IS NULL`, id).Scan(
 		{Label: "Partner", Value: orDash(partnerName), Href: hrefIf(partnerID != "", "/partners/"+partnerID)},
 		{Label: "Salesforce ID", Value: orDash(sfID)},
 		{Label: "Venue", Value: orDash(venue)},
-		{Label: "Estimated Cost", Value: fmtUGX(estCents / 100)},
+	}
+	// A partner's own money is on its My Plan and payments pages.
+	if !partner {
+		facts = append(facts, &screensv1.PageFact{Label: "Estimated Cost", Value: fmtUGX(estCents / 100)})
 	}
 
 	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
@@ -323,6 +329,22 @@ WHERE a.id = $1 AND a.deleted_at IS NULL`, id).Scan(
 	blocks := []*screensv1.PageBlock{
 		{Kind: &screensv1.PageBlock_Facts{Facts: &screensv1.PageFacts{Facts: facts}}},
 		strip,
+	}
+	files, err := myplan.EvidenceFiles(ctx, s.db, id)
+	if err != nil {
+		return nil, true, err
+	}
+	if len(files) > 0 {
+		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Uploaded evidence",
+			Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: files}}}}}}})
+	}
+	returned, err := myplan.ReturnNote(ctx, s.db, id)
+	if err != nil {
+		return nil, true, err
+	}
+	if returned != "" {
+		blocks = slices.Insert(blocks, 0, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Sent back for correction",
+			Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Text{Text: returned}}}}}})
 	}
 	var notesItems []*screensv1.PagePanelItem
 	if purpose != "" {

@@ -280,3 +280,14 @@ func (s *Service) withdrawalBlock(ctx context.Context, projectID, schoolID strin
 	}
 	return blockFor(stages, handedOver), nil
 }
+
+// Directs is directs_project_work: whether the person sets who may add
+// schools to the project.
+func (s *Service) Directs(ctx context.Context, p auth.Principal, projectID string) (bool, error) {
+	return s.directsProject(ctx, p, projectID)
+}
+
+// Eligible is eligible_staff: who may hold an allocation on the project.
+func (s *Service) Eligible(ctx context.Context, projectID string) ([]Choice, error) {
+	return s.eligibleStaff(ctx, projectID)
+}

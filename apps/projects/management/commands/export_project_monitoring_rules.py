@@ -91,7 +91,12 @@ def rules() -> dict:
         OPEN_PROJECT_STATUSES,
         ProjectStatus,
     )
-    from apps.core.activity_types import NON_FUNDABLE_ACTIVITY_STATUSES
+    from apps.core.activity_types import (
+        COMPLETED_WORK_STATUSES,
+        NON_FUNDABLE_ACTIVITY_STATUSES,
+        TRAINING_TYPES,
+        VISIT_TYPES,
+    )
     from apps.partners.models import PartnerAssignment
     from apps.planning import school_planning_badges as badges
     from apps.schools.lifecycle_models import OPERATING_STATUSES
@@ -108,6 +113,10 @@ def rules() -> dict:
             "activity_states": monitoring.ACTIVITY_STATE_LABELS,
             "costed_states": sorted(monitoring.COSTED_ACTIVITY_STATES),
             "awaiting_scheduling": school_table.AWAITING_SCHEDULING,
+            # The open project's own figures (monitoring._activity_totals).
+            "completed": [str(s) for s in COMPLETED_WORK_STATUSES],
+            "training_types": [str(t) for t in TRAINING_TYPES],
+            "visit_types": [str(t) for t in VISIT_TYPES],
         },
         "doors": doors(),
         "whole_project_roles": sorted(monitoring.WHOLE_PROJECT_ROLES),

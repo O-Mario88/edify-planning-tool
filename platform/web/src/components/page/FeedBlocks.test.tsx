@@ -179,13 +179,12 @@ describe('record cards and kinds not drawn yet', () => {
     expect(html).not.toContain('Show details for Cluster B');
   });
 
-  it('sends a panel’s drawer link to the existing page, never to the drawer', () => {
+  it('opens a panel’s drawer link as an action does, over the page it falls back to', () => {
     const html = draw(
       { blocks: [{ panel: { items: [{ text: 'No clusters found.' }, { links: { links: [{ text: 'Create Cluster', href: '/clusters/create-drawer', drawer: true }, { text: 'Open School Directory', href: '/schools' }] } }] } }] },
       '/clusters',
     );
-    expect(html).toMatch(new RegExp(`<a href="${DRAWER.replace(/[?]/g, "\\?")}"[^>]*>Create Cluster</a>`));
-    expect(html).not.toContain('create-drawer');
+    expect(html).toContain(`${DRAWER}#drawer=${encodeURIComponent('/clusters/create-drawer')}`);
     expect(html).toContain('href="/schools"');
   });
 

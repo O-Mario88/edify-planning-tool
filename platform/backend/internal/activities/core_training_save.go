@@ -15,13 +15,14 @@ import (
 const (
 	coreTrainingDateRefusal = "Please choose a valid planned date and training slot."
 	coreTrainingNoCourse    = "Select a training from the Training Catalogue."
+	facilitatorLater        = " The partner was not booked to facilitate it: set Facilitated by from My Plan."
 	coreTrainingNoProfile   = "The standard In-school Training profile must be active before a Core training can be scheduled."
 )
 
 // coreTrainingRoles plan the package's trainings; the visit-only roles are
-// refused and anyone else is handed on.
+// refused.
 var (
-	coreTrainingRoles  = []string{"CCEO", "Program Lead"}
+	coreTrainingRoles  = []string{"CCEO", "Program Lead", "ProjectCoordinator", "Admin"}
 	coreVisitOnlyRoles = []string{"CountryDirector", "ImpactAssessment", "Accountant"}
 )
 
@@ -76,8 +77,8 @@ func (s *Service) ScheduleCoreTraining(ctx context.Context, p auth.Principal, re
 	if in(coreVisitOnlyRoles, p.ActiveRole) {
 		return Answer{}, &Refusal{Message: coreTrainingRefused, Forbidden: true}
 	}
-	if !in(coreTrainingRoles, p.ActiveRole) || req.Facilitator != "" || req.Responsible != "" {
-		return Answer{}, handOn("a facilitator, a named person, or a role Go does not take here")
+	if !in(coreTrainingRoles, p.ActiveRole) || req.Responsible != "" {
+		return Answer{}, handOn("a named person, or a role Go does not take here")
 	}
 	now := s.now()
 	today := dateOnly(now.In(s.kampala))
@@ -123,7 +124,7 @@ func (s *Service) ScheduleCoreTraining(ctx context.Context, p auth.Principal, re
 	if err != nil {
 		return Answer{}, err
 	}
-	planID, err := s.routeCorePair(ctx, *sc, *c, day, now)
+	planID, err := s.routeCorePair(ctx, *sc, *c, day, now, nil)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -131,7 +132,7 @@ func (s *Service) ScheduleCoreTraining(ctx context.Context, p auth.Principal, re
 		return Answer{}, refuse(noActivePackage)
 	}
 	pl, err := s.pairTraining(ctx, p, Request{Goal: req.Goal, RecReason: strings.TrimSpace(req.RecReason)}, origin,
-		now, today, day, *sc, p.StaffProfileID, "", *c, focus, profile.ID)
+		now, today, day, *sc, p.StaffProfileID, "", *c, focus, profile.ID, nil)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -160,6 +161,14 @@ func (s *Service) ScheduleCoreTraining(ctx context.Context, p auth.Principal, re
 	booked := coreLoneUniversalBooked(c.Name)
 	if pl.core != nil {
 		booked = coreLoneTrainingBooked(pl.core.slotNumber)
+	}
+	if req.Facilitator != "" {
+		// The session is made; its facilitator is a second step, as My Plan's
+		// Facilitated by takes it.
+		if _, err := s.SetFacilitator(ctx, p, pl.row.id, req.Facilitator, origin); err != nil {
+			s.logger.Warn("activities: the training's facilitator was not set", "activity", pl.row.id, "err", err)
+			booked += facilitatorLater
+		}
 	}
 	return s.coreDoorAnswer(ctx, pl, booked, nil)
 }

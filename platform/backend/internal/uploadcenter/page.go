@@ -109,7 +109,13 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		if (training && !doors.TrainingCreate) || (!training && !doors.DocumentsCreate) {
 			return nil, false, nil // the page redirects a reader without the kind's create permission
 		}
-		return newDocumentPage(training), true, nil
+		page := newDocumentPage(training)
+		for _, b := range page.GetBlocks() {
+			if b.GetForm() != nil {
+				b.GetForm().CanSave = pagegate.DjangoAbsent(ctx)
+			}
+		}
+		return page, true, nil
 	}
 	if path != PagePath {
 		return nil, false, nil

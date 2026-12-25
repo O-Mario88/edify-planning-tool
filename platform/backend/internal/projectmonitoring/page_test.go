@@ -1,7 +1,6 @@
 package projectmonitoring
 
 import (
-	"errors"
 	"testing"
 	"time"
 )
@@ -86,16 +85,24 @@ func TestImpactLabelFollowsTheEngineThenTheMissingEvidence(t *testing.T) {
 		{enrolment{Baseline: f(5)}, p, "Awaiting delivery"},
 	}
 	for _, c := range cases {
-		if got := schoolRowOf(c.e, c.p, nil, nil, lens{}).ImpactLabel; got != c.want {
+		if got := schoolRowOf(c.e, c.p, siteWork{}, nil, nil).ImpactLabel; got != c.want {
 			t.Errorf("%+v: got %q, want %q", c.e, got, c.want)
 		}
+	}
+	if got := schoolRowOf(enrolment{Baseline: f(5)}, p, siteWork{verified: 1}, nil, nil).ImpactLabel; got != "Awaiting follow-up" {
+		t.Errorf("verified work: got %q", got)
 	}
 }
 
 func TestSchoolRowReadsItsScoresAndImprovement(t *testing.T) {
 	e := enrolment{SchoolPK: "s1", CreatedAt: time.Date(2025, 9, 1, 22, 0, 0, 0, time.UTC)}
 	readings := map[string]map[string][]reading{"s1": {"leadership": {{day(2025, 8, 1), 6.0}, {day(2026, 2, 1), 5.5}}}}
-	r := schoolRowOf(e, project{Intervention: "leadership"}, map[string]string{}, readings, lens{})
+	p := project{Intervention: "leadership"}
+	site := (&projectWork{}).at(e, p)
+	if site.rowStatus() != rules.RowStatusLabels["awaiting_coordinator"] || site.executionSummary() != "No activity" {
+		t.Fatalf("a school nobody planned: %q %q", site.rowStatus(), site.executionSummary())
+	}
+	r := schoolRowOf(e, p, site, map[string]string{}, readings)
 	if score(r.Previous) != "6.0" || score(r.Current) != "5.5" || floatStr(*r.improvement()) != "-0.5" {
 		t.Fatalf("got %s %s", score(r.Previous), score(r.Current))
 	}
@@ -109,7 +116,7 @@ func TestSchoolRowReadsItsScoresAndImprovement(t *testing.T) {
 }
 
 func TestStageAndColumnFiltersOnASchoolNobodyPlanned(t *testing.T) {
-	r := schoolRow{e: enrolment{District: "Mukono"}, Purpose: "Pilot"}
+	r := schoolRow{e: enrolment{District: "Mukono"}, Purpose: "Pilot", site: siteWork{stage: "not_planned", execution: "none"}}
 	cases := []struct {
 		stage string
 		picks map[string]string
@@ -132,21 +139,87 @@ func TestStageAndColumnFiltersOnASchoolNobodyPlanned(t *testing.T) {
 	}
 }
 
-func TestWhatThisPieceDoesNotDrawIsPassedOn(t *testing.T) {
+// A measured cohort draws its movement, and a table past one page a pager.
+func TestAMeasuredProjectPastOnePageIsDrawn(t *testing.T) {
 	many := make([]schoolRow, rules.PageSize+1)
-	for _, c := range []projectRow{{impact: impact{Cohort: 1}}, {rows: many}} {
-		if _, err := (view{projects: []projectRow{c}}).choose(""); !errors.Is(err, errUnread) {
-			t.Errorf("got %v", err)
-		}
+	for i := range many {
+		many[i].site = siteWork{stage: "not_planned", execution: "none"}
 	}
-	if _, err := (view{projects: []projectRow{{rows: many[:rules.PageSize]}}}).choose(""); err != nil {
-		t.Errorf("one full page is drawn: %v", err)
+	i := projectImpact([]enrolment{{Baseline: f(4), FollowUp: f(5.5), Impact: "improved"}, {Baseline: f(5), FollowUp: f(4.5), Impact: "declined"},
+		{Baseline: f(3)}, {}})
+	if i.Added != 4 || i.Cohort != 2 || i.Improved != 1 || i.Declined != 1 || i.AwaitingFollowUp != 1 || *i.Change != 0.5 || *i.Baseline != 4.5 {
+		t.Fatalf("impact: %+v", i)
+	}
+	v := view{projects: []projectRow{{p: project{ID: "p1"}, impact: i, rows: many, everyone: many}}}
+	page, err := v.choose("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	drawn, measured := 0, false
+	for _, b := range page.GetBlocks() {
+		if b.GetTable() != nil {
+			if drawn = len(b.GetTable().GetRows()); b.GetTable().GetPager() == nil {
+				t.Error("no pager")
+			}
+		}
+		measured = measured || b.GetPanel().GetTitle() == "Contribution to SSA improvement" && len(b.GetPanel().GetItems()) == 5
+	}
+	if drawn != rules.PageSize || !measured {
+		t.Errorf("drew %d rows, measured %v", drawn, measured)
+	}
+}
+
+// The coordinator's doors sit on the piece of work the row speaks of.
+func TestTheCoordinatorDecidesOnPartnerWork(t *testing.T) {
+	e, p := enrolment{ID: "e1", ProjectID: "p1", SchoolPK: "s1"}, project{ID: "p1", Intervention: "leadership"}
+	key := siteKey{"p1", "s1"}
+	w := &projectWork{live: map[siteKey][]*projectActivity{}, byActivity: map[string]*projectHandover{}, open: map[siteKey][]*projectHandover{
+		key: {{id: "h1", status: rules.Work.ReturnedHandover, partner: "Kaya"}}}}
+	r := schoolRow{e: e, site: w.at(e, p)}
+	if c := actions(view{l: lens{controls: true}}, r); len(c.GetActions()) != 2 || c.GetActions()[1].GetHref() != "/projects/monitoring/resolve?handover=h1" {
+		t.Fatalf("handed back: %v", c)
+	}
+	if r.site.planningStage() != "Returned by Kaya" || r.site.isPlanned() {
+		t.Fatalf("stage: %q", r.site.planningStage())
+	}
+	w.open[key] = []*projectHandover{{id: "h2", status: rules.Work.UnscheduledHandover[0], partner: "Kaya"}}
+	r.site = w.at(e, p)
+	if c := actions(view{l: lens{controls: true}}, r); c.GetActions()[1].GetHref() != "/projects/monitoring/withdraw?handover=h2" {
+		t.Fatalf("waiting: %v", c)
+	}
+	if c := actions(view{l: lens{whole: true}}, r); len(c.GetActions()) != 1 {
+		t.Fatalf("a watcher decides nothing: %v", c)
+	}
+	// Its day passed with nothing delivered.
+	past := day(2026, 1, 5)
+	w.live[key], w.today = []*projectActivity{{id: "a1", status: "scheduled", planned: &past}}, day(2026, 2, 1)
+	if site := w.at(e, p); !site.overdue(w.today) || len(site.lines) != 2 || site.stage != "staff_planned" {
+		t.Fatalf("overdue: %+v", site)
+	}
+}
+
+func TestAllocationsReadAsTheirPill(t *testing.T) {
+	list := []allocation{{project: "p1", staff: "a", maximum: 10, assigned: 8}, {project: "p1", staff: "b", maximum: 5, assigned: 6}}
+	if got := capacityLine(list, "p1", "", true); got != "Capacity: 14 / 15 allocated · 2 left" {
+		t.Errorf("whole: %q", got)
+	}
+	if got := capacityLine(list, "p1", "a", false); got != "Your allocation: 8 of 10 used · 2 left" {
+		t.Errorf("own: %q", got)
+	}
+	if got := capacityLine(list, "p1", "c", false) + capacityLine(list, "p2", "", true); got != "" {
+		t.Errorf("none: %q", got)
+	}
+	if near, _ := list[0].status(); near != "Near capacity" {
+		t.Errorf("near: %q", near)
+	}
+	if v := (view{l: lens{staffID: "a"}, held: list, fy: "2027"}); len(v.ownAllocations().GetTable().GetRows()) != 1 {
+		t.Error("the reader's own allocation is not listed")
 	}
 }
 
 func TestActionsByReader(t *testing.T) {
 	r := schoolRow{e: enrolment{ID: "e1"}}
-	if c := actions(view{fy: "2027"}, r); c.GetText() != "View" || len(c.GetActions()) != 0 {
+	if c := actions(view{fy: "2027"}, r); len(c.GetActions()) != 1 || c.GetActions()[0].GetLabel() != "View" {
 		t.Fatalf("a watcher with no door reads View: %v", c)
 	}
 	r.LeaveURL = "/projects/capacity/withdraw?enrolment=e1"

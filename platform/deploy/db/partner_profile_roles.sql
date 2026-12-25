@@ -3,8 +3,8 @@
 -- loan workflow, and the partner engagement log (apps.partners.services,
 -- loan_partner and engagement_services). Go decides who may and the words.
 -- The organisation's record is changed only by these functions, so the
--- gateway still cannot write the partner table's details by itself; nothing
--- here removes a row. The team's own changes are identity_roles.sql's.
+-- gateway still cannot write the partner table's details by itself. Only
+-- purge removes a row, and only of an organisation never given work. The team's own changes are identity_roles.sql's.
 --
 -- Applied by apply-roles.sh and the integration TestMain. Idempotent. New
 -- database objects: production needs the owner's approval at cutover.
@@ -38,6 +38,11 @@ GRANT SELECT (id, deleted_at, active_status, loan_lender_id),
       UPDATE (name, notes, contact_person, email, phone, region_names, region_name, expertise_areas, partner_role,
               ssa_intervention, ssa_interventions, activity_codes, active_status, loan_lender_id, updated_at)
   ON partner TO edify_partner_profile_owner;
+GRANT INSERT, DELETE ON partner TO edify_partner_profile_owner;
+GRANT SELECT (partner_id), DELETE ON partner_member, partner_school_member, partner_engagement TO edify_partner_profile_owner;
+GRANT SELECT (partner_id) ON partner_assignment, project_partner_assignment, partner_hold, partner_activity_allowance,
+  partner_assignment_withdrawal, activity_schedule_cost_line TO edify_partner_profile_owner;
+GRANT SELECT (assigned_partner_id) ON activity TO edify_partner_profile_owner;
 GRANT SELECT (id, name, code, deleted_at),
       INSERT (id, created_at, updated_at, source, environment, code, name, country_code, contact_name, contact_email,
               contact_phone, active, data_sharing_agreement_active, onboarded_by, onboarded_at)
@@ -48,6 +53,16 @@ CREATE SCHEMA IF NOT EXISTS gateway_partner_profile AUTHORIZATION edify_partner_
 REVOKE ALL ON SCHEMA gateway_partner_profile FROM PUBLIC;
 
 SET ROLE edify_partner_profile_owner;
+
+-- onboard: an organisation of the name alone, inactive and without a login.
+CREATE OR REPLACE FUNCTION gateway_partner_profile.add(p_partner varchar, p_name varchar, p_by varchar, p_now timestamptz) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  INSERT INTO public.partner (id, created_at, updated_at, name, partner_role, active_status, trains_on, coverage_districts, contract_status,
+    is_certified, region_names, expertise_areas, ssa_interventions, activity_codes, notes, contact_person, email, phone, user_setup_status, environment, source,
+    onboarded_by_user_id, onboarded_at)
+  VALUES (p_partner, p_now, p_now, p_name, 'delivery', false, '{}', '{}', 'pending', false, '{}', '{}', '{}', '{}', '', '', '', '', 'pending', 'production', 'manual_upload',
+    p_by, p_now);
+$fn$;
 
 -- What the organisation's own login may change too. False: no such partner.
 CREATE OR REPLACE FUNCTION gateway_partner_profile.save_contact(
@@ -80,6 +95,30 @@ BEGIN
   UPDATE public.partner SET active_status = p_active, updated_at = p_now
   WHERE id = p_partner AND deleted_at IS NULL AND active_status <> p_active;
   RETURN FOUND;
+END
+$fn$;
+
+-- purge_partner: an organisation added by mistake and never given work, with
+-- its roster and its engagement log. False: work or money names it.
+CREATE OR REPLACE FUNCTION gateway_partner_profile.purge(p_partner varchar) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  PERFORM 1 FROM public.partner WHERE id = p_partner FOR UPDATE;
+  IF NOT FOUND
+    OR EXISTS (SELECT 1 FROM public.partner_assignment x WHERE x.partner_id = p_partner)
+    OR EXISTS (SELECT 1 FROM public.project_partner_assignment x WHERE x.partner_id = p_partner)
+    OR EXISTS (SELECT 1 FROM public.activity x WHERE x.assigned_partner_id = p_partner)
+    OR EXISTS (SELECT 1 FROM public.partner_hold x WHERE x.partner_id = p_partner)
+    OR EXISTS (SELECT 1 FROM public.partner_activity_allowance x WHERE x.partner_id = p_partner)
+    OR EXISTS (SELECT 1 FROM public.partner_assignment_withdrawal x WHERE x.partner_id = p_partner)
+    OR EXISTS (SELECT 1 FROM public.activity_schedule_cost_line x WHERE x.partner_id = p_partner) THEN
+    RETURN FALSE;
+  END IF;
+  DELETE FROM public.partner_school_member WHERE partner_id = p_partner;
+  DELETE FROM public.partner_member WHERE partner_id = p_partner;
+  DELETE FROM public.partner_engagement WHERE partner_id = p_partner;
+  DELETE FROM public.partner WHERE id = p_partner;
+  RETURN TRUE;
 END
 $fn$;
 

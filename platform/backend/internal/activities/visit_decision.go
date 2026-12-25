@@ -49,7 +49,9 @@ type decidedVisit struct {
 	planned                                                           *time.Time
 	scheduled                                                         bool
 	otherShape                                                        bool
-	universal                                                         bool
+	// besideVisit is the training half of a pair: its visit holds the costs.
+	besideVisit bool
+	universal   bool
 }
 
 // visitDecisionWhere is _where: the school's name.
@@ -143,16 +145,14 @@ func readDecidedVisit(ctx context.Context, tx pgx.Tx, id string) (*decidedVisit,
 	err := tx.QueryRow(ctx, `
 SELECT a.id, a.status, a.approval_owner_id, a.school_id, s.name, s.school_type, a.activity_type,
        a.responsible_staff_id, a.purpose_type, a.fy, a.delivery_type, a.planned_date, a.scheduled_date IS NOT NULL,
-       (a.cluster_id IS NOT NULL OR a.end_date IS NOT NULL OR a.paired_school_visit_id IS NOT NULL
-        OR a.daily_visit_batch_id IS NOT NULL OR a.activity_type = 'core_visit'
-        OR EXISTS (SELECT 1 FROM activity o WHERE o.paired_school_visit_id = a.id AND o.deleted_at IS NULL)),
+       (a.cluster_id IS NOT NULL OR a.end_date IS NOT NULL), a.paired_school_visit_id IS NOT NULL,
        (a.project_id IS NOT NULL
         OR EXISTS (SELECT 1 FROM activity_catalogue_item c WHERE c.id IN (a.training_course_id, a.catalogue_item_id)
                     AND c.universal_training))
 FROM activity a LEFT JOIN school s ON s.id = a.school_id
 WHERE a.id = $1 AND a.deleted_at IS NULL FOR UPDATE OF a`, id).Scan(
 		&v.id, &v.status, &owner, &school, &schoolName, &schoolType, &v.activityType, &responsible, &purpose, &fy,
-		&delivery, &v.planned, &v.scheduled, &v.otherShape, &v.universal)
+		&delivery, &v.planned, &v.scheduled, &v.otherShape, &v.besideVisit, &v.universal)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -167,15 +167,21 @@ WHERE a.id = $1 AND a.deleted_at IS NULL FOR UPDATE OF a`, id).Scan(
 // approveInTx is approve's transaction: the school's visit rule, the new
 // status, the day it joins, and the costs it leaves to follow.
 func (s *Service) approveInTx(ctx context.Context, tx pgx.Tx, p auth.Principal, v *decidedVisit, note string, now time.Time) (int64, error) {
-	if v.otherShape || v.schoolType == "core" || v.delivery != "staff" || !v.scheduled || v.planned == nil {
+	if v.otherShape || v.delivery != "staff" || !v.scheduled || v.planned == nil {
 		return 0, handOn("a request Go does not approve (its shape, its school or its delivery)")
 	}
 	if err := clientPoolOpen(ctx, tx, v, now); err != nil {
 		return 0, err
 	}
+	if err := coreSideOpen(ctx, tx, v, now); err != nil {
+		return 0, err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE activity SET status = 'scheduled', owner_decided_at = $2, owner_decided_by = $3,
   owner_decision_note = $4, updated_at = $2 WHERE id = $1`, v.id, now, p.UserID, clip(note, decisionNoteLimit)); err != nil {
 		return 0, fmt.Errorf("activities: approving the visit: %w", err)
+	}
+	if v.besideVisit {
+		return 0, nil
 	}
 	owner, err := fundingOwner(ctx, tx, v.responsible, v.responsible)
 	if err != nil {
@@ -215,6 +221,36 @@ func clientPoolOpen(ctx context.Context, q Querier, v *decidedVisit, now time.Ti
 	}
 	if !gate.StaffCanSchedule {
 		return refuse("%s", gate.StaffReason)
+	}
+	return nil
+}
+
+// coreSideOpen is assert_side_open at approval: a Core package's staff half
+// must have room. The request holds none of it while it waits, so it is never
+// counted against itself.
+func coreSideOpen(ctx context.Context, q Querier, v *decidedVisit, now time.Time) error {
+	if v.universal || v.schoolID == "" || v.schoolType != "core" {
+		return nil
+	}
+	kind := packageKindFor(v.activityType, v.purpose, "", v.delivery)
+	if kind == "" {
+		return nil
+	}
+	sc, err := schoolByIDOrCode(ctx, q, v.schoolID)
+	if err != nil || sc == nil {
+		return err
+	}
+	split, err := visitgate.SplitOf(ctx, q, schoolprofile.GateRules(),
+		visitgate.School{ID: sc.ID, Code: sc.Code, Name: sc.Name, Type: sc.Type}, v.fy, schooldirectory.OperationalFY(now))
+	if err != nil {
+		return fmt.Errorf("activities: reading the package's split: %w", err)
+	}
+	switch {
+	case !split.HasPackage:
+	case kind == "visit" && split.StaffVisits >= coreSideCap:
+		return refuse("%s", coreStaffSideRefusal(sc.Name, split.StaffVisits))
+	case kind == "training" && split.StaffTrainings >= coreSideCap:
+		return refuse("%s", coreStaffTrainingRefusal(sc.Name, split.StaffTrainings))
 	}
 	return nil
 }
@@ -305,6 +341,14 @@ func (s *Service) afterDecision(ctx context.Context, p auth.Principal, v *decide
 	if rowID != 0 {
 		if err := s.pricing.Settle(ctx, []int64{rowID}, v.id); err != nil {
 			s.logger.Warn("activities: the approved visit's costs were not settled; the sweep takes them", "activity", v.id, "err", err)
+		}
+	}
+	if decision == "approve" && v.schoolType == "core" {
+		if err := s.inWriteTx(ctx, func(tx pgx.Tx) error {
+			_, err := CreditSchoolActivity(ctx, tx, v.id, s.kampala, s.now())
+			return err
+		}); err != nil {
+			s.logger.Warn("activities: the Core package was not credited", "activity", v.id, "err", err)
 		}
 	}
 	if err := s.auditDecision(ctx, p, v, action, status, note, origin); err != nil {

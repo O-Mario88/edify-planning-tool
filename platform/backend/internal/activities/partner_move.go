@@ -18,6 +18,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
@@ -50,16 +51,61 @@ type partnerMove struct {
 	plan      *movePlan
 	work      *partnerWork
 	monitorID string
+	// left is the officer's day the work was still counted on, and costs its
+	// day kept to be priced without it.
+	left  *cancelPlan
+	costs int64
+	// end is the last day the work moves to, nil for a single day's.
+	end *string
+	// byStaff is staff moving an Agency booking: the day stays whoever's it
+	// was, and the partner is told.
+	byStaff bool
+}
+
+// datedBy is date_author.
+func (mv *partnerMove) datedBy() string {
+	if mv.byStaff {
+		return mv.work.datedBy
+	}
+	return datedByPartner
+}
+
+// moveAgencyBooking is staff moving work Edify booked a Certified Partner
+// Agency onto, on a day staff chose. Any other partner work is dated by its
+// partner alone (dating_policy.refusal).
+func (s *Service) moveAgencyBooking(ctx context.Context, p auth.Principal, req MoveRequest, origin Origin) (MoveAnswer, error) {
+	var executor, partner, name string
+	if err := s.db.QueryRow(ctx, `SELECT COALESCE(a.executor_type, ''), COALESCE(a.assigned_partner_id, ''), COALESCE(p.name, '')
+FROM activity a LEFT JOIN partner p ON p.id = a.assigned_partner_id WHERE a.id = $1`, strings.TrimSpace(req.ActivityID)).
+		Scan(&executor, &partner, &name); err != nil {
+		return MoveAnswer{}, fmt.Errorf("activities: reading the partner's work: %w", err)
+	}
+	if err := s.MayChangePlan(ctx, p, req.ActivityID); err != nil {
+		return MoveAnswer{}, err
+	}
+	if executor != agencyExecutor {
+		if name == "" {
+			name = "The partner"
+		}
+		return MoveAnswer{}, refuse("%s chooses the date for this work. Assign the school to the partner and they schedule it; "+
+			"to take the work back, withdraw it from the partner.", name)
+	}
+	return s.movePartnerWork(ctx, p, PartnerMoveRequest{ActivityID: req.ActivityID, Date: req.Date, Reason: req.Reason, PartnerIDs: []string{partner}}, true, origin)
 }
 
 // MovePartnerWork moves the partner's dated work, or refuses it in the
 // existing words, or hands it on (ErrHandOn). The caller has asked
 // can_view_record.
 func (s *Service) MovePartnerWork(ctx context.Context, p auth.Principal, req PartnerMoveRequest, origin Origin) (MoveAnswer, error) {
+	return s.movePartnerWork(ctx, p, req, false, origin)
+}
+
+func (s *Service) movePartnerWork(ctx context.Context, p auth.Principal, req PartnerMoveRequest, byStaff bool, origin Origin) (MoveAnswer, error) {
 	mv, err := s.preparePartnerMove(ctx, p, req, origin)
 	if err != nil {
 		return MoveAnswer{}, err
 	}
+	mv.byStaff = byStaff
 	if err := s.writePartnerMove(ctx, mv); err != nil {
 		return MoveAnswer{}, err
 	}
@@ -75,10 +121,10 @@ func (s *Service) MovePartnerWork(ctx context.Context, p auth.Principal, req Par
 // partnerMoveTarget is the work a partner login moves, read with every
 // reason Go hands its move on that does not turn on the day or the reason.
 type partnerMoveTarget struct {
-	w                   *partnerWork
-	sc                  *school
-	fy, itemID, monitor string
-	count               int
+	w               *partnerWork
+	sc              *school
+	itemID, monitor string
+	count           int
 }
 
 // readPartnerMoveTarget reads the work and hands on what Go does not move.
@@ -91,40 +137,36 @@ func (s *Service) readPartnerMoveTarget(ctx context.Context, p auth.Principal, a
 	if err != nil {
 		return nil, err
 	}
-	// Only work the partner has dated moves here: a first date is the
-	// assignment's own save, and an Agency booking is staff's to move.
-	if w == nil || w.paired || w.status != partnerDated {
-		return nil, handOn("not the partner's own dated work at a school, or one half of a pair")
+	if w != nil && in(executedStatuses, w.status) {
+		return nil, refuse("This activity has already been carried out, so it can no longer be rescheduled. Only an activity that is still scheduled can be.")
 	}
-	var executor, payment, fy, itemID string
-	var started bool
+	if w != nil && in(offPlanStatuses, w.status) {
+		return nil, refuse("This activity is no longer planned, so it has no day to move. Schedule it again instead.")
+	}
+	if w == nil || w.paired {
+		return nil, handOn("not the partner's own work, or one half of a pair")
+	}
+	var itemID string
 	var count int
-	if err := s.db.QueryRow(ctx, `SELECT COALESCE(executor_type, ''), COALESCE(payment_status, 'none'), COALESCE(fy, ''),
-  COALESCE(catalogue_item_id, ''), execution_started_at IS NOT NULL, reschedule_count
-FROM activity WHERE id = $1`, w.id).Scan(&executor, &payment, &fy, &itemID, &started, &count); err != nil {
+	if err := s.db.QueryRow(ctx, `SELECT COALESCE(catalogue_item_id, ''), reschedule_count
+FROM activity WHERE id = $1`, w.id).Scan(&itemID, &count); err != nil {
 		return nil, fmt.Errorf("activities: reading the partner's work: %w", err)
 	}
-	if executor == agencyExecutor || started || payment != "none" {
-		return nil, handOn("an Agency booking, work begun, or money moved")
-	}
-	sc, err := schoolByIDOrCode(ctx, s.db, w.schoolID)
-	if err != nil {
-		return nil, err
-	}
-	if sc == nil || sc.ID != w.schoolID {
-		return nil, handOn("no school")
+	// A cluster's session has no school, so no school's rule meets its day.
+	sc := &school{}
+	if w.schoolID != "" {
+		if sc, err = schoolByIDOrCode(ctx, s.db, w.schoolID); err != nil {
+			return nil, err
+		}
+		if sc == nil || sc.ID != w.schoolID {
+			return nil, handOn("no school")
+		}
 	}
 	monitor := w.monitor
 	if monitor == "" {
 		monitor = w.responsible
 	}
-	if handOnWhy, err := moveNotices(ctx, s.db, w.id, ""); err != nil || handOnWhy != "" {
-		if err != nil {
-			return nil, err
-		}
-		return nil, handOn(handOnWhy)
-	}
-	return &partnerMoveTarget{w: w, sc: sc, fy: fy, itemID: itemID, count: count, monitor: monitor}, nil
+	return &partnerMoveTarget{w: w, sc: sc, itemID: itemID, count: count, monitor: monitor}, nil
 }
 
 // preparePartnerMove is the view and `reschedule` up to its transaction.
@@ -135,7 +177,7 @@ func (s *Service) preparePartnerMove(ctx context.Context, p auth.Principal, req 
 	if err != nil {
 		return nil, err
 	}
-	w, sc, fy, itemID, count, monitor := t.w, t.sc, t.fy, t.itemID, t.count, t.monitor
+	w, sc, itemID, count, monitor := t.w, t.sc, t.itemID, t.count, t.monitor
 	// assert_operating, then the posted day (_parse_date, assert_date_plannable).
 	if sc.closed() {
 		return nil, refuse("%s", rules.ClosedSchoolMessage)
@@ -145,7 +187,7 @@ func (s *Service) preparePartnerMove(ctx context.Context, p auth.Principal, req 
 		return nil, refuse("Invalid date: ")
 	}
 	if !isoDate.MatchString(posted) {
-		return nil, handOn("a date in another form")
+		return nil, refuse("Invalid date: %s", posted)
 	}
 	newDay, err := time.ParseInLocation(time.DateOnly, posted, s.kampala)
 	if err != nil {
@@ -154,12 +196,7 @@ func (s *Service) preparePartnerMove(ctx context.Context, p auth.Principal, req 
 	if newDay.Before(today) {
 		return nil, refuse("%s has passed. Schedule work from %s onwards.", longDate(newDay), longDate(today))
 	}
-	newFY := schooldirectory.OperationalFY(newDay.UTC())
-	if newFY != fy {
-		// reserve_for_move: a training takes its places under the new year's
-		// ceiling; not ported.
-		return nil, handOn("a move into another financial year")
-	}
+	newFY := schooldirectory.FYOfDay(newDay)
 	var it *item
 	if itemID != "" {
 		if it, err = itemByID(ctx, s.db, itemID); err != nil {
@@ -168,12 +205,31 @@ func (s *Service) preparePartnerMove(ctx context.Context, p auth.Principal, req 
 	}
 	w.moved.count = count
 	a := w.moved
+	var end *string
 	pl := &movePlan{
 		p: p, a: a, school: *sc, item: it, reason: reason, posted: posted,
-		scheduled: newDay, newDay: newDay, fy: newFY, quarter: quarterOf(newDay.UTC()),
+		scheduled: newDay, newDay: newDay, fy: newFY, quarter: quarterOf(newDay),
 		month: int(newDay.Month()), week: min(5, (newDay.Day()-1)/7+1), origin: origin, now: now,
 	}
-	return &partnerMove{plan: pl, work: w, monitorID: monitor}, nil
+	pl.session = w.schoolID == ""
+	if w.end != nil && !w.plannedDate.IsZero() {
+		// Work over several days keeps its length.
+		day := newDay.AddDate(0, 0, int(dateOnly(*w.end).Sub(dateOnly(w.plannedDate)).Hours()/24)).Format(time.DateOnly)
+		end = &day
+	}
+	var left *cancelPlan
+	if w.batchID != "" {
+		asker, ok := s.pricing.(CancelPricing)
+		if !ok {
+			return nil, fmt.Errorf("activities: the pricing cannot check the day left")
+		}
+		verdict, err := asker.CancelCheck(ctx, w.id, reason)
+		if err != nil {
+			return nil, err
+		}
+		left = &cancelPlan{p: p, a: a, reason: reason, verdict: verdict, origin: origin, now: now}
+	}
+	return &partnerMove{plan: pl, work: w, end: end, left: left, monitorID: monitor}, nil
 }
 
 // writePartnerMove is the move's transaction.
@@ -214,23 +270,50 @@ func (s *Service) partnerMoveInTx(ctx context.Context, tx pgx.Tx, mv *partnerMov
 		count != pl.a.count {
 		return handOn("the work changed before its lock")
 	}
+	if err := reserveForMove(ctx, tx, w.id, pl.fy, pl.now); err != nil {
+		return err
+	}
 	if err := moveDuplicate(ctx, tx, pl); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE activity SET scheduled_date = $2, fy = $3, quarter = $4, planned_date = $5,
   planned_month = $6, planned_week = $7, reschedule_count = reschedule_count + 1, last_reason = $8,
-  status = $9, partner_date_set_by = $10, updated_at = $11 WHERE id = $1`,
+  status = $9, partner_date_set_by = $10, updated_at = $11, end_date = $12::date WHERE id = $1`,
 		w.id, pl.scheduled, pl.fy, pl.quarter, pl.newDay.Format(time.DateOnly), pl.month, pl.week,
-		pl.reason, partnerDated, datedByPartner, pl.now); err != nil {
+		pl.reason, partnerDated, mv.datedBy(), pl.now, mv.end); err != nil {
 		return fmt.Errorf("activities: moving the partner's work: %w", err)
 	}
+	if err := unmarkStart(ctx, tx, w.id, w.status); err != nil {
+		return err
+	}
 	if !sameDay(pl.a.plannedDate, pl.newDay) {
+		kind, from, why := "rescheduled", audit.Text(pl.a.plannedDate.Format(time.DateOnly)), truncateRunes(pl.reason, 512)
+		if pl.a.plannedDate.IsZero() {
+			kind, from, why = "scheduled", nil, ""
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO activity_schedule_change (id, kind, from_day, to_day, from_status,
-  to_status, reason, changed_at, activity_id) VALUES ($1, 'rescheduled', $2, $3, $4, $5, $6, $7, $8)`,
-			cuid.New(), pl.a.plannedDate.Format(time.DateOnly), pl.newDay.Format(time.DateOnly), w.status, partnerDated,
-			truncateRunes(pl.reason, 512), pl.now, w.id); err != nil {
+  to_status, reason, changed_at, activity_id) VALUES ($1, $9, $2, $3, $4, $5, $6, $7, $8)`,
+			cuid.New(), from, pl.newDay.Format(time.DateOnly), w.status, partnerDated,
+			why, pl.now, w.id, kind); err != nil {
 			return fmt.Errorf("activities: writing the schedule trail: %w", err)
 		}
+	}
+	if err := MirrorSlots(ctx, tx, w.id, s.kampala, pl.now); err != nil {
+		return err
+	}
+	if mv.left != nil {
+		// A partner's work is priced on its own, off any officer's day.
+		if _, err := tx.Exec(ctx, `UPDATE activity SET daily_visit_batch_id = NULL WHERE id = $1`, w.id); err != nil {
+			return fmt.Errorf("activities: leaving the day: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `SELECT gateway_money.withdraw_unmoved_advances($1)`, w.id); err != nil {
+			return fmt.Errorf("activities: withdrawing the advances: %w", err)
+		}
+		row, err := keepCancelCosts(ctx, tx, mv.left)
+		if err != nil {
+			return err
+		}
+		mv.costs = row
 	}
 	inputs, err := storedCostInputs(ctx, tx, w.id)
 	if err != nil {
@@ -323,6 +406,12 @@ func noteMoveOnLines(ctx context.Context, tx pgx.Tx, id string, oldDate, newDay 
 // is told the partner moved it, with both days and the reason.
 func (s *Service) tellMonitorOfMove(ctx context.Context, mv *partnerMove) {
 	pl, w := mv.plan, mv.work
+	if mv.costs != 0 {
+		s.settleBefore(ctx, mv.costs, w.id)
+	}
+	if err := s.settlePlanNotices(ctx, w.id); err != nil {
+		s.logger.Warn("activities: the overdue reminder was not closed", "activity", w.id, "err", err)
+	}
 	// Only a move is told: the same day again moves nothing. Work with no
 	// scheduled moment left its planned day (services.reschedule's
 	// left_day).
@@ -331,29 +420,51 @@ func (s *Service) tellMonitorOfMove(ctx context.Context, mv *partnerMove) {
 	if w.hasScheduled {
 		left, moved = w.scheduled.In(s.kampala), !w.scheduled.Equal(pl.scheduled)
 	}
-	if mv.monitorID == "" || !moved {
+	if !moved {
+		return
+	}
+	if mv.byStaff {
+		s.tellPartnerOfMove(ctx, mv)
+		return
+	}
+	if mv.monitorID == "" {
 		return
 	}
 	user, err := fundingOwner(ctx, s.db, mv.monitorID, mv.monitorID)
 	if err != nil || user == "" {
 		return
 	}
-	work := w.name
-	if work == "" {
-		work = w.activityType
-		if label, ok := rules.PartnerInvoice.ActivityTypeLabels[w.activityType]; ok {
-			work = label
-		}
-	}
+	work := w.called()
 	why := strings.TrimSpace(pl.reason)
 	if why == "" {
 		why = "—"
 	}
-	body := fmt.Sprintf("%s for %s moved from %s to %s. Reason: %s", work, w.place,
-		left.Format("2 Jan 2006"), pl.newDay.Format("2 Jan 2006"), why)
+	days := "is now on " + pl.newDay.Format("2 Jan 2006")
+	if !left.IsZero() {
+		days = fmt.Sprintf("moved from %s to %s", left.Format("2 Jan 2006"), pl.newDay.Format("2 Jan 2006"))
+	}
+	body := fmt.Sprintf("%s for %s %s. Reason: %s", work, w.place, days, why)
 	notice := scheduledNotice{title: partnerMoveTitle, body: body, event: partnerMoveEvent, category: partnerMoveCategory,
 		contextType: "activity", route: "/my-plan/" + w.id, label: partnerActivityLabel, recipient: user}
 	if err := s.sendNotice(ctx, w.id, pl.p.UserID, pl.origin, notice); err != nil {
 		s.logger.Warn("activities: the monitor was not told of the move", "activity", w.id, "err", err)
+	}
+}
+
+// tellPartnerOfMove is _notify_partner_schedule_change for a booking staff
+// moved: the partner did not move it, and is told both days.
+func (s *Service) tellPartnerOfMove(ctx context.Context, mv *partnerMove) {
+	pl, w := mv.plan, mv.work
+	var user string
+	if err := s.db.QueryRow(ctx, `SELECT COALESCE(user_id, '') FROM partner WHERE id = $1`, w.partner).Scan(&user); err != nil || user == "" {
+		return
+	}
+	body := strings.TrimSpace(fmt.Sprintf("%s for %s has moved from %s to %s. %s", w.called(), w.place,
+		w.plannedDate.Format("2 Jan 2006"), pl.newDay.Format("2 Jan 2006"), strings.TrimSpace(pl.reason)))
+	notice := scheduledNotice{title: "A booking you hold has been moved", body: body, event: "partner_booking_rescheduled",
+		category: partnerCancelCategory, priority: highPriority, contextType: "Activity", route: "/my-plan/" + w.id,
+		label: partnerActivityLabel, recipient: user}
+	if err := s.sendNotice(ctx, w.id, pl.p.UserID, pl.origin, notice); err != nil {
+		s.logger.Warn("activities: the partner was not told of the move", "activity", w.id, "err", err)
 	}
 }

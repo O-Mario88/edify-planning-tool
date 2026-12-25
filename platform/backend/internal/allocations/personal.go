@@ -2,7 +2,6 @@ package allocations
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -11,12 +10,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
-
-// ErrNotDrawn is a person's milestone whose projection Go does not draw: an
-// allocation that is not the person's own (a team's, a Project's), or a
-// milestone without its metric definition (which the existing page cannot
-// name either).
-var ErrNotDrawn = errors.New("allocations: a milestone projection Go does not draw")
 
 // Classification is classify_achievement's answer.
 type Classification struct {
@@ -54,11 +47,10 @@ type periodRow struct {
 }
 
 type personal struct {
-	id, milestoneID, kind, title, measurement, priority string
-	definition                                          *string
-	capAt100                                            bool
-	allocated                                           pydecimal.Decimal
-	months, quarters                                    []periodRow
+	id, milestoneID, title, measurement, priority, definition string
+	capAt100                                                  bool
+	allocated                                                 pydecimal.Decimal
+	months, quarters                                          []periodRow
 }
 
 // Personal is personal_milestone_targets: the person's approved
@@ -66,8 +58,8 @@ type personal struct {
 // projected over month (1–12) of the year.
 func Personal(ctx context.Context, db schooldirectory.Querier, staffID, fy string, month int) ([]Milestone, error) {
 	rows, err := db.Query(ctx, `
-SELECT a.id, a.milestone_id, COALESCE(a.allocated_to_type, ''), COALESCE(m.title, ''), COALESCE(m.measurement_type, ''), m.cap_at_100,
-       COALESCE(sp.title, ''), d.canonical_label, a.allocated_target::text
+SELECT a.id, a.milestone_id, COALESCE(m.title, ''), COALESCE(m.measurement_type, ''), m.cap_at_100,
+       COALESCE(sp.title, ''), COALESCE(d.canonical_label, ''), a.allocated_target::text
 FROM hr_milestone_allocation a JOIN hr_priority_milestone m ON m.id = a.milestone_id
 JOIN hr_strategic_priority sp ON sp.id = m.priority_id
 LEFT JOIN hr_milestone_metric_definition d ON d.id = m.metric_definition_id
@@ -80,13 +72,9 @@ ORDER BY sp.sequence, m.source_order, m.code, m.id, a.id`, staffID, fy)
 	for rows.Next() {
 		var a personal
 		var allocated *string
-		if err := rows.Scan(&a.id, &a.milestoneID, &a.kind, &a.title, &a.measurement, &a.capAt100, &a.priority, &a.definition, &allocated); err != nil {
+		if err := rows.Scan(&a.id, &a.milestoneID, &a.title, &a.measurement, &a.capAt100, &a.priority, &a.definition, &allocated); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("allocations: reading an allocation: %w", err)
-		}
-		if a.kind != "employee" || a.definition == nil {
-			rows.Close()
-			return nil, ErrNotDrawn
 		}
 		a.allocated = decOf(allocated)
 		list = append(list, &a)
@@ -175,6 +163,14 @@ ORDER BY period_start`, ids)
 // across the span the rows cover.
 func rangeActual(ctx context.Context, db schooldirectory.Querier, milestone string, bases map[string]bool, owners []string,
 	span []periodRow) (pydecimal.Decimal, error) {
+	return scopedActual(ctx, db, milestone, bases, `((a.responsible_staff_id = ANY($1) AND a.delivery_type IS DISTINCT FROM 'partner')
+ OR (a.delivery_type = 'partner' AND a.monitored_by_staff_id = ANY($1)))`, owners, span)
+}
+
+// scopedActual is _aggregate_credits over _scoped_credits: the milestone's
+// live credits from the activities `a` of whose, which reads holder as $1.
+func scopedActual(ctx context.Context, db schooldirectory.Querier, milestone string, bases map[string]bool, whose string, holder any,
+	span []periodRow) (pydecimal.Decimal, error) {
 	if len(span) == 0 {
 		return pydecimal.Zero(), nil
 	}
@@ -187,9 +183,8 @@ func rangeActual(ctx context.Context, db schooldirectory.Querier, milestone stri
 			end = r.end
 		}
 	}
-	scope := `a.deleted_at IS NULL AND ((a.responsible_staff_id = ANY($1) AND a.delivery_type IS DISTINCT FROM 'partner')
- OR (a.delivery_type = 'partner' AND a.monitored_by_staff_id = ANY($1))) AND a.planned_date >= $2::date AND a.planned_date <= $3::date`
-	values, err := aggregateCredits(ctx, db, map[string]map[string]bool{milestone: bases}, "", scope, []any{owners, start, end})
+	scope := `a.deleted_at IS NULL AND ` + whose + ` AND a.planned_date >= $2::date AND a.planned_date <= $3::date`
+	values, err := aggregateCredits(ctx, db, map[string]map[string]bool{milestone: bases}, "", scope, []any{holder, start, end})
 	if err != nil {
 		return pydecimal.Zero(), err
 	}
@@ -291,7 +286,7 @@ func share(actual, target pydecimal.Decimal) *int {
 // project is _allocation_projection.
 func project(a *personal, month int, spanActual func([]periodRow) (pydecimal.Decimal, error)) (Milestone, error) {
 	summable := a.measurement == "count" || a.measurement == "currency"
-	m := Milestone{AllocationID: a.id, Priority: a.priority, Title: a.title, DataSource: *a.definition}
+	m := Milestone{AllocationID: a.id, Priority: a.priority, Title: a.title, DataSource: a.definition}
 	periods := a.months
 	var current *periodRow
 	if len(periods) >= month {

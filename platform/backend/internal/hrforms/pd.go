@@ -97,10 +97,10 @@ func (f Forms) PDBalanceLine(ctx context.Context, p auth.Principal) (string, err
 		whole(float64(allocation)/100) + " (FY " + fy + "). A request above it goes to HR as an exception.", nil
 }
 
-// pdCents is pd_request_view's _cents: commas dropped, anything not a
+// PDCents is pd_request_view's _cents: commas dropped, anything not a
 // finite, non-negative amount reads as nothing, else whole cents (half to
 // even).
-func pdCents(raw string) int64 {
+func PDCents(raw string) int64 {
 	raw = strings.TrimSpace(strings.ReplaceAll(raw, ",", ""))
 	if raw == "" {
 		return 0
@@ -167,7 +167,7 @@ LEFT JOIN staff_profile sp ON sp.user_id = u.id WHERE u.id = $1 ORDER BY sp.dele
 		} else if raw := values["fy"]; raw != "" {
 			fy = raw
 		}
-		cost, requested := pdCents(values["approximate_cost"]), pdCents(values["requested_amount"])
+		cost, requested := PDCents(values["approximate_cost"]), PDCents(values["requested_amount"])
 		currency := strings.TrimSpace(values["requested_currency"])
 		if !slices.Contains(PDCurrencies, currency) {
 			currency = "USD"

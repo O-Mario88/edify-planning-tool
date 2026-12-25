@@ -34,7 +34,28 @@ type ClusterCard struct {
 type ClusterCards interface {
 	Cards(ctx context.Context, clusterIDs []string, fy, today string) (map[string]ClusterCard, error)
 	AlertAfter() int
+	Attendance(ctx context.Context, clusterIDs []string, fy, today string) ([]HeldSession, []SchoolAt, error)
 }
+
+// HeldSession is one delivered session of a cluster and SchoolAt a member
+// school at its cluster's sessions (clusteroversight.CardReader.Attendance).
+type (
+	HeldSession struct {
+		ID, Name, Cluster, HeldOn string
+		Invited, Attended         int
+		Rate                      *int
+		Teachers, Leaders         int
+	}
+	SchoolAt struct {
+		ID, Code, Name, Cluster string
+		Invited, Attended       int
+		Rate                    *int
+		Teachers, Leaders       int
+		LastAttended            string
+		Drifting                bool
+		Standing, Tone          string
+	}
+)
 
 // WithClusterCards gives the profiles their Clusters tab.
 func (sp *ScopePages) WithClusterCards(c ClusterCards) *ScopePages {

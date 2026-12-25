@@ -4,8 +4,7 @@
 // (apps.frontend.views.hr_views.hr_performance_console_view,
 // apps.hr.performance_engine.quarterly_readiness and
 // pages/hr/performance_console.html) and the app's feed reads it. Opening
-// the cycle, the windows and every agreement decision stay with the
-// existing application.
+// the cycle, the windows and every agreement decision are internal/hrdesk's.
 //
 // The doors, windows, stage words and page size are exported to rules.json
 // by `manage.py export_performance_cycle_rules`;
@@ -29,6 +28,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrregister"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
@@ -89,7 +89,7 @@ type readiness struct {
 }
 
 // agreement is one annual agreement's row.
-type agreement struct{ staff, name, stage string }
+type agreement struct{ id, staff, name, stage string }
 
 // quarterEnd is the quarter today falls in (October starts Q1) and the day
 // it ends.
@@ -131,7 +131,8 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	q, end := quarterEnd(today)
 	r := readiness{quarter: q, daysLeft: int(end.Sub(today).Hours() / 24)}
-	if r.daysLeft == reminderDays {
+	alone := pagegate.DjangoAbsent(ctx)
+	if r.daysLeft == reminderDays && !alone {
 		return nil, false, nil
 	}
 	fy := query.Get("fy")
@@ -160,7 +161,7 @@ SELECT (SELECT count(*) FROM staff),
 		return nil, true, fmt.Errorf("perfcycle: reading the people reach: %w", err)
 	}
 	rows, err := s.db.Query(ctx, `
-SELECT r.staff_id, COALESCE(u.name, '—'), r.stage FROM hr_performance_review r
+SELECT r.id, r.staff_id, COALESCE(u.name, '—'), r.stage FROM hr_performance_review r
 JOIN staff_profile rp ON rp.id = r.staff_id LEFT JOIN "user" u ON u.id = rp.user_id
 WHERE r.fy = $1 AND r.review_type = $2 AND r.staff_id IN (
   SELECT sp.id FROM staff_profile sp JOIN "user" pu ON pu.id = sp.user_id
@@ -171,12 +172,12 @@ ORDER BY u.name`, args...)
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (agreement, error) {
 		var a agreement
-		return a, row.Scan(&a.staff, &a.name, &a.stage)
+		return a, row.Scan(&a.id, &a.staff, &a.name, &a.stage)
 	})
 	if err != nil {
 		return nil, true, fmt.Errorf("perfcycle: reading the agreements: %w", err)
 	}
-	return page(fy, open, window, r, list, query), true, nil
+	return page(fy, open, window, r, list, query, alone), true, nil
 }
 
 func text(t string) *screensv1.PagePanelItem {
@@ -204,7 +205,7 @@ func stageLabel(stage string) string {
 }
 
 // page is pages/hr/performance_console.html as the feed reads it.
-func page(fy string, open bool, window string, r readiness, list []agreement, query url.Values) *screensv1.GetPageResponse {
+func page(fy string, open bool, window string, r readiness, list []agreement, query url.Values, alone bool) *screensv1.GetPageResponse {
 	header := &screensv1.PageHeader{Eyebrow: "People & Culture", Title: "Performance Cycle Console",
 		Description: "HR controls the whole cycle here — open it, activate a conversation window (which freezes every snapshot), approve agreements, and return or reopen records. Every action is audited."}
 	state := "Not opened"
@@ -223,17 +224,24 @@ func page(fy string, open bool, window string, r readiness, list []agreement, qu
 		figure("Missing managers", r.noManager, "no reporting line"),
 		{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Items: []*screensv1.PagePanelItem{
 			text("Active window"), text(windowWord), text(formWord)}}}},
-		controls(fy, open, window),
-		{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Agreements in scope (" + strconv.Itoa(len(list)) + ")"}}},
 	}
+	if alone {
+		header.Actions = cycleActions(fy, open, window)
+	} else {
+		blocks = append(blocks, controls(fy, open, window))
+	}
+	blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Agreements in scope (" + strconv.Itoa(len(list)) + ")"}}})
 	t := &screensv1.PageTable{Columns: []*screensv1.PageColumn{{Label: "Employee"}, {Label: "Stage"}, {Label: "Actions", Numeric: true}}}
 	number, pages := closedschools.PageOf(query.Get(pageParam), len(list), rules.PageSize)
 	for _, a := range list[min((number-1)*rules.PageSize, len(list)):min(number*rules.PageSize, len(list))] {
-		// The row's menu holds forms and in-page buttons the feed does not
-		// read; only the conversation link reaches the app.
+		actions := []*screensv1.PageAction{{Key: "menu", Label: "Open conversation", Enabled: true, Href: "/performance-conversation?staff=" + a.staff}}
+		if alone {
+			// Otherwise the row's menu holds forms the feed does not read.
+			actions = append(actions, rowActions(a, window == "year_end")...)
+		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			{Text: closedschools.Collapse(a.name)}, {Text: stageLabel(a.stage)},
-			{Actions: []*screensv1.PageAction{{Key: "menu", Label: "Open conversation", Enabled: true, Href: "/performance-conversation?staff=" + a.staff}}},
+			{Actions: actions},
 		}})
 	}
 	if len(list) == 0 {
@@ -278,4 +286,43 @@ func controls(fy string, open bool, window string) *screensv1.PageBlock {
 		SubmitLabel: "Activate & freeze snapshots",
 		Key:         "activate_window",
 	}}}
+}
+
+// cycleActions are the cycle's controls as buttons on the header.
+func cycleActions(fy string, open bool, window string) []*screensv1.PageAction {
+	path := func(step string) string { return Path + "/" + step + "?fy=" + url.QueryEscape(fy) }
+	if !open {
+		return []*screensv1.PageAction{desk.Button("Open FY"+fy+" cycle & draft agreements", path("open"), true)}
+	}
+	out := []*screensv1.PageAction{desk.Button("Activate window", path("activate"), window == "none"), desk.Button("Draft missing agreements", path("open"), false)}
+	if window != "none" {
+		out = append(out, desk.Button("Close window", path("close"), false))
+	}
+	return out
+}
+
+// rowActions are what Human Resources can do with an agreement now: the
+// calibration steps only at the year's end.
+func rowActions(a agreement, yearEnd bool) []*screensv1.PageAction {
+	at := Path + "/" + a.id + "/"
+	out := []*screensv1.PageAction{}
+	if a.stage == "priorities_agreed" {
+		out = append(out, desk.Menu("Return for correction", at+"return"))
+	} else {
+		out = append(out, desk.Menu("Approve & lock", at+"approve"), desk.Menu("Return for correction", at+"return"))
+	}
+	if !yearEnd {
+		return out
+	}
+	switch a.stage {
+	case "hr_quality_review", "manager_assessment":
+		out = append(out, desk.Menu("Ready for SLT", at+"submit_calibration"))
+	case "ready_for_slt_calibration":
+		out = append(out, desk.Menu("Record calibration", at+"calibrate"))
+	case "slt_calibrated":
+		out = append(out, desk.Menu("Confirm rating", at+"confirm_rating"))
+	case "employee_acknowledged":
+		out = append(out, desk.Menu("Sign & archive", at+"archive"))
+	}
+	return append(out, desk.Menu("Recommend PIP", at+"recommend_pip"))
 }

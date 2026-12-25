@@ -15,7 +15,7 @@ import (
 
 // fakeDB answers the gate's record statements with one scripted record.
 type fakeDB struct {
-	values []any // id, owner, cluster lead, district, region; nil is "no row"
+	values []any // id, owner, cluster lead, district, region, label; nil is "no row"
 	teams  []string
 }
 
@@ -95,34 +95,32 @@ func TestAContextWithNoRecordIsReadByItsRoles(t *testing.T) {
 func TestRecordsReadWithoutAScope(t *testing.T) {
 	ctx := context.Background()
 	cases := []struct {
-		name          string
-		p             auth.Principal
-		context       string
-		record        []any
-		want, handsOn bool
+		name    string
+		p       auth.Principal
+		context string
+		record  []any
+		want    bool
 	}{
-		{"own fund request", principal("CCEO", "u1", "s1"), "fund_request", []any{"f", "u1", "", "", ""}, true, false},
-		{"another's fund request", principal("CCEO", "u1", "s1"), "fund_request", []any{"f", "u2", "", "", ""}, false, false},
-		{"IA reads every fund request", principal("ImpactAssessment", "u1", ""), "fund_request", []any{"f", "u2", "", "", ""}, true, false},
-		{"HR reads every leave", principal("HumanResources", "u1", ""), "leave", []any{"l", "s9", "", "", ""}, true, false},
-		{"own leave", principal("CCEO", "u1", "s1"), "leave", []any{"l", "s1", "", "", ""}, true, false},
-		{"another's leave", principal("CCEO", "u1", "s1"), "leave", []any{"l", "s2", "", "", ""}, false, false},
-		{"no profile, no leave", principal("ProjectCoordinator", "u1", ""), "leave", []any{"l", "", "", "", ""}, false, false},
-		{"a found project", principal("CCEO", "u1", "s1"), "project", []any{"p", "", "", "", ""}, true, false},
-		{"a missing project", principal("CCEO", "u1", "s1"), "project", nil, false, false},
-		{"hand-over for the coordinator", principal("ProjectCoordinator", "u1", ""), "partner_assignment", []any{"a", "", "", "", ""}, true, false},
-		{"hand-over for HR", principal("HumanResources", "u1", ""), "partner_assignment", []any{"a", "", "", "", ""}, false, false},
-		{"hand-over for a partner", principal("PartnerAdmin", "u1", ""), "partner_assignment", []any{"a", "", "", "", ""}, false, true},
-		{"hand-over for an officer", principal("CCEO", "u1", "s1"), "partner_assignment", []any{"a", "", "", "", ""}, false, true},
-		{"RVP never reads a school", principal("RegionalVicePresident", "u1", ""), "school", []any{"x", "", "", "", ""}, false, false},
-		{"a missing activity", principal("CCEO", "u1", "s1"), "activity", nil, false, false},
-		{"a missing IA activity", principal("CCEO", "u1", "s1"), "ia_return", nil, true, false},
+		{"own fund request", principal("CCEO", "u1", "s1"), "fund_request", []any{"f", "u1", "", "", "", ""}, true},
+		{"another's fund request", principal("CCEO", "u1", "s1"), "fund_request", []any{"f", "u2", "", "", "", ""}, false},
+		{"IA reads every fund request", principal("ImpactAssessment", "u1", ""), "fund_request", []any{"f", "u2", "", "", "", ""}, true},
+		{"HR reads every leave", principal("HumanResources", "u1", ""), "leave", []any{"l", "s9", "", "", "", ""}, true},
+		{"own leave", principal("CCEO", "u1", "s1"), "leave", []any{"l", "s1", "", "", "", ""}, true},
+		{"another's leave", principal("CCEO", "u1", "s1"), "leave", []any{"l", "s2", "", "", "", ""}, false},
+		{"no profile, no leave", principal("ProjectCoordinator", "u1", ""), "leave", []any{"l", "", "", "", "", ""}, false},
+		{"a found project", principal("CCEO", "u1", "s1"), "project", []any{"p", "", "", "", "", ""}, true},
+		{"a missing project", principal("CCEO", "u1", "s1"), "project", nil, false},
+		{"hand-over for the coordinator", principal("ProjectCoordinator", "u1", ""), "partner_assignment", []any{"a", "", "", "", "", ""}, true},
+		{"hand-over for HR", principal("HumanResources", "u1", ""), "partner_assignment", []any{"a", "", "", "", "", ""}, false},
+		{"RVP never reads a school", principal("RegionalVicePresident", "u1", ""), "school", []any{"x", "", "", "", "", ""}, false},
+		{"a missing activity", principal("CCEO", "u1", "s1"), "activity", nil, false},
+		{"a missing IA activity", principal("CCEO", "u1", "s1"), "ia_return", nil, true},
 	}
 	for _, c := range cases {
 		g := newGate(&fakeDB{values: c.record}, c.p, time.Now())
 		got, err := g.allows(ctx, c.context, "id")
-		if c.handsOn != errors.Is(err, ErrHandOn) || (err != nil && !c.handsOn) {
-			t.Errorf("%s: error %v, want handed on %v", c.name, err, c.handsOn)
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
 			continue
 		}
 		if got != c.want {

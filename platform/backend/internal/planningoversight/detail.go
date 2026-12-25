@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -64,6 +65,56 @@ func drawerFacts(facts ...[2]string) *screensv1.DrawerItem {
 // yet scheduled, a region reader with no reach and anyone else are handed
 // on (ErrDetailHandOn). refusal is the view's own refusal.
 func (s *Service) Detail(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.PageDrawer, string, error) {
+	rec, refusal, err := s.Record(ctx, p, query)
+	if err != nil || refusal != "" {
+		return nil, refusal, err
+	}
+	if len(rec.risks) == 0 {
+		return rec.Drawer, "", nil
+	}
+	return withRisks(rec.Drawer, rec.risks, rec.MaySend, rec.SchoolPK != ""), "", nil
+}
+
+// Record is one piece of work as Team Oversight reads it, with what a
+// Programme Lead may send about it.
+type Record struct {
+	Drawer                   *screensv1.PageDrawer
+	Found, MaySend           bool
+	ActivityID, AssignmentID string
+	SchoolPK, Context, FY    string
+	Month                    *int
+	// Supervised is who the reader may hold responsible, in both ids.
+	Supervised []string
+	risks      []risk
+}
+
+// SendRisk is one thing wrong with a record: who answers for it, or whose
+// queue it waits in (Role), and where they act on it.
+type SendRisk struct{ Key, Severity, Reason, Action, Owner, Role, Route string }
+
+// Sendable are the record's risks the reader may send: a person's needs a
+// school, whose assignment names them; a queue's needs none.
+func (r *Record) Sendable() []SendRisk {
+	if !r.MaySend {
+		return nil
+	}
+	return slices.DeleteFunc(r.Risks(), func(x SendRisk) bool { return r.SchoolPK == "" && x.Role == "" })
+}
+
+// Risks are everything wrong with the record.
+func (r *Record) Risks() []SendRisk {
+	var out []SendRisk
+	for _, x := range r.risks {
+		out = append(out, SendRisk{x.key, x.severity, x.reason, x.action, first(x.owner, "the owner"), x.role, queueRoutes[x.key]})
+	}
+	return out
+}
+
+// queueRoutes are where a role's queue clears each risk (risk_service).
+var queueRoutes = map[string]string{"ia_verification_overdue": "/ia/verification/", "payment_overdue": "/accounts/partner-payments"}
+
+// Record reads the work the query names, as Detail draws it.
+func (s *Service) Record(ctx context.Context, p auth.Principal, query url.Values) (*Record, string, error) {
 	if !pageaccess.CanOpen(p.ActiveRole, false, DetailPath) {
 		return nil, DetailRefusal, nil
 	}
@@ -75,11 +126,11 @@ func (s *Service) Detail(ctx context.Context, p auth.Principal, query url.Values
 	activityID := strings.TrimSpace(query.Get("activity_id"))
 	assignmentID := strings.TrimSpace(query.Get("assignment_id"))
 	if activityID == "" && assignmentID == "" {
-		return notAvailable, "", nil
+		return &Record{Drawer: notAvailable}, "", nil
 	}
 	now := s.now()
 	var err error
-	var team []string
+	var team, supervised []string
 	if reader.Scope == "pl" {
 		scope, err := schooldirectory.ResolveScope(ctx, s.db, p, now)
 		if err != nil {
@@ -89,7 +140,7 @@ func (s *Service) Detail(ctx context.Context, p auth.Principal, query url.Values
 		if err != nil {
 			return nil, "", err
 		}
-		supervised, err := partneroversight.BothIDSpaces(ctx, s.db, scope.SupervisedStaffIDs)
+		supervised, err = partneroversight.BothIDSpaces(ctx, s.db, scope.SupervisedStaffIDs)
 		if err != nil {
 			return nil, "", err
 		}
@@ -117,14 +168,19 @@ func (s *Service) Detail(ctx context.Context, p auth.Principal, query url.Values
 	// country=False, which only a Lead and Admin pass).
 	canSend := reader.Scope == "pl" && reader.MayDelegate
 	if activityID == "" {
-		return s.handoverDetail(ctx, assignmentID, team, regions, now, canSend)
+		rec, err := s.handoverRecord(ctx, assignmentID, team, regions, now)
+		if err != nil {
+			return nil, "", err
+		}
+		rec.MaySend, rec.Supervised = canSend, supervised
+		return rec, "", nil
 	}
 	a, err := s.readOneAct(ctx, activityID, team, regions)
 	if err != nil {
 		return nil, "", err
 	}
 	if a == nil {
-		return notAvailable, "", nil
+		return &Record{Drawer: notAvailable}, "", nil
 	}
 	local := now.In(zone)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
@@ -148,10 +204,15 @@ func (s *Service) Detail(ctx context.Context, p auth.Principal, query url.Values
 		return nil, "", ErrDetailHandOn
 	}
 	d, err := s.detailDrawer(ctx, it, lines, handover, reader.OpenActivity && p.ActiveRole != "Accountant")
-	if err != nil || len(risks) == 0 {
-		return d, "", err
+	if err != nil {
+		return nil, "", err
 	}
-	return withRisks(d, risks, canSend, it.schoolPK != ""), "", nil
+	rec := &Record{Drawer: d, Found: true, MaySend: canSend, ActivityID: a.id, SchoolPK: it.schoolPK, FY: a.fy, Supervised: supervised,
+		Context: first(it.schoolName, it.clusterName, a.venue, "an activity"), risks: risks}
+	if err := s.db.QueryRow(ctx, `SELECT planned_month FROM activity WHERE id = $1`, a.id).Scan(&rec.Month); err != nil {
+		return nil, "", fmt.Errorf("planningoversight: the activity's month: %w", err)
+	}
+	return rec, "", nil
 }
 
 // withRisks puts the record's risks above the drawer, as the feed reads

@@ -75,16 +75,16 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/exports"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/extrawork"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feed"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fieldops"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fieldpages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/financedesks"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/financeops"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/formdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundapprovals"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fyplanning"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/health"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/helpcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/helpcontext"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/home"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrforms"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrregister"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrtoday"
@@ -118,6 +118,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerusers"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerworkspace"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pddesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/peopledirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/perfconversation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/perfcycle"
@@ -132,6 +133,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/prioritiesmaster"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/profilepage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmedesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmerollout"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmeschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectanalytics"
@@ -143,7 +145,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectspage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/qualityflags"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/recentchanges"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/reports"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rolesmatrix"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan"
@@ -161,6 +162,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/stafflogs"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/staffsetup"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/support"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targetdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targetdistribution"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teamperformance"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teams"
@@ -173,7 +175,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/uploadtemplates"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitrequests"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/weeklyrequest"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workforceops"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workplan"
 )
 
@@ -249,7 +250,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		staffActivity = staffActivity.WithFollowUpPage()
 	}
 	countryMapSvc := oversightportfolio.NewCountryMap(oversightportfolio.NewService(pool, time.Now))
-	detailPagesSvc := detailpages.NewService(pool, time.Now).WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
+	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
 		WithWorkbook("/staff-activity/export", staffActivity.Export).
 		WithFile(debriefs.WeeklyPDFPath, debriefPage.WeeklyPDF).
 		WithFile("/my-targets/export", mytargets.NewService(pool, time.Now).Export).
@@ -277,6 +278,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			return myplan.NewService(pool, time.Now).ExportFile(ctx, p, query)
 		}).
 		WithWorkbook("/budget/export", budgetexport.Export(pool, time.Now)).
+		WithWorkbook(btpages.LoanExportPath, btpages.LoanExport(pool, time.Now)).
+		WithWorkbook(budgetpage.FundAllocationPath, budgetpage.AllocationExport(pool, time.Now)).
 		WithFile("/fund-requests/weekly", weeklyrequest.NewService(pool, time.Now).ExportFile).
 		WithFile(projectanalytics.PagePath, projectanalytics.NewService(pool, time.Now).Export).
 		WithFile("/team-targets/export", teamtargets.NewService(pool, time.Now).Export).
@@ -288,6 +291,24 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			route, ok := partnerpayments.DocumentRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target)
 			return route, ok
 		}).
+		WithFileRoute(func(target string) (detailpages.FileExport, bool) {
+			if route, ok := targetdesk.Template(target); ok {
+				return route, true
+			}
+			if route, ok := messaging.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), time.Now)(target); ok {
+				return route, true
+			}
+			if route, ok := hrdesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), time.Now)(target); ok {
+				return route, true
+			}
+			route, ok := pddesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target)
+			return route, ok
+		}).
+		WithViewRoute((&formdesk.Service{Forms: evidenceSvc}).File(pool, time.Now)).
+		WithFile(strings.TrimSuffix(batchpayments.PagePath, "/"), batchpayments.NewService(pool, time.Now).Export).
+		WithFile(disbursements.PagePath, disbursements.NewService(pool, time.Now).Export).
+		WithFile(fundapprovals.PagePath, fundapprovals.NewService(pool, time.Now).Export).
+		WithFile(projectplanning.PagePath, projectplanning.NewService(pool, time.Now).Export).
 		WithFile("/clusters", clusterpage.NewService(pool, time.Now).ListExport).
 		WithFile("/schools", schooldirectory.NewService(pool, time.Now).Export).
 		WithWorkbook("/country-planning-oversight/coverage-export", planningmonitor.CoverageExport(pool, time.Now)).
@@ -365,7 +386,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			leaveapprovals.NewService(pool, time.Now),
 			hrtoday.NewService(pool, time.Now),
 			btpages.NewService(pool, time.Now),
-			partnerassigned.NewService(pool),
+			partnerassigned.NewService(pool).WithFacilitated(partneroversight.PartnerFacilitations),
+			formdesk.Workroom{DB: pool},
 			partnerworkspace.NewService(pool, time.Now),
 			myteam.NewService(pool, time.Now),
 			myperformance.NewService(pool, time.Now),
@@ -418,7 +440,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			mytargets.NewService(pool, time.Now),
 			targetdistribution.NewService(pool, time.Now),
 			prioritiesmaster.NewService(pool, time.Now),
-			coreschools.NewService(pool, time.Now),
+			coreschools.NewService(pool, time.Now).WithHeal(coreHeal(cfg.ExistingAppURL == "", pool, logger)),
 			acting.NewPage(pool, time.Now),
 			planningmonitor.NewPage(pool, time.Now),
 			programmerollout.NewService(pool, time.Now),
@@ -441,8 +463,11 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			detailPagesSvc,
 		)
 	realtimeBroker := realtime.NewBroker(time.Now)
-	screenService.WithHRForms(hrforms.Forms{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
-		Live: realtimeBroker, Logger: logger, Now: time.Now, Kampala: kampalaLocation()})
+	tickets := support.NewService(pool, notificationcenter.NewWriter(pool, time.Now), time.Now).
+		WithNotices(plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger)
+	programmeForms := hrforms.Forms{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
+		Live: realtimeBroker, Logger: logger, Now: time.Now, Kampala: kampalaLocation()}
+	screenService.WithHRForms(programmeForms)
 	if cfg.RedisURL != "" {
 		if err := realtimeBroker.WithRedisPubSub(context.Background(), cfg.RedisURL, logger); err != nil {
 			logger.Warn("realtime: invalid redis pubsub configuration, staying single-node", slog.String("error", err.Error()))
@@ -460,7 +485,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		effectiveSaves.ScheduleGroupTraining || effectiveSaves.ScheduleClusterMeeting || effectiveSaves.CompleteVisit {
 		save := visitSave(cfg, pool, logger, realtimeBroker)
 		if effectiveSaves.ScheduleVisit {
-			screenService.WithVisitSave(save, logger).WithCoreVisitSave(save, logger).WithClientAssign(save).WithBulkSchedule(save).WithBulkAssign(save).WithProjectAssign(save).WithPartnerInvoice(save).WithPartnerCancel(save).WithPartnerMove(save).WithVisitDecisions(save).
+			screenService.WithVisitSave(save, logger).WithCoreVisitSave(save, logger).WithClientAssign(save).WithBulkSchedule(save).WithBulkAssign(save).WithProjectAssign(save).WithPartnerInvoice(save.WithDocuments(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))).WithPartnerCancel(save).WithPartnerMove(save).WithVisitDecisions(save).
 				WithActivityLifecycle(save).WithWeekOwner(save).WithAccountability(save.WithEvidence(evidenceSvc)).WithReimbursement(save).
 				WithActivityFacilitator(save)
 			weeklyPage.WithOwnerButtons(existingApp == nil)
@@ -487,12 +512,14 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
 				screenService.WithPartnerProfile(partnerprofile.NewService(pool, partnerTeams, time.Now).
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
-				screenService.WithRecentChanges(recentchanges.New(pool, time.Now))
+				screenService.WithDesk(pageDesk(pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership,
+					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), &formdesk.Service{Work: save, Forms: evidenceSvc}, screenService,
+					&programmedesk.Service{Accounts: accountService, Teams: staffService, Forms: programmeForms}, tickets))
 				screenService.WithStories(mscs.New(pool, time.Now))
-				screenService.WithRolloutDrawer(programmerollout.NewService(pool, time.Now))
+				screenService.WithListDrawers(programmerollout.NewService(pool, time.Now), trainingsummary.NewService(pool, time.Now))
 				screenService.WithCostRows(costsettings.NewRows(pool,
 					activities.NewNativePricing(pool, notificationcenter.NewWriter(pool, time.Now)), logger, time.Now))
-				screenService.WithActivityDetail(myplan.NewService(pool, time.Now))
+				screenService.WithActivityDetail(myplan.NewService(pool, time.Now)).WithActivityPage(detailPagesSvc)
 				screenService.WithPlanDrawers(myplan.NewService(pool, time.Now))
 			}
 		}
@@ -531,11 +558,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			WithPush(plreview.PushReadinessFrom(os.Getenv, os.ReadFile)).WithLogger(logger), logger)
 	}
 	uploadsSvc := uploads.NewService(pool, time.Now).WithRealtime(realtimeBroker)
-	fieldOpsSvc := fieldops.NewService(pool).WithRealtime(realtimeBroker)
-	financeOpsSvc := financeops.NewService(pool).WithRealtime(realtimeBroker)
-	workforceOpsSvc := workforceops.NewService(pool).WithRealtime(realtimeBroker)
-	screenService.WithExports(exportsMgr).
-		WithOpsSaves(fieldOpsSvc, financeOpsSvc, workforceOpsSvc)
+	screenService.WithExports(exportsMgr)
 	if effectiveSaves.SchoolActions {
 		screenService.WithSchoolDB(pool, time.Now)
 	}
@@ -559,21 +582,17 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	countryMapSvc.RegisterMapHTTP(mux, authenticator)
 	detailPagesSvc.RegisterHTTP(mux, authenticator)
 	realtimeBroker.RegisterHTTP(mux, authenticator)
-	// The operational writers' direct endpoints exist only with the existing
-	// application absent: beside it they would be a second writer of the same
-	// records, past its rules.
-	if cfg.ExistingAppURL == "" {
-		fieldOpsSvc.RegisterHTTP(mux, authenticator)
-		financeOpsSvc.RegisterHTTP(mux, authenticator)
-		workforceOpsSvc.RegisterHTTP(mux, authenticator)
-	}
 	mux.Handle(screensv1connect.NewNotificationCenterServiceHandler(notificationcenter.NewHandler(notificationcenter.NewService(pool, notificationcenter.EmailConfigured(nil)), logger), options...))
 	notificationcenter.RegisterPreferencesHTTP(mux, authenticator, pool, time.Now)
-	support.NewService(pool, notificationcenter.NewWriter(pool, time.Now), time.Now).
-		WithNotices(plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger).
-		Register(mux, authenticator)
-	messaging.NewNativeStore(pool, notificationcenter.NewWriter(pool, time.Now), time.Now).RegisterHTTP(mux, authenticator)
-	activities.NewBulkHTTPHandler(visitSave(cfg, pool, logger, realtimeBroker)).Register(mux, authenticator)
+	tickets.Register(mux, authenticator)
+	messaging.NewNativeStore(pool, time.Now).RegisterHTTP(mux, authenticator)
+	bulkActivities := activities.NewBulkHTTPHandler(visitSave(cfg, pool, logger, realtimeBroker))
+	if cfg.ExistingAppURL == "" {
+		bulkActivities = bulkActivities.WithNative(func(ctx context.Context, p auth.Principal) (activities.PartnerReach, bool, error) {
+			return partnerassigned.Reach(ctx, pool, p)
+		})
+	}
+	bulkActivities.Register(mux, authenticator)
 	// Settings (/settings): the reader's own account, read through the
 	// sign-in grant, with the same two-step policy sign-in applies.
 	settingsFieldKey, _ := signin.ParseFieldKey(cfg.SignIn.FieldEncryptionKey)
@@ -844,6 +863,19 @@ func (c clusterCards) Cards(ctx context.Context, ids []string, fy, today string)
 		out[id] = schoolprofile.ClusterCard(card)
 	}
 	return out, nil
+}
+
+// Attendance is who came to the clusters' sessions, in the profiles' types.
+func (c clusterCards) Attendance(ctx context.Context, ids []string, fy, today string) ([]schoolprofile.HeldSession, []schoolprofile.SchoolAt, error) {
+	held, schools, err := c.CardReader.Attendance(ctx, ids, fy, today)
+	sessions, members := make([]schoolprofile.HeldSession, len(held)), make([]schoolprofile.SchoolAt, len(schools))
+	for i, x := range held {
+		sessions[i] = schoolprofile.HeldSession(x)
+	}
+	for i, x := range schools {
+		members[i] = schoolprofile.SchoolAt(x)
+	}
+	return sessions, members, err
 }
 
 // kampalaLocation is the platform's time zone, UTC when the zone database is

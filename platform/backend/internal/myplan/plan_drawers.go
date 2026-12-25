@@ -11,16 +11,14 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // My Plan's Reschedule and Cancel drawers (my_plan_views.reschedule_drawer_view
 // and cancel_activity_drawer_view, as the feed reads partials/planning/
 // schedule_drawer.html in its reschedule mode and partials/my_plan/
-// cancel_drawer.html) for a reader who may change the work. Their parts Go
-// does not draw yet hand the drawer on: the other half of a pair moving or
-// cancelled with it, a week's request sent and taken back, a partner's own
-// work to date, and a training's form.
+// cancel_drawer.html) for a reader who may change the work.
 
 // TeamReadOnlyMessage is scoping.TEAM_READ_ONLY_MESSAGE.
 const TeamReadOnlyMessage = "You can see this activity but not change it: a team member's scheduled work is edited, rescheduled or cancelled by the person responsible for it."
@@ -36,6 +34,8 @@ type changedWork struct {
 	hasSchool, hasCluster                                       bool
 	meetingKind                                                 string
 	paired                                                      bool
+	// other is the pair's other half: its type and status.
+	other, otherStatus string
 }
 
 func readChangedWork(ctx context.Context, db schooldirectory.Querier, id string) (*changedWork, error) {
@@ -45,14 +45,17 @@ SELECT a.id, a.activity_type, COALESCE(a.status, ''), COALESCE(a.delivery_type, 
   COALESCE(a.partner_date_set_by, ''), COALESCE(pa.name, ''), a.planned_date, a.scheduled_date,
   COALESCE(s.name, ''), COALESCE(c.name, ''), s.id IS NOT NULL, c.id IS NOT NULL, COALESCE(a.meeting_kind, ''),
   a.paired_school_visit_id IS NOT NULL
-    OR EXISTS (SELECT 1 FROM activity o WHERE o.paired_school_visit_id = a.id AND o.deleted_at IS NULL)
+    OR EXISTS (SELECT 1 FROM activity o WHERE o.paired_school_visit_id = a.id AND o.deleted_at IS NULL),
+  COALESCE(h.activity_type, ''), COALESCE(h.status, '')
 FROM activity a
+LEFT JOIN LATERAL (SELECT o.activity_type, o.status FROM activity o WHERE o.deleted_at IS NULL
+  AND (o.id = a.paired_school_visit_id OR o.paired_school_visit_id = a.id) LIMIT 1) h ON true
 LEFT JOIN partner pa ON pa.id = a.assigned_partner_id
 LEFT JOIN school s ON s.id = a.school_id
 LEFT JOIN cluster c ON c.id = a.cluster_id
 WHERE a.id = $1 AND a.deleted_at IS NULL`, id).Scan(
 		&a.id, &a.kind, &a.status, &a.delivery, &a.partnerID, &a.datedBy, &a.partnerName, &a.planned, &a.scheduled,
-		&a.schoolName, &a.clusterName, &a.hasSchool, &a.hasCluster, &a.meetingKind, &a.paired)
+		&a.schoolName, &a.clusterName, &a.hasSchool, &a.hasCluster, &a.meetingKind, &a.paired, &a.other, &a.otherStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -68,6 +71,9 @@ func (s *Service) PlanDrawer(ctx context.Context, p auth.Principal, id, kind str
 	access, err := ReadActivityAccess(ctx, s.db, p, id, s.now())
 	if err != nil {
 		return nil, err
+	}
+	if pagegate.DjangoAbsent(ctx) && access.Decided && !(access.Found && access.Visible) {
+		return noteDrawer("Access denied", drawerDenied), nil
 	}
 	if !access.Decided || !access.Found || !access.Visible {
 		return nil, handOn("a drawer the existing application refuses")
@@ -120,9 +126,6 @@ func (s *Service) PartnerRescheduleDrawer(ctx context.Context, id string) (*scre
 	}
 	if a.status != "partner_scheduled" || a.planned == nil || !a.hasSchool {
 		return nil, handOn("work the partner has not dated, or at no school")
-	}
-	if a.paired || in(rules.Detail.TrainingTypes, a.kind) {
-		return nil, handOn("a pair, or a training's reschedule form")
 	}
 	monitor, err := s.monitoringOfficer(ctx, id)
 	if err != nil {
@@ -183,9 +186,6 @@ func drawerField(f *screensv1.DrawerField) *screensv1.DrawerItem {
 
 // cancelDrawer is cancel_drawer.html for work the reader may cancel.
 func (s *Service) cancelDrawer(ctx context.Context, a *changedWork, byItsPartner bool) (*screensv1.PageDrawer, error) {
-	if a.paired {
-		return nil, handOn("the other half of a pair is cancelled with it")
-	}
 	d := rules.Detail
 	var moneyMoved, keepsSchool bool
 	if err := s.db.QueryRow(ctx, `
@@ -201,6 +201,9 @@ SELECT EXISTS (SELECT 1 FROM advance_request WHERE activity_id = $1 AND status =
 	var items []*screensv1.DrawerItem
 	if moneyMoved {
 		items = append(items, drawerNote("An advance for this activity has already been disbursed. Cancelling does not remove that money — you still have to account for what was spent and return the rest.", "warning"))
+	}
+	if a.other != "" && mayTick(a.otherStatus) {
+		items = append(items, drawerNote("The "+TypeLabel(a.other)+" on the same day is cancelled with it: the two are one piece of work.", "info"))
 	}
 	if a.delivery == "partner" && a.partnerHasDated() && keepsSchool {
 		name := a.partnerName
@@ -242,29 +245,6 @@ func (s *Service) rescheduleDrawer(ctx context.Context, a *changedWork) (*screen
 	if in(rules.Detail.ExecutedStatuses, a.status) {
 		return executedDrawer(), nil
 	}
-	isTraining := in(rules.Detail.TrainingTypes, a.kind) ||
-		(in(rules.Detail.MeetingTypes, a.kind) && a.meetingKind == rules.Detail.TrainingMeetingKind)
-	switch {
-	case a.paired:
-		return nil, handOn("the other half of a pair moves with it")
-	case a.delivery == "partner":
-		return nil, handOn("a partner's work, its assigning officer named")
-	case isTraining:
-		return nil, handOn("a training's reschedule form")
-	case a.planned == nil:
-		return nil, handOn("work with no planned day")
-	}
-	var sent bool
-	if err := s.db.QueryRow(ctx, `
-SELECT EXISTS (SELECT 1 FROM weekly_fund_request_line l
-  JOIN weekly_fund_request r ON r.id = l.weekly_fund_request_id
-  JOIN activity_schedule_cost_line c ON c.id = l.activity_budget_line_id
-  WHERE c.activity_id = $1 AND r.status NOT IN ('pending_responsible_confirmation', 'not_requested'))`, a.id).Scan(&sent); err != nil {
-		return nil, fmt.Errorf("myplan: reading the work's weekly requests: %w", err)
-	}
-	if sent {
-		return nil, handOn("a week's request sent, taken back by the move")
-	}
 	subject := "this activity"
 	switch {
 	case a.hasSchool:
@@ -272,16 +252,84 @@ SELECT EXISTS (SELECT 1 FROM weekly_fund_request_line l
 	case a.hasCluster:
 		subject = a.clusterName
 	}
-	return rescheduleForm(a, subject), nil
+	form := rescheduleForm(a, subject)
+	var notes []*screensv1.DrawerItem
+	if a.other != "" && mayTick(a.otherStatus) && !in(rules.Detail.ExecutedStatuses, a.otherStatus) {
+		notes = append(notes, drawerNote("The "+TypeLabel(a.other)+" on the same day moves with it: the two are one piece of work.", "info"))
+	}
+	if a.delivery == "partner" {
+		monitor, err := s.monitoringOfficer(ctx, a.id)
+		if err != nil {
+			return nil, err
+		}
+		if monitor != "" {
+			notes = append(notes, drawerText("Monitored by "+monitor))
+		}
+	} else {
+		weeks, err := s.sentWeeks(ctx, a.id)
+		if err != nil {
+			return nil, err
+		}
+		if weeks != "" {
+			notes = append(notes, drawerNote("The fund request for "+weeks+" has already been sent. If this change moves the activity's date or its cost, that request comes back to you with the new figures, to send for approval again.", "warning"))
+		}
+	}
+	form.Items = append(notes, form.Items...)
+	return form, nil
+}
+
+const drawerDenied = "You do not have permission to access this activity drawer."
+
+// notTickable is group_actions' finished and called-off statuses.
+var notTickable = []string{"completed", "ia_verified", "accountant_confirmed", "closed", "cancelled", "rejected"}
+
+func mayTick(status string) bool { return !in(notTickable, status) }
+
+// Tickable is group_actions.may_tick: work still live, which its officer may
+// yet move or call off.
+func Tickable(status string) bool { return mayTick(status) }
+
+// sentWeeks is _sent_fund_weeks: the weeks whose request has been sent and
+// not paid, and comes back to its owner when the plan under it changes.
+func (s *Service) sentWeeks(ctx context.Context, id string) (string, error) {
+	rows, err := s.db.Query(ctx, `
+WITH a AS (SELECT id, COALESCE(planned_date, (scheduled_date AT TIME ZONE 'Africa/Kampala')::date) AS day, responsible_staff_id
+             FROM activity WHERE id = $1),
+owners AS (SELECT c.responsible_user AS id FROM activity_schedule_cost_line c WHERE c.activity_id = $1
+  UNION SELECT sp.user_id FROM staff_profile sp, a WHERE sp.id = a.responsible_staff_id OR sp.user_id = a.responsible_staff_id)
+SELECT w.week_start_date, w.week_end_date FROM weekly_fund_request w
+ WHERE w.status IN ('submitted_to_pl', 'submitted_to_cd', 'confirmed_for_advance')
+   AND (w.id IN (SELECT l.weekly_fund_request_id FROM weekly_fund_request_line l
+                   JOIN activity_schedule_cost_line c ON c.id = l.activity_budget_line_id WHERE c.activity_id = $1)
+        OR (w.responsible_user IN (SELECT id FROM owners WHERE id <> '')
+            AND w.week_start_date = (SELECT date_trunc('week', day)::date FROM a)))
+ ORDER BY w.week_start_date`, id)
+	if err != nil {
+		return "", fmt.Errorf("myplan: reading the work's weekly requests: %w", err)
+	}
+	type week struct{ Start, End time.Time }
+	weeks, err := pgx.CollectRows(rows, pgx.RowToStructByPos[week])
+	if err != nil {
+		return "", fmt.Errorf("myplan: reading the work's weekly requests: %w", err)
+	}
+	var words []string
+	for _, w := range weeks {
+		words = append(words, w.Start.Format("2 Jan")+" – "+w.End.Format("2 Jan"))
+	}
+	return strings.Join(words, " and "), nil
 }
 
 // rescheduleForm is schedule_drawer.html in its reschedule mode.
 func rescheduleForm(a *changedWork, subject string) *screensv1.PageDrawer {
+	day := ""
+	if a.planned != nil {
+		day = a.planned.Format(time.DateOnly)
+	}
 	return &screensv1.PageDrawer{
 		Title: "Reschedule " + TypeLabel(a.kind) + " for " + subject, HasRequired: true,
 		Items: []*screensv1.DrawerItem{
 			drawerField(&screensv1.DrawerField{
-				Name: "scheduled_date", Label: "Scheduled date", Kind: "date", Value: a.planned.Format(time.DateOnly),
+				Name: "scheduled_date", Label: "Scheduled date", Kind: "date", Value: day,
 				Required: true, Help: rescheduleFYHelp,
 			}),
 			drawerField(&screensv1.DrawerField{

@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -54,7 +55,8 @@ func (s *Service) DetailDrawer(ctx context.Context, p auth.Principal, id string)
 	if err != nil {
 		return nil, err
 	}
-	if a == nil || !detailDrawn(a) {
+	alone := pagegate.DjangoAbsent(ctx)
+	if a == nil || (!alone && !detailDrawn(a)) {
 		return nil, handOn("an activity Go does not draw")
 	}
 	visible, err := mayView(ctx, s.db, p, scope, a, now)
@@ -73,8 +75,16 @@ func (s *Service) DetailDrawer(ctx context.Context, p auth.Principal, id string)
 			return nil, handOn("work the Accountant's evidence reach refuses")
 		}
 	}
-	if evidence, err := hasEvidence(ctx, s.db, a.id); err != nil || evidence {
+	if evidence, err := hasEvidence(ctx, s.db, a.id); err != nil || (evidence && !alone) {
 		return nil, handOnOr(err)
+	}
+	files, err := EvidenceFiles(ctx, s.db, a.id)
+	if err != nil {
+		return nil, err
+	}
+	returned, err := ReturnNote(ctx, s.db, a.id)
+	if err != nil {
+		return nil, err
 	}
 	staff, single, err := staffName(ctx, s.db, a.staffID)
 	if err != nil || !single {
@@ -89,7 +99,7 @@ func (s *Service) DetailDrawer(ctx context.Context, p auth.Principal, id string)
 		return nil, err
 	}
 	purpose := caption(a)
-	return &screensv1.PageDrawer{
+	d := &screensv1.PageDrawer{
 		Title:       detailTitle(a.kind),
 		HasRequired: true,
 		CancelLabel: "Close",
@@ -102,11 +112,16 @@ func (s *Service) DetailDrawer(ctx context.Context, p auth.Principal, id string)
 				Segments: []*screensv1.PageSegment{
 					{Label: "Overview", Blocks: overview},
 					{Label: "Finance", Blocks: finance},
-					{Label: "Salesforce ID", Blocks: []*screensv1.PageBlock{panel("", heading("Activity SF ID"), text(orText(a.salesforce, "No Salesforce ID entered yet.")))}},
+					{Label: "Salesforce ID", Blocks: append([]*screensv1.PageBlock{panel("", heading("Activity SF ID"),
+						text(orText(a.salesforce, "No Salesforce ID entered yet.")))}, evidencePanel(files)...)},
 				},
 			}}}}},
 		},
-	}, nil
+	}
+	if returned != "" {
+		d.Items = append([]*screensv1.DrawerItem{{Kind: &screensv1.DrawerItem_Note{Note: &screensv1.DrawerNote{Text: returned, Tone: "danger"}}}}, d.Items...)
+	}
+	return d, nil
 }
 
 // caption is what the feed reads as the tabs' caption: the drawer's first

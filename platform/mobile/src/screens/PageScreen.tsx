@@ -266,7 +266,13 @@ export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSc
               <WebDrawer
                 source={{ path: drawer }}
                 onClose={() => setDrawer(null)}
-                onSaved={(message) => saved(message)}
+                onSaved={(message, redirect) => {
+                  // An export's file opens where the web downloads it.
+                  if (redirect && drawer.split('?')[0]?.endsWith('/export-drawer')) {
+                    openWeb(redirect);
+                  }
+                  saved(message);
+                }}
                 onUnavailable={() => {
                   // A drawer the app does not draw yet opens on the web.
                   setDrawer(null);

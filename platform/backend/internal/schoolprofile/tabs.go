@@ -11,10 +11,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
-// errTooLong: a table longer than a page, which the web pages and Go does
-// not yet; the profile is passed to the existing application.
+// errTooLong: a table longer than a page, which the existing web pages: the
+// profile is passed to it. Go alone lists one school's rows whole.
 var errTooLong = errors.New("schoolprofile: a table longer than a page")
 
 // status is profile_records._status: "in_review" is "In review".
@@ -53,7 +54,7 @@ WHERE psa.school_id = $1 ORDER BY p.name, psa.project_id`, sc.ID)
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if len(projects) > maxRows {
+	if len(projects) > maxRows && !pagegate.DjangoAbsent(ctx) {
 		return nil, errTooLong
 	}
 	table := recordTable{
@@ -234,7 +235,7 @@ func (s *Service) storiesTab(ctx context.Context, sc school, l lens) ([]*screens
 	if err != nil {
 		return nil, err
 	}
-	if len(stories) > maxRows {
+	if len(stories) > maxRows && !pagegate.DjangoAbsent(ctx) {
 		return nil, errTooLong
 	}
 	approved, waiting := 0, 0

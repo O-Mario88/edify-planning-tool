@@ -3,6 +3,7 @@ package adminops
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
 // workItem is an admin_ops_work_item row as My Plan and Planning draw it.
@@ -61,7 +63,7 @@ WHERE status = $1 ORDER BY completed_at DESC LIMIT $2`, rules.DoneWorkItemStatus
 	if err != nil {
 		return nil, true, fmt.Errorf("adminops: reading the closed work: %w", err)
 	}
-	return myPlanPage(sectionWork(active, s.now().In(zone)), done), true, nil
+	return myPlanPage(sectionWork(active, s.now().In(zone)), done, pagegate.DjangoAbsent(ctx)), true, nil
 }
 
 // sectionWork sorts the active work into My Plan's sections, as
@@ -145,7 +147,7 @@ func truncateChars(text string, n int) string {
 	return string([]rune(text)[:n-1]) + "…"
 }
 
-func myPlanPage(sections []myPlanSection, done []workItem) *screensv1.GetPageResponse {
+func myPlanPage(sections []myPlanSection, done []workItem, alone bool) *screensv1.GetPageResponse {
 	header := &screensv1.PageHeader{Eyebrow: "Platform Operations", Title: "Admin My Plan",
 		Description: "The Admin's own scheduled platform work — maintenance, support, incidents, security, features and releases. No school visits, no field activities."}
 	blocks := []*screensv1.PageBlock{}
@@ -153,6 +155,10 @@ func myPlanPage(sections []myPlanSection, done []workItem) *screensv1.GetPageRes
 		heading := sec.title + " " + strconv.Itoa(len(sec.items))
 		if len(sec.items) == 0 {
 			blocks = append(blocks, panel(heading, []string{sec.empty}))
+			continue
+		}
+		if alone {
+			blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: heading}}, workList(sec.items))
 			continue
 		}
 		if form := completeForm(heading, sec.items); form != nil {
@@ -206,6 +212,30 @@ func completeForm(heading string, items []workItem) *screensv1.PageBlock {
 		SubmitLabel: "Complete",
 		Key:         "/admin-ops/work-items/" + w.ID + "/complete",
 	}}}
+}
+
+// workList is a section's work, each item with what the Admin does next.
+func workList(work []workItem) *screensv1.PageBlock {
+	items := []*screensv1.PageListItem{}
+	for _, w := range work {
+		about := joined(w.Reference, label(rules.WorkItemCategories, w.Category))
+		if w.Scheduled != nil {
+			about = joined(about, w.Scheduled.Format("02 Jan"))
+		}
+		it := item(w.Title, []string{about, statusLine(w)}, []*screensv1.PageBadge{badge(label(rules.Severities, w.Severity), severityTone(w.Severity))}, "")
+		if w.Incident != nil && *w.Incident != "" {
+			it.Href = IncidentsPath + "/" + *w.Incident
+		}
+		at := "/admin-ops/work-items/" + url.PathEscape(w.ID)
+		switch {
+		case w.Status == "scheduled":
+			it.Actions = []*screensv1.PageAction{open("Start", at+"/start", true)}
+		case completes(w):
+			it.Actions = []*screensv1.PageAction{open("Complete", at+"/complete", true)}
+		}
+		items = append(items, it)
+	}
+	return list(items)
 }
 
 func panelText(t string) *screensv1.PagePanelItem {

@@ -85,6 +85,7 @@ func (s *Service) groupInGo(
 				ready, _, err = mover.PartnerGroupSelection(ctx, principal, raw, reach)
 			}
 			if errors.Is(err, activities.ErrHandOn) {
+				s.handedOn(ctx, err)
 				return nil, false, nil
 			}
 			for _, pick := range ready {
@@ -130,7 +131,7 @@ func (s *Service) groupInGo(
 		}
 	}
 	req := activities.GroupRequest{ActivityIDs: form["activity_ids"], Date: first(form["scheduled_date"]),
-		Reason: first(form["reason"])}
+		Reason: first(form["reason"]), Sessions: s.existingApp == nil}
 	var done activities.GroupAnswer
 	if cancel {
 		done, err = s.groupCancels.GroupCancel(ctx, principal, req, origin)
@@ -191,6 +192,7 @@ func groupOutcomeOf(ctx context.Context, logger *slog.Logger, cancel bool, done 
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):
+		handedOn(ctx, logger, err)
 		return nil, false, nil
 	case errors.As(err, &refusal):
 		words := refusal.Message

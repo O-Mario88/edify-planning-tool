@@ -20,6 +20,7 @@ import { useState, useTransition } from 'react';
 
 import { bulkAssignClusterAction, bulkAssignProjectAction } from '@/app/(app)/schools/actions';
 import type { DirectorySchool } from '@/gen/edify/screens/v1/school_directory_pb';
+import { rowActionHref, tickedDrawerHref } from '@/lib/schoolDirectory';
 
 import { Badge } from '../blocks/Badge';
 import { RowActions } from '../blocks/RowActions';
@@ -27,10 +28,23 @@ import { SsaDetailPanel, ssaModelFromDirectory } from '../blocks/SsaDetailPanel'
 import { textTone } from '../blocks/tones';
 import { GpsCaptureModal } from '../route/GpsCaptureModal';
 
+interface BulkChoice {
+  readonly value: string;
+  readonly label: string;
+  readonly disabled: boolean;
+}
+
+const BULK_BUTTON =
+  'inline-flex h-7 items-center rounded-[var(--radius-control)] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-2.5 text-[12px] font-semibold hover:bg-[var(--brand-primary-soft)]';
+
 export interface DirectoryListProps {
   readonly schools: readonly DirectorySchool[];
   readonly readOnly: boolean;
   readonly mayOpenProfile: boolean;
+  /** Whether the ticked schools may be given to another owner. */
+  readonly mayTransfer?: boolean;
+  readonly clusters?: readonly BulkChoice[];
+  readonly projects?: readonly BulkChoice[];
   readonly listed: string;
   readonly emptyMessage: string;
   /** Where an action opens until its drawer moves here: the existing web. */
@@ -117,7 +131,7 @@ function Row({
     label: action.label,
     enabled: action.enabled,
     reason: action.reason,
-    href: `/schools/${encodeURIComponent(school.schoolId)}`,
+    href: rowActionHref(action.key, school),
   }));
 
   return (
@@ -377,7 +391,7 @@ export function DirectoryList(props: DirectoryListProps) {
                 setBulkMode('cluster');
                 setBulkMsg(null);
               }}
-              className="inline-flex h-7 items-center rounded-[var(--radius-control)] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-2.5 text-[12px] font-semibold hover:bg-[var(--brand-primary-soft)]"
+              className={BULK_BUTTON}
             >
               Assign to Cluster
             </button>
@@ -387,24 +401,38 @@ export function DirectoryList(props: DirectoryListProps) {
                 setBulkMode('project');
                 setBulkMsg(null);
               }}
-              className="inline-flex h-7 items-center rounded-[var(--radius-control)] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-2.5 text-[12px] font-semibold hover:bg-[var(--brand-primary-soft)]"
+              className={BULK_BUTTON}
             >
               Add to Project
             </button>
+            <a href={tickedDrawerHref('/schools/bulk-match-staff', picked)} className={BULK_BUTTON}>
+              Match staff
+            </a>
+            {props.mayTransfer ? (
+              <a href={tickedDrawerHref('/schools/bulk-transfer-owner', picked)} className={BULK_BUTTON}>
+                Reassign owner
+              </a>
+            ) : null}
           </>
         ) : null}
         {bulkMode && picked.length ? (
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
+            <select
+              aria-label={bulkMode === 'cluster' ? 'Cluster' : 'Project'}
               value={bulkTarget}
               onChange={(e) => setBulkTarget(e.target.value)}
-              placeholder={bulkMode === 'cluster' ? 'Cluster ID' : 'Project ID'}
-              className="h-7 rounded-[var(--radius-control)] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-2 text-[12px]"
-            />
+              className="h-7 max-w-[320px] rounded-[var(--radius-control)] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-2 text-[12px]"
+            >
+              <option value="">{bulkMode === 'cluster' ? 'Select a cluster' : 'Select a project'}</option>
+              {((bulkMode === 'cluster' ? props.clusters : props.projects) ?? []).map((choice) => (
+                <option key={choice.value} value={choice.value} disabled={choice.disabled}>
+                  {choice.label}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
-              disabled={pending}
+              disabled={pending || !bulkTarget}
               onClick={applyBulk}
               className="inline-flex h-7 items-center rounded-[var(--radius-control)] bg-[var(--brand-primary)] px-2.5 text-[12px] font-semibold text-white"
             >

@@ -714,7 +714,7 @@ func (v *workView) coreRow(i *item) *screensv1.PageRow {
 	}
 	if i.awaitsStaffDecision() && v.w.role.ResolvesReturns && !i.projectLocked {
 		actions = append(actions, &screensv1.PageAction{Key: "menu", Label: "Resolve Exception", Enabled: true,
-			Href: "/partner-oversight/resolve?assignment_id=" + i.assignmentID, Drawer: true})
+			Href: ResolvePath + "?assignment_id=" + i.assignmentID, Drawer: true})
 	}
 	cells = append(cells, v.statusCell(i), &screensv1.PageCell{Actions: actions})
 	details := []*screensv1.PageFact{}

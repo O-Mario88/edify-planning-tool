@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/jackc/pgx/v5"
 	"math"
 	"strconv"
 	"strings"
@@ -32,16 +34,22 @@ type view struct {
 	returned, pendingAcct          tally
 	active                         *weekRequest
 	owner, canApprove, canDisburse bool
-	statusLabel                    string
-	ledger                         []*screensv1.PageRow
-	mission                        *mission
-	sources                        []source
-	insights                       insights
-	breakdown                      [4]tally
-	districts, staffOptions        [][2]string
-	teamTabs                       [][3]string // id, name, active
-	showTeamFilters                bool
-	ownerButtons                   bool
+	// claims are the week's accountabilities waiting on the Program Lead,
+	// which canReviewClaims lets the reader decide.
+	claims          []claim
+	canReviewClaims bool
+	// accountsHref opens the advance whose accountability is due.
+	accountsHref            string
+	statusLabel             string
+	ledger                  []*screensv1.PageRow
+	mission                 *mission
+	sources                 []source
+	insights                insights
+	breakdown               [4]tally
+	districts, staffOptions [][2]string
+	teamTabs                [][3]string // id, name, active
+	showTeamFilters         bool
+	ownerButtons            bool
 	// receiptPlans are the reader's disbursed monthly plans waiting for
 	// their receipt (budget_views: receipt_pending_plans), drawn only when
 	// Go saves the confirmation.
@@ -234,7 +242,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, r role, a ask, no
 	if err != nil {
 		return nil, err
 	}
-	if writes {
+	if writes && !pagegate.DjangoAbsent(ctx) {
 		return nil, errPassOn
 	}
 	if err := s.request(ctx, v, p, sc); err != nil {
@@ -284,6 +292,53 @@ func (s *Service) figures(ctx context.Context, v *view, p auth.Principal, sc sch
 	return nil
 }
 
+// costedLedger is the ledger of a costed week no request has been made for.
+func (s *Service) costedLedger(ctx context.Context, v *view, p auth.Principal) ([]*screensv1.PageRow, error) {
+	where, args := costedWeekSQL(v, p)
+	rows, err := s.db.Query(ctx, `SELECT l.id FROM activity_schedule_cost_line l LEFT JOIN activity a ON a.id = l.activity_id WHERE `+where, args...)
+	if err != nil {
+		return nil, fmt.Errorf("weeklyrequest: reading the week's cost lines: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("weeklyrequest: reading the week's cost lines: %w", err)
+	}
+	ledger, _, err := budgetpage.CostLineLedger(ctx, s.db, ids)
+	return ledger, err
+}
+
+const supervisesSQL = `SELECT EXISTS (SELECT 1 FROM staff_supervisor_assignment a
+JOIN staff_profile sup ON sup.id = a.supervisor_id JOIN staff_profile sub ON sub.id = a.supervisee_id
+WHERE sup.user_id = $1 AND sub.user_id = $2)`
+
+// claim is an accountability waiting on the owner's Program Lead.
+type claim struct {
+	id, item, netsuite string
+	amount             int64
+	selfFunded         bool
+}
+
+func (s *Service) readClaims(ctx context.Context, requestID string) ([]claim, error) {
+	rows, err := s.db.Query(ctx, `SELECT r.id, COALESCE(NULLIF(b.description, ''), NULLIF(b.label, ''), 'Budget line'), COALESCE(r.accountability_netsuite_id, ''),
+  COALESCE(NULLIF(r.accounted_amount, 0), r.amount, 0), r.status = 'reimbursement_pl_pending'
+  FROM weekly_fund_request_line l JOIN advance_request r ON r.budget_line_id = l.activity_budget_line_id
+  JOIN activity_schedule_cost_line b ON b.id = r.budget_line_id
+ WHERE l.weekly_fund_request_id = $1 AND r.status IN ('accountability_pl_pending', 'reimbursement_pl_pending') ORDER BY r.created_at DESC, r.id`, requestID)
+	if err != nil {
+		return nil, fmt.Errorf("weeklyrequest: reading the accountability awaiting approval: %w", err)
+	}
+	defer rows.Close()
+	out := []claim{}
+	for rows.Next() {
+		var c claim
+		if err := rows.Scan(&c.id, &c.item, &c.netsuite, &c.amount, &c.selfFunded); err != nil {
+			return nil, fmt.Errorf("weeklyrequest: reading an accountability: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 // request is the week's request, what the reader may do with it and its
 // submitted ledger; a week with costed lines and no request is handed on.
 func (s *Service) request(ctx context.Context, v *view, p auth.Principal, sc schooldirectory.Scope) error {
@@ -296,7 +351,7 @@ func (s *Service) request(ctx context.Context, v *view, p auth.Principal, sc sch
 		}
 		weekScope = ws
 	}
-	active, err := s.weekRequest(ctx, weekScope, v.a, v.weekStart)
+	active, err := s.weekRequest(ctx, weekScope, v.a, v.weekStart, p.UserID)
 	if errors.Is(err, errMany) {
 		return errPassOn
 	}
@@ -309,8 +364,12 @@ func (s *Service) request(ctx context.Context, v *view, p auth.Principal, sc sch
 			return err
 		}
 		if costed {
-			// The card draws the week's budget workspace: handed on.
-			return errPassOn
+			if !pagegate.DjangoAbsent(ctx) {
+				// The card draws the week's budget workspace: handed on.
+				return errPassOn
+			}
+			v.ledger, err = s.costedLedger(ctx, v, p)
+			return err
 		}
 		return nil
 	}
@@ -323,23 +382,38 @@ func (s *Service) request(ctx context.Context, v *view, p auth.Principal, sc sch
 		case v.r.ClearsEscalated:
 			v.canApprove = true
 		case active.status == "submitted_to_pl" && p.ActiveRole == "Program Lead":
-			if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM staff_supervisor_assignment a
-JOIN staff_profile sup ON sup.id = a.supervisor_id JOIN staff_profile sub ON sub.id = a.supervisee_id
-WHERE sup.user_id = $1 AND sub.user_id = $2)`, p.UserID, active.owner).Scan(&v.canApprove); err != nil {
+			if err := s.db.QueryRow(ctx, supervisesSQL, p.UserID, active.owner).Scan(&v.canApprove); err != nil {
 				return fmt.Errorf("weeklyrequest: reading the supervision: %w", err)
 			}
 		}
 	}
-	var pendingClaims bool
-	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM advance_request r JOIN weekly_fund_request_line l
-ON l.activity_budget_line_id = r.budget_line_id WHERE l.weekly_fund_request_id = $1
-AND r.status IN ('accountability_pl_pending', 'reimbursement_pl_pending'))`, active.id).Scan(&pendingClaims); err != nil {
-		return fmt.Errorf("weeklyrequest: reading the accountability awaiting approval: %w", err)
+	if v.claims, err = s.readClaims(ctx, active.id); err != nil {
+		return err
 	}
-	if pendingClaims || active.status == "disbursed" {
+	if (len(v.claims) > 0 || active.status == "disbursed") && !v.ownerButtons {
 		// The accountability approvals and the receipt and accountability
-		// steps: not drawn here yet.
+		// steps are the existing page's while it answers their saves.
 		return errPassOn
+	}
+	if len(v.claims) > 0 && !v.owner {
+		v.canReviewClaims = p.ActiveRole == "CountryDirector" || p.ActiveRole == "Admin"
+		if p.ActiveRole == "Program Lead" {
+			if err := s.db.QueryRow(ctx, supervisesSQL, p.UserID, active.owner).Scan(&v.canReviewClaims); err != nil {
+				return fmt.Errorf("weeklyrequest: reading the supervision: %w", err)
+			}
+		}
+	}
+	v.accountsHref = "/my-plan"
+	if v.owner && active.status == "disbursed" && active.receiptConfirmed {
+		var due string
+		if err := s.db.QueryRow(ctx, `SELECT COALESCE((SELECT r.activity_id FROM weekly_fund_request_line l
+JOIN advance_request r ON r.budget_line_id = l.activity_budget_line_id WHERE l.weekly_fund_request_id = $1 AND r.status = 'disbursed'
+ORDER BY r.created_at LIMIT 1), '')`, active.id).Scan(&due); err != nil {
+			return fmt.Errorf("weeklyrequest: reading the accountability due: %w", err)
+		}
+		if due != "" {
+			v.accountsHref = "/my-plan/" + due + "/accountability"
+		}
 	}
 	rows, ok, err := budgetpage.WeeklyRequestLedger(ctx, s.db, active.id)
 	if err != nil {
@@ -398,31 +472,28 @@ const staffMoney = `l.partner_id IS NULL AND a.delivery_type IS DISTINCT FROM 'p
 // reader — or any line at all for a country reader asking for everyone. A
 // superset of the workspace's lines, so an empty answer means an empty card.
 func (s *Service) costedWeek(ctx context.Context, v *view, p auth.Principal) (bool, error) {
-	from, to := v.weekStart, v.weekEnd.AddDate(0, 0, 1)
+	where, args := costedWeekSQL(v, p)
 	var costed bool
+	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM activity_schedule_cost_line l
+LEFT JOIN activity a ON a.id = l.activity_id WHERE `+where+`)`, args...).Scan(&costed); err != nil {
+		return false, fmt.Errorf("weeklyrequest: reading the week's costs: %w", err)
+	}
+	return costed, nil
+}
+
+func costedWeekSQL(v *view, p auth.Principal) (string, []any) {
+	args := []any{v.weekStart, v.weekEnd.AddDate(0, 0, 1)}
+	where := `l.planned_date >= $1 AND l.planned_date < $2 AND ` + staffMoney
 	if v.base.country && v.base.staff == "" {
-		err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM activity_schedule_cost_line l
-LEFT JOIN activity a ON a.id = l.activity_id
-WHERE l.planned_date >= $1 AND l.planned_date < $2 AND `+staffMoney+`)`, from, to).Scan(&costed)
-		if err != nil {
-			return false, fmt.Errorf("weeklyrequest: reading the week's costs: %w", err)
-		}
-		return costed, nil
+		return where, args
 	}
 	who := v.base.staff
 	if who == "" {
 		who = p.UserID
 	}
-	err := s.db.QueryRow(ctx, `
-WITH ids AS (SELECT $3::text AS id UNION SELECT sp.id FROM staff_profile sp WHERE sp.user_id = $3)
-SELECT EXISTS (SELECT 1 FROM activity_schedule_cost_line l LEFT JOIN activity a ON a.id = l.activity_id
-WHERE l.planned_date >= $1 AND l.planned_date < $2 AND `+staffMoney+`
-  AND (l.responsible_user IN (SELECT id FROM ids) OR a.responsible_staff_id IN (SELECT id FROM ids)
-       OR a.monitored_by_staff_id IN (SELECT id FROM ids)))`, from, to, who).Scan(&costed)
-	if err != nil {
-		return false, fmt.Errorf("weeklyrequest: reading the week's costs: %w", err)
-	}
-	return costed, nil
+	const own = `(SELECT $3::text UNION SELECT sp.id FROM staff_profile sp WHERE sp.user_id = $3)`
+	return where + ` AND (l.responsible_user IN ` + own + ` OR a.responsible_staff_id IN ` + own +
+		` OR a.monitored_by_staff_id IN ` + own + `)`, append(args, who)
 }
 
 // receiptPending is receipt_pending_plans: at most three, latest paid first.

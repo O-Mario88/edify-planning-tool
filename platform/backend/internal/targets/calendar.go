@@ -113,3 +113,21 @@ func (c calendar) expectedPace(start, end, today time.Time) int {
 func (r *Roster) WorkingDays(start, end time.Time) int {
 	return calendar{holidays: r.holidays}.workingDays(start, end)
 }
+
+// Calendar counts one person's working days: weekdays that are neither a
+// public holiday nor one of their approved leave days.
+type Calendar struct{ days calendar }
+
+// NewCalendar reads the year's holidays from days (ISO) and the leave spans.
+func NewCalendar(holidays map[string]bool, leave [][2]time.Time) Calendar {
+	away := map[string]bool{}
+	for _, span := range leave {
+		for d := span[0]; !d.After(span[1]); d = d.AddDate(0, 0, 1) {
+			away[d.Format(time.DateOnly)] = true
+		}
+	}
+	return Calendar{calendar{holidays: holidays, leave: away}}
+}
+
+// WorkingDays counts them in [start, end).
+func (c Calendar) WorkingDays(start, end time.Time) int { return c.days.workingDays(start, end) }

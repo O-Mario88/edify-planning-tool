@@ -12,6 +12,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -47,6 +48,9 @@ func field(f *screensv1.DrawerField) *screensv1.PageFormItem {
 // schedule answers the form, or hands it on (served false).
 func (s *Service) schedule(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	a := askOf(query)
+	if pagegate.DjangoAbsent(ctx) {
+		return whereToSchedule(a), true, nil
+	}
 	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, s.now())
 	if err != nil {
 		return nil, true, err
@@ -70,6 +74,24 @@ func (s *Service) schedule(ctx context.Context, p auth.Principal, query url.Valu
 		}
 	}
 	return scheduleForm(a, code, nil), true, nil
+}
+
+// whereToSchedule stands in for the form with the existing application
+// absent: a visit is scheduled from the school's row in Planning, and a
+// session from the Clusters page's own drawers.
+func whereToSchedule(a scheduleAsk) *screensv1.GetPageResponse {
+	title, ok := scheduleTitles[a.action]
+	if !ok {
+		title = "Schedule Cluster Meeting"
+	}
+	h := header("", title, "Choose where the work happens to schedule it.")
+	h.BackLabel, h.BackHref = "Back to Planning", "/planning"
+	links := []*screensv1.PageLink{
+		{Text: "Schedule a school visit: choose the school in Planning", Href: "/planning"},
+		{Text: "Schedule a group training", Href: "/clusters/schedule-training-drawer", Drawer: true},
+		{Text: "Schedule a cluster meeting", Href: "/clusters/schedule-meeting-drawer", Drawer: true},
+	}
+	return page(h, schedulePath, panel(&screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}}))
 }
 
 // chosenSchool is selected_school: the direct-portfolio school with that id

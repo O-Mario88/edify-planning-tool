@@ -3,6 +3,7 @@ package coreschools
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
 // deliveryState is one school's delivery chain over its core visits and
@@ -65,7 +67,7 @@ FROM activity WHERE school_id = ANY($1) AND fy = $2 AND activity_type IN ('core_
 	}
 	sent := map[[2]string]string{}
 	asks, err := pg.db.Query(ctx, `SELECT school_id, issue_type, state FROM team_action WHERE school_id = ANY($1) AND fy = $2
-  AND state = ANY($3) AND issue_type = ANY($4)`, pks, pg.fy, rules.ActionActiveStates, rules.OversightBlockers)
+  AND state = ANY($3) AND issue_type = ANY($4) ORDER BY created_at, id`, pks, pg.fy, rules.ActionActiveStates, rules.OversightBlockers)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("coreschools: reading the asks sent: %w", err)
 	}
@@ -76,10 +78,6 @@ FROM activity WHERE school_id = ANY($1) AND fy = $2 AND activity_type IN ('core_
 			return nil, nil, nil, fmt.Errorf("coreschools: reading an ask sent: %w", err)
 		}
 		key := [2]string{school, issue}
-		if _, twice := sent[key]; twice {
-			// build_rows keeps whichever the database returned last.
-			return nil, nil, nil, fmt.Errorf("two open asks about one school: %w", errPassOn)
-		}
 		sent[key] = state
 	}
 	return partners, delivery, sent, asks.Err()
@@ -87,8 +85,8 @@ FROM activity WHERE school_id = ANY($1) AND fy = $2 AND activity_type IN ('core_
 
 // oversightBlocks is partials/core_schools/team_oversight.html as the feed
 // reads it: the read-only table of the team's core schools on this page and
-// its count, then the programme tables. Two open asks about one school and
-// blocker hand on.
+// its count, then the programme tables. Of two open asks about one school and
+// blocker, the newest is the one shown.
 func (pg *page) oversightBlocks(ctx context.Context) ([]*screensv1.PageBlock, error) {
 	rows, err := pg.matrixRows(ctx, pg.shown)
 	if err != nil {
@@ -105,7 +103,7 @@ func (pg *page) oversightBlocks(ctx context.Context) ([]*screensv1.PageBlock, er
 	} else {
 		t.Columns = columnsOf("School ID", "School", "Responsible CCEO", "Assessment", "Visits", "Trainings", "Partner", "Delivery", "Blocker", "Action")
 		for _, r := range rows {
-			t.Rows = append(t.Rows, pg.oversightRow(r, partners[r.id], delivery[r.id], sent))
+			t.Rows = append(t.Rows, pg.oversightRow(r, partners[r.id], delivery[r.id], sent, pagegate.DjangoAbsent(ctx)))
 		}
 		first := (pg.number-1)*pg.perPage + 1
 		t.Footnote = fmt.Sprintf("Showing %d–%d of %d", first, first+len(pg.shown)-1, len(pg.all))
@@ -118,7 +116,7 @@ func (pg *page) oversightBlocks(ctx context.Context) ([]*screensv1.PageBlock, er
 }
 
 // oversightCells is one school's row of the read-only table.
-func oversightCells(r row, partner int, d deliveryState, sent map[[2]string]string) []*screensv1.PageCell {
+func oversightCells(r row, partner int, d deliveryState, sent map[[2]string]string, fy string, native bool) []*screensv1.PageCell {
 	// The school's ID as the web fills in its {% school_code %} tag.
 	code := closedschools.SchoolCode(r.code)
 	if r.code == "" {
@@ -144,9 +142,8 @@ func oversightCells(r row, partner int, d deliveryState, sent map[[2]string]stri
 	if flags == "" {
 		flags = "Clear"
 	}
-	// The ask the blocker carries is a POST form, and "Nothing to ask" a
-	// caption, neither of which the feed reads; an ask already sent is a
-	// link to the sent actions.
+	// An ask already sent is a link to the sent actions. The ask itself is a
+	// POST form, which the feed does not read: Go draws it where it saves it.
 	blocker, key := "No blocker", ""
 	switch {
 	case assessment != "Complete":
@@ -161,13 +158,20 @@ func oversightCells(r row, partner int, d deliveryState, sent map[[2]string]stri
 			label = state
 		}
 		action.Actions = []*screensv1.PageAction{{Key: "button", Label: "View Action · " + label, Primary: true, Enabled: true, Href: "/actions/sent"}}
+	} else if native && key != "" {
+		first := "the officer"
+		if words := strings.Fields(r.staffName); len(words) > 0 && r.ownerID != "" {
+			first = words[0]
+		}
+		action.Actions = []*screensv1.PageAction{{Key: "button", Label: "Send to " + first, Enabled: true, Drawer: true,
+			Href: "/core-schools/oversight/send?" + url.Values{"school_id": {r.code}, "fy": {fy}}.Encode()}}
 	}
 	return []*screensv1.PageCell{{Text: code}, {Text: r.name + " " + district, Href: "/schools/" + r.code}, owner, {Text: assessment},
 		{Text: fmt.Sprintf("%d / %d", r.visits, r.visitsTarget)}, {Text: fmt.Sprintf("%d / %d", r.trainings, r.trainingsTarget)},
 		{Text: support}, {Text: flags}, {Text: blocker}, action}
 }
 
-func (pg *page) oversightRow(r row, partner int, d deliveryState, sent map[[2]string]string) *screensv1.PageRow {
+func (pg *page) oversightRow(r row, partner int, d deliveryState, sent map[[2]string]string, native bool) *screensv1.PageRow {
 	orDash := func(s string) string {
 		if s == "" {
 			return "—"
@@ -215,7 +219,7 @@ func (pg *page) oversightRow(r row, partner int, d deliveryState, sent map[[2]st
 		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: "No confirmed SSA scores are available yet."}})
 	}
 	return &screensv1.PageRow{
-		Cells:       oversightCells(r, partner, d, sent),
+		Cells:       oversightCells(r, partner, d, sent, pg.fy, native),
 		Details:     details,
 		DetailsHref: "/schools/" + r.code,
 		DetailBlocks: []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{

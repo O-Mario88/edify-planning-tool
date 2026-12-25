@@ -33,7 +33,7 @@ func TestALoanRowReadsAsTheRegisterDrawsIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"LN-1Officer LO-7", "1001", "GomaMukono · Central Region", "Demo", "Lab EdTech", "Not disbursedApproved UGX 40,000,000",
+	want := []string{"LN-1 · Officer LO-7", "1001", "Goma · Mukono · Central Region", "Demo", "Lab EdTech", "Not disbursed · Approved UGX 40,000,000",
 		"Disbursed", "Overdue 31–90 Paid UGX 1,500,000 · Outstanding UGX 37,000,000", "Pending", "Returned"}
 	for i, w := range want {
 		if cells[i].Text != w {

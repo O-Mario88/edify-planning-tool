@@ -528,3 +528,16 @@ func pythonISO(t time.Time) string {
 	}
 	return t.Format("2006-01-02T15:04:05.000000") + "+00:00"
 }
+
+// BlockIn is the reason a school cannot leave a project now, read through
+// another save's transaction; empty when it can.
+func BlockIn(ctx context.Context, q schooldirectory.Querier, projectID, schoolID string) (string, error) {
+	block, err := (&Service{db: q}).withdrawalBlock(ctx, projectID, schoolID)
+	if err != nil || block == nil {
+		return "", err
+	}
+	return block.Title + ". " + block.Message, nil
+}
+
+// PythonISO is a moment as datetime.isoformat writes it.
+func PythonISO(t time.Time) string { return pythonISO(t) }

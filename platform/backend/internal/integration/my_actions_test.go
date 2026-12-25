@@ -313,7 +313,7 @@ func TestMyActionsScopingTabsAndTransitionsWithoutDjango(t *testing.T) {
 	}
 
 	// 4. Live transitions via SaveDrawer:
-	//    a) Cross-user acknowledge is rejected (PermissionDenied).
+	//    a) Cross-user acknowledge is refused in words and changes nothing.
 	drawers := screensv1connect.NewPageDrawerServiceClient(http.DefaultClient, baseURL)
 	call := func(tok, path string, vals map[string]string) (*screensv1.SaveDrawerResponse, error) {
 		req := connect.NewRequest(&screensv1.SaveDrawerRequest{Path: path, Values: vals})
@@ -324,8 +324,12 @@ func TestMyActionsScopingTabsAndTransitionsWithoutDjango(t *testing.T) {
 		}
 		return resp.Msg, nil
 	}
-	if _, err := call(tokB, "/actions/gpa910001/acknowledge", nil); connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("cross-user acknowledge: err=%v, want PermissionDenied", err)
+	if answer, err := call(tokB, "/actions/gpa910001/acknowledge", nil); err != nil || answer.GetSaved() || answer.GetError() == "" {
+		t.Fatalf("cross-user acknowledge: %v %v, want a refusal", answer, err)
+	}
+	var untouched string
+	if err := admin.QueryRow(ctx, `SELECT state FROM team_action WHERE id = 'gpa910001'`).Scan(&untouched); err != nil || untouched == "acknowledged" {
+		t.Fatalf("after a refused acknowledge the action is %q (%v)", untouched, err)
 	}
 	//    b) Recipient A acknowledges gpa910001 -> state becomes Acknowledged.
 	ackResp, err := call(tokA, "/actions/gpa910001/acknowledge", nil)
@@ -366,7 +370,7 @@ func TestMyActionsScopingTabsAndTransitionsWithoutDjango(t *testing.T) {
 	}
 	//    e) Audit rows written by transitions are sealed in the canonical chain.
 	var sealed, bad int
-	if err := admin.QueryRow(ctx, `SELECT count(*) FILTER (WHERE seq IS NOT NULL AND hash IS NOT NULL), count(*) FILTER (WHERE seq IS NULL OR hash IS NULL) FROM audit_log WHERE subject_kind = 'team_action' AND subject_id IN ('gpa910001', 'gpa910002')`).Scan(&sealed, &bad); err != nil {
+	if err := admin.QueryRow(ctx, `SELECT count(*) FILTER (WHERE seq IS NOT NULL AND hash IS NOT NULL), count(*) FILTER (WHERE seq IS NULL OR hash IS NULL) FROM audit_log WHERE subject_id IN ('gpa910001', 'gpa910002')`).Scan(&sealed, &bad); err != nil {
 		t.Fatal(err)
 	}
 	if sealed < 3 || bad != 0 {

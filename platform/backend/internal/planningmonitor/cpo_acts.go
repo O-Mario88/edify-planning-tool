@@ -391,6 +391,9 @@ func roleOf(p *cpoPerson) string {
 	if p == nil {
 		return ""
 	}
+	if p.role == "" {
+		return p.roleInUse
+	}
 	return p.role
 }
 

@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
 )
 
@@ -35,7 +36,7 @@ func paginate(rows []*row, sel selection) ([]*row, int, *screensv1.PageBlock, er
 		}
 	case strings.IndexFunc(sel.page, func(r rune) bool {
 		return r > unicode.MaxASCII || unicode.IsSpace(r) || r == '+' || r == '-' || r == '_'
-	}) >= 0:
+	}) >= 0 && !sel.acts:
 		// int() reads these ("+2", " 2", "1_0", "٢") where Go's digits do not.
 		return nil, 0, nil, fmt.Errorf("the page %q: %w", sel.page, errPassOn)
 	}
@@ -53,7 +54,7 @@ func paginate(rows []*row, sel selection) ([]*row, int, *screensv1.PageBlock, er
 				rest[key] = values
 			}
 		}
-		if len(rest) > 1 {
+		if len(rest) > 1 && !sel.acts {
 			return nil, 0, nil, fmt.Errorf("a pager over a many-part ask: %w", errPassOn)
 		}
 		prefix := "?"
@@ -103,7 +104,14 @@ func (ws *workspace) tableBlock(rows []*row, first int, sel selection) *screensv
 			{Text: "No milestones match these filters. Clear or adjust the filters to continue."}}}}
 	}
 	for i, r := range rows {
-		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: ws.cells(r, first+i, sel)})
+		line := &screensv1.PageRow{Cells: ws.cells(r, first+i, sel)}
+		if sel.acts {
+			if actions := sel.rowActions(ws, r); len(actions) > 0 {
+				line.Cells = line.Cells[:len(line.Cells)-1]
+				desk.Act(line, actions...)
+			}
+		}
+		t.Rows = append(t.Rows, line)
 	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}}
 }

@@ -184,3 +184,14 @@ func blockedBlocks(list []blocker, query url.Values, now time.Time) []*screensv1
 	}
 	return blocks
 }
+
+// InReach is _scoped_activity: whether the reader's scope holds the live
+// activity.
+func InReach(ctx context.Context, db schooldirectory.Querier, scope schooldirectory.Scope, p auth.Principal, activityID string) (yes bool, err error) {
+	reach, args := reachOf(scope, p, "a")
+	args = append(args, activityID)
+	if err := db.QueryRow(ctx, fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM activity a WHERE a.id = $%d AND %s)`, len(args), reach), args...).Scan(&yes); err != nil {
+		return false, fmt.Errorf("closurepages: reading the activity's reach: %w", err)
+	}
+	return yes, nil
+}

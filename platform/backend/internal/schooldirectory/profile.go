@@ -25,6 +25,13 @@ func ResolveScope(ctx context.Context, q Querier, p auth.Principal, now time.Tim
 // code reads it.
 func OperationalFY(now time.Time) string { return strconv.Itoa(operationalFY(now)) }
 
+// FYOfDay is get_operational_fy for a planned day, read on its own calendar
+// day: a date picked in the app is local midnight, which is still the day
+// before in UTC, so the year would turn a day late.
+func FYOfDay(day time.Time) string {
+	return OperationalFY(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC))
+}
+
 // reach is school_queryset(scope) without its operating filter: the whole
 // scope, a lead's team included (the directory narrows to its own).
 func (b *sqlb) reach(s Scope) string {
@@ -144,6 +151,10 @@ func RecordVisible(ctx context.Context, q Querier, p auth.Principal, s Scope, sc
 	}
 	return open, nil
 }
+
+// DirectorReadsRecords is ALLOW_CD_OPERATIONAL_PLANNING: whether a Country
+// Director opens a raw school, cluster or activity record.
+func DirectorReadsRecords() bool { return rules.AllowCDOperational }
 
 // InReach is whether school_queryset(scope) holds the school: an operating
 // school of the whole scope (ssa.creation.school_in_scope). A school opened

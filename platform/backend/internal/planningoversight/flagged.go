@@ -117,23 +117,7 @@ ORDER BY a.planned_date, a.id`, fy, start, end, rules.TeamPlan.NotPlannedStatuse
 	if err != nil {
 		return flaggedSchools{}, err
 	}
-	ssa, err := s.idSet(ctx, `SELECT DISTINCT school_id FROM ssa_record WHERE school_id = ANY($1) AND fy = $2 AND verification_status = 'confirmed' AND deleted_at IS NULL`, order, fy)
-	if err != nil {
-		return flaggedSchools{}, err
-	}
-	visited, err := s.idSet(ctx, `SELECT DISTINCT school_id FROM activity WHERE school_id = ANY($1) AND activity_type = ANY($2) AND fy = $3 AND status = ANY($4) AND deleted_at IS NULL`,
-		order, f.VisitTypes, fy, f.IAVerifiedStatuses)
-	if err != nil {
-		return flaggedSchools{}, err
-	}
-	trained, err := s.idSet(ctx, `
-SELECT a.school_id FROM activity a WHERE a.school_id = ANY($1) AND a.activity_type = ANY($2) AND a.status = ANY($3)
-  AND a.deleted_at IS NULL AND a.fy = $6
-UNION SELECT c.school_id FROM cluster_activity_attendance c JOIN activity a ON a.id = c.activity_id
-  WHERE c.school_id = ANY($1) AND c.attended AND a.activity_type = ANY($4) AND a.status = ANY($5) AND a.deleted_at IS NULL AND a.fy = $6
-UNION SELECT x FROM activity a, unnest(a.attended_school_ids) x
-  WHERE a.activity_type = ANY($4) AND a.status = ANY($5) AND a.deleted_at IS NULL AND a.fy = $6 AND x = ANY($1)`,
-		order, f.SchoolTrainingTypes, f.SchoolTrainingDoneStatuses, f.ClusterTrainingTypes, f.ClusterCreditStatuses, fy)
+	facts, err := s.supportFacts(ctx, order, fy)
 	if err != nil {
 		return flaggedSchools{}, err
 	}
@@ -150,17 +134,10 @@ UNION SELECT x FROM activity a, unnest(a.attended_school_ids) x
 	for _, pk := range order {
 		sc := firstOf[pk]
 		row := flaggedRow{pk: pk, code: sc.code, name: sc.name, district: sc.district, planned: sc.planned, delegated: delegated[pk]}
-		visit := visited[pk]
-		training := trained[pk] || (sc.schoolType != nil && !slices.Contains(f.TrainedTypes, *sc.schoolType))
+		issue, owed := facts.owes(pk, sc.schoolType)
 		switch {
-		case !ssa[pk]:
-			row.key, row.label, row.severity = "no_ssa", "No SSA", "critical"
-		case !visit && !training:
-			row.key, row.label, row.severity = "no_visit_or_training", "No Visit or Training", "critical"
-		case !training:
-			row.key, row.label, row.severity = "no_training", "No Training", "high"
-		case !visit:
-			row.key, row.label, row.severity = "no_visit", "No Visit", "high"
+		case owed:
+			row.key, row.label, row.severity = issue.Key, issue.Label, issue.Severity
 		default:
 			// Everything owed is in: the problem is the weakest intervention.
 			ranked, err := activities.RankedInterventions(ctx, s.db, pk, 1)
@@ -212,6 +189,101 @@ UNION SELECT x FROM activity a, unnest(a.attended_school_ids) x
 		return compareText(x.name, y.name)
 	})
 	return out, nil
+}
+
+// supportFacts is urgent_attention.support_facts: which of the schools have
+// the year's confirmed SSA, a verified visit and a training behind them.
+type supportFacts struct{ ssa, visited, trained map[string]bool }
+
+func (s *Service) supportFacts(ctx context.Context, schools []string, fy string) (supportFacts, error) {
+	f := rules.TeamPlan.Flagged
+	ssa, err := s.idSet(ctx, `SELECT DISTINCT school_id FROM ssa_record WHERE school_id = ANY($1) AND fy = $2 AND verification_status = 'confirmed' AND deleted_at IS NULL`, schools, fy)
+	if err != nil {
+		return supportFacts{}, err
+	}
+	visited, err := s.idSet(ctx, `SELECT DISTINCT school_id FROM activity WHERE school_id = ANY($1) AND activity_type = ANY($2) AND fy = $3 AND status = ANY($4) AND deleted_at IS NULL`,
+		schools, f.VisitTypes, fy, f.IAVerifiedStatuses)
+	if err != nil {
+		return supportFacts{}, err
+	}
+	trained, err := s.idSet(ctx, `
+SELECT a.school_id FROM activity a WHERE a.school_id = ANY($1) AND a.activity_type = ANY($2) AND a.status = ANY($3)
+  AND a.deleted_at IS NULL AND a.fy = $6
+UNION SELECT c.school_id FROM cluster_activity_attendance c JOIN activity a ON a.id = c.activity_id
+  WHERE c.school_id = ANY($1) AND c.attended AND a.activity_type = ANY($4) AND a.status = ANY($5) AND a.deleted_at IS NULL AND a.fy = $6
+UNION SELECT x FROM activity a, unnest(a.attended_school_ids) x
+  WHERE a.activity_type = ANY($4) AND a.status = ANY($5) AND a.deleted_at IS NULL AND a.fy = $6 AND x = ANY($1)`,
+		schools, f.SchoolTrainingTypes, f.SchoolTrainingDoneStatuses, f.ClusterTrainingTypes, f.ClusterCreditStatuses, fy)
+	if err != nil {
+		return supportFacts{}, err
+	}
+	return supportFacts{ssa, visited, trained}, nil
+}
+
+// UrgentIssue is what a school most urgently needs (_resolve_issue).
+type UrgentIssue struct {
+	Key, Label, Severity, Detail string
+	// Area is the weakest intervention, once everything owed is in.
+	Area string
+}
+
+// owes is _resolve_issue's order over the support a school is owed; false
+// when all of it is in and its weakest intervention decides.
+func (f supportFacts) owes(pk string, schoolType *string) (UrgentIssue, bool) {
+	training := f.trained[pk] || (schoolType != nil && !slices.Contains(rules.TeamPlan.Flagged.TrainedTypes, *schoolType))
+	switch {
+	case !f.ssa[pk]:
+		return UrgentIssue{Key: "no_ssa", Label: "No SSA", Severity: "critical",
+			Detail: "Current verified SSA is required before intervention performance can be determined."}, true
+	case !f.visited[pk] && !training:
+		return UrgentIssue{Key: "no_visit_or_training", Label: "No Visit or Training", Severity: "critical",
+			Detail: "Verified SSA exists, but no required support is completed."}, true
+	case !training:
+		return UrgentIssue{Key: "no_training", Label: "No Training", Severity: "high"}, true
+	case !f.visited[pk]:
+		return UrgentIssue{Key: "no_visit", Label: "No Visit", Severity: "high"}, true
+	}
+	return UrgentIssue{}, false
+}
+
+// UrgentSchool is one school whose issue is asked for.
+type UrgentSchool struct {
+	ID   string
+	Type *string
+}
+
+// UrgentIssues are the schools' issues, those owed no support left out;
+// Weakest reads one of those.
+func (s *Service) UrgentIssues(ctx context.Context, schools []UrgentSchool, fy string) (map[string]UrgentIssue, error) {
+	ids := make([]string, len(schools))
+	for i, x := range schools {
+		ids[i] = x.ID
+	}
+	facts, err := s.supportFacts(ctx, ids, fy)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]UrgentIssue{}
+	for _, x := range schools {
+		if issue, owed := facts.owes(x.ID, x.Type); owed {
+			out[x.ID] = issue
+		}
+	}
+	return out, nil
+}
+
+// Weakest is the issue of a school with its support in: its weakest
+// intervention, or that its support is complete.
+func (s *Service) Weakest(ctx context.Context, school string) (UrgentIssue, error) {
+	ranked, err := activities.RankedInterventions(ctx, s.db, school, 1)
+	if err != nil {
+		return UrgentIssue{}, err
+	}
+	if len(ranked) == 0 {
+		return UrgentIssue{Key: "intervention_follow_up", Label: "Support complete", Severity: "normal"}, nil
+	}
+	key, label, severity := interventionIssue(ranked[0])
+	return UrgentIssue{Key: key, Label: label, Severity: severity, Area: ranked[0].Intervention}, nil
 }
 
 // compareText is Python's str ordering (by code point).

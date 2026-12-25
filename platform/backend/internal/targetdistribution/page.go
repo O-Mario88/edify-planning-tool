@@ -27,6 +27,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -107,11 +108,18 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 }
 
 func (s *Service) build(ctx context.Context, role door, query url.Values) (*screensv1.GetPageResponse, error) {
-	sel, err := selectionOf(query)
+	alone, asked := pagegate.DjangoAbsent(ctx), ""
+	if alone {
+		// The staged import asked for is this page's own; the table never reads it.
+		asked = strings.TrimSpace(query.Get("import"))
+		query = maps.Clone(query)
+		query.Del("import")
+	}
+	sel, err := selectionOf(query, alone)
 	if err != nil {
 		return nil, err
 	}
-	sel.role = role
+	sel.role, sel.acts = role, alone
 	// One tab is not a rail: the view is drawn on its own.
 	if len(role.Tabs) < 2 {
 		return nil, fmt.Errorf("one view: %w", errPassOn)
@@ -130,7 +138,7 @@ func (s *Service) build(ctx context.Context, role door, query url.Values) (*scre
 		fy, country).Scan(&staged); err != nil {
 		return nil, fmt.Errorf("targetdistribution: reading the year's imports: %w", err)
 	}
-	if role.Import && staged {
+	if role.Import && staged && !alone {
 		return nil, fmt.Errorf("staged imports: %w", errPassOn)
 	}
 	now := s.now()
@@ -142,7 +150,14 @@ func (s *Service) build(ctx context.Context, role door, query url.Values) (*scre
 		years = append(years, fy)
 	}
 	view := []*screensv1.PageBlock{yearFilter(fy, years)}
-	if role.Import {
+	switch {
+	case role.Import && alone:
+		staged, err := s.stagedImport(ctx, fy, asked)
+		if err != nil {
+			return nil, err
+		}
+		view = append(view, staged...)
+	case role.Import:
 		view = append(view, importForm())
 	}
 	view = append(view, rail(role.Tabs, raw))
@@ -161,8 +176,13 @@ func (s *Service) build(ctx context.Context, role door, query url.Values) (*scre
 	for _, t := range role.Tabs {
 		segments.Segments = append(segments.Segments, &screensv1.PageSegment{Label: t[0], Active: t[1] == Path, Blocks: view})
 	}
+	var actions []*screensv1.PageAction
+	if alone {
+		actions = headerActions(role, ws, fy)
+	}
 	return &screensv1.GetPageResponse{
 		Header: &screensv1.PageHeader{
+			Actions: actions,
 			Eyebrow: "Impact Assessment · Uganda Target Distribution",
 			Title:   "Uganda Master Priority Plan",
 			Description: "The governed country plan for moving every confirmed field target from Impact Assessment to " +
@@ -181,6 +201,9 @@ func (s *Service) year(ctx context.Context, raw string) (string, error) {
 		n, err := strconv.Atoi(raw)
 		if len(raw) != 4 || err != nil || strings.IndexFunc(raw, func(r rune) bool { return r < '0' || r > '9' }) >= 0 ||
 			n < rules.MinFYYear || n > rules.MaxFYYear {
+			if pagegate.DjangoAbsent(ctx) {
+				return schooldirectory.OperationalFY(s.now()), nil
+			}
 			return "", fmt.Errorf("the year %q: %w", raw, errPassOn)
 		}
 		return raw, nil

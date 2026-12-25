@@ -36,21 +36,23 @@ type BulkScheduleRequest struct {
 	Purpose, Course, Date, Focus string
 }
 
-// bulkPlan is _staff_schedule_plan for a list of schools.
+// bulkPlan is _staff_schedule_plan: the purpose as chosen (raw) and as
+// normalised, and the item that costs it or the course a pair delivers.
 type bulkPlan struct {
-	purpose, activityType, label, reason string
+	raw, purpose, activityType, label, reason, itemID string
 }
 
+func (p bulkPlan) pair() bool { return p.purpose == rules.Pair.TrainingPurpose }
+
 // bulkPurposeOf is the plan's purpose: split_training_purpose, then
-// normalise_visit_purpose(for_partner=False). An In-school Training pair in
-// bulk is handed on.
+// normalise_visit_purpose(for_partner=False).
 func bulkPurposeOf(raw, course string) (bulkPlan, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return bulkPlan{}, refuse(bulkNoPurpose)
 	}
 	purpose := raw
-	if raw == "in_school_training_ssa" {
+	if raw == rules.Pair.CollectsSSAPurpose {
 		purpose = rules.Pair.TrainingPurpose
 	}
 	label := rules.Purposes.Labels[purpose]
@@ -63,13 +65,10 @@ func bulkPurposeOf(raw, course string) (bulkPlan, error) {
 	if !in(rules.Purposes.Staff, purpose) {
 		return bulkPlan{}, refuse("%s cannot be assigned to a staff member.", label)
 	}
-	if purpose == rules.Pair.TrainingPurpose {
-		if strings.TrimSpace(course) == "" {
-			return bulkPlan{}, refuse(bulkNoTraining)
-		}
-		return bulkPlan{}, handOn("an In-school Training pair scheduled in bulk")
+	if purpose == rules.Pair.TrainingPurpose && strings.TrimSpace(course) == "" {
+		return bulkPlan{}, refuse(bulkNoTraining)
 	}
-	return bulkPlan{purpose: purpose, activityType: rules.Purposes.ActivityTypes[purpose], label: label,
+	return bulkPlan{raw: raw, purpose: purpose, activityType: rules.Purposes.ActivityTypes[purpose], label: label,
 		reason: label + " selected by the planner."}, nil
 }
 
@@ -190,7 +189,7 @@ func (s *Service) BulkSchedule(ctx context.Context, p auth.Principal, req BulkSc
 	if date == "" {
 		return Answer{}, refuse(bulkNoDate)
 	}
-	plan, item, err := s.bulkPlanOf(ctx, p, req)
+	plan, err := s.bulkPlanOf(ctx, p, req)
 	var refusal *Refusal
 	if errors.As(err, &refusal) {
 		// error_fragment(exc, action="Could not schedule the selection").
@@ -203,39 +202,19 @@ func (s *Service) BulkSchedule(ctx context.Context, p auth.Principal, req BulkSc
 	if focus := strings.TrimSpace(req.Focus); focus != "" && canonicalNamed(focus) {
 		dayFocus = focus
 	}
-	requests := make([]Request, len(schools))
+	requests := make([]bulkRequest, len(schools))
 	for i, school := range schools {
 		focus, err := s.bulkFocus(ctx, plan, school, dayFocus)
 		if err != nil {
 			return Answer{}, err
 		}
-		requests[i] = Request{SchoolID: school.Code, Purpose: plan.purpose, Date: date, Goal: plan.label + " at " + school.Name,
-			Outcome: bulkOutcome, CatalogueItemID: item.ID, RecReason: plan.reason, Focus: focus}
+		requests[i] = bulkRequest{school: school.Name, req: Request{SchoolID: school.Code, Purpose: plan.raw, Date: date,
+			Goal: plan.label + " at " + school.Name, Outcome: bulkOutcome, CatalogueItemID: plan.itemID, RecReason: plan.reason,
+			Focus: focus, Own: true}}
 	}
-	// Every school's case before anything is written: a school Go does not
-	// take hands the whole selection on, as one transaction would.
-	for _, r := range requests {
-		var refusal *Refusal
-		if _, err := s.prepare(ctx, p, r, origin); err != nil && !errors.As(err, &refusal) {
-			return Answer{}, err
-		}
-	}
-	scheduled, notice, refused := 0, "", []string{}
-	for i, r := range requests {
-		saved, err := s.Schedule(ctx, p, r, origin)
-		var refusal *Refusal
-		switch {
-		case errors.As(err, &refusal):
-			refused = append(refused, schools[i].Name+": "+refusal.Message)
-		case errors.Is(err, ErrHandOn):
-			s.logger.Warn("activities: a bulk school was handed on after the first pass", "school", schools[i].Code, "err", err)
-			refused = append(refused, schools[i].Name+": "+bulkHandedOnSchool)
-		case err != nil:
-			return Answer{}, err
-		default:
-			scheduled++
-			notice = saved.Notice
-		}
+	scheduled, notice, refused, err := s.scheduleEach(ctx, p, requests, origin)
+	if err != nil {
+		return Answer{}, err
 	}
 	message := bulkScheduledMessage(scheduled, posted-len(schools), refused)
 	if scheduled == 0 {
@@ -244,31 +223,73 @@ func (s *Service) BulkSchedule(ctx context.Context, p auth.Principal, req BulkSc
 	return Answer{Message: message, Notice: notice}, nil
 }
 
+// bulkRequest is one school's turn of a bulk Schedule.
+type bulkRequest struct {
+	school string
+	req    Request
+}
+
+// scheduleEach schedules every school's turn: how many were, the last one's
+// notice, and each school the rules refused with why.
+func (s *Service) scheduleEach(ctx context.Context, p auth.Principal, requests []bulkRequest, origin Origin) (int, string, []string, error) {
+	scheduled, notice, refused := 0, "", []string{}
+	for _, r := range requests {
+		saved, err := s.Schedule(ctx, p, r.req, origin)
+		var refusal *Refusal
+		switch {
+		case errors.As(err, &refusal):
+			refused = append(refused, r.school+": "+refusal.Message)
+		case errors.Is(err, ErrHandOn):
+			s.logger.Warn("activities: a bulk school was handed on", "school", r.req.SchoolID, "err", err)
+			refused = append(refused, r.school+": "+bulkHandedOnSchool)
+		case err != nil:
+			return 0, "", nil, err
+		default:
+			scheduled++
+			notice = saved.Notice
+		}
+	}
+	return scheduled, notice, refused, nil
+}
+
 // bulkPlanOf is _staff_schedule_plan: the purpose, the follow-up rule and
-// the one item that costs the purpose.
-func (s *Service) bulkPlanOf(ctx context.Context, p auth.Principal, req BulkScheduleRequest) (bulkPlan, *item, error) {
+// the one item that costs the purpose, or the course of an In-school Training.
+func (s *Service) bulkPlanOf(ctx context.Context, p auth.Principal, req BulkScheduleRequest) (bulkPlan, error) {
 	plan, err := bulkPurposeOf(req.Purpose, req.Course)
 	if err != nil {
-		return bulkPlan{}, nil, err
+		return bulkPlan{}, err
 	}
 	now := s.now()
+	today := dateOnly(now.In(s.kampala))
+	if plan.pair() {
+		c, err := offeredCourse(ctx, s.db, strings.TrimSpace(req.Course), today)
+		if err != nil {
+			return bulkPlan{}, err
+		}
+		if c == nil {
+			return bulkPlan{}, refuse(notOffered)
+		}
+		plan.itemID = c.ID
+		return plan, nil
+	}
 	if plan.purpose == followUpPurpose {
 		needs, err := followUpNeedsTraining(ctx, s.db, p.Country, schooldirectory.OperationalFY(now))
 		if err != nil {
-			return bulkPlan{}, nil, err
+			return bulkPlan{}, err
 		}
 		if needs {
-			return bulkPlan{}, nil, refuse(bulkFollowUpNamed)
+			return bulkPlan{}, refuse(bulkFollowUpNamed)
 		}
 	}
-	it, err := resolveForKind(ctx, s.db, plan.activityType, dateOnly(now.In(s.kampala)))
+	it, err := resolveForKind(ctx, s.db, plan.activityType, today)
 	if err != nil {
-		return bulkPlan{}, nil, err
+		return bulkPlan{}, err
 	}
 	if it == nil {
-		return bulkPlan{}, nil, refuse("No single approved Catalogue Activity costs “%s”. Ask the Country Director to define one costing for it before scheduling this purpose.", plan.label)
+		return bulkPlan{}, refuse("No single approved Catalogue Activity costs “%s”. Ask the Country Director to define one costing for it before scheduling this purpose.", plan.label)
 	}
-	return plan, it, nil
+	plan.itemID = it.ID
+	return plan, nil
 }
 
 // bulkFocus is _bulk_schedule_focus: none for a purpose that moves no single

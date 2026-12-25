@@ -118,9 +118,6 @@ func TestTeamPerformanceIsNotFoundOutsideTheRolesThatReadIt(t *testing.T) {
 	}
 	borrowAccount(t, "admin@edify.org")
 	token = sessionOf(t, "admin@edify.org", seededPassword).GetAccessToken()
-	if _, err := pageOf(token, "/team-performance/country-targets", nil); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("the Country Targets editor through the feed: %v, want not found", err)
-	}
 	if _, err := pageOf(token, "/team-performance/", map[string]string{"charts": "Nowhere"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("an unknown section's charts: %v, want not found", err)
 	}

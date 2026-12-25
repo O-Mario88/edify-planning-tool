@@ -49,37 +49,48 @@ type PartnerCancelRequest struct {
 type partnerWork struct {
 	moved
 	partner, datedBy, name, place, schoolType, monitor string
-	paired, other, hasScheduled                        bool
+	paired, hasScheduled                               bool
+	// end is the last day of work over several days.
+	end *time.Time
 }
 
-// readPartnerWork is the partner's own dated work at a school that is not a
-// Core school, or nil for any other.
+// called is the work's name, or its type's.
+func (w *partnerWork) called() string {
+	if w.name != "" {
+		return w.name
+	}
+	if label, ok := rules.PartnerInvoice.ActivityTypeLabels[w.activityType]; ok {
+		return label
+	}
+	return w.activityType
+}
+
+// readPartnerWork is the partner's own work, at a school or with a cluster,
+// or nil for any other. Undated work has no planned day.
 func readPartnerWork(ctx context.Context, q Querier, id string, partners []string) (*partnerWork, error) {
 	var w partnerWork
 	var planned, scheduled *time.Time
-	var batch string
 	err := q.QueryRow(ctx, `
 SELECT a.id, COALESCE(a.activity_type, ''), COALESCE(a.status, ''), COALESCE(a.school_id, ''),
        COALESCE(a.responsible_staff_id, ''), COALESCE(a.monitored_by_staff_id, ''), COALESCE(a.daily_visit_batch_id, ''),
        a.planned_date, a.scheduled_date,
        COALESCE(a.assigned_partner_id, ''), COALESCE(a.partner_date_set_by, ''), COALESCE(a.activity_name_snapshot, ''),
-       COALESCE(s.name, ''), COALESCE(s.school_type, ''),
+       COALESCE(NULLIF(s.name, ''), NULLIF(c.name, ''), 'the field'), COALESCE(s.school_type, ''),
        (a.paired_school_visit_id IS NOT NULL OR EXISTS (SELECT 1 FROM activity o WHERE o.paired_school_visit_id = a.id)),
-       (a.cluster_id IS NOT NULL OR a.project_id IS NOT NULL OR a.end_date IS NOT NULL)
-FROM activity a LEFT JOIN school s ON s.id = a.school_id
+       a.end_date
+FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster c ON c.id = a.cluster_id
 WHERE a.id = $1 AND a.deleted_at IS NULL AND a.delivery_type = 'partner' AND a.assigned_partner_id = ANY($2)`,
-		id, partners).Scan(&w.id, &w.activityType, &w.status, &w.schoolID, &w.responsible, &w.monitor, &batch, &planned, &scheduled,
-		&w.partner, &w.datedBy, &w.name, &w.place, &w.schoolType, &w.paired, &w.other)
+		id, partners).Scan(&w.id, &w.activityType, &w.status, &w.schoolID, &w.responsible, &w.monitor, &w.batchID, &planned, &scheduled,
+		&w.partner, &w.datedBy, &w.name, &w.place, &w.schoolType, &w.paired, &w.end)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("activities: reading the partner's work: %w", err)
 	}
-	if w.other || w.schoolID == "" || in(rules.Gate.CoreRuleTypes, w.schoolType) || batch != "" || planned == nil {
-		return nil, nil
+	if planned != nil {
+		w.plannedDate = *planned
 	}
-	w.batchID, w.plannedDate = batch, *planned
 	if scheduled != nil {
 		w.scheduled = *scheduled
 	}
@@ -109,39 +120,41 @@ func (s *Service) CancelPartnerWork(ctx context.Context, p auth.Principal, req P
 	return s.cancelPartnerWork(ctx, p, w, req.Reason, origin)
 }
 
-// cancelOwnersPartnerWork is staff cancelling a partner's work they own
-// (_get_for_execution: the work's responsible officer): the same cancel,
+// cancelOwnersPartnerWork is staff cancelling a partner's work they answer
+// for (_get_for_execution: its responsible officer, or its monitor): the same cancel,
 // its hand-over undone and the partner told. Handed on for any other.
 func (s *Service) cancelOwnersPartnerWork(ctx context.Context, p auth.Principal, req CancelRequest, origin Origin) (CancelAnswer, error) {
 	if p.InActingAppointment || p.StaffProfileID == "" || in(rules.Doors.Requesters, p.ActiveRole) {
 		return CancelAnswer{}, handOn("not the owner cancelling a partner's work")
 	}
 	id := strings.TrimSpace(req.ActivityID)
-	var partner, responsible string
-	err := s.db.QueryRow(ctx, `SELECT COALESCE(assigned_partner_id, ''), COALESCE(responsible_staff_id, '') FROM activity
-WHERE id = $1 AND deleted_at IS NULL AND delivery_type = 'partner'`, id).Scan(&partner, &responsible)
+	var partner, responsible, monitor string
+	err := s.db.QueryRow(ctx, `SELECT COALESCE(assigned_partner_id, ''), COALESCE(responsible_staff_id, ''),
+  COALESCE(monitored_by_staff_id, '') FROM activity WHERE id = $1 AND deleted_at IS NULL AND delivery_type = 'partner'`, id).
+		Scan(&partner, &responsible, &monitor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return CancelAnswer{}, handOn("not a partner's work")
 	}
 	if err != nil {
 		return CancelAnswer{}, fmt.Errorf("activities: reading the partner's work: %w", err)
 	}
-	if partner == "" || !ownsVisit(p, responsible) {
+	if partner == "" || !(ownsVisit(p, responsible) || ownsVisit(p, monitor)) {
 		return CancelAnswer{}, handOn("a partner's work the person does not own")
 	}
 	w, err := readPartnerWork(ctx, s.db, id, []string{partner})
 	if err != nil {
 		return CancelAnswer{}, err
 	}
-	if w == nil || w.paired || !in(staffCancelledPartnerStatuses, w.status) {
-		return CancelAnswer{}, handOn("not dated partner work at a school, or one half of a pair")
+	switch {
+	case w == nil || w.paired:
+		return CancelAnswer{}, handOn("one half of a partner's pair")
+	case in(groupCalledOff, w.status):
+		return CancelAnswer{}, refuse("%s", groupAlreadyOff)
+	case in(groupFinishedStatuses, w.status):
+		return CancelAnswer{}, refuse("%s", groupFinished)
 	}
 	return s.cancelPartnerWork(ctx, p, w, req.Reason, origin)
 }
-
-// staffCancelledPartnerStatuses are the dated, undelivered states staff
-// call a partner's work off from: the partner's own date, or a booking.
-var staffCancelledPartnerStatuses = []string{"partner_scheduled", "scheduled"}
 
 // cancelPartnerWork is the cancel of a partner's dated work, by whoever may.
 func (s *Service) cancelPartnerWork(ctx context.Context, p auth.Principal, w *partnerWork, reason string, origin Origin) (CancelAnswer, error) {
@@ -174,26 +187,7 @@ func (s *Service) partnerCancelChecks(ctx context.Context, p auth.Principal, w *
 		return pl, refuse("%s", cancelReasonRequired)
 	}
 	if utf8.RuneCountInString(pl.reason) > maxCancelReason {
-		return nil, handOn("a reason longer than the activity keeps")
-	}
-	if why, err := moveNotices(ctx, s.db, w.id, ""); err != nil || why != "" {
-		if err != nil {
-			return nil, err
-		}
-		return nil, handOn(why)
-	}
-	// settle_day_off_alerts brings the work's owner's notices up to date: a
-	// day-off notice open for anyone the work could be read as owned by is
-	// handed on.
-	var dayOff bool
-	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM notification WHERE source_event_type = $1 AND resolved_at IS NULL
-  AND (recipient_id = $2 OR recipient_id IN (SELECT user_id FROM staff_profile WHERE id = ANY($3))
-       OR recipient_id IN (SELECT user_id FROM partner WHERE id = $4)))`,
-		rules.Move.DayOffEvent, p.UserID, []string{w.responsible, w.monitor}, w.partner).Scan(&dayOff); err != nil {
-		return nil, fmt.Errorf("activities: reading the work's day-off notices: %w", err)
-	}
-	if dayOff {
-		return nil, handOn("an open day-off notice")
+		return pl, refuse("Keep the reason under %d characters.", maxCancelReason+1)
 	}
 	asker, ok := s.pricing.(CancelPricing)
 	if !ok {
@@ -203,8 +197,8 @@ func (s *Service) partnerCancelChecks(ctx context.Context, p auth.Principal, w *
 	if err != nil {
 		return nil, err
 	}
-	if !verdict.Found || verdict.FrozenWeeks || verdict.Credited || verdict.PricedHere {
-		return nil, handOn("the cancel's money writes after commit, or prices in the save")
+	if !verdict.Found {
+		return nil, handOn("the work is gone")
 	}
 	pl.verdict = verdict
 	if verdict.Refusal != "" {
@@ -241,15 +235,15 @@ func (s *Service) writePartnerCancel(ctx context.Context, pl *cancelPlan, w *par
 // work was dated from waits for the partner again where the partner dated
 // it and no other waits beside it; otherwise it is closed. "" for none.
 func (s *Service) undoHandOverScheduling(ctx context.Context, tx pgx.Tx, pl *cancelPlan, w *partnerWork) (string, error) {
-	var id, status, school, partner, schoolName, partnerName, purpose, support, visit, training, course string
+	var id, status, school, partner, schoolName, partnerName, purpose, support, visit, training, course, project string
 	var day *time.Time
 	var outside bool
 	err := tx.QueryRow(ctx, `SELECT h.id, h.status, h.scheduled_date, COALESCE(h.school_id, ''), COALESCE(h.partner_id, ''),
   COALESCE(sc.name, ''), COALESCE(pa.name, ''), COALESCE(h.purpose_of_visit, ''), COALESCE(h.support_type, ''),
-  COALESCE(h.visit_number, ''), COALESCE(h.training_number, ''), COALESCE(h.training_course_id, ''), h.outside_ssa
+  COALESCE(h.visit_number, ''), COALESCE(h.training_number, ''), COALESCE(h.training_course_id, ''), h.outside_ssa, COALESCE(h.project_id, '')
 FROM partner_assignment h LEFT JOIN school sc ON sc.id = h.school_id LEFT JOIN partner pa ON pa.id = h.partner_id
 WHERE h.scheduled_activity_id = $1 LIMIT 1 FOR UPDATE OF h`, w.id).Scan(&id, &status, &day, &school, &partner,
-		&schoolName, &partnerName, &purpose, &support, &visit, &training, &course, &outside)
+		&schoolName, &partnerName, &purpose, &support, &visit, &training, &course, &outside, &project)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -261,15 +255,13 @@ WHERE h.scheduled_activity_id = $1 LIMIT 1 FOR UPDATE OF h`, w.id).Scan(&id, &st
 	}
 	var waiting bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM partner_assignment WHERE school_id = $1 AND partner_id = $2
-  AND status = ANY($3) AND NOT outside_ssa AND NOT $8
+  AND status = ANY($3) AND id <> $10
+  AND CASE WHEN $8 THEN outside_ssa AND project_id = $11 ELSE NOT outside_ssa END
   AND (COALESCE(purpose_of_visit, '') = $4) = ($5 = $4)
   AND COALESCE(support_type, '') = $6 AND COALESCE(visit_number, '') = $7 AND COALESCE(training_number, '') = $9)`,
 		school, partner, []string{handOverAssigned, handOverOpenStatus}, ssaSupportPurpose, purpose, support, visit, outside,
-		training).Scan(&waiting); err != nil {
+		training, id, project).Scan(&waiting); err != nil {
 		return "", fmt.Errorf("activities: reading the partner's waiting hand-overs: %w", err)
-	}
-	if outside {
-		return "", handOn("a hand-over of a project no SSA intervention measures")
 	}
 	var before any
 	if day != nil {
@@ -290,6 +282,11 @@ WHERE id = $1`, id, handOverOpenStatus, w.id, pl.now)
 	}
 	if err != nil {
 		return "", fmt.Errorf("activities: undoing the hand-over's scheduling: %w", err)
+	}
+	if outcome == handOverReopened {
+		if err := s.holdSlotAgain(ctx, tx, id, pl.now); err != nil {
+			return "", err
+		}
 	}
 	after := handOverOpenStatus
 	if outcome == handOverClosed {
@@ -320,15 +317,11 @@ func (s *Service) tellPartnerOfCancel(ctx context.Context, pl *cancelPlan, w *pa
 	if err := s.db.QueryRow(ctx, `SELECT COALESCE(user_id, '') FROM partner WHERE id = $1 AND deleted_at IS NULL`, w.partner).Scan(&user); err != nil || user == "" {
 		return
 	}
-	work := w.name
-	if work == "" {
-		work = w.activityType
-		if label, ok := rules.PartnerInvoice.ActivityTypeLabels[w.activityType]; ok {
-			work = label
-		}
+	work, on := w.called(), ""
+	if !w.plannedDate.IsZero() {
+		on = " on " + w.plannedDate.Format("2 Jan 2006")
 	}
-	body := strings.TrimSpace(fmt.Sprintf("%s for %s on %s has been cancelled. %s", work, w.place,
-		w.plannedDate.Format("2 Jan 2006"), pl.reason))
+	body := strings.TrimSpace(fmt.Sprintf("%s for %s%s has been cancelled. %s", work, w.place, on, pl.reason))
 	if outcome == handOverReopened {
 		body += partnerStillTheirs
 	}

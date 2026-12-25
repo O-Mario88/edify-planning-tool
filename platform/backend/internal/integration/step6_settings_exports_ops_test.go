@@ -33,8 +33,8 @@ import (
 //   - Batch 20: Newly ported scheduler writers (hand_in_entered_work,
 //     admin_maintenance_generation, weekly_fund_request, monthly_work_plan,
 //     daily_plan_notifications, day_off_alerts, scheduler_watchdog).
-//   - Batch 21: fieldops, financeops, and workforceops wired through both
-//     SaveDrawer Connect RPC and /api/v1/ops/* HTTP endpoints.
+//   - The Profile page saves, and the operational shortcuts that wrote past the
+//     pages' own rules (/api/v1/ops/*, generic decision drawers) are gone.
 //
 // Zero Django calls (FallbackTracker.Total() == 0).
 func TestBatch19To21SettingsExportsSchedulerAndOpsWithoutDjango(t *testing.T) {
@@ -192,111 +192,28 @@ SELECT COUNT(*) FROM audit_log
 		}
 	})
 
-	// ── 3. Batch 21: FieldOps, FinanceOps & WorkforceOps via HTTP & SaveDrawer ─
-	t.Run("ops_wired_http_and_savedrawer", func(t *testing.T) {
-		// 3a. WorkforceOps profile update via SaveDrawer.
-		drawerClient := screensv1connect.NewPageDrawerServiceClient(http.DefaultClient, srv.URL)
-		profReq := connect.NewRequest(&screensv1.SaveDrawerRequest{
-			Path:   "/profile/edit",
-			Values: map[string]string{"name": origName, "phone": "+256700112233"},
-		})
-		profReq.Header().Set("Authorization", "Bearer "+cceoToken)
-		profResp, err := drawerClient.SaveDrawer(ctx, profReq)
-		if err != nil || !profResp.Msg.GetSaved() {
-			t.Fatalf("SaveDrawer /profile/edit failed: resp=%+v err=%v", profResp, err)
+	// ── 3. The Profile page's save ──────────────────────────────────────────
+	drawerClient := screensv1connect.NewPageDrawerServiceClient(http.DefaultClient, srv.URL)
+	send := func(token, path, form string, values map[string]string) (*screensv1.SaveDrawerResponse, error) {
+		request := connect.NewRequest(&screensv1.SaveDrawerRequest{Path: path, Form: form, Values: values})
+		request.Header().Set("Authorization", "Bearer "+token)
+		answer, err := drawerClient.SaveDrawer(ctx, request)
+		if err != nil {
+			return nil, err
 		}
-
-		// 3b. FinanceOps: create weekly fund request via HTTP, approve via PL SaveDrawer.
-		weekStart := "2027-09-06"
-		weekEnd := "2027-09-12"
-		t.Cleanup(func() {
-			_, _ = admin.Exec(context.Background(), `DELETE FROM weekly_fund_request WHERE responsible_user = $1 AND week_start_date = $2::date`, cceoUserID, weekStart)
-		})
-		finRes := doAuthJSON(t, srv.URL+"/api/v1/ops/weekly-requests", cceoToken, map[string]any{
-			"fy":             "FY2027",
-			"week_start":     weekStart,
-			"week_end":       weekEnd,
-			"total_amount":   125000,
-			"funding_source": "core_budget",
-		})
-		if finRes.StatusCode != http.StatusCreated {
-			t.Fatalf("POST /api/v1/ops/weekly-requests expected 201, got %d: %s", finRes.StatusCode, finRes.Body)
+		return answer.Msg, nil
+	}
+	t.Run("the_profile_saves", func(t *testing.T) {
+		phone := "+256700112233"
+		if said, err := send(cceoToken, "/profile", "/profile", map[string]string{"name": origName, "phone": phone}); err != nil || !said.GetSaved() {
+			t.Fatalf("the profile was not saved: %+v %v", said, err)
 		}
-		var finCreated struct {
-			ID string `json:"id"`
+		var kept string
+		if err := admin.QueryRow(ctx, `SELECT COALESCE(phone, '') FROM "user" WHERE id = $1`, cceoUserID).Scan(&kept); err != nil || kept != phone {
+			t.Fatalf("phone kept %q, %v", kept, err)
 		}
-		_ = json.Unmarshal([]byte(finRes.Body), &finCreated)
-		if finCreated.ID == "" {
-			t.Fatalf("expected weekly request id, got %s", finRes.Body)
-		}
-		// Approve via PL SaveDrawer.
-		plApprove := connect.NewRequest(&screensv1.SaveDrawerRequest{
-			Path:   "/finance/weekly-requests/" + finCreated.ID + "/approve_pl",
-			Values: map[string]string{},
-		})
-		plApprove.Header().Set("Authorization", "Bearer "+pl1Token)
-		plResp, err := drawerClient.SaveDrawer(ctx, plApprove)
-		if err != nil || !plResp.Msg.GetSaved() {
-			t.Fatalf("SaveDrawer approve_pl failed: resp=%+v err=%v", plResp, err)
-		}
-
-		// 3c. FieldOps: upload evidence via HTTP, authorize read, IA verify via SaveDrawer.
-		// Verifying closes the activity, and the database refuses to close one
-		// without its Salesforce ID (closed_activity_must_have_sf_id), so the
-		// fixture is an activity that has one, not whichever was made last.
-		var actID, origRespStaff, origStatus, origIA string
-		if err := admin.QueryRow(ctx, `
-SELECT id, COALESCE(responsible_staff_id, ''), status, ia_verification_status
-  FROM activity WHERE deleted_at IS NULL
- ORDER BY (COALESCE(salesforce_activity_id, '') <> '') DESC, created_at DESC LIMIT 1`).Scan(&actID, &origRespStaff, &origStatus, &origIA); err != nil {
-			t.Fatalf("find seeded activity: %v", err)
-		}
-		if _, err := admin.Exec(ctx, `UPDATE activity SET responsible_staff_id = $2 WHERE id = $1`, actID, cceoStaffID); err != nil {
-			t.Fatalf("assign activity to cceo: %v", err)
-		}
-		t.Cleanup(func() {
-			_, _ = admin.Exec(context.Background(), `
-UPDATE activity SET responsible_staff_id = NULLIF($2, ''), status = $3, ia_verification_status = $4 WHERE id = $1`,
-				actID, origRespStaff, origStatus, origIA)
-		})
-		evRes := doAuthJSON(t, srv.URL+"/api/v1/ops/evidence", cceoToken, map[string]any{
-			"activity_id":   actID,
-			"kind":          "visit_form",
-			"uri":           "https://storage.example.test/b21-evidence.pdf",
-			"original_name": "visit.pdf",
-			"mime_type":     "application/pdf",
-			"extension":     "pdf",
-			"file_size":     4096,
-			"provider":      "s3",
-			"notes":         "Batch 21 gateway test",
-		})
-		if evRes.StatusCode != http.StatusCreated {
-			t.Fatalf("POST /api/v1/ops/evidence expected 201, got %d: %s", evRes.StatusCode, evRes.Body)
-		}
-		var evCreated struct {
-			ID string `json:"id"`
-		}
-		_ = json.Unmarshal([]byte(evRes.Body), &evCreated)
-		t.Cleanup(func() {
-			_, _ = admin.Exec(context.Background(), `DELETE FROM evidence_record WHERE id = $1`, evCreated.ID)
-		})
-		authReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/v1/ops/evidence/"+evCreated.ID+"/authorize", nil)
-		authReq.Header.Set("Authorization", "Bearer "+cceoToken)
-		authRes, err := http.DefaultClient.Do(authReq)
-		if err != nil || authRes.StatusCode != http.StatusOK {
-			t.Fatalf("evidence authorize expected 200, got err=%v res=%+v", err, authRes)
-		}
-		authRes.Body.Close()
-
-		// IA verify via SaveDrawer.
-		iaReq := connect.NewRequest(&screensv1.SaveDrawerRequest{
-			Path:   "/ia/verification/" + actID + "/decide",
-			Values: map[string]string{"decision": "verified", "note": "Verified in Batch 21"},
-		})
-		iaReq.Header().Set("Authorization", "Bearer "+iaToken)
-		iaResp, err := drawerClient.SaveDrawer(ctx, iaReq)
-		if err != nil || !iaResp.Msg.GetSaved() {
-			t.Fatalf("SaveDrawer IA verify failed: resp=%+v err=%v", iaResp, err)
+		if said, err := send(cceoToken, "/profile", "/profile", map[string]string{"name": " "}); err != nil || said.GetSaved() || said.GetError() != "Your name cannot be empty." {
+			t.Fatalf("an empty name: %+v %v", said, err)
 		}
 	})
 
@@ -378,6 +295,21 @@ WHERE country_id = 'Uganda' AND month_key = '2027-09'`).Scan(&mbStatus, &mbFY, &
 
 	if total := screens.GlobalFallbackTracker().Total(); total != 0 {
 		t.Fatalf("expected 0 Django fallback attempts, got %d", total)
+	}
+
+	// Money, leave and verification move only through their own pages'
+	// saves, which hold the rules on whose work it is, its amounts and
+	// its order. No address changes them past those.
+	for _, path := range []string{"/finance/weekly-requests/x/approve_pl", "/finance/weekly-requests/x/disburse", "/finance/advances/x/disburse",
+		"/finance/monthly-budgets/x/decide", "/leave/x/decide", "/ia/verification/x/decide", "/ssa/records/x/decide"} {
+		if said, err := send(pl1Token, path, "", map[string]string{"decision": "approved", "status": "approved", "reference": "r", "amount": "1"}); err == nil && said.GetSaved() {
+			t.Errorf("%s saved: %+v", path, said)
+		}
+	}
+	for _, path := range []string{"weekly-requests", "weekly-requests/x/transition", "advances/x/transition", "monthly-budgets/x/decide", "leave/x/decide", "ia/x/decide", "ssa", "evidence"} {
+		if got := doAuthJSON(t, srv.URL+"/api/v1/ops/"+path, iaToken, map[string]any{}); got.StatusCode != http.StatusNotFound {
+			t.Errorf("/api/v1/ops/%s answered %d", path, got.StatusCode)
+		}
 	}
 }
 

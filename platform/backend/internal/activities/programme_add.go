@@ -4,12 +4,12 @@ package activities
 // application absent (work_plan_views.non_school_activity_action →
 // planning.services.schedule_programme_activity → activities.services.create
 // for a non-school catalogue item), for an officer's or lead's own
-// administrative or field-event activity: the view's defaults, create's
+// activity: the view's defaults, create's
 // non-school checks in its order, the row, its catalogue snapshot, its price
-// on its own (PriceAloneInTx) and its `activity.scheduled` row, in one
-// transaction. A partner or another staff member made responsible, a
-// project, an item that names an intervention, a training course, a cost the
-// catalogue cannot price and work with no date are handed on.
+// (on its own, or with the owner's day it joins) and its `activity.scheduled`
+// row, in one transaction. A partner or another staff member made
+// responsible, a project and work with no date are handed on: the drawer
+// offers none of them.
 
 import (
 	"context"
@@ -27,6 +27,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
 
@@ -40,7 +41,7 @@ const (
 	leadershipException      = "leadership_exception"
 	manualWorkPlan           = "manual_work_plan"
 	fieldEventType           = "field_event"
-	administrativeMapping    = "administrative"
+	inheritedMapping         = "inherit_from_source_activity"
 	maxProgrammeSpanDays     = 30
 	maxSchoolsReached        = 10000
 	maxProgrammeParticipants = 100000
@@ -65,6 +66,8 @@ type programmeItem struct {
 	code                                   string
 	nonSchool, needsParticipants, multiDay bool
 	mapping                                string // the primary active mapping's mode
+	intervention                           string // and its intervention
+	fixed, inherits                        bool   // any active mapping names one, or takes the source's
 }
 
 func readProgrammeItem(ctx context.Context, q Querier, idOrCode string, on time.Time) (*programmeItem, error) {
@@ -72,14 +75,19 @@ func readProgrammeItem(ctx context.Context, q Querier, idOrCode string, on time.
 	err := q.QueryRow(ctx, `SELECT `+itemColumns+`, i.stable_code, i.non_school_allowed, i.requires_participant_counts,
   i.multi_day_allowed,
   COALESCE((SELECT m.mapping_mode FROM activity_intervention_mapping m WHERE m.catalogue_item_id = i.id AND m.active
-            ORDER BY m.is_primary DESC, m.priority, m.id LIMIT 1), '')
+            ORDER BY m.is_primary DESC, m.priority, m.id LIMIT 1), ''),
+  COALESCE((SELECT m.intervention FROM activity_intervention_mapping m WHERE m.catalogue_item_id = i.id AND m.active
+            ORDER BY m.is_primary DESC, m.priority, m.id LIMIT 1), ''),
+  EXISTS (SELECT 1 FROM activity_intervention_mapping m WHERE m.catalogue_item_id = i.id AND m.active AND m.intervention <> ''),
+  EXISTS (SELECT 1 FROM activity_intervention_mapping m WHERE m.catalogue_item_id = i.id AND m.active AND m.mapping_mode = 'inherit_from_source_activity')
 FROM activity_catalogue_item i
 WHERE `+effective+` AND (i.id = $2 OR i.stable_code = $2)
 ORDER BY i.display_name, i.stable_code LIMIT 1`, on.Format(time.DateOnly), idOrCode).Scan(
 		&it.ID, &it.WorkflowKind, &it.DisplayName, &it.ActivityType, &it.DeliveryMethod,
 		&it.EvidenceProfile, &it.SalesforceRecordType, &it.CostingProfile, &it.Status,
 		&it.StandardSupport, &it.CountsTowardClientVisit, &it.RequiresSchool, &it.RequiresCluster,
-		&it.IsTrainingCourse, &it.ParticipantMode, &it.code, &it.nonSchool, &it.needsParticipants, &it.multiDay, &it.mapping)
+		&it.IsTrainingCourse, &it.ParticipantMode, &it.code, &it.nonSchool, &it.needsParticipants, &it.multiDay, &it.mapping,
+		&it.intervention, &it.fixed, &it.inherits)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -101,6 +109,7 @@ type programmePlan struct {
 	schools, participants   int
 	venue, purpose, outcome string
 	districtID              string
+	focus                   string
 	mode                    string
 	origin                  Origin
 	now                     time.Time
@@ -122,6 +131,10 @@ func (s *Service) AddProgrammeActivity(ctx context.Context, p auth.Principal, fo
 			s.logger.Warn("activities: the target ledger was not marked", "activity", id, "err", err)
 		}
 	}
+	if err := s.auditMeetingAdded(ctx, &plan{p: p, origin: origin, row: activityRow{id: id, activityType: pl.item.WorkflowKind,
+		responsible: pl.responsible, fy: fyOf(pl.day), plannedDate: pl.day}}); err != nil {
+		s.logger.Warn("activities: the meeting's audit row was not written", "activity", id, "err", err)
+	}
 	if announcer, ok := s.pricing.(interface {
 		Announce(ctx context.Context, activityID string) error
 	}); ok {
@@ -137,7 +150,7 @@ func (s *Service) prepareProgramme(ctx context.Context, p auth.Principal, form u
 	}
 	own := p.StaffProfileID
 	if own == "" {
-		return nil, handOn("no staff profile")
+		own = p.UserID
 	}
 	switch kind := pyStrip(form.Get("responsibility_type")); kind {
 	case "", "staff":
@@ -178,9 +191,6 @@ func (s *Service) prepareProgramme(ctx context.Context, p auth.Principal, form u
 	if it == nil {
 		return nil, refuse("%s", chooseApprovedTitle+itemNotSelectable)
 	}
-	if it.IsTrainingCourse || it.mapping != administrativeMapping {
-		return nil, handOn("an item that names an intervention or a training")
-	}
 	mode, ok := programmeDeliveryModes[it.DeliveryMethod]
 	if !ok {
 		return nil, handOn("an item with another delivery method")
@@ -194,7 +204,12 @@ func (s *Service) prepareProgramme(ctx context.Context, p auth.Principal, form u
 		scheduled: time.Date(day.Year(), day.Month(), day.Day(), 9, 0, 0, 0, s.kampala),
 		schools:   counts["planned_school_count"], participants: counts["expected_participants"],
 		districtID: pyStrip(form.Get("district_id")), mode: mode, origin: origin, now: s.now(),
-		outcome: pyStrip(form.Get("expected_outcome")),
+		outcome: pyStrip(form.Get("expected_outcome")), focus: it.intervention,
+	}
+	// _programme_item_metadata's requires_intervention: only a follow-up
+	// asks which training or support it follows.
+	if it.mapping == inheritedMapping && it.intervention == "" {
+		pl.focus = pyStrip(form.Get("focus_intervention"))
 	}
 	// create(): the item selectable on the day, then the day plannable.
 	if pl.item, err = readProgrammeItem(ctx, s.db, it.ID, pl.day); err != nil {
@@ -232,6 +247,15 @@ func (s *Service) programmeChecks(ctx context.Context, pl *programmePlan, form u
 	}
 	if !slices.Contains(programmeActivityTypes, it.ActivityType) {
 		return refuse("%s", couldNotAdd+"Select a valid programme Activity type.")
+	}
+	named := pl.focus != "" && canonicalFocus(pl.focus)
+	switch {
+	case it.fixed && !named:
+		return refuse("%s", couldNotAdd+"Select the SSA intervention linked to this Activity.")
+	case it.inherits && !named:
+		return refuse("%s", couldNotAdd+"Select the training or support intervention being followed up.")
+	case !it.fixed && !it.inherits:
+		pl.focus = ""
 	}
 	if it.WorkflowKind == fieldEventType {
 		pl.schools = 0
@@ -319,10 +343,7 @@ func (s *Service) writeProgramme(ctx context.Context, pl *programmePlan) (string
 	if err := insertProgramme(ctx, tx, id, pl); err != nil {
 		return "", err
 	}
-	err = pricer.PriceAloneInTx(ctx, tx, id, pl.p.UserID, pl.p.ActiveRole, pl.costInputs(ctx, tx, id))
-	if errors.Is(err, errCostMissing) || errors.Is(err, errReferenceCard) {
-		return "", handOn("a cost the catalogue cannot price yet, or a regional card to price against")
-	}
+	follow, err := s.priceProgramme(ctx, tx, pricer, id, pl)
 	if err != nil {
 		return "", err
 	}
@@ -334,7 +355,7 @@ func (s *Service) writeProgramme(ctx context.Context, pl *programmePlan) (string
 			"activity_type": pl.item.WorkflowKind, "catalogue_item": pl.item.ID, "catalogue_version": pl.version,
 			"school_id": nil, "cluster_id": nil, "project_id": nil, "fy": fyOf(pl.day),
 			"planned_date": pl.day.Format(time.DateOnly), "delivery_type": "staff", "executor_type": "staff",
-			"focus_intervention": "",
+			"focus_intervention": pl.focus,
 		},
 		IPAddress: nilIfEmpty(pl.origin.IP), UserAgent: nilIfEmpty(pl.origin.UserAgent),
 		CorrelationID: nilIfEmpty(pl.origin.CorrelationID),
@@ -344,7 +365,54 @@ func (s *Service) writeProgramme(ctx context.Context, pl *programmePlan) (string
 	if err := tx.Commit(ctx); err != nil {
 		return "", fmt.Errorf("activities: committing the Add: %w", err)
 	}
+	if follow != 0 {
+		if err := s.pricing.Settle(ctx, []int64{follow}, id); err != nil {
+			s.logger.Warn("activities: the costs to follow were not settled; the sweep takes them",
+				"activity", id, "row", follow, "err", err)
+		}
+	}
 	return id, nil
+}
+
+// priceProgramme is _apply_schedule_cost_snapshot for the new row: work that
+// shares its owner's day joins that day, whose costs follow the save (their
+// row's id is answered); the rest is priced on its own.
+func (s *Service) priceProgramme(ctx context.Context, tx pgx.Tx, pricer AlonePricer, id string, pl *programmePlan) (int64, error) {
+	priced, err := pricing.PriceStored(ctx, tx, id)
+	if errors.Is(err, pricing.ErrLockedWeek) {
+		return 0, refuse("%s", couldNotAdd+weekAlreadySent)
+	}
+	if err != nil {
+		return 0, err
+	}
+	if priced.Path != pricing.PathDay {
+		err = pricer.PriceAloneInTx(ctx, tx, id, pl.p.UserID, pl.p.ActiveRole, pl.costInputs(ctx, tx, id))
+		if errors.Is(err, errCostMissing) {
+			return 0, refuse("%s", couldNotAdd+"The Cost Catalogue has no rate for this Activity yet. Ask your Country Director to set it, then add the Activity.")
+		}
+		return 0, err
+	}
+	verdict, err := s.pricing.DayCheck(ctx, map[string]any{
+		"fy": fyOf(pl.day), "planned_date": pl.day.Format(time.DateOnly),
+		"responsible_staff_id": pl.responsible, "event_district_id": pl.districtID,
+	})
+	if err != nil {
+		return 0, err
+	}
+	if verdict.Refusal != "" {
+		return 0, refuse("%s", couldNotAdd+verdict.Refusal)
+	}
+	joiner, ok := s.pricing.(interface {
+		JoinDayInTx(ctx context.Context, tx pgx.Tx, activityID, responsible, districtID string, day time.Time) (batchID, ownerUID string, err error)
+	})
+	if !ok {
+		return 0, handOn("no day to join")
+	}
+	batchID, owner, err := joiner.JoinDayInTx(ctx, tx, id, pl.responsible, pl.districtID, pl.day)
+	if err != nil {
+		return 0, err
+	}
+	return keepCosts(ctx, tx, &plan{p: pl.p, row: activityRow{batchID: batchID}, ownerUID: owner, now: pl.now, origin: pl.origin})
 }
 
 // costInputs is the snapshot's calculation_inputs as _costing_input builds
@@ -399,9 +467,10 @@ func insertProgramme(ctx context.Context, tx pgx.Tx, id string, pl *programmePla
 		{"environment", "production"}, {"source", "manual_upload"}, {"responsible_staff_id", pl.responsible},
 		{"scheduled_date", pl.scheduled}, {"planned_date", pl.day.Format(time.DateOnly)},
 		{"planned_month", int(pl.day.Month())}, {"planned_week", min(5, (pl.day.Day()-1)/7+1)},
-		{"end_date", end}, {"secondary_focus_interventions", []string{}}, {"activity_purpose_text", pl.purpose},
+		{"end_date", end}, {"focus_intervention", optString(pl.focus)}, {"purpose_intervention", optString(pl.focus)},
+		{"secondary_focus_interventions", []string{}}, {"activity_purpose_text", pl.purpose},
 		{"expected_outcome", pl.outcome}, {"expected_participants", nilIfZero(pl.participants)},
-		{"ssa_collection_expected", false}, {"attended_school_ids", []string{}}, {"salesforce_activity_type", sfType},
+		{"ssa_collection_expected", in(ssaCollectionTypes, it.WorkflowKind)}, {"attended_school_ids", []string{}}, {"salesforce_activity_type", sfType},
 		{"catalogue_item_id", it.ID}, {"catalogue_version", pl.version}, {"activity_name_snapshot", it.DisplayName},
 		{"activity_type_snapshot", it.ActivityType}, {"delivery_method_snapshot", it.DeliveryMethod},
 		{"evidence_profile_snapshot", optString(it.EvidenceProfile)}, {"costing_profile_snapshot", optString(it.CostingProfile)},

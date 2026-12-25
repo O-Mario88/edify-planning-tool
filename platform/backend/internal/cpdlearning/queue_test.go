@@ -14,7 +14,7 @@ func TestQueueBlocksReadAsTheFeedReadsThem(t *testing.T) {
 		{id: "r2", staffName: "Ann K.", course: "Mentoring", courseType: "In Person", fy: "2026", dates: "—",
 			amount: "USD 150", conflict: "major_conflict", covering: true},
 	}
-	blocks := queueBlocks(queue, false)
+	blocks := queueBlocks(queue, false, false)
 	if len(blocks) != 2 || blocks[0].GetPanel().GetItems()[0].GetText() != "2 requests" {
 		t.Fatalf("blocks %v", blocks)
 	}
@@ -35,7 +35,7 @@ func TestQueueBlocksReadAsTheFeedReadsThem(t *testing.T) {
 	if a := rows[0].GetCells()[5].GetActions(); len(a) != 1 || a[0].GetHref() != "/cpd-learning/return?request_id=r1" || !a[0].GetDrawer() {
 		t.Errorf("actions %v", a)
 	}
-	if queueBlocks(nil, false) != nil || len(queueBlocks(nil, true)) != 1 {
+	if queueBlocks(nil, false, false) != nil || len(queueBlocks(nil, true, false)) != 1 {
 		t.Error("the empty queue: HR draws nothing, the team view its empty state")
 	}
 }

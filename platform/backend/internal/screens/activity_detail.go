@@ -3,12 +3,12 @@ package screens
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
 // An activity's detail drawer (/my-plan/<id>), the drawer every officer
@@ -17,6 +17,18 @@ import (
 // ActivityDetail draws it (internal/myplan.Service).
 type ActivityDetail interface {
 	DetailDrawer(ctx context.Context, p auth.Principal, id string) (*screensv1.PageDrawer, error)
+}
+
+// ActivityPage is an activity's own page as a drawer, with a refusal in
+// words (internal/detailpages.Service).
+type ActivityPage interface {
+	ActivityDrawer(ctx context.Context, p auth.Principal, id string) (drawer *screensv1.PageDrawer, refusal string, err error)
+}
+
+// WithActivityPage answers the drawers ActivityDetail does not draw.
+func (s *Service) WithActivityPage(d ActivityPage) *Service {
+	s.activityPage = d
+	return s
 }
 
 // WithActivityDetail makes the drawer Go's with Django absent.
@@ -33,15 +45,17 @@ func (s *Service) activityDetailInGo(ctx context.Context, p auth.Principal, path
 	if !ok {
 		return nil, false, nil
 	}
-	d, err := s.activityDetail.DetailDrawer(ctx, p, id)
+	d, err := s.activityDetail.DetailDrawer(pagegate.WithDjangoAbsent(ctx, true), p, id)
 	switch {
 	case errors.Is(err, myplan.ErrDetailHandOn):
-		if s.logger != nil {
-			// With Django absent the reader is told the drawer is not
-			// available: say which part Go does not draw yet.
-			s.logger.InfoContext(ctx, "the activity drawer is handed on", slog.String("activity", id), slog.String("reason", err.Error()))
+		if s.activityPage == nil {
+			return nil, false, nil
 		}
-		return nil, false, nil
+		drawer, refusal, err := s.activityPage.ActivityDrawer(ctx, p, id)
+		if err != nil {
+			return nil, true, err
+		}
+		return &screensv1.GetDrawerResponse{Drawer: drawer, Refusal: refusal}, true, nil
 	case err != nil:
 		return nil, true, err
 	}

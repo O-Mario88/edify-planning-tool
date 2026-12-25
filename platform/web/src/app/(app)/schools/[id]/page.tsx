@@ -14,6 +14,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
  * (docs/migration/13-school-profiles.md).
  */
 export default async function SchoolProfileRoute({ params, searchParams }: { params: Params; searchParams: Search }) {
-  const { id } = await params;
+  // A school's own ID may hold a space, which its address writes as %20.
+  const id = decodeURIComponent((await params).id);
   return <ProfilePage schoolId={id.slice(0, 64)} query={pageQuery(await searchParams)} />;
 }

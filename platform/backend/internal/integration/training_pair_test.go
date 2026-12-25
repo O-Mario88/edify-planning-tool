@@ -74,7 +74,7 @@ VALUES ('` + id + `', now(), now(), '` + kind + `', '2099', 'Q2', 'staff', 'staf
 	for _, statement := range []string{
 		`UPDATE activity SET paired_school_visit_id = NULL WHERE false`,
 		`UPDATE activity SET training_course_id = NULL WHERE false`,
-		`UPDATE training_ceiling SET ceiling = 0 WHERE false`,
+		`UPDATE activity SET project_id = NULL WHERE false`,
 	} {
 		_, err := refused.Exec(ctx, `SAVEPOINT s`)
 		if err != nil {

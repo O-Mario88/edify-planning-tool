@@ -13,6 +13,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -114,7 +115,13 @@ WHERE %s ORDER BY v.status, v.sampled_at DESC LIMIT $%d OFFSET $%d`, from, where
 	if err != nil {
 		return nil, true, err
 	}
-	return samplesPage(p, role, list, names, number, pages, total, status, subject, query), true, nil
+	page := samplesPage(p, role, list, names, number, pages, total, status, subject, query)
+	if pagegate.DjangoAbsent(ctx) {
+		if err := s.gradeRows(ctx, p, page, list); err != nil {
+			return nil, true, err
+		}
+	}
+	return page, true, nil
 }
 
 // accountNames is each account id's name (any account, as the view reads
@@ -137,6 +144,109 @@ func accountNames(ctx context.Context, db schooldirectory.Querier, ids []string)
 		out[id] = name
 	}
 	return out, rows.Err()
+}
+
+// gradeRows puts each row's own actions in its last cell: what a verifier
+// may do with the sample, or why it is not theirs (grading_flags).
+func (s *Service) gradeRows(ctx context.Context, p auth.Principal, page *screensv1.GetPageResponse, list []sample) error {
+	for _, a := range page.GetHeader().GetActions() {
+		if a.GetKey() == "draw_this_week_now" {
+			a.Href, a.Drawer = SamplesPath+"draw", true
+		}
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	why, err := s.gradingFlags(ctx, p, list)
+	if err != nil {
+		return err
+	}
+	for _, block := range page.GetBlocks() {
+		table := block.GetTable()
+		if table == nil || len(table.GetRows()) != len(list) {
+			continue
+		}
+		for i, x := range list {
+			cell := &screensv1.PageCell{}
+			path := SamplesPath + x.ID
+			switch {
+			case x.Status == "pending" && why[x.ID] != "":
+				cell.Text = why[x.ID]
+			case x.Status == "pending":
+				cell.Actions = []*screensv1.PageAction{rowMenu("Confirm", path+"/outcome?status=confirmed"), rowMenu("Dispute", path+"/outcome?status=disputed")}
+				switch {
+				case x.SchoolName == nil:
+				case x.Method == "field":
+					cell.Actions = append(cell.Actions, rowMenu("Request visit", "/planning/schedule-modal?school_id="+url.QueryEscape(x.SchoolCode)))
+				default:
+					cell.Actions = append(cell.Actions, rowMenu("Field back-check", path+"/field-check"))
+				}
+			case x.Status == "disputed" && x.Excluded && !isSSASample(x) && why[x.ID] == "":
+				cell.Actions = []*screensv1.PageAction{rowMenu("Resolve", path+"/resolve")}
+			default:
+				cell.Text = "Done"
+			}
+			cells := table.GetRows()[i].GetCells()
+			cells[len(cells)-1] = cell
+		}
+	}
+	return nil
+}
+
+func rowMenu(label, path string) *screensv1.PageAction {
+	return &screensv1.PageAction{Key: "menu", Label: label, Enabled: true, Href: path, Drawer: true}
+}
+
+// gradingFlags is grading_flags: why each sample is not the reader's to
+// grade, empty when it is.
+func (s *Service) gradingFlags(ctx context.Context, p auth.Principal, list []sample) (map[string]string, error) {
+	const theirs = "Impact Assessment grades this sample."
+	ids, country := make([]string, 0, len(list)), ""
+	for _, x := range list {
+		ids = append(ids, x.ID)
+	}
+	if p.Country != nil {
+		country = p.Country.Name
+	}
+	rows, err := s.db.Query(ctx, `SELECT v.id, COALESCE(a.responsible_staff_id = ANY($2), FALSE), COALESCE(r.collected_by_user_id = ANY($2), FALSE) OR COALESCE(r.uploaded_by = ANY($2), FALSE),
+  COALESCE(r.collector_type = 'ia', FALSE) OR EXISTS (SELECT 1 FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id WHERE sp.deleted_at IS NULL AND u.roles @> ARRAY['ImpactAssessment']::varchar[]
+    AND ((v.ssa_record_id IS NULL AND sp.id = a.responsible_staff_id AND ($3 = '' OR sp.country = $3)) OR sp.user_id IN (r.collected_by_user_id, r.uploaded_by) OR sp.id IN (r.collected_by_user_id, r.uploaded_by)))
+ FROM ia_verification_sample v LEFT JOIN activity a ON a.id = v.activity_id LEFT JOIN ssa_record r ON r.id = v.ssa_record_id WHERE v.id = ANY($1)`,
+		ids, []string{p.UserID, p.StaffProfileID}, country)
+	if err != nil {
+		return nil, fmt.Errorf("iapages: reading who may grade the samples: %w", err)
+	}
+	defer rows.Close()
+	type fact struct{ ownWork, ownScores, officers bool }
+	facts := map[string]fact{}
+	for rows.Next() {
+		var id string
+		var f fact
+		if err := rows.Scan(&id, &f.ownWork, &f.ownScores, &f.officers); err != nil {
+			return nil, fmt.Errorf("iapages: reading who may grade the samples: %w", err)
+		}
+		facts[id] = f
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iapages: reading who may grade the samples: %w", err)
+	}
+	verifier := slices.Contains(rules.IAVerifyRoles, p.ActiveRole)
+	director := p.ActiveRole == "CountryDirector"
+	out := map[string]string{}
+	for _, x := range list {
+		f := facts[x.ID]
+		switch {
+		case x.Verifier == p.UserID:
+			out[x.ID] = "Your own certification: a colleague grades it."
+		case isSSASample(x) && f.ownScores:
+			out[x.ID] = "Your own scores: a colleague grades them."
+		case !isSSASample(x) && f.ownWork:
+			out[x.ID] = "Your own field work: a colleague grades it."
+		case !verifier && !(director && f.officers):
+			out[x.ID] = theirs
+		}
+	}
+	return out, nil
 }
 
 func isSSASample(x sample) bool { return x.Subject == "ssa_record" && x.SSAID != "" }

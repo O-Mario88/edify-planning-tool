@@ -10,6 +10,8 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -99,7 +101,7 @@ ORDER BY sp.level, sp.sequence, sp.title, m.source_order`, ids)
 		return nil, fmt.Errorf("prioritiesmaster: reading the master's milestones: %w", err)
 	}
 	m.total = len(all)
-	if m.total == 0 {
+	if m.total == 0 && !pagegate.DjangoAbsent(ctx) {
 		return nil, fmt.Errorf("a master without milestones: %w", errPassOn)
 	}
 	byMilestone := map[string]*milestone{}
@@ -274,8 +276,9 @@ func (ms *milestone) held(h *holding) string {
 	return out
 }
 
-// blocks are the table and its footnote.
-func (m *master) blocks(role door) []*screensv1.PageBlock {
+// blocks are the table and its footnote, with the reader's controls when the
+// page has them.
+func (m *master) blocks(role door, acts *controls) []*screensv1.PageBlock {
 	heads := []string{"Priorities", "Milestones", "Activities"}
 	switch {
 	case role.Lead:
@@ -330,7 +333,17 @@ func (m *master) blocks(role door) []*screensv1.PageBlock {
 				cells = append(cells, &screensv1.PageCell{Text: ms.targetDisplay()})
 			}
 			cells = append(cells, &screensv1.PageCell{Text: allocations.MeterValue(ms.plan)})
-			t.Rows = append(t.Rows, &screensv1.PageRow{Cells: cells})
+			row := &screensv1.PageRow{Cells: cells}
+			if acts != nil {
+				if i == 0 {
+					desk.Act(row, append(acts.milestone(ms.id), acts.group(g.id)...)...)
+				} else {
+					// The priority's cell, kept so the buttons stay in their column.
+					row.Cells = append([]*screensv1.PageCell{{}}, cells...)
+					desk.Act(row, acts.milestone(ms.id)...)
+				}
+			}
+			t.Rows = append(t.Rows, row)
 		}
 	}
 	note := fmt.Sprintf("%d milestones across %d priority groups · source text shown exactly as approved", m.total, len(m.groups))

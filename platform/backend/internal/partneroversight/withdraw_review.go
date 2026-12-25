@@ -150,14 +150,19 @@ func (s *Service) rejectRequest(ctx context.Context, pool *pgxpool.Pool, p auth.
 // it.
 func (s *Service) approveRequest(ctx context.Context, pool *pgxpool.Pool, notices *notificationcenter.Writer, logger *slog.Logger,
 	recaller Recaller, p auth.Principal, id string, r *reviewed, f ReviewForm, now time.Time) (string, error) {
-	if r.projectID != "" {
-		return "", refused("%s", ReviewNotHere)
+	if r.projectID != "" && !directsProjects(p) {
+		name, err := s.projectNamed(ctx, &item{projectID: r.projectID})
+		if err != nil {
+			return "", err
+		}
+		return "", projectRefusal(name)
 	}
-	if r.disposition == reassignPartner && strings.TrimSpace(f.ReplacementPartnerID) == "" {
+	replacement := strings.TrimSpace(f.ReplacementPartnerID)
+	if r.disposition == reassignPartner && replacement == "" {
 		return "", refused("%s", reviewNoPartner)
 	}
-	if r.disposition == reassignPartner || r.kind != recallScheduled || r.activity == "" ||
-		r.scheduled == nil || *r.scheduled != r.activity || r.schoolType == "core" || recaller == nil {
+	if (r.kind != recallScheduled && !isHold(r.kind)) || r.activity == "" ||
+		r.scheduled == nil || *r.scheduled != r.activity || recaller == nil {
 		return "", refused("%s", ReviewNotHere)
 	}
 	rec := withdrawal{id: id, assignment: r.assignment, reason: r.reason, told: r.told, note: r.note, disposition: r.disposition,
@@ -168,15 +173,28 @@ func (s *Service) approveRequest(ctx context.Context, pool *pgxpool.Pool, notice
 		Scan(&partner); err != nil {
 		return "", fmt.Errorf("partneroversight: the hand-over's partner: %w", err)
 	}
-	recall, err := recaller.PrepareRecall(ctx, p, r.activity, partner,
-		"Partner withdrawal: "+first(rules.Work.Withdrawal.ReasonLabels[r.reason], r.reason), activities.Origin{})
-	if errors.Is(err, activities.ErrHandOn) {
-		return "", refused("%s", ReviewNotHere)
+	if isHold(r.kind) {
+		rec.state = suspendedState
+	} else {
+		recall, err := recaller.PrepareRecall(ctx, p, r.activity, partner,
+			"Partner withdrawal: "+first(rules.Work.Withdrawal.ReasonLabels[r.reason], r.reason), activities.Origin{})
+		if errors.Is(err, activities.ErrHandOn) {
+			return "", refused("%s", ReviewNotHere)
+		}
+		if err != nil {
+			return "", err
+		}
+		rec.recall = recall
+		if r.disposition == reassignPartner {
+			if rec.replacement, err = recaller.PrepareReplacement(ctx, p, r.assignment, replacement); err != nil {
+				var refusal *activities.Refusal
+				if errors.As(err, &refusal) {
+					return "", refused("%s", refusal.Message)
+				}
+				return "", err
+			}
+		}
 	}
-	if err != nil {
-		return "", err
-	}
-	rec.recall = recall
 	decided, err := s.writeApproval(ctx, pool, recaller, p, &rec, now)
 	if err != nil {
 		if errors.Is(err, ErrDetailHandOn) {
@@ -187,8 +205,13 @@ func (s *Service) approveRequest(ctx context.Context, pool *pgxpool.Pool, notice
 	if decided != "" {
 		return decidedMessage(decided), nil
 	}
-	recaller.SyncPartnerReview(ctx, rec.school)
-	recaller.AfterRecall(ctx, rec.recall)
+	if rec.recall != nil {
+		recaller.SyncPartnerReview(ctx, rec.school)
+		recaller.AfterRecall(ctx, rec.recall)
+	}
+	if rec.replacement != nil {
+		recaller.AfterReplacement(ctx, p, rec.replacement)
+	}
 	s.announceWithdrawal(ctx, pool, notices, logger, p, &rec, now)
 	return decidedMessage(rec.state), nil
 }
@@ -225,7 +248,15 @@ WHERE h.id = $1 FOR UPDATE OF h`, rec.assignment).Scan(&rec.assignmentState, &sc
 WHERE id = $1`, rec.id, p.UserID, now); err != nil {
 		return "", fmt.Errorf("partneroversight: stamping the approval: %w", err)
 	}
-	if err := performInTx(ctx, tx, recaller, p, rec, now); err != nil {
+	if isHold(rec.kind) {
+		// Work stopped, nothing released; the request is decided.
+		if err := recaller.HoldInTx(ctx, tx, rec.activity, first(rules.Work.Withdrawal.Labels[rec.kind], rec.kind), now); err != nil {
+			return "", err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE partner_assignment_withdrawal SET state = $2 WHERE id = $1`, rec.id, rec.state); err != nil {
+			return "", fmt.Errorf("partneroversight: recording the hold: %w", err)
+		}
+	} else if err := performInTx(ctx, tx, recaller, p, rec, now); err != nil {
 		return "", err
 	}
 	if err := tx.Commit(ctx); err != nil {

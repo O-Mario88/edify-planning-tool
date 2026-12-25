@@ -285,7 +285,7 @@ func (s *Service) AssignProjectPartner(ctx context.Context, p auth.Principal, re
 		return Answer{}, err
 	}
 	if partner == nil {
-		return Answer{}, handOn("a partner who may not take new work")
+		return Answer{}, partnerRefusal(ctx, s.db, strings.TrimSpace(req.PartnerID))
 	}
 	purpose, it, err := s.bulkHandOverPlan(ctx, p, BulkAssignRequest{Purpose: req.Purpose, Course: req.CourseID})
 	var refusal *Refusal
@@ -367,9 +367,8 @@ func (s *Service) planProjectHandOver(ctx context.Context, p auth.Principal, r P
 	if err != nil {
 		return projectHandOver{}, err
 	}
-	// reserve_for_assignment holds a Core package's slot for the hand-over.
-	if sc == nil || sc.Type == "core" {
-		return projectHandOver{}, handOn("a Core school's hand-over holds a package slot")
+	if sc == nil {
+		return projectHandOver{}, handOn("a ticked school gone")
 	}
 	label := rules.Purposes.Labels[purpose]
 	h := &handOver{id: cuid.New(), school: sc.ID, schoolName: sc.Name, partnerID: partner.ID, partnerName: partner.Name,
@@ -377,9 +376,6 @@ func (s *Service) planProjectHandOver(ctx context.Context, p auth.Principal, r P
 		isDataCollection: purpose == ssaSupportPurpose, blankAsNull: true, notes: projectAssignNotes + r.ProjectName,
 		reason: visitHandOverReason(label), itemID: it.ID, kind: it.WorkflowKind, assignmentPurpose: projectAssignPurpose + r.ProjectName,
 		projectID: r.ProjectID, override: override, outsideSSA: !r.measured()}
-	if err := s.reviewUntouched(ctx, s.db, h); err != nil {
-		return projectHandOver{}, err
-	}
 	// The view's skip check builds its instance without the purpose, so it
 	// compares the school's support whatever is handed over; the save's own
 	// check, in writeProjectHandOver, compares the kind handed over.
@@ -441,9 +437,6 @@ func (s *Service) writeProjectHandOver(ctx context.Context, b projectHandOver) e
 	if _, err := tx.Exec(ctx, `SELECT gateway_lock.lock_school($1)`, b.h.school); err != nil {
 		return fmt.Errorf("activities: locking the school: %w", err)
 	}
-	if err := s.reviewUntouched(ctx, tx, b.h); err != nil {
-		return err
-	}
 	open, err := projectOpenDuplicate(ctx, tx, b.h, b.h.isDataCollection)
 	if err != nil {
 		return err
@@ -455,32 +448,11 @@ func (s *Service) writeProjectHandOver(ctx context.Context, b projectHandOver) e
 	if err := insertHandOver(ctx, tx, b.h, s.now()); err != nil {
 		return err
 	}
+	if err := s.holdNextSlot(ctx, tx, b.h, b.sc, false, s.now()); err != nil {
+		return err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("activities: committing the hand-over: %w", err)
-	}
-	return nil
-}
-
-// reviewUntouched hands on a hand-over after which the school's
-// multiple-Partner review would change (support_responsibility.
-// sync_multiple_partner_exception, which Go does not keep yet): another
-// partner holding the school's live support (active_assignment_q of the
-// operational year), or the review already open. Otherwise the sync writes
-// nothing.
-func (s *Service) reviewUntouched(ctx context.Context, q Querier, h *handOver) error {
-	var touched bool
-	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM partner_assignment pa LEFT JOIN activity sa ON sa.id = pa.scheduled_activity_id
-  WHERE pa.school_id = $1 AND pa.partner_id IS DISTINCT FROM $2 AND pa.status IS DISTINCT FROM 'returned_to_staff'
-    AND (pa.scheduled_activity_id IS NULL
-      OR (sa.deleted_at IS NULL AND NOT COALESCE(sa.status = ANY($3), false) AND sa.fy >= $4)))
-  OR EXISTS (SELECT 1 FROM data_quality_issue WHERE condition_key = $5 AND status = 'open')`,
-		h.school, h.partnerID, rules.ClosedHandoverActivityStatuses, schooldirectory.OperationalFY(s.now()),
-		"school:"+h.school+"|dq:"+rules.MultiplePartnerIssueType).Scan(&touched)
-	if err != nil {
-		return fmt.Errorf("activities: reading the school's live partners: %w", err)
-	}
-	if touched {
-		return handOn("the school's multiple-Partner review would change")
 	}
 	return nil
 }

@@ -55,7 +55,7 @@ func TestAnIncidentsSeverityPillCarriesItsTone(t *testing.T) {
 }
 
 func TestTheRepairCatalogueReadsAsTheFeedReadsIt(t *testing.T) {
-	items := repairPage().GetBlocks()[0].GetList().GetItems()
+	items := repairPage(false).GetBlocks()[0].GetList().GetItems()
 	if len(items) != 3 {
 		t.Fatalf("%d repairs", len(items))
 	}

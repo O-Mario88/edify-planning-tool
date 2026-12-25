@@ -229,6 +229,10 @@ func (v *view) card() []*screensv1.PageBlock {
 		}
 	}
 	w := v.active
+	if w == nil && len(v.ledger) > 0 {
+		head.Items = []*screensv1.PagePanelItem{text(title), text("No request has been made for this week yet. These are the costs planned in it.")}
+		return append([]*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Panel{Panel: head}}}, v.ledgerBlocks()...)
+	}
 	if w == nil {
 		head.Items = []*screensv1.PagePanelItem{text(title), text("No activities scheduled for this week."),
 			text("The fund request populates automatically the moment an activity is scheduled in My Plan — nothing to generate manually."),
@@ -258,7 +262,11 @@ func (v *view) card() []*screensv1.PageBlock {
 	work := []*screensv1.PagePanelItem{}
 	switch {
 	case v.canApprove:
-		work = append(work, links(returnLink, source))
+		buttons := []*screensv1.PageLink{returnLink, source}
+		if v.ownerButtons {
+			buttons = append([]*screensv1.PageLink{{Text: "Approve", Href: "/fund-requests/weekly/" + w.id + "/approve?" + actionQuery, Drawer: true}}, buttons...)
+		}
+		work = append(work, links(buttons...))
 	case v.canDisburse:
 		work = append(work, links(&screensv1.PageLink{Text: "Disburse", Href: "/finance/actions/drawer?action=disburse_advance&request_id=" + w.id, Drawer: true},
 			returnLink, source))
@@ -276,6 +284,15 @@ func (v *view) card() []*screensv1.PageBlock {
 	case v.ownerButtons && w.status == "disbursed" && !w.receiptConfirmed && w.owner == v.p.UserID:
 		work = append(work, links(ownerButton("Fund Received", w.id, "confirm-receipt", actionQuery), source),
 			text("Only click Fund Received after receiving the bank message and verifying the funds arrived."))
+	case w.status == "disbursed" && !w.receiptConfirmed:
+		work = append(work, text("Disbursed — awaiting the owner's confirmation that the funds arrived."), links(source))
+	case w.status == "disbursed":
+		work = append(work, text("Receipt confirmed by the requester. Accountability is now available."))
+		if v.owner {
+			work = append(work, links(link("Start Accountability", v.accountsHref), source))
+		} else {
+			work = append(work, links(source))
+		}
 	case returned:
 		work = append(work, text("Awaiting the requester's corrected weekly plan and resubmission."), links(source))
 	case w.status == "submitted_to_pl":
@@ -288,6 +305,9 @@ func (v *view) card() []*screensv1.PageBlock {
 			label = "closed"
 		}
 		work = append(work, text("✓ Action completed. This weekly request is "+label+"."), links(source))
+	}
+	if v.canReviewClaims {
+		work = append(work, v.claimItems(actionQuery)...)
 	}
 	out = append(out, panel("", "", work...), panel("", "", text(helpLine), links(link("Learn more", "/help"))))
 	return out
@@ -399,4 +419,23 @@ func page(v *view) *screensv1.GetPageResponse {
 	blocks = append(blocks, v.insightsBlocks()...)
 	blocks = append(blocks, v.breakdownBlock())
 	return &screensv1.GetPageResponse{Header: v.header(), Blocks: blocks, WebPath: Path}
+}
+
+// claimItems are the accountabilities the reader decides, each with its
+// Approve and Return.
+func (v *view) claimItems(query string) []*screensv1.PagePanelItem {
+	out := []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Heading{Heading: "Fund accountability awaiting your approval"}}}
+	for _, c := range v.claims {
+		words := c.item + " · " + v.money(c.amount)
+		if c.selfFunded {
+			words += " · self-funded claim"
+		}
+		if c.netsuite != "" {
+			words += " · " + c.netsuite
+		}
+		path := "/fund-requests/advances/" + c.id
+		out = append(out, text(words), links(&screensv1.PageLink{Text: "Approve", Href: path + "/pl-approve?" + query, Drawer: true},
+			&screensv1.PageLink{Text: "Return", Href: path + "/pl-return?" + query, Drawer: true}))
+	}
+	return out
 }

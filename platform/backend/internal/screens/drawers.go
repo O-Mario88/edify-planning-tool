@@ -2,6 +2,7 @@ package screens
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"regexp"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/origin"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/trace"
 )
 
@@ -50,6 +52,12 @@ func (s *Service) GetSchoolDrawer(
 		return nil, err
 	}
 	if p, ok := auth.PrincipalFrom(ctx); ok {
+		if resp, served, err := s.deskSchoolDrawerInGo(ctx, p, message.GetSchoolId(), message.GetKind()); served {
+			if err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(resp), nil
+		}
 		if resp, served, err := s.getSchoolDrawerInGo(ctx, p, message.GetSchoolId(), message.GetKind()); served {
 			if err != nil {
 				return nil, err
@@ -69,6 +77,15 @@ func (s *Service) SaveSchoolDrawer(
 		return nil, err
 	}
 	if p, ok := auth.PrincipalFrom(ctx); ok {
+		from := origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID)
+		if resp, served, err := s.deskSchoolSaveInGo(ctx, message, activities.Origin{
+			IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+		}); served {
+			if err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(resp), nil
+		}
 		if resp, served, err := s.saveSchoolDrawerInGo(ctx, p, message); served {
 			if err != nil {
 				return nil, err
@@ -83,18 +100,19 @@ func (s *Service) SaveSchoolDrawer(
 func (s *Service) GetDrawerOptions(
 	ctx context.Context, request *connect.Request[screensv1.GetDrawerOptionsRequest],
 ) (*connect.Response[screensv1.GetDrawerOptionsResponse], error) {
+	ctx = pagegate.WithDjangoAbsent(ctx, s.existingApp == nil)
 	message := request.Msg
 	if !optionSource.MatchString(message.GetSource()) || !fieldName.MatchString(message.GetName()) ||
 		message.GetName() == "source" || len(message.GetValue()) > maxSchoolIDLength {
 		return nil, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "These choices do not exist.")
 	}
-	if resp, served, err := s.eligibleStaffInGo(ctx, message.GetSource(), message.GetValue()); served {
+	if resp, served, err := s.deskOptionsInGo(ctx, message.GetSource(), message.GetValue()); served {
 		if err != nil {
 			return nil, err
 		}
 		return connect.NewResponse(resp), nil
 	}
-	if resp, served, err := s.getDrawerOptionsInGo(ctx, message.GetSource(), message.GetName(), message.GetValue()); served {
+	if resp, served, err := s.eligibleStaffInGo(ctx, message.GetSource(), message.GetValue()); served {
 		if err != nil {
 			return nil, err
 		}
@@ -116,8 +134,9 @@ const pathPageDrawer = "/api/mobile/v1/drawer"
 // drawerPathShape is pagePath allowing a drawer's deeper paths: a record's
 // step ("/ia/framework/area/<id>/submit") runs to five segments or six.
 // A segment may carry a colon: a cost added for one activity is keyed
-// "activity:<code>:<name>" (/cost-settings/row/<key>).
-var drawerPathShape = regexp.MustCompile(`^(/[a-z0-9][a-z0-9_:-]{0,127}){1,6}/?$`)
+// "activity:<code>:<name>" (/cost-settings/row/<key>). A school may be named by
+// its own ID, which may hold capitals, spaces and dots.
+var drawerPathShape = regexp.MustCompile(`^(/schools/[A-Za-z0-9][A-Za-z0-9_:. -]{0,127}(/[a-z0-9][a-z0-9_:-]{0,127}){0,4}|(/[a-z0-9][a-z0-9_:-]{0,127}){1,6})/?$`)
 
 func drawerPath(ctx context.Context, raw string) (string, error) {
 	parsed, err := url.Parse(raw)
@@ -145,12 +164,19 @@ func drawerPath(ctx context.Context, raw string) (string, error) {
 func (s *Service) GetDrawer(
 	ctx context.Context, request *connect.Request[screensv1.GetDrawerRequest],
 ) (*connect.Response[screensv1.GetDrawerResponse], error) {
+	ctx = pagegate.WithDjangoAbsent(ctx, s.existingApp == nil)
 	path, err := drawerPath(ctx, request.Msg.GetPath())
 	if err != nil {
 		return nil, err
 	}
 	if p, ok := auth.PrincipalFrom(ctx); ok {
 		if resp, served, err := s.getPageDrawerInGo(ctx, p, path); served {
+			var refusal *activities.Refusal
+			if errors.As(err, &refusal) {
+				// A rule's refusal is the drawer's answer, not a failure.
+				resp, err = &screensv1.GetDrawerResponse{Drawer: &screensv1.PageDrawer{Title: "Not available", CancelLabel: "Close",
+					Items: []*screensv1.DrawerItem{note(refusal.Message, "info")}}}, nil
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -168,6 +194,7 @@ func (s *Service) GetDrawer(
 func (s *Service) SaveDrawer(
 	ctx context.Context, request *connect.Request[screensv1.SaveDrawerRequest],
 ) (answered *connect.Response[screensv1.SaveDrawerResponse], failed error) {
+	ctx = pagegate.WithDjangoAbsent(ctx, s.existingApp == nil)
 	message := request.Msg
 	path, err := drawerPath(ctx, message.GetPath())
 	if err != nil {
@@ -182,19 +209,32 @@ func (s *Service) SaveDrawer(
 	if form != "" && (!formKey.MatchString(form) || strings.Contains(form, "..")) {
 		return nil, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "This form cannot be saved.")
 	}
-	s.stampSave(ctx, pathPageDrawer)
+	from, inner := ctx.Value(savedWithin{}).(origin.Origin)
+	if !inner {
+		from = origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID)
+		s.stampSave(ctx, pathPageDrawer)
+	}
 	// A save Go answers itself is audited as refused when the drawer's page
 	// gate refuses the reader, as the feed's reading of the drawer is.
 	handedOn := false
 	if p, ok := auth.PrincipalFrom(ctx); ok {
 		defer func() {
 			if !handedOn && failed == nil && answered != nil && !answered.Msg.GetSaved() {
-				s.auditRefusedPage(ctx, p, path, origin.Read(request.Peer().Addr, request.Header(), s.trustProxy,
-					trace.FromContext(ctx).RequestID))
+				s.auditRefusedPage(ctx, p, path, from)
 			}
 		}()
 	}
 	forwarded := &screensv1.SaveDrawerRequest{Path: path, Values: message.GetValues(), Form: form}
+	// The desks answer first: their routes are the existing application's
+	// own, and stand in front of any earlier simpler form at the same path.
+	if answer, served, err := s.deskSaveInGo(ctx, forwarded, activities.Origin{
+		IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+	}); served {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(answer), nil
+	}
 	if m := schoolEditDrawer.FindStringSubmatch(strings.SplitN(path, "?", 2)[0]); m != nil && form == "" && s.nativeForms() {
 		if p, ok := auth.PrincipalFrom(ctx); ok {
 			saved, served, err := s.saveSchoolDrawerInGo(ctx, p, &screensv1.SaveSchoolDrawerRequest{
@@ -209,6 +249,12 @@ func (s *Service) SaveDrawer(
 				}), nil
 			}
 		}
+	}
+	if answer, served, err := s.exportDrawerSave(ctx, forwarded); served {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(answer), nil
 	}
 	if answer, served, err := s.evidenceSaveInGo(ctx, forwarded); served {
 		if err != nil {
@@ -246,7 +292,6 @@ func (s *Service) SaveDrawer(
 		}
 		return connect.NewResponse(answer), nil
 	}
-	from := origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID)
 	if answer, served, err := s.documentSaveInGo(ctx, forwarded, activities.Origin{
 		IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
 	}); served {
@@ -569,12 +614,6 @@ func (s *Service) SaveDrawer(
 		// A decision's audit rows record where it was made from.
 		reviewCtx := origin.With(ctx, origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID))
 		if answer, served, err := s.plReviewInGo(reviewCtx, forwarded); served {
-			if err != nil {
-				return nil, err
-			}
-			return connect.NewResponse(answer), nil
-		}
-		if answer, served, err := s.opsInGo(ctx, forwarded); served {
 			if err != nil {
 				return nil, err
 			}

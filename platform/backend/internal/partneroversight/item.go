@@ -287,3 +287,11 @@ func pyTitle(s string) string {
 	}
 	return b.String()
 }
+
+// Withdrawable is whether a hand-over whose work is this activity can still
+// be withdrawn (withdrawal_service.resolve_kind is not BLOCKED).
+func Withdrawable(assignmentStatus, activityID, activityStatus, paymentStatus, evidenceStatus string) bool {
+	it := &item{assignmentStatus: assignmentStatus, activityID: activityID, activityStatus: activityStatus,
+		paymentStatus: paymentStatus, evidenceStatus: evidenceStatus}
+	return it.withdrawalKind() != "blocked"
+}

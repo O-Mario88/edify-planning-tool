@@ -2,7 +2,6 @@ package screens
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -22,7 +21,12 @@ const (
 
 // capacitySetForm is project_capacity_set_view opened.
 func capacitySetForm(ctx context.Context, s *Service, p auth.Principal, req fieldFormRequest) (*screensv1.PageDrawer, error) {
-	form, err := projectcapacity.NewService(s.db, s.now).SetCapacityForm(ctx, p, strings.TrimSpace(req.query.Get("project")))
+	// The form drawn again for another project carries it by the field's name.
+	chosen := req.query.Get("project")
+	if req.query.Has("project_id") {
+		chosen = req.query.Get("project_id")
+	}
+	form, err := projectcapacity.NewService(s.db, s.now).SetCapacityForm(ctx, p, strings.TrimSpace(chosen))
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +68,7 @@ func capacitySetDrawer(form projectcapacity.SetForm) *screensv1.PageDrawer {
 		CanSubmit:   true,
 		Items: []*screensv1.DrawerItem{
 			formField(&screensv1.DrawerField{Name: "project_id", Label: "Project", Kind: "select", Value: form.Project,
-				Required: true, Options: projects}),
+				Required: true, Options: projects, ReloadsPath: "/projects/capacity/set"}),
 			formField(staffField),
 			formField(&screensv1.DrawerField{Name: "max_schools", Label: "Maximum schools", Kind: "number", Required: true,
 				Help: "The most schools this staff member can add to this project. Assigned and remaining are counted for you.",
@@ -124,14 +128,10 @@ func withdrawSchoolDrawer(form projectcapacity.WithdrawForm) *screensv1.PageDraw
 }
 
 // monitoringSchoolForm is project_monitoring_school_view: one school through
-// the page's own lens. A project with work is not drawn here yet, so the form
-// says so rather than showing the school as untouched.
+// the page's own lens.
 func monitoringSchoolForm(ctx context.Context, s *Service, p auth.Principal, req fieldFormRequest) (*screensv1.PageDrawer, error) {
-	form, err := projectmonitoring.NewService(s.db, s.now).SchoolDrawer(ctx, p, strings.TrimSpace(req.query.Get("enrolment")))
-	if errors.Is(err, projectmonitoring.ErrWorkNotBuilt) {
-		return nil, apierr.New(ctx, connect.CodeUnavailable, apierr.ReasonScreenUnavailable,
-			"This screen is not available here yet. Use the Edify web app.")
-	}
+	form, err := projectmonitoring.NewService(s.db, s.now).SchoolDrawer(ctx, p, strings.TrimSpace(req.query.Get("enrolment")),
+		strings.TrimSpace(req.query.Get("fy")))
 	if err != nil {
 		return nil, err
 	}
@@ -141,21 +141,29 @@ func monitoringSchoolForm(ctx context.Context, s *Service, p auth.Principal, req
 	return monitoringSchoolDrawer(*form), nil
 }
 
-// monitoringSchoolDrawer is monitoring_school_drawer.html for a school with
-// nothing planned yet.
+// monitoringSchoolDrawer is monitoring_school_drawer.html.
 func monitoringSchoolDrawer(form projectmonitoring.SchoolForm) *screensv1.PageDrawer {
 	items := []*screensv1.DrawerItem{
 		headingLine("Where it stands"),
 		{Kind: &screensv1.DrawerItem_Facts{Facts: &screensv1.PageFacts{Facts: []*screensv1.PageFact{
 			{Label: "Status", Value: form.Status},
-			{Label: "Activity date", Value: emptyFactMark},
+			{Label: "Activity date", Value: form.Date},
 			{Label: "Added by", Value: form.AddedBy},
 			{Label: "Coordinator", Value: form.Coordinator},
 		}}}},
 		headingLine("Project work at this school"),
-		textLine("Nothing planned here yet — awaiting the Project Coordinator."),
 	}
-	if form.AddedFor != "" {
+	if len(form.Work) > 0 {
+		items = append(items, monitoringWork(form.Work))
+	}
+	if len(form.Work) == 0 {
+		nothing := "Nothing planned here yet — awaiting the Project Coordinator."
+		if form.Cancelled {
+			nothing = "The work planned here was cancelled and has not been planned again — awaiting the Project Coordinator."
+		}
+		items = append(items, textLine(nothing))
+	}
+	if form.AddedFor != "" && len(form.Work) == 0 {
 		items = append(items, textLine(form.AddedFor))
 	}
 	items = append(items, headingLine("Focus SSA"), textLine(form.Impact))
@@ -171,4 +179,30 @@ func monitoringSchoolDrawer(form projectmonitoring.SchoolForm) *screensv1.PageDr
 	drawer := readOnlyDrawer(form.School, items)
 	drawer.Subtitle = form.Subtitle
 	return drawer
+}
+
+// monitoringWork lists the project work at the school, with the Project
+// Coordinator's decisions on each piece.
+func monitoringWork(lines []projectmonitoring.WorkLine) *screensv1.DrawerItem {
+	table := &screensv1.PageTable{Columns: []*screensv1.PageColumn{{Label: "Work"}, {Label: "Who and when"}, {Label: "Status"}}}
+	decides := false
+	for _, line := range lines {
+		act := &screensv1.PageCell{}
+		for _, a := range [][2]string{{"Resolve", line.ResolveURL}, {"Withdraw / Reassign", line.WithdrawURL}} {
+			if a[1] != "" {
+				act.Actions = append(act.Actions, &screensv1.PageAction{Key: "button", Label: a[0], Enabled: true, Href: a[1], Drawer: true})
+				decides = true
+			}
+		}
+		table.Rows = append(table.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
+			{Text: line.Title, Strong: true}, {Text: line.Detail}, {Text: line.Status}, act}})
+	}
+	if decides {
+		table.Columns = append(table.Columns, &screensv1.PageColumn{Label: "Actions"})
+	} else {
+		for _, row := range table.Rows {
+			row.Cells = row.Cells[:3]
+		}
+	}
+	return &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Block{Block: &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: table}}}}
 }

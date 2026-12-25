@@ -28,16 +28,15 @@ func TestTheMeetingFormIsTakenOnlyForTheOwnersStaffMeeting(t *testing.T) {
 		t.Fatalf("the drawer's own form: %v %+v", ok, req)
 	}
 	handedOn := map[string]func(url.Values){
-		"a partner facilitates":       func(f url.Values) { f.Set("facilitating_partner_id", "p1") },
-		"no Facilitated by field":     func(f url.Values) { f.Del("facilitating_partner_id") },
-		"a Training meeting's course": func(f url.Values) { f.Set("training_course_id", "course") },
-		"a catalogue item posted":     func(f url.Values) { f.Set("catalogue_item_id", "item") },
-		"a responsible person named":  func(f url.Values) { f.Set("responsible_staff_id", "x") },
-		"a priority":                  func(f url.Values) { f.Set("priority_allocation_id", "p") },
-		"partner delivery":            func(f url.Values) { f.Set("delivery_type", "partner") },
-		"a group training":            func(f url.Values) { f.Set("activity_type", "cluster_training") },
-		"a school":                    func(f url.Values) { f.Set("school_id", "S-1") },
-		"online delivery":             func(f url.Values) { f.Set("delivery_mode", "online") },
+		"a partner facilitates":      func(f url.Values) { f.Set("facilitating_partner_id", "p1") },
+		"no Facilitated by field":    func(f url.Values) { f.Del("facilitating_partner_id") },
+		"a catalogue item posted":    func(f url.Values) { f.Set("catalogue_item_id", "item") },
+		"a responsible person named": func(f url.Values) { f.Set("responsible_staff_id", "x") },
+		"a priority":                 func(f url.Values) { f.Set("priority_allocation_id", "p") },
+		"partner delivery":           func(f url.Values) { f.Set("delivery_type", "partner") },
+		"a group training":           func(f url.Values) { f.Set("activity_type", "cluster_training") },
+		"a school":                   func(f url.Values) { f.Set("school_id", "S-1") },
+		"online delivery":            func(f url.Values) { f.Set("delivery_mode", "online") },
 	}
 	for name, change := range handedOn {
 		f := meetingForm()
@@ -60,7 +59,7 @@ func TestTheMeetingKindAndFocusAreReadAsTheViewReadsThem(t *testing.T) {
 		{name: "only a meeting", kind: "only_meeting", purpose: "operational_admin"},
 		{name: "a leaders' meeting with a focus", kind: "cluster_leaders", focus: "leadership", purpose: "operational_admin"},
 		{name: "an unknown type", kind: "workshop", purpose: "operational_admin", refusal: unknownMeetingKind},
-		{name: "a Training meeting (a course and a ceiling)", kind: "training", purpose: "operational_admin", handOn: true},
+		{name: "a Training meeting", kind: "training", purpose: "operational_admin"},
 		{name: "no type (a caller that never asked)", purpose: "operational_admin", handOn: true},
 		{name: "a focus that is no SSA intervention", kind: "only_meeting", focus: "budgeting", purpose: "operational_admin", handOn: true},
 		{name: "another purpose type", kind: "only_meeting", purpose: "focus_intervention", handOn: true},

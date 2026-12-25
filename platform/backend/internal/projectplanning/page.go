@@ -252,7 +252,7 @@ func (s *Service) read(ctx context.Context, p auth.Principal, role roleRules, li
 		}
 	}
 	pg.pages = max(1, (len(pg.rows)+f.perPage-1)/f.perPage)
-	if pg.pages > 4 {
+	if pg.pages > 4 && !pagegate.DjangoAbsent(ctx) {
 		return nil, false, nil
 	}
 	pg.number = 1
@@ -431,6 +431,14 @@ func rowOf(a assignment, pair []activity, ho *handover, partnerNames map[string]
 		r.planned = ho.scheduled
 	}
 	return r
+}
+
+// weakestLabel is the school's weakest intervention in words.
+func weakestLabel(a assignment) string {
+	if a.ssaDate == nil || a.weakest == "" {
+		return "Not assessed"
+	}
+	return label(rules.Interventions, a.weakest)
 }
 
 // pyFloat is Python's str of a float.
@@ -692,12 +700,7 @@ func (pg *page) queue() []*screensv1.PageBlock {
 			if r.planned != nil {
 				ready.Text += r.planned.Format("02 Jan 2006") + " · " + r.activityType
 			}
-			weakest := r.a.weakest
-			if r.a.ssaDate == nil || weakest == "" {
-				weakest = "Not assessed"
-			} else {
-				weakest = label(rules.Interventions, weakest)
-			}
+			weakest := weakestLabel(r.a)
 			weak := &screensv1.PageCell{Text: weakest, Strong: true}
 			if r.a.ssaDate != nil && r.a.weakestScore != nil {
 				weak = cell(weakest + floatformat1(*r.a.weakestScore) + "/10")
