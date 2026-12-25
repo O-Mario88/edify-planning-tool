@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -370,6 +371,34 @@ func QuarterDays(fy string, quarter int) (time.Time, time.Time) {
 	return first, first.AddDate(0, 3, -1)
 }
 
+// warm reads the two large sets side by side: the callers then find them
+// kept. A failure is left for whoever asks next.
+func (s *Service) warm(ctx context.Context, ids []string, fy string, today time.Time) {
+	var both sync.WaitGroup
+	both.Go(func() { _, _ = s.Journeys(ctx, ids, today) })
+	both.Go(func() { _, _ = s.Accepted(ctx, ids, fy, today) })
+	both.Go(func() { _, _ = s.environment(ctx, ids) })
+	both.Wait()
+}
+
+// environment is the change between a school's first and last confirmed
+// Learning Environment scores, where it has two and has confirmed equipment.
+func (s *Service) environment(ctx context.Context, ids []string) (change, error) {
+	return cached(s, "edtech-ssa/"+strings.Join(ids, ","), func() (change, error) {
+		var x change
+		err := s.db.QueryRow(ctx, `WITH `+placed+`, score AS (SELECT r.school_id, x.score, r.date_of_ssa, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa, r.id) AS up, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa DESC, r.id DESC) AS down
+   FROM ssa_record r JOIN ssa_score x ON x.ssa_record_id = r.id AND x.intervention = 'learning_environment' JOIN placed p ON p.id = r.school_id AND NOT p.closed WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed'
+    AND EXISTS (SELECT 1 FROM impact_edtech_deployment d WHERE d.school_id = r.school_id AND d.deleted_at IS NULL AND d.verification_status = 'confirmed'))
+ SELECT avg(b.score - a.score)::float8, count(*) FROM score a JOIN score b ON b.school_id = a.school_id AND b.down = 1 WHERE a.up = 1 AND b.date_of_ssa > a.date_of_ssa`, ids).Scan(&x.Change, &x.Schools)
+		return x, err
+	})
+}
+
+type change struct {
+	Change  *float64
+	Schools int
+}
+
 // EdTechMeasures are the six figures the EdTech pages open with.
 type EdTechMeasures struct {
 	Progress                                      *float64
@@ -395,6 +424,7 @@ func (s *Service) EdTech(ctx context.Context, countries []orgstructure.Country, 
 		return m, nil
 	}
 	ids := orgstructure.IDs(countries)
+	s.warm(ctx, ids, fy, today)
 	schools, err := s.Journeys(ctx, ids, today)
 	if err != nil {
 		return m, err
@@ -456,20 +486,7 @@ func (s *Service) EdTech(ctx context.Context, countries []orgstructure.Country, 
 	}); err != nil {
 		return m, fmt.Errorf("regional: reading the technology paid for: %w", err)
 	}
-	type change struct {
-		Change  *float64
-		Schools int
-	}
-	// The change between a school's first and last confirmed Learning
-	// Environment scores, where it has two and has confirmed equipment.
-	got, err := cached(s, "edtech-ssa/"+strings.Join(ids, ","), func() (change, error) {
-		var x change
-		err := s.db.QueryRow(ctx, `WITH `+placed+`, score AS (SELECT r.school_id, x.score, r.date_of_ssa, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa, r.id) AS up, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa DESC, r.id DESC) AS down
-   FROM ssa_record r JOIN ssa_score x ON x.ssa_record_id = r.id AND x.intervention = 'learning_environment' JOIN placed p ON p.id = r.school_id AND NOT p.closed WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed'
-    AND EXISTS (SELECT 1 FROM impact_edtech_deployment d WHERE d.school_id = r.school_id AND d.deleted_at IS NULL AND d.verification_status = 'confirmed'))
- SELECT avg(b.score - a.score)::float8, count(*) FROM score a JOIN score b ON b.school_id = a.school_id AND b.down = 1 WHERE a.up = 1 AND b.date_of_ssa > a.date_of_ssa`, ids).Scan(&x.Change, &x.Schools)
-		return x, err
-	})
+	got, err := s.environment(ctx, ids)
 	if err != nil {
 		return m, fmt.Errorf("regional: reading the Learning Environment scores: %w", err)
 	}

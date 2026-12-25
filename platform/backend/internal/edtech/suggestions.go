@@ -84,7 +84,9 @@ func sampled(id string, percent int) bool {
 }
 
 // suggestions are what is open today in some countries, core schools first.
-func (s *Service) suggestions(ctx context.Context, countries []place, today time.Time) ([]suggestion, error) {
+// Those about a country's numbers are left out where only a school is asked
+// about.
+func (s *Service) suggestions(ctx context.Context, countries []place, today time.Time, numbers bool) ([]suggestion, error) {
 	if len(countries) == 0 {
 		return nil, nil
 	}
@@ -143,7 +145,7 @@ func (s *Service) suggestions(ctx context.Context, countries []place, today time
 		return nil, err
 	}
 	out = append(out, found...)
-	if is["country"].On {
+	if numbers && is["country"].On {
 		targets, err := s.region.EdTechTargets(ctx, countriesOf(countries), fiscal(today), today)
 		if err != nil {
 			return nil, err
@@ -256,7 +258,7 @@ func officeName(o string) string {
 
 func (v *view) suggestionsTable(countries []string, schoolID string) (*screensv1.PageBlock, error) {
 	in := v.places(func(c string) bool { return slices.Contains(countries, c) })
-	list, err := v.s.suggestions(v.ctx, in, v.today)
+	list, err := v.s.suggestions(v.ctx, in, v.today, schoolID == "")
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +301,7 @@ func (v *view) suggestionRow(x suggestion, named bool) *screensv1.PageRow {
 func (c *call) theSuggestion() (suggestion, error) {
 	list, err := c.s.suggestions(c, c.who.places(func(country string) bool {
 		return c.who.watches(country) || c.who.is(country, roleBTO) || c.who.trades(country)
-	}), c.Today())
+	}), c.Today(), true)
 	if err != nil {
 		return suggestion{}, err
 	}

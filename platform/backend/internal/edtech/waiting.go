@@ -161,7 +161,7 @@ func (s *Service) waiting(ctx context.Context, r *reader, today time.Time) ([]It
 	mine := slices.DeleteFunc(slices.Clone(reach), func(p place) bool {
 		return !r.plans(p.ID) && !r.leadsIn(p.ID) && !r.lends(p.ID)
 	})
-	open, err := s.suggestions(ctx, mine, today)
+	open, err := s.suggestions(ctx, mine, today, true)
 	if err != nil {
 		return nil, err
 	}
