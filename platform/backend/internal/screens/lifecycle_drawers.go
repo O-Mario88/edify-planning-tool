@@ -96,8 +96,12 @@ func salesforceDrawer(f activities.LifecycleFacts, today time.Time) *screensv1.P
 		items = append(items, drawerField(&screensv1.DrawerField{Name: "actual_delivery_date", Label: "Date completed", Kind: "date",
 			Value: value, Required: true, Help: completedHelp, MaxDate: day}))
 	}
+	title := "Enter Salesforce ID"
+	if f.Place != "" {
+		title += " for " + f.Place
+	}
 	return &screensv1.PageDrawer{
-		Title: "Enter Salesforce ID for " + f.Place, HasRequired: true, Items: items,
+		Title: title, HasRequired: true, Items: items,
 		SubmitLabel: "Save Salesforce ID", CancelLabel: "Cancel", CanSubmit: true,
 	}
 }

@@ -33,6 +33,7 @@ The per-address list is `190-save-ledger.md`. Its "unproved" rows that name this
 - **Against Django, table by table.** The same steps were sent to Django and to Go on two copies of one database, and every table was compared. This was done for the money, planning, partner, amendment, admin setup and most HR saves. The steps are not kept in the repository.
 - **Pressed with Django off.** A script opened every page as each role and sent every form and drawer it found: 3,347 saves tried, 2,338 saved, 1,008 refused in words. The remainder were defects, since fixed.
 - **In the browser.** A production build of the web app over the gateway: about 800 pages opened by clicking. The bar for ticked rows was tested through its requests, not clicked.
+- **Row menus, clicked as eleven roles.** Every kind of entry in the rows' Actions menus was opened in a browser on 40-odd pages. That found two defects, both fixed: the menu opened off the screen on a scrolled page, and the Salesforce ID was refused for work already handed in. Django takes the ID from anyone who may see the work.
 - **Integration tests** in `internal/integration`, on a database built afresh by Django's migrations.
 
 Some buttons appear only when a record is in a rare state, and the first sweeps missed those because the seed had none. They were found again by comparing every control in Django's templates with Go's routes, and by seeding the state. A button that needs a state nobody has thought of could still be missing.

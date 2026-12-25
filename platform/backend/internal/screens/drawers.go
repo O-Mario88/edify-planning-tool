@@ -2,6 +2,7 @@ package screens
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"regexp"
 	"strings"
@@ -170,6 +171,12 @@ func (s *Service) GetDrawer(
 	}
 	if p, ok := auth.PrincipalFrom(ctx); ok {
 		if resp, served, err := s.getPageDrawerInGo(ctx, p, path); served {
+			var refusal *activities.Refusal
+			if errors.As(err, &refusal) {
+				// A rule's refusal is the drawer's answer, not a failure.
+				resp, err = &screensv1.GetDrawerResponse{Drawer: &screensv1.PageDrawer{Title: "Not available", CancelLabel: "Close",
+					Items: []*screensv1.DrawerItem{note(refusal.Message, "info")}}}, nil
+			}
 			if err != nil {
 				return nil, err
 			}

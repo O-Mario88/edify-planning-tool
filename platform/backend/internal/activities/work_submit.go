@@ -17,6 +17,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 )
 
 const (
@@ -45,6 +46,48 @@ func (s *Service) staffWork(ctx context.Context, p auth.Principal, id string) (*
 		return nil, refuse(noSuchActivity)
 	}
 	return w, s.mayComplete(ctx, p, w)
+}
+
+// workWithID is the work whose Salesforce ID p opens or saves. Entering the ID
+// on work already handed in is not acting on it (hand_in_with_id), so whoever
+// may see it may correct it; before that the ID hands the work in, which is
+// its officer's to do.
+func (s *Service) workWithID(ctx context.Context, p auth.Principal, id string) (*work, error) {
+	w, err := readWork(ctx, s.db, strings.TrimSpace(id))
+	if err != nil {
+		return nil, err
+	}
+	if w == nil {
+		return nil, refuse(noSuchActivity)
+	}
+	if w.delivery == "partner" || w.handsInWithID() {
+		return w, s.mayComplete(ctx, p, w)
+	}
+	if p.InActingAppointment {
+		return nil, handOn("an acting appointment")
+	}
+	visible, err := s.seesWork(ctx, p, w.id)
+	if err != nil {
+		return nil, err
+	}
+	if !visible {
+		return nil, &Refusal{Message: mayNotComplete, Forbidden: true}
+	}
+	return w, nil
+}
+
+// seesWork is can_view_record for a member of staff and one activity.
+func (s *Service) seesWork(ctx context.Context, p auth.Principal, id string) (bool, error) {
+	access, err := myplan.ReadActivityAccess(ctx, s.db, p, id, s.now())
+	switch {
+	case err != nil:
+		return false, err
+	case access.Decided:
+		return access.Visible, nil
+	case p.ActiveRole == "CountryDirector" || p.ActiveRole == "RegionalVicePresident":
+		return myplan.ActivityVisible(ctx, s.db, p, id, s.now())
+	}
+	return false, handOn("work the reader's access is not decided for")
 }
 
 func (s *Service) startWork(ctx context.Context, p auth.Principal, activityID, notes string, origin Origin) (Answer, error) {
@@ -159,7 +202,7 @@ func (s *Service) enterWorkID(ctx context.Context, p auth.Principal, activityID 
 	if raw == "" {
 		return CompleteAnswer{}, refuse(salesforceIDMissing)
 	}
-	w, err := s.staffWork(ctx, p, activityID)
+	w, err := s.workWithID(ctx, p, activityID)
 	if err != nil {
 		return CompleteAnswer{}, err
 	}
@@ -183,6 +226,11 @@ func (s *Service) enterWorkID(ctx context.Context, p auth.Principal, activityID 
 	}
 	answer := CompleteAnswer{ActivityID: w.id, Status: w.status, Message: rules.Move.SavedMessage}
 	if !hands {
+		if in(rules.LedgerCreditedTypes, w.activityType) {
+			if err := s.markOwnerYears(ctx, w.responsible, w.plannedDate); err != nil {
+				s.logger.Warn("activities: the ID's ledger mark was not written", "activity", w.id, "err", err)
+			}
+		}
 		return answer, nil
 	}
 	if err := s.inWriteTx(ctx, func(tx pgx.Tx) error {
@@ -258,12 +306,17 @@ func (s *Service) sendToLead(ctx context.Context, w *work) (bool, error) {
 
 // lifecycleOfWork is what the three drawers read of any staff work.
 func (s *Service) lifecycleOfWork(ctx context.Context, p auth.Principal, activityID string) (LifecycleFacts, error) {
-	w, err := s.staffWork(ctx, p, activityID)
+	w, err := s.workWithID(ctx, p, activityID)
 	if err != nil {
 		return LifecycleFacts{}, err
 	}
 	f := LifecycleFacts{ActivityType: w.activityType, Status: w.status, SalesforceID: w.salesforceID, Delivered: w.delivered,
 		HandsInWithID: w.handsInWithID(), Place: w.planned.school.Name}
+	if f.Place == "" && w.clusterID != "" {
+		if err := s.db.QueryRow(ctx, `SELECT name FROM cluster WHERE id = $1`, w.clusterID).Scan(&f.Place); err != nil {
+			return LifecycleFacts{}, fmt.Errorf("activities: reading the work's cluster: %w", err)
+		}
+	}
 	if in(ssaReadinessKinds, w.activityType) {
 		f.SSAAsked = true
 		if w.schoolID != "" {
