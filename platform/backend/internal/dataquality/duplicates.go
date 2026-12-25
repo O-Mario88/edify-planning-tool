@@ -17,12 +17,12 @@ import (
 // DuplicatesPath is the Duplicate Review Queue
 // (extended_views.duplicate_review_view over data_quality.open_issues,
 // pages/admin/duplicate_review.html): the open duplicate risks at operating
-// schools, newest first, fifty a page. Marking a school unique stays the
-// existing page's.
+// schools, newest first, fifty a page. Marking a school unique is
+// internal/schooldesk's save.
 const DuplicatesPath = "/data-quality/duplicates"
 
 type duplicateRisk struct {
-	code, schoolID, school, status, districtID, district, fix string
+	id, code, schoolID, school, status, districtID, district, fix string
 }
 
 func (s *Service) duplicates(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
@@ -31,7 +31,7 @@ func (s *Service) duplicates(ctx context.Context, p auth.Principal, query url.Va
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	rows, err := s.db.Query(ctx, `
-SELECT COALESCE(s.school_id, 'None'), s.id, s.name, COALESCE(s.duplicate_status, 'None'),
+SELECT i.id, COALESCE(s.school_id, 'None'), s.id, s.name, COALESCE(s.duplicate_status, 'None'),
   COALESCE(d.id, ''), COALESCE(d.name, ''), COALESCE(i.suggested_fix, 'None')
 FROM data_quality_issue i JOIN school s ON s.id = i.school_id LEFT JOIN district d ON d.id = s.district_id
 WHERE i.status = 'open' AND i.issue_type = 'duplicate_risk'
@@ -42,7 +42,7 @@ ORDER BY i.created_at DESC`, rules.OperatingStatuses)
 	}
 	risks, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (duplicateRisk, error) {
 		var d duplicateRisk
-		return d, r.Scan(&d.code, &d.schoolID, &d.school, &d.status, &d.districtID, &d.district, &d.fix)
+		return d, r.Scan(&d.id, &d.code, &d.schoolID, &d.school, &d.status, &d.districtID, &d.district, &d.fix)
 	})
 	if err != nil {
 		return nil, true, fmt.Errorf("dataquality: reading the duplicate risks: %w", err)
@@ -62,7 +62,8 @@ ORDER BY i.created_at DESC`, rules.OperatingStatuses)
 			district.Href = "/districts/" + d.districtID
 		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: d.code}, name, district, {Text: closedschools.Collapse(d.fix)}, {Text: "Mark as Unique"},
+			{Text: d.code}, name, district, {Text: closedschools.Collapse(d.fix)},
+			{Actions: []*screensv1.PageAction{{Key: "menu", Label: "Mark as Unique", Enabled: true, Drawer: true, Href: DuplicatesPath + "/" + d.id + "/unique"}}},
 		}})
 	}
 	if len(risks) == 0 {

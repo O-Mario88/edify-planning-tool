@@ -146,7 +146,7 @@ GRANT SELECT ON hr_milestone_allocation, hr_priority_milestone, hr_strategic_pri
 
 -- ── A school's record, its holder and its cluster (apps.schools) ──────────
 
-GRANT INSERT, UPDATE (school_id, name, school_type, school_phone, primary_contact_name, primary_contact_phone, director_name,
+GRANT INSERT, UPDATE (school_id, name, duplicate_status, school_type, school_phone, primary_contact_name, primary_contact_phone, director_name,
     headteacher_name, shipping_address, region_id, district_id, sub_county_id, parish_id, latitude, longitude, account_owner_id,
     account_owner_name_raw, account_owner_status, core_cohort_year, core_cohort_number, core_cohort_set_at, core_cohort_set_by_id,
     cluster_id, cluster_status, planning_readiness, data_quality_score, data_quality_status, current_fy_ssa_status)
@@ -202,7 +202,7 @@ BEGIN
     IF k <> ALL (ARRAY['school_id', 'name', 'school_type', 'school_phone', 'primary_contact_name', 'primary_contact_phone',
       'director_name', 'headteacher_name', 'shipping_address', 'enrollment', 'last_enrollment_date', 'region_id', 'district_id',
       'sub_county_id', 'parish_id', 'latitude', 'longitude', 'account_owner_id', 'account_owner_name_raw', 'account_owner_status',
-      'core_cohort_year', 'core_cohort_number', 'core_cohort_set_at', 'core_cohort_set_by_id']) THEN
+      'core_cohort_year', 'core_cohort_number', 'core_cohort_set_at', 'core_cohort_set_by_id', 'duplicate_status']) THEN
       RAISE EXCEPTION 'gateway_desk.save_school: % is not a field of this save', k;
     END IF;
   END LOOP;
@@ -220,7 +220,7 @@ BEGIN
     last_enrollment_date = s.last_enrollment_date, region_id = s.region_id, district_id = s.district_id,
     sub_county_id = s.sub_county_id, parish_id = s.parish_id, latitude = s.latitude, longitude = s.longitude,
     account_owner_id = s.account_owner_id, account_owner_name_raw = s.account_owner_name_raw,
-    account_owner_status = s.account_owner_status, core_cohort_year = s.core_cohort_year,
+    account_owner_status = s.account_owner_status, duplicate_status = s.duplicate_status, core_cohort_year = s.core_cohort_year,
     core_cohort_number = s.core_cohort_number, core_cohort_set_at = s.core_cohort_set_at,
     core_cohort_set_by_id = s.core_cohort_set_by_id, data_quality_score = s.data_quality_score,
     data_quality_status = s.data_quality_status, planning_readiness = s.planning_readiness, updated_at = p_now
@@ -1162,3 +1162,14 @@ GRANT UPDATE (status, updated_at) ON hr_pulse_survey TO edify_activities_rw;
 GRANT UPDATE (status, authorized_by_id, authorized_at, action_plan, end_date, outcome, outcome_note, escalated_case_id, closed_at, updated_at) ON hr_pip_plan TO edify_activities_rw;
 GRANT INSERT (id, created_at, updated_at, plan_id, description, due_date, is_complete), UPDATE (is_complete, completed_at, updated_at) ON hr_recovery_milestone TO edify_activities_rw;
 GRANT INSERT (id, created_at, updated_at, plan_id, held_on, note, recorded_by_id) ON hr_recovery_check_in TO edify_activities_rw;
+
+-- Geographical Location Setup (internal/admindesk/geography.go): a district
+-- added or classified, and the Secondary District Groups.
+GRANT INSERT (id, created_at, updated_at, name, region_id), UPDATE (district_type, updated_at) ON district TO edify_activities_rw;
+GRANT SELECT (id, name, status), INSERT (id, created_at, updated_at, name, status), UPDATE (status, approved_by, approved_at, updated_at)
+  ON secondary_district_group TO edify_activities_rw;
+GRANT SELECT (id, group_id, district_id), INSERT (id, created_at, updated_at, district_id, group_id), DELETE
+  ON secondary_district_group_member TO edify_activities_rw;
+
+-- The Unmatched SSA queue (internal/ssadesk/unmatched.go).
+GRANT SELECT (id, scores), UPDATE (status, updated_at) ON unmatched_ssa_record TO edify_activities_rw;

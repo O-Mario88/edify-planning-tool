@@ -53,7 +53,7 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	schools := schooldesk.New(save, partneroversight.NewService(pool, time.Now), notificationcenter.NewWriter(pool, time.Now), clusterStaff(pool, logger), joins)
 	schools.Offer(d)
 	schools.Draw(d)
-	scores := &ssadesk.Service{}
+	scores := &ssadesk.Service{Schools: schools}
 	scores.Draw(d)
 	scores.Offer(d)
 	money := moneydesk.New(save)
@@ -76,7 +76,7 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	country := &countrydesk.Service{}
 	country.Draw(d)
 	answers := &debriefdesk.Service{Plans: save}
-	platform := &admindesk.Service{Tickets: tickets}
+	platform := &admindesk.Service{Tickets: tickets, Accounts: programmes.Accounts}
 	platform.Draw(d)
 	partners := &partnerdesk.Service{Work: partneroversight.NewService(pool, time.Now), Plans: save,
 		Notices: notificationcenter.NewWriter(pool, time.Now), Projects: projectcapacity.NewService(pool, time.Now)}

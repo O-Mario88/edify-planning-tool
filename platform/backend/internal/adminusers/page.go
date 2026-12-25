@@ -5,10 +5,10 @@
 // status and doors, filtered by role, status and the search, a table page at
 // a time.
 //
-// It reads; it never writes. It hands on the Add User drawer (?drawer=add),
-// a query it does not know, a deleted partner organisation (drawn through a
-// template tag Go does not draw yet), a reader who is not the Admin and a
-// role shown a workspace strip. The doors and words are exported to
+// It reads; its rows' saves are internal/admindesk's and
+// internal/partnerprofile's. It hands on the Add User drawer (?drawer=add),
+// a query it does not know, a reader who is not the Admin and a role shown a
+// workspace strip. The doors and words are exported to
 // rules.json by `manage.py export_admin_users_rules`;
 // apps/accounts/test_admin_users_rules_export.py fails when the two differ.
 package adminusers
@@ -33,6 +33,9 @@ import (
 
 // Path is the page this package answers.
 const Path = "/admin-panel/users"
+
+// PartnersPath is where a partner organisation of the page is deleted.
+const PartnersPath = Path + "/partner-organisations"
 
 //go:embed rules.json
 var rulesJSON []byte
@@ -93,12 +96,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	}
 	var partners []partner
 	if r.ManagesPartners {
-		list, deleted, err := s.partners(ctx)
+		list, err := s.partners(ctx)
 		if err != nil {
 			return nil, true, err
-		}
-		if deleted {
-			return nil, false, nil
 		}
 		partners = list
 	}
@@ -114,7 +114,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		blocks = append(blocks, partnerBlocks(partners, r, query)...)
 	}
 	blocks = append(blocks, filters(selectedRole, selectedStatus))
-	blocks = append(blocks, userBlocks(users, total, number, query)...)
+	blocks = append(blocks, userBlocks(users, p.UserID, total, number, query)...)
 	h := &screensv1.PageHeader{Eyebrow: "Administration", Title: "User Management",
 		Description: "Create and configure system users, reporting lines, and partner organisations"}
 	if r.ManagesPartners {
@@ -135,11 +135,12 @@ type partner struct {
 	regions, expertise, trainsOn                         []string
 	active                                               bool
 	loginID                                              string
+	deleted                                              bool
 }
 
-// partners is every live organisation, the active first then by name, and
-// whether any has been deleted.
-func (s *Service) partners(ctx context.Context) ([]partner, bool, error) {
+// partners is every organisation: the active first, then by name, the deleted
+// last.
+func (s *Service) partners(ctx context.Context) ([]partner, error) {
 	rows, err := s.db.Query(ctx, `
 SELECT p.id, p.name, COALESCE(p.contact_person, ''), COALESCE(p.phone, ''), COALESCE(p.email, ''),
   COALESCE(p.ssa_intervention, ''), COALESCE(p.user_setup_status, ''),
@@ -150,21 +151,18 @@ SELECT p.id, p.name, COALESCE(p.contact_person, ''), COALESCE(p.phone, ''), COAL
 FROM partner p LEFT JOIN "user" u ON u.id = p.user_id AND u.deleted_at IS NULL
 ORDER BY p.deleted_at ASC NULLS FIRST, p.active_status DESC, p.name, p.id`)
 	if err != nil {
-		return nil, false, fmt.Errorf("adminusers: reading the partners: %w", err)
+		return nil, fmt.Errorf("adminusers: reading the partners: %w", err)
 	}
-	deleted := false
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (partner, error) {
 		var pa partner
-		var gone bool
 		err := row.Scan(&pa.id, &pa.name, &pa.contact, &pa.phone, &pa.email, &pa.intervention, &pa.setup,
-			&pa.regions, &pa.expertise, &pa.trainsOn, &pa.active, &pa.loginID, &gone)
-		deleted = deleted || gone
+			&pa.regions, &pa.expertise, &pa.trainsOn, &pa.active, &pa.loginID, &pa.deleted)
 		return pa, err
 	})
 	if err != nil {
-		return nil, false, fmt.Errorf("adminusers: reading the partners: %w", err)
+		return nil, fmt.Errorf("adminusers: reading the partners: %w", err)
 	}
-	return list, deleted, nil
+	return list, nil
 }
 
 // account is one user as its row shows it.
@@ -274,7 +272,7 @@ func partnerBlocks(list []partner, r role, query url.Values) []*screensv1.PageBl
 			state = "Active"
 		}
 		actions := &screensv1.PageCell{}
-		if r.ManagesPartnerUsers {
+		if r.ManagesPartnerUsers && !pa.deleted {
 			if pa.loginID != "" {
 				actions.Actions = append(actions.Actions,
 					menu("Configure login", Path+"/"+pa.loginID, false),
@@ -284,10 +282,25 @@ func partnerBlocks(list []partner, r role, query url.Values) []*screensv1.PageBl
 				actions.Actions = append(actions.Actions, menu("Configure login", "/partners/"+pa.id+"/user-setup", true))
 			}
 		}
+		if !pa.deleted {
+			if pa.active {
+				actions.Actions = append(actions.Actions, menu("Deactivate", "/partners/"+pa.id+"/status?active=0", true))
+			} else {
+				actions.Actions = append(actions.Actions, menu("Activate", "/partners/"+pa.id+"/status?active=1", true))
+			}
+		}
+		if r.PurgesPartners {
+			actions.Actions = append(actions.Actions, menu("Delete", PartnersPath+"/"+pa.id+"/delete", true))
+		}
+		named, standing := &screensv1.PageCell{Text: pa.name, Href: "/partners/" + pa.id}, state+" "+rules.UserSetupStates[pa.setup]
+		if pa.deleted {
+			// Its page is not kept.
+			named.Href, standing = "", "Deleted"
+		}
 		rows = append(rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: pa.name, Href: "/partners/" + pa.id}, cell(or(strings.Join(pa.regions, ", "), "—")),
+			named, cell(or(strings.Join(pa.regions, ", "), "—")),
 			cell(or(pa.contact, "Not recorded")), cell(or(pa.phone, "—")), cell(or(pa.email, "—")), cell(expertise),
-			badge(intervention), cell(state + " " + rules.UserSetupStates[pa.setup]), actions}})
+			badge(intervention), cell(standing), actions}})
 	}
 	if len(list) == 0 {
 		rows = append(rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
@@ -332,7 +345,7 @@ func initials(name string) string {
 	return strings.ToUpper(string(r[:min(2, len(r))]))
 }
 
-func userBlocks(list []account, total, number int, query url.Values) []*screensv1.PageBlock {
+func userBlocks(list []account, me string, total, number int, query url.Values) []*screensv1.PageBlock {
 	columns := []*screensv1.PageColumn{{Label: "User Details"}, {Label: "Email Address"}, {Label: "Primary Role"},
 		{Label: "Status"}, {Label: "Actions", Numeric: true}}
 	_, pages := closedschools.PageOf(query.Get("page"), total, rules.PageSize)
@@ -350,9 +363,18 @@ func userBlocks(list []account, total, number int, query url.Values) []*screensv
 				status = strings.ToUpper(string(r[0])) + string(r[1:])
 			}
 		}
+		actions := []*screensv1.PageAction{menu("Configure", Path+"/"+a.id, false), menu("Reset password", Path+"/"+a.id+"?drawer=password", true)}
+		switch {
+		case a.id == me:
+			// Nobody deactivates the account they are signed in with.
+		case a.active:
+			actions = append(actions, menu("Deactivate", Path+"/"+a.id+"/deactivate", true))
+		default:
+			actions = append(actions, menu("Activate", Path+"/"+a.id+"/activate", true))
+		}
 		rows = append(rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			cell(who), cell(a.email), badge(or(a.role, "CCEO")), badge(status),
-			{Actions: []*screensv1.PageAction{menu("Configure", Path+"/"+a.id, false), menu("Reset password", Path+"/"+a.id+"?drawer=password", true)}},
+			{Actions: actions},
 		}})
 	}
 	if len(list) == 0 {

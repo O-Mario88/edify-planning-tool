@@ -26,7 +26,13 @@ const (
 )
 
 // Service saves the Admin's platform work.
-type Service struct{ Tickets Tickets }
+type Service struct {
+	Tickets  Tickets
+	Accounts Accounts
+}
+
+// routeOf makes one of the Admin's routes.
+type routeOf func(path, gate string, drawer func(*desk.Call) (*screensv1.PageDrawer, error), save func(*desk.Call) (desk.Answer, error)) desk.Route
 
 // Routes are its actions.
 func (s *Service) Routes() []desk.Route {
@@ -45,11 +51,13 @@ func (s *Service) Routes() []desk.Route {
 		of(adminops.RepairPath+"/([a-z_]+)/apply", adminops.RepairPath, s.repairDrawer, s.repair),
 	}...)
 
+	routes = append(append(routes, s.peopleRoutes(of)...), geographyRoutes()...)
 	return append(routes, catalogueRoutes(s)...)
 }
 
 // Draw adds an incident's response to its own page.
 func (s *Service) Draw(d *desk.Desk) {
+	drawGeography(d)
 	d.Draw(adminops.IncidentsPath+"/([^/]+)", func(c *desk.Call, page *screensv1.GetPageResponse) error {
 		if !c.Is(rbac.Admin) || page.Header == nil {
 			return nil

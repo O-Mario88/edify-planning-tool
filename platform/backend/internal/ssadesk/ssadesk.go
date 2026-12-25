@@ -50,17 +50,17 @@ var Interventions = desk.Choices{{"christlike_behaviour", "Christlike Behaviour"
 var collecting = []string{"ssa_activity", "baseline_ssa_visit", "school_visit_ssa_collection", "partner_ssa_collection"}
 
 // Service makes the saves.
-type Service struct{}
+type Service struct{ Schools Schools }
 
 // Routes are the SSA paths.
 func (s *Service) Routes() []desk.Route {
-	return []desk.Route{
+	return append(s.unmatchedRoutes(), []desk.Route{
 		{Path: `/schools/([^/]+)/ssa-entry`, Gate: "/schools/x", Drawer: s.entryDrawer, Save: s.enter},
 		{Path: "/ssa/manual", Form: manualPath, Save: s.manual},
 		{Path: `/ssa/verification/([^/]+)/verify`, Gate: queuePath, Save: s.verify,
 			Drawer: desk.Confirm("Confirm SSA Scores", "", "The scores count for the school from now: its status, its Core package and its projects read them.", "Confirm Scores")},
 		{Path: `/ssa/verification/([^/]+)/return-drawer`, Gate: queuePath, Drawer: s.returnDrawer, Save: s.giveBack},
-	}
+	}...)
 }
 
 // Draw adds the queue's Confirm beside its Return.
@@ -82,8 +82,10 @@ func (s *Service) Draw(d *desk.Desk) {
 	})
 }
 
-// Offer registers the directory's schools the manual entry looks up.
+// Offer registers the directory's schools the manual entry and the unmatched
+// rows look up.
 func (s *Service) Offer(d *desk.Desk) {
+	offerUnmatched(d)
 	d.Offer("/ssa/manual/schools", manualPath, func(c *desk.Call, typed string) (desk.Choices, error) {
 		if !c.Is("CCEO", leadRole, iaRole) {
 			return nil, desk.Refuse(entryOnly)
