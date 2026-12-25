@@ -7,9 +7,8 @@ package activities
 // carried out left with its reason, and every other moved as the partner's
 // own reschedule moves it (services.reschedule), in one transaction where
 // each is undone alone when refused (`_together`): the second visit meeting
-// the day the first took is refused as a duplicate. Go takes a group only
-// when every tick it would move is one its single partner move takes;
-// anything else hands the whole group on, and nothing is written. Its
+// the day the first took is refused as a duplicate. A tick the single
+// partner move does not take is left to its own page. Its
 // group cancel (group_actions.cancel) is the same: called-off and finished
 // work left, every other cancelled as the partner's own cancel calls it off,
 // its hand-over waiting again or closed, the partner told.
@@ -32,6 +31,10 @@ import (
 const (
 	groupCarriedOut = "Already carried out, so it keeps its date."
 	groupFinished   = "Already completed. Cancel it from its own record."
+	// groupOnItsOwn leaves a tick the partner's single change does not take:
+	// half of an in-school training pair.
+	groupOnItsOwn     = "Open this activity to change it on its own."
+	groupUntitledWork = "Activity"
 )
 
 // group_actions._FINISHED_STATUSES and _CALLED_OFF_STATUSES.
@@ -94,8 +97,8 @@ WHERE a.id = $1 AND a.deleted_at IS NULL AND a.assigned_partner_id = ANY($2)`, i
 			// get_activity_type_display.
 			t.Title = rules.PartnerInvoice.ActivityTypeLabels[kind]
 		}
-		if t.paired || t.Title == "" {
-			return nil, handOn("a ticked half of a pair, or work of a type with no name")
+		if t.Title == "" {
+			t.Title = groupUntitledWork
 		}
 		if t.Where == "" {
 			t.Where = groupProgrammeWork
@@ -105,8 +108,6 @@ WHERE a.id = $1 AND a.deleted_at IS NULL AND a.assigned_partner_id = ANY($2)`, i
 			t.Day = *planned
 		case scheduled != nil:
 			t.Day = dateOnly(scheduled.In(s.kampala))
-		default:
-			return nil, handOn("a ticked activity with no day")
 		}
 		switch {
 		case cancel && in(groupCalledOff, t.status):
@@ -115,6 +116,8 @@ WHERE a.id = $1 AND a.deleted_at IS NULL AND a.assigned_partner_id = ANY($2)`, i
 			t.Refusal = groupFinished
 		case !cancel && in(executedStatuses, t.status):
 			t.Refusal = groupCarriedOut
+		case t.paired:
+			t.Refusal = groupOnItsOwn
 		}
 		ticks = append(ticks, t)
 	}
@@ -150,7 +153,11 @@ func (s *Service) PartnerGroupSelection(ctx context.Context, p auth.Principal, r
 			left = append(left, t.GroupPick)
 			continue
 		}
-		if _, err := s.readPartnerMoveTarget(ctx, p, t.ActivityID, reach.Partners); err != nil {
+		if _, err := s.readPartnerMoveTarget(ctx, p, t.ActivityID, reach.Partners); errors.Is(err, ErrHandOn) {
+			t.Refusal = groupOnItsOwn
+			left = append(left, t.GroupPick)
+			continue
+		} else if err != nil {
 			return nil, nil, err
 		}
 		ready = append(ready, t.GroupPick)
@@ -168,7 +175,7 @@ func (s *Service) PartnerGroupReschedule(ctx context.Context, p auth.Principal, 
 	}
 	posted, reason := strings.TrimSpace(req.Date), strings.TrimSpace(req.Reason)
 	if posted != "" && !isoDate.MatchString(posted) {
-		return GroupAnswer{}, handOn("a date in another form")
+		return GroupAnswer{}, refuse("%s", groupChooseDate)
 	}
 	// group_actions.reschedule: the day, then the reason, before the ticks.
 	day, err := time.ParseInLocation(time.DateOnly, posted, s.kampala)
@@ -212,8 +219,8 @@ func (s *Service) PartnerGroupReschedule(ctx context.Context, p auth.Principal, 
 
 // preparePartnerGroup prepares each tick that is to move through the single
 // partner move's own preparation, in the group's order: one it refuses is
-// left with those words, as `_change` leaves it; anything it hands on hands
-// the whole group on, before anything is written.
+// left with those words, as `_change` leaves it, and one Go's single move does
+// not take is left to its own page.
 func (s *Service) preparePartnerGroup(ctx context.Context, p auth.Principal, picks []groupPick, posted, reason string,
 	reach PartnerReach, origin Origin) ([]*partnerMove, error) {
 	moves := []*partnerMove{}
@@ -227,6 +234,9 @@ func (s *Service) preparePartnerGroup(ctx context.Context, p auth.Principal, pic
 		switch {
 		case errors.As(err, &refusal):
 			picks[i].Refusal = refusal.Message
+			continue
+		case errors.Is(err, ErrHandOn):
+			picks[i].Refusal = groupOnItsOwn
 			continue
 		case err != nil:
 			return nil, err
@@ -276,35 +286,32 @@ func (s *Service) writePartnerGroup(ctx context.Context, picks []groupPick, move
 }
 
 // partnerCancelTarget is a tick a partner's group cancel takes: its own
-// dated work at a school, as its single cancel takes it.
+// dated work at a school, as its single cancel takes it; nil for one that is
+// changed from its own page.
 func (s *Service) partnerCancelTarget(ctx context.Context, id string, partners []string) (*partnerWork, error) {
 	w, err := readPartnerWork(ctx, s.db, id, partners)
 	if err != nil {
 		return nil, err
 	}
-	if w == nil || w.paired || w.status != partnerDated {
-		return nil, handOn("not the partner's own dated work at a school, or one half of a pair")
+	if w == nil || w.paired {
+		return nil, nil
 	}
 	return w, nil
 }
 
-// moneyMovedTicks hands on a group with an advance already moving: the
-// drawer's note and the save's money are the existing application's.
-func (s *Service) moneyMovedTicks(ctx context.Context, ids []string) error {
-	var moved bool
-	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM advance_request WHERE activity_id = ANY($1))`, ids).
-		Scan(&moved); err != nil {
-		return fmt.Errorf("activities: reading the ticks' advances: %w", err)
+// moneyMoved is money_moved_ids' count: the ticks whose advance has already
+// been paid out, which a cancel does not take back.
+func (s *Service) moneyMoved(ctx context.Context, ids []string) (int, error) {
+	var moved int
+	if err := s.db.QueryRow(ctx, `SELECT count(DISTINCT activity_id) FROM advance_request
+WHERE activity_id = ANY($1) AND status = ANY($2)`, ids, rules.Cancel.MoneyMovedAdvanceStatuses).Scan(&moved); err != nil {
+		return 0, fmt.Errorf("activities: reading the ticks' advances: %w", err)
 	}
-	if moved {
-		return handOn("a tick with an advance")
-	}
-	return nil
+	return moved, nil
 }
 
 // PartnerGroupCancelSelection is the group Cancel drawer's lists for a
-// partner login, and how many ticks have money moved (none: a tick with an
-// advance hands the drawer on).
+// partner login, and how many ticks have money moved.
 func (s *Service) PartnerGroupCancelSelection(ctx context.Context, p auth.Principal, raw []string, reach PartnerReach) (
 	ready, left []GroupPick, moneyMoved int, err error) {
 	ids, err := groupIDs(raw)
@@ -322,15 +329,19 @@ func (s *Service) PartnerGroupCancelSelection(ctx context.Context, p auth.Princi
 			left = append(left, t.GroupPick)
 			continue
 		}
-		if _, err := s.partnerCancelTarget(ctx, t.ActivityID, reach.Partners); err != nil {
+		w, err := s.partnerCancelTarget(ctx, t.ActivityID, reach.Partners)
+		if err != nil {
 			return nil, nil, 0, err
+		}
+		if w == nil {
+			t.Refusal = groupOnItsOwn
+			left = append(left, t.GroupPick)
+			continue
 		}
 		ready, readyIDs = append(ready, t.GroupPick), append(readyIDs, t.ActivityID)
 	}
-	if err := s.moneyMovedTicks(ctx, readyIDs); err != nil {
-		return nil, nil, 0, err
-	}
-	return ready, left, 0, nil
+	moneyMoved, err = s.moneyMoved(ctx, readyIDs)
+	return ready, left, moneyMoved, err
 }
 
 // partnerCancelPlan is one tick's cancel, decided before the group's
@@ -339,6 +350,7 @@ type partnerCancelPlan struct {
 	pl      *cancelPlan
 	w       *partnerWork
 	outcome string
+	costs   int64
 }
 
 // PartnerGroupCancel cancels every tick that is still live, or refuses the
@@ -355,7 +367,7 @@ func (s *Service) PartnerGroupCancel(ctx context.Context, p auth.Principal, req 
 		return GroupAnswer{}, refuse("%s", groupCancelReason)
 	}
 	if utf8.RuneCountInString(reason) > maxCancelReason {
-		return GroupAnswer{}, handOn("a reason longer than the activity keeps")
+		return GroupAnswer{}, refuse("Keep the reason under %d characters.", maxCancelReason+1)
 	}
 	ticks, err := s.partnerTicks(ctx, p, ids, reach, true)
 	if err != nil {
@@ -375,6 +387,9 @@ func (s *Service) PartnerGroupCancel(ctx context.Context, p auth.Principal, req 
 	for _, c := range plans {
 		if pickOf(picks, c.w.id).Refusal == "" {
 			s.tellPartnerOfCancel(ctx, c.pl, c.w, c.outcome)
+			if c.costs != 0 {
+				s.settleBefore(ctx, c.costs, c.w.id)
+			}
 		}
 	}
 	answer := groupOutcome(picks)
@@ -387,12 +402,10 @@ func (s *Service) PartnerGroupCancel(ctx context.Context, p auth.Principal, req 
 
 // preparePartnerCancels prepares each live tick through the single partner
 // cancel's checks, in the group's order: one they refuse is left with those
-// words; a cancel that keeps costs to follow (merged into one row when
-// priced together) or an advance hands the group on.
+// words.
 func (s *Service) preparePartnerCancels(ctx context.Context, p auth.Principal, picks []groupPick, reason string,
 	reach PartnerReach, origin Origin) ([]*partnerCancelPlan, error) {
 	plans := []*partnerCancelPlan{}
-	ids := []string{}
 	for i := range picks {
 		if picks[i].Refusal != "" {
 			continue
@@ -400,6 +413,10 @@ func (s *Service) preparePartnerCancels(ctx context.Context, p auth.Principal, p
 		w, err := s.partnerCancelTarget(ctx, picks[i].ActivityID, reach.Partners)
 		if err != nil {
 			return nil, err
+		}
+		if w == nil {
+			picks[i].Refusal = groupOnItsOwn
+			continue
 		}
 		pl, err := s.partnerCancelChecks(ctx, p, w, PartnerCancelRequest{ActivityID: w.id, Reason: reason}, origin)
 		var refusal *Refusal
@@ -410,13 +427,7 @@ func (s *Service) preparePartnerCancels(ctx context.Context, p auth.Principal, p
 		case err != nil:
 			return nil, err
 		}
-		if v := pl.verdict; len(v.Days) > 0 || len(v.Weeks) > 0 || len(v.Months) > 0 {
-			return nil, handOn("a cancel that keeps costs to follow")
-		}
-		plans, ids = append(plans, &partnerCancelPlan{pl: pl, w: w}), append(ids, w.id)
-	}
-	if err := s.moneyMovedTicks(ctx, ids); err != nil {
-		return nil, err
+		plans = append(plans, &partnerCancelPlan{pl: pl, w: w})
 	}
 	return plans, nil
 }
@@ -441,6 +452,9 @@ func (s *Service) writePartnerCancels(ctx context.Context, picks []groupPick, pl
 		err = s.cancelInTx(ctx, point, c.pl)
 		if err == nil {
 			c.outcome, err = s.undoHandOverScheduling(ctx, point, c.pl, c.w)
+		}
+		if err == nil {
+			c.costs, err = keepCancelCosts(ctx, point, c.pl)
 		}
 		var refusal *Refusal
 		switch {

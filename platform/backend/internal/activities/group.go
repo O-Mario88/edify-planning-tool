@@ -57,12 +57,17 @@ const (
 type GroupRequest struct {
 	ActivityIDs  []string
 	Date, Reason string
+	// Sessions lets the group take every kind of work, one at a time where
+	// Go's group does not take it together: Django absent only.
+	Sessions bool
 }
 
 // GroupPick is one ticked activity and what became of it (group_actions.Pick).
 type GroupPick struct {
 	ActivityID, Title, Where string
 	Day                      time.Time
+	// Partners is whether a partner delivers it.
+	Partners bool `json:"-"`
 	// Refusal is why it was left as it is; empty when it was changed.
 	Refusal string
 }
@@ -90,6 +95,19 @@ type groupPick struct {
 // date, or refuses the group in the existing words, or hands the whole group
 // on (ErrHandOn).
 func (s *Service) GroupReschedule(ctx context.Context, p auth.Principal, req GroupRequest, origin Origin) (GroupAnswer, error) {
+	answer, err := s.rescheduleVisits(ctx, p, req, origin)
+	if errors.Is(err, ErrHandOn) && req.Sessions && !p.InActingAppointment {
+		ids, err := groupIDs(req.ActivityIDs)
+		if err != nil {
+			return GroupAnswer{}, err
+		}
+		return s.moveMixed(ctx, p, ids, req, origin)
+	}
+	return answer, err
+}
+
+// rescheduleVisits is the group of visits the first save makes.
+func (s *Service) rescheduleVisits(ctx context.Context, p auth.Principal, req GroupRequest, origin Origin) (GroupAnswer, error) {
 	ids, err := groupIDs(req.ActivityIDs)
 	if err != nil {
 		return GroupAnswer{}, err
@@ -163,6 +181,19 @@ func (s *Service) GroupReschedule(ctx context.Context, p auth.Principal, req Gro
 // GroupCancel cancels every ticked activity that is still live, or refuses
 // the group in the existing words, or hands the whole group on (ErrHandOn).
 func (s *Service) GroupCancel(ctx context.Context, p auth.Principal, req GroupRequest, origin Origin) (GroupAnswer, error) {
+	answer, err := s.cancelVisits(ctx, p, req, origin)
+	if errors.Is(err, ErrHandOn) && req.Sessions && !p.InActingAppointment {
+		ids, err := groupIDs(req.ActivityIDs)
+		if err != nil {
+			return GroupAnswer{}, err
+		}
+		return s.cancelMixed(ctx, p, ids, req, origin)
+	}
+	return answer, err
+}
+
+// cancelVisits is the group of visits the first save makes.
+func (s *Service) cancelVisits(ctx context.Context, p auth.Principal, req GroupRequest, origin Origin) (GroupAnswer, error) {
 	ids, err := groupIDs(req.ActivityIDs)
 	if err != nil {
 		return GroupAnswer{}, err
@@ -256,8 +287,8 @@ func (s *Service) GroupCancel(ctx context.Context, p auth.Principal, req GroupRe
 	return answer, nil
 }
 
-// groupIDs is clean_ids: the ticked ids, once each, in the order ticked. No
-// id, or more than the group takes, is handed on (the existing words then).
+// groupIDs is clean_ids: the ticked ids, once each, in the order ticked, or
+// its refusal of none or too many.
 func groupIDs(raw []string) ([]string, error) {
 	ids := []string{}
 	for _, value := range raw {
@@ -266,8 +297,11 @@ func groupIDs(raw []string) ([]string, error) {
 			ids = append(ids, value)
 		}
 	}
-	if len(ids) == 0 || len(ids) > maxGroupSelection {
-		return nil, handOn("no activity ticked, or more than a group takes")
+	switch {
+	case len(ids) == 0:
+		return nil, refuse("%s", groupNoneTicked)
+	case len(ids) > maxGroupSelection:
+		return nil, refuse("Tick at most %d activities at a time. %d are ticked.", maxGroupSelection, len(ids))
 	}
 	return ids, nil
 }

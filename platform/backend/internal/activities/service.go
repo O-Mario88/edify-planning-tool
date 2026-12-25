@@ -407,10 +407,6 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 	if err != nil {
 		return nil, err
 	}
-	if followed != nil && need.Record == nil && followed.SSAID != "" {
-		// apply_catalogue_snapshot would borrow the session's own SSA.
-		return nil, handOn("the follow-up takes its SSA from the session")
-	}
 	named := ""
 	if req.Focus != "" {
 		named = "planner"
@@ -476,6 +472,12 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 		approvalOwner: target.approvalOwner, justification: req.Justification,
 	})
 	work.file(&row, supporting)
+	if followed != nil && need.Record == nil {
+		// apply_catalogue_snapshot borrows the session's own SSA.
+		if err := stampSource(ctx, s.db, &row, followed.SSAID, false); err != nil {
+			return nil, err
+		}
+	}
 	if target.recovery {
 		row.noOutcomeField = true
 	}

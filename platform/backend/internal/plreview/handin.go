@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,16 +33,13 @@ var leadReviewableStatuses = []string{statusSubmittedToPL, statusAwaitingIA}
 type handInCandidate struct{ id, status string }
 
 // HandInEnteredWork says how many pieces of work it handed in, as the
-// existing job counts them. Work whose save would also move a Core package
-// in a way Go does not yet write (a cluster session's credit, or a year's
-// package still to be made) is left and named in the error.
+// existing job counts them.
 func (s *ReviewService) HandInEnteredWork(ctx context.Context, kampala *time.Location) (int, error) {
 	candidates, err := s.handInCandidates(ctx)
 	if err != nil {
 		return 0, err
 	}
 	done := 0
-	var handedOn []string
 	for _, c := range candidates {
 		lead, err := programmeLeadOwner(ctx, s.pool, c.id)
 		if err != nil {
@@ -51,18 +47,6 @@ func (s *ReviewService) HandInEnteredWork(ctx context.Context, kampala *time.Loc
 		}
 		if slices.Contains(leadReviewableStatuses, c.status) && lead == "" {
 			continue // a CCEO's, already with the lead
-		}
-		final := statusSubmittedToPL
-		if lead != "" {
-			final = statusVerified
-		}
-		left, err := activities.SlotMirrorHandedOn(ctx, s.pool, c.id, final)
-		if err != nil {
-			return done, err
-		}
-		if left {
-			handedOn = append(handedOn, c.id)
-			continue
 		}
 		done++
 		status, err := s.handIn(ctx, c, kampala)
@@ -74,10 +58,6 @@ func (s *ReviewService) HandInEnteredWork(ctx context.Context, kampala *time.Loc
 				return done, err
 			}
 		}
-	}
-	if len(handedOn) > 0 {
-		return done, fmt.Errorf("plreview: %d piece(s) of work left for the existing application, whose package side Go does not write: %s",
-			len(handedOn), strings.Join(handedOn, ", "))
 	}
 	return done, nil
 }

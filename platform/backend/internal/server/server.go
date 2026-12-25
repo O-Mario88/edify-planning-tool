@@ -586,7 +586,13 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	notificationcenter.RegisterPreferencesHTTP(mux, authenticator, pool, time.Now)
 	tickets.Register(mux, authenticator)
 	messaging.NewNativeStore(pool, time.Now).RegisterHTTP(mux, authenticator)
-	activities.NewBulkHTTPHandler(visitSave(cfg, pool, logger, realtimeBroker)).Register(mux, authenticator)
+	bulkActivities := activities.NewBulkHTTPHandler(visitSave(cfg, pool, logger, realtimeBroker))
+	if cfg.ExistingAppURL == "" {
+		bulkActivities = bulkActivities.WithNative(func(ctx context.Context, p auth.Principal) (activities.PartnerReach, bool, error) {
+			return partnerassigned.Reach(ctx, pool, p)
+		})
+	}
+	bulkActivities.Register(mux, authenticator)
 	// Settings (/settings): the reader's own account, read through the
 	// sign-in grant, with the same two-step policy sign-in applies.
 	settingsFieldKey, _ := signin.ParseFieldKey(cfg.SignIn.FieldEncryptionKey)

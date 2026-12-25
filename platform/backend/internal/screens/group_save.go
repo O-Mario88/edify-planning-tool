@@ -131,7 +131,7 @@ func (s *Service) groupInGo(
 		}
 	}
 	req := activities.GroupRequest{ActivityIDs: form["activity_ids"], Date: first(form["scheduled_date"]),
-		Reason: first(form["reason"])}
+		Reason: first(form["reason"]), Sessions: s.existingApp == nil}
 	var done activities.GroupAnswer
 	if cancel {
 		done, err = s.groupCancels.GroupCancel(ctx, principal, req, origin)

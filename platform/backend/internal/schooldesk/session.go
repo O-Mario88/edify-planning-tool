@@ -192,16 +192,6 @@ func (s *Service) scheduleSession(c *desk.Call) (desk.Answer, error) {
 		form.Del("focus_intervention")
 	} else {
 		form.Del("training_course_id")
-		if len(form["invited_school_ids"]) == 0 {
-			// A meeting that names nobody invites the whole cluster.
-			schools, err := invitees(c, []string{form.Get("cluster_id")})
-			if err != nil {
-				return desk.Answer{}, err
-			}
-			for _, m := range schools {
-				form.Add("invited_school_ids", m.ID)
-			}
-		}
 	}
 	req, ok := activities.ClusterMeetingRequestFromForm(form)
 	if !ok {

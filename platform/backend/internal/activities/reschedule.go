@@ -590,6 +590,9 @@ func (s *Service) afterMove(ctx context.Context, pl *movePlan, rowID int64) {
 func (s *Service) markOwnerYears(ctx context.Context, owner string, days ...time.Time) error {
 	fys := []string{}
 	for _, day := range days {
+		if day.IsZero() {
+			continue // undated work is in no year's targets
+		}
 		fys = append(fys, schooldirectory.FYOfDay(day))
 	}
 	sort.Strings(fys)

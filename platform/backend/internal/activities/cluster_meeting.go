@@ -171,13 +171,12 @@ func (s *Service) prepareMeeting(ctx context.Context, p auth.Principal, req Clus
 			return nil, refuse(noSchoolTicked)
 		}
 	}
-	// The schools ticked (2396–2415): none ticked invites the whole cluster.
-	if !req.InvitedShown || len(req.Invited) == 0 {
-		return nil, handOn("no school ticked: the whole cluster is invited")
+	// The schools ticked (2396–2415): none ticked is the whole cluster,
+	// counted and priced but none invited by name.
+	if !req.InvitedShown {
+		req.Invited = nil
 	}
-	if hasDuplicate(req.Invited) {
-		return nil, handOn("a school ticked twice")
-	}
+	req.Invited = distinct(req.Invited)
 	// The meeting's item (2276–2287), resolved on today as the view does.
 	it, err := resolveForKind(ctx, s.db, ss.activityType, today)
 	if err != nil {

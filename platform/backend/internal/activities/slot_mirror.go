@@ -15,23 +15,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// notInPlanStatuses are NOT_IN_PLAN_ACTIVITY_STATUSES.
-var notInPlanStatuses = []string{"cancelled", "rejected", "deferred", "not_planned"}
-
-// SlotMirrorHandedOn says, before a save, whether its package side is one
-// Go does not write for the work as it will stand with status: a cluster
-// session's credit, or a called-off visit's give-back.
-func SlotMirrorHandedOn(ctx context.Context, q Querier, activityID, status string) (bool, error) {
-	var cluster bool
-	if err := q.QueryRow(ctx, `SELECT cluster_id IS NOT NULL FROM activity WHERE id = $1`, activityID).Scan(&cluster); err != nil {
-		return false, fmt.Errorf("activities: reading the work's package side: %w", err)
-	}
-	if cluster || in(notInPlanStatuses, status) {
-		return true, nil
-	}
-	return false, nil
-}
-
 // MirrorSlots is the mirror, inside the caller's transaction, after the
 // activity row is written.
 func MirrorSlots(ctx context.Context, tx pgx.Tx, activityID string, kampala *time.Location, now time.Time) error {

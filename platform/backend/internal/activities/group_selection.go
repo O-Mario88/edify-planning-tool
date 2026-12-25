@@ -2,6 +2,7 @@ package activities
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -16,9 +17,22 @@ const groupNoneTicked = "Tick at least one activity first."
 // GroupSelection is group_actions.selection for the group reschedule and
 // cancel drawers: the ticked activities the action changes and the ones it
 // leaves with their reason, and for a cancel how many carry money already
-// disbursed. It hands on exactly where GroupReschedule and GroupCancel hand
-// on, so the drawer is Go's only when the save is. Reading writes nothing.
+// disbursed. It is asked only with Django absent. Reading writes nothing.
 func (s *Service) GroupSelection(ctx context.Context, p auth.Principal, raw []string, cancel bool) (ready, left []GroupPick, moneyMoved int, err error) {
+	ready, left, moneyMoved, err = s.visitSelection(ctx, p, raw, cancel)
+	if !errors.Is(err, ErrHandOn) || p.InActingAppointment {
+		return ready, left, moneyMoved, err
+	}
+	ids, err := groupIDs(raw)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	return s.mixedSelection(ctx, p, ids, cancel)
+}
+
+// visitSelection is GroupSelection for the visits the first save's group
+// takes together.
+func (s *Service) visitSelection(ctx context.Context, p auth.Principal, raw []string, cancel bool) (ready, left []GroupPick, moneyMoved int, err error) {
 	given := 0
 	for _, id := range raw {
 		if strings.TrimSpace(id) != "" {

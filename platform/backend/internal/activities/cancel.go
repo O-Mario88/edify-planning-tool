@@ -243,7 +243,10 @@ func (s *Service) cancelInTx(ctx context.Context, tx pgx.Tx, pl *cancelPlan) err
 		return fmt.Errorf("activities: cancelling the visit: %w", err)
 	}
 	if !in(offPlanStatuses, pl.a.status) {
-		day := pl.a.plannedDate.Format(time.DateOnly)
+		var day *string
+		if !pl.a.plannedDate.IsZero() {
+			day = audit.Text(pl.a.plannedDate.Format(time.DateOnly))
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO activity_schedule_change (id, kind, from_day, to_day, from_status,
   to_status, reason, changed_at, activity_id) VALUES ($1, 'cancelled', $2, $2, $3, 'cancelled', '', $4, $5)`,
 			cuid.New(), day, pl.a.status, pl.now, pl.a.id); err != nil {

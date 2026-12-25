@@ -49,7 +49,9 @@ type PartnerCancelRequest struct {
 type partnerWork struct {
 	moved
 	partner, datedBy, name, place, schoolType, monitor string
-	paired, other, hasScheduled                        bool
+	paired, hasScheduled                               bool
+	// end is the last day of work over several days.
+	end *time.Time
 }
 
 // called is the work's name, or its type's.
@@ -63,34 +65,32 @@ func (w *partnerWork) called() string {
 	return w.activityType
 }
 
-// readPartnerWork is the partner's own dated work at a school, or nil for
-// any other.
+// readPartnerWork is the partner's own work, at a school or with a cluster,
+// or nil for any other. Undated work has no planned day.
 func readPartnerWork(ctx context.Context, q Querier, id string, partners []string) (*partnerWork, error) {
 	var w partnerWork
 	var planned, scheduled *time.Time
-	var batch string
 	err := q.QueryRow(ctx, `
 SELECT a.id, COALESCE(a.activity_type, ''), COALESCE(a.status, ''), COALESCE(a.school_id, ''),
        COALESCE(a.responsible_staff_id, ''), COALESCE(a.monitored_by_staff_id, ''), COALESCE(a.daily_visit_batch_id, ''),
        a.planned_date, a.scheduled_date,
        COALESCE(a.assigned_partner_id, ''), COALESCE(a.partner_date_set_by, ''), COALESCE(a.activity_name_snapshot, ''),
-       COALESCE(s.name, ''), COALESCE(s.school_type, ''),
+       COALESCE(NULLIF(s.name, ''), NULLIF(c.name, ''), 'the field'), COALESCE(s.school_type, ''),
        (a.paired_school_visit_id IS NOT NULL OR EXISTS (SELECT 1 FROM activity o WHERE o.paired_school_visit_id = a.id)),
-       (a.cluster_id IS NOT NULL OR a.end_date IS NOT NULL)
-FROM activity a LEFT JOIN school s ON s.id = a.school_id
+       a.end_date
+FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster c ON c.id = a.cluster_id
 WHERE a.id = $1 AND a.deleted_at IS NULL AND a.delivery_type = 'partner' AND a.assigned_partner_id = ANY($2)`,
-		id, partners).Scan(&w.id, &w.activityType, &w.status, &w.schoolID, &w.responsible, &w.monitor, &batch, &planned, &scheduled,
-		&w.partner, &w.datedBy, &w.name, &w.place, &w.schoolType, &w.paired, &w.other)
+		id, partners).Scan(&w.id, &w.activityType, &w.status, &w.schoolID, &w.responsible, &w.monitor, &w.batchID, &planned, &scheduled,
+		&w.partner, &w.datedBy, &w.name, &w.place, &w.schoolType, &w.paired, &w.end)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("activities: reading the partner's work: %w", err)
 	}
-	if w.other || w.schoolID == "" || batch != "" || planned == nil {
-		return nil, nil
+	if planned != nil {
+		w.plannedDate = *planned
 	}
-	w.batchID, w.plannedDate = batch, *planned
 	if scheduled != nil {
 		w.scheduled = *scheduled
 	}
@@ -145,8 +145,13 @@ func (s *Service) cancelOwnersPartnerWork(ctx context.Context, p auth.Principal,
 	if err != nil {
 		return CancelAnswer{}, err
 	}
-	if w == nil || w.paired || !isPlan(w.status) && w.status != partnerDated {
-		return CancelAnswer{}, handOn("not dated partner work at a school, or one half of a pair")
+	switch {
+	case w == nil || w.paired:
+		return CancelAnswer{}, handOn("one half of a partner's pair")
+	case in(groupCalledOff, w.status):
+		return CancelAnswer{}, refuse("%s", groupAlreadyOff)
+	case in(groupFinishedStatuses, w.status):
+		return CancelAnswer{}, refuse("%s", groupFinished)
 	}
 	return s.cancelPartnerWork(ctx, p, w, req.Reason, origin)
 }
@@ -312,9 +317,11 @@ func (s *Service) tellPartnerOfCancel(ctx context.Context, pl *cancelPlan, w *pa
 	if err := s.db.QueryRow(ctx, `SELECT COALESCE(user_id, '') FROM partner WHERE id = $1 AND deleted_at IS NULL`, w.partner).Scan(&user); err != nil || user == "" {
 		return
 	}
-	work := w.called()
-	body := strings.TrimSpace(fmt.Sprintf("%s for %s on %s has been cancelled. %s", work, w.place,
-		w.plannedDate.Format("2 Jan 2006"), pl.reason))
+	work, on := w.called(), ""
+	if !w.plannedDate.IsZero() {
+		on = " on " + w.plannedDate.Format("2 Jan 2006")
+	}
+	body := strings.TrimSpace(fmt.Sprintf("%s for %s%s has been cancelled. %s", work, w.place, on, pl.reason))
 	if outcome == handOverReopened {
 		body += partnerStillTheirs
 	}

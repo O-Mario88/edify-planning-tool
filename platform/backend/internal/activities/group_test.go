@@ -56,7 +56,7 @@ func TestTheGroupWordsAreTheExistingApplications(t *testing.T) {
 }
 
 // clean_ids: once each, in the order ticked; no tick or more than a group
-// takes is handed on (the existing application says why).
+// takes is refused.
 func TestTheTickedIdsAreCleanedAsTheGroupCleansThem(t *testing.T) {
 	ids, err := groupIDs([]string{" a ", "b", "a", "", "c"})
 	if err != nil || !slices.Equal(ids, []string{"a", "b", "c"}) {
@@ -67,8 +67,9 @@ func TestTheTickedIdsAreCleanedAsTheGroupCleansThem(t *testing.T) {
 		many[i] = fmt.Sprint("id", i)
 	}
 	for name, raw := range map[string][]string{"none": nil, "blank": {" "}, "too many": many} {
-		if _, err := groupIDs(raw); !errors.Is(err, ErrHandOn) {
-			t.Errorf("%s: %v, want a hand-on", name, err)
+		var refusal *Refusal
+		if _, err := groupIDs(raw); !errors.As(err, &refusal) {
+			t.Errorf("%s: %v, want a refusal", name, err)
 		}
 	}
 	if ids, err := groupIDs(many[:maxGroupSelection]); err != nil || len(ids) != maxGroupSelection {
@@ -76,8 +77,8 @@ func TestTheTickedIdsAreCleanedAsTheGroupCleansThem(t *testing.T) {
 	}
 }
 
-// A person in an acting seat, with no staff profile, or a group with no
-// tick is handed on before anything is read (the service has no database).
+// A person in an acting seat, with no staff profile, is handed on
+// before anything is read (the service has no database).
 func TestTheGroupIsHandedOnBeforeAnyRead(t *testing.T) {
 	s, err := NewService(nil, nil, nil, nil)
 	if err != nil {
@@ -90,7 +91,6 @@ func TestTheGroupIsHandedOnBeforeAnyRead(t *testing.T) {
 	}{
 		"acting":           {auth.Principal{Account: auth.Account{StaffProfileID: "s", InActingAppointment: true}}, []string{"a"}},
 		"no staff profile": {auth.Principal{Account: auth.Account{}}, []string{"a"}},
-		"no tick":          {auth.Principal{Account: auth.Account{StaffProfileID: "s"}}, nil},
 	} {
 		req := GroupRequest{ActivityIDs: c.ids, Date: "", Reason: ""}
 		if _, err := s.GroupReschedule(ctx, c.p, req, Origin{}); !errors.Is(err, ErrHandOn) {

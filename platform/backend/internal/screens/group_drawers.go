@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
+	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
@@ -78,20 +80,11 @@ func (s *Service) partnerGroup(ctx context.Context, p auth.Principal, path strin
 		saver = s.groupCancels
 	}
 	mover, isMover := saver.(PartnerGroupMover)
-	if !isMover || s.existingApp != nil || s.db == nil || (path != groupReschedulePath && path != groupCancelPath) ||
-		p.StaffProfileID != "" ||
-		(p.ActiveRole != "PartnerAdmin" && p.ActiveRole != "PartnerFieldOfficer") {
+	if !isMover || s.existingApp != nil || s.db == nil || (path != groupReschedulePath && path != groupCancelPath) {
 		return nil, activities.PartnerReach{}, false, nil
 	}
-	partners, err := partnerassigned.PartnerIDs(ctx, s.db, p)
-	if err != nil || len(partners) == 0 {
-		return nil, activities.PartnerReach{}, err != nil, err
-	}
-	schools, err := partnerassigned.MemberSchools(ctx, s.db, p)
-	if err != nil {
-		return nil, activities.PartnerReach{}, true, err
-	}
-	return mover, activities.PartnerReach{Partners: partners, Schools: schools}, true, nil
+	reach, ok, err := partnerassigned.Reach(ctx, s.db, p)
+	return mover, reach, ok || err != nil, err
 }
 
 // groupDrawerInGo serves the drawer when Go saves the selection.
@@ -149,8 +142,8 @@ func (s *Service) groupDrawerInGo(ctx context.Context, p auth.Principal, rawPath
 		return nil, true, err
 	}
 	if cancel {
-		// The staff group hands every partner's work on.
-		return &screensv1.GetDrawerResponse{Drawer: cancelSelectionDrawer(ready, left, moneyMoved, false)}, true, nil
+		tellsPartner := slices.ContainsFunc(ready, func(pick activities.GroupPick) bool { return pick.Partners })
+		return &screensv1.GetDrawerResponse{Drawer: cancelSelectionDrawer(ready, left, moneyMoved, tellsPartner)}, true, nil
 	}
 	return &screensv1.GetDrawerResponse{Drawer: moveSelectionDrawer(ready, left)}, true, nil
 }
@@ -175,7 +168,7 @@ func groupPicksItems(ready, left []activities.GroupPick, readyHeading, leftHeadi
 	if len(ready) > 0 {
 		facts := make([]*screensv1.PageFact, len(ready))
 		for i, pick := range ready {
-			facts[i] = &screensv1.PageFact{Label: pick.Title + " · " + pick.Where, Value: pick.Day.Format("2 Jan 2006")}
+			facts[i] = &screensv1.PageFact{Label: pick.Title + " · " + pick.Where, Value: pickDay(pick.Day)}
 		}
 		items = append(items, &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Heading{Heading: fmt.Sprintf("%s (%d)", readyHeading, len(ready))}},
 			&screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Lines{Lines: &screensv1.PageFacts{Facts: facts}}})
@@ -183,7 +176,7 @@ func groupPicksItems(ready, left []activities.GroupPick, readyHeading, leftHeadi
 	if len(left) > 0 {
 		facts := make([]*screensv1.PageFact, len(left))
 		for i, pick := range left {
-			facts[i] = &screensv1.PageFact{Label: pick.Title + " · " + pick.Where + " · " + pick.Day.Format("2 Jan 2006"), Value: pick.Refusal}
+			facts[i] = &screensv1.PageFact{Label: pick.Title + " · " + pick.Where + " · " + pickDay(pick.Day), Value: pick.Refusal}
 		}
 		items = append(items, &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Heading{Heading: fmt.Sprintf("%s (%d)", leftHeading, len(left))}},
 			&screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Lines{Lines: &screensv1.PageFacts{Facts: facts}}})
@@ -251,4 +244,12 @@ func cancelSelectionDrawer(ready, left []activities.GroupPick, moneyMoved int, t
 	d.SubmitLabel = fmt.Sprintf("Cancel %d %s", len(ready), activitiesWord(len(ready)))
 	d.CancelLabel, d.CanSubmit = "Keep activities", true
 	return d
+}
+
+// pickDay is a tick's day, or that it has none.
+func pickDay(day time.Time) string {
+	if day.IsZero() {
+		return "No date yet"
+	}
+	return day.Format("2 Jan 2006")
 }

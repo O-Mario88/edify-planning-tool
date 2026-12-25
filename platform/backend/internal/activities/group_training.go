@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -279,15 +280,10 @@ func (s *Service) prepareGroup(ctx context.Context, p auth.Principal, req GroupT
 		return nil, handOn("a course Go does not take (its intervention mapping or kind)")
 	}
 	// The schools ticked (2396–2415).
-	if !req.InvitedShown {
-		return nil, handOn("no checklist: the whole cluster is invited")
-	}
-	if len(req.Invited) == 0 {
+	if !req.InvitedShown || len(req.Invited) == 0 {
 		return nil, refuse(noSchoolTicked)
 	}
-	if hasDuplicate(req.Invited) {
-		return nil, handOn("a school ticked twice")
-	}
+	req.Invited = distinct(req.Invited)
 	cl, err := clusterOf(ctx, s.db, req.ClusterID)
 	if err != nil {
 		return nil, err
@@ -329,15 +325,15 @@ func (s *Service) mayPlanCluster(ctx context.Context, p auth.Principal, id strin
 	return refuse("That cluster is outside your portfolio.")
 }
 
-func hasDuplicate(ids []string) bool {
-	seen := map[string]bool{}
+// distinct is the ids named once each, in their order.
+func distinct(ids []string) []string {
+	var once []string
 	for _, id := range ids {
-		if seen[id] {
-			return true
+		if !slices.Contains(once, id) {
+			once = append(once, id)
 		}
-		seen[id] = true
 	}
-	return false
+	return once
 }
 
 // createGroup is `_create` for the cluster session, to its transaction.
@@ -418,7 +414,7 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 		return nil, err
 	}
 	if !ok {
-		return nil, handOn("the course has no version yet")
+		version = 1
 	}
 	focus, focusSource, modes := sessionFocus(ss, it.Modes, need)
 	// The governed recommendation (3041–3100), unless the course's
@@ -455,9 +451,14 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 	if ss.taught != nil {
 		row.trainingCourseID = ss.taught.ID
 	}
+	invited := len(req.Invited)
+	if invited == 0 {
+		// Left unstated, the whole cluster is invited.
+		invited = members
+	}
 	row.group = &groupColumns{
-		clusterID: cl.ID, perSchool: perSchool, schoolCount: members, invited: len(req.Invited),
-		expected: perSchool * len(req.Invited), teachers: categories[0], leaders: categories[1], other: categories[2],
+		clusterID: cl.ID, perSchool: perSchool, schoolCount: members, invited: invited,
+		expected: perSchool * invited, teachers: categories[0], leaders: categories[1], other: categories[2],
 		printing: materials[0], photocopyPages: materials[1], photocopyCopies: materials[2],
 		online: req.Online,
 	}
@@ -493,7 +494,7 @@ func (s *Service) createGroup(ctx context.Context, p auth.Principal, req GroupTr
 	// The day's batch is made where the cluster is (attach_activity_to_batch
 	// reads the session's district).
 	where := school{DistrictID: cl.DistrictID, DistrictName: cl.DistrictName, DistrictType: cl.DistrictType}
-	pl := &plan{p: p, school: where, item: *it, version: version, focus: focus, evidence: ev, row: row,
+	pl := &plan{p: p, school: where, item: *it, version: version, firstVersion: !ok, focus: focus, evidence: ev, row: row,
 		ownerUID: ownerUID, home: home, verdict: verdict, origin: origin, now: now}
 	return &groupPlan{plan: pl, cluster: cl, invited: req.Invited, courseID: courseID, ceilingFY: fy}, nil
 }
@@ -709,6 +710,11 @@ func (s *Service) writeGroup(ctx context.Context, gp *groupPlan) (int64, error) 
 		}
 		pl.row.batchID = batchID
 	}
+	if pl.firstVersion {
+		if err := establishVersion(ctx, tx, pl.item.ID, pl.now); err != nil {
+			return 0, err
+		}
+	}
 	if err := insertActivity(ctx, tx, pl.row); err != nil {
 		return 0, err
 	}
@@ -718,7 +724,7 @@ func (s *Service) writeGroup(ctx context.Context, gp *groupPlan) (int64, error) 
 	if err := s.creditSession(ctx, tx, gp, credits); err != nil {
 		return 0, err
 	}
-	recIDs, err := clusterRecommendations(ctx, tx, pl.row.focus, gp.invited)
+	recIDs, err := clusterRecommendations(ctx, tx, pl.row.focus, gp.cluster.ID, gp.invited)
 	if err != nil {
 		return 0, err
 	}
@@ -794,13 +800,17 @@ VALUES ($1, $1, true, false, false, $2, $3, $4, $5, $6, $7)`,
 }
 
 // clusterRecommendations is link_recommendations' read for a session: the
-// invited schools' open recommendations for its intervention.
-func clusterRecommendations(ctx context.Context, tx pgx.Tx, focus string, invited []string) ([]string, error) {
+// invited schools' open recommendations for its intervention, every member's
+// when none was invited by name.
+func clusterRecommendations(ctx context.Context, tx pgx.Tx, focus, clusterID string, invited []string) ([]string, error) {
 	if focus == "" {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT id FROM ssa_recommendation WHERE school_id = ANY($1) AND intervention = $2
-  AND state = ANY($3) ORDER BY school_id, created_at DESC`, invited, focus, []string{"generated", "accepted", "deferred"})
+	rows, err := tx.Query(ctx, `SELECT id FROM ssa_recommendation WHERE intervention = $2 AND state = ANY($3) AND (school_id = ANY($1)
+  OR cardinality($1::varchar[]) = 0 AND school_id IN (SELECT id FROM school WHERE cluster_id = $4 AND deleted_at IS NULL
+    AND operational_status = ANY($5)))
+ORDER BY school_id, created_at DESC`, append([]string{}, invited...), focus, []string{"generated", "accepted", "deferred"}, clusterID,
+		rules.GroupTraining.OperatingStatuses)
 	if err != nil {
 		return nil, fmt.Errorf("activities: reading the open recommendations: %w", err)
 	}
