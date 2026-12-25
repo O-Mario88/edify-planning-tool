@@ -103,7 +103,8 @@ func TestTheHRReportHoldsCountsAndOnlyHRMayTakeIt(t *testing.T) {
 
 func TestTheCoordinatorsDashboardQueuesTheirProjectsWork(t *testing.T) {
 	r := openDashboards(t)
-	r.shows("coordinator", "/dashboard", "Project Delivery", "Active projects", "Waiting on you", "Day completion", "/dashboard?view=operations")
+	r.shows("coordinator", "/dashboard", "Project Delivery", "Active projects", "Waiting on you", "Day completion", "/dashboard?view=operations", "Your next activity", "School Visit")
+	r.lacks("coordinator", "/dashboard", "school_visit")
 	r.shows("coordinator", "/dashboard?view=operations", "What needs my attention today?", "Returned for correction", "/my-plan/dbback", "Overdue activity", "/my-plan/dblate",
 		"Quagga urgent", "Next milestone", "Go to Planning", "Quagga purpose", "Your projects")
 	// Two notices leading to one place are one thing to do; finished work and

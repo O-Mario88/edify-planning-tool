@@ -33,6 +33,12 @@ export function onwardFrom(path: string, redirect: string): string {
   return own && !url.search ? '' : url.pathname + url.search;
 }
 
+/** Whether a link asks for a file (a page's own Export, or a document) rather
+ * than a page: the phone opens it on the web, which downloads it. */
+export function asksForFile(params: URLSearchParams): boolean {
+  return Boolean(params.get('export')?.trim()) || ['csv', 'xlsx', 'excel', 'docx'].includes((params.get('format') ?? '').trim().toLowerCase());
+}
+
 /** The web page an activity's drawer belongs to: its activity page. */
 export function webPageFor(href: string): string {
   const url = new URL(href, 'http://edify.local');

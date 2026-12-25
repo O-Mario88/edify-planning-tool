@@ -1019,7 +1019,7 @@ func (d *leadPage) impact(ctx context.Context) ([]*screensv1.PageBlock, error) {
 	if all.schools > 0 {
 		assessed += " (" + strconv.FormatFloat(schooldirectory.PyRound1(float64(all.assessed)*100/float64(all.schools)), 'f', -1, 64) + "%)"
 	}
-	items := []*screensv1.PagePanelItem{pagedraw.Facts("Average SSA score", average, "Schools assessed", assessed)}
+	items := []*screensv1.PagePanelItem{pagedraw.Facts("Average SSA score", average, "Schools assessed this year", assessed)}
 	if list := d.countryRows(score); len(list) > 0 {
 		items = append(items, dataRows(list))
 	} else {

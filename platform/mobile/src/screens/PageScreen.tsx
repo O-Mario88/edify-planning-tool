@@ -24,7 +24,7 @@ import { MakeRoomContext } from '../ui/Dropdown';
 import { PageBlocksView } from '../ui/page/PageBlocksView';
 import { PageSkeleton } from '../ui/page/PageSkeleton';
 import { ActionButton, Badge, Description, TabRail } from '../ui/page/PageHeaderParts';
-import { onwardFrom, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
+import { asksForFile, onwardFrom, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
 import { PageFormContext, PageLinkContext, PickContext } from '../ui/page/shared';
 import { SelectionBar } from '../ui/page/SelectionBar';
 import { Drawer } from '../ui/Drawer';
@@ -129,6 +129,10 @@ export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSc
           return;
         }
         setDrawer(url.pathname + url.search);
+        return;
+      }
+      if (asksForFile(url.searchParams)) {
+        openWeb(url.pathname + url.search);
         return;
       }
       const own = url.pathname.replace(/\/+$/, '') === path.replace(/\/+$/, '');

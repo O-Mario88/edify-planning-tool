@@ -41,13 +41,8 @@ Some buttons appear only when a record is in a rare state, and the first sweeps 
 
 ## Still not Go's
 
-Checked 2026-12-25 by opening every page address of Django's as sixteen accounts with Django off. The money, activity record, sign-in and offline pages have since been built: [199](199-record-pages-in-go.md). So have the pages for schools and uploads, and for people and admin: [200](200-uploads-and-people-in-go.md).
+Checked 2026-12-25 by opening every page address of Django's as sixteen accounts with Django off. The money, activity record, sign-in and offline pages have since been built: [199](199-record-pages-in-go.md). So have the pages for schools and uploads, and for people and admin: [200](200-uploads-and-people-in-go.md). The last ten, for Impact Assessment, partners, help and three roles' dashboards, are in [201](201-review-help-dashboards-in-go.md), so every page on that list now has a Go version.
 
-- **Pages with no Go version**, so their own actions are missing too:
-  - Impact Assessment: the review workspace and the partner evidence review.
-  - Partners: one assignment's page (for the partner); Partner Monitoring for the Regional Vice President.
-  - Help: the manager, the article editor and the per-role manual.
-- **Dashboards of three roles**: HR is sent to HR Today and the Coordinator to Projects instead; the Regional Lead's does not open.
 - **Old addresses** Django redirects and Go does not, such as `/analytics`, `/ssa`, `/impact`, `/decisions`, `/trainings`, `/fund-requests`, `/projects/filter`, `/leave-requests` and `/mfi-portal`. The page each leads to is in Go.
 - **A person acting in another role's appointment** is refused by many pages and saves.
 - **Not proved:** the OneTest results save was not compared with Django; file attachments made by Django in a message do not open from Go.

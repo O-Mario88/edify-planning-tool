@@ -86,6 +86,10 @@ interface FieldProps {
   readonly onChange: (field: DrawerFieldJson, value: string) => void;
 }
 
+/** A text box grows with what is written in it, from three lines up; the
+ * height is important because the shared styles set 44px so on every control. */
+const GROWS = 'max-h-[60vh] min-h-[5.25rem]! [field-sizing:content]';
+
 function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
   const name = field.name ?? '';
   const value = values[name] ?? '';
@@ -95,7 +99,7 @@ function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
   const choices = choicesFor(field, values, reloaded);
   switch (field.kind) {
     case 'textarea':
-      return <textarea {...common} rows={3} className={CONTROL} value={value} placeholder={field.placeholder} onChange={(event) => onChange(field, event.target.value)} />;
+      return <textarea {...common} rows={3} className={`${CONTROL} ${GROWS}`} value={value} placeholder={field.placeholder} onChange={(event) => onChange(field, event.target.value)} />;
     case 'select':
       return (
         <select {...common} className={CONTROL} value={value} onChange={(event) => onChange(field, event.target.value)}>

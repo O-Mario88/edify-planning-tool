@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 
 import { PageLinkTabSchema } from '../gen/edify/screens/v1/page_pb';
-import { isShownFor, onwardFrom, railTabs, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
+import { asksForFile, isShownFor, onwardFrom, railTabs, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
 
 const tab = (label: string, active = false) => create(PageLinkTabSchema, { label, href: `?period=${label}`, active });
 
@@ -77,5 +77,15 @@ describe('onwardFrom', () => {
     expect(onwardFrom('/ssa/upload/', '/ssa/upload')).toBe('');
     expect(onwardFrom('/pulse/p1', '')).toBe('');
     expect(onwardFrom('/uploads/bulk-completion/visit', '/uploads/bulk-completion/visit?period=range')).toBe('/uploads/bulk-completion/visit?period=range');
+  });
+});
+
+describe('a link that asks for a file', () => {
+  const asks = (href: string) => asksForFile(new URL(href, 'http://edify.local').searchParams);
+  it.each(['/dashboard?export=xlsx', '/my-plan?fy=2027&export=csv', '/performance-conversation/r1/document/mid_year?format=docx'])('%s opens on the web', (href) => {
+    expect(asks(href)).toBe(true);
+  });
+  it.each(['/dashboard?view=talent', '/my-plan?export=', '/reports?format=summary'])('%s is a page', (href) => {
+    expect(asks(href)).toBe(false);
   });
 });

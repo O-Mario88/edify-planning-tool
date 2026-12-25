@@ -327,9 +327,9 @@ func (v *workView) tiles() *screensv1.PageBlock {
 func (v *workView) card() *screensv1.PageTable {
 	s := summarize(v.shown)
 	overdue := strconv.Itoa(s.overdue)
-	subtitle := strconv.Itoa(s.awaiting) + " awaiting scheduling " + strconv.Itoa(s.visits) + " visits scheduled " +
-		strconv.Itoa(s.trainings) + " trainings scheduled " + strconv.Itoa(s.meetings) + " meetings scheduled " +
-		overdue + " overdue " + strconv.Itoa(s.completed) + " completed"
+	subtitle := strconv.Itoa(s.awaiting) + " awaiting scheduling · " + strconv.Itoa(s.visits) + " visits scheduled · " +
+		strconv.Itoa(s.trainings) + " trainings scheduled · " + strconv.Itoa(s.meetings) + " meetings scheduled · " +
+		overdue + " overdue · " + strconv.Itoa(s.completed) + " completed"
 	var table workTable
 	for _, t := range tablesFor(v.tableItems) {
 		if tableTab[t.title] == v.tab {
