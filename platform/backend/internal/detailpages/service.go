@@ -31,8 +31,10 @@ import (
 type Service struct {
 	// region is the top of the Regional Vice President's dashboard.
 	region func(context.Context, auth.Principal, url.Values) ([]*screensv1.PageBlock, bool, error)
-	db     schooldirectory.Querier
-	now    func() time.Time
+	// roleHomes are the dashboards of the roles that have their own.
+	roleHomes map[string]RoleHome
+	db        schooldirectory.Querier
+	now       func() time.Time
 	// annex is an impact report's evidence annex (internal/iareports), for
 	// /ia/impact-reports/<id>/annex.csv.
 	annex ReportAnnex

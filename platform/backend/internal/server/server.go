@@ -156,6 +156,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/reports"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rolehome"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rolesmatrix"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
@@ -266,10 +267,12 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	performanceDocuments := perfconversation.NewDocuments(pool, pool, logger, time.Now)
 	pulse := pulseanswer.NewService(pool, time.Now, pulseKey(cfg, os.Getenv))
 	delivery := deliveryhealth.NewService(pool, time.Now, kampalaLocation(), deliveryChannels(os.Getenv, os.ReadFile))
-	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithRegion(regionPages.Overview).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
+	hrHome := rolehome.HumanResources{DB: pool, Now: time.Now, Today: hrtoday.NewService(pool, time.Now), Map: countryMapSvc}
+	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithRegion(regionPages.Overview).WithRoleHomes(roleHomes(pool, hrHome, regionPages, countryMapSvc, todos.NewService(pool, time.Now).WithTechnology(technologyTodos(technology)))).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
 		WithWorkbook("/staff-activity/export", staffActivity.Export).
 		WithFile(debriefs.WeeklyPDFPath, debriefPage.WeeklyPDF).
 		WithFile(regional.Root+"/reports/export", regionPages.Export).
+		WithFile(rolehome.Path, hrHome.Export).
 		WithFile("/my-targets/export", mytargets.NewService(pool, time.Now).Export).
 		WithFile("/my-professional-development/export", mypd.NewService(pool, time.Now, cfg.PageWrites.MyProfessionalDevelopment).Export).
 		WithWorkbook("/ia/analytics/export", iapages.NewService(pool, time.Now).AnalyticsExport).

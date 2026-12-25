@@ -14,6 +14,8 @@ export const metadata: Metadata = { title: 'Dashboard — Edify' };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
+const figuresOnly = new Set(['HumanResources', 'ProjectCoordinator']);
+
 function dashboardHeaderForRole(role: string): { title: string; description: string } {
   switch (role) {
     case 'Program Lead':
@@ -53,10 +55,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     return <FeedPage path="/dashboard" alsoAs={['/dashboard/']} query={query} />;
   }
 
-  const [session, data] = await Promise.all([
-    asReader((token) => gatewayClient(IdentityService, token).getSession({})),
-    fetchCountryMapData(query.fy),
-  ]);
+  const session = await asReader((token) => gatewayClient(IdentityService, token).getSession({}));
+  // These readers get the map's figures as a table: the drawn map plots every school, which it does not open to them.
+  if (figuresOnly.has(session.session?.activeRole ?? '')) {
+    return <FeedPage path="/dashboard" alsoAs={['/dashboard/']} query={query} />;
+  }
+  const data = await fetchCountryMapData(query.fy);
 
   const existingHref = drawerPageHref(environment().existingWebUrl, '/dashboard', query);
   if (!data) return <NotMovedYet href={existingHref} />;

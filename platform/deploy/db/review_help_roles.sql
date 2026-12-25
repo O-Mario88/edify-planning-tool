@@ -21,6 +21,16 @@ GRANT SELECT (id, article_id) ON help_center_helparticleroleaccess TO edify_gate
 GRANT SELECT (id, article_id, route_pattern, route_name, workflow_status, priority) ON help_center_helparticleroutecontext TO edify_gateway_ro;
 GRANT SELECT (id, article_id, version, state, change_summary, reviewer_name, reviewed_at, created_at) ON help_center_helparticleversion TO edify_gateway_ro;
 
+-- The Regional Lead's dashboard: the follow-ups they sent, newest first.
+GRANT SELECT (detected_at) ON team_action TO edify_gateway_ro;
+-- The HR dashboard: how long a hire takes, the cases closed this year, and a
+-- pulse answer's country, so that each country's morale can be shown once
+-- five people there have answered. Never who answered.
+GRANT SELECT (approved_at) ON hr_vacancy TO edify_gateway_ro;
+GRANT SELECT (provisioned_at) ON hr_application TO edify_gateway_ro;
+GRANT SELECT (closed_at) ON hr_relations_case TO edify_gateway_ro;
+GRANT SELECT (country) ON hr_pulse_response TO edify_gateway_ro;
+
 -- ── Saving ─────────────────────────────────────────────────────────────────
 
 -- A help draft, its revision and each step of its review.

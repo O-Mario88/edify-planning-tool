@@ -31,10 +31,13 @@ export function isFileAddress(pathname: string, params: URLSearchParams): boolea
   // The finance desks' and project planning's files, on the page's own address.
   const deskExport =
     /^\/(accounts\/batch-payments|disbursements|finance\/fund-allocation|fund-approvals|projects\/planning)\/?$/.test(pathname) && Boolean(params.get('export')?.trim());
+  // The HR dashboard's report.
+  const dashboardExport = /^\/dashboard\/?$/.test(pathname) && ['csv', 'xlsx', 'excel'].includes((params.get('export') ?? '').trim().toLowerCase());
   // A conversation record as a Word document.
   const recordDocument = /^\/performance-conversation\/[^/]+\/document\/[^/]+\/?$/.test(pathname) && params.get('format') === 'docx';
   return (
     recordDocument ||
+      dashboardExport ||
       deskExport ||
       myPlanExport ||
       clustersExport ||
