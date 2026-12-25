@@ -314,7 +314,7 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// The Document Library's saves (apps.documents.services): responses,
 		// reading time, comments, versions and publication
 		// (deploy/db/documents_roles.sql).
-		filepath.Join(root, "internal", "uploadcenter") + sep: {"document_acknowledgement", "document_engagement_session",
+		filepath.Join(root, "internal", "uploadcenter") + sep: {"document_asset", "document_audience_rule", "document_acknowledgement", "document_engagement_session",
 			"document_comment", "document_asset", "document_version"},
 		// The weekly sample checks (apps.activities.verification_sampling).
 		filepath.Join(root, "internal", "iasampling") + sep: {"ia_verification_sample"},
