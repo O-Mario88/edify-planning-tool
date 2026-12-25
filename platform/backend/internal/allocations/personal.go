@@ -163,6 +163,14 @@ ORDER BY period_start`, ids)
 // across the span the rows cover.
 func rangeActual(ctx context.Context, db schooldirectory.Querier, milestone string, bases map[string]bool, owners []string,
 	span []periodRow) (pydecimal.Decimal, error) {
+	return scopedActual(ctx, db, milestone, bases, `((a.responsible_staff_id = ANY($1) AND a.delivery_type IS DISTINCT FROM 'partner')
+ OR (a.delivery_type = 'partner' AND a.monitored_by_staff_id = ANY($1)))`, owners, span)
+}
+
+// scopedActual is _aggregate_credits over _scoped_credits: the milestone's
+// live credits from the activities `a` of whose, which reads holder as $1.
+func scopedActual(ctx context.Context, db schooldirectory.Querier, milestone string, bases map[string]bool, whose string, holder any,
+	span []periodRow) (pydecimal.Decimal, error) {
 	if len(span) == 0 {
 		return pydecimal.Zero(), nil
 	}
@@ -175,9 +183,8 @@ func rangeActual(ctx context.Context, db schooldirectory.Querier, milestone stri
 			end = r.end
 		}
 	}
-	scope := `a.deleted_at IS NULL AND ((a.responsible_staff_id = ANY($1) AND a.delivery_type IS DISTINCT FROM 'partner')
- OR (a.delivery_type = 'partner' AND a.monitored_by_staff_id = ANY($1))) AND a.planned_date >= $2::date AND a.planned_date <= $3::date`
-	values, err := aggregateCredits(ctx, db, map[string]map[string]bool{milestone: bases}, "", scope, []any{owners, start, end})
+	scope := `a.deleted_at IS NULL AND ` + whose + ` AND a.planned_date >= $2::date AND a.planned_date <= $3::date`
+	values, err := aggregateCredits(ctx, db, map[string]map[string]bool{milestone: bases}, "", scope, []any{holder, start, end})
 	if err != nil {
 		return pydecimal.Zero(), err
 	}

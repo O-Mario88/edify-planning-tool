@@ -36,7 +36,7 @@ func paginate(rows []*row, sel selection) ([]*row, int, *screensv1.PageBlock, er
 		}
 	case strings.IndexFunc(sel.page, func(r rune) bool {
 		return r > unicode.MaxASCII || unicode.IsSpace(r) || r == '+' || r == '-' || r == '_'
-	}) >= 0:
+	}) >= 0 && !sel.acts:
 		// int() reads these ("+2", " 2", "1_0", "٢") where Go's digits do not.
 		return nil, 0, nil, fmt.Errorf("the page %q: %w", sel.page, errPassOn)
 	}
@@ -54,7 +54,7 @@ func paginate(rows []*row, sel selection) ([]*row, int, *screensv1.PageBlock, er
 				rest[key] = values
 			}
 		}
-		if len(rest) > 1 {
+		if len(rest) > 1 && !sel.acts {
 			return nil, 0, nil, fmt.Errorf("a pager over a many-part ask: %w", errPassOn)
 		}
 		prefix := "?"

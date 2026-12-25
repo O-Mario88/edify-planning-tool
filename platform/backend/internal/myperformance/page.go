@@ -43,6 +43,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
 // Path is the page Go answers.
@@ -192,7 +193,12 @@ func stripBlock(raw json.RawMessage) (*screensv1.PageBlock, error) {
 }
 
 func (s *Service) build(ctx context.Context, p auth.Principal, query url.Values, strip bool) (*screensv1.GetPageResponse, error) {
+	absent := pagegate.DjangoAbsent(ctx)
 	if strip || p.StaffProfileID == "" {
+		if absent && !strip {
+			return &screensv1.GetPageResponse{Header: &screensv1.PageHeader{Eyebrow: "Priority Setting Dashboard", Title: "Priorities"},
+				Blocks: []*screensv1.PageBlock{panel("", "", "No staff profile is linked.")}, WebPath: Path}, nil
+		}
 		return nil, errPassOn
 	}
 	operational := schooldirectory.OperationalFY(s.now())
@@ -201,7 +207,10 @@ func (s *Service) build(ctx context.Context, p auth.Principal, query url.Values,
 		fy = operational
 	}
 	if n, err := strconv.Atoi(fy); err != nil || len(fy) != 4 || n < 2000 || n > 2100 || strings.TrimFunc(fy, unicode.IsDigit) != "" {
-		return nil, errPassOn // reporting_period refuses it
+		if !absent {
+			return nil, errPassOn // reporting_period refuses it
+		}
+		fy = operational
 	}
 	now := s.now()
 	local := now.In(zone)
@@ -209,7 +218,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, query url.Values,
 	if err != nil {
 		return nil, err
 	}
-	if len(contract.Rows) > pageSize {
+	if len(contract.Rows) > pageSize && !absent {
 		return nil, errPassOn // the table's own pager
 	}
 	var window *string
@@ -227,33 +236,29 @@ WHERE staff_id = $1 AND fy = $2 AND review_type = 'annual_priorities' ORDER BY i
 	case err == nil:
 		rv = &r
 	case errors.Is(err, pgx.ErrNoRows):
-		if hasCycle {
+		if hasCycle && !absent {
 			return nil, errPassOn // build_draft_agreement writes on this read
 		}
 	default:
 		return nil, fmt.Errorf("myperformance: reading the review: %w", err)
 	}
+	guided := guidance()
 	if p.ActiveRole == "CCEO" {
-		var guided bool
-		if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM cce_team_guidance_receipt WHERE recipient_user_id = $1 OR recipient_staff_id = $2)`,
-			p.UserID, p.StaffProfileID).Scan(&guided); err != nil {
-			return nil, fmt.Errorf("myperformance: reading the guidance: %w", err)
+		if guided, err = s.inbox(ctx, p); err != nil {
+			return nil, err
 		}
-		if guided {
+		if len(guided[1].GetTable().GetColumns()) > 0 && !absent {
 			return nil, errPassOn
 		}
 	}
 	caps := rv != nil && fy == operational && hasCycle && (window == nil || *window != "none")
 	manager := slices.Contains(rules.ManagerRoles, p.ActiveRole)
+	records := []string{}
 	if rv != nil {
-		var records bool
-		if err := s.db.QueryRow(ctx, `
-SELECT EXISTS (SELECT 1 FROM hr_performance_snapshot WHERE review_id = $1)
-    OR EXISTS (SELECT 1 FROM hr_priority_amendment a JOIN hr_performance_priority pr ON pr.id = a.priority_id WHERE pr.review_id = $1)`,
-			rv.id).Scan(&records); err != nil {
-			return nil, fmt.Errorf("myperformance: reading the conversation records: %w", err)
+		if records, err = s.records(ctx, rv.id); err != nil {
+			return nil, err
 		}
-		if records || (manager && !caps) {
+		if !absent && (len(records) > 1 || records[0] != noRecords || manager && !caps) {
 			return nil, errPassOn
 		}
 	}
@@ -263,21 +268,21 @@ SELECT EXISTS (SELECT 1 FROM hr_performance_snapshot WHERE review_id = $1)
 	}
 	blocks := []*screensv1.PageBlock{headline(rv, hasCycle, window, contract.Pct)}
 	if p.ActiveRole == "CCEO" {
-		blocks = append(blocks, guidance()...)
+		blocks = append(blocks, guided...)
 	}
 	blocks = append(blocks,
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Filters{Filters: &screensv1.PageFilters{Hidden: map[string]string{"tab": tab}}}},
 		tabs(fy, tab))
-	content, err := s.tabContent(ctx, p, rv, fy, tab, caps, contract)
+	content, err := s.tabContent(ctx, p, rv, fy, tab, caps, contract, query)
 	if err != nil {
 		return nil, err
 	}
 	blocks = append(blocks, content...)
 	if rv != nil {
 		blocks = append(blocks, panel("Conversation records and amendments", "Frozen conversation snapshots and the amendments made since."),
-			panel("", "", "No conversation snapshots yet."))
+			panel("", "", records...))
 	}
-	return &screensv1.GetPageResponse{Header: header(p.ActiveRole, fy, rv != nil), Blocks: blocks, WebPath: Path}, nil
+	return &screensv1.GetPageResponse{Header: header(p.ActiveRole, fy, rv != nil && !(manager && !caps)), Blocks: blocks, WebPath: Path}, nil
 }
 
 func panel(title, subtitle string, texts ...string) *screensv1.PageBlock {
@@ -392,7 +397,7 @@ func tabs(fy, active string) *screensv1.PageBlock {
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: t}}
 }
 
-func (s *Service) tabContent(ctx context.Context, p auth.Principal, rv *review, fy, tab string, caps bool, contract allocations.Contract) ([]*screensv1.PageBlock, error) {
+func (s *Service) tabContent(ctx context.Context, p auth.Principal, rv *review, fy, tab string, caps bool, contract allocations.Contract, query url.Values) ([]*screensv1.PageBlock, error) {
 	switch tab {
 	case "values", "spiritual":
 		title, kind := "Core Values", "value"
@@ -443,19 +448,24 @@ func (s *Service) tabContent(ctx context.Context, p auth.Principal, rv *review, 
 			Links: []*screensv1.PageLink{{Text: "Manage development", Href: "/my-professional-development"}}}}}}}
 		return []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Panel{Panel: manage}}, panel("", "", items...)}, nil
 	}
-	return []*screensv1.PageBlock{
-		distributed(contract, fy),
-		panel("", "", "Completion updates as work is completed. Verified achievement updates after verification; returned work is removed from achievement."),
-	}, nil
+	paged := contract
+	page := tablepager.Paginate(len(contract.Rows), pageSize, query, pageParam)
+	paged.Rows = contract.Rows[page.Start:page.End]
+	blocks := []*screensv1.PageBlock{
+		distributed(paged, fy, len(contract.Rows)),
+	}
+	if pager := tablepager.Panel(len(contract.Rows), pageSize, query, pageParam); pager != nil {
+		blocks = append(blocks, pager)
+	}
+	return append(blocks, panel("", "", "Completion updates as work is completed. Verified achievement updates after verification; returned work is removed from achievement.")), nil
 }
 
-// pageSize is the distributed table's page (TABLE_PAGE_SIZE); a longer
-// contract is passed on with its pager.
+// pageSize is the distributed table's page (TABLE_PAGE_SIZE).
 const pageSize = 50
 
 // distributed is the Distributed priorities card as the feed reads it.
-func distributed(c allocations.Contract, fy string) *screensv1.PageBlock {
-	t := &screensv1.PageTable{Title: fmt.Sprintf("Distributed priorities (%d)", len(c.Rows))}
+func distributed(c allocations.Contract, fy string, total int) *screensv1.PageBlock {
+	t := &screensv1.PageTable{Title: fmt.Sprintf("Distributed priorities (%d)", total)}
 	if len(c.Rows) == 0 {
 		t.EmptyMessage = "No approved priorities distributed for FY" + fy + "."
 		return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}}

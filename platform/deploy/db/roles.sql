@@ -836,8 +836,8 @@ GRANT SELECT (owner_id, fy) ON target_ledger_dirty TO edify_gateway_ro;
 GRANT SELECT (review_id, kind, value_name, agreed_behaviour, employee_reflection, manager_evidence) ON hr_value_commitment TO edify_gateway_ro;
 GRANT SELECT (review_id, description) ON hr_development_plan_item TO edify_gateway_ro;
 GRANT SELECT (fy, created_at) ON pd_request TO edify_gateway_ro;
-GRANT SELECT (review_id) ON hr_performance_snapshot TO edify_gateway_ro;
-GRANT SELECT (priority_id) ON hr_priority_amendment TO edify_gateway_ro;
+GRANT SELECT (review_id, taken_at) ON hr_performance_snapshot TO edify_gateway_ro;
+GRANT SELECT (priority_id, reason, status, created_at) ON hr_priority_amendment TO edify_gateway_ro;
 GRANT SELECT (active, definition_status) ON hr_priority_milestone TO edify_gateway_ro;
 
 -- The approved priority contract (internal/allocations): an allocation's
@@ -1156,7 +1156,7 @@ GRANT SELECT (id, activity_id, staff_id, amount_disbursed, actual_spend, varianc
   ON accountability_record TO edify_gateway_ro;
 GRANT SELECT (id, activity_id, event_type, actor_id, actor_role, new_value, timestamp) ON finance_audit_log TO edify_gateway_ro;
 GRANT SELECT (id, activity_id, original_date, new_date, original_fy, original_quarter, new_fy, new_quarter, original_amount,
-  reason, status, review_note, created_at) ON budget_amendment TO edify_gateway_ro;
+  reason, status, review_note, reviewed_by, created_at) ON budget_amendment TO edify_gateway_ro;
 GRANT SELECT (id, final_budget_amount, disbursed_amount, actual_spend_amount) ON completed_activity_snapshot TO edify_gateway_ro;
 GRANT SELECT (activity_id, amount, responsible_user_id, last_note, updated_at) ON advance_request TO edify_gateway_ro;
 GRANT SELECT (id, activity_id, budgeted_amount, disbursed_amount, actual_spend, variance, reason, status, created_at)

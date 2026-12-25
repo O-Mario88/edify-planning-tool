@@ -2,7 +2,6 @@ package cpdlearning
 
 import (
 	"context"
-	"errors"
 	"math"
 	"net/url"
 	"regexp"
@@ -107,9 +106,6 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, false, nil // the queue's own pager is not drawn yet
 	}
 	sc, err := readScope(ctx, s.db, p, now)
-	if errors.Is(err, errHandOn) {
-		return nil, false, nil
-	}
 	if err != nil {
 		return nil, true, err
 	}

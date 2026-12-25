@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -573,17 +574,24 @@ FROM hr_milestone_period_target WHERE allocation_id = ANY($1)`, ids)
 		}
 		p.plan = add(p.plan, s.plan)
 		var holder string
-		team := false
+		team, shared := false, false
 		switch {
 		case a.kind == "team" && a.team != "":
 			holder, team = a.team, true
 		case a.kind == "employee" && a.employee != "":
 			holder = a.employee
+		case a.kind == "project" && a.project != "":
+			holder, shared = a.project, true
 		default:
-			// A Project's or the country's allocation reads another scope.
-			return nil, fmt.Errorf("%w: an approved %s allocation", errPassOn, a.kind)
+			shared = true
 		}
-		actual, err := allocations.HolderActual(ctx, db, r.id, holder, team, s.start, s.end)
+		var actual pydecimal.Decimal
+		var err error
+		if shared {
+			actual, err = allocations.SharedActual(ctx, db, r.id, holder, s.start, s.end)
+		} else {
+			actual, err = allocations.HolderActual(ctx, db, r.id, holder, team, s.start, s.end)
+		}
 		if err != nil {
 			return nil, err
 		}

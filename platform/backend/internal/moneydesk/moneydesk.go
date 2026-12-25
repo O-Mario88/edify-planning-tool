@@ -78,6 +78,7 @@ func (s *Service) Routes() []desk.Route {
 		{Path: "/disbursements/drawer", Gate: desksGate, Drawer: s.monthDrawer, Save: s.month},
 		{Path: "/finance/actions/drawer", Gate: desksGate, Drawer: s.actionDrawer, Save: s.action},
 		{Path: "/accounts/partner-invoices/([^/]+)/pay", Gate: partnersGate, Drawer: s.payInvoiceDrawer, Save: s.payInvoice},
+		{Path: amendmentsPage + "/([^/]+)/(approve|return|reject)", Gate: amendmentsPage, Drawer: s.amendmentDrawer, Save: s.reviewAmendment},
 		{Path: "/activities/([^/]+)/closure/close", Gate: closureGate, Save: s.close,
 			Drawer: desk.Confirm("Close Activity", "", "The record is locked, its figures are frozen and it moves to Completed Activities.", "Close Activity")},
 		{Path: "/activities/([^/]+)/reopen", Gate: closureGate, Drawer: s.reopenDrawer, Save: s.reopen},

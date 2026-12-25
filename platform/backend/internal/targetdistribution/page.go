@@ -115,7 +115,7 @@ func (s *Service) build(ctx context.Context, role door, query url.Values) (*scre
 		query = maps.Clone(query)
 		query.Del("import")
 	}
-	sel, err := selectionOf(query)
+	sel, err := selectionOf(query, alone)
 	if err != nil {
 		return nil, err
 	}
@@ -201,6 +201,9 @@ func (s *Service) year(ctx context.Context, raw string) (string, error) {
 		n, err := strconv.Atoi(raw)
 		if len(raw) != 4 || err != nil || strings.IndexFunc(raw, func(r rune) bool { return r < '0' || r > '9' }) >= 0 ||
 			n < rules.MinFYYear || n > rules.MaxFYYear {
+			if pagegate.DjangoAbsent(ctx) {
+				return schooldirectory.OperationalFY(s.now()), nil
+			}
 			return "", fmt.Errorf("the year %q: %w", raw, errPassOn)
 		}
 		return raw, nil

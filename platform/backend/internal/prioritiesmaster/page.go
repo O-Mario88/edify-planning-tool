@@ -104,10 +104,11 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 }
 
 func (s *Service) build(ctx context.Context, p auth.Principal, role door, query url.Values) (*screensv1.GetPageResponse, error) {
+	absent := pagegate.DjangoAbsent(ctx)
 	if role.Runner {
 		// redirect(f"/target-distribution?{QUERY_STRING}"): one key reads
 		// the same in any order; more would need the order it came in.
-		if len(query) > 1 {
+		if len(query) > 1 && !absent {
 			return nil, fmt.Errorf("a many-part ask sent on: %w", errPassOn)
 		}
 		if len(query) == 0 {
@@ -116,7 +117,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, role door, query 
 		return &screensv1.GetPageResponse{Redirect: workspace + "?" + query.Encode()}, nil
 	}
 	for key, values := range query {
-		if key != "fy" && strings.Join(values, "") != "" {
+		if !absent && key != "fy" && strings.Join(values, "") != "" {
 			return nil, fmt.Errorf("the query %q: %w", key, errPassOn)
 		}
 	}
@@ -169,6 +170,9 @@ func (s *Service) year(ctx context.Context, raw string) (string, error) {
 		n, err := strconv.Atoi(raw)
 		if len(raw) != 4 || err != nil || strings.IndexFunc(raw, func(r rune) bool { return r < '0' || r > '9' }) >= 0 ||
 			n < rules.MinFYYear || n > rules.MaxFYYear {
+			if pagegate.DjangoAbsent(ctx) {
+				return schooldirectory.OperationalFY(s.now()), nil
+			}
 			return "", fmt.Errorf("the year %q: %w", raw, errPassOn)
 		}
 		return raw, nil

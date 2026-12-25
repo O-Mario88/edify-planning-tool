@@ -32,15 +32,46 @@ func HolderActual(ctx context.Context, db schooldirectory.Querier, milestone, ho
 	if err != nil {
 		return pydecimal.Zero(), err
 	}
-	rulesOf, err := readRules(ctx, db, []string{milestone})
+	bases, err := basesOf(ctx, db, milestone)
 	if err != nil {
 		return pydecimal.Zero(), err
+	}
+	return rangeActual(ctx, db, milestone, bases, owners, []periodRow{{start: start, end: end}})
+}
+
+// SharedActual is HolderActual for what a project holds, or, with no
+// project, what the milestone's whole country does.
+func SharedActual(ctx context.Context, db schooldirectory.Querier, milestone, project string, start, end time.Time) (pydecimal.Decimal, error) {
+	bases, err := basesOf(ctx, db, milestone)
+	if err != nil {
+		return pydecimal.Zero(), err
+	}
+	span := []periodRow{{start: start, end: end}}
+	if project != "" {
+		return scopedActual(ctx, db, milestone, bases, "a.project_id = $1", project, span)
+	}
+	var country string
+	if err := db.QueryRow(ctx, `SELECT COALESCE(p.country_id, '') FROM hr_priority_milestone m
+  JOIN hr_strategic_priority p ON p.id = m.priority_id WHERE m.id = $1`, milestone).Scan(&country); err != nil {
+		return pydecimal.Zero(), fmt.Errorf("allocations: reading the milestone's country: %w", err)
+	}
+	whose := "$1::text = ''"
+	if country != "" {
+		whose = CountryActivityClause("$1")
+	}
+	return scopedActual(ctx, db, milestone, bases, whose, country, span)
+}
+
+func basesOf(ctx context.Context, db schooldirectory.Querier, milestone string) (map[string]bool, error) {
+	rulesOf, err := readRules(ctx, db, []string{milestone})
+	if err != nil {
+		return nil, err
 	}
 	bases := map[string]bool{}
 	for _, r := range rulesOf[milestone] {
 		bases[r.basis] = true
 	}
-	return rangeActual(ctx, db, milestone, bases, owners, []periodRow{{start: start, end: end}})
+	return bases, nil
 }
 
 // MeterValue is components/meter.html's value (meta=False) as the feed reads

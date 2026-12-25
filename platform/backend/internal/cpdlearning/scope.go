@@ -14,9 +14,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
-// errHandOn is a reader the page passes on to the existing system.
-var errHandOn = errors.New("cpdlearning: hand the page on")
-
 // scope is _scoped_staff_ids: every staff id (all), or the ones listed, and
 // the country a Country Director is held to.
 type scope struct {
@@ -78,7 +75,10 @@ SELECT country FROM staff_profile WHERE user_id = $1 AND deleted_at IS NULL ORDE
 			return scope{}, fmt.Errorf("cpdlearning: resolving the reader's scope: %w", err)
 		}
 		if sc.SummaryOnly && len(sc.RegionIDs) > 0 {
-			return scope{}, errHandOn
+			// The staff assigned to a school of the reader's regions.
+			ids, err := strings1(ctx, db, `SELECT DISTINCT a.staff_id FROM staff_school_assignment a
+JOIN school s ON s.id = a.school_id WHERE s.region_id = ANY($1) AND s.deleted_at IS NULL AND s.operational_status = ANY('{active,reopened}')`, sc.RegionIDs)
+			return scope{ids: ids}, err
 		}
 		return scope{all: true}, nil
 	}

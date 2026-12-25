@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -100,7 +101,7 @@ ORDER BY sp.level, sp.sequence, sp.title, m.source_order`, ids)
 		return nil, fmt.Errorf("prioritiesmaster: reading the master's milestones: %w", err)
 	}
 	m.total = len(all)
-	if m.total == 0 {
+	if m.total == 0 && !pagegate.DjangoAbsent(ctx) {
 		return nil, fmt.Errorf("a master without milestones: %w", errPassOn)
 	}
 	byMilestone := map[string]*milestone{}

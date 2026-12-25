@@ -43,6 +43,14 @@ GRANT SELECT, INSERT ON monthly_budget_submission_snapshot, rvp_approval_decisio
 GRANT SELECT, INSERT ON rvp_strategy_note TO edify_money_desk_owner;
 GRANT SELECT (id, name, status, deleted_at), UPDATE (status, status_changed_at, status_changed_by, status_reason, updated_at)
   ON project TO edify_money_desk_owner;
+-- An applied budget amendment moves its activity's date and the period on the
+-- activity's cost lines, never an amount.
+GRANT SELECT ON budget_amendment TO edify_money_desk_owner, edify_activities_rw;
+GRANT UPDATE (status, reviewed_by, review_note, applied_at, updated_at) ON budget_amendment TO edify_money_desk_owner;
+GRANT SELECT (fy, quarter), UPDATE (scheduled_date, planned_date, fy, fiscal_year, quarter, month, week_start_date, week_end_date)
+  ON activity TO edify_money_desk_owner;
+GRANT UPDATE (planned_date, week_start_date, week_end_date, month, quarter, fiscal_year)
+  ON activity_schedule_cost_line TO edify_money_desk_owner;
 GRANT SELECT ON monthly_work_plan_budget, monthly_budget_submission_snapshot, country_strategic_activity_reserve TO edify_activities_rw;
 -- What the desk's rules read, and the note a carried rate card is made with.
 GRANT SELECT (project_id) ON activity_schedule_cost_line TO edify_activities_rw;
@@ -58,6 +66,8 @@ GRANT USAGE ON SCHEMA gateway_day_money TO edify_money_desk_owner;
 GRANT EXECUTE ON FUNCTION gateway_day_money.sync_week_advances(varchar, varchar, varchar, timestamptz),
   gateway_day_money.project_actuals(varchar[], timestamptz), gateway_day_money.settle_accounts(varchar, timestamptz),
   gateway_day_money.new_id() TO edify_money_desk_owner;
+GRANT EXECUTE ON FUNCTION gateway_day_money.refile_week(varchar, date, varchar, timestamptz),
+  gateway_day_money.refile_month(varchar, varchar, integer, timestamptz) TO edify_money_desk_owner;
 
 CREATE SCHEMA IF NOT EXISTS gateway_money_desk AUTHORIZATION edify_money_desk_owner;
 REVOKE ALL ON SCHEMA gateway_money_desk FROM PUBLIC;
@@ -75,6 +85,7 @@ BEGIN
     WHEN 'invoice' THEN PERFORM 1 FROM public.partner_invoice WHERE id = p_id FOR UPDATE;
     WHEN 'budget' THEN PERFORM 1 FROM public.monthly_work_plan_budget WHERE id = p_id FOR UPDATE;
     WHEN 'activity' THEN PERFORM 1 FROM public.activity WHERE id = p_id FOR UPDATE;
+    WHEN 'amendment' THEN PERFORM 1 FROM public.budget_amendment WHERE id = p_id FOR UPDATE;
     ELSE RAISE EXCEPTION 'money desk: no lock for %', p_kind;
   END CASE;
   RETURN FOUND;
@@ -771,6 +782,58 @@ BEGIN
       decided_by, amount, fy)
   VALUES (gateway_day_money.new_id(), p_now, p_now, 'strategy_note', v_id, p_priority, 'create', left(p_instruction, 512), p_user, 0, '');
   RETURN v_id;
+END
+$fn$;
+
+-- amendment_service.approve_amendment, return_amendment and reject_amendment.
+-- An approval moves the activity and the lines it already has, then rebuilds
+-- the owner's draft requests of the weeks and months left and joined; a
+-- request past its draft is never rewritten.
+CREATE OR REPLACE FUNCTION gateway_money_desk.review_amendment(p_id varchar, p_status varchar, p_note text, p_user varchar, p_now timestamptz)
+  RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  m record;
+  b record;
+  v_week date;
+  v_lines jsonb;
+BEGIN
+  IF p_status NOT IN ('applied', 'returned', 'rejected') THEN
+    RAISE EXCEPTION 'money desk: % is not an amendment decision', p_status;
+  END IF;
+  SELECT * INTO m FROM public.budget_amendment WHERE id = p_id AND status IN ('submitted', 'under_review') FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'money desk: the amendment is not in a state for this';
+  END IF;
+  IF p_status = 'applied' THEN
+    v_week := m.new_date - (EXTRACT(ISODOW FROM m.new_date)::integer - 1);
+    SELECT COALESCE(jsonb_agg(l), '[]') INTO v_lines FROM public.activity_schedule_cost_line l WHERE l.activity_id = m.activity_id;
+    UPDATE public.activity
+       SET scheduled_date = (m.new_date + time '09:00') AT TIME ZONE 'UTC', planned_date = m.new_date,
+           fy = COALESCE(NULLIF(m.new_fy, ''), fy), fiscal_year = COALESCE(NULLIF(m.new_fy, ''), fy),
+           quarter = COALESCE(NULLIF(m.new_quarter, ''), quarter), month = EXTRACT(MONTH FROM m.new_date)::integer,
+           week_start_date = v_week, week_end_date = v_week + 6, updated_at = p_now
+     WHERE id = m.activity_id;
+    UPDATE public.activity_schedule_cost_line l
+       SET planned_date = m.new_date, week_start_date = v_week, week_end_date = v_week + 6,
+           month = EXTRACT(MONTH FROM m.new_date)::integer, quarter = a.quarter, fiscal_year = a.fy
+      FROM public.activity a WHERE a.id = m.activity_id AND l.activity_id = m.activity_id;
+    SELECT v_lines || COALESCE(jsonb_agg(l), '[]') INTO v_lines FROM public.activity_schedule_cost_line l WHERE l.activity_id = m.activity_id;
+    FOR b IN SELECT x.responsible_user AS owner, x.week_start_date AS week, max(x.fiscal_year) AS fy
+               FROM jsonb_to_recordset(v_lines) AS x(responsible_user varchar, fiscal_year varchar, month integer, week_start_date date)
+              WHERE x.responsible_user <> '' AND x.week_start_date IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2 LOOP
+      PERFORM gateway_day_money.refile_week(b.owner, b.week, b.fy, p_now);
+    END LOOP;
+    FOR b IN SELECT DISTINCT x.responsible_user AS owner, x.fiscal_year AS fy, x.month
+               FROM jsonb_to_recordset(v_lines) AS x(responsible_user varchar, fiscal_year varchar, month integer, week_start_date date)
+              WHERE x.responsible_user <> '' AND x.fiscal_year <> '' AND x.month IS NOT NULL ORDER BY 1, 2, 3 LOOP
+      PERFORM gateway_day_money.refile_month(b.owner, b.fy, b.month, p_now);
+    END LOOP;
+  END IF;
+  UPDATE public.budget_amendment
+     SET status = p_status, reviewed_by = p_user, review_note = p_note, updated_at = p_now,
+         applied_at = CASE WHEN p_status = 'applied' THEN p_now ELSE applied_at END
+   WHERE id = p_id;
 END
 $fn$;
 
