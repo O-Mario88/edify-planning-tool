@@ -45,7 +45,7 @@ export function CalendarEventChip({ event, compact = false }: { event: CalendarE
   const lines = (
     <>
       <span className={`block font-semibold ${compact ? 'truncate' : ''}`}>{event.title}</span>
-      {event.caption ? <span className={`block font-medium opacity-80 ${compact ? 'truncate' : ''}`}>{event.caption}</span> : null}
+      {event.caption ? <span className={`block font-medium ${compact ? 'truncate' : ''}`}>{event.caption}</span> : null}
     </>
   );
   const shape = `block min-w-0 rounded-[6px] px-2 py-1 text-[12.5px] leading-snug ${toneOf(event)} ${event.continued && !event.dayOff ? CONTINUED : ''}`;
