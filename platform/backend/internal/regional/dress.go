@@ -15,13 +15,14 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
-// menu is the regional pages in a reader's menu: Icon is the existing item
+// menu is the regional pages in a reader's menu, but for EdTech, whose pages
+// have their own (internal/edtech): Icon is the existing item
 // whose drawing each uses.
 var menu = []struct{ page, label, icon string }{
 	{"workspace", "My Workspace", "dashboard"}, {"countries", "Countries", "country_planning_oversight"}, {"direct-reports", "Direct Reports", "staff"},
 	{"priorities", "Regional Priorities", "priorities_master"}, {"work-plan", "Regional Work Plan", "work_plan"}, {"performance", "Regional Performance", "team_performance"},
 	{"programs", "Program Oversight", "core_schools_oversight"}, {"hr", "HR Oversight", "hr_analytics"}, {"business-transformation", "Business Transformation", "business_transformation"},
-	{"edtech", "EdTech Oversight", "projects"}, {"online-training", "Online Training", "cpd_learning"}, {"budget", "Budget Oversight", "monthly_budget"},
+	{"online-training", "Online Training", "cpd_learning"}, {"budget", "Budget Oversight", "monthly_budget"},
 	{"reports", "Regional Reports", "reports"}, {"tasks", "Tasks and Follow-ups", "my_actions"}, {"structure", "Regional Structure", "org_structure"},
 }
 

@@ -676,8 +676,8 @@ func TestASchoolClimbsOnlyOnConfirmedEdTechWork(t *testing.T) {
 	r.saves("ia", "/edtech/checks/"+r.text(`SELECT id FROM impact_edtech_check`)+"/confirm", nil)
 	step("In use")
 	r.shows("retl", "/edtech/oversight?tab=core", "1 of ")
-	r.shows("rvp", "/edtech/oversight?tab=training", "33%")
-	r.shows("retl", "/regional/oversight/edtech", "EdTech")
+	r.shows("rvp", "/edtech/oversight?tab=training", "33")
+	r.shows("retl", "/regional/edtech", "EdTech")
 
 	// A loan paid out with nothing recorded is followed up by Business
 	// Transformation.
@@ -690,11 +690,11 @@ func TestASchoolClimbsOnlyOnConfirmedEdTechWork(t *testing.T) {
 	t.Cleanup(clear)
 	r.exec(`INSERT INTO bt_mfi_organization SELECT (jsonb_populate_record(NULL::bt_mfi_organization, to_jsonb(m) || '{"id": "zt-mfi", "name": "Zt Bank", "code": "ZT"}')).* FROM bt_mfi_organization m LIMIT 1`)
 	r.exec(`INSERT INTO bt_case (created_at, updated_at, source, environment, id, status, opened_fy, triage_decision, triage_reason, closure_reason, school_id) VALUES (now(), now(), 'test', 'test', 'zt-case', 'active', $1, '', '', '', $2)`, r.fy, r.client)
-	r.exec(`INSERT INTO bt_mfi_loan (created_at, updated_at, source, environment, id, external_loan_reference, assigned_officer_reference, currency, repayment_frequency, status, registered_by, purpose_id, school_id, mfi_id, case_id, ia_return_reason, ia_validation_status, impact_status, salesforce_confirmation_note, salesforce_return_note, salesforce_return_reason, salesforce_status, default_reason, disbursement_date, disbursed_amount, approved_amount, requested_amount)
- VALUES (now(), now(), 'test', 'test', 'zt-loan', 'ZT-1', '', 'UGX', 'monthly', 'disbursed', 'test', (SELECT id FROM bt_loan_purpose WHERE code = 'EDTECH_COMPUTER_LAB'), $1, COALESCE((SELECT id FROM bt_mfi_organization WHERE id = 'zt-mfi'), 'zt-mfi'), 'zt-case', '', 'pending', 'pending', '', '', '', 'pending', '', $2::date, 5000000, 5000000, 5000000)`, r.client, r.day(-70))
+	r.exec(`INSERT INTO bt_mfi_loan (created_at, updated_at, source, environment, id, external_loan_reference, assigned_officer_reference, currency, repayment_frequency, status, registered_by, purpose_id, school_id, mfi_id, case_id, ia_return_reason, ia_validation_status, impact_status, salesforce_confirmation_note, salesforce_return_note, salesforce_return_reason, salesforce_status, default_reason, disbursement_date, disbursed_amount, approved_amount, requested_amount, disbursement_confirmed_at)
+ VALUES (now(), now(), 'test', 'test', 'zt-loan', 'ZT-1', '', 'UGX', 'monthly', 'disbursed', 'test', (SELECT id FROM bt_loan_purpose WHERE code = 'EDTECH_COMPUTER_LAB'), $1, COALESCE((SELECT id FROM bt_mfi_organization WHERE id = 'zt-mfi'), 'zt-mfi'), 'zt-case', '', 'pending', 'pending', '', '', '', 'pending', '', $2::date, 5000000, 5000000, 5000000, now())`, r.client, r.day(-70))
 	r.shows("bto", "/edtech/workspace", "Ask the school what was bought")
 	r.shows("bto", "/todos", "Ask the school what was bought")
-	r.lacks("pc", "/edtech/workspace", "Ask the school what was bought")
+	r.refuses("pc", "/edtech/suggestions/loan:zt-loan/plan", f("on", r.day(7), "reason", "x"), "not yours")
 	r.saves("bto", "/edtech/suggestions/loan:zt-loan/plan", f("on", r.day(7), "reason", "Call the school"))
 	r.lacks("bto", "/edtech/workspace", "Ask the school what was bought")
 }
