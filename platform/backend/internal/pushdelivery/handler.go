@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/noticesettings"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 )
@@ -99,15 +100,31 @@ func (s Senders) ready(kind, endpoint string) bool {
 
 type pushNotice struct {
 	notice
-	recipient, status, route string
-	resolved                 bool
-	reminders                int
+	recipient, status, route, event string
+	sender, senderRole              string
+	resolved                        bool
+	reminders                       int
 }
 
 type subscription struct {
 	id, user, kind, endpoint, p256dh, auth string
 	revoked                                bool
 	failures                               int
+	label                                  string
+}
+
+// channel is the settings table's column a device is under: a phone or
+// tablet, the Edify app's included, or a computer's browser.
+func (s subscription) channel() noticesettings.Channel {
+	if s.kind != "web" {
+		return noticesettings.Phone
+	}
+	for _, phone := range []string{"iPhone", "iPad", "Android"} {
+		if strings.HasPrefix(s.label, phone) {
+			return noticesettings.Phone
+		}
+	}
+	return noticesettings.Desktop
 }
 
 type delivery struct {
@@ -152,6 +169,13 @@ func (h Handler) Handle(ctx context.Context, pool *pgxpool.Pool, payload map[str
 	if status != "" {
 		return record(ctx, pool, d, status, now, fields{lastError: &why})
 	}
+	shape, err := shapeOf(ctx, pool, n, s, now)
+	if err != nil {
+		return err
+	}
+	if shape.status != "" {
+		return record(ctx, pool, d, shape.status, now, fields{lastError: &shape.why})
+	}
 	attempts := 1
 	if d != nil {
 		attempts = d.attempts + 1
@@ -159,7 +183,7 @@ func (h Handler) Handle(ctx context.Context, pool *pgxpool.Pool, payload map[str
 	if err := record(ctx, pool, d, statusSending, now, fields{attempts: &attempts}); err != nil {
 		return err
 	}
-	messageID, err := h.send(ctx, n, s, now)
+	messageID, err := h.send(ctx, n, s, shape.payload, now)
 	return h.outcome(ctx, pool, d, s, attempts, messageID, err, now)
 }
 
@@ -205,9 +229,8 @@ func (h Handler) outcome(ctx context.Context, pool *pgxpool.Pool, d *delivery, s
 }
 
 // send is _send: one message to one device; the provider's message id.
-func (h Handler) send(ctx context.Context, n pushNotice, s subscription, now time.Time) (string, error) {
+func (h Handler) send(ctx context.Context, n pushNotice, s subscription, payload orderedObject, now time.Time) (string, error) {
 	urgent := n.priority == "high" || n.priority == "urgent"
-	payload := payloadFor(n.notice)
 	if s.kind == "web" {
 		urgency := "normal"
 		if urgent {
@@ -267,16 +290,6 @@ func (h Handler) whyNot(ctx context.Context, pool *pgxpool.Pool, n pushNotice, s
 			return statusSkipped, "The recipient's role cannot open what it is about.", nil
 		}
 	}
-	if n.priority != "urgent" {
-		var off bool
-		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM notification_preference WHERE user_id = $1 AND NOT push_enabled)`,
-			n.recipient).Scan(&off); err != nil {
-			return "", "", fmt.Errorf("pushdelivery: reading the recipient's push setting: %w", err)
-		}
-		if off {
-			return statusSupressed, "Turned off by the recipient.", nil
-		}
-	}
 	return "", "", nil
 }
 
@@ -286,9 +299,11 @@ func readNotice(ctx context.Context, pool *pgxpool.Pool, id string) (pushNotice,
 	var reminded *time.Time
 	err := pool.QueryRow(ctx, `SELECT id, recipient_id, COALESCE(status, ''), resolved_at IS NOT NULL, created_at, last_reminded_at,
   COALESCE(priority, ''), COALESCE(title, ''), COALESCE(body, ''), COALESCE(category, ''), COALESCE(target_route, ''),
-  COALESCE(reminder_count, 0)
+  COALESCE(reminder_count, 0), COALESCE(source_event_type, ''),
+  COALESCE((SELECT u.name FROM "user" u WHERE u.id = sender_id), ''),
+  COALESCE((SELECT u.active_role FROM "user" u WHERE u.id = sender_id), '')
 FROM notification WHERE id = $1`, id).Scan(&n.id, &n.recipient, &n.status, &n.resolved, &created, &reminded, &n.priority,
-		&n.title, &n.body, &n.category, &n.route, &n.reminders)
+		&n.title, &n.body, &n.category, &n.route, &n.reminders, &n.event, &n.sender, &n.senderRole)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return n, false, nil
 	}
@@ -305,9 +320,9 @@ FROM notification WHERE id = $1`, id).Scan(&n.id, &n.recipient, &n.status, &n.re
 func readSubscription(ctx context.Context, pool *pgxpool.Pool, id string) (subscription, bool, error) {
 	var s subscription
 	err := pool.QueryRow(ctx, `SELECT id, user_id, COALESCE(kind, ''), COALESCE(endpoint, ''), COALESCE(p256dh, ''),
-  COALESCE(auth, ''), revoked_at IS NOT NULL, COALESCE(failure_count, 0)
+  COALESCE(auth, ''), revoked_at IS NOT NULL, COALESCE(failure_count, 0), COALESCE(device_label, '')
 FROM notification_push_subscription WHERE id = $1`, id).Scan(&s.id, &s.user, &s.kind, &s.endpoint, &s.p256dh, &s.auth,
-		&s.revoked, &s.failures)
+		&s.revoked, &s.failures, &s.label)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, false, nil
 	}

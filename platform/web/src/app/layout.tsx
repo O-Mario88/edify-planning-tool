@@ -7,6 +7,11 @@ import LEGACY_STYLESHEETS from '../styles/generated/legacy-stylesheets.json';
 export const metadata: Metadata = {
   title: 'Edify Command Center',
   robots: { index: false, follow: false },
+  // Added to a phone's Home Screen, which an iPhone needs before it will
+  // show Edify's notifications (src/app/manifest.webmanifest).
+  manifest: '/manifest.webmanifest',
+  icons: { icon: '/static/icons/icon-192.png', apple: '/static/icons/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'Edify', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {

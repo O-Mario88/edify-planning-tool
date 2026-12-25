@@ -48,6 +48,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
 	edtechschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech/schema"
 	loanschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/schema"
+	noticeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/noticesettings/schema"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
@@ -140,6 +141,8 @@ const (
 	// Native Go standalone scheduler operational jobs (Step 4).
 	schedulerJobsRolesFile = "../../../deploy/db/scheduler_jobs_roles.sql"
 	outboxRolesFile        = "../../../deploy/db/outbox_roles.sql"
+	// Phone and computer notifications: settings, devices, quiet hours.
+	noticeSettingsRolesFile = "../../../deploy/db/notice_settings_roles.sql"
 	// Native Go Settings two-step verification update (Batch 19).
 	settingsRolesFile = "../../../deploy/db/settings_roles.sql"
 	// Native Go School Actions & School Profile Drawer writers (Batches 22-23).
@@ -579,6 +582,16 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(outboxRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	noticeSettingsRoles, err := os.ReadFile(filepath.FromSlash(noticeSettingsRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(noticeSettingsRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	if _, err := noticeschema.Spec.Apply(ctx, conn.Conn(), conn.Conn().Config().Database); err != nil {
 		return "", err
 	}
 	settingsRoles, err := os.ReadFile(filepath.FromSlash(settingsRolesFile))

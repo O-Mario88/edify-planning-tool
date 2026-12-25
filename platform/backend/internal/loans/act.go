@@ -114,13 +114,13 @@ var actionEvents = map[string]string{
 // what. A lender reaches only its own applications; anything else is
 // ErrNotFound, never a hint that the application exists.
 func (s *Store) Act(ctx context.Context, applicationID string, actor Actor, action string, details ActDetails, now time.Time) (string, error) {
-	var to string
+	var to, school, lender string
 	err := s.inWrite(ctx, func(tx pgx.Tx) error {
 		var status, partnerID string
 		var submitted time.Time
 		err := tx.QueryRow(ctx, `
-SELECT status, partner_id, submitted_at FROM school_loans.application WHERE id = $1 FOR UPDATE`, applicationID).
-			Scan(&status, &partnerID, &submitted)
+SELECT status, partner_id, submitted_at, school_name, lender_name FROM school_loans.application WHERE id = $1 FOR UPDATE`, applicationID).
+			Scan(&status, &partnerID, &submitted, &school, &lender)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -177,6 +177,9 @@ WHERE id = $1`,
 			Note: note, Evidence: strings.TrimSpace(details.Evidence),
 		})
 	})
+	if err == nil && action == ActionDisburse && s.disbursed != nil {
+		s.disbursed(ctx, applicationID, school, lender)
+	}
 	return to, err
 }
 

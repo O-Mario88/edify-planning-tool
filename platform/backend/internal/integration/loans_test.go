@@ -302,6 +302,17 @@ FROM school_loans.application`).Scan(&total, &fees, &requested, &approved, &disb
 		t.Fatalf("approved %v disbursed %v requested %d", approved, disbursed, requested)
 	}
 
+	// 9b. Paid out: whoever follows loans is told, once the record is kept.
+	told := []string{}
+	paying := loans.NewStore(gateway).WhenDisbursed(func(_ context.Context, id, _, _ string) { told = append(told, id) })
+	pay := loans.ActDetails{DisbursedAmount: 11_000_000, DisbursementDate: time.Now(), DisbursementReference: "REF-1"}
+	for range 2 { // the second is refused: it is paid out already
+		_, _ = paying.Act(ctx, applicationID, loans.Actor{Kind: loans.ActorLender, PartnerID: lenderA}, loans.ActionDisburse, pay, time.Now())
+	}
+	if len(told) != 1 || told[0] != applicationID {
+		t.Fatalf("told of the disbursement: %v", told)
+	}
+
 	// 10. Staff see by role: the RVP without contact details, Admin not at all.
 	rvp := accountInRole(t, "RegionalVicePresident")
 	list, err := loansClient().ListLoanApplications(ctx, authed(&loansv1.ListLoanApplicationsRequest{}, token(t, rvp, "RegionalVicePresident", time.Hour)))

@@ -139,6 +139,9 @@ func run(logger *slog.Logger) error {
 		slog.String("release", cfg.Release),
 		slog.Bool("django_absent", cfg.ExistingAppURL == ""),
 	)
+	// Phone and computer notifications go as they are raised, not at the
+	// outbox's next minute.
+	go scheduler.SendPushNow(ctx, pool, logger)
 	runner.Start(ctx)
 	logger.Info("go scheduler exited cleanly")
 	return nil

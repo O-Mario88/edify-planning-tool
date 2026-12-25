@@ -106,19 +106,26 @@ func fcmMessage(token string, payload orderedObject, ttl time.Duration, urgent b
 		priority, apnsPriority = "HIGH", "10"
 	}
 	seconds := int64(ttl / time.Second)
+	onAndroid := map[string]any{"tag": or(payload.field("tag"), "edify"), "channel_id": channelFor(payload), "visibility": "PRIVATE"}
+	aps := map[string]any{"thread-id": or(payload.field("category"), "edify")}
+	if !payload.off("sound") {
+		aps["sound"] = "default"
+	}
+	if unread, ok := payload.field("unread").(int); ok {
+		aps["badge"], onAndroid["notification_count"] = unread, unread
+	}
 	return map[string]any{
 		"token":        token,
 		"notification": map[string]any{"title": or(payload.field("title"), "Edify"), "body": or(payload.field("body"), "")},
 		"data":         data,
 		"android": map[string]any{
 			"priority": priority, "ttl": strconv.FormatInt(seconds, 10) + "s", "collapse_key": collapse,
-			"notification": map[string]any{"tag": or(payload.field("tag"), "edify"), "channel_id": androidChannel,
-				"visibility": "PRIVATE"},
+			"notification": onAndroid,
 		},
 		"apns": map[string]any{
 			"headers": map[string]any{"apns-priority": apnsPriority, "apns-collapse-id": collapse,
 				"apns-expiration": strconv.FormatInt(now.Unix()+seconds, 10)},
-			"payload": map[string]any{"aps": map[string]any{"sound": "default", "thread-id": or(payload.field("category"), "edify")}},
+			"payload": map[string]any{"aps": aps},
 		},
 	}
 }

@@ -8,6 +8,7 @@ package outbox
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -30,6 +31,12 @@ type Handler func(ctx context.Context, tx pgx.Tx, payload map[string]any, now ti
 // outside service and records each step as it goes, so a "sending" or
 // "retry scheduled" it writes survives the retry it asks for.
 type OwnHandler func(ctx context.Context, pool *pgxpool.Pool, payload map[string]any, now time.Time) error
+
+// Later is what a handler answers for an event whose time has not come: it
+// waits until then, and none of its attempts is used.
+type Later struct{ Until time.Time }
+
+func (l *Later) Error() string { return "waits until " + l.Until.UTC().Format(time.RFC3339) }
 
 // DeadLetter is told of an event that used up its attempts.
 type DeadLetter func(ctx context.Context, eventID, eventType, lastError string)
@@ -161,10 +168,31 @@ func (w *Worker) finish(ctx context.Context, id string, failure *string) (string
 	return status, tx.Commit(ctx)
 }
 
+// postpone puts a claimed event back until its time.
+func (w *Worker) postpone(ctx context.Context, id string, until time.Time) error {
+	tx, err := w.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT gateway_outbox.postpone($1, $2, $3)`, id, until, w.now()); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 // run is run_handler then _finish.
 func (w *Worker) run(ctx context.Context, e claimed) {
 	var failure *string
-	if err := w.handle(ctx, e); err != nil {
+	err := w.handle(ctx, e)
+	var later *Later
+	if errors.As(err, &later) {
+		if err := w.postpone(ctx, e.id, later.Until); err != nil && w.logger != nil {
+			w.logger.Error("outbox: an event was not held back", "event", e.id, "err", err)
+		}
+		return
+	}
+	if err != nil {
 		text := err.Error()
 		failure = &text
 		if w.logger != nil {

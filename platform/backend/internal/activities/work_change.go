@@ -370,6 +370,7 @@ func (s *Service) afterPlanMove(ctx context.Context, pl *movePlan, row int64, as
 		warn("the reschedule audit row was not written", s.auditPlan(ctx, pl.p, "reschedule_activity", pl.a.id, true, "", payload, pl.origin))
 	}
 	warn("the overdue reminder was not closed", s.settlePlanNotices(ctx, pl.a.id))
+	s.tellMovedOwner(ctx, pl)
 }
 
 // cancelPlanned is pairs.cancel for the plans Cancel hands on.

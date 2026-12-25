@@ -272,7 +272,12 @@ func (b *Broker) RegisterHTTP(mux *http.ServeMux, auther Authenticator) {
 			if err != nil {
 				return err
 			}
-			if _, err := fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", ev.Seq, ev.Type, raw); err != nil {
+			// A page listens for names it knows: every notice is one of them.
+			name := ev.Type
+			if strings.HasPrefix(name, "notification.") {
+				name = "notification"
+			}
+			if _, err := fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", ev.Seq, name, raw); err != nil {
 				return err
 			}
 			return rc.Flush()

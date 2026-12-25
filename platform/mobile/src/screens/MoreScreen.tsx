@@ -6,6 +6,7 @@
  * says so plainly and opens the same page of the Edify web app, rather than
  * showing a screen that looks finished and is not.
  */
+import { PhoneNotificationsCard } from '../push/PhoneNotifications';
 import { useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Check, ChevronRight, ExternalLink, LogOut } from 'lucide-react-native';
@@ -52,7 +53,7 @@ interface MenuScreenProps {
 }
 
 export function MenuScreen({ session, sections, isNative, onOpen }: MenuScreenProps) {
-  const { signOut } = useSession();
+  const { signOut, api } = useSession();
   const { colors } = useTheme();
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
@@ -65,6 +66,7 @@ export function MenuScreen({ session, sections, isNative, onOpen }: MenuScreenPr
         </View>
       </View>
       {offersWorkAs(session) ? <RoleSwitcher session={session} /> : null}
+      <PhoneNotificationsCard api={api} userId={session.userId} />
 
       {sections.map((section) => (
         <View key={section.label} style={styles.section}>

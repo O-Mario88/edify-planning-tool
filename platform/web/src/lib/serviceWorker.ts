@@ -55,12 +55,16 @@ self.addEventListener('push', (event) => {
   try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
   const title = data.title || 'Edify';
   const url = ownPath(data.url);
+  // The number on the app's icon, where the phone or computer draws one.
+  if (typeof data.unread === 'number' && self.navigator.setAppBadge) self.navigator.setAppBadge(data.unread).catch(() => undefined);
+  // A silent notification may not name a vibration (the browser refuses it).
+  const felt = data.sound === false ? { silent: true } : data.vibrate === false ? { vibrate: [] } : {};
   event.waitUntil(windows().then((open) => {
     open.forEach((page) => page.postMessage({ type: 'edify-notification', id: data.id, title, body: data.body || '', url, shown: !page.focused || ALWAYS_SHOW }));
     if (!ALWAYS_SHOW && open.some((page) => page.focused)) return null;
     return self.registration.showNotification(title, {
       body: data.body || '', tag: data.tag || 'edify', renotify: true, icon: '/static/icons/icon-192.png', badge: '/static/icons/icon-maskable-192.png',
-      timestamp: Date.parse(data.at) || Date.now(), requireInteraction: data.priority === 'urgent', data: { url, id: data.id },
+      timestamp: Date.parse(data.at) || Date.now(), requireInteraction: data.priority === 'urgent', data: { url, id: data.id }, ...felt,
     });
   }));
 });
@@ -81,6 +85,9 @@ self.addEventListener('message', (event) => {
   const data = event.data || {};
   if (data.type !== 'edify-notifications-sync' || !self.registration.getNotifications) return;
   const unread = new Set((data.unread || []).map((id) => 'edify-' + id));
+  if (self.navigator.setAppBadge && (data.clear || typeof data.count === 'number')) {
+    (data.count && !data.clear ? self.navigator.setAppBadge(data.count) : self.navigator.clearAppBadge()).catch(() => undefined);
+  }
   event.waitUntil(self.registration.getNotifications().then((shown) => shown.forEach((note) => {
     if (data.clear || (note.tag && note.tag.startsWith('edify-') && !unread.has(note.tag))) note.close();
   })));

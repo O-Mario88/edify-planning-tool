@@ -116,8 +116,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           email.
         </Muted>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <Link href="/notifications#delivery-settings" className={LINK}>
-            Push and email settings →
+          <Link href="/settings/notifications" className={LINK}>
+            Notification settings →
           </Link>
           <Link href="/notifications" className={LINK}>
             Open notifications →
