@@ -558,8 +558,8 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 		t := list[c.ID]
 		open += schools[c.ID].Schools
 		here := v.at(v.path, "country", c.Code)
-		rows = append(rows, row(link(c.Name, here), cell(of(t.Schools, schools[c.ID].Schools)), cell(count(t.Units)), cell(percent(share(t.Working, t.Units))), cell(count(t.Teachers)), cell(count(t.Learners)), cell(decimal(t.Hours)), cell(count(t.Waiting))))
-		second = append(second, row(link(c.Name, here), cell(count(t.Trainings)), cell(count(t.Trained)), cell(count(t.Projects)), cell(count(t.Delivered)), cell(count(loans[c.ID].EdtechLoans)), cell(count(t.Financed))))
+		rows = append(rows, row(link(c.Name, here), cell(of(t.Schools, schools[c.ID].Schools)), cell(count(t.Units)), cell(worksOf(t)), cell(count(t.Due)), cell(count(t.Teachers)), cell(count(t.Learners)), cell(decimal(t.Hours)), cell(count(t.Waiting))))
+		second = append(second, row(link(c.Name, here), cell(count(t.Trainings)), cell(count(len(t.Sessions))), cell(count(t.Attendances)), cell(count(t.Projects)), cell(count(t.Delivered)), cell(count(loans[c.ID].EdtechLoans)), cell(count(t.Financed))))
 	}
 	t, err := facts{s: v.s, ctx: v.ctx, countries: v.countries, fy: v.fy, today: v.today}.technology()
 	if err != nil {
@@ -592,13 +592,22 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 	h := v.header("Education Technology", "Confirmed technology in schools, how it is used, and the training, projects and loans behind it.")
 	v.advises(h)
 	return v.answer(h, v.filters(true), strip("",
-		metric("Schools with technology", count(t.Schools), percent(share(t.Schools, open))+" of open schools", ""), metric("Devices", count(t.Units), percent(share(t.Working, t.Units))+" working at the last check", ""),
-		metric("Teachers using it", count(t.Teachers), "At the last confirmed check", ""), metric("Learners using it", count(t.Learners), "At the last confirmed check", ""),
-		metric("Teachers trained", count(t.Trained), plural(t.Trainings, "EdTech training held", "EdTech trainings held"), ""), metric("Waiting to be confirmed", count(t.Waiting), "Deployments reported", "")),
-		table("Readiness and use by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools with technology"), num("Devices"), num("Working"), num("Teachers using"), num("Learners using"), num("Hours a week"), num("To confirm")}, rows),
+		metric("Schools with technology", count(t.Schools), percent(share(t.Schools, open))+" of open schools", ""), metric("Devices", count(t.Units), worksOf(t)+" working, of "+count(t.UnitsChecked)+" checked in the last six months", ""),
+		metric("Teachers using it", count(t.Teachers), "At checks of the last six months", ""), metric("Learners using it", count(t.Learners), "At checks of the last six months", ""),
+		metric("Teacher attendances", count(t.Attendances), plural(t.Trainings, "EdTech training held", "EdTech trainings held")+", "+count(len(t.Sessions))+" online", ""), metric("Checks due", count(t.Due), "Deliveries not checked in six months. "+count(t.Waiting)+" more wait to be confirmed", "")),
+		table("Readiness and use by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools with technology"), num("Devices"), num("Working"), num("Checks due"), num("Teachers using"), num("Learners using"), num("Hours a week"), num("To confirm")}, rows),
 		table("Devices", "No confirmed technology yet.", []*screensv1.PageColumn{col("Kind"), num("Schools"), num("Units"), num("Learners with access"), num("New this year")}, devices),
-		table("Training, projects and financing", "", []*screensv1.PageColumn{col("Country"), num("Trainings held"), num("Teachers trained"), num("EdTech projects"), num("Project activities delivered"), num("EdTech loans"), num("Loans with devices confirmed")}, second),
+		table("Training, projects and financing", "", []*screensv1.PageColumn{col("Country"), num("Trainings held"), num("Of them online"), num("Teacher attendances"), num("EdTech projects"), num("Project activities delivered"), num("EdTech loans"), num("Loans with devices confirmed")}, second),
 		courses), nil
+}
+
+// worksOf is the share of the devices checked in the last six months that
+// worked; devices nobody checked are in neither figure.
+func worksOf(t Technology) string {
+	if t.UnitsChecked == 0 {
+		return "Not checked"
+	}
+	return percent(share(t.Working, t.UnitsChecked))
 }
 
 // edtechCourses is the year's EdTech Foundation, Integration and
@@ -626,7 +635,7 @@ func (v *view) edtechCourses() (*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
-	return table("EdTech programmes", "No EdTech course is active in the catalogue.", []*screensv1.PageColumn{col("Programme"), num("Planned"), num("Delivered"), num("Schools"), num("Teachers")}, out), nil
+	return table("EdTech programmes", "No EdTech course is active in the catalogue.", []*screensv1.PageColumn{col("Programme"), num("Planned"), num("Delivered"), num("Schools"), num("Teacher attendances")}, out), nil
 }
 
 // Budget.

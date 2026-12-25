@@ -1,0 +1,902 @@
+package edtech
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolevidence"
+)
+
+// What is seen in a school. The Project Coordinator records it, Impact
+// Assessment confirms it, and nothing counts before that. Devices and their
+// checks are the existing School Evidence records (impact_edtech_…).
+
+const safeUse = "safe_use"
+
+// areas are the ten a readiness assessment looks at.
+var areas = []part{
+	{"leadership", "School leaders support it", "", true},
+	{"infrastructure", "Power, a safe room and furniture", "", true},
+	{"devices", "Working devices", "", true},
+	{"teachers", "Teachers' own skills", "", true},
+	{"access", "Every learner gets a turn, girls and learners with disabilities too", "", true},
+	{"content", "Lessons and content that fit the curriculum", "", true},
+	{"classroom", "Used in lessons, not only in a computer room", "", true},
+	{safeUse, "Safe and wise use", "Rules learners know, adults present, filtered content.", true},
+	{"financing", "The school can pay for running it", "", true},
+	{"maintenance", "Someone looks after it", "", true},
+}
+
+var marks = desk.Choices{{"0", "Not ready"}, {"1", "Partly ready"}, {"2", "Ready"}}
+
+var markTones = map[int]string{0: "danger", 1: "warning", 2: "success"}
+
+type school struct {
+	ID, Code, Name, Type, District, Country, CountryName string
+	Learners                                             int
+	Closed                                               bool
+}
+
+// schoolSQL reads schools with the country each is in (regional.placed).
+const schoolSQL = `SELECT s.id, s.school_id, s.name, COALESCE(s.school_type, ''), COALESCE(d.name, ''), COALESCE(c.id::text, ''), COALESCE(c.name, ''), COALESCE(s.enrollment, 0), COALESCE(s.operational_status, '') = 'closed' OR s.closed_at IS NOT NULL
+ FROM school s LEFT JOIN district d ON d.id = s.district_id
+ LEFT JOIN country_registry.school_country sc ON sc.school_id = s.id AND sc.effective_from <= current_date AND (sc.effective_until IS NULL OR sc.effective_until > current_date)
+ LEFT JOIN region r ON r.id = s.region_id LEFT JOIN country_registry.country_alias ra ON ra.alias = r.country
+ LEFT JOIN staff_profile h ON h.id = s.account_owner_id AND h.deleted_at IS NULL LEFT JOIN country_registry.country_alias ha ON ha.alias = h.country
+ LEFT JOIN country_registry.country c ON c.id = COALESCE(sc.country_id, CASE WHEN s.region_id IS NOT NULL THEN ra.country_id ELSE ha.country_id END)
+ WHERE s.deleted_at IS NULL AND `
+
+func readSchool(ctx context.Context, q orgstructure.Querier, id string) (school, bool, error) {
+	rows, err := q.Query(ctx, schoolSQL+`s.id = $1`, id)
+	if err != nil {
+		return school{}, false, fail("reading the school", err)
+	}
+	s, err := pgx.CollectOneRow(rows, pgx.RowToStructByPos[school])
+	if errors.Is(err, pgx.ErrNoRows) {
+		return s, false, nil
+	}
+	if err != nil {
+		return s, false, fail("reading the school", err)
+	}
+	return s, true, nil
+}
+
+// visits is whether the school is among those the person's own role works
+// with (the School Directory's own reach).
+func (r *reader) visits(ctx context.Context, s school, now time.Time) (bool, error) {
+	if s.Country == "" || r.home.ID != s.Country || r.p.InActingAppointment {
+		return false, nil
+	}
+	scope, err := schooldirectory.ResolveScope(ctx, r.q, r.p, now)
+	if err != nil {
+		return false, err
+	}
+	if scope.SummaryOnly {
+		return false, nil
+	}
+	args := []any{}
+	where := schooldirectory.AnalyticsReach(scope, &args)
+	args = append(args, s.ID)
+	var in bool
+	err = r.q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM school s WHERE `+where+fmt.Sprintf(` AND s.id = $%d)`, len(args)), args...).Scan(&in)
+	return in, err
+}
+
+func schoolPage(id string) string { return Root + "/schools/" + id }
+
+const key = `([0-9a-zA-Z_-]{4,36})`
+
+func schoolForms() []act {
+	at := `/schools/` + key
+	out := []act{
+		{at + "/assess", assessForm, saveAssessment},
+		{at + "/equip", equipForm, saveEquipment},
+		{at + "/observe", observeForm, saveObservation},
+		{at + "/fault", faultForm, saveFault},
+		{"/equipment/" + key + "/check", checkForm, saveCheck},
+		{"/readiness/" + key + "/correct", correctForm("readiness"), saveCorrection("readiness")},
+		{"/observations/" + key + "/correct", correctForm("observations"), saveCorrection("observations")},
+		{"/equipment/" + key + "/correct", correctForm("equipment"), saveCorrection("equipment")},
+		{"/checks/" + key + "/correct", correctForm("checks"), saveCorrection("checks")},
+		{"/faults/" + key + "/vendor", faultVendor, saveFaultVendor},
+		{"/faults/" + key + "/fixed", faultFixed, saveFaultFixed},
+		{"/faults/" + key + "/close", faultClose, saveFaultClose(true)},
+		{"/faults/" + key + "/reopen", faultReopen, saveFaultClose(false)},
+		{"/suggestions/" + `([a-z_]+:[0-9a-zA-Z_:-]+)` + "/plan", suggestionForm("scheduled"), saveSuggestion("scheduled")},
+		{"/suggestions/" + `([a-z_]+:[0-9a-zA-Z_:-]+)` + "/pass", suggestionForm("passed_on"), saveSuggestion("passed_on")},
+		{"/suggestions/" + `([a-z_]+:[0-9a-zA-Z_:-]+)` + "/dismiss", suggestionForm("dismissed"), saveSuggestion("dismissed")},
+	}
+	for _, k := range recordKinds {
+		out = append(out, act{"/" + k + "/" + key + "/confirm", decideForm(k, true), saveDecision(k, true)}, act{"/" + k + "/" + key + "/return", decideForm(k, false), saveDecision(k, false)})
+	}
+	return out
+}
+
+// recordKinds are what a coordinator records and Impact Assessment confirms.
+var recordKinds = []string{"readiness", "observations", "equipment", "checks"}
+
+var recordNames = map[string]string{"readiness": "Readiness assessment", "observations": "Lesson observation", "equipment": "Equipment", "checks": "Equipment check"}
+
+// record is any of the four, alike.
+type record struct {
+	Kind, ID, School, SchoolName, SchoolCode, Country, Recorder, Status string
+	Day, At                                                             time.Time
+	Says, Reason                                                        string
+}
+
+// recordsSQL is all four as one list, filtered by where on x.
+const recordsSQL = `SELECT x.kind, x.id, x.school, s.name, s.school_id, x.country, x.recorder, x.status, x.day, x.at, x.says, x.reason FROM (
+ SELECT 'readiness' AS kind, r.id::text AS id, r.school_id AS school, r.country_id::text AS country, r.recorded_by AS recorder, r.status::text AS status, r.assessed_on AS day, r.recorded_at AS at,
+   (SELECT count(*) FILTER (WHERE a.value::int = 2) FROM jsonb_each_text(r.areas) a)::text || ' of 10 areas ready' AS says, r.return_reason AS reason FROM edtech.readiness r
+ UNION ALL SELECT 'observations', o.id::text, o.school_id, o.country_id::text, o.recorded_by, o.status, o.observed_on, o.recorded_at, o.applying || ' of ' || o.observed || ' teachers applying what they learned', o.return_reason FROM edtech.observation o
+ UNION ALL SELECT 'equipment', d.id, d.school_id, al.country_id::text, d.recorded_by_user_id, d.verification_status, d.deployed_on, d.created_at, d.quantity || ' ' || replace(d.asset_type, '_', ' ') || CASE WHEN d.quantity = 1 THEN '' ELSE 's' END, d.return_reason
+   FROM impact_edtech_deployment d JOIN country_registry.country_alias al ON al.alias = d.country WHERE d.deleted_at IS NULL
+ UNION ALL SELECT 'checks', k.id, k.school_id, al.country_id::text, k.recorded_by_user_id, k.verification_status, k.checked_on, k.created_at, k.units_functional || ' working, ' || COALESCE(k.weekly_use_hours, 0) || ' hours of use a week', k.return_reason
+   FROM impact_edtech_check k JOIN country_registry.country_alias al ON al.alias = k.country WHERE k.deleted_at IS NULL) x JOIN school s ON s.id = x.school WHERE `
+
+func readRecords(ctx context.Context, q orgstructure.Querier, where string, args ...any) ([]record, error) {
+	rows, err := q.Query(ctx, recordsSQL+where, args...)
+	if err != nil {
+		return nil, fail("reading the school records", err)
+	}
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[record])
+	if err != nil {
+		return nil, fail("reading the school records", err)
+	}
+	return list, nil
+}
+
+func (r record) state() (string, string) {
+	switch r.Status {
+	case "confirmed":
+		return "Confirmed", "success"
+	case "returned":
+		return "Returned", "danger"
+	}
+	return "Waiting for confirmation", "info"
+}
+
+// recordable is the school a form records about.
+func (c *call) recordable(id string) (school, error) {
+	s, found, err := readSchool(c, c.Q, id)
+	if err != nil {
+		return s, err
+	}
+	if !found || !c.who.plans(s.Country) {
+		return s, closed()
+	}
+	if s.Closed {
+		return s, desk.Refuse("%s is closed. Nothing more is recorded about it.", s.Name)
+	}
+	return s, nil
+}
+
+const confirmLine = "Impact Assessment confirms it before it counts."
+
+// Readiness.
+
+type assessment struct {
+	of     school
+	record string
+}
+
+func assessFields(last map[string]int, note, maintainer, plan string, on time.Time, fixed bool) []in {
+	out := []in{{name: "on", label: "Assessed on", kind: "date", value: on.Format(time.DateOnly), must: true, past: true}}
+	if fixed {
+		out = nil
+	}
+	for _, a := range areas {
+		v := ""
+		if n, ok := last[a.key]; ok {
+			v = strconv.Itoa(n)
+		}
+		out = append(out, in{name: a.key, label: a.label, help: a.help, kind: "select", value: v, must: true, pick: marks, blank: "Choose"})
+	}
+	return append(out,
+		in{name: "maintainer", label: "Who looks after the equipment", value: maintainer, long: 160, help: "A role, such as the ICT teacher. Leave empty when nobody does."},
+		in{name: "maintenance_plan", label: "How it is maintained and paid for", kind: "textarea", value: plan, long: 2000},
+		in{name: "note", label: "What you saw", kind: "textarea", value: note, must: true, long: 4000, help: "Do not name learners. A child protection concern goes to the safeguarding contact, not here."},
+		in{name: "photo", label: "Photo or document", kind: "file", help: "Optional. Do not show a child without the guardian's written consent."})
+}
+
+func assessForm(c *call) (*sheet, error) {
+	s, err := c.recordable(c.Args[0])
+	if err != nil {
+		return nil, err
+	}
+	var raw []byte
+	var maintainer, plan string
+	if _, err := c.One(`SELECT areas, maintainer, maintenance_plan FROM edtech.readiness WHERE school_id = $1 AND status <> 'returned' ORDER BY assessed_on DESC, id LIMIT 1`, []any{s.ID}, &raw, &maintainer, &plan); err != nil {
+		return nil, err
+	}
+	last := map[string]int{}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &last); err != nil {
+			return nil, err
+		}
+	}
+	above := []*desk.Item{desk.Line(confirmLine)}
+	if len(last) > 0 {
+		above = append(above, desk.Line("The answers start from the last assessment. Change what is different today."))
+	}
+	return &sheet{title: "Assess readiness", sub: s.Name, submit: "Save", about: assessment{of: s}, above: above, in: assessFields(last, "", maintainer, plan, c.Today(), false)}, nil
+}
+
+func (c *call) assessed() ([]byte, int, error) {
+	out := map[string]int{}
+	for _, a := range areas {
+		out[a.key] = int(c.whole(a.key))
+	}
+	raw, err := json.Marshal(out)
+	return raw, out[safeUse], err
+}
+
+func saveAssessment(c *call, f *sheet) (desk.Answer, error) {
+	s := f.about.(assessment).of
+	raw, safe, err := c.assessed()
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	photo, _, err := c.keep("photo")
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	var id string
+	made, err := c.One(`INSERT INTO edtech.readiness (school_id, country_id, assessed_on, areas, safe_use, maintainer, maintenance_plan, note, photo, recorded_by, recorded_at) VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (school_id, assessed_on) DO NOTHING RETURNING id::text`,
+		[]any{s.ID, s.Country, c.day("on"), raw, safe, c.text("maintainer"), c.text("maintenance_plan"), c.text("note"), photo, c.Person.UserID, c.Now}, &id)
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	if !made {
+		return desk.Answer{}, desk.Refuse("This school already has an assessment from that day. Correct that one instead.")
+	}
+	return c.recorded("readiness", id, s, "assessed")
+}
+
+// recorded tells Impact Assessment and answers.
+func (c *call) recorded(kind, id string, s school, verb string) (desk.Answer, error) {
+	at, _ := c.who.placeOf(s.Country)
+	if err := c.tell(office{roleIA, s.Country}, at.Region.ID, "workspace", s.ID, recordNames[kind]+" to confirm", s.Name+".", "normal"); err != nil {
+		return desk.Answer{}, err
+	}
+	return done("Saved. Impact Assessment has been asked to confirm it.", schoolPage(s.ID)), c.Audit("edtech."+kind+"_"+verb, recordNames[kind], id, map[string]any{"school": s.ID})
+}
+
+// Equipment.
+
+var fundings = desk.Choices(schoolevidence.FundingChoices())
+
+var assets = desk.Choices(schoolevidence.AssetChoices())
+
+type equipment struct {
+	of                                school
+	ID, Asset, Funding, Project, Note string
+	Quantity                          int64
+	On                                time.Time
+	Teachers, Learners                *int64
+	Reference, Status, Recorder       string
+}
+
+func (c *call) equipFields(e equipment) ([]in, error) {
+	projects, err := c.Pairs(`SELECT j.id, j.name FROM project j WHERE j.deleted_at IS NULL AND (j.id = $1 OR j.status NOT IN ('closed', 'cancelled', 'archived')) ORDER BY j.name, j.id`, e.Project)
+	if err != nil {
+		return nil, err
+	}
+	return []in{
+		{name: "asset", label: "Technology", kind: "select", value: e.Asset, must: true, pick: assets, blank: "Choose"},
+		{name: "quantity", label: "How many", kind: "number", value: number(e.Quantity), must: true, least: 1, most: 100000},
+		{name: "on", label: "Delivered on", kind: "date", value: e.On.Format(time.DateOnly), must: true, past: true},
+		{name: "funding", label: "Paid by", kind: "select", value: e.Funding, must: true, pick: fundings, blank: "Choose"},
+		{name: "project", label: "Special project", kind: "select", value: e.Project, pick: projects, blank: "None", help: "Needed when a special project paid."},
+		{name: "teachers", label: "Teachers trained on it", kind: "number", value: onFile(e.Teachers), most: 100000},
+		{name: "learners", label: "Learners who can use it", kind: "number", value: onFile(e.Learners), most: 1000000},
+		{name: "reference", label: "Delivery note or serial numbers", value: e.Reference, long: 512, must: true},
+		{name: "note", label: "Notes", kind: "textarea", value: e.Note, long: 4000},
+	}, nil
+}
+
+func equipForm(c *call) (*sheet, error) {
+	s, err := c.recordable(c.Args[0])
+	if err != nil {
+		return nil, err
+	}
+	fields, err := c.equipFields(equipment{On: c.Today()})
+	return &sheet{title: "Record equipment", sub: s.Name, submit: "Save", about: equipment{of: s}, above: []*desk.Item{desk.Line(confirmLine)}, in: fields}, err
+}
+
+func (c *call) equipped() error {
+	if c.text("funding") == "project" && c.text("project") == "" {
+		return desk.Refuse("Choose the special project that paid.")
+	}
+	return nil
+}
+
+func saveEquipment(c *call, f *sheet) (desk.Answer, error) {
+	s := f.about.(equipment).of
+	id, err := c.equip(s, c.text("project"))
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	return c.recorded("equipment", id, s, "recorded")
+}
+
+// equip writes a School Evidence record of delivered equipment, waiting for
+// confirmation as every such record does.
+func (c *call) equip(s school, project string) (string, error) {
+	if err := c.equipped(); err != nil {
+		return "", err
+	}
+	id := cuid.New()
+	_, err := c.Exec(`INSERT INTO impact_edtech_deployment (id, created_at, updated_at, source, environment, deleted_at, country, fy, evidence_reference, notes, recorded_by_user_id, verification_status, verified_by_user_id, verified_at, return_reason,
+ school_id, source_activity_id, asset_type, quantity, deployed_on, funding, project_id, teachers_trained, learners_with_access) VALUES ($1, $2, $2, 'manual_upload', 'production', NULL, $3, $4, $5, $6, $7, 'pending', NULL, NULL, '', $8, NULL, $9, $10, $11, $12, NULLIF($13, ''), $14, $15)`,
+		id, c.Now, s.CountryName, fiscal(*c.day("on")), c.text("reference"), c.text("note"), c.Person.UserID, s.ID, c.text("asset"), c.whole("quantity"), c.day("on"), c.text("funding"), project, c.maybe("teachers"), c.maybe("learners"))
+	return id, err
+}
+
+func (c *call) theEquipment(id string) (equipment, error) {
+	var e equipment
+	var schoolID string
+	found, err := c.One(`SELECT d.id, d.school_id, d.asset_type, d.funding, COALESCE(d.project_id, ''), d.notes, d.quantity, d.deployed_on, d.teachers_trained, d.learners_with_access, d.evidence_reference, d.verification_status, d.recorded_by_user_id
+ FROM impact_edtech_deployment d WHERE d.id = $1 AND d.deleted_at IS NULL`+c.lock("d"), []any{id}, &e.ID, &schoolID, &e.Asset, &e.Funding, &e.Project, &e.Note, &e.Quantity, &e.On, &e.Teachers, &e.Learners, &e.Reference, &e.Status, &e.Recorder)
+	if err != nil {
+		return e, err
+	}
+	if !found {
+		return e, closed()
+	}
+	e.of, err = c.recordable(schoolID)
+	return e, err
+}
+
+func (e equipment) says() string {
+	return strconv.FormatInt(e.Quantity, 10) + " " + lower1(assets.Label(e.Asset))
+}
+
+// Checks.
+
+type check struct {
+	kit                       equipment
+	ID                        string
+	On                        time.Time
+	Working                   int64
+	Teachers, Learners, Hours *int64
+	Issues                    string
+	HoursText                 string
+}
+
+func checkFields(k check) []in {
+	return []in{
+		{name: "on", label: "Checked on", kind: "date", value: k.On.Format(time.DateOnly), must: true, past: true},
+		{name: "working", label: "Working, of " + strconv.FormatInt(k.kit.Quantity, 10), kind: "number", value: k.working(), must: true, most: float64(k.kit.Quantity)},
+		{name: "teachers", label: "Teachers using it", kind: "number", value: onFile(k.Teachers), must: true, most: 100000},
+		{name: "learners", label: "Learners using it", kind: "number", value: onFile(k.Learners), most: 1000000},
+		{name: "hours", label: "Hours of use in a normal week", kind: "number", value: k.HoursText, must: true, most: 168, long: -1, help: "From the timetable or the log, not a guess. Regular use is " + strconv.Itoa(regional.InUseHours) + " hours or more."},
+		{name: "issues", label: "Problems found", kind: "textarea", value: k.Issues, long: 4000},
+		{name: "reference", label: "What it rests on", value: "", long: 512, help: "The log, timetable or list you looked at."},
+	}
+}
+
+func (k check) working() string {
+	if k.ID == "" {
+		return ""
+	}
+	return strconv.FormatInt(k.Working, 10)
+}
+
+func checkForm(c *call) (*sheet, error) {
+	e, err := c.theEquipment(c.Args[0])
+	if err != nil {
+		return nil, err
+	}
+	if e.Status != "confirmed" {
+		return nil, desk.Refuse("Equipment is checked once it is confirmed.")
+	}
+	return &sheet{title: "Check equipment", sub: e.of.Name + ", " + e.says(), submit: "Save", about: check{kit: e}, above: []*desk.Item{desk.Line(confirmLine)}, in: checkFields(check{kit: e, On: c.Today()})}, nil
+}
+
+func (c *call) checked(e equipment) error {
+	if c.day("on").Before(e.On) {
+		return desk.Refuse("The equipment was delivered on %s. A check comes after.", dayWords(e.On))
+	}
+	return nil
+}
+
+func (c *call) hours() *string {
+	if c.sent["hours"] == "" {
+		return nil
+	}
+	n, _ := strconv.ParseFloat(c.sent["hours"], 64)
+	v := strconv.FormatFloat(n, 'f', 1, 64)
+	return &v
+}
+
+func saveCheck(c *call, f *sheet) (desk.Answer, error) {
+	e := f.about.(check).kit
+	if err := c.checked(e); err != nil {
+		return desk.Answer{}, err
+	}
+	id := cuid.New()
+	if _, err := c.Exec(`INSERT INTO impact_edtech_check (id, created_at, updated_at, source, environment, deleted_at, country, fy, evidence_reference, notes, recorded_by_user_id, verification_status, verified_by_user_id, verified_at, return_reason,
+ school_id, source_activity_id, deployment_id, checked_on, units_functional, teachers_using, learners_using, weekly_use_hours, issues) VALUES ($1, $2, $2, 'manual_upload', 'production', NULL, $3, $4, $5, '', $6, 'pending', NULL, NULL, '', $7, NULL, $8, $9, $10, $11, $12, $13::text::numeric, $14)`,
+		id, c.Now, e.of.CountryName, fiscal(*c.day("on")), c.text("reference"), c.Person.UserID, e.of.ID, e.ID, c.day("on"), c.whole("working"), c.maybe("teachers"), c.maybe("learners"), c.hours(), c.text("issues")); err != nil {
+		return desk.Answer{}, err
+	}
+	return c.recorded("checks", id, e.of, "recorded")
+}
+
+// Observations.
+
+type observation struct {
+	of                school
+	ID                string
+	On                time.Time
+	Round             int
+	Observed, Applied int64
+	Lesson, Coaching  string
+}
+
+var rounds = desk.Choices{{"1", "First, within 90 days of training"}, {"2", "Second, about 180 days after"}}
+
+func observeFields(o observation) []in {
+	applied := ""
+	if o.ID != "" {
+		applied = strconv.FormatInt(o.Applied, 10)
+	}
+	return []in{
+		{name: "on", label: "Observed on", kind: "date", value: o.On.Format(time.DateOnly), must: true, past: true},
+		{name: "round", label: "Follow-up", kind: "select", value: strconv.Itoa(o.Round), must: true, pick: rounds},
+		{name: "observed", label: "Trained teachers observed", kind: "number", value: number(o.Observed), must: true, least: 1, most: 1000},
+		{name: "applying", label: "Of them, applying what they learned", kind: "number", value: applied, must: true, most: 1000},
+		{name: "lesson", label: "Lessons seen", value: o.Lesson, must: true, help: "Class and subject. Do not name teachers or learners."},
+		{name: "coaching", label: "Coaching given, and what comes next", kind: "textarea", value: o.Coaching, long: 4000},
+		{name: "photo", label: "Observation sheet", kind: "file", help: "Optional."},
+	}
+}
+
+func observeForm(c *call) (*sheet, error) {
+	s, err := c.recordable(c.Args[0])
+	if err != nil {
+		return nil, err
+	}
+	j, err := c.s.journey(c, s, c.Today())
+	if err != nil {
+		return nil, err
+	}
+	if j.TrainedOn == nil {
+		return nil, desk.Refuse("%s has no EdTech training on record. Observe teachers after they are trained.", s.Name)
+	}
+	round := 1
+	if j.ObservedOn != nil && j.ObservedOn.After(*j.TrainedOn) {
+		round = 2
+	}
+	return &sheet{title: "Observe teachers", sub: s.Name + ", trained " + dayWords(*j.TrainedOn), submit: "Save", about: observation{of: s}, above: []*desk.Item{desk.Line(confirmLine)}, in: observeFields(observation{On: c.Today(), Round: round})}, nil
+}
+
+func (c *call) observed() error {
+	if c.whole("applying") > c.whole("observed") {
+		return desk.Refuse("More teachers are applying it than were observed. Check the two numbers.")
+	}
+	return nil
+}
+
+func saveObservation(c *call, f *sheet) (desk.Answer, error) {
+	s := f.about.(observation).of
+	if err := c.observed(); err != nil {
+		return desk.Answer{}, err
+	}
+	photo, _, err := c.keep("photo")
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	var id string
+	if _, err := c.One(`INSERT INTO edtech.observation (school_id, country_id, observed_on, round, observed, applying, lesson, coaching, photo, recorded_by, recorded_at) VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id::text`,
+		[]any{s.ID, s.Country, c.day("on"), c.whole("round"), c.whole("observed"), c.whole("applying"), c.text("lesson"), c.text("coaching"), photo, c.Person.UserID, c.Now}, &id); err != nil {
+		return desk.Answer{}, err
+	}
+	return c.recorded("observations", id, s, "recorded")
+}
+
+// journey is one school's, from the same reading as the country's.
+func (s *Service) journey(ctx context.Context, of school, today time.Time) (regional.Journey, error) {
+	if of.Country == "" {
+		return regional.Journey{ID: of.ID}, nil
+	}
+	list, err := s.region.Journeys(ctx, []string{of.Country}, today)
+	if err != nil {
+		return regional.Journey{}, err
+	}
+	i := slices.IndexFunc(list, func(j regional.Journey) bool { return j.ID == of.ID })
+	if i < 0 {
+		return regional.Journey{ID: of.ID, Type: of.Type}, nil
+	}
+	return list[i], nil
+}
+
+// Corrections: only the person who recorded it, until it is confirmed.
+
+func (c *call) theRecord(kind string) (record, error) {
+	id := c.Args[0]
+	if kind == "readiness" || kind == "observations" {
+		id = orgstructure.LongID(id)
+	}
+	if c.saving {
+		// Hold the row itself: the list it is read through cannot be held.
+		table := map[string]string{"readiness": "edtech.readiness", "observations": "edtech.observation", "equipment": "impact_edtech_deployment", "checks": "impact_edtech_check"}[kind]
+		var held string
+		if _, err := c.One(`SELECT id::text FROM `+table+` WHERE id::text = $1 FOR UPDATE`, []any{id}, &held); err != nil {
+			return record{}, err
+		}
+	}
+	list, err := readRecords(c, c.Q, `x.kind = $1 AND x.id = $2`, kind, id)
+	if err != nil {
+		return record{}, err
+	}
+	if len(list) == 0 {
+		return record{}, closed()
+	}
+	return list[0], nil
+}
+
+type correction struct {
+	record record
+	of     school
+	kit    equipment
+}
+
+func correctForm(kind string) func(*call) (*sheet, error) {
+	return func(c *call) (*sheet, error) {
+		r, err := c.theRecord(kind)
+		if err != nil {
+			return nil, err
+		}
+		if r.Recorder != c.Person.UserID {
+			return nil, closed()
+		}
+		s, err := c.recordable(r.School)
+		if err != nil {
+			return nil, err
+		}
+		if r.Status == "confirmed" {
+			return nil, desk.Refuse("A confirmed record is no longer changed. Record what is new instead.")
+		}
+		x := correction{record: r, of: s}
+		f := &sheet{title: "Correct the record", sub: s.Name, submit: "Save and send again"}
+		if r.Reason != "" {
+			f.above = append(f.above, desk.Note("Returned: "+r.Reason, "warning"))
+		}
+		switch kind {
+		case "readiness":
+			var raw []byte
+			var note, maintainer, plan string
+			if _, err := c.One(`SELECT areas, note, maintainer, maintenance_plan FROM edtech.readiness WHERE id = $1::uuid`, []any{r.ID}, &raw, &note, &maintainer, &plan); err != nil {
+				return nil, err
+			}
+			last := map[string]int{}
+			if err := json.Unmarshal(raw, &last); err != nil {
+				return nil, err
+			}
+			f.in = assessFields(last, note, maintainer, plan, r.Day, true)
+		case "observations":
+			o := observation{ID: r.ID, On: r.Day}
+			if _, err := c.One(`SELECT round, observed, applying, lesson, coaching FROM edtech.observation WHERE id = $1::uuid`, []any{r.ID}, &o.Round, &o.Observed, &o.Applied, &o.Lesson, &o.Coaching); err != nil {
+				return nil, err
+			}
+			f.in = observeFields(o)
+		case "equipment":
+			if x.kit, err = c.theEquipment(r.ID); err != nil {
+				return nil, err
+			}
+			if f.in, err = c.equipFields(x.kit); err != nil {
+				return nil, err
+			}
+		case "checks":
+			k := check{ID: r.ID, On: r.Day}
+			var kit, reference string
+			if _, err := c.One(`SELECT deployment_id, units_functional, teachers_using, learners_using, COALESCE(weekly_use_hours::text, ''), issues, evidence_reference FROM impact_edtech_check WHERE id = $1`, []any{r.ID}, &kit, &k.Working, &k.Teachers, &k.Learners, &k.HoursText, &k.Issues, &reference); err != nil {
+				return nil, err
+			}
+			if k.kit, err = c.theEquipment(kit); err != nil {
+				return nil, err
+			}
+			x.kit = k.kit
+			f.in = checkFields(k)
+			f.in[len(f.in)-1].value = reference
+		}
+		f.about = x
+		return f, nil
+	}
+}
+
+func saveCorrection(kind string) func(*call, *sheet) (desk.Answer, error) {
+	return func(c *call, f *sheet) (desk.Answer, error) {
+		x := f.about.(correction)
+		id := x.record.ID
+		var err error
+		switch kind {
+		case "readiness":
+			raw, safe, bad := c.assessed()
+			if bad != nil {
+				return desk.Answer{}, bad
+			}
+			photo, _, bad := c.keep("photo")
+			if bad != nil {
+				return desk.Answer{}, bad
+			}
+			_, err = c.Exec(`UPDATE edtech.readiness SET areas = $2, safe_use = $3, maintainer = $4, maintenance_plan = $5, note = $6, photo = COALESCE(NULLIF($7, ''), photo), status = 'pending', return_reason = '', decided_by = NULL, decided_at = NULL, recorded_at = $8 WHERE id = $1::uuid`,
+				id, raw, safe, c.text("maintainer"), c.text("maintenance_plan"), c.text("note"), photo, c.Now)
+		case "observations":
+			if err := c.observed(); err != nil {
+				return desk.Answer{}, err
+			}
+			photo, _, bad := c.keep("photo")
+			if bad != nil {
+				return desk.Answer{}, bad
+			}
+			_, err = c.Exec(`UPDATE edtech.observation SET observed_on = $2, round = $3, observed = $4, applying = $5, lesson = $6, coaching = $7, photo = COALESCE(NULLIF($8, ''), photo), status = 'pending', return_reason = '', decided_by = NULL, decided_at = NULL, recorded_at = $9 WHERE id = $1::uuid`,
+				id, c.day("on"), c.whole("round"), c.whole("observed"), c.whole("applying"), c.text("lesson"), c.text("coaching"), photo, c.Now)
+		case "equipment":
+			if err := c.equipped(); err != nil {
+				return desk.Answer{}, err
+			}
+			_, err = c.Exec(`UPDATE impact_edtech_deployment SET asset_type = $2, quantity = $3, deployed_on = $4, funding = $5, project_id = NULLIF($6, ''), teachers_trained = $7, learners_with_access = $8, evidence_reference = $9, notes = $10, fy = $11,
+ verification_status = 'pending', return_reason = '', verified_by_user_id = NULL, verified_at = NULL, updated_at = $12 WHERE id = $1`,
+				id, c.text("asset"), c.whole("quantity"), c.day("on"), c.text("funding"), c.text("project"), c.maybe("teachers"), c.maybe("learners"), c.text("reference"), c.text("note"), fiscal(*c.day("on")), c.Now)
+		case "checks":
+			if err := c.checked(x.kit); err != nil {
+				return desk.Answer{}, err
+			}
+			_, err = c.Exec(`UPDATE impact_edtech_check SET checked_on = $2, units_functional = $3, teachers_using = $4, learners_using = $5, weekly_use_hours = $6::text::numeric, issues = $7, evidence_reference = $8, fy = $9,
+ verification_status = 'pending', return_reason = '', verified_by_user_id = NULL, verified_at = NULL, updated_at = $10 WHERE id = $1`,
+				id, c.day("on"), c.whole("working"), c.maybe("teachers"), c.maybe("learners"), c.hours(), c.text("issues"), c.text("reference"), fiscal(*c.day("on")), c.Now)
+		}
+		if err != nil {
+			return desk.Answer{}, err
+		}
+		return c.recorded(kind, id, x.of, "corrected")
+	}
+}
+
+// Confirmation, by Impact Assessment and never by whoever recorded it.
+
+func decideForm(kind string, confirm bool) func(*call) (*sheet, error) {
+	return func(c *call) (*sheet, error) {
+		r, err := c.theRecord(kind)
+		if err != nil {
+			return nil, err
+		}
+		if !c.who.confirms(r.Country, r.Recorder) {
+			return nil, closed()
+		}
+		if r.Status != "pending" {
+			return nil, desk.Refuse("This record is already %s.", r.Status)
+		}
+		f := &sheet{title: "Confirm", sub: r.SchoolName, submit: "Confirm", about: r, above: []*desk.Item{desk.Facts("Record", recordNames[r.Kind], "Day", dayWords(r.Day), "It says", r.Says), desk.Line("Confirm only what you have checked. It counts from then on.")},
+			in: []in{{name: "note", label: "How you checked it", kind: "textarea", long: 2000}}}
+		if !confirm {
+			f.title, f.submit = "Return for correction", "Return"
+			f.in[0].label, f.in[0].must = "What has to be corrected", true
+		}
+		return f, nil
+	}
+}
+
+func saveDecision(kind string, confirm bool) func(*call, *sheet) (desk.Answer, error) {
+	return func(c *call, f *sheet) (desk.Answer, error) {
+		r := f.about.(record)
+		status, reason := "confirmed", ""
+		if !confirm {
+			status, reason = "returned", c.text("note")
+		}
+		const own = ` SET status = $2, decided_by = $3, decided_at = $4, return_reason = $5 WHERE id = $1::uuid`
+		const theirs = ` SET verification_status = $2, verified_by_user_id = $3, verified_at = $4, return_reason = $5, updated_at = $4 WHERE id = $1`
+		sql := map[string]string{"readiness": `UPDATE edtech.readiness` + own, "observations": `UPDATE edtech.observation` + own,
+			"equipment": `UPDATE impact_edtech_deployment` + theirs, "checks": `UPDATE impact_edtech_check` + theirs}[kind]
+		if _, err := c.Exec(sql, r.ID, status, c.Person.UserID, c.Now, reason); err != nil {
+			return desk.Answer{}, err
+		}
+		if !confirm {
+			c.says("schools", r.School, recordNames[kind]+" returned", r.SchoolName+": "+reason, "high", r.Recorder)
+		}
+		return done(upperFirst(status)+".", schoolPage(r.School)), c.Audit("edtech."+kind+"_"+status, recordNames[kind], r.ID, map[string]any{"school": r.School, "note": c.text("note")})
+	}
+}
+
+// The page of one school.
+
+func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
+	if len(args) != 1 {
+		return nil, pagegate.ErrNotAvailable
+	}
+	s, found, err := readSchool(v.ctx, v.s.db, args[0])
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, pagegate.ErrNotAvailable
+	}
+	if !v.watches(s.Country) {
+		in, err := v.visits(v.ctx, s, v.now)
+		if err != nil {
+			return nil, err
+		}
+		if !in {
+			return nil, pagegate.ErrNotAvailable
+		}
+	}
+	at := schoolPage(s.ID)
+	h := &screensv1.PageHeader{Eyebrow: s.CountryName, Title: s.Name, Description: "Education technology at this school. School ID " + s.Code + "."}
+	if v.plans(s.Country) && !s.Closed {
+		h.Actions = append(h.Actions, desk.Button("Assess readiness", at+"/assess", true), desk.Button("Record equipment", at+"/equip", false), desk.Button("Observe teachers", at+"/observe", false), desk.Button("Record a need", at+"/need", false), desk.Button("Tell a story", at+"/story", false))
+	}
+	if !s.Closed {
+		if in, err := v.visits(v.ctx, s, v.now); err != nil {
+			return nil, err
+		} else if in || v.plans(s.Country) {
+			h.Actions = append(h.Actions, desk.Button("Report a fault", at+"/fault", false))
+		}
+	}
+	j, err := v.s.journey(v.ctx, s, v.today)
+	if err != nil {
+		return nil, err
+	}
+	step := j.Step()
+	kind := upperFirst(regional.OrNone(s.Type) + " school")
+	blocks := []*screensv1.PageBlock{panel("Where the school is", kind+", "+regional.OrNone(s.District),
+		facts("Step", regional.StepNames[step], "Needs next", j.Need(), "Readiness", regional.When(j.AssessedOn), "Trained", regional.When(j.TrainedOn), "Equipment", regional.Plural(j.Units, "device", "devices"),
+			"Working at the last check", working(j), "Last check", regional.When(j.CheckedOn), "Teachers applying it", applying(j), "Next planned visit", regional.When(j.Next)))}
+	if s.Type == "core" {
+		blocks = append(blocks, v.minimum(j))
+	}
+	if v.watches(s.Country) {
+		waiting, err := v.suggestionsTable([]string{s.Country}, s.ID)
+		if err != nil {
+			return nil, err
+		}
+		blocks = append(blocks, waiting)
+	}
+	more, err := v.schoolRecords(s)
+	if err != nil {
+		return nil, err
+	}
+	blocks = append(blocks, more...)
+	faults, err := v.faults(`f.school_id = $1`, s.ID)
+	if err != nil {
+		return nil, err
+	}
+	blocks = append(blocks, v.faultTable("Faults", "No fault reported.", faults))
+	if v.trades(s.Country) {
+		list, err := v.purchases(`p.school_id = $1`, s.ID)
+		if err != nil {
+			return nil, err
+		}
+		blocks = append(blocks, v.purchaseTable("Getting technology", "No need recorded.", list))
+	}
+	return answer(h, blocks...), nil
+}
+
+func working(j regional.Journey) string {
+	if j.UnitsChecked == 0 {
+		return "Not checked in six months"
+	}
+	return regional.Of(j.Working, j.UnitsChecked)
+}
+
+func applying(j regional.Journey) string {
+	if j.Observed == 0 {
+		return "Not observed yet"
+	}
+	return regional.Of(j.Applying, j.Observed)
+}
+
+// minimum is what every core school gets in a year.
+func (v *view) minimum(j regional.Journey) *screensv1.PageBlock {
+	first, _ := regional.YearDays(v.fy)
+	since := func(t *time.Time) bool { return t != nil && !t.Before(first) }
+	rows := []*screensv1.PageRow{}
+	for _, x := range []struct {
+		what string
+		done bool
+	}{{"Readiness assessment this year", since(j.AssessedOn)}, {"EdTech Foundations training", j.Foundations}, {"One observation of trained teachers this year", since(j.ObservedOn)}, {"Safe and wise use reviewed this year", since(j.AssessedOn)}, {"A maintenance plan", j.Planned}} {
+		state, tone := "Missing", "warning"
+		if x.done {
+			state, tone = "Done", "success"
+		}
+		rows = append(rows, regional.RowOf(regional.Cell(x.what), regional.Badge(state, tone)))
+	}
+	return regional.Table("The minimum for a core school", "", cols("What", "State"), rows)
+}
+
+// schoolRecords are the readiness answers and everything recorded.
+func (v *view) schoolRecords(s school) ([]*screensv1.PageBlock, error) {
+	out := []*screensv1.PageBlock{}
+	var raw []byte
+	var note, maintainer, plan, status, photo, id string
+	var on time.Time
+	err := v.s.db.QueryRow(v.ctx, `SELECT id::text, areas, note, maintainer, maintenance_plan, status, assessed_on, photo FROM edtech.readiness WHERE school_id = $1 AND status <> 'returned' ORDER BY assessed_on DESC, id LIMIT 1`, s.ID).Scan(&id, &raw, &note, &maintainer, &plan, &status, &on, &photo)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fail("reading the readiness", err)
+	}
+	if err == nil {
+		got := map[string]int{}
+		if err := json.Unmarshal(raw, &got); err != nil {
+			return nil, err
+		}
+		rows := []*screensv1.PageRow{}
+		for _, a := range areas {
+			rows = append(rows, regional.RowOf(regional.Cell(a.label), regional.Badge(marks.Label(strconv.Itoa(got[a.key])), markTones[got[a.key]])))
+		}
+		t := regional.Table("Readiness, "+dayWords(on), "", cols("Area", "State"), rows)
+		t.GetTable().Footnote = note
+		out = append(out, t)
+		if got[safeUse] == 0 {
+			out = append(out, panel("Safe and wise use is not ready", "", words("Put this right before anything else: rules learners know, an adult present, and filtered content.")))
+		}
+		items := []*screensv1.PagePanelItem{facts("Looks after it", maintainer, "Maintained and paid for by", plan)}
+		if photo != "" {
+			items = append(items, links(file("Open the photo or document", "readiness", id)))
+		}
+		out = append(out, panel("Keeping it working", "", items...))
+	}
+	list, err := readRecords(v.ctx, v.s.db, `x.school = $1 ORDER BY x.day DESC, x.kind, x.id`, s.ID)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, v.recordTable("Records", "Nothing recorded yet.", list, false)), nil
+}
+
+func (v *view) recordTable(title, none string, list []record, named bool) *screensv1.PageBlock {
+	rows := []*screensv1.PageRow{}
+	for _, r := range list {
+		state, tone := r.state()
+		cells := []*screensv1.PageCell{}
+		if named {
+			cells = append(cells, regional.Link(r.SchoolName, schoolPage(r.School)))
+		}
+		row := regional.RowOf(append(cells, regional.Cell(recordNames[r.Kind]), regional.Cell(dayWords(r.Day)), regional.Cell(r.Says), regional.Badge(state, tone), regional.Cell(regional.OrNone(r.Reason)))...)
+		at := Root + "/" + r.Kind + "/" + r.ID
+		if r.Status == "pending" && v.confirms(r.Country, r.Recorder) {
+			desk.Act(row, desk.Menu("Confirm", at+"/confirm"), desk.Menu("Return", at+"/return"))
+		}
+		if r.Status != "confirmed" && r.Recorder == v.p.UserID && v.plans(r.Country) {
+			desk.Act(row, desk.Menu("Correct", at+"/correct"))
+		}
+		if r.Kind == "equipment" && r.Status == "confirmed" && v.plans(r.Country) {
+			desk.Act(row, desk.Menu("Check", at+"/check"))
+		}
+		rows = append(rows, row)
+	}
+	labels := []string{"Record", "Day", "It says", "State", "Returned because"}
+	if named {
+		labels = append([]string{"School"}, labels...)
+	}
+	return regional.Paged(title, none, cols(labels...), rows, v.query, "records_page")
+}
+
+// Panel is a school's technology for its profile, below its activities. The
+// profile decides who opens the school.
+func (s *Service) Panel(ctx context.Context, schoolID string) (*screensv1.PageBlock, error) {
+	of, found, err := readSchool(ctx, s.db, schoolID)
+	if err != nil || !found {
+		return nil, err
+	}
+	j, err := s.journey(ctx, of, s.region.Today())
+	if err != nil {
+		return nil, err
+	}
+	return panel("Education technology", "", facts("Step", regional.StepNames[j.Step()], "Needs next", j.Need(), "Devices", regional.Count(j.Units), "Working at the last check", working(j), "Teachers applying it", applying(j)),
+		links(&screensv1.PageLink{Text: "Open the school's technology page", Href: schoolPage(of.ID), Caption: "Report a fault there"})), nil
+}

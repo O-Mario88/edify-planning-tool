@@ -46,6 +46,7 @@ import (
 	countryschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
+	edtechschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech/schema"
 	loanschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/schema"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
@@ -70,6 +71,8 @@ const (
 	countryRolesFile = "../../../deploy/db/country_roles.sql"
 	// The regional organization's schema and roles.
 	orgRolesFile = "../../../deploy/db/org_roles.sql"
+	// The EdTech records' schema and roles.
+	edtechRolesFile = "../../../deploy/db/edtech_roles.sql"
 	// Signing in, which Go owns: exactly the existing sign-in's columns.
 	identityRolesFile = "../../../deploy/db/identity_roles.sql"
 	// The Decision Log's narrow view of the audit chain.
@@ -333,6 +336,16 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := orgschema.Spec.Apply(ctx, conn.Conn(), conn.Conn().Config().Database); err != nil {
+		return "", err
+	}
+	edtechRoles, err := os.ReadFile(filepath.FromSlash(edtechRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(edtechRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	if _, err := edtechschema.Spec.Apply(ctx, conn.Conn(), conn.Conn().Config().Database); err != nil {
 		return "", err
 	}
 	identityRoles, err := os.ReadFile(filepath.FromSlash(identityRolesFile))

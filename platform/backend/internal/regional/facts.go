@@ -356,9 +356,17 @@ func (s *Service) lending(ctx context.Context, countries []string, fy string, no
 // Technology is one country's verified school technology.
 type Technology struct {
 	Schools, Units, Working, Teachers, Learners, Waiting, Checked int
-	Trained, Trainings, Projects, Delivered                       int
-	Financed                                                      int
-	Hours                                                         *float64
+	// UnitsChecked are the devices a check of the last six months speaks
+	// for, and Due the deployments without one. Teachers, learners, hours
+	// and working devices come from those checks only.
+	UnitsChecked, Due int
+	// Attendances are teachers' places at EdTech trainings: one teacher at
+	// two trainings is two. Sessions are the online ones among the
+	// trainings: one held for two countries is each one's, and once in a sum.
+	Attendances, Trainings, Projects, Delivered int
+	Financed                                    int
+	Hours                                       *float64
+	Sessions                                    []string
 }
 
 func (s *Service) technology(ctx context.Context, countries []string, fy string) (map[string]Technology, error) {
@@ -367,25 +375,31 @@ func (s *Service) technology(ctx context.Context, countries []string, fy string)
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
  kit AS MATERIALIZED (SELECT d.*, p.country AS held FROM impact_edtech_deployment d JOIN placed p ON p.id = d.school_id WHERE d.deleted_at IS NULL),
  looked AS (SELECT DISTINCT ON (k.deployment_id) k.deployment_id, k.units_functional, k.teachers_using, k.learners_using, k.weekly_use_hours
-   FROM impact_edtech_check k JOIN kit ON kit.id = k.deployment_id WHERE k.deleted_at IS NULL AND k.verification_status = 'confirmed' ORDER BY k.deployment_id, k.checked_on DESC, k.id),
+   FROM impact_edtech_check k JOIN kit ON kit.id = k.deployment_id WHERE k.deleted_at IS NULL AND k.verification_status = 'confirmed' AND k.checked_on > current_date - `+strconv.Itoa(CheckDays)+` ORDER BY k.deployment_id, k.checked_on DESC, k.id),
+ online AS (SELECT x.country_id::text AS country, array_agg(DISTINCT s.id::text) AS sessions FROM org_structure.online_session s JOIN org_structure.online_session_country x ON x.session_id = s.id
+   JOIN activity_catalogue_item i ON i.id = s.catalogue_item_id AND i.training_category = 'EdTech' WHERE s.fy = $2 AND s.status = 'completed' GROUP BY 1),
+ came AS (SELECT o.country_id::text AS country, COALESCE(sum(o.teachers_attended), 0) AS teachers FROM org_structure.online_session s JOIN org_structure.online_session_school o ON o.session_id = s.id
+   JOIN activity_catalogue_item i ON i.id = s.catalogue_item_id AND i.training_category = 'EdTech' WHERE s.fy = $2 AND s.status = 'completed' GROUP BY 1),
  taught AS (SELECT w.country, count(*) FILTER (WHERE w.status = ANY($3::text[])) AS trainings,
      COALESCE(sum(w.teachers_attended) FILTER (WHERE w.status = ANY($3::text[])), 0) AS teachers
    FROM work w JOIN activity_catalogue_item i ON i.id = w.catalogue_item_id AND i.training_category = 'EdTech' GROUP BY w.country),
  ran AS (SELECT w.country, count(DISTINCT w.project_id) AS projects, count(*) FILTER (WHERE w.status = ANY($3::text[])) AS delivered
-   FROM work w JOIN project j ON j.id = w.project_id AND j.deleted_at IS NULL AND (j.category = 'edtech_for_schools' OR j.code ILIKE '%EDTECH%') GROUP BY w.country)
+   FROM work w JOIN project j ON j.id = w.project_id AND j.deleted_at IS NULL AND `+EdTechProject+` GROUP BY w.country)
  SELECT c.id::text, count(DISTINCT k.school_id) FILTER (WHERE k.verification_status = 'confirmed'), COALESCE(sum(k.quantity) FILTER (WHERE k.verification_status = 'confirmed'), 0),
   COALESCE(sum(l.units_functional), 0), COALESCE(sum(l.teachers_using), 0), COALESCE(sum(l.learners_using), 0), count(*) FILTER (WHERE k.verification_status = 'pending'),
-  count(l.deployment_id), COALESCE(max(t.teachers), 0), COALESCE(max(t.trainings), 0), COALESCE(max(r.projects), 0), COALESCE(max(r.delivered), 0),
-  count(DISTINCT k.loan_id) FILTER (WHERE k.verification_status = 'confirmed'), avg(l.weekly_use_hours)::float8
+  count(l.deployment_id), COALESCE(max(t.teachers), 0) + COALESCE(max(e.teachers), 0), COALESCE(max(t.trainings), 0), COALESCE(max(r.projects), 0), COALESCE(max(r.delivered), 0),
+  count(DISTINCT k.loan_id) FILTER (WHERE k.verification_status = 'confirmed'), avg(l.weekly_use_hours)::float8,
+  COALESCE(sum(k.quantity) FILTER (WHERE l.deployment_id IS NOT NULL AND k.verification_status = 'confirmed'), 0), count(*) FILTER (WHERE k.verification_status = 'confirmed' AND l.deployment_id IS NULL), COALESCE((SELECT o.sessions FROM online o WHERE o.country = c.id::text), '{}')
  FROM country_registry.country c LEFT JOIN kit k ON k.held = c.id::text LEFT JOIN looked l ON l.deployment_id = k.id
- LEFT JOIN taught t ON t.country = c.id::text LEFT JOIN ran r ON r.country = c.id::text WHERE c.id::text = ANY($1::text[]) GROUP BY c.id`, countries, fy, rules.Delivered)
+ LEFT JOIN taught t ON t.country = c.id::text LEFT JOIN ran r ON r.country = c.id::text LEFT JOIN came e ON e.country = c.id::text WHERE c.id::text = ANY($1::text[]) GROUP BY c.id`, countries, fy, rules.Delivered)
 		if err != nil {
 			return nil, fmt.Errorf("regional: reading the school technology: %w", err)
 		}
 		var id string
 		var t Technology
-		_, err = pgx.ForEachRow(rows, []any{&id, &t.Schools, &t.Units, &t.Working, &t.Teachers, &t.Learners, &t.Waiting, &t.Checked, &t.Trained, &t.Trainings,
-			&t.Projects, &t.Delivered, &t.Financed, &t.Hours}, func() error {
+		_, err = pgx.ForEachRow(rows, []any{&id, &t.Schools, &t.Units, &t.Working, &t.Teachers, &t.Learners, &t.Waiting, &t.Checked, &t.Attendances, &t.Trainings,
+			&t.Projects, &t.Delivered, &t.Financed, &t.Hours, &t.UnitsChecked, &t.Due, &t.Sessions}, func() error {
+			t.Trainings += len(t.Sessions)
 			out[id] = t
 			return nil
 		})

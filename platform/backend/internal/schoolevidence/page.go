@@ -442,3 +442,10 @@ func table(title string, headings []string, rows [][]*screensv1.PageCell, action
 	}
 	return out
 }
+
+// AssetChoices and FundingChoices are the technology a school can receive
+// and who can have paid for it, as every page that records it offers them.
+func AssetChoices() [][2]string { return rules.AssetTypes }
+
+// FundingChoices are who can have paid.
+func FundingChoices() [][2]string { return rules.Funding }
