@@ -48,6 +48,10 @@
       "page": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "page": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "page": false,
       "strip": null
@@ -80,6 +84,10 @@
       "page": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "page": false,
+      "strip": null
+    },
     "PartnerAdmin": {
       "page": false,
       "strip": null
@@ -93,6 +101,10 @@
       "strip": null
     },
     "ProjectCoordinator": {
+      "page": false,
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
       "page": false,
       "strip": null
     },

@@ -74,6 +74,10 @@
       "can_export": true,
       "page": true
     },
+    "AssociateCountryDirector": {
+      "can_export": false,
+      "page": false
+    },
     "BusinessTransformationOfficer": {
       "can_export": false,
       "page": false
@@ -106,6 +110,10 @@
       "can_export": false,
       "page": false
     },
+    "OnlineTrainingCoordinator": {
+      "can_export": false,
+      "page": false
+    },
     "PartnerAdmin": {
       "can_export": false,
       "page": false
@@ -121,6 +129,10 @@
     "ProjectCoordinator": {
       "can_export": true,
       "page": true
+    },
+    "RegionalEducationTechnologyLead": {
+      "can_export": false,
+      "page": false
     },
     "RegionalProgramLead": {
       "can_export": false,

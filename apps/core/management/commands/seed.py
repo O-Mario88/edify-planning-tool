@@ -61,6 +61,23 @@ DEMO_ACCOUNTS = [
         "Esther Nabwire",
         EdifyRole.REGIONAL_PROGRAM_LEAD.value,
     ),
+    # The RVP's other new direct reports (owner, 2026-12-25). Their region and
+    # countries come from an appointment an administrator makes in Go.
+    (
+        "associate-cd@edify.org",
+        "Demo Associate Country Director",
+        EdifyRole.ASSOCIATE_COUNTRY_DIRECTOR.value,
+    ),
+    (
+        "edtech-lead@edify.org",
+        "Demo Regional EdTech Lead",
+        EdifyRole.REGIONAL_EDTECH_LEAD.value,
+    ),
+    (
+        "online-training@edify.org",
+        "Demo Online Training Coordinator",
+        EdifyRole.ONLINE_TRAINING_COORDINATOR.value,
+    ),
     ("accountant@edify.org", "Moses Tindi", EdifyRole.PROGRAM_ACCOUNTANT.value),
     ("hr@edify.org", "Hellen Auma", EdifyRole.HUMAN_RESOURCES.value),
     ("coordinator@edify.org", "Allan Ssentongo", EdifyRole.PROJECT_COORDINATOR.value),

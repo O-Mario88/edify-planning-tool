@@ -15,6 +15,11 @@
       "page": true,
       "raises": true
     },
+    "AssociateCountryDirector": {
+      "acts": false,
+      "page": false,
+      "raises": false
+    },
     "BusinessTransformationOfficer": {
       "acts": false,
       "page": false,
@@ -55,6 +60,11 @@
       "page": false,
       "raises": false
     },
+    "OnlineTrainingCoordinator": {
+      "acts": false,
+      "page": false,
+      "raises": false
+    },
     "PartnerAdmin": {
       "acts": false,
       "page": false,
@@ -71,6 +81,11 @@
       "raises": false
     },
     "ProjectCoordinator": {
+      "acts": false,
+      "page": false,
+      "raises": false
+    },
+    "RegionalEducationTechnologyLead": {
       "acts": false,
       "page": false,
       "raises": false

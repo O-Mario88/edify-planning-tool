@@ -246,6 +246,11 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "drawers": [],
           "page": false,
@@ -286,6 +291,11 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "drawers": [],
           "page": false,
@@ -317,6 +327,11 @@
           }
         },
         "ProjectCoordinator": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "drawers": [],
           "page": false,
           "strip": null
@@ -348,6 +363,11 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "drawers": [],
           "page": false,
@@ -391,6 +411,11 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "drawers": [],
           "page": false,
@@ -407,6 +432,11 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "drawers": [],
           "page": false,
           "strip": null
@@ -438,6 +468,11 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "drawers": [],
           "page": false,
@@ -474,6 +509,11 @@
           "strip": null
         },
         "MfiPartnerAdmin": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
+        "OnlineTrainingCoordinator": {
           "drawers": [],
           "page": false,
           "strip": null
@@ -513,6 +553,11 @@
           "page": false,
           "strip": null
         },
+        "RegionalEducationTechnologyLead": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
         "RegionalProgramLead": {
           "drawers": [],
           "page": true,
@@ -537,6 +582,11 @@
             "/cce-leadership/reports/new"
           ],
           "page": true,
+          "strip": null
+        },
+        "AssociateCountryDirector": {
+          "drawers": [],
+          "page": false,
           "strip": null
         },
         "BusinessTransformationOfficer": {
@@ -581,6 +631,11 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "drawers": [],
           "page": false,
@@ -597,6 +652,11 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "drawers": [],
           "page": false,
           "strip": null
@@ -629,6 +689,11 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "drawers": [],
           "page": false,
@@ -669,6 +734,11 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
         "PartnerAdmin": {
           "drawers": [],
           "page": false,
@@ -685,6 +755,11 @@
           "strip": null
         },
         "ProjectCoordinator": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "drawers": [],
           "page": false,
           "strip": null
@@ -716,6 +791,11 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
           "drawers": [],
           "page": false,
@@ -758,6 +838,11 @@
           "strip": null
         },
         "MfiPartnerAdmin": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
+        "OnlineTrainingCoordinator": {
           "drawers": [],
           "page": false,
           "strip": null
@@ -811,6 +896,11 @@
           }
         },
         "ProjectCoordinator": {
+          "drawers": [],
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
           "drawers": [],
           "page": false,
           "strip": null

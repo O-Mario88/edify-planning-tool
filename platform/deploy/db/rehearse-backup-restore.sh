@@ -31,6 +31,7 @@ pg_dump --format=custom --no-owner --no-privileges \
   --schema=school_loans \
   --schema=field_routes \
   --schema=country_registry \
+  --schema=org_structure \
   --file="$dump_file" "$source_url"
 t_dump="$(date +%s)"
 

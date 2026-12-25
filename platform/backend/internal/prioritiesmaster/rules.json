@@ -8,6 +8,12 @@
       "scoped": false,
       "tabs": null
     },
+    "AssociateCountryDirector": {
+      "lead": false,
+      "runner": false,
+      "scoped": false,
+      "tabs": null
+    },
     "CCEO": {
       "lead": false,
       "runner": false,
@@ -41,6 +47,12 @@
       "scoped": false,
       "tabs": null
     },
+    "OnlineTrainingCoordinator": {
+      "lead": false,
+      "runner": false,
+      "scoped": false,
+      "tabs": null
+    },
     "Program Lead": {
       "lead": true,
       "runner": false,
@@ -68,6 +80,12 @@
       "lead": false,
       "runner": false,
       "scoped": true,
+      "tabs": null
+    },
+    "RegionalEducationTechnologyLead": {
+      "lead": false,
+      "runner": false,
+      "scoped": false,
       "tabs": null
     },
     "RegionalProgramLead": {

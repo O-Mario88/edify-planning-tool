@@ -5,6 +5,9 @@
     "CountryDirector",
     "RegionalVicePresident",
     "RegionalProgramLead",
+    "AssociateCountryDirector",
+    "RegionalEducationTechnologyLead",
+    "OnlineTrainingCoordinator",
     "ImpactAssessment",
     "Accountant",
     "HumanResources",
@@ -51,6 +54,14 @@
       "page": true,
       "purges_partners": true,
       "reads_everyone": true,
+      "strip": null
+    },
+    "AssociateCountryDirector": {
+      "manages_partner_users": false,
+      "manages_partners": false,
+      "page": false,
+      "purges_partners": false,
+      "reads_everyone": false,
       "strip": null
     },
     "BusinessTransformationOfficer": {
@@ -117,6 +128,14 @@
       "reads_everyone": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "manages_partner_users": false,
+      "manages_partners": false,
+      "page": false,
+      "purges_partners": false,
+      "reads_everyone": false,
+      "strip": null
+    },
     "PartnerAdmin": {
       "manages_partner_users": false,
       "manages_partners": false,
@@ -142,6 +161,14 @@
       "strip": null
     },
     "ProjectCoordinator": {
+      "manages_partner_users": false,
+      "manages_partners": false,
+      "page": false,
+      "purges_partners": false,
+      "reads_everyone": false,
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
       "manages_partner_users": false,
       "manages_partners": false,
       "page": false,

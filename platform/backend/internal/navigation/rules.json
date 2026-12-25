@@ -1699,6 +1699,135 @@
         }
       ]
     },
+    "AssociateCountryDirector": {
+      "bottom": [
+        {
+          "icon": 0,
+          "label": "Home",
+          "native": false,
+          "page_key": "home",
+          "url": "/home"
+        },
+        {
+          "icon": 5,
+          "label": "To-Do",
+          "native": true,
+          "page_key": "todos",
+          "url": "/todos"
+        },
+        {
+          "icon": 3,
+          "label": "Messages",
+          "native": false,
+          "page_key": "messages",
+          "url": "/messages"
+        },
+        {
+          "icon": 4,
+          "label": "Dashboard",
+          "native": true,
+          "page_key": "dashboard",
+          "url": "/dashboard"
+        }
+      ],
+      "sections": [
+        {
+          "items": [
+            {
+              "icon": 4,
+              "label": "Dashboard",
+              "native": true,
+              "page_key": "dashboard",
+              "url": "/dashboard"
+            },
+            {
+              "icon": 7,
+              "label": "Calendar",
+              "native": true,
+              "page_key": "calendar",
+              "url": "/calendar"
+            },
+            {
+              "icon": 5,
+              "label": "To-Do",
+              "native": true,
+              "page_key": "todos",
+              "url": "/todos"
+            },
+            {
+              "icon": 5,
+              "label": "My Actions",
+              "native": true,
+              "page_key": "my_actions",
+              "url": "/actions/mine"
+            }
+          ],
+          "label": "DAILY"
+        },
+        {
+          "items": [
+            {
+              "icon": 5,
+              "label": "Extra Work",
+              "native": true,
+              "page_key": "extra_work",
+              "url": "/extra-work"
+            }
+          ],
+          "label": "WEEKLY"
+        },
+        {
+          "items": [
+            {
+              "icon": 16,
+              "label": "Decision Log",
+              "native": true,
+              "page_key": "decision_log",
+              "url": "/decision-log"
+            }
+          ],
+          "label": "MONTHLY"
+        },
+        {
+          "items": [
+            {
+              "icon": 18,
+              "label": "Priorities",
+              "native": true,
+              "page_key": "priorities_master",
+              "url": "/priorities"
+            },
+            {
+              "icon": 19,
+              "label": "My Performance Agreement",
+              "native": true,
+              "page_key": "my_performance",
+              "url": "/my-performance"
+            },
+            {
+              "icon": 20,
+              "label": "My Professional Development",
+              "native": true,
+              "page_key": "my_professional_development",
+              "url": "/my-professional-development"
+            }
+          ],
+          "label": "PLANNING CYCLE"
+        },
+        {
+          "items": [
+            {
+              "icon": 7,
+              "label": "Leave & Personal Time Off",
+              "native": true,
+              "page_key": "personal_time_off",
+              "url": "/personal-time-off/"
+            }
+          ],
+          "label": "REFERENCE"
+        }
+      ]
+    },
     "BusinessTransformationOfficer": {
       "bottom": [
         {
@@ -1774,6 +1903,18 @@
         {
           "items": [
             {
+              "icon": 5,
+              "label": "Extra Work",
+              "native": true,
+              "page_key": "extra_work",
+              "url": "/extra-work"
+            }
+          ],
+          "label": "WEEKLY"
+        },
+        {
+          "items": [
+            {
               "icon": 16,
               "label": "Decision Log",
               "native": true,
@@ -1803,6 +1944,25 @@
             }
           ],
           "label": "MONTHLY"
+        },
+        {
+          "items": [
+            {
+              "icon": 19,
+              "label": "My Performance Agreement",
+              "native": true,
+              "page_key": "my_performance",
+              "url": "/my-performance"
+            },
+            {
+              "icon": 20,
+              "label": "My Professional Development",
+              "native": true,
+              "page_key": "my_professional_development",
+              "url": "/my-professional-development"
+            }
+          ],
+          "label": "PLANNING CYCLE"
         },
         {
           "items": [
@@ -2641,6 +2801,13 @@
               "url": "/team-performance/"
             },
             {
+              "icon": 5,
+              "label": "Extra Work",
+              "native": true,
+              "page_key": "extra_work",
+              "url": "/extra-work"
+            },
+            {
               "icon": 29,
               "label": "Upload Center",
               "native": true,
@@ -3434,6 +3601,142 @@
         }
       ]
     },
+    "OnlineTrainingCoordinator": {
+      "bottom": [
+        {
+          "icon": 0,
+          "label": "Home",
+          "native": false,
+          "page_key": "home",
+          "url": "/home"
+        },
+        {
+          "icon": 5,
+          "label": "To-Do",
+          "native": true,
+          "page_key": "todos",
+          "url": "/todos"
+        },
+        {
+          "icon": 3,
+          "label": "Messages",
+          "native": false,
+          "page_key": "messages",
+          "url": "/messages"
+        },
+        {
+          "icon": 4,
+          "label": "Dashboard",
+          "native": true,
+          "page_key": "dashboard",
+          "url": "/dashboard"
+        }
+      ],
+      "sections": [
+        {
+          "items": [
+            {
+              "icon": 4,
+              "label": "Dashboard",
+              "native": true,
+              "page_key": "dashboard",
+              "url": "/dashboard"
+            },
+            {
+              "icon": 2,
+              "label": "School Directory",
+              "native": false,
+              "page_key": "schools",
+              "url": "/schools"
+            },
+            {
+              "icon": 7,
+              "label": "Calendar",
+              "native": true,
+              "page_key": "calendar",
+              "url": "/calendar"
+            },
+            {
+              "icon": 5,
+              "label": "To-Do",
+              "native": true,
+              "page_key": "todos",
+              "url": "/todos"
+            },
+            {
+              "icon": 5,
+              "label": "My Actions",
+              "native": true,
+              "page_key": "my_actions",
+              "url": "/actions/mine"
+            }
+          ],
+          "label": "DAILY"
+        },
+        {
+          "items": [
+            {
+              "icon": 5,
+              "label": "Extra Work",
+              "native": true,
+              "page_key": "extra_work",
+              "url": "/extra-work"
+            }
+          ],
+          "label": "WEEKLY"
+        },
+        {
+          "items": [
+            {
+              "icon": 16,
+              "label": "Decision Log",
+              "native": true,
+              "page_key": "decision_log",
+              "url": "/decision-log"
+            }
+          ],
+          "label": "MONTHLY"
+        },
+        {
+          "items": [
+            {
+              "icon": 18,
+              "label": "Priorities",
+              "native": true,
+              "page_key": "priorities_master",
+              "url": "/priorities"
+            },
+            {
+              "icon": 19,
+              "label": "My Performance Agreement",
+              "native": true,
+              "page_key": "my_performance",
+              "url": "/my-performance"
+            },
+            {
+              "icon": 20,
+              "label": "My Professional Development",
+              "native": true,
+              "page_key": "my_professional_development",
+              "url": "/my-professional-development"
+            }
+          ],
+          "label": "PLANNING CYCLE"
+        },
+        {
+          "items": [
+            {
+              "icon": 7,
+              "label": "Leave & Personal Time Off",
+              "native": true,
+              "page_key": "personal_time_off",
+              "url": "/personal-time-off/"
+            }
+          ],
+          "label": "REFERENCE"
+        }
+      ]
+    },
     "PartnerAdmin": {
       "bottom": [
         {
@@ -4206,6 +4509,142 @@
         }
       ]
     },
+    "RegionalEducationTechnologyLead": {
+      "bottom": [
+        {
+          "icon": 0,
+          "label": "Home",
+          "native": false,
+          "page_key": "home",
+          "url": "/home"
+        },
+        {
+          "icon": 5,
+          "label": "To-Do",
+          "native": true,
+          "page_key": "todos",
+          "url": "/todos"
+        },
+        {
+          "icon": 3,
+          "label": "Messages",
+          "native": false,
+          "page_key": "messages",
+          "url": "/messages"
+        },
+        {
+          "icon": 4,
+          "label": "Dashboard",
+          "native": true,
+          "page_key": "dashboard",
+          "url": "/dashboard"
+        }
+      ],
+      "sections": [
+        {
+          "items": [
+            {
+              "icon": 4,
+              "label": "Dashboard",
+              "native": true,
+              "page_key": "dashboard",
+              "url": "/dashboard"
+            },
+            {
+              "icon": 2,
+              "label": "School Directory",
+              "native": false,
+              "page_key": "schools",
+              "url": "/schools"
+            },
+            {
+              "icon": 7,
+              "label": "Calendar",
+              "native": true,
+              "page_key": "calendar",
+              "url": "/calendar"
+            },
+            {
+              "icon": 5,
+              "label": "To-Do",
+              "native": true,
+              "page_key": "todos",
+              "url": "/todos"
+            },
+            {
+              "icon": 5,
+              "label": "My Actions",
+              "native": true,
+              "page_key": "my_actions",
+              "url": "/actions/mine"
+            }
+          ],
+          "label": "DAILY"
+        },
+        {
+          "items": [
+            {
+              "icon": 5,
+              "label": "Extra Work",
+              "native": true,
+              "page_key": "extra_work",
+              "url": "/extra-work"
+            }
+          ],
+          "label": "WEEKLY"
+        },
+        {
+          "items": [
+            {
+              "icon": 16,
+              "label": "Decision Log",
+              "native": true,
+              "page_key": "decision_log",
+              "url": "/decision-log"
+            }
+          ],
+          "label": "MONTHLY"
+        },
+        {
+          "items": [
+            {
+              "icon": 18,
+              "label": "Priorities",
+              "native": true,
+              "page_key": "priorities_master",
+              "url": "/priorities"
+            },
+            {
+              "icon": 19,
+              "label": "My Performance Agreement",
+              "native": true,
+              "page_key": "my_performance",
+              "url": "/my-performance"
+            },
+            {
+              "icon": 20,
+              "label": "My Professional Development",
+              "native": true,
+              "page_key": "my_professional_development",
+              "url": "/my-professional-development"
+            }
+          ],
+          "label": "PLANNING CYCLE"
+        },
+        {
+          "items": [
+            {
+              "icon": 7,
+              "label": "Leave & Personal Time Off",
+              "native": true,
+              "page_key": "personal_time_off",
+              "url": "/personal-time-off/"
+            }
+          ],
+          "label": "REFERENCE"
+        }
+      ]
+    },
     "RegionalProgramLead": {
       "bottom": [
         {
@@ -4347,6 +4786,13 @@
               "native": true,
               "page_key": "actions_sent",
               "url": "/actions/sent"
+            },
+            {
+              "icon": 5,
+              "label": "Extra Work",
+              "native": true,
+              "page_key": "extra_work",
+              "url": "/extra-work"
             }
           ],
           "label": "WEEKLY"
@@ -4378,6 +4824,20 @@
               "native": true,
               "page_key": "priorities_master",
               "url": "/priorities/master"
+            },
+            {
+              "icon": 19,
+              "label": "My Performance Agreement",
+              "native": true,
+              "page_key": "my_performance",
+              "url": "/my-performance"
+            },
+            {
+              "icon": 20,
+              "label": "My Professional Development",
+              "native": true,
+              "page_key": "my_professional_development",
+              "url": "/my-professional-development"
             }
           ],
           "label": "PLANNING CYCLE"
@@ -4558,6 +5018,13 @@
               "native": true,
               "page_key": "daily_debrief",
               "url": "/debriefs"
+            },
+            {
+              "icon": 5,
+              "label": "Extra Work",
+              "native": true,
+              "page_key": "extra_work",
+              "url": "/extra-work"
             },
             {
               "icon": 29,

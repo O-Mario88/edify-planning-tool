@@ -56,12 +56,16 @@ PRIORITY_SETTING_MANAGER = {
     "CCEO": "Program Lead",
     "Program Lead": "CountryDirector",
     # Follows up on the Programme Leads' priorities and sets none of them, so a
-    # Lead's priorities stay with the Country Director; the Regional Programme
-    # Lead's own conversation is with the Country Director too (2026-09-12).
-    "RegionalProgramLead": "CountryDirector",
+    # Lead's priorities stay with the Country Director. The Regional Programme
+    # Lead's own conversation is with the RVP, whom they report to (owner,
+    # 2026-12-25; it was the Country Director's from 2026-09-12).
+    "RegionalProgramLead": "RegionalVicePresident",
+    "AssociateCountryDirector": "RegionalVicePresident",
+    "RegionalEducationTechnologyLead": "RegionalVicePresident",
+    "OnlineTrainingCoordinator": "RegionalVicePresident",
     "ImpactAssessment": "CountryDirector",
     "ProjectCoordinator": "CountryDirector",
-    "BusinessTransformationOfficer": "CountryDirector",
+    "BusinessTransformationOfficer": "RegionalVicePresident",
     "MfiPartnerAdmin": "BusinessTransformationOfficer",
     "MfiLoanOfficer": "MfiPartnerAdmin",
     "Accountant": "CountryDirector",

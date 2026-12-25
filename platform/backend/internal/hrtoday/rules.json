@@ -43,6 +43,13 @@
     "Accountant": [
       "CountryDirector"
     ],
+    "AssociateCountryDirector": [
+      "RegionalVicePresident"
+    ],
+    "BusinessTransformationOfficer": [
+      "CountryDirector",
+      "RegionalVicePresident"
+    ],
     "CCEO": [
       "Program Lead"
     ],
@@ -50,16 +57,26 @@
       "RegionalVicePresident"
     ],
     "HumanResources": [
-      "CountryDirector"
+      "CountryDirector",
+      "RegionalVicePresident"
     ],
     "ImpactAssessment": [
       "CountryDirector"
+    ],
+    "OnlineTrainingCoordinator": [
+      "RegionalVicePresident"
     ],
     "Program Lead": [
       "CountryDirector"
     ],
     "ProjectCoordinator": [
       "CountryDirector"
+    ],
+    "RegionalEducationTechnologyLead": [
+      "RegionalVicePresident"
+    ],
+    "RegionalProgramLead": [
+      "RegionalVicePresident"
     ],
     "RegionalVicePresident": [
       "Admin"
@@ -90,8 +107,18 @@
       ],
       "page": true
     },
+    "AssociateCountryDirector": {
+      "opens": [
+        "/my-professional-development/request",
+        "/performance-conversation"
+      ],
+      "page": false
+    },
     "BusinessTransformationOfficer": {
-      "opens": [],
+      "opens": [
+        "/my-professional-development/request",
+        "/performance-conversation"
+      ],
       "page": false
     },
     "CCEO": {
@@ -154,6 +181,13 @@
       "opens": [],
       "page": false
     },
+    "OnlineTrainingCoordinator": {
+      "opens": [
+        "/my-professional-development/request",
+        "/performance-conversation"
+      ],
+      "page": false
+    },
     "PartnerAdmin": {
       "opens": [],
       "page": false
@@ -178,8 +212,18 @@
       ],
       "page": false
     },
+    "RegionalEducationTechnologyLead": {
+      "opens": [
+        "/my-professional-development/request",
+        "/performance-conversation"
+      ],
+      "page": false
+    },
     "RegionalProgramLead": {
-      "opens": [],
+      "opens": [
+        "/my-professional-development/request",
+        "/performance-conversation"
+      ],
       "page": false
     },
     "RegionalVicePresident": {

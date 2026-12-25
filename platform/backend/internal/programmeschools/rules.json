@@ -8,6 +8,10 @@
       "page": true,
       "schedule": false
     },
+    "AssociateCountryDirector": {
+      "page": false,
+      "schedule": false
+    },
     "BusinessTransformationOfficer": {
       "page": false,
       "schedule": false
@@ -40,6 +44,10 @@
       "page": false,
       "schedule": false
     },
+    "OnlineTrainingCoordinator": {
+      "page": false,
+      "schedule": false
+    },
     "PartnerAdmin": {
       "page": false,
       "schedule": false
@@ -55,6 +63,10 @@
     "ProjectCoordinator": {
       "page": false,
       "schedule": true
+    },
+    "RegionalEducationTechnologyLead": {
+      "page": false,
+      "schedule": false
     },
     "RegionalProgramLead": {
       "page": false,

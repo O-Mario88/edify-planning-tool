@@ -14,6 +14,13 @@
       "ssa_upload": true,
       "targets_page": true
     },
+    "AssociateCountryDirector": {
+      "evidence_page": false,
+      "priorities_import": false,
+      "ssa_page": false,
+      "ssa_upload": false,
+      "targets_page": false
+    },
     "BusinessTransformationOfficer": {
       "evidence_page": false,
       "priorities_import": false,
@@ -70,6 +77,13 @@
       "ssa_upload": false,
       "targets_page": false
     },
+    "OnlineTrainingCoordinator": {
+      "evidence_page": false,
+      "priorities_import": false,
+      "ssa_page": false,
+      "ssa_upload": false,
+      "targets_page": false
+    },
     "PartnerAdmin": {
       "evidence_page": false,
       "priorities_import": false,
@@ -92,6 +106,13 @@
       "targets_page": false
     },
     "ProjectCoordinator": {
+      "evidence_page": false,
+      "priorities_import": false,
+      "ssa_page": false,
+      "ssa_upload": false,
+      "targets_page": false
+    },
+    "RegionalEducationTechnologyLead": {
       "evidence_page": false,
       "priorities_import": false,
       "ssa_page": false,

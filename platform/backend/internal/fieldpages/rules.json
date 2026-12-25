@@ -82,6 +82,12 @@
       "search": true,
       "search_staff": true
     },
+    "AssociateCountryDirector": {
+      "map": false,
+      "schedule": false,
+      "search": true,
+      "search_staff": false
+    },
     "BusinessTransformationOfficer": {
       "map": false,
       "schedule": false,
@@ -130,6 +136,12 @@
       "search": true,
       "search_staff": false
     },
+    "OnlineTrainingCoordinator": {
+      "map": true,
+      "schedule": false,
+      "search": true,
+      "search_staff": false
+    },
     "PartnerAdmin": {
       "map": false,
       "schedule": false,
@@ -151,6 +163,12 @@
     "ProjectCoordinator": {
       "map": true,
       "schedule": true,
+      "search": true,
+      "search_staff": false
+    },
+    "RegionalEducationTechnologyLead": {
+      "map": true,
+      "schedule": false,
       "search": true,
       "search_staff": false
     },

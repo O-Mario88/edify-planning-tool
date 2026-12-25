@@ -18,12 +18,15 @@
     "management_accommodation_roles": [
       "Accountant",
       "Admin",
+      "AssociateCountryDirector",
       "BusinessTransformationOfficer",
       "CountryDirector",
       "HumanResources",
       "ImpactAssessment",
+      "OnlineTrainingCoordinator",
       "Program Lead",
       "ProjectCoordinator",
+      "RegionalEducationTechnologyLead",
       "RegionalProgramLead",
       "RegionalVicePresident"
     ],

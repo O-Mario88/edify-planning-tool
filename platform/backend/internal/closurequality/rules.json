@@ -28,8 +28,10 @@
     "CCEO",
     "CountryDirector",
     "ImpactAssessment",
+    "OnlineTrainingCoordinator",
     "Program Lead",
-    "ProjectCoordinator"
+    "ProjectCoordinator",
+    "RegionalEducationTechnologyLead"
   ],
   "stale_recording_days": 30,
   "unresolved_duplicate": "potential",

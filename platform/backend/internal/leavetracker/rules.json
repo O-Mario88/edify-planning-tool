@@ -96,6 +96,12 @@
         ]
       }
     },
+    "AssociateCountryDirector": {
+      "availability": false,
+      "availability_strip": null,
+      "page": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "availability": false,
       "availability_strip": null,
@@ -284,6 +290,12 @@
       "page": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "availability": false,
+      "availability_strip": null,
+      "page": false,
+      "strip": null
+    },
     "PartnerAdmin": {
       "availability": false,
       "availability_strip": null,
@@ -373,6 +385,12 @@
       }
     },
     "ProjectCoordinator": {
+      "availability": false,
+      "availability_strip": null,
+      "page": false,
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
       "availability": false,
       "availability_strip": null,
       "page": false,

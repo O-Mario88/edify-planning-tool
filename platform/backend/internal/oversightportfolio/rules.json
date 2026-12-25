@@ -80,6 +80,16 @@
       "page": true,
       "portfolio": true
     },
+    "AssociateCountryDirector": {
+      "country_reader": false,
+      "feed_opens": false,
+      "lens_tabs_country": [],
+      "lens_tabs_team": [],
+      "map_feed_opens": false,
+      "map_page": false,
+      "page": false,
+      "portfolio": false
+    },
     "BusinessTransformationOfficer": {
       "country_reader": true,
       "feed_opens": false,
@@ -284,6 +294,16 @@
       "page": false,
       "portfolio": false
     },
+    "OnlineTrainingCoordinator": {
+      "country_reader": false,
+      "feed_opens": false,
+      "lens_tabs_country": [],
+      "lens_tabs_team": [],
+      "map_feed_opens": false,
+      "map_page": false,
+      "page": false,
+      "portfolio": false
+    },
     "PartnerAdmin": {
       "country_reader": false,
       "feed_opens": false,
@@ -367,6 +387,16 @@
       "portfolio": true
     },
     "ProjectCoordinator": {
+      "country_reader": false,
+      "feed_opens": false,
+      "lens_tabs_country": [],
+      "lens_tabs_team": [],
+      "map_feed_opens": false,
+      "map_page": false,
+      "page": false,
+      "portfolio": false
+    },
+    "RegionalEducationTechnologyLead": {
       "country_reader": false,
       "feed_opens": false,
       "lens_tabs_country": [],

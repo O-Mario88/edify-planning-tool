@@ -117,6 +117,9 @@ MANAGEMENT_ACCOMMODATION_ROLES: frozenset[str] = frozenset(
         EdifyRole.BUSINESS_TRANSFORMATION_OFFICER.value,
         EdifyRole.REGIONAL_VICE_PRESIDENT.value,
         EdifyRole.REGIONAL_PROGRAM_LEAD.value,
+        EdifyRole.ASSOCIATE_COUNTRY_DIRECTOR.value,
+        EdifyRole.REGIONAL_EDTECH_LEAD.value,
+        EdifyRole.ONLINE_TRAINING_COORDINATOR.value,
         EdifyRole.ADMIN.value,
     }
 )

@@ -126,6 +126,11 @@
       "directory": true,
       "profile": true
     },
+    "AssociateCountryDirector": {
+      "data_export": true,
+      "directory": false,
+      "profile": false
+    },
     "BusinessTransformationOfficer": {
       "data_export": true,
       "directory": false,
@@ -166,6 +171,11 @@
       "directory": false,
       "profile": false
     },
+    "OnlineTrainingCoordinator": {
+      "data_export": true,
+      "directory": true,
+      "profile": true
+    },
     "PartnerAdmin": {
       "data_export": false,
       "directory": false,
@@ -186,6 +196,11 @@
       "directory": true,
       "profile": true
     },
+    "RegionalEducationTechnologyLead": {
+      "data_export": true,
+      "directory": true,
+      "profile": true
+    },
     "RegionalProgramLead": {
       "data_export": true,
       "directory": true,
@@ -201,6 +216,8 @@
     "awaiting_owner_approval"
   ],
   "region_roles": [
+    "OnlineTrainingCoordinator",
+    "RegionalEducationTechnologyLead",
     "RegionalProgramLead"
   ],
   "school_training_types": [

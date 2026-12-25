@@ -8,6 +8,10 @@
       "per_person": false,
       "today": true
     },
+    "AssociateCountryDirector": {
+      "per_person": false,
+      "today": false
+    },
     "BusinessTransformationOfficer": {
       "per_person": false,
       "today": false
@@ -40,6 +44,10 @@
       "per_person": false,
       "today": false
     },
+    "OnlineTrainingCoordinator": {
+      "per_person": false,
+      "today": false
+    },
     "PartnerAdmin": {
       "per_person": true,
       "today": false
@@ -55,6 +63,10 @@
     "ProjectCoordinator": {
       "per_person": false,
       "today": true
+    },
+    "RegionalEducationTechnologyLead": {
+      "per_person": false,
+      "today": false
     },
     "RegionalProgramLead": {
       "per_person": false,

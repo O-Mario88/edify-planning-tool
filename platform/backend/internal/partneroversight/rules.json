@@ -110,6 +110,22 @@
       "verifies_ia": false,
       "withdraws_partner_work": true
     },
+    "AssociateCountryDirector": {
+      "cluster_profiles": false,
+      "create_partner": false,
+      "engagement_register": false,
+      "lens": "team",
+      "observations_tile": false,
+      "own_work_only": false,
+      "page": false,
+      "reads_own_engagements": false,
+      "records_engagements": false,
+      "resolves_returns": false,
+      "reviews_withdrawals": false,
+      "school_profiles": false,
+      "verifies_ia": false,
+      "withdraws_partner_work": false
+    },
     "BusinessTransformationOfficer": {
       "cluster_profiles": false,
       "create_partner": false,
@@ -238,6 +254,22 @@
       "verifies_ia": false,
       "withdraws_partner_work": false
     },
+    "OnlineTrainingCoordinator": {
+      "cluster_profiles": false,
+      "create_partner": false,
+      "engagement_register": false,
+      "lens": "team",
+      "observations_tile": false,
+      "own_work_only": false,
+      "page": false,
+      "reads_own_engagements": false,
+      "records_engagements": false,
+      "resolves_returns": false,
+      "reviews_withdrawals": false,
+      "school_profiles": true,
+      "verifies_ia": false,
+      "withdraws_partner_work": false
+    },
     "PartnerAdmin": {
       "cluster_profiles": false,
       "create_partner": false,
@@ -301,6 +333,22 @@
       "school_profiles": true,
       "verifies_ia": false,
       "withdraws_partner_work": true
+    },
+    "RegionalEducationTechnologyLead": {
+      "cluster_profiles": false,
+      "create_partner": false,
+      "engagement_register": false,
+      "lens": "team",
+      "observations_tile": false,
+      "own_work_only": false,
+      "page": false,
+      "reads_own_engagements": false,
+      "records_engagements": false,
+      "resolves_returns": false,
+      "reviews_withdrawals": false,
+      "school_profiles": true,
+      "verifies_ia": false,
+      "withdraws_partner_work": false
     },
     "RegionalProgramLead": {
       "cluster_profiles": false,

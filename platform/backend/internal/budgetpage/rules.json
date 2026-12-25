@@ -304,14 +304,17 @@
   "role_labels": {
     "Accountant": "Accountants",
     "Admin": "Admins",
+    "AssociateCountryDirector": "Associate Country Directors",
     "CCEO": "CCEOs",
     "CountryDirector": "Country Directors",
     "HumanResources": "HR",
     "ImpactAssessment": "Impact Assessment",
+    "OnlineTrainingCoordinator": "Online Training Coordinators",
     "PartnerAdmin": "Partner Admins",
     "PartnerFieldOfficer": "Partner Officers",
     "Program Lead": "Program Leads",
     "ProjectCoordinator": "Project Coordinators",
+    "RegionalEducationTechnologyLead": "Regional EdTech Leads",
     "RegionalProgramLead": "Regional Programme Leads",
     "RegionalVicePresident": "RVPs"
   },
@@ -328,6 +331,13 @@
       "data_export": true,
       "export": true,
       "page": true,
+      "strip": false
+    },
+    "AssociateCountryDirector": {
+      "country": false,
+      "data_export": true,
+      "export": false,
+      "page": false,
       "strip": false
     },
     "BusinessTransformationOfficer": {
@@ -386,6 +396,13 @@
       "page": false,
       "strip": false
     },
+    "OnlineTrainingCoordinator": {
+      "country": false,
+      "data_export": true,
+      "export": false,
+      "page": false,
+      "strip": false
+    },
     "PartnerAdmin": {
       "country": false,
       "data_export": false,
@@ -413,6 +430,13 @@
       "export": true,
       "page": true,
       "strip": true
+    },
+    "RegionalEducationTechnologyLead": {
+      "country": false,
+      "data_export": true,
+      "export": false,
+      "page": false,
+      "strip": false
     },
     "RegionalProgramLead": {
       "country": false,

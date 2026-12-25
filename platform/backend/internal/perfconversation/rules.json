@@ -33,6 +33,13 @@
     "Accountant": [
       "CountryDirector"
     ],
+    "AssociateCountryDirector": [
+      "RegionalVicePresident"
+    ],
+    "BusinessTransformationOfficer": [
+      "CountryDirector",
+      "RegionalVicePresident"
+    ],
     "CCEO": [
       "Program Lead"
     ],
@@ -40,16 +47,26 @@
       "RegionalVicePresident"
     ],
     "HumanResources": [
-      "CountryDirector"
+      "CountryDirector",
+      "RegionalVicePresident"
     ],
     "ImpactAssessment": [
       "CountryDirector"
+    ],
+    "OnlineTrainingCoordinator": [
+      "RegionalVicePresident"
     ],
     "Program Lead": [
       "CountryDirector"
     ],
     "ProjectCoordinator": [
       "CountryDirector"
+    ],
+    "RegionalEducationTechnologyLead": [
+      "RegionalVicePresident"
+    ],
+    "RegionalProgramLead": [
+      "RegionalVicePresident"
     ],
     "RegionalVicePresident": [
       "Admin"
@@ -58,7 +75,8 @@
   "roles": {
     "Accountant": true,
     "Admin": true,
-    "BusinessTransformationOfficer": false,
+    "AssociateCountryDirector": true,
+    "BusinessTransformationOfficer": true,
     "CCEO": true,
     "ClusterLeader": false,
     "CountryDirector": true,
@@ -66,11 +84,13 @@
     "ImpactAssessment": true,
     "MfiLoanOfficer": false,
     "MfiPartnerAdmin": false,
+    "OnlineTrainingCoordinator": true,
     "PartnerAdmin": false,
     "PartnerFieldOfficer": false,
     "Program Lead": true,
     "ProjectCoordinator": true,
-    "RegionalProgramLead": false,
+    "RegionalEducationTechnologyLead": true,
+    "RegionalProgramLead": true,
     "RegionalVicePresident": true
   },
   "value_kinds": {

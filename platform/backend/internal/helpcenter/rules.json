@@ -2,6 +2,8 @@
   "guide_roles": {
     "accountant": "Accountant",
     "admin": "Admin",
+    "associate_country_director": "AssociateCountryDirector",
+    "associatecountrydirector": "AssociateCountryDirector",
     "business_transformation_officer": "BusinessTransformationOfficer",
     "businesstransformationofficer": "BusinessTransformationOfficer",
     "cceo": "CCEO",
@@ -18,6 +20,8 @@
     "mfi_partner_admin": "MfiPartnerAdmin",
     "mfiloanofficer": "MfiLoanOfficer",
     "mfipartneradmin": "MfiPartnerAdmin",
+    "online_training_coordinator": "OnlineTrainingCoordinator",
+    "onlinetrainingcoordinator": "OnlineTrainingCoordinator",
     "partner_admin": "PartnerAdmin",
     "partner_field_officer": "PartnerFieldOfficer",
     "partneradmin": "PartnerAdmin",
@@ -27,8 +31,10 @@
     "program_accountant": "Accountant",
     "project_coordinator": "ProjectCoordinator",
     "projectcoordinator": "ProjectCoordinator",
+    "regional_edtech_lead": "RegionalEducationTechnologyLead",
     "regional_program_lead": "RegionalProgramLead",
     "regional_vice_president": "RegionalVicePresident",
+    "regionaleducationtechnologylead": "RegionalEducationTechnologyLead",
     "regionalprogramlead": "RegionalProgramLead",
     "regionalvicepresident": "RegionalVicePresident"
   },
@@ -45,6 +51,11 @@
     },
     "Admin": {
       "guide": "role-admin",
+      "page": true,
+      "view": true
+    },
+    "AssociateCountryDirector": {
+      "guide": "role-associatecountrydirector",
       "page": true,
       "view": true
     },
@@ -88,6 +99,11 @@
       "page": true,
       "view": true
     },
+    "OnlineTrainingCoordinator": {
+      "guide": "role-onlinetrainingcoordinator",
+      "page": true,
+      "view": true
+    },
     "PartnerAdmin": {
       "guide": "role-partneradmin",
       "page": true,
@@ -105,6 +121,11 @@
     },
     "ProjectCoordinator": {
       "guide": "role-projectcoordinator",
+      "page": true,
+      "view": true
+    },
+    "RegionalEducationTechnologyLead": {
+      "guide": "role-regionaleducationtechnologylead",
       "page": true,
       "view": true
     },

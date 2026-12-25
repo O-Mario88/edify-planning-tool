@@ -217,6 +217,53 @@
       },
       "team_availability": true
     },
+    "AssociateCountryDirector": {
+      "calendar": true,
+      "coverage": {
+        "page": false,
+        "strip": null
+      },
+      "holidays": {
+        "editor": false,
+        "page": true,
+        "strip": {
+          "label": "Leave",
+          "scrolls": true,
+          "tabs": [
+            {
+              "active": false,
+              "href": "/personal-time-off/",
+              "label": "My Leave"
+            },
+            {
+              "active": true,
+              "href": "/public-holidays",
+              "label": "Holidays & Blackouts"
+            }
+          ]
+        }
+      },
+      "leave_policies": false,
+      "page": true,
+      "slug": "ACD",
+      "strip": {
+        "label": "Leave",
+        "scrolls": true,
+        "tabs": [
+          {
+            "active": true,
+            "href": "/personal-time-off/",
+            "label": "My Leave"
+          },
+          {
+            "active": false,
+            "href": "/public-holidays",
+            "label": "Holidays & Blackouts"
+          }
+        ]
+      },
+      "team_availability": false
+    },
     "BusinessTransformationOfficer": {
       "calendar": true,
       "coverage": {
@@ -773,6 +820,53 @@
       },
       "team_availability": false
     },
+    "OnlineTrainingCoordinator": {
+      "calendar": true,
+      "coverage": {
+        "page": false,
+        "strip": null
+      },
+      "holidays": {
+        "editor": false,
+        "page": true,
+        "strip": {
+          "label": "Leave",
+          "scrolls": true,
+          "tabs": [
+            {
+              "active": false,
+              "href": "/personal-time-off/",
+              "label": "My Leave"
+            },
+            {
+              "active": true,
+              "href": "/public-holidays",
+              "label": "Holidays & Blackouts"
+            }
+          ]
+        }
+      },
+      "leave_policies": false,
+      "page": true,
+      "slug": "OTC",
+      "strip": {
+        "label": "Leave",
+        "scrolls": true,
+        "tabs": [
+          {
+            "active": true,
+            "href": "/personal-time-off/",
+            "label": "My Leave"
+          },
+          {
+            "active": false,
+            "href": "/public-holidays",
+            "label": "Holidays & Blackouts"
+          }
+        ]
+      },
+      "team_availability": false
+    },
     "PartnerAdmin": {
       "calendar": true,
       "coverage": {
@@ -958,6 +1052,53 @@
       "leave_policies": false,
       "page": true,
       "slug": "PROJECT_COORDINATOR",
+      "strip": {
+        "label": "Leave",
+        "scrolls": true,
+        "tabs": [
+          {
+            "active": true,
+            "href": "/personal-time-off/",
+            "label": "My Leave"
+          },
+          {
+            "active": false,
+            "href": "/public-holidays",
+            "label": "Holidays & Blackouts"
+          }
+        ]
+      },
+      "team_availability": false
+    },
+    "RegionalEducationTechnologyLead": {
+      "calendar": true,
+      "coverage": {
+        "page": false,
+        "strip": null
+      },
+      "holidays": {
+        "editor": false,
+        "page": true,
+        "strip": {
+          "label": "Leave",
+          "scrolls": true,
+          "tabs": [
+            {
+              "active": false,
+              "href": "/personal-time-off/",
+              "label": "My Leave"
+            },
+            {
+              "active": true,
+              "href": "/public-holidays",
+              "label": "Holidays & Blackouts"
+            }
+          ]
+        }
+      },
+      "leave_policies": false,
+      "page": true,
+      "slug": "RETL",
       "strip": {
         "label": "Leave",
         "scrolls": true,

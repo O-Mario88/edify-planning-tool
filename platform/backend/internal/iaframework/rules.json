@@ -141,6 +141,13 @@
         ]
       }
     },
+    "AssociateCountryDirector": {
+      "author": false,
+      "framework_reader": false,
+      "mapping": false,
+      "page": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "author": false,
       "framework_reader": false,
@@ -277,6 +284,13 @@
       "page": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "author": false,
+      "framework_reader": false,
+      "mapping": false,
+      "page": false,
+      "strip": null
+    },
     "PartnerAdmin": {
       "author": false,
       "framework_reader": false,
@@ -302,6 +316,13 @@
       "author": false,
       "framework_reader": false,
       "mapping": true,
+      "page": false,
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
+      "author": false,
+      "framework_reader": false,
+      "mapping": false,
       "page": false,
       "strip": null
     },

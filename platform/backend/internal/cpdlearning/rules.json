@@ -45,6 +45,26 @@
       "Regional VP"
     ],
     [
+      "RegionalProgramLead",
+      "Regional Program Lead"
+    ],
+    [
+      "AssociateCountryDirector",
+      "Associate Country Director"
+    ],
+    [
+      "BusinessTransformationOfficer",
+      "Business Transformation Officer"
+    ],
+    [
+      "RegionalEducationTechnologyLead",
+      "Regional EdTech Lead"
+    ],
+    [
+      "OnlineTrainingCoordinator",
+      "Online Training Coordinator"
+    ],
+    [
       "ImpactAssessment",
       "IA Advisor"
     ],
@@ -207,6 +227,14 @@
       "strip": null,
       "team_view": false
     },
+    "AssociateCountryDirector": {
+      "adjust_allocation": false,
+      "page": false,
+      "sign_off": false,
+      "staff_links": false,
+      "strip": null,
+      "team_view": false
+    },
     "BusinessTransformationOfficer": {
       "adjust_allocation": false,
       "page": false,
@@ -271,6 +299,14 @@
       "strip": null,
       "team_view": false
     },
+    "OnlineTrainingCoordinator": {
+      "adjust_allocation": false,
+      "page": false,
+      "sign_off": false,
+      "staff_links": false,
+      "strip": null,
+      "team_view": false
+    },
     "PartnerAdmin": {
       "adjust_allocation": false,
       "page": false,
@@ -326,6 +362,14 @@
       "team_view": true
     },
     "ProjectCoordinator": {
+      "adjust_allocation": false,
+      "page": false,
+      "sign_off": false,
+      "staff_links": false,
+      "strip": null,
+      "team_view": false
+    },
+    "RegionalEducationTechnologyLead": {
       "adjust_allocation": false,
       "page": false,
       "sign_off": false,

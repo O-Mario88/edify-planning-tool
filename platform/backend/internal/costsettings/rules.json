@@ -125,6 +125,11 @@
       "manage": false,
       "reference": false
     },
+    "AssociateCountryDirector": {
+      "doors": [],
+      "manage": false,
+      "reference": false
+    },
     "BusinessTransformationOfficer": {
       "doors": [],
       "manage": false,
@@ -170,6 +175,11 @@
       "manage": false,
       "reference": false
     },
+    "OnlineTrainingCoordinator": {
+      "doors": [],
+      "manage": false,
+      "reference": false
+    },
     "PartnerAdmin": {
       "doors": [],
       "manage": false,
@@ -186,6 +196,11 @@
       "reference": false
     },
     "ProjectCoordinator": {
+      "doors": [],
+      "manage": false,
+      "reference": false
+    },
+    "RegionalEducationTechnologyLead": {
       "doors": [],
       "manage": false,
       "reference": false

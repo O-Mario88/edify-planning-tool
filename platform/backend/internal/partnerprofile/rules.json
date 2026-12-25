@@ -230,6 +230,7 @@
   "page_roles": [
     "Accountant",
     "Admin",
+    "AssociateCountryDirector",
     "BusinessTransformationOfficer",
     "CCEO",
     "CountryDirector",
@@ -237,10 +238,12 @@
     "ImpactAssessment",
     "MfiLoanOfficer",
     "MfiPartnerAdmin",
+    "OnlineTrainingCoordinator",
     "PartnerAdmin",
     "PartnerFieldOfficer",
     "Program Lead",
     "ProjectCoordinator",
+    "RegionalEducationTechnologyLead",
     "RegionalProgramLead",
     "RegionalVicePresident"
   ],

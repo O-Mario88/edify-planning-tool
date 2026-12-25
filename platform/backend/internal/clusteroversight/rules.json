@@ -153,6 +153,14 @@
       "page": true,
       "scoring": true
     },
+    "AssociateCountryDirector": {
+      "cluster": false,
+      "directory": false,
+      "export": true,
+      "loans": false,
+      "page": false,
+      "scoring": false
+    },
     "BusinessTransformationOfficer": {
       "cluster": false,
       "directory": false,
@@ -217,6 +225,14 @@
       "page": false,
       "scoring": false
     },
+    "OnlineTrainingCoordinator": {
+      "cluster": false,
+      "directory": false,
+      "export": true,
+      "loans": false,
+      "page": false,
+      "scoring": false
+    },
     "PartnerAdmin": {
       "cluster": false,
       "directory": false,
@@ -242,6 +258,14 @@
       "scoring": false
     },
     "ProjectCoordinator": {
+      "cluster": false,
+      "directory": false,
+      "export": true,
+      "loans": false,
+      "page": false,
+      "scoring": false
+    },
+    "RegionalEducationTechnologyLead": {
       "cluster": false,
       "directory": false,
       "export": true,

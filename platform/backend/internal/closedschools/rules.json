@@ -82,6 +82,11 @@
       "page": true,
       "profiles": true
     },
+    "AssociateCountryDirector": {
+      "impact": false,
+      "page": false,
+      "profiles": false
+    },
     "BusinessTransformationOfficer": {
       "impact": false,
       "page": false,
@@ -122,6 +127,11 @@
       "page": false,
       "profiles": false
     },
+    "OnlineTrainingCoordinator": {
+      "impact": false,
+      "page": false,
+      "profiles": true
+    },
     "PartnerAdmin": {
       "impact": false,
       "page": false,
@@ -138,6 +148,11 @@
       "profiles": true
     },
     "ProjectCoordinator": {
+      "impact": false,
+      "page": false,
+      "profiles": true
+    },
+    "RegionalEducationTechnologyLead": {
       "impact": false,
       "page": false,
       "profiles": true

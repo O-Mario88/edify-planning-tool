@@ -67,6 +67,12 @@
       "school_links": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "page": false,
+      "partner_links": true,
+      "school_links": false,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "page": false,
       "partner_links": true,
@@ -115,6 +121,12 @@
       "school_links": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "page": false,
+      "partner_links": true,
+      "school_links": true,
+      "strip": null
+    },
     "PartnerAdmin": {
       "page": false,
       "partner_links": true,
@@ -134,6 +146,12 @@
       "strip": null
     },
     "ProjectCoordinator": {
+      "page": false,
+      "partner_links": true,
+      "school_links": true,
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
       "page": false,
       "partner_links": true,
       "school_links": true,

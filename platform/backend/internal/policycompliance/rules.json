@@ -40,6 +40,12 @@
       "scope_note": "Your authorised scope.",
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "comments": false,
+      "page": false,
+      "scope_note": "Your authorised scope.",
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "comments": false,
       "page": false,
@@ -83,6 +89,12 @@
       "strip": null
     },
     "MfiPartnerAdmin": {
+      "comments": false,
+      "page": false,
+      "scope_note": "Your authorised scope.",
+      "strip": null
+    },
+    "OnlineTrainingCoordinator": {
       "comments": false,
       "page": false,
       "scope_note": "Your authorised scope.",
@@ -137,6 +149,12 @@
       }
     },
     "ProjectCoordinator": {
+      "comments": false,
+      "page": false,
+      "scope_note": "Your authorised scope.",
+      "strip": null
+    },
+    "RegionalEducationTechnologyLead": {
       "comments": false,
       "page": false,
       "scope_note": "Your authorised scope.",

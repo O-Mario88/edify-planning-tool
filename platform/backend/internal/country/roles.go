@@ -109,7 +109,11 @@ WHERE membership_id = $1::uuid AND revoked_at IS NULL ORDER BY granted_at, role_
 // Admin they are the platform's, held through the account's profile in the
 // existing application rather than in one country, and their reach is not
 // bounded by a country (docs/migration/80, §15).
-var regionalRoles = []string{"RegionalVicePresident", "HumanResources", "RegionalProgramLead", "BusinessTransformationOfficer"}
+// The Regional Education Technology Lead and the Online Training Coordinator
+// are regional too (owner, 2026-12-25); the Associate Country Director is not:
+// they read the countries their appointment names (internal/orgstructure).
+var regionalRoles = []string{"RegionalVicePresident", "HumanResources", "RegionalProgramLead", "BusinessTransformationOfficer",
+	"RegionalEducationTechnologyLead", "OnlineTrainingCoordinator"}
 
 // IsRegional says whether role works across every country.
 func IsRegional(role string) bool {

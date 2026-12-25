@@ -66,7 +66,11 @@ SUMMARY_ONLY_ROLES = {EdifyRole.REGIONAL_VICE_PRESIDENT.value}
 # inside it. The Regional Programme Lead reads the work of the Programme Leads
 # in their region and of the CCEOs those Leads supervise (owner, 2026-09-12);
 # unlike the RVP they need the rows, not just the summary.
-REGION_ROLES = {EdifyRole.REGIONAL_PROGRAM_LEAD.value}
+REGION_ROLES = {
+    EdifyRole.REGIONAL_PROGRAM_LEAD.value,
+    EdifyRole.REGIONAL_EDTECH_LEAD.value,
+    EdifyRole.ONLINE_TRAINING_COORDINATOR.value,
+}
 # Country roles with no portfolio of their own. A cluster meeting, a group
 # training and a core school's trainings are the programme of the CCEO or
 # Programme Lead who holds them, and these three roles never plan one, owned or

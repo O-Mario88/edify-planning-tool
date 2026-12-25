@@ -168,6 +168,14 @@
       "page": true,
       "schedule": false
     },
+    "AssociateCountryDirector": {
+      "assign_partner": false,
+      "bulk_schedule": false,
+      "field_event": false,
+      "open_school": false,
+      "page": false,
+      "schedule": false
+    },
     "BusinessTransformationOfficer": {
       "assign_partner": false,
       "bulk_schedule": false,
@@ -232,6 +240,14 @@
       "page": false,
       "schedule": false
     },
+    "OnlineTrainingCoordinator": {
+      "assign_partner": false,
+      "bulk_schedule": false,
+      "field_event": false,
+      "open_school": true,
+      "page": false,
+      "schedule": false
+    },
     "PartnerAdmin": {
       "assign_partner": false,
       "bulk_schedule": false,
@@ -263,6 +279,14 @@
       "open_school": true,
       "page": true,
       "schedule": true
+    },
+    "RegionalEducationTechnologyLead": {
+      "assign_partner": false,
+      "bulk_schedule": false,
+      "field_event": false,
+      "open_school": true,
+      "page": false,
+      "schedule": false
     },
     "RegionalProgramLead": {
       "assign_partner": false,

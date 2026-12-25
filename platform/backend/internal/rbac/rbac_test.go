@@ -6,7 +6,7 @@ import (
 )
 
 func TestTheMatrixIsTheExistingOne(t *testing.T) {
-	if len(Roles()) != 16 || !IsRole("Program Lead") || IsRole("SuperUser") {
+	if len(Roles()) != 19 || !IsRole("Program Lead") || IsRole("SuperUser") {
 		t.Fatalf("roles: %v", Roles())
 	}
 	// Owner, 2026-10-09: accounts are the Admin's alone.

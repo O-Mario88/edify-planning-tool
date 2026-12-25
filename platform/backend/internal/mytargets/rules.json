@@ -106,22 +106,30 @@
     "/my-performance": [
       "Accountant",
       "Admin",
+      "AssociateCountryDirector",
+      "BusinessTransformationOfficer",
       "CCEO",
       "CountryDirector",
       "HumanResources",
       "ImpactAssessment",
+      "OnlineTrainingCoordinator",
       "Program Lead",
       "ProjectCoordinator",
+      "RegionalEducationTechnologyLead",
+      "RegionalProgramLead",
       "RegionalVicePresident"
     ],
     "/priorities": [
       "Admin",
+      "AssociateCountryDirector",
       "CCEO",
       "CountryDirector",
       "HumanResources",
       "ImpactAssessment",
+      "OnlineTrainingCoordinator",
       "Program Lead",
       "ProjectCoordinator",
+      "RegionalEducationTechnologyLead",
       "RegionalProgramLead",
       "RegionalVicePresident"
     ]
@@ -257,6 +265,10 @@
       "href": "/country-profile?tab=ssa",
       "label": "Country Profile"
     },
+    "AssociateCountryDirector": {
+      "href": "/dashboard",
+      "label": "Dashboard"
+    },
     "BusinessTransformationOfficer": {
       "href": "/dashboard",
       "label": "Dashboard"
@@ -289,6 +301,10 @@
       "href": "/dashboard",
       "label": "Dashboard"
     },
+    "OnlineTrainingCoordinator": {
+      "href": "/dashboard",
+      "label": "Dashboard"
+    },
     "PartnerAdmin": {
       "href": "/dashboard",
       "label": "Dashboard"
@@ -304,6 +320,10 @@
     "ProjectCoordinator": {
       "href": "/projects/analytics",
       "label": "Project Analytics"
+    },
+    "RegionalEducationTechnologyLead": {
+      "href": "/dashboard",
+      "label": "Dashboard"
     },
     "RegionalProgramLead": {
       "href": "/country-profile?tab=ssa",

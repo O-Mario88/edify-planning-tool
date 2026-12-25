@@ -130,6 +130,11 @@
       "page": true,
       "view": true
     },
+    "AssociateCountryDirector": {
+      "manage": false,
+      "page": true,
+      "view": true
+    },
     "BusinessTransformationOfficer": {
       "manage": false,
       "page": true,
@@ -170,6 +175,11 @@
       "page": true,
       "view": false
     },
+    "OnlineTrainingCoordinator": {
+      "manage": false,
+      "page": true,
+      "view": true
+    },
     "PartnerAdmin": {
       "manage": false,
       "page": true,
@@ -186,6 +196,11 @@
       "view": true
     },
     "ProjectCoordinator": {
+      "manage": false,
+      "page": true,
+      "view": true
+    },
+    "RegionalEducationTechnologyLead": {
       "manage": false,
       "page": true,
       "view": true

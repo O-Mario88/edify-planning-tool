@@ -33,6 +33,10 @@
       "page": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "page": true,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
       "page": false,
       "strip": null
@@ -63,6 +67,10 @@
     },
     "MfiPartnerAdmin": {
       "page": false,
+      "strip": null
+    },
+    "OnlineTrainingCoordinator": {
+      "page": true,
       "strip": null
     },
     "PartnerAdmin": {
@@ -101,8 +109,12 @@
         ]
       }
     },
+    "RegionalEducationTechnologyLead": {
+      "page": true,
+      "strip": null
+    },
     "RegionalProgramLead": {
-      "page": false,
+      "page": true,
       "strip": null
     },
     "RegionalVicePresident": {
@@ -119,8 +131,12 @@
       "page": true,
       "strip": null
     },
+    "AssociateCountryDirector": {
+      "page": true,
+      "strip": null
+    },
     "BusinessTransformationOfficer": {
-      "page": false,
+      "page": true,
       "strip": null
     },
     "CCEO": {
@@ -151,6 +167,10 @@
       "page": false,
       "strip": null
     },
+    "OnlineTrainingCoordinator": {
+      "page": true,
+      "strip": null
+    },
     "PartnerAdmin": {
       "page": false,
       "strip": null
@@ -167,8 +187,12 @@
       "page": true,
       "strip": null
     },
+    "RegionalEducationTechnologyLead": {
+      "page": true,
+      "strip": null
+    },
     "RegionalProgramLead": {
-      "page": false,
+      "page": true,
       "strip": null
     },
     "RegionalVicePresident": {
@@ -200,8 +224,12 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "page": true,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
-          "page": false,
+          "page": true,
           "strip": null
         },
         "CCEO": {
@@ -232,6 +260,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": true,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -248,8 +280,12 @@
           "page": true,
           "strip": null
         },
+        "RegionalEducationTechnologyLead": {
+          "page": true,
+          "strip": null
+        },
         "RegionalProgramLead": {
-          "page": false,
+          "page": true,
           "strip": null
         },
         "RegionalVicePresident": {
@@ -269,8 +305,12 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "page": true,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
-          "page": false,
+          "page": true,
           "strip": null
         },
         "CCEO": {
@@ -301,6 +341,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": true,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -317,8 +361,12 @@
           "page": true,
           "strip": null
         },
+        "RegionalEducationTechnologyLead": {
+          "page": true,
+          "strip": null
+        },
         "RegionalProgramLead": {
-          "page": false,
+          "page": true,
           "strip": null
         },
         "RegionalVicePresident": {
@@ -338,8 +386,12 @@
           "page": true,
           "strip": null
         },
+        "AssociateCountryDirector": {
+          "page": true,
+          "strip": null
+        },
         "BusinessTransformationOfficer": {
-          "page": false,
+          "page": true,
           "strip": null
         },
         "CCEO": {
@@ -370,6 +422,10 @@
           "page": false,
           "strip": null
         },
+        "OnlineTrainingCoordinator": {
+          "page": true,
+          "strip": null
+        },
         "PartnerAdmin": {
           "page": false,
           "strip": null
@@ -386,8 +442,12 @@
           "page": true,
           "strip": null
         },
+        "RegionalEducationTechnologyLead": {
+          "page": true,
+          "strip": null
+        },
         "RegionalProgramLead": {
-          "page": false,
+          "page": true,
           "strip": null
         },
         "RegionalVicePresident": {

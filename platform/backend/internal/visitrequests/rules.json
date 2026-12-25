@@ -13,6 +13,12 @@
       "page": true,
       "requester": false
     },
+    "AssociateCountryDirector": {
+      "open_district": false,
+      "open_school": false,
+      "page": false,
+      "requester": false
+    },
     "BusinessTransformationOfficer": {
       "open_district": false,
       "open_school": true,
@@ -61,6 +67,12 @@
       "page": false,
       "requester": false
     },
+    "OnlineTrainingCoordinator": {
+      "open_district": false,
+      "open_school": true,
+      "page": false,
+      "requester": false
+    },
     "PartnerAdmin": {
       "open_district": false,
       "open_school": false,
@@ -83,6 +95,12 @@
       "open_district": true,
       "open_school": true,
       "page": true,
+      "requester": false
+    },
+    "RegionalEducationTechnologyLead": {
+      "open_district": false,
+      "open_school": true,
+      "page": false,
       "requester": false
     },
     "RegionalProgramLead": {

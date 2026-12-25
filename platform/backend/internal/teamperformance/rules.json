@@ -43,6 +43,9 @@
     "CountryDirector",
     "RegionalVicePresident",
     "RegionalProgramLead",
+    "AssociateCountryDirector",
+    "RegionalEducationTechnologyLead",
+    "OnlineTrainingCoordinator",
     "ImpactAssessment",
     "Accountant",
     "HumanResources",
@@ -133,6 +136,12 @@
       "set_targets": true,
       "view_page": true
     },
+    "AssociateCountryDirector": {
+      "open_url": false,
+      "reach": "own",
+      "set_targets": false,
+      "view_page": false
+    },
     "BusinessTransformationOfficer": {
       "open_url": false,
       "reach": "own",
@@ -181,6 +190,12 @@
       "set_targets": false,
       "view_page": false
     },
+    "OnlineTrainingCoordinator": {
+      "open_url": false,
+      "reach": "own",
+      "set_targets": false,
+      "view_page": false
+    },
     "PartnerAdmin": {
       "open_url": false,
       "reach": "own",
@@ -200,6 +215,12 @@
       "view_page": true
     },
     "ProjectCoordinator": {
+      "open_url": false,
+      "reach": "own",
+      "set_targets": false,
+      "view_page": false
+    },
+    "RegionalEducationTechnologyLead": {
       "open_url": false,
       "reach": "own",
       "set_targets": false,

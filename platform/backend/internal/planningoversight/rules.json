@@ -28,6 +28,20 @@
         "page": true
       }
     },
+    "AssociateCountryDirector": {
+      "country": {
+        "export": true,
+        "export_page": false,
+        "open": false,
+        "page": false
+      },
+      "team": {
+        "export": true,
+        "export_page": false,
+        "open": false,
+        "page": false
+      }
+    },
     "BusinessTransformationOfficer": {
       "country": {
         "export": true,
@@ -140,6 +154,20 @@
         "page": false
       }
     },
+    "OnlineTrainingCoordinator": {
+      "country": {
+        "export": true,
+        "export_page": false,
+        "open": false,
+        "page": false
+      },
+      "team": {
+        "export": true,
+        "export_page": false,
+        "open": false,
+        "page": false
+      }
+    },
     "PartnerAdmin": {
       "country": {
         "export": false,
@@ -183,6 +211,20 @@
       }
     },
     "ProjectCoordinator": {
+      "country": {
+        "export": true,
+        "export_page": false,
+        "open": false,
+        "page": false
+      },
+      "team": {
+        "export": true,
+        "export_page": false,
+        "open": false,
+        "page": false
+      }
+    },
+    "RegionalEducationTechnologyLead": {
       "country": {
         "export": true,
         "export_page": false,

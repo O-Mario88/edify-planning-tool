@@ -105,6 +105,12 @@
       "review": true,
       "school": true
     },
+    "AssociateCountryDirector": {
+      "export": true,
+      "page": false,
+      "review": false,
+      "school": false
+    },
     "BusinessTransformationOfficer": {
       "export": true,
       "page": false,
@@ -153,6 +159,12 @@
       "review": false,
       "school": false
     },
+    "OnlineTrainingCoordinator": {
+      "export": true,
+      "page": false,
+      "review": false,
+      "school": true
+    },
     "PartnerAdmin": {
       "export": false,
       "page": false,
@@ -172,6 +184,12 @@
       "school": true
     },
     "ProjectCoordinator": {
+      "export": true,
+      "page": false,
+      "review": false,
+      "school": true
+    },
+    "RegionalEducationTechnologyLead": {
       "export": true,
       "page": false,
       "review": false,

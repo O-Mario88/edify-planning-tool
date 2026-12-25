@@ -22,6 +22,11 @@
       "trainings": true,
       "visits": true
     },
+    "AssociateCountryDirector": {
+      "open_school": false,
+      "trainings": false,
+      "visits": false
+    },
     "BusinessTransformationOfficer": {
       "open_school": true,
       "trainings": false,
@@ -62,6 +67,11 @@
       "trainings": false,
       "visits": false
     },
+    "OnlineTrainingCoordinator": {
+      "open_school": true,
+      "trainings": false,
+      "visits": false
+    },
     "PartnerAdmin": {
       "open_school": false,
       "trainings": true,
@@ -81,6 +91,11 @@
       "open_school": true,
       "trainings": true,
       "visits": true
+    },
+    "RegionalEducationTechnologyLead": {
+      "open_school": true,
+      "trainings": false,
+      "visits": false
     },
     "RegionalProgramLead": {
       "open_school": false,

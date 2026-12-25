@@ -141,6 +141,7 @@
   "pages": {
     "Accountant": false,
     "Admin": true,
+    "AssociateCountryDirector": false,
     "BusinessTransformationOfficer": false,
     "CCEO": true,
     "ClusterLeader": false,
@@ -149,10 +150,12 @@
     "ImpactAssessment": true,
     "MfiLoanOfficer": false,
     "MfiPartnerAdmin": false,
+    "OnlineTrainingCoordinator": false,
     "PartnerAdmin": true,
     "PartnerFieldOfficer": true,
     "Program Lead": true,
     "ProjectCoordinator": true,
+    "RegionalEducationTechnologyLead": false,
     "RegionalProgramLead": false,
     "RegionalVicePresident": true
   },
@@ -218,6 +221,7 @@
   "submit_pages": {
     "Accountant": false,
     "Admin": true,
+    "AssociateCountryDirector": false,
     "BusinessTransformationOfficer": false,
     "CCEO": true,
     "ClusterLeader": false,
@@ -226,10 +230,12 @@
     "ImpactAssessment": true,
     "MfiLoanOfficer": false,
     "MfiPartnerAdmin": false,
+    "OnlineTrainingCoordinator": false,
     "PartnerAdmin": true,
     "PartnerFieldOfficer": true,
     "Program Lead": true,
     "ProjectCoordinator": true,
+    "RegionalEducationTechnologyLead": false,
     "RegionalProgramLead": false,
     "RegionalVicePresident": true
   },
@@ -261,6 +267,7 @@
     "pages": {
       "Accountant": false,
       "Admin": true,
+      "AssociateCountryDirector": false,
       "BusinessTransformationOfficer": false,
       "CCEO": true,
       "ClusterLeader": false,
@@ -269,10 +276,12 @@
       "ImpactAssessment": true,
       "MfiLoanOfficer": false,
       "MfiPartnerAdmin": false,
+      "OnlineTrainingCoordinator": false,
       "PartnerAdmin": true,
       "PartnerFieldOfficer": true,
       "Program Lead": true,
       "ProjectCoordinator": true,
+      "RegionalEducationTechnologyLead": false,
       "RegionalProgramLead": false,
       "RegionalVicePresident": true
     },

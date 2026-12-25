@@ -247,6 +247,10 @@
       "page": true,
       "slug": "ADMIN"
     },
+    "AssociateCountryDirector": {
+      "page": true,
+      "slug": "ACD"
+    },
     "BusinessTransformationOfficer": {
       "page": true,
       "slug": "BUSINESS_TRANSFORMATION"
@@ -279,6 +283,10 @@
       "page": true,
       "slug": "MFI_ADMIN"
     },
+    "OnlineTrainingCoordinator": {
+      "page": true,
+      "slug": "OTC"
+    },
     "PartnerAdmin": {
       "page": true,
       "slug": "PARTNER"
@@ -294,6 +302,10 @@
     "ProjectCoordinator": {
       "page": true,
       "slug": "PROJECT_COORDINATOR"
+    },
+    "RegionalEducationTechnologyLead": {
+      "page": true,
+      "slug": "RETL"
     },
     "RegionalProgramLead": {
       "page": true,
