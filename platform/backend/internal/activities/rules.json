@@ -197,6 +197,114 @@
       ]
     ]
   },
+  "evidence": {
+    "attendance_types": [
+      "cluster_meeting",
+      "cluster_meeting_ssa_review",
+      "cluster_training",
+      "cluster_training_ssa_collection",
+      "core_training",
+      "in_school_training",
+      "school_improvement_training",
+      "training"
+    ],
+    "kinds": {
+      "cluster_meeting": [
+        "attendance_form"
+      ],
+      "cluster_meeting_ssa_review": [
+        "attendance_form"
+      ],
+      "cluster_training": [
+        "attendance_form"
+      ],
+      "coaching_visit": [
+        "visit_form"
+      ],
+      "core_assessment_visit": [
+        "visit_form"
+      ],
+      "core_training": [
+        "attendance_form"
+      ],
+      "core_visit": [
+        "visit_form"
+      ],
+      "donor_visit": [
+        "visit_form"
+      ],
+      "follow_up_visit": [
+        "visit_form"
+      ],
+      "in_school_coaching_visit": [
+        "visit_form"
+      ],
+      "in_school_support": [
+        "visit_form"
+      ],
+      "in_school_training": [
+        "attendance_form"
+      ],
+      "project_activity": [
+        "visit_form"
+      ],
+      "school_improvement_training": [
+        "attendance_form"
+      ],
+      "school_invitation": [
+        "visit_form"
+      ],
+      "school_visit": [
+        "visit_form"
+      ],
+      "school_visit_ssa_collection": [
+        "visit_form"
+      ],
+      "social_visit": [
+        "visit_form"
+      ],
+      "story_gathering_visit": [
+        "visit_form"
+      ],
+      "training": [
+        "attendance_form"
+      ],
+      "training_follow_up_visit": [
+        "visit_form"
+      ]
+    },
+    "labels": {
+      "assessment_form": "Assessment Form",
+      "attendance_form": "Attendance Form",
+      "coaching_notes": "Coaching Notes",
+      "evaluation_form": "Evaluation Form",
+      "meeting_minutes": "Meeting Minutes",
+      "pdf": "PDF",
+      "photo": "Photo",
+      "project_report": "Project Report",
+      "resolutions": "Resolutions",
+      "school_stamp": "School Stamp",
+      "visit_form": "Visit Form"
+    },
+    "profiles": {
+      "ADMIN_NONE": [],
+      "FOLLOW_UP_MEETING": [
+        "attendance_form"
+      ],
+      "SCHOOL_VISIT_FORM": [
+        "visit_form"
+      ],
+      "SSA_DATA_GATHERING": [
+        "visit_form"
+      ],
+      "TRAINING_ATTENDANCE": [
+        "attendance_form"
+      ],
+      "YOUTH_CAMP_SAFEGUARDING": [
+        "attendance_form"
+      ]
+    }
+  },
   "gate": {
     "client_rule_types": [
       "client",

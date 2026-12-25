@@ -49,11 +49,24 @@ func TestBucketFilesEachRowWhereThePlanDoes(t *testing.T) {
 func TestMenuLeavesOutThePostedForms(t *testing.T) {
 	r := planRow{id: "a1", actions: []string{"start", "complete", "reschedule", "cancel", "team"}, contact: "Grace A."}
 	labels := []string{}
-	for _, a := range r.menu() {
+	for _, a := range r.menu(false) {
 		labels = append(labels, a.GetKey()+":"+a.GetLabel())
 	}
 	if want := []string{"menu:Reschedule", "menu:Change team member", "danger:Cancel"}; !slices.Equal(labels, want) {
 		t.Errorf("menu = %v, want %v", labels, want)
+	}
+}
+
+// With Go alone, work not started is started from the menu, by either item.
+func TestMenuStartsWorkOnceGoAnswersAlone(t *testing.T) {
+	r := planRow{id: "a1", actions: []string{"start", "complete", "reschedule"}}
+	got := []string{}
+	for _, a := range r.menu(true) {
+		got = append(got, a.GetLabel()+" "+a.GetHref())
+	}
+	want := []string{"Start Activity /partner/activities/a1/start", "Complete /partner/activities/a1/start", "Reschedule /my-plan/a1/reschedule-drawer"}
+	if !slices.Equal(got, want) {
+		t.Errorf("menu = %v, want %v", got, want)
 	}
 }
 

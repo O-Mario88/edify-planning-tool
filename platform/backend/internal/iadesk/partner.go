@@ -9,6 +9,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/formdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -31,6 +32,7 @@ func (s *Service) partnerRoutes() []desk.Route {
 		{Path: `/ia/partner-evidence/([^/]+)/return`, Gate: evidencePath, Drawer: s.partnerReturnDrawer, Save: s.partnerReturn},
 		{Path: "/partner-oversight/verify", Gate: oversightPath, Drawer: s.reviewDrawer, Save: s.review},
 		{Path: "/partner-oversight/return", Gate: oversightPath, Drawer: s.reviewReturnDrawer, Save: s.reviewReturn},
+		{Path: `/activities/([^/]+)/salesforce-id(?:/action)?`, Gate: myPlanPath, Drawer: s.referenceDrawer, Save: s.reference},
 		{Path: `/activities/([^/]+)/partner-ssa-complete`, Open: true, Drawer: s.scoresDrawer, Save: s.scores},
 	}
 }
@@ -40,7 +42,7 @@ func (w *work) uploaded() *desk.Item {
 	if !w.Files {
 		return desk.Note("No "+w.form()+" was uploaded with this submission. Return it to "+w.partner()+" with the reason.", "warning")
 	}
-	return desk.Facts(w.form(), "Uploaded")
+	return desk.Link("View Uploaded "+w.form(), formdesk.FormPath(w.ID))
 }
 
 func (w *work) partner() string {
@@ -110,6 +112,69 @@ func (s *Service) confirmFor(c *desk.Call, w *work, salesforceID, denied string)
 		return desk.Refuse("%s", denied)
 	}
 	return s.confirm(c, w, salesforceID, c.Values.Text("verification_note"), byVerifier)
+}
+
+const (
+	monitorOnly = "Partner-owned activity — staff can only monitor."
+	scoresFirst = "This is SSA Support — complete it from the Complete drawer, which records the scores and the enrolment with the Salesforce ID."
+	idLocked    = "Salesforce ID is locked after IA confirmation. Ask IA to return the activity to make a correction."
+)
+
+// referenceWork is partner work whose Salesforce entry this person may
+// record; a staff activity's own drawer answers for staff work.
+func referenceWork(c *desk.Call) (*work, error) {
+	w, err := read(c, c.Args[0], "")
+	if err != nil {
+		return nil, err
+	}
+	if w == nil || w.Delivery != partnerWork {
+		return nil, desk.ErrPass
+	}
+	may, _, err := mayConfirmPartner(c, w)
+	switch {
+	case err != nil:
+		return nil, err
+	case !may:
+		return nil, desk.Refuse(monitorOnly)
+	}
+	return w, nil
+}
+
+// referenceDrawer is salesforce_id_drawer_view for partner work.
+func (s *Service) referenceDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
+	w, err := referenceWork(c)
+	if err != nil {
+		return nil, err
+	}
+	items := []*desk.Item{}
+	if w.Status == awaiting && !w.ssaSupport() {
+		items = append(items, desk.Note("The partner has uploaded its form. Recording the Salesforce ID completes this partner activity and releases it to the accountant.", "info"))
+	}
+	id := desk.Input("text", "salesforce_id", "Salesforce activity ID", w.Salesforce, true)
+	id.GetField().Placeholder = "e.g. SV-11223344, SVE-11223344 or TS-998877"
+	id.GetField().Help = "SV- or SVE- for a visit, TS- for a training, or the record's own Salesforce ID — any one of them."
+	return desk.Form("Enter Salesforce ID for "+w.where("partner work"), "", "Save Salesforce ID", append(items, id)...), nil
+}
+
+// reference is salesforce_id_action for partner work: the entry completes
+// what waits for verification.
+func (s *Service) reference(c *desk.Call) (desk.Answer, error) {
+	w, err := referenceWork(c)
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	given := c.Values.Text("salesforce_id")
+	switch {
+	case given == "":
+		return desk.Answer{}, desk.Refuse("SF ID cannot be blank.")
+	case w.Verification == "confirmed":
+		return desk.Answer{}, desk.Refuse(idLocked)
+	case w.Status == awaiting && w.ssaSupport():
+		return desk.Answer{}, desk.Refuse(scoresFirst)
+	case w.Status != awaiting:
+		return desk.Answer{Message: "Salesforce ID saved."}, reserve(c, w, given, byMonitor)
+	}
+	return desk.Answer{Message: "Salesforce ID saved. The activity is complete."}, s.confirm(c, w, given, c.Values.Text("verification_note"), byVerifier)
 }
 
 func (s *Service) partnerReturnDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {

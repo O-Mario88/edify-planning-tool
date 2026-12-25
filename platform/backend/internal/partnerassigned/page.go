@@ -116,10 +116,20 @@ const (
 )
 
 // Service answers both queues from the existing database.
-type Service struct{ db schooldirectory.Querier }
+type Service struct {
+	db          schooldirectory.Querier
+	facilitated Facilitated
+}
 
 // NewService is the queues over db.
 func NewService(db schooldirectory.Querier) *Service { return &Service{db: db} }
+
+// WithFacilitated gives My Plan the trainings and meetings the organisation
+// facilitates.
+func (s *Service) WithFacilitated(read Facilitated) *Service {
+	s.facilitated = read
+	return s
+}
 
 // assignment is one queued hand-over with what its row shows.
 type assignment struct {

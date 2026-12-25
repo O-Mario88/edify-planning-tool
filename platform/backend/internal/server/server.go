@@ -79,6 +79,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fieldpages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/financedesks"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/financeops"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/formdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundapprovals"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fyplanning"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/health"
@@ -296,6 +297,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			route, ok := pddesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target)
 			return route, ok
 		}).
+		WithViewRoute((&formdesk.Service{Forms: evidenceSvc}).File(pool, time.Now)).
 		WithFile("/clusters", clusterpage.NewService(pool, time.Now).ListExport).
 		WithFile("/schools", schooldirectory.NewService(pool, time.Now).Export).
 		WithWorkbook("/country-planning-oversight/coverage-export", planningmonitor.CoverageExport(pool, time.Now)).
@@ -373,7 +375,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			leaveapprovals.NewService(pool, time.Now),
 			hrtoday.NewService(pool, time.Now),
 			btpages.NewService(pool, time.Now),
-			partnerassigned.NewService(pool),
+			partnerassigned.NewService(pool).WithFacilitated(partneroversight.PartnerFacilitations),
+			formdesk.Workroom{DB: pool},
 			partnerworkspace.NewService(pool, time.Now),
 			myteam.NewService(pool, time.Now),
 			myperformance.NewService(pool, time.Now),
@@ -496,7 +499,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 				screenService.WithPartnerProfile(partnerprofile.NewService(pool, partnerTeams, time.Now).
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
 				screenService.WithDesk(pageDesk(pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership,
-					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv))))
+					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), &formdesk.Service{Work: save, Forms: evidenceSvc}))
 				screenService.WithStories(mscs.New(pool, time.Now))
 				screenService.WithRolloutDrawer(programmerollout.NewService(pool, time.Now))
 				screenService.WithCostRows(costsettings.NewRows(pool,

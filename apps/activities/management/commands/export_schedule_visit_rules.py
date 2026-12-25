@@ -23,6 +23,9 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand
 
+from apps.activities.completion_columns import _ATTENDANCE_TYPES
+from apps.core.enums import EvidenceKind
+from apps.evidence.requirements import PROFILE_REQUIRED_EVIDENCE, REQUIRED_EVIDENCE
 from apps.partners import handover_policy, support_responsibility
 from apps.projects.models import GENERAL_INTERVENTION
 from apps.schools.management.commands.export_school_directory_rules import (
@@ -93,6 +96,12 @@ def rules() -> dict:
             "intervention_free": _values(purposes.INTERVENTION_FREE_PURPOSES),
         },
         "salesforce_training_kinds": _values(SALESFORCE_TRAINING_KINDS),
+        "evidence": {
+            "kinds": {k: list(v) for k, v in REQUIRED_EVIDENCE.items()},
+            "profiles": {k: list(v) for k, v in PROFILE_REQUIRED_EVIDENCE.items()},
+            "labels": dict(EvidenceKind.choices),
+            "attendance_types": _values(_ATTENDANCE_TYPES),
+        },
         "costed_as": dict(COSTED_AS),
         "gate": {
             "core_rule_types": list(visit_gate.CORE_RULE_SCHOOL_TYPES),

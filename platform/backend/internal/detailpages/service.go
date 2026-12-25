@@ -41,6 +41,7 @@ type Service struct {
 	workbookRoutes []WorkbookRoute
 	// fileRoutes name the file exports at patterned paths.
 	fileRoutes []FileRoute
+	viewRoutes []FileRoute
 	// files are the other file exports Go makes, by export path.
 	files map[string]FileExport
 	// logger records an export that failed.

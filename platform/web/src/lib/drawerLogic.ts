@@ -130,7 +130,7 @@ export function choicesFor(field: DrawerFieldJson, values: Values, reloaded: Rel
 }
 
 /** The choices a search found, after the ones already ticked: a school ticked stays on the list while another is looked for. */
-export function withTickedKept(drawer: DrawerJson, target: string, values: Values, reloaded: Reloaded, found: DrawerOptionJson[]): DrawerOptionJson[] {
+export function withTickedKept(drawer: DrawerJson, target: string, values: Values, reloaded: Reloaded, found: readonly DrawerOptionJson[]): readonly DrawerOptionJson[] {
   const field = fieldsOf(drawer).find((one) => one.name === target);
   if (field?.kind !== 'checklist') return found;
   const on = ticked(values[target] ?? '');

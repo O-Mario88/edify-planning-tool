@@ -87,8 +87,17 @@ func readTrainings(ctx context.Context, db schooldirectory.Querier, staff, regio
   AND ($3::text[] IS NULL OR a.responsible_staff_id = ANY($3) OR c.responsible_staff_id = ANY($3))
   AND ($4::text[] IS NULL OR c.region_id = ANY($4) OR s.region_id = ANY($4))
 ORDER BY a.created_at DESC, a.id`, []string{"cancelled", "rejected", "deferred"}, years, staff, regions)
-	if err != nil || len(acts) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	return describeTrainings(ctx, db, acts)
+}
+
+// describeTrainings is _facilitated_rows: each training's names, officer and
+// fee, open work first.
+func describeTrainings(ctx context.Context, db schooldirectory.Querier, acts []*activity) ([]*training, error) {
+	if len(acts) == 0 {
+		return nil, nil
 	}
 	ids := make([]string, 0, len(acts))
 	for _, a := range acts {

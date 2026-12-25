@@ -56,7 +56,7 @@ type work struct {
 	Delivered, Planned, Scheduled                       *time.Time
 	Started, Submitted                                  *time.Time
 	Learners                                            *int
-	PartnerName, PartnerUser                            string
+	PartnerName, PartnerUser, Verification              string
 }
 
 const workSQL = `SELECT a.id, a.activity_type, a.status, COALESCE(a.delivery_type, ''), COALESCE(a.responsible_staff_id, ''), COALESCE(a.monitored_by_staff_id, ''),
@@ -72,7 +72,7 @@ const workSQL = `SELECT a.id, a.activity_type, a.status, COALESCE(a.delivery_typ
   (SELECT count(*) FROM evidence_record e WHERE e.activity_id = a.id AND NOT e.quarantined AND e.status IN ('returned', 'rejected'))::int,
   (COALESCE(a.teachers_attended, 0) + COALESCE(a.leaders_attended, 0) + COALESCE(a.other_participants, 0))::int,
   a.actual_delivery_date::timestamptz, a.planned_date::timestamptz, a.scheduled_date, a.execution_started_at, a.submitted_to_ia_at, s.enrollment,
-  COALESCE(p.name, ''), COALESCE(p.user_id, '')
+  COALESCE(p.name, ''), COALESCE(p.user_id, ''), COALESCE(a.ia_verification_status, '')
  FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster cl ON cl.id = a.cluster_id
  LEFT JOIN activity f ON f.id = a.follow_up_of_activity_id LEFT JOIN partner p ON p.id = a.assigned_partner_id
 WHERE a.deleted_at IS NULL AND a.id = $1`

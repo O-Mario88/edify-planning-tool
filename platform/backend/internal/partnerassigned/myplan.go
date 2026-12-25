@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/stafflogs"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
 // MyPlanPath is My Plan, which a partner login reads as its own page:
@@ -20,9 +21,8 @@ import (
 // pages/partner/my_plan.html), the accepted implementation schedule in five
 // sections with one Actions menu per row and the Send Invoice button.
 //
-// Handed on (served=false) while Go does not draw them: the organisation's
-// invoices (the payment tracker), the clusters it facilitates and the
-// trainings it is paid to facilitate, and a section past its first page.
+// Whoever keeps the organisation's money also reads the clusters and trainings
+// it facilitates and where its invoices stand (facilitation.go).
 const MyPlanPath = "/my-plan"
 
 const (
@@ -78,21 +78,6 @@ func (s *Service) partnerPlan(ctx context.Context, p auth.Principal, query url.V
 	if err != nil {
 		return nil, true, err
 	}
-	if !member {
-		var other bool
-		err := s.db.QueryRow(ctx, `SELECT
-  EXISTS (SELECT 1 FROM partner_invoice WHERE partner_id = ANY($1))
-  OR EXISTS (SELECT 1 FROM cluster WHERE deleted_at IS NULL AND facilitating_partner_id = ANY($1))
-  OR EXISTS (SELECT 1 FROM activity WHERE deleted_at IS NULL AND facilitating_partner_id = ANY($1)
-             AND delivery_type = 'staff' AND (status IS NULL OR NOT status = ANY($2)))`,
-			partners, []string{"cancelled", "rejected", "deferred"}).Scan(&other)
-		if err != nil {
-			return nil, true, fmt.Errorf("partnerassigned: reading the organisation's invoices and facilitation: %w", err)
-		}
-		if other {
-			return nil, false, nil
-		}
-	}
 	rows, err := s.planRows(ctx, partners, member, schools)
 	if err != nil {
 		return nil, true, err
@@ -117,12 +102,14 @@ func (s *Service) partnerPlan(ctx context.Context, p auth.Principal, query url.V
 		}
 		filed[t] = append(filed[t], r)
 	}
-	for _, rows := range filed {
-		if len(rows) > rules.PageSize {
-			return nil, false, nil
+	// A team member's My Plan is their own schools' work and no money.
+	var extra partnerMoney
+	if !member {
+		if extra, err = s.readMoney(ctx, partners); err != nil {
+			return nil, true, err
 		}
 	}
-	return planPage(filed, len(rows), !member), true, nil
+	return planPage(filed, len(rows), !member, pagegate.DjangoAbsent(ctx), extra, query), true, nil
 }
 
 // planRows are the organisation's activities on the plan (a team member's
@@ -251,7 +238,7 @@ func (r planRow) where() string {
 }
 
 // cells are the row as the feed reads my_plan.html's table.
-func (r planRow) cells(workroom bool) []*screensv1.PageCell { // workroom: not a team member
+func (r planRow) cells(workroom, starts bool) []*screensv1.PageCell { // workroom: not a team member
 	code := "—"
 	if r.schoolPK != "" {
 		code = r.code
@@ -281,23 +268,30 @@ func (r planRow) cells(workroom bool) []*screensv1.PageCell { // workroom: not a
 	return []*screensv1.PageCell{
 		{Text: code}, title, {Text: kind}, {Text: or(r.district, "—")}, {Text: planned},
 		{Text: or(r.contact, nobodyNamed)}, {Text: stafflogs.StatusLabel(r.status), Tone: tone},
-		{Text: r.evidenceSummary()}, {Actions: r.menu()},
+		{Text: r.evidenceSummary()}, {Actions: r.menu(starts)},
 	}
 }
 
-// menu is the row's Actions as the feed reads them: the posted forms (Start
-// Activity, and Complete on work not started) are not drawn.
-func (r planRow) menu() []*screensv1.PageAction {
+// menu is the row's Actions. The existing app's feed leaves out its posted
+// forms (Start Activity, and Complete on work not started, which starts it on
+// the way to its page); they are drawn once Go answers alone.
+func (r planRow) menu(starts bool) []*screensv1.PageAction {
 	item := func(label, href string, drawer bool) *screensv1.PageAction {
 		return &screensv1.PageAction{Key: "menu", Label: label, Enabled: true, Href: href, Drawer: drawer}
 	}
 	out := []*screensv1.PageAction{}
 	has := func(a string) bool { return slices.Contains(r.actions, a) }
+	if has("start") && starts {
+		out = append(out, item("Start Activity", "/partner/activities/"+r.id+"/start", true))
+	}
 	if has("continue") {
 		out = append(out, item("Continue Evidence", "/activities/"+r.id+"/evidence", true))
 	}
-	if has("complete") && !has("start") {
+	switch {
+	case has("complete") && !has("start"):
 		out = append(out, item("Complete", "/partner/activities/"+r.id+"/evidence", false))
+	case has("complete") && starts:
+		out = append(out, item("Complete", "/partner/activities/"+r.id+"/start", true))
 	}
 	if has("correct") {
 		out = append(out, item("Correct Returned Evidence", "/partner/activities/"+r.id+"/evidence", false))
@@ -321,7 +315,7 @@ func (r planRow) menu() []*screensv1.PageAction {
 }
 
 // planPage is pages/partner/my_plan.html as the feed reads it.
-func planPage(filed [5][]planRow, total int, money bool) *screensv1.GetPageResponse {
+func planPage(filed [5][]planRow, total int, money, starts bool, extra partnerMoney, query url.Values) *screensv1.GetPageResponse {
 	noun := "activities"
 	if total == 1 {
 		noun = "activity"
@@ -347,13 +341,21 @@ func planPage(filed [5][]planRow, total int, money bool) *screensv1.GetPageRespo
 			Title: s[0] + " (" + strconv.Itoa(len(rows)) + ")", Subtitle: s[1],
 		}}})
 		out := []*screensv1.PageRow{}
-		for _, r := range rows {
-			out = append(out, &screensv1.PageRow{Cells: r.cells(money)})
+		param := "my_plan_rows_page-" + strconv.Itoa(i+1)
+		pg := tablepager.Paginate(len(rows), rules.PageSize, query, param)
+		for _, r := range rows[pg.Start:pg.End] {
+			out = append(out, &screensv1.PageRow{Cells: r.cells(money, starts)})
 		}
 		blocks = append(blocks, table(columns, len(columns)-1, out))
+		if p := tablepager.Panel(len(rows), rules.PageSize, query, param); p != nil {
+			blocks = append(blocks, p)
+		}
 	}
-	if total == 0 {
+	blocks = append(blocks, extra.clusterBlocks(query)...)
+	blocks = append(blocks, extra.trainingBlocks(query)...)
+	if total == 0 && len(extra.trainings) == 0 {
 		blocks = append(blocks, plainPanel("", text(nothingPlanned)))
 	}
+	blocks = append(blocks, extra.invoiceBlocks()...)
 	return portalPage(header, MyPlanPath, blocks...)
 }

@@ -137,6 +137,13 @@ type Rules struct {
 		TrainingKind string   `json:"training_kind"`
 	} `json:"cluster_meeting"`
 
+	// The forms an activity is verified from (apps.evidence.requirements).
+	Evidence struct {
+		Kinds           map[string][]string `json:"kinds"`
+		Profiles        map[string][]string `json:"profiles"`
+		Labels          map[string]string   `json:"labels"`
+		AttendanceTypes []string            `json:"attendance_types"`
+	} `json:"evidence"`
 	// The partner's period invoice (fund_requests.partner_invoices).
 	PartnerInvoice struct {
 		TrainingTypes       []string          `json:"training_types"`

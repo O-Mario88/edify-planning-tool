@@ -101,6 +101,22 @@ func (s *Service) WithFileRoute(route FileRoute) *Service {
 	return s
 }
 
+// WithViewRoute serves files a route names that open in the browser, and are
+// downloaded only when asked (?download=1).
+func (s *Service) WithViewRoute(route FileRoute) *Service {
+	s.viewRoutes = append(s.viewRoutes, route)
+	return s
+}
+
+func (s *Service) viewed(target string) (FileExport, bool) {
+	for _, route := range s.viewRoutes {
+		if export, ok := route(target); ok {
+			return export, true
+		}
+	}
+	return nil, false
+}
+
 func (s *Service) fileFor(target string) (FileExport, bool) {
 	if export, ok := s.files[target]; ok {
 		return export, true
@@ -124,9 +140,15 @@ func (s *Service) WithFile(target string, export FileExport) *Service {
 
 // serveFile answers a file export Go takes, and says whether it did.
 func (s *Service) serveFile(w http.ResponseWriter, r *http.Request, p auth.Principal, target string) bool {
+	disposition := "attachment"
 	export, ok := s.fileFor(target)
 	if !ok {
-		return false
+		if export, ok = s.viewed(target); !ok {
+			return false
+		}
+		if r.URL.Query().Get("download") != "1" {
+			disposition = "inline"
+		}
 	}
 	query := r.URL.Query()
 	query.Del("target")
@@ -151,7 +173,12 @@ func (s *Service) serveFile(w http.ResponseWriter, r *http.Request, p auth.Princ
 		default:
 			w.Header().Set("Content-Type", "application/octet-stream")
 		}
-		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+		// Only what a browser shows without running anything opens in it.
+		if kind := w.Header().Get("Content-Type"); kind != "application/pdf" && (!strings.HasPrefix(kind, "image/") || strings.Contains(kind, "svg")) {
+			disposition = "attachment"
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": name}))
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(body)
 	}

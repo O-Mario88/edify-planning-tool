@@ -285,11 +285,19 @@ func (s *Service) Draw(d *desk.Desk) {
 		if len(ids) == 0 {
 			return nil
 		}
-		sessions, err := desk.Column[string](c, `SELECT id FROM activity WHERE id = ANY ($1) AND cluster_id IS NOT NULL AND school_id IS NULL`, ids)
+		// A partner's work is moved and handed on, never edited.
+		own, err := desk.Column[string](c, `SELECT id FROM activity WHERE id = ANY ($1) AND COALESCE(delivery_type, '') <> 'partner'`, ids)
+		if err != nil {
+			return err
+		}
+		sessions, err := desk.Column[string](c, `SELECT id FROM activity WHERE id = ANY ($1) AND cluster_id IS NOT NULL AND school_id IS NULL`, own)
 		if err != nil {
 			return err
 		}
 		for id, drawn := range cells {
+			if !slices.Contains(own, id) {
+				continue
+			}
 			for _, cell := range drawn {
 				cell.Actions = append(cell.Actions, desk.Menu("Edit Activity", "/my-plan/"+id+"/edit-drawer"))
 				if slices.Contains(sessions, id) {

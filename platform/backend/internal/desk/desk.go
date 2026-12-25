@@ -163,6 +163,10 @@ type Desk struct {
 	dressings []dressing
 }
 
+// ErrPass is a route's answer for a record it does not take: the drawer or
+// save the path has elsewhere in Go answers instead.
+var ErrPass = errors.New("desk: another drawer answers this record")
+
 // options answers a field's choices when another field changes.
 type options struct {
 	gate string
@@ -256,6 +260,9 @@ func (d *Desk) Drawer(ctx context.Context, p auth.Principal, path string, query 
 		return nil, true, err
 	}
 	drawn, err := r.Drawer(c)
+	if errors.Is(err, ErrPass) {
+		return nil, false, nil
+	}
 	return drawn, true, err
 }
 
@@ -275,6 +282,9 @@ func (d *Desk) Save(ctx context.Context, p auth.Principal, path string, query ur
 		return Answer{}, true, err
 	}
 	answer, err := d.save(c, r)
+	if errors.Is(err, ErrPass) {
+		return Answer{}, false, nil
+	}
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == stringTooLong {
 		err = Refuse(tooLong)

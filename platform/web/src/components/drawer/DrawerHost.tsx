@@ -19,9 +19,11 @@ import { EdifyDatePicker } from '@/components/ui/EdifyDatePicker';
 import { PageTableSchema } from '@/gen/edify/screens/v1/page_pb';
 import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isShown, missingField, planningDrawerOf, ticked, valuesToSend, withHiddenReset, withTicked, withTickedKept } from '@/lib/drawerLogic';
 import type { DrawerFieldJson, DrawerItemJson, DrawerJson, DrawerLinkJson, Reloaded, Values } from '@/lib/drawerLogic';
-import { drawerFromHash, withDrawer } from '@/lib/feedPage';
+import { drawerFromHash, isRouteHandlerHref, withDrawer } from '@/lib/feedPage';
+import { stageFile } from '@/lib/stageFile';
 
 import { CONTROL, Note } from './drawerParts';
+import { PagesControl } from './PagesControl';
 import { PlanningDrawerForm } from './PlanningDrawerForm';
 
 function Facts({ facts }: { facts: readonly { label?: string; value?: string }[] }) {
@@ -60,20 +62,9 @@ function FileControl({ id, described, required, disabled, purpose, onStaged }: {
       return;
     }
     setState({ busy: true, name: file.name, error: '' });
-    const form = new FormData();
-    form.append('file', file);
-    try {
-      const res = await fetch(purpose ? `/api/files/stage?for=${encodeURIComponent(purpose)}` : '/api/files/stage', { method: 'POST', body: form });
-      const answer = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
-      if (!res.ok || !answer.id) {
-        setState({ busy: false, name: '', error: answer.error || 'The file could not be kept. Try again.' });
-        return;
-      }
-      onStaged(answer.id);
-      setState({ busy: false, name: file.name, error: '' });
-    } catch {
-      setState({ busy: false, name: '', error: 'The file could not be sent. Check your connection and try again.' });
-    }
+    const answer = await stageFile(file, purpose);
+    if (answer.id) onStaged(answer.id);
+    setState({ busy: false, name: answer.id ? file.name : '', error: answer.error });
   };
   return (
     <div className="space-y-1">
@@ -146,6 +137,7 @@ function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
       );
     }
     case 'file':
+      if (field.filePurpose === 'pages') return <PagesControl id={id} described={described} disabled={field.readOnly} onPages={(staged) => onChange(field, staged)} />;
       return <FileControl id={id} purpose={field.filePurpose} described={described} required={field.required} disabled={field.readOnly} onStaged={(staged) => onChange(field, staged)} />;
     case 'hidden':
       return null;
@@ -154,7 +146,7 @@ function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
   }
 }
 
-/** A drawer's choices that lead to another drawer. One without an address is shown, and cannot be taken. */
+/** A drawer's choices that lead to another drawer, or open a file. One without an address is shown, and cannot be taken. */
 function DrawerLinks({ links }: { links: readonly DrawerLinkJson[] }) {
   const words = (link: DrawerLinkJson) => (
     <>
@@ -166,7 +158,11 @@ function DrawerLinks({ links }: { links: readonly DrawerLinkJson[] }) {
   return (
     <div className="grid gap-2">
       {links.map((link) =>
-        link.href ? (
+        link.href && isRouteHandlerHref(link.href) ? (
+          <a key={`${link.text}-${link.caption}`} href={link.href} target="_blank" rel="noopener" className={`${box} text-[var(--edify-text)] hover:bg-[var(--edify-surface-muted)]`}>
+            {words(link)}
+          </a>
+        ) : link.href ? (
           <a key={`${link.text}-${link.caption}`} href={withDrawer('', link.href)} className={`${box} text-[var(--edify-text)] hover:bg-[var(--edify-surface-muted)]`}>
             {words(link)}
           </a>

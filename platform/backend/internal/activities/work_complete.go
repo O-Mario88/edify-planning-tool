@@ -147,6 +147,16 @@ type handedIn struct {
 	finding                      string
 	improvements                 []string
 	id, visitID                  string
+	// uncounted hands in work whose form asks for no head count.
+	uncounted bool
+}
+
+// counted is a head count as it is kept: none where the form asks for none.
+func (f *handedIn) counted(n int) *int {
+	if f.uncounted {
+		return nil
+	}
+	return &n
 }
 
 // workPlan is one completion, and what it leaves to do after its commit.
@@ -564,7 +574,7 @@ func (s *Service) handInWork(ctx context.Context, tx pgx.Tx, pl *workPlan, w *wo
 		}
 	}
 	if err := tx.QueryRow(ctx, `SELECT answer, released FROM gateway_completion.hand_in_work($1, $2, $3, $4, $5, COALESCE($6::varchar[], '{}'),
-  $7, COALESCE($8::varchar[], '{}'), $9, $10, $11, NULLIF($12, ''), $13, $14, $15, $16)`, w.id, f.delivered, f.teachers, f.leaders, f.others,
+  $7, COALESCE($8::varchar[], '{}'), $9, $10, $11, NULLIF($12, ''), $13, $14, $15, $16)`, w.id, f.delivered, f.counted(f.teachers), f.counted(f.leaders), f.counted(f.others),
 		f.attended, guests, came, f.outcome, f.observations, f.notes, followed, next, pl.p.UserID, pl.now, cuid.New()).Scan(&answer, &released); err != nil {
 		return fmt.Errorf("activities: handing the work in: %w", err)
 	}
@@ -592,18 +602,6 @@ func (s *Service) handInWork(ctx context.Context, tx pgx.Tx, pl *workPlan, w *wo
 		}
 	}
 	return MirrorSlots(ctx, tx, w.id, s.kampala, pl.now)
-}
-
-// partnerForm is the upload a partner's work is verified from.
-func partnerForm(ctx context.Context, q Querier, w *work) error {
-	var held bool
-	if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM evidence_record WHERE activity_id = $1 AND NOT quarantined)`, w.id).Scan(&held); err != nil {
-		return fmt.Errorf("activities: reading the uploaded form: %w", err)
-	}
-	if !held {
-		return refuse(uploadFirst)
-	}
-	return nil
 }
 
 // followedUp is _bind_followed_up_training: the session a follow-up visit

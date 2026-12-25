@@ -62,6 +62,13 @@ func Note(text, tone string) *Item {
 // Line is plain words.
 func Line(text string) *Item { return &Item{Kind: &screensv1.DrawerItem_Text{Text: text}} }
 
+// Link is a link beside the form: another drawer, or, under /api/, a file.
+func Link(text, href string) *Item {
+	return &Item{Kind: &screensv1.DrawerItem_Block{Block: &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
+		Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{
+			Links: []*screensv1.PageLink{{Text: text, Href: href}}}}}}}}}}}
+}
+
 // Heading is a part's title.
 func Heading(text string) *Item { return &Item{Kind: &screensv1.DrawerItem_Heading{Heading: text}} }
 

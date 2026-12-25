@@ -19,6 +19,7 @@ import {
   valuesToSend,
   withHiddenReset,
   withTicked,
+  withTickedKept,
 } from './drawerLogic';
 import type { DrawerJson } from './drawerLogic';
 
@@ -191,5 +192,17 @@ describe('drawer logic', () => {
     for (const bad of ['//evil.test/x', 'https://evil.test', '/a/../b', 'javascript:alert(1)']) expect(isDrawerPath(bad)).toBe(false);
     expect(safeRedirect('/my-plan')).toBe('/my-plan');
     for (const bad of ['//evil.test', 'https://evil.test', '/\\evil.test']) expect(safeRedirect(bad)).toBe('');
+  });
+});
+
+describe('a search over a checklist', () => {
+  const drawer = { items: [{ field: { name: 'schools', kind: 'checklist', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] } }, { field: { name: 'one', kind: 'select' } }] };
+
+  it('keeps what is ticked ahead of what it found', () => {
+    expect(withTickedKept(drawer, 'schools', { schools: 'b' }, {}, [{ value: 'c' }, { value: 'b' }]).map((choice) => choice.value)).toEqual(['b', 'c']);
+  });
+
+  it('replaces the choices of a field that is not a checklist', () => {
+    expect(withTickedKept(drawer, 'one', { one: 'b' }, {}, [{ value: 'c' }])).toEqual([{ value: 'c' }]);
   });
 });

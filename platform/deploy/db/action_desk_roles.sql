@@ -855,3 +855,10 @@ RESET ROLE;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA gateway_desk FROM PUBLIC;
 GRANT USAGE ON SCHEMA gateway_desk TO edify_activities_rw;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA gateway_desk TO edify_activities_rw;
+
+-- A partner's My Plan: the clusters it facilitates, and where the invoices of
+-- its work and its facilitation fees stand.
+GRANT SELECT (facilitator_assigned_at, facilitator_assigned_by) ON cluster TO edify_gateway_ro;
+GRANT SELECT (id, partner_id, invoice_type, period_kind, period_start, period_end, status, pl_note, created_at, payable_amount)
+  ON partner_invoice TO edify_gateway_ro;
+GRANT SELECT (id, instalment) ON partner_invoice_item TO edify_gateway_ro;
