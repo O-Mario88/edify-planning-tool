@@ -384,7 +384,8 @@ func (s *Structure) Access(p auth.Principal) *Access {
 }
 
 // Countries are where the person holds a permission in a region: every
-// position's own countries, and, for lent authority, those of the lender
+// position's own countries, every country for what a regional position reads
+// everywhere, and, for lent authority, those of the lender
 // while the lender still holds it.
 func (a *Access) Countries(regionID, permission string) []Country {
 	region, ok := a.Structure.Region(regionID)
@@ -401,6 +402,9 @@ func (a *Access) Countries(regionID, permission string) []Country {
 	}
 	for _, x := range a.Held {
 		add(x)
+		if x.Position.Scope == ScopeRegion && slices.Contains(everywhere, permission) && a.Structure.May(x, permission) {
+			return slices.Clone(region.Countries)
+		}
 	}
 	for _, d := range a.lent {
 		if d.RegionID != regionID || !slices.Contains(d.Permissions, permission) {
@@ -435,7 +439,8 @@ func (a *Access) May(regionID, permission string) bool {
 	return len(a.Countries(regionID, permission)) > 0
 }
 
-// Regions are the regions where the person holds any of the permissions.
+// Regions are the regions where the person holds any of the permissions,
+// those they are appointed to first.
 func (a *Access) Regions(permissions ...string) []Region {
 	out := []Region{}
 	for _, r := range a.Structure.Regions {
@@ -443,6 +448,17 @@ func (a *Access) Regions(permissions ...string) []Region {
 			out = append(out, r)
 		}
 	}
+	slices.SortStableFunc(out, func(x, y Region) int {
+		_, here := a.Position(x.ID)
+		_, there := a.Position(y.ID)
+		switch {
+		case here == there:
+			return 0
+		case here:
+			return -1
+		}
+		return 1
+	})
 	return out
 }
 

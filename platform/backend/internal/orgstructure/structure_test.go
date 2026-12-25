@@ -22,7 +22,7 @@ func TestShortIDComesBackWhole(t *testing.T) {
 func sample() (*Structure, Region) {
 	uganda, kenya := Country{ID: "u", Code: "UG", Name: "Uganda"}, Country{ID: "k", Code: "KE", Name: "Kenya"}
 	r := Region{ID: "r1", Name: "East", Countries: []Country{uganda, kenya}}
-	other := Region{ID: "r2", Name: "West"}
+	other := Region{ID: "r2", Name: "West", Countries: []Country{{ID: "g", Code: "GH", Name: "Ghana"}}}
 	at := func(key, user string, working bool, in ...Country) Appointment {
 		p, _ := PositionOf(key)
 		return Appointment{ID: key, UserID: user, RegionID: r.ID, Position: p, Kind: Substantive, Working: working, Countries: in}
@@ -50,8 +50,25 @@ func TestAccessIsTheIntersection(t *testing.T) {
 			t.Errorf("%s has %s in %d countries, want %d", c.user, c.permission, got, c.want)
 		}
 	}
-	if as("vp").May("r2", Countries) || as("vp").Leads("r2") {
-		t.Error("the Regional Vice President reaches another region")
+	// Every position but the two Country Directors' reads its field in every
+	// country; nobody leads, assigns or reads people outside their region.
+	for _, c := range []struct {
+		user, permission string
+		want             bool
+	}{
+		{"vp", Countries, true}, {"vp", Budget, true}, {"hr", HumanResources, true},
+		{"vp", DirectReports, false}, {"vp", Performance, false}, {"vp", PrioritiesSet, false}, {"vp", TasksAssign, false}, {"vp", HRSensitive, false},
+		{"hr", Budget, false}, {"hr", HRSensitive, false}, {"hr", Recommend, false}, {"cd", Countries, false}, {"gone", Business, false}, {"stranger", Countries, false},
+	} {
+		if got := as(c.user).May("r2", c.permission); got != c.want {
+			t.Errorf("%s has %s in another region: %v, want %v", c.user, c.permission, got, c.want)
+		}
+	}
+	if as("vp").Leads("r2") {
+		t.Error("the Regional Vice President leads another region")
+	}
+	if got := as("vp").Regions(Countries); len(got) != 2 || got[0].ID != r.ID {
+		t.Errorf("the Regional Vice President's regions are %v, want their own first", got)
 	}
 	if !as("vp").Leads(r.ID) || as("hr").Leads(r.ID) {
 		t.Error("only the Regional Vice President leads the region")

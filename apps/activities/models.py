@@ -456,6 +456,11 @@ class Activity(SoftDeleteModel):
             ),
             models.Index(fields=["fy", "quarter"]),
             models.Index(fields=["responsible_staff_id"]),
+            # The To-Do reads the partner work a person monitors on every
+            # opening (owner approved, 2026-12-25).
+            models.Index(
+                fields=["monitored_by_staff_id"], name="idx_activity_monitored_by"
+            ),
             # The exact filter TargetAchievementService.rebuild() runs once
             # per user (CD/PL/RVP Analytics, My/Team Targets) — the
             # responsible_staff_id-only index above still needs a full

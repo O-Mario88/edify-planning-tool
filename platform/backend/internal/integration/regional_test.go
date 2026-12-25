@@ -383,10 +383,29 @@ func TestRegionalPagesRefuseEveryoneElse(t *testing.T) {
 	// A country taken out of the region leaves every scope the same day.
 	r.saves("admin", "/regional/structure/countries", map[string]string{"region_id": r.region, "countries": ""})
 	uganda := r.text(`SELECT id::text FROM country_registry.country WHERE code = 'UG'`)
-	r.hides("rvp", "/regional/countries/"+uganda)
+	r.hides("rvp", "/regional/countries/ug")
 	if slices.Contains(open["rvp"], "countries") && strings.Contains(r.page("rvp", "/regional/countries"), "Uganda") {
 		t.Error("Uganda is still listed after leaving the region")
 	}
+	// In another region it is still read by every regional position, not by
+	// those with assigned countries, and nobody assigns work there.
+	r.saves("admin", "/regional/structure/region", map[string]string{"name": "Other Region", "code": "zt-2"})
+	other := r.text(`SELECT id::text FROM org_structure.region WHERE code = 'ZT-2'`)
+	r.saves("admin", "/regional/structure/countries", map[string]string{"region_id": other, "countries": uganda})
+	for who, p := range map[string]string{"rvp": "countries", "hrd": "hr", "rpl": "programs", "bto": "business-transformation", "retl": "edtech", "otc": "online-training"} {
+		r.shows(who, "/regional/"+p+"?region="+other, "Other Region", "Uganda")
+	}
+	if got := r.page("acd", "/regional/countries?region="+other); strings.Contains(got, "Other Region") || strings.Contains(got, "Uganda") {
+		t.Errorf("the Associate Country Director reads a country they are not assigned: %s", shorten(got))
+	}
+	r.hides("acd", "/regional/countries/ug?region="+other)
+	r.shows("rvp", "/regional/countries/ug?region="+other, "Uganda")
+	// The Country Director's own country is theirs in whichever region.
+	r.shows("cd", "/regional/countries?region="+other, "Uganda")
+	if got := r.page("rvp", "/regional/direct-reports?region="+other); strings.Contains(got, "Other Region") {
+		t.Errorf("the Regional Vice President reads another region's people: %s", shorten(got))
+	}
+	r.refuses("rvp", "/regional/tasks/assign?region="+other, map[string]string{"region_id": other}, "")
 }
 
 func firstOf(form *connect.Response[screensv1.GetDrawerResponse], err error) string {

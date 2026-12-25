@@ -53,6 +53,8 @@ An administrator can give or take each permission from a position or from one ho
 | Organization structure (read) | ✓ | ✓ | | | | | | |
 | Recommendations to the RVP | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
+A position over a whole region reads its own field in **every** country, other regions' included. The Country Director and the Associate Country Director read their assigned countries only. Setting priorities, tasks, sessions and recommendations, people's own results and named HR records stay in the region a person is appointed to. Country staff such as Program Leads and CCEOs are not affected.
+
 Managing the structure belongs to the administrator. Sensitive HR records are given to nobody by default: they need an explicit permission. Everyone also has their own workspace, targets and tasks, and what each role could already do is unchanged.
 
 ## Pages
@@ -69,9 +71,11 @@ Managing the structure belongs to the administrator. Sensitive HR records are gi
 
 ## Database
 
-A new schema, `org_structure`, in four migrations (`internal/orgstructure/schema/migrations`): regions, appointments, permissions, weights and delegations; tasks and recommendations; online sessions; priorities. Rows are ended, not deleted, so reporting history stays. No existing table changes. The Django migrations (`accounts 0041`, `acting 0003`, `audit 0010`, `help_center 0012`) only add the three role names to lists of choices.
+A new schema, `org_structure`, in four migrations (`internal/orgstructure/schema/migrations`): regions, appointments, permissions, weights and delegations; tasks and recommendations; online sessions; priorities. Rows are ended, not deleted, so reporting history stays. No existing table changes, apart from the index below. The Django migrations (`accounts 0041`, `acting 0003`, `audit 0010`, `help_center 0012`) only add the three role names to lists of choices.
 
-`deploy/db/org_roles.sql` is new and needs the owner's approval before production.
+`deploy/db/org_roles.sql` is new. The owner approved it on 25 December 2026.
+
+One index is added to the existing `activity` table (`activities 0070`), built without locking it.
 
 ## Tested
 
@@ -100,13 +104,7 @@ The five Django failures that were there before: `test_planning_and_projects_rea
 
 The regional pages alone were at a median of 0.2 to 0.6 seconds in the last run. The slowest page is the existing To-Do (median 1.3 s, 95th percentile 6.2 s), because a Country Director's To-Do reads the whole country.
 
-The gateway now sets `jit=off` for its own sessions. The index is **not** in this change, because it is on an existing table:
-
-```sql
-CREATE INDEX CONCURRENTLY activity_monitored_by ON activity (monitored_by_staff_id);
-```
-
-It is recommended before 1,000 people use the platform at once.
+The gateway now sets `jit=off` for its own sessions. The index is Django migration `activities 0070`, which the owner approved.
 
 ## Limits
 
@@ -120,6 +118,6 @@ It is recommended before 1,000 people use the platform at once.
 **Waiting for configuration:**
 - Regions, countries and appointments must be entered by an administrator. None is seeded.
 - Email and push delivery depend on the configured providers. Nothing is reported as delivered without the provider's confirmation.
-- Production: the role file, the migrations and the index each need the owner's approval.
+- Production: the approved role file, migrations and index are not applied yet. That happens at a release the owner asks for.
 
-**For the owner to decide:** the rule of 18 November 2026 lets HR and Business Transformation users reach every country. It was left as it is. A regional appointment adds the regional pages for its own countries only and does not narrow that older access.
+**Decided by the owner on 25 December 2026:** the schema, `org_roles.sql` and the index are approved. Every position except the Country Director and the Associate Country Director reaches every country.

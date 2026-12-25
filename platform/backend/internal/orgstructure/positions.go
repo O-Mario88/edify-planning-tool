@@ -39,6 +39,13 @@ const (
 	StructureManage = "regional.structure_manage"
 )
 
+// everywhere are what a position over a whole region reads in every country,
+// other regions' included: the owner limits only the Country Director and
+// the Associate Country Director to their assigned countries (25 December
+// 2026). Setting priorities, tasks and sessions, people's own results and
+// named HR records stay in the region the person is appointed to.
+var everywhere = []string{Countries, WorkPlan, Programs, HumanResources, Business, EdTech, OnlineTraining, Budget, Reports}
+
 // Permission is one, and what it lets a person do.
 type Permission struct{ Key, Label, Help string }
 
