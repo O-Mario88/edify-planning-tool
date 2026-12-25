@@ -17,10 +17,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
 )
 
@@ -88,40 +91,81 @@ func (n *NativePricing) repriceAlone(ctx context.Context, id string) (RepriceRes
 }
 
 // repriceDay settles the plan's day again, through the costs-to-follow row
-// every day settlement is written from.
+// every day settlement is written from. A plan not on its owner's day for
+// its date (its owner or its day changed) leaves the day it is on for that
+// one, made when the owner has none (attach_activity_to_batch).
 func (n *NativePricing) repriceDay(ctx context.Context, id string) (RepriceResult, error) {
-	var batch, owner *string
-	if err := n.pool.QueryRow(ctx, `SELECT a.daily_visit_batch_id, b.responsible_user FROM activity a
-LEFT JOIN daily_visit_batch b ON b.id = a.daily_visit_batch_id WHERE a.id = $1`, id).Scan(&batch, &owner); err != nil {
+	var batch, held *string
+	var owner, districtID, districtName string
+	var day, on *time.Time
+	if err := n.pool.QueryRow(ctx, `SELECT a.daily_visit_batch_id, b.responsible_user, b.visit_date, a.planned_date,
+  COALESCE((SELECT p.user_id FROM staff_profile p WHERE p.id = a.responsible_staff_id), (SELECT u.id FROM "user" u WHERE u.id = a.responsible_staff_id), ''),
+  COALESCE(d.id, ''), COALESCE(d.name, '')
+FROM activity a LEFT JOIN daily_visit_batch b ON b.id = a.daily_visit_batch_id LEFT JOIN school s ON s.id = a.school_id
+LEFT JOIN district d ON d.id = s.district_id WHERE a.id = $1`, id).Scan(&batch, &held, &on, &day, &owner, &districtID, &districtName); err != nil {
 		return RepriceResult{}, fmt.Errorf("activities: reading the plan's day: %w", err)
 	}
-	if batch == nil || owner == nil {
-		// Not yet on a day of its own: joining one is not done here.
+	if day == nil || owner == "" {
 		return RepriceResult{Outcome: Left}, nil
 	}
-	refusal, err := pricing.DayMoneyGuard(ctx, n.pool, *batch)
-	if err != nil || refusal != "" {
-		return RepriceResult{Outcome: Kept, Refusal: refusal, Day: *batch}, err
+	settled := batch != nil && held != nil && *held == owner && on != nil && sameDay(*on, *day)
+	refusal, err := "", error(nil)
+	if batch != nil {
+		refusal, err = pricing.DayMoneyGuard(ctx, n.pool, *batch)
+	} else {
+		refusal, err = pricing.MoneyGuard(ctx, n.pool, []string{id})
 	}
-	steps, err := json.Marshal(map[string]any{
-		"days": [][]string{{*batch, *owner}}, "together": false, "weeks": [][]string{}, "months": [][]any{},
-		"notes": []any{}, "change": nil,
-	})
+	if err != nil || refusal != "" {
+		return RepriceResult{Outcome: Kept, Refusal: refusal, Day: deref(batch)}, err
+	}
+	home, err := n.loadStaffProfile(ctx, owner)
 	if err != nil {
 		return RepriceResult{}, err
 	}
-	owners, _ := json.Marshal([]string{*owner})
-	provenance, _ := json.Marshal(map[string]any{"ip": nil, "agent": nil, "correlation": nil, "acting": nil})
 	tx, err := n.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {
 		return RepriceResult{}, fmt.Errorf("activities: opening the day to re-price: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	days, weeks, months, owners := [][]string{}, [][]string{}, [][]any{}, []string{owner}
+	joined := deref(batch)
+	if !settled {
+		prior, err := priorBuckets(ctx, tx, id)
+		if err != nil {
+			return RepriceResult{}, err
+		}
+		for _, w := range prior.sortedWeeks() {
+			weeks, owners = append(weeks, []string{w.owner, w.start.Format(time.DateOnly)}), append(owners, w.owner)
+		}
+		for _, m := range prior.sortedMonths() {
+			months, owners = append(months, []any{m.owner, m.fy, m.month}), append(owners, m.owner)
+		}
+		if batch != nil && held != nil {
+			days, owners = append(days, []string{*batch, *held}), append(owners, *held)
+		}
+		if joined, err = n.ownDay(ctx, tx, owner, *day, n.resolveDistrictType(home, districtID, districtName)); err != nil {
+			return RepriceResult{}, err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE activity SET daily_visit_batch_id = $2, updated_at = $3 WHERE id = $1`, id, joined, n.clock()); err != nil {
+			return RepriceResult{}, fmt.Errorf("activities: joining the owner's day: %w", err)
+		}
+	}
+	days = append(days, []string{joined, owner})
+	steps, err := json.Marshal(map[string]any{
+		"days": days, "together": false, "weeks": weeks, "months": months,
+		"notes": []any{}, "change": nil,
+	})
+	if err != nil {
+		return RepriceResult{}, err
+	}
+	sort.Strings(owners)
+	ownersJSON, _ := json.Marshal(slices.Compact(owners))
+	provenance, _ := json.Marshal(map[string]any{"ip": nil, "agent": nil, "correlation": nil, "acting": nil})
 	var row int64
 	if err := tx.QueryRow(ctx, `
 INSERT INTO daily_visit_costs_to_follow (created_at, updated_at, owners, asked_by, asked_by_role, steps,
   provenance, attempts, held_reason)
-VALUES ($1, $1, $2, '', '', $3, $4, 0, '') RETURNING id`, n.clock(), owners, steps, provenance).Scan(&row); err != nil {
+VALUES ($1, $1, $2, '', '', $3, $4, 0, '') RETURNING id`, n.clock(), ownersJSON, steps, provenance).Scan(&row); err != nil {
 		return RepriceResult{}, fmt.Errorf("activities: keeping the day to re-price: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -131,9 +175,27 @@ VALUES ($1, $1, $2, '', '', $3, $4, 0, '') RETURNING id`, n.clock(), owners, ste
 		// Settle records the failure on the row, which the sweep settles.
 		slog.WarnContext(ctx, "activities: the re-priced day was not settled; the sweep takes it",
 			slog.String("activity", id), slog.Int64("row", row), slog.String("error", err.Error()))
-		return RepriceResult{Outcome: Left, Day: *batch}, nil
+		return RepriceResult{Outcome: Left, Day: joined}, nil
 	}
-	return RepriceResult{Outcome: Repriced, Day: *batch}, nil
+	return RepriceResult{Outcome: Repriced, Day: joined}, nil
+}
+
+// ownDay is the owner's day, locked, or a new one with its defaults.
+func (n *NativePricing) ownDay(ctx context.Context, tx pgx.Tx, owner string, day time.Time, districtType string) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `SELECT id FROM daily_visit_batch WHERE responsible_user = $1 AND visit_date = $2
+ORDER BY created_at LIMIT 1 FOR UPDATE`, owner, day.Format(time.DateOnly)).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		id = cuid.New()
+		_, err = tx.Exec(ctx, `
+INSERT INTO daily_visit_batch (id, created_at, updated_at, responsible_user, visit_date, district_type,
+  rate_snapshot, daily_pool_amount, school_count, per_school_amount, workload_snapshot)
+VALUES ($1, $2, $2, $3, $4, $5, '{}', 0, 0, 0, '{}')`, id, n.clock(), owner, day.Format(time.DateOnly), districtType)
+	}
+	if err != nil {
+		return "", fmt.Errorf("activities: the owner's day: %w", err)
+	}
+	return id, nil
 }
 
 // priorBuckets is _price_activity's prior_buckets: the owner's weeks and

@@ -50,6 +50,12 @@ func (s *Service) GetSchoolDrawer(
 		return nil, err
 	}
 	if p, ok := auth.PrincipalFrom(ctx); ok {
+		if resp, served, err := s.deskSchoolDrawerInGo(ctx, p, message.GetSchoolId(), message.GetKind()); served {
+			if err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(resp), nil
+		}
 		if resp, served, err := s.getSchoolDrawerInGo(ctx, p, message.GetSchoolId(), message.GetKind()); served {
 			if err != nil {
 				return nil, err
@@ -69,6 +75,15 @@ func (s *Service) SaveSchoolDrawer(
 		return nil, err
 	}
 	if p, ok := auth.PrincipalFrom(ctx); ok {
+		from := origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID)
+		if resp, served, err := s.deskSchoolSaveInGo(ctx, message, activities.Origin{
+			IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+		}); served {
+			if err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(resp), nil
+		}
 		if resp, served, err := s.saveSchoolDrawerInGo(ctx, p, message); served {
 			if err != nil {
 				return nil, err
@@ -87,6 +102,12 @@ func (s *Service) GetDrawerOptions(
 	if !optionSource.MatchString(message.GetSource()) || !fieldName.MatchString(message.GetName()) ||
 		message.GetName() == "source" || len(message.GetValue()) > maxSchoolIDLength {
 		return nil, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "These choices do not exist.")
+	}
+	if resp, served, err := s.deskOptionsInGo(ctx, message.GetSource(), message.GetValue()); served {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(resp), nil
 	}
 	if resp, served, err := s.eligibleStaffInGo(ctx, message.GetSource(), message.GetValue()); served {
 		if err != nil {
@@ -195,6 +216,17 @@ func (s *Service) SaveDrawer(
 		}()
 	}
 	forwarded := &screensv1.SaveDrawerRequest{Path: path, Values: message.GetValues(), Form: form}
+	from := origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID)
+	// The desks answer first: their routes are the existing application's
+	// own, and stand in front of any earlier simpler form at the same path.
+	if answer, served, err := s.deskSaveInGo(ctx, forwarded, activities.Origin{
+		IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+	}); served {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(answer), nil
+	}
 	if m := schoolEditDrawer.FindStringSubmatch(strings.SplitN(path, "?", 2)[0]); m != nil && form == "" && s.nativeForms() {
 		if p, ok := auth.PrincipalFrom(ctx); ok {
 			saved, served, err := s.saveSchoolDrawerInGo(ctx, p, &screensv1.SaveSchoolDrawerRequest{
@@ -246,7 +278,6 @@ func (s *Service) SaveDrawer(
 		}
 		return connect.NewResponse(answer), nil
 	}
-	from := origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID)
 	if answer, served, err := s.documentSaveInGo(ctx, forwarded, activities.Origin{
 		IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
 	}); served {

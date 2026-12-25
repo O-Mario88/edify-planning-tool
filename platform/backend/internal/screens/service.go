@@ -28,6 +28,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fieldops"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/financeops"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -83,6 +84,8 @@ type Service struct {
 	existingApp Fetcher // nil when no existing application is configured
 	// acting is Acting Leadership's drawers, with Django absent.
 	acting ActingDrawers
+	// desk is the page actions of internal/desk, with Django absent.
+	desk *desk.Desk
 	// coaching is Team Coaching's drawers, with Django absent.
 	coaching CoachingDrawers
 	// evidence is School Evidence's drawers, with Django absent.

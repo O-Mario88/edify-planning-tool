@@ -1,0 +1,413 @@
+-- The pages' remaining actions saved through Go, with Django absent
+-- (internal/desk): what they write beyond the gateway's earlier grants. Go
+-- decides who may and the words. The protected records (a school, who holds
+-- it, an activity's price) are changed only by the narrow functions here, so
+-- the gateway still cannot write those tables by itself.
+--
+-- Applied by apply-roles.sh and the integration TestMain. Idempotent. New
+-- database objects: production needs the owner's approval at cutover.
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edify_action_desk_owner') THEN
+    CREATE ROLE edify_action_desk_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+  END IF;
+END
+$$;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM edify_action_desk_owner;
+GRANT USAGE ON SCHEMA public TO edify_action_desk_owner;
+
+CREATE SCHEMA IF NOT EXISTS gateway_desk AUTHORIZATION edify_action_desk_owner;
+REVOKE ALL ON SCHEMA gateway_desk FROM PUBLIC;
+
+-- ── A school's closing and reopening (apps.schools.lifecycle_service) ──────
+
+GRANT SELECT (reason, closed_by, enrollment_source, reopened_by, reopening_reason) ON school_closure TO edify_gateway_ro;
+GRANT SELECT, UPDATE (operational_status, closed_at, closure_effective_date, reopened_at, enrollment, last_enrollment_date, updated_at)
+  ON school TO edify_action_desk_owner;
+GRANT SELECT, INSERT, UPDATE ON school_closure TO edify_action_desk_owner;
+GRANT SELECT, DELETE ON cluster_activity_attendance TO edify_action_desk_owner;
+GRANT SELECT, UPDATE (expected_participants, responsible_staff_id, updated_at) ON activity TO edify_action_desk_owner;
+GRANT SELECT, UPDATE ON core_activity_slot TO edify_action_desk_owner;
+GRANT SELECT, UPDATE (status, resolved_at, updated_at) ON data_quality_issue TO edify_action_desk_owner;
+
+SET ROLE edify_action_desk_owner;
+
+-- close_school's record and the school's own state. NULL: already closed.
+CREATE OR REPLACE FUNCTION gateway_desk.close_school(
+  p_school varchar, p_id varchar, p_type varchar, p_category varchar, p_reason text, p_effective date, p_by varchar,
+  p_role varchar, p_now timestamptz) RETURNS varchar
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  s public.school%ROWTYPE;
+BEGIN
+  SELECT * INTO s FROM public.school WHERE id = p_school AND deleted_at IS NULL FOR UPDATE;
+  IF NOT FOUND OR EXISTS (SELECT 1 FROM public.school_closure c WHERE c.school_id = p_school AND c.reopened_at IS NULL) THEN
+    RETURN NULL;
+  END IF;
+  INSERT INTO public.school_closure (id, created_at, updated_at, school_id, closure_type, reason_category, reason, effective_date,
+    closed_by, closed_by_role, enrollment_at_closure, enrollment_source, enrollment_record_date, cluster_at_closure,
+    cluster_name_at_closure, owner_at_closure, owner_name_at_closure, activities_cancelled, partner_assignments_withdrawn,
+    budget_released, locked_activities_for_review, reopening_reason)
+  VALUES (p_id, p_now, p_now, p_school, p_type, p_category, p_reason, p_effective, p_by, p_role, s.enrollment, 'school.enrollment',
+    s.last_enrollment_date, s.cluster_id, '', s.account_owner_id, COALESCE(s.account_owner_name_raw, ''), 0, 0, 0, 0, '');
+  UPDATE public.school SET operational_status = CASE WHEN p_type = 'permanent' THEN 'permanently_closed' ELSE 'temporarily_closed' END,
+    closed_at = p_now, closure_effective_date = p_effective, updated_at = p_now WHERE id = p_school;
+  RETURN p_id;
+END
+$fn$;
+
+CREATE OR REPLACE FUNCTION gateway_desk.count_closure(
+  p_closure varchar, p_cancelled integer, p_locked integer, p_released bigint, p_withdrawn integer, p_now timestamptz) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.school_closure SET activities_cancelled = p_cancelled, locked_activities_for_review = p_locked,
+    budget_released = p_released, partner_assignments_withdrawn = p_withdrawn, updated_at = p_now WHERE id = p_closure;
+$fn$;
+
+-- A package slot given back, open to be scheduled again (_open_slot_again).
+CREATE OR REPLACE FUNCTION gateway_desk.reopen_slots(p_activity varchar, p_school varchar, p_now timestamptz) RETURNS SETOF varchar
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.core_activity_slot SET status = 'Planned', activity_id = NULL, owner = 'unassigned', assigned_staff_id = NULL,
+    assigned_partner_id = NULL, assigned_partner_name = NULL, scheduled_for = NULL, scheduled_month = NULL, scheduled_week = NULL,
+    salesforce_id = NULL, evidence_uri = NULL, updated_at = p_now
+  WHERE activity_id = p_activity AND (p_school = '' OR school_id = p_school)
+  RETURNING core_plan_id;
+$fn$;
+
+-- release_school_invitations: the school off each session not yet held,
+-- the session counted again and its package slot given back. Answers the
+-- sessions, and whether their head count moved (so they are priced again).
+CREATE OR REPLACE FUNCTION gateway_desk.release_invitations(p_school varchar, p_from date, p_now timestamptz)
+  RETURNS TABLE (out_activity varchar, out_recounted boolean)
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  r record;
+  v_total integer;
+  v_code varchar;
+BEGIN
+  SELECT s.school_id INTO v_code FROM public.school s WHERE s.id = p_school;
+  FOR r IN SELECT x.id, a.id AS activity, a.expected_participants AS held,
+             COALESCE(a.teachers_per_school, 0) + COALESCE(a.leaders_per_school, 0) + COALESCE(a.other_per_school, 0) AS per
+           FROM public.cluster_activity_attendance x JOIN public.activity a ON a.id = x.activity_id
+           WHERE x.school_id = p_school AND x.invited AND NOT x.attended AND a.deleted_at IS NULL AND a.planned_date >= p_from
+             AND a.status IN ('planned', 'scheduled', 'rescheduled', 'partner_scheduled', 'assigned_to_partner', 'awaiting_owner_approval')
+  LOOP
+    DELETE FROM public.cluster_activity_attendance x WHERE x.id = r.id;
+    SELECT r.per * count(*) INTO v_total FROM public.cluster_activity_attendance x
+     WHERE x.activity_id = r.activity AND x.invited AND NOT x.is_guest;
+    out_activity := r.activity;
+    out_recounted := r.held IS DISTINCT FROM v_total;
+    IF out_recounted THEN
+      UPDATE public.activity a SET expected_participants = v_total, updated_at = p_now WHERE a.id = r.activity;
+    END IF;
+    PERFORM gateway_desk.reopen_slots(r.activity, v_code, p_now);
+    RETURN NEXT;
+  END LOOP;
+END
+$fn$;
+
+CREATE OR REPLACE FUNCTION gateway_desk.settle_closed_school(p_school varchar, p_now timestamptz) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.data_quality_issue SET status = 'resolved', resolved_at = p_now, updated_at = p_now
+  WHERE school_id = p_school AND status = 'open';
+$fn$;
+
+-- reopen_school: the open closure it ends, NULL when the school is not closed.
+CREATE OR REPLACE FUNCTION gateway_desk.reopen_school(
+  p_school varchar, p_reason text, p_enrollment integer, p_day date, p_by varchar, p_now timestamptz) RETURNS varchar
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  v_closure varchar;
+BEGIN
+  PERFORM 1 FROM public.school WHERE id = p_school AND deleted_at IS NULL FOR UPDATE;
+  UPDATE public.school_closure SET reopened_at = p_now, reopened_by = p_by, reopening_reason = p_reason, updated_at = p_now
+   WHERE school_id = p_school AND reopened_at IS NULL RETURNING id INTO v_closure;
+  IF v_closure IS NULL THEN
+    RETURN NULL;
+  END IF;
+  UPDATE public.school SET operational_status = 'reopened', reopened_at = p_now, closed_at = NULL, closure_effective_date = NULL,
+    enrollment = p_enrollment, last_enrollment_date = p_day, updated_at = p_now WHERE id = p_school;
+  -- School.save: the issues its closing settled are asked again.
+  PERFORM gateway_pl_review.reconcile_school_issues(p_school, p_now);
+  RETURN v_closure;
+END
+$fn$;
+
+RESET ROLE;
+
+-- ── What the actions read and no page did ──────────────────────────────────
+
+GRANT SELECT ON hr_milestone_allocation, hr_priority_milestone, hr_strategic_priority, hr_strategic_priority_cycle TO edify_activities_rw;
+
+-- ── A school's record, its holder and its cluster (apps.schools) ──────────
+
+GRANT INSERT, UPDATE (school_id, name, school_type, school_phone, primary_contact_name, primary_contact_phone, director_name,
+    headteacher_name, shipping_address, region_id, district_id, sub_county_id, parish_id, latitude, longitude, account_owner_id,
+    account_owner_name_raw, account_owner_status, core_cohort_year, core_cohort_number, core_cohort_set_at, core_cohort_set_by_id,
+    cluster_id, cluster_status, planning_readiness, data_quality_score, data_quality_status, current_fy_ssa_status)
+  ON school TO edify_action_desk_owner;
+GRANT SELECT, INSERT, DELETE ON staff_school_assignment, school_cluster_assignment TO edify_action_desk_owner;
+GRANT SELECT, INSERT ON cluster_sub_county TO edify_action_desk_owner;
+GRANT SELECT ON cluster, cluster_service_district, sub_county TO edify_action_desk_owner;
+GRANT SELECT, INSERT, UPDATE ON school_cluster_membership TO edify_action_desk_owner;
+GRANT SELECT, INSERT ON core_plan TO edify_action_desk_owner;
+GRANT SELECT, INSERT, UPDATE ON core_school_profile TO edify_action_desk_owner;
+GRANT INSERT ON core_activity_slot TO edify_action_desk_owner;
+GRANT SELECT ON ssa_record TO edify_action_desk_owner;
+GRANT UPDATE (assessment_completed) ON core_plan TO edify_action_desk_owner;
+GRANT SELECT, INSERT, UPDATE ON ssa_record TO edify_activities_rw;
+GRANT SELECT, INSERT, DELETE ON ssa_score TO edify_activities_rw;
+GRANT USAGE ON SCHEMA gateway_pl_review TO edify_action_desk_owner;
+GRANT EXECUTE ON FUNCTION gateway_pl_review.reconcile_school_issues(varchar, timestamptz) TO edify_action_desk_owner;
+GRANT SELECT, INSERT, UPDATE ON school_ownership_transfer, district_portfolio_transfer TO edify_activities_rw;
+
+SET ROLE edify_action_desk_owner;
+
+-- School.recompute_quality_and_readiness over a row.
+CREATE OR REPLACE FUNCTION gateway_desk.graded(s public.school) RETURNS public.school
+  LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  points integer := 100;
+BEGIN
+  IF COALESCE(s.school_phone, '') = '' THEN points := points - 15; END IF;
+  IF COALESCE(s.primary_contact_name, '') = '' THEN points := points - 15; END IF;
+  IF COALESCE(s.enrollment, 0) <= 0 THEN points := points - 20; END IF;
+  IF COALESCE(s.account_owner_id, '') = '' OR s.account_owner_status IS DISTINCT FROM 'matched' THEN points := points - 20; END IF;
+  IF COALESCE(s.cluster_id, '') = '' THEN points := points - 20; END IF;
+  s.data_quality_score := GREATEST(points, 0);
+  s.data_quality_status := CASE WHEN s.duplicate_status = 'potential' THEN 'Duplicate Risk'
+    WHEN COALESCE(s.cluster_id, '') = '' OR points < 40 THEN 'Missing Critical Data' WHEN points >= 90 THEN 'Clean'
+    WHEN points >= 70 THEN 'Needs Review' ELSE 'Needs Cleanup' END;
+  s.planning_readiness := CASE WHEN COALESCE(s.cluster_id, '') = '' THEN 'requires_cluster'
+    WHEN s.current_fy_ssa_status IS DISTINCT FROM 'done' THEN 'ready_for_baseline_ssa' ELSE 'ready_for_support_planning' END;
+  RETURN s;
+END
+$fn$;
+
+-- School.save: the fields the caller changed, by column. p_graded is a full
+-- save, which also grades the record again; a save of named fields does not.
+CREATE OR REPLACE FUNCTION gateway_desk.save_school(p_school varchar, p_changes jsonb, p_graded boolean, p_now timestamptz) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  s public.school%ROWTYPE;
+  k text;
+BEGIN
+  FOR k IN SELECT jsonb_object_keys(p_changes) LOOP
+    IF k <> ALL (ARRAY['school_id', 'name', 'school_type', 'school_phone', 'primary_contact_name', 'primary_contact_phone',
+      'director_name', 'headteacher_name', 'shipping_address', 'enrollment', 'last_enrollment_date', 'region_id', 'district_id',
+      'sub_county_id', 'parish_id', 'latitude', 'longitude', 'account_owner_id', 'account_owner_name_raw', 'account_owner_status',
+      'core_cohort_year', 'core_cohort_number', 'core_cohort_set_at', 'core_cohort_set_by_id']) THEN
+      RAISE EXCEPTION 'gateway_desk.save_school: % is not a field of this save', k;
+    END IF;
+  END LOOP;
+  SELECT * INTO s FROM public.school WHERE id = p_school AND deleted_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'gateway_desk.save_school: no such school';
+  END IF;
+  s := jsonb_populate_record(s, p_changes);
+  IF p_graded THEN
+    s := gateway_desk.graded(s);
+  END IF;
+  UPDATE public.school SET school_id = s.school_id, name = s.name, school_type = s.school_type, school_phone = s.school_phone,
+    primary_contact_name = s.primary_contact_name, primary_contact_phone = s.primary_contact_phone, director_name = s.director_name,
+    headteacher_name = s.headteacher_name, shipping_address = s.shipping_address, enrollment = s.enrollment,
+    last_enrollment_date = s.last_enrollment_date, region_id = s.region_id, district_id = s.district_id,
+    sub_county_id = s.sub_county_id, parish_id = s.parish_id, latitude = s.latitude, longitude = s.longitude,
+    account_owner_id = s.account_owner_id, account_owner_name_raw = s.account_owner_name_raw,
+    account_owner_status = s.account_owner_status, core_cohort_year = s.core_cohort_year,
+    core_cohort_number = s.core_cohort_number, core_cohort_set_at = s.core_cohort_set_at,
+    core_cohort_set_by_id = s.core_cohort_set_by_id, data_quality_score = s.data_quality_score,
+    data_quality_status = s.data_quality_status, planning_readiness = s.planning_readiness, updated_at = p_now
+  WHERE id = p_school;
+  PERFORM gateway_pl_review.reconcile_school_issues(p_school, p_now);
+END
+$fn$;
+
+-- schools.services.create_one's row, before anyone holds it.
+CREATE OR REPLACE FUNCTION gateway_desk.add_school(p_id varchar, p_fields jsonb, p_now timestamptz) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  s public.school%ROWTYPE;
+BEGIN
+  s := jsonb_populate_record(NULL::public.school, jsonb_build_object('account_owner_status', 'pending', 'duplicate_status', 'none',
+    'cluster_status', 'unclustered', 'current_fy_ssa_status', 'not_done', 'salesforce_sync_status', 'not_synced',
+    'created_by_ia', false, 'environment', 'production', 'source', 'manual_upload', 'operational_status', 'active') || p_fields
+    || jsonb_build_object('id', p_id, 'created_at', p_now, 'updated_at', p_now, 'cluster_id', NULL));
+  s := gateway_desk.graded(s);
+  INSERT INTO public.school SELECT s.*;
+  PERFORM gateway_pl_review.reconcile_school_issues(p_id, p_now);
+END
+$fn$;
+
+-- hold_schools: one holder on the portfolio. p_ids are the new rows' ids.
+CREATE OR REPLACE FUNCTION gateway_desk.hold_schools(p_schools varchar[], p_ids varchar[], p_staff varchar, p_now timestamptz) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  DELETE FROM public.staff_school_assignment a WHERE a.school_id = ANY (p_schools) AND a.staff_id <> p_staff;
+  INSERT INTO public.staff_school_assignment (id, created_at, updated_at, school_id, staff_id)
+  SELECT x.id, p_now, p_now, x.school, p_staff FROM unnest(p_schools, p_ids) AS x (school, id)
+   WHERE NOT EXISTS (SELECT 1 FROM public.staff_school_assignment a WHERE a.school_id = x.school AND a.staff_id = p_staff)
+  ON CONFLICT DO NOTHING;
+$fn$;
+
+-- The school in a cluster nobody asked the holder about (School.save derives
+-- it from the ground), or in none: the pointer, the projection row, the
+-- coverage and the history. A person's join is gateway_cluster_membership.
+-- p_ids: the projection row, the history row and the coverage row. Answers
+-- the cluster it left.
+CREATE OR REPLACE FUNCTION gateway_desk.place_school(
+  p_school varchar, p_cluster varchar, p_adopt boolean, p_by varchar, p_role varchar, p_reason varchar, p_ids varchar[],
+  p_correlation varchar, p_today date, p_now timestamptz) RETURNS varchar
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  s public.school%ROWTYPE;
+  c public.cluster%ROWTYPE;
+  v_old varchar;
+  v_open record;
+  v_rel varchar := '';
+  v_catchment varchar;
+BEGIN
+  SELECT * INTO s FROM public.school WHERE id = p_school FOR UPDATE;
+  v_old := s.cluster_id;
+  s.cluster_id := NULLIF(p_cluster, '');
+  s := gateway_desk.graded(s);
+  UPDATE public.school SET cluster_id = s.cluster_id, cluster_status = CASE WHEN s.cluster_id IS NULL THEN 'unclustered' ELSE 'clustered' END,
+    planning_readiness = s.planning_readiness, data_quality_score = s.data_quality_score, data_quality_status = s.data_quality_status,
+    updated_at = p_now WHERE id = p_school;
+  PERFORM gateway_pl_review.reconcile_school_issues(p_school, p_now);
+  DELETE FROM public.school_cluster_assignment a WHERE a.school_id = p_school;
+  IF s.cluster_id IS NOT NULL THEN
+    SELECT * INTO c FROM public.cluster x WHERE x.id = s.cluster_id;
+    INSERT INTO public.school_cluster_assignment (id, created_at, updated_at, assigned_by, cluster_id, school_id)
+    VALUES (p_ids[1], p_now, p_now, p_by, s.cluster_id, p_school);
+    IF p_adopt AND s.sub_county_id IS NOT NULL AND s.sub_county_id IS DISTINCT FROM c.sub_county_id
+       AND NOT EXISTS (SELECT 1 FROM public.cluster_sub_county x WHERE x.cluster_id = c.id AND x.sub_county_id = s.sub_county_id)
+       AND EXISTS (SELECT 1 FROM public.sub_county x WHERE x.id = s.sub_county_id AND x.district_id = c.district_id) THEN
+      INSERT INTO public.cluster_sub_county (id, created_at, updated_at, cluster_id, sub_county_id)
+      VALUES (p_ids[3], p_now, p_now, c.id, s.sub_county_id);
+    END IF;
+  END IF;
+  SELECT m.id, m.cluster_id INTO v_open FROM public.school_cluster_membership m
+   WHERE m.school_id = p_school AND m.ended_at IS NULL LIMIT 1 FOR UPDATE;
+  IF FOUND AND v_open.cluster_id IS NOT DISTINCT FROM s.cluster_id THEN
+    RETURN v_old;
+  END IF;
+  IF FOUND THEN
+    UPDATE public.school_cluster_membership SET ended_at = p_now, ended_by = p_by, end_reason = p_reason, updated_at = p_now
+     WHERE id = v_open.id;
+  END IF;
+  IF s.cluster_id IS NULL THEN
+    RETURN v_old;
+  END IF;
+  SELECT x.id, x.relationship_type INTO v_catchment, v_rel FROM public.cluster_service_district x
+   WHERE x.cluster_id = c.id AND x.district_id = s.district_id AND x.active AND x.effective_from <= p_today
+     AND (x.effective_to IS NULL OR x.effective_to >= p_today) ORDER BY x.relationship_type LIMIT 1;
+  IF NOT FOUND AND c.district_id = s.district_id THEN
+    v_rel := 'primary';
+  END IF;
+  INSERT INTO public.school_cluster_membership (id, created_at, updated_at, started_at, ended_at, started_by, started_by_role,
+    ended_by, start_reason, end_reason, relationship_type, correlation_id, catchment_id, cluster_id, cluster_district_id,
+    school_id, school_district_id)
+  VALUES (p_ids[2], p_now, p_now, p_now, NULL, p_by, p_role, '', p_reason, '', COALESCE(v_rel, ''), p_correlation, v_catchment,
+    c.id, c.district_id, p_school, s.district_id);
+  RETURN v_old;
+END
+$fn$;
+
+-- CoreSchoolsService.self_heal_plans: up to 50 Core schools with a confirmed
+-- assessment and no package for the year get one. Ids are deterministic, so
+-- two readers write the same rows; a slot already planned is left alone.
+CREATE OR REPLACE FUNCTION gateway_desk.heal_core_packages(p_fy varchar, p_by varchar, p_name varchar, p_now timestamptz) RETURNS integer
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  w record;
+  v_made integer := 0;
+  v_plan varchar;
+BEGIN
+  FOR w IN
+    SELECT s.school_id AS code, r.id AS record, r.average_score AS average FROM (
+      SELECT x.id, x.school_id, x.created_at FROM public.school x WHERE x.school_type = 'core' AND x.deleted_at IS NULL
+         AND x.operational_status IN ('active', 'reopened')
+         AND NOT EXISTS (SELECT 1 FROM public.core_plan p WHERE p.fy = p_fy AND p.school_id = x.school_id)
+         AND EXISTS (SELECT 1 FROM public.ssa_record q WHERE q.school_id = x.id AND q.deleted_at IS NULL AND q.verification_status = 'confirmed')
+       ORDER BY x.created_at DESC, x.id LIMIT 50) s
+    CROSS JOIN LATERAL (SELECT q.id, q.average_score FROM public.ssa_record q WHERE q.school_id = s.id AND q.deleted_at IS NULL
+         AND q.verification_status = 'confirmed' ORDER BY q.date_of_ssa DESC, q.created_at DESC LIMIT 1) r
+  LOOP
+    v_plan := gateway_desk.core_id('cplan', w.code, p_fy, '');
+    INSERT INTO public.core_plan (id, created_at, updated_at, school_id, fy, status, visits_target, trainings_target, visits_completed,
+      trainings_completed, assessment_completed, baseline_average, baseline_ssa_record_id, created_by_id, created_by_name)
+    VALUES (v_plan, p_now, p_now, w.code, p_fy, 'Active', 4, 4, 0, 0, 0, w.average, w.record, p_by, p_name) ON CONFLICT DO NOTHING;
+    IF NOT EXISTS (SELECT 1 FROM public.core_plan p WHERE p.id = v_plan) THEN
+      CONTINUE;
+    END IF;
+    INSERT INTO public.core_school_profile (id, created_at, updated_at, school_id, core_start_fy, champion_status, status, core_plan_id)
+    VALUES ('cprof-' || w.code, p_now, p_now, w.code, p_fy, 'Not Eligible', 'Active', v_plan)
+    ON CONFLICT (id) DO UPDATE SET core_plan_id = EXCLUDED.core_plan_id, core_start_fy = EXCLUDED.core_start_fy, updated_at = EXCLUDED.updated_at;
+    INSERT INTO public.core_activity_slot (id, created_at, updated_at, core_plan_id, school_id, intervention, activity_type, sequence_number, status, owner)
+    SELECT gateway_desk.core_id('cslot', w.code, p_fy, k.short || n.seq), p_now, p_now, v_plan, w.code,
+           (ARRAY['christlike_behaviour', 'exposure_to_word_of_god', 'financial_health', 'leadership'])[n.seq], k.kind, n.seq, 'Planned', 'unassigned'
+      FROM (VALUES ('a', 'assessment', 1), ('v', 'visit', 4), ('t', 'training', 4)) AS k (short, kind, many)
+      CROSS JOIN LATERAL generate_series(1, k.many) AS n (seq)
+    ON CONFLICT DO NOTHING;
+    v_made := v_made + 1;
+  END LOOP;
+  RETURN v_made;
+END
+$fn$;
+
+-- A school locked for the length of a save that writes under it.
+CREATE OR REPLACE FUNCTION gateway_desk.hold_school(p_school varchar) RETURNS boolean
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT true FROM public.school WHERE id = p_school FOR UPDATE;
+$fn$;
+
+-- ssa.services._recompute_readiness, and for a decided record
+-- sync_core_assessment: the school's status for this year read from its
+-- records, its readiness, and its Core package's assessment.
+CREATE OR REPLACE FUNCTION gateway_desk.settle_ssa(p_school varchar, p_fy varchar, p_operational varchar, p_core boolean, p_now timestamptz) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  s public.school%ROWTYPE;
+  v_done integer;
+BEGIN
+  SELECT * INTO s FROM public.school WHERE id = p_school FOR UPDATE;
+  s.current_fy_ssa_status := CASE
+    WHEN EXISTS (SELECT 1 FROM public.ssa_record o WHERE o.school_id = s.id AND o.deleted_at IS NULL AND o.verification_status = 'confirmed' AND o.fy = p_operational) THEN 'done'
+    WHEN EXISTS (SELECT 1 FROM public.ssa_record o WHERE o.school_id = s.id AND o.deleted_at IS NULL AND o.verification_status = 'pending' AND o.fy = p_operational) THEN 'partner_assigned'
+    WHEN s.current_fy_ssa_status IN ('done', 'partner_assigned') THEN 'not_done'
+    ELSE s.current_fy_ssa_status END;
+  s := gateway_desk.graded(s);
+  UPDATE public.school SET current_fy_ssa_status = s.current_fy_ssa_status, planning_readiness = s.planning_readiness,
+    data_quality_score = s.data_quality_score, data_quality_status = s.data_quality_status, updated_at = p_now WHERE id = s.id;
+  PERFORM gateway_pl_review.reconcile_school_issues(s.id, p_now);
+  IF p_core THEN
+    v_done := CASE WHEN EXISTS (SELECT 1 FROM public.ssa_record o WHERE o.school_id = s.id AND o.fy = p_fy AND o.deleted_at IS NULL
+                                 AND o.verification_status = 'confirmed') THEN 1 ELSE 0 END;
+    UPDATE public.core_plan c SET assessment_completed = v_done WHERE c.school_id = s.school_id AND c.fy = p_fy AND c.assessment_completed IS DISTINCT FROM v_done;
+  END IF;
+END
+$fn$;
+
+-- cplan_id and cslot_id: the first year's ids carry no year.
+CREATE OR REPLACE FUNCTION gateway_desk.core_id(p_kind text, p_school text, p_fy text, p_slot text) RETURNS varchar
+  LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT p_kind || '-' || p_school || CASE WHEN p_fy = '2026' THEN '' ELSE '-' || p_fy END || CASE WHEN p_slot = '' THEN '' ELSE '-' || p_slot END;
+$fn$;
+
+-- Open work carried to a school's new holder, still as it was read.
+CREATE OR REPLACE FUNCTION gateway_desk.move_work(p_school varchar, p_owners varchar[], p_statuses varchar[], p_staff varchar, p_now timestamptz)
+  RETURNS SETOF varchar
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.activity SET responsible_staff_id = p_staff, updated_at = p_now
+   WHERE school_id = p_school AND deleted_at IS NULL AND status = ANY (p_statuses)
+     AND (cardinality(p_owners) = 0 OR responsible_staff_id = ANY (p_owners)) RETURNING id;
+$fn$;
+
+RESET ROLE;
+
+-- ── The functions are the gateway's to call, and nobody else's ─────────────
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA gateway_desk FROM PUBLIC;
+GRANT USAGE ON SCHEMA gateway_desk TO edify_activities_rw;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA gateway_desk TO edify_activities_rw;

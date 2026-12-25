@@ -341,6 +341,9 @@ func (s *Service) getPageDrawerInGo(ctx context.Context, p auth.Principal, rawPa
 		pathOnly = pathOnly[:i]
 	}
 
+	if answer, served, err := s.deskDrawerInGo(ctx, p, rawPath); served {
+		return answer, true, err
+	}
 	if answer, served := s.weekOwnerDrawer(pathOnly); served {
 		return answer, true, nil
 	}

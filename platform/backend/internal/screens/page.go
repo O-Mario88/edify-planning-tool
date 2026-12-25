@@ -86,6 +86,11 @@ func (s *Service) GetPage(
 			case err != nil:
 				return nil, apierr.Internal(ctx, s.logger, err)
 			case served:
+				if s.desk != nil && s.nativeForms() {
+					if err := s.desk.Dress(ctx, effective, message.GetPath(), query, response); err != nil {
+						return nil, apierr.Internal(ctx, s.logger, err)
+					}
+				}
 				return connect.NewResponse(response), nil
 			}
 		}

@@ -36,6 +36,13 @@ func confirmedSSAEvents(recordID, schoolPK string, verifiedAt time.Time) []outbo
 	}
 }
 
+// ConfirmedSSA raises what saving a confirmed SSA raises, and marks its
+// collector's year for the targets ledger to rebuild, inside the save that
+// confirmed it.
+func ConfirmedSSA(ctx context.Context, tx pgx.Tx, recordID, schoolPK string, now time.Time) error {
+	return raiseEvents(ctx, tx, confirmedSSAEvents(recordID, schoolPK, now), now)
+}
+
 // confirmedSSA is one record the approval confirmed.
 type confirmedSSA struct {
 	id, school, name string
