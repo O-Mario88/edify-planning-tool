@@ -86,6 +86,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/helpcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/helpcontext"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/home"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrforms"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrregister"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrtoday"
@@ -292,6 +293,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		}).
 		WithFileRoute(func(target string) (detailpages.FileExport, bool) {
 			if route, ok := targetdesk.Template(target); ok {
+				return route, true
+			}
+			if route, ok := hrdesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), time.Now)(target); ok {
 				return route, true
 			}
 			route, ok := pddesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target)

@@ -51,6 +51,13 @@ func inList(list []string, s string) bool {
 // notices it sent.
 func SendDayOffAlerts(ctx context.Context, tx pgx.Tx, now time.Time, kampala *time.Location,
 	push activities.NoticePush, logger *slog.Logger) (int, error) {
+	return SendDayOffAlertsTo(ctx, tx, "", now, kampala, push, logger)
+}
+
+// SendDayOffAlertsTo keeps the sweep to one person's work and notices; with
+// no person it is everyone's.
+func SendDayOffAlertsTo(ctx context.Context, tx pgx.Tx, person string, now time.Time, kampala *time.Location,
+	push activities.NoticePush, logger *slog.Logger) (int, error) {
 	local := now.In(kampala)
 	today := day(local.Year(), local.Month(), local.Day())
 	until := today.AddDate(0, 0, dayOffHorizon)
@@ -64,7 +71,9 @@ WHERE a.deleted_at IS NULL AND a.status = ANY($1)
   AND (a.planned_date <= $2 OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date <= $2))
   AND (a.end_date >= $3 OR a.planned_date >= $3
        OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date >= $3))
-ORDER BY a.planned_date, a.created_at`, calendarpage.AwaitingDelivery(), until.Format(time.DateOnly), today.Format(time.DateOnly))
+  AND ($4 = '' OR a.responsible_staff_id = $4 OR a.responsible_staff_id IN (SELECT id FROM staff_profile WHERE user_id = $4)
+       OR a.assigned_partner_id IN (SELECT id FROM partner WHERE user_id = $4))
+ORDER BY a.planned_date, a.created_at`, calendarpage.AwaitingDelivery(), until.Format(time.DateOnly), today.Format(time.DateOnly), person)
 	if err != nil {
 		return 0, fmt.Errorf("calendarpage: reading the coming work: %w", err)
 	}
@@ -166,7 +175,7 @@ ORDER BY a.planned_date, a.created_at`, calendarpage.AwaitingDelivery(), until.F
 			}
 		}
 	}
-	live, err := liveDayOffNotices(ctx, tx)
+	live, err := liveDayOffNotices(ctx, tx, person)
 	if err != nil {
 		return 0, err
 	}
@@ -305,9 +314,10 @@ type liveNotice struct{ id, body string }
 
 // liveDayOffNotices are the open day-off notices by recipient and day, the
 // oldest standing for a pair as the existing dict keeps the last read.
-func liveDayOffNotices(ctx context.Context, tx pgx.Tx) (map[string]liveNotice, error) {
+func liveDayOffNotices(ctx context.Context, tx pgx.Tx, person string) (map[string]liveNotice, error) {
 	rows, err := tx.Query(ctx, `SELECT id, recipient_id, COALESCE(context_id, ''), COALESCE(body, '') FROM notification
-WHERE source_event_type = $1 AND resolved_at IS NULL AND status <> 'archived' ORDER BY created_at DESC`, dayOffEvent)
+WHERE source_event_type = $1 AND resolved_at IS NULL AND status <> 'archived' AND ($2 = '' OR recipient_id = $2)
+ORDER BY created_at DESC`, dayOffEvent, person)
 	if err != nil {
 		return nil, fmt.Errorf("calendarpage: reading the open day-off notices: %w", err)
 	}

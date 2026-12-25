@@ -752,3 +752,23 @@ func tellHolders(c *desk.Call, m *milestone, staff []string, body string) {
 	c.Tells(desk.Notice{Event: "target_allocation.approved", Category: "performance", Priority: "high", Title: "Annual target allocated", Body: body,
 		Kind: milestoneKind, ID: m.ID}, staff...)
 }
+
+// Rephase is rephase_staff_allocations: the months still ahead of a person's
+// approved targets, spread again over the days they will work.
+func Rephase(c *desk.Call, staff string, years ...string) error {
+	rows, err := readAllocations(c, `a.allocated_to_type = 'employee' AND a.employee_id = $1 AND a.status = 'approved' AND EXISTS (
+  SELECT 1 FROM hr_priority_milestone m JOIN hr_strategic_priority p ON p.id = m.priority_id WHERE m.id = a.milestone_id AND p.fy = ANY($2)) ORDER BY a.id`, staff, years)
+	if err != nil {
+		return err
+	}
+	for i := range rows {
+		m, err := milestoneOf(c, rows[i].Milestone, false)
+		if err != nil {
+			return err
+		}
+		if _, err := phase(c, m, &rows[i], nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}

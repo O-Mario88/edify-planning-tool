@@ -961,3 +961,19 @@ GRANT SELECT (target_number) ON hr_performance_priority TO edify_gateway_ro;
 GRANT SELECT (status, responsible_user_id, fy) ON advance_request TO edify_gateway_ro;
 GRANT SELECT (user_id, status, story_date) ON mscs_story TO edify_gateway_ro;
 GRANT SELECT (verified_by_user_id) ON ssa_record TO edify_gateway_ro;
+
+-- Leave, its cover, its rules and the calendar behind it, and the answers to
+-- policy comments (internal/hrdesk). A leave is never deleted from Go.
+GRANT SELECT, INSERT ON leave, leave_balance, leave_type_policy, public_holiday, temporary_coverage_assignment TO edify_activities_rw;
+GRANT UPDATE (status, coverage_status, coverage_notes, covering_staff_id, reviewed_by_user_id, reviewed_at, updated_at) ON leave TO edify_activities_rw;
+GRANT UPDATE (used, pending, approved, remaining) ON leave_balance TO edify_activities_rw;
+GRANT UPDATE (annual_entitlement, requires_attachment, approver_role, weekends_count, public_holidays_count, updated_at) ON leave_type_policy TO edify_activities_rw;
+GRANT UPDATE (status, revoked_at, revoked_by_user_id, updated_at) ON temporary_coverage_assignment TO edify_activities_rw;
+GRANT DELETE ON public_holiday, calendar_block TO edify_activities_rw;
+GRANT SELECT ON document_comment, document_asset, document_version TO edify_activities_rw;
+GRANT UPDATE (response, responded_by, responded_at, status, owner_id, resolved_at, updated_at) ON document_comment TO edify_activities_rw;
+GRANT SELECT (id) ON calendar_block, public_holiday, temporary_coverage_assignment TO edify_gateway_ro;
+GRANT SELECT (annual_entitlement) ON leave_type_policy TO edify_gateway_ro;
+GRANT SELECT (id, author_role, author_country, status, body, response, document_id, version_id, created_at) ON document_comment TO edify_gateway_ro;
+GRANT SELECT (id, title) ON document_asset TO edify_gateway_ro;
+GRANT SELECT (id, version_number) ON document_version TO edify_gateway_ro;

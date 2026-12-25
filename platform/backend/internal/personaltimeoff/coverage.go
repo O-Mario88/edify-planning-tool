@@ -20,7 +20,7 @@ import (
 // Temporary Leave Coverage Assignments (leave_views.leave_coverage_view,
 // pages/leave/leave_coverage.html): every coverage assignment, newest
 // first, a Programme Lead's narrowed to those they are part of, searched by
-// either side's name or email. Revoking one is the existing application's.
+// either side's name or email. Revoking one is internal/hrdesk's.
 
 // CoveragePath is the page.
 const CoveragePath = "/leave/coverage"
@@ -43,10 +43,10 @@ type coverageRole struct {
 
 // coverage is one TemporaryCoverageAssignment.
 type coverage struct {
-	covering, coveringRole, original, originalRole string
-	start, end                                     time.Time
-	scope, status                                  string
-	revoked                                        bool
+	id, covering, coveringRole, original, originalRole string
+	start, end                                         time.Time
+	scope, status                                      string
+	revoked                                            bool
 }
 
 // state is the template's status pill: live, else revoked, else expired.
@@ -88,7 +88,7 @@ func (s *Service) readCoverages(ctx context.Context, narrowTo *string, search st
   OR UPPER(ou.email::text) LIKE UPPER($%[1]d) OR UPPER(cu.email::text) LIKE UPPER($%[1]d))`, len(args)))
 	}
 	rows, err := s.db.Query(ctx, `
-SELECT COALESCE(cu.name, ''), COALESCE(cu.active_role, ''), COALESCE(ou.name, ''), COALESCE(ou.active_role, ''),
+SELECT c.id, COALESCE(cu.name, ''), COALESCE(cu.active_role, ''), COALESCE(ou.name, ''), COALESCE(ou.active_role, ''),
   c.start_datetime, c.end_datetime, c.scope, c.status, c.revoked_at IS NOT NULL
 FROM temporary_coverage_assignment c
 JOIN staff_profile cs ON cs.id = c.covering_staff_id JOIN "user" cu ON cu.id = cs.user_id
@@ -102,7 +102,7 @@ ORDER BY c.created_at DESC`, args...)
 	out := []coverage{}
 	for rows.Next() {
 		var c coverage
-		if err := rows.Scan(&c.covering, &c.coveringRole, &c.original, &c.originalRole, &c.start, &c.end, &c.scope,
+		if err := rows.Scan(&c.id, &c.covering, &c.coveringRole, &c.original, &c.originalRole, &c.start, &c.end, &c.scope,
 			&c.status, &c.revoked); err != nil {
 			return nil, fmt.Errorf("personaltimeoff: reading a coverage assignment: %w", err)
 		}
@@ -145,7 +145,7 @@ func (s *Service) coveragePage(ctx context.Context, p auth.Principal, query url.
 		blocks = append(blocks, stripBlock(st))
 	}
 	blocks = append(blocks, panel("Coverage Assignments & Auditing", ""))
-	blocks = append(blocks, coverageTable(list, query, s.now())...)
+	blocks = append(blocks, coverageTable(list, query, s.now(), pagegate.DjangoAbsent(ctx))...)
 	header := &screensv1.PageHeader{Eyebrow: "Time & Availability", Title: "Temporary Leave Coverage Assignments",
 		Description: "Audit temporary delegated permissions and revoke access windows manually",
 		Badges:      []*screensv1.PageBadge{}, Actions: []*screensv1.PageAction{}}
@@ -167,7 +167,7 @@ func person(name, role string) string {
 }
 
 // coverageTable is the assignments' table, fifty a page, and its pager.
-func coverageTable(list []coverage, query url.Values, now time.Time) []*screensv1.PageBlock {
+func coverageTable(list []coverage, query url.Values, now time.Time, alone bool) []*screensv1.PageBlock {
 	t := &screensv1.PageTable{Columns: []*screensv1.PageColumn{{Label: "Covering Staff"}, {Label: "Acting For (Absent)"},
 		{Label: "Start Time"}, {Label: "End Time"}, {Label: "Permission Scope"}, {Label: "Status"},
 		{Label: "Actions", Numeric: true}}}
@@ -182,10 +182,14 @@ func coverageTable(list []coverage, query url.Values, now time.Time) []*screensv
 		if live {
 			action = revokeText
 		}
+		last := &screensv1.PageCell{Text: action}
+		if live && alone {
+			last = &screensv1.PageCell{Actions: []*screensv1.PageAction{{Key: "button", Label: "Revoke", Enabled: true, Href: CoveragePath + "/" + c.id + "/revoke", Drawer: true}}}
+		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			{Text: person(c.covering, c.coveringRole)}, {Text: person(c.original, c.originalRole)},
 			{Text: stamp(c.start)}, {Text: stamp(c.end)},
-			{Text: c.scope, Tone: "primary", Badge: true}, {Text: label, Tone: "primary", Badge: true}, {Text: action},
+			{Text: c.scope, Tone: "primary", Badge: true}, {Text: label, Tone: "primary", Badge: true}, last,
 		}})
 	}
 	blocks := []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Table{Table: t}}}

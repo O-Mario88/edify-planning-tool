@@ -2,6 +2,7 @@ package personaltimeoff
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -77,20 +78,26 @@ func (v *view) reviewer(l leave, missing string) string {
 
 func (v *view) strip() *screensv1.PageBlock {
 	conflicts := "Calendar clear"
+	if v.clashes > 0 {
+		conflicts = "Review before requesting leave"
+	}
 	away := v.teamTotal - v.teamAway
 	return schoolprofile.Strip("Performance overview", []schoolprofile.StripFigure{
 		{Label: "Days available", Value: strconv.Itoa(v.ptoRemaining), Helper: fmt.Sprintf("%d used · %d allocated", v.ptoUsed, v.ptoEntitlement)},
 		{Label: "Pending requests", Value: strconv.Itoa(v.pendingCount), Helper: "Awaiting approval"},
 		{Label: "Team away today", Value: strconv.Itoa(v.teamAway), Helper: fmt.Sprintf("%d of %d available", away, v.teamTotal)},
 		{Label: "Active handovers", Value: strconv.Itoa(v.coverActive), Helper: "Cover assignments"},
-		{Label: "Schedule conflicts", Value: "0", Helper: conflicts},
+		{Label: "Schedule conflicts", Value: strconv.Itoa(v.clashes), Helper: conflicts},
 		{Label: "Team availability", Value: strconv.Itoa(roundHalfEven(float64(away)/float64(max(v.teamTotal, 1))*100)) + "%", Helper: "Current team capacity"},
 	})
 }
 
 func (v *view) guidance() *screensv1.PageBlock {
 	line := "Review your balance and team calendar before requesting leave."
-	if v.pendingCount > 0 {
+	switch {
+	case v.clashes > 0:
+		line = "Resolve planning conflicts before confirming time away."
+	case v.pendingCount > 0:
 		line = "Your request is in the approval flow. Coverage activates after approval."
 	}
 	if v.r.LeavePolicies {
@@ -119,7 +126,38 @@ func (v *view) balanceStrip() *screensv1.PageBlock {
 	return schoolprofile.Strip("Performance overview", figs)
 }
 
+// requestTables is the reader's requests as a table a tab, where no other
+// application draws them.
+func (v *view) requestTables() *screensv1.PageBlock {
+	all := func(leave) bool { return true }
+	past := func(l leave) bool { return slices.Contains(rules.PastStatuses, l.status) }
+	segment := func(label string, active bool, keep func(leave) bool) *screensv1.PageSegment {
+		t := &screensv1.PageTable{EmptyMessage: "When you submit a request, its approval and coverage status will appear here."}
+		for _, c := range []string{"Leave type", "Start date", "End date", "Duration", "Status", "Coverage", "Reviewer"} {
+			t.Columns = append(t.Columns, &screensv1.PageColumn{Label: c})
+		}
+		for _, l := range v.leaves {
+			if !keep(l) {
+				continue
+			}
+			covered := l.coverName
+			if covered == "" {
+				covered = "Not assigned"
+			}
+			t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: v.label(l.kind), Strong: true}, {Text: l.start}, {Text: l.end},
+				{Text: fmt.Sprintf("%d day%s", l.charged, plural(l.charged))}, {Text: pyTitle(strings.ReplaceAll(l.status, "_", " ")), Tone: "primary", Badge: true},
+				{Text: covered}, {Text: v.reviewer(l, "Pending Review")}}})
+		}
+		return &screensv1.PageSegment{Label: label + " " + strconv.Itoa(len(t.Rows)), Active: active, Blocks: []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Table{Table: t}}}}
+	}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Segments{Segments: &screensv1.PageSegments{Segments: []*screensv1.PageSegment{
+		segment("Upcoming", true, func(l leave) bool { return !past(l) }), segment("Past", false, past), segment("All", false, all)}}}}
+}
+
 func (v *view) requests() *screensv1.PageBlock {
+	if v.alone {
+		return v.requestTables()
+	}
 	blocks := []*screensv1.PageBlock{}
 	for _, l := range v.leaves {
 		items := []*screensv1.PagePanelItem{text(slice(l.start, 5, 7) + "/" + slice(l.start, 8, 10)),
@@ -168,6 +206,10 @@ func (v *view) impactPanel() *screensv1.PageBlock {
 	items = append(items, text("Accountability"), heading("Coverage & handover"), text("0 active"))
 	for _, c := range v.pending {
 		items = append(items, text("Coverage request"), text(c.name), text(slice(c.start, 5, 99)+" – "+slice(c.end, 5, 99)))
+		if v.alone {
+			items = append(items, links(&screensv1.PageLink{Text: "Accept", Href: CoveragePath + "/" + c.id + "/accept", Drawer: true},
+				&screensv1.PageLink{Text: "Decline", Href: CoveragePath + "/" + c.id + "/decline", Drawer: true}))
+		}
 	}
 	for _, c := range v.mine {
 		items = append(items, text(initial(c.name)), text("Covering "+c.name), text(c.start+" – "+c.end), text("Active"))
@@ -192,9 +234,13 @@ func (v *view) continuity() *screensv1.PageBlock {
 	if len(v.blocks) == 0 {
 		items = append(items, text("No upcoming constraints"), text("The planning calendar is open."))
 	}
-	items = append(items, text("Risk controls"), heading("Schedule conflicts"), text("0 active"),
-		text("Schedule compliant"), text("No leave-related planning conflicts detected."),
-		text("Next four weeks"), heading("Team availability"))
+	items = append(items, text("Risk controls"), heading("Schedule conflicts"), text(strconv.Itoa(v.clashes)+" active"))
+	if v.clashes > 0 {
+		items = append(items, text("Work is planned on a public holiday or during your leave."), links(&screensv1.PageLink{Text: "Review in My Plan", Href: "/my-plan"}))
+	} else {
+		items = append(items, text("Schedule compliant"), text("No leave-related planning conflicts detected."))
+	}
+	items = append(items, text("Next four weeks"), heading("Team availability"))
 	// Consecutive links are one links item: the report's and the first
 	// person's name.
 	pending := []*screensv1.PageLink{}
@@ -274,5 +320,8 @@ func page(v *view) *screensv1.GetPageResponse {
 	h := &screensv1.PageHeader{Eyebrow: "Time & availability", Title: "Personal Time Off",
 		Description: "Plan time away with confidence, protect delivery, and keep every handover accountable.",
 		Actions:     []*screensv1.PageAction{{Key: "request_leave", Label: "Request leave", Enabled: true}}}
+	if v.alone {
+		h.Actions[0].Href, h.Actions[0].Drawer = Path+"request", true
+	}
 	return &screensv1.GetPageResponse{Header: h, Blocks: blocks, WebPath: Path}
 }
