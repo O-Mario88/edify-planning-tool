@@ -367,7 +367,7 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 	if target.undated == nil && day.Before(today) {
 		return nil, refuse("%s has passed. Schedule work from %s onwards.", longDate(day), longDate(today))
 	}
-	collects := in(ssaCollectionTypes, activityType)
+	collects := target.collects || in(ssaCollectionTypes, activityType)
 	// assert_operating and the drawer's own closed-school door are above.
 	// The entitlement (_assert_schedule_entitlement 1322), asked once here
 	// and again under the school's lock. A request waits for the owner, and

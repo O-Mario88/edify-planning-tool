@@ -34,3 +34,13 @@ GRANT SELECT (id, user_id, todo_id) ON command_center_todo_snooze TO edify_todos
 GRANT INSERT (id, created_at, updated_at, user_id, todo_id, title, until)
   ON command_center_todo_snooze TO edify_todos_rw;
 GRANT UPDATE (updated_at, title, until) ON command_center_todo_snooze TO edify_todos_rw;
+
+-- A decision taken from Today (internal/todaydesk): who cleared which item,
+-- and how. Written once, never changed.
+GRANT INSERT (id, created_at, updated_at, user_id, todo_id, kind, operation, record_id, reason)
+  ON command_center_today_action TO edify_todos_rw;
+-- The week a person accepts, dismisses or asks for on Today.
+GRANT SELECT (id, plan_id, school_id) ON autopilot_proposed_activity TO edify_todos_rw;
+GRANT UPDATE (created_activity_id, updated_at) ON autopilot_proposed_activity TO edify_todos_rw;
+GRANT SELECT (rationale) ON autopilot_proposed_plan TO edify_todos_rw;
+GRANT UPDATE (accepted_by, accepted_at, rationale) ON autopilot_proposed_plan TO edify_todos_rw;

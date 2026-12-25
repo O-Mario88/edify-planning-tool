@@ -8,7 +8,8 @@ the reader verifies SSA (today_actions.next_ssa_row); the waiting and
 exception limits, the grouping of identical To-Dos, the snooze choices; and
 each decision adapter (today_actions.ADAPTERS): the To-Do id it matches, what
 kind of decision it is, the link it must carry and its operations, each with
-its label and the drawer it opens ("{id}" where the record goes).
+its label, the drawer it opens ("{id}" where the record goes) and what its
+short form asks for; and which rows a Programme Lead's list opens with.
 apps/command_center/test_today_rules_export.py fails when the file and this
 application differ.
 
@@ -42,7 +43,7 @@ def _drawer(operation) -> dict:
 
 
 def rules() -> dict:
-    from apps.command_center import today_actions
+    from apps.command_center import today_actions, todo_service
     from apps.command_center.todo_groups import GROUP_MIN, GROUP_PREVIEW
     from apps.core.permissions import (
         RolePermissionService,
@@ -75,6 +76,11 @@ def rules() -> dict:
                         "label": op.label,
                         "tone": op.tone,
                         "needs_form": bool(op.reason or op.attest or op.field),
+                        # What the short form asks for before it decides.
+                        "reason": op.reason,
+                        "reason_label": op.reason_label,
+                        "attest": op.attest,
+                        "field": list(op.field) if op.field else [],
                         **_drawer(op),
                     }
                     for op in adapter.operations
@@ -90,6 +96,13 @@ def rules() -> dict:
         "snooze_choices": [list(c) for c in today_views.SNOOZE_CHOICES],
         "adapters": adapters,
         "activity_drawer": today_actions._ACTIVITY_DRAWER.pattern,
+        # todo_service.is_leadership_handoff: a Programme Lead's list opens
+        # on what the team waits on, ahead of the lead's own field chores.
+        "handoff_categories": list(todo_service.PL_RESPONSIBILITY_CATEGORIES),
+        "handoff_prefixes": [
+            prefix for prefix, _ in todo_service._PL_CATEGORY_BY_PREFIX
+        ],
+        "chore_prefixes": list(todo_service._FIELD_CHORE_PREFIXES),
     }
 
 

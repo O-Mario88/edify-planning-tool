@@ -5,27 +5,39 @@
       "kind": "completion_review",
       "operations": [
         {
+          "attest": "",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "confirm",
           "label": "Verified",
           "needs_form": false,
+          "reason": "",
+          "reason_label": "",
           "tone": "primary"
         },
         {
+          "attest": "",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "return",
           "label": "Return",
           "needs_form": true,
+          "reason": "required",
+          "reason_label": "Why are you returning it?",
           "tone": "secondary"
         },
         {
+          "attest": "",
           "drawer": "/pl/review-queue/{id}/drawer",
+          "field": [],
           "keeps_query": false,
           "key": "review",
           "label": "Review evidence",
           "needs_form": false,
+          "reason": "",
+          "reason_label": "",
           "tone": "ghost"
         }
       ],
@@ -36,19 +48,27 @@
       "kind": "weekly_fund_approval",
       "operations": [
         {
+          "attest": "",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "approve",
           "label": "Approve",
           "needs_form": false,
+          "reason": "",
+          "reason_label": "",
           "tone": "primary"
         },
         {
+          "attest": "",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "return",
           "label": "Return",
           "needs_form": true,
+          "reason": "required",
+          "reason_label": "Why the request goes back",
           "tone": "secondary"
         }
       ],
@@ -59,11 +79,15 @@
       "kind": "weekly_receipt",
       "operations": [
         {
+          "attest": "I received the bank message and the funds arrived",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "confirm",
           "label": "Confirm receipt",
           "needs_form": true,
+          "reason": "",
+          "reason_label": "",
           "tone": "primary"
         }
       ],
@@ -74,11 +98,15 @@
       "kind": "monthly_receipt",
       "operations": [
         {
+          "attest": "I received the bank message and the funds arrived",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "confirm",
           "label": "Confirm receipt",
           "needs_form": true,
+          "reason": "",
+          "reason_label": "",
           "tone": "primary"
         }
       ],
@@ -89,11 +117,15 @@
       "kind": "weekly_fund_request",
       "operations": [
         {
+          "attest": "",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "send",
           "label": "Send for approval",
           "needs_form": false,
+          "reason": "",
+          "reason_label": "",
           "tone": "primary"
         }
       ],
@@ -104,19 +136,27 @@
       "kind": "leave_approval",
       "operations": [
         {
+          "attest": "",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "approve",
           "label": "Approve",
           "needs_form": false,
+          "reason": "",
+          "reason_label": "",
           "tone": "primary"
         },
         {
+          "attest": "",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "reject",
           "label": "Decline",
           "needs_form": true,
+          "reason": "required",
+          "reason_label": "Why the leave is declined",
           "tone": "secondary"
         }
       ],
@@ -127,19 +167,27 @@
       "kind": "visit_request",
       "operations": [
         {
+          "attest": "",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "approve",
           "label": "Approve",
           "needs_form": true,
+          "reason": "optional",
+          "reason_label": "Note for the requester (optional)",
           "tone": "primary"
         },
         {
+          "attest": "",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "decline",
           "label": "Decline",
           "needs_form": true,
+          "reason": "required",
+          "reason_label": "Why the visit is declined",
           "tone": "secondary"
         }
       ],
@@ -150,19 +198,27 @@
       "kind": "ssa_verification",
       "operations": [
         {
+          "attest": "",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "confirm",
           "label": "Confirm",
           "needs_form": false,
+          "reason": "",
+          "reason_label": "",
           "tone": "primary"
         },
         {
+          "attest": "",
           "drawer": "",
+          "field": [],
           "keeps_query": false,
           "key": "return",
           "label": "Return",
           "needs_form": true,
+          "reason": "required",
+          "reason_label": "What the collector must correct",
           "tone": "secondary"
         }
       ],
@@ -173,19 +229,30 @@
       "kind": "partner_evidence",
       "operations": [
         {
+          "attest": "",
           "drawer": "",
+          "field": [
+            "salesforce_id",
+            "Salesforce activity ID"
+          ],
           "keeps_query": false,
           "key": "confirm",
           "label": "Verified",
           "needs_form": true,
+          "reason": "optional",
+          "reason_label": "Verification note (optional)",
           "tone": "primary"
         },
         {
+          "attest": "",
           "drawer": "/ia/partner-evidence/{id}/return-drawer",
+          "field": [],
           "keeps_query": false,
           "key": "return",
           "label": "Return",
           "needs_form": false,
+          "reason": "",
+          "reason_label": "",
           "tone": "secondary"
         }
       ],
@@ -196,11 +263,15 @@
       "kind": "school_contact",
       "operations": [
         {
+          "attest": "",
           "drawer": "/schools/{id}/edit-drawer",
+          "field": [],
           "keeps_query": false,
           "key": "fix",
           "label": "Fix contact",
           "needs_form": false,
+          "reason": "",
+          "reason_label": "",
           "tone": "primary"
         }
       ],
@@ -211,11 +282,15 @@
       "kind": "ssa_visit",
       "operations": [
         {
+          "attest": "",
           "drawer": "/planning/schedule-modal?school_id={id}",
+          "field": [],
           "keeps_query": false,
           "key": "schedule",
           "label": "Schedule SSA visit",
           "needs_form": false,
+          "reason": "",
+          "reason_label": "",
           "tone": "primary"
         }
       ],
@@ -226,11 +301,15 @@
       "kind": "coaching",
       "operations": [
         {
+          "attest": "",
           "drawer": "/team/coaching/new?",
+          "field": [],
           "keeps_query": true,
           "key": "log",
           "label": "Log it",
           "needs_form": false,
+          "reason": "",
+          "reason_label": "",
           "tone": "primary"
         }
       ],
@@ -238,9 +317,59 @@
       "url_contains": ""
     }
   ],
+  "chore_prefixes": [
+    "act-",
+    "tact-",
+    "sch-",
+    "core-slot-",
+    "core-returned-",
+    "route-",
+    "target-",
+    "wfr-",
+    "wfrreceipt-",
+    "frmonth-",
+    "frreceipt-",
+    "pd-own-",
+    "debrief-clarify-",
+    "debrief-action-",
+    "xw-",
+    "pdelay-",
+    "pret-",
+    "psa-",
+    "bt-"
+  ],
   "exception_limit": 6,
   "group_min": 3,
   "group_preview": 3,
+  "handoff_categories": [
+    "Strategic Direction",
+    "Team Leadership",
+    "Performance & Coaching",
+    "Programme Implementation",
+    "Collaboration",
+    "Finance & Budget"
+  ],
+  "handoff_prefixes": [
+    "wfr-appr-",
+    "adv-plakt-",
+    "plrev-",
+    "pl-analytics-",
+    "core-team-",
+    "team-sfid-backlog",
+    "leave-",
+    "debrief-escalated-",
+    "debrief-recommendation-",
+    "debrief-support-",
+    "debrief-restricted-",
+    "team-risk-",
+    "team-catchup-queue",
+    "pd-review-",
+    "cdflag-",
+    "cpofu-",
+    "cce-feedback-",
+    "visitreq-",
+    "pinv-"
+  ],
   "roles": {
     "Accountant": {
       "desk": true,

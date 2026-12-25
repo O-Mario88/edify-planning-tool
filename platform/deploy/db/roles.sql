@@ -1275,6 +1275,10 @@ GRANT SELECT (id, state, user_id, document_id, version_id, due_date, active_read
 -- The Today page (internal/todaypage).
 GRANT SELECT (user_id, todo_id, until) ON command_center_todo_snooze TO edify_gateway_ro;
 GRANT SELECT (user_id, created_at) ON command_center_today_action TO edify_gateway_ro;
+GRANT SELECT (title) ON command_center_todo_snooze TO edify_gateway_ro;
+GRANT SELECT (id, staff_id, week_start, status) ON autopilot_proposed_plan TO edify_gateway_ro;
+GRANT SELECT (id, plan_id, school_id, school_name, area, activity_type, catalogue_stable_code, reason, proposed_date)
+  ON autopilot_proposed_activity TO edify_gateway_ro;
 -- Contextual help (/help/context, internal/helpcontext) and Uganda cutover todos builders (Batch 9).
 GRANT SELECT (article_id, route_pattern, workflow_status, priority) ON help_center_helparticleroutecontext TO edify_gateway_ro;
 GRANT SELECT (id, requested_action, workflow_route, priority, due_date, state, school_id, sender_id, recipient_id, created_at) ON team_action TO edify_gateway_ro;

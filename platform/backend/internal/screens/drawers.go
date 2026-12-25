@@ -203,20 +203,22 @@ func (s *Service) SaveDrawer(
 	if form != "" && (!formKey.MatchString(form) || strings.Contains(form, "..")) {
 		return nil, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "This form cannot be saved.")
 	}
-	s.stampSave(ctx, pathPageDrawer)
+	from, inner := ctx.Value(savedWithin{}).(origin.Origin)
+	if !inner {
+		from = origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID)
+		s.stampSave(ctx, pathPageDrawer)
+	}
 	// A save Go answers itself is audited as refused when the drawer's page
 	// gate refuses the reader, as the feed's reading of the drawer is.
 	handedOn := false
 	if p, ok := auth.PrincipalFrom(ctx); ok {
 		defer func() {
 			if !handedOn && failed == nil && answered != nil && !answered.Msg.GetSaved() {
-				s.auditRefusedPage(ctx, p, path, origin.Read(request.Peer().Addr, request.Header(), s.trustProxy,
-					trace.FromContext(ctx).RequestID))
+				s.auditRefusedPage(ctx, p, path, from)
 			}
 		}()
 	}
 	forwarded := &screensv1.SaveDrawerRequest{Path: path, Values: message.GetValues(), Form: form}
-	from := origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID)
 	// The desks answer first: their routes are the existing application's
 	// own, and stand in front of any earlier simpler form at the same path.
 	if answer, served, err := s.deskSaveInGo(ctx, forwarded, activities.Origin{

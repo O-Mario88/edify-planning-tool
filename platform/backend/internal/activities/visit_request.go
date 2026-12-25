@@ -54,6 +54,9 @@ type visitTarget struct {
 	// is planned for when the plan named no day.
 	recovery bool
 	undated  *RecoveryPeriod
+	// collects is a visit planned to collect the school's assessment,
+	// whatever its type.
+	collects bool
 }
 
 // requestTarget is the view's school for a requester. A school nobody owns

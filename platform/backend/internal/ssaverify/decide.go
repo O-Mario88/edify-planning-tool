@@ -3,6 +3,8 @@ package ssaverify
 import (
 	"context"
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -27,6 +29,46 @@ type Found struct {
 	// Kind who collected them.
 	Own, Decides bool
 	Kind         string
+}
+
+// Next is the oldest record waiting for this verifier (today_actions.next_ssa_row).
+type Next struct {
+	ID, School string
+	On         *time.Time
+	Average    *float64
+	// Waiting is how many wait, this one included.
+	Waiting int
+	Scores  []Score
+}
+
+// Score is one intervention of a record, out of ten.
+type Score struct {
+	Intervention string
+	Value        float64
+}
+
+// NextFor reads it (pending_ssa_for_verifier); nil when none waits.
+func NextFor(ctx context.Context, q schooldirectory.Querier, p auth.Principal, scope schooldirectory.Scope) (*Next, error) {
+	a := &args{}
+	reach := readable(scope, a)
+	own := a.add([]string{p.UserID, scope.StaffID})
+	n := &Next{}
+	err := q.QueryRow(ctx, `SELECT r.id, s.name, r.date_of_ssa, r.average_score, COUNT(*) OVER () `+from+`WHERE `+reach+`
+  AND s.deleted_at IS NULL AND r.verification_status = 'pending' AND COALESCE(r.collected_by_user_id, '') <> ALL(`+own+`)
+  AND COALESCE(r.uploaded_by, '') <> ALL(`+own+`) ORDER BY r.created_at, r.id LIMIT 1`, *a...).
+		Scan(&n.ID, &n.School, &n.On, &n.Average, &n.Waiting)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("ssaverify: reading the next record: %w", err)
+	}
+	rows, err := q.Query(ctx, `SELECT intervention, score FROM ssa_score WHERE ssa_record_id = $1 ORDER BY score, id`, n.ID)
+	if err != nil {
+		return nil, fmt.Errorf("ssaverify: reading the next record's scores: %w", err)
+	}
+	n.Scores, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Score])
+	return n, err
 }
 
 // Find reads one of the reader's own records (readable_records); nil when it

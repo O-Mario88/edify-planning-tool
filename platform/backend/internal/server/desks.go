@@ -34,10 +34,13 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolevidence"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ssadesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targetdesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todaydesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todaypage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todosnooze"
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
-func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service) *desk.Desk {
+func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver) *desk.Desk {
 	zone, err := time.LoadLocation("Africa/Kampala")
 	if err != nil {
 		zone = time.FixedZone("EAT", 3*60*60)
@@ -68,6 +71,14 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	platform := &admindesk.Service{}
 	platform.Draw(d)
 	partners := &partnerdesk.Service{}
+	snoozes, err := todosnooze.NewService(pool, time.Now)
+	if err != nil {
+		logger.Error("Today's snoozes are off", slog.String("error", err.Error()))
+	} else {
+		today := &todaydesk.Service{Save: decisions, Plans: save, Snoozes: snoozes, Page: todaypage.NewService(pool, time.Now)}
+		today.Draw(d)
+		d.Add(today.Routes()...)
+	}
 	return d.Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
 }
 

@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -45,12 +46,18 @@ const deskDescription = "Your prepared day: the route, the next action, what wai
 	"Everything else stays in the background."
 
 type operation struct {
-	Key        string `json:"key"`
-	Label      string `json:"label"`
-	Tone       string `json:"tone"`
-	NeedsForm  bool   `json:"needs_form"`
-	Drawer     string `json:"drawer"`
-	KeepsQuery bool   `json:"keeps_query"`
+	Key       string `json:"key"`
+	Label     string `json:"label"`
+	Tone      string `json:"tone"`
+	NeedsForm bool   `json:"needs_form"`
+	Reason    string `json:"reason"`
+	// ReasonLabel, Attest and Field are what the decision's form asks for:
+	// a reason ("required" or "optional"), a tick, a value by name and label.
+	ReasonLabel string   `json:"reason_label"`
+	Attest      string   `json:"attest"`
+	Field       []string `json:"field"`
+	Drawer      string   `json:"drawer"`
+	KeepsQuery  bool     `json:"keeps_query"`
 }
 
 type adapter struct {
@@ -71,13 +78,17 @@ var rules = func() (r struct {
 		Desk        bool   `json:"desk"`
 		VerifiesSSA bool   `json:"verifies_ssa"`
 	} `json:"roles"`
-	WaitingLimit   int         `json:"waiting_limit"`
-	ExceptionLimit int         `json:"exception_limit"`
-	GroupMin       int         `json:"group_min"`
-	SnoozeChoices  [][2]string `json:"snooze_choices"`
-	Adapters       []adapter   `json:"adapters"`
-	ActivityDrawer string      `json:"activity_drawer"`
-	activityDrawer *regexp.Regexp
+	WaitingLimit      int         `json:"waiting_limit"`
+	ExceptionLimit    int         `json:"exception_limit"`
+	GroupMin          int         `json:"group_min"`
+	GroupPreview      int         `json:"group_preview"`
+	HandoffCategories []string    `json:"handoff_categories"`
+	HandoffPrefixes   []string    `json:"handoff_prefixes"`
+	ChorePrefixes     []string    `json:"chore_prefixes"`
+	SnoozeChoices     [][2]string `json:"snooze_choices"`
+	Adapters          []adapter   `json:"adapters"`
+	ActivityDrawer    string      `json:"activity_drawer"`
+	activityDrawer    *regexp.Regexp
 }) {
 	if err := json.Unmarshal(rulesJSON, &r); err != nil || len(r.Roles) == 0 || r.WaitingLimit <= 0 || len(r.Adapters) == 0 {
 		panic(fmt.Sprintf("todaypage: the embedded rules are unreadable: %v", err))
@@ -122,8 +133,8 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, _ ur
 	if !known || !role.Page {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	if role.Home != Path && pagegate.DjangoAbsent(ctx) {
-		return &screensv1.GetPageResponse{Redirect: role.Home}, true, nil
+	if pagegate.DjangoAbsent(ctx) {
+		return s.alone(ctx, p, role.Home)
 	}
 	if role.Home != Path || !role.Desk || role.VerifiesSSA {
 		return nil, false, nil
@@ -184,6 +195,23 @@ WHERE user_id = $1 AND (created_at AT TIME ZONE 'Africa/Nairobi')::date = $2::da
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: table}})
 	header := &screensv1.PageHeader{Eyebrow: today.Format("Monday, 02 January 2006"), Title: "Today", Description: deskDescription}
 	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: Path}, true, nil
+}
+
+// elsewhere are the readers whose Today is part of a dashboard Go draws; a
+// Project Coordinator's dashboard is not one, so their Today is this page.
+var elsewhere = []string{"CCEO", leadRole, "ImpactAssessment"}
+
+// alone is the page with no existing application behind it.
+func (s *Service) alone(ctx context.Context, p auth.Principal, home string) (*screensv1.GetPageResponse, bool, error) {
+	if home != Path && slices.Contains(elsewhere, p.ActiveRole) {
+		return &screensv1.GetPageResponse{Redirect: home}, true, nil
+	}
+	blocks, err := s.Workbench(ctx, p)
+	if err != nil {
+		return nil, true, err
+	}
+	return &screensv1.GetPageResponse{Header: &screensv1.PageHeader{Eyebrow: s.now().In(zone).Format("Monday, 02 January 2006"),
+		Title: "Today", Description: deskDescription}, Blocks: blocks, WebPath: Path}, true, nil
 }
 
 // snoozed is today_actions.snoozed_ids: the rows the reader put aside
@@ -272,13 +300,18 @@ func menuItem(label, href string, drawer bool) *screensv1.PageAction {
 // rowCells is partials/today/queue_row.html as the feed reads it, and
 // whether the row is a money decision (handed on).
 func rowCells(row todos.Row) ([]*screensv1.PageCell, bool) {
+	if a, _ := adapterFor(row); a != nil && moneyKinds[a.Kind] {
+		return nil, true
+	}
+	return cellsOf(row), false
+}
+
+// cellsOf is the row's cells; its menu holds what the feed reads of it.
+func cellsOf(row todos.Row) []*screensv1.PageCell {
 	a, record := adapterFor(row)
 	var actions []*screensv1.PageAction
 	operations := 0
 	if a != nil {
-		if moneyKinds[a.Kind] {
-			return nil, true
-		}
 		for _, op := range a.Operations {
 			operations++
 			if op.Drawer == "" {
@@ -341,5 +374,5 @@ func rowCells(row todos.Row) ([]*screensv1.PageCell, bool) {
 	return []*screensv1.PageCell{
 		{Text: strings.Join(strings.Fields(item), " ")}, {Text: kind}, {Text: status}, {Text: due},
 		{Text: note, Actions: actions},
-	}, false
+	}
 }

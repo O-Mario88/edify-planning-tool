@@ -220,6 +220,8 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// Snoozing a To-Do from Today (docs/migration/50;
 		// deploy/db/todo_roles.sql): the person's snooze row.
 		filepath.Join(root, "internal", "todosnooze") + sep: {"command_center_todo_snooze"},
+		// Today's decisions and the week accepted there (today_views).
+		filepath.Join(root, "internal", "todaydesk") + sep: {"command_center_today_action", "autopilot_proposed_plan", "autopilot_proposed_activity"},
 		// The Daily Debrief (apps.debriefs.field_debrief_service
 		// DailyDebriefFlowService): the day's row, its work and who it is
 		// routed to.

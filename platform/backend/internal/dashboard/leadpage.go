@@ -16,6 +16,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/staffactivity"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todaypage"
 )
 
 // A Programme Lead's Home (_program_lead_dashboard on This Week,
@@ -198,6 +199,14 @@ func (s *Service) buildLead(ctx context.Context, p auth.Principal, query url.Val
 		return nil, true, err
 	}
 	blocks := []*screensv1.PageBlock{leadYear(fy, options), strip, leadViews(fy)}
+	if who := strings.TrimSpace(query.Get("who")); absent && (who == "" || who == "me") {
+		// The Lead's own tab opens with their Today workbench.
+		today, err := todaypage.NewService(s.db, s.now).Workbench(ctx, p)
+		if err != nil {
+			return nil, true, err
+		}
+		blocks = append(blocks, today...)
+	}
 	blocks = append(blocks, section...)
 	blocks = append(blocks, week...)
 	blocks = append(blocks, log...)

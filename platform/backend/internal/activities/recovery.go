@@ -15,6 +15,10 @@ import (
 type Recovery struct {
 	// SchoolCode is the school's own code, as the plan lists it.
 	SchoolCode, ActivityType, Purpose string
+	// Kind is why the work is planned: recovery work unless it says else.
+	Kind string
+	// CollectSSA is whether the visit collects this year's assessment.
+	CollectSSA bool
 	// Date is the planned day; blank leaves the work in Planning for Period.
 	Date   string
 	Period RecoveryPeriod
@@ -28,13 +32,16 @@ type RecoveryPeriod struct {
 
 const recoveryPurpose = "target_recovery"
 
+// WeeklyPlan is the kind of a prepared week's visit (apps.autopilot).
+const WeeklyPlan = "weekly_plan"
+
 // Recover puts one recovery visit into the officer's plan, and answers its
 // id. The officer is the principal: it is their own work.
 func (s *Service) Recover(ctx context.Context, officer auth.Principal, r Recovery, origin Origin) (string, error) {
 	now := s.now()
 	today := dateOnly(now.In(s.kampala))
 	day := today
-	target := visitTarget{responsible: officer.StaffProfileID, recovery: true}
+	target := visitTarget{responsible: officer.StaffProfileID, recovery: true, collects: r.CollectSSA}
 	if date := strings.TrimSpace(r.Date); date != "" {
 		parsed, err := time.ParseInLocation(time.DateOnly, date, s.kampala)
 		if err != nil {
@@ -70,9 +77,13 @@ func (s *Service) Recover(ctx context.Context, officer auth.Principal, r Recover
 		return "", err
 	}
 	if it == nil {
-		return "", refuse("No single approved Catalogue Activity covers this recovery work.")
+		return "", refuse("No single approved Catalogue Activity covers this work.")
 	}
-	pl, err := s.create(ctx, officer, Request{Goal: r.Purpose}, origin, now, today, day, target, it.ID, "", recoveryPurpose, r.ActivityType)
+	kind := r.Kind
+	if kind == "" {
+		kind = recoveryPurpose
+	}
+	pl, err := s.create(ctx, officer, Request{Goal: r.Purpose}, origin, now, today, day, target, it.ID, "", kind, r.ActivityType)
 	if err != nil {
 		return "", err
 	}
