@@ -282,6 +282,9 @@ func (s *Service) takeBack(c *desk.Call, sc *school, closure string) (int64, err
 	for _, id := range held {
 		var w *partneroversight.ClosureWithdrawal
 		err := c.Try(func() (err error) {
+			if err := releaseHeldSlot(c, id); err != nil {
+				return err
+			}
 			w, err = partneroversight.WithdrawForClosure(c, c.Tx(), s.visits, c.Person, id, sc.Name, closure, c.Origin, c.Now)
 			return err
 		})

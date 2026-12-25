@@ -508,6 +508,8 @@ RESET ROLE;
 GRANT SELECT, INSERT ON project, activity_project_mapping, project_partner_assignment TO edify_action_desk_owner;
 GRANT SELECT, INSERT, UPDATE (max_schools, set_by, set_by_role, updated_at) ON project_staff_capacity TO edify_action_desk_owner;
 GRANT SELECT ON project_school_assignment, activity_catalogue_item TO edify_action_desk_owner;
+GRANT SELECT, DELETE, UPDATE (updated_at) ON partner_assignment, project_school_assignment TO edify_action_desk_owner;
+GRANT SELECT, DELETE ON partner_assignment_allowed_catalogue_items TO edify_action_desk_owner;
 
 SET ROLE edify_action_desk_owner;
 
@@ -552,6 +554,48 @@ BEGIN
   IF NOT FOUND THEN
     INSERT INTO public.project_staff_capacity (id, created_at, updated_at, project_id, staff_id, max_schools, set_by, set_by_role)
     VALUES (p_id, p_now, p_now, p_project, p_staff, p_most, p_by, p_role);
+  END IF;
+END
+$fn$;
+
+-- Undoing a planning change (apps.planning.undo): the row locked while it is
+-- checked, a hand-over's Core package slot given back, and the row taken
+-- out. Who may, and whether anything is built on it, is the gateway's.
+CREATE OR REPLACE FUNCTION gateway_desk.hold_change(p_kind varchar, p_id varchar) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  IF p_kind = 'partner' THEN
+    PERFORM 1 FROM public.partner_assignment WHERE id = p_id FOR UPDATE;
+  ELSIF p_kind = 'project' THEN
+    PERFORM 1 FROM public.project_school_assignment WHERE id = p_id FOR UPDATE;
+  ELSE
+    PERFORM 1 FROM public.school s JOIN public.school_cluster_membership m ON m.school_id = s.id WHERE m.id = p_id FOR UPDATE OF s;
+  END IF;
+END
+$fn$;
+
+CREATE OR REPLACE FUNCTION gateway_desk.release_held_slot(p_assignment varchar, p_kind varchar, p_sequence integer, p_now timestamptz) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.core_activity_slot SET status = 'Planned', owner = 'unassigned', assigned_partner_id = NULL, assigned_partner_name = NULL,
+    assigned_staff_id = NULL, scheduled_for = NULL, scheduled_month = NULL, scheduled_week = NULL, updated_at = p_now
+   WHERE id = (SELECT x.id FROM public.partner_assignment a JOIN public.school s ON s.id = a.school_id
+      JOIN public.core_activity_slot x ON x.school_id = s.school_id AND x.activity_type = p_kind AND x.sequence_number = p_sequence
+       AND x.assigned_partner_id = a.partner_id JOIN public.core_plan p ON p.id = x.core_plan_id
+     WHERE a.id = p_assignment AND a.scheduled_activity_id IS NULL ORDER BY p.fy DESC, x.id LIMIT 1)
+     AND activity_id IS NULL AND lower(btrim(COALESCE(status, ''))) = 'assigned';
+$fn$;
+
+CREATE OR REPLACE FUNCTION gateway_desk.drop_change(p_kind varchar, p_id varchar) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  IF p_kind = 'partner' THEN
+    DELETE FROM public.partner_assignment_allowed_catalogue_items WHERE partnerassignment_id = p_id;
+    DELETE FROM public.partner_assignment WHERE id = p_id AND scheduled_activity_id IS NULL AND status IN ('assigned', 'pending_scheduling');
+  ELSIF p_kind = 'project' THEN
+    DELETE FROM public.project_school_assignment WHERE id = p_id;
+  END IF;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'The change could not be undone.';
   END IF;
 END
 $fn$;

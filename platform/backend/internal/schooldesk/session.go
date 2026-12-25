@@ -47,7 +47,7 @@ type invitee struct{ ID, Code, Name, Cluster, Partner string }
 
 func (s *Service) sessionDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if refusal := activities.ScheduleRefusal(c.Person.ActiveRole); refusal != "" {
-		return nil, desk.Refuse(refusal)
+		return nil, desk.Refuse("%s", refusal)
 	}
 	scope, err := schooldirectory.ResolveScope(c, c.Pool, c.Person, c.Now)
 	if err != nil {

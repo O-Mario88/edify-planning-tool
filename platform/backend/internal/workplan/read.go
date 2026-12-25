@@ -596,6 +596,19 @@ type approval struct {
 	canSubmit, canDecide bool
 }
 
+// Decision is where a year's Work Plan stands with the RVP, for the save
+// that moves it.
+type Decision struct {
+	Issues               []string
+	CanSubmit, CanDecide bool
+}
+
+// Approval reads it as the page's approval section does.
+func Approval(ctx context.Context, db schooldirectory.Querier, place *registry.Work, role, fy string) (Decision, error) {
+	a, err := readApproval(ctx, db, place, role, fy)
+	return Decision{Issues: a.issues, CanSubmit: a.canSubmit, CanDecide: a.canDecide}, err
+}
+
 func readApproval(ctx context.Context, db schooldirectory.Querier, place *registry.Work, role, fy string) (approval, error) {
 	out := approval{status: "draft"}
 	var status, note *string

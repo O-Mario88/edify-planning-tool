@@ -38,6 +38,7 @@ GRANT SELECT (id, rule_id, activity_id, reversed_at), UPDATE (reversed_at, rever
   ON hr_milestone_progress_credit TO edify_money_desk_owner;
 GRANT SELECT (id, milestone_id) ON hr_milestone_activity_rule TO edify_money_desk_owner;
 GRANT SELECT, INSERT, UPDATE ON monthly_work_plan_budget, country_strategic_activity_reserve TO edify_money_desk_owner;
+GRANT SELECT, INSERT, UPDATE ON country_annual_budget TO edify_money_desk_owner;
 GRANT SELECT, INSERT ON monthly_budget_submission_snapshot, rvp_approval_decision TO edify_money_desk_owner;
 GRANT SELECT ON monthly_work_plan_budget, monthly_budget_submission_snapshot, country_strategic_activity_reserve TO edify_activities_rw;
 -- What the desk's rules read, and the note a carried rate card is made with.
@@ -673,6 +674,67 @@ BEGIN
 END
 $fn$;
 
+-- The year's Work Plan sent to the RVP on its annual envelope
+-- (work_plan_approval.submit_to_rvp); null once it is approved.
+CREATE OR REPLACE FUNCTION gateway_money_desk.submit_annual(
+  p_country varchar, p_fy varchar, p_schools integer, p_activities integer, p_staff integer, p_partner integer, p_clusters integer,
+  p_monthly jsonb, p_quarterly jsonb, p_user varchar, p_now timestamptz) RETURNS varchar
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  b public.country_annual_budget%ROWTYPE;
+  v_program bigint;
+BEGIN
+  SELECT sum(x::bigint) INTO v_program FROM jsonb_array_elements_text(p_monthly) AS x;
+  INSERT INTO public.country_annual_budget (id, created_at, updated_at, fy, country_id, target_schools, target_activities,
+      planned_staff_visits, planned_partner_visits, core_package_schools, cluster_activities, special_project_total, admin_total,
+      program_total, total_amount, monthly_phasing, quarterly_phasing, prior_year_total, status)
+  SELECT gateway_day_money.new_id(), p_now, p_now, p_fy, p_country, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '[]', '[]', 0, 'draft'
+   WHERE NOT EXISTS (SELECT 1 FROM public.country_annual_budget x WHERE x.country_id = p_country AND x.fy = p_fy)
+  ON CONFLICT DO NOTHING;
+  SELECT * INTO b FROM public.country_annual_budget x WHERE x.country_id = p_country AND x.fy = p_fy ORDER BY x.id LIMIT 1 FOR UPDATE;
+  IF b.status = 'approved_by_rvp' THEN
+    RETURN NULL;
+  END IF;
+  UPDATE public.country_annual_budget SET target_schools = p_schools, target_activities = p_activities, planned_staff_visits = p_staff,
+    planned_partner_visits = p_partner, cluster_activities = p_clusters, program_total = v_program,
+    total_amount = v_program + b.admin_total + b.special_project_total, monthly_phasing = p_monthly, quarterly_phasing = p_quarterly,
+    rvp_review_note = '', status = 'submitted_to_rvp', submitted_at = p_now, submitted_by_user_id = p_user, updated_at = p_now
+   WHERE id = b.id;
+  INSERT INTO public.rvp_approval_decision (id, created_at, updated_at, decision_type, subject_id, subject_label, action, reason,
+      decided_by, amount, fy)
+  VALUES (gateway_day_money.new_id(), p_now, p_now, 'annual_work_plan', b.id, 'Country Work Plan FY ' || p_fy, 'submit', '', p_user,
+      v_program + b.admin_total + b.special_project_total, p_fy);
+  RETURN b.id;
+END
+$fn$;
+
+CREATE OR REPLACE FUNCTION gateway_money_desk.hold_annual(p_id varchar) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT 1 FROM public.country_annual_budget WHERE id = p_id FOR UPDATE;
+$fn$;
+
+-- The RVP's decision on it (rvp_annual_decide): approved without a reason,
+-- returned with one. Answers the note as it now stands.
+CREATE OR REPLACE FUNCTION gateway_money_desk.decide_annual(p_id varchar, p_user varchar, p_reason text, p_now timestamptz) RETURNS text
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  b public.country_annual_budget%ROWTYPE;
+BEGIN
+  UPDATE public.country_annual_budget
+     SET status = CASE WHEN p_reason IS NULL THEN 'approved_by_rvp' ELSE 'returned_by_rvp' END,
+         baseline_locked_at = CASE WHEN p_reason IS NULL THEN p_now ELSE baseline_locked_at END,
+         rvp_review_note = CASE WHEN p_reason IS NULL THEN rvp_review_note ELSE left(p_reason, 512) END,
+         rvp_reviewed_at = p_now, rvp_reviewed_by_user_id = p_user, updated_at = p_now
+   WHERE id = p_id AND status = 'submitted_to_rvp' RETURNING * INTO b;
+  PERFORM gateway_money_desk.moved(CASE WHEN FOUND THEN 1 ELSE 0 END, 'annual budget');
+  INSERT INTO public.rvp_approval_decision (id, created_at, updated_at, decision_type, subject_id, subject_label, action, reason,
+      decided_by, amount, fy)
+  VALUES (gateway_day_money.new_id(), p_now, p_now, 'annual_budget', b.id, 'Country Annual Budget FY ' || b.fy,
+      CASE WHEN p_reason IS NULL THEN 'approve' ELSE 'return' END, left(COALESCE(b.rvp_review_note, ''), 512), p_user, b.total_amount, b.fy);
+  RETURN COALESCE(b.rvp_review_note, '');
+END
+$fn$;
+
 -- The functions are the gateway's to call; these two only by the others.
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA gateway_money_desk FROM PUBLIC;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA gateway_money_desk TO edify_activities_rw;
@@ -680,3 +742,4 @@ REVOKE ALL ON FUNCTION gateway_money_desk.moved(bigint, text), gateway_money_des
 RESET ROLE;
 
 GRANT USAGE ON SCHEMA gateway_money_desk TO edify_activities_rw;
+GRANT SELECT (id, fy, country_id, status, submitted_by_user_id) ON country_annual_budget TO edify_activities_rw;

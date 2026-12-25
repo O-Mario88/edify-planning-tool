@@ -68,6 +68,8 @@ func (s *Service) Routes() []desk.Route {
 		{Path: "/country-budget/submit", Gate: countryGate, Drawer: s.submitBudgetDrawer, Save: s.submitBudget},
 		{Path: "/country-budget/approve", Gate: countryGate, Drawer: s.approveBudgetDrawer, Save: s.approveBudget},
 		{Path: "/country-budget/return", Gate: countryGate, Drawer: s.returnBudgetDrawer, Save: s.returnBudget},
+		{Path: workPlan + "/submit-to-rvp", Gate: workPlan, Drawer: s.submitPlanDrawer, Save: s.submitPlan},
+		{Path: workPlan + "/rvp-decision/(approve|return)", Gate: workPlan, Drawer: s.decidePlanDrawer, Save: s.decidePlan},
 		{Path: "/cost-settings/initialize-default", Gate: ratesGate, Drawer: s.defaultRatesDrawer, Save: s.defaultRates},
 		{Path: "/cost-settings/carry-forward", Gate: ratesGate, Drawer: s.carryRatesDrawer, Save: s.carryRates},
 		{Path: "/disbursements/drawer", Gate: desksGate, Drawer: s.monthDrawer, Save: s.month},
@@ -100,7 +102,7 @@ func withheld(c *desk.Call, what string) error {
 	if !c.Person.InActingAppointment || c.Person.Acting == nil {
 		return nil
 	}
-	return desk.Refuse(what + " is not part of an acting appointment. It stays with " + c.Person.Acting.SeatName + ".")
+	return desk.Refuse("%s", what + " is not part of an acting appointment. It stays with " + c.Person.Acting.SeatName + ".")
 }
 
 // supervises is whether the person leads the owner of the money.
@@ -185,7 +187,7 @@ func (s *Service) resplit(c *desk.Call, owner string, start, end time.Time) erro
 }
 
 // pages with no row of this name answer what get_object_or_404 does.
-func missing(what string) error { return desk.Refuse(what + " not found.") }
+func missing(what string) error { return desk.Refuse("%s", what + " not found.") }
 
 // span is "Jan 05 – Jan 11".
 func span(start, end time.Time) string {

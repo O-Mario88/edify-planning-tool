@@ -143,7 +143,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectspage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/qualityflags"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/recentchanges"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/reports"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rolesmatrix"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan"
@@ -488,7 +487,6 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 				screenService.WithPartnerProfile(partnerprofile.NewService(pool, partnerTeams, time.Now).
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
 				screenService.WithDesk(pageDesk(pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership))
-				screenService.WithRecentChanges(recentchanges.New(pool, time.Now))
 				screenService.WithStories(mscs.New(pool, time.Now))
 				screenService.WithRolloutDrawer(programmerollout.NewService(pool, time.Now))
 				screenService.WithCostRows(costsettings.NewRows(pool,

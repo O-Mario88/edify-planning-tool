@@ -99,18 +99,24 @@ const membersOfSQL = `SELECT s.id, s.school_id, s.name, COALESCE(s.account_owner
  WHERE s.cluster_id = $1 AND s.cluster_status = 'clustered' AND s.deleted_at IS NULL
    AND s.operational_status IN ('active', 'reopened') AND s.school_type <> 'champion' ORDER BY s.name, s.id`
 
+// ownerOf is who holds a school, or nil.
+func ownerOf(c *desk.Call, id string) (*member, error) {
+	if id == "" {
+		return nil, nil
+	}
+	rows, err := desk.Rows[member](c, `SELECT sp.id, COALESCE(u.id, ''), COALESCE(u.name, ''), COALESCE(u.active_role, '') FROM staff_profile sp
+ LEFT JOIN "user" u ON u.id = sp.user_id WHERE sp.id = $1`, id)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	return &rows[0], nil
+}
+
 // release takes a school out of its cluster.
 func (s *Service) release(c *desk.Call, k *cluster, m memberOf) error {
-	var owner *member
-	if m.Owner != "" {
-		rows, err := desk.Rows[member](c, `SELECT sp.id, COALESCE(u.id, ''), COALESCE(u.name, ''), COALESCE(u.active_role, '') FROM staff_profile sp
- LEFT JOIN "user" u ON u.id = sp.user_id WHERE sp.id = $1`, m.Owner)
-		if err != nil {
-			return err
-		}
-		if len(rows) > 0 {
-			owner = &rows[0]
-		}
+	owner, err := ownerOf(c, m.Owner)
+	if err != nil {
+		return err
 	}
 	return s.setCluster(c, member{ID: m.ID, Name: m.Name}, owner, m.District, k.ID, nil, "", "")
 }
@@ -157,7 +163,7 @@ func (s *Service) leaving(c *desk.Call, clusterID, schoolKey string) (*cluster, 
 	case !direct:
 		return nil, nil, desk.Refuse(oversightOnly)
 	case rows[0].Cluster != k.ID:
-		return nil, nil, desk.Refuse(rows[0].Name + " is not in " + k.Name + ".")
+		return nil, nil, desk.Refuse("%s", rows[0].Name + " is not in " + k.Name + ".")
 	}
 	return k, &rows[0].memberOf, nil
 }
@@ -199,7 +205,7 @@ func (s *Service) editable(c *desk.Call, refusal string) (*cluster, schooldirect
 		return nil, scope, err
 	}
 	if !mine {
-		return nil, scope, desk.Refuse(refusal)
+		return nil, scope, desk.Refuse("%s", refusal)
 	}
 	return k, scope, nil
 }
@@ -361,7 +367,7 @@ func (s *Service) editCluster(c *desk.Call) (desk.Answer, error) {
 				continue
 			}
 			if _, _, err := s.leaving(c, k.ID, m.ID); err != nil {
-				return desk.Answer{}, desk.Refuse(updateRefused + err.Error())
+				return desk.Answer{}, desk.Refuse("%s", updateRefused + err.Error())
 			}
 			if err := s.release(c, k, m); err != nil {
 				return desk.Answer{}, err
@@ -420,7 +426,7 @@ func (s *Service) deletable(c *desk.Call) (*cluster, error) {
 		return nil, err
 	}
 	if block != "" {
-		return nil, desk.Refuse(block)
+		return nil, desk.Refuse("%s", block)
 	}
 	return k, nil
 }
@@ -465,7 +471,7 @@ func (s *Service) served(c *desk.Call, refusal string) (*cluster, schooldirector
 		return nil, scope, err
 	}
 	if !c.May(mayServe) {
-		return nil, scope, desk.Refuse(refusal)
+		return nil, scope, desk.Refuse("%s", refusal)
 	}
 	k, err := readCluster(c, c.Args[0])
 	if err != nil {
@@ -535,9 +541,9 @@ func (s *Service) serve(c *desk.Call) (desk.Answer, error) {
 	case !found:
 		return desk.Answer{}, desk.Refuse("Choose a district.")
 	case id == k.District:
-		return desk.Answer{}, desk.Refuse(name + " is already " + k.Name + "'s own district.")
+		return desk.Answer{}, desk.Refuse("%s", name + " is already " + k.Name + "'s own district.")
 	case country != k.Country:
-		return desk.Answer{}, desk.Refuse(say("%s is in %s; %s serves %s. A cluster never serves another country.", name, country, k.Name, k.Country))
+		return desk.Answer{}, desk.Refuse("%s", say("%s is in %s; %s serves %s. A cluster never serves another country.", name, country, k.Name, k.Country))
 	case scope.CountryScope && scope.Country != "" && scope.Country != k.Country:
 		return desk.Answer{}, desk.Refuse("That cluster is outside your country.")
 	case to != nil && to.Before(from):
@@ -550,7 +556,7 @@ func (s *Service) serve(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	if !made {
-		return desk.Answer{}, desk.Refuse(k.Name + " already serves " + name + ".")
+		return desk.Answer{}, desk.Refuse("%s", k.Name + " already serves " + name + ".")
 	}
 	var until any
 	if to != nil {
@@ -674,7 +680,7 @@ func (s *Service) saveScores(c *desk.Call) (desk.Answer, error) {
 			total += w[p.Key]
 		}
 		if total == 0 {
-			return desk.Answer{}, desk.Refuse(score.Title + " needs at least one part with a weight.")
+			return desk.Answer{}, desk.Refuse("%s", score.Title + " needs at least one part with a weight.")
 		}
 		set[score.Key] = w
 	}
@@ -682,7 +688,7 @@ func (s *Service) saveScores(c *desk.Call) (desk.Answer, error) {
 	for _, p := range clusteroversight.MaturityRules() {
 		v, err := strconv.ParseFloat(c.Values.Text("maturity__"+p.Key), 64)
 		if err != nil {
-			return desk.Answer{}, desk.Refuse(p.Label + " must be a number.")
+			return desk.Answer{}, desk.Refuse("%s", p.Label + " must be a number.")
 		}
 		maturity[p.Key] = max(0, v)
 	}

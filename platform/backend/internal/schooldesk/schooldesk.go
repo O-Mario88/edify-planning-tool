@@ -65,6 +65,8 @@ func (s *Service) Routes() []desk.Route {
 		{Path: "/clusters/([^/]+)/delete", Gate: planningGate, Drawer: s.deleteDrawer, Save: s.deleteCluster},
 		{Path: "/clusters/([^/]+)/catchment-drawer", Gate: clusterGate, Drawer: s.serveDrawer, Save: s.serve},
 		{Path: "/clusters/([^/]+)/catchment/([^/]+)/end", Gate: clusterGate, Drawer: s.endDrawer, Save: s.endServing},
+		{Path: undoPath, Gate: planningGate, Drawer: s.undoDrawer, Save: s.undo},
+		{Path: "/planning/undo", Gate: planningGate, Save: s.undo},
 		{Path: scoringPath, Gate: scoringPath, Drawer: s.scoreDrawer, Save: s.saveScores},
 		{Path: "/clusters/schedule-(?:training|meeting)-drawer", Gate: planningGate, Drawer: s.sessionDrawer, Save: s.scheduleSession, Own: true},
 		{Path: "/planning/schedule-modal", Gate: planningGate, Drawer: s.sessionDrawer, Save: s.scheduleSession, Own: true},

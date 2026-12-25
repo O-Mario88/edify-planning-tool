@@ -52,7 +52,7 @@ func (w *weekly) tell(c *desk.Call, event, title, body string) {
 // person who may act on it there.
 func (w *weekly) stage(c *desk.Call) (string, error) {
 	if w.Status != "submitted_to_pl" && w.Status != "submitted_to_cd" {
-		return "", desk.Refuse("Request is not awaiting approval (status '" + w.Status + "').")
+		return "", desk.Refuse("%s", "Request is not awaiting approval (status '" + w.Status + "').")
 	}
 	if w.Owner == c.Person.UserID {
 		return "", desk.Refuse("You cannot approve your own fund request.")
@@ -178,7 +178,7 @@ func (s *Service) fromAccounts(c *desk.Call, w *weekly, reason string) error {
 		return desk.Refuse(onlyAccountant)
 	}
 	if w.Status != "confirmed_for_advance" {
-		return desk.Refuse("Only a confirmed request can be returned by the accountant — this one is already " + disbursements.WeeklyStatus(w.Status, false, false, false) + ".")
+		return desk.Refuse("%s", "Only a confirmed request can be returned by the accountant — this one is already " + disbursements.WeeklyStatus(w.Status, false, false, false) + ".")
 	}
 	var moved int
 	if _, err := c.One(`SELECT gateway_money_desk.return_week_from_accounts($1, $2, $3, $4)`,
@@ -246,7 +246,7 @@ func barredLines(n int) error {
 	case n < 0:
 		return desk.Refuse("Cannot disburse — this request has no approved budget-line ledger.")
 	case n > 0:
-		return desk.Refuse(fmt.Sprintf("Cannot disburse — %d of this request's budget lines are missing an approved advance or already had money released. "+
+		return desk.Refuse("%s", fmt.Sprintf("Cannot disburse — %d of this request's budget lines are missing an approved advance or already had money released. "+
 			"Reconcile the request before paying it.", n))
 	}
 	return nil

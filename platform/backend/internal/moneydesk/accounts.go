@@ -279,7 +279,7 @@ func reimburse(c *desk.Call, id string) error {
 	case a.due() <= 0:
 		return desk.Refuse("Nothing to reimburse — the accounted spend does not exceed the amount already disbursed for this advance.")
 	case amount != a.due():
-		return desk.Refuse("Reimbursed amount must be positive and equal to the reimbursement due (" + ugx(a.due()) +
+		return desk.Refuse("%s", "Reimbursed amount must be positive and equal to the reimbursement due (" + ugx(a.due()) +
 			") — the accounted spend less the amount already disbursed, plus any amount returned.")
 	}
 	if _, err := c.Exec(`SELECT gateway_money_desk.reimburse($1, $2, $3, $4, 'bank_transfer', $5, $6)`,

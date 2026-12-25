@@ -27,9 +27,9 @@ func (s *Service) joinDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	case err != nil:
 		return nil, err
 	case f.GetRefused() != "":
-		return nil, desk.Refuse(f.GetRefused())
+		return nil, desk.Refuse("%s", f.GetRefused())
 	case f.GetError() != "":
-		return nil, desk.Refuse(f.GetError())
+		return nil, desk.Refuse("%s", f.GetError())
 	}
 	only := func(item *desk.Item, action string) *desk.Item {
 		item.GetField().ShowWhen = []*screensv1.DrawerCondition{{Field: "cluster_action_type", Values: []string{action}}}
@@ -70,9 +70,9 @@ func (s *Service) join(c *desk.Call) (desk.Answer, error) {
 	case err != nil:
 		return desk.Answer{}, err
 	case said.GetRefused() != "":
-		return desk.Answer{}, desk.Refuse(said.GetRefused())
+		return desk.Answer{}, desk.Refuse("%s", said.GetRefused())
 	case !said.GetSaved():
-		return desk.Answer{}, desk.Refuse(said.GetError())
+		return desk.Answer{}, desk.Refuse("%s", said.GetError())
 	}
 	return desk.Answer{Message: said.GetMessage()}, nil
 }

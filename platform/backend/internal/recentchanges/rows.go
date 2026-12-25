@@ -102,14 +102,14 @@ WHERE pa.assigning_staff_id = ANY($1) AND pa.created_at >= $2 ORDER BY pa.create
 		if partner == "" {
 			partner = "the partner"
 		}
-		out = append(out, Change{Kind: "Partner", MadeAt: a.at, Summary: a.summary(),
+		out = append(out, Change{Kind: "Partner", ID: a.id, MadeAt: a.at, Summary: a.summary(),
 			Effect: "Takes it back from " + partner + " as if it was never assigned.", Blocked: a.blocked()})
 	}
 	return out, nil
 }
 
 func (s *Service) projectChanges(ctx context.Context, ids []string, since time.Time) ([]Change, error) {
-	rows, err := s.db.Query(ctx, `SELECT a.created_at, COALESCE(sc.name, ''), COALESCE(pr.name, ''), pr.deleted_at IS NOT NULL,
+	rows, err := s.db.Query(ctx, `SELECT a.id, a.created_at, COALESCE(sc.name, ''), COALESCE(pr.name, ''), pr.deleted_at IS NOT NULL,
   EXISTS (SELECT 1 FROM activity x WHERE x.project_id = a.project_id AND x.school_id = a.school_id AND x.deleted_at IS NULL
            AND x.status IS DISTINCT FROM 'cancelled'),
   EXISTS (SELECT 1 FROM partner_assignment h WHERE h.project_id = a.project_id AND h.school_id = a.school_id
@@ -123,12 +123,12 @@ WHERE a.assigned_by = ANY($1) AND a.created_at >= $2 ORDER BY a.created_at DESC`
 	out := []Change{}
 	for rows.Next() {
 		var at time.Time
-		var school, project string
+		var id, school, project string
 		var deleted, planned, handed bool
-		if err := rows.Scan(&at, &school, &project, &deleted, &planned, &handed); err != nil {
+		if err := rows.Scan(&id, &at, &school, &project, &deleted, &planned, &handed); err != nil {
 			return nil, err
 		}
-		c := Change{Kind: "Project", MadeAt: at, Summary: or(school, "A school") + " added to " + or(project, "a project"),
+		c := Change{Kind: "Project", ID: id, MadeAt: at, Summary: or(school, "A school") + " added to " + or(project, "a project"),
 			Effect: "Takes the school out of " + or(project, "the project") + "."}
 		switch {
 		case deleted:
@@ -158,10 +158,10 @@ func clusterSummary(school, cluster, previous string) string {
 }
 
 type membershipRow struct {
-	at                                time.Time
-	schoolID, clusterID, school, name string
-	schoolGone                        bool
-	schoolCluster                     string
+	at                                    time.Time
+	id, schoolID, clusterID, school, name string
+	schoolGone                            bool
+	schoolCluster                         string
 }
 
 type previousCluster struct {
@@ -170,7 +170,7 @@ type previousCluster struct {
 }
 
 func (s *Service) clusterChanges(ctx context.Context, p auth.Principal, ids []string, since time.Time) ([]Change, error) {
-	rows, err := s.db.Query(ctx, `SELECT m.started_at, m.school_id, m.cluster_id, COALESCE(sc.name, ''), COALESCE(c.name, ''),
+	rows, err := s.db.Query(ctx, `SELECT m.id, m.started_at, m.school_id, m.cluster_id, COALESCE(sc.name, ''), COALESCE(c.name, ''),
   sc.id IS NULL OR sc.deleted_at IS NOT NULL, COALESCE(sc.cluster_id, '')
 FROM school_cluster_membership m LEFT JOIN school sc ON sc.id = m.school_id LEFT JOIN cluster c ON c.id = m.cluster_id
 WHERE m.started_by = ANY($1) AND m.started_at >= $2 AND m.ended_at IS NULL AND m.start_reason NOT LIKE 'Undo:%'
@@ -180,7 +180,7 @@ ORDER BY m.started_at DESC`, ids, since)
 	}
 	found, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (membershipRow, error) {
 		var m membershipRow
-		err := r.Scan(&m.at, &m.schoolID, &m.clusterID, &m.school, &m.name, &m.schoolGone, &m.schoolCluster)
+		err := r.Scan(&m.id, &m.at, &m.schoolID, &m.clusterID, &m.school, &m.name, &m.schoolGone, &m.schoolCluster)
 		return m, err
 	})
 	if err != nil || len(found) == 0 {
@@ -196,7 +196,7 @@ ORDER BY m.started_at DESC`, ids, since)
 		if err != nil {
 			return nil, err
 		}
-		c := Change{Kind: "Cluster", MadeAt: m.at}
+		c := Change{Kind: "Cluster", ID: m.id, MadeAt: m.at}
 		if before != nil {
 			c.Summary = clusterSummary(m.school, m.name, before.name)
 		} else {

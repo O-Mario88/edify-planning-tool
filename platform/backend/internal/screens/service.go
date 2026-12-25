@@ -145,8 +145,6 @@ type Service struct {
 	creator ClusterCreator
 	// bulkEnroller is bulk Add to Project, with Django absent.
 	bulkEnroller BulkEnroller
-	// recent is the Planning page's Recent changes, with Django absent.
-	recent RecentChanges
 	// stories is My Targets' MSCS dialog, with Django absent.
 	stories StorySubmitter
 	// rollout is Programme Rollout's schools drawer, with Django absent.

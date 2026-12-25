@@ -67,25 +67,3 @@ func TestClusterSummaryNamesTheMove(t *testing.T) {
 		t.Errorf("unnamed = %q", got)
 	}
 }
-
-func TestDrawerDrawsEachChangeAsItsThreeLines(t *testing.T) {
-	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
-	d := drawerFor([]Change{
-		{Kind: "Project", MadeAt: now.Add(-2 * time.Minute), Summary: "Alpha added to CCSEL", Effect: "Takes the school out of CCSEL."},
-		{Kind: "Partner", MadeAt: now.Add(-time.Hour), Summary: "Beta assigned to P", Blocked: "A withdrawal is already open on it."},
-	}, now)
-	if d.GetTitle() != "Recent changes" || d.GetSubtitle() != "Your partner, project and cluster changes from the last 7 days. Undo one made by mistake." || d.GetCanSubmit() {
-		t.Fatalf("head = %+v", d)
-	}
-	items := d.GetItems()
-	if len(items) != 6 || items[0].GetHeading() != "Alpha added to CCSEL" || items[1].GetText() != "Project · 2 minutes ago" || items[2].GetText() != "Takes the school out of CCSEL." {
-		t.Fatalf("first change = %+v", items[:3])
-	}
-	if n := items[5].GetNote(); n.GetText() != "A withdrawal is already open on it." || n.GetTone() != "warning" {
-		t.Errorf("blocked = %+v", n)
-	}
-	empty := drawerFor(nil, now)
-	if n := empty.GetItems()[0].GetNote(); n.GetText() != "Nothing to undo. Schools you assign to a partner, add to a project or put in a cluster show here for a week." {
-		t.Errorf("empty = %+v", n)
-	}
-}
