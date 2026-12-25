@@ -1,6 +1,9 @@
 -- Everything people.sql put there and what the pages then wrote about it.
 DELETE FROM hr_performance_snapshot WHERE id LIKE 'up%';
 DELETE FROM hr_performance_priority WHERE id LIKE 'up%';
+DELETE FROM hr_performance_review WHERE id LIKE 'up%';
+DELETE FROM core_activity_slot WHERE core_plan_id = 'upplan1';
+DELETE FROM core_plan WHERE id = 'upplan1';
 DELETE FROM hr_pulse_response WHERE survey_id LIKE 'uppulse%';
 DELETE FROM hr_pulse_survey WHERE id LIKE 'uppulse%';
 DELETE FROM user_invitation WHERE user_id LIKE 'upuser%';

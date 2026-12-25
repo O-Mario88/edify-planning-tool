@@ -118,7 +118,7 @@ func TestAPulseSurveyIsAnsweredOnceWithNoName(t *testing.T) {
 
 func TestAFrozenConversationIsReadAndDownloaded(t *testing.T) {
 	r := openPeople(t)
-	review := r.one(`SELECT review_id FROM hr_performance_snapshot WHERE id = 'upsnap1'`)
+	const review = "upreview1"
 	page := "/performance-conversation/" + review + "/document/mid_year"
 	for _, who := range []string{"cceo", "pl1", "cd"} {
 		r.shows(who, page, "Conversation Record", "Mid-Year Performance Conversation", "Frozen outcome", "77.5%", "Schools visited", "75.0% verified achievement", "Good pace", "In progress", "!Live wording")
@@ -146,10 +146,11 @@ func TestAFrozenConversationIsReadAndDownloaded(t *testing.T) {
 }
 
 func TestACoreSchoolsPlanShowsItsSlots(t *testing.T) {
-	r := asPeople(t)
-	const page = "/core-schools/cplan-1313-2027"
+	r := openPeople(t)
+	const page = "/core-schools/upplan1"
+	school := r.one(`SELECT s.name FROM school s JOIN core_plan p ON p.school_id = s.school_id WHERE p.id = 'upplan1'`)
 	for _, who := range []string{"admin", "ia", "cd", "cceo", "pl1"} {
-		r.shows(who, page, "Core School Plan", "Plan: cplan-1313-2027", "Goma Division UMEA Primary School", "Activity Slots", "Visit", "Training", "Assessment")
+		r.shows(who, page, "Core School Plan", "Plan: upplan1", school, "Activity Slots", "Visit", "Training", "Assessment")
 	}
 	r.refuses(page, "cceo11", "partner")
 	r.refuses("/core-schools/nosuchplan", "admin")

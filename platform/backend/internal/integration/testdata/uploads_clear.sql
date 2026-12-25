@@ -19,7 +19,8 @@ DECLARE t record;
 BEGIN
   FOR pass IN 1..3 LOOP
     FOR t IN SELECT c.table_name, c.column_name FROM information_schema.columns c JOIN information_schema.tables b USING (table_schema, table_name)
-      WHERE c.table_schema = 'public' AND c.column_name IN ('activity_id', 'ssa_record_id', 'school_id') AND b.table_type = 'BASE TABLE' LOOP
+      WHERE c.table_schema = 'public' AND c.column_name IN ('activity_id', 'ssa_record_id', 'school_id') AND b.table_type = 'BASE TABLE'
+      ORDER BY c.column_name = 'ssa_record_id' DESC, c.column_name = 'activity_id' DESC, c.table_name LOOP
       BEGIN
         EXECUTE format('DELETE FROM %I WHERE %I IN (SELECT id FROM %I WHERE %s)', t.table_name, t.column_name,
           CASE t.column_name WHEN 'activity_id' THEN 'activity' WHEN 'school_id' THEN 'school' ELSE 'ssa_record' END,
