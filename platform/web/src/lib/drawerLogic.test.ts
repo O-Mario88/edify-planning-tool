@@ -10,12 +10,14 @@ import {
   drawerTableOf,
   initialValues,
   isDrawerPath,
+  isExportDrawer,
   isShown,
   missingField,
   planningDrawerOf,
   redrawPath,
   redrawnValues,
   safeRedirect,
+  savedWords,
   schoolDrawerOf,
   suggests,
   ticked,
@@ -230,5 +232,18 @@ describe('a drawer drawn again for a choice', () => {
   it('keeps what was entered where it can still be chosen, and takes the new defaults elsewhere', () => {
     const after = { items: [{ field: { ...period, value: 'week' } }, { field: { ...anchor, value: '2026-12-07' } }, { field: { name: 'note', kind: 'text' } }, { field: { name: 'item', kind: 'select', value: 'c', options: [{ value: 'c' }] } }] };
     expect(redrawnValues(before, after, { period_kind: 'week', anchor: '2026-12-01', note: 'Typed', item: 'b' })).toEqual({ period_kind: 'week', anchor: '2026-12-07', note: 'Typed', item: 'c' });
+  });
+});
+
+describe('what follows a save', () => {
+  it('says the page is saved without asking for a refresh the page does itself', () => {
+    expect(savedWords('Saved. Press Refresh to see it on the page. ×')).toBe('Saved.');
+    expect(savedWords('')).toBe('Saved.');
+    expect(savedWords('Week of 28 Dec prepared: 9 visits to review.')).toBe('Week of 28 Dec prepared: 9 visits to review.');
+  });
+
+  it('knows a form that asks for a file', () => {
+    expect(isExportDrawer('/my-plan/export-drawer?fy=2027')).toBe(true);
+    expect(isExportDrawer('/my-plan/a1/edit-drawer')).toBe(false);
   });
 });

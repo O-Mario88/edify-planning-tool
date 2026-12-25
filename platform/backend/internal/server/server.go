@@ -280,6 +280,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			return myplan.NewService(pool, time.Now).ExportFile(ctx, p, query)
 		}).
 		WithWorkbook("/budget/export", budgetexport.Export(pool, time.Now)).
+		WithWorkbook(budgetpage.FundAllocationPath, budgetpage.AllocationExport(pool, time.Now)).
 		WithFile("/fund-requests/weekly", weeklyrequest.NewService(pool, time.Now).ExportFile).
 		WithFile(projectanalytics.PagePath, projectanalytics.NewService(pool, time.Now).Export).
 		WithFile("/team-targets/export", teamtargets.NewService(pool, time.Now).Export).
@@ -482,7 +483,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		effectiveSaves.ScheduleGroupTraining || effectiveSaves.ScheduleClusterMeeting || effectiveSaves.CompleteVisit {
 		save := visitSave(cfg, pool, logger, realtimeBroker)
 		if effectiveSaves.ScheduleVisit {
-			screenService.WithVisitSave(save, logger).WithCoreVisitSave(save, logger).WithClientAssign(save).WithBulkSchedule(save).WithBulkAssign(save).WithProjectAssign(save).WithPartnerInvoice(save).WithPartnerCancel(save).WithPartnerMove(save).WithVisitDecisions(save).
+			screenService.WithVisitSave(save, logger).WithCoreVisitSave(save, logger).WithClientAssign(save).WithBulkSchedule(save).WithBulkAssign(save).WithProjectAssign(save).WithPartnerInvoice(save.WithDocuments(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))).WithPartnerCancel(save).WithPartnerMove(save).WithVisitDecisions(save).
 				WithActivityLifecycle(save).WithWeekOwner(save).WithAccountability(save.WithEvidence(evidenceSvc)).WithReimbursement(save).
 				WithActivityFacilitator(save)
 			weeklyPage.WithOwnerButtons(existingApp == nil)

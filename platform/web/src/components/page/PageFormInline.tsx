@@ -16,7 +16,7 @@ import { loadDrawerOptions, submitPageForm } from '@/app/(app)/actions/drawer';
 import { DrawerFormItem } from '@/components/drawer/DrawerHost';
 import { PageFormSchema } from '@/gen/edify/screens/v1/page_pb';
 import type { PageForm } from '@/gen/edify/screens/v1/page_pb';
-import { downloadHref, initialValues, suggests, valuesToSend } from '@/lib/drawerLogic';
+import { downloadHref, initialValues, savedWords, suggests, valuesToSend } from '@/lib/drawerLogic';
 import type { DrawerFieldJson, DrawerJson, Reloaded } from '@/lib/drawerLogic';
 
 import { BUTTON_PRIMARY } from '../blocks/buttons';
@@ -60,7 +60,7 @@ export function PageFormInline({ form, pagePath }: PageFormInlineProps) {
       setSaid({ busy: false, error: answer.error || 'This could not be saved. Nothing was changed.', message: '' });
       return;
     }
-    setSaid({ busy: false, error: '', message: answer.message || 'Saved.' });
+    setSaid({ busy: false, error: '', message: savedWords(answer.message) });
     if (answer.redirect) router.push(answer.redirect);
     else router.refresh();
   };

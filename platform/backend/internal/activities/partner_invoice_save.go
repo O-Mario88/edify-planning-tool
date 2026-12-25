@@ -2,6 +2,7 @@ package activities
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -11,12 +12,14 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	evidencestore "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/evidence"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
 )
 
 // The partner's invoice save (partner_views.partner_invoice_submit over
 // partner_invoices.submit_invoice): the period's basis, one invoice and its
 // lines for each Lead, and the Lead's notice. A document of the partner's
-// own is optional; the feed's drawer posts none.
+// own is optional.
 
 const (
 	invoiceNothing     = "Nothing is invoiceable for that period — the advance may already be invoiced, or the work is not yet completed with its evidence and verified by IA."
@@ -34,9 +37,8 @@ const (
 // InvoiceSubmit is the invoice form as posted.
 type InvoiceSubmit struct {
 	Kind, Instalment, Anchor, EnteredTotal string
-	// HasFile: the post carries the partner's own document, which Go does
-	// not keep.
-	HasFile bool
+	// Document is the partner's own invoice document, as the sent file's id.
+	Document string
 }
 
 // isoDay is date.fromisoformat for the form's anchor: a YYYY-MM-DD day, the
@@ -58,9 +60,6 @@ func isoDay(raw string) (time.Time, error, bool) {
 // or a refusal in the existing words, or ErrHandOn before anything is
 // written. The caller has asked the page's door.
 func (s *Service) SubmitPartnerInvoice(ctx context.Context, p auth.Principal, partnerIDs []string, req InvoiceSubmit, origin Origin) (Answer, error) {
-	if req.HasFile {
-		return Answer{}, handOn("an invoice with the partner's own document")
-	}
 	anchor, err, taken := isoDay(req.Anchor)
 	if !taken {
 		return Answer{}, handOn("an anchor day Go does not read")
@@ -85,7 +84,7 @@ func (s *Service) SubmitPartnerInvoice(ctx context.Context, p auth.Principal, pa
 				thousands(int(b.SystemTotal)))
 		}
 	}
-	ids, err := s.writePartnerInvoices(ctx, p, b)
+	ids, err := s.writePartnerInvoices(ctx, p, b, req.Document)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -115,7 +114,7 @@ func (it InvoiceItem) paidPartner() string {
 
 // writePartnerInvoices is submit_invoice's transaction: an invoice for each
 // Lead, its lines, kept equal to the plan.
-func (s *Service) writePartnerInvoices(ctx context.Context, p auth.Principal, b *InvoiceBasis) ([]string, error) {
+func (s *Service) writePartnerInvoices(ctx context.Context, p auth.Principal, b *InvoiceBasis, sent string) (written []string, failed error) {
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite, IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return nil, fmt.Errorf("activities: opening the invoice: %w", err)
@@ -123,6 +122,11 @@ func (s *Service) writePartnerInvoices(ctx context.Context, p auth.Principal, b 
 	defer func() { _ = tx.Rollback(ctx) }()
 	now := s.now()
 	partner := b.Items[0].paidPartner()
+	document, settle, err := s.keepInvoiceDocument(ctx, tx, p, sent)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { settle(failed == nil) }()
 	ids := make([]string, 0, len(b.ByLead))
 	for _, g := range b.ByLead {
 		id := cuid.New()
@@ -133,8 +137,9 @@ func (s *Service) writePartnerInvoices(ctx context.Context, p auth.Principal, b 
 		if _, err := tx.Exec(ctx, `INSERT INTO partner_invoice (id, created_at, updated_at, partner_id, invoice_type, period_kind,
   period_start, period_end, system_total, entered_total, payable_amount, stored_name, original_name, mime_type, file_size,
   status, submitted_by, pl_confirmed_by, pl_confirmed_at, pl_note, program_lead_staff_id)
-VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $8, $9, '', '', '', 0, $10, $11, NULL, NULL, '', $12)`,
-			id, now, partner, b.Instalment, b.Kind, b.Start, b.End, g.SystemTotal, g.Payable, invoiceStatus, p.UserID, lead); err != nil {
+VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $8, $9, $13, $14, $15, $16, $10, $11, NULL, NULL, '', $12)`,
+			id, now, partner, b.Instalment, b.Kind, b.Start, b.End, g.SystemTotal, g.Payable, invoiceStatus, p.UserID, lead,
+			document.Stored, document.Name, document.MIME, document.Size); err != nil {
 			return nil, fmt.Errorf("activities: writing the invoice: %w", err)
 		}
 		for _, it := range g.Items {
@@ -150,6 +155,54 @@ VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $8, $9, '', '', '', 0, $10, $11, NUL
 		return nil, fmt.Errorf("activities: committing the invoice: %w", err)
 	}
 	return ids, nil
+}
+
+// invoiceDocuments is INVOICE_NAMESPACE: where a partner's own invoice
+// document is kept, and Finance and the Lead download it from.
+const invoiceDocuments = "partner-invoices"
+
+// WithDocuments lets a save keep a document of its own (a partner's invoice).
+func (s *Service) WithDocuments(store privatestore.Store) *Service {
+	s.documents = store
+	return s
+}
+
+// keepInvoiceDocument is _store_document for a file already checked and
+// scanned as it was sent: it moves to the invoices' own store. settle ends
+// it: a save that failed leaves no copy, one that stands leaves no staged
+// file. No file sent keeps nothing.
+func (s *Service) keepInvoiceDocument(ctx context.Context, tx pgx.Tx, p auth.Principal, sent string) (evidencestore.Taken, func(bool), error) {
+	none := func(bool) {}
+	if sent == "" {
+		return evidencestore.Taken{}, none, nil
+	}
+	if s.documents == nil {
+		return evidencestore.Taken{}, none, handOn("no document store")
+	}
+	file, err := evidencestore.Take(ctx, tx, sent, p.UserID, s.now())
+	if err != nil {
+		var refusal *evidencestore.Refusal
+		if errors.As(err, &refusal) {
+			return file, none, refuse("%s", refusal.Message)
+		}
+		return file, none, err
+	}
+	body, err := s.documents.Get(ctx, evidencestore.Namespace, file.Stored)
+	if err != nil {
+		return file, none, fmt.Errorf("activities: reading the invoice document: %w", err)
+	}
+	if err := s.documents.Put(ctx, invoiceDocuments, file.Stored, body, file.MIME); err != nil {
+		return file, none, fmt.Errorf("activities: keeping the invoice document: %w", err)
+	}
+	return file, func(stands bool) {
+		namespace := evidencestore.Namespace
+		if !stands {
+			namespace = invoiceDocuments
+		}
+		if err := s.documents.Delete(context.WithoutCancel(ctx), namespace, file.Stored); err != nil {
+			s.logger.WarnContext(ctx, "activities: a copy of the invoice document was not removed", "err", err)
+		}
+	}, nil
 }
 
 // invoiceSentMessage is the view's confirmation.

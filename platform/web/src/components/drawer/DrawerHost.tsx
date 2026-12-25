@@ -17,7 +17,7 @@ import { loadDrawer, loadDrawerOptions, submitDrawer } from '@/app/(app)/actions
 import { FeedTable } from '@/components/page/FeedTable';
 import { EdifyDatePicker } from '@/components/ui/EdifyDatePicker';
 import { PageTableSchema } from '@/gen/edify/screens/v1/page_pb';
-import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isShown, missingField, planningDrawerOf, redrawPath, redrawnValues, suggests, ticked, valuesToSend, withHiddenReset, withTicked, withTickedKept } from '@/lib/drawerLogic';
+import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isExportDrawer, isShown, missingField, planningDrawerOf, redrawPath, redrawnValues, savedWords, suggests, ticked, valuesToSend, withHiddenReset, withTicked, withTickedKept } from '@/lib/drawerLogic';
 import type { DrawerFieldJson, DrawerItemJson, DrawerJson, DrawerLinkJson, Reloaded, Values } from '@/lib/drawerLogic';
 import { drawerFromHash, isRouteHandlerHref, withDrawer } from '@/lib/feedPage';
 import { stageFile } from '@/lib/stageFile';
@@ -358,8 +358,9 @@ export function DrawerHost() {
       const answer = await submitDrawer(open.path, valuesToSend(drawer, values));
       if (answer.saved) {
         close();
-        setSaved(answer.message || 'Saved.');
-        if (answer.redirect) router.push(answer.redirect);
+        setSaved(savedWords(answer.message));
+        if (answer.redirect && isExportDrawer(open.path)) window.location.assign(answer.redirect);
+        else if (answer.redirect) router.push(answer.redirect);
         else router.refresh();
         return;
       }
@@ -386,7 +387,7 @@ export function DrawerHost() {
   }, [close, open]);
   const planningSaved = (message: string, redirect: string) => {
     close();
-    setSaved(message);
+    setSaved(savedWords(message));
     if (redirect) router.push(redirect);
     else router.refresh();
   };

@@ -231,7 +231,7 @@ func (s *Service) invoiceInGo(ctx context.Context, message *screensv1.SaveDrawer
 	}
 	saved, err := s.partnerInvoice.SubmitPartnerInvoice(ctx, p, partners, activities.InvoiceSubmit{
 		Kind: field("period_kind"), Instalment: field("instalment"), Anchor: field("anchor"),
-		EnteredTotal: values["entered_total"], HasFile: values["invoice_file"] != ""}, from)
+		EnteredTotal: values["entered_total"], Document: values["invoice_file"]}, from)
 	var refusal *activities.Refusal
 	switch {
 	case errors.Is(err, activities.ErrHandOn):

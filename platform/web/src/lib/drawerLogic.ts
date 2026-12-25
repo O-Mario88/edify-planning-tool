@@ -243,6 +243,20 @@ export function isDrawerPath(path: string): boolean {
   return /^\/[A-Za-z0-9_\-./]*(\?[^#\s]*)?$/.test(path) && !path.startsWith('//') && !path.includes('..') && path.length <= 512;
 }
 
+/**
+ * What is said once a save lands. The existing web's "Saved. Press Refresh
+ * to see it on the page. ×" is true of its own pages, which do not redraw;
+ * this web reads the page again, so only the rest of the sentence is kept.
+ */
+export function savedWords(message: string): string {
+  return message.replace(/\s*Press Refresh to see it on the page\.?/i, '').replace(/\s*×\s*$/, '').trim() || 'Saved.';
+}
+
+/** Whether a drawer asks for a file (an Export options form): its save answers with the file's address, which the browser opens as a download. */
+export function isExportDrawer(path: string): boolean {
+  return /\/export-drawer\/?(?:\?|$)/.test(path);
+}
+
 /** Where a save may send the reader: a path on this site. */
 export function safeRedirect(redirect: string): string {
   return redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.includes('\\') ? redirect : '';

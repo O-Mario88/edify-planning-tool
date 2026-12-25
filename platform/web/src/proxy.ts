@@ -61,7 +61,7 @@ export function proxy(request: NextRequest) {
     /^\/projects\/analytics\/?$/.test(pathname) && ['csv', 'snapshot'].includes((params.get('export') ?? '').trim());
   // The finance desks' and project planning's files, on the page's own address.
   const deskExport =
-    /^\/(accounts\/batch-payments|disbursements|fund-approvals|projects\/planning)\/?$/.test(pathname) && Boolean(params.get('export')?.trim());
+    /^\/(accounts\/batch-payments|disbursements|finance\/fund-allocation|fund-approvals|projects\/planning)\/?$/.test(pathname) && Boolean(params.get('export')?.trim());
   const exportsPage =
     request.method === 'GET' &&
     (deskExport ||

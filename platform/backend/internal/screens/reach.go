@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/exports"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/policycompliance"
 )
 
 // A page never offers what its reader may not open: a link to a page their
@@ -34,7 +35,17 @@ func (s *Service) opens(ctx context.Context, p auth.Principal) (func(link string
 			return nil, err
 		}
 	}
-	return func(link string) bool { return pageaccess.CanOpen(p.ActiveRole, member, link) }, nil
+	return func(link string) bool {
+		path, _, _ := strings.Cut(link, "?")
+		// The page's own scope refuses a role its gate lets in.
+		if p.ActiveRole == "ImpactAssessment" && path == policycompliance.Path {
+			return false
+		}
+		if form, ok := exportFormFor(path); ok && !form.allowed(p) {
+			return false // an Export options form that would only refuse them
+		}
+		return pageaccess.CanOpen(p.ActiveRole, member, link)
+	}, nil
 }
 
 // reachable takes the links p may not open off the page.
@@ -59,17 +70,24 @@ func (s *Service) reachable(ctx context.Context, p auth.Principal, page *screens
 		}
 		return href
 	})
-	prune(page.ProtoReflect(), func(href string) bool {
-		if href == "" || strings.HasPrefix(href, "#") {
-			return true
-		}
-		ref, err := url.Parse(href)
-		if err != nil || ref.Host != "" || ref.Scheme != "" {
-			return true
-		}
-		return opens(base.ResolveReference(ref).String())
-	})
+	prune(page.ProtoReflect(), func(href string) bool { return drawable(href, base, opens) })
+	if h := page.GetHeader(); h != nil && !drawable(h.GetBackHref(), base, opens) {
+		h.BackLabel, h.BackHref = "", ""
+	}
 	return nil
+}
+
+// drawable is whether a link read on the page at base may be offered: one
+// that opens for the reader, or one that is not a page of this site.
+func drawable(href string, base *url.URL, opens func(string) bool) bool {
+	if href == "" || strings.HasPrefix(href, "#") {
+		return true
+	}
+	ref, err := url.Parse(href)
+	if err != nil || ref.Host != "" || ref.Scheme != "" {
+		return true
+	}
+	return opens(base.ResolveReference(ref).String())
 }
 
 // Links the existing pages draw to an address of their own that Go answers

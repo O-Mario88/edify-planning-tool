@@ -242,6 +242,12 @@ func (s *Service) SaveDrawer(
 			}
 		}
 	}
+	if answer, served, err := s.exportDrawerSave(ctx, forwarded); served {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(answer), nil
+	}
 	if answer, served, err := s.evidenceSaveInGo(ctx, forwarded); served {
 		if err != nil {
 			return nil, err

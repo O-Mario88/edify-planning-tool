@@ -18,6 +18,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningpage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
@@ -87,9 +88,11 @@ type Service struct {
 	pricing Pricing
 	// evidence keeps the files a save carries (an accountability's receipt).
 	evidence EvidenceKeeper
-	logger   *slog.Logger
-	now      func() time.Time
-	kampala  *time.Location
+	// documents keeps a save's own document (a partner's invoice).
+	documents privatestore.Store
+	logger    *slog.Logger
+	now       func() time.Time
+	kampala   *time.Location
 	// The owner's notice for a visit someone else put on their plan.
 	noticePush NoticePush
 	live       NoticePublisher
