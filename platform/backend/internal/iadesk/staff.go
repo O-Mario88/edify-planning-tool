@@ -392,4 +392,22 @@ func (s *Service) Draw(d *desk.Desk) {
 	}
 	d.Draw("/ia/verification", onRows("Verify", "Return"))
 	d.Draw("/ia/partner-evidence", onRows("Complete", "Return"))
+	// The activity's own page: whoever may confirm the partner's work
+	// completes it there (my_plan_views.activity_detail_view).
+	d.Draw(`/(?:activities|my-plan)/([A-Za-z0-9]{1,30})`, func(c *desk.Call, page *screensv1.GetPageResponse) error {
+		w, err := read(c, c.Args[0], "")
+		if err != nil || w == nil || w.Status != awaiting || w.Delivery != partnerWork || page.GetHeader() == nil {
+			return err
+		}
+		may, _, err := mayConfirmPartner(c, w)
+		if err != nil || !may {
+			return err
+		}
+		label, to := "Record Salesforce ID", "/salesforce-id"
+		if w.ssaSupport() {
+			label, to = "Complete SSA Support", "/partner-ssa-complete"
+		}
+		page.Header.Actions = append(page.Header.Actions, desk.Button(label, "/activities/"+w.ID+to, true))
+		return nil
+	})
 }

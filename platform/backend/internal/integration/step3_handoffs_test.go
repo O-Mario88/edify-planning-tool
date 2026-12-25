@@ -7,10 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/encoding/protojson"
+
+	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 )
 
@@ -157,22 +161,38 @@ SELECT email_enabled, push_enabled, email_muted_categories::text
 	var plUserID string
 	_ = admin.QueryRow(ctx, `SELECT id FROM "user" WHERE lower(email) = lower($1)`, plEmail).Scan(&plUserID)
 
-	status, raw = doJSON("POST", "/api/v1/messages/threads", cceoToken, map[string]any{
-		"recipientIds": []string{plUserID},
-		"subject":      "Step 3 Native Thread",
-		"body":         "Hello PL, confirming next week's school visit schedule.",
-		"priority":     "high",
+	saveDrawer := func(token, path string, values map[string]string) (int, *screensv1.SaveDrawerResponse) {
+		t.Helper()
+		status, raw := doJSON("POST", "/edify.screens.v1.PageDrawerService/SaveDrawer", token, map[string]any{"path": path, "values": values})
+		answer := &screensv1.SaveDrawerResponse{}
+		if status == http.StatusOK {
+			if err := protojson.Unmarshal(raw, answer); err != nil {
+				t.Fatalf("reading the save of %s: %v", path, err)
+			}
+		}
+		return status, answer
+	}
+	// A message is about a record its writer and its reader may both open.
+	var schoolID string
+	if err := admin.QueryRow(ctx, `SELECT s.id FROM school s JOIN staff_profile sp ON sp.id = s.account_owner_id JOIN "user" u ON u.id = sp.user_id
+WHERE lower(u.email) = lower($1) AND s.deleted_at IS NULL ORDER BY s.id LIMIT 1`, cceoEmail).Scan(&schoolID); err != nil {
+		t.Fatalf("finding one of the officer's schools: %v", err)
+	}
+	status, sent := saveDrawer(cceoToken, "/messages/new", map[string]string{
+		"context_type": "school", "context_id": schoolID, "recipient_ids": plUserID, "category": "School follow-up",
+		"subject": "Step 3 Native Thread", "body": "Hello PL, confirming next week's school visit schedule.",
 	})
-	if status != http.StatusCreated {
-		t.Fatalf("compose thread failed: status=%d body=%s", status, raw)
+	link, err := url.Parse(sent.GetRedirect())
+	if status != http.StatusOK || !sent.GetSaved() || err != nil || link.Query().Get("thread") == "" {
+		t.Fatalf("composing a message failed: status=%d answer=%v", status, sent)
 	}
-	var composed struct {
-		ThreadID  string `json:"threadId"`
-		MessageID string `json:"messageId"`
+	var composed struct{ ThreadID, MessageID string }
+	composed.ThreadID = link.Query().Get("thread")
+	if err := admin.QueryRow(ctx, `SELECT id FROM message WHERE thread_id = $1 ORDER BY created_at DESC LIMIT 1`, composed.ThreadID).Scan(&composed.MessageID); err != nil {
+		t.Fatalf("finding the message sent: %v", err)
 	}
-	_ = json.Unmarshal(raw, &composed)
 	t.Cleanup(func() {
-		_, _ = admin.Exec(ctx, `DELETE FROM notification WHERE context_id = $1`, composed.ThreadID)
+		_, _ = admin.Exec(ctx, `DELETE FROM notification WHERE context_id IN (SELECT id FROM message WHERE thread_id = $1)`, composed.ThreadID)
 		_, _ = admin.Exec(ctx, `DELETE FROM message WHERE thread_id = $1`, composed.ThreadID)
 		_, _ = admin.Exec(ctx, `DELETE FROM messaging_messageparticipant WHERE thread_id = $1`, composed.ThreadID)
 		_, _ = admin.Exec(ctx, `DELETE FROM messaging_messagethread WHERE id = $1`, composed.ThreadID)
@@ -183,11 +203,9 @@ SELECT email_enabled, push_enabled, email_muted_categories::text
 	if status != http.StatusForbidden {
 		t.Fatalf("PRIVACY VIOLATION: unrelated user read thread, status=%d", status)
 	}
-	status, _ = doJSON("POST", "/api/v1/messages/threads/"+composed.ThreadID+"/reply", unrelatedToken, map[string]string{
-		"body": "Intruder reply",
-	})
-	if status != http.StatusForbidden {
-		t.Fatalf("PRIVACY VIOLATION: unrelated user replied to thread, status=%d", status)
+	replyPath := func(thread string) string { return "/messages/thread/" + thread + "/reply" }
+	if _, answer := saveDrawer(unrelatedToken, replyPath(composed.ThreadID), map[string]string{"body": "Intruder reply"}); answer.GetSaved() {
+		t.Fatal("PRIVACY VIOLATION: unrelated user replied to thread")
 	}
 
 	// Participant B (PL) opens thread -> marks read + reads message -> replies -> stars -> archives.
@@ -202,11 +220,8 @@ SELECT email_enabled, push_enabled, email_muted_categories::text
 		t.Fatalf("opening thread did not stamp last_read_at for participant B")
 	}
 
-	status, raw = doJSON("POST", "/api/v1/messages/threads/"+composed.ThreadID+"/reply", plToken, map[string]string{
-		"body": "Confirmed, looks good!",
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("participant B reply failed: status=%d body=%s", status, raw)
+	if status, answer := saveDrawer(plToken, replyPath(composed.ThreadID), map[string]string{"body": "Confirmed, looks good!"}); !answer.GetSaved() {
+		t.Fatalf("participant B reply failed: status=%d answer=%v", status, answer)
 	}
 	status, _ = doJSON("POST", "/api/v1/messages/threads/"+composed.ThreadID+"/state", plToken, map[string]string{"action": "star"})
 	if status != http.StatusOK {
@@ -217,9 +232,9 @@ SELECT email_enabled, push_enabled, email_muted_categories::text
 		t.Fatalf("archiving thread failed: status=%d", status)
 	}
 
-	// System-generated thread must refuse replies (409).
+	// System-generated thread must refuse replies.
 	sysThread := "thr_" + cuid.New()[len(cuid.New())-18:]
-	_, err := admin.Exec(ctx, `
+	_, err = admin.Exec(ctx, `
 INSERT INTO messaging_messagethread (
   created_at, updated_at, id, subject, participant_a_id, is_system_generated, priority, linked_items
 ) VALUES (NOW(), NOW(), $1, 'System Notice', $2, true, 'normal', '[]'::jsonb)`, sysThread, cceoUserID)
@@ -237,11 +252,8 @@ INSERT INTO messaging_messageparticipant (
 		_, _ = admin.Exec(ctx, `DELETE FROM messaging_messageparticipant WHERE thread_id = $1`, sysThread)
 		_, _ = admin.Exec(ctx, `DELETE FROM messaging_messagethread WHERE id = $1`, sysThread)
 	})
-	status, _ = doJSON("POST", "/api/v1/messages/threads/"+sysThread+"/reply", cceoToken, map[string]string{
-		"body": "Trying to reply to system thread",
-	})
-	if status != http.StatusConflict {
-		t.Fatalf("expected 409 refusing reply to system-generated thread, got %d", status)
+	if _, answer := saveDrawer(cceoToken, replyPath(sysThread), map[string]string{"body": "Trying to reply to system thread"}); answer.GetSaved() {
+		t.Fatal("a reply to a system-generated thread was saved")
 	}
 
 	// ── 4. Bulk Preview (0 writes, explains excluded rows) ────────────────────

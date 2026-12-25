@@ -130,6 +130,13 @@ func (s *Service) itemInScope(ctx context.Context, p auth.Principal, lens, assig
 	return nil, ErrDetailHandOn
 }
 
+// HandoverInTeam is whether a hand-over is one the officer or Program Lead
+// oversees (messaging.services._partner_assignment_scope_q).
+func HandoverInTeam(ctx context.Context, db schooldirectory.Querier, p auth.Principal, assignmentID string, now time.Time) (bool, error) {
+	it, err := (&Service{db: db}).itemInScope(ctx, p, "team", assignmentID, now)
+	return it != nil, err
+}
+
 // inRegions is _assignment_team_q for a region: the hand-over's school or
 // cluster in one of the regions.
 func inRegions(ctx context.Context, db schooldirectory.Querier, id string, regions []string) bool {

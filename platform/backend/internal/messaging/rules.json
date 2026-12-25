@@ -38,6 +38,52 @@
     "system": "System Issue",
     "verification": "Verification"
   },
+  "context_tabs": [
+    [
+      "schedule",
+      "Schedule"
+    ],
+    [
+      "school",
+      "School"
+    ],
+    [
+      "cluster",
+      "Cluster"
+    ],
+    [
+      "partner_assignment",
+      "Partner"
+    ],
+    [
+      "activity",
+      "Activity"
+    ],
+    [
+      "field_debrief",
+      "Field Debrief"
+    ],
+    [
+      "fund_request",
+      "Fund Request"
+    ],
+    [
+      "leave",
+      "Leave"
+    ],
+    [
+      "project",
+      "Project"
+    ],
+    [
+      "finance",
+      "Finance"
+    ],
+    [
+      "system",
+      "System Issue"
+    ]
+  ],
   "field_roles": [
     "CCEO",
     "Program Lead"
@@ -55,6 +101,15 @@
     "CD",
     "IA",
     "RVP"
+  ],
+  "high_priority_categories": [
+    "Critical school",
+    "Data quality issue",
+    "Finance blocked",
+    "Returned activity",
+    "Returned correction",
+    "Returned finance item",
+    "Risk escalation"
   ],
   "ia_contexts": [
     "evidence",
@@ -98,6 +153,91 @@
     "PartnerFieldOfficer"
   ],
   "recipient_to": "to",
+  "role_categories": {
+    "ACCOUNTANT": [
+      "Advance disbursement",
+      "Partner payment",
+      "Reimbursement",
+      "Accountability",
+      "NetSuite Expense ID",
+      "Finance blocked",
+      "Returned finance item"
+    ],
+    "ADMIN": [
+      "Planning",
+      "Finance",
+      "Verification",
+      "Leave",
+      "System issue",
+      "General follow-up"
+    ],
+    "CCEO": [
+      "Planning",
+      "School follow-up",
+      "Cluster activity",
+      "Partner assignment",
+      "Evidence",
+      "Fund request",
+      "Daily debrief",
+      "SSA collection"
+    ],
+    "CD": [
+      "Budget approval",
+      "Country performance",
+      "Risk escalation",
+      "Monthly request",
+      "Strategic report",
+      "Leadership follow-up"
+    ],
+    "HR": [
+      "Leave",
+      "Personal Time Off",
+      "Debrief",
+      "Workload",
+      "Staff support",
+      "Performance concern"
+    ],
+    "IA": [
+      "Evidence verification",
+      "SSA verification",
+      "Returned activity",
+      "Data quality issue",
+      "Duplicate risk",
+      "Impact validation"
+    ],
+    "PARTNER": [
+      "Planning assignment",
+      "Partner scheduling",
+      "Evidence upload",
+      "Payment update",
+      "Field debrief",
+      "School follow-up",
+      "Returned correction"
+    ],
+    "PL": [
+      "CCEO supervision",
+      "Planning review",
+      "Performance follow-up",
+      "Critical school",
+      "Partner monitoring",
+      "Fund request review",
+      "Returned activity"
+    ],
+    "PROJECT_COORDINATOR": [
+      "Planning",
+      "Project follow-up",
+      "Partner assignment",
+      "School follow-up"
+    ],
+    "RVP": [
+      "Budget approval",
+      "Country performance",
+      "Risk escalation",
+      "Monthly request",
+      "Strategic report",
+      "Leadership follow-up"
+    ]
+  },
   "roles": {
     "Accountant": {
       "page": true,

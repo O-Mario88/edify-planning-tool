@@ -28,7 +28,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/exports"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/identity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/messaging"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 )
 
 // TestStep5MultiCountryAnalyticsGRPCAndSLOBenchmarks proves Step 5 of the
@@ -188,10 +187,12 @@ INSERT INTO country_registry.country_membership (
 	if err != nil {
 		t.Fatalf("authenticating UG principal: %v", err)
 	}
-	msgStore := messaging.NewNativeStore(gateway, notificationcenter.NewWriter(gateway, time.Now), time.Now)
-	recs, err := msgStore.ListRecipients(ctx, ugPrincipal, "Kenya Field Officer")
+	recs, err := messaging.NewComposer(gateway, ugPrincipal, time.Now()).People(ctx)
 	if err != nil {
-		t.Fatalf("ListRecipients failed: %v", err)
+		t.Fatalf("reading who may be written to failed: %v", err)
+	}
+	if len(recs) == 0 {
+		t.Fatal("the Uganda user may write to nobody, so the check below proves nothing")
 	}
 	for _, r := range recs {
 		if r.ID == keUserID {

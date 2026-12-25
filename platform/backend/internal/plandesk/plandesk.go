@@ -268,6 +268,7 @@ var movable = regexp.MustCompile(`^/my-plan/([A-Za-z0-9]{1,30})/reschedule-drawe
 // under My Plan offers a plan's Reschedule: the existing application keeps
 // both behind the plan's own page.
 func (s *Service) Draw(d *desk.Desk) {
+	d.Draw(onePlan, s.drawOne)
 	d.Draw(`/my-plan(?:/[a-z-]+)*`, func(c *desk.Call, page *screensv1.GetPageResponse) error {
 		cells, ids := map[string][]*screensv1.PageCell{}, []string{}
 		desk.Tables(page, func(t *screensv1.PageTable) {

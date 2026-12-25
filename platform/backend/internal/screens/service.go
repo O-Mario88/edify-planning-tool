@@ -152,6 +152,7 @@ type Service struct {
 	costRows CostRows
 	// activityDetail draws an activity's detail drawer.
 	activityDetail ActivityDetail
+	activityPage   ActivityPage
 	// activityFacilitator draws and saves an activity's facilitator.
 	// planDrawers draws My Plan's Reschedule and Cancel drawers.
 	planDrawers         PlanDrawers

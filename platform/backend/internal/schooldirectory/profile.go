@@ -152,6 +152,10 @@ func RecordVisible(ctx context.Context, q Querier, p auth.Principal, s Scope, sc
 	return open, nil
 }
 
+// DirectorReadsRecords is ALLOW_CD_OPERATIONAL_PLANNING: whether a Country
+// Director opens a raw school, cluster or activity record.
+func DirectorReadsRecords() bool { return rules.AllowCDOperational }
+
 // InReach is whether school_queryset(scope) holds the school: an operating
 // school of the whole scope (ssa.creation.school_in_scope). A school opened
 // only because nobody holds it is not in reach.

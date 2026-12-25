@@ -58,9 +58,11 @@ def rules() -> dict:
             getattr(settings, "ALLOW_CD_OPERATIONAL_PLANNING", False)
         ),
         "context_labels": dict(services.CONTEXT_LABELS),
+        "context_tabs": [list(tab) for tab in services.CONTEXT_TABS],
         "field_roles": list(data_gaps.FIELD_ROLES),
         "finance_contexts": sorted(services.FINANCE_CONTEXTS),
         "fund_request_readers": sorted(services._FUND_REQUEST_READERS),
+        "high_priority_categories": sorted(services.HIGH_PRIORITY_CATEGORIES),
         "ia_contexts": sorted(services.IA_CONTEXTS),
         "ia_unresolved_roles": sorted(services._IA_UNRESOLVED_ROLES),
         "leave_readers": sorted(services._LEAVE_READERS),
@@ -70,6 +72,7 @@ def rules() -> dict:
         "page_size": message_views.PAGE_SIZE,
         "partner_roles": sorted(services.PARTNER_ROLES),
         "recipient_to": MessageParticipant.TO,
+        "role_categories": services.ROLE_CATEGORIES,
         "roles": _roles(),
         "stage_contexts": {
             key: sorted(roles) for key, roles in services._STAGE_CONTEXTS.items()

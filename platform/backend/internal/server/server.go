@@ -295,6 +295,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			if route, ok := targetdesk.Template(target); ok {
 				return route, true
 			}
+			if route, ok := messaging.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), time.Now)(target); ok {
+				return route, true
+			}
 			if route, ok := hrdesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), time.Now)(target); ok {
 				return route, true
 			}
@@ -508,7 +511,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 				screenService.WithRolloutDrawer(programmerollout.NewService(pool, time.Now))
 				screenService.WithCostRows(costsettings.NewRows(pool,
 					activities.NewNativePricing(pool, notificationcenter.NewWriter(pool, time.Now)), logger, time.Now))
-				screenService.WithActivityDetail(myplan.NewService(pool, time.Now))
+				screenService.WithActivityDetail(myplan.NewService(pool, time.Now)).WithActivityPage(detailPagesSvc)
 				screenService.WithPlanDrawers(myplan.NewService(pool, time.Now))
 			}
 		}
@@ -588,7 +591,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	support.NewService(pool, notificationcenter.NewWriter(pool, time.Now), time.Now).
 		WithNotices(plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger).
 		Register(mux, authenticator)
-	messaging.NewNativeStore(pool, notificationcenter.NewWriter(pool, time.Now), time.Now).RegisterHTTP(mux, authenticator)
+	messaging.NewNativeStore(pool, time.Now).RegisterHTTP(mux, authenticator)
 	activities.NewBulkHTTPHandler(visitSave(cfg, pool, logger, realtimeBroker)).Register(mux, authenticator)
 	// Settings (/settings): the reader's own account, read through the
 	// sign-in grant, with the same two-step policy sign-in applies.

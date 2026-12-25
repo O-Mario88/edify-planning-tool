@@ -620,18 +620,28 @@ func (e Evidence) Record(ctx context.Context, p auth.Principal, kind string, val
 	if !mayRecord(p) {
 		return "", &Refusal{Message: notRecorder, NotFound: false}
 	}
-	f := form(values)
 	s, err := e.findSchool(ctx, p, values["school_id"])
 	if err != nil {
 		return "", err
 	}
+	return s.name, e.record(ctx, p, kind, values, s, "")
+}
+
+// record writes one piece of evidence about the school, from the visit when
+// one is named.
+func (e Evidence) record(ctx context.Context, p auth.Principal, kind string, values map[string]string, s *school, visit string) error {
+	var source any
+	if visit != "" {
+		source = visit
+	}
+	f := form(values)
 	fs, err := e.parse(ctx, kind, f, nil)
 	if err != nil {
-		return "", err
+		return err
 	}
 	now := e.now()
 	k := kinds[kind]
-	err = e.write(ctx, func(tx pgx.Tx) error {
+	return e.write(ctx, func(tx pgx.Tx) error {
 		if kind == learning {
 			dup, err := duplicateLearning(ctx, tx, s.id, fs, "")
 			if err != nil {
@@ -654,14 +664,13 @@ func (e Evidence) Record(ctx context.Context, p auth.Principal, kind string, val
 			"evidence_reference", "notes", "recorded_by_user_id", "verification_status", "verified_by_user_id", "verified_at",
 			"return_reason", "school_id", "source_activity_id"}, fs.cols...)
 		vals := append([]any{id, now, now, "manual_upload", "production", nil, s.country, operationalFY(fs.dated), reference, notes,
-			p.UserID, pending, nil, nil, "", s.id, nil}, fs.values...)
+			p.UserID, pending, nil, nil, "", s.id, source}, fs.values...)
 		if _, err := tx.Exec(ctx, insertSQL(k.table, cols), vals...); err != nil {
 			return fmt.Errorf("schoolevidence: recording the %s: %w", kind, err)
 		}
 		return evidenceAudit(ctx, tx, "ia.school_evidence."+kind+"_recorded", k.model, id, s.id, s.country, pending, p,
-			map[string]any{"source_activity_id": nil}, "", now)
+			map[string]any{"source_activity_id": source}, "", now)
 	})
-	return s.name, err
 }
 
 // insertSQL is the one place a kind's table is named in an insert.

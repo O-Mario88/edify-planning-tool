@@ -5,6 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 
 import { MessagingService } from '@/gen/edify/messaging/v1/messaging_pb';
 import type { ListThreadsResponse, ThreadRow } from '@/gen/edify/messaging/v1/messaging_pb';
+import { PageDrawerService } from '@/gen/edify/screens/v1/drawer_pb';
 import { Badge } from '@/components/blocks/Badge';
 import { Card } from '@/components/blocks/Card';
 import { PageHeader } from '@/components/blocks/PageHeader';
@@ -13,8 +14,9 @@ import { TabRail } from '@/components/blocks/TabRail';
 import { NotMovedYet } from '@/components/page/NotMovedYet';
 import { asReader } from '@/lib/auth';
 import { environment } from '@/lib/environment';
-import { gatewayClient, isNotFound, isUnavailable } from '@/lib/gateway';
-import { gatewayJson } from '@/lib/gatewayJson';
+import { gatewayClient, isNotFound, isUnavailable, messageOf } from '@/lib/gateway';
+import { withDrawer } from '@/lib/feedPage';
+import { GatewayHttpError, gatewayJson } from '@/lib/gatewayJson';
 import {
   MESSAGES_PATH,
   contextTone,
@@ -37,6 +39,7 @@ interface ThreadMessage {
   body: string;
   isSystemGenerated: boolean;
   createdAt: string;
+  attachments: { id: string; name: string; size: number; href: string }[] | null;
 }
 
 interface ThreadDetail {
@@ -46,29 +49,40 @@ interface ThreadDetail {
   isSystemGenerated: boolean;
   starred: boolean;
   archived: boolean;
+  contextLabel?: string;
+  canReply: boolean;
   participants: string[];
   messages: ThreadMessage[];
 }
 
-interface RecipientOption {
-  id: string;
-  name: string;
-  activeRole: string;
+/** What a new message may be about, and what was begun and not sent. */
+interface ComposeChoices {
+  type: string;
+  tabs: { key: string; label: string }[];
+  records: { id: string; title: string; meta: string; status: string }[];
+  drafts: { id: string; subject: string; body: string; updatedAt: string }[];
+  /** The kind has no records to pick from: what it is about is written in the form. */
+  written: boolean;
 }
+
+const threadHref = (threadId: string, error = '') =>
+  `${MESSAGES_PATH}?thread=${encodeURIComponent(threadId)}${error ? `&error=${encodeURIComponent(error)}` : ''}`;
 
 async function sendReplyAction(formData: FormData) {
   'use server';
   const threadId = String(formData.get('thread_id') ?? '').trim();
   const body = String(formData.get('body') ?? '').trim();
   if (!threadId || !body) return;
-  await asReader((token) =>
-    gatewayJson(`/api/v1/messages/threads/${encodeURIComponent(threadId)}/reply`, token, {
-      method: 'POST',
-      body: { body },
-    }),
-  );
+  const refused = await asReader(async (token) => {
+    try {
+      const answer = await gatewayClient(PageDrawerService, token).saveDrawer({ path: `/messages/thread/${encodeURIComponent(threadId)}/reply`, values: { body } });
+      return answer.saved ? '' : answer.error || 'The reply was not sent. Try again.';
+    } catch (error) {
+      return messageOf(error, 'The reply was not sent. Try again.');
+    }
+  });
   revalidatePath(MESSAGES_PATH);
-  redirect(`${MESSAGES_PATH}?thread=${encodeURIComponent(threadId)}`);
+  redirect(threadHref(threadId, refused));
 }
 
 async function updateThreadStateAction(formData: FormData) {
@@ -76,33 +90,17 @@ async function updateThreadStateAction(formData: FormData) {
   const threadId = String(formData.get('thread_id') ?? '').trim();
   const action = String(formData.get('state_action') ?? '').trim();
   if (!threadId || !action) return;
-  await asReader((token) =>
-    gatewayJson(`/api/v1/messages/threads/${encodeURIComponent(threadId)}/state`, token, {
-      method: 'POST',
-      body: { action },
-    }),
-  );
+  const refused = await asReader(async (token) => {
+    try {
+      await gatewayJson(`/api/v1/messages/threads/${encodeURIComponent(threadId)}/state`, token, { method: 'POST', body: { action } });
+      return '';
+    } catch (error) {
+      if (error instanceof GatewayHttpError && error.status !== 401) return error.message;
+      throw error;
+    }
+  });
   revalidatePath(MESSAGES_PATH);
-  redirect(`${MESSAGES_PATH}?thread=${encodeURIComponent(threadId)}`);
-}
-
-async function composeThreadAction(formData: FormData) {
-  'use server';
-  const recipientId = String(formData.get('recipient_id') ?? '').trim();
-  const subject = String(formData.get('subject') ?? '').trim();
-  const body = String(formData.get('body') ?? '').trim();
-  const priority = String(formData.get('priority') ?? 'normal').trim();
-  if (!recipientId || !subject || !body) {
-    redirect(`${MESSAGES_PATH}?compose=1&error=${encodeURIComponent('Recipient, subject, and message body are required.')}`);
-  }
-  const res = await asReader((token) =>
-    gatewayJson<{ threadId: string }>('/api/v1/messages/threads', token, {
-      method: 'POST',
-      body: { recipientIds: [recipientId], subject, body, priority },
-    }),
-  );
-  revalidatePath(MESSAGES_PATH);
-  redirect(`${MESSAGES_PATH}?thread=${encodeURIComponent(res.threadId)}`);
+  redirect(action === 'archive' && !refused ? MESSAGES_PATH : threadHref(threadId, refused));
 }
 
 function ThreadItem({ row }: { row: ThreadRow }) {
@@ -171,95 +169,107 @@ function SortForm({ answer }: { answer: ListThreadsResponse }) {
   );
 }
 
-function ComposePanel({ recipients, errorMessage }: { recipients: readonly RecipientOption[]; errorMessage: string }) {
+function Refused({ text }: { text: string }) {
+  return (
+    <p role="alert" className="rounded-[var(--radius-control)] border border-[#fecdd3] bg-[#fff1f2] px-3 py-2 text-[12px] font-semibold text-[#be123c]">
+      {text}
+    </p>
+  );
+}
+
+/** A new message starts from what it is about: pick a record, then write in the drawer it opens. */
+function ComposePanel({ choices, search }: { choices: ComposeChoices; search: string }) {
+  const here = `${MESSAGES_PATH}?compose=1&type=${encodeURIComponent(choices.type)}`;
+  const write = (query: Record<string, string>) => withDrawer(here, `/messages/new?${new URLSearchParams(query).toString()}`);
+  const box = 'block rounded-[var(--radius-control)] border border-[var(--edify-border)] px-3 py-2 hover:bg-[var(--edify-surface-muted)]';
   return (
     <Card label="New Message">
-      <div className="space-y-3">
+      <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-[length:var(--edify-text-heading-size)] font-semibold">New Message</h2>
           <a href={MESSAGES_PATH} className="text-[12px] font-bold text-[var(--edify-text-muted)] hover:underline">
             Cancel
           </a>
         </div>
-        {errorMessage ? (
-          <p role="alert" className="rounded-[var(--radius-control)] border border-[#fecdd3] bg-[#fff1f2] px-3 py-2 text-[12px] font-semibold text-[#be123c]">
-            {errorMessage}
-          </p>
-        ) : null}
-        <form action={composeThreadAction} className="space-y-3">
-          <div className="space-y-1">
-            <label htmlFor="compose-recipient" className="block text-[12px] font-bold text-[var(--edify-text)]">
-              Recipient
-            </label>
-            <select
-              id="compose-recipient"
-              name="recipient_id"
-              required
-              className="h-10 w-full rounded-[var(--radius-control)] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3 text-[13px]"
+        <p className="text-[13px] text-[var(--edify-text-muted)]">Choose what the message is about.</p>
+        <nav aria-label="What the message is about" className="flex flex-wrap gap-2">
+          {choices.tabs.map((tab) => (
+            <a
+              key={tab.key}
+              href={`${MESSAGES_PATH}?compose=1&type=${encodeURIComponent(tab.key)}`}
+              aria-current={tab.key === choices.type ? 'page' : undefined}
+              className={`inline-flex min-h-8 items-center rounded-[var(--radius-control)] border px-3 text-[12px] font-bold ${tab.key === choices.type ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary-text)]' : 'border-[var(--edify-border)]'}`}
             >
-              <option value="">Select a colleague…</option>
-              {recipients.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name} ({r.activeRole})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="space-y-1 sm:col-span-2">
-              <label htmlFor="compose-subject" className="block text-[12px] font-bold text-[var(--edify-text)]">
-                Subject
+              {tab.label}
+            </a>
+          ))}
+        </nav>
+        {choices.written ? (
+          <a href={write({ context_type: choices.type })} className={`${box} font-semibold`}>
+            Write the message
+          </a>
+        ) : (
+          <>
+            <form method="get" action={MESSAGES_PATH} className="flex items-center gap-2">
+              <input type="hidden" name="compose" value="1" />
+              <input type="hidden" name="type" value={choices.type} />
+              <label htmlFor="compose-search" className="sr-only">
+                Search the records
               </label>
               <input
-                id="compose-subject"
-                name="subject"
-                type="text"
-                required
-                maxLength={255}
+                id="compose-search"
+                name="find"
+                type="search"
+                defaultValue={search}
+                placeholder="Search by name…"
                 className="h-10 w-full rounded-[var(--radius-control)] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3 text-[13px]"
               />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="compose-priority" className="block text-[12px] font-bold text-[var(--edify-text)]">
-                Priority
-              </label>
-              <select
-                id="compose-priority"
-                name="priority"
-                defaultValue="normal"
-                className="h-10 w-full rounded-[var(--radius-control)] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3 text-[13px]"
-              >
-                <option value="normal">Normal</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
-            </div>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="compose-body" className="block text-[12px] font-bold text-[var(--edify-text)]">
-              Message
-            </label>
-            <textarea
-              id="compose-body"
-              name="body"
-              required
-              rows={4}
-              className="w-full rounded-[var(--radius-control)] border border-[var(--edify-border)] bg-[var(--edify-surface)] p-3 text-[13px]"
-            />
-          </div>
-          <button
-            type="submit"
-            className="inline-flex h-10 items-center rounded-[var(--radius-control)] bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-white"
-          >
-            Send Message
-          </button>
-        </form>
+              <button type="submit" className="h-10 rounded-[var(--radius-control)] border border-[var(--edify-border)] px-4 text-[13px] font-bold">
+                Search
+              </button>
+            </form>
+            {choices.records.length ? (
+              <ul className="space-y-2" aria-label="Records">
+                {choices.records.map((record) => (
+                  <li key={record.id}>
+                    <a href={write({ context_type: choices.type, context_id: record.id })} className={box}>
+                      <span className="block text-[13px] font-semibold text-[var(--edify-text)]">{record.title}</span>
+                      <span className="block text-[12px] text-[var(--edify-text-muted)]">{[record.meta, record.status].filter(Boolean).join(' · ')}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-[var(--edify-text-muted)]">
+                {search ? 'Nothing you can write about has that name.' : 'There is nothing of this kind you can write about.'}
+              </p>
+            )}
+          </>
+        )}
+        {choices.drafts.length ? (
+          <section className="space-y-2 border-t border-[var(--edify-border)] pt-3">
+            <h3 className="text-[13px] font-semibold">Drafts</h3>
+            <ul className="space-y-2">
+              {choices.drafts.map((draft) => (
+                <li key={draft.id} className="flex items-center gap-2">
+                  <a href={write({ draft: draft.id })} className={`${box} min-w-0 flex-1`}>
+                    <span className="block truncate text-[13px] font-semibold text-[var(--edify-text)]">{draft.subject || 'No subject yet'}</span>
+                    <span className="block truncate text-[12px] text-[var(--edify-text-muted)]">{draft.body}</span>
+                  </a>
+                  <a href={withDrawer(here, `/messages/new/drafts/${encodeURIComponent(draft.id)}/delete`)} aria-label={`Delete the draft ${draft.subject}`} className="text-[12px] font-bold text-[var(--edify-text-muted)] hover:underline">
+                    Delete
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </div>
     </Card>
   );
 }
 
-function OpenConversation({ detail }: { detail: ThreadDetail | null }) {
+function OpenConversation({ detail, errorMessage }: { detail: ThreadDetail | null; errorMessage: string }) {
   if (!detail) {
     return (
       <Card label="Conversation">
@@ -267,23 +277,29 @@ function OpenConversation({ detail }: { detail: ThreadDetail | null }) {
       </Card>
     );
   }
+  const control = 'inline-flex h-8 items-center rounded-[var(--radius-control)] border border-[var(--edify-border)] px-3 text-[12px] font-bold';
   return (
     <Card label="Conversation">
       <div className="space-y-4">
+        {errorMessage ? <Refused text={errorMessage} /> : null}
         <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--edify-border)] pb-3">
           <div>
             <h2 className="text-[length:var(--edify-text-heading-size)] font-semibold text-[var(--edify-text)]">{detail.subject}</h2>
             <p className="text-[12px] text-[var(--edify-text-muted)]">
               Participants: {detail.participants.join(', ')}
             </p>
+            {detail.contextLabel ? <p className="text-[12px] text-[var(--edify-text-muted)]">About: {detail.contextLabel}</p> : null}
           </div>
           <div className="flex items-center gap-2">
+            <a href={withDrawer(threadHref(detail.id), `/messages/new?forward=${encodeURIComponent(detail.id)}`)} className={control}>
+              Forward
+            </a>
             <form action={updateThreadStateAction}>
               <input type="hidden" name="thread_id" value={detail.id} />
               <input type="hidden" name="state_action" value={detail.starred ? 'unstar' : 'star'} />
               <button
                 type="submit"
-                className="inline-flex h-8 items-center rounded-[var(--radius-control)] border border-[var(--edify-border)] px-3 text-[12px] font-bold"
+                className={control}
               >
                 {detail.starred ? '★ Starred' : '☆ Star'}
               </button>
@@ -293,7 +309,7 @@ function OpenConversation({ detail }: { detail: ThreadDetail | null }) {
               <input type="hidden" name="state_action" value={detail.archived ? 'unarchive' : 'archive'} />
               <button
                 type="submit"
-                className="inline-flex h-8 items-center rounded-[var(--radius-control)] border border-[var(--edify-border)] px-3 text-[12px] font-bold"
+                className={control}
               >
                 {detail.archived ? 'Unarchive' : 'Archive'}
               </button>
@@ -303,7 +319,7 @@ function OpenConversation({ detail }: { detail: ThreadDetail | null }) {
 
         <ul className="space-y-3" aria-label="Messages in conversation">
           {detail.messages.map((m) => (
-            <li key={m.id} className="rounded-[var(--radius-surface)] border border-[var(--edify-border)] bg-[var(--edify-surface-muted)]/40 p-3">
+            <li key={m.id} id={`message-${m.id}`} className="rounded-[var(--radius-surface)] border border-[var(--edify-border)] bg-[var(--edify-surface-muted)]/40 p-3">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[13px] font-bold text-[var(--edify-text)]">{m.senderName}</span>
                 <time dateTime={m.createdAt} className="text-[11px] text-[var(--edify-text-muted)]">
@@ -311,13 +327,24 @@ function OpenConversation({ detail }: { detail: ThreadDetail | null }) {
                 </time>
               </div>
               <p className="mt-1 whitespace-pre-wrap text-[13px] text-[var(--edify-text)]">{m.body}</p>
+              {m.attachments?.length ? (
+                <ul className="mt-2 flex flex-wrap gap-2" aria-label="Files">
+                  {m.attachments.map((file) => (
+                    <li key={file.id}>
+                      <a href={file.href} className={control}>
+                        {file.name}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </li>
           ))}
         </ul>
 
-        {detail.isSystemGenerated ? (
+        {!detail.canReply ? (
           <p className="rounded-[var(--radius-control)] border border-[var(--edify-border)] bg-[var(--edify-surface-muted)] px-3 py-2 text-[12px] font-semibold text-[var(--edify-text-muted)]">
-            This is a read-only system notification thread. Replies are disabled.
+            This delivery is read-only. Use the linked workflow to act on the current data.
           </p>
         ) : (
           <form action={sendReplyAction} className="space-y-2 border-t border-[var(--edify-border)] pt-3">
@@ -339,6 +366,9 @@ function OpenConversation({ detail }: { detail: ThreadDetail | null }) {
             >
               Send Reply
             </button>
+            <a href={withDrawer(threadHref(detail.id), `/messages/thread/${encodeURIComponent(detail.id)}/reply`)} className="ml-3 text-[12px] font-bold text-[var(--edify-text-muted)] hover:underline">
+              Reply with files
+            </a>
           </form>
         )}
       </div>
@@ -355,7 +385,9 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
   const rawParams = await searchParams;
   const query = messagesQuery(rawParams);
   const composeOpen = rawParams.compose === '1';
-  const composeError = typeof rawParams.error === 'string' ? rawParams.error : '';
+  const errorMessage = typeof rawParams.error === 'string' ? rawParams.error : '';
+  const find = typeof rawParams.find === 'string' ? rawParams.find : '';
+  const kind = typeof rawParams.type === 'string' ? rawParams.type : '';
   const existingWebUrl = environment().existingWebUrl;
 
   const answer = await asReader(async (token): Promise<ListThreadsResponse | null> => {
@@ -371,13 +403,10 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
 
   const threadId = query.thread || answer.selectedThreadId;
   let openDetail: ThreadDetail | null = null;
-  let recipients: RecipientOption[] = [];
+  let choices: ComposeChoices | null = null;
 
   if (composeOpen) {
-    const recRes = await asReader((token) =>
-      gatewayJson<{ recipients: RecipientOption[] }>('/api/v1/messages/recipients', token),
-    );
-    recipients = recRes.recipients;
+    choices = await asReader((token) => gatewayJson<ComposeChoices>(`/api/v1/messages/records?${new URLSearchParams({ type: kind, q: find }).toString()}`, token));
   } else if (threadId) {
     openDetail = await asReader(async (token) => {
       try {
@@ -417,7 +446,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Sea
           </Card>
         </div>
         <div className="space-y-4 lg:col-span-7">
-          {composeOpen ? <ComposePanel recipients={recipients} errorMessage={composeError} /> : <OpenConversation detail={openDetail} />}
+          {choices ? <ComposePanel choices={choices} search={find} /> : <OpenConversation detail={openDetail} errorMessage={errorMessage} />}
           {answer.messageRules.length ? (
             <Card label="Message Rules">
               <h3 className="mb-2 text-[13px] font-semibold">Message Rules</h3>

@@ -55,6 +55,37 @@ func ReadActivityAccess(ctx context.Context, db schooldirectory.Querier, p auth.
 	return access, nil
 }
 
+// TitleWords is |title of a key's words ("in_progress": "In Progress").
+func TitleWords(key string) string { return detailTitle(key) }
+
+// ActivityVisible is can_view_record for a member of staff and one activity:
+// the Admin reads every one, the Country Director and the Regional Vice
+// President none (unless the country's settings let the Director), a country
+// reader the country's, the rest their own schools' and work.
+func ActivityVisible(ctx context.Context, db schooldirectory.Querier, p auth.Principal, id string, now time.Time) (bool, error) {
+	if p.ActiveRole == "RegionalVicePresident" || (p.ActiveRole == "CountryDirector" && !schooldirectory.DirectorReadsRecords()) {
+		return false, nil
+	}
+	scope, err := schooldirectory.ResolveScope(ctx, db, p, now)
+	if err != nil {
+		return false, err
+	}
+	a, err := readDetailActivity(ctx, db, id, scope)
+	if err != nil || a == nil {
+		return false, err
+	}
+	return mayView(ctx, db, p, scope, a, now)
+}
+
+// ActivityHolder is the partner an activity is given to and its school.
+func ActivityHolder(ctx context.Context, db schooldirectory.Querier, id string) (partner, school string, found bool, err error) {
+	a, err := readDetailActivity(ctx, db, id, schooldirectory.Scope{})
+	if err != nil || a == nil {
+		return "", "", false, err
+	}
+	return a.partnerID, a.schoolID, true, nil
+}
+
 // TakesFacilitator is facilitation.takes_facilitator.
 func TakesFacilitator(kind string) bool { return in(rules.Detail.FacilitatorTypes, kind) }
 

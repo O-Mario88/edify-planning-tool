@@ -43,7 +43,33 @@ func (s *Service) Routes() []desk.Route {
 		{Path: flagsPage, Gate: flagsPage, Drawer: s.flagDrawer, Save: s.answer},
 		{Path: "/data-quality/issue/([^/]+)/(assign|resolve)", Gate: "/data-quality/issue/x/action", Drawer: s.issueDrawer, Save: s.triage},
 		{Path: evidencePage, Form: evidencePage + "learning/upload", Gate: evidencePage, Save: s.upload},
+		{Path: "/my-plan/([^/]+)/learning-results(?:/save)?", Gate: "/my-plan", Drawer: s.visitResultsDrawer, Save: s.visitResults, Own: true},
 	}
+}
+
+// Draw offers a delivered OneTest visit's results on the visit's own page.
+func (s *Service) Draw(d *desk.Desk) {
+	d.Draw(`/(?:activities|my-plan)/([A-Za-z0-9]{1,30})`, func(c *desk.Call, page *screensv1.GetPageResponse) error {
+		may, err := s.Results.MayRecordFromVisit(c, c.Person, c.Args[0])
+		if err == nil && may && page.GetHeader() != nil {
+			page.Header.Actions = append(page.Header.Actions, desk.Button("Record learning results", "/my-plan/"+c.Args[0]+"/learning-results", true))
+		}
+		return err
+	})
+}
+
+// visitResultsDrawer records the class results of a delivered OneTest visit.
+func (s *Service) visitResultsDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
+	return s.Results.VisitDrawer(c, c.Person, c.Args[0], c.Query.Get("result"))
+}
+
+func (s *Service) visitResults(c *desk.Call) (desk.Answer, error) {
+	said, err := s.Results.RecordFromVisit(c, c.Person, c.Args[0], c.Values)
+	var no *schoolevidence.Refusal
+	if errors.As(err, &no) {
+		return desk.Answer{}, desk.Refuse("%s", no.Message)
+	}
+	return desk.Answer{Message: said}, err
 }
 
 func (s *Service) raise(c *desk.Call) (desk.Answer, error) {

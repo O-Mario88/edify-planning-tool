@@ -285,6 +285,10 @@ var notTickable = []string{"completed", "ia_verified", "accountant_confirmed", "
 
 func mayTick(status string) bool { return !in(notTickable, status) }
 
+// Tickable is group_actions.may_tick: work still live, which its officer may
+// yet move or call off.
+func Tickable(status string) bool { return mayTick(status) }
+
 // sentWeeks is _sent_fund_weeks: the weeks whose request has been sent and
 // not paid, and comes back to its owner when the plan under it changes.
 func (s *Service) sentWeeks(ctx context.Context, id string) (string, error) {

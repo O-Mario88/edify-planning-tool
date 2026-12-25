@@ -20,6 +20,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iadesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iaframework"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leaddesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/messagedesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneydesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerdesk"
@@ -68,6 +69,7 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	leads := &leaddesk.Service{}
 	leads.Draw(d)
 	quality := &qualitydesk.Service{Files: files, Results: schoolevidence.Evidence{DB: pool, Push: push, Logger: logger, Now: time.Now}}
+	quality.Draw(d)
 	answers := &debriefdesk.Service{Plans: save}
 	platform := &admindesk.Service{}
 	platform.Draw(d)
@@ -81,6 +83,7 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 		d.Add(today.Routes()...)
 	}
 	actiondesk.Draw(d)
+	d.Add((&messagedesk.Service{Files: files}).Routes()...)
 	return d.Add(actiondesk.Routes()...).Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
 }
 

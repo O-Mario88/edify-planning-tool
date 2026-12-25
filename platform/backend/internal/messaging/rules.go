@@ -5,8 +5,11 @@
 // apps.messaging.services.threads_for_user and can_access_context, and the
 // page's templates), and the top bar's unread count (unread_thread_count).
 //
-// It only reads. Opening a conversation marks it read in the existing
-// application; that write is not here.
+// What a person writes is here too: opening a conversation marks it read, and
+// starring and filing it away (http.go); a new message, a reply, a draft and
+// their files are internal/messagedesk's, through this package's rules
+// (compose.go). Every write goes through the functions of
+// deploy/db/messaging_roles.sql.
 //
 // The vocabularies it is built from are the existing ones, exported to
 // rules.json by `manage.py export_messaging_rules`;
@@ -35,9 +38,11 @@ type Rules struct {
 	ActivityContexts         []string            `json:"activity_contexts"`
 	AllowCDOperational       bool                `json:"allow_cd_operational_planning"`
 	ContextLabels            map[string]string   `json:"context_labels"`
+	ContextTabs              [][2]string         `json:"context_tabs"`
 	FieldRoles               []string            `json:"field_roles"`
 	FinanceContexts          []string            `json:"finance_contexts"`
 	FundRequestReaders       []string            `json:"fund_request_readers"`
+	HighPriorityCategories   []string            `json:"high_priority_categories"`
 	IAContexts               []string            `json:"ia_contexts"`
 	IAUnresolvedRoles        []string            `json:"ia_unresolved_roles"`
 	LeaveReaders             []string            `json:"leave_readers"`
@@ -47,6 +52,7 @@ type Rules struct {
 	PartnerAssignmentScoped  []string            `json:"partner_assignment_scoped"`
 	PartnerRoles             []string            `json:"partner_roles"`
 	RecipientTo              string              `json:"recipient_to"`
+	RoleCategories           map[string][]string `json:"role_categories"`
 	Roles                    map[string]RoleRule `json:"roles"`
 	StageContexts            map[string][]string `json:"stage_contexts"`
 	Tabs                     [][2]string         `json:"tabs"`
@@ -85,6 +91,7 @@ const (
 	slugAccountant = "ACCOUNTANT"
 	slugPartner    = "PARTNER"
 	slugPL         = "PL"
+	slugCCEO       = "CCEO"
 )
 
 // Active roles can_view_record names.

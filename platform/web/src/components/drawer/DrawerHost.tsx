@@ -41,6 +41,8 @@ function Facts({ facts }: { facts: readonly { label?: string; value?: string }[]
 
 /** The kinds of file evidence accepts (apps.evidence.validation), as the existing drawers offer them. */
 const FILE_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv';
+/** What one message carries (message_views._validated_attachments). */
+const MESSAGE_FILES = { most: 5, accept: FILE_ACCEPT };
 /** The Document Library also keeps presentations. */
 const DOCUMENT_ACCEPT = `${FILE_ACCEPT},.ppt,.pptx`;
 
@@ -138,6 +140,7 @@ function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
     }
     case 'file':
       if (field.filePurpose === 'pages') return <PagesControl id={id} described={described} disabled={field.readOnly} onPages={(staged) => onChange(field, staged)} />;
+      if (field.filePurpose === 'files') return <PagesControl id={id} described={described} disabled={field.readOnly} files={MESSAGE_FILES} onPages={(staged) => onChange(field, staged)} />;
       return <FileControl id={id} purpose={field.filePurpose} described={described} required={field.required} disabled={field.readOnly} onStaged={(staged) => onChange(field, staged)} />;
     case 'hidden':
       return null;

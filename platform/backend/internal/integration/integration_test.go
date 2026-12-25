@@ -839,7 +839,9 @@ func TestGatewayRoleCanNeitherWriteNorReadSecrets(t *testing.T) {
 		"move an activity to another school":    rw + `UPDATE activity SET school_id = school_id`,
 		"give an activity to a partner":         rw + `UPDATE activity SET assigned_partner_id = assigned_partner_id`,
 		"change what an activity is":            rw + `UPDATE activity SET activity_type = activity_type`,
-		"start an activity":                     rw + `UPDATE activity SET execution_started_at = execution_started_at`,
+		"record an activity as paid":            rw + `UPDATE activity SET payment_status = payment_status`,
+		"confirm an activity":                   rw + `UPDATE activity SET ia_confirmed_at = ia_confirmed_at`,
+		"review an activity":                    rw + `UPDATE activity SET pl_reviewed_at = pl_reviewed_at`,
 		"record an activity's delivery":         rw + `UPDATE activity SET actual_delivery_date = actual_delivery_date`,
 		"give an activity its Salesforce ID":    rw + `UPDATE activity SET salesforce_activity_id = salesforce_activity_id`,
 		"remove an activity softly":             rw + `UPDATE activity SET deleted_at = deleted_at`,
@@ -898,16 +900,16 @@ func TestGatewayRoleCanNeitherWriteNorReadSecrets(t *testing.T) {
 		"remove time on a page":             rw + "DELETE FROM presence_time",
 		"lengthen a sign-in":                rw + `UPDATE login_event SET active_seconds = active_seconds`,
 		"become the presence owner":         rw + `SET ROLE edify_presence_owner`,
-		"read a snooze's words":             `SELECT title FROM command_center_todo_snooze LIMIT 1`,
-		"write a Today decision":            rw + `INSERT INTO command_center_today_action (id) VALUES ('x')`,
-		// My Professional Development's read (deploy/db/mypd_roles.sql): a
-		// course's status alone, a new allocation alone, reminders only
-		// through gateway_pd.close_course_reminders.
-		"change a PD course's words":   rw + `UPDATE pd_request SET course_name = course_name`,
-		"change an allocation's money": rw + `UPDATE pd_allocation SET annual_allocation = annual_allocation`,
-		"remove an allocation":         rw + `DELETE FROM pd_allocation`,
-		"remove a PD course":           rw + `DELETE FROM pd_request`,
-		"become the reminders owner":   rw + `SET ROLE edify_pd_reminders_owner`,
+		// A Today decision and a snooze are added by the person they belong
+		// to (deploy/db/todo_roles.sql); a decision is never changed after.
+		"change a Today decision": rw + `UPDATE command_center_today_action SET reason = reason`,
+		"remove a Today decision": rw + `DELETE FROM command_center_today_action`,
+		// Professional Development's requests and allocations are edited by
+		// its own page (deploy/db/action_desk_roles.sql) and never removed;
+		// reminders are closed only through gateway_pd.close_course_reminders.
+		"remove an allocation":       rw + `DELETE FROM pd_allocation`,
+		"remove a PD course":         rw + `DELETE FROM pd_request`,
+		"become the reminders owner": rw + `SET ROLE edify_pd_reminders_owner`,
 	}
 	for name, statement := range statements {
 		t.Run(name, func(t *testing.T) {
