@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -94,11 +95,17 @@ type SendRisk struct{ Key, Severity, Reason, Action, Owner, Role, Route string }
 // Sendable are the record's risks the reader may send: a person's needs a
 // school, whose assignment names them; a queue's needs none.
 func (r *Record) Sendable() []SendRisk {
+	if !r.MaySend {
+		return nil
+	}
+	return slices.DeleteFunc(r.Risks(), func(x SendRisk) bool { return r.SchoolPK == "" && x.Role == "" })
+}
+
+// Risks are everything wrong with the record.
+func (r *Record) Risks() []SendRisk {
 	var out []SendRisk
 	for _, x := range r.risks {
-		if r.MaySend && (r.SchoolPK != "" || x.role != "") {
-			out = append(out, SendRisk{x.key, x.severity, x.reason, x.action, first(x.owner, "the owner"), x.role, queueRoutes[x.key]})
-		}
+		out = append(out, SendRisk{x.key, x.severity, x.reason, x.action, first(x.owner, "the owner"), x.role, queueRoutes[x.key]})
 	}
 	return out
 }

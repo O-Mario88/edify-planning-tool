@@ -11,10 +11,12 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clustercreate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clustermembership"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/debriefdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/formdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iadesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iaframework"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leaddesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneydesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
@@ -53,7 +55,10 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	plans := &plandesk.Service{Plans: save, Joins: joins}
 	plans.Draw(d)
 	plans.Offer(d)
-	return d.Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
+	leads := &leaddesk.Service{}
+	leads.Draw(d)
+	answers := &debriefdesk.Service{Plans: save}
+	return d.Add(answers.Routes()...).Add(leads.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
 }
 
 // clusterStaff offers a district's staff to a cluster's own form.

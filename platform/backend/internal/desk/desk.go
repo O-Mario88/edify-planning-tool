@@ -711,3 +711,10 @@ func KeepFile(c *Call, files Files, from, to, name, contentType string) error {
 	})
 	return nil
 }
+
+// Push queues a notice's phone copies, for a save that sends its own.
+func (c *Call) Push() activities.NoticePush { return c.desk.Push }
+
+// Reached adds people another package's send told, so their open pages are
+// told once the save is kept.
+func (c *Call) Reached(people ...string) { c.live = append(c.live, people...) }

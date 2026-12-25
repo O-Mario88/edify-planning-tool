@@ -32,6 +32,8 @@ GRANT SELECT, DELETE ON cluster_activity_attendance TO edify_action_desk_owner;
 GRANT SELECT, UPDATE (expected_participants, responsible_staff_id, updated_at) ON activity TO edify_action_desk_owner;
 GRANT SELECT, UPDATE ON core_activity_slot TO edify_action_desk_owner;
 GRANT SELECT (actor_id, created_at, action, success, subject_kind, payload) ON audit_log TO edify_action_desk_owner;
+GRANT SELECT (id, program_lead_user_id) ON planning_oversight_follow_up TO edify_action_desk_owner;
+GRANT SELECT, UPDATE (resolved_at, action_required) ON notification TO edify_action_desk_owner;
 GRANT SELECT, UPDATE (status, resolved_at, updated_at) ON data_quality_issue TO edify_action_desk_owner;
 
 SET ROLE edify_action_desk_owner;
@@ -862,6 +864,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $f
      AND a.action = ANY (p_actions) AND a.success AND (a.subject_kind IS NULL OR NOT a.subject_kind = ANY (p_named))
      AND COALESCE(a.payload ->> 'school_id', a.payload ->> 'schoolId') <> ''
 $fn$;
+
+-- _resolve_lead_notifications: a follow-up the Country Director closes or
+-- cancels stops asking its Programme Lead.
+CREATE OR REPLACE FUNCTION gateway_desk.settle_followup_notices(p_followup varchar, p_now timestamptz) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.notification n SET resolved_at = p_now, action_required = false
+    FROM public.planning_oversight_follow_up f
+   WHERE f.id = p_followup AND n.recipient_id = f.program_lead_user_id AND n.context_type = 'PlanningOversightFollowUp'
+     AND n.context_id = f.id AND n.resolved_at IS NULL
+$fn$;
 RESET ROLE;
 
 -- ── The functions are the gateway's to call, and nobody else's ─────────────
@@ -879,3 +891,39 @@ GRANT SELECT (facilitator_assigned_at, facilitator_assigned_by) ON cluster TO ed
 GRANT SELECT (id, partner_id, invoice_type, period_kind, period_start, period_end, status, pl_note, created_at, payable_amount)
   ON partner_invoice TO edify_gateway_ro;
 GRANT SELECT (id, instalment) ON partner_invoice_item TO edify_gateway_ro;
+
+-- What a Programme Lead and the Country Director answer a planning follow-up
+-- with, and a school's owner deciding one recorded SSA recommendation
+-- (internal/leaddesk).
+GRANT SELECT ON planning_oversight_follow_up TO edify_activities_rw, edify_gateway_ro;
+GRANT UPDATE (acknowledged_at, action_linked_at, linked_team_action_ids, linked_note, returned_at, resolved_at, resolution_note, closed_by_id)
+  ON planning_oversight_follow_up TO edify_activities_rw;
+GRANT UPDATE (owner_id, decided_by_id) ON ssa_recommendation TO edify_activities_rw;
+GRANT SELECT (owner_id, decision_reason) ON ssa_recommendation TO edify_activities_rw;
+
+-- One debrief's page (internal/debriefs/detail.go), read only inside the
+-- reader's own scope, and what its readers do with it (internal/debriefdesk):
+-- review, clarification, recommendation, leadership actions, peer solutions
+-- and recurring-issue insights.
+GRANT SELECT (engagement_level, what_happened, what_observed, what_improved, what_remains_weak, next_action, recommended_next_activity_type,
+              recommendation_status, recommended_intervention, follow_up_owner_id, follow_up_date, review_note, reviewed_by_user_id, reviewed_at)
+  ON daily_debrief TO edify_gateway_ro;
+GRANT SELECT (id, severity, description, created_at) ON daily_debrief_challenge TO edify_gateway_ro;
+GRANT SELECT (id, party, commitment_text, created_at) ON daily_debrief_commitment TO edify_gateway_ro;
+GRANT SELECT (id, debrief_id, support_type, requested_from_role, note, status, created_at) ON daily_debrief_support_request TO edify_gateway_ro;
+GRANT SELECT (assigned_by_user_id, priority, created_at, resolution) ON daily_debrief_action TO edify_gateway_ro;
+GRANT SELECT (id, status, pl_classification) ON daily_debrief_peer_solution TO edify_gateway_ro;
+GRANT SELECT (id) ON daily_debrief_insight TO edify_gateway_ro;
+GRANT UPDATE (review_note, reviewed_by_user_id, reviewed_at, next_action, recommendation_status, recommendation_accepted_activity_id,
+              recommendation_reviewed_by_user_id, recommendation_reviewed_at)
+  ON daily_debrief TO edify_activities_rw;
+GRANT SELECT (recommendation_accepted_activity_id) ON daily_debrief TO edify_activities_rw;
+GRANT UPDATE (status, resolved_at) ON daily_debrief_commitment TO edify_activities_rw;
+GRANT UPDATE (status, resolved_at, resolved_by_user_id) ON daily_debrief_support_request TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, debrief_id, issue, action, owner_user_id, assigned_by_user_id, priority, due_date, status),
+      UPDATE (status, updated_at, resolution, resolved_by_user_id, resolved_at), SELECT (resolved_by_user_id, resolved_at)
+  ON daily_debrief_action TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, debrief_id, author_user_id, suggestion, related_experience, status, endorsed_by_user_ids),
+      UPDATE (endorsed_by_user_ids, status, pl_classification, pl_classified_by_user_id, pl_classified_at)
+  ON daily_debrief_peer_solution TO edify_activities_rw;
+GRANT UPDATE (status) ON daily_debrief_insight TO edify_activities_rw;

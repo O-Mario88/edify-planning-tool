@@ -79,6 +79,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	case WeeklyPath:
 		return s.weekly(ctx, p, query)
 	}
+	if m := detailPath.FindStringSubmatch(path); m != nil {
+		return s.detail(ctx, p, m[1])
+	}
 	if path != PagePath {
 		return nil, false, nil
 	}
@@ -186,7 +189,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	highlights, err := r.highlights(ctx, rows, challenges)
+	highlights, err := r.highlights(ctx, rows, challenges, pagegate.DjangoAbsent(ctx) && slices.Contains(ManagerRoles, p.ActiveRole))
 	if err != nil {
 		return nil, true, err
 	}
@@ -590,8 +593,36 @@ func (r *reader) actionCenter(ctx context.Context, user string, today time.Time)
 		{"Clarifications Requested", clarifications}, {"Overdue Actions", overdue}, {"Open Commitments", commitments}} {
 		rows.Rows = append(rows.Rows, &screensv1.PageDataRow{Label: row.label, Value: strconv.Itoa(row.n)})
 	}
-	return panel("Action Center", &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Rows{Rows: rows}},
-		links(&screensv1.PageLink{Text: "View Action Center →", Href: "/debriefs?tab=escalated"})), nil
+	items := []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Rows{Rows: rows}}}
+	if mine > 0 && pagegate.DjangoAbsent(ctx) {
+		// The owner of an action may not read its debrief, so it is answered
+		// from here.
+		if items, err = r.ownActions(ctx, user, items); err != nil {
+			return nil, err
+		}
+	}
+	return panel("Action Center", append(items, links(&screensv1.PageLink{Text: "View Action Center →", Href: "/debriefs?tab=escalated"}))...), nil
+}
+
+// ownActions adds the reader's ten nearest open actions.
+func (r *reader) ownActions(ctx context.Context, user string, items []*screensv1.PagePanelItem) ([]*screensv1.PagePanelItem, error) {
+	rs, err := r.db.Query(ctx, `SELECT id, issue || ': ' || action FROM daily_debrief_action
+ WHERE owner_user_id = $1 AND NOT (status IN ('resolved', 'closed')) ORDER BY due_date, created_at, id LIMIT 10`, user)
+	if err != nil {
+		return nil, fmt.Errorf("debriefs: reading the reader's actions: %w", err)
+	}
+	err = forEach(rs, func(row pgx.Rows) error {
+		var id, what string
+		if err := row.Scan(&id, &what); err != nil {
+			return err
+		}
+		items = append(items, text(what), links(&screensv1.PageLink{Text: "Update", Href: "/debriefs/actions/" + id + "/update", Drawer: true}))
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("debriefs: reading the reader's actions: %w", err)
+	}
+	return items, nil
 }
 
 // tabs is the table's tabs: the review queue for a Programme Lead, then the
@@ -912,23 +943,26 @@ func riskBlock(rows []debrief) *screensv1.PageBlock {
 
 // highlights is _intelligence_highlights: the top challenge, the three
 // largest open insights, the schools debriefed more than once and the
-// critical escalations, six at most.
-func (r *reader) highlights(ctx context.Context, rows []debrief, challenges *counter) (*screensv1.PageBlock, error) {
+// critical escalations, six at most. decides: the reader may settle an
+// insight from here.
+func (r *reader) highlights(ctx context.Context, rows []debrief, challenges *counter, decides bool) (*screensv1.PageBlock, error) {
 	lines := []string{}
+	insights := map[int]string{}
 	if top := challenges.mostCommon(1); len(top) > 0 {
 		lines = append(lines, fmt.Sprintf("\"%s\" reported in %d debrief(s) this period.",
 			label(rules.ChallengeTypes, top[0]), challenges.n[top[0]]))
 	}
-	rs, err := r.db.Query(ctx, `SELECT description FROM daily_debrief_insight WHERE status = 'open'
+	rs, err := r.db.Query(ctx, `SELECT id, description FROM daily_debrief_insight WHERE status = 'open'
 		ORDER BY occurrence_count DESC LIMIT 3`)
 	if err != nil {
 		return nil, fmt.Errorf("debriefs: reading the insights: %w", err)
 	}
 	err = forEach(rs, func(row pgx.Rows) error {
-		var d string
-		if err := row.Scan(&d); err != nil {
+		var id, d string
+		if err := row.Scan(&id, &d); err != nil {
 			return err
 		}
+		insights[len(lines)] = id
 		lines = append(lines, d)
 		return nil
 	})
@@ -961,8 +995,12 @@ func (r *reader) highlights(ctx context.Context, rows []debrief, challenges *cou
 		lines = lines[:6]
 	}
 	items := []*screensv1.PagePanelItem{}
-	for _, l := range lines {
+	for i, l := range lines {
 		items = append(items, text(l))
+		if id := insights[i]; id != "" && decides {
+			items = append(items, links(&screensv1.PageLink{Text: "Acknowledge", Href: "/debriefs/insights/" + id + "/acknowledge", Drawer: true},
+				&screensv1.PageLink{Text: "Dismiss", Href: "/debriefs/insights/" + id + "/dismiss", Drawer: true}))
+		}
 	}
 	if len(items) == 0 {
 		items = append(items, text("No notable patterns detected this period."))

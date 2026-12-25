@@ -416,16 +416,16 @@ func TestRecommendationsOfferPlanSupportToWhoeverMayAct(t *testing.T) {
 	score := 6.1
 	recs := []coreRecommendation{{intervention: "financial_health", score: &score, band: "Improving", reason: "Weak twice.", state: "accepted"},
 		{intervention: "leadership", state: "planned"}}
-	blocks := recommendationBlocks(recs, true, school{ID: "s1"})
+	blocks := recommendationBlocks(recs, true, false, school{ID: "s1"})
 	items := blocks[1].GetPanel().GetItems()
 	if blocks[0].GetSection() != "Recommended Support" || items[0].GetText() != "Financial Health (6.1, Improving)" ||
 		items[2].GetText() != "Accepted for planning" || items[3].GetLinks().GetLinks()[0].GetHref() != "/planning/schedule-modal?school_id=s1" {
 		t.Fatalf("an owner's: %v", items)
 	}
-	if read := recommendationBlocks(recs, false, school{ID: "s1"})[1].GetPanel().GetItems(); len(read) != 5 {
+	if read := recommendationBlocks(recs, false, false, school{ID: "s1"})[1].GetPanel().GetItems(); len(read) != 5 {
 		t.Fatalf("a reader's has no Plan support: %v", read)
 	}
-	if none := recommendationBlocks(nil, true, school{}); none[0].GetPanel().GetTitle() != "Recommended Support" {
+	if none := recommendationBlocks(nil, true, false, school{}); none[0].GetPanel().GetTitle() != "Recommended Support" {
 		t.Fatalf("none: %v", none)
 	}
 }

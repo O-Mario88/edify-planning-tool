@@ -62,6 +62,9 @@ type activityRow struct {
 	// undated: recovery work put into Planning for its month, for the officer
 	// to date there. It joins no day and draws no money until then.
 	undated bool
+	// draft: undated work that keeps the day it is meant for, and names no
+	// catalogue item until its owner schedules it (draft.go).
+	draft bool
 }
 
 // partnerColumns are a partner-dated activity's own columns
@@ -545,8 +548,19 @@ func insertActivity(ctx context.Context, tx pgx.Tx, r activityRow) error {
 	}
 	if r.undated {
 		set("scheduled_date", nil)
-		set("planned_date", nil)
-		set("planned_week", nil)
+		if !r.draft {
+			set("planned_date", nil)
+			set("planned_week", nil)
+		}
+	}
+	if r.draft {
+		// Every draft is a visit.
+		set("salesforce_activity_type", "visit")
+		for _, name := range []string{"purpose_type", "expected_outcome", "catalogue_item_id", "catalogue_version", "activity_name_snapshot",
+			"activity_type_snapshot", "delivery_method_snapshot", "evidence_profile_snapshot", "costing_profile_snapshot",
+			"salesforce_record_type_snapshot"} {
+			set(name, nil)
+		}
 	}
 	if r.followUpOf != "" {
 		columns = append(columns, struct {
@@ -781,7 +795,12 @@ func (s *Service) auditScheduled(ctx context.Context, pl *plan) error {
 	}
 	action := "activity.scheduled"
 	if r.undated {
-		action, payload["planned_date"] = "activity.planned", nil
+		action = "activity.planned"
+		if r.draft {
+			payload["catalogue_item"], payload["catalogue_version"] = nil, nil
+		} else {
+			payload["planned_date"] = nil
+		}
 	}
 	role := pl.p.ActiveRole
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})

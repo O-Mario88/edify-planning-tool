@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
 )
@@ -87,8 +88,8 @@ func (s *Service) coreTab(ctx context.Context, scope schooldirectory.Scope, d do
 	if err != nil {
 		return nil, err
 	}
-	mayAct := slices.Contains(ct.CountryWriteRoles, scope.Role) || slices.Contains(scope.OwnSchoolIDs, sc.ID)
-	blocks = append(blocks, recommendationBlocks(recs, mayAct, sc)...)
+	mayAct := MayWriteSchool(scope, sc.ID)
+	blocks = append(blocks, recommendationBlocks(recs, mayAct, pagegate.DjangoAbsent(ctx), sc)...)
 	blocks = append(blocks, perf.championPanel(d, sc))
 	blocks = append(blocks, corePanel("", corePanelLink("Core School Oversight",
 		"/core-schools-oversight/?fy="+l.fy+"&q="+strings.ReplaceAll(url.PathEscape(sc.SchoolID), "%2F", "/"), false)))
@@ -154,8 +155,9 @@ func (c corePerformance) outcomesPanel() *screensv1.PageBlock {
 
 // recommendationBlocks is the Recommended Support card: a sentence where
 // nothing is open, else a section heading and each record's lines, with
-// Plan support for someone who may act on the school (may_write_school).
-func recommendationBlocks(recs []coreRecommendation, mayAct bool, sc school) []*screensv1.PageBlock {
+// Plan support for someone who may act on the school (may_write_school), and
+// their decision where Go saves it.
+func recommendationBlocks(recs []coreRecommendation, mayAct, decides bool, sc school) []*screensv1.PageBlock {
 	ct := rules.CoreTab
 	if len(recs) == 0 {
 		return []*screensv1.PageBlock{corePanel("Recommended Support", text("No open recommendation. They are recorded from the school's confirmed SSA."))}
@@ -179,6 +181,13 @@ func recommendationBlocks(recs []coreRecommendation, mayAct bool, sc school) []*
 		}
 		if mayAct && slices.Contains(ct.RecommendationLiveStates, r.state) {
 			items = append(items, corePanelLink("Plan support", "/planning/schedule-modal?school_id="+sc.ID, true))
+			if decides {
+				decide := "/core-schools/recommendations/" + r.id + "/"
+				if r.state != "accepted" {
+					items = append(items, corePanelLink("Accept", decide+"accept", true))
+				}
+				items = append(items, corePanelLink("Defer", decide+"defer", true), corePanelLink("Reject", decide+"reject", true))
+			}
 		}
 	}
 	return []*screensv1.PageBlock{
@@ -666,15 +675,15 @@ ORDER BY r.date_of_ssa DESC, r.created_at DESC LIMIT 1`, sc.SchoolID).Scan(&late
 }
 
 type coreRecommendation struct {
-	intervention, band, reason, state string
-	score                             *float64
+	id, intervention, band, reason, state string
+	score                                 *float64
 }
 
 // coreRecommendations is intelligence.recommendations for one school: its
 // records still open or planned, by rank.
 func (s *Service) coreRecommendations(ctx context.Context, sc school) ([]coreRecommendation, error) {
 	rows, err := s.db.Query(ctx, `
-SELECT COALESCE(intervention, ''), score::float8, COALESCE(score_band, ''), COALESCE(reason, ''), COALESCE(state, '')
+SELECT id, COALESCE(intervention, ''), score::float8, COALESCE(score_band, ''), COALESCE(reason, ''), COALESCE(state, '')
 FROM ssa_recommendation WHERE school_id = $1 AND state = ANY($2) ORDER BY rank, intervention`,
 		sc.ID, rules.CoreTab.RecommendationShownStates)
 	if err != nil {
@@ -682,7 +691,7 @@ FROM ssa_recommendation WHERE school_id = $1 AND state = ANY($2) ORDER BY rank, 
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (coreRecommendation, error) {
 		var r coreRecommendation
-		err := row.Scan(&r.intervention, &r.score, &r.band, &r.reason, &r.state)
+		err := row.Scan(&r.id, &r.intervention, &r.score, &r.band, &r.reason, &r.state)
 		return r, err
 	})
 }
