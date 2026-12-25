@@ -1413,3 +1413,13 @@ GRANT UPDATE (status, next_follow_up_on, reviewed_by, reviewed_at, linked_loan_i
   ON bt_loan_application TO edify_activities_rw;
 GRANT INSERT (id, created_at, updated_at, application_id, previous_status, new_status, note, next_follow_up_on, recorded_by)
   ON bt_loan_application_follow_up TO edify_activities_rw;
+
+-- ── My Actions and Escalations (internal/actiondesk) ──
+-- A recipient acknowledges a school action or its sender raises it to their
+-- supervisor; an escalation's addressee picks it up and decides it.
+GRANT SELECT (school_id, requested_action, sender_id), UPDATE (acknowledged_at, escalated_at, escalated_to_id)
+  ON team_action TO edify_activities_rw;
+GRANT SELECT (requested_decision, acknowledged_at, acknowledged_by_user_id),
+      UPDATE (status, acknowledged_at, acknowledged_by_user_id, decision, decision_note, resolved_at, updated_at)
+  ON leadership_escalation TO edify_activities_rw;
+GRANT SELECT (created_at) ON staff_supervisor_assignment TO edify_activities_rw;

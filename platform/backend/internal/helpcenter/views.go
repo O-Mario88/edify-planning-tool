@@ -1,6 +1,7 @@
 package helpcenter
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -12,8 +13,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 var el = feeddom.El
@@ -204,6 +207,34 @@ func (r *reader) article(slug string) (*screensv1.GetPageResponse, bool, error) 
 		return nil, false, err
 	}
 	return resp, true, nil
+}
+
+// Readable is an article as its reader answers it.
+type Readable struct{ ID, Title string }
+
+// SlugOf is the article a reading page shows: its own page, a role's guide,
+// a workflow or a feature; "" for any other page.
+func SlugOf(path string) string {
+	at, _ := route(path)
+	switch at.kind {
+	case "article":
+		return at.slug
+	case "role":
+		return guideSlug(at.slug)
+	case "workflow", "feature":
+		return at.kind + "-" + strings.TrimPrefix(at.slug, at.kind+"-")
+	}
+	return ""
+}
+
+// Reading is _article_or_denied: the article at slug when p may read it.
+func Reading(ctx context.Context, db schooldirectory.Querier, p auth.Principal, slug string) (Readable, bool, error) {
+	r := &reader{s: NewService(db, time.Now), ctx: ctx, p: p, role: p.ActiveRole}
+	found, err := r.articles(r.visible()+" AND a.slug = "+r.arg(slug), "a.title LIMIT 1")
+	if err != nil || len(found) == 0 {
+		return Readable{}, false, err
+	}
+	return Readable{ID: found[0].id, Title: found[0].title}, true, nil
 }
 
 // parts is what an article page shows beside the article itself.

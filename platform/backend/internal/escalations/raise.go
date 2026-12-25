@@ -29,7 +29,9 @@ type Raise struct {
 	Category, Severity                 string
 	Subject, Detail, RequestedDecision string
 	ScopeType, ScopeID, ScopeName      string
-	Origin                             activities.Origin
+	// Due is the day the answer is needed by, when the raiser gives one.
+	Due    *time.Time
+	Origin activities.Origin
 }
 
 // Raised is the escalation written and the level it is addressed to, in
@@ -78,10 +80,10 @@ func RaiseIn(ctx context.Context, tx pgx.Tx, push activities.NoticePush, now tim
 	if _, err := tx.Exec(ctx, `INSERT INTO leadership_escalation (created_at, updated_at, id, raised_by_user_id, raised_by_name,
   addressed_role, assigned_to_user_id, country_id, category, subject, detail, requested_decision, severity, scope_type, scope_id,
   scope_name, due_date, status)
-VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NULL, $16)`,
+VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $17, $16)`,
 		now, id, r.RaiserID, r.RaiserName, level, orNil(assignee), countryID, category, cut(subject, 255), detail,
 		orNil(cut(strings.TrimSpace(r.RequestedDecision), 512)), severity, orNil(strings.TrimSpace(r.ScopeType)),
-		orNil(strings.TrimSpace(r.ScopeID)), orNil(strings.TrimSpace(r.ScopeName)), rules.Statuses.Open); err != nil {
+		orNil(strings.TrimSpace(r.ScopeID)), orNil(strings.TrimSpace(r.ScopeName)), rules.Statuses.Open, r.Due); err != nil {
 		return Raised{}, fmt.Errorf("escalations: writing the escalation: %w", err)
 	}
 	raised := Raised{ID: id, AddressedTo: addresseeLabel(level)}

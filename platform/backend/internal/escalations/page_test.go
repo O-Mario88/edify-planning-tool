@@ -127,7 +127,7 @@ func TestEveryListSharesOnePageParameter(t *testing.T) {
 	for i := range rows {
 		rows[i] = escalation{Status: "open", IsOpen: true, CanDecide: true, Severity: "high"}
 	}
-	p := page(rules.Roles["RegionalVicePresident"], board{rows: rows}, url.Values{pageParam: {"9"}})
+	p := page(rules.Roles["RegionalVicePresident"], board{rows: rows}, false, url.Values{pageParam: {"9"}})
 	if got := len(p.GetBlocks()[1].GetTable().GetRows()); got != 1 {
 		t.Errorf("the last page holds %d rows", got)
 	}

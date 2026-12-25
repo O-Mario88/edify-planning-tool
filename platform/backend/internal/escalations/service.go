@@ -81,7 +81,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			return nil, true, err
 		}
 	}
-	return page(role, b, query), true, nil
+	return page(role, b, pagegate.DjangoAbsent(ctx), query), true, nil
 }
 
 // countryOf is _country_of: the country on the reader's live staff profile,
