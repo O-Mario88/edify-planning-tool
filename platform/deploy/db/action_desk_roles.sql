@@ -24,6 +24,7 @@ REVOKE ALL ON SCHEMA gateway_desk FROM PUBLIC;
 -- ── A school's closing and reopening (apps.schools.lifecycle_service) ──────
 
 GRANT SELECT (reason, closed_by, enrollment_source, reopened_by, reopening_reason) ON school_closure TO edify_gateway_ro;
+GRANT SELECT ON cluster_service_district TO edify_gateway_ro;
 GRANT SELECT, UPDATE (operational_status, closed_at, closure_effective_date, reopened_at, enrollment, last_enrollment_date, updated_at)
   ON school TO edify_action_desk_owner;
 GRANT SELECT, INSERT, UPDATE ON school_closure TO edify_action_desk_owner;
@@ -405,6 +406,104 @@ CREATE OR REPLACE FUNCTION gateway_desk.move_work(p_school varchar, p_owners var
 $fn$;
 
 RESET ROLE;
+
+-- ── Clusters (apps.clusters.services, catchment and scores) ────────────────
+
+GRANT SELECT, UPDATE (name, cluster_type, cluster_leader_name, cluster_leader_phone, responsible_staff_id, district_id, region_id,
+  sub_county_id, sub_county_name, status, deleted_at, updated_at) ON cluster TO edify_action_desk_owner;
+GRANT SELECT, INSERT, DELETE ON cluster_sub_county TO edify_action_desk_owner;
+GRANT SELECT, INSERT, UPDATE ON cluster_service_district TO edify_action_desk_owner;
+GRANT SELECT, UPDATE ON training_ceiling TO edify_action_desk_owner;
+
+SET ROLE edify_action_desk_owner;
+
+-- ensure_primary_catchment: the cluster's PRIMARY row is its own district.
+CREATE OR REPLACE FUNCTION gateway_desk.primary_catchment(p_cluster varchar, p_id varchar, p_by varchar, p_today date, p_now timestamptz) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  c record;
+  r record;
+BEGIN
+  SELECT id, district_id INTO c FROM public.cluster WHERE id = p_cluster AND deleted_at IS NULL FOR UPDATE;
+  IF NOT FOUND OR c.district_id IS NULL THEN
+    RETURN;
+  END IF;
+  SELECT x.id, x.district_id, x.effective_from INTO r FROM public.cluster_service_district x
+   WHERE x.cluster_id = c.id AND x.active AND x.relationship_type = 'primary' LIMIT 1 FOR UPDATE;
+  IF FOUND AND r.district_id = c.district_id THEN
+    RETURN;
+  END IF;
+  IF FOUND THEN
+    UPDATE public.cluster_service_district SET active = false, effective_to = GREATEST(p_today, r.effective_from), ended_by = p_by,
+      ended_reason = 'The cluster moved to another district.', updated_at = p_now WHERE id = r.id;
+  END IF;
+  UPDATE public.cluster_service_district SET active = false, effective_to = p_today, ended_by = p_by,
+    ended_reason = 'Became the cluster''s primary district.', updated_at = p_now
+   WHERE cluster_id = c.id AND district_id = c.district_id AND active;
+  INSERT INTO public.cluster_service_district (id, created_at, updated_at, relationship_type, reason, effective_from, effective_to, active,
+    created_by, approved_by, approved_at, ended_by, ended_reason, cluster_id, district_id)
+  VALUES (p_id, p_now, p_now, 'primary', 'The cluster''s own district.', p_today, NULL, true, p_by, p_by, p_now, '', '', c.id, c.district_id);
+END
+$fn$;
+
+-- update_cluster: the profile, then what it covers (the first is primary).
+CREATE OR REPLACE FUNCTION gateway_desk.save_cluster(p_cluster varchar, p_fields jsonb, p_subs varchar[], p_rows varchar[], p_primary varchar,
+  p_today date, p_now timestamptz) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  UPDATE public.cluster SET name = p_fields->>'name', cluster_type = p_fields->>'type', cluster_leader_name = p_fields->>'leader',
+    cluster_leader_phone = p_fields->>'phone', responsible_staff_id = p_fields->>'owner', district_id = p_fields->>'district',
+    region_id = p_fields->>'region', sub_county_id = p_subs[1],
+    sub_county_name = (SELECT s.name FROM public.sub_county s WHERE s.id = p_subs[1]), updated_at = p_now
+   WHERE id = p_cluster AND deleted_at IS NULL;
+  DELETE FROM public.cluster_sub_county WHERE cluster_id = p_cluster;
+  INSERT INTO public.cluster_sub_county (id, created_at, updated_at, cluster_id, sub_county_id)
+  SELECT x.row_id, p_now, p_now, p_cluster, x.sub_id FROM unnest(p_subs, p_rows) AS x (sub_id, row_id);
+  PERFORM gateway_desk.primary_catchment(p_cluster, p_primary, 'system', p_today, p_now);
+END
+$fn$;
+
+-- delete_cluster, once its schools have left it.
+CREATE OR REPLACE FUNCTION gateway_desk.retire_cluster(p_cluster varchar, p_now timestamptz) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.school SET cluster_id = NULL, cluster_status = 'unclustered' WHERE cluster_id = p_cluster AND deleted_at IS NULL;
+  UPDATE public.cluster SET status = 'inactive', deleted_at = p_now, updated_at = p_now WHERE id = p_cluster AND deleted_at IS NULL;
+$fn$;
+
+-- approve_neighbouring_district and end_catchment.
+CREATE OR REPLACE FUNCTION gateway_desk.serve_district(p_cluster varchar, p_district varchar, p_reason text, p_from date, p_to date,
+  p_ids varchar[], p_by varchar, p_today date, p_now timestamptz) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  PERFORM 1 FROM public.cluster WHERE id = p_cluster FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM public.cluster_service_district x WHERE x.cluster_id = p_cluster AND x.district_id = p_district AND x.active) THEN
+    RETURN false;
+  END IF;
+  PERFORM gateway_desk.primary_catchment(p_cluster, p_ids[1], p_by, p_today, p_now);
+  INSERT INTO public.cluster_service_district (id, created_at, updated_at, relationship_type, reason, effective_from, effective_to, active,
+    created_by, approved_by, approved_at, ended_by, ended_reason, cluster_id, district_id)
+  VALUES (p_ids[2], p_now, p_now, 'neighbouring', p_reason, p_from, p_to, true, p_by, p_by, p_now, '', '', p_cluster, p_district);
+  RETURN true;
+END
+$fn$;
+
+CREATE OR REPLACE FUNCTION gateway_desk.end_district(p_row varchar, p_reason text, p_by varchar, p_today date, p_now timestamptz) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.cluster_service_district SET active = false, effective_to = GREATEST(p_today, effective_from), ended_by = p_by,
+    ended_reason = p_reason, updated_at = p_now WHERE id = p_row AND active;
+$fn$;
+
+-- The training ceiling an officer's save is counted under, held to its end.
+CREATE OR REPLACE FUNCTION gateway_desk.hold_ceiling(p_staff varchar, p_training varchar, p_fy varchar) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  PERFORM 1 FROM public.training_ceiling WHERE staff_id = p_staff AND training_id = p_training AND fy = p_fy FOR UPDATE;
+END
+$fn$;
+
+RESET ROLE;
+
+GRANT SELECT, INSERT ON cluster_score_setting TO edify_activities_rw;
 
 -- ── The functions are the gateway's to call, and nobody else's ─────────────
 

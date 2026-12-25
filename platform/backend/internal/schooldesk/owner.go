@@ -367,7 +367,7 @@ func (s *Service) bulkTransferDrawer(c *desk.Call) (*screensv1.PageDrawer, error
 	if !c.May(mayTransfer) {
 		return nil, desk.Refuse(onlyIA)
 	}
-	ids := desk.Values{"ids": c.Query.Get("school_ids")}.List("ids")
+	ids := ticked(c)
 	if len(ids) == 0 {
 		return nil, desk.Refuse("Tick the schools whose owner changes.")
 	}
@@ -388,10 +388,7 @@ func (s *Service) bulkTransfer(c *desk.Call) (desk.Answer, error) {
 	if !c.May(mayTransfer) {
 		return desk.Answer{}, desk.Refuse(onlyIA)
 	}
-	raw := c.Values.List("school_ids")
-	if len(raw) == 0 {
-		raw = desk.Values{"ids": c.Query.Get("school_ids")}.List("ids")
-	}
+	raw := ticked(c)
 	ids := []string{}
 	for _, id := range raw {
 		if !slices.Contains(ids, id) {
@@ -541,6 +538,9 @@ func (s *Service) resolveTargets(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, desk.Refuse("Only the roles that allocate targets can reconcile them.")
 	}
 	note, id := c.Values.Text("note"), c.Values.Text("transfer_id")
+	if id == "" && len(c.Args) > 0 {
+		id = c.Args[0]
+	}
 	if note == "" {
 		return desk.Answer{}, desk.Refuse("Say how the targets were reconciled.")
 	}
@@ -562,7 +562,7 @@ func (s *Service) resolveTargets(c *desk.Call) (desk.Answer, error) {
 }
 
 func (s *Service) matchStaff(c *desk.Call) (desk.Answer, error) {
-	ids, staffID := c.Values.List("school_ids"), c.Values.Text("staff_id")
+	ids, staffID := ticked(c), c.Values.Text("staff_id")
 	if len(ids) == 0 || staffID == "" {
 		return desk.Answer{}, desk.Refuse("Failed to match staff: missing fields.")
 	}

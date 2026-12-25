@@ -48,6 +48,8 @@ type ClusterMeetingRequest struct {
 	// The meeting type as posted, the focus the planner chose (blank:
 	// none) and the drawer's purpose type.
 	MeetingKind, Focus, PurposeType string
+	// TrainingID is the course a Training meeting delivers.
+	TrainingID string
 }
 
 // meetingFormFields are the fields the meeting drawer posts for this case.
@@ -55,7 +57,7 @@ type ClusterMeetingRequest struct {
 // school, a responsible person, online delivery, a priority, a catalogue
 // item) names a case Go does not take, and the request is handed on whole.
 var meetingFormFields = func() map[string]bool {
-	out := map[string]bool{"meeting_kind": true, "focus_intervention": true, "purpose_type": true}
+	out := map[string]bool{"meeting_kind": true, "training_course_id": true, "focus_intervention": true, "purpose_type": true}
 	for name := range groupFormFields {
 		// The training's course, and the online drawer's delivery_mode
 		// (docs/migration/48: an online meeting is not ported).
@@ -106,6 +108,7 @@ func ClusterMeetingRequestFromForm(form url.Values) (ClusterMeetingRequest, bool
 		MeetingKind:          strings.TrimSpace(form.Get("meeting_kind")),
 		Focus:                strings.TrimSpace(form.Get("focus_intervention")),
 		PurposeType:          form.Get("purpose_type"),
+		TrainingID:           strings.TrimSpace(form.Get("training_course_id")),
 	}, true
 }
 
@@ -160,6 +163,14 @@ func (s *Service) prepareMeeting(ctx context.Context, p auth.Principal, req Clus
 	if err != nil {
 		return nil, err
 	}
+	if ss.meetingKind == rules.ClusterMeeting.TrainingKind {
+		if ss.taught, err = s.meetingTraining(ctx, req.TrainingID, today); err != nil {
+			return nil, err
+		}
+		if ss.focus, _ = ss.taught.focus(); len(req.Invited) == 0 {
+			return nil, refuse(noSchoolTicked)
+		}
+	}
 	// The schools ticked (2396–2415): none ticked invites the whole cluster.
 	if !req.InvitedShown || len(req.Invited) == 0 {
 		return nil, handOn("no school ticked: the whole cluster is invited")
@@ -186,17 +197,33 @@ func (s *Service) prepareMeeting(ctx context.Context, p auth.Principal, req Clus
 	return s.createGroup(ctx, p, req.GroupTrainingRequest, origin, now, today, day, *cl, ss)
 }
 
+// meetingTraining is the course a Training meeting delivers: one offered for
+// a cluster today.
+func (s *Service) meetingTraining(ctx context.Context, id string, today time.Time) (*course, error) {
+	if id == "" {
+		return nil, refuse("Select the Training this cluster meeting delivers.")
+	}
+	c, err := clusterCourse(ctx, s.db, id, today)
+	if err != nil {
+		return nil, err
+	}
+	if c == nil {
+		return nil, refuse(notOffered)
+	}
+	return c, nil
+}
+
 // meetingSession is the meeting's kind and focus as the view and `_create`
-// read them (2106–2141, 2281–2292): an unknown kind is refused; a Training
-// meeting, a blank kind, a focus that is not an SSA intervention or another
+// read them (2106–2141, 2281–2292): an unknown kind is refused; a blank
+// kind, a focus that is not an SSA intervention or another
 // purpose type is handed on.
 func meetingSession(req ClusterMeetingRequest) (session, error) {
 	m := rules.ClusterMeeting
 	if req.MeetingKind != "" && !in(m.MeetingKinds, req.MeetingKind) {
 		return session{}, refuse(unknownMeetingKind)
 	}
-	if req.MeetingKind == "" || req.MeetingKind == m.TrainingKind {
-		return session{}, handOn("a Training meeting or no meeting type")
+	if req.MeetingKind == "" {
+		return session{}, handOn("a meeting type the drawer does not post")
 	}
 	if req.PurposeType != meetingPurposeType {
 		return session{}, handOn("a purpose type the meeting drawer does not post")

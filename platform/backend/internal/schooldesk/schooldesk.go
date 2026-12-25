@@ -34,12 +34,14 @@ type Service struct {
 	visits   *activities.Service
 	partners *partneroversight.Service
 	notices  *notificationcenter.Writer
+	staff    StaffOf
+	joins    Joins
 }
 
 // New makes the service: visits stops a closing school's work, partners
 // takes its hand-overs back.
-func New(visits *activities.Service, partners *partneroversight.Service, notices *notificationcenter.Writer) *Service {
-	return &Service{visits: visits, partners: partners, notices: notices}
+func New(visits *activities.Service, partners *partneroversight.Service, notices *notificationcenter.Writer, staff StaffOf, joins Joins) *Service {
+	return &Service{visits: visits, partners: partners, notices: notices, staff: staff, joins: joins}
 }
 
 // Routes are the school paths.
@@ -47,15 +49,27 @@ func (s *Service) Routes() []desk.Route {
 	const id = `/schools/([^/]+)`
 	return []desk.Route{
 		{Path: "/schools/create-drawer", Gate: directoryGate, Drawer: s.addDrawer, Save: s.add},
-		{Path: "/schools/bulk-match-staff", Gate: directoryGate, Save: s.matchStaff},
+		{Path: "/schools/bulk-match-staff", Gate: directoryGate, Drawer: s.matchDrawer, Save: s.matchStaff},
 		{Path: "/schools/bulk-transfer-owner", Gate: directoryGate, Drawer: s.bulkTransferDrawer, Save: s.bulkTransfer},
 		{Path: "/ownership-transfers", Form: "transfer_district", Save: s.transferDistrict},
 		{Path: "/ownership-transfers", Form: "resolve_targets", Save: s.resolveTargets},
+		{Path: "/ownership-transfers/transfer-district", Gate: "/ownership-transfers", Drawer: s.districtDrawer, Save: s.transferDistrict},
+		{Path: "/ownership-transfers/([^/]+)/reconcile", Gate: "/ownership-transfers", Drawer: s.targetsDrawer, Save: s.resolveTargets},
 		{Path: id + "/close-drawer", Gate: profileGate, Drawer: s.closeDrawer, Save: s.close},
 		{Path: id + "/close", Gate: profileGate, Drawer: s.closeDrawer, Save: s.close},
 		{Path: id + "/reopen", Gate: profileGate, Drawer: s.reopenDrawer, Save: s.reopen},
-		{Path: id + "/change-type", Gate: directoryGate, Save: s.changeType},
+		{Path: id + "/change-type", Gate: directoryGate, Drawer: s.typeDrawer, Save: s.changeType},
 		{Path: id + "/edit-drawer", Gate: directoryGate, Drawer: s.editDrawer, Save: s.edit},
+		{Path: "/clusters/([^/]+)/schools/([^/]+)/remove", Gate: planningGate, Drawer: s.removeDrawer, Save: s.remove},
+		{Path: "/clusters/([^/]+)/(?:edit-drawer|edit)", Gate: planningGate, Drawer: s.clusterDrawer, Save: s.editCluster},
+		{Path: "/clusters/([^/]+)/delete", Gate: planningGate, Drawer: s.deleteDrawer, Save: s.deleteCluster},
+		{Path: "/clusters/([^/]+)/catchment-drawer", Gate: clusterGate, Drawer: s.serveDrawer, Save: s.serve},
+		{Path: "/clusters/([^/]+)/catchment/([^/]+)/end", Gate: clusterGate, Drawer: s.endDrawer, Save: s.endServing},
+		{Path: scoringPath, Gate: scoringPath, Drawer: s.scoreDrawer, Save: s.saveScores},
+		{Path: "/clusters/schedule-(?:training|meeting)-drawer", Gate: planningGate, Drawer: s.sessionDrawer, Save: s.scheduleSession, Own: true},
+		{Path: "/planning/schedule-modal", Gate: planningGate, Drawer: s.sessionDrawer, Save: s.scheduleSession, Own: true},
+		{Path: id + "/add-to-cluster", Gate: directoryGate, Drawer: s.joinDrawer, Save: s.join, Own: true},
+		{Path: id + "/take", Gate: directoryGate, Drawer: s.takeDrawer},
 		{Path: id + "/transfer-owner", Gate: directoryGate, Drawer: s.transferDrawer, Save: s.transfer},
 	}
 }

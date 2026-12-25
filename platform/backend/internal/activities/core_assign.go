@@ -299,12 +299,8 @@ func (s *Service) prepareHandOver(ctx context.Context, p auth.Principal, req Cor
 		if !partnerDelivers(partner.Codes, c.Code) {
 			return nil, refuse("%s is not recorded as delivering %s. Choose a partner who delivers it, or add it to this partner's activities on their profile.", partner.Name, c.Name)
 		}
-		set, err := ceilingSet(ctx, s.db, p.StaffProfileID, c.ID, fy)
-		if err != nil {
+		if err := ceilingRoom(ctx, s.db, p.StaffProfileID, c.ID, fy, []string{sc.ID}, now); err != nil {
 			return nil, err
-		}
-		if set {
-			return nil, handOn("a training ceiling is set for the course")
 		}
 	}
 	if err := s.assertHandOverRoom(ctx, s.db, h, sc, now); err != nil {

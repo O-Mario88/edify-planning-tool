@@ -13,7 +13,9 @@ import {
   directoryTabs,
   disabledFilters,
   emptyMessage,
+  rowActionHref,
   schoolsListed,
+  tickedDrawerHref,
 } from './schoolDirectory';
 
 const answer = (overrides: Omit<MessageInitShape<typeof GetSchoolDirectoryResponseSchema>, '$typeName'> = {}) =>
@@ -97,5 +99,14 @@ describe('empty states and counts', () => {
   it('counts schools listed as the page does', () => {
     expect(schoolsListed(1)).toBe('1 school listed');
     expect(schoolsListed(699)).toBe('699 schools listed');
+  });
+
+  it("opens a row's action in its own drawer", () => {
+    const school = { id: 'rec1', schoolId: '1001' };
+    expect(rowActionHref('schedule', school)).toBe('/schools#drawer=%2Fplanning%2Fschedule-modal%3Fschool_id%3D1001');
+    expect(rowActionHref('change_cluster', school)).toBe('/schools#drawer=%2Fschools%2Frec1%2Fadd-to-cluster');
+    expect(rowActionHref('take', school)).toBe('/schools#drawer=%2Fschools%2Frec1%2Ftake');
+    expect(rowActionHref('complete', school)).toBe('/schools/1001?tab=details');
+    expect(tickedDrawerHref('/schools/bulk-match-staff', ['a', 'b'])).toBe('/schools#drawer=%2Fschools%2Fbulk-match-staff%3Fschool_ids%3Da%2Cb');
   });
 });

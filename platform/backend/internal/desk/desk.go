@@ -223,15 +223,15 @@ func (d *Desk) admits(c *Call, r *route) error {
 		return Refuse(actingInRole)
 	}
 	if !r.Open {
-		member, err := partnerassigned.IsTeamMember(c, d.Pool, c.Person)
-		if err != nil {
-			return err
-		}
 		link := r.Gate
 		if link == "" {
 			link = c.Path
 		}
-		if !pageaccess.CanOpen(c.Person.ActiveRole, member, link) {
+		opens, err := c.opens(link)
+		if err != nil {
+			return err
+		}
+		if !opens {
 			return Refuse(NoPage)
 		}
 	}
@@ -362,6 +362,17 @@ func (c *Call) Logger() *slog.Logger { return c.desk.Logger }
 
 // May is whether the person's role holds a permission.
 func (c *Call) May(permission string) bool { return rbac.Grants(c.Person.ActiveRole, permission) }
+
+// Opens is whether this person's role opens a page.
+func (c *Call) Opens(link string) bool {
+	opens, err := c.opens(link)
+	return err == nil && opens
+}
+
+func (c *Call) opens(link string) (bool, error) {
+	member, err := partnerassigned.IsTeamMember(c, c.Pool, c.Person)
+	return err == nil && pageaccess.CanOpen(c.Person.ActiveRole, member, link), err
+}
 
 // Is is whether the person works in one of these roles.
 func (c *Call) Is(roles ...string) bool { return Among(c.Person.ActiveRole, roles...) }

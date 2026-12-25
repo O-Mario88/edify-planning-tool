@@ -505,12 +505,8 @@ func (s *Service) writeClientHandOver(ctx context.Context, c *clientHandOver) er
 		return err
 	}
 	if c.course != nil {
-		set, err := ceilingSet(ctx, tx, c.h.staff, c.course.ID, c.fy)
-		if err != nil {
+		if err := reserveCeiling(ctx, tx, c.h.staff, c.course.ID, c.fy, []string{c.h.school}, s.now()); err != nil {
 			return err
-		}
-		if set {
-			return handOn("a training ceiling is set for the course")
 		}
 	}
 	if !c.h.isDataCollection {

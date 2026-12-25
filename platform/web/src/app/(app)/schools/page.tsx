@@ -10,6 +10,7 @@ import { TabRail } from '@/components/blocks/TabRail';
 import { DirectoryList } from '@/components/schools/DirectoryList';
 import { asReader } from '@/lib/auth';
 import { environment } from '@/lib/environment';
+import { withDrawer } from '@/lib/feedPage';
 import { gatewayClient, isNotFound } from '@/lib/gateway';
 import {
   DIRECTORY_PATH,
@@ -64,7 +65,7 @@ export default async function SchoolDirectoryPage({ searchParams }: { searchPara
       <div className="space-y-2">
         <PageHeader
           header={directoryHeader(answer)}
-          hrefOf={(action) => (action.key === 'export' ? exportHref : DIRECTORY_PATH)}
+          hrefOf={(action) => (action.key === 'export' ? exportHref : withDrawer(DIRECTORY_PATH, '/schools/create-drawer'))}
         />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <a
@@ -104,6 +105,9 @@ export default async function SchoolDirectoryPage({ searchParams }: { searchPara
           schools={answer.schools}
           readOnly={answer.readOnly}
           mayOpenProfile={answer.mayOpenProfile}
+          mayTransfer={answer.mayTransferSchool}
+          clusters={answer.bulkClusters.map(({ value, label, disabled }) => ({ value, label, disabled }))}
+          projects={answer.bulkProjects.map(({ value, label, block }) => ({ value, label: block ? `${label} (${block})` : label, disabled: Boolean(block) }))}
           listed={schoolsListed(directoryTotal(answer))}
           emptyMessage={emptyMessage(answer, query)}
           existingWebUrl={existingWebUrl}

@@ -426,6 +426,13 @@ func (s *Service) GetSchoolProfile(
 		case err != nil:
 			return nil, apierr.Internal(ctx, s.logger, err)
 		case served:
+			if s.desk != nil && s.nativeForms() {
+				page := &screensv1.GetPageResponse{Header: response.GetHeader(), Blocks: response.GetBlocks(), Dialogs: response.GetDialogs()}
+				if err := s.desk.Dress(ctx, principal, "/schools/"+message.GetSchoolId(), url.Values{"tab": {message.GetTab()}}, page); err != nil {
+					return nil, apierr.Internal(ctx, s.logger, err)
+				}
+				response.Blocks, response.Dialogs = page.GetBlocks(), page.GetDialogs()
+			}
 			return connect.NewResponse(response), nil
 		}
 	}

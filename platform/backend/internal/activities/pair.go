@@ -355,12 +355,6 @@ func (s *Service) pairTraining(ctx context.Context, p auth.Principal, req Reques
 	if !home.Found {
 		return nil, handOn("no staff profile")
 	}
-	if set, err := ceilingSet(ctx, s.db, responsible, c.ID, fy); err != nil || set {
-		if err != nil {
-			return nil, err
-		}
-		return nil, handOn("a training ceiling is set for the course")
-	}
 	need, err := schoolNeedOf(ctx, pgNeed{s.db}, sc.ID, sc.ClusterID, now)
 	if err != nil {
 		return nil, err
@@ -510,11 +504,8 @@ func (s *Service) writePair(ctx context.Context, pp *pairPlan) (int64, error) {
 			return 0, err
 		}
 	}
-	if set, err := ceilingSet(ctx, tx, t.row.responsible, pp.course.ID, t.row.fy); err != nil || set {
-		if err != nil {
-			return 0, err
-		}
-		return 0, handOn("a training ceiling is set for the course")
+	if err := reserveCeiling(ctx, tx, t.row.responsible, pp.course.ID, t.row.fy, []string{t.school.ID}, t.now); err != nil {
+		return 0, err
 	}
 	if err := duplicates(ctx, tx, t); err != nil {
 		return 0, err

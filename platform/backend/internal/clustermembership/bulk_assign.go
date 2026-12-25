@@ -46,7 +46,7 @@ func (s *Service) BulkAssign(ctx context.Context, p auth.Principal, schoolIDs []
 	if err != nil {
 		return nil, err
 	}
-	if scope.CountryScope || scope.SummaryOnly {
+	if scope.SummaryOnly {
 		return nil, ErrHandOn
 	}
 	var c Cluster

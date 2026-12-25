@@ -1,0 +1,57 @@
+package activities
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// What the cluster session drawers offer: the trainings, the kinds of meeting
+// and the interventions the schools need most.
+
+// ClusterTrainings are the trainings a cluster session may deliver today, by
+// name (training_activity_options).
+func (s *Service) ClusterTrainings(ctx context.Context) ([][2]string, error) {
+	rows, err := s.db.Query(ctx, `SELECT i.id, i.display_name FROM activity_catalogue_item i
+WHERE `+effective+` AND i.is_training_course AND i.cluster_delivery_allowed AND i.staff_delivery_allowed
+  AND i.workflow_kind = $2 ORDER BY i.display_name, i.stable_code`, dateOnly(s.now().In(s.kampala)).Format(time.DateOnly), rules.GroupTraining.ActivityType)
+	if err != nil {
+		return nil, fmt.Errorf("activities: reading the cluster's trainings: %w", err)
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (x [2]string, err error) { return x, r.Scan(&x[0], &x[1]) })
+}
+
+// MeetingKinds are the kinds of cluster meeting that deliver no training.
+func MeetingKinds() []string {
+	out := []string{}
+	for _, k := range rules.ClusterMeeting.MeetingKinds {
+		if k != rules.ClusterMeeting.TrainingKind {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// Interventions are the SSA interventions, in their order.
+func Interventions() [][2]string {
+	out := [][2]string{}
+	for _, i := range rules.Engine.Interventions {
+		out = append(out, i)
+	}
+	return out
+}
+
+// ClusterFocus ranks the interventions the schools need most, weakest first.
+func (s *Service) ClusterFocus(ctx context.Context, clusterID string, schools []string) ([]string, error) {
+	need, err := clusterNeedOf(ctx, s.db, clusterID, schools, s.now())
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, r := range need.Rows {
+		out = append(out, r.Intervention)
+	}
+	return out, nil
+}

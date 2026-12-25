@@ -83,6 +83,13 @@ func Tables(page *screensv1.GetPageResponse, visit func(*screensv1.PageTable)) {
 	})
 }
 
+// Act puts a row's own controls in its last cell, where the web draws them.
+func Act(row *screensv1.PageRow, actions ...*screensv1.PageAction) {
+	if n := len(row.GetCells()); n > 0 {
+		row.Cells[n-1].Actions = append(row.Cells[n-1].Actions, actions...)
+	}
+}
+
 // Button is a control that opens a drawer at a path.
 func Button(label, path string, primary bool) *screensv1.PageAction {
 	return &screensv1.PageAction{Key: "button", Label: label, Primary: primary, Enabled: true, Href: path, Drawer: true}

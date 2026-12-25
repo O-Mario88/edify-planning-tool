@@ -28,9 +28,13 @@ const (
 	adding   = "You do not have permission to add a school."
 )
 
+var typeChangers = []string{"Admin", "CountryDirector", "ImpactAssessment"}
+
+const noTypeChange = "You do not have permission to change school type."
+
 func (s *Service) changeType(c *desk.Call) (desk.Answer, error) {
-	if !c.Is("Admin", "CountryDirector", "ImpactAssessment") {
-		return desk.Answer{}, desk.Refuse("You do not have permission to change school type.")
+	if !c.Is(typeChangers...) {
+		return desk.Answer{}, desk.Refuse(noTypeChange)
 	}
 	sc, _, err := open(c, c.Args[0])
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clustercreate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
@@ -18,17 +19,31 @@ import (
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
-func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger) *desk.Desk {
+func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins schooldesk.Joins) *desk.Desk {
 	zone, err := time.LoadLocation("Africa/Kampala")
 	if err != nil {
 		zone = time.FixedZone("EAT", 3*60*60)
 	}
 	d := &desk.Desk{Pool: pool, Push: push, Live: live, Logger: logger, Now: time.Now, Zone: zone}
-	schools := schooldesk.New(save, partneroversight.NewService(pool, time.Now), notificationcenter.NewWriter(pool, time.Now))
+	schools := schooldesk.New(save, partneroversight.NewService(pool, time.Now), notificationcenter.NewWriter(pool, time.Now), clusterStaff(pool, logger), joins)
 	schools.Offer(d)
+	schools.Draw(d)
 	scores := &ssadesk.Service{}
 	scores.Draw(d)
 	return d.Add(schools.Routes()...).Add(scores.Routes()...)
+}
+
+// clusterStaff offers a district's staff to a cluster's own form.
+func clusterStaff(pool *pgxpool.Pool, logger *slog.Logger) schooldesk.StaffOf {
+	create := clustercreate.New(pool, nil, logger, time.Now)
+	return func(ctx context.Context, district string) (desk.Choices, error) {
+		staff, err := create.EligibleStaff(ctx, district)
+		out := desk.Choices{}
+		for _, m := range staff {
+			out = append(out, [2]string{m.UserID, m.Name + " (" + m.Role + ")"})
+		}
+		return out, err
+	}
 }
 
 // coreHeal gives Core schools without this year's package one when the Core

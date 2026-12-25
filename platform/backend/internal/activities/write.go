@@ -282,12 +282,8 @@ func (s *Service) write(ctx context.Context, pl *plan) (int64, error) {
 		}
 	}
 	if pl.ceilingCourse != "" {
-		set, err := ceilingSet(ctx, tx, pl.row.responsible, pl.ceilingCourse, pl.row.fy)
-		if err != nil {
+		if err := reserveCeiling(ctx, tx, pl.row.responsible, pl.ceilingCourse, pl.row.fy, []string{pl.school.ID}, pl.now); err != nil {
 			return 0, err
-		}
-		if set {
-			return 0, handOn("a training ceiling is set for the course")
 		}
 	}
 	if err := duplicates(ctx, tx, pl); err != nil {
