@@ -203,7 +203,8 @@ jobs:
         working-directory: platform/backend
         env:
           EDIFY_TEST_ADMIN_DATABASE_URL: ${{ env.ADMIN_URL }}
-        run: go test -race -count=1 -timeout 20m -tags integration ./internal/integration/ -v
+        # The suite takes 16 to 21 minutes under the race detector, by the runner's speed.
+        run: go test -race -count=1 -timeout 30m -tags integration ./internal/integration/ -v
 
       # The same question asked of both backends on the same database: the
       # gateway must return exactly what the existing API returns.
