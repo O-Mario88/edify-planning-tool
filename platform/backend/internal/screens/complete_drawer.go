@@ -182,8 +182,8 @@ func returnItems(f activities.CompleteFacts) []*screensv1.DrawerItem {
 	if f.ReturnNote == "" {
 		return nil
 	}
-	return []*screensv1.DrawerItem{note("Returned by "+f.ReturnedBy+": "+f.ReturnNote+
-		" Fix this, then submit again — it goes back to the same reviewer.", "danger")}
+	return []*screensv1.DrawerItem{note("Returned by "+f.ReturnedBy+": "+f.ReturnNote, "danger"),
+		drawerText("Fix this, then submit again — it goes back to the same reviewer.")}
 }
 
 // accountabilityItems ask for the expense behind a disbursed advance.
