@@ -466,15 +466,16 @@ func (c *call) makeRoom(p running, partner candidate, fy string, schools []strin
 	to := c.maybe("raise")
 	if to == nil || c.text("why") == "" || int(*to) < need {
 		again := *f
-		again.in = append(slices.DeleteFunc(slices.Clone(f.in), func(i in) bool { return i.name == "raise" || i.name == "why" }), raiseFields(need)...)
+		// What stops it is asked first; the rest stays as it was filled in.
+		again.in = slices.Concat(raiseFields(need), slices.DeleteFunc(slices.Clone(f.in), func(i in) bool { return i.name == "raise" || i.name == "why" }))
 		for i := range again.in {
 			again.in[i].value = c.Values.Text(again.in[i].name)
 		}
-		again.above = []*desk.Item{desk.Note(words+" Raise its limit below with a reason, untick schools, or choose another partner.", "danger")}
+		again.above = nil
 		if to != nil && int(*to) < need {
 			words += fmt.Sprintf(" Raise the limit to %d or more.", need)
 		} else {
-			words += " To go on, raise its limit and say why."
+			words += " Raise its limit below and say why, untick schools, or choose another partner."
 		}
 		return &desk.Refused{Message: words, Drawer: again.drawer(c.Values.Text(formKey))}
 	}

@@ -356,7 +356,7 @@ func devicesForm(c *call) (*sheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &sheet{title: "Devices at the school", sub: v.SchoolName, submit: "Save devices", about: counting{v, lines}, above: []*desk.Item{desk.Line("Count what is at the school today. What the records list comes first. Impact Assessment sees any difference before confirming your work.")}}
+	f := &sheet{title: "Devices at the school", sub: v.SchoolName, submit: "Save devices", about: counting{v, lines}, above: []*desk.Item{desk.Line("Count what is at the school today. Impact Assessment sees this before confirming your work.")}}
 	other := deviceKinds()
 	for _, d := range lines {
 		if d.Kind == noDevices {
@@ -376,7 +376,11 @@ func devicesForm(c *call) (*sheet, error) {
 	for i := range more {
 		more[i].must = false
 	}
-	f.in = append(f.in, in{kind: headingLine, label: "Devices not listed above"}, in{name: "more", label: "Kind of device", kind: "select", pick: other, blank: "Nothing to add", help: "For a second kind, save and open this again."})
+	rest := "Devices not listed above"
+	if len(f.in) == 0 {
+		rest = "What you found"
+	}
+	f.in = append(f.in, in{kind: headingLine, label: rest}, in{name: "more", label: "Kind of device", kind: "select", pick: other, blank: "Nothing to add", help: "For a second kind, save and open this again."})
 	f.in = append(f.in, more...)
 	f.in = append(f.in, in{name: noDevices, label: "The school has no devices at all", kind: "checkbox", value: tickedOn(slices.ContainsFunc(lines, func(d device) bool { return d.Kind == noDevices }))})
 	return f, nil
@@ -693,9 +697,10 @@ func (v *view) deviceReports(s school) (*screensv1.PageBlock, error) {
 // ── The partner's own part ──────────────────────────────────────────────────
 
 // PartnerSchools are a partner's schools in the programs and its room in
-// each, for its own page (partnerassigned.Programs). schools, when set, are
-// the only ones the reader works at.
-func (s *Service) PartnerSchools(ctx context.Context, partners, schools []string, canReturn bool, query url.Values) ([]*screensv1.PageBlock, error) {
+// each, for its own page, and the hand-overs shown there
+// (partnerassigned.Programs). schools, when set, are the only ones the reader
+// works at.
+func (s *Service) PartnerSchools(ctx context.Context, partners, schools []string, canReturn bool, query url.Values) ([]*screensv1.PageBlock, []string, error) {
 	type held struct {
 		ID, School, Code, District, Program, Work string
 		Online                                    bool
@@ -709,9 +714,9 @@ func (s *Service) PartnerSchools(ctx context.Context, partners, schools []string
  LEFT JOIN staff_profile sp ON sp.id = s.account_owner_id LEFT JOIN "user" u ON u.id = COALESCE(sp.user_id, s.account_owner_id)
  WHERE h.partner_id = ANY($1) AND h.status IN ('assigned', 'pending_scheduling') AND h.scheduled_activity_id IS NULL AND ($2::text[] IS NULL OR h.school_id = ANY($2)) ORDER BY x.fy NULLS LAST, x.quarter, s.name, h.id`, partners, schools)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	rows := []*screensv1.PageRow{}
+	rows, shown := []*screensv1.PageRow{}, []string{}
 	for _, x := range list {
 		asked := workOf(x.Work).Title
 		if x.Online {
@@ -722,28 +727,28 @@ func (s *Service) PartnerSchools(ctx context.Context, partners, schools []string
 			when = fmt.Sprintf("Quarter %d, FY%s", x.Quarter, x.FY)
 		}
 		open := "/partner/assignments/" + x.ID
-		row := regional.RowOf(regional.Link(x.School, open), regional.Cell(regional.OrNone(x.District)), regional.Cell(kindOf(x.Program).Title), regional.Cell(asked), regional.Cell(regional.OrNone(x.Contact)), regional.Cell(when))
+		row := regional.RowOf(regional.Link(x.School, open), regional.Cell(x.Code), regional.Cell(regional.OrNone(x.District)), regional.Cell(kindOf(x.Program).Title), regional.Cell(asked), regional.Cell(regional.OrNone(x.Contact)), regional.Cell(when))
 		buttons := []*screensv1.PageAction{desk.Menu("Schedule", open+"/schedule-drawer")}
 		if canReturn {
 			buttons = append(buttons, desk.Menu("Return", open+"/return-drawer"))
 		}
 		desk.Act(row, buttons...)
-		rows = append(rows, row)
+		rows, shown = append(rows, row), append(shown, x.ID)
 	}
 	out := []*screensv1.PageBlock{}
 	if len(rows) > 0 {
-		out = append(out, regional.Paged("EdTech program schools", "", cols("School", "District", "Program", "What is required", "Edify contact", "Planned quarter"), rows, query, "programs_page"))
+		out = append(out, regional.Paged("EdTech program schools", "", cols("School", "School ID", "District", "Program", "What is required", "Edify contact", "Planned quarter"), rows, query, "programs_page"))
 	}
 	all, err := rowsOf[running](ctx, s.db, "reading the programs", `SELECT g.project_id, g.code, g.country_id::text, j.name, true FROM edtech.program g JOIN project j ON j.id = g.project_id WHERE g.ended_at IS NULL ORDER BY g.code, g.country_id`)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	fy := fiscal(s.region.Today())
 	rows = nil
 	for _, partner := range partners {
 		rooms, err := roomsOf(ctx, s.db, projectsOf(all), fy, partner)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, r := range rooms {
 			p := all[slices.IndexFunc(all, func(p running) bool { return p.Project == r.Project })]
@@ -753,5 +758,5 @@ func (s *Service) PartnerSchools(ctx context.Context, partners, schools []string
 	if len(rows) > 0 {
 		out = append(out, regional.Table("Your EdTech programs in FY"+fy, "", cols(append([]string{"Program"}, roomLabels...)...), rows))
 	}
-	return out, nil
+	return out, shown, nil
 }

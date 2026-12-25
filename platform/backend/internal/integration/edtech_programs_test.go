@@ -92,6 +92,7 @@ const enrolled = `SELECT count(*)::text FROM project_school_assignment WHERE pro
 func TestSchoolsJoinAnEdTechProgramWhenTheCoordinatorAccepts(t *testing.T) {
 	r := startPrograms(t)
 	one := addPath + "?school_ids=" + r.mine[0]
+	began := r.text(`SELECT clock_timestamp()::text`)
 
 	// Everybody else keeps out.
 	for _, who := range []string{"retl", "ia", "cd", "rvp", "hrd"} {
@@ -116,7 +117,7 @@ func TestSchoolsJoinAnEdTechProgramWhenTheCoordinatorAccepts(t *testing.T) {
 
 	// A second message the same day would only be noise.
 	r.add("cceo", "eit", r.mine[2])
-	r.counts("messages to the Project Coordinator", "1", `SELECT count(*)::text FROM notification WHERE recipient_id = $1 AND title = 'Schools are waiting for an EdTech program' AND created_at > now() - interval '2 minutes'`, r.ids["pc"])
+	r.counts("messages to the Project Coordinator", "1", `SELECT count(*)::text FROM notification WHERE recipient_id = $1 AND title = 'Schools are waiting for an EdTech program' AND created_at >= $2::text::timestamptz`, r.ids["pc"], began)
 
 	// The answer is the Project Coordinator's alone.
 	first := r.waiting("eft", r.mine[0])

@@ -5,7 +5,7 @@ Requested by the owner on 25 December 2026. First stage of the improved EdTech w
 The owner's decisions behind it:
 
 - Each training program is a project of its own: EdTech Foundation Training (EFT), EdTech Integration Training (EIT), Innovation Competition and Skills, and the Online Learning Platform.
-- A full partner will be a stop that the Project Coordinator can lift with a reason. This belongs to the next stage and is not built.
+- A full partner will be a stop that the Project Coordinator can lift with a reason. Built in the next stage (doc 195).
 - Adding schools is shown for each CCEO and is not counted in anybody's targets.
 
 ## How it works
@@ -58,5 +58,5 @@ The race for the last place first hung: a save asked for a second database conne
 
 - **The existing Django pages do not know the programs.** Its own Add to Project could still put a school in a program's project without an answer. This matters only while Django still serves that page.
 - The program pages were not measured with 53,200 schools.
-- Partner limits, stopping a full partner, the partner's own page, and online learning figures entered by the Project Coordinator are later stages.
+- Partner limits, stopping a full partner and the partner's own page came in the next stage (doc 195). Online learning figures entered by the Project Coordinator are a later stage.
 - "Verified" on a program's page counts the work done under that program's project. The year's priority numbers (doc 193) count every verified training of that course, so the two can differ.
