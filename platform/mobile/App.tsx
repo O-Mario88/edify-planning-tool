@@ -16,7 +16,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { MenuScreen, WebOnlyScreen } from './src/screens/MoreScreen';
 import { SchoolProfileScreen } from './src/screens/SchoolProfileScreen';
 import { PageScreen } from './src/screens/PageScreen';
-import { PAGE_PATHS } from './src/nativePages';
+import { PAGE_PATHS, isEdTechPage } from './src/nativePages';
 import { HOME_URL, landingUrl } from './src/landing';
 import { SchoolsScreen } from './src/screens/SchoolsScreen';
 import { NewPasswordScreen } from './src/screens/NewPasswordScreen';
@@ -295,6 +295,7 @@ function SignedIn({ session }: { readonly session: Session }) {
       url === OFFLINE_QUEUE_URL ||
       OWN_SCREENS.includes(pathOf(url)) ||
       pages.has(pathOf(url)) ||
+      isEdTechPage(pathOf(url)) ||
       schoolOf(url) !== null,
     [pages, session.activeRole],
   );
@@ -357,7 +358,7 @@ function SignedIn({ session }: { readonly session: Session }) {
     screen = <HomeScreen onOpen={open} />;
   } else if (path === '/schools') {
     screen = <SchoolsScreen searchSignal={searchSignal} onOpenSchool={openSchool} />;
-  } else if (pages.has(path)) {
+  } else if (pages.has(path) || isEdTechPage(path)) {
     screen = (
       <PageScreen
         key={route.url}
@@ -377,6 +378,7 @@ function SignedIn({ session }: { readonly session: Session }) {
         onBack={() => (schoolFrom ? open(schoolFrom.url, schoolFrom.label) : open('/schools', 'Schools'))}
         backLabel={schoolFrom ? (schoolFrom.url === LOCATION_REPORTS_URL ? 'Back to reports' : 'Back to route') : undefined}
         onOpenRoute={(url) => open(url, url === LOCATION_REPORTS_URL ? 'Location Reports' : 'Smart Route Planner')}
+        onOpen={openPage}
         onOpenSchool={openSchool}
       />
     );

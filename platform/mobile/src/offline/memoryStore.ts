@@ -3,7 +3,7 @@
  * encrypted database does not exist) and the tests. Nothing survives a
  * reload here, so the web build does not offer offline work.
  */
-import type { CachedSchool, CapturePatch, OfflineStore, PlannedVisit, QueuedCapture, SchoolChange } from './store';
+import type { CachedSchool, CapturePatch, FormFile, OfflineStore, PlannedVisit, QueuedCapture, QueuedForm, SavedForm, SchoolChange } from './store';
 import { TO_SEND } from './queueLogic';
 
 export function memoryStore(): OfflineStore {
@@ -11,6 +11,9 @@ export function memoryStore(): OfflineStore {
   let schools: (CachedSchool & { userId: string })[] = [];
   let planned: (PlannedVisit & { userId: string })[] = [];
   let captures: QueuedCapture[] = [];
+  let kept: (SavedForm & { userId: string })[] = [];
+  let forms: QueuedForm[] = [];
+  const files = new Map<string, readonly FormFile[]>();
   const prompted = new Set<string>();
   return {
     async meta(key) {
@@ -26,6 +29,7 @@ export function memoryStore(): OfflineStore {
     async forgetOthers(userId) {
       schools = schools.filter((s) => s.userId === userId);
       planned = planned.filter((p) => p.userId === userId);
+      kept = kept.filter((f) => f.userId === userId);
     },
     async schools(userId) {
       return schools.filter((s) => s.userId === userId);
@@ -60,6 +64,39 @@ export function memoryStore(): OfflineStore {
     },
     async recoverSyncing() {
       captures = captures.map((c) => (c.status === 'syncing' ? { ...c, status: 'pending_sync' } : c));
+      forms = forms.map((f) => (f.status === 'syncing' ? { ...f, status: 'pending_sync' } : f));
+    },
+    async keepForms(userId, schoolId, next) {
+      kept = [...kept.filter((f) => f.userId !== userId || f.schoolId !== schoolId), ...next.map((f) => ({ ...f, userId }))];
+    },
+    async keptForms(userId, schoolId) {
+      return kept.filter((f) => f.userId === userId && f.schoolId === schoolId);
+    },
+    async keptForm(userId, path) {
+      return kept.find((f) => f.userId === userId && f.path === path) ?? null;
+    },
+    async addForm(form, chosen) {
+      forms = [...forms.filter((f) => f.id !== form.id), form];
+      files.set(form.id, chosen);
+    },
+    async forms(userId) {
+      return forms.filter((f) => f.userId === userId).sort((a, b) => b.createdAt - a.createdAt);
+    },
+    async dueForms(userId, now) {
+      return forms.filter((f) => f.userId === userId && TO_SEND.includes(f.status) && f.nextTryAt <= now).sort((a, b) => a.createdAt - b.createdAt);
+    },
+    async updateForm(id, patch, now) {
+      forms = forms.map((f) => (f.id === id ? { ...f, ...patch, updatedAt: now } : f));
+    },
+    async dropForm(id) {
+      forms = forms.filter((f) => f.id !== id);
+      files.delete(id);
+    },
+    async filesOf(id) {
+      return [...(files.get(id) ?? [])];
+    },
+    async dropFiles(id) {
+      files.delete(id);
     },
     async wasPrompted(userId, schoolId, date) {
       return prompted.has(`${userId}|${schoolId}|${date}`);

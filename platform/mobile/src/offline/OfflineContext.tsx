@@ -21,13 +21,16 @@ import { AppState } from 'react-native';
 import type { EdifyApi } from '../api/edifyApi';
 import { ApiError } from '../api/connect';
 import { secureTokenStore } from '../auth/tokenStore';
+import type { PageDrawer } from '../gen/edify/screens/v1/drawer_pb';
+import type { GetPageResponse } from '../gen/edify/screens/v1/page_screen_pb';
 import { RoutePlannerService } from '../gen/edify/routes/v1/routes_pb';
+import { FORM_KEY, RECORDER, formPaths, isUnsent, keptForm, queuedForm, schoolPage, sendForms } from './forms';
 import { DEFAULT_POLICY } from './gpsMath';
 import type { GpsPolicy } from './gpsMath';
 import { COUNTED, repeatOf } from './queueLogic';
 import { metersBetween } from './gpsMath';
 import { openSqliteStore } from './sqliteStore';
-import type { CachedSchool, CaptureKind, CaptureTarget, OfflineStore, QueuedCapture } from './store';
+import type { CachedSchool, CaptureKind, CaptureTarget, FormFile, OfflineStore, QueuedCapture, QueuedForm } from './store';
 
 /** A capture sheet to show: drawn at the app's root so a screen re-rendering beneath never closes it. */
 export interface CaptureRequest {
@@ -61,6 +64,19 @@ export interface NewCapture {
   readonly accessNote: string;
 }
 
+/** A form filled in, to save on the phone. */
+export interface FilledForm {
+  readonly path: string;
+  readonly drawer: PageDrawer;
+  readonly values: Readonly<Record<string, string>>;
+  readonly files: readonly FormFile[];
+  /** The refused form this one corrects. */
+  readonly before?: QueuedForm;
+}
+
+/** At most this many schools' forms are fetched ahead of planned visits. */
+const FORM_SCHOOLS_MAX = 40;
+
 interface Account {
   readonly userId: string;
   readonly name: string;
@@ -86,6 +102,10 @@ interface OfflineValue {
   readonly store: OfflineStore | null;
   /** Saves a capture on the phone first, then tries to sync it. */
   saveCapture(capture: NewCapture): Promise<QueuedCapture>;
+  /** Saves a filled-in form on the phone first, then tries to send it. */
+  saveForm(form: FilledForm): Promise<QueuedForm>;
+  /** Keeps a school's EdTech forms on the phone, from its page when it is open already. */
+  keepSchoolForms(schoolId: string, page?: GetPageResponse): Promise<void>;
   syncNow(): Promise<void>;
   refreshPack(): Promise<string>;
   markChanged(): void;
@@ -235,10 +255,10 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
     if (!store || !account) return;
     let isCurrent = true;
     void (async () => {
-      const mine = await store.captures(account.userId);
+      const [mine, forms] = await Promise.all([store.captures(account.userId), store.forms(account.userId)]);
       const [at, savedPolicy, capture] = await Promise.all([store.meta(META.packAt), store.meta(META.policy), store.meta(META.canCapture)]);
       if (!isCurrent) return;
-      setPendingCount(mine.filter((c) => COUNTED.includes(c.status)).length);
+      setPendingCount([...mine, ...forms].filter((c) => COUNTED.includes(c.status)).length);
       setPackAt(at ?? '');
       setCanCapture(capture === 'true');
       if (savedPolicy) {
@@ -258,12 +278,38 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
   const isSignedIn = signedIn !== null;
   const syncApi = useMemo(() => captureApi(api), [api]);
 
+  const sending = useRef<Promise<SyncResult> | null>(null);
   const syncNow = useCallback(async () => {
     if (!store || !signedIn) return;
     const result = await syncQueue(syncApi, store, signedIn.userId);
-    setLastSync(result);
+    // One send at a time: a second call joins the first.
+    sending.current ??= sendForms(api, store, signedIn.userId).finally(() => {
+      sending.current = null;
+    });
+    const forms = await sending.current;
+    setLastSync({
+      sent: result.sent + forms.sent,
+      waiting: result.waiting + forms.waiting,
+      failed: result.failed + forms.failed,
+      needsSignIn: result.needsSignIn || forms.needsSignIn,
+    });
     markChanged();
-  }, [store, signedIn, syncApi, markChanged]);
+  }, [api, store, signedIn, syncApi, markChanged]);
+
+  const keepSchoolForms = useCallback(
+    async (schoolId: string, page?: GetPageResponse): Promise<void> => {
+      if (!store || signedIn?.role !== RECORDER) return;
+      const forms = [];
+      for (const path of formPaths(page ?? (await api.getPage(schoolPage(schoolId), {})))) {
+        const { drawer } = await api.getDrawer(path);
+        // A form refused today (no training to observe yet) is not kept.
+        if (drawer) forms.push(keptForm(path, schoolId, drawer, todayLocal()));
+      }
+      await store.keepForms(signedIn.userId, schoolId, forms);
+      markChanged();
+    },
+    [store, signedIn, api, markChanged],
+  );
 
   const refreshPack = useCallback(async (): Promise<string> => {
     if (!store || !signedIn) return 'Connect to the internet to update your schools.';
@@ -303,11 +349,22 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
       // The pack is newer than any change feed so far.
       await store.setMeta(META.changesSince, pack.generatedAt);
       markChanged();
+      if (signedIn.role === RECORDER) {
+        const visited = [...new Set(pack.planned.map((p) => p.schoolId))].slice(0, FORM_SCHOOLS_MAX);
+        for (const schoolId of visited) {
+          try {
+            await keepSchoolForms(schoolId);
+          } catch (cause) {
+            // The signal went: the next update keeps the rest.
+            if (isUnsent(cause)) break;
+          }
+        }
+      }
       return `${schools.length} schools saved for offline work.`;
     } catch (cause) {
       return cause instanceof ApiError ? cause.message : 'Your schools could not be saved for offline work. Please try again.';
     }
-  }, [store, signedIn, api, markChanged]);
+  }, [store, signedIn, api, markChanged, keepSchoolForms]);
 
   // Signed in: fetch the pack when it is old, then send what waits.
   useEffect(() => {
@@ -400,6 +457,21 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
     [store, account, isSignedIn, isOnline, syncNow, markChanged],
   );
 
+  const saveForm = useCallback(
+    async ({ path, drawer, values, files, before }: FilledForm): Promise<QueuedForm> => {
+      if (!store || !account) throw new Error('The phone’s offline store is not open yet. Please try again.');
+      const form = queuedForm({ id: values[FORM_KEY] || Crypto.randomUUID(), userId: account.userId, path, drawer, values, now: Date.now(), before });
+      await store.addForm(form, files);
+      markChanged();
+      if (isSignedIn && isOnline) {
+        await Promise.race([syncNow(), new Promise((resolve) => setTimeout(resolve, SAVE_WAIT_MS))]);
+        return (await store.forms(account.userId)).find((f) => f.id === form.id) ?? form;
+      }
+      return form;
+    },
+    [store, account, isSignedIn, isOnline, syncNow, markChanged],
+  );
+
   const value = useMemo<OfflineValue>(
     () => ({
       isReady: store !== null,
@@ -415,6 +487,8 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
       revision,
       store,
       saveCapture,
+      saveForm,
+      keepSchoolForms,
       syncNow,
       refreshPack,
       markChanged,
@@ -422,7 +496,7 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
       openCapture,
       closeCapture,
     }),
-    [captureRequest, openCapture, closeCapture, store, storeError, isOnline, isSignedIn, account, pendingCount, packAt, policy, canCapture, lastSync, revision, saveCapture, syncNow, refreshPack, markChanged],
+    [captureRequest, openCapture, closeCapture, store, storeError, isOnline, isSignedIn, account, pendingCount, packAt, policy, canCapture, lastSync, revision, saveCapture, saveForm, keepSchoolForms, syncNow, refreshPack, markChanged],
   );
   return <OfflineContext.Provider value={value}>{children}</OfflineContext.Provider>;
 }

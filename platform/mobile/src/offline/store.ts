@@ -81,12 +81,55 @@ export interface SchoolChange {
   readonly changedAt: string;
 }
 
+/** A school's form as the server drew it, kept to be filled in without a connection. */
+export interface SavedForm {
+  readonly path: string;
+  readonly schoolId: string;
+  readonly title: string;
+  /** The line under the title: the school, and what of its equipment. */
+  readonly about: string;
+  /** The drawer, as JSON. */
+  readonly drawer: string;
+  /** The day it was kept, "YYYY-MM-DD". */
+  readonly keptOn: string;
+}
+
+/** A form filled in and waiting to be sent. */
+export interface QueuedForm {
+  /** Its form key: sending it again makes no second record. */
+  readonly id: string;
+  readonly userId: string;
+  readonly path: string;
+  readonly title: string;
+  readonly about: string;
+  readonly values: Readonly<Record<string, string>>;
+  readonly drawer: string;
+  readonly status: QueueStatus;
+  readonly attempts: number;
+  readonly nextTryAt: number;
+  readonly note: string;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+}
+
+export type FormPatch = Partial<Pick<QueuedForm, 'status' | 'attempts' | 'nextTryAt' | 'note'>>;
+
+/** A file chosen for a form's field. It is kept in the encrypted store, not beside it. */
+export interface FormFile {
+  readonly field: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly bytes: Uint8Array;
+  /** What the server is told the file is for (DrawerField.filePurpose). */
+  readonly purpose: string;
+}
+
 export interface OfflineStore {
   meta(key: string): Promise<string | null>;
   setMeta(key: string, value: string): Promise<void>;
   /** Replaces the user's schools and planned visits in one transaction. */
   replacePack(userId: string, schools: readonly CachedSchool[], planned: readonly PlannedVisit[]): Promise<void>;
-  /** Forgets every other account's schools and visits (never their queued captures). */
+  /** Forgets every other account's schools, visits and kept forms (never what they have waiting). */
   forgetOthers(userId: string): Promise<void>;
   schools(userId: string): Promise<CachedSchool[]>;
   /** One school by its id or School ID. */
@@ -99,8 +142,23 @@ export interface OfflineStore {
   /** The user's captures due to send now, oldest first. */
   dueCaptures(userId: string, now: number): Promise<QueuedCapture[]>;
   updateCapture(id: string, patch: CapturePatch, now: number): Promise<void>;
-  /** Captures a crash left mid-send go back to waiting (the server is idempotent). */
+  /** Captures and forms a crash left mid-send go back to waiting (the server is idempotent). */
   recoverSyncing(): Promise<void>;
+  /** Replaces the forms kept for one school. */
+  keepForms(userId: string, schoolId: string, forms: readonly SavedForm[]): Promise<void>;
+  /** The forms kept for one school. */
+  keptForms(userId: string, schoolId: string): Promise<SavedForm[]>;
+  keptForm(userId: string, path: string): Promise<SavedForm | null>;
+  /** Writes a form and its files whole, over an earlier one with its key. */
+  addForm(form: QueuedForm, files: readonly FormFile[]): Promise<void>;
+  /** The user's filled-in forms, newest first. */
+  forms(userId: string): Promise<QueuedForm[]>;
+  dueForms(userId: string, now: number): Promise<QueuedForm[]>;
+  updateForm(id: string, patch: FormPatch, now: number): Promise<void>;
+  /** Forgets a form the person gave up, and its files. */
+  dropForm(id: string): Promise<void>;
+  filesOf(formId: string): Promise<FormFile[]>;
+  dropFiles(formId: string): Promise<void>;
   wasPrompted(userId: string, schoolId: string, date: string): Promise<boolean>;
   markPrompted(userId: string, schoolId: string, date: string): Promise<void>;
 }

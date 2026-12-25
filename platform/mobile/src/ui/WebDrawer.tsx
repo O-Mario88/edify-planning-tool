@@ -7,25 +7,33 @@
  * to another field's choice) follows drawerLogic. A refused save comes back
  * as the drawer again, the web's errors in it.
  */
-import { useEffect, useRef, useState } from 'react';
+import { fromJsonString } from '@bufbuild/protobuf';
+import * as Crypto from 'expo-crypto';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
 import { ApiError } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
+import { PageDrawerSchema } from '../gen/edify/screens/v1/drawer_pb';
 import type { PageDrawer } from '../gen/edify/screens/v1/drawer_pb';
 import type { DrawerField } from '../gen/edify/screens/v1/form_pb';
+import { canWait, isUnsent, openKept, withFiles } from '../offline/forms';
+import { todayLocal, useOffline } from '../offline/OfflineContext';
+import type { FormFile, QueuedForm } from '../offline/store';
 import { useTheme } from '../theme';
 import { Drawer } from './Drawer';
 import { DiscardPrompt, DrawerButton, DrawerNote } from './drawerParts';
 import { DrawerItemView } from './drawerFields';
+import { FileContext, withFile } from './fileField';
 import { ExportProgress } from './ExportProgress';
 import { clearedBy, initialValues, isShown, missingField, redrawPath, redrawnValues, valuesToSend, withHiddenReset } from './drawerLogic';
 import type { Reloaded } from './drawerLogic';
 import { savedWords } from './page/savedWords';
 
 /** Which drawer: one of a school's (edit, close, ssa-entry), or any drawer a
- * page opens, by its web path. */
-export type DrawerSource = { readonly schoolId: string; readonly kind: string } | { readonly path: string };
+ * page opens, by its web path, or a form filled in on this phone that was
+ * refused and is being corrected. */
+export type DrawerSource = { readonly schoolId: string; readonly kind: string } | { readonly path: string } | { readonly form: QueuedForm };
 
 interface WebDrawerProps {
   readonly source: DrawerSource;
@@ -39,6 +47,11 @@ interface WebDrawerProps {
 export function WebDrawer({ source, onClose, onSaved, onUnavailable }: WebDrawerProps) {
   const { api } = useSession();
   const { colors } = useTheme();
+  const { store, account, saveForm } = useOffline();
+  const [files, setFiles] = useState<readonly FormFile[]>([]);
+  const hold = useCallback((file: FormFile) => setFiles((now) => withFile(now, file)), []);
+  /** Opened from the phone's copy: it is saved on the phone first. */
+  const [isKept, setIsKept] = useState('form' in source);
   const [drawer, setDrawer] = useState<PageDrawer | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [reloaded, setReloaded] = useState<Reloaded>({});
@@ -61,8 +74,16 @@ export function WebDrawer({ source, onClose, onSaved, onUnavailable }: WebDrawer
     onClose();
   }
 
-  const sourceKey = 'path' in source ? source.path : `${source.schoolId}/${source.kind}`;
+  const sourceKey = 'form' in source ? source.form.id : 'path' in source ? source.path : `${source.schoolId}/${source.kind}`;
   useEffect(() => {
+    if ('form' in source) {
+      const { form } = source;
+      setDrawer(fromJsonString(PageDrawerSchema, form.drawer, { ignoreUnknownFields: true }));
+      setValues({ ...form.values });
+      setError(form.note);
+      void store?.filesOf(form.id).then(setFiles);
+      return;
+    }
     const loading =
       'path' in source
         ? api.getDrawer(source.path).then((answer) => {
@@ -77,7 +98,16 @@ export function WebDrawer({ source, onClose, onSaved, onUnavailable }: WebDrawer
         setDrawer(answer);
         setValues(initialValues(answer));
       })
-      .catch((cause: unknown) => {
+      .catch(async (cause: unknown) => {
+        // No signal: the phone's own copy of the form, where it keeps one.
+        const kept = 'path' in source && isUnsent(cause) && canWait(source.path) && account ? await store?.keptForm(account.userId, source.path) : null;
+        if (kept) {
+          const again = openKept(kept, Crypto.randomUUID(), todayLocal());
+          setIsKept(true);
+          setDrawer(again);
+          setValues(initialValues(again));
+          return;
+        }
         if (onUnavailable && cause instanceof ApiError && cause.code === 'not_found') {
           onUnavailable();
           return;
@@ -146,10 +176,24 @@ export function WebDrawer({ source, onClose, onSaved, onUnavailable }: WebDrawer
     }
     setIsBusy(true);
     setError('');
+    const sent = valuesToSend(drawer, values);
+    const path = 'form' in source ? source.form.path : 'path' in source ? source.path : '';
+    const keep = async () => {
+      const waiting = await saveForm({ path, drawer, values: sent, files, before: 'form' in source ? source.form : undefined });
+      if (waiting.status === 'failed') {
+        setError(waiting.note);
+        setRefusals((count) => count + 1);
+        return;
+      }
+      onSaved(waiting.status === 'synced' ? savedWords(waiting.note) : 'Saved on this phone. It is sent when there is a connection.', '');
+    };
     try {
-      const sent = valuesToSend(drawer, values);
+      if (isKept || 'form' in source) {
+        await keep();
+        return;
+      }
       const answer =
-        'path' in source ? await api.saveDrawer(source.path, sent) : await api.saveSchoolDrawer(source.schoolId, source.kind, sent);
+        'path' in source ? await api.saveDrawer(source.path, await withFiles(api, sent, files)) : await api.saveSchoolDrawer(source.schoolId, source.kind, sent);
       const job = 'exportJob' in answer ? answer.exportJob : '';
       if (answer.saved && job) {
         setIsDirty(false);
@@ -167,6 +211,11 @@ export function WebDrawer({ source, onClose, onSaved, onUnavailable }: WebDrawer
       setError(answer.error);
       setRefusals((count) => count + 1);
     } catch (cause) {
+      if (!isKept && isUnsent(cause) && canWait(path) && account) {
+        // The signal went: the same form, with its key, waits on the phone.
+        await keep().catch((failure: unknown) => setError(describe(failure)));
+        return;
+      }
       setError(describe(cause));
       setRefusals((count) => count + 1);
     } finally {
@@ -199,11 +248,14 @@ export function WebDrawer({ source, onClose, onSaved, onUnavailable }: WebDrawer
       {exportJob ? (
         <ExportProgress jobId={exportJob} />
       ) : drawer ? (
-        drawer.items.map((item, index) =>
-          isShown(item.showWhen, values) ? (
-            <DrawerItemView key={`${item.kind.case}-${index}`} item={item} values={values} reloaded={reloaded} onChange={change} />
-          ) : null,
-        )
+        <FileContext.Provider value={hold}>
+          {isKept ? <DrawerNote tone="info" text="This form is saved on this phone first and sent when there is a connection." /> : null}
+          {drawer.items.map((item, index) =>
+            isShown(item.showWhen, values) ? (
+              <DrawerItemView key={`${item.kind.case}-${index}`} item={item} values={values} reloaded={reloaded} onChange={change} />
+            ) : null,
+          )}
+        </FileContext.Provider>
       ) : error ? null : (
         <ActivityIndicator color={colors.primary} accessibilityLabel="Loading" />
       )}

@@ -53,7 +53,7 @@ describe('gateway client', () => {
     expect(url).toBe('http://localhost:8090/edify.schools.v1.SchoolService/ListMySchools');
     expect(init.method).toBe('POST');
     expect(init.headers.Authorization).toBe('Bearer access-token');
-    expect(JSON.parse(init.body ?? '')).toEqual({ page: { page: 2, pageSize: 50 }, search: 'hill' });
+    expect(JSON.parse(String(init.body))).toEqual({ page: { page: 2, pageSize: 50 }, search: 'hill' });
 
     expect(result.schools.map((school) => school.schoolId)).toEqual(['1026', '1027']);
     expect(result.schools[0].enrollment).toBe(173);
@@ -142,7 +142,7 @@ function gatewayFetch(answer: FetchResponse | (() => never)) {
 
 function sent(fetchImpl: jest.Mock<ReturnType<FetchLike>, Parameters<FetchLike>>) {
   const [url, init] = fetchImpl.mock.calls[0];
-  return { url, body: JSON.parse(init.body) as unknown, auth: init.headers.Authorization };
+  return { url, body: JSON.parse(String(init.body)) as unknown, auth: init.headers.Authorization };
 }
 
 const offline = () => {

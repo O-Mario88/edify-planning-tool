@@ -21,7 +21,7 @@ export interface FetchResponse {
 
 export type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
+  init: { method: string; headers: Record<string, string>; body: string | Uint8Array; signal?: AbortSignal },
 ) => Promise<FetchResponse>;
 
 export interface ConnectTransport {
@@ -153,6 +153,57 @@ async function sendUnary<I extends DescMessage, O extends DescMessage>(
   const body = (await response.json()) as JsonValue;
   // A newer gateway may send fields this build does not know yet.
   return fromJson(method.output, body, { ignoreUnknownFields: true });
+}
+
+/** A file as one multipart part named "file", as a browser posts it. */
+export function multipart(file: { readonly name: string; readonly mimeType: string; readonly bytes: Uint8Array }, boundary: string): Uint8Array {
+  // Header text is percent-encoded to ASCII, so no TextEncoder is needed on Hermes.
+  const ascii = (text: string) => Uint8Array.from(text, (letter) => letter.charCodeAt(0));
+  const name = file.name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  const type = /^[\w.+-]+\/[\w.+-]+$/.test(file.mimeType) ? file.mimeType : 'application/octet-stream';
+  const head = ascii(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${type}\r\n\r\n`);
+  const foot = ascii(`\r\n--${boundary}--\r\n`);
+  const body = new Uint8Array(head.length + file.bytes.length + foot.length);
+  body.set(head, 0);
+  body.set(file.bytes, head.length);
+  body.set(foot, head.length + file.bytes.length);
+  return body;
+}
+
+/** A file is larger than a call: it gets longer on a weak signal. */
+const FILE_TIMEOUT_MS = 120_000;
+
+/** Posts one file to an address of the gateway and returns its JSON answer. */
+export async function postFile(transport: ConnectTransport, path: string, file: { readonly name: string; readonly mimeType: string; readonly bytes: Uint8Array }): Promise<unknown> {
+  const boundary = `edify-${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+  const body = multipart(file, boundary);
+  const send = async () => {
+    const token = await transport.getAccessToken();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FILE_TIMEOUT_MS);
+    try {
+      return await transport.fetch(`${transport.baseUrl}${path}`, {
+        method: 'POST',
+        headers: { ...transport.headers, 'Content-Type': `multipart/form-data; boundary=${boundary}`, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body,
+        signal: controller.signal,
+      });
+    } catch {
+      const timedOut = controller.signal.aborted;
+      throw new ApiError(timedOut ? 'The server took too long to answer.' : 'Could not reach the server.', timedOut ? 'timeout' : 'network', '', '');
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  let response = await send();
+  if (response.status === 401 && transport.refresh && (await transport.refresh())) {
+    response = await send();
+  }
+  const answer: unknown = await response.json().catch(() => null);
+  if (response.ok) return answer;
+  const said = typeof answer === 'object' && answer !== null ? (answer as { error?: unknown }).error : undefined;
+  const code = response.status === 401 ? 'unauthenticated' : response.status >= 500 ? 'unavailable' : 'invalid_argument';
+  throw new ApiError(typeof said === 'string' ? said : `The file could not be sent (HTTP ${response.status}).`, code, '', response.headers.get('X-Request-Id') ?? '');
 }
 
 /**
