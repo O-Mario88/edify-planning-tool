@@ -189,10 +189,7 @@ const confirmLine = "Impact Assessment confirms it before it counts."
 
 // Readiness.
 
-type assessment struct {
-	of     school
-	record string
-}
+type assessment struct{ of school }
 
 func assessFields(last map[string]int, note, maintainer, plan string, on time.Time, fixed bool) []in {
 	out := []in{{name: "on", label: "Assessed on", kind: "date", value: on.Format(time.DateOnly), must: true, past: true}}

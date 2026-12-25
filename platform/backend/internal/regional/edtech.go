@@ -501,12 +501,12 @@ var ways = []struct{ key, label string }{{"loan", "loans"}, {"instalments", "ins
 func (m EdTechMeasures) Metrics(at func(path string, more ...string) string) []*Metric {
 	enough := func(n, total int, what string) (string, string) {
 		if total < least {
-			return "Not enough yet", plural(total, what, what+"s") + " so far"
+			return "Too few", plural(total, what, what+"s") + " so far"
 		}
 		return percent(share(n, total)), of(n, total) + " " + what + "s"
 	}
 	const oversight, strategy, partners = "/edtech/oversight", "/edtech/strategy", "/edtech/partners"
-	progress, from := "Not enough yet", "No priority has a number due yet"
+	progress, from := "None yet", "No priority has a number due yet"
 	if m.Progress != nil {
 		progress, from = percent(m.Progress), "Mean of "+plural(m.Counted, "priority", "priorities")+" with a number due"
 	}
@@ -532,7 +532,7 @@ func (m EdTechMeasures) Metrics(at func(path string, more ...string) string) []*
 	if len(totals) > 1 {
 		by = "Each currency by itself"
 	}
-	ssa, why := "Not enough yet", plural(m.SSASchools, "school", "schools")+" with two confirmed SSAs"
+	ssa, why := "Too few", plural(m.SSASchools, "school", "schools")+" with two confirmed SSAs"
 	if m.SSA != nil && m.SSASchools >= least {
 		ssa = strconv.FormatFloat(*m.SSA, 'f', 1, 64)
 		if *m.SSA > 0 {

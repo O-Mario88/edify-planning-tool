@@ -270,7 +270,7 @@ func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extr
 	out := []navigation.Extra{}
 	for _, m := range []struct{ page, label, icon string }{
 		{"workspace", "EdTech Workspace", "dashboard"}, {"strategy", "EdTech Strategy and Plans", "priorities_master"}, {"oversight", "EdTech Oversight", "projects"},
-		{"partners", "EdTech Partners and Financing", "partners"}, {"reviews", "EdTech Reviews and Tasks", "my_actions"}, {"reports", "EdTech Reports", "reports"}, {"content", "EdTech Training Content", "my_actions"}, {"settings", "EdTech Settings", "settings"},
+		{"partners", "EdTech Partners", "partners"}, {"reviews", "EdTech Reviews and Tasks", "my_actions"}, {"reports", "EdTech Reports", "reports"}, {"content", "EdTech Training Content", "my_actions"}, {"settings", "EdTech Settings", "settings"},
 	} {
 		pg := pages[m.page]
 		if pg.opens != nil && pg.opens(r) || pg.reads != nil && r.anywhere(func(c string) bool { return pg.reads(r, c) }) {
