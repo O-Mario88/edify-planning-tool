@@ -37,6 +37,7 @@ export interface DrawerFieldJson {
   readonly groupBy?: string;
   readonly minDate?: string;
   readonly maxDate?: string;
+  readonly filePurpose?: string;
 }
 
 export interface DrawerFactJson {
@@ -113,6 +114,11 @@ export interface DrawerLinkJson {
 export function drawerLinksOf(item: DrawerItemJson): readonly DrawerLinkJson[] {
   const block = item.block as { panel?: { items?: readonly { links?: { links?: readonly DrawerLinkJson[] } }[] } } | undefined;
   return (block?.panel?.items ?? []).flatMap((part) => part.links?.links ?? []);
+}
+
+/** The table a drawer's item shows, if that is what it is. */
+export function drawerTableOf(item: DrawerItemJson): object | undefined {
+  return (item.block as { table?: object } | undefined)?.table;
 }
 
 /** The choices a field offers now: reloaded ones first, and only those of the value it is grouped by. */

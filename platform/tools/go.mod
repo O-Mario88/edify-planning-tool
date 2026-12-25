@@ -1,6 +1,6 @@
 module github.com/O-Mario88/edify-planning-tool/platform/tools
 
-go 1.27.4
+go 1.27.5
 
 tool (
 	connectrpc.com/connect/cmd/protoc-gen-connect-go

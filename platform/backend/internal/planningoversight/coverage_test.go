@@ -25,7 +25,7 @@ func TestPeriodDaysReadTheYearAsCoverageDoes(t *testing.T) {
 		{"Q4", partneroversight.Period{FY: "2026", Kind: "quarter", Quarter: "Q4"}, []string{"2026"}, "2026-07-01", "2026-09-30"},
 	}
 	for _, tc := range cases {
-		start, end := periodDays(tc.per, tc.years)
+		start, end := periodDays(pagePeriod{Period: tc.per}, tc.years)
 		if got := start.Format("2006-01-02"); got != tc.start {
 			t.Errorf("%s: starts %s, want %s", tc.name, got, tc.start)
 		}

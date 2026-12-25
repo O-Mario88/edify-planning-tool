@@ -46,9 +46,22 @@ export function resolveHref(pagePath: string, href: string): string {
   return value;
 }
 
+/**
+ * Where a page sends its reader instead of being drawn (a Programme Lead's
+ * Planning Monitor, the monthly fund request), as a path on this site; empty
+ * when it draws itself, or names the address being read.
+ */
+export function redirectOf(target: string, path: string, query: Readonly<Record<string, string>>): string {
+  const to = resolveHref(path, target);
+  return to === `${path}${queryString(query)}` ? '' : to;
+}
+
 /** The paths src/app answers with a route handler (a route.ts), not a page. */
 const ROUTE_HANDLER_PATH =
   /^\/(?:api|apply|auth|country-admin|exports|loan-applications\/apply|maplibre-worker\.mjs|page-parts|route-planner|ssa\/upload\/template)(?:[/?#]|$)/;
+
+/** The paths the proxy hands to the export route: a page's export or PDF. */
+const FILE_PATH = /\/(?:export|pdf)\/?(?:[?#]|$)/;
 
 /**
  * Whether a link leads to a route handler. It must be a plain <a>: Next's
@@ -56,7 +69,7 @@ const ROUTE_HANDLER_PATH =
  * reads or cancels it, so the request stays open for as long as the page does.
  */
 export function isRouteHandlerHref(href: string): boolean {
-  return ROUTE_HANDLER_PATH.test(href);
+  return ROUTE_HANDLER_PATH.test(href) || FILE_PATH.test(href);
 }
 
 /**

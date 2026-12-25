@@ -1,0 +1,434 @@
+{
+  "activity_types": [
+    [
+      "school_visit",
+      "School Visit"
+    ],
+    [
+      "follow_up_visit",
+      "Follow-up Visit"
+    ],
+    [
+      "coaching_visit",
+      "Coaching Visit"
+    ],
+    [
+      "in_school_support",
+      "In-school Support"
+    ],
+    [
+      "donor_visit",
+      "Donor Visit"
+    ],
+    [
+      "story_gathering_visit",
+      "Gathering Story"
+    ],
+    [
+      "school_invitation",
+      "School Invitation"
+    ],
+    [
+      "social_visit",
+      "Social Visit"
+    ],
+    [
+      "training_follow_up_visit",
+      "Training Follow-up Visit"
+    ],
+    [
+      "in_school_coaching_visit",
+      "In-school Coaching Visit"
+    ],
+    [
+      "training",
+      "Training"
+    ],
+    [
+      "in_school_training",
+      "In-school Training"
+    ],
+    [
+      "school_improvement_training",
+      "School Improvement Training"
+    ],
+    [
+      "cluster_meeting",
+      "Cluster Meeting"
+    ],
+    [
+      "cluster_training",
+      "Cluster Training"
+    ],
+    [
+      "ssa_activity",
+      "SSA Activity"
+    ],
+    [
+      "project_activity",
+      "Project Activity"
+    ],
+    [
+      "partner_activity",
+      "Partner Activity"
+    ],
+    [
+      "core_visit",
+      "Core Visit"
+    ],
+    [
+      "core_training",
+      "Core Training"
+    ],
+    [
+      "baseline_ssa_visit",
+      "SSA Visit"
+    ],
+    [
+      "school_visit_ssa_collection",
+      "School Visit + SSA Collection"
+    ],
+    [
+      "cluster_training_ssa_collection",
+      "Cluster Training + SSA Collection"
+    ],
+    [
+      "cluster_meeting_ssa_review",
+      "Cluster Meeting + SSA Review"
+    ],
+    [
+      "partner_ssa_collection",
+      "Partner SSA Collection"
+    ],
+    [
+      "core_assessment_visit",
+      "Core Assessment Visit"
+    ],
+    [
+      "programme_event",
+      "Programme Event"
+    ],
+    [
+      "field_event",
+      "Field Event"
+    ]
+  ],
+  "capability_groups": [
+    [
+      "group:any",
+      "Any SSA intervention"
+    ],
+    [
+      "group:unmapped",
+      "Not mapped to an intervention"
+    ],
+    [
+      "loan",
+      "Loan"
+    ]
+  ],
+  "completed_statuses": [
+    "ia_verified",
+    "closed",
+    "accountant_confirmed",
+    "completed"
+  ],
+  "engagement_kinds": [
+    [
+      "review_meeting",
+      "Partner review meeting"
+    ],
+    [
+      "framework_orientation",
+      "Orientation on Edify's CCE framework"
+    ],
+    [
+      "quality_follow_up",
+      "Training quality follow-up"
+    ],
+    [
+      "joint_planning",
+      "Joint planning"
+    ],
+    [
+      "capacity_building",
+      "Capacity-building session"
+    ]
+  ],
+  "engagement_recorders": [
+    "Program Lead",
+    "CountryDirector"
+  ],
+  "engagement_shared_event": "partner_engagement_shared",
+  "incomplete_statuses": [
+    "cancelled",
+    "deferred",
+    "rejected",
+    "returned",
+    "returned_by_ia",
+    "returned_by_pl"
+  ],
+  "interventions": [
+    [
+      "christlike_behaviour",
+      "Christlike Behaviour"
+    ],
+    [
+      "exposure_to_word_of_god",
+      "Exposure to the Word of God"
+    ],
+    [
+      "financial_health",
+      "Financial Health"
+    ],
+    [
+      "leadership",
+      "Leadership"
+    ],
+    [
+      "government_requirement",
+      "Government Requirements"
+    ],
+    [
+      "learning_environment",
+      "Learning Environment"
+    ],
+    [
+      "teaching_environment",
+      "Teacher's Environment"
+    ],
+    [
+      "enrolment",
+      "Enrolment"
+    ]
+  ],
+  "meeting_types": [
+    "cluster_meeting",
+    "cluster_meeting_ssa_review"
+  ],
+  "member_roles": [
+    [
+      "staff",
+      "Staff"
+    ],
+    [
+      "volunteer",
+      "Volunteer"
+    ]
+  ],
+  "not_in_plan_statuses": [
+    "cancelled",
+    "rejected",
+    "deferred",
+    "not_planned"
+  ],
+  "observation_options_limit": 50,
+  "operating_statuses": [
+    "active",
+    "reopened"
+  ],
+  "page_roles": [
+    "Accountant",
+    "Admin",
+    "BusinessTransformationOfficer",
+    "CCEO",
+    "CountryDirector",
+    "HumanResources",
+    "ImpactAssessment",
+    "MfiLoanOfficer",
+    "MfiPartnerAdmin",
+    "PartnerAdmin",
+    "PartnerFieldOfficer",
+    "Program Lead",
+    "ProjectCoordinator",
+    "RegionalProgramLead",
+    "RegionalVicePresident"
+  ],
+  "partner_roles": [
+    [
+      "delivery",
+      "Delivery Partner"
+    ],
+    [
+      "loan",
+      "Loan Partner"
+    ]
+  ],
+  "purposes": [
+    [
+      "donor_visit",
+      "Donor Visit"
+    ],
+    [
+      "in_school_coaching",
+      "In-school Coaching Visit"
+    ],
+    [
+      "in_school_training",
+      "In-school Training"
+    ],
+    [
+      "in_school_training_delivery_visit",
+      "In-school Training Delivery Visit"
+    ],
+    [
+      "in_school_training_ssa",
+      "In-school Training + SSA Collection"
+    ],
+    [
+      "school_invitation",
+      "School Invitation"
+    ],
+    [
+      "social_visit",
+      "Social Visit"
+    ],
+    [
+      "ssa_support",
+      "SSA Support"
+    ],
+    [
+      "story_gathering",
+      "Content/Story Collection"
+    ],
+    [
+      "training_follow_up",
+      "Training Follow Up"
+    ]
+  ],
+  "released_statuses": [
+    "returned_to_staff",
+    "returned",
+    "cancelled"
+  ],
+  "setup_statuses": [
+    [
+      "pending",
+      "User setup pending"
+    ],
+    [
+      "not_required",
+      "No login required yet"
+    ],
+    [
+      "configured",
+      "Partner login configured"
+    ]
+  ],
+  "ssa_statuses": [
+    [
+      "not_done",
+      "Not Done"
+    ],
+    [
+      "scheduled",
+      "Scheduled"
+    ],
+    [
+      "partner_assigned",
+      "Partner Assigned"
+    ],
+    [
+      "done",
+      "Done"
+    ]
+  ],
+  "ssa_types": [
+    "ssa_activity"
+  ],
+  "stage_scheduled": [
+    "Scheduled",
+    "info"
+  ],
+  "stage_waiting": [
+    "Waiting for a date",
+    "warning"
+  ],
+  "stages": {
+    "accountant_confirmed": [
+      "Completed",
+      "success"
+    ],
+    "awaiting_ia_verification": [
+      "Evidence in review",
+      "info"
+    ],
+    "closed": [
+      "Completed",
+      "success"
+    ],
+    "completed": [
+      "Completed",
+      "success"
+    ],
+    "completion_started": [
+      "In progress",
+      "info"
+    ],
+    "evidence_accepted": [
+      "Evidence in review",
+      "info"
+    ],
+    "evidence_uploaded": [
+      "Evidence in review",
+      "info"
+    ],
+    "ia_verified": [
+      "Completed",
+      "success"
+    ],
+    "in_progress": [
+      "In progress",
+      "info"
+    ],
+    "returned": [
+      "Returned for correction",
+      "warning"
+    ],
+    "returned_by_ia": [
+      "Returned for correction",
+      "warning"
+    ],
+    "returned_by_pl": [
+      "Returned for correction",
+      "warning"
+    ],
+    "salesforce_id_required": [
+      "Evidence in review",
+      "info"
+    ],
+    "submitted_to_ia": [
+      "Evidence in review",
+      "info"
+    ],
+    "submitted_to_pl": [
+      "Evidence in review",
+      "info"
+    ]
+  },
+  "training_types": [
+    "training",
+    "in_school_training",
+    "school_improvement_training",
+    "cluster_training",
+    "core_training",
+    "cluster_training_ssa_collection"
+  ],
+  "visit_types": [
+    "school_visit",
+    "follow_up_visit",
+    "coaching_visit",
+    "in_school_support",
+    "donor_visit",
+    "story_gathering_visit",
+    "school_invitation",
+    "social_visit",
+    "training_follow_up_visit",
+    "in_school_coaching_visit",
+    "core_visit",
+    "core_assessment_visit",
+    "baseline_ssa_visit",
+    "school_visit_ssa_collection",
+    "partner_ssa_collection"
+  ]
+}

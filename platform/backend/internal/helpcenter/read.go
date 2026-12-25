@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
 // reader is one reading of a Knowledge Center page.
@@ -50,7 +51,7 @@ type section struct {
 // article is a HelpArticle as the pages draw it.
 type article struct {
 	id, slug, title, summary, categorySlug, categoryName string
-	searchDocument, reviewerName                         string
+	searchDocument, reviewerName, feature, workflow      string
 	minutes, version                                     int
 	lastReviewed, reviewDue                              *time.Time
 	reviewer                                             *string
@@ -60,7 +61,7 @@ type article struct {
 
 const articleColumns = `a.id, a.slug, a.title, a.summary, c.slug, c.name, a.search_document, a.reviewer_name,
   a.estimated_reading_minutes, a.version, a.last_reviewed_at, a.review_due_at,
-  (SELECT u.name FROM "user" u WHERE u.id = a.reviewer_id), a.keywords, a.content`
+  (SELECT u.name FROM "user" u WHERE u.id = a.reviewer_id), a.keywords, a.content, a.feature, a.workflow`
 
 const articleFrom = ` FROM help_center_helparticle a JOIN help_center_helpcategory c ON c.id = a.category_id`
 
@@ -78,7 +79,7 @@ func (r *reader) articles(where, order string) ([]article, error) {
 		var a article
 		var keywords, content []byte
 		if err := row.Scan(&a.id, &a.slug, &a.title, &a.summary, &a.categorySlug, &a.categoryName, &a.searchDocument,
-			&a.reviewerName, &a.minutes, &a.version, &a.lastReviewed, &a.reviewDue, &a.reviewer, &keywords, &content); err != nil {
+			&a.reviewerName, &a.minutes, &a.version, &a.lastReviewed, &a.reviewDue, &a.reviewer, &keywords, &content, &a.feature, &a.workflow); err != nil {
 			return a, err
 		}
 		if err := json.Unmarshal(keywords, &a.keywords); err != nil {
@@ -106,7 +107,12 @@ func (r *reader) exists(query string, args ...any) (bool, error) {
 
 // installed is whether any article exists: without one the views install
 // the canonical content first (ensure_canonical_content), a write.
+// With Django absent there is nothing to install it, so the pages are served
+// with what there is.
 func (r *reader) installed() (bool, error) {
+	if pagegate.DjangoAbsent(r.ctx) {
+		return true, nil
+	}
 	return r.exists(`SELECT 1 FROM help_center_helparticle`)
 }
 

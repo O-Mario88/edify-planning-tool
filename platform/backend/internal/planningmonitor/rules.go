@@ -77,6 +77,8 @@ var rules = func() (r struct {
 	CurrentSSAStatuses          []string               `json:"current_ssa_statuses"`
 	OperatingStatuses           []string               `json:"operating_statuses"`
 	Gaps                        [][2]string            `json:"gaps"`
+	GapActions                  map[string]string      `json:"gap_actions"`
+	OpenActionStates            []string               `json:"open_action_states"`
 	Lists                       [][2]string            `json:"lists"`
 	MonitoredLists              []string               `json:"monitored_lists"`
 	GapColumns                  [][3]string            `json:"gap_columns"`

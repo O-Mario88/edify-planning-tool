@@ -8,12 +8,16 @@
  * An action link carries its drawer in its address (`#drawer=<path>`), so it
  * stays a real link. The dialog is the browser's own, in the top layer.
  */
+import { fromJson } from '@bufbuild/protobuf';
+import type { JsonValue } from '@bufbuild/protobuf';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { loadDrawer, loadDrawerOptions, submitDrawer } from '@/app/(app)/actions/drawer';
+import { FeedTable } from '@/components/page/FeedTable';
 import { EdifyDatePicker } from '@/components/ui/EdifyDatePicker';
-import { choicesFor, clearedBy, drawerLinksOf, initialValues, isShown, missingField, planningDrawerOf, ticked, valuesToSend, withHiddenReset, withTicked } from '@/lib/drawerLogic';
+import { PageTableSchema } from '@/gen/edify/screens/v1/page_pb';
+import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isShown, missingField, planningDrawerOf, ticked, valuesToSend, withHiddenReset, withTicked } from '@/lib/drawerLogic';
 import type { DrawerFieldJson, DrawerItemJson, DrawerJson, DrawerLinkJson, Reloaded, Values } from '@/lib/drawerLogic';
 import { drawerFromHash, withDrawer } from '@/lib/feedPage';
 
@@ -35,13 +39,16 @@ function Facts({ facts }: { facts: readonly { label?: string; value?: string }[]
 
 /** The kinds of file evidence accepts (apps.evidence.validation), as the existing drawers offer them. */
 const FILE_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv';
+/** The Document Library also keeps presentations. */
+const DOCUMENT_ACCEPT = `${FILE_ACCEPT},.ppt,.pptx`;
 
 /**
  * A file field: the chosen file goes to the gateway at once, is checked and
  * kept there, and the field's value becomes the kept file's id, which the
  * drawer's save sends. A refused file says why, and the field stays empty.
  */
-function FileControl({ id, described, required, disabled, onStaged }: {
+function FileControl({ id, described, required, disabled, purpose, onStaged }: {
+  readonly purpose?: string;
   readonly id: string; readonly described?: string; readonly required?: boolean; readonly disabled?: boolean;
   readonly onStaged: (stagedId: string) => void;
 }) {
@@ -56,7 +63,7 @@ function FileControl({ id, described, required, disabled, onStaged }: {
     const form = new FormData();
     form.append('file', file);
     try {
-      const res = await fetch('/api/files/stage', { method: 'POST', body: form });
+      const res = await fetch(purpose ? `/api/files/stage?for=${encodeURIComponent(purpose)}` : '/api/files/stage', { method: 'POST', body: form });
       const answer = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok || !answer.id) {
         setState({ busy: false, name: '', error: answer.error || 'The file could not be kept. Try again.' });
@@ -70,7 +77,7 @@ function FileControl({ id, described, required, disabled, onStaged }: {
   };
   return (
     <div className="space-y-1">
-      <input id={id} type="file" accept={FILE_ACCEPT} required={required} disabled={disabled || state.busy} aria-describedby={described}
+      <input id={id} type="file" accept={purpose === 'document' ? DOCUMENT_ACCEPT : FILE_ACCEPT} required={required} disabled={disabled || state.busy} aria-describedby={described}
         className={CONTROL} onChange={(event) => void choose(event.target.files?.[0])} />
       {state.busy ? <p className="text-[length:var(--edify-text-micro-size)] text-[var(--edify-text-muted)]">Sending {state.name}…</p> : null}
       {state.error ? <p role="alert" className="text-[length:var(--edify-text-micro-size)] text-[var(--edify-danger,#b42318)]">{state.error}</p> : null}
@@ -139,7 +146,7 @@ function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
       );
     }
     case 'file':
-      return <FileControl id={id} described={described} required={field.required} disabled={field.readOnly} onStaged={(staged) => onChange(field, staged)} />;
+      return <FileControl id={id} purpose={field.filePurpose} described={described} required={field.required} disabled={field.readOnly} onStaged={(staged) => onChange(field, staged)} />;
     case 'hidden':
       return null;
     default:
@@ -173,9 +180,16 @@ function DrawerLinks({ links }: { links: readonly DrawerLinkJson[] }) {
   );
 }
 
+/** A table a drawer shows (a locked period's figures), drawn as a page draws one. */
+function DrawerTable({ table }: { readonly table: object }) {
+  return <FeedTable table={fromJson(PageTableSchema, table as JsonValue, { ignoreUnknownFields: true })} pagePath="" drawerHref="" selectable={false} />;
+}
+
 function Item({ item, values, reloaded, onChange }: { item: DrawerItemJson } & Omit<FieldProps, 'field'>) {
   const links = drawerLinksOf(item);
   if (links.length > 0) return <DrawerLinks links={links} />;
+  const table = drawerTableOf(item);
+  if (table) return <DrawerTable table={table} />;
   if (item.note) return <Note tone={item.note.tone} text={item.note.text ?? ''} />;
   if (item.heading) return <h3 className="pt-1 text-[length:var(--edify-text-label-size)] font-bold text-[var(--edify-text)]">{item.heading}</h3>;
   if (item.text) return <p className="text-[length:var(--edify-text-label-size)] text-[var(--edify-text-muted)]">{item.text}</p>;

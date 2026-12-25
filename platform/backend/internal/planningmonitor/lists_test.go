@@ -51,13 +51,13 @@ func TestListSchoolsAddsOutreachSchoolsButNotToMonitoredLists(t *testing.T) {
 		}
 		return out
 	}
-	if got := names(listSchools([]*Officer{o}, "all")); len(got) != 3 || got[0] != "apple" || got[1] != "Mango" || got[2] != "Zebra" {
+	if got := names(listSchools([]*Officer{o}, "all", "")); len(got) != 3 || got[0] != "apple" || got[1] != "Mango" || got[2] != "Zebra" {
 		t.Errorf("all = %v, want [apple Mango Zebra]", got)
 	}
-	if got := names(listSchools([]*Officer{o}, "not_visited")); len(got) != 2 {
+	if got := names(listSchools([]*Officer{o}, "not_visited", "")); len(got) != 2 {
 		t.Errorf("not_visited = %v, want the two held schools only", got)
 	}
-	if got := names(listSchools([]*Officer{o}, "no_visit")); len(got) != 2 {
+	if got := names(listSchools([]*Officer{o}, "no_visit", "")); len(got) != 2 {
 		t.Errorf("no_visit (a gap) = %v, want the two held schools only", got)
 	}
 }

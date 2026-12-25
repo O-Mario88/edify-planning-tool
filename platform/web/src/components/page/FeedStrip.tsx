@@ -96,7 +96,7 @@ export function FeedStrip({ strip, resolve, hero = false, pagePath = '' }: FeedS
   // Every strip shows its main figures and folds the rest (owner, 2026-11-20:
   // "reduce the number of tiles and do it throughout the platform").
   const { shown, folded } = hero ? { shown: strip.metrics, folded: [] } : foldFigures(strip.metrics, pagePath);
-  const tile = (metric: PageMetric) => <Tile key={metric.label} metric={metric} href={metric.href ? resolve(metric.href) : ''} hero={hero} />;
+  const tile = (metric: PageMetric, index: number) => <Tile key={`${index}:${metric.label}`} metric={metric} href={metric.href ? resolve(metric.href) : ''} hero={hero} />;
   return (
     <section data-block="strip" data-kpi-count={strip.metrics.length} data-hero={hero || undefined} aria-label={strip.title || (hero ? 'What decides your work' : 'Performance overview')} className="space-y-2">
       {strip.title || strip.subtitle ? (

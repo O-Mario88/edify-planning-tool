@@ -84,12 +84,18 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/costing_settle_roles.s
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/day_money_roles.sql"
 # Activity evidence uploaded through Go: the staged file and the evidence record.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/evidence_upload_roles.sql"
+# The Document Library saved through Go: responses, reading time, versions, publication.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/documents_roles.sql"
 # The Daily Debrief saved through Go: its rows and the one link removal.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/debriefs_roles.sql"
 # Extra Assigned Work saved through Go: column grants on its row.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/extrawork_roles.sql"
 # Add to Project saved through Go: the enrolment, its place, baseline and outbox row.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/project_enrol_roles.sql"
+# A Special Project's page saved through Go: details, partners, priorities, withdrawals, deletion.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/project_profile_roles.sql"
+# A Partner's page saved through Go: details, status, lender link and the engagement log.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/partner_profile_roles.sql"
 # SSA scores keyed on a visit through Go: the record, its scores and the school's readiness.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/ssa_entry_roles.sql"
 # The partner a cluster is assigned to facilitate, saved through Go.

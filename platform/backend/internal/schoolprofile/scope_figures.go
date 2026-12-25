@@ -90,7 +90,7 @@ func (s *Service) scopePeople(ctx context.Context, ids []string, fy string, w wi
 	var p peopleTrained
 	trained := map[string]bool{}
 	args := []any{ids, rules.Engine.CompletedWorkStatuses, rules.Engine.TrainingTypes, fy}
-	inWindow := w.sql(&args)
+	inWindow := w.sql(&args) + " AND " + w.whose.sql(&args)
 	rows, err := s.db.Query(ctx, `
 SELECT a.school_id, COALESCE(sum(a.teachers_attended), 0), COALESCE(sum(a.leaders_attended), 0)
 FROM activity a WHERE a.status = ANY($2) AND a.school_id = ANY($1) AND a.activity_type = ANY($3) AND a.fy = $4

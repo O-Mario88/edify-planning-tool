@@ -24,7 +24,12 @@ const panelPageParam = "g1_page"
 // pageOf is {% paginate %} over total rows: the page asked for, clamped to
 // the pages there are, and its window [start, end).
 func pageOf(query url.Values, param string, total int) (number, pages, start, end int) {
-	pages = max(1, (total+tablePageSize-1)/tablePageSize)
+	return windowOf(query, param, total, tablePageSize)
+}
+
+// windowOf is pageOf at size rows a page.
+func windowOf(query url.Values, param string, total, size int) (number, pages, start, end int) {
+	pages = max(1, (total+size-1)/size)
 	number = 1
 	if raw := query.Get(param); raw != "" {
 		if n, ok := clusterpage.PyInt(raw); ok {
@@ -32,8 +37,8 @@ func pageOf(query url.Values, param string, total int) (number, pages, start, en
 		}
 	}
 	number = min(number, pages)
-	start = (number - 1) * tablePageSize
-	return number, pages, start, min(start+tablePageSize, total)
+	start = (number - 1) * size
+	return number, pages, start, min(start+size, total)
 }
 
 // carried is {% pager_query param %}: every query value the page was

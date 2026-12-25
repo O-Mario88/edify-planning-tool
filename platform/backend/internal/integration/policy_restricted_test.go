@@ -5,9 +5,17 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"os"
 	"testing"
 	"time"
+
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/uploadcenter"
 )
 
 // comparePolicyPage files the policies, versions and answers a policy
@@ -81,7 +89,38 @@ func comparePolicyPage(t *testing.T, env, prefix, page string) {
 	if len(golden.Answers) == 0 {
 		t.Fatal("the golden asks nothing")
 	}
-	compareGolden(t, page, golden.Answers)
+	// The page while the existing application keeps the answers: asked of its
+	// builder, since with that application absent (as this suite's gateway
+	// runs) Go keeps them and draws its own forms
+	// (TestAPolicyGoesFromItsFileToItsReadersAnswers).
+	service := uploadcenter.NewService(gateway, time.Now)
+	for _, answer := range golden.Answers {
+		p := auth.Principal{UserID: userIDOf(t, answer.Email)}
+		if err := admin.QueryRow(ctx, `SELECT active_role FROM "user" WHERE id = $1`, p.UserID).Scan(&p.ActiveRole); err != nil {
+			t.Fatal(err)
+		}
+		query := url.Values{}
+		for k, v := range answer.Query {
+			query.Set(k, v)
+		}
+		got, served, err := service.Build(ctx, p, page, query)
+		if err != nil {
+			t.Fatalf("%s: %v", answer.Email, err)
+		}
+		if answer.Status == 302 {
+			if served && got.GetRedirect() == "" {
+				t.Errorf("%s was answered in place, want them sent on", answer.Email)
+			}
+			continue
+		}
+		want := &screensv1.GetPageResponse{}
+		if err := protojson.Unmarshal(answer.Body, want); err != nil {
+			t.Fatal(err)
+		}
+		if !served || !proto.Equal(got, want) {
+			t.Errorf("%s: served=%v\n go:       %s\n existing: %s", answer.Email, served, protojson.Format(got), protojson.Format(want))
+		}
+	}
 }
 
 // TestThePolicyResponsePageMatchesTheExistingPage compares the policy

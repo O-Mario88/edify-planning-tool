@@ -10,6 +10,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/jackc/pgx/v5"
@@ -48,7 +49,9 @@ type engagementRegister struct {
 // engagementsVisible is engagements_visible_to as a WHERE condition on e,
 // its one argument (if any) written as {arg}: the Admin every engagement, a
 // Programme Lead their own, the Country Director their country's (every one
-// with no country on file); no one else any.
+// with no country on file), the Regional Programme Lead those of their
+// region's countries, a Partner's login those shared with its organisation;
+// no one else any.
 func engagementsVisible(ctx context.Context, db schooldirectory.Querier, p auth.Principal) (string, []any, error) {
 	switch p.ActiveRole {
 	case "Admin":
@@ -66,6 +69,18 @@ func engagementsVisible(ctx context.Context, db schooldirectory.Querier, p auth.
 			return "TRUE", nil, nil
 		}
 		return "e.country = {arg}", []any{country}, nil
+	case "RegionalProgramLead":
+		countries, _, err := schooldirectory.RegionCountries(ctx, db, p.StaffProfileID)
+		if err != nil {
+			return "", nil, err
+		}
+		return "e.country = ANY({arg})", []any{countries}, nil
+	case "PartnerAdmin", "PartnerFieldOfficer":
+		own, err := partnerassigned.PartnerIDs(ctx, db, p)
+		if err != nil {
+			return "", nil, err
+		}
+		return "e.partner_id = ANY({arg}) AND e.shared_with_partner_at IS NOT NULL", []any{own}, nil
 	}
 	return "FALSE", nil, nil
 }
@@ -111,7 +126,7 @@ LIMIT `+strconv.Itoa(rules.EngagementRowLimit), append([]any{partner, fy}, args.
 		return nil, true, err
 	}
 	if role.ObservationsTile {
-		if reg.observations, err = s.readObservations(ctx, p, partner); err != nil {
+		if reg.observations, err = readObservations(ctx, s.db, p, partner); err != nil {
 			return nil, true, err
 		}
 	}
@@ -239,8 +254,8 @@ func register(w workspace, reg *engagementRegister) []*screensv1.PageBlock {
 // observation is a Regional Lead observation still waiting on work with
 // its Partner (open_observation_follow_ups).
 type observation struct {
-	partner, partnerName, label string
-	held                        time.Time
+	id, partner, partnerName, label string
+	held                            time.Time
 }
 
 // observationsShown is how many open observations the register lists.
@@ -251,10 +266,10 @@ const observationsShown = 5
 // strengthen or replace it, oldest first, leaving out any an engagement
 // names and any older than the Partner's latest engagement (by anyone).
 // partner keeps the Partner in view's ("" every Partner's).
-func (s *Service) readObservations(ctx context.Context, p auth.Principal, partner string) ([]observation, error) {
+func readObservations(ctx context.Context, db schooldirectory.Querier, p auth.Principal, partner string) ([]observation, error) {
 	staff := p.StaffProfileID
 	if staff == "" {
-		err := s.db.QueryRow(ctx, `SELECT id FROM staff_profile WHERE user_id = $1 ORDER BY id LIMIT 1`, p.UserID).Scan(&staff)
+		err := db.QueryRow(ctx, `SELECT id FROM staff_profile WHERE user_id = $1 ORDER BY id LIMIT 1`, p.UserID).Scan(&staff)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("partneroversight: reading the reader's staff profile: %w", err)
 		}
@@ -262,7 +277,7 @@ func (s *Service) readObservations(ctx context.Context, p auth.Principal, partne
 	if staff == "" {
 		return nil, nil
 	}
-	rows, err := s.db.Query(ctx, `
+	rows, err := db.Query(ctx, `
 WITH obs AS (
   SELECT r.id, r.held_on, r.created_at, r.recommendation, a.assigned_partner_id AS partner, a.planned_date,
     COALESCE(a.activity_name_snapshot, '') AS snapshot, COALESCE(a.activity_type, '') AS kind,
@@ -277,7 +292,7 @@ WITH obs AS (
   SELECT e.partner_id, e.held_on, e.source_engagement_id FROM partner_engagement e
   WHERE e.partner_id IN (SELECT partner FROM obs)
 )
-SELECT o.partner, COALESCE(pt.name, 'the partner'), o.held_on, o.recommendation, o.planned_date, o.snapshot, o.kind, o.place
+SELECT o.id, o.partner, COALESCE(pt.name, 'the partner'), o.held_on, o.recommendation, o.planned_date, o.snapshot, o.kind, o.place
 FROM obs o
 LEFT JOIN partner pt ON pt.id = o.partner AND pt.deleted_at IS NULL
 WHERE ($4 = '' OR o.partner = $4)
@@ -293,7 +308,7 @@ ORDER BY o.held_on, o.created_at, o.id`, staff, rules.PartnerDelivery, rules.Par
 		var o observation
 		var recommendation, snapshot, kind, place string
 		var planned *time.Time
-		if err := rows.Scan(&o.partner, &o.partnerName, &o.held, &recommendation, &planned, &snapshot, &kind, &place); err != nil {
+		if err := rows.Scan(&o.id, &o.partner, &o.partnerName, &o.held, &recommendation, &planned, &snapshot, &kind, &place); err != nil {
 			return nil, fmt.Errorf("partneroversight: reading the Regional Lead observations: %w", err)
 		}
 		// cce_leadership.services.training_label, then the recommendation.

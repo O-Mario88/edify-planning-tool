@@ -242,6 +242,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			"hr_pip_plan", "hr_vacancy", "hr_candidate", "hr_application", "hr_compensation", "pd_request"},
 		// Team Coaching's saves (apps.cce_leadership.coaching).
 		filepath.Join(root, "internal", "ccelead") + sep: {"cce_cceo_coaching", "cce_regional_engagement", "cce_regional_report"},
+		// The partner engagement log (apps.partners.engagement_services;
+		// deploy/db/partner_profile_roles.sql).
+		filepath.Join(root, "internal", "partnerprofile") + sep: {"partner_engagement"},
 		// The Measurement Framework's saves (apps.impact.framework).
 		filepath.Join(root, "internal", "iaframework") + sep: {"impact_outcome_area", "impact_outcome_area_domain",
 			"impact_indicator_definition", "bt_loan_purpose"},
@@ -250,8 +253,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			"impact_edtech_deployment", "impact_edtech_check"},
 		// The Staff Activity follow-ups (apps.staff_activity.follow_ups).
 		filepath.Join(root, "internal", "staffactivity") + sep: {"staff_usage_follow_up"},
-		// Follow Up with PL for execution (apps.planning.country_execution.followups).
-		filepath.Join(root, "internal", "planningmonitor") + sep: {"planning_oversight_follow_up"},
+		// Follow Up with PL for execution (apps.planning.country_execution.followups),
+		// and a revision recorded beside a locked period (snapshots.revise): insert only.
+		filepath.Join(root, "internal", "planningmonitor") + sep: {"planning_oversight_follow_up", "execution_period_snapshot"},
 		// Partner Oversight's hand-over send (apps.planning.partner_oversight_
 		// actions; deploy/db/activities_roles.sql): send_action's TeamAction,
 		// the system message a workflow writes (messaging.services.
@@ -271,6 +275,16 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "costsettings") + sep: {"cost_catalogue", "cost_setting", "cost_setting_history"},
 		// The Partner naming who delivers its work (apps.partners.delivery_team).
 		filepath.Join(root, "internal", "partnerassigned") + sep: {"activity"},
+		// The Loans page's saves (apps.business_transformation.services and
+		// loan_tracking): a loan record, its history, Salesforce confirmation
+		// and repayment snapshot, and an application's follow-up.
+		filepath.Join(root, "internal", "loanrecords") + sep: {"bt_mfi_loan", "bt_loan_status_history", "bt_salesforce_confirmation",
+			"bt_repayment_snapshot", "bt_loan_application", "bt_loan_application_follow_up"},
+		// The Document Library's saves (apps.documents.services): responses,
+		// reading time, comments, versions and publication
+		// (deploy/db/documents_roles.sql).
+		filepath.Join(root, "internal", "uploadcenter") + sep: {"document_acknowledgement", "document_engagement_session",
+			"document_comment", "document_asset", "document_version"},
 		// The weekly sample checks (apps.activities.verification_sampling).
 		filepath.Join(root, "internal", "iasampling") + sep: {"ia_verification_sample"},
 		filepath.Join(root, "internal", "debriefs") + sep: {
@@ -279,6 +293,8 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			"daily_debrief_insight",
 			// The scheduler's weekly team reports (weekly_report_service).
 			"weekly_debrief_report",
+			// The Weekly Debrief Report page's emails.
+			"weekly_debrief_report_distribution",
 		},
 		// My Professional Development's read writes what the existing read
 		// writes (owner, 2026-11-16: "Same writes"; docs/migration/68 §68.7;

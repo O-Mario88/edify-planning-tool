@@ -1,0 +1,208 @@
+{
+  "categories": [
+    [
+      "intervention_specific",
+      "Intervention Specific"
+    ],
+    [
+      "pilot",
+      "Pilot"
+    ],
+    [
+      "selective_limited",
+      "Selective Limited"
+    ]
+  ],
+  "interventions": [
+    [
+      "christlike_behaviour",
+      "Christlike Behaviour"
+    ],
+    [
+      "exposure_to_word_of_god",
+      "Exposure to the Word of God"
+    ],
+    [
+      "financial_health",
+      "Financial Health"
+    ],
+    [
+      "leadership",
+      "Leadership"
+    ],
+    [
+      "government_requirement",
+      "Government Requirements"
+    ],
+    [
+      "learning_environment",
+      "Learning Environment"
+    ],
+    [
+      "teaching_environment",
+      "Teacher's Environment"
+    ],
+    [
+      "enrolment",
+      "Enrolment"
+    ],
+    [
+      "general",
+      "General"
+    ]
+  ],
+  "metric_labels": [
+    "Assigned Schools",
+    "Assigned Staff"
+  ],
+  "responsibilities": [
+    [
+      "execute",
+      "Execute"
+    ],
+    [
+      "supervise",
+      "Supervise"
+    ]
+  ],
+  "roles": {
+    "Accountant": {
+      "can_export": false,
+      "page": false
+    },
+    "Admin": {
+      "can_export": true,
+      "page": true
+    },
+    "BusinessTransformationOfficer": {
+      "can_export": false,
+      "page": false
+    },
+    "CCEO": {
+      "can_export": false,
+      "page": true
+    },
+    "ClusterLeader": {
+      "can_export": false,
+      "page": false
+    },
+    "CountryDirector": {
+      "can_export": true,
+      "page": true
+    },
+    "HumanResources": {
+      "can_export": false,
+      "page": false
+    },
+    "ImpactAssessment": {
+      "can_export": true,
+      "page": true
+    },
+    "MfiLoanOfficer": {
+      "can_export": false,
+      "page": false
+    },
+    "MfiPartnerAdmin": {
+      "can_export": false,
+      "page": false
+    },
+    "PartnerAdmin": {
+      "can_export": false,
+      "page": false
+    },
+    "PartnerFieldOfficer": {
+      "can_export": false,
+      "page": false
+    },
+    "Program Lead": {
+      "can_export": true,
+      "page": true
+    },
+    "ProjectCoordinator": {
+      "can_export": true,
+      "page": true
+    },
+    "RegionalProgramLead": {
+      "can_export": false,
+      "page": false
+    },
+    "RegionalVicePresident": {
+      "can_export": false,
+      "page": false
+    }
+  },
+  "school_focuses": [
+    [
+      "all",
+      "Client and Core Schools"
+    ],
+    [
+      "client",
+      "Client Schools"
+    ],
+    [
+      "core",
+      "Core Schools"
+    ]
+  ],
+  "ssa_interventions": [
+    [
+      "christlike_behaviour",
+      "Christlike Behaviour"
+    ],
+    [
+      "exposure_to_word_of_god",
+      "Exposure to the Word of God"
+    ],
+    [
+      "financial_health",
+      "Financial Health"
+    ],
+    [
+      "leadership",
+      "Leadership"
+    ],
+    [
+      "government_requirement",
+      "Government Requirements"
+    ],
+    [
+      "learning_environment",
+      "Learning Environment"
+    ],
+    [
+      "teaching_environment",
+      "Teacher's Environment"
+    ],
+    [
+      "enrolment",
+      "Enrolment"
+    ]
+  ],
+  "statuses": [
+    [
+      "proposed",
+      "Proposed"
+    ],
+    [
+      "active",
+      "Active"
+    ],
+    [
+      "under_review",
+      "Under Review"
+    ],
+    [
+      "paused",
+      "Paused"
+    ],
+    [
+      "scaling",
+      "Scaling"
+    ],
+    [
+      "closed",
+      "Closed"
+    ]
+  ]
+}

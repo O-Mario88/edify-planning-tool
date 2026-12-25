@@ -24,6 +24,7 @@ const (
 	schoolOversight = "School Oversight"
 	evidenceGaps    = "Evidence gaps"
 	evidenceHref    = "/evidence/?tab=pending"
+	noRegionNote    = "No countries are assigned to your account yet, so this page reads every country on the platform. An administrator narrows it to your region on your staff record, under geography."
 	flaggedTitle    = "Flagged schools"
 	flaggedSubtitle = "Planned this period, carrying an unresolved problem. Read-only — ask the person who owns the school."
 	flaggedNone     = "No school planned this period is carrying an unresolved problem."
@@ -47,6 +48,9 @@ var quarterOptions = [][2]string{{"Q1", "Q1 · Oct–Dec"}, {"Q2", "Q2 · Jan–
 func teamPage(w teamPlan) *screensv1.GetPageResponse {
 	blocks := lensTabs(w.reader)
 	if w.country {
+		if w.unassigned {
+			blocks = append(blocks, panel("", "", text(noRegionNote)))
+		}
 		blocks = append(blocks, teamFilters(w), kpiStrip(w.summary, w.kpiLabels(), w.lensTitle+" overview"))
 		blocks = append(blocks, w.countryMiddle()...)
 	} else {
@@ -69,7 +73,7 @@ func teamPage(w teamPlan) *screensv1.GetPageResponse {
 		}}})
 	}
 	blocks = append(blocks, panel(schoolOversight, "", oversight...))
-	blocks = append(blocks, flaggedBlocks(w.flagged, w.reader)...)
+	blocks = append(blocks, flaggedBlocks(w.flagged, w.reader, w.query)...)
 	description := teamDescription
 	if w.country {
 		description = countryDescription
@@ -120,15 +124,32 @@ func exportHref(w teamPlan) string {
 	if w.activity != allActivity {
 		q.Set("activity", w.activity)
 	}
+	for key, value := range w.filters {
+		q.Set(key, value)
+	}
+	for _, pair := range w.period.dates() {
+		q.Set(pair[0], pair[1])
+	}
 	return pageheader.Href(exportDrawer, q)
 }
 
 // hiddenFilters are the period bar's hidden fields: the chosen tab.
 func (w teamPlan) hiddenFilters() map[string]string {
-	if w.country {
-		return map[string]string{"program_lead": w.owner}
+	out := map[string]string{}
+	for key, value := range w.filters {
+		out[key] = value
 	}
-	return map[string]string{"owner": w.owner}
+	switch {
+	case w.hidden != nil:
+		for key, value := range w.hidden {
+			out[key] = value
+		}
+	case w.country:
+		out["program_lead"] = w.owner
+	default:
+		out["owner"] = w.owner
+	}
+	return out
 }
 
 // lensTabs is the lens strip, none for a reader with one lens.
@@ -191,8 +212,7 @@ func chosen(pairs [][2]string, value string) string {
 // tabLinks are the people tabs then the activity tabs, each with its count,
 // each link keeping the other strip's choice.
 func (w teamPlan) tabLinks() []*screensv1.PageLink {
-	p := w.period
-	rest := "&period=" + p.Kind + "&fy=" + p.FY + "&week=" + p.Week + "&month=" + strconv.Itoa(p.Month) + "&quarter=" + p.Quarter
+	rest := w.period.query() + w.filters.query()
 	links := []*screensv1.PageLink{}
 	for _, t := range w.tabs {
 		links = append(links, &screensv1.PageLink{Text: t.Label, Href: "?owner=" + t.Key + "&activity=" + w.activity + rest, Caption: strconv.Itoa(len(w.tabItems[t.Key]))})

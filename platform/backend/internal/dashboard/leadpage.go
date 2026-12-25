@@ -11,7 +11,9 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/staffactivity"
 )
@@ -23,8 +25,10 @@ import (
 
 // leadServed is whether Go draws the lead's page this query asks for:
 // This Week plus Priorities, Team (and alias operations), Coaching, Programmes,
-// and Collaboration. Map is served natively by Next.js CountryMapView.
-func leadServed(query url.Values) bool {
+// and Collaboration. Map is served natively by Next.js CountryMapView. With
+// Django absent the Planning Monitor's own picks are drawn too, and a key the
+// page does not read is passed over.
+func leadServed(query url.Values, absent bool) bool {
 	for key, values := range query {
 		value := ""
 		if len(values) > 0 {
@@ -34,7 +38,7 @@ func leadServed(query url.Values) bool {
 		case "fy", "week", "who", "show", "plans":
 		case "view":
 			if alias, ok := rules.Lead.ViewAliases[value]; ok {
-				if value == "today" {
+				if value == "today" && !absent {
 					return false
 				}
 				value = alias
@@ -43,7 +47,9 @@ func leadServed(query url.Values) bool {
 				return false
 			}
 		default:
-			return false
+			if !absent {
+				return false
+			}
 		}
 	}
 	return true
@@ -82,9 +88,88 @@ func leadViews(fy string) *screensv1.PageBlock {
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: tabs}}
 }
 
+// monitorKeys are the Planning Monitor's own picks on the dashboard: its
+// filters send them beside the dashboard's, and a link to one of its lists
+// carries them in one parameter (dashboard_embed.PLANNING_MONITOR).
+var monitorKeys = []string{"gap", "officer", "program_lead", "school_type", "tab", "gap_page", "list", "person", "work_page", "cceo",
+	"open", "review_page"}
+
+const carriedMonitor = "pm"
+
+// carried is the dashboard opened by a link that carries the monitor's query:
+// the same picks as the section's own filters send them, so that a filter
+// changed there replaces the link's.
+func carried(query url.Values) string {
+	inner, _ := url.ParseQuery(query.Get(carriedMonitor))
+	to := url.Values{}
+	for _, key := range append([]string{"view"}, monitorKeys...) {
+		if v := strings.TrimSpace(inner.Get(key)); v != "" {
+			to.Set(key, v)
+		}
+	}
+	if strings.ToLower(to.Get("view")) != "execution" {
+		to.Set("view", "monitor")
+	}
+	for _, from := range []url.Values{query, inner} {
+		if fy := strings.TrimSpace(from.Get("fy")); fy != "" {
+			to.Set("fy", fy)
+			break
+		}
+	}
+	return Path + "?" + to.Encode() + "#planning-monitor"
+}
+
+// executionPicked is whether the section shows its Execution & Completion
+// tab: asked for by name, or by one of the lists only that tab holds.
+func executionPicked(query url.Values) bool {
+	switch strings.ToLower(strings.TrimSpace(query.Get("view"))) {
+	case "execution":
+		return true
+	case "monitor", "planning":
+		return false
+	}
+	return query.Get("list") != "" || query.Get("cceo") != "" || query.Get("open") != ""
+}
+
+// monitorSection is the Planning Monitor section on what the Lead picked.
+func (s *Service) monitorSection(ctx context.Context, p auth.Principal, fy string, query url.Values, now time.Time) ([]*screensv1.PageBlock, error) {
+	monitor, err := planningmonitor.Read(ctx, s.db, p, fy, now)
+	if err != nil {
+		return nil, err
+	}
+	pick := planningmonitor.PickOf(query)
+	if executionPicked(query) {
+		x, err := monitor.Execution(ctx, s.db, pick, now)
+		if err != nil {
+			return nil, err
+		}
+		reviews, err := plreview.NewService(s.db, s.now).LeadRegister(ctx, p, query)
+		if err != nil {
+			return nil, err
+		}
+		return x.LeadExecutionBlocks(reviews), nil
+	}
+	ledger, err := monitor.Ledger(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	list, err := planningmonitor.GapList(ctx, s.db, p, monitor, pick, now)
+	if err != nil {
+		return nil, err
+	}
+	return planningmonitor.Blocks(monitor, ledger, pick, list), nil
+}
+
 // buildLead answers /dashboard for a Programme Lead in their own seat.
 func (s *Service) buildLead(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	if p.InActingAppointment || !leadServed(query) {
+	if p.InActingAppointment {
+		return nil, false, nil
+	}
+	absent := pagegate.DjangoAbsent(ctx)
+	if absent && query.Get(carriedMonitor) != "" {
+		return &screensv1.GetPageResponse{Redirect: carried(query)}, true, nil
+	}
+	if !leadServed(query, absent) {
 		return nil, false, nil
 	}
 	now := s.now()
@@ -97,14 +182,10 @@ func (s *Service) buildLead(ctx context.Context, p auth.Principal, query url.Val
 	if err != nil || !served {
 		return nil, served, err
 	}
-	monitor, err := planningmonitor.Read(ctx, s.db, p, fy, now)
+	section, err := s.monitorSection(ctx, p, fy, query, now)
 	if errors.Is(err, planningmonitor.ErrNotDrawn) {
 		return nil, false, nil
 	}
-	if err != nil {
-		return nil, true, err
-	}
-	ledger, err := monitor.Ledger(ctx, s.db)
 	if err != nil {
 		return nil, true, err
 	}
@@ -117,7 +198,7 @@ func (s *Service) buildLead(ctx context.Context, p auth.Principal, query url.Val
 		return nil, true, err
 	}
 	blocks := []*screensv1.PageBlock{leadYear(fy, options), strip, leadViews(fy)}
-	blocks = append(blocks, planningmonitor.Blocks(monitor, ledger)...)
+	blocks = append(blocks, section...)
 	blocks = append(blocks, week...)
 	blocks = append(blocks, log...)
 	return &screensv1.GetPageResponse{

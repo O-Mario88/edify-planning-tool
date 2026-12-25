@@ -78,4 +78,10 @@ describe('isRouteHandlerHref', () => {
     expect(isRouteHandlerHref('/loan-applications')).toBe(false);
     expect(isRouteHandlerHref('/apply-now')).toBe(false);
   });
+
+  it("knows a page's export and PDF, which are files", () => {
+    expect(isRouteHandlerHref('/debriefs/weekly-report/pdf?week=2026-12-14')).toBe(true);
+    expect(isRouteHandlerHref('/budget/export')).toBe(true);
+    expect(isRouteHandlerHref('/exported-schools')).toBe(false);
+  });
 });

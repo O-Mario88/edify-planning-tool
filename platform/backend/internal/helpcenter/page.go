@@ -6,10 +6,10 @@
 // contents (services.knowledge_tree). Each page is written as its template
 // writes it and read by the feed's own rules (feeddom).
 //
-// Handed on: whatever would write on a read (the home and an article when
+// Handed on while Django is present: whatever would write on a read (the home and an article when
 // no article exists yet, so the canonical content is installed; the home
 // when a published article is past its review date, which it marks, or no
-// route has its article yet, which it maps), the contextual help (its route
+// route has its article yet, which it maps). Handed on always: the contextual help (its route
 // sync is timed by a cache Go cannot read), the print view, the exports, the
 // Help manager's pages and every save; a reader the view's page permission
 // refuses (the refusal is audited).
@@ -128,6 +128,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	if !role.View {
+		if pagegate.DjangoAbsent(ctx) {
+			return nil, true, pagegate.ErrForbidden
+		}
 		return nil, false, nil // refused by the view, which audits the refusal
 	}
 	r := &reader{s: s, ctx: ctx, p: p, role: p.ActiveRole, path: path}

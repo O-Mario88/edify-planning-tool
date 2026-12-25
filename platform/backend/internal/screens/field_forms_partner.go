@@ -3,7 +3,6 @@ package screens
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
@@ -51,11 +50,11 @@ func partnerCreateDrawer(regions []string, groups []partnercapabilities.Group, m
 			Placeholder: "e.g. Hope Education Initiative", MaxLength: proto.Int32(maxPartnerName)}),
 		formField(&screensv1.DrawerField{Name: "partner_role", Label: "Partner role", Kind: "select", Required: true, Value: partnerRoleChoices[0][0],
 			Help: "A Loan Partner lends through the loan workflow and is not handed school visits or trainings.", Options: choiceOptions(partnerRoleChoices)}),
-		partnerRegionsItem(regions),
+		partnercapabilities.RegionsItem(regions, nil),
 		headingLine("Interventions and activities"),
 		textLine("Tick everything it delivers. An intervention on its own is enough."),
 	}
-	items = append(items, partnerCapabilityItems(groups)...)
+	items = append(items, partnercapabilities.Items(groups, nil, nil)...)
 	login := "No sign-in account is created here. A user administrator is told the organisation is waiting and sets up its logins."
 	if managesLogins {
 		login = "No sign-in account is created here. Set up the organisation's login from the Partner Organisations directory once it is saved."
@@ -76,54 +75,4 @@ func partnerCreateDrawer(regions []string, groups []partnercapabilities.Group, m
 		CanSubmit:   true,
 		Items:       items,
 	}
-}
-
-func partnerRegionsItem(regions []string) *screensv1.DrawerItem {
-	if len(regions) == 0 {
-		return reviewNote("No regions are set up yet. Add the organisation now and record its regions once they are.", "info")
-	}
-	options := make([]*screensv1.DrawerOption, len(regions))
-	for i, region := range regions {
-		options[i] = &screensv1.DrawerOption{Value: region, Label: region}
-	}
-	return formField(&screensv1.DrawerField{Name: "region_names", Label: "Regions", Kind: "checklist",
-		Help: "Tick every region it works in.", Options: options})
-}
-
-// partnerCapabilityItems draws one list of interventions and one of
-// activities. An activity under two interventions is one box.
-func partnerCapabilityItems(groups []partnercapabilities.Group) []*screensv1.DrawerItem {
-	interventions := make([]*screensv1.DrawerOption, 0, len(groups))
-	var activities []*screensv1.DrawerOption
-	under := map[string][]string{}
-	for _, group := range groups {
-		interventions = append(interventions, &screensv1.DrawerOption{Value: group.Key, Label: group.Label, Detail: activityCount(len(group.Activities))})
-		for _, activity := range group.Activities {
-			if _, seen := under[activity.Code]; !seen {
-				activities = append(activities, &screensv1.DrawerOption{Value: activity.Code, Label: activity.Name})
-			}
-			under[activity.Code] = append(under[activity.Code], group.Label)
-		}
-	}
-	for _, activity := range activities {
-		activity.Detail = strings.Join(under[activity.GetValue()], " · ")
-	}
-	var items []*screensv1.DrawerItem
-	if len(interventions) > 0 {
-		items = append(items, formField(&screensv1.DrawerField{Name: "ssa_interventions", Label: "Interventions", Kind: "checklist", Options: interventions}))
-	}
-	if len(activities) == 0 {
-		return append(items, reviewNote("The activity catalogue has nothing a partner may deliver yet. Add the organisation now and record what it does once the catalogue does.", "info"))
-	}
-	return append(items, formField(&screensv1.DrawerField{Name: "activity_codes", Label: "Activities", Kind: "checklist", Options: activities}))
-}
-
-func activityCount(n int) string {
-	switch n {
-	case 0:
-		return ""
-	case 1:
-		return "1 activity"
-	}
-	return fmt.Sprintf("%d activities", n)
 }

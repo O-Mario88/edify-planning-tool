@@ -22,19 +22,22 @@ import (
 // WeeklyDebriefReportService.visible_report, pages/debriefs/
 // weekly_report.html) as the existing feed reads it: the report the
 // reader's role lands on for the week, drawn from the snapshot locked when
-// it was generated. A Lead or Director with no report for the week has the
-// existing page generate one as it opens: Go hands that on. Generating,
-// signing and emailing stay the existing page's.
+// it was generated. A Lead or Director with no report for the week has one
+// generated as the page opens. Go generates, signs and emails the report
+// (weekly_actions.go) with Django absent; beside Django those stay its own.
 
 // WeeklyPath is the Weekly Debrief Report's path.
 const WeeklyPath = "/debriefs/weekly-report"
 
-const pdfPath = "/debriefs/weekly-report/pdf"
+// WeeklyPDFPath downloads the report the reader sees as a PDF.
+const WeeklyPDFPath = "/debriefs/weekly-report/pdf"
 
 // weeklyReport is the stored report the page draws.
 type weeklyReport struct {
-	scope, status, commentary string
-	snapshot                  reportSnapshot
+	id, scope, scopeID, status, commentary string
+	version                                int
+	signedAt                               *time.Time
+	snapshot                               reportSnapshot
 }
 
 type reportSnapshot struct {
@@ -83,24 +86,23 @@ func (s *Service) weekly(ctx context.Context, p auth.Principal, query url.Values
 	if !w.Pages[p.ActiveRole] {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	var anchor *time.Time
-	if raw := query.Get("week"); raw != "" {
-		at, err := time.Parse(time.DateOnly, raw)
-		switch {
-		case err == nil:
-			anchor = &at
-		case strings.ContainsAny(raw, "0123456789"):
-			// date.fromisoformat reads more ISO forms than a plain date.
-			return nil, false, nil
-		}
-	}
+	anchor := weekAnchor(query.Get("week"))
 	start, end := weekBounds(anchor, day(s.now().In(zone)))
 	report, err := s.visibleReport(ctx, p, start)
 	if err != nil {
 		return nil, true, err
 	}
 	if report == nil && slices.Contains(w.WritesOnOpen, p.ActiveRole) {
-		return nil, false, nil
+		if s.saves == nil {
+			return nil, false, nil
+		}
+		// The owner's first visit starts from data, not an empty page.
+		if err := s.generateWeekly(ctx, p, start, end); err != nil {
+			return nil, true, err
+		}
+		if report, err = s.visibleReport(ctx, p, start); err != nil {
+			return nil, true, err
+		}
 	}
 	description := "Consolidated intelligence from daily debriefs, " + start.Format("2 Jan") + " – " + end.Format("2 Jan 2006") + "."
 	if report != nil {
@@ -113,10 +115,17 @@ func (s *Service) weekly(ctx context.Context, p auth.Principal, query url.Values
 			{Key: "next", Label: "Next ›", Enabled: true, Href: week(start.AddDate(0, 0, 7))},
 		}}
 	var blocks []*screensv1.PageBlock
-	if report == nil {
+	switch {
+	case report == nil && s.saves != nil && slices.Contains(w.Generators, p.ActiveRole):
+		blocks = []*screensv1.PageBlock{noReport(""), weeklyForm(weeklyGenerateKey, start, "", "Generate Draft Report")}
+	case report == nil:
 		blocks = []*screensv1.PageBlock{noReport(p.ActiveRole)}
-	} else {
-		blocks = report.blocks(start)
+	case s.saves == nil:
+		blocks = append(report.blocks(), plainPanel(report.webActions(start)...))
+	default:
+		h.Badges = append(h.Badges, &screensv1.PageBadge{Tone: "plain",
+			Text: fmt.Sprintf("%s · v%d", label(w.Statuses, report.status), report.version)})
+		blocks = append(append(report.blocks(), plainPanel(downloadPDF(start))), report.forms(p, start)...)
 	}
 	return &screensv1.GetPageResponse{Header: h, Blocks: blocks,
 		Tabs: []*screensv1.PageTab{}, Dialogs: []*screensv1.PageDialog{}, WebPath: WeeklyPath}, true, nil
@@ -155,8 +164,9 @@ func (s *Service) visibleReport(ctx context.Context, p auth.Principal, start tim
 	}
 	var r weeklyReport
 	var raw []byte
-	err := s.db.QueryRow(ctx, `SELECT scope_kind, status, COALESCE(commentary, ''), snapshot FROM weekly_debrief_report
-WHERE `+where+` ORDER BY version DESC LIMIT 1`, args...).Scan(&r.scope, &r.status, &r.commentary, &raw)
+	err := s.db.QueryRow(ctx, `SELECT id, scope_kind, scope_id, status, version, COALESCE(commentary, ''), signed_at, snapshot
+FROM weekly_debrief_report WHERE `+where+` ORDER BY version DESC LIMIT 1`, args...).
+		Scan(&r.id, &r.scope, &r.scopeID, &r.status, &r.version, &r.commentary, &r.signedAt, &raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -211,7 +221,7 @@ func plainPanel(items ...*screensv1.PagePanelItem) *screensv1.PageBlock {
 
 var groupTitles = map[string]string{"challenge": "Key Challenges", "suggestion": "Staff Suggestions"}
 
-func (r *weeklyReport) blocks(start time.Time) []*screensv1.PageBlock {
+func (r *weeklyReport) blocks() []*screensv1.PageBlock {
 	team := r.scope == "pl_team"
 	first := screensv1.PageMetric{Label: "PL Reports", Value: r.total("pl_reports_included") + " in · " + r.total("pl_reports_missing") + " missing"}
 	if team {
@@ -252,12 +262,20 @@ func (r *weeklyReport) blocks(start time.Time) []*screensv1.PageBlock {
 	if r.commentary != "" {
 		blocks = append(blocks, section("Leadership Commentary"), plainPanel(text(oneLine(r.commentary))))
 	}
-	actions := []*screensv1.PagePanelItem{links(&screensv1.PageLink{Text: "Download PDF",
-		Href: pdfPath + "?week=" + start.Format(time.DateOnly)})}
+	return blocks
+}
+
+func downloadPDF(start time.Time) *screensv1.PagePanelItem {
+	return links(&screensv1.PageLink{Text: "Download PDF", Href: WeeklyPDFPath + "?week=" + start.Format(time.DateOnly)})
+}
+
+// webActions are the report's actions as the existing feed reads them.
+func (r *weeklyReport) webActions(start time.Time) []*screensv1.PagePanelItem {
+	actions := []*screensv1.PagePanelItem{downloadPDF(start)}
 	if r.status == "finalized" {
 		actions = append(actions, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Heading{Heading: "Send by Email"}})
 	}
-	return append(blocks, plainPanel(actions...))
+	return actions
 }
 
 // clusterBlocks are the themes under their kind's heading, a heading each

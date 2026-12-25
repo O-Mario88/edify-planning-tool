@@ -59,6 +59,9 @@ func (r Resend) Deliver(ctx context.Context, m Message, idempotencyKey string) R
 	if m.HTML != "" {
 		payload["html"] = m.HTML
 	}
+	if len(m.Attachments) > 0 {
+		payload["attachments"] = m.Attachments
+	}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return Result{Retryable: true, Error: "TypeError"}

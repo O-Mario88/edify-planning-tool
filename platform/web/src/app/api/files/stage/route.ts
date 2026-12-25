@@ -16,7 +16,10 @@ export async function POST(request: Request) {
   if (!contentType.startsWith('multipart/form-data')) {
     return NextResponse.json({ error: 'A file is required.' }, { status: 400 });
   }
-  const res = await fetch(`${environment().gatewayUrl}${STAGE_PATH}`, {
+  const target = new URL(STAGE_PATH, environment().gatewayUrl);
+  const purpose = new URL(request.url).searchParams.get('for');
+  if (purpose) target.searchParams.set('for', purpose);
+  const res = await fetch(target, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': contentType },
     body: await request.arrayBuffer(),

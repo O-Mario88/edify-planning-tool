@@ -56,13 +56,15 @@ var Rules = func() (r struct {
 		PageSizes             []int       `json:"page_sizes"`
 	} `json:"portfolio"`
 	Loans struct {
-		ApplicationStatuses    [][2]string `json:"application_statuses"`
-		RepaymentStatuses      [][2]string `json:"repayment_statuses"`
-		RepaymentFrequencies   [][2]string `json:"repayment_frequencies"`
-		ApplicationUpdateRoles []string    `json:"application_update_roles"`
-		DisbursedStatuses      []string    `json:"disbursed_statuses"`
-		AtRiskRepayment        []string    `json:"at_risk_repayment"`
-		RowLimit               int         `json:"row_limit"`
+		ApplicationStatuses    [][2]string         `json:"application_statuses"`
+		ApplicationTransitions map[string][]string `json:"application_transitions"`
+		TerminalApplications   []string            `json:"terminal_application_statuses"`
+		RepaymentStatuses      [][2]string         `json:"repayment_statuses"`
+		RepaymentFrequencies   [][2]string         `json:"repayment_frequencies"`
+		ApplicationUpdateRoles []string            `json:"application_update_roles"`
+		DisbursedStatuses      []string            `json:"disbursed_statuses"`
+		AtRiskRepayment        []string            `json:"at_risk_repayment"`
+		RowLimit               int                 `json:"row_limit"`
 	} `json:"loans"`
 	Portal struct {
 		Sections           []string    `json:"sections"`

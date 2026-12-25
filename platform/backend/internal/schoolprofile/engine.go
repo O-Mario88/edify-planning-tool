@@ -106,10 +106,26 @@ func knownPeriod(period string) bool {
 }
 
 // window is the part of a year the work is read for: [start, end) as
-// calendar days, and its words; a zero start is the whole year.
+// calendar days, and its words; a zero start is the whole year. whose
+// narrows it further to the work of the profile's own record.
 type window struct {
 	start, end time.Time
 	label      string
+	whose      ownWork
+}
+
+// ownWork is Scope.work: on a project's or a Partner's profile only the work
+// filed against that project, or that Partner delivers, counts. column is a
+// column of activity; the zero value counts everybody's.
+type ownWork struct{ column, id string }
+
+// sql is the condition on an activity a, its argument appended to args.
+func (o ownWork) sql(args *[]any) string {
+	if o.column == "" {
+		return "true"
+	}
+	*args = append(*args, o.id)
+	return "a." + o.column + " = $" + strconv.Itoa(len(*args))
 }
 
 func (w window) whole() bool { return w.start.IsZero() }

@@ -110,7 +110,7 @@ func (s *Service) readScopeProfile(ctx context.Context, r btReader, sc scopeOf, 
 			pr.unplanned++
 		}
 	}
-	if pr.handovers, err = s.scopeHandovers(ctx, ids, ""); err != nil {
+	if pr.handovers, err = s.scopeHandovers(ctx, ids, sc.partner); err != nil {
 		return nil, err
 	}
 	if pr.projects, err = s.scopeProjectIDs(ctx, ids); err != nil {
@@ -370,6 +370,14 @@ func (pr *scopeProfile) overview(l lens) []*screensv1.PageBlock {
 	}
 	if pr.finance != nil {
 		blocks = append(blocks, pr.finance.strip(records))
+	}
+	if pr.scope.partner != "" {
+		// Assigned is not scheduled is not completed.
+		blocks = append(blocks, strip("Partner Hand-overs",
+			kpi{label: "Assigned", value: intcomma(h.assigned), link: records + "handovers", helper: "hand-overs the partner holds"},
+			kpi{label: "Awaiting The Partner's Date", value: intcomma(h.awaiting), link: records + "handovers_awaiting", helper: "assigned, not yet scheduled"},
+			kpi{label: "Scheduled", value: intcomma(h.scheduled()), link: records + "handovers_dated", helper: "dated by the partner"},
+			kpi{label: "Completed", value: intcomma(h.completed), link: records + "handovers_completed", helper: "delivered"}))
 	}
 	return blocks
 }

@@ -15,6 +15,14 @@ import (
 // Message is MailMessage: one email.
 type Message struct {
 	To, Subject, Text, HTML string
+	Attachments             []Attachment
+}
+
+// Attachment is a file sent with an email, its content base64 as the
+// provider takes it.
+type Attachment struct {
+	Filename string `json:"filename"`
+	Content  string `json:"content"`
 }
 
 // view is compose's template context.

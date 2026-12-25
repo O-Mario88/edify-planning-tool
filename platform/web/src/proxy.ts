@@ -56,11 +56,15 @@ export function proxy(request: NextRequest) {
     /^\/(clusters|schools)\/?$/.test(pathname) && ['csv', 'xlsx'].includes((params.get('export') ?? '').trim());
   // The Planning page's CSV (export=csv).
   const planningExport = /^\/planning\/?$/.test(pathname) && (params.get('export') ?? '').trim() === 'csv';
+  // Special Project Analytics' Export and Download Snapshot.
+  const projectAnalyticsExport =
+    /^\/projects\/analytics\/?$/.test(pathname) && ['csv', 'snapshot'].includes((params.get('export') ?? '').trim());
   const exportsPage =
     request.method === 'GET' &&
     (myPlanExport ||
       clustersExport ||
       planningExport ||
+      projectAnalyticsExport ||
       weeklyExport ||
       (Boolean(params.get('export')?.trim()) &&
       /^\/ia\/(returned|partner-evidence|history|verification)\/?$/.test(pathname)) ||
@@ -70,7 +74,7 @@ export function proxy(request: NextRequest) {
   if (
     exportsPage ||
     (request.method === 'GET' &&
-      /^\/(ia\/analytics\/export|ia\/impact-report\/download|ia\/impact-reports\/[^/]+\/annex\.csv|ia\/impact-reports\/[^/]+\/releases\/[^/]+\/download|my-professional-development\/export|my-targets\/export|projects\/export|projects\/[^/]+\/export|team-planning-oversight\/projects\/export|team-planning-oversight\/projects\/[^/]+\/export|staff-activity\/export|work-plan\/export\.xlsx|partner-oversight\/export|accounts\/partner-invoices\/[^/]+\/download|fund-approvals\/invoices\/[^/]+\/download|schools\/upload\/template|clusters\/[^/]+\/schools\/export|country-planning-oversight\/table-export\/(?!all\/?$)[a-z-]+|team-planning-oversight\/export|country-planning-oversight\/export|country-planning-oversight\/coverage-export|country-planning-oversight\/execution\/records-export\/[a-z_-]+|country-planning-oversight\/execution\/export|budget\/export|ssa\/upload\/template|ia\/school-evidence\/learning\/template\.csv|target-distribution\/import\/template|team-targets\/export)\/?$/.test(
+      /^\/(ia\/analytics\/export|ia\/impact-report\/download|ia\/impact-reports\/[^/]+\/annex\.csv|ia\/impact-reports\/[^/]+\/releases\/[^/]+\/download|my-professional-development\/export|my-targets\/export|projects\/export|projects\/[^/]+\/export|team-planning-oversight\/projects\/export|team-planning-oversight\/projects\/[^/]+\/export|staff-activity\/export|work-plan\/export\.xlsx|partner-oversight\/export|accounts\/partner-invoices\/[^/]+\/download|fund-approvals\/invoices\/[^/]+\/download|schools\/upload\/template|clusters\/[^/]+\/schools\/export|country-planning-oversight\/table-export\/(?!all\/?$)[a-z-]+|team-planning-oversight\/export|country-planning-oversight\/export|country-planning-oversight\/coverage-export|country-planning-oversight\/execution\/records-export\/[a-z_-]+|country-planning-oversight\/execution\/export|budget\/export|ssa\/upload\/template|ia\/school-evidence\/learning\/template\.csv|target-distribution\/import\/template|team-targets\/export|debriefs\/weekly-report\/pdf)\/?$/.test(
         pathname,
       ))
   ) {

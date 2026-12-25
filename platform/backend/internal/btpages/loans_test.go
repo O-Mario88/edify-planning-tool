@@ -40,11 +40,11 @@ func TestALoanRowReadsAsTheRegisterDrawsIt(t *testing.T) {
 			t.Errorf("cell %d = %q, want %q", i, cells[i].Text, w)
 		}
 	}
-	if cells[7].Badge || !cells[8].Badge || cells[12].Text != "Complete" || cells[2].Href != "/schools/1001" {
-		t.Errorf("badges, action or link: %v %v %q %q", cells[7].Badge, cells[8].Badge, cells[12].Text, cells[2].Href)
+	if cells[7].Badge || !cells[8].Badge || cells[12].Actions[0].Label != "Complete" || cells[2].Href != "/schools/1001" {
+		t.Errorf("badges, action or link: %v %v %q %q", cells[7].Badge, cells[8].Badge, cells[12].Actions[0].Label, cells[2].Href)
 	}
 	cells, _ = loanCells(loanRow{code: "9", salesforce: "confirmed", status: "active"}, true)
-	if cells[2].Text != "District not set" || cells[8].Text != "Confirmed" || !cells[8].Badge || cells[12].Text != "View" {
-		t.Errorf("bare loan: %q %q %q", cells[2].Text, cells[8].Text, cells[12].Text)
+	if cells[2].Text != "District not set" || cells[8].Text != "Confirmed" || !cells[8].Badge || cells[12].Actions[0].Label != "View" {
+		t.Errorf("bare loan: %q %q %q", cells[2].Text, cells[8].Text, cells[12].Actions[0].Label)
 	}
 }

@@ -115,14 +115,38 @@ func isASCII(b []byte) bool {
 
 // Check is assert_safe_upload: the normalized extension, or the refusal.
 func Check(name, mime string, head []byte, size int64) (string, error) {
-	if size > MaxFileSize {
-		return "", refuse("File exceeds the %d MB limit.", MaxFileSize/(1024*1024))
+	return check(name, mime, head, size, MaxFileSize, nil, nil)
+}
+
+// MaxDocumentSize is MAX_DOCUMENT_SIZE: manuals and decks are large.
+const MaxDocumentSize = 40 * 1024 * 1024
+
+var (
+	presentationMIME = map[string]bool{
+		"application/vnd.ms-powerpoint":                                             true,
+		"application/vnd.openxmlformats-officedocument.presentationml.presentation": true,
+	}
+	presentationFamily = map[string]string{".ppt": "ole", ".pptx": "zip"}
+)
+
+// CheckDocument is assert_safe_document_upload: the same gate, admitting
+// presentations and larger files.
+func CheckDocument(name, mime string, head []byte, size int64) (string, error) {
+	return check(name, mime, head, size, MaxDocumentSize, presentationMIME, presentationFamily)
+}
+
+func check(name, mime string, head []byte, size, limit int64, extraMIME map[string]bool, extraFamily map[string]string) (string, error) {
+	if size > limit {
+		return "", refuse("File exceeds the %d MB limit.", limit/(1024*1024))
 	}
 	ext := extensionOf(name)
 	if blocked[ext] {
 		return "", refuse("File type '%s' is not allowed.", ext)
 	}
 	family, known := extensionFamily[ext]
+	if !known {
+		family, known = extraFamily[ext], extraFamily[ext] != ""
+	}
 	if heic[ext] && !known {
 		return "", refuse("%s", heicRefusal)
 	}
@@ -133,7 +157,7 @@ func Check(name, mime string, head []byte, size int64) (string, error) {
 		}
 		return "", refuse("File extension '%s' is not allowed.", shown)
 	}
-	if mime != "" && !allowedMIME[mime] {
+	if mime != "" && !allowedMIME[mime] && !extraMIME[mime] {
 		return "", refuse("Declared content type '%s' is not allowed.", mime)
 	}
 	if mime != "" && mime != "application/octet-stream" {

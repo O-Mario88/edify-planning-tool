@@ -25,6 +25,7 @@ import { FeedForm, FeedList } from './FeedList';
 import { FeedMarkup } from './FeedMarkup';
 import { FeedPanel } from './FeedPanel';
 import { FeedRail } from './FeedRail';
+import { FeedReader } from './FeedReader';
 import { FeedRecord } from './FeedRecord';
 import { FeedSegments } from './FeedSegments';
 import { FeedStrip } from './FeedStrip';
@@ -183,6 +184,8 @@ export function FeedBlocks({ blocks: given, pagePath, drawerHref, selectable, cl
             );
           case 'markup':
             return <FeedMarkup key={index} markup={kind.value} />;
+          case 'reader':
+            return <FeedReader key={kind.value.versionId} reader={kind.value} />;
           case 'list':
             return <FeedList key={index} list={kind.value} resolve={resolve} hrefOf={hrefOf} />;
           case 'chips':

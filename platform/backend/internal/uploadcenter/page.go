@@ -2,7 +2,6 @@ package uploadcenter
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -17,6 +16,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -46,6 +46,36 @@ var zone = func() *time.Location {
 type Service struct {
 	db  schooldirectory.Querier
 	now func() time.Time
+	// desk makes the pages' writes: a reading's audit row and a new
+	// reader's required policies.
+	desk *Desk
+}
+
+// WithDesk records what the pages record as they are read.
+func (s *Service) WithDesk(d *Desk) *Service {
+	s.desk = d
+	return s
+}
+
+// readerOf is what audience_matches reads of the signed-in person.
+func readerOf(ctx context.Context, db schooldirectory.Querier, p auth.Principal) (reader, error) {
+	doors := rules.Roles[p.ActiveRole]
+	r := reader{userID: p.UserID, role: p.ActiveRole, slug: doors.Slug, doors: doors}
+	if err := db.QueryRow(ctx, `SELECT COALESCE((SELECT country FROM staff_profile WHERE user_id = $1 LIMIT 1), '')`, p.UserID).
+		Scan(&r.country); err != nil {
+		return r, fmt.Errorf("uploadcenter: reading the reader's country: %w", err)
+	}
+	partners, err := partnerassigned.PartnerIDs(ctx, db, p)
+	if err != nil {
+		return r, fmt.Errorf("uploadcenter: reading the reader's partners: %w", err)
+	}
+	r.partners = partners
+	return r, nil
+}
+
+func localDay(now time.Time) time.Time {
+	l := now.In(zone)
+	return time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, time.UTC)
 }
 
 // NewService returns the page's builder.
@@ -63,6 +93,12 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if path == AgreementPath || path == "/documents/agreements" {
 		// Every signed-in reader (agreement_center_view asks only that).
 		return s.agreement(ctx, p)
+	}
+	if m := documentPath.FindStringSubmatch(strings.TrimSuffix(path, "/")); m != nil {
+		if m[2] != "" {
+			return s.manage(ctx, p, m[1])
+		}
+		return s.viewer(ctx, p, m[1])
 	}
 	if path == NewDocumentPath {
 		doors := rules.Roles[p.ActiveRole]
@@ -92,11 +128,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	}
 	now := s.now().In(zone)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	r := reader{userID: p.UserID, role: p.ActiveRole, slug: doors.Slug, doors: doors}
-	err := s.db.QueryRow(ctx, `SELECT COALESCE((SELECT country FROM staff_profile WHERE user_id = $1 LIMIT 1), '')`, p.UserID).
-		Scan(&r.country)
+	r, err := readerOf(ctx, s.db, p)
 	if err != nil {
-		return nil, true, fmt.Errorf("uploadcenter: reading the reader's country: %w", err)
+		return nil, true, err
 	}
 	nameOf, err := names(ctx, s.db)
 	if err != nil {
@@ -107,9 +141,6 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, err
 	}
 	docs, err := documents(ctx, s.db, r, nameOf, today)
-	if errors.Is(err, errHandOn) {
-		return nil, false, nil
-	}
 	if err != nil {
 		return nil, true, err
 	}

@@ -49,6 +49,7 @@ type saver struct {
 	push   activities.NoticePush
 	live   activities.NoticePublisher
 	logger *slog.Logger
+	mail   Mailer
 }
 
 // WithSaves lets the service save the Daily Debrief.

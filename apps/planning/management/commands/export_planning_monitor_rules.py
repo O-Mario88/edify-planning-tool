@@ -73,6 +73,7 @@ def rules() -> dict:
     from apps.core.enums import ExecutorType
     from apps.frontend.views import oversight_views
     from apps.partners.models import PartnerAssignment
+    from apps.planning.action_models import ACTIVE_STATES
     from apps.planning import monitor_roster as roster
     from apps.planning import planning_monitor as monitor
     from apps.planning import portfolio_service as portfolio
@@ -142,6 +143,10 @@ def rules() -> dict:
         "operating_statuses": _values(OPERATING_STATUSES),
         # What a figure opens, and the ledger's lines.
         "gaps": [list(gap) for gap in monitor.GAPS],
+        # "Send to <CCEO>" from a listed gap: the ask each gap sends, and the
+        # states one already sent is still open in.
+        "gap_actions": dict(oversight_views.MONITOR_GAP_ACTIONS),
+        "open_action_states": sorted(_values(ACTIVE_STATES)),
         "lists": [list(item) for item in monitor.LISTS],
         "monitored_lists": sorted(monitor.MONITORED_LISTS),
         "gap_columns": [list(column) for column in monitor.GAP_COLUMNS],
@@ -332,6 +337,10 @@ def _country_execution() -> dict:
             "country_roles": warm_roles(),
             "staff_delivery": snapshots.STAFF_DELIVERY_NAME,
             "unrecorded_partner": snapshots.UNRECORDED_PARTNER_NAME,
+            "period_names": [
+                [key, snapshots.PERIOD_NAMES[key]] for key in snapshots.PERIOD_TYPES
+            ],
+            "revision_roles": sorted(snapshots.REVISION_ROLES),
         },
         # The consolidated tables behind the figures (country_execution.tables,
         # records_view), in the order the table page offers them.

@@ -66,7 +66,7 @@ func OwnList(ctx context.Context, db schooldirectory.Querier, p auth.Principal, 
 	for _, s := range append(slices.Clip(o.Schools), o.Outreach...) {
 		s.OfficerName = o.Name
 	}
-	found := listSchools([]*Officer{o}, key)
+	found := listSchools([]*Officer{o}, key, "")
 	lo, hi := page(len(found))
 	gateRules, operational := schoolprofile.GateRules(), schooldirectory.OperationalFY(now)
 	out := make([]myplan.ListSchool, 0, hi-lo)
@@ -75,13 +75,7 @@ func OwnList(ctx context.Context, db schooldirectory.Querier, p auth.Principal, 
 		if err != nil {
 			return nil, 0, true, err
 		}
-		out = append(out, myplan.ListSchool{
-			ID: s.ID, Code: s.Code, Name: s.Name, Type: s.Type, District: s.District,
-			Clustered: s.Clustered, ClusterID: s.ClusterID, ClusterName: s.ClusterName,
-			StaffVisits: s.StaffVisits, HasPartner: s.hasPartner(), TrainingDone: s.TrainingDone,
-			GroupTraining: s.GroupTraining, InSchoolTraining: s.InSchoolTraining, Meeting: s.Meeting,
-			NeedsTraining: s.needsTraining(), InProject: s.InProject, CanAssign: g.CanAssignPartner,
-		})
+		out = append(out, s.listed(g.CanAssignPartner))
 	}
 	return out, len(found), true, nil
 }

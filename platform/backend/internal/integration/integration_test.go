@@ -89,12 +89,17 @@ const (
 	dayMoneyRolesFile = "../../../deploy/db/day_money_roles.sql"
 	// Activity evidence uploaded through Go: the staged file and its record.
 	evidenceUploadRolesFile = "../../../deploy/db/evidence_upload_roles.sql"
+	// The Document Library saved through Go.
+	documentsRolesFile = "../../../deploy/db/documents_roles.sql"
 	// The Daily Debrief saved through Go.
 	debriefsRolesFile = "../../../deploy/db/debriefs_roles.sql"
 	// Extra Assigned Work saved through Go.
 	extraworkRolesFile = "../../../deploy/db/extrawork_roles.sql"
 	// Add to Project saved through Go.
 	projectEnrolRolesFile = "../../../deploy/db/project_enrol_roles.sql"
+	// A Special Project's page saved through Go.
+	projectProfileRolesFile = "../../../deploy/db/project_profile_roles.sql"
+	partnerProfileRolesFile = "../../../deploy/db/partner_profile_roles.sql"
 	// SSA scores keyed on a visit through Go.
 	ssaEntryRolesFile = "../../../deploy/db/ssa_entry_roles.sql"
 	// The cluster facilitator saved through Go.
@@ -200,6 +205,17 @@ func run(m *testing.M) int {
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	// Private files (evidence, documents) a test keeps go here.
+	files, err := os.MkdirTemp("", "edify-private-files-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "integration: making the private file store:", err)
+		return 1
+	}
+	defer func() { _ = os.RemoveAll(files) }()
+	if err := os.Setenv("EDIFY_PRIVATE_UPLOADS_DIR", files); err != nil {
+		fmt.Fprintln(os.Stderr, "integration: naming the private file store:", err)
+		return 1
+	}
 	mailbox, err = os.MkdirTemp("", "edify-loans-mail-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "integration: making the mailbox:", err)
@@ -380,6 +396,13 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(evidenceUploadRoles)).ReadAll(); err != nil {
 		return "", err
 	}
+	documentsRoles, err := os.ReadFile(filepath.FromSlash(documentsRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(documentsRoles)).ReadAll(); err != nil {
+		return "", err
+	}
 	debriefsRoles, err := os.ReadFile(filepath.FromSlash(debriefsRolesFile))
 	if err != nil {
 		return "", err
@@ -399,6 +422,20 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(projectEnrolRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	projectProfileRoles, err := os.ReadFile(filepath.FromSlash(projectProfileRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(projectProfileRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	partnerProfileRoles, err := os.ReadFile(filepath.FromSlash(partnerProfileRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(partnerProfileRoles)).ReadAll(); err != nil {
 		return "", err
 	}
 	ssaEntryRoles, err := os.ReadFile(filepath.FromSlash(ssaEntryRolesFile))

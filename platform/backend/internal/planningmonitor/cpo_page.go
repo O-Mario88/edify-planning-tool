@@ -114,6 +114,9 @@ func paren(part, whole int) string { return "(" + pct(part, whole) + ")" }
 // lensTabs is country_lens_tabs("coverage") as the feed reads the strip.
 func cpoLensTabs() *screensv1.PageBlock { return lensTabsAt("coverage") }
 
+// CountryLensTabs is country_lens_tabs(active), for the page's other lens.
+func CountryLensTabs(active string) *screensv1.PageBlock { return lensTabsAt(active) }
+
 // lensTabsAt is country_lens_tabs(active).
 func lensTabsAt(active string) *screensv1.PageBlock {
 	tabs := []*screensv1.PageLinkTab{}

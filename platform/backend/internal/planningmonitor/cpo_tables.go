@@ -102,6 +102,16 @@ type cpoPlaces struct {
 	// the order the existing page's ties fall in.
 	newest map[string]int
 	active map[string]bool // cluster id → whether it is active
+	// reader is whose table it is, for the Project Schools table, which is
+	// read through the reader's own watch on each project.
+	reader tableReader
+}
+
+// tableReader is who asked for a table.
+type tableReader struct {
+	p     auth.Principal
+	scope schooldirectory.Scope
+	now   time.Time
 }
 
 func loadPlaces(ctx context.Context, db schooldirectory.Querier, snap *cpoSnapshot) (*cpoPlaces, error) {
@@ -387,6 +397,9 @@ func vectorStateMatches(f cpoFilters, v cpoTally) bool {
 func buildTable(ctx context.Context, db schooldirectory.Querier, snap *cpoSnapshot, places *cpoPlaces, key string, e cpoExtra) (cpoTable, bool, error) {
 	spec, _ := cpoSpec(key)
 	t := cpoTable{spec: spec}
+	if key == "projects" {
+		return projectTable(ctx, db, snap, places, t, e)
+	}
 	figure, ok := schoolTables[key]
 	if !ok {
 		return activityTable(ctx, db, snap, places, t, e)
@@ -458,6 +471,7 @@ func CountryOversightTable(ctx context.Context, db schooldirectory.Querier, p au
 	if err != nil {
 		return nil, true, err
 	}
+	places.reader = tableReader{p, scope, now}
 	filters, err := tableFilters(ctx, db, p, scope, snap, places, f, e, today)
 	if err != nil {
 		return nil, true, err
@@ -657,12 +671,18 @@ func tableCell(c cpoColumn, r cpoRow, code string) *screensv1.PageCell {
 		return plain("—")
 	}
 	text := fmt.Sprint(v)
+	if n, ok := v.(float64); ok {
+		text = projectmonitoring.FloatText(n)
+	}
 	if c.Key == "flag" {
 		return &screensv1.PageCell{Text: text, Tone: "danger"}
 	}
 	switch c.Kind {
 	case "change":
-		n, _ := v.(int)
+		n, _ := v.(float64)
+		if whole, ok := v.(int); ok {
+			n = float64(whole)
+		}
 		tone := "neutral"
 		switch {
 		case n > 0:
@@ -708,7 +728,7 @@ func resolvedHref(base, query string) string {
 // tablesDrawn are the tables Go draws; the rest are handed on.
 var tablesDrawn = map[string]bool{"not-planned": true, "partly-planned": true, "no-training": true, "unclustered": true,
 	"visits": true, "meetings": true, "partners": true, "all-visits": true, "plans": true, "trainings": true,
-	"project-partners": true, "project-activities": true, "clusters": true, "duplicates": true}
+	"project-partners": true, "project-activities": true, "clusters": true, "duplicates": true, "projects": true}
 
 // activityTable is tables.build for the people-first tables Go draws.
 func activityTable(ctx context.Context, db schooldirectory.Querier, snap *cpoSnapshot, places *cpoPlaces, t cpoTable,
@@ -955,5 +975,61 @@ func duplicateTable(ctx context.Context, db schooldirectory.Querier, snap *cpoSn
 	count := distinct(rows, "school_id")
 	t.rows = rows
 	t.summary = cpoFmt(count) + " school" + pluralize(count, "", "s") + " planned twice · " + countLine(len(rows), "plan") + " between them"
+	return t, true, nil
+}
+
+// projectTable is _project_table: every enrolment in a live project the
+// reader may watch, from the coordinators' own records, under where its
+// school sits.
+func projectTable(ctx context.Context, db schooldirectory.Querier, snap *cpoSnapshot, places *cpoPlaces, t cpoTable,
+	e cpoExtra) (cpoTable, bool, error) {
+	r := places.reader
+	enrolled, err := projectmonitoring.EnrolledSchools(ctx, db, r.p, r.scope, snap.filters.fy, r.now)
+	if err != nil {
+		return t, true, err
+	}
+	d, f := snap.data, snap.filters
+	facts := map[string]*cpoSchool{}
+	for _, s := range d.schools {
+		facts[s.id] = s
+	}
+	rows, planned, projects := []cpoRow{}, 0, map[string]bool{}
+	for _, said := range enrolled {
+		if e.project != "" && said.ProjectID != e.project {
+			continue
+		}
+		s := facts[said.SchoolPK]
+		if s == nil {
+			continue // outside this reader's schools
+		}
+		lead := rules.CountryOversight.NoLead[0]
+		if o := d.owners[s.ownerKey]; o != nil {
+			lead = o.leadKey
+		}
+		if !keepsPlace(f, s, lead) {
+			continue
+		}
+		place := places.ofRecord(s)
+		if e.subRegion != "" && place["_sub_region"] != e.subRegion || e.cluster != "" && place["_cluster"] != e.cluster {
+			continue
+		}
+		row := cpoRow(said.Cells)
+		for k, v := range place {
+			row[k] = v
+		}
+		row["lead"] = place["holder_lead"]
+		if note, ok := row["date"].(string); ok {
+			row["date"], row["date_note"] = nil, note
+		}
+		if said.Planned {
+			planned++
+		}
+		projects[said.Project] = true
+		rows = append(rows, row)
+	}
+	places.sortRows(rows, "project", "school")
+	t.rows = rows
+	t.summary = countLine(len(rows), t.spec.Unit) + " in " + cpoFmt(len(projects)) + " project" + pluralize(len(projects), "", "s") +
+		" · " + cpoFmt(planned) + " planned · " + cpoFmt(len(rows)-planned) + " awaiting a plan"
 	return t, true, nil
 }

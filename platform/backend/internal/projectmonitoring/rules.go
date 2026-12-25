@@ -80,10 +80,25 @@ type Rules struct {
 	Measured               []string          `json:"measured"`
 	OperatingStatuses      []string          `json:"operating_statuses"`
 	PageSize               int               `json:"page_size"`
+	Work                   WorkRules         `json:"work"`
 	// PastSchoolRules is partners.handover_policy.past_school_rules for a
 	// project: a Champion school may be handed to a partner too, so every
 	// school of an open project takes a tick box.
 	PastSchoolRules bool `json:"project_handovers_past_school_rules"`
+}
+
+// WorkRules are what the project work at a school says of it
+// (monitoring._school_rows, school_table.values).
+type WorkRules struct {
+	NotLive              []string          `json:"not_live"`
+	AwaitingVerification []string          `json:"awaiting_verification"`
+	Verified             []string          `json:"verified"`
+	NeedsReplanning      []string          `json:"needs_replanning"`
+	UnscheduledHandover  []string          `json:"unscheduled_handover"`
+	ReturnedHandover     string            `json:"returned_handover"`
+	ActivityStates       map[string]string `json:"activity_states"`
+	CostedStates         []string          `json:"costed_states"`
+	AwaitingScheduling   string            `json:"awaiting_scheduling"`
 }
 
 var rules = mustLoad(rulesJSON)
@@ -92,7 +107,7 @@ func mustLoad(raw []byte) Rules {
 	var r Rules
 	if err := json.Unmarshal(raw, &r); err != nil || len(r.Doors) == 0 || len(r.LiveStatuses) == 0 ||
 		len(r.Interventions) == 0 || len(r.StageFilters) == 0 || len(r.RowFilters) != 5 ||
-		r.RowFilters[0][0] != "district" || r.PageSize <= 0 || r.CoordinatorRole == "" || !r.PastSchoolRules || r.ScoreMax <= r.ScoreMin {
+		r.RowFilters[0][0] != "district" || r.PageSize <= 0 || len(r.Work.NotLive) == 0 || len(r.Work.ActivityStates) != 4 || r.Work.ReturnedHandover == "" || r.CoordinatorRole == "" || !r.PastSchoolRules || r.ScoreMax <= r.ScoreMin {
 		panic(fmt.Sprintf("projectmonitoring: the embedded rules are unreadable: %v", err))
 	}
 	for _, key := range []string{"not_planned"} {

@@ -112,8 +112,9 @@ func inList(s *School, key string) bool {
 
 // listSchools is planning_monitor.list_schools: the schools behind key for
 // these people, by holder then name. A list reads the outreach-only schools
-// a person holds as well, but for the monitored lists.
-func listSchools(officers []*Officer, key string) []*School {
+// a person holds as well, but for the monitored lists. schoolType narrows it
+// to one type, "" for every one.
+func listSchools(officers []*Officer, key, schoolType string) []*School {
 	var found []*School
 	withOutreach := isListKey(key) && !slices.Contains(rules.MonitoredLists, key)
 	for _, o := range officers {
@@ -122,7 +123,7 @@ func listSchools(officers []*Officer, key string) []*School {
 			held = append(slices.Clip(o.Schools), o.Outreach...)
 		}
 		for _, s := range held {
-			if inList(s, key) {
+			if (schoolType == "" || s.Type == schoolType) && inList(s, key) {
 				found = append(found, s)
 			}
 		}

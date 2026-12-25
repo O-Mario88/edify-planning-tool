@@ -15,13 +15,8 @@ import (
 // before checking its reader would panic, so a pass proves the refusal came first.
 
 var unscopedPages = []string{
-	"/projects/analytics",
-	"/projects/project-1",
-	"/partners/partner-1",
 	"/activities/activity-1",
 	"/my-plan/activity-1",
-	"/documents/staff-handbook",
-	"/accounts/monthly-request",
 }
 
 func TestPagesWithoutRecordScopeAreHandedOnForEveryoneButAdmin(t *testing.T) {
@@ -64,8 +59,7 @@ func TestFixedRoutesAreNotReadAsRecordIDs(t *testing.T) {
 	s := NewService(nil, time.Now)
 	admin := auth.Principal{UserID: "a1", ActiveRole: "Admin"}
 	for _, path := range []string{
-		"/projects/capacity/", "/projects/create", "/projects/filter", "/projects/filters-drawer",
-		"/partners/create/", "/activities/closure/", "/my-plan/day-package", "/my-plan/export-drawer", "/my-plan/readiness/",
+		"/activities/closure/", "/my-plan/day-package", "/my-plan/export-drawer", "/my-plan/readiness/",
 	} {
 		t.Run(path, func(t *testing.T) {
 			if _, served, err := s.Build(context.Background(), admin, path, url.Values{}); served || err != nil {
@@ -79,4 +73,29 @@ type fixedAuth struct{ role string }
 
 func (a fixedAuth) Authenticate(context.Context, string) (auth.Principal, error) {
 	return auth.Principal{UserID: "u1", ActiveRole: a.role}, nil
+}
+
+// The monthly request is read on Budget: whoever its gate lets in is sent
+// there with their query, and everyone else is refused.
+func TestTheMonthlyRequestIsReadOnBudget(t *testing.T) {
+	s := NewService(nil, time.Now)
+	for _, c := range []struct {
+		role, query, to string
+	}{
+		{"Admin", "", "/budget?period=month"},
+		{"ImpactAssessment", "fy=2027&month=11", "/budget?fy=2027&month=11&period=month"},
+		{"CountryDirector", "period=quarter", "/budget?period=quarter"},
+	} {
+		query, _ := url.ParseQuery(c.query)
+		page, served, err := s.Build(context.Background(), auth.Principal{UserID: "u1", ActiveRole: c.role}, "/accounts/monthly-request/", query)
+		if err != nil || !served || page.GetRedirect() != c.to {
+			t.Errorf("%s ?%s: %q served=%v err=%v, want %q", c.role, c.query, page.GetRedirect(), served, err, c.to)
+		}
+	}
+	for _, role := range []string{"CCEO", "PartnerFieldOfficer", "MfiLoanOfficer"} {
+		_, served, err := s.Build(context.Background(), auth.Principal{UserID: "u1", ActiveRole: role}, "/accounts/monthly-request", url.Values{})
+		if !served || !errors.Is(err, pagegate.ErrForbidden) {
+			t.Errorf("%s: served=%v err=%v, want refused", role, served, err)
+		}
+	}
 }

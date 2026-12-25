@@ -32,16 +32,11 @@ func TestBuildAnswersTheDoorsAndHandsOpenReadersOn(t *testing.T) {
 		{"the Project Coordinator is refused either", "ProjectCoordinator", team, nil, true, true},
 		{"a refusal holds for every lens", "CCEO", team, url.Values{"view": {"trainings"}}, true, true},
 		{"a role unknown to the rules is refused", "", team, nil, true, true},
-		{"a Programme Lead's other lens is the existing application's", "Program Lead", team, url.Values{"view": {"execution"}}, false, false},
 		{"an acting Programme Lead's Team Plan is the existing application's", "Program Lead", team, nil, false, false},
-		{"the Country Director's Country Plan lens is the existing application's", "CountryDirector", country, url.Values{"view": {"plan"}}, false, false},
-		{"a Country Plan filter keeps the existing application's lens", "CountryDirector", country, url.Values{"risk": {"high"}}, false, false},
-		{"a lens the reader may open is the existing application's", "ImpactAssessment", team, url.Values{"view": {"monitor"}}, false, false},
 		{"a format the feed cannot render is refused even to an opener", "Admin", team, url.Values{"format": {"xml"}}, true, true},
 		{"a part under the page is not this package's", "Admin", country + "rows", nil, false, false},
 		{"a CCEO is refused Country Oversight's tables", "CCEO", country + "table/not-planned", nil, true, true},
-		{"a table Go does not draw yet is the existing application's", "CountryDirector", country + "table/projects", nil, false, false},
-		{"a table the page has none of is the existing application's", "CountryDirector", country + "table/bogus", nil, false, false},
+		{"a table the page has none of is not a page", "CountryDirector", country + "table/bogus", nil, true, true},
 		{"a path under a table is not a table", "CountryDirector", country + "table/not-planned/x", nil, false, false},
 		{"a table refuses a format the feed cannot render", "CountryDirector", country + "table/not-planned", url.Values{"format": {"xml"}}, true, true},
 		{"the page without its slash is not this package's", "CCEO", "/team-planning-oversight", nil, false, false},
@@ -92,6 +87,23 @@ func TestEveryRoleThePageOpensForIsLetInByTheView(t *testing.T) {
 			if door.Open && !door.Page {
 				t.Errorf("%s on %s: the feed opens a page the view refuses", role, key)
 			}
+		}
+	}
+}
+
+// Country Oversight's lenses that live on other pages.
+func TestCountryLensesOnOtherPagesRedirect(t *testing.T) {
+	s := NewService(nil, time.Now)
+	for _, tc := range []struct{ role, query, want string }{
+		{"CountryDirector", "view=clusters&fy=2026", "/cluster-oversight/?fy=2026"},
+		{"CountryDirector", "view=portfolio&fy=2026", "/country-map/?fy=2026#country-portfolio"},
+		{"CountryDirector", "view=monitor&gap=no_visit", "/planning-monitor/?gap=no_visit&view=planning"},
+		{"ImpactAssessment", "view=monitor", "/team-planning-oversight/?view=monitor"},
+	} {
+		q, _ := url.ParseQuery(tc.query)
+		page, served, err := s.Build(context.Background(), principal(tc.role), CountryPath, q)
+		if !served || err != nil || page.GetRedirect() != tc.want {
+			t.Errorf("%s %s: %q %v %v, want %q", tc.role, tc.query, page.GetRedirect(), served, err, tc.want)
 		}
 	}
 }

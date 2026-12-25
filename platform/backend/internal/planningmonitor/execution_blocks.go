@@ -15,21 +15,43 @@ const executionAbout = "Each person's own staff work in the year, as My Plan lis
 // executionBlocks is partials/oversight/execution_workspace.html for a
 // country or region reader on its own page: the tabs, the tiles, the
 // filters and the table.
-func executionBlocks(x *executionMonitor, fy string, years []string, countryReader bool) []*screensv1.PageBlock {
-	url := monitorPath + "?view=execution&fy=" + fy
+func executionBlocks(x *executionMonitor, fy string, years []string, countryReader bool, on Place, pick Pick,
+	list *screensv1.PageBlock) []*screensv1.PageBlock {
+	url := on.Base + "?view=execution&fy=" + fy
 	title := "Team execution & completion"
 	if countryReader {
 		title = "Country execution & completion"
 	}
-	return []*screensv1.PageBlock{
-		{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: &screensv1.PageLinkTabs{Tabs: []*screensv1.PageLinkTab{
-			{Label: "Planning", Href: monitorPath + "?view=planning"},
-			{Label: "Execution & Completion", Href: monitorPath + "?view=execution", Active: true},
-		}}}},
+	blocks := []*screensv1.PageBlock{
+		on.tabs("execution"),
 		executionStrip(x.totals, url, title),
-		executionFilters(x, fy, years),
-		{Kind: &screensv1.PageBlock_Table{Table: executionTable(x, fy, url)}},
+		executionFilters(x, fy, years, pick),
 	}
+	if list != nil {
+		blocks = append(blocks, list)
+	}
+	return append(blocks, tableBlock(executionTable(x, fy, url)))
+}
+
+// LeadExecutionBlocks are the tab as a Programme Lead's dashboard carries it
+// (planning_monitor_embed.html): no year of its own, the Completion Reviews
+// above the team's delivery.
+func (x *Execution) LeadExecutionBlocks(reviews []*screensv1.PageBlock) []*screensv1.PageBlock {
+	url := monitorPath + "?view=execution&fy=" + x.fy
+	blocks := []*screensv1.PageBlock{
+		{Kind: &screensv1.PageBlock_Section{Section: "Planning Monitor"}},
+		{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: &screensv1.PageLinkTabs{Tabs: []*screensv1.PageLinkTab{
+			{Label: "Planning", Href: monitorPath + "?view=planning&fy=" + x.fy},
+			{Label: "Execution & Completion", Href: monitorPath + "?view=execution&fy=" + x.fy, Active: true},
+		}}}},
+		executionFilters(x.monitor, x.fy, nil, x.pick),
+		executionStrip(x.monitor.totals, url, "Team execution & completion"),
+	}
+	blocks = append(blocks, reviews...)
+	if x.list != nil {
+		blocks = append(blocks, x.list)
+	}
+	return append(blocks, tableBlock(executionTable(x.monitor, x.fy, url)))
 }
 
 // executionStrip is _execution_kpis, each figure folded from the rows.
@@ -75,27 +97,47 @@ func executionStrip(t execution, url, title string) *screensv1.PageBlock {
 
 // executionFilters is partials/oversight/_execution_filters.html: the year,
 // the Lead when there is more than one, and the follow-up list.
-func executionFilters(x *executionMonitor, fy string, years []string) *screensv1.PageBlock {
-	year := &screensv1.PageFilter{Name: "fy", Label: "Financial year", Value: fy, Caption: "FY"}
-	for _, y := range years {
-		year.Options = append(year.Options, &screensv1.PageFilterOption{Value: y, Label: "FY " + y})
+func executionFilters(x *executionMonitor, fy string, years []string, pick Pick) *screensv1.PageBlock {
+	filters := []*screensv1.PageFilter{}
+	hidden := map[string]string{"view": "execution"}
+	if years == nil {
+		hidden["fy"] = fy
+	} else {
+		year := &screensv1.PageFilter{Name: "fy", Label: "Financial year", Value: fy, Caption: "FY"}
+		for _, y := range years {
+			year.Options = append(year.Options, &screensv1.PageFilterOption{Value: y, Label: "FY " + y})
+		}
+		filters = append(filters, year)
 	}
-	filters := []*screensv1.PageFilter{year}
 	if len(x.teams) > 1 {
-		lead := &screensv1.PageFilter{Name: "program_lead", Label: "Programme Lead",
+		lead := &screensv1.PageFilter{Name: "program_lead", Label: "Programme Lead", Value: pick.Lead,
 			Options: []*screensv1.PageFilterOption{{Value: "", Label: "All leads"}}}
 		for _, t := range x.teams {
 			lead.Options = append(lead.Options, &screensv1.PageFilterOption{Value: t.key, Label: fmt.Sprintf("%s (%d)", t.name, len(t.people))})
 		}
 		filters = append(filters, lead)
 	}
-	list := &screensv1.PageFilter{Name: "list", Label: "Activities to list", Caption: "Follow up",
+	list := &screensv1.PageFilter{Name: "list", Label: "Activities to list", Caption: "Follow up", Value: pick.List,
 		Options: []*screensv1.PageFilterOption{{Value: "", Label: "Choose a list"}}}
 	for _, l := range rules.Execution.Lists {
 		list.Options = append(list.Options, &screensv1.PageFilterOption{Value: l[0], Label: l[1]})
 	}
+	filters = append(filters, list)
+	if pick.List != "" {
+		person := &screensv1.PageFilter{Name: "person", Label: "Staff",
+			Options: []*screensv1.PageFilterOption{{Value: "", Label: "Everyone"}}}
+		for _, t := range x.shown(pick.Lead) {
+			for _, e := range t.people {
+				person.Options = append(person.Options, &screensv1.PageFilterOption{Value: e.key, Label: e.name})
+				if e.key == pick.Person {
+					person.Value = e.key
+				}
+			}
+		}
+		filters = append(filters, person)
+	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Filters{Filters: &screensv1.PageFilters{
-		Filters: append(filters, list), Hidden: map[string]string{"view": "execution"}}}}
+		Filters: filters, Hidden: hidden}}}
 }
 
 // executionTable is the Execution & completion table: each Lead's head
@@ -116,7 +158,7 @@ func executionTable(x *executionMonitor, fy, url string) *screensv1.PageTable {
 		labels = append(labels, c[1])
 	}
 	table.Columns = columns(append(labels, "PL Approved", "Trainings", "Meetings", "Partner activities")...)
-	for _, team := range x.teams {
+	for _, team := range x.shown(x.lead) {
 		head := fmt.Sprintf("%s %d staff · %s of %s visits completed · %s of %s schools trained · %s past date, not completed",
 			team.name, len(team.people), intcomma(team.total.visitsDelivered), intcomma(team.total.visitsTarget),
 			intcomma(team.total.schoolsTrained), intcomma(team.total.trainingPortfolio), intcomma(team.total.overdue))

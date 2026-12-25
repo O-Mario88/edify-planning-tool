@@ -9,9 +9,13 @@ package screens
 import (
 	"context"
 	"errors"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/actionsweep"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/home"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectprofile"
 	"log/slog"
 	"net/url"
 	"strconv"
@@ -28,6 +32,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/financeops"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/uploadcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workforceops"
 )
 
@@ -110,6 +115,7 @@ type Service struct {
 	reimburser Reimburser
 	// dailyDebrief is the Daily Debrief's form, with Django absent.
 	dailyDebrief DailyDebriefer
+	weeklyReport WeeklyReporter
 	// extraWork is Extra Assigned Work's saves, with Django absent.
 	extraWork ExtraWorker
 	// enroller is Add to Project's save, with Django absent.
@@ -191,6 +197,16 @@ type Service struct {
 	executionFollowUps *planningmonitor.CEXSendDeps
 	// partnerSend is what Partner Oversight's hand-over send needs.
 	partnerSend *partneroversight.SendDeps
+	// loanRecords is the Loans page's drawers and saves.
+	loanRecords *loanrecords.Desk
+	// projectProfile is a project's page's drawers and saves.
+	projectProfile *projectprofile.Service
+	// partnerProfile is a partner's page's, and the engagement log's.
+	partnerProfile *partnerprofile.Service
+	// documents makes the Document Library's saves.
+	documents *uploadcenter.Desk
+	// gapAsks is the Planning Monitor's "Send to <CCEO>".
+	gapAsks *actionsweep.GapAsks
 	// passwords is the Users page's Reset password save.
 	passwords TemporaryPasswords
 	// accountCreation and teamAssignment are the Add User save.

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PageActionSchema, PageColumnSchema, PageRowSchema } from '@/gen/edify/screens/v1/page_pb';
 
 import { actionHref,
-  drawerFromHash, drawerPageHref, isHeadingRow, pageQuery, queryString, resolveHref, splitActions } from './feedPage';
+  drawerFromHash, drawerPageHref, isHeadingRow, pageQuery, queryString, redirectOf, resolveHref, splitActions } from './feedPage';
 
 describe('pageQuery', () => {
   it('keeps the first value of each key and drops empty values and path', () => {
@@ -33,6 +33,19 @@ describe('resolveHref', () => {
     for (const href of ['https://evil.example', '//evil.example', '/\\evil', 'javascript:alert(1)', '']) {
       expect(resolveHref('/planning', href)).toBe('');
     }
+  });
+});
+
+describe('redirectOf', () => {
+  it('follows a page to where it sends its reader', () => {
+    expect(redirectOf('/budget?period=month', '/accounts/monthly-request', {})).toBe('/budget?period=month');
+    expect(redirectOf('?view=team', '/planning-monitor', {})).toBe('/planning-monitor?view=team');
+  });
+
+  it('draws a page that names itself, nothing, or another site', () => {
+    expect(redirectOf('?fy=2027', '/budget', { fy: '2027' })).toBe('');
+    expect(redirectOf('', '/budget', {})).toBe('');
+    expect(redirectOf('https://evil.example', '/budget', {})).toBe('');
   });
 });
 

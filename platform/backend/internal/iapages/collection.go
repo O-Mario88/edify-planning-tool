@@ -13,6 +13,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -137,9 +138,10 @@ FROM school s LEFT JOIN district d ON d.id = s.district_id %s WHERE %s`, state, 
 		total += counts[st]
 	}
 	number, pages := closedschools.PageOf(query.Get(c.PageParam), total, c.PageSize)
-	if pages > 1 && carriedKeys(query, c.PageParam) > 1 {
-		// The pager's links keep the request's own query in its order, which
-		// the query as Go receives it no longer holds.
+	if pages > 1 && carriedKeys(query, c.PageParam) > 1 && !pagegate.DjangoAbsent(ctx) {
+		// The existing pager's links keep the request's own query in its
+		// order, which the query as Go receives it no longer holds. Go's own
+		// name the same page with the keys sorted.
 		return nil, false, nil
 	}
 	order := "CASE x.state"

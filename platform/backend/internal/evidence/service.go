@@ -74,10 +74,19 @@ func storedName(ext string) (string, error) {
 	return hex.EncodeToString(raw) + ext, nil
 }
 
+// ForDocuments names a file sent for the Document Library, which admits
+// presentations and larger files (apps.documents.storage).
+const ForDocuments = "document"
+
 // Stage checks the file and keeps it under a generated name, for p's own
-// save to take; a refusal is in the existing gates' words.
-func (s *Service) Stage(ctx context.Context, p auth.Principal, name, mime string, body []byte) (Staged, error) {
-	ext, err := Check(name, mime, body, int64(len(body)))
+// save to take; a refusal is in the existing gates' words. purpose is
+// ForDocuments, or "" for evidence.
+func (s *Service) Stage(ctx context.Context, p auth.Principal, purpose, name, mime string, body []byte) (Staged, error) {
+	check := Check
+	if purpose == ForDocuments {
+		check = CheckDocument
+	}
+	ext, err := check(name, mime, body, int64(len(body)))
 	if err != nil {
 		return Staged{}, err
 	}
@@ -114,19 +123,23 @@ func (s *Service) RegisterHTTP(mux *http.ServeMux, auther Authenticator) {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Sign in first."})
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, MaxFileSize+(1<<20))
+		purpose, limit := r.URL.Query().Get("for"), int64(MaxFileSize)
+		if purpose == ForDocuments {
+			limit = MaxDocumentSize
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit+(1<<20))
 		file, header, err := r.FormFile("file")
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "A file is required."})
 			return
 		}
 		defer func() { _ = file.Close() }()
-		body, err := io.ReadAll(io.LimitReader(file, MaxFileSize+1))
+		body, err := io.ReadAll(io.LimitReader(file, limit+1))
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "The file could not be read."})
 			return
 		}
-		staged, err := s.Stage(r.Context(), p, header.Filename, header.Header.Get("Content-Type"), body)
+		staged, err := s.Stage(r.Context(), p, purpose, header.Filename, header.Header.Get("Content-Type"), body)
 		var refusal *Refusal
 		switch {
 		case errors.As(err, &refusal):
@@ -150,6 +163,27 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 // expiredWords is said when the staged file is gone, used, or someone else's.
 const expiredWords = "The file you chose is no longer waiting. Choose it again."
 
+// Taken is a staged file as the save that uses it reads it.
+type Taken struct {
+	Stored, Name, MIME, Extension string
+	Size                          int
+}
+
+// Take gives user's own staged file to one save, in the save's transaction;
+// a file that is gone, used, or someone else's is refused.
+func Take(ctx context.Context, tx pgx.Tx, stagedID, user string, now time.Time) (Taken, error) {
+	var t Taken
+	err := tx.QueryRow(ctx, `SELECT stored_name, original_name, mime_type, file_extension, file_size
+  FROM gateway_evidence.take($1, $2, $3)`, stagedID, user, now).Scan(&t.Stored, &t.Name, &t.MIME, &t.Extension, &t.Size)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return t, refuse("%s", expiredWords)
+	}
+	if err != nil {
+		return t, fmt.Errorf("evidence: taking the file: %w", err)
+	}
+	return t, nil
+}
+
 // Keep is record_upload for a staged file: kind is the caller's purpose,
 // or "" for infer_kind_from_upload's guess. The record's id, or a refusal.
 func (s *Service) Keep(ctx context.Context, p auth.Principal, stagedID, activityID, kind string) (string, error) {
@@ -158,16 +192,11 @@ func (s *Service) Keep(ctx context.Context, p auth.Principal, stagedID, activity
 		return "", fmt.Errorf("evidence: opening the file: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	var stored, original, mime, ext string
-	var size int
-	err = tx.QueryRow(ctx, `SELECT stored_name, original_name, mime_type, file_extension, file_size
-  FROM gateway_evidence.take($1, $2, $3)`, stagedID, p.UserID, s.now()).Scan(&stored, &original, &mime, &ext, &size)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", refuse("%s", expiredWords)
-	}
+	taken, err := Take(ctx, tx, stagedID, p.UserID, s.now())
 	if err != nil {
-		return "", fmt.Errorf("evidence: taking the file: %w", err)
+		return "", err
 	}
+	stored, original, mime, ext, size := taken.Stored, taken.Name, taken.MIME, taken.Extension, taken.Size
 	if kind == "" {
 		kind = InferKind(original, mime, "photo")
 	}

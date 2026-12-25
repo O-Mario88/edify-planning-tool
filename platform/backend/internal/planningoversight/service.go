@@ -84,9 +84,21 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		if key == countryKey && lastValue(query, "view") == "execution" {
 			return s.buildCountryExecution(ctx, p, query)
 		}
-		// Every other lens is handed on (the summary Go used to draw in a
-		// design of its own is gone: docs/migration/189).
-		return nil, false, nil
+		if to := movedCountryLens(query); to != "" {
+			return &screensv1.GetPageResponse{Redirect: to}, true, nil
+		}
+		if lastValue(query, "view") == "monitor" {
+			return &screensv1.GetPageResponse{Redirect: monitorRedirect(p.ActiveRole, query)}, true, nil
+		}
+		if p.Acting != nil || p.InActingAppointment {
+			return nil, false, nil
+		}
+		// What is left is the Country Plan (view=plan, or its own filters).
+		page, served, err := s.buildCountryPlanLens(ctx, p, passed(query))
+		if errors.Is(err, errHandOn) {
+			return nil, false, nil
+		}
+		return page, served, err
 	}
 	return nil, true, pagegate.ErrNotAvailable
 }
@@ -155,14 +167,14 @@ func tableFor(path string) (string, bool) {
 }
 
 // buildCountryTable is table_view for p: behind the page's own gate, the
-// tables Go draws, and every other handed on.
+// tables of the page, and no page for any other key.
 func (s *Service) buildCountryTable(ctx context.Context, p auth.Principal, key string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	if myplan.FeedRefusesFormat(query) || refused(p.ActiveRole, countryKey) {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	page, served, err := planningmonitor.CountryOversightTable(ctx, s.db, p, key, query, s.now())
 	if errors.Is(err, planningmonitor.ErrNoSuchTable) {
-		return nil, false, nil
+		return nil, true, pagegate.ErrNotAvailable
 	}
 	return page, served, err
 }
@@ -185,7 +197,7 @@ func (s *Service) buildExecutionRecords(ctx context.Context, p auth.Principal, k
 	}
 	page, err := planningmonitor.CountryExecutionRecords(ctx, s.db, p, key, query, s.now())
 	if errors.Is(err, planningmonitor.ErrNoSuchTable) {
-		return nil, false, nil
+		return nil, true, pagegate.ErrNotAvailable
 	}
 	if err != nil {
 		return nil, true, err

@@ -93,3 +93,24 @@ func TestAFractionalNumberIsHashedAsPythonsRepr(t *testing.T) {
 		}
 	}
 }
+
+// A map that was never set is no payload: hashed as null, the way it is
+// stored, and not as an empty object.
+func TestAnUnsetPayloadIsHashedAsNone(t *testing.T) {
+	var unsetMap map[string]any
+	var unsetList []any
+	none, err := Canonical(Entry{Action: "documents.print_initiated"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, payload := range []any{unsetMap, unsetList, WithStamps(nil, nil)} {
+		got, err := Canonical(Entry{Action: "documents.print_initiated", Payload: payload})
+		if err != nil || got != none {
+			t.Errorf("%#v is hashed as %s, not %s: %v", payload, got, none, err)
+		}
+	}
+	empty, err := Canonical(Entry{Action: "documents.print_initiated", Payload: map[string]any{}})
+	if err != nil || empty == none {
+		t.Errorf("an empty payload is stored as {}, so it is hashed as one: %s, %v", empty, err)
+	}
+}

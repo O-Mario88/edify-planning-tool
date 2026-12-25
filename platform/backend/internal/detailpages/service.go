@@ -19,6 +19,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -100,12 +101,6 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 	if needsRecordScope(ctx, path) && p.ActiveRole != rbac.Admin {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	if id, ok := recordID(path, "/projects/"); ok {
-		return s.projectDetail(ctx, p, id, query)
-	}
-	if id, ok := recordID(path, "/partners/"); ok {
-		return s.partnerDetail(ctx, p, id, query)
-	}
 	if id, ok := recordID(path, "/activities/"); ok {
 		return s.activityDetail(ctx, p, id, "/activities/"+id)
 	}
@@ -113,25 +108,13 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 		return s.activityDetail(ctx, p, id, "/my-plan/"+id)
 	}
 	switch {
-	case path == "/projects/analytics":
-		return s.projectAnalytics(ctx, p, query)
 	case strings.HasPrefix(path, "/admin-ops/incidents/"):
 		id := strings.TrimPrefix(path, "/admin-ops/incidents/")
 		if id != "" && !strings.Contains(id, "/") {
 			return s.incidentDetail(ctx, p, id)
 		}
-	case strings.HasPrefix(path, "/documents/"):
-		rest := strings.TrimPrefix(path, "/documents/")
-		if strings.HasSuffix(rest, "/manage") {
-			slug := strings.TrimSuffix(rest, "/manage")
-			if slug != "" && !strings.Contains(slug, "/") {
-				return s.documentManage(ctx, p, slug)
-			}
-		} else if rest != "" && !strings.Contains(rest, "/") && rest != "new" && rest != "agreements" && rest != "restricted" {
-			return s.documentDetail(ctx, p, rest)
-		}
 	case path == "/accounts/monthly-request":
-		return s.monthlyFundRequest(ctx, p, query)
+		return s.monthlyFundRequest(p, query)
 	case path == "/uploads/bulk-completion/visit":
 		return s.bulkCompletionPage(ctx, p, "visit")
 	case path == "/uploads/bulk-completion/training":
@@ -143,10 +126,8 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, rawPath string, q
 }
 
 // fixedRoutes are the pages that share a prefix with a record's address, so
-// "/projects/capacity" is never read as a project whose id is "capacity".
+// "/activities/closure" is never read as an activity whose id is "closure".
 var fixedRoutes = map[string][]string{
-	"/projects/":   {"analytics", "capacity", "create", "export", "filter", "filters-drawer", "monitoring", "my-plan", "planning"},
-	"/partners/":   {"create"},
 	"/activities/": {"closure"},
 	"/my-plan/":    {"day-package", "export-drawer", "readiness", "smart-route"},
 }
@@ -164,8 +145,6 @@ func recordID(path, prefix string) (string, bool) {
 // reads to the reader's own scope.
 func needsRecordScope(ctx context.Context, path string) bool {
 	switch path {
-	case "/projects/analytics", "/accounts/monthly-request":
-		return true
 	case "/dashboard":
 		return pagegate.DjangoAbsent(ctx)
 	}
@@ -173,9 +152,6 @@ func needsRecordScope(ctx context.Context, path string) bool {
 		if _, ok := recordID(path, prefix); ok {
 			return true
 		}
-	}
-	if slug, found := strings.CutPrefix(path, "/documents/"); found {
-		return slug != "" && !strings.Contains(slug, "/") && !slices.Contains([]string{"new", "agreements", "restricted"}, slug)
 	}
 	return false
 }
@@ -240,446 +216,6 @@ func makeCols(labels ...string) []*screensv1.PageColumn {
 		out = append(out, &screensv1.PageColumn{Label: lbl})
 	}
 	return out
-}
-
-// ── 1. Project Profile (/projects/{id}) ─────────────────────────────────
-
-func (s *Service) projectDetail(ctx context.Context, _ auth.Principal, id string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	var code, name, category, intervention, status, managerID, managerName, schoolFocus string
-	var startFY, endFY string
-	var ceiling int64
-	err := s.db.QueryRow(ctx, `
-SELECT COALESCE(pr.code, ''), pr.name, COALESCE(pr.category, ''), COALESCE(pr.intervention, ''),
-       COALESCE(pr.status, 'active'), COALESCE(pr.manager_staff_id, ''), COALESCE(u.name, ''),
-       COALESCE(pr.school_focus, ''), COALESCE(pr.measurement_start_fy, ''), COALESCE(pr.measurement_end_fy, ''),
-       COALESCE(pr.budget_ceiling_ugx, 0)
-FROM project pr
-LEFT JOIN "user" u ON u.id = pr.manager_staff_id
-WHERE pr.id = $1 AND pr.deleted_at IS NULL`, id).Scan(
-		&code, &name, &category, &intervention, &status, &managerID, &managerName, &schoolFocus, &startFY, &endFY, &ceiling)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, true, pagegate.ErrNotAvailable
-	}
-	if err != nil {
-		return nil, true, fmt.Errorf("detailpages: reading project %s: %w", id, err)
-	}
-
-	fy := strings.TrimSpace(query.Get("fy"))
-	if fy == "" {
-		fy = schooldirectory.OperationalFY(s.now())
-	}
-
-	// Participating schools
-	sRows, err := s.db.Query(ctx, `
-SELECT s.id, COALESCE(s.school_id, ''), s.name, COALESCE(d.name, ''), COALESCE(psa.participation_type, ''),
-       COALESCE(psa.baseline_band, ''), psa.baseline_score, psa.follow_up_score
-FROM project_school_assignment psa
-JOIN school s ON s.id = psa.school_id AND s.deleted_at IS NULL
-LEFT JOIN district d ON d.id = s.district_id
-WHERE psa.project_id = $1
-ORDER BY s.name LIMIT 100`, id)
-	if err != nil {
-		return nil, true, err
-	}
-	defer sRows.Close()
-	var schoolRows []*screensv1.PageRow
-	for sRows.Next() {
-		var sid, scode, sname, dist, ptype, bband string
-		var bscore, fscore *float64
-		if err := sRows.Scan(&sid, &scode, &sname, &dist, &ptype, &bband, &bscore, &fscore); err != nil {
-			return nil, true, err
-		}
-		ref := scode
-		if ref == "" {
-			ref = sid
-		}
-		bTxt, fTxt := "—", "—"
-		if bscore != nil {
-			bTxt = fmt.Sprintf("%.1f", *bscore)
-		}
-		if fscore != nil {
-			fTxt = fmt.Sprintf("%.1f", *fscore)
-		}
-		schoolRows = append(schoolRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: orDash(scode)},
-			{Text: sname, Href: "/schools/" + url.PathEscape(ref)},
-			{Text: orDash(dist)},
-			{Text: orDash(ptype)},
-			{Text: orDash(bband)},
-			{Text: bTxt + " → " + fTxt},
-		}})
-	}
-
-	// Partners
-	pRows, err := s.db.Query(ctx, `
-SELECT pt.id, pt.name, COALESCE(pt.contract_status, ''), COALESCE(pt.contact_person, ''), COALESCE(pt.email, '')
-FROM project_partner_assignment ppa
-JOIN partner pt ON pt.id = ppa.partner_id AND pt.deleted_at IS NULL
-WHERE ppa.project_id = $1
-ORDER BY pt.name`, id)
-	if err != nil {
-		return nil, true, err
-	}
-	defer pRows.Close()
-	var partnerRows []*screensv1.PageRow
-	for pRows.Next() {
-		var pid, pname, cstat, contact, email string
-		if err := pRows.Scan(&pid, &pname, &cstat, &contact, &email); err != nil {
-			return nil, true, err
-		}
-		partnerRows = append(partnerRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: pname, Href: "/partners/" + pid},
-			{Text: orDash(cstat)},
-			{Text: orDash(contact)},
-			{Text: orDash(email)},
-		}})
-	}
-
-	// Activities & budget
-	var plannedActs, doneActs int
-	var estCents int64
-	_ = s.db.QueryRow(ctx, `
-SELECT count(*),
-       count(*) FILTER (WHERE status IN ('completed', 'verified', 'approved', 'submitted')),
-       COALESCE(sum(est_cost_cents), 0)
-FROM activity WHERE project_id = $1 AND deleted_at IS NULL`, id).Scan(&plannedActs, &doneActs, &estCents)
-
-	aRows, err := s.db.Query(ctx, `
-SELECT a.id, COALESCE(NULLIF(a.activity_name_snapshot, ''), NULLIF(a.purpose_intervention, ''), a.activity_type, 'Activity'),
-       COALESCE(a.activity_type, ''), COALESCE(a.status, ''), COALESCE(a.planned_date, a.scheduled_date),
-       COALESCE(s.name, ''), COALESCE(s.school_id, ''), COALESCE(u.name, '')
-FROM activity a
-LEFT JOIN school s ON s.id = a.school_id
-LEFT JOIN "user" u ON u.id = a.responsible_staff_id
-WHERE a.project_id = $1 AND a.deleted_at IS NULL
-ORDER BY COALESCE(a.planned_date, a.scheduled_date) DESC NULLS LAST LIMIT 50`, id)
-	if err != nil {
-		return nil, true, err
-	}
-	defer aRows.Close()
-	var actRows []*screensv1.PageRow
-	for aRows.Next() {
-		var aid, title, atype, astat, sname, scode, owner string
-		var dt *time.Time
-		if err := aRows.Scan(&aid, &title, &atype, &astat, &dt, &sname, &scode, &owner); err != nil {
-			return nil, true, err
-		}
-		dStr := "—"
-		if dt != nil {
-			dStr = dt.Format("02 Jan 2006")
-		}
-		scCell := &screensv1.PageCell{Text: "Project-wide"}
-		if sname != "" {
-			ref := scode
-			if ref == "" {
-				ref = sname
-			}
-			scCell = &screensv1.PageCell{Text: sname, Href: "/schools/" + url.PathEscape(ref)}
-		}
-		actRows = append(actRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: dStr},
-			{Text: title, Href: "/activities/" + aid},
-			{Text: atype},
-			scCell,
-			{Text: astat},
-			{Text: orDash(owner)},
-		}})
-	}
-
-	header := &screensv1.PageHeader{
-		Eyebrow:     "Projects",
-		BackLabel:   "Back to Projects",
-		BackHref:    "/projects",
-		Title:       name,
-		Description: fmt.Sprintf("Project %s · %s · FY %s", orDash(code), orDash(category), fy),
-		Badges:      []*screensv1.PageBadge{{Text: strings.ToUpper(status), Tone: "positive"}},
-		Actions: []*screensv1.PageAction{
-			{Key: "plan", Label: "Project Planning", Enabled: true, Primary: true, Href: "/projects/planning?project=" + id},
-			{Key: "monitor", Label: "Monitoring", Enabled: true, Href: "/projects/monitoring?project=" + id},
-			{Key: "analytics", Label: "Analytics", Enabled: true, Href: "/projects/analytics?project=" + id},
-			{Key: "export", Label: "Export CSV", Enabled: true, Download: true, Href: "/projects/" + id + "/export"},
-		},
-	}
-
-	facts := []*screensv1.PageFact{
-		{Label: "Project Code", Value: orDash(code)},
-		{Label: "Category", Value: orDash(category)},
-		{Label: "Intervention", Value: orDash(intervention)},
-		{Label: "Project Manager", Value: orDash(managerName), Href: hrefIf(managerID != "", "/staff/"+managerID)},
-		{Label: "School Focus", Value: orDash(schoolFocus)},
-		{Label: "Measurement Window", Value: strings.TrimSpace(orDash(startFY) + " – " + orDash(endFY))},
-	}
-
-	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
-		Title: "Project Execution Snapshot",
-		Metrics: []*screensv1.PageMetric{
-			{Label: "Participating Schools", Value: commaInt(int64(len(schoolRows)))},
-			{Label: "Assigned Partners", Value: commaInt(int64(len(partnerRows)))},
-			{Label: "Activities", Value: fmt.Sprintf("%d / %d", doneActs, plannedActs), Note: "completed / total"},
-			{Label: "Budget Ceiling", Value: fmtUGX(ceiling), Note: "Estimated spend " + fmtUGX(estCents/100)},
-		},
-	}}}
-
-	blocks := []*screensv1.PageBlock{
-		{Kind: &screensv1.PageBlock_Facts{Facts: &screensv1.PageFacts{Facts: facts}}},
-		strip,
-		{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title:        "Participating Schools",
-			Columns:      makeCols("School ID", "School Name", "District", "Participation", "Baseline Band", "Baseline → Follow-up"),
-			Rows:         schoolRows,
-			EmptyMessage: "No schools are currently assigned to this project.",
-		}}},
-		{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title:        "Assigned Implementation Partners",
-			Columns:      makeCols("Partner", "Contract Status", "Primary Contact", "Email"),
-			Rows:         partnerRows,
-			EmptyMessage: "No external implementation partners are assigned to this project.",
-		}}},
-		{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title:        "Project Activities",
-			Columns:      makeCols("Date", "Activity", "Type", "School", "Status", "Owner"),
-			Rows:         actRows,
-			EmptyMessage: "No activities have been scheduled under this project yet.",
-		}}},
-	}
-
-	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: "/projects/" + id}, true, nil
-}
-
-// ── 2. Project Analytics (/projects/analytics) ──────────────────────────
-
-func (s *Service) projectAnalytics(ctx context.Context, _ auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	fy := strings.TrimSpace(query.Get("fy"))
-	if fy == "" {
-		fy = schooldirectory.OperationalFY(s.now())
-	}
-	projectFilter := strings.TrimSpace(query.Get("project"))
-
-	rows, err := s.db.Query(ctx, `
-SELECT pr.id, COALESCE(pr.code, ''), pr.name, COALESCE(pr.category, ''), COALESCE(pr.status, 'active'),
-       COALESCE(pr.budget_ceiling_ugx, 0),
-       (SELECT count(*) FROM project_school_assignment psa WHERE psa.project_id = pr.id),
-       (SELECT count(*) FROM project_partner_assignment ppa WHERE ppa.project_id = pr.id),
-       (SELECT count(*) FROM activity a WHERE a.project_id = pr.id AND a.deleted_at IS NULL AND ($1 = '' OR a.fy = $1)),
-       (SELECT count(*) FROM activity a WHERE a.project_id = pr.id AND a.deleted_at IS NULL AND ($1 = '' OR a.fy = $1)
-         AND a.status IN ('completed', 'verified', 'approved', 'submitted')),
-       COALESCE((SELECT sum(a.est_cost_cents) FROM activity a WHERE a.project_id = pr.id AND a.deleted_at IS NULL AND ($1 = '' OR a.fy = $1)), 0)
-FROM project pr
-WHERE pr.deleted_at IS NULL AND ($2 = '' OR pr.id = $2)
-ORDER BY pr.name`, fy, projectFilter)
-	if err != nil {
-		return nil, true, fmt.Errorf("detailpages: project analytics query: %w", err)
-	}
-	defer rows.Close()
-
-	var tableRows []*screensv1.PageRow
-	var totalProjects, totalSchools, totalActs, totalDone int64
-	var totalCeiling, totalEstCents int64
-	for rows.Next() {
-		var id, code, name, cat, status string
-		var ceiling, schools, partners, acts, done, estCents int64
-		if err := rows.Scan(&id, &code, &name, &cat, &status, &ceiling, &schools, &partners, &acts, &done, &estCents); err != nil {
-			return nil, true, err
-		}
-		totalProjects++
-		totalSchools += schools
-		totalActs += acts
-		totalDone += done
-		totalCeiling += ceiling
-		totalEstCents += estCents
-		pct := "0%"
-		if acts > 0 {
-			pct = fmt.Sprintf("%d%%", (done*100)/acts)
-		}
-		tableRows = append(tableRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: name, Href: "/projects/" + id},
-			{Text: orDash(cat)},
-			{Text: strings.ToUpper(status)},
-			{Text: commaInt(schools)},
-			{Text: commaInt(partners)},
-			{Text: fmt.Sprintf("%d / %d (%s)", done, acts, pct)},
-			{Text: fmtUGX(ceiling)},
-		}})
-	}
-
-	overallPct := "0%"
-	if totalActs > 0 {
-		overallPct = fmt.Sprintf("%d%%", (totalDone*100)/totalActs)
-	}
-
-	header := &screensv1.PageHeader{
-		Eyebrow:     "Projects & Impact",
-		BackLabel:   "Back to Projects",
-		BackHref:    "/projects",
-		Title:       "Project Analytics",
-		Description: fmt.Sprintf("Portfolio delivery, school participation, and budget execution across FY %s.", fy),
-		Actions: []*screensv1.PageAction{
-			{Key: "export", Label: "Export CSV", Enabled: true, Download: true, Href: "/projects/export?fy=" + url.QueryEscape(fy)},
-		},
-	}
-
-	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
-		Title: "Portfolio Delivery Metrics (FY " + fy + ")",
-		Metrics: []*screensv1.PageMetric{
-			{Label: "Active Projects", Value: commaInt(totalProjects)},
-			{Label: "Schools Enrolled", Value: commaInt(totalSchools)},
-			{Label: "Activity Completion", Value: overallPct, Note: fmt.Sprintf("%d / %d done", totalDone, totalActs)},
-			{Label: "Combined Budget Ceiling", Value: fmtUGX(totalCeiling), Note: "Est. spend " + fmtUGX(totalEstCents/100)},
-		},
-	}}}
-
-	table := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-		Title:        "Project Delivery Comparison",
-		Columns:      makeCols("Project", "Category", "Status", "Schools", "Partners", "Completion", "Budget Ceiling"),
-		Rows:         tableRows,
-		EmptyMessage: "No projects match the current filter.",
-	}}}
-
-	return &screensv1.GetPageResponse{
-		Header:  header,
-		Blocks:  []*screensv1.PageBlock{strip, table},
-		WebPath: "/projects/analytics",
-	}, true, nil
-}
-
-// ── 3. Partner Profile (/partners/{id}) ─────────────────────────────────
-
-func (s *Service) partnerDetail(ctx context.Context, _ auth.Principal, id string, _ url.Values) (*screensv1.GetPageResponse, bool, error) {
-	var name, regionName, trainsOn, contact, email, phone, contractStatus, certStatus, activeStatus, partnerRole, notes string
-	err := s.db.QueryRow(ctx, `
-SELECT name, COALESCE(region_name, ''), COALESCE(array_to_string(trains_on, ', '), ''), COALESCE(contact_person, ''),
-       COALESCE(email, ''), COALESCE(phone, ''), COALESCE(contract_status, ''), COALESCE(certification_status, ''),
-       CASE WHEN active_status IS FALSE THEN 'inactive' ELSE 'active' END, COALESCE(partner_role, ''), COALESCE(notes, '')
-FROM partner WHERE id = $1 AND deleted_at IS NULL`, id).Scan(
-		&name, &regionName, &trainsOn, &contact, &email, &phone, &contractStatus, &certStatus, &activeStatus, &partnerRole, &notes)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, true, pagegate.ErrNotAvailable
-	}
-	if err != nil {
-		return nil, true, fmt.Errorf("detailpages: reading partner %s: %w", id, err)
-	}
-
-	// Team members
-	mRows, err := s.db.Query(ctx, `
-SELECT name, COALESCE(role, ''), COALESCE(title, ''), COALESCE(email, ''), COALESCE(phone, ''), active
-FROM partner_member WHERE partner_id = $1 ORDER BY name`, id)
-	if err != nil {
-		return nil, true, err
-	}
-	defer mRows.Close()
-	var memberRows []*screensv1.PageRow
-	for mRows.Next() {
-		var mn, mr, mt, me, mp string
-		var active bool
-		if err := mRows.Scan(&mn, &mr, &mt, &me, &mp, &active); err != nil {
-			return nil, true, err
-		}
-		st := "Active"
-		if !active {
-			st = "Inactive"
-		}
-		memberRows = append(memberRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: mn}, {Text: orDash(mr)}, {Text: orDash(mt)}, {Text: orDash(me)}, {Text: orDash(mp)}, {Text: st},
-		}})
-	}
-
-	// Partner assignments / hand-overs
-	aRows, err := s.db.Query(ctx, `
-SELECT COALESCE(pa.expected_activity_type, 'Assignment'), COALESCE(pa.focus_intervention, ''),
-       COALESCE(pa.status, ''), pa.scheduled_date, COALESCE(s.name, ''), COALESCE(s.school_id, ''),
-       COALESCE(c.name, ''), COALESCE(c.id, '')
-FROM partner_assignment pa
-LEFT JOIN school s ON s.id = pa.school_id
-LEFT JOIN cluster c ON c.id = pa.cluster_id
-WHERE pa.partner_id = $1
-ORDER BY pa.scheduled_date DESC NULLS LAST, pa.created_at DESC LIMIT 60`, id)
-	if err != nil {
-		return nil, true, err
-	}
-	defer aRows.Close()
-	var assignRows []*screensv1.PageRow
-	for aRows.Next() {
-		var atype, focus, status, sname, scode, cname, cid string
-		var dt *time.Time
-		if err := aRows.Scan(&atype, &focus, &status, &dt, &sname, &scode, &cname, &cid); err != nil {
-			return nil, true, err
-		}
-		dStr := "—"
-		if dt != nil {
-			dStr = dt.Format("02 Jan 2006")
-		}
-		whereCell := &screensv1.PageCell{Text: "—"}
-		if sname != "" {
-			ref := scode
-			if ref == "" {
-				ref = sname
-			}
-			whereCell = &screensv1.PageCell{Text: sname, Href: "/schools/" + url.PathEscape(ref)}
-		} else if cname != "" {
-			whereCell = &screensv1.PageCell{Text: cname, Href: "/clusters/" + cid}
-		}
-		assignRows = append(assignRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: dStr}, {Text: atype}, {Text: orDash(focus)}, whereCell, {Text: orDash(status)},
-		}})
-	}
-
-	var projectCount int
-	_ = s.db.QueryRow(ctx, `SELECT count(*) FROM project_partner_assignment WHERE partner_id = $1`, id).Scan(&projectCount)
-
-	header := &screensv1.PageHeader{
-		Eyebrow:     "Partners",
-		BackLabel:   "Back to Partner Oversight",
-		BackHref:    "/partner-oversight/",
-		Title:       name,
-		Description: fmt.Sprintf("Implementation Partner · %s", orDash(regionName)),
-		Badges:      []*screensv1.PageBadge{{Text: strings.ToUpper(activeStatus), Tone: "positive"}},
-	}
-
-	facts := []*screensv1.PageFact{
-		{Label: "Primary Contact", Value: orDash(contact)},
-		{Label: "Email", Value: orDash(email)},
-		{Label: "Phone", Value: orDash(phone)},
-		{Label: "Contract Status", Value: orDash(contractStatus)},
-		{Label: "Certification", Value: orDash(certStatus)},
-		{Label: "Trains On", Value: orDash(trainsOn)},
-		{Label: "Role", Value: orDash(partnerRole)},
-	}
-
-	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
-		Title: "Partner Operations Overview",
-		Metrics: []*screensv1.PageMetric{
-			{Label: "Team Members", Value: commaInt(int64(len(memberRows)))},
-			{Label: "Projects", Value: commaInt(int64(projectCount))},
-			{Label: "Hand-over Assignments", Value: commaInt(int64(len(assignRows)))},
-		},
-	}}}
-
-	blocks := []*screensv1.PageBlock{
-		{Kind: &screensv1.PageBlock_Facts{Facts: &screensv1.PageFacts{Facts: facts}}},
-		strip,
-	}
-	if notes != "" {
-		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
-			Title: "Partner Notes",
-			Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Text{Text: notes}}},
-		}}})
-	}
-	blocks = append(blocks,
-		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title:        "Partner Team Members",
-			Columns:      makeCols("Name", "Role", "Title", "Email", "Phone", "Status"),
-			Rows:         memberRows,
-			EmptyMessage: "No partner team members registered yet.",
-		}}},
-		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title:        "Recent Assignments & Hand-overs",
-			Columns:      makeCols("Scheduled Date", "Activity Type", "Focus Intervention", "School / Cluster", "Status"),
-			Rows:         assignRows,
-			EmptyMessage: "No assignments recorded for this partner.",
-		}}},
-	)
-
-	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: "/partners/" + id}, true, nil
 }
 
 // ── 4. Activity Detail (/activities/{id} and /my-plan/{id}) ─────────────
@@ -918,285 +454,29 @@ WHERE i.id = $1`, id).Scan(
 	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: "/admin-ops/incidents/" + id}, true, nil
 }
 
-// ── 6. Policy & Governance Documents (/documents/{slug} & /manage) ──────
-
-func (s *Service) documentDetail(ctx context.Context, p auth.Principal, slug string) (*screensv1.GetPageResponse, bool, error) {
-	var id, title, desc, docType, cat, conf, status, stmt string
-	var ackReq, agreeReq bool
-	var verNum int
-	var filename, changeSummary string
-	var effectiveDate *time.Time
-
-	err := s.db.QueryRow(ctx, `
-SELECT d.id, d.title, COALESCE(d.description, ''), COALESCE(d.document_type, ''),
-       COALESCE(d.category, ''), COALESCE(d.confidentiality, ''), COALESCE(d.status, ''),
-       COALESCE(d.agreement_statement, ''), COALESCE(d.acknowledgement_required, false), COALESCE(d.agreement_required, false),
-       COALESCE(v.version_number, 1), COALESCE(v.original_filename, ''), COALESCE(v.change_summary, ''), v.effective_date
-FROM document_asset d
-LEFT JOIN document_version v ON v.id = d.current_version_id
-WHERE d.slug = $1`, slug).Scan(
-		&id, &title, &desc, &docType, &cat, &conf, &status, &stmt, &ackReq, &agreeReq,
-		&verNum, &filename, &changeSummary, &effectiveDate)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, true, pagegate.ErrNotAvailable
-	}
-	if err != nil {
-		return nil, true, fmt.Errorf("detailpages: reading document %s: %w", slug, err)
-	}
-
-	var myState string
-	var respondedAt *time.Time
-	_ = s.db.QueryRow(ctx, `
-SELECT COALESCE(state, ''), responded_at FROM document_acknowledgement
-WHERE document_id = $1 AND user_id = $2 ORDER BY updated_at DESC LIMIT 1`, id, p.UserID).Scan(&myState, &respondedAt)
-
-	effStr := "—"
-	if effectiveDate != nil {
-		effStr = effectiveDate.Format("02 Jan 2006")
-	}
-	ackText := "Not required"
-	if ackReq || agreeReq {
-		if myState != "" {
-			ackText = myState
-			if respondedAt != nil {
-				ackText += " (" + respondedAt.Format("02 Jan 2006") + ")"
-			}
-		} else {
-			ackText = "Pending your acknowledgement"
-		}
-	}
-
-	header := &screensv1.PageHeader{
-		Eyebrow:     "Policies & Documents",
-		BackLabel:   "Back to Upload Center",
-		BackHref:    "/uploads?tab=documents",
-		Title:       title,
-		Description: fmt.Sprintf("%s · Version %d · Effective %s", orDash(cat), verNum, effStr),
-		Badges:      []*screensv1.PageBadge{{Text: strings.ToUpper(orDash(status)), Tone: "positive"}},
-		Actions: []*screensv1.PageAction{
-			{Key: "agreements", Label: "Policy Agreement Center", Enabled: true, Href: "/policy-agreement"},
-		},
-	}
-	if p.ActiveRole == "Admin" || p.ActiveRole == "HR" || p.ActiveRole == "CountryDirector" {
-		header.Actions = append(header.Actions, &screensv1.PageAction{
-			Key: "manage", Label: "Manage Compliance", Enabled: true, Primary: true, Href: "/documents/" + slug + "/manage",
-		})
-	}
-
-	facts := []*screensv1.PageFact{
-		{Label: "Document Type", Value: orDash(docType)},
-		{Label: "Category", Value: orDash(cat)},
-		{Label: "Confidentiality", Value: orDash(conf)},
-		{Label: "Active Version", Value: fmt.Sprintf("v%d", verNum)},
-		{Label: "Effective Date", Value: effStr},
-		{Label: "Original File", Value: orDash(filename)},
-		{Label: "Your Compliance Status", Value: ackText},
-	}
-
-	var items []*screensv1.PagePanelItem
-	if desc != "" {
-		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: desc}})
-	}
-	if changeSummary != "" {
-		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: "Version Change Summary: " + changeSummary}})
-	}
-	if stmt != "" {
-		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: "Attestation Statement: " + stmt}})
-	}
-	if len(items) == 0 {
-		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: "Policy document active in Edify governance repository."}})
-	}
-
-	blocks := []*screensv1.PageBlock{
-		{Kind: &screensv1.PageBlock_Facts{Facts: &screensv1.PageFacts{Facts: facts}}},
-		{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Document Overview", Items: items}}},
-	}
-	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: "/documents/" + slug}, true, nil
-}
-
-func (s *Service) documentManage(ctx context.Context, p auth.Principal, slug string) (*screensv1.GetPageResponse, bool, error) {
-	if p.ActiveRole != "Admin" && p.ActiveRole != "HR" && p.ActiveRole != "CountryDirector" && p.ActiveRole != "RegionalVicePresident" {
-		return nil, true, pagegate.ErrNotAvailable
-	}
-	var id, title, status, cat string
-	var verNum int
-	err := s.db.QueryRow(ctx, `
-SELECT d.id, d.title, COALESCE(d.status, ''), COALESCE(d.category, ''), COALESCE(v.version_number, 1)
-FROM document_asset d
-LEFT JOIN document_version v ON v.id = d.current_version_id
-WHERE d.slug = $1`, slug).Scan(&id, &title, &status, &cat, &verNum)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, true, pagegate.ErrNotAvailable
-	}
-	if err != nil {
-		return nil, true, err
-	}
-
-	rows, err := s.db.Query(ctx, `
-SELECT u.id, COALESCE(u.name, u.email), COALESCE(da.role_at_acknowledgement, ''), COALESCE(da.state, ''), da.responded_at
-FROM document_acknowledgement da
-JOIN "user" u ON u.id = da.user_id
-WHERE da.document_id = $1
-ORDER BY da.responded_at DESC NULLS LAST, u.name LIMIT 100`, id)
-	if err != nil {
-		return nil, true, err
-	}
-	defer rows.Close()
-	var ackRows []*screensv1.PageRow
-	var doneCount, pendingCount int
-	for rows.Next() {
-		var uid, uname, role, state string
-		var at *time.Time
-		if err := rows.Scan(&uid, &uname, &role, &state, &at); err != nil {
-			return nil, true, err
-		}
-		if strings.EqualFold(state, "acknowledged") || strings.EqualFold(state, "agreed") || strings.EqualFold(state, "completed") {
-			doneCount++
-		} else {
-			pendingCount++
-		}
-		atStr := "Pending"
-		if at != nil {
-			atStr = at.Format("02 Jan 2006")
-		}
-		ackRows = append(ackRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: uname, Href: "/staff/" + uid},
-			{Text: orDash(role)},
-			{Text: orDash(state)},
-			{Text: atStr},
-		}})
-	}
-
-	header := &screensv1.PageHeader{
-		Eyebrow:     "Governance & Compliance",
-		BackLabel:   "Back to Document",
-		BackHref:    "/documents/" + slug,
-		Title:       "Manage: " + title,
-		Description: fmt.Sprintf("%s · Version %d · Status: %s", orDash(cat), verNum, strings.ToUpper(status)),
-	}
-	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
-		Title: "Acknowledgement Tracking",
-		Metrics: []*screensv1.PageMetric{
-			{Label: "Total Tracked", Value: strconv.Itoa(len(ackRows))},
-			{Label: "Completed", Value: strconv.Itoa(doneCount)},
-			{Label: "Pending", Value: strconv.Itoa(pendingCount)},
-		},
-	}}}
-	table := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-		Title:        "Staff Acknowledgement Register",
-		Columns:      makeCols("Staff Member", "Role", "State", "Responded Date"),
-		Rows:         ackRows,
-		EmptyMessage: "No staff acknowledgement records have been created for this document yet.",
-	}}}
-
-	return &screensv1.GetPageResponse{
-		Header:  header,
-		Blocks:  []*screensv1.PageBlock{strip, table},
-		WebPath: "/documents/" + slug + "/manage",
-	}, true, nil
-}
-
 // ── 7. Accounts Monthly Request (/accounts/monthly-request) ─────────────
 
-func (s *Service) monthlyFundRequest(ctx context.Context, _ auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	fy := strings.TrimSpace(query.Get("fy"))
-	if fy == "" {
-		fy = schooldirectory.OperationalFY(s.now())
+// monthlyFundRequest is finance_operating_views.monthly_request_view opened
+// as a page: behind its own gate, every period is read on Budget, so the
+// reader is sent there with the link's query and its period (the month's when
+// it names none). The workspace the view can still draw is loaded only by
+// itself; no page opens it.
+func (s *Service) monthlyFundRequest(p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	if len(pageaccess.RefusedPages(p.ActiveRole, false, "/accounts/monthly-request")) > 0 {
+		return nil, true, pagegate.ErrForbidden
 	}
-	rows, err := s.db.Query(ctx, `
-SELECT m.month, COALESCE(u.name, m.staff_id), COALESCE(u.id, ''), COALESCE(m.amount, 0), COALESCE(m.status, '')
-FROM monthly_fund_request m
-LEFT JOIN "user" u ON u.id = m.staff_id
-WHERE m.fy = $1
-ORDER BY m.month DESC, u.name LIMIT 100`, fy)
-	if err != nil {
-		return nil, true, fmt.Errorf("detailpages: reading monthly_fund_request: %w", err)
+	to := url.Values{}
+	for key, values := range query {
+		to[key] = values
 	}
-	defer rows.Close()
-	var mRows []*screensv1.PageRow
-	var totalAmt int64
-	for rows.Next() {
-		var month, staffName, uid, status string
-		var amt int64
-		if err := rows.Scan(&month, &staffName, &uid, &amt, &status); err != nil {
-			return nil, true, err
-		}
-		totalAmt += amt
-		mRows = append(mRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: month},
-			{Text: staffName, Href: hrefIf(uid != "", "/staff/"+uid)},
-			{Text: fmtUGX(amt)},
-			{Text: strings.ToUpper(orDash(status))},
-		}})
+	// request.GET.get: a period named twice is read last, one left blank
+	// stays blank.
+	period := "month"
+	if given := query["period"]; len(given) > 0 {
+		period = given[len(given)-1]
 	}
-
-	// Weekly roll-up by month for comparison
-	wRows, err := s.db.Query(ctx, `
-SELECT to_char(week_start_date, 'YYYY-MM') AS ym, count(*),
-       COALESCE(sum(total_amount), 0), COALESCE(sum(disbursed_amount), 0)
-FROM weekly_fund_request
-WHERE fy = $1
-GROUP BY 1 ORDER BY 1 DESC LIMIT 12`, fy)
-	if err != nil {
-		return nil, true, err
-	}
-	defer wRows.Close()
-	var rollupRows []*screensv1.PageRow
-	var weeklyTotal, disbursedTotal int64
-	for wRows.Next() {
-		var ym string
-		var cnt int
-		var tot, disb int64
-		if err := wRows.Scan(&ym, &cnt, &tot, &disb); err != nil {
-			return nil, true, err
-		}
-		weeklyTotal += tot
-		disbursedTotal += disb
-		rollupRows = append(rollupRows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: ym},
-			{Text: strconv.Itoa(cnt)},
-			{Text: fmtUGX(tot)},
-			{Text: fmtUGX(disb)},
-		}})
-	}
-
-	header := &screensv1.PageHeader{
-		Eyebrow:     "Finance & Accounts",
-		BackLabel:   "Back to Weekly Fund Requests",
-		BackHref:    "/fund-requests/weekly",
-		Title:       "Monthly Fund Requests",
-		Description: fmt.Sprintf("Consolidated monthly field funding requests and weekly disbursement roll-up for FY %s.", fy),
-		Actions: []*screensv1.PageAction{
-			{Key: "weekly", Label: "Weekly Requests", Enabled: true, Primary: true, Href: "/fund-requests/weekly"},
-			{Key: "disb", Label: "Disbursements", Enabled: true, Href: "/disbursements"},
-		},
-	}
-
-	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
-		Title: "FY " + fy + " Monthly Funding Summary",
-		Metrics: []*screensv1.PageMetric{
-			{Label: "Monthly Requests", Value: strconv.Itoa(len(mRows)), Note: fmtUGX(totalAmt)},
-			{Label: "Weekly Requests Total", Value: fmtUGX(weeklyTotal)},
-			{Label: "Disbursed Total", Value: fmtUGX(disbursedTotal)},
-		},
-	}}}
-
-	blocks := []*screensv1.PageBlock{
-		strip,
-		{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title:        "Monthly Fund Requests (FY " + fy + ")",
-			Columns:      makeCols("Month", "Staff", "Requested Amount", "Status"),
-			Rows:         mRows,
-			EmptyMessage: "No standalone monthly fund requests recorded for FY " + fy + ".",
-		}}},
-		{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title:        "Weekly Request Roll-up by Month",
-			Columns:      makeCols("Month", "Weekly Requests", "Total Requested", "Total Disbursed"),
-			Rows:         rollupRows,
-			EmptyMessage: "No weekly fund requests submitted in FY " + fy + ".",
-		}}},
-	}
-	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: "/accounts/monthly-request"}, true, nil
+	to.Set("period", period)
+	return &screensv1.GetPageResponse{Redirect: "/budget?" + to.Encode()}, true, nil
 }
 
 // Country Planning Oversight's Project Schools table is planningoversight's

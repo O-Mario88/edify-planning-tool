@@ -109,7 +109,13 @@ type view struct {
 	// byLead is a reader who follows several Leads' teams (groups_by_lead):
 	// a person's plans and Partner work open under their Lead.
 	byLead bool
+	// pick is what the reader chose to see, on the page at base.
+	pick Pick
+	base string
 }
+
+// shown is the teams the tables draw: the chosen Lead's, else every one.
+func (v view) shown() []*Lead { return shownLeads(v.m, v.pick.Lead) }
 
 // gapURL is the address a count opens: the gap or list, whose schools, and
 // a school type.
@@ -130,9 +136,9 @@ func leadScope(l *Lead) string {
 	return "&program_lead=" + l.Key
 }
 
-// Blocks are the embedded monitor's blocks.
-func Blocks(m *Monitor, ledger map[string]any) []*screensv1.PageBlock {
-	v := view{m: m, fy: m.FY, total: m.Readiness(), ledger: ledger, monitor: monitorPath + "?view=monitor&fy=" + m.FY}
+// Blocks are the embedded monitor's blocks, on what the Lead picked.
+func Blocks(m *Monitor, ledger map[string]any, pick Pick, list *screensv1.PageBlock) []*screensv1.PageBlock {
+	v := view{m: m, fy: m.FY, total: m.Readiness(), ledger: ledger, monitor: monitorPath + "?view=monitor&fy=" + m.FY, pick: pick, base: monitorPath}
 	blocks := []*screensv1.PageBlock{
 		{Kind: &screensv1.PageBlock_Section{Section: "Planning Monitor"}},
 		{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: &screensv1.PageLinkTabs{Tabs: []*screensv1.PageLinkTab{
@@ -141,6 +147,11 @@ func Blocks(m *Monitor, ledger map[string]any) []*screensv1.PageBlock {
 		}}}},
 		v.filters(),
 		v.strip(),
+	}
+	if list != nil {
+		// What was picked is read first: the tables under it are the same
+		// for every pick.
+		blocks = append(blocks, list)
 	}
 	tabs := &screensv1.PagePanel{}
 	for _, t := range rules.MonitorTabs {
@@ -153,8 +164,10 @@ func Blocks(m *Monitor, ledger map[string]any) []*screensv1.PageBlock {
 // CountryBlocks is the country reader's page (pages/oversight/
 // planning_monitor.html): the tabs, the country's strip, the year, lead and
 // gap filters, then the same tables.
-func CountryBlocks(m *Monitor, ledger map[string]any, years []string, countryReader bool) []*screensv1.PageBlock {
-	v := view{m: m, fy: m.FY, total: m.Readiness(), ledger: ledger, monitor: monitorPath + "?view=monitor&fy=" + m.FY, byLead: true}
+func CountryBlocks(m *Monitor, ledger map[string]any, years []string, countryReader bool, on Place, pick Pick,
+	list *screensv1.PageBlock) []*screensv1.PageBlock {
+	v := view{m: m, fy: m.FY, total: m.Readiness(), ledger: ledger, monitor: on.Base + "?view=monitor&fy=" + m.FY, byLead: true,
+		pick: pick, base: on.Base}
 	filters := v.filters()
 	f := filters.GetFilters()
 	year := &screensv1.PageFilter{Name: "fy", Label: "Financial year", Value: v.fy, Caption: "FY"}
@@ -168,12 +181,12 @@ func CountryBlocks(m *Monitor, ledger map[string]any, years []string, countryRea
 		strip.GetStrip().Title = "Country planning monitor"
 	}
 	blocks := []*screensv1.PageBlock{
-		{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: &screensv1.PageLinkTabs{Tabs: []*screensv1.PageLinkTab{
-			{Label: "Planning", Href: monitorPath + "?view=planning", Active: true},
-			{Label: "Execution & Completion", Href: monitorPath + "?view=execution"},
-		}}}},
+		on.tabs("monitor"),
 		strip,
 		filters,
+	}
+	if list != nil {
+		blocks = append(blocks, list)
 	}
 	tabs := &screensv1.PagePanel{}
 	for _, t := range rules.MonitorTabs {
@@ -186,7 +199,7 @@ func CountryBlocks(m *Monitor, ledger map[string]any, years []string, countryRea
 func (v view) filters() *screensv1.PageBlock {
 	var filters []*screensv1.PageFilter
 	if len(v.m.Leads) > 1 {
-		lead := &screensv1.PageFilter{Name: "program_lead", Label: "Programme Lead",
+		lead := &screensv1.PageFilter{Name: "program_lead", Label: "Programme Lead", Value: v.pick.Lead,
 			Options: []*screensv1.PageFilterOption{{Value: "", Label: "All leads"}}}
 		for _, l := range v.m.Leads {
 			lead.Options = append(lead.Options, &screensv1.PageFilterOption{Value: l.Key,
@@ -194,12 +207,25 @@ func (v view) filters() *screensv1.PageBlock {
 		}
 		filters = append(filters, lead)
 	}
-	gap := &screensv1.PageFilter{Name: "gap", Label: "Schools to list", Caption: "Schools",
+	gap := &screensv1.PageFilter{Name: "gap", Label: "Schools to list", Caption: "Schools", Value: gapChoice(v.pick.Gap),
 		Options: []*screensv1.PageFilterOption{{Value: "", Label: "Choose a gap to list"}}}
 	for _, g := range rules.Gaps {
 		gap.Options = append(gap.Options, &screensv1.PageFilterOption{Value: g[0], Label: g[1]})
 	}
 	filters = append(filters, gap)
+	if v.pick.Gap != "" {
+		officer := &screensv1.PageFilter{Name: "officer", Label: "Staff",
+			Options: []*screensv1.PageFilterOption{{Value: "", Label: "Everyone"}}}
+		for _, l := range v.shown() {
+			for _, o := range l.Officers {
+				officer.Options = append(officer.Options, &screensv1.PageFilterOption{Value: o.Key, Label: o.Name})
+				if o.Key == v.pick.Officer {
+					officer.Value = o.Key
+				}
+			}
+		}
+		filters = append(filters, officer)
+	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Filters{Filters: &screensv1.PageFilters{
 		Filters: filters, Hidden: map[string]string{"view": "monitor", "fy": v.fy}}}}
 }
@@ -405,7 +431,7 @@ func (v view) readinessTable() *screensv1.PageBlock {
 	t.Columns = columns("Staff", "Readiness", "Staff visits", "Schools scheduled by staff", "Core: over 2 Staff or 2 Partner visits",
 		"Client: Staff and Partner", "Schools in training", "Partner visits", "Core partner trainings", "Schools with a Partner",
 		"Schools added to projects")
-	for _, l := range v.m.Leads {
+	for _, l := range v.shown() {
 		r := l.Readiness()
 		t.Rows = append(t.Rows, plainRow(fmt.Sprintf("%s %d staff · %s schools · readiness %d%%", l.Name, len(l.Officers),
 			intcomma(r.schools(func(t *TypeInventory) int { return t.Total })), r.score())))
@@ -638,7 +664,7 @@ func (v view) detailTable() *screensv1.PageBlock {
 	t.Columns = columns("Staff", "Schools", "Visits planned", "Core visits", "Client visits", "Core staff trainings", "Partner schools",
 		"Core partner visits", "Core partner trainings", "Partner activities", "Schools visited", "Training planned", "Not clustered",
 		"No visit", "No training", "Neither", "In projects")
-	for _, l := range v.m.Leads {
+	for _, l := range v.shown() {
 		lr := l.Readiness()
 		t.Rows = append(t.Rows, plainRow(fmt.Sprintf("%s %d staff · %s schools · %s of %s staff visits planned", l.Name, len(l.Officers),
 			intcomma(l.schoolCount()), intcomma(lr.StaffVisits().Credited), intcomma(lr.StaffVisits().Target))))

@@ -38,11 +38,11 @@ func TestContactRunsPhoneAndEmailTogetherAndLinksTheEmail(t *testing.T) {
 }
 
 func TestTheMenuOffersSetUpLoginOnlyWithoutOne(t *testing.T) {
-	got := menu("p", teams.Member{ID: "m"}).GetActions()
+	got := menu(context.Background(), auth.Principal{}, "p", teams.Member{ID: "m"}).GetActions()
 	if len(got) != 2 || got[0].GetHref() != "/partners/p/members/m/schools" || got[1].GetLabel() != "Set up login" || got[1].GetKey() != "menu" {
 		t.Fatalf("without a login: %v", got)
 	}
-	if got := menu("p", teams.Member{ID: "m", Login: &teams.MemberLogin{}}).GetActions(); got[1].GetLabel() != "Reset password" {
+	if got := menu(context.Background(), auth.Principal{}, "p", teams.Member{ID: "m", Login: &teams.MemberLogin{}}).GetActions(); got[1].GetLabel() != "Reset password" {
 		t.Fatalf("with a login: %v", got)
 	}
 }

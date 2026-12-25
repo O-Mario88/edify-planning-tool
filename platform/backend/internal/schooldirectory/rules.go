@@ -106,3 +106,14 @@ func gapLabel(key string) (string, bool) {
 	}
 	return "", false
 }
+
+// InterventionLabel is an SSA intervention's own label ("Exposure to the
+// Word of God"), "" for a key the platform does not know.
+func InterventionLabel(key string) string {
+	for _, i := range rules.SSAInterventions {
+		if i[0] == key {
+			return i[1]
+		}
+	}
+	return ""
+}

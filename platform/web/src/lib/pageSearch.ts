@@ -24,6 +24,8 @@ const PAGE_SEARCHES: Readonly<Record<string, PageSearchSpec>> = {
     placeholder: 'Search my plan…',
     label: 'Search my plan by school, School ID, cluster, district or purpose',
   },
+  // extended_views.special_projects_analytics_view: the placeholder only.
+  '/projects/analytics': { placeholder: 'Search projects, partners, schools…' },
   // notifications_page_view's topbar_search.
   '/notifications': { placeholder: 'Search notifications…', label: 'Search notifications' },
 };

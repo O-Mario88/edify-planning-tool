@@ -2,7 +2,6 @@ package uploadcenter
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -20,12 +19,11 @@ import (
 // pages/documents/agreement_center.html, under base.html's own chrome): each
 // required policy waiting for the reader's response, with its reading time
 // and the response and attestation forms, then their completed responses.
-// Handed on: a reading that would give the reader a pending agreement first
-// (AcknowledgementService.ensure_pending_for writes one for every mandatory
-// policy in force whose audience holds them and that they have none for),
-// and a reader with Safeguarding or the Apostles' Creed pending, whom the
-// view sends to that document. Every save stays with the existing
-// application.
+// A reader with Safeguarding or the Apostles' Creed pending is sent to that
+// document. A reading that would first give the reader a pending agreement
+// (AcknowledgementService.ensure_pending_for: one for every mandatory policy
+// in force whose audience holds them and that they have none for) is handed
+// on while the existing application answers; with it absent, Desk gives them.
 const AgreementPath = "/policy-agreement"
 
 // completedLimit is the view's [:50] of completed responses.
@@ -103,28 +101,42 @@ WHERE d.status = ANY($1) AND d.acknowledgement_required AND d.current_version_id
 		return false, err
 	}
 	for _, id := range ids {
-		aimed, err := matches(audiences[id], r, today)
-		if errors.Is(err, errHandOn) || aimed {
+		if matches(audiences[id], r, today) {
 			return true, nil
-		}
-		if err != nil {
-			return false, err
 		}
 	}
 	return false, nil
 }
 
-func (s *Service) agreement(ctx context.Context, p auth.Principal) (*screensv1.GetPageResponse, bool, error) {
-	now := s.now().In(zone)
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	r := reader{userID: p.UserID, role: p.ActiveRole, slug: rules.Roles[p.ActiveRole].Slug}
-	if err := s.db.QueryRow(ctx, `SELECT COALESCE((SELECT country FROM staff_profile WHERE user_id = $1 LIMIT 1), '')`, p.UserID).
-		Scan(&r.country); err != nil {
-		return nil, true, fmt.Errorf("uploadcenter: reading the reader's country: %w", err)
+// firstAgreement is the onboarding commitment still pending, in order.
+func firstAgreement(pending []ack) string {
+	for _, first := range firstAgreements {
+		for _, x := range pending {
+			if x.slug == first {
+				return first
+			}
+		}
 	}
-	if !pagegate.DjangoAbsent(ctx) {
-		if assign, err := s.wouldAssign(ctx, r, today); err != nil || assign {
-			return nil, err != nil, err
+	return ""
+}
+
+func (s *Service) agreement(ctx context.Context, p auth.Principal) (*screensv1.GetPageResponse, bool, error) {
+	today := localDay(s.now())
+	r, err := readerOf(ctx, s.db, p)
+	if err != nil {
+		return nil, true, err
+	}
+	assign, err := s.wouldAssign(ctx, r, today)
+	if err != nil {
+		return nil, true, err
+	}
+	native := pagegate.DjangoAbsent(ctx)
+	switch {
+	case assign && !native:
+		return nil, false, nil
+	case assign && s.desk != nil:
+		if err := s.desk.EnsurePending(ctx, p); err != nil {
+			return nil, true, err
 		}
 	}
 	pending, err := readAcks(ctx, s, `a.user_id = $1 AND a.state = 'pending' AND d.status = ANY($2)`, "a.due_date, a.created_at",
@@ -132,14 +144,9 @@ func (s *Service) agreement(ctx context.Context, p auth.Principal) (*screensv1.G
 	if err != nil {
 		return nil, true, err
 	}
-	if !pagegate.DjangoAbsent(ctx) {
-		for _, x := range pending {
-			for _, first := range firstAgreements {
-				if x.slug == first {
-					return nil, false, nil // the view opens that document instead
-				}
-			}
-		}
+	if first := firstAgreement(pending); first != "" {
+		// The view opens that document instead.
+		return &screensv1.GetPageResponse{Redirect: "/documents/" + first + "/"}, true, nil
 	}
 	completed, err := readAcks(ctx, s, `a.user_id = $1 AND a.state IN ('agreed', 'disagreed')`,
 		"a.created_at DESC LIMIT "+strconv.Itoa(completedLimit), p.UserID)
@@ -163,6 +170,13 @@ func (s *Service) agreement(ctx context.Context, p auth.Principal) (*screensv1.G
 	}
 	content := feeddom.El("div", "")
 	for _, x := range pending {
+		if native {
+			// Go keeps the response, so its forms are drawn as forms.
+			blocks = feeddom.Walk(content, blocks)
+			content = feeddom.El("div", "")
+			blocks = append(blocks, pendingBlocks(x)...)
+			continue
+		}
 		content.Add(pendingCard(x), " ")
 	}
 	if len(pending) == 0 {

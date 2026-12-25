@@ -1,9 +1,11 @@
 package planningmonitor
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -84,6 +86,39 @@ type executionTeam struct {
 type executionMonitor struct {
 	teams  []*executionTeam
 	totals execution
+	// lead is the chosen Lead, and listed the activities behind the chosen
+	// follow-up list, for them and the chosen person.
+	lead   string
+	listed []*workRow
+}
+
+// shown is the chosen Lead's team, else every team.
+func (x *executionMonitor) shown(lead string) []*executionTeam {
+	for _, t := range x.teams {
+		if lead != "" && t.key == lead {
+			return []*executionTeam{t}
+		}
+	}
+	return x.teams
+}
+
+// workRow is one activity behind a follow-up count (WorkRow).
+type workRow struct {
+	id, kind, status                    string
+	planned, completed                  *time.Time
+	schoolID, schoolCode, school, group string
+	person                              *execution
+	salesforce                          bool
+}
+
+func (w *workRow) place() string {
+	switch {
+	case w.school != "":
+		return w.school
+	case w.group != "":
+		return w.group
+	}
+	return "—"
 }
 
 // readExecution is execution_monitor over the monitor's roster for fy, today
@@ -92,8 +127,8 @@ type executionMonitor struct {
 //
 // A region reader's roster is read without the Leads their schools hint at
 // (execution_monitor calls monitor_roster with none), so it follows nobody.
-func readExecution(ctx context.Context, db schooldirectory.Querier, m *Monitor, fy string, today time.Time, region bool) (*executionMonitor, error) {
-	out := &executionMonitor{}
+func readExecution(ctx context.Context, db schooldirectory.Querier, m *Monitor, fy string, today time.Time, region bool, pick Pick) (*executionMonitor, error) {
+	out := &executionMonitor{lead: pick.Lead}
 	byKey := map[string]*execution{}
 	teams := m.teams
 	if region {
@@ -133,7 +168,7 @@ func readExecution(ctx context.Context, db schooldirectory.Querier, m *Monitor, 
 	if err != nil {
 		return nil, err
 	}
-	if err := countExecution(ctx, db, m, fy, today, ids, byID, handed); err != nil {
+	if out.listed, err = countExecution(ctx, db, m, fy, today, ids, byID, handed, pick); err != nil {
 		return nil, err
 	}
 	// Training is read against every school the person holds that takes
@@ -189,7 +224,7 @@ FROM partner_assignment WHERE (monitoring_staff_id = ANY($1) OR assigning_staff_
 
 // countExecution folds the year's live activities into each person's row.
 func countExecution(ctx context.Context, db schooldirectory.Querier, m *Monitor, fy string, today time.Time,
-	ids []string, byID map[string]*execution, handed map[string][2]string) error {
+	ids []string, byID map[string]*execution, handed map[string][2]string, pick Pick) ([]*workRow, error) {
 	handedIDs := make([]string, 0, len(handed))
 	for id := range handed {
 		handedIDs = append(handedIDs, id)
@@ -197,23 +232,25 @@ func countExecution(ctx context.Context, db schooldirectory.Querier, m *Monitor,
 	rows, err := db.Query(ctx, `SELECT a.id, COALESCE(a.activity_type, ''), COALESCE(a.status, ''), a.planned_date,
   COALESCE(a.delivery_type, ''), COALESCE(a.responsible_staff_id, ''), COALESCE(a.monitored_by_staff_id, ''),
   COALESCE(a.school_id, ''), COALESCE(a.purpose_type, ''), COALESCE(a.cluster_id, ''), COALESCE(s.account_owner_id, ''),
-  a.scheduled_date IS NOT NULL, COALESCE(TRIM(a.salesforce_activity_id), '')
-FROM activity a LEFT JOIN school s ON s.id = a.school_id
+  a.scheduled_date IS NOT NULL, COALESCE(TRIM(a.salesforce_activity_id), ''), COALESCE(s.school_id, ''), COALESCE(s.name, ''),
+  COALESCE(c.name, ''), a.actual_delivery_date, a.execution_started_at
+FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster c ON c.id = a.cluster_id
 WHERE a.deleted_at IS NULL AND a.status = ANY($1) AND a.fy = $2 AND (
   (a.responsible_staff_id = ANY($3) AND a.delivery_type IS DISTINCT FROM 'partner')
   OR (a.delivery_type = 'partner' AND (a.monitored_by_staff_id = ANY($3) OR a.responsible_staff_id = ANY($3)
       OR s.account_owner_id = ANY($3) OR a.id = ANY($4))))`, rules.Execution.LiveStatuses, fy, ids, handedIDs)
 	if err != nil {
-		return fmt.Errorf("planningmonitor: reading the year's work: %w", err)
+		return nil, fmt.Errorf("planningmonitor: reading the year's work: %w", err)
 	}
 	defer rows.Close()
+	var listed []*workRow
 	for rows.Next() {
-		var id, kind, status, delivery, responsible, monitor, school, purpose, cluster, holder, salesforce string
-		var planned *time.Time
+		var id, kind, status, delivery, responsible, monitor, school, purpose, cluster, holder, salesforce, code, name, group string
+		var planned, actual, started *time.Time
 		var scheduled bool
 		if err := rows.Scan(&id, &kind, &status, &planned, &delivery, &responsible, &monitor, &school, &purpose,
-			&cluster, &holder, &scheduled, &salesforce); err != nil {
-			return fmt.Errorf("planningmonitor: reading an activity: %w", err)
+			&cluster, &holder, &scheduled, &salesforce, &code, &name, &group, &actual, &started); err != nil {
+			return nil, fmt.Errorf("planningmonitor: reading an activity: %w", err)
 		}
 		delivered := slices.Contains(rules.OfficerCompletedStatuses, status)
 		if delivery == "partner" {
@@ -243,14 +280,44 @@ WHERE a.deleted_at IS NULL AND a.status = ANY($1) AND a.fy = $2 AND (
 		if e == nil {
 			continue
 		}
-		countWork(e, kind, status, purpose, school, cluster, salesforce, planned, delivered, today, m.outside)
+		gaps := countWork(e, kind, status, purpose, school, cluster, salesforce, planned, delivered, today, m.outside)
+		if pick.List == "" || !slices.Contains(gaps, pick.List) || (pick.Lead != "" && e.leadID != pick.Lead) ||
+			(pick.Person != "" && e.key != pick.Person) {
+			continue
+		}
+		w := &workRow{id: id, kind: kind, status: status, planned: planned, schoolID: school, schoolCode: code, school: name,
+			group: group, person: e, salesforce: delivered && salesforce != ""}
+		if delivered {
+			w.completed = actual
+			if actual == nil && started != nil {
+				day := started.In(nairobi)
+				w.completed = &day
+			}
+		}
+		listed = append(listed, w)
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	name := func(w *workRow) string { return strings.ToLower(w.person.name) }
+	slices.SortStableFunc(listed, func(a, b *workRow) int {
+		switch {
+		case a.planned == nil && b.planned != nil:
+			return 1
+		case a.planned != nil && b.planned == nil:
+			return -1
+		case a.planned != nil && !a.planned.Equal(*b.planned):
+			return a.planned.Compare(*b.planned)
+		}
+		return cmp.Or(strings.Compare(name(a), name(b)), strings.Compare(strings.ToLower(a.place()), strings.ToLower(b.place())))
+	})
+	return listed, nil
 }
 
-// countWork is one staff activity on its person's row.
+// countWork is one staff activity on its person's row, and the follow-up
+// lists it is on.
 func countWork(e *execution, kind, status, purpose, school, cluster, salesforce string, planned *time.Time, delivered bool,
-	today time.Time, outside []string) {
+	today time.Time, outside []string) (gaps []string) {
 	counted := slices.Contains(rules.DeliveredStatuses, status)
 	due := planned != nil && !planned.After(today)
 	e.planned++
@@ -280,11 +347,13 @@ func countWork(e *execution, kind, status, purpose, school, cluster, salesforce 
 	switch {
 	case slices.Contains(rules.Execution.ReturnedStatuses, status):
 		e.returned++
+		gaps = append(gaps, "returned")
 	case due && planned.Before(today) && !delivered:
 		e.overdue++
+		gaps = append(gaps, "overdue")
 	}
 	if !delivered {
-		return
+		return gaps
 	}
 	e.delivered++
 	// Staff work is complete with its Salesforce ID alone (UPLOAD-OFF).
@@ -292,9 +361,12 @@ func countWork(e *execution, kind, status, purpose, school, cluster, salesforce 
 		e.complete++
 	} else {
 		e.missingSalesforce++
+		gaps = append(gaps, "missing_salesforce")
 	}
 	e.verified += boolInt(counted)
 	if slices.Contains(rules.Execution.AwaitingPLStatuses, status) {
 		e.awaitingPL++
+		gaps = append(gaps, "awaiting_pl")
 	}
+	return gaps
 }

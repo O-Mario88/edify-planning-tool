@@ -193,8 +193,25 @@ func writeString(out *strings.Builder, s string) {
 func Canonical(e Entry) (string, error) {
 	return StableStringify([]any{
 		e.Action, e.SubjectKind, e.SubjectID, e.ActorID, e.ActorRole, e.Success,
-		e.Reason, e.IPAddress, e.UserAgent, e.CorrelationID, e.Payload,
+		e.Reason, e.IPAddress, e.UserAgent, e.CorrelationID, noPayload(e.Payload),
 	})
+}
+
+// noPayload is nil for a map or list variable that was never set. Held in an
+// any, one is not equal to nil: it was hashed as {} and stored as null, so
+// the row no longer matched its own hash.
+func noPayload(payload any) any {
+	switch v := payload.(type) {
+	case map[string]any:
+		if v == nil {
+			return nil
+		}
+	case []any:
+		if v == nil {
+			return nil
+		}
+	}
+	return payload
 }
 
 // ChainHash is the existing chain_hash: sha256 of the previous hash, a line

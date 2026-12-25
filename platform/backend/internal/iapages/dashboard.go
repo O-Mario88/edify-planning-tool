@@ -12,6 +12,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -71,7 +72,8 @@ type operations struct {
 
 func (s *Service) dashboard(ctx context.Context, p auth.Principal, role Role, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	for key := range query {
-		if !slices.Contains(dashboardKeys, key) && !slices.Contains(rules.QueryKeysNotPassed, key) {
+		// With Django absent a key the page does not read is passed over.
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(dashboardKeys, key) && !slices.Contains(rules.QueryKeysNotPassed, key) {
 			return nil, false, nil
 		}
 	}
@@ -124,11 +126,6 @@ func (s *Service) dashboard(ctx context.Context, p auth.Principal, role Role, qu
 		ops, err := s.dashboardOperations(ctx, scope, where, args, h, now)
 		if err != nil {
 			return nil, true, err
-		}
-		if len(ops.exceptions) == 0 {
-			// The quiet state's words are not ones the feed was seen
-			// reading; hand on rather than guess them.
-			return nil, false, nil
 		}
 		viewBlocks = []*screensv1.PageBlock{ops.block()}
 	}
@@ -362,8 +359,13 @@ func (o operations) block() *screensv1.PageBlock {
 		}
 		lines = append(lines, &screensv1.PageLink{Text: fmt.Sprintf("%d %s →", e.count, e.text), Href: e.href})
 	}
-	block := panelOf("Open queues", queues, textItem("Exceptions"), headingItem("Needs attention"),
-		textItem(strconv.Itoa(len(o.exceptions))), linksItem(lines...))
+	attention := []*screensv1.PagePanelItem{queues, textItem("Exceptions"), headingItem("Needs attention")}
+	if len(lines) == 0 {
+		attention = append(attention, textItem("No active data-quality exceptions."))
+	} else {
+		attention = append(attention, textItem(strconv.Itoa(len(o.exceptions))), linksItem(lines...))
+	}
+	block := panelOf("Open queues", attention...)
 	block.GetPanel().Subtitle = "Work lanes"
 	return block
 }

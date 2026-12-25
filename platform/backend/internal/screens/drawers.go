@@ -25,7 +25,7 @@ const pathDrawerOptions = "/api/mobile/v1/drawers/options"
 
 var (
 	drawerKind = regexp.MustCompile(`^[a-z][a-z-]{0,31}$`)
-	fieldName  = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+	fieldName  = regexp.MustCompile(`^[a-z][A-Za-z0-9_]{0,63}$`)
 	// A page form's key: the action it sends, its id, or the path it posts to.
 	formKey      = regexp.MustCompile(`^/?[A-Za-z0-9][A-Za-z0-9_/.-]{0,127}$`)
 	optionSource = regexp.MustCompile(`^/[a-z0-9/-]{1,63}$`)
@@ -246,9 +246,49 @@ func (s *Service) SaveDrawer(
 		}
 		return connect.NewResponse(answer), nil
 	}
+	from := origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID)
+	if answer, served, err := s.documentSaveInGo(ctx, forwarded, activities.Origin{
+		IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+	}); served {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(answer), nil
+	}
+	if answer, served, err := s.loanSaveInGo(ctx, forwarded, activities.Origin{
+		IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+	}); served {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(answer), nil
+	}
+	if answer, served, err := s.projectProfileSaveInGo(ctx, forwarded, activities.Origin{
+		IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+	}); served {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(answer), nil
+	}
+	if answer, served, err := s.partnerProfileSaveInGo(ctx, forwarded, activities.Origin{
+		IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+	}); served {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(answer), nil
+	}
 	if form == "" {
-		from := origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID)
 		if answer, served, err := s.coreVisitInGo(ctx, forwarded, activities.Origin{
+			IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+		}); served {
+			if err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(answer), nil
+		}
+		if answer, served, err := s.gapAskSaveInGo(ctx, forwarded, activities.Origin{
 			IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
 		}); served {
 			if err != nil {
@@ -301,6 +341,14 @@ func (s *Service) SaveDrawer(
 			return connect.NewResponse(answer), nil
 		}
 		if answer, served, err := s.partnerOversightSendInGo(ctx, forwarded, activities.Origin{
+			IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
+		}); served {
+			if err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(answer), nil
+		}
+		if answer, served, err := s.periodSnapshotSaveInGo(ctx, forwarded, activities.Origin{
 			IP: from.IP, UserAgent: from.UserAgent, CorrelationID: from.CorrelationID,
 		}); served {
 			if err != nil {
@@ -535,6 +583,12 @@ func (s *Service) SaveDrawer(
 	}
 	if form != "" {
 		if answer, served, err := s.mscsInGo(ctx, forwarded); served {
+			if err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(answer), nil
+		}
+		if answer, served, err := s.weeklyReportInGo(ctx, forwarded); served {
 			if err != nil {
 				return nil, err
 			}

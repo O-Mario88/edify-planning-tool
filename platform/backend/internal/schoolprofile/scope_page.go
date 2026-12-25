@@ -292,6 +292,7 @@ func (s *Service) scopePage(ctx context.Context, p auth.Principal, page scopePag
 	if err != nil {
 		return nil, true, err
 	}
+	l.window.whose = page.scope.work
 	pr, err := s.readScopeProfile(ctx, btReader{p: p, scope: reader, doors: rules.Doors[p.ActiveRole]}, page.scope, l, now)
 	if err != nil {
 		return nil, true, err

@@ -9,6 +9,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
 // RestrictedPath is where a person who disagreed with a required policy
@@ -16,8 +17,7 @@ import (
 // pages/documents/restricted.html, which extends base.html rather than the
 // shell): its own minimal chrome, then each policy the reader disagreed with
 // that gates the application and is in force, with their reason and the
-// form that changes the answer to Agree (the save stays with the existing
-// application).
+// form that changes the answer to Agree.
 const RestrictedPath = "/policy-agreement/restricted"
 
 // readableStatuses are documents.READABLE_STATUSES: a policy in force.
@@ -70,7 +70,9 @@ ORDER BY a.created_at DESC`,
 			el("div", "", el("a", "", "Read the policy again").Attr("href", "/documents/"+x.slug+"/"), " ",
 				el("a", "", "Contact support").Attr("href", "/support")), " ", form)
 		if f := feeddom.CardForm(card); f != nil {
-			blocks = append(blocks, responseForm(card, f))
+			b := responseForm(card, f)
+			b.GetForm().CanSave = pagegate.DjangoAbsent(ctx)
+			blocks = append(blocks, b)
 			continue
 		}
 		blocks = feeddom.Walk(el("div", "", card), blocks)

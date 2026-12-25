@@ -21,7 +21,9 @@ const detailDrawer = "/team-planning-oversight/detail?activity_id="
 // fold is summarize over staff items.
 type fold struct {
 	total, atRisk, completed, due, costMissing, awaiting, unpaid int
-	budget                                                       int64
+	// Staff and Partner work with a day, and hand-overs with none.
+	staff, partner, undated, completedDue int
+	budget                                int64
 }
 
 func summarize(items []*item, today time.Time) fold {
@@ -30,6 +32,14 @@ func summarize(items []*item, today time.Time) fold {
 	for _, it := range items {
 		f.total++
 		f.budget += it.plannedCost
+		switch {
+		case it.assignment != "":
+			f.undated++
+		case it.partner:
+			f.partner++
+		default:
+			f.staff++
+		}
 		if it.completed() {
 			f.completed++
 		}
@@ -38,6 +48,9 @@ func summarize(items []*item, today time.Time) fold {
 		}
 		if it.plannedDate != nil && !it.plannedDate.After(today) {
 			f.due++
+			if it.completed() {
+				f.completedDue++
+			}
 		}
 		if it.risky {
 			f.atRisk++
@@ -120,10 +133,10 @@ func kpiStrip(f fold, labels []string, title string) *screensv1.PageBlock {
 		exec = [3]string{percent(f.completed, f.due), strconv.Itoa(f.completed) + " of " + strconv.Itoa(f.due) + " due", "neutral"}
 	}
 	tiles := [][3]string{
-		{intcomma(int64(f.total)), strconv.Itoa(f.total) + " staff · 0 partner", "neutral"},
-		{"0", z[1].Helper, "neutral"},
+		{intcomma(int64(f.total)), strconv.Itoa(f.staff) + " staff · " + strconv.Itoa(f.partner) + " partner", "neutral"},
+		{intcomma(int64(f.undated)), z[1].Helper, tone(f.undated > 0, "warning")},
 		{intcomma(int64(f.atRisk)), strconv.Itoa(f.costMissing) + " scheduled without a cost", tone(f.atRisk > 0, "danger")},
-		{"UGX " + intcomma(f.budget), "From " + strconv.Itoa(f.total) + " scheduled", "neutral"},
+		{"UGX " + intcomma(f.budget), "From " + strconv.Itoa(f.staff+f.partner) + " scheduled", "neutral"},
 		exec,
 		{intcomma(int64(f.awaiting)), strconv.Itoa(f.unpaid) + " verified and unpaid", tone(f.awaiting > 0, "warning")},
 	}
@@ -193,9 +206,31 @@ func (it *item) statusCell() *screensv1.PageCell {
 }
 
 func (it *item) actionsCell() *screensv1.PageCell {
+	if !it.showsComplete && it.mine {
+		return &screensv1.PageCell{Actions: it.ownMenu()}
+	}
+	if it.showsComplete {
+		return &screensv1.PageCell{Actions: []*screensv1.PageAction{{
+			Key: "button", Label: "Complete", Enabled: true, Href: detailDrawer + it.a.id, Drawer: true,
+		}}}
+	}
 	return &screensv1.PageCell{Actions: []*screensv1.PageAction{{
 		Key: "button", Label: "View", Primary: true, Enabled: true, Href: detailDrawer + it.a.id, Drawer: true,
 	}}}
+}
+
+// ownMenu is _row_actions.html's menu on the reader's own work.
+func (it *item) ownMenu() []*screensv1.PageAction {
+	at := "/my-plan/" + it.a.id
+	menu := func(key, label, href string) *screensv1.PageAction {
+		return &screensv1.PageAction{Key: key, Label: label, Enabled: true, Href: href, Drawer: true}
+	}
+	out := []*screensv1.PageAction{menu("menu", "View Details", at)}
+	if it.status != "completed" && it.status != "cancelled" {
+		out = append(out, menu("menu", "Reschedule", at+"/reschedule-drawer"), menu("menu", "Complete", at+"/complete-drawer"),
+			menu("danger", "Cancel", at+"/cancel-drawer"))
+	}
+	return out
 }
 
 func (it *item) participantsCell() *screensv1.PageCell {

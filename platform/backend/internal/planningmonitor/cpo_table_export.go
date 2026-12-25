@@ -89,6 +89,7 @@ func countryTableExport(ctx context.Context, db schooldirectory.Querier, p auth.
 	if err != nil {
 		return "", nil, true, err
 	}
+	places.reader = tableReader{p, scope, now}
 	sheets := []workbook.Sheet{}
 	for _, k := range keys {
 		t, ok, err := buildTable(ctx, db, snap, places, k, e)

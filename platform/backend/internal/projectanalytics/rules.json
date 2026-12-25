@@ -1,0 +1,199 @@
+{
+  "class_tones": {
+    "Great Impact": "success",
+    "Insufficient Data": "info",
+    "Negative Impact": "danger",
+    "No Measurable Impact": "neutral",
+    "Not Measurable Yet": "info",
+    "Positive Impact": "success"
+  },
+  "delivered_statuses": [
+    "ia_verified",
+    "accountant_confirmed",
+    "completed",
+    "closed"
+  ],
+  "fallback_label": "Any change (no approved threshold)",
+  "great_impact_delta": 1.5,
+  "interventions": [
+    [
+      "christlike_behaviour",
+      "Christlike Behaviour",
+      "CB"
+    ],
+    [
+      "exposure_to_word_of_god",
+      "Exposure to the Word of God",
+      "WOG"
+    ],
+    [
+      "financial_health",
+      "Financial Health",
+      "FH"
+    ],
+    [
+      "leadership",
+      "Leadership",
+      "LSHIP"
+    ],
+    [
+      "government_requirement",
+      "Government Requirements",
+      "GR"
+    ],
+    [
+      "learning_environment",
+      "Learning Environment",
+      "LE"
+    ],
+    [
+      "teaching_environment",
+      "Teacher's Environment",
+      "TE"
+    ],
+    [
+      "enrolment",
+      "Enrolment",
+      "ENR"
+    ]
+  ],
+  "metric_labels": [
+    "Total Projects",
+    "Schools in Projects",
+    "Great Impact",
+    "Negative Impact",
+    "Teachers Impacted",
+    "School Leaders Impacted",
+    "Students Reached",
+    "Avg Annual SSA Delta",
+    "Delivery Adoption",
+    "Evidence Completion"
+  ],
+  "min_measurable_schools": 3,
+  "min_partner_activities": 3,
+  "published_mapping_status": "published",
+  "recommendations": {
+    "Great Impact": "Scale Project",
+    "Insufficient Data": "Collect more verified SSA",
+    "Negative Impact": "Pause and Review",
+    "No Measurable Impact": "Redesign Intervention",
+    "Not Measurable Yet": "Complete initial and post-support SSA scores",
+    "Positive Impact": "Continue Project"
+  },
+  "roles": {
+    "Accountant": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    },
+    "Admin": {
+      "can_export": true,
+      "page": true,
+      "strip": null
+    },
+    "BusinessTransformationOfficer": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    },
+    "CCEO": {
+      "can_export": false,
+      "page": true,
+      "strip": null
+    },
+    "ClusterLeader": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    },
+    "CountryDirector": {
+      "can_export": true,
+      "page": true,
+      "strip": null
+    },
+    "HumanResources": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    },
+    "ImpactAssessment": {
+      "can_export": true,
+      "page": true,
+      "strip": null
+    },
+    "MfiLoanOfficer": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    },
+    "MfiPartnerAdmin": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    },
+    "PartnerAdmin": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    },
+    "PartnerFieldOfficer": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    },
+    "Program Lead": {
+      "can_export": true,
+      "page": true,
+      "strip": null
+    },
+    "ProjectCoordinator": {
+      "can_export": true,
+      "page": true,
+      "strip": {
+        "label": "Project Monitoring",
+        "scrolls": true,
+        "tabs": [
+          {
+            "active": false,
+            "href": "/projects/monitoring",
+            "label": "Monitoring"
+          },
+          {
+            "active": true,
+            "href": "/projects/analytics",
+            "label": "Analytics"
+          }
+        ]
+      }
+    },
+    "RegionalProgramLead": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    },
+    "RegionalVicePresident": {
+      "can_export": false,
+      "page": false,
+      "strip": null
+    }
+  },
+  "rule_sentence": "Improved and declined follow the published IA measurement rule for each SSA domain (the school's country first, then the deployment rule); where no threshold is approved any movement counts, and readings less than 120 days apart are not compared.",
+  "status_filters": {
+    "great": [
+      "Great Impact"
+    ],
+    "negative": [
+      "Negative Impact"
+    ],
+    "no_impact": [
+      "No Measurable Impact"
+    ],
+    "not_measurable": [
+      "Insufficient Data",
+      "Not Measurable Yet"
+    ],
+    "positive": [
+      "Positive Impact"
+    ]
+  }
+}

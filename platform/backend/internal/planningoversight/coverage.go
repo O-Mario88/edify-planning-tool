@@ -120,7 +120,7 @@ type coverageState struct {
 // or served=false.
 func (s *Service) buildCoverage(ctx context.Context, p auth.Principal, reader Reader, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	now := s.now()
-	per, ok := partneroversight.ReadPeriod(query, now)
+	per, ok := readPagePeriod(query, now)
 	if !ok {
 		return nil, false, nil
 	}
@@ -151,8 +151,8 @@ func (s *Service) buildCoverage(ctx context.Context, p auth.Principal, reader Re
 			return nil, false, nil
 		}
 	case "region":
-		if regions, err = s.regionalReach(ctx, p, now); err != nil || regions == nil {
-			return nil, err != nil, err
+		if regions, err = s.regionalReach(ctx, p, now); err != nil {
+			return nil, true, err
 		}
 	}
 	items, err := s.buildItemsKeeping(ctx, team, regions, w.years, w.read, w.today, true)
@@ -163,7 +163,7 @@ func (s *Service) buildCoverage(ctx context.Context, p auth.Principal, reader Re
 	if err != nil {
 		return nil, true, err
 	}
-	items = append(items, handovers...)
+	items = w.filters.apply(append(items, handovers...), w.today)
 	groups, err := s.plannedSchools(ctx, items, per.Kind)
 	if err != nil {
 		return nil, true, err
@@ -191,7 +191,7 @@ SELECT pa.id, pa.status, COALESCE(pa.school_id, ''), COALESCE(s.school_id, ''), 
   COALESCE(s.school_type, ''), COALESCE(s.district_id, ''), COALESCE(sd.name, ''), s.id IS NOT NULL,
   COALESCE(pa.cluster_id, ''), COALESCE(c.name, ''), COALESCE(c.district_id, ''), COALESCE(cd.name, ''),
   COALESCE(pa.expected_activity_type, ''), COALESCE(pa.monitoring_staff_id, ''), COALESCE(pa.assigning_staff_id, ''),
-  COALESCE(pt.name, ''), pa.created_at
+  COALESCE(pt.name, ''), COALESCE(pa.partner_id, ''), pa.created_at
 FROM partner_assignment pa
 LEFT JOIN school s ON s.id = pa.school_id
 LEFT JOIN district sd ON sd.id = s.district_id
@@ -219,7 +219,7 @@ ORDER BY pa.created_at DESC, pa.id`, c.AssignmentStatuses, c.LeftPartnerStatuses
 		var created time.Time
 		if err := rows.Scan(&it.assignment, &it.assignmentStatus, &it.schoolPK, &it.schoolCode, &it.schoolName,
 			&schoolType, &sDistrictID, &sDistrict, &hasSchool, &it.clusterID, &it.clusterName, &cDistrictID, &cDistrict,
-			&it.activityType, &h.monitoring, &h.assigning, &it.partnerName, &created); err != nil {
+			&it.activityType, &h.monitoring, &h.assigning, &it.partnerName, &it.partnerID, &created); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("planningoversight: reading the hand-overs not dated: %w", err)
 		}
@@ -235,6 +235,7 @@ ORDER BY pa.created_at DESC, pa.id`, c.AssignmentStatuses, c.LeftPartnerStatuses
 			it.districtID, it.districtName = cDistrictID, cDistrict
 		}
 		it.owner = first(h.monitoring, h.assigning)
+		it.plannedBy, it.assigned = it.owner, utcDay(&created)
 		h.it = it
 		list = append(list, h)
 		owners = append(owners, it.owner)

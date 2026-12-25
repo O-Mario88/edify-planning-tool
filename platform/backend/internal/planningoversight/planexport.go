@@ -129,7 +129,7 @@ func (s *Service) exportedWork(ctx context.Context, p auth.Principal, page strin
 			return nil, "", false, nil
 		}
 		var err error
-		if years, _, read, err = s.planPeriod(ctx, p.Country, per, schooldirectory.FYOptions(now), now); err != nil {
+		if years, _, read, err = s.planPeriod(ctx, p.Country, pagePeriod{Period: per}, schooldirectory.FYOptions(now), now); err != nil {
 			return nil, "", true, err
 		}
 	}

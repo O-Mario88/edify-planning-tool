@@ -171,7 +171,30 @@ func (s *PartnerService) Team(ctx context.Context, principal auth.Principal, par
 	if !leads && !roster {
 		return PartnerTeam{}, forbidden("You may only manage the roster of a partner in your scope.")
 	}
+	return s.read(ctx, p, leads, roster)
+}
+
+// Profile reads the organisation's team for its profile, which every reader
+// of the profile sees; LeadsTeam and Roster say what they may change.
+func (s *PartnerService) Profile(ctx context.Context, principal auth.Principal, partnerID string) (PartnerTeam, error) {
+	p, err := s.partner(ctx, s.store.db.QueryRow(ctx, partnerSelect, partnerID))
+	if err != nil {
+		return PartnerTeam{}, err
+	}
+	leads, err := s.leadsTeam(ctx, principal, p)
+	if err != nil {
+		return PartnerTeam{}, err
+	}
+	roster, err := s.managesRoster(ctx, principal, p)
+	if err != nil {
+		return PartnerTeam{}, err
+	}
+	return s.read(ctx, p, leads, roster)
+}
+
+func (s *PartnerService) read(ctx context.Context, p partnerRow, leads, roster bool) (PartnerTeam, error) {
 	team := PartnerTeam{PartnerID: p.ID, PartnerName: p.Name, LeadsTeam: leads, Roster: roster}
+	var err error
 	if team.Schools, err = s.heldSchools(ctx, p.ID); err != nil {
 		return PartnerTeam{}, err
 	}

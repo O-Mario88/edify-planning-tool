@@ -38,11 +38,13 @@ type cexRules struct {
 	FollowUps            cexFollowUpRules `json:"follow_ups"`
 	// The period snapshots (country_execution.snapshots).
 	Snapshots struct {
-		GraceDays         int      `json:"grace_days"`
-		RowFigures        []string `json:"row_figures"`
-		CountryRoles      []string `json:"country_roles"`
-		StaffDelivery     string   `json:"staff_delivery"`
-		UnrecordedPartner string   `json:"unrecorded_partner"`
+		GraceDays         int         `json:"grace_days"`
+		RowFigures        []string    `json:"row_figures"`
+		CountryRoles      []string    `json:"country_roles"`
+		StaffDelivery     string      `json:"staff_delivery"`
+		UnrecordedPartner string      `json:"unrecorded_partner"`
+		PeriodNames       [][2]string `json:"period_names"`
+		RevisionRoles     []string    `json:"revision_roles"`
 	} `json:"snapshots"`
 	Records struct {
 		Tables []cpoTableSpec `json:"tables"`

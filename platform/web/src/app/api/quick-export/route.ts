@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 
 import { accessToken } from '@/lib/auth';
 import { environment } from '@/lib/environment';
+import { quickExportQuery } from '@/lib/quickExport';
 
 export async function GET(request: NextRequest) {
   const token = await accessToken().catch(() => '');
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
   const targetUrl = new URL('/api/v1/quick-export', environment().gatewayUrl);
-  request.nextUrl.searchParams.forEach((v, k) => targetUrl.searchParams.set(k, v));
+  quickExportQuery(request.nextUrl).forEach((v, k) => targetUrl.searchParams.set(k, v));
 
   const res = await fetch(targetUrl.toString(), {
     headers: { Authorization: `Bearer ${token}` },
