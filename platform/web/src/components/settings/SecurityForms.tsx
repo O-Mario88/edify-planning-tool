@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useTransition } from 'react';
 
 import { Badge } from '@/components/blocks/Badge';
@@ -7,9 +8,7 @@ import { Card } from '@/components/blocks/Card';
 import type { ChannelLine } from '@/lib/settingsPage';
 
 import {
-  beginTotpSetupAction,
   changePasswordAction,
-  confirmTotpSetupAction,
   updateTwoStepAction,
 } from '@/app/(app)/settings/actions';
 
@@ -98,10 +97,6 @@ export function TwoStepForm({
   const [enabled, setEnabled] = useState(initialInForce);
   const [channel, setChannel] = useState<'email' | 'sms' | 'app'>(initialChannel);
   const [status, setStatus] = useState<{ ok: boolean; message: string } | null>(null);
-  const [totpSecret, setTotpSecret] = useState('');
-  const [totpUri, setTotpUri] = useState('');
-  const [totpCode, setTotpCode] = useState('');
-  const [totpStatus, setTotpStatus] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -110,34 +105,6 @@ export function TwoStepForm({
     startTransition(async () => {
       const result = await updateTwoStepAction({ enabled: requiredByPolicy || enabled, channel });
       setStatus(result);
-    });
-  }
-
-  function onBeginTotp() {
-    setTotpStatus(null);
-    startTransition(async () => {
-      const res = await beginTotpSetupAction();
-      if (!res.ok || !res.secret) {
-        setTotpStatus({ ok: false, message: res.message || 'Could not start authenticator setup.' });
-        return;
-      }
-      setTotpSecret(res.secret);
-      setTotpUri(res.otpauthUri || '');
-    });
-  }
-
-  function onConfirmTotp() {
-    setTotpStatus(null);
-    startTransition(async () => {
-      const res = await confirmTotpSetupAction({ secret: totpSecret, code: totpCode });
-      setTotpStatus(res);
-      if (res.ok) {
-        setTotpSecret('');
-        setTotpUri('');
-        setTotpCode('');
-        setEnabled(true);
-        setChannel('app');
-      }
     });
   }
 
@@ -211,51 +178,11 @@ export function TwoStepForm({
             <button type="submit" disabled={pending} className={PRIMARY}>
               {pending ? 'Saving…' : 'Save two-step settings'}
             </button>
-            <button type="button" disabled={pending} onClick={onBeginTotp} className={SECONDARY}>
-              Set up authenticator app
-            </button>
+            <Link href="/settings/two-step/app" className={SECONDARY}>
+              {channels.some((line) => line.key === 'app' && line.available) ? 'Change or remove the authenticator app' : 'Set up authenticator app'}
+            </Link>
           </div>
         </form>
-
-        {totpSecret ? (
-          <div className="space-y-3 rounded-[8px] border border-[var(--edify-border)] bg-[var(--edify-surface-muted)]/40 p-3" data-form="totp-setup">
-            <p className="text-[length:var(--edify-text-label-size)] font-semibold">Enroll Authenticator App</p>
-            <p className="text-[length:var(--edify-text-label-size)] text-[var(--edify-text-muted)]">
-              Add this manual setup key in Google Authenticator, Microsoft Authenticator, or Authy, then enter the 6-digit code it generates.
-            </p>
-            <div className="space-y-1">
-              <p className="text-[length:var(--edify-text-micro-size)] font-semibold uppercase text-[var(--edify-text-muted)]">Setup Key</p>
-              <code className="block break-all rounded bg-[var(--edify-surface)] px-2.5 py-1.5 font-mono text-[13px]">{totpSecret}</code>
-              {totpUri ? <p className="break-all text-[11px] text-[var(--edify-text-muted)]">{totpUri}</p> : null}
-            </div>
-            <div className="flex flex-wrap items-end gap-2">
-              <label className="space-y-1 text-[length:var(--edify-text-label-size)]">
-                <span className="font-medium text-[var(--edify-text-muted)]">6-digit code</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                  placeholder="123456"
-                  className={`${INPUT} max-w-[160px]`}
-                />
-              </label>
-              <button type="button" disabled={pending} onClick={onConfirmTotp} className={PRIMARY}>
-                Verify &amp; enable
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {totpStatus ? (
-          <p
-            role="status"
-            className={`text-[length:var(--edify-text-label-size)] font-medium ${totpStatus.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}
-          >
-            {totpStatus.message}
-          </p>
-        ) : null}
       </div>
     </Card>
   );

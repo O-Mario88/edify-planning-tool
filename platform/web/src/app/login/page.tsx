@@ -1,10 +1,12 @@
 import { cookies } from 'next/headers';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { AUTH_BUTTON, AuthAlert } from '@/components/auth/AuthCard';
 import { SignInService } from '@/gen/edify/identity/v1/sign_in_pb';
 import { gatewayClient } from '@/lib/gateway';
 import { ACCESS_COOKIE, safeNext } from '@/lib/session';
-import { signInMessage } from '@/lib/signInErrors';
+import { signInMessage, signInNotice } from '@/lib/signInErrors';
 
 /*
  * The sign-in page, as the existing web draws it (templates/layouts/login.html,
@@ -54,11 +56,16 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   const next = safeNext(first(params.next));
   if ((await cookies()).get(ACCESS_COOKIE)?.value) redirect(next);
   const codeStep = first(params.step) === 'code';
+  const fromApp = first(params.from) === 'app';
+  const forgotStep = first(params.step) === 'forgot';
+  const notice = signInNotice(first(params.notice));
   const error = signInMessage(first(params.error));
   const stats = await figures();
 
   return (
     <div className="light grid min-h-full bg-[#e7f4fc] lg:grid-cols-[770fr_670fr]">
+      {/* Nobody is signed in: what a person kept on this phone is not listed until they are (public/field-outbox.js). */}
+      <script dangerouslySetInnerHTML={{ __html: "try{localStorage.removeItem('edify_outbox_owner')}catch(e){}" }} />
       <section
         className="relative hidden flex-col justify-between overflow-hidden bg-[#001d39] bg-cover bg-center px-12 py-12 text-white lg:flex"
         style={{
@@ -120,29 +127,45 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
               aria-label="Edify"
               className="mx-auto block h-[47px] w-[114px] bg-[#0b4a82] [mask-image:url(/static/images/logo.png)] [mask-repeat:no-repeat] [mask-size:contain] [mask-position:center]"
             />
-            <h2 className="mt-5 text-[1.5rem] font-bold text-[#17232b]">{codeStep ? 'Enter your code' : 'Sign in'}</h2>
+            <h2 className="mt-5 text-[1.5rem] font-bold text-[#17232b]">{codeStep ? 'Enter your code' : forgotStep ? 'Forgot password?' : 'Sign in'}</h2>
             <p className="mt-2 text-[0.9375rem] text-[#4d6170]">
-              {codeStep ? 'We sent a sign-in code to you. Enter it to continue.' : 'Welcome back to your planning workspace.'}
+              {codeStep
+                ? fromApp
+                  ? 'Enter the 6-digit code your authenticator app shows now.'
+                  : 'We sent a sign-in code to you. Enter it to continue.'
+                : forgotStep
+                  ? 'Enter your email address and we will send you a secure reset link.'
+                  : 'Welcome back to your planning workspace.'}
             </p>
           </div>
           {error ? (
             <p role="alert" className="mt-6 rounded-[10px] border border-[#fecdd3] bg-[#fff1f2] px-4 py-3 text-[0.875rem] font-semibold text-[#9f1239]">
               {error}
             </p>
+          ) : notice ? (
+            <AuthAlert tone="success">{notice}</AuthAlert>
           ) : null}
           {codeStep ? (
             <form method="post" action="/auth/verify-code" className="mt-8 space-y-6">
               <input type="hidden" name="next" value={next} />
+              {fromApp ? <input type="hidden" name="from" value="app" /> : null}
               <Field label="Sign-in code" name="code" inputMode="numeric" autoComplete="one-time-code" required autoFocus />
               <button type="submit" className="h-14 w-full rounded-[10px] bg-[#0b55a0] text-[1rem] font-semibold text-white shadow-[0_10px_24px_-14px_rgba(11,85,160,0.9)] hover:bg-[#0a4d86]">
                 Verify and continue
               </button>
+            </form>
+          ) : forgotStep ? (
+            <form method="post" action="/auth/forgot-password" className="mt-8 space-y-6">
+              <Field label="Email address" name="email" type="email" autoComplete="username" required autoFocus />
+              <button type="submit" className={AUTH_BUTTON}>Send reset link</button>
+              <Link href="/login" className="block text-center text-[0.875rem] font-semibold text-[#0b55a0] hover:underline">Return to sign in</Link>
             </form>
           ) : (
             <form method="post" action="/auth/sign-in" className="mt-8 space-y-6">
               <input type="hidden" name="next" value={next} />
               <Field label="Email address" name="email" type="email" autoComplete="username" required />
               <Field label="Password" id="current-password" name="password" type="password" autoComplete="current-password" required />
+              <Link href="/login?step=forgot" className="block text-right text-[0.875rem] font-semibold text-[#0b55a0] hover:underline">Forgot password?</Link>
               <button type="submit" className="h-14 w-full rounded-[10px] bg-[#0b55a0] text-[1rem] font-semibold text-white shadow-[0_10px_24px_-14px_rgba(11,85,160,0.9)] hover:bg-[#0a4d86]">
                 Access workspace
               </button>

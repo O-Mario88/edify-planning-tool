@@ -839,6 +839,94 @@ func (*ResetPasswordResponse) Descriptor() ([]byte, []int) {
 	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{14}
 }
 
+type CheckPasswordResetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckPasswordResetRequest) Reset() {
+	*x = CheckPasswordResetRequest{}
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckPasswordResetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckPasswordResetRequest) ProtoMessage() {}
+
+func (x *CheckPasswordResetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckPasswordResetRequest.ProtoReflect.Descriptor instead.
+func (*CheckPasswordResetRequest) Descriptor() ([]byte, []int) {
+	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *CheckPasswordResetRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type CheckPasswordResetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Valid         bool                   `protobuf:"varint,1,opt,name=valid,proto3" json:"valid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckPasswordResetResponse) Reset() {
+	*x = CheckPasswordResetResponse{}
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckPasswordResetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckPasswordResetResponse) ProtoMessage() {}
+
+func (x *CheckPasswordResetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckPasswordResetResponse.ProtoReflect.Descriptor instead.
+func (*CheckPasswordResetResponse) Descriptor() ([]byte, []int) {
+	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *CheckPasswordResetResponse) GetValid() bool {
+	if x != nil {
+		return x.Valid
+	}
+	return false
+}
+
 type CheckInvitationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
@@ -848,7 +936,7 @@ type CheckInvitationRequest struct {
 
 func (x *CheckInvitationRequest) Reset() {
 	*x = CheckInvitationRequest{}
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[15]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -860,7 +948,7 @@ func (x *CheckInvitationRequest) String() string {
 func (*CheckInvitationRequest) ProtoMessage() {}
 
 func (x *CheckInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[15]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -873,7 +961,7 @@ func (x *CheckInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckInvitationRequest.ProtoReflect.Descriptor instead.
 func (*CheckInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{15}
+	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CheckInvitationRequest) GetToken() string {
@@ -896,7 +984,7 @@ type CheckInvitationResponse struct {
 
 func (x *CheckInvitationResponse) Reset() {
 	*x = CheckInvitationResponse{}
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[16]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -908,7 +996,7 @@ func (x *CheckInvitationResponse) String() string {
 func (*CheckInvitationResponse) ProtoMessage() {}
 
 func (x *CheckInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[16]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -921,7 +1009,7 @@ func (x *CheckInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckInvitationResponse.ProtoReflect.Descriptor instead.
 func (*CheckInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{16}
+	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CheckInvitationResponse) GetValid() bool {
@@ -963,7 +1051,7 @@ type AcceptInvitationRequest struct {
 
 func (x *AcceptInvitationRequest) Reset() {
 	*x = AcceptInvitationRequest{}
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[17]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -975,7 +1063,7 @@ func (x *AcceptInvitationRequest) String() string {
 func (*AcceptInvitationRequest) ProtoMessage() {}
 
 func (x *AcceptInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[17]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -988,7 +1076,7 @@ func (x *AcceptInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptInvitationRequest.ProtoReflect.Descriptor instead.
 func (*AcceptInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{17}
+	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AcceptInvitationRequest) GetToken() string {
@@ -1020,7 +1108,7 @@ type AcceptInvitationResponse struct {
 
 func (x *AcceptInvitationResponse) Reset() {
 	*x = AcceptInvitationResponse{}
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[18]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1032,7 +1120,7 @@ func (x *AcceptInvitationResponse) String() string {
 func (*AcceptInvitationResponse) ProtoMessage() {}
 
 func (x *AcceptInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[18]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1045,7 +1133,7 @@ func (x *AcceptInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptInvitationResponse.ProtoReflect.Descriptor instead.
 func (*AcceptInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{18}
+	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{20}
 }
 
 type GetSignInFiguresRequest struct {
@@ -1056,7 +1144,7 @@ type GetSignInFiguresRequest struct {
 
 func (x *GetSignInFiguresRequest) Reset() {
 	*x = GetSignInFiguresRequest{}
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[19]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1068,7 +1156,7 @@ func (x *GetSignInFiguresRequest) String() string {
 func (*GetSignInFiguresRequest) ProtoMessage() {}
 
 func (x *GetSignInFiguresRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[19]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1081,7 +1169,7 @@ func (x *GetSignInFiguresRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSignInFiguresRequest.ProtoReflect.Descriptor instead.
 func (*GetSignInFiguresRequest) Descriptor() ([]byte, []int) {
-	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{19}
+	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{21}
 }
 
 type GetSignInFiguresResponse struct {
@@ -1098,7 +1186,7 @@ type GetSignInFiguresResponse struct {
 
 func (x *GetSignInFiguresResponse) Reset() {
 	*x = GetSignInFiguresResponse{}
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[20]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1110,7 +1198,7 @@ func (x *GetSignInFiguresResponse) String() string {
 func (*GetSignInFiguresResponse) ProtoMessage() {}
 
 func (x *GetSignInFiguresResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[20]
+	mi := &file_edify_identity_v1_sign_in_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1123,7 +1211,7 @@ func (x *GetSignInFiguresResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSignInFiguresResponse.ProtoReflect.Descriptor instead.
 func (*GetSignInFiguresResponse) Descriptor() ([]byte, []int) {
-	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{20}
+	return file_edify_identity_v1_sign_in_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetSignInFiguresResponse) GetPortfolio() string {
@@ -1214,7 +1302,11 @@ const file_edify_identity_v1_sign_in_proto_rawDesc = "" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x18\n" +
 	"\aconfirm\x18\x03 \x01(\tR\aconfirm\"\x17\n" +
-	"\x15ResetPasswordResponse\".\n" +
+	"\x15ResetPasswordResponse\"1\n" +
+	"\x19CheckPasswordResetRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"2\n" +
+	"\x1aCheckPasswordResetResponse\x12\x14\n" +
+	"\x05valid\x18\x01 \x01(\bR\x05valid\".\n" +
 	"\x16CheckInvitationRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"q\n" +
 	"\x17CheckInvitationResponse\x12\x14\n" +
@@ -1233,14 +1325,15 @@ const file_edify_identity_v1_sign_in_proto_rawDesc = "" +
 	"\x0fschools_reached\x18\x02 \x01(\tR\x0eschoolsReached\x12'\n" +
 	"\x0fschools_visited\x18\x03 \x01(\tR\x0eschoolsVisited\x12'\n" +
 	"\x0fschools_trained\x18\x04 \x01(\tR\x0eschoolsTrained\x12#\n" +
-	"\rssa_completed\x18\x05 \x01(\tR\fssaCompleted2\xa5\a\n" +
+	"\rssa_completed\x18\x05 \x01(\tR\fssaCompleted2\x98\b\n" +
 	"\rSignInService\x12M\n" +
 	"\x06SignIn\x12 .edify.identity.v1.SignInRequest\x1a!.edify.identity.v1.SignInResponse\x12k\n" +
 	"\x10VerifySignInCode\x12*.edify.identity.v1.VerifySignInCodeRequest\x1a+.edify.identity.v1.VerifySignInCodeResponse\x12e\n" +
 	"\x0eRefreshSession\x12(.edify.identity.v1.RefreshSessionRequest\x1a).edify.identity.v1.RefreshSessionResponse\x12P\n" +
 	"\aSignOut\x12!.edify.identity.v1.SignOutRequest\x1a\".edify.identity.v1.SignOutResponse\x12w\n" +
 	"\x14RequestPasswordReset\x12..edify.identity.v1.RequestPasswordResetRequest\x1a/.edify.identity.v1.RequestPasswordResetResponse\x12b\n" +
-	"\rResetPassword\x12'.edify.identity.v1.ResetPasswordRequest\x1a(.edify.identity.v1.ResetPasswordResponse\x12h\n" +
+	"\rResetPassword\x12'.edify.identity.v1.ResetPasswordRequest\x1a(.edify.identity.v1.ResetPasswordResponse\x12q\n" +
+	"\x12CheckPasswordReset\x12,.edify.identity.v1.CheckPasswordResetRequest\x1a-.edify.identity.v1.CheckPasswordResetResponse\x12h\n" +
 	"\x0fCheckInvitation\x12).edify.identity.v1.CheckInvitationRequest\x1a*.edify.identity.v1.CheckInvitationResponse\x12k\n" +
 	"\x10AcceptInvitation\x12*.edify.identity.v1.AcceptInvitationRequest\x1a+.edify.identity.v1.AcceptInvitationResponse\x12k\n" +
 	"\x10GetSignInFigures\x12*.edify.identity.v1.GetSignInFiguresRequest\x1a+.edify.identity.v1.GetSignInFiguresResponseB\xe6\x01\n" +
@@ -1258,7 +1351,7 @@ func file_edify_identity_v1_sign_in_proto_rawDescGZIP() []byte {
 	return file_edify_identity_v1_sign_in_proto_rawDescData
 }
 
-var file_edify_identity_v1_sign_in_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_edify_identity_v1_sign_in_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_edify_identity_v1_sign_in_proto_goTypes = []any{
 	(*SignInRequest)(nil),                // 0: edify.identity.v1.SignInRequest
 	(*SignInResponse)(nil),               // 1: edify.identity.v1.SignInResponse
@@ -1275,12 +1368,14 @@ var file_edify_identity_v1_sign_in_proto_goTypes = []any{
 	(*RequestPasswordResetResponse)(nil), // 12: edify.identity.v1.RequestPasswordResetResponse
 	(*ResetPasswordRequest)(nil),         // 13: edify.identity.v1.ResetPasswordRequest
 	(*ResetPasswordResponse)(nil),        // 14: edify.identity.v1.ResetPasswordResponse
-	(*CheckInvitationRequest)(nil),       // 15: edify.identity.v1.CheckInvitationRequest
-	(*CheckInvitationResponse)(nil),      // 16: edify.identity.v1.CheckInvitationResponse
-	(*AcceptInvitationRequest)(nil),      // 17: edify.identity.v1.AcceptInvitationRequest
-	(*AcceptInvitationResponse)(nil),     // 18: edify.identity.v1.AcceptInvitationResponse
-	(*GetSignInFiguresRequest)(nil),      // 19: edify.identity.v1.GetSignInFiguresRequest
-	(*GetSignInFiguresResponse)(nil),     // 20: edify.identity.v1.GetSignInFiguresResponse
+	(*CheckPasswordResetRequest)(nil),    // 15: edify.identity.v1.CheckPasswordResetRequest
+	(*CheckPasswordResetResponse)(nil),   // 16: edify.identity.v1.CheckPasswordResetResponse
+	(*CheckInvitationRequest)(nil),       // 17: edify.identity.v1.CheckInvitationRequest
+	(*CheckInvitationResponse)(nil),      // 18: edify.identity.v1.CheckInvitationResponse
+	(*AcceptInvitationRequest)(nil),      // 19: edify.identity.v1.AcceptInvitationRequest
+	(*AcceptInvitationResponse)(nil),     // 20: edify.identity.v1.AcceptInvitationResponse
+	(*GetSignInFiguresRequest)(nil),      // 21: edify.identity.v1.GetSignInFiguresRequest
+	(*GetSignInFiguresResponse)(nil),     // 22: edify.identity.v1.GetSignInFiguresResponse
 }
 var file_edify_identity_v1_sign_in_proto_depIdxs = []int32{
 	2,  // 0: edify.identity.v1.SignInResponse.session:type_name -> edify.identity.v1.SessionGranted
@@ -1293,20 +1388,22 @@ var file_edify_identity_v1_sign_in_proto_depIdxs = []int32{
 	9,  // 7: edify.identity.v1.SignInService.SignOut:input_type -> edify.identity.v1.SignOutRequest
 	11, // 8: edify.identity.v1.SignInService.RequestPasswordReset:input_type -> edify.identity.v1.RequestPasswordResetRequest
 	13, // 9: edify.identity.v1.SignInService.ResetPassword:input_type -> edify.identity.v1.ResetPasswordRequest
-	15, // 10: edify.identity.v1.SignInService.CheckInvitation:input_type -> edify.identity.v1.CheckInvitationRequest
-	17, // 11: edify.identity.v1.SignInService.AcceptInvitation:input_type -> edify.identity.v1.AcceptInvitationRequest
-	19, // 12: edify.identity.v1.SignInService.GetSignInFigures:input_type -> edify.identity.v1.GetSignInFiguresRequest
-	1,  // 13: edify.identity.v1.SignInService.SignIn:output_type -> edify.identity.v1.SignInResponse
-	6,  // 14: edify.identity.v1.SignInService.VerifySignInCode:output_type -> edify.identity.v1.VerifySignInCodeResponse
-	8,  // 15: edify.identity.v1.SignInService.RefreshSession:output_type -> edify.identity.v1.RefreshSessionResponse
-	10, // 16: edify.identity.v1.SignInService.SignOut:output_type -> edify.identity.v1.SignOutResponse
-	12, // 17: edify.identity.v1.SignInService.RequestPasswordReset:output_type -> edify.identity.v1.RequestPasswordResetResponse
-	14, // 18: edify.identity.v1.SignInService.ResetPassword:output_type -> edify.identity.v1.ResetPasswordResponse
-	16, // 19: edify.identity.v1.SignInService.CheckInvitation:output_type -> edify.identity.v1.CheckInvitationResponse
-	18, // 20: edify.identity.v1.SignInService.AcceptInvitation:output_type -> edify.identity.v1.AcceptInvitationResponse
-	20, // 21: edify.identity.v1.SignInService.GetSignInFigures:output_type -> edify.identity.v1.GetSignInFiguresResponse
-	13, // [13:22] is the sub-list for method output_type
-	4,  // [4:13] is the sub-list for method input_type
+	15, // 10: edify.identity.v1.SignInService.CheckPasswordReset:input_type -> edify.identity.v1.CheckPasswordResetRequest
+	17, // 11: edify.identity.v1.SignInService.CheckInvitation:input_type -> edify.identity.v1.CheckInvitationRequest
+	19, // 12: edify.identity.v1.SignInService.AcceptInvitation:input_type -> edify.identity.v1.AcceptInvitationRequest
+	21, // 13: edify.identity.v1.SignInService.GetSignInFigures:input_type -> edify.identity.v1.GetSignInFiguresRequest
+	1,  // 14: edify.identity.v1.SignInService.SignIn:output_type -> edify.identity.v1.SignInResponse
+	6,  // 15: edify.identity.v1.SignInService.VerifySignInCode:output_type -> edify.identity.v1.VerifySignInCodeResponse
+	8,  // 16: edify.identity.v1.SignInService.RefreshSession:output_type -> edify.identity.v1.RefreshSessionResponse
+	10, // 17: edify.identity.v1.SignInService.SignOut:output_type -> edify.identity.v1.SignOutResponse
+	12, // 18: edify.identity.v1.SignInService.RequestPasswordReset:output_type -> edify.identity.v1.RequestPasswordResetResponse
+	14, // 19: edify.identity.v1.SignInService.ResetPassword:output_type -> edify.identity.v1.ResetPasswordResponse
+	16, // 20: edify.identity.v1.SignInService.CheckPasswordReset:output_type -> edify.identity.v1.CheckPasswordResetResponse
+	18, // 21: edify.identity.v1.SignInService.CheckInvitation:output_type -> edify.identity.v1.CheckInvitationResponse
+	20, // 22: edify.identity.v1.SignInService.AcceptInvitation:output_type -> edify.identity.v1.AcceptInvitationResponse
+	22, // 23: edify.identity.v1.SignInService.GetSignInFigures:output_type -> edify.identity.v1.GetSignInFiguresResponse
+	14, // [14:24] is the sub-list for method output_type
+	4,  // [4:14] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -1327,7 +1424,7 @@ func file_edify_identity_v1_sign_in_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_edify_identity_v1_sign_in_proto_rawDesc), len(file_edify_identity_v1_sign_in_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

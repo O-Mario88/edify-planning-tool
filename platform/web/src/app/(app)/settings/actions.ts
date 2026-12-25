@@ -95,3 +95,15 @@ export async function confirmTotpSetupAction(input: { secret: string; code: stri
     }
   });
 }
+
+export async function removeTotpAction(): Promise<SettingsActionResult> {
+  return asReader(async (token) => {
+    try {
+      await gatewayJson<{ removed: boolean }>('/api/v1/settings/two-step/totp/remove', token, { method: 'POST', body: {} });
+      revalidatePath('/settings');
+      return { ok: true, message: 'The authenticator app has been removed. Codes go by email.' };
+    } catch (error) {
+      return { ok: false, message: error instanceof GatewayHttpError ? error.message : 'The authenticator app could not be removed. Please try again.' };
+    }
+  });
+}

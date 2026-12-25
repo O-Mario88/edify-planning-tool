@@ -49,3 +49,15 @@ export function channelLines(two: TwoStepVerification, _existingWebUrl = ''): Ch
 export function sessionLine(minutes: number): string {
   return `You stay signed in while you are working. After ${minutes} minutes without activity you will be signed out.`;
 }
+
+/** What Settings says after the authenticator app's own page, by a fixed code. */
+export function settingsNotice(code: string | undefined): string {
+  if (code === 'app-on') return 'Two-step verification is on. Your authenticator app will give you the code when you sign in.';
+  if (code === 'app-removed') return 'The authenticator app has been removed. Codes go by email.';
+  return '';
+}
+
+/** A key as people copy it: in fours. */
+export function groupedKey(secret: string): string {
+  return secret.replace(/(.{4})(?=.)/g, '$1 ');
+}

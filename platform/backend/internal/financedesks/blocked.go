@@ -79,20 +79,7 @@ ORDER BY a.created_at DESC, a.id DESC LIMIT $4 OFFSET $5`, rules.NotInPlanStatus
 	}
 	out := make([]*screensv1.PageRow, 0, len(list))
 	for _, w := range list {
-		var reasons []string
-		if !contains(rules.IAVerifiedStatuses, w.status) {
-			reasons = append(reasons, "IA Verification Missing")
-		}
-		if w.delivery == "partner" && !w.evidence {
-			reasons = append(reasons, "Evidence Missing")
-		}
-		if !contains(rules.NoSalesforceRecordTypes, w.recordType) && w.sfID == "" {
-			reasons = append(reasons, "Activity SF ID Missing")
-		}
-		if !w.lines {
-			reasons = append(reasons, "Budget Line Missing")
-		}
-		label := strings.Join(reasons, ", ")
+		label := strings.Join(blockedReasons(w.status, w.delivery, w.recordType, w.sfID, w.evidence, w.lines), ", ")
 		ia := "Pending IA"
 		if strings.Contains(iaVerifiedIn, w.status) {
 			ia = "Verified"
@@ -128,6 +115,24 @@ ORDER BY a.created_at DESC, a.id DESC LIMIT $4 OFFSET $5`, rules.NotInPlanStatus
 		blocks = append(blocks, pager)
 	}
 	return page(h, blocks...), nil
+}
+
+// blockedReasons is get_blocked_reasons: what still stands between an
+// activity and its finance clearance.
+func blockedReasons(status, delivery, recordType, sfID string, evidence, lines bool) (reasons []string) {
+	if !contains(rules.IAVerifiedStatuses, status) {
+		reasons = append(reasons, "IA Verification Missing")
+	}
+	if delivery == "partner" && !evidence {
+		reasons = append(reasons, "Evidence Missing")
+	}
+	if !contains(rules.NoSalesforceRecordTypes, recordType) && sfID == "" {
+		reasons = append(reasons, "Activity SF ID Missing")
+	}
+	if !lines {
+		reasons = append(reasons, "Budget Line Missing")
+	}
+	return reasons
 }
 
 // staffNames is verification_analytics._staff_names: a live profile's

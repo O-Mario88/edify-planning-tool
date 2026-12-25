@@ -7,6 +7,8 @@ import type { Client, Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 import type { DescService } from '@bufbuild/protobuf';
 
+import { ErrorDetailSchema } from '@/gen/edify/common/v1/common_pb';
+
 import { environment } from './environment';
 
 const TIMEOUT_MS = 20_000;
@@ -18,8 +20,12 @@ function bearer(token: string | undefined): Interceptor {
   };
 }
 
-/** A client for one gateway service, as the caller (or anonymously). */
-export function gatewayClient<T extends DescService>(service: T, token?: string, userAgent?: string): Client<T> {
+/**
+ * A client for one gateway service, as the caller (or anonymously). A call
+ * before sign-in passes on where the browser is, which the gateway counts
+ * attempts by when it trusts the proxy in front of it.
+ */
+export function gatewayClient<T extends DescService>(service: T, token?: string, userAgent?: string, forwardedFor?: string | null): Client<T> {
   const transport = createConnectTransport({
     baseUrl: environment().gatewayUrl,
     useBinaryFormat: false,
@@ -28,6 +34,7 @@ export function gatewayClient<T extends DescService>(service: T, token?: string,
     fetch: (input, init) => {
       const headers = new Headers(init?.headers);
       if (userAgent) headers.set('User-Agent', userAgent);
+      if (forwardedFor) headers.set('X-Forwarded-For', forwardedFor);
       return fetch(input, { ...init, headers, cache: 'no-store' });
     },
   });
@@ -37,6 +44,11 @@ export function gatewayClient<T extends DescService>(service: T, token?: string,
 /** The gateway no longer accepts the access token: renew or sign in again. */
 export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ConnectError && error.code === Code.Unauthenticated;
+}
+
+/** The account's password was chosen for it: nothing else answers until it is replaced. */
+export function isPasswordOwed(error: unknown): boolean {
+  return error instanceof ConnectError && error.findDetails(ErrorDetailSchema).some((detail) => detail.code === 'PASSWORD_CHANGE_REQUIRED');
 }
 
 /** The page refused the reader (the gateway's 404). */

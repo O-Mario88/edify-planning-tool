@@ -2,9 +2,9 @@
 // existing feed reads them: the Blocked Closures directory
 // (/activities/closure/blocked: closure_views.blocked_closure_view,
 // pages/closure/blocked_closure.html), the Closure Readiness Workspace
-// (/activities/closure, queue.go) and the Analytics Publishing Status page
-// (/analytics/publishing). Resolving a blocker and closing are the existing
-// application's.
+// (/activities/closure, queue.go), one activity's Closure Workspace and its
+// completed record (record.go), and the Analytics Publishing Status page
+// (/analytics/publishing). Closing and reopening are internal/moneydesk's.
 package closurepages
 
 import (
@@ -127,6 +127,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	}
 	if path == QueuePath {
 		return s.queue(ctx, p)
+	}
+	if id, build := s.recordOf(path); build != nil {
+		return build(ctx, p, id)
 	}
 	if path != BlockedPath {
 		return nil, false, nil

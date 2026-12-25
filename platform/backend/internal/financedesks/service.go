@@ -56,6 +56,13 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		}
 		return page, served, err
 	}
+	if id, build := s.activityPage(path); build != nil {
+		page, err := build(ctx, p, id, query)
+		if page != nil {
+			page.WebPath = path
+		}
+		return page, true, err
+	}
 	build, ok := desks[path]
 	if !ok {
 		return nil, false, nil

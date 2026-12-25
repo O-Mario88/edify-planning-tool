@@ -140,6 +140,8 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/todo_roles.sql"
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/todo_unsnooze_roles.sql"
 # The presence stamp for requests Go answers: one narrow function, its columns only.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/presence_roles.sql"
+# The pages about one record: reads only, and one view of the activities' own history.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/record_pages_roles.sql"
 # My Professional Development's read writes the same rows the existing read does.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/mypd_roles.sql"
 # The pages' remaining actions through Go (internal/desk): last, as it calls earlier files' functions.

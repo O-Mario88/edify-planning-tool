@@ -30,6 +30,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/acting"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/actionsweep"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activitypages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/adminops"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/adminpanel"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/adminusers"
@@ -460,6 +461,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			visitrequests.NewService(pool, time.Now),
 			stafflogs.NewService(pool, time.Now),
 			closurepages.NewService(pool, time.Now),
+			activitypages.NewService(pool, time.Now),
 			iapages.NewService(pool, time.Now),
 			ccelead.NewService(pool, time.Now),
 			extraWorkPage,

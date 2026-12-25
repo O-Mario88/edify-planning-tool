@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -59,7 +60,8 @@ const (
 
 // buildOverview answers an overview path; handled is false for any other.
 func (s *Service) buildOverview(ctx context.Context, role, path string, query url.Values) (page *screensv1.GetPageResponse, handled, served bool, err error) {
-	if path != overviewPath && path != historyPath {
+	one := submissionPath.FindStringSubmatch(path)
+	if path != overviewPath && path != historyPath && one == nil {
 		return nil, false, false, nil
 	}
 	doors, ok := overviewRules.Roles[role]
@@ -68,7 +70,7 @@ func (s *Service) buildOverview(ctx context.Context, role, path string, query ur
 	}
 	fy := schooldirectory.OperationalFY(s.now())
 	switch {
-	case path == overviewPath && !doors.Overview, path == historyPath && !doors.History:
+	case path == overviewPath && !doors.Overview, path != overviewPath && !doors.History:
 		return nil, true, true, errNotAvailable
 	case path == overviewPath:
 		page, err = s.budgetOverview(ctx, fy)
@@ -76,10 +78,11 @@ func (s *Service) buildOverview(ctx context.Context, role, path string, query ur
 		// list_submitted_budgets refuses the reader after the page's door
 		// let them in: the existing page errors, which Go does not draw.
 		return nil, true, false, nil
+	case one != nil:
+		page, err = s.submittedBudget(ctx, role, one[1], query)
 	default:
-		if query.Get("q") != "" || (query.Get("fy") != "" && query.Get("fy") != fy) {
-			// A search or another year is the existing page's.
-			return nil, true, false, nil
+		if asked := query.Get("fy"); asked != "" {
+			fy = asked
 		}
 		page, err = s.submittedBudgets(ctx, fy, query)
 	}
@@ -264,6 +267,12 @@ FROM monthly_work_plan_budget b WHERE b.fy = $1 AND b.status = ANY($2) ORDER BY 
 	if err != nil {
 		return nil, fmt.Errorf("financedesks: reading the submitted budgets: %w", err)
 	}
+	if q := strings.ToLower(strings.TrimSpace(query.Get("q"))); q != "" {
+		list = slices.DeleteFunc(list, func(b budget) bool {
+			return !slices.ContainsFunc([]string{monthLabel(b.monthKey), b.fy, budgetStatus(b.status), b.monthKey},
+				func(v string) bool { return strings.Contains(strings.ToLower(v), q) })
+		})
+	}
 	ids := make([]string, 0, len(list))
 	for _, b := range list {
 		ids = append(ids, b.submitter)
@@ -272,7 +281,7 @@ FROM monthly_work_plan_budget b WHERE b.fy = $1 AND b.status = ANY($2) ORDER BY 
 	if err != nil {
 		return nil, err
 	}
-	finance := "/country-budget/?fy=" + fy
+	finance := "/country-budget/?" + url.Values{"fy": {fy}}.Encode()
 	crumb := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Badges: []*screensv1.PageBadge{},
 		Items: []*screensv1.PagePanelItem{
 			{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{{Text: "Finance", Href: finance}}}}},
@@ -294,11 +303,6 @@ FROM monthly_work_plan_budget b WHERE b.fy = $1 AND b.status = ANY($2) ORDER BY 
 	}
 	var out []*screensv1.PageRow
 	for _, b := range list {
-		month, _ := strconv.Atoi(b.monthKey[strings.LastIndex(b.monthKey, "-")+1:])
-		label := strconv.Itoa(month)
-		if month >= 1 && month <= 12 {
-			label = calendarMonths[month]
-		}
 		by, ok := names[b.submitter]
 		if !ok {
 			by = b.submitter
@@ -310,13 +314,9 @@ FROM monthly_work_plan_budget b WHERE b.fy = $1 AND b.status = ANY($2) ORDER BY 
 		if b.submitted != nil {
 			when = djangoDateTime(local(*b.submitted))
 		}
-		status, ok := overviewRules.BudgetStatusLabels[b.status]
-		if !ok {
-			status = b.status
-		}
 		out = append(out, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			cell(label + " " + b.monthKey), cell("FY " + b.fy), cell(budgetpage.UGXCompact(b.total)), cell(by), cell(when),
-			badge(status), cell("v" + strconv.Itoa(b.version)),
+			cell(monthLabel(b.monthKey) + " " + b.monthKey), cell("FY " + b.fy), cell(budgetpage.UGXCompact(b.total)), cell(by), cell(when),
+			badge(budgetStatus(b.status)), cell("v" + strconv.Itoa(b.version)),
 			{Text: "View details", Href: "/country-budget/history/" + b.id},
 		}})
 	}

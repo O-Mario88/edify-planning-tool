@@ -41,17 +41,14 @@ Some buttons appear only when a record is in a rare state, and the first sweeps 
 
 ## Still not Go's
 
-Checked 2026-12-25 by opening every page address of Django's as sixteen accounts with Django off.
+Checked 2026-12-25 by opening every page address of Django's as sixteen accounts with Django off. The money, activity record, sign-in and offline pages have since been built: [199](199-record-pages-in-go.md).
 
 - **Pages with no Go version**, so their own actions are missing too:
-  - Money: the Finance Command Center (`/accounts`), an activity's finance detail, the accountant's evidence review, a partner invoice, a submitted budget.
-  - Activities: the closure workspace, evidence packet, timeline and completed activity record.
   - Schools and uploads: the Core School plan; the school upload, its preview and result; the SSA upload's preview and result; a bulk completion batch and its error report.
   - Impact Assessment: the review workspace and the partner evidence review.
   - Partners: one assignment's page (for the partner); Partner Monitoring for the Regional Vice President.
   - People and admin: one user's page (edit, invite, unlock, managed people), notification delivery health, a performance conversation's document, a pulse survey's answer page.
   - Help: the manager, the article editor and the per-role manual.
-  - Sign-in: password reset, forced password change, authenticator set-up; also the offline page.
 - **Dashboards of three roles**: HR is sent to HR Today and the Coordinator to Projects instead; the Regional Lead's does not open.
 - **Old addresses** Django redirects and Go does not, such as `/analytics`, `/ssa`, `/impact`, `/decisions`, `/trainings`, `/fund-requests`, `/projects/filter`, `/leave-requests` and `/mfi-portal`. The page each leads to is in Go.
 - **A person acting in another role's appointment** is refused by many pages and saves.

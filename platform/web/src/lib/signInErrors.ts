@@ -11,8 +11,19 @@ export const SIGN_IN_MESSAGES = {
   locked: 'This account is locked. Ask your administrator to unlock it.',
   unavailable: 'Could not reach the server. Try again shortly.',
   expired: 'Your session has ended. Sign in again.',
+  reset: 'We couldn’t send a reset link right now. Please try again shortly.',
   forbidden: 'This request did not come from the sign-in page.',
 } as const;
+
+/** What the sign-in page says after a step that worked, by a fixed code. */
+const SIGN_IN_NOTICES: Readonly<Record<string, string>> = {
+  'reset-sent': 'If that account exists, a password reset link has been sent.',
+  'password-reset': 'Your password has been reset. Sign in with your new password.',
+};
+
+export function signInNotice(code: string | undefined): string {
+  return code && Object.hasOwn(SIGN_IN_NOTICES, code) ? (SIGN_IN_NOTICES[code] ?? '') : '';
+}
 
 export type SignInErrorCode = keyof typeof SIGN_IN_MESSAGES;
 

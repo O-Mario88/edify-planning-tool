@@ -99,7 +99,22 @@ func schoolTypeLabel(value string) string {
 	return value
 }
 
-// ActivityStatusLabel is Activity.get_status_display, for a form that names
+// WorkStatusLabel is Activity.get_status_display: a Partner's work is
+// verified by Impact Assessment and staff work by the Program Lead, though
+// both keep the one stored status.
+func WorkStatusLabel(delivery, status string) string {
+	if delivery != "partner" {
+		switch status {
+		case "awaiting_ia_verification":
+			return "Awaiting PL Verification"
+		case "ia_verified":
+			return "PL Verified"
+		}
+	}
+	return ActivityStatusLabel(status)
+}
+
+// ActivityStatusLabel is a status's own label, for a form that names
 // past work (internal/coreforms).
 func ActivityStatusLabel(status string) string {
 	if label, ok := rules.ActivityStatusLabels[status]; ok {

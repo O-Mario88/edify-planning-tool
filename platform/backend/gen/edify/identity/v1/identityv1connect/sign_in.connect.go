@@ -49,6 +49,9 @@ const (
 	// SignInServiceResetPasswordProcedure is the fully-qualified name of the SignInService's
 	// ResetPassword RPC.
 	SignInServiceResetPasswordProcedure = "/edify.identity.v1.SignInService/ResetPassword"
+	// SignInServiceCheckPasswordResetProcedure is the fully-qualified name of the SignInService's
+	// CheckPasswordReset RPC.
+	SignInServiceCheckPasswordResetProcedure = "/edify.identity.v1.SignInService/CheckPasswordReset"
 	// SignInServiceCheckInvitationProcedure is the fully-qualified name of the SignInService's
 	// CheckInvitation RPC.
 	SignInServiceCheckInvitationProcedure = "/edify.identity.v1.SignInService/CheckInvitation"
@@ -76,6 +79,8 @@ type SignInServiceClient interface {
 	// answer is the same either way.
 	RequestPasswordReset(context.Context, *connect.Request[v1.RequestPasswordResetRequest]) (*connect.Response[v1.RequestPasswordResetResponse], error)
 	ResetPassword(context.Context, *connect.Request[v1.ResetPasswordRequest]) (*connect.Response[v1.ResetPasswordResponse], error)
+	// Whether a reset link can still be used, without spending it.
+	CheckPasswordReset(context.Context, *connect.Request[v1.CheckPasswordResetRequest]) (*connect.Response[v1.CheckPasswordResetResponse], error)
 	// An invitation's state, without spending it.
 	CheckInvitation(context.Context, *connect.Request[v1.CheckInvitationRequest]) (*connect.Response[v1.CheckInvitationResponse], error)
 	// A first password from an invitation; activates the account.
@@ -131,6 +136,12 @@ func NewSignInServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(signInServiceMethods.ByName("ResetPassword")),
 			connect.WithClientOptions(opts...),
 		),
+		checkPasswordReset: connect.NewClient[v1.CheckPasswordResetRequest, v1.CheckPasswordResetResponse](
+			httpClient,
+			baseURL+SignInServiceCheckPasswordResetProcedure,
+			connect.WithSchema(signInServiceMethods.ByName("CheckPasswordReset")),
+			connect.WithClientOptions(opts...),
+		),
 		checkInvitation: connect.NewClient[v1.CheckInvitationRequest, v1.CheckInvitationResponse](
 			httpClient,
 			baseURL+SignInServiceCheckInvitationProcedure,
@@ -160,6 +171,7 @@ type signInServiceClient struct {
 	signOut              *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
 	requestPasswordReset *connect.Client[v1.RequestPasswordResetRequest, v1.RequestPasswordResetResponse]
 	resetPassword        *connect.Client[v1.ResetPasswordRequest, v1.ResetPasswordResponse]
+	checkPasswordReset   *connect.Client[v1.CheckPasswordResetRequest, v1.CheckPasswordResetResponse]
 	checkInvitation      *connect.Client[v1.CheckInvitationRequest, v1.CheckInvitationResponse]
 	acceptInvitation     *connect.Client[v1.AcceptInvitationRequest, v1.AcceptInvitationResponse]
 	getSignInFigures     *connect.Client[v1.GetSignInFiguresRequest, v1.GetSignInFiguresResponse]
@@ -195,6 +207,11 @@ func (c *signInServiceClient) ResetPassword(ctx context.Context, req *connect.Re
 	return c.resetPassword.CallUnary(ctx, req)
 }
 
+// CheckPasswordReset calls edify.identity.v1.SignInService.CheckPasswordReset.
+func (c *signInServiceClient) CheckPasswordReset(ctx context.Context, req *connect.Request[v1.CheckPasswordResetRequest]) (*connect.Response[v1.CheckPasswordResetResponse], error) {
+	return c.checkPasswordReset.CallUnary(ctx, req)
+}
+
 // CheckInvitation calls edify.identity.v1.SignInService.CheckInvitation.
 func (c *signInServiceClient) CheckInvitation(ctx context.Context, req *connect.Request[v1.CheckInvitationRequest]) (*connect.Response[v1.CheckInvitationResponse], error) {
 	return c.checkInvitation.CallUnary(ctx, req)
@@ -226,6 +243,8 @@ type SignInServiceHandler interface {
 	// answer is the same either way.
 	RequestPasswordReset(context.Context, *connect.Request[v1.RequestPasswordResetRequest]) (*connect.Response[v1.RequestPasswordResetResponse], error)
 	ResetPassword(context.Context, *connect.Request[v1.ResetPasswordRequest]) (*connect.Response[v1.ResetPasswordResponse], error)
+	// Whether a reset link can still be used, without spending it.
+	CheckPasswordReset(context.Context, *connect.Request[v1.CheckPasswordResetRequest]) (*connect.Response[v1.CheckPasswordResetResponse], error)
 	// An invitation's state, without spending it.
 	CheckInvitation(context.Context, *connect.Request[v1.CheckInvitationRequest]) (*connect.Response[v1.CheckInvitationResponse], error)
 	// A first password from an invitation; activates the account.
@@ -277,6 +296,12 @@ func NewSignInServiceHandler(svc SignInServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(signInServiceMethods.ByName("ResetPassword")),
 		connect.WithHandlerOptions(opts...),
 	)
+	signInServiceCheckPasswordResetHandler := connect.NewUnaryHandler(
+		SignInServiceCheckPasswordResetProcedure,
+		svc.CheckPasswordReset,
+		connect.WithSchema(signInServiceMethods.ByName("CheckPasswordReset")),
+		connect.WithHandlerOptions(opts...),
+	)
 	signInServiceCheckInvitationHandler := connect.NewUnaryHandler(
 		SignInServiceCheckInvitationProcedure,
 		svc.CheckInvitation,
@@ -309,6 +334,8 @@ func NewSignInServiceHandler(svc SignInServiceHandler, opts ...connect.HandlerOp
 			signInServiceRequestPasswordResetHandler.ServeHTTP(w, r)
 		case SignInServiceResetPasswordProcedure:
 			signInServiceResetPasswordHandler.ServeHTTP(w, r)
+		case SignInServiceCheckPasswordResetProcedure:
+			signInServiceCheckPasswordResetHandler.ServeHTTP(w, r)
 		case SignInServiceCheckInvitationProcedure:
 			signInServiceCheckInvitationHandler.ServeHTTP(w, r)
 		case SignInServiceAcceptInvitationProcedure:
@@ -346,6 +373,10 @@ func (UnimplementedSignInServiceHandler) RequestPasswordReset(context.Context, *
 
 func (UnimplementedSignInServiceHandler) ResetPassword(context.Context, *connect.Request[v1.ResetPasswordRequest]) (*connect.Response[v1.ResetPasswordResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("edify.identity.v1.SignInService.ResetPassword is not implemented"))
+}
+
+func (UnimplementedSignInServiceHandler) CheckPasswordReset(context.Context, *connect.Request[v1.CheckPasswordResetRequest]) (*connect.Response[v1.CheckPasswordResetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("edify.identity.v1.SignInService.CheckPasswordReset is not implemented"))
 }
 
 func (UnimplementedSignInServiceHandler) CheckInvitation(context.Context, *connect.Request[v1.CheckInvitationRequest]) (*connect.Response[v1.CheckInvitationResponse], error) {

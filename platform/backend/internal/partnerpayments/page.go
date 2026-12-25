@@ -105,8 +105,12 @@ type work struct {
 	planned, paid int64
 }
 
-// Build answers /accounts/partner-payments/.
+// Build answers /accounts/partner-payments/ and one invoice's own page.
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	if m := invoicePath.FindStringSubmatch(path); m != nil {
+		page, err := s.invoicePage(ctx, p, path, m[1])
+		return page, true, err
+	}
 	if path != PagePath {
 		return nil, false, nil
 	}

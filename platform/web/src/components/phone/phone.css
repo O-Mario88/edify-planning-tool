@@ -426,7 +426,7 @@ a[data-ph='row-name'] { color: var(--ph-link) !important; }
 
 /* ── Compact list + sheet (a long table on a phone; PhoneTable List) ── */
 [data-ph='list-rows'] { list-style: none !important; margin: 0 !important; padding: 0 !important; }
-[data-ph='list-row'] { display: flex !important; align-items: center !important; gap: 10px !important; padding: 0 16px !important; border-top: 1px solid var(--ph-raised-border) !important; }
+[data-ph='list-rows'] > [data-ph='list-row'] { display: flex !important; align-items: center !important; gap: 10px !important; padding: 0 16px !important; border-top: 1px solid var(--ph-raised-border) !important; }
 [data-ph='list-row'][data-row-tone='danger'] { box-shadow: inset 3px 0 0 var(--ph-danger) !important; }
 [data-ph='list-row'] input[type='checkbox'] { flex-shrink: 0 !important; }
 [data-ph='list-open'] { display: flex !important; flex: 1 1 auto !important; flex-direction: column !important; align-items: flex-start !important; gap: 2px !important; min-width: 0 !important; min-height: 52px !important; padding: 9px 0 !important; border: 0 !important; background: none !important; text-align: left !important; font: inherit !important; cursor: pointer !important; }

@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // openExcluded are OPEN_EXCLUDED_STATUSES.
@@ -98,7 +99,7 @@ ORDER BY a.id LIMIT `+strconv.Itoa(refreshBatch), after, q.MovedAdvance, q.Clear
 
 // readFacts reads the facts of the activities the condition names; $2 and $3
 // are the moved and the cleared advance statuses.
-func readFacts(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]openActivity, error) {
+func readFacts(ctx context.Context, tx schooldirectory.Querier, where string, args ...any) ([]openActivity, error) {
 	moved := `SELECT 1 FROM advance_request r WHERE r.activity_id = a.id AND r.status = ANY($2)`
 	rows, err := tx.Query(ctx, `
 SELECT a.id, a.activity_type, a.status, COALESCE(a.delivery_type, ''), COALESCE(a.payment_status, ''),

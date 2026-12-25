@@ -205,7 +205,8 @@ export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSc
   const header = data?.header;
   // Export sits beside the title, as the page header's control does on a phone.
   const exportAction = header?.actions.find((action) => action.key === 'export');
-  const buttons = header?.actions.filter((action) => action !== exportAction) ?? [];
+  // Printing is the browser's; the app offers the rest.
+  const buttons = header?.actions.filter((action) => action !== exportAction && action.key !== 'print') ?? [];
   return (
     <PageLinkContext.Provider value={openLink}>
       <PageFormContext.Provider value={formHost}>
