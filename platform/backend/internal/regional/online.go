@@ -34,7 +34,7 @@ func (s *Service) online(ctx context.Context, countries []string, fy string) (ma
  came AS (SELECT country_id::text AS country, count(DISTINCT school_id) AS invited,
    count(DISTINCT school_id) FILTER (WHERE status = 'completed' AND COALESCE(teachers_attended, 0) + COALESCE(leaders_attended, 0) > 0) AS schools,
    COALESCE(sum(teachers_attended) FILTER (WHERE status = 'completed'), 0) AS teachers, COALESCE(sum(leaders_attended) FILTER (WHERE status = 'completed'), 0) AS leaders,
-   COALESCE(sum(completed) FILTER (WHERE status = 'completed'), 0) AS completed, avg(evaluation) AS evaluation, count(evaluation) AS evaluated,
+   COALESCE(sum(completed) FILTER (WHERE status = 'completed'), 0) AS completed, avg(evaluation) FILTER (WHERE status = 'completed') AS evaluation, count(evaluation) FILTER (WHERE status = 'completed') AS evaluated,
    count(*) FILTER (WHERE follow_up <> '' AND follow_up_done_at IS NULL) AS follow_ups,
    count(*) FILTER (WHERE follow_up <> '' AND follow_up_done_at IS NULL AND follow_up_due < current_date) AS late FROM held GROUP BY 1),
  ran AS (SELECT c.country_id::text AS country, count(*) FILTER (WHERE s.status = 'planned') AS planned, count(*) FILTER (WHERE s.status = 'completed') AS held,

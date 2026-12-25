@@ -177,7 +177,7 @@ func (s *Service) Overview(ctx context.Context, p auth.Principal, query url.Valu
 		metric("Overall performance", percent(result.Pct), fmt.Sprintf("From %d of %d direct reports", result.Counted, len(result.Results)), v.at(Root+"/performance")),
 		metric("Pending follow-ups", count(open), plural(late, "overdue", "overdue"), v.at(Root+"/tasks", "state", "open")),
 		metric("Budget used", percent(used), "Paid out of what was approved", v.at(Root+"/budget")))
-	rail := &screensv1.PageRail{Title: "Oversight"}
+	blocks = []*screensv1.PageBlock{v.filters(false), top, {Kind: &screensv1.PageBlock_Section{Section: "Oversight"}}}
 	for _, c := range cards {
 		if !v.may(c.Permission) {
 			continue
@@ -191,21 +191,19 @@ func (s *Service) Overview(ctx context.Context, p auth.Principal, query url.Valu
 				return nil, false, err
 			}
 		}
-		part := &screensv1.PageRailPart{Key: strings.TrimPrefix(c.Page, "/"), Title: c.Title, Note: v.holders(c.Position)}
 		href := v.at(Root + c.Page)
 		if c.Position == orgstructure.CD {
 			href = v.at(Root+c.Page, "department", "Country Leadership")
 		}
-		if len(metrics) > 0 {
-			part.Figure, part.FigureHref, part.FigureNote = metrics[0].Value, href, metrics[0].Label
-			for _, m := range metrics[1:] {
-				part.Links = append(part.Links, &screensv1.PageLink{Text: m.Label + ": " + m.Value, Href: href})
-			}
+		facts := &screensv1.PageFacts{}
+		for _, m := range metrics {
+			facts.Facts = append(facts.Facts, &screensv1.PageFact{Label: m.Label, Value: m.Value})
 		}
-		part.Links = append(part.Links, &screensv1.PageLink{Text: "View details", Href: href})
-		rail.Parts = append(rail.Parts, part)
+		blocks = append(blocks, &screensv1.PageBlock{Group: "region-cards", Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: c.Title, Subtitle: v.holders(c.Position), Items: []*screensv1.PagePanelItem{
+			{Kind: &screensv1.PagePanelItem_Fields{Fields: facts}},
+			{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{{Text: "View details", Href: href}}}}}}}}})
 	}
-	return []*screensv1.PageBlock{v.filters(false), top, {Kind: &screensv1.PageBlock_Rail{Rail: rail}}}, true, nil
+	return blocks, true, nil
 }
 
 // leadership is the Country Directors' own card.
@@ -341,14 +339,18 @@ func sheetOf(t *screensv1.PageTable, used map[string]bool) workbook.Sheet {
 	}
 	used[strings.ToLower(name)] = true
 	s := workbook.Sheet{Title: name}
-	for _, c := range t.Columns {
+	columns := t.Columns
+	if n := len(columns); n > 0 && columns[n-1].Label == actionsColumn {
+		columns = columns[:n-1]
+	}
+	for _, c := range columns {
 		s.Headers = append(s.Headers, c.Label)
 	}
 	for _, r := range t.Rows {
 		line := []workbook.Cell{}
-		for i, c := range r.Cells {
+		for i, c := range r.Cells[:min(len(r.Cells), len(columns))] {
 			var n int64
-			if i < len(t.Columns) && t.Columns[i].Numeric {
+			if columns[i].Numeric {
 				if plain := strings.ReplaceAll(c.Text, ",", ""); plain != "" && strings.Trim(plain, "0123456789") == "" {
 					if _, err := fmt.Sscan(plain, &n); err == nil {
 						line = append(line, workbook.Int(n))
@@ -398,15 +400,16 @@ func (v *view) structure(args []string) (*screensv1.GetPageResponse, error) {
 		case a.Kind != orgstructure.Substantive:
 			state, acting = badge(desk.Upper1(a.Kind)+" until "+a.EndsOn.Format("2 Jan 2006"), "warning"), acting+1
 		}
-		r := row(&screensv1.PageCell{Text: a.Name, Strong: true}, cell(a.Position.Title), cell(a.Department), cell(a.Scope()), cell(orNone(v.nameOf(v.Structure.SupervisorOf(a)))), cell(orNone(v.nameOf(a.FunctionalID))), cell(a.StartsOn.Format("2 Jan 2006")), state)
+		r := row(&screensv1.PageCell{Text: a.Name, Strong: true}, cell(a.Position.Title), cell(a.Scope()), cell(orNone(v.nameOf(v.Structure.SupervisorOf(a)))), cell(a.StartsOn.Format("2 Jan 2006")), state)
 		if a.Position.Key == orgstructure.RVP {
-			r.Cells[4].Text = none
+			r.Cells[3].Text = none
 		}
+		r.Details = []*screensv1.PageFact{{Label: "Department", Value: a.Department}, {Label: "Functional supervisor", Value: orNone(v.nameOf(a.FunctionalID))}}
 		if admin && a.ID != "" {
 			desk.Act(r, desk.Menu("Permissions", Root+"/structure/"+a.ID+"/permissions"), desk.Menu("End appointment", Root+"/structure/"+a.ID+"/end"))
 		}
 		if a.ID == "" {
-			r.Details = []*screensv1.PageFact{{Label: "Appointment", Value: "Holds the country by their Country Director account"}}
+			r.Details = append(r.Details, &screensv1.PageFact{Label: "Appointment", Value: "Holds the country by their Country Director account"})
 		}
 		positions = append(positions, r)
 	}
@@ -442,7 +445,7 @@ func (v *view) structure(args []string) (*screensv1.GetPageResponse, error) {
 	}
 	blocks = append(blocks, strip("", metric("Countries", count(len(names)), countries, ""), metric("Positions held", count(len(positions)), plural(acting, "acting or temporary", "acting or temporary"), ""),
 		metric("Vacant", count(len(vacant)), "", ""), metric("Role missing", count(notWorking), "Appointed without the account role", "")),
-		table("Regional hierarchy", "Nobody is appointed yet.", []*screensv1.PageColumn{col("Holder"), col("Position"), col("Department"), col("Scope"), col("Reports to"), col("Functional supervisor"), col("Since"), col("State")}, positions),
+		table("Regional hierarchy", "Nobody is appointed yet.", []*screensv1.PageColumn{col("Holder"), col("Position"), col("Scope"), col("Reports to"), col("Since"), col("State")}, positions),
 		table("Vacant positions", "No vacancy.", []*screensv1.PageColumn{col("Position"), col("Department"), col("Scope")}, vacant), teams, v.lent(admin))
 	if admin {
 		blocks = append(blocks, v.grants())
@@ -456,9 +459,16 @@ func (v *view) structure(args []string) (*screensv1.GetPageResponse, error) {
 
 // teams are the countries' own people by role, from their existing accounts.
 func (v *view) teams() (*screensv1.PageBlock, error) {
+	// The region's own officers are in its hierarchy, not in a country's team.
+	regional := []string{}
+	for _, a := range v.Structure.Appointments {
+		if a.RegionID == v.region.ID && a.Position.Key != orgstructure.CD {
+			regional = append(regional, a.UserID)
+		}
+	}
 	rows, err := v.s.db.Query(v.ctx, `SELECT c.name, COALESCE(u.active_role, ''), count(*) FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id AND u.is_active AND u.deleted_at IS NULL
- JOIN country_registry.country_alias al ON al.alias = sp.country JOIN country_registry.country c ON c.id = al.country_id WHERE sp.deleted_at IS NULL AND c.id::text = ANY($1)
- GROUP BY c.name, u.active_role ORDER BY c.name, 3 DESC, 2`, orgstructure.IDs(v.region.Countries))
+ JOIN country_registry.country_alias al ON al.alias = sp.country JOIN country_registry.country c ON c.id = al.country_id WHERE sp.deleted_at IS NULL AND c.id::text = ANY($1) AND NOT sp.user_id = ANY($2)
+ GROUP BY c.name, u.active_role ORDER BY c.name, 3 DESC, 2`, orgstructure.IDs(v.region.Countries), regional)
 	if err != nil {
 		return nil, fmt.Errorf("regional: reading the country teams: %w", err)
 	}
@@ -508,19 +518,20 @@ func (v *view) grants() *screensv1.PageBlock {
 		if p.Key != orgstructure.RVP {
 			weight = cell(amount(v.Structure.Weight(v.region.ID, p.Key)))
 		}
-		r := row(&screensv1.PageCell{Text: p.Title, Strong: true}, cell(strings.Join(labels, ", ")), weight)
+		r := row(&screensv1.PageCell{Text: p.Title, Strong: true}, cell(of(len(labels), len(orgstructure.Permissions))), weight)
+		r.Details = []*screensv1.PageFact{{Label: "May", Value: strings.Join(labels, ", ")}}
 		desk.Act(r, desk.Menu("Change permissions", Root+"/structure/"+p.Key+"/position"))
 		if p.Key != orgstructure.RVP {
 			desk.Act(r, desk.Menu("Change weight", Root+"/structure/"+p.Key+"/weight?region="+v.region.ID))
 		}
 		rows = append(rows, r)
 	}
-	return table("What each position may see and do", "", []*screensv1.PageColumn{col("Position"), col("Permissions"), num("Performance weight")}, rows)
+	return table("What each position may see and do", "", []*screensv1.PageColumn{col("Position"), num("Permissions"), num("Performance weight")}, rows)
 }
 
 // history keeps every appointment of the region, ended ones included.
 func (v *view) history() (*screensv1.PageBlock, error) {
-	rows, err := v.s.db.Query(v.ctx, `SELECT COALESCE(u.name, ''), a.position_key, a.kind, a.starts_on::text, COALESCE(LEAST(a.ends_on, a.ended_at::date)::text, ''), COALESCE(b.name, ''), a.reason, a.end_reason
+	rows, err := v.s.db.Query(v.ctx, `SELECT COALESCE(u.name, ''), a.position_key, a.kind, to_char(a.starts_on, 'FMDD Mon YYYY'), COALESCE(to_char(LEAST(a.ends_on, a.ended_at::date), 'FMDD Mon YYYY'), ''), COALESCE(b.name, ''), a.reason, a.end_reason
  FROM org_structure.appointment a LEFT JOIN "user" u ON u.id = a.user_id LEFT JOIN "user" b ON b.id = a.created_by WHERE a.region_id = $1::uuid ORDER BY a.starts_on DESC, a.created_at DESC, a.id`, v.region.ID)
 	if err != nil {
 		return nil, fmt.Errorf("regional: reading the appointments' history: %w", err)

@@ -183,6 +183,9 @@ func openDatabase(ctx context.Context, cfg config.Config, logger *slog.Logger) (
 	// a developer connects with a broader local role.
 	poolConfig.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
 	poolConfig.ConnConfig.RuntimeParams["application_name"] = "edify-gateway"
+	// A page's queries are short. Compiling one (PostgreSQL's JIT) took
+	// about a second where the query itself took 50 ms, with 50,000 schools.
+	poolConfig.ConnConfig.RuntimeParams["jit"] = "off"
 	// Each connection carries the country its request is made in, for the
 	// guarded tables' row-level security (docs/migration/80, §23).
 	countryctx.Configure(poolConfig)

@@ -106,8 +106,8 @@ func (v *view) directReports(args []string) (*screensv1.GetPageResponse, error) 
 	if err != nil {
 		return nil, err
 	}
-	columns := []*screensv1.PageColumn{col("Staff member"), col("Position"), col("Scope"), num("Annual priorities"), num("Target achievement"), num("Work plan execution"),
-		num("Performance"), num("Pending tasks"), num("Overdue tasks"), col("Last activity")}
+	columns := []*screensv1.PageColumn{col("Staff member"), col("Position"), col("Scope"), num("Priorities"), num("Targets"), num("Work plan"),
+		num("Performance"), num("Pending"), num("Overdue"), col("Last activity")}
 	type group struct {
 		title string
 		rows  []*screensv1.PageRow

@@ -295,7 +295,30 @@ func badge(text, tone string) *screensv1.PageCell {
 func row(cells ...*screensv1.PageCell) *screensv1.PageRow { return &screensv1.PageRow{Cells: cells} }
 
 func table(title, none string, columns []*screensv1.PageColumn, rows []*screensv1.PageRow) *screensv1.PageBlock {
+	columns = actionsApart(columns, rows)
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{Title: title, Columns: columns, Rows: rows, EmptyMessage: none}}}
+}
+
+const actionsColumn = "Actions"
+
+// actionsApart gives the rows' controls a column of their own: a cell that
+// holds controls is drawn without its words.
+func actionsApart(columns []*screensv1.PageColumn, rows []*screensv1.PageRow) []*screensv1.PageColumn {
+	acts := func(r *screensv1.PageRow) bool {
+		return len(r.Cells) == len(columns) && len(r.Cells) > 0 && len(r.Cells[len(r.Cells)-1].Actions) > 0
+	}
+	if !slices.ContainsFunc(rows, acts) {
+		return columns
+	}
+	for _, r := range rows {
+		own := &screensv1.PageCell{}
+		if acts(r) {
+			last := r.Cells[len(r.Cells)-1]
+			own.Actions, last.Actions = last.Actions, nil
+		}
+		r.Cells = append(r.Cells, own)
+	}
+	return append(slices.Clone(columns), num(actionsColumn))
 }
 
 const pageSize = 25

@@ -276,3 +276,11 @@ main [data-directory-name]:not(#edify-wrap) {
     scroll-behavior: auto !important;
   }
 }
+
+/* The Regional Vice President's oversight cards, side by side
+   (backend internal/regional, PageBlock.group). */
+.region-cards {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}

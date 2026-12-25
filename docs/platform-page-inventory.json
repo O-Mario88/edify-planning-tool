@@ -3252,7 +3252,7 @@
         "accessible name and label",
         "keyboard focus visibility"
       ],
-      "bytes": 5822,
+      "bytes": 5926,
       "deprecated_alternatives": [],
       "example_pages": [
         "/core-schools"
@@ -6655,7 +6655,7 @@
       "accessibility_requirements": [
         "accessible name and label"
       ],
-      "bytes": 36753,
+      "bytes": 36774,
       "deprecated_alternatives": [],
       "example_pages": [
         "/dashboard"
@@ -6798,7 +6798,7 @@
       "accessibility_requirements": [
         "accessible name and label"
       ],
-      "bytes": 41291,
+      "bytes": 41446,
       "deprecated_alternatives": [],
       "example_pages": [
         "/dashboard"
@@ -9355,7 +9355,7 @@
     },
     {
       "accessibility_requirements": [],
-      "bytes": 1439,
+      "bytes": 1443,
       "deprecated_alternatives": [],
       "example_pages": [
         "/my-plan",
@@ -9384,7 +9384,7 @@
         "accessible name and label",
         "keyboard focus visibility"
       ],
-      "bytes": 3688,
+      "bytes": 3732,
       "deprecated_alternatives": [],
       "example_pages": [
         "/my-plan/<str:activity_id>/accountability"
@@ -9638,7 +9638,7 @@
         "keyboard focus visibility",
         "announced dynamic state"
       ],
-      "bytes": 35647,
+      "bytes": 35695,
       "deprecated_alternatives": [],
       "example_pages": [
         "/activities/<str:activity_id>/complete",
@@ -10922,7 +10922,7 @@
     },
     {
       "accessibility_requirements": [],
-      "bytes": 8763,
+      "bytes": 8765,
       "deprecated_alternatives": [],
       "example_pages": [
         "/country-planning-oversight/",
@@ -11059,7 +11059,7 @@
     },
     {
       "accessibility_requirements": [],
-      "bytes": 2351,
+      "bytes": 2353,
       "deprecated_alternatives": [],
       "example_pages": [
         "/country-planning-oversight/",
@@ -13446,7 +13446,7 @@
       "accessibility_requirements": [
         "accessible name and label"
       ],
-      "bytes": 26742,
+      "bytes": 26764,
       "deprecated_alternatives": [],
       "example_pages": [
         "/my-professional-development/request"
@@ -21240,6 +21240,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -21248,9 +21249,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -21334,6 +21337,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -21342,9 +21346,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -29652,14 +29658,17 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PARTNER",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -29906,6 +29915,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -29914,9 +29924,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -30022,6 +30034,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -30030,9 +30043,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -30191,7 +30206,7 @@
       "drawers": true,
       "evidence": [
         "template:partials/hr/form_drawer.html",
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:candidate_pipeline"
       ],
       "filters": "none",
@@ -30253,7 +30268,7 @@
       "templates": [
         "partials/hr/form_drawer.html"
       ],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "token-driven",
       "theme_status": "pass-automated-contract",
       "todos": false,
@@ -30271,7 +30286,7 @@
       "charts": false,
       "drawers": false,
       "evidence": [
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:candidate_pipeline"
       ],
       "filters": "none",
@@ -30327,7 +30342,7 @@
         "type": "none"
       },
       "templates": [],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "not-applicable-nonvisual",
       "theme_status": "not-applicable-nonvisual",
       "todos": false,
@@ -30345,7 +30360,7 @@
       "charts": false,
       "drawers": false,
       "evidence": [
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:candidate_pipeline"
       ],
       "filters": "none",
@@ -30401,7 +30416,7 @@
         "type": "none"
       },
       "templates": [],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "not-applicable-nonvisual",
       "theme_status": "not-applicable-nonvisual",
       "todos": false,
@@ -30420,7 +30435,7 @@
       "drawers": true,
       "evidence": [
         "template:partials/hr/form_drawer.html",
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:candidate_pipeline"
       ],
       "filters": "none",
@@ -30482,7 +30497,7 @@
       "templates": [
         "partials/hr/form_drawer.html"
       ],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "token-driven",
       "theme_status": "pass-automated-contract",
       "todos": false,
@@ -37747,7 +37762,7 @@
       "charts": false,
       "drawers": false,
       "evidence": [
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:cost_intelligence"
       ],
       "filters": "none",
@@ -37811,7 +37826,7 @@
         "type": "none"
       },
       "templates": [],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "not-applicable-nonvisual",
       "theme_status": "not-applicable-nonvisual",
       "todos": false,
@@ -38932,6 +38947,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-map/",
@@ -39028,6 +39044,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/",
@@ -39117,6 +39134,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/coverage-export",
@@ -39212,6 +39230,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/drawer",
@@ -39301,6 +39320,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/execution/drawer",
@@ -39379,6 +39399,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/execution/export",
@@ -39459,6 +39480,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/execution/follow-up",
@@ -39543,6 +39565,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/execution/follow-ups-panel",
@@ -39621,6 +39644,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/execution/records-export/<str:key>",
@@ -39700,6 +39724,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/execution/records/<str:key>",
@@ -39784,6 +39809,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/execution/rows",
@@ -39867,6 +39893,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/execution/snapshots",
@@ -39949,6 +39976,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/execution/snapshots/<str:snapshot_id>",
@@ -40032,6 +40060,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/execution/table",
@@ -40110,6 +40139,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/export",
@@ -40294,6 +40324,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/follow-up",
@@ -40375,6 +40406,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/follow-up/<str:followup_id>/<str:action>",
@@ -40458,6 +40490,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/follow-ups-panel",
@@ -40542,6 +40575,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/rows",
@@ -40627,6 +40661,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/schools",
@@ -40705,6 +40740,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/send",
@@ -40792,6 +40828,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/slots",
@@ -40870,6 +40907,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/table-export/<str:key>",
@@ -40949,6 +40987,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/table/<str:key>",
@@ -41032,6 +41071,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-planning-oversight/team/<str:staff_id>",
@@ -41121,6 +41161,7 @@
         "ADMIN",
         "CD",
         "IA",
+        "RPL",
         "RVP"
       ],
       "route": "/country-profile",
@@ -41843,6 +41884,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -41851,9 +41893,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -42131,6 +42175,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -42139,9 +42184,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -42228,6 +42275,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -42236,9 +42284,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -42326,6 +42376,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -42334,9 +42385,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -42419,6 +42472,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -42427,9 +42481,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -42513,6 +42569,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -42521,9 +42578,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -42612,6 +42671,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -42620,9 +42680,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -42714,6 +42776,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -42722,9 +42785,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -42811,6 +42876,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -42819,9 +42885,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -42905,6 +42973,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -42913,9 +42982,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -43000,6 +43071,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -43008,9 +43080,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -44094,6 +44168,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -44102,9 +44177,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -46149,10 +46226,17 @@
       "remediation": "No automated remediation outstanding",
       "responsive_state": "shared-shell-contract",
       "role_access": [
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
-        "PL"
+        "HR",
+        "OTC",
+        "PL",
+        "RETL",
+        "RPL",
+        "RVP"
       ],
       "route": "/extra-work",
       "route_name": "extra_work",
@@ -46236,10 +46320,17 @@
       "remediation": "No automated remediation outstanding",
       "responsive_state": "manual-review-required",
       "role_access": [
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
-        "PL"
+        "HR",
+        "OTC",
+        "PL",
+        "RETL",
+        "RPL",
+        "RVP"
       ],
       "route": "/extra-work/<str:assignment_id>/<str:action>",
       "route_name": "extra_work_action",
@@ -46315,10 +46406,17 @@
       "remediation": "No automated remediation outstanding",
       "responsive_state": "detected",
       "role_access": [
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
-        "PL"
+        "HR",
+        "OTC",
+        "PL",
+        "RETL",
+        "RPL",
+        "RVP"
       ],
       "route": "/extra-work/<str:assignment_id>/submit-drawer",
       "route_name": "extra_work_submit_drawer",
@@ -46399,10 +46497,17 @@
       "remediation": "No automated remediation outstanding",
       "responsive_state": "manual-review-required",
       "role_access": [
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
-        "PL"
+        "HR",
+        "OTC",
+        "PL",
+        "RETL",
+        "RPL",
+        "RVP"
       ],
       "route": "/extra-work/assign",
       "route_name": "extra_work_assign",
@@ -46478,10 +46583,17 @@
       "remediation": "No automated remediation outstanding",
       "responsive_state": "detected",
       "role_access": [
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
-        "PL"
+        "HR",
+        "OTC",
+        "PL",
+        "RETL",
+        "RPL",
+        "RVP"
       ],
       "route": "/extra-work/assign-drawer",
       "route_name": "extra_work_assign_drawer",
@@ -50138,6 +50250,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -50146,9 +50259,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -50232,6 +50347,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -50240,9 +50356,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -50327,6 +50445,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -50335,9 +50454,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -50417,6 +50538,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -50425,9 +50547,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -50505,6 +50629,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -50513,9 +50638,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -50593,6 +50720,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -50601,9 +50729,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -50693,6 +50823,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -50701,9 +50832,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -50785,6 +50918,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -50793,9 +50927,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -50873,6 +51009,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -50881,9 +51018,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -50969,6 +51108,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -50977,9 +51117,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -51065,6 +51207,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -51073,9 +51216,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -51153,6 +51298,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -51161,9 +51307,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -51246,6 +51394,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -51254,9 +51403,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -51333,6 +51484,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -51341,9 +51493,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -51418,6 +51572,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -51426,9 +51581,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -51504,6 +51661,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -51512,9 +51670,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -51592,6 +51752,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -51600,9 +51761,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -51680,6 +51843,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -51688,9 +51852,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -51776,6 +51942,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -51784,9 +51951,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -51864,6 +52033,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -51872,9 +52042,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -51952,6 +52124,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -51960,9 +52133,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -52052,6 +52227,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -52060,9 +52236,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -52141,6 +52319,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -52149,9 +52328,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -52227,6 +52408,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -52235,9 +52417,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -53652,7 +53836,7 @@
       "drawers": true,
       "evidence": [
         "template:partials/hr/form_drawer.html",
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:ia_framework"
       ],
       "filters": "none",
@@ -53717,7 +53901,7 @@
       "templates": [
         "partials/hr/form_drawer.html"
       ],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "token-driven",
       "theme_status": "pass-automated-contract",
       "todos": false,
@@ -53735,7 +53919,7 @@
       "charts": false,
       "drawers": false,
       "evidence": [
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:ia_framework"
       ],
       "filters": "none",
@@ -53794,7 +53978,7 @@
         "type": "none"
       },
       "templates": [],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "not-applicable-nonvisual",
       "theme_status": "not-applicable-nonvisual",
       "todos": false,
@@ -53896,7 +54080,7 @@
       "charts": false,
       "drawers": false,
       "evidence": [
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:ia_framework"
       ],
       "filters": "none",
@@ -53955,7 +54139,7 @@
         "type": "none"
       },
       "templates": [],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "not-applicable-nonvisual",
       "theme_status": "not-applicable-nonvisual",
       "todos": false,
@@ -53974,7 +54158,7 @@
       "drawers": true,
       "evidence": [
         "template:partials/hr/form_drawer.html",
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:ia_framework"
       ],
       "filters": "none",
@@ -54039,7 +54223,7 @@
       "templates": [
         "partials/hr/form_drawer.html"
       ],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "token-driven",
       "theme_status": "pass-automated-contract",
       "todos": false,
@@ -54134,7 +54318,7 @@
       "charts": false,
       "drawers": false,
       "evidence": [
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:ia_framework"
       ],
       "filters": "none",
@@ -54193,7 +54377,7 @@
         "type": "none"
       },
       "templates": [],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "not-applicable-nonvisual",
       "theme_status": "not-applicable-nonvisual",
       "todos": false,
@@ -54212,7 +54396,7 @@
       "drawers": true,
       "evidence": [
         "template:partials/hr/form_drawer.html",
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:ia_framework"
       ],
       "filters": "none",
@@ -54277,7 +54461,7 @@
       "templates": [
         "partials/hr/form_drawer.html"
       ],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "token-driven",
       "theme_status": "pass-automated-contract",
       "todos": false,
@@ -54295,7 +54479,7 @@
       "charts": false,
       "drawers": false,
       "evidence": [
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:ia_framework"
       ],
       "filters": "none",
@@ -54354,7 +54538,7 @@
         "type": "none"
       },
       "templates": [],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "not-applicable-nonvisual",
       "theme_status": "not-applicable-nonvisual",
       "todos": false,
@@ -54373,7 +54557,7 @@
       "drawers": true,
       "evidence": [
         "template:partials/hr/form_drawer.html",
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:ia_framework"
       ],
       "filters": "none",
@@ -54438,7 +54622,7 @@
       "templates": [
         "partials/hr/form_drawer.html"
       ],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "token-driven",
       "theme_status": "pass-automated-contract",
       "todos": false,
@@ -54456,7 +54640,7 @@
       "charts": false,
       "drawers": false,
       "evidence": [
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:ia_framework"
       ],
       "filters": "none",
@@ -54515,7 +54699,7 @@
         "type": "none"
       },
       "templates": [],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "not-applicable-nonvisual",
       "theme_status": "not-applicable-nonvisual",
       "todos": false,
@@ -54534,7 +54718,7 @@
       "drawers": true,
       "evidence": [
         "template:partials/hr/form_drawer.html",
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:ia_framework"
       ],
       "filters": "none",
@@ -54599,7 +54783,7 @@
       "templates": [
         "partials/hr/form_drawer.html"
       ],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "token-driven",
       "theme_status": "pass-automated-contract",
       "todos": false,
@@ -54617,7 +54801,7 @@
       "charts": false,
       "drawers": false,
       "evidence": [
-        "test:coverage-review-required",
+        "test:referenced-by-automated-test",
         "permission:ia_framework"
       ],
       "filters": "none",
@@ -54676,7 +54860,7 @@
         "type": "none"
       },
       "templates": [],
-      "test_status": "coverage-review-required",
+      "test_status": "referenced-by-automated-test",
       "theme_state": "not-applicable-nonvisual",
       "theme_status": "not-applicable-nonvisual",
       "todos": false,
@@ -57496,14 +57680,17 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PARTNER",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -57582,14 +57769,17 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PARTNER",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -60991,8 +61181,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/impact-briefs/<str:release_id>/",
@@ -61075,8 +61267,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/impact-briefs/<str:release_id>/shared",
@@ -61152,6 +61346,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -61160,8 +61355,10 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -61262,6 +61459,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -61270,8 +61468,10 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -62089,6 +62289,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -62097,9 +62298,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -62180,6 +62383,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -62188,9 +62392,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -62271,6 +62477,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -62279,9 +62486,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -62629,6 +62838,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -62637,8 +62847,10 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -62716,6 +62928,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -62724,8 +62937,10 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -64484,8 +64699,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/map",
@@ -64594,6 +64811,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -64602,9 +64820,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -64693,6 +64913,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -64701,9 +64922,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -64788,6 +65011,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -64796,9 +65020,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -64874,6 +65100,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -64882,9 +65109,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -64961,6 +65190,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -64969,9 +65199,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -65055,6 +65287,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -65063,9 +65296,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -65153,6 +65388,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -65161,9 +65397,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -65248,6 +65486,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -65256,9 +65495,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -65341,6 +65582,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -65349,9 +65591,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -65433,6 +65677,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -65441,9 +65686,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -65528,6 +65775,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -65536,9 +65784,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -65623,6 +65873,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -65631,9 +65882,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -65714,6 +65967,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -65722,9 +65976,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -65809,6 +66065,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -65817,9 +66074,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -66294,13 +66553,18 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-performance",
@@ -66386,13 +66650,18 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-performance/development",
@@ -66478,13 +66747,18 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-performance/documents",
@@ -66570,13 +66844,18 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-performance/values",
@@ -68899,13 +69178,18 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development",
@@ -69000,13 +69284,18 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/",
@@ -69092,13 +69381,18 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/allocation-history",
@@ -69179,13 +69473,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/certificate/<str:file_id>",
@@ -69261,13 +69560,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/certificate/<str:file_id>/pdf",
@@ -69343,13 +69647,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/evidence/<str:file_id>",
@@ -69425,13 +69734,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/export",
@@ -69507,13 +69821,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/fund/<str:fund_request_id>/action",
@@ -69590,13 +69909,18 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/request",
@@ -69681,13 +70005,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/request/<str:request_id>/action",
@@ -69763,13 +70092,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/request/<str:request_id>/certificate",
@@ -69845,13 +70179,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/request/<str:request_id>/evidence",
@@ -69927,13 +70266,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/my-professional-development/request/<str:request_id>/form.pdf",
@@ -70461,6 +70805,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -70469,9 +70814,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -70567,6 +70914,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -70575,9 +70923,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -70672,6 +71022,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -70680,9 +71031,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -70769,6 +71122,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -70777,9 +71131,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -70870,6 +71226,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -70878,9 +71235,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -70971,6 +71330,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -70979,9 +71339,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -71069,6 +71431,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -71077,9 +71440,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -72429,6 +72794,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -72437,9 +72803,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -72523,6 +72891,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -72531,9 +72900,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -72614,6 +72985,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -72622,9 +72994,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -72704,6 +73078,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -72712,9 +73087,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -72795,6 +73172,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -72803,9 +73181,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -72882,6 +73262,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -72890,9 +73271,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -72972,6 +73355,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -72980,9 +73364,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -73063,6 +73449,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -73071,9 +73458,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -73153,6 +73542,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -73161,9 +73551,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -76733,6 +77125,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -76741,9 +77134,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -76842,6 +77237,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -76850,9 +77246,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -76950,6 +77348,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -76958,9 +77357,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -77056,6 +77457,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -77064,9 +77466,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -77157,6 +77561,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -77165,9 +77570,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -77266,6 +77673,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -77274,9 +77682,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -77373,6 +77783,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -77381,9 +77792,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -77479,6 +77892,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -77487,9 +77901,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -77580,6 +77996,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -77588,9 +78005,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -77689,6 +78108,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -77697,9 +78117,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -77882,13 +78304,18 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/performance-conversation",
@@ -77977,13 +78404,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/performance-conversation/<str:review_id>/acknowledge",
@@ -78062,13 +78494,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/performance-conversation/<str:review_id>/agree-priorities",
@@ -78148,13 +78585,18 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/performance-conversation/<str:review_id>/document/<str:window>",
@@ -78239,13 +78681,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/performance-conversation/<str:review_id>/sign-off",
@@ -78324,13 +78771,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/performance-conversation/priority/<str:priority_id>/save",
@@ -78409,13 +78861,18 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
+        "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
+        "RPL",
         "RVP"
       ],
       "route": "/performance-conversation/value/<str:commitment_id>/save",
@@ -78584,6 +79041,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -78592,8 +79050,10 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -78678,6 +79138,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -78686,8 +79147,10 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -78769,6 +79232,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -78777,8 +79241,10 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -78857,6 +79323,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -78865,8 +79332,10 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -78954,6 +79423,7 @@
       "responsive_state": "detected",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -78962,8 +79432,10 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -81961,13 +82433,16 @@
       "remediation": "No automated remediation outstanding",
       "responsive_state": "manual-review-required",
       "role_access": [
+        "ACD",
         "ADMIN",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -82207,13 +82682,16 @@
       "remediation": "No automated remediation outstanding",
       "responsive_state": "detected",
       "role_access": [
+        "ACD",
         "ADMIN",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -82293,13 +82771,16 @@
       "remediation": "No automated remediation outstanding",
       "responsive_state": "manual-review-required",
       "role_access": [
+        "ACD",
         "ADMIN",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -82986,13 +83467,16 @@
       "remediation": "No automated remediation outstanding",
       "responsive_state": "detected",
       "role_access": [
+        "ACD",
         "ADMIN",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -83230,13 +83714,16 @@
       "remediation": "No automated remediation outstanding",
       "responsive_state": "shared-shell-contract",
       "role_access": [
+        "ACD",
         "ADMIN",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -83814,13 +84301,16 @@
       "remediation": "No automated remediation outstanding",
       "responsive_state": "manual-review-required",
       "role_access": [
+        "ACD",
         "ADMIN",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -83897,6 +84387,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -83905,9 +84396,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -87283,6 +87776,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -87291,9 +87785,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -87382,6 +87878,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -87390,9 +87887,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -87876,14 +88375,17 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
         "CD",
         "HR",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -89773,8 +90275,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools",
@@ -89895,8 +90399,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
-        "PROJECT_COORDINATOR"
+        "PROJECT_COORDINATOR",
+        "RETL"
       ],
       "route": "/schools/<str:school_id>",
       "route_name": "school_detail",
@@ -89993,8 +90499,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/<str:school_id>/add-to-cluster",
@@ -90085,8 +90593,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/<str:school_id>/assign-to-project",
@@ -90177,8 +90687,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/<str:school_id>/change-type",
@@ -90270,8 +90782,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
-        "PROJECT_COORDINATOR"
+        "PROJECT_COORDINATOR",
+        "RETL"
       ],
       "route": "/schools/<str:school_id>/close",
       "route_name": "school_close",
@@ -90365,8 +90879,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
-        "PROJECT_COORDINATOR"
+        "PROJECT_COORDINATOR",
+        "RETL"
       ],
       "route": "/schools/<str:school_id>/close-drawer",
       "route_name": "school_close_drawer",
@@ -90463,8 +90979,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
-        "PROJECT_COORDINATOR"
+        "PROJECT_COORDINATOR",
+        "RETL"
       ],
       "route": "/schools/<str:school_id>/delete",
       "route_name": "school_delete",
@@ -90559,8 +91077,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/<str:school_id>/edit-drawer",
@@ -90658,8 +91178,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
-        "PROJECT_COORDINATOR"
+        "PROJECT_COORDINATOR",
+        "RETL"
       ],
       "route": "/schools/<str:school_id>/reopen",
       "route_name": "school_reopen",
@@ -90753,8 +91275,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
-        "PROJECT_COORDINATOR"
+        "PROJECT_COORDINATOR",
+        "RETL"
       ],
       "route": "/schools/<str:school_id>/ssa-entry",
       "route_name": "school_ssa_entry",
@@ -90851,8 +91375,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/<str:school_id>/take",
@@ -90946,8 +91472,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/<str:school_id>/transfer-owner",
@@ -91034,8 +91562,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/add-school",
@@ -91126,8 +91656,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/bulk-assign-cluster",
@@ -91218,8 +91750,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/bulk-assign-project",
@@ -91312,8 +91846,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/bulk-assign-project-drawer",
@@ -91412,8 +91948,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/bulk-match-staff",
@@ -91504,8 +92042,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/bulk-transfer-owner",
@@ -91679,8 +92219,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/cluster-options",
@@ -91777,8 +92319,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/create-drawer",
@@ -91877,8 +92421,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/parishes",
@@ -91976,8 +92522,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/partial-intelligence/<str:school_id>",
@@ -92076,8 +92624,10 @@
         "CCEO",
         "CD",
         "IA",
+        "OTC",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL"
       ],
       "route": "/schools/sub-counties",
@@ -92543,6 +93093,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -92551,9 +93102,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -92660,6 +93213,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -92668,9 +93222,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -93103,6 +93659,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -93111,9 +93668,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -93188,6 +93747,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -93196,9 +93756,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -94333,6 +94895,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -94341,9 +94904,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -94581,6 +95146,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -94589,9 +95155,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -94672,6 +95240,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -94680,9 +95249,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -95449,6 +96020,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -95457,9 +96029,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -95544,6 +96118,7 @@
       "responsive_state": "manual-review-required",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -95552,9 +96127,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -99690,6 +100267,7 @@
       "responsive_state": "shared-shell-contract",
       "role_access": [
         "ACCOUNTANT",
+        "ACD",
         "ADMIN",
         "BUSINESS_TRANSFORMATION",
         "CCEO",
@@ -99698,9 +100276,11 @@
         "IA",
         "MFI_ADMIN",
         "MFI_OFFICER",
+        "OTC",
         "PARTNER",
         "PL",
         "PROJECT_COORDINATOR",
+        "RETL",
         "RPL",
         "RVP"
       ],
@@ -102121,6 +102701,9 @@
       "CountryDirector",
       "RegionalVicePresident",
       "RegionalProgramLead",
+      "AssociateCountryDirector",
+      "RegionalEducationTechnologyLead",
+      "OnlineTrainingCoordinator",
       "ImpactAssessment",
       "Accountant",
       "HumanResources",
@@ -106712,6 +107295,18 @@
       "required_permissions": [],
       "route": "/api/auth(?:/|)internal/visit-cancel-check",
       "route_name": "visit-cancel-check",
+      "templates": []
+    },
+    {
+      "callback": "apps.daily_visit_batches.gateway_relay.visit_completed",
+      "kind": "api",
+      "methods": [
+        "GET"
+      ],
+      "page_permission": "",
+      "required_permissions": [],
+      "route": "/api/auth(?:/|)internal/visit-completed",
+      "route_name": "visit-completed",
       "templates": []
     },
     {
@@ -124440,8 +125035,8 @@
   "summary": {
     "accessibility_contract_pass": 605,
     "activity_states": 24,
-    "all_routes": 1469,
-    "api_routes": 396,
+    "all_routes": 1470,
+    "api_routes": 397,
     "component_templates": 669,
     "full_pages": 264,
     "mobile_contract_pass": 605,
@@ -124460,7 +125055,7 @@
     "partials_and_drawers": 338,
     "permission_gated": 936,
     "permission_keys": 128,
-    "roles": 16,
+    "roles": 19,
     "routed_surfaces": 955,
     "scheduled_jobs": 41,
     "severity_counts": {
@@ -124470,7 +125065,7 @@
       "medium": 0
     },
     "tablet_contract_pass": 605,
-    "test_referenced": 864,
+    "test_referenced": 880,
     "theme_contract_pass": 605
   }
 }

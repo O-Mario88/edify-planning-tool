@@ -357,7 +357,7 @@ func (s *Service) result(ctx context.Context, st *orgstructure.Structure, a orgs
 	case len(r.Goals) > 0:
 		r.Why = "Nothing to measure yet"
 	default:
-		r.Why = "No approved priorities"
+		r.Why = "No priorities"
 	}
 	return r, nil
 }

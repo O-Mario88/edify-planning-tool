@@ -1,0 +1,91 @@
+package orgstructure
+
+import (
+	"testing"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+)
+
+func TestShortIDComesBackWhole(t *testing.T) {
+	const id = "8db77dcb-7090-461f-9310-b818e788f80e"
+	s := ShortID(id)
+	if len(s) > 30 || LongID(s) != id {
+		t.Errorf("%q is %d long and comes back as %q", s, len(s), LongID(s))
+	}
+	for _, other := range []string{"", "cmy2xkn1y00oix3fcedal", "not-an-id"} {
+		if ShortID(other) != other || LongID(other) != other {
+			t.Errorf("%q changed", other)
+		}
+	}
+}
+
+func sample() (*Structure, Region) {
+	uganda, kenya := Country{ID: "u", Code: "UG", Name: "Uganda"}, Country{ID: "k", Code: "KE", Name: "Kenya"}
+	r := Region{ID: "r1", Name: "East", Countries: []Country{uganda, kenya}}
+	other := Region{ID: "r2", Name: "West"}
+	at := func(key, user string, working bool, in ...Country) Appointment {
+		p, _ := PositionOf(key)
+		return Appointment{ID: key, UserID: user, RegionID: r.ID, Position: p, Kind: Substantive, Working: working, Countries: in}
+	}
+	return &Structure{Regions: []Region{r, other}, Appointments: []Appointment{
+		at(RVP, "vp", true, uganda, kenya), at(HRD, "hr", true, uganda, kenya), at(CD, "cd", true, uganda), at(BTO, "gone", false, uganda, kenya),
+	}}, r
+}
+
+// Access is what the position allows, in its own countries of its own
+// region, for an account that still holds the role.
+func TestAccessIsTheIntersection(t *testing.T) {
+	s, r := sample()
+	as := func(user string) *Access { return s.Access(auth.Principal{UserID: user, ActiveRole: roleOf(s, user)}) }
+	for _, c := range []struct {
+		user, permission string
+		want             int
+	}{
+		{"vp", Countries, 2}, {"vp", HRSensitive, 0}, {"vp", StructureManage, 0},
+		{"hr", HumanResources, 2}, {"hr", HRSensitive, 0}, {"hr", Budget, 0}, {"hr", TasksAssign, 0},
+		{"cd", Countries, 1}, {"cd", DirectReports, 0},
+		{"gone", Business, 0}, {"stranger", Countries, 0},
+	} {
+		if got := len(as(c.user).Countries(r.ID, c.permission)); got != c.want {
+			t.Errorf("%s has %s in %d countries, want %d", c.user, c.permission, got, c.want)
+		}
+	}
+	if as("vp").May("r2", Countries) || as("vp").Leads("r2") {
+		t.Error("the Regional Vice President reaches another region")
+	}
+	if !as("vp").Leads(r.ID) || as("hr").Leads(r.ID) {
+		t.Error("only the Regional Vice President leads the region")
+	}
+}
+
+func roleOf(s *Structure, user string) string {
+	for _, a := range s.Appointments {
+		if a.UserID == user {
+			return a.Position.Role
+		}
+	}
+	return "CCEO"
+}
+
+// The seven report to the Regional Vice President unless an administrator
+// named someone else, and never to themselves.
+func TestWhoReportsToWhom(t *testing.T) {
+	s, r := sample()
+	for _, a := range s.Reports(r.ID) {
+		if a.Position.Key == RVP {
+			t.Fatal("the Regional Vice President is their own direct report")
+		}
+		if got := s.SupervisorOf(a); got != "vp" {
+			t.Errorf("%s reports to %q", a.UserID, got)
+		}
+	}
+	if len(ReportingPositions()) != 7 {
+		t.Errorf("%d positions report to the Regional Vice President, want 7", len(ReportingPositions()))
+	}
+	// No position may approve or pay: such a permission does not exist.
+	for _, p := range Permissions {
+		if p.Key == "regional.approve_payment" || p.Key == "regional.disburse" {
+			t.Errorf("%s is offered", p.Key)
+		}
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
@@ -301,24 +302,44 @@ func (v *view) ssaByIntervention() (*screensv1.PageBlock, error) {
 	return table("SSA by area, weakest first", "No confirmed SSA this year.", []*screensv1.PageColumn{col("Area"), num("Average"), num("Schools"), num("Schools under 5")}, rows), nil
 }
 
+// keptRows are a table's rows for the page's countries and year, kept as the
+// figures are; each page draws its own copy.
+func (v *view) keptRows(key string, read func() ([]*screensv1.PageRow, error)) ([]*screensv1.PageRow, error) {
+	list, err := cached(v.s, "rows/"+key+"/"+v.fy+"/"+strings.Join(v.ids(), ","), read)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*screensv1.PageRow, len(list))
+	for i, r := range list {
+		out[i] = proto.CloneOf(r)
+	}
+	return out, nil
+}
+
 // leadsTable is the countries' Program Leads: the Regional Program Lead's
 // functional oversight, not their line management.
 func (v *view) leadsTable() (*screensv1.PageBlock, error) {
-	rows, err := v.s.db.Query(v.ctx, `SELECT u.name, c.name, count(DISTINCT ssa.supervisee_id), count(DISTINCT s.id)
- FROM "user" u JOIN staff_profile sp ON sp.user_id = u.id AND sp.deleted_at IS NULL JOIN country_registry.country_alias al ON al.alias = sp.country JOIN country_registry.country c ON c.id = al.country_id
- LEFT JOIN staff_supervisor_assignment ssa ON ssa.supervisor_id = sp.id LEFT JOIN school s ON s.account_owner_id IN (ssa.supervisee_id, sp.id) AND s.deleted_at IS NULL
- WHERE u.active_role = 'Program Lead' AND u.is_active AND u.deleted_at IS NULL AND al.country_id::text = ANY($1) GROUP BY u.id, u.name, c.name ORDER BY c.name, u.name, u.id`, v.ids())
+	out, err := v.keptRows("leads", func() ([]*screensv1.PageRow, error) {
+		rows, err := v.s.db.Query(v.ctx, `SELECT u.name, c.name, count(DISTINCT ssa.supervisee_id), count(DISTINCT s.id)
+	 FROM "user" u JOIN staff_profile sp ON sp.user_id = u.id AND sp.deleted_at IS NULL JOIN country_registry.country_alias al ON al.alias = sp.country JOIN country_registry.country c ON c.id = al.country_id
+	 LEFT JOIN staff_supervisor_assignment ssa ON ssa.supervisor_id = sp.id LEFT JOIN school s ON s.account_owner_id IN (ssa.supervisee_id, sp.id) AND s.deleted_at IS NULL
+	 WHERE u.active_role = 'Program Lead' AND u.is_active AND u.deleted_at IS NULL AND al.country_id::text = ANY($1) GROUP BY u.id, u.name, c.name ORDER BY c.name, u.name, u.id`, v.ids())
+		if err != nil {
+			return nil, fmt.Errorf("regional: reading the Program Leads: %w", err)
+		}
+		var name, in string
+		var team, schools int
+		out := []*screensv1.PageRow{}
+		if _, err := pgx.ForEachRow(rows, []any{&name, &in, &team, &schools}, func() error {
+			out = append(out, row(cell(name), cell(in), cell(count(team)), cell(count(schools))))
+			return nil
+		}); err != nil {
+			return nil, fmt.Errorf("regional: reading the Program Leads: %w", err)
+		}
+		return out, nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("regional: reading the Program Leads: %w", err)
-	}
-	var name, in string
-	var team, schools int
-	out := []*screensv1.PageRow{}
-	if _, err := pgx.ForEachRow(rows, []any{&name, &in, &team, &schools}, func() error {
-		out = append(out, row(cell(name), cell(in), cell(count(team)), cell(count(schools))))
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("regional: reading the Program Leads: %w", err)
+		return nil, err
 	}
 	b := paged("Program Leads (functional oversight)", "No Program Lead in these countries.", []*screensv1.PageColumn{col("Program Lead"), col("Country"), num("Team"), num("Schools held")}, out, v.query, "leads_page")
 	b.GetTable().Footnote = "Program Leads report to their Country Director. Their program work is followed here."
@@ -457,26 +478,32 @@ func ratio(n, d int64) *float64 {
 }
 
 func (v *view) lenders() (*screensv1.PageBlock, error) {
-	rows, err := v.s.db.Query(v.ctx, `WITH `+placed+` SELECT m.name, COALESCE(c.name, m.country_code), m.active, m.data_sharing_agreement_active, count(l.id), count(l.id) FILTER (WHERE l.status IN ('active', 'disbursed'))
- FROM bt_mfi_organization m LEFT JOIN country_registry.country c ON c.code = m.country_code
- LEFT JOIN bt_mfi_loan l ON l.mfi_id = m.id AND l.deleted_at IS NULL AND l.school_id IN (SELECT id FROM placed)
- WHERE m.deleted_at IS NULL AND c.id::text = ANY($1::text[]) GROUP BY m.id, m.name, c.name ORDER BY count(l.id) DESC, m.name, m.id`, v.ids())
-	if err != nil {
-		return nil, fmt.Errorf("regional: reading the lenders: %w", err)
-	}
-	var name, in string
-	var active, shares bool
-	var loans, open int
-	out := []*screensv1.PageRow{}
-	if _, err := pgx.ForEachRow(rows, []any{&name, &in, &active, &shares, &loans, &open}, func() error {
-		state := badge("Active", "success")
-		if !active {
-			state = badge("Inactive", "neutral")
+	out, err := v.keptRows("lenders", func() ([]*screensv1.PageRow, error) {
+		rows, err := v.s.db.Query(v.ctx, `WITH `+placed+` SELECT m.name, COALESCE(c.name, m.country_code), m.active, m.data_sharing_agreement_active, count(l.id), count(l.id) FILTER (WHERE l.status IN ('active', 'disbursed'))
+	 FROM bt_mfi_organization m LEFT JOIN country_registry.country c ON c.code = m.country_code
+	 LEFT JOIN bt_mfi_loan l ON l.mfi_id = m.id AND l.deleted_at IS NULL AND l.school_id IN (SELECT id FROM placed)
+	 WHERE m.deleted_at IS NULL AND c.id::text = ANY($1::text[]) GROUP BY m.id, m.name, c.name ORDER BY count(l.id) DESC, m.name, m.id`, v.ids())
+		if err != nil {
+			return nil, fmt.Errorf("regional: reading the lenders: %w", err)
 		}
-		out = append(out, row(cell(name), cell(in), cell(count(loans)), cell(count(open)), cell(map[bool]string{true: "Yes", false: "No"}[shares]), state))
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("regional: reading the lenders: %w", err)
+		var name, in string
+		var active, shares bool
+		var loans, open int
+		out := []*screensv1.PageRow{}
+		if _, err := pgx.ForEachRow(rows, []any{&name, &in, &active, &shares, &loans, &open}, func() error {
+			state := badge("Active", "success")
+			if !active {
+				state = badge("Inactive", "neutral")
+			}
+			out = append(out, row(cell(name), cell(in), cell(count(loans)), cell(count(open)), cell(map[bool]string{true: "Yes", false: "No"}[shares]), state))
+			return nil
+		}); err != nil {
+			return nil, fmt.Errorf("regional: reading the lenders: %w", err)
+		}
+		return out, nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return paged("Lending partners", "No lending partner in these countries.", []*screensv1.PageColumn{col("Lender"), col("Country"), num("Loans"), num("Open loans"), col("Shares data"), col("State")}, out, v.query, "lenders_page"), nil
 }
@@ -484,22 +511,28 @@ func (v *view) lenders() (*screensv1.PageBlock, error) {
 // financialTraining is the year's financial-management and accountants'
 // trainings, by the catalogue's own category.
 func (v *view) financialTraining() (*screensv1.PageBlock, error) {
-	rows, err := v.s.db.Query(v.ctx, `WITH `+work+` SELECT i.display_name, count(*), count(*) FILTER (WHERE w.status = ANY($3::text[])), count(DISTINCT w.school_id) FILTER (WHERE w.status = ANY($3::text[])),
-  COALESCE(sum(COALESCE(w.teachers_attended, 0) + COALESCE(w.leaders_attended, 0)) FILTER (WHERE w.status = ANY($3::text[])), 0)::int
- FROM work w JOIN activity_catalogue_item i ON i.id = w.catalogue_item_id WHERE w.country = ANY($1::text[]) AND w.status <> ALL($4::text[])
-   AND (i.programme_category ILIKE 'Business Transformation%' OR i.ssa_indicator_label ILIKE '%financ%' OR i.display_name ILIKE '%financial%' OR i.display_name ILIKE '%account%')
- GROUP BY i.id, i.display_name ORDER BY i.display_name, i.id`, v.ids(), v.fy, rules.Delivered, rules.NotInPlan)
+	out, err := v.keptRows("finance-training", func() ([]*screensv1.PageRow, error) {
+		rows, err := v.s.db.Query(v.ctx, `WITH `+work+` SELECT i.display_name, count(*), count(*) FILTER (WHERE w.status = ANY($3::text[])), count(DISTINCT w.school_id) FILTER (WHERE w.status = ANY($3::text[])),
+	  COALESCE(sum(COALESCE(w.teachers_attended, 0) + COALESCE(w.leaders_attended, 0)) FILTER (WHERE w.status = ANY($3::text[])), 0)::int
+	 FROM work w JOIN activity_catalogue_item i ON i.id = w.catalogue_item_id WHERE w.country = ANY($1::text[]) AND w.status <> ALL($4::text[])
+	   AND (i.programme_category ILIKE 'Business Transformation%' OR i.ssa_indicator_label ILIKE '%financ%' OR i.display_name ILIKE '%financial%' OR i.display_name ILIKE '%account%')
+	 GROUP BY i.id, i.display_name ORDER BY i.display_name, i.id`, v.ids(), v.fy, rules.Delivered, rules.NotInPlan)
+		if err != nil {
+			return nil, fmt.Errorf("regional: reading the financial training: %w", err)
+		}
+		var name string
+		var planned, held, schools, people int
+		out := []*screensv1.PageRow{}
+		if _, err := pgx.ForEachRow(rows, []any{&name, &planned, &held, &schools, &people}, func() error {
+			out = append(out, row(cell(name), cell(count(planned)), cell(count(held)), cell(count(schools)), cell(count(people))))
+			return nil
+		}); err != nil {
+			return nil, fmt.Errorf("regional: reading the financial training: %w", err)
+		}
+		return out, nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("regional: reading the financial training: %w", err)
-	}
-	var name string
-	var planned, held, schools, people int
-	out := []*screensv1.PageRow{}
-	if _, err := pgx.ForEachRow(rows, []any{&name, &planned, &held, &schools, &people}, func() error {
-		out = append(out, row(cell(name), cell(count(planned)), cell(count(held)), cell(count(schools)), cell(count(people))))
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("regional: reading the financial training: %w", err)
+		return nil, err
 	}
 	return table("Financial management training", "None planned this year.", []*screensv1.PageColumn{col("Activity"), num("Planned"), num("Delivered"), num("Schools"), num("Participants")}, out), nil
 }
@@ -532,19 +565,25 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	kit, err := v.s.db.Query(v.ctx, `WITH `+placed+` SELECT d.asset_type, count(DISTINCT d.school_id), COALESCE(sum(d.quantity), 0)::int, COALESCE(sum(d.learners_with_access), 0)::int, count(*) FILTER (WHERE d.fy = $2)
- FROM impact_edtech_deployment d JOIN placed p ON p.id = d.school_id WHERE d.deleted_at IS NULL AND d.verification_status = 'confirmed' GROUP BY 1 ORDER BY 3 DESC, 1`, v.ids(), v.fy)
+	devices, err := v.keptRows("devices", func() ([]*screensv1.PageRow, error) {
+		kit, err := v.s.db.Query(v.ctx, `WITH `+placed+` SELECT d.asset_type, count(DISTINCT d.school_id), COALESCE(sum(d.quantity), 0)::int, COALESCE(sum(d.learners_with_access), 0)::int, count(*) FILTER (WHERE d.fy = $2)
+	 FROM impact_edtech_deployment d JOIN placed p ON p.id = d.school_id WHERE d.deleted_at IS NULL AND d.verification_status = 'confirmed' GROUP BY 1 ORDER BY 3 DESC, 1`, v.ids(), v.fy)
+		if err != nil {
+			return nil, fmt.Errorf("regional: reading the out: %w", err)
+		}
+		var kind string
+		var at, units, learners, fresh int
+		out := []*screensv1.PageRow{}
+		if _, err := pgx.ForEachRow(kit, []any{&kind, &at, &units, &learners, &fresh}, func() error {
+			out = append(out, row(cell(desk.Upper1(strings.ReplaceAll(kind, "_", " "))), cell(count(at)), cell(count(units)), cell(count(learners)), cell(count(fresh))))
+			return nil
+		}); err != nil {
+			return nil, fmt.Errorf("regional: reading the out: %w", err)
+		}
+		return out, nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("regional: reading the devices: %w", err)
-	}
-	var kind string
-	var at, units, learners, fresh int
-	devices := []*screensv1.PageRow{}
-	if _, err := pgx.ForEachRow(kit, []any{&kind, &at, &units, &learners, &fresh}, func() error {
-		devices = append(devices, row(cell(desk.Upper1(strings.ReplaceAll(kind, "_", " "))), cell(count(at)), cell(count(units)), cell(count(learners)), cell(count(fresh))))
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("regional: reading the devices: %w", err)
+		return nil, err
 	}
 	courses, err := v.edtechCourses()
 	if err != nil {
@@ -565,21 +604,27 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 // edtechCourses is the year's EdTech Foundation, Integration and
 // Employability work, by the catalogue's own items.
 func (v *view) edtechCourses() (*screensv1.PageBlock, error) {
-	rows, err := v.s.db.Query(v.ctx, `WITH `+work+` SELECT i.display_name, count(w.id) FILTER (WHERE w.status <> ALL($4::text[])), count(w.id) FILTER (WHERE w.status = ANY($3::text[])),
-  count(DISTINCT w.school_id) FILTER (WHERE w.status = ANY($3::text[])), COALESCE(sum(w.teachers_attended) FILTER (WHERE w.status = ANY($3::text[])), 0)::int
- FROM activity_catalogue_item i LEFT JOIN work w ON w.catalogue_item_id = i.id AND w.country = ANY($1::text[]) WHERE i.training_category = 'EdTech' AND i.status = 'active'
- GROUP BY i.id, i.display_name ORDER BY i.display_name, i.id`, v.ids(), v.fy, rules.Delivered, rules.NotInPlan)
+	out, err := v.keptRows("edtech-courses", func() ([]*screensv1.PageRow, error) {
+		rows, err := v.s.db.Query(v.ctx, `WITH `+work+` SELECT i.display_name, count(w.id) FILTER (WHERE w.status <> ALL($4::text[])), count(w.id) FILTER (WHERE w.status = ANY($3::text[])),
+	  count(DISTINCT w.school_id) FILTER (WHERE w.status = ANY($3::text[])), COALESCE(sum(w.teachers_attended) FILTER (WHERE w.status = ANY($3::text[])), 0)::int
+	 FROM activity_catalogue_item i LEFT JOIN work w ON w.catalogue_item_id = i.id AND w.country = ANY($1::text[]) WHERE i.training_category = 'EdTech' AND i.status = 'active'
+	 GROUP BY i.id, i.display_name ORDER BY i.display_name, i.id`, v.ids(), v.fy, rules.Delivered, rules.NotInPlan)
+		if err != nil {
+			return nil, fmt.Errorf("regional: reading the EdTech courses: %w", err)
+		}
+		var name string
+		var planned, held, at, teachers int
+		out := []*screensv1.PageRow{}
+		if _, err := pgx.ForEachRow(rows, []any{&name, &planned, &held, &at, &teachers}, func() error {
+			out = append(out, row(cell(name), cell(count(planned)), cell(count(held)), cell(count(at)), cell(count(teachers))))
+			return nil
+		}); err != nil {
+			return nil, fmt.Errorf("regional: reading the EdTech courses: %w", err)
+		}
+		return out, nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("regional: reading the EdTech courses: %w", err)
-	}
-	var name string
-	var planned, held, at, teachers int
-	out := []*screensv1.PageRow{}
-	if _, err := pgx.ForEachRow(rows, []any{&name, &planned, &held, &at, &teachers}, func() error {
-		out = append(out, row(cell(name), cell(count(planned)), cell(count(held)), cell(count(at)), cell(count(teachers))))
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("regional: reading the EdTech courses: %w", err)
+		return nil, err
 	}
 	return table("EdTech programmes", "No EdTech course is active in the catalogue.", []*screensv1.PageColumn{col("Programme"), num("Planned"), num("Delivered"), num("Schools"), num("Teachers")}, out), nil
 }

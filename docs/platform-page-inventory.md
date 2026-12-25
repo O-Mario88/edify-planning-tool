@@ -5,9 +5,9 @@ Generated from the live Django URL resolver, role permissions, navigation, view 
 ## Summary
 
 - Routed product surfaces: **955**
-- All registered routes: **1469**
-- API routes: **396**
-- Roles: **16**
+- All registered routes: **1470**
+- API routes: **397**
+- Roles: **19**
 - Permission keys: **128**
 - Scheduled jobs: **41**
 - Activity states: **24**
@@ -15,7 +15,7 @@ Generated from the live Django URL resolver, role permissions, navigation, view 
 - Full pages: **264**
 - Partials and drawers: **338**
 - Permission-gated surfaces: **936**
-- Referenced by automated tests: **864**
+- Referenced by automated tests: **880**
 - Findings: critical **0**, high **0**, medium **0**, low **0**
 
 > Automated scores are provisional evidence derived from explicit findings and state coverage. A page is not complete until manual visual, responsive and accessibility scores are recorded.
@@ -170,10 +170,10 @@ Generated from the live Django URL resolver, role permissions, navigation, view 
 | UI-PAGE-81A987A3FC | /calendar | Calendar | operational-queue | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
 | UI-PAGE-3E61528A88 | /calendar/events | Calendar Event Create | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
 | UI-PAGE-8C06725597 | /candidate-pipeline | · Edify | operational-queue | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
-| UI-PAGE-34FBF7294D | /candidate-pipeline/<str:application_id> | Application Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | coverage review required |
-| UI-PAGE-478A959BAD | /candidate-pipeline/<str:application_id>/advance | Application Advance | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | coverage review required |
-| UI-PAGE-ADA2C3F609 | /candidate-pipeline/<str:application_id>/hire | Application Hire | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | coverage review required |
-| UI-PAGE-47512B11CB | /candidate-pipeline/new | Application Record Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | coverage review required |
+| UI-PAGE-34FBF7294D | /candidate-pipeline/<str:application_id> | Application Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
+| UI-PAGE-478A959BAD | /candidate-pipeline/<str:application_id>/advance | Application Advance | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
+| UI-PAGE-ADA2C3F609 | /candidate-pipeline/<str:application_id>/hire | Application Hire | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
+| UI-PAGE-47512B11CB | /candidate-pipeline/new | Application Record Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
 | UI-PAGE-97B63C8157 | /candidate-pipeline/record | Application Record | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
 | UI-PAGE-290301ACE8 | /cce-leadership/coaching | · Edify | operational-queue | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
 | UI-PAGE-4977CFAD4E | /cce-leadership/coaching/<str:engagement_id> | Cce Regional Coaching Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
@@ -257,7 +257,7 @@ Generated from the live Django URL resolver, role permissions, navigation, view 
 | UI-PAGE-0B247C98CF | /core-schools/schedule-visit | Core Schedule Visit Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
 | UI-PAGE-1B92F939B0 | /core-schools/schedule-visit/action | Core Schedule Visit Action | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
 | UI-PAGE-E1FE532B4B | /core-schools/strategy-playbook | Core Strategy Playbook Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
-| UI-PAGE-B2C7B8534B | /cost-intelligence | Cost Intelligence | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | coverage review required |
+| UI-PAGE-B2C7B8534B | /cost-intelligence | Cost Intelligence | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
 | UI-PAGE-AD648BAC50 | /cost-settings | Cost Intelligence Cost Catalogue | administration-or-configuration | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
 | UI-PAGE-355BFF3F2B | /cost-settings/add | Cost Settings Add | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
 | UI-PAGE-C2F9E280E0 | /cost-settings/carry-forward | Cost Settings Carry Forward | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
@@ -436,19 +436,19 @@ Generated from the live Django URL resolver, role permissions, navigation, view 
 | UI-PAGE-36922553AD | /ia/framework/ | Measurement Framework · Edify | operational-queue | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
 | UI-PAGE-EBD19288CB | /ia/framework/<str:kind>/<str:record_id>/review | Ia Framework Review Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
 | UI-PAGE-5C81EE3E0F | /ia/framework/<str:kind>/<str:record_id>/review/save | Ia Framework Review | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
-| UI-PAGE-91E2680FA7 | /ia/framework/<str:kind>/<str:record_id>/submit | Ia Framework Submit Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | coverage review required |
-| UI-PAGE-736C68F6CC | /ia/framework/<str:kind>/<str:record_id>/submit/save | Ia Framework Submit | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | coverage review required |
+| UI-PAGE-91E2680FA7 | /ia/framework/<str:kind>/<str:record_id>/submit | Ia Framework Submit Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
+| UI-PAGE-736C68F6CC | /ia/framework/<str:kind>/<str:record_id>/submit/save | Ia Framework Submit | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
 | UI-PAGE-8362B12EE7 | /ia/framework/areas/<str:area_id>/ | Ia Framework Area Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
-| UI-PAGE-ECFF57D499 | /ia/framework/areas/<str:area_id>/save | Ia Framework Area Save | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | coverage review required |
-| UI-PAGE-18C7DC1543 | /ia/framework/areas/new | Ia Framework Area New | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | coverage review required |
+| UI-PAGE-ECFF57D499 | /ia/framework/areas/<str:area_id>/save | Ia Framework Area Save | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
+| UI-PAGE-18C7DC1543 | /ia/framework/areas/new | Ia Framework Area New | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
 | UI-PAGE-5E628F0345 | /ia/framework/areas/propose | Ia Framework Areas Propose | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
-| UI-PAGE-66F8AAC2C3 | /ia/framework/areas/save | Ia Framework Area Create | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | coverage review required |
-| UI-PAGE-D530788610 | /ia/framework/indicators/<str:indicator_id>/ | Ia Framework Indicator Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | coverage review required |
-| UI-PAGE-C90770BBD1 | /ia/framework/indicators/<str:indicator_id>/save | Ia Framework Indicator Save | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | coverage review required |
-| UI-PAGE-5D4BE1935C | /ia/framework/indicators/new | Ia Framework Indicator New | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | coverage review required |
-| UI-PAGE-E79F437BBB | /ia/framework/indicators/save | Ia Framework Indicator Create | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | coverage review required |
-| UI-PAGE-682D5AFC8F | /ia/framework/purposes/<str:purpose_id>/ | Ia Framework Purpose Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | coverage review required |
-| UI-PAGE-9D9D6B1310 | /ia/framework/purposes/<str:purpose_id>/save | Ia Framework Purpose Save | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | coverage review required |
+| UI-PAGE-66F8AAC2C3 | /ia/framework/areas/save | Ia Framework Area Create | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
+| UI-PAGE-D530788610 | /ia/framework/indicators/<str:indicator_id>/ | Ia Framework Indicator Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
+| UI-PAGE-C90770BBD1 | /ia/framework/indicators/<str:indicator_id>/save | Ia Framework Indicator Save | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
+| UI-PAGE-5D4BE1935C | /ia/framework/indicators/new | Ia Framework Indicator New | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
+| UI-PAGE-E79F437BBB | /ia/framework/indicators/save | Ia Framework Indicator Create | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
+| UI-PAGE-682D5AFC8F | /ia/framework/purposes/<str:purpose_id>/ | Ia Framework Purpose Drawer | interaction-fragment | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
+| UI-PAGE-9D9D6B1310 | /ia/framework/purposes/<str:purpose_id>/save | Ia Framework Purpose Save | interaction-fragment | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
 | UI-PAGE-FC9CDB48DF | /ia/history/ | Verification History · Edify | approval-or-verification | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
 | UI-PAGE-FE4FC2BD88 | /ia/impact-report/download | Ia Impact Report Download | report | not applicable nonvisual / not applicable nonvisual | not applicable nonvisual / not applicable nonvisual | 0 | referenced by automated test |
 | UI-PAGE-5EF86DEC9A | /ia/impact-reports/ | Impact Reports · Edify | report | pass automated contract / pass automated contract | pass automated contract / pass automated contract | 0 | referenced by automated test |
