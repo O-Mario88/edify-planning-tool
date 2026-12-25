@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,6 +42,7 @@ type catalogue struct {
 	id, kind, country, fy string
 	version               int
 	provisional           bool
+	note                  string
 }
 
 type rate struct {
@@ -84,11 +86,16 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !slices.Contains(schooldirectory.FYOptions(now), fy) {
 		return nil, false, nil
 	}
-	card, err := s.catalogue(ctx)
+	alone := pagegate.DjangoAbsent(ctx)
+	card, err := s.catalogue(ctx, fy)
 	if err != nil {
 		return nil, true, err
 	}
-	if card == nil || card.provisional {
+	if card == nil && alone {
+		resp, err := s.unpriced(ctx, p, path, fy, now)
+		return resp, true, err
+	}
+	if card == nil || card.provisional && !alone {
 		return nil, false, nil
 	}
 	shown, priced, err := s.rates(ctx, card.id)
@@ -124,17 +131,42 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	return &screensv1.GetPageResponse{Header: v.header(), Blocks: blocks, WebPath: path}, true, nil
 }
 
-// catalogue is active_catalogue(): the newest published, active country
-// operational card.
-func (s *Service) catalogue(ctx context.Context) (*catalogue, error) {
+// unpriced is the page of a year with no rate card: the Country Director
+// starts one from the year before's rates, or from the standard ones.
+func (s *Service) unpriced(ctx context.Context, p auth.Principal, path, fy string, now time.Time) (*screensv1.GetPageResponse, error) {
+	v := view{path: path, fy: fy, years: schooldirectory.FYOptions(now), role: rules.Roles[p.ActiveRole]}
+	items := []*screensv1.PagePanelItem{}
+	if p.ActiveRole == "CountryDirector" {
+		year, _ := strconv.Atoi(fy)
+		before, err := s.catalogue(ctx, strconv.Itoa(year-1))
+		if err != nil {
+			return nil, err
+		}
+		link := &screensv1.PageLink{Text: "Initialize Default Catalogue", Href: "/cost-settings/initialize-default?fy=" + fy, Drawer: true}
+		if before != nil {
+			items = append(items, text("FY"+fy+" work cannot be costed until FY"+fy+" has its own rate card. Start from the FY"+before.fy+
+				" published rates (v"+strconv.Itoa(before.version)+"); the card is marked provisional until you revise or confirm them."))
+			link = &screensv1.PageLink{Text: "Carry Forward FY" + before.fy + " Rates", Href: "/cost-settings/carry-forward?fy=" + fy, Drawer: true}
+		}
+		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{link}}}})
+	}
+	h := v.header()
+	h.Actions = nil
+	return &screensv1.GetPageResponse{Header: h, WebPath: path,
+		Blocks: append(v.intro(), panel("No cost items configured for this FY", "", items...))}, nil
+}
+
+// catalogue is get_active_cost_catalogue(fy): the year's newest published,
+// active country operational card.
+func (s *Service) catalogue(ctx context.Context, fy string) (*catalogue, error) {
 	var c catalogue
 	err := s.db.QueryRow(ctx, `
-		SELECT id, kind, country, fy, version, is_provisional
+		SELECT id, kind, country, fy, version, is_provisional, COALESCE(source_note, '')
 		FROM cost_catalogue
-		WHERE country = $1 AND kind = $2 AND status = $3 AND is_active
+		WHERE country = $1 AND kind = $2 AND status = $3 AND is_active AND fy = $4
 		ORDER BY fy DESC, version DESC
-		LIMIT 1`, auth.SettingsName(ctx, rules.Country), rules.OperationalKind, rules.PublishedStatus,
-	).Scan(&c.id, &c.kind, &c.country, &c.fy, &c.version, &c.provisional)
+		LIMIT 1`, auth.SettingsName(ctx, rules.Country), rules.OperationalKind, rules.PublishedStatus, fy,
+	).Scan(&c.id, &c.kind, &c.country, &c.fy, &c.version, &c.provisional, &c.note)
 	if err == pgx.ErrNoRows {
 		return nil, nil
 	}

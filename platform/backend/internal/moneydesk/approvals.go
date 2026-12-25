@@ -154,6 +154,7 @@ func (s *Service) approveAll(c *desk.Call) (desk.Answer, error) {
 // Draw puts the approver's and the accountant's controls on their pages.
 func (s *Service) Draw(d *desk.Desk) {
 	d.Draw(approvalsGate, s.drawApprovals)
+	d.Draw("/budget", s.drawBudget)
 	d.Draw(desksGate, drawDesk)
 	d.Draw(strings.TrimSuffix(partnersGate, "/"), drawPartners)
 	d.Draw(closureQueue, drawClosure)

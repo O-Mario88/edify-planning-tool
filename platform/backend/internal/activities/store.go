@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // Querier is the read the save takes, inside its transaction or before it.
@@ -348,4 +349,16 @@ ORDER BY r.school_id, r.date_of_ssa DESC, r.created_at DESC`, clusterID, rules.O
 		out = append(out, scores)
 	}
 	return out, nil
+}
+
+// PlanningOpen is fy_policy.is_planning_open: the operational year and those
+// before it, and a later year once its policy opens it.
+func PlanningOpen(ctx context.Context, q Querier, fy string, now time.Time) (bool, error) {
+	if fy <= schooldirectory.OperationalFY(now) {
+		return true, nil
+	}
+	var open bool
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM fiscal_year_planning_policy WHERE country = 'Uganda' AND fy = $1 AND planning_open_at <= $2)`,
+		fy, now).Scan(&open)
+	return open, err
 }

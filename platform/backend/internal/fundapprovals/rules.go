@@ -99,3 +99,12 @@ func category(activityType, deliveryType, programmeType string) string {
 	}
 	return "Other"
 }
+
+// IsVisit, IsSSAVisit and IsTraining are whether work is of the kind.
+func IsVisit(activityType string) bool { return slices.Contains(rules.VisitTypes, activityType) }
+
+// IsSSAVisit is whether it collects an SSA.
+func IsSSAVisit(activityType string) bool { return slices.Contains(rules.SSAVisitTypes, activityType) }
+
+// IsTraining is whether it trains.
+func IsTraining(activityType string) bool { return slices.Contains(rules.TrainingTypes, activityType) }

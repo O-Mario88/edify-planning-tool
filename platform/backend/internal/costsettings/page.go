@@ -128,29 +128,38 @@ func table(cols []*screensv1.PageColumn, rows []*screensv1.PageRow) *screensv1.P
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{Columns: cols, Rows: rows}}}
 }
 
-// blocks is the page as the feed reads it; ok is false when a table has
-// more pages than the pager draws without a gap.
-func (v view) blocks() ([]*screensv1.PageBlock, bool) {
+// intro is what every year's page opens with.
+func (v view) intro() []*screensv1.PageBlock {
 	year := &screensv1.PageFilter{Name: "fy", Label: "Fiscal year", Value: v.fy}
 	for _, y := range v.years {
 		year.Options = append(year.Options, &screensv1.PageFilterOption{Value: y, Label: "FY" + y})
 	}
-	out := []*screensv1.PageBlock{
+	return []*screensv1.PageBlock{
 		{Kind: &screensv1.PageBlock_Filters{Filters: &screensv1.PageFilters{Filters: []*screensv1.PageFilter{year}}}},
 		panel("Country operational cost",
 			"Prices the planned activities in budgets and weekly requests. This is the cost submitted to the RVP for approval.",
 			heading("Minimum viable cost"),
 			text("Shown to staff while planning. The same planned quantities are automatically priced at country operational rates for funding. Unset minimum rates are flagged, never assumed.")),
 	}
+}
+
+// blocks is the page as the feed reads it; ok is false when a table has
+// more pages than the pager draws without a gap.
+func (v view) blocks() ([]*screensv1.PageBlock, bool) {
+	out := v.intro()
 	if len(v.reviews) > 0 {
 		out = append(out,
 			panel("Cost review requests", "", text("Current approved/estimated amount remains unchanged until a governed correction is approved.")),
 			table(columns("Activity", "Reason", "#Current", "#Proposed", "Status"), v.reviewRows()))
 	}
 	c := v.card
+	state := ""
+	if c.provisional {
+		state = " · Provisional: " + c.note
+	}
 	out = append(out, panel("", "",
 		text(collapse("Published Country Operational Rate Card: "+display(rules.KindLabels, &c.kind)+" · "+c.country+" FY"+c.fy+" v"+strconv.Itoa(c.version))),
-		text("Version "+strconv.Itoa(c.version)+" · "+strconv.Itoa(len(v.rates))+" reusable rates · "+strconv.Itoa(len(v.coverage))+" governed activities covered"),
+		text("Version "+strconv.Itoa(c.version)+" · "+strconv.Itoa(len(v.rates))+" reusable rates · "+strconv.Itoa(len(v.coverage))+" governed activities covered"+state),
 	))
 
 	ordered := v.orderedRates()

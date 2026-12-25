@@ -37,7 +37,15 @@ GRANT SELECT (id, status, payment_status, ia_verification_status),
 GRANT SELECT (id, rule_id, activity_id, reversed_at), UPDATE (reversed_at, reversed_reason)
   ON hr_milestone_progress_credit TO edify_money_desk_owner;
 GRANT SELECT (id, milestone_id) ON hr_milestone_activity_rule TO edify_money_desk_owner;
--- What the desk's rules read.
+GRANT SELECT, INSERT, UPDATE ON monthly_work_plan_budget, country_strategic_activity_reserve TO edify_money_desk_owner;
+GRANT SELECT, INSERT ON monthly_budget_submission_snapshot, rvp_approval_decision TO edify_money_desk_owner;
+GRANT SELECT ON monthly_work_plan_budget, monthly_budget_submission_snapshot, country_strategic_activity_reserve TO edify_activities_rw;
+-- What the desk's rules read, and the note a carried rate card is made with.
+GRANT SELECT (project_id) ON activity_schedule_cost_line TO edify_activities_rw;
+GRANT SELECT (activity_id, is_current, reference_cost, operational_cost, reference_breakdown, operational_breakdown)
+  ON activity_cost_snapshot TO edify_activities_rw;
+GRANT INSERT (source_note) ON cost_catalogue TO edify_activities_rw;
+GRANT SELECT (source_note) ON cost_catalogue TO edify_gateway_ro;
 GRANT SELECT ON weekly_fund_request, weekly_fund_request_line, fund_request, fund_request_item, advance_request,
   partner_invoice, partner_invoice_item, partner_payment, activity_closure, activity_reopen_request,
   completed_activity_snapshot, analytics_publish_record TO edify_activities_rw;
@@ -61,6 +69,7 @@ BEGIN
     WHEN 'month' THEN PERFORM 1 FROM public.fund_request WHERE id = p_id FOR UPDATE;
     WHEN 'advance' THEN PERFORM 1 FROM public.advance_request WHERE id = p_id FOR UPDATE;
     WHEN 'invoice' THEN PERFORM 1 FROM public.partner_invoice WHERE id = p_id FOR UPDATE;
+    WHEN 'budget' THEN PERFORM 1 FROM public.monthly_work_plan_budget WHERE id = p_id FOR UPDATE;
     WHEN 'activity' THEN PERFORM 1 FROM public.activity WHERE id = p_id FOR UPDATE;
     ELSE RAISE EXCEPTION 'money desk: no lock for %', p_kind;
   END CASE;
@@ -563,6 +572,105 @@ CREATE OR REPLACE FUNCTION gateway_money_desk.reverse_credits(p_activity varchar
      WHERE activity_id = p_activity AND reversed_at IS NULL
     RETURNING rule_id)
   SELECT DISTINCT r.milestone_id::varchar FROM undone u JOIN public.hr_milestone_activity_rule r ON r.id = u.rule_id;
+$fn$;
+
+-- ── the country's month ─────────────────────────────────────────────────────
+
+-- _get_or_create_budget: the month's budget, made as a draft when there is
+-- none, and locked.
+CREATE OR REPLACE FUNCTION gateway_money_desk.open_budget(p_country varchar, p_month varchar, p_fy varchar, p_now timestamptz)
+  RETURNS varchar
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE v_id varchar;
+BEGIN
+  INSERT INTO public.monthly_work_plan_budget (id, created_at, updated_at, fy, month_key, country_id, generated_at, status,
+      program_total, admin_total, total_amount, activity_count, submission_version, country_funding_shortfall, deferred_amount,
+      operational_activity_requirement, reference_configuration_missing_count, regional_standard_ceiling, strategic_reserve_requested)
+  VALUES (gateway_day_money.new_id(), p_now, p_now, p_fy, p_month, p_country, p_now, 'draft_generated', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+  ON CONFLICT DO NOTHING;
+  SELECT id INTO v_id FROM public.monthly_work_plan_budget WHERE country_id = p_country AND month_key = p_month FOR UPDATE;
+  RETURN v_id;
+END
+$fn$;
+
+-- send_to_rvp: the month's planned cost, frozen beside the copy the RVP
+-- decides on. The figures are the save's own; the request can only be the
+-- planned work's cost.
+CREATE OR REPLACE FUNCTION gateway_money_desk.submit_budget(
+  p_id varchar, p_figures jsonb, p_staff jsonb, p_items jsonb, p_user varchar, p_now timestamptz) RETURNS integer
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE b public.monthly_work_plan_budget;
+BEGIN
+  UPDATE public.monthly_work_plan_budget
+     SET program_total = (p_figures ->> 'program')::bigint, total_amount = (p_figures ->> 'program')::bigint,
+         operational_activity_requirement = (p_figures ->> 'program')::bigint, admin_total = 0, strategic_reserve_requested = 0,
+         activity_count = (p_figures ->> 'activities')::integer, regional_standard_ceiling = (p_figures ->> 'ceiling')::bigint,
+         deferred_amount = (p_figures ->> 'deferred')::bigint, country_funding_shortfall = (p_figures ->> 'shortfall')::bigint,
+         reference_configuration_missing_count = (p_figures ->> 'missing')::integer, status = 'submitted_to_rvp',
+         submitted_at = p_now, submitted_by_user_id = p_user, submission_version = submission_version + 1, updated_at = p_now
+   WHERE id = p_id AND status IN ('draft_generated', 'cd_review', 'admin_plan_added', 'returned_by_rvp')
+  RETURNING * INTO b;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'money desk: the month is not in a state for this';
+  END IF;
+  INSERT INTO public.monthly_budget_submission_snapshot (id, created_at, updated_at, version, fy, month_key, country_id,
+      program_total, admin_total, total_amount, activity_count, submitted_at, submitted_by_user_id, staff_rows, line_items,
+      admin_lines, monthly_budget_id, country_funding_shortfall, deferred_amount, operational_activity_requirement,
+      reference_configuration_missing_count, regional_standard_ceiling, strategic_reserve_requested)
+  VALUES (gateway_day_money.new_id(), p_now, p_now, b.submission_version, b.fy, b.month_key, b.country_id, b.program_total, 0,
+      b.total_amount, b.activity_count, p_now, p_user, p_staff, p_items, '[]', b.id, b.country_funding_shortfall,
+      b.deferred_amount, b.operational_activity_requirement, b.reference_configuration_missing_count,
+      b.regional_standard_ceiling, 0);
+  RETURN b.submission_version;
+END
+$fn$;
+
+-- _approve_monthly_strategic_reserve and approve (no reason) or
+-- return_budget. Answers the reserve it approved, when the month asked for
+-- one, or why it may not be.
+CREATE OR REPLACE FUNCTION gateway_money_desk.decide_budget(
+  p_id varchar, p_user varchar, p_reason text, p_note text, p_now timestamptz, OUT reserve varchar, OUT refused text)
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE b public.monthly_work_plan_budget; r public.country_strategic_activity_reserve;
+BEGIN
+  SELECT * INTO b FROM public.monthly_work_plan_budget WHERE id = p_id AND status = 'submitted_to_rvp' FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'money desk: the month is not in a state for this';
+  END IF;
+  IF p_reason IS NULL THEN
+    SELECT * INTO r FROM public.country_strategic_activity_reserve
+     WHERE country = COALESCE(NULLIF(b.country_id, ''), 'Uganda') AND fy = b.fy AND period_key = b.month_key FOR UPDATE;
+    IF FOUND THEN
+      IF r.opening_reserve + r.approved_additions <> b.strategic_reserve_requested THEN
+        refused := 'The monthly strategic reserve record does not match this country envelope. Reconcile it before RVP approval.';
+        RETURN;
+      ELSIF r.status = 'closed' THEN
+        refused := 'A closed strategic reserve cannot be reused.';
+        RETURN;
+      ELSIF r.status <> 'approved' THEN
+        UPDATE public.country_strategic_activity_reserve SET status = 'approved', approved_by = p_user, approved_at = p_now,
+          updated_at = p_now WHERE id = r.id;
+        reserve := r.id;
+      END IF;
+    ELSIF b.strategic_reserve_requested <> 0 THEN
+      INSERT INTO public.country_strategic_activity_reserve (id, created_at, updated_at, country, fy, period_key, opening_reserve,
+          approved_additions, cleared_savings_transferred, amount_committed, amount_disbursed, amount_returned, status,
+          approved_by, approved_at, notes)
+      VALUES (gateway_day_money.new_id(), p_now, p_now, COALESCE(NULLIF(b.country_id, ''), 'Uganda'), b.fy, b.month_key,
+          b.strategic_reserve_requested, 0, 0, 0, 0, 0, 'approved', p_user, p_now,
+          'Country monthly envelope ' || b.id || ' version ' || b.submission_version)
+      RETURNING id INTO reserve;
+    END IF;
+  END IF;
+  UPDATE public.monthly_work_plan_budget
+     SET status = CASE WHEN p_reason IS NULL THEN 'approved_by_rvp' ELSE 'returned_by_rvp' END, rvp_reviewed_at = p_now,
+         rvp_reviewed_by_user_id = p_user, rvp_review_note = COALESCE(left(p_note, 512), rvp_review_note), updated_at = p_now
+   WHERE id = p_id;
+  INSERT INTO public.rvp_approval_decision (id, created_at, updated_at, decision_type, subject_id, subject_label, action, reason,
+      decided_by, amount, fy)
+  VALUES (gateway_day_money.new_id(), p_now, p_now, 'monthly_budget', b.id, 'General Budget ' || b.month_key,
+      CASE WHEN p_reason IS NULL THEN 'approve' ELSE 'return' END, left(COALESCE(p_reason, ''), 512), p_user, b.total_amount, b.fy);
+END
 $fn$;
 
 -- The functions are the gateway's to call; these two only by the others.
