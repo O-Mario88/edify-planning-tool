@@ -42,7 +42,7 @@ On a phone, the first visit offers it once; "Remind Me Later" waits a week. An i
 In this order, since the gateway reads the new tables for every notice:
 
 1. `schemactl migrate --schema=notice_settings` (two tables: a person's settings, and their choices).
-2. `platform/deploy/db/apply-roles.sh`, which now includes **`notice_settings_roles.sql` (new; needs the owner's approval before production)**. It lets the gateway read and write those two tables, turn a person's own device on or off, and hold a queued notice until quiet hours end. No existing role file changed.
+2. `platform/deploy/db/apply-roles.sh`, which now includes **`notice_settings_roles.sql` (new; Edwin approved it for production on 2026-12-26, as it stands at commit cc97c659; not applied yet)**. It lets the gateway read and write those two tables, turn a person's own device on or off, and hold a queued notice until quiet hours end. No existing role file changed.
 3. The gateway **and** the scheduler with the same variables:
 
 | Variable | For |
