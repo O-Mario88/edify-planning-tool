@@ -14,16 +14,6 @@ import (
 // projectIntro is partials/targets/project_priorities.html's paragraph.
 const projectIntro = "Projects assigned by IA, the Country Director, or Admin become planning priorities. They remain separate from weighted achievement until an approved target allocation exists."
 
-// maxCardWords is card_grids.MAX_CARD_WORDS: a card with more words is not
-// read as a record.
-const maxCardWords = 40
-
-// cardWordsBesides are the words a Project card holds besides its own
-// lines: the figure strip's labels and values ("Schools 2 Activities 3
-// Completed 1"), its scroll hint ("Swipe for more →") and the link ("Plan
-// this Project →").
-const cardWordsBesides = 6 + 4 + 4
-
 // project is one row of staff_project_priorities, as the card prints it.
 type project struct {
 	id, name, code, focus, responsibility string
@@ -71,15 +61,6 @@ func (r project) breakdown() string {
 		return "No schools assigned"
 	}
 	return strings.Join(parts, " · ")
-}
-
-// words is the card's word count as card_grids reads it.
-func (r project) words() int {
-	n := cardWordsBesides
-	for _, line := range []string{r.eyebrow(), r.name, r.role(), r.status(), r.interventionLine(), r.breakdown()} {
-		n += len(strings.Fields(line))
-	}
-	return n
 }
 
 func (r project) facts() []*screensv1.PageFact {
@@ -138,9 +119,6 @@ func projectPriorities(ctx context.Context, db schooldirectory.Querier, pg *page
 		return append(out, rows[0].parts()...), nil
 	}
 	for _, r := range rows {
-		if r.words() > maxCardWords {
-			return nil, fmt.Errorf("a long Project card: %w", errPassOn)
-		}
 		out = append(out, r.record())
 	}
 	return out, nil
@@ -195,9 +173,6 @@ ORDER BY p.name, a.id`, staffID, fy, rules.LiveProjectStatuses)
 	}
 	if len(out) == 0 {
 		return nil, nil
-	}
-	if len(out) > pageRows {
-		return nil, fmt.Errorf("many Projects: %w", errPassOn)
 	}
 	byID := map[string]*project{}
 	ids := []string{}

@@ -38,7 +38,7 @@ const (
 // country draws /country-profile (profile_views.country_profile_view):
 // every school of the reader's country, read by sub-region, district,
 // staff and cluster. The decision review its Overview carries for a reader
-// who holds it is still the existing application's.
+// who holds it is added by internal/countrydesk.
 func (sp *ScopePages) country(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	d := rules.Doors[p.ActiveRole]
 	if !d.CountryProfile {

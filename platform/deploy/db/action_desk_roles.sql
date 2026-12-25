@@ -157,6 +157,7 @@ GRANT SELECT ON cluster, cluster_service_district, sub_county TO edify_action_de
 GRANT SELECT, INSERT, UPDATE ON school_cluster_membership TO edify_action_desk_owner;
 GRANT SELECT, INSERT ON core_plan TO edify_action_desk_owner;
 GRANT SELECT, INSERT, UPDATE ON core_school_profile TO edify_action_desk_owner;
+GRANT INSERT ON activity_timeline_event TO edify_action_desk_owner;
 GRANT INSERT ON core_activity_slot TO edify_action_desk_owner;
 GRANT SELECT ON ssa_record TO edify_action_desk_owner;
 GRANT UPDATE (assessment_completed) ON core_plan TO edify_action_desk_owner;
@@ -358,6 +359,39 @@ BEGIN
   END LOOP;
   RETURN v_made;
 END
+$fn$;
+
+-- ChampionEligibilityService.approve and reject: the school's champion
+-- status, and for a graduation the event on its first activity. The school's
+-- type is save_school's.
+CREATE OR REPLACE FUNCTION gateway_desk.decide_champion(p_school varchar, p_status varchar, p_by varchar, p_now timestamptz) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  v_code varchar;
+BEGIN
+  IF p_status <> ALL (ARRAY['Champion', 'Not Eligible']) THEN
+    RAISE EXCEPTION 'gateway_desk.decide_champion: % is not a decision', p_status;
+  END IF;
+  SELECT school_id INTO v_code FROM public.school WHERE id = p_school AND deleted_at IS NULL FOR UPDATE;
+  UPDATE public.core_school_profile SET champion_status = p_status
+   WHERE id = (SELECT id FROM public.core_school_profile WHERE school_id = v_code ORDER BY id LIMIT 1);
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  IF p_status = 'Champion' THEN
+    INSERT INTO public.activity_timeline_event (id, created_at, updated_at, event_name, actor_id, actor_role, description, "timestamp", activity_id)
+    SELECT 'c' || replace(gen_random_uuid()::text, '-', ''), p_now, p_now, 'Champion School Approved', p_by, 'Admin', '', p_now, a.id
+      FROM public.activity a WHERE a.school_id = p_school ORDER BY a.created_at DESC, a.id LIMIT 1;
+  END IF;
+  RETURN true;
+END
+$fn$;
+
+-- evaluate_all: the eligible schools the queue lists are Potential Champions.
+CREATE OR REPLACE FUNCTION gateway_desk.mark_potential_champions(p_codes varchar[]) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  UPDATE public.core_school_profile SET champion_status = 'Potential Champion'
+   WHERE school_id = ANY(p_codes) AND champion_status <> ALL (ARRAY['Champion', 'Approved Champion', 'Potential Champion']);
 $fn$;
 
 -- A school locked for the length of a save that writes under it.

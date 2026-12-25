@@ -21,9 +21,6 @@ import (
 // Path is the page this package answers.
 const Path = "/my-targets"
 
-// errPassOn is a reader or a year Go does not draw yet.
-var errPassOn = errors.New("mytargets: passed to the existing application")
-
 var local = func() *time.Location {
 	z, err := time.LoadLocation("Africa/Nairobi")
 	if err != nil {
@@ -98,7 +95,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, false, nil
 	}
 	resp, err := s.build(ctx, p, fy, month, now)
-	if errors.Is(err, errPassOn) || errors.Is(err, targets.ErrHandOn) {
+	if errors.Is(err, targets.ErrHandOn) {
 		return nil, false, nil
 	}
 	if err != nil {

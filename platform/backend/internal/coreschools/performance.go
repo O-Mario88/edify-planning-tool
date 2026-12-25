@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
@@ -288,19 +289,13 @@ func (pg *page) performance(ctx context.Context) ([]*screensv1.PageBlock, error)
 	if err != nil {
 		return nil, err
 	}
-	comparable, err := pg.interventionComparable(ctx)
+	rows, err := pg.interventionImpact(ctx)
 	if err != nil {
 		return nil, err
-	}
-	if comparable {
-		return nil, fmt.Errorf("a staff and partner comparison by intervention: %w", errPassOn)
 	}
 	trend, err := pg.verifiedTrend(ctx)
 	if err != nil {
 		return nil, err
-	}
-	if trend {
-		return nil, fmt.Errorf("an assessment trend: %w", errPassOn)
 	}
 	text := func(s string) *screensv1.PagePanelItem {
 		return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: s}}
@@ -400,48 +395,102 @@ func (pg *page) performance(ctx context.Context) ([]*screensv1.PageBlock, error)
 					metric("Top performing region", allocations.FloatFormatFloat(*topRegion.score, 1)+"/10", helper)}}}})
 		}
 	}
-	blocks = append(blocks,
-		panel("Staff vs Partner by Intervention", "Average verified core score per intervention (0–10); gap in score points.",
-			append(oversight(), text("Not enough comparable data. A row appears only when an intervention has both staff-led and Partner-owned slots with verified scores — comparisons are never invented from one side."))),
-		panel("Verified Assessment Outcome Trend", "Average verified core assessment score across real assessment periods.",
-			append(oversight(), text("Not enough comparable assessment history yet. The trend appears once at least two verified assessment periods exist for this scope."))),
-	)
-	return blocks, nil
+	blocks = append(blocks, comparison(panel, oversight(), rows)...)
+	return append(blocks, trendBlocks(panel, oversight(), trend)...), nil
 }
 
-// interventionComparable is whether staff_partner_splits holds a comparison:
-// an intervention with both a staff-led and a partner-owned slot this year,
-// each side with a live score.
-func (pg *page) interventionComparable(ctx context.Context) (bool, error) {
-	pks, codes := ids(pg.all)
-	var any bool
-	err := pg.db.QueryRow(ctx, `
-WITH sides AS (
-  SELECT DISTINCT sl.school_id, sl.intervention, CASE WHEN sl.owner = 'partner' THEN 'partner' ELSE 'staff' END AS side
-  FROM core_activity_slot sl JOIN core_plan p ON p.id = sl.core_plan_id WHERE p.fy = $2 AND sl.school_id = ANY($1)),
-scored AS (
-  SELECT DISTINCT s.school_id, sc.intervention FROM ssa_score sc JOIN ssa_record r ON r.id = sc.ssa_record_id
-  JOIN school s ON s.id = r.school_id WHERE r.deleted_at IS NULL AND s.id = ANY($3))
-SELECT EXISTS (
-  SELECT 1 FROM sides a JOIN scored sa ON sa.school_id = a.school_id AND sa.intervention = a.intervention
-  WHERE a.side = 'staff' AND EXISTS (
-    SELECT 1 FROM sides b JOIN scored sb ON sb.school_id = b.school_id AND sb.intervention = b.intervention
-    WHERE b.side = 'partner' AND b.intervention = a.intervention))`, codes, pg.fy, pks).Scan(&any)
-	if err != nil {
-		return false, fmt.Errorf("coreschools: reading the staff and partner comparison: %w", err)
+type panelOf func(title, subtitle string, items []*screensv1.PagePanelItem) *screensv1.PageBlock
+
+func said(s string) *screensv1.PagePanelItem {
+	return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: s}}
+}
+
+// comparison is get_intervention_comparison_rows as the tab's fourth card
+// draws it: the interventions with verified scores on both sides.
+func comparison(panel panelOf, head []*screensv1.PagePanelItem, rows []impactRow) []*screensv1.PageBlock {
+	const title, subtitle = "Staff vs Partner by Intervention", "Average verified core score per intervention (0–10); gap in score points."
+	t := &screensv1.PageTable{Columns: []*screensv1.PageColumn{{Label: "Intervention"}, {Label: "Staff", Numeric: true},
+		{Label: "Partner", Numeric: true}, {Label: "Gap", Numeric: true}}}
+	for _, r := range rows {
+		if r.staff == nil || r.partner == nil {
+			continue
+		}
+		gap := pyRound(*r.staff-*r.partner, 1)
+		cell := &screensv1.PageCell{Text: pyFloat(gap)}
+		switch {
+		case gap > 0:
+			cell.Text, cell.Tone = "+"+cell.Text, "success"
+		case gap < 0:
+			cell.Tone = "danger"
+		}
+		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: r.label},
+			{Text: allocations.FloatFormatFloat(*r.staff, 1)}, {Text: allocations.FloatFormatFloat(*r.partner, 1)}, cell}})
 	}
-	return any, nil
+	if len(t.Rows) == 0 {
+		return []*screensv1.PageBlock{panel(title, subtitle, append(head, said("Not enough comparable data. A row appears only when an intervention has both staff-led and Partner-owned slots with verified scores — comparisons are never invented from one side.")))}
+	}
+	return []*screensv1.PageBlock{
+		panel(title, subtitle, append(head, said("Gap = staff score − partner score, in score points on the 0–10 scale."))),
+		{Kind: &screensv1.PageBlock_Table{Table: t}},
+	}
 }
 
-// verifiedTrend is whether get_monthly_trend has two months or more.
-func (pg *page) verifiedTrend(ctx context.Context) (bool, error) {
+// trendMonth is one month of get_monthly_trend.
+type trendMonth struct {
+	label   string
+	average float64
+}
+
+// trendBlocks is the tab's last card: the verified scores by month, and what
+// the latest says against the first.
+func trendBlocks(panel panelOf, head []*screensv1.PagePanelItem, trend []trendMonth) []*screensv1.PageBlock {
+	const title, subtitle = "Verified Assessment Outcome Trend", "Average verified core assessment score across real assessment periods."
+	if len(trend) < 2 {
+		return []*screensv1.PageBlock{panel(title, subtitle, append(head, said("Not enough comparable assessment history yet. The trend appears once at least two verified assessment periods exist for this scope.")))}
+	}
+	chart := &screensv1.PageChart{Title: title, Subtitle: subtitle, Min: 0, Max: 10}
+	scores := &screensv1.PageSeries{Name: "Average score out of 10"}
+	for _, m := range trend {
+		chart.Categories, scores.Values = append(chart.Categories, m.label), append(scores.Values, m.average)
+	}
+	chart.Series = []*screensv1.PageSeries{scores}
+	first, latest := trend[0], trend[len(trend)-1]
+	change, direction := pyRound(latest.average-first.average, 1), "Stable"
+	switch {
+	case change > 0:
+		direction = "Improving"
+	case change < 0:
+		direction = "Declining"
+	}
+	blocks := []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Chart{Chart: chart}}, {Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
+		Title: "Performance overview", Metrics: []*screensv1.PageMetric{metric("Latest verified period", pyFloat(latest.average)+"/10",
+			fmt.Sprintf("%s · Baseline: %s · Change: %s · %s · %d verified periods · Missing periods are not interpolated",
+				latest.label, first.label, pyFloat(change), direction, len(trend)))}}}}}
+	if len(head) > 0 {
+		blocks = append(blocks, panel("", "", head))
+	}
+	return blocks
+}
+
+// verifiedTrend is get_monthly_trend: the average verified score of each
+// month with one.
+func (pg *page) verifiedTrend(ctx context.Context) ([]trendMonth, error) {
 	pks, _ := ids(pg.all)
-	var months int
-	err := pg.db.QueryRow(ctx, `SELECT count(DISTINCT date_trunc('month', date_of_ssa AT TIME ZONE 'Africa/Nairobi')) FROM ssa_record
+	rows, err := pg.db.Query(ctx, `SELECT date_trunc('month', date_of_ssa AT TIME ZONE 'Africa/Nairobi') AS month, avg(average_score) FROM ssa_record
 WHERE school_id = ANY($1) AND deleted_at IS NULL AND verification_status = 'confirmed' AND average_score IS NOT NULL
-  AND date_of_ssa IS NOT NULL`, pks).Scan(&months)
+  AND date_of_ssa IS NOT NULL GROUP BY 1 ORDER BY 1`, pks)
 	if err != nil {
-		return false, fmt.Errorf("coreschools: reading the assessment months: %w", err)
+		return nil, fmt.Errorf("coreschools: reading the assessment months: %w", err)
 	}
-	return months >= 2, nil
+	defer rows.Close()
+	out := []trendMonth{}
+	for rows.Next() {
+		var month time.Time
+		var average float64
+		if err := rows.Scan(&month, &average); err != nil {
+			return nil, fmt.Errorf("coreschools: reading an assessment month: %w", err)
+		}
+		out = append(out, trendMonth{month.Format("Jan 2006"), pyRound(average, 1)})
+	}
+	return out, rows.Err()
 }

@@ -16,6 +16,8 @@ type impactRow struct {
 	label, improvement, owner, comparison string
 	supported                             int
 	trend                                 []float64
+	// staff and partner are the two sides' averages, when both have one.
+	staff, partner *float64
 }
 
 // scoreTotal is one (school, intervention)'s live scores' total and count.
@@ -193,6 +195,7 @@ ORDER BY sc.intervention, date_trunc('month', r.date_of_ssa AT TIME ZONE 'Africa
 		if len(staffSide[code]) > 0 && len(partnerSide[code]) > 0 {
 			staffPct, partnerPct := groupAverage(code, staffSide[code]), groupAverage(code, partnerSide[code])
 			if staffPct != nil && partnerPct != nil {
+				r.staff, r.partner = staffPct, partnerPct
 				diff := *staffPct - *partnerPct
 				if diff >= 0 {
 					r.comparison = "Staff +" + pyFloat(diff) + "pp"
@@ -232,10 +235,9 @@ func (pg *page) impact(ctx context.Context) ([]*screensv1.PageBlock, error) {
 	cols = append(cols, &screensv1.PageColumn{Label: "Trend", Numeric: true})
 	t := &screensv1.PageTable{Columns: cols}
 	for _, r := range rows {
+		tone := "primary"
 		if strings.HasPrefix(r.comparison, "Staff") {
-			// The staff-ahead pill's colour is not one the feed was seen
-			// reading; hand on rather than guess it.
-			return nil, fmt.Errorf("a staff-ahead comparison: %w", errPassOn)
+			tone = "success"
 		}
 		trend := "Not enough data"
 		if len(r.trend) > 0 {
@@ -244,7 +246,7 @@ func (pg *page) impact(ctx context.Context) ([]*screensv1.PageBlock, error) {
 		owner := string([]rune(r.owner)[:min(2, len([]rune(r.owner)))]) + " " + r.owner
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			{Text: r.label}, {Text: strconv.Itoa(r.supported)}, {Text: r.improvement}, {Text: owner},
-			{Text: r.comparison, Tone: "primary", Badge: true}, {Text: trend},
+			{Text: r.comparison, Tone: tone, Badge: true}, {Text: trend},
 		}})
 	}
 	return []*screensv1.PageBlock{

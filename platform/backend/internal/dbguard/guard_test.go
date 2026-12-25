@@ -257,8 +257,12 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "staffactivity") + sep: {"staff_usage_follow_up"},
 		// Follow Up with PL for execution (apps.planning.country_execution.followups),
 		// and a revision recorded beside a locked period (snapshots.revise): insert only.
-		filepath.Join(root, "internal", "leaddesk") + sep:        {"planning_oversight_follow_up", "ssa_recommendation"},
-		filepath.Join(root, "internal", "debriefdesk") + sep:     {"daily_debrief", "daily_debrief_commitment", "daily_debrief_support_request", "daily_debrief_action", "daily_debrief_peer_solution", "daily_debrief_insight"},
+		filepath.Join(root, "internal", "leaddesk") + sep:    {"planning_oversight_follow_up", "ssa_recommendation"},
+		filepath.Join(root, "internal", "debriefdesk") + sep: {"daily_debrief", "daily_debrief_commitment", "daily_debrief_support_request", "daily_debrief_action", "daily_debrief_peer_solution", "daily_debrief_insight"},
+		// What the country's leadership decides: the two decision engines'
+		// recommendations, a Business Transformation case's triage and the
+		// calendar's organization events (deploy/db/activities_roles.sql).
+		filepath.Join(root, "internal", "countrydesk") + sep:     {"leadership_decision_insight", "budget_intelligence_insight", "bt_case", "calendar_block"},
 		filepath.Join(root, "internal", "planningmonitor") + sep: {"planning_oversight_follow_up", "execution_period_snapshot"},
 		// Partner Oversight's hand-over send (apps.planning.partner_oversight_
 		// actions; deploy/db/activities_roles.sql): send_action's TeamAction,
@@ -406,12 +410,15 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 	// (apps.targets.training_ceilings); a draft priority, milestone or
 	// distribution replaced or removed (apps.hr); and an officer taken off
 	// guidance not issued yet (apps.cce_leadership.guidance); and a monthly
-	// target an agreement no longer carries (apps.hr.performance_engine).
+	// target an agreement no longer carries (apps.hr.performance_engine); and
+	// the unreviewed recommendations a rescan replaces (apps.leadership,
+	// apps.budget_intelligence).
 	removable := map[string][]string{
-		filepath.Join(root, "internal", "teams") + sep:   {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
-		filepath.Join(root, "internal", "ssadesk") + sep: {"ssa_score"},
-		filepath.Join(root, "internal", "iadesk") + sep:  {"ia_returned_reason"},
-		filepath.Join(root, "internal", "hrdesk") + sep:  {"public_holiday", "calendar_block", "monthly_personal_target"},
+		filepath.Join(root, "internal", "countrydesk") + sep: {"leadership_decision_insight", "budget_intelligence_insight"},
+		filepath.Join(root, "internal", "teams") + sep:       {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
+		filepath.Join(root, "internal", "ssadesk") + sep:     {"ssa_score"},
+		filepath.Join(root, "internal", "iadesk") + sep:      {"ia_returned_reason"},
+		filepath.Join(root, "internal", "hrdesk") + sep:      {"public_holiday", "calendar_block", "monthly_personal_target"},
 		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling", "hr_strategic_priority",
 			"hr_strategic_priority_role_rule", "hr_priority_milestone", "hr_milestone_target_component", "hr_milestone_activity_rule",
 			"hr_milestone_allocation", "hr_milestone_period_target", "cce_team_guidance_receipt"},

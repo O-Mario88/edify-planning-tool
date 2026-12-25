@@ -51,6 +51,7 @@ func (s *Service) Routes() []desk.Route {
 		{Path: `/core-schools/recommendations/([^/]+)/(accept|defer|reject)`, Gate: corePath, Drawer: s.recommendationDrawer, Save: s.recommendation},
 		{Path: `/planning-follow-ups/([^/]+)/(acknowledge|ask|waiting|return)`, Gate: teamPath, Drawer: s.answerDrawer, Save: s.answer},
 		{Path: `/country-planning-oversight/follow-up/([^/]+)/(close|cancel|escalate)`, Gate: countryPath, Drawer: s.directDrawer, Save: s.direct},
+		{Path: `/ia/collection/([^/]+)/ask-owner/?`, Gate: worklistPath, Roles: []string{rbac.ImpactAssessment}, Denied: notCollecting, Drawer: s.collectDrawer, Save: s.collect},
 	}
 }
 

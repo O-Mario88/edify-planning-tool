@@ -67,7 +67,7 @@ FROM activity WHERE school_id = ANY($1) AND fy = $2 AND activity_type IN ('core_
 	}
 	sent := map[[2]string]string{}
 	asks, err := pg.db.Query(ctx, `SELECT school_id, issue_type, state FROM team_action WHERE school_id = ANY($1) AND fy = $2
-  AND state = ANY($3) AND issue_type = ANY($4)`, pks, pg.fy, rules.ActionActiveStates, rules.OversightBlockers)
+  AND state = ANY($3) AND issue_type = ANY($4) ORDER BY created_at, id`, pks, pg.fy, rules.ActionActiveStates, rules.OversightBlockers)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("coreschools: reading the asks sent: %w", err)
 	}
@@ -78,10 +78,6 @@ FROM activity WHERE school_id = ANY($1) AND fy = $2 AND activity_type IN ('core_
 			return nil, nil, nil, fmt.Errorf("coreschools: reading an ask sent: %w", err)
 		}
 		key := [2]string{school, issue}
-		if _, twice := sent[key]; twice {
-			// build_rows keeps whichever the database returned last.
-			return nil, nil, nil, fmt.Errorf("two open asks about one school: %w", errPassOn)
-		}
 		sent[key] = state
 	}
 	return partners, delivery, sent, asks.Err()
@@ -89,8 +85,8 @@ FROM activity WHERE school_id = ANY($1) AND fy = $2 AND activity_type IN ('core_
 
 // oversightBlocks is partials/core_schools/team_oversight.html as the feed
 // reads it: the read-only table of the team's core schools on this page and
-// its count, then the programme tables. Two open asks about one school and
-// blocker hand on.
+// its count, then the programme tables. Of two open asks about one school and
+// blocker, the newest is the one shown.
 func (pg *page) oversightBlocks(ctx context.Context) ([]*screensv1.PageBlock, error) {
 	rows, err := pg.matrixRows(ctx, pg.shown)
 	if err != nil {

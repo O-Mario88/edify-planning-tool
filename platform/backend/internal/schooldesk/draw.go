@@ -19,6 +19,7 @@ func ticked(c *desk.Call) []string {
 // Draw adds the school controls the pages' own builders leave out.
 func (s *Service) Draw(d *desk.Desk) {
 	s.drawClusters(d)
+	s.drawCandidates(d)
 	d.Draw("/schools/([^/]+)", func(c *desk.Call, page *screensv1.GetPageResponse) error {
 		sc, err := read(c, c.Args[0])
 		if err != nil || sc == nil || page.GetHeader() == nil {

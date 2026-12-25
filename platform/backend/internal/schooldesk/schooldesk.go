@@ -47,7 +47,7 @@ func New(visits *activities.Service, partners *partneroversight.Service, notices
 // Routes are the school paths.
 func (s *Service) Routes() []desk.Route {
 	const id = `/schools/([^/]+)`
-	return append(setupRoutes(), []desk.Route{
+	return append(append(setupRoutes(), s.championRoutes()...), []desk.Route{
 		{Path: "/schools/create-drawer", Gate: directoryGate, Drawer: s.addDrawer, Save: s.add},
 		{Path: "/schools/bulk-match-staff", Gate: directoryGate, Drawer: s.matchDrawer, Save: s.matchStaff},
 		{Path: "/schools/bulk-transfer-owner", Gate: directoryGate, Drawer: s.bulkTransferDrawer, Save: s.bulkTransfer},

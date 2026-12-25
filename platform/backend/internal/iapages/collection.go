@@ -2,6 +2,7 @@ package iapages
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -10,10 +11,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -350,6 +354,7 @@ func collectionFilters(options map[string][][2]string, chosen map[string]string)
 // latest record or open visit gives, and its actions.
 func (s *Service) worklistTable(ctx context.Context, p auth.Principal, page []collectionSchool) (*screensv1.PageTable, error) {
 	c := rules.Dashboard.Collection
+	mayAsk := p.ActiveRole == rbac.ImpactAssessment && pagegate.DjangoAbsent(ctx)
 	ids := []string{}
 	for _, x := range page {
 		ids = append(ids, x.id)
@@ -437,25 +442,50 @@ ORDER BY a.school_id, a.planned_date ASC NULLS LAST`, ids, c.OpenStatuses)
 		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			cell(code), {Text: x.name, Href: "/schools/" + x.id}, cell(district), cell(owner), cell(label),
-			cell(collectionDetail(x.state, latest, visits, names, x.id)), {Actions: worklistActions(x)},
+			cell(collectionDetail(x.state, latest, visits, names, x.id)), {Actions: worklistActions(x, mayAsk)},
 		}})
 	}
 	return t, nil
 }
 
-// worklistActions is the row's actions as the feed reads them: Add SSA, and
-// Request SSA visit where the school needs a visit, in one menu when there
-// are two (Ask owner to collect posts a form, which the feed does not read).
-func worklistActions(x collectionSchool) []*screensv1.PageAction {
-	request := slices.Contains([]string{"never_assessed", "follow_up_due", "visit_completed_without_scores", "returned"}, x.state)
+// AskSchool is a school of the reader's country as Impact Assessment asks its
+// owner for its SSA: its code, name, account owner's staff profile ("" for
+// none) and collection state. ok is false for one outside the worklist.
+func AskSchool(ctx context.Context, db schooldirectory.Querier, p auth.Principal, now time.Time, id string) (code, name, owner, state string, ok bool, err error) {
+	scope, err := schooldirectory.ResolveScope(ctx, db, p, now)
+	if err != nil {
+		return "", "", "", "", false, err
+	}
+	schools, args := collectionScope(scope)
+	c := rules.Dashboard.Collection
+	args = append(args, schooldirectory.OperationalFY(now), c.OpenStatuses, c.DeliveredStatuses, id)
+	n := len(args)
+	err = db.QueryRow(ctx, fmt.Sprintf(`SELECT s.school_id, s.name, COALESCE(s.account_owner_id, ''), %s FROM school s %s WHERE %s AND s.id = $%d`,
+		stateSQL(n-3, n-2, n-1), latestJoin, schools, n), args...).Scan(&code, &name, &owner, &state)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", "", "", false, nil
+	}
+	return code, name, owner, state, err == nil, err
+}
+
+// worklistActions is the row's actions: Add SSA, Ask owner to collect for
+// Impact Assessment where the school has an owner, and Request SSA visit where
+// it needs one, in one menu when there are several.
+func worklistActions(x collectionSchool, mayAsk bool) []*screensv1.PageAction {
+	due := slices.Contains([]string{"never_assessed", "follow_up_due", "visit_completed_without_scores"}, x.state)
 	add := &screensv1.PageAction{Label: "Add SSA", Enabled: true, Href: "/ssa/manual/?school_id=" + x.code}
-	if !request {
+	if !due && x.state != "returned" {
 		add.Key, add.Primary = "button", true
 		return []*screensv1.PageAction{add}
 	}
 	add.Key = "menu"
-	return []*screensv1.PageAction{add,
-		{Key: "menu", Label: "Request SSA visit", Enabled: true, Href: "/planning/schedule-modal?school_id=" + x.code, Drawer: true}}
+	actions := []*screensv1.PageAction{add}
+	if due && mayAsk && x.ownerID != "" {
+		actions = append(actions, &screensv1.PageAction{Key: "menu", Label: "Ask owner to collect", Enabled: true,
+			Href: "/ia/collection/" + x.id + "/ask-owner", Drawer: true})
+	}
+	return append(actions, &screensv1.PageAction{Key: "menu", Label: "Request SSA visit", Enabled: true,
+		Href: "/planning/schedule-modal?school_id=" + x.code, Drawer: true})
 }
 
 // localDate is a moment's local calendar day as _detail writes it.

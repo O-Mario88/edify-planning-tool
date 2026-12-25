@@ -25,12 +25,6 @@ const (
 	candidatesEmpty     = "No core schools currently match all graduation requirements."
 )
 
-// settledStatuses are the stored statuses evaluate_all leaves as they are
-// or would write again unchanged: any other eligible profile is moved to
-// Potential Champion on the read, so that read is the existing
-// application's.
-var settledStatuses = []string{"Champion", "Approved Champion", "Potential Champion"}
-
 // candidateSchool is the school behind a candidate.
 type candidateSchool struct{ id, name, district string }
 
@@ -66,9 +60,6 @@ func (s *Service) candidates(ctx context.Context, p auth.Principal, query url.Va
 	}
 	codes := make([]string, len(list))
 	for i, c := range list {
-		if !slices.Contains(settledStatuses, c.Status) {
-			return nil, fmt.Errorf("the candidate %q would be marked Potential Champion: %w", c.Code, errPassOn)
-		}
 		codes[i] = c.Code
 	}
 	schools, err := s.readCandidateSchools(ctx, codes)
