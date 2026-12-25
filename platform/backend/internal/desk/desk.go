@@ -582,6 +582,12 @@ func (c *Call) Settle(event, kind, id string) error {
 	return err
 }
 
+// SettleFor is resolve_condition for one person's own notices.
+func (c *Call) SettleFor(event, kind, id, userID string) error {
+	_, err := c.Exec(`SELECT gateway_notifications.resolve_condition_for($1, $2, $3, $4, $5)`, event, kind, id, userID, c.Now)
+	return err
+}
+
 // Message is workflow_message: the system's thread about a record. The
 // platform wrote it unless sender names a person.
 func (c *Call) Message(m workflowmsg.Message) {

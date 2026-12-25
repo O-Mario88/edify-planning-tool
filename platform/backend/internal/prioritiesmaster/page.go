@@ -147,7 +147,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, role door, query 
 		view = append(view, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Empty{
 			Empty: "The master plan appears here once it is seeded and confirmed."}})
 	} else {
-		view = append(view, m.blocks(role)...)
+		view = append(view, m.blocks(role, nil)...)
 	}
 	resp := &screensv1.GetPageResponse{Header: header, WebPath: Path, Blocks: view}
 	if len(role.Tabs) >= 2 {

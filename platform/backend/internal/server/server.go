@@ -118,6 +118,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerusers"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerworkspace"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pddesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/peopledirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/perfconversation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/perfcycle"
@@ -160,6 +161,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/stafflogs"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/staffsetup"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/support"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targetdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targetdistribution"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teamperformance"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teams"
@@ -285,6 +287,13 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		WithFile(iapages.AnnexPath, iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.LiveAnnex).
 		WithFileRoute(func(target string) (detailpages.FileExport, bool) {
 			route, ok := partnerpayments.DocumentRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target)
+			return route, ok
+		}).
+		WithFileRoute(func(target string) (detailpages.FileExport, bool) {
+			if route, ok := targetdesk.Template(target); ok {
+				return route, true
+			}
+			route, ok := pddesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target)
 			return route, ok
 		}).
 		WithFile("/clusters", clusterpage.NewService(pool, time.Now).ListExport).
@@ -486,7 +495,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
 				screenService.WithPartnerProfile(partnerprofile.NewService(pool, partnerTeams, time.Now).
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
-				screenService.WithDesk(pageDesk(pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership))
+				screenService.WithDesk(pageDesk(pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership,
+					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv))))
 				screenService.WithStories(mscs.New(pool, time.Now))
 				screenService.WithRolloutDrawer(programmerollout.NewService(pool, time.Now))
 				screenService.WithCostRows(costsettings.NewRows(pool,

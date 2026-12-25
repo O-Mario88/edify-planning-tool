@@ -11,6 +11,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
@@ -64,7 +65,7 @@ func MatrixDrawer(ctx context.Context, db schooldirectory.Querier, p auth.Princi
 	} else {
 		d := &data{t: team2(team)}
 		d.fy = per.fy
-		if has, err := d.assignedMilestones(ctx, db); err != nil || has {
+		if has, err := d.assignedMilestones(ctx, db); err != nil || (has && !pagegate.DjangoAbsent(ctx)) {
 			return nil, handOnOr(err)
 		}
 	}

@@ -50,6 +50,10 @@ type visitTarget struct {
 	core *coreBooking
 	// project is the Special Project the visit is filed under, if any.
 	project *projectWork
+	// recovery is work of an approved catch-up plan; undated is the month it
+	// is planned for when the plan named no day.
+	recovery bool
+	undated  *RecoveryPeriod
 }
 
 // requestTarget is the view's school for a requester. A school nobody owns

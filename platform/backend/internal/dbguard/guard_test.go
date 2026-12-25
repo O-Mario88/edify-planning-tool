@@ -269,6 +269,26 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// (apps.partners.withdrawal_service.withdraw; deploy/db/
 		// activities_roles.sql): the withdrawal and the hand-over returned.
 		filepath.Join(root, "internal", "partneroversight") + sep: {"partner_assignment", "partner_assignment_withdrawal"},
+		// Professional Development requests, the learning they lead to and the
+		// CPD Learning desk (apps.professional_development.services).
+		// School and district transfers and the cluster score setting
+		// (apps.schools, apps.clusters), a school's scores entered and corrected
+		// (apps.ssa), and the rates cards (apps.budget).
+		filepath.Join(root, "internal", "schooldesk") + sep: {"school_ownership_transfer", "district_portfolio_transfer", "cluster_score_setting"},
+		filepath.Join(root, "internal", "ssadesk") + sep:    {"ssa_record", "ssa_score"},
+		filepath.Join(root, "internal", "moneydesk") + sep:  {"cost_catalogue", "cost_setting"},
+		filepath.Join(root, "internal", "pddesk") + sep: {"pd_request", "pd_evidence", "pd_certificate", "pd_fund_request",
+			"pd_disbursement", "pd_allocation", "pd_role_allocation", "calendar_block", "hr_cpd_assignment", "hr_skill",
+			"hr_employee_skill"},
+		// Training ceilings, fiscal years, measurement rules, the year's
+		// priorities and how their targets are distributed (apps.hr).
+		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling",
+			"fiscal_year_planning_policy", "activity_intervention_mapping", "hr_strategic_priority_cycle",
+			"hr_strategic_priority", "hr_priority_milestone", "hr_milestone_metric_definition", "hr_milestone_allocation",
+			"hr_milestone_allocation_amendment", "hr_milestone_period_target", "hr_milestone_target_component",
+			"hr_milestone_activity_rule", "hr_priority_import_batch", "hr_priority_import_row", "target_catchup_plan",
+			"hr_strategic_priority_role_rule", "hr_extra_assignment", "cce_team_guidance", "cce_team_guidance_receipt",
+			"messaging_messagethread", "message"},
 		// The Country Director's rate edit (budget_services.upsert_cost_setting;
 		// deploy/db/activities_roles.sql): the card superseded by its next
 		// version, the rates carried onto it, the rate's history.
@@ -365,22 +385,33 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		}
 		return after
 	}
-	// The one removal allowed: team link rows the existing code itself
-	// deletes when a reporting line or a school split changes, and a roster
-	// entry removed (apps/accounts/supervisor_service.py, apps/partners). The
-	// role grants DELETE on these three tables and no other.
-	teamsDir := filepath.Join(root, "internal", "teams") + sep
-	removableLinks := []string{"staff_supervisor_assignment", "partner_member", "partner_school_member"}
+	// The removals allowed are the ones the existing code itself makes, each
+	// table granted DELETE for it alone (deploy/db): team link rows when a
+	// reporting line or a school split changes and a roster entry removed
+	// (apps/accounts/supervisor_service.py, apps/partners); a record's scores
+	// rewritten by its correction (apps.ssa); a ceiling taken off
+	// (apps.targets.training_ceilings); a draft priority, milestone or
+	// distribution replaced or removed (apps.hr); and an officer taken off
+	// guidance not issued yet (apps.cce_leadership.guidance).
+	removable := map[string][]string{
+		filepath.Join(root, "internal", "teams") + sep:   {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
+		filepath.Join(root, "internal", "ssadesk") + sep: {"ssa_score"},
+		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling", "hr_strategic_priority",
+			"hr_strategic_priority_role_rule", "hr_priority_milestone", "hr_milestone_target_component", "hr_milestone_activity_rule",
+			"hr_milestone_allocation", "hr_milestone_period_target", "cce_team_guidance_receipt"},
+	}
 	allowed := func(path string, source []byte, match []int) bool {
 		statement := string(source[match[0]:match[1]])
 		if removes(statement) {
-			if !strings.HasPrefix(path, teamsDir) || !strings.HasPrefix(strings.ToUpper(statement), "DELETE FROM") {
+			if !strings.HasPrefix(strings.ToUpper(statement), "DELETE FROM") {
 				return false
 			}
 			target := targetOf(source, match)
-			for _, table := range removableLinks {
-				if strings.HasPrefix(target, table+" ") {
-					return true
+			for dir, tables := range removable {
+				for _, table := range tables {
+					if strings.HasPrefix(path, dir) && strings.HasPrefix(target, table+" ") {
+						return true
+					}
 				}
 			}
 			return false

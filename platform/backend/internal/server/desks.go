@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clustercreate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iaframework"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneydesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
@@ -21,6 +22,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ssadesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targetdesk"
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
@@ -40,7 +42,9 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	projects := projectdesk.New(save, projectcapacity.NewService(pool, time.Now))
 	projects.Draw(d)
 	learning := &pddesk.Service{Files: files}
-	return d.Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...)
+	aims := &targetdesk.Service{Files: files, Save: save, Reviews: iaframework.Framework{DB: pool, Push: push, Logger: logger, Now: time.Now}}
+	aims.Draw(d)
+	return d.Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
 }
 
 // clusterStaff offers a district's staff to a cluster's own form.

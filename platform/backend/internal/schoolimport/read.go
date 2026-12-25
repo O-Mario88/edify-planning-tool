@@ -92,6 +92,15 @@ func Read(name string, content []byte) (Sheet, error) {
 	return out, nil
 }
 
+// Records reads any .csv, .xlsx or .xlsm file as rows of cells, its header
+// first: for an import with limits of its own.
+func Records(name string, content []byte) ([][]string, error) {
+	if strings.EqualFold(path.Ext(strings.TrimSpace(name)), ".csv") {
+		return readCSV(content)
+	}
+	return readXLSX(content)
+}
+
 func readCSV(content []byte) ([][]string, error) {
 	r := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(content, []byte("\uFEFF"))))
 	r.FieldsPerRecord = -1

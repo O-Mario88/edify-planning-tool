@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
 )
 
@@ -103,7 +104,14 @@ func (ws *workspace) tableBlock(rows []*row, first int, sel selection) *screensv
 			{Text: "No milestones match these filters. Clear or adjust the filters to continue."}}}}
 	}
 	for i, r := range rows {
-		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: ws.cells(r, first+i, sel)})
+		line := &screensv1.PageRow{Cells: ws.cells(r, first+i, sel)}
+		if sel.acts {
+			if actions := sel.rowActions(ws, r); len(actions) > 0 {
+				line.Cells = line.Cells[:len(line.Cells)-1]
+				desk.Act(line, actions...)
+			}
+		}
+		t.Rows = append(t.Rows, line)
 	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}}
 }

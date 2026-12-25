@@ -361,8 +361,11 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 	}
 	scheduledUTC := day.UTC()
 	fy := schooldirectory.OperationalFY(scheduledUTC)
+	if target.undated != nil {
+		fy = target.undated.FY
+	}
 	// assert_date_plannable (fy_policy 169).
-	if day.Before(today) {
+	if target.undated == nil && day.Before(today) {
 		return nil, refuse("%s has passed. Schedule work from %s onwards.", longDate(day), longDate(today))
 	}
 	collects := in(ssaCollectionTypes, activityType)
@@ -471,6 +474,12 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 		approvalOwner: target.approvalOwner, justification: req.Justification,
 	})
 	work.file(&row, supporting)
+	if target.recovery {
+		row.noOutcomeField = true
+	}
+	if target.undated != nil {
+		row.undated, row.quarter, row.plannedMonth = true, target.undated.Quarter, target.undated.Month
+	}
 	if isRequest && req.Justification == "" {
 		return nil, refuse(justificationRequired)
 	}
@@ -480,7 +489,7 @@ func (s *Service) create(ctx context.Context, p auth.Principal, req Request, ori
 	}
 	// A request draws no money and joins no day until it is approved.
 	var verdict DayVerdict
-	if !isRequest {
+	if !isRequest && !row.undated {
 		verdict, err = s.pricing.DayCheck(ctx, row.probe())
 		if err != nil {
 			return nil, err

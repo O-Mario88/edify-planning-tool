@@ -26,6 +26,8 @@ type selection struct {
 	query url.Values
 	// role is the reader's door: who confirms and who distributes.
 	role door
+	// acts: the rows carry the buttons their saves need.
+	acts bool
 }
 
 // selectionOf reads the ask; any key the view does not read is handed on.
@@ -223,7 +225,7 @@ func (ws *workspace) action(role door) (*screensv1.PageBlock, error) {
 			next = first
 		}
 		if next == nil {
-			return nil, fmt.Errorf("a published master with nothing to distribute: %w", errPassOn)
+			return panel("", text("No milestone of this master is distributed to teams.")), nil
 		}
 		return panel("", text("Next: "+truncate(next.title, 54))), nil
 	}

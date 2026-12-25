@@ -221,8 +221,8 @@ var committed = []string{toSupervisor, toHR, exception, toDirector, pendingFundi
 // conflict is check_conflict's detail, or "" for none.
 func conflict(c *desk.Call, r *request) (string, error) {
 	var planned, leave, blocks int
-	if _, err := c.One(`SELECT (SELECT count(*) FROM activity a WHERE a.responsible_staff_id IN ($1, $2) AND a.deleted_at IS NULL AND a.planned_date >= $3
-      AND a.planned_date < $4 AND a.status NOT IN ('cancelled', 'rejected', 'not_planned')),
+	if _, err := c.One(`SELECT (SELECT count(*) FROM activity a WHERE a.responsible_staff_id IN ($1, $2) AND a.deleted_at IS NULL AND a.planned_date >= $3::date
+      AND a.planned_date < $4::date AND a.status NOT IN ('cancelled', 'rejected', 'not_planned')),
     (SELECT count(*) FROM leave l WHERE l.staff_id = $1 AND l.status = 'approved' AND l.start_date::text < $5 AND l.end_date::text >= $6),
     (SELECT count(*) FROM calendar_block b WHERE b.is_active AND b.start_date < $4::date AND b.end_date >= $3::date)`,
 		[]any{r.Staff, r.Owner, r.Start, r.End, r.End.Format(time.DateOnly), r.Start.Format(time.DateOnly)}, &planned, &leave, &blocks); err != nil {
@@ -428,7 +428,7 @@ func submit(c *desk.Call, r *request) error {
 	}
 	if r.funded() && r.Requested > 0 {
 		if _, err := c.Exec(`INSERT INTO pd_allocation (id, created_at, updated_at, staff_id, fy, country, currency, annual_allocation, status)
- VALUES ($1, $2, $2, $3, $4, COALESCE(NULLIF((SELECT country FROM staff_profile WHERE id = $3), ''), 'Uganda'), 'USD', 0, 'active') ON CONFLICT (staff_id, fy) DO NOTHING`,
+ VALUES ($1, $2, $2, $3::varchar, $4, COALESCE(NULLIF((SELECT country FROM staff_profile WHERE id = $3::varchar), ''), 'Uganda'), 'USD', 0, 'active') ON CONFLICT (staff_id, fy) DO NOTHING`,
 			cuid.New(), c.Now, r.Staff, r.FY); err != nil {
 			return err
 		}

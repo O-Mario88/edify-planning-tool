@@ -59,6 +59,9 @@ type activityRow struct {
 	partner *partnerColumns
 	// projectID is the Special Project the work is filed under, its driver.
 	projectID string
+	// undated: recovery work put into Planning for its month, for the officer
+	// to date there. It joins no day and draws no money until then.
+	undated bool
 }
 
 // partnerColumns are a partner-dated activity's own columns
@@ -81,6 +84,9 @@ func (r activityRow) outcomeValue() any {
 // isRequest is whether the row waits for the school owner's decision.
 func (r activityRow) isRequest() bool { return r.approvalOwner != "" }
 
+// priced is whether the row joins a day and draws its cost now.
+func (r activityRow) priced() bool { return !r.isRequest() && !r.undated }
+
 // status is the row's first status.
 func (r activityRow) status() string {
 	if r.partner != nil {
@@ -88,6 +94,9 @@ func (r activityRow) status() string {
 	}
 	if r.isRequest() {
 		return awaitingOwnerApproval
+	}
+	if r.undated {
+		return "planned"
 	}
 	return "scheduled"
 }
@@ -288,8 +297,10 @@ func (s *Service) write(ctx context.Context, pl *plan) (int64, error) {
 			return 0, err
 		}
 	}
-	if err := duplicates(ctx, tx, pl); err != nil {
-		return 0, err
+	if !pl.row.undated {
+		if err := duplicates(ctx, tx, pl); err != nil {
+			return 0, err
+		}
 	}
 	// apply_catalogue_snapshot refuses a named focus once the row is made,
 	// and the save's transaction takes the row back.
@@ -305,7 +316,7 @@ func (s *Service) write(ctx context.Context, pl *plan) (int64, error) {
 		return 0, &Refusal{Message: pl.verdict.Refusal}
 	}
 	// A request joins no day and keeps no cost until it is approved.
-	if !pl.row.isRequest() {
+	if pl.row.priced() {
 		batchID, _, err := s.joinDay(ctx, tx, pl)
 		if err != nil {
 			return 0, err
@@ -335,7 +346,7 @@ func (s *Service) write(ctx context.Context, pl *plan) (int64, error) {
 		}
 	}
 	var rowID int64
-	if !pl.row.isRequest() {
+	if pl.row.priced() {
 		if rowID, err = keepCosts(ctx, tx, pl); err != nil {
 			return 0, err
 		}
@@ -532,6 +543,11 @@ func insertActivity(ctx context.Context, tx pgx.Tx, r activityRow) error {
 		set("project_id", optString(pc.projectID))
 		set("override_reason", pc.override)
 	}
+	if r.undated {
+		set("scheduled_date", nil)
+		set("planned_date", nil)
+		set("planned_week", nil)
+	}
 	if r.followUpOf != "" {
 		columns = append(columns, struct {
 			name  string
@@ -639,6 +655,9 @@ func (s *Service) afterCommit(ctx context.Context, pl *plan, rowID int64) {
 	if err := s.auditCoreDoor(ctx, pl); err != nil {
 		s.logger.Warn("activities: the form's audit row was not written", "activity", pl.row.id, "err", err)
 	}
+	if pl.row.undated {
+		return
+	}
 	if err := s.pricing.Settle(ctx, []int64{rowID}, pl.row.id); err != nil {
 		s.logger.Warn("activities: the costs to follow were not settled; the sweep takes them",
 			"activity", pl.row.id, "row", rowID, "err", err)
@@ -732,6 +751,9 @@ func (s *Service) markLedger(ctx context.Context, pl *plan) error {
 	}
 	day := pl.row.plannedDate
 	fy := schooldirectory.OperationalFY(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC))
+	if pl.row.undated {
+		fy = pl.row.fy
+	}
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {
 		return err
@@ -757,6 +779,10 @@ func (s *Service) auditScheduled(ctx context.Context, pl *plan) error {
 	if r.group != nil {
 		payload["cluster_id"] = r.group.clusterID
 	}
+	action := "activity.scheduled"
+	if r.undated {
+		action, payload["planned_date"] = "activity.planned", nil
+	}
 	role := pl.p.ActiveRole
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {
@@ -768,7 +794,7 @@ func (s *Service) auditScheduled(ctx context.Context, pl *plan) error {
 		return err
 	}
 	if _, err := audit.Append(ctx, tx, audit.Entry{
-		Action: "activity.scheduled", SubjectKind: audit.Text("Activity"), SubjectID: audit.Text(r.id),
+		Action: action, SubjectKind: audit.Text("Activity"), SubjectID: audit.Text(r.id),
 		ActorID: audit.Text(pl.p.UserID), ActorRole: &role, Success: true, Payload: withStamps(payload, cover),
 		IPAddress: nilIfEmpty(pl.origin.IP), UserAgent: nilIfEmpty(pl.origin.UserAgent),
 		CorrelationID: nilIfEmpty(pl.origin.CorrelationID),

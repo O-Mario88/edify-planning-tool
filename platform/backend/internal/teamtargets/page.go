@@ -44,12 +44,20 @@ func Page(ctx context.Context, db schooldirectory.Querier, p auth.Principal, raw
 	if w, err := wouldWrite(ctx, db, p.UserID, d.fy, d.current, d.t); err != nil || w {
 		return nil, handOnOr(err)
 	}
-	if a, err := d.assigned(ctx, db); err != nil || a {
+	assigned, err := d.assigned(ctx, db)
+	if err != nil || (assigned && !pagegate.DjangoAbsent(ctx)) {
 		return nil, handOnOr(err)
 	}
 	blocks, err := d.blocks(ctx, db, p, now)
 	if err != nil {
 		return nil, err
+	}
+	if assigned {
+		held, err := d.assignedBlocks(ctx, db)
+		if err != nil {
+			return nil, err
+		}
+		blocks = append(blocks, held...)
 	}
 	return &screensv1.GetPageResponse{Header: &screensv1.PageHeader{Title: "Planning Oversight",
 		Description: "Track validated team performance across the selected month, quarters, and full fiscal year."}, Blocks: blocks}, nil

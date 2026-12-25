@@ -1052,3 +1052,14 @@ func pick(kind, area, indicator string) string {
 	}
 	return area
 }
+
+// Reviewer is assert_can_review for another kind of record (a measurement
+// rule): how the reader may review what author wrote, or the refusal.
+func (f Framework) Reviewer(ctx context.Context, p auth.Principal, author, country string) (string, error) {
+	return f.canReview(ctx, p, author, country)
+}
+
+// Asked is intervention_mapping.reviewer_ids: who is asked to review.
+func (f Framework) Asked(ctx context.Context, country, author string) ([]string, error) {
+	return f.reviewerIDs(ctx, country, author)
+}
