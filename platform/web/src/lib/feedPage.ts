@@ -43,7 +43,19 @@ export function resolveHref(pagePath: string, href: string): string {
   if (value.startsWith('?')) return `${pagePath}${value}`;
   if (value.startsWith('#')) return value;
   if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return '';
-  return value;
+  return DRAWER_PATH.test(value) ? `#drawer=${encodeURIComponent(value)}` : value;
+}
+
+/** Addresses that are only ever a drawer over the page that links them: they have no page of their own. */
+const DRAWER_PATH = /^\/(?:my-professional-development\/request|programme-rollout\/schools|training-summary\/schools|activities\/[^/?#]+\/complete)\/?(?:[?#]|$)/;
+
+/**
+ * The page a drawer's address opens over when it is reached on its own (a
+ * notification's or an email's link): the page it belongs to.
+ */
+export function drawerParent(path: string): string {
+  if (path.startsWith('/training-summary/')) return '/my-plan';
+  return path.replace(/\/$/, '').replace(/\/[^/]*$/, '') || '/home';
 }
 
 /**

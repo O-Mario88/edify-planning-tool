@@ -148,7 +148,7 @@ type Service struct {
 	// stories is My Targets' MSCS dialog, with Django absent.
 	stories StorySubmitter
 	// rollout is Programme Rollout's schools drawer, with Django absent.
-	rollout  RolloutDrawer
+	lists    map[string]ListDrawer
 	costRows CostRows
 	// activityDetail draws an activity's detail drawer.
 	activityDetail ActivityDetail
@@ -425,6 +425,13 @@ func (s *Service) GetSchoolProfile(
 		case err != nil:
 			return nil, apierr.Internal(ctx, s.logger, err)
 		case served:
+			if s.nativeForms() {
+				page := &screensv1.GetPageResponse{Header: response.GetHeader(), Blocks: response.GetBlocks(), WebPath: "/schools/" + message.GetSchoolId()}
+				if err := s.reachable(ctx, principal, page); err != nil {
+					return nil, apierr.Internal(ctx, s.logger, err)
+				}
+				response.Header, response.Blocks = page.GetHeader(), page.GetBlocks()
+			}
 			if s.desk != nil && s.nativeForms() {
 				page := &screensv1.GetPageResponse{Header: response.GetHeader(), Blocks: response.GetBlocks(), Dialogs: response.GetDialogs()}
 				if err := s.desk.Dress(ctx, principal, "/schools/"+message.GetSchoolId(), url.Values{"tab": {message.GetTab()}}, page); err != nil {

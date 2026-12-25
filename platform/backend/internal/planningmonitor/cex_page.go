@@ -436,7 +436,7 @@ func (s *cexSnapshot) readingNodes(reader cpoReader) *node {
 	shortcuts.Add(el("button", "cxo-shortcut", el("span", "cxo-shortcut-label", "View Overdue Activities")).
 		Attr("type", "button", "hx-get", cexBase+"/drawer?kind=activities&stage=overdue&"+q, "hx-target", "#drawer-container", "hx-swap", "innerHTML"),
 		el("a", "cxo-shortcut", el("span", "cxo-shortcut-label", "View Partner Execution")).
-			Attr("href", cpoPath+"?"+q+"&table=partner#cxo-table", "hx-get", cexBase+"/table?table=partner&"+q, "hx-target", "#cxo-table", "hx-swap", "outerHTML"))
+			Attr("href", cpoPath+"?"+q+"&table=partner"))
 	if reader.export {
 		shortcuts.Add(el("a", "cxo-shortcut", el("span", "cxo-shortcut-label", "Download Report")).Attr("href", cexBase+"/export?"+q, "download", ""))
 	}
@@ -611,8 +611,8 @@ func (s *cexSnapshot) timelinessNodes(table, label string, body *node) *node {
 	q := s.filters.query()
 	tabs := el("div", "").Attr("data-edify-tablist", "", "role", "group", "aria-label", "View execution by")
 	for _, t := range [][2]string{{"lead", "Program Leads"}, {"cceo", "CCEOs"}, {"partner", "Partners"}, {"school", "Schools"}, {"activity", "Activities"}} {
-		tabs.Add(el("button", "", t[1]).Attr("type", "button", "data-edify-tab", "", "aria-pressed", strconv.FormatBool(table == t[0]),
-			"hx-get", cexBase+"/table?table="+t[0]+"&"+q, "hx-target", "#cxo-table", "hx-swap", "outerHTML"))
+		tabs.Add(el("a", "", t[1]).Attr("data-edify-tab", "", "aria-pressed", strconv.FormatBool(table == t[0]),
+			"href", cpoPath+"?"+q+"&table="+t[0]))
 	}
 	return el("section", "cpo-drill cxo-drill",
 		el("header", "cpo-drill-head", el("h2", "cpo-drill-name", "Execution Timeliness", el("span", "sr-only", " by "+label))).

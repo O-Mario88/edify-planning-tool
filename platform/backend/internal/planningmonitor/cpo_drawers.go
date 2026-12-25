@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -168,7 +169,8 @@ func cpoLeadShares(snap *cpoSnapshot) *screensv1.DrawerItem {
 
 // cpoFollowUpsDrawer is drawer_followups.html: every planning follow-up of
 // the year (or the open ones), newest first, as the feed reads each entry.
-// A register holding an execution follow-up is handed on.
+// A register holding an execution follow-up is handed on while the existing
+// application is there to draw it.
 func cpoFollowUpsDrawer(ctx context.Context, db schooldirectory.Querier, p auth.Principal, q map[string]string,
 	now time.Time) (*screensv1.PageDrawer, bool, error) {
 	l := now.In(cpoLocation)
@@ -189,13 +191,15 @@ func cpoFollowUpsDrawer(ctx context.Context, db schooldirectory.Querier, p auth.
   NULLIF(cceo_name, ''), program_lead_name), program_lead_name, COALESCE(cceo_name, ''), status, module, period_label, priority, due_date,
   planned_value, required_value, remaining_value, live_remaining, affected_count, instruction_history, COALESCE(returned_reason, ''),
   COALESCE(jsonb_array_length(CASE WHEN jsonb_typeof(linked_team_action_ids) = 'array' THEN linked_team_action_ids END), 0),
-  COALESCE(linked_note, ''), COALESCE(resolution_note, '')
+  COALESCE(linked_note, ''), COALESCE(resolution_note, ''), COALESCE(days_overdue, 0)
 FROM planning_oversight_follow_up WHERE `+where+` ORDER BY assigned_at DESC LIMIT 100`, args...)
 	if err != nil {
 		return nil, true, fmt.Errorf("planningmonitor: the follow-up register: %w", err)
 	}
 	defer rows.Close()
+	native := pagegate.DjangoAbsent(ctx)
 	followUp := cpoReaderFor(p.ActiveRole, false).followUp
+	waiting := false
 	d := &screensv1.PageDrawer{Title: "Follow-ups", Subtitle: cpoFYLabel(f.fy) + " · open", HasRequired: true, CancelLabel: "Cancel"}
 	if show != "open" {
 		d.Subtitle = cpoFYLabel(f.fy) + " · all this year"
@@ -203,21 +207,25 @@ FROM planning_oversight_follow_up WHERE `+where+` ORDER BY assigned_at DESC LIMI
 	for rows.Next() {
 		var id, issue, subject, to, cceo, status, module, period, priority string
 		var due *time.Time
-		var planned, required, remaining, affected, asks int
+		var planned, required, remaining, affected, asks, late int
 		var live *int
 		var history []byte
 		var returned, linked, resolution string
 		if err := rows.Scan(&id, &issue, &subject, &to, &cceo, &status, &module, &period, &priority, &due, &planned, &required,
-			&remaining, &live, &affected, &history, &returned, &asks, &linked, &resolution); err != nil {
+			&remaining, &live, &affected, &history, &returned, &asks, &linked, &resolution, &late); err != nil {
 			return nil, true, fmt.Errorf("planningmonitor: a follow-up: %w", err)
 		}
-		if module != "planning" {
+		execution := module == "execution"
+		if execution && !native {
 			return nil, false, nil
 		}
 		label := orElse(page.FollowUpIssueLabels[issue], issue)
 		open := slices.Contains(page.FollowUpOpenStates, status)
 		overdue := open && due != nil && due.Before(today)
 		line := "Planning · to " + to + " (PL)"
+		if execution {
+			line = "Execution · to " + to + " (PL)"
+		}
 		if cceo != "" {
 			line += " about " + cceo
 		}
@@ -231,6 +239,15 @@ FROM planning_oversight_follow_up WHERE `+where+` ORDER BY assigned_at DESC LIMI
 		figures := fmt.Sprintf("When sent: %d of %d · %d remaining", planned, required, remaining)
 		if live != nil {
 			figures += fmt.Sprintf(" — now %d remaining", *live)
+		}
+		if execution {
+			figures = fmt.Sprintf("When sent: %d open", remaining)
+			if live != nil {
+				figures += fmt.Sprintf(" — now %d open", *live)
+			}
+			if late > 0 {
+				figures += fmt.Sprintf(" · oldest %d %s past its date", late, pluralize(late, "day", "days"))
+			}
 		}
 		if affected > 0 {
 			figures += fmt.Sprintf(" · %d %s", affected, pluralize(affected, "school", "schools"))
@@ -264,7 +281,10 @@ FROM planning_oversight_follow_up WHERE `+where+` ORDER BY assigned_at DESC LIMI
 		}
 		// The Director's first form is the first open entry's: Escalate when
 		// it is overdue and not escalated yet, else Close.
-		if followUp && open && !d.CanSubmit {
+		// Without the existing application each entry is closed or escalated
+		// from its own row on the page.
+		waiting = waiting || followUp && open
+		if followUp && open && !d.CanSubmit && !native {
 			d.CanSubmit, d.SubmitLabel = true, "Close"
 			if overdue && status != "escalated" {
 				d.SubmitLabel = "Escalate"
@@ -280,6 +300,9 @@ FROM planning_oversight_follow_up WHERE `+where+` ORDER BY assigned_at DESC LIMI
 			empty = "No follow-up has been sent this year."
 		}
 		d.Items = []*screensv1.DrawerItem{dText(empty)}
+	}
+	if native && waiting {
+		d.Items = append(d.Items, dText("Close, cancel or escalate a follow-up from “Your open follow-ups” on the page."))
 	}
 	return d, true, nil
 }

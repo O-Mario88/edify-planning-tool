@@ -354,6 +354,10 @@ func drawDesk(c *desk.Call, page *screensv1.GetPageResponse) error {
 	case "adv":
 		add("Process Reimbursement", "/finance/actions/drawer?action=process_reimbursement&advance_id="+id, true)
 	}
+	if c.Opens("/disbursements?export=voucher") {
+		buttons = append(buttons, &screensv1.PageAction{Key: "voucher", Label: "Download Voucher", Enabled: true, Download: true,
+			Href: "/disbursements?export=voucher&" + at.Encode()})
+	}
 	controls(page, buttons, note)
 	return nil
 }

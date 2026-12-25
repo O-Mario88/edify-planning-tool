@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/origin"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/trace"
 )
 
@@ -98,6 +99,7 @@ func (s *Service) SaveSchoolDrawer(
 func (s *Service) GetDrawerOptions(
 	ctx context.Context, request *connect.Request[screensv1.GetDrawerOptionsRequest],
 ) (*connect.Response[screensv1.GetDrawerOptionsResponse], error) {
+	ctx = pagegate.WithDjangoAbsent(ctx, s.existingApp == nil)
 	message := request.Msg
 	if !optionSource.MatchString(message.GetSource()) || !fieldName.MatchString(message.GetName()) ||
 		message.GetName() == "source" || len(message.GetValue()) > maxSchoolIDLength {
@@ -166,6 +168,7 @@ func drawerPath(ctx context.Context, raw string) (string, error) {
 func (s *Service) GetDrawer(
 	ctx context.Context, request *connect.Request[screensv1.GetDrawerRequest],
 ) (*connect.Response[screensv1.GetDrawerResponse], error) {
+	ctx = pagegate.WithDjangoAbsent(ctx, s.existingApp == nil)
 	path, err := drawerPath(ctx, request.Msg.GetPath())
 	if err != nil {
 		return nil, err
@@ -189,6 +192,7 @@ func (s *Service) GetDrawer(
 func (s *Service) SaveDrawer(
 	ctx context.Context, request *connect.Request[screensv1.SaveDrawerRequest],
 ) (answered *connect.Response[screensv1.SaveDrawerResponse], failed error) {
+	ctx = pagegate.WithDjangoAbsent(ctx, s.existingApp == nil)
 	message := request.Msg
 	path, err := drawerPath(ctx, message.GetPath())
 	if err != nil {

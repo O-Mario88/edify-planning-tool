@@ -156,7 +156,22 @@ describe('a download the gateway writes', () => {
     expect(send('/my-plan?format=csv')).toBeNull();
   });
 
-  it("sends a Country Planning Oversight table's Export to the gateway, but not All Tables yet", () => {
+  it('sends the finance desks’ and project planning’s files to the gateway, every ticked payment with it', () => {
+    const send = (path: string) => {
+      const request = new NextRequest(`http://localhost:3000${path}`);
+      request.cookies.set(ACCESS_COOKIE, 'token');
+      return proxy(request).headers.get('x-middleware-rewrite');
+    };
+    expect(send('/accounts/batch-payments?export=advances&activity_ids=a1&activity_ids=a2')).toBe(
+      'http://localhost:3000/api/quick-export?target=%2Faccounts%2Fbatch-payments&export=advances&activity_ids=a1&activity_ids=a2',
+    );
+    for (const page of ['/disbursements', '/fund-approvals', '/projects/planning']) {
+      expect(send(`${page}?export=csv`)).toBe(`http://localhost:3000/api/quick-export?target=${encodeURIComponent(page)}&export=csv`);
+      expect(send(page)).toBeNull();
+    }
+  });
+
+  it("sends a Country Planning Oversight table's Export and All Tables to the gateway", () => {
     const send = (path: string) => {
       const request = new NextRequest(`http://localhost:3000${path}`);
       request.cookies.set(ACCESS_COOKIE, 'token');
@@ -165,7 +180,9 @@ describe('a download the gateway writes', () => {
     expect(send('/country-planning-oversight/table-export/not-planned?fy=2027')).toBe(
       'http://localhost:3000/api/quick-export?target=%2Fcountry-planning-oversight%2Ftable-export%2Fnot-planned&fy=2027',
     );
-    expect(send('/country-planning-oversight/table-export/all')).toBeNull();
+    expect(send('/country-planning-oversight/table-export/all')).toBe(
+      'http://localhost:3000/api/quick-export?target=%2Fcountry-planning-oversight%2Ftable-export%2Fall',
+    );
     expect(send('/country-planning-oversight/export?fy=2027&activity_type=planned')).toBe(
       'http://localhost:3000/api/quick-export?target=%2Fcountry-planning-oversight%2Fexport&fy=2027&activity_type=planned',
     );

@@ -41,6 +41,7 @@ import {
   resolveActionHref,
   resolveSafeHref,
 } from './EdifyDashboardChrome';
+import { ExportLinks } from './ExportLinks';
 
 const SERIES_COLORS = [
   'var(--edify-navy-900, #073962)',
@@ -210,15 +211,7 @@ export function FieldDebriefView({
         icon={<ClipboardList className="h-5 w-5" />}
         actions={
           <>
-            <a href="/exports/debriefs" download className={EDIFY_BTN_OUTLINE}>
-              <span>Export CSV</span>
-            </a>
-            <a href="/exports/debriefs?format=xlsx" download className={EDIFY_BTN_OUTLINE}>
-              <span>Excel</span>
-            </a>
-            <a href="/exports/debriefs?format=pdf" download className={EDIFY_BTN_OUTLINE}>
-              <span>PDF</span>
-            </a>
+            <ExportLinks actions={answer.header?.actions ?? []} />
             <Link
               href={weeklyAct ? resolveActionHref(weeklyAct, pagePath, drawerHref) : '/debriefs/weekly-report'}
               className={EDIFY_BTN_OUTLINE}

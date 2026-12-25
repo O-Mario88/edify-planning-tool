@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/url"
+	"strings"
 	"regexp"
 
 	"connectrpc.com/connect"
@@ -91,6 +92,14 @@ func (s *Service) GetPage(
 			case err != nil:
 				return nil, apierr.Internal(ctx, s.logger, err)
 			case served:
+				if message.GetDesktop() {
+					offerExports(effective, message.GetPath(), response)
+				}
+				if s.nativeForms() {
+					if err := s.reachable(ctx, effective, response); err != nil {
+						return nil, apierr.Internal(ctx, s.logger, err)
+					}
+				}
 				if s.desk != nil && s.nativeForms() {
 					if err := s.desk.Dress(ctx, effective, message.GetPath(), ask, response); err != nil {
 						return nil, apierr.Internal(ctx, s.logger, err)
@@ -98,6 +107,31 @@ func (s *Service) GetPage(
 				}
 				return connect.NewResponse(response), nil
 			}
+		}
+	}
+	// With no existing application behind it, the gateway itself says that a
+	// page is not the reader's; otherwise only that it has not moved yet.
+	if principal, ok := auth.PrincipalFrom(ctx); ok && s.existingApp == nil {
+		opens, err := s.opens(ctx, principal)
+		if err != nil {
+			return nil, apierr.Internal(ctx, s.logger, err)
+		}
+		if !opens(message.GetPath()) {
+			return nil, apierr.New(ctx, connect.CodeNotFound, apierr.ReasonNotFound,
+				"This was not found, or it is not yours to view.")
+		}
+		// Its other spelling, with or without the closing slash, answers for
+		// it, as the existing application's redirect did.
+		other := strings.TrimSuffix(message.GetPath(), "/")
+		if other == message.GetPath() {
+			other += "/"
+		}
+		if ctx.Value(otherSpelling{}) == nil && other != "" {
+			again := connect.NewRequest(&screensv1.GetPageRequest{Path: other, Query: message.GetQuery(), Desktop: message.GetDesktop()})
+			for key, values := range request.Header() {
+				again.Header()[key] = values
+			}
+			return s.GetPage(context.WithValue(ctx, otherSpelling{}, true), again)
 		}
 	}
 	full := url.Values{"path": {message.GetPath()}}
@@ -111,6 +145,9 @@ func (s *Service) GetPage(
 	}
 	return fetch[screensv1.GetPageResponse](ctx, s, pathPage+"?"+full.Encode())
 }
+
+// otherSpelling marks a page being asked for under its other spelling.
+type otherSpelling struct{}
 
 // asks is the readings of a page's query to try in turn. With no existing
 // application behind the gateway, a query no page can read (a date that is

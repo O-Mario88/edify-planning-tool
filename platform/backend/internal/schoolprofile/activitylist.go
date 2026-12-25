@@ -13,6 +13,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -69,7 +70,7 @@ func (s *Service) activityList(ctx context.Context, p auth.Principal, scope scho
 		return out, err
 	}
 	// A table longer than its page is paged on the web.
-	if len(planned) > pr.PageSize || len(completed) > pr.PageSize {
+	if (len(planned) > pr.PageSize || len(completed) > pr.PageSize) && !pagegate.DjangoAbsent(ctx) {
 		return out, errTooLong
 	}
 	for _, a := range planned {

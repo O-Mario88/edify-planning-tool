@@ -38,6 +38,7 @@ import {
   findForm,
   resolveSafeHref,
 } from './EdifyDashboardChrome';
+import { ExportLinks } from './ExportLinks';
 
 interface Bucket {
   readonly key: string;
@@ -260,15 +261,7 @@ export function EscalationsView({
         icon={<AlertTriangle className="h-5 w-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <a href="/exports/escalations" download className={EDIFY_BTN_OUTLINE}>
-              <span>Export CSV</span>
-            </a>
-            <a href="/exports/escalations?format=xlsx" download className={EDIFY_BTN_OUTLINE}>
-              <span>Excel</span>
-            </a>
-            <a href="/exports/escalations?format=pdf" download className={EDIFY_BTN_OUTLINE}>
-              <span>PDF</span>
-            </a>
+            <ExportLinks actions={answer.header?.actions ?? []} />
           </div>
         }
       />

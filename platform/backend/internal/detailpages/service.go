@@ -53,6 +53,9 @@ type Service struct {
 	// proxy's header.
 	refusals   audit.Beginner
 	trustProxy bool
+	// djangoAbsent says no existing application is behind the gateway, so an
+	// export is made whole rather than handed on.
+	djangoAbsent bool
 }
 
 // WithRefusalAudit audits the exports the page gate refuses, as

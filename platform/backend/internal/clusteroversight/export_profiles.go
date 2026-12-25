@@ -73,3 +73,53 @@ func Cards(ctx context.Context, q schooldirectory.Querier, clusterIDs []string, 
 	}
 	return out, nil
 }
+
+// HeldSession is one delivered session with a register; SchoolAt is a member
+// school at its cluster's sessions of the year. Days are "2026-11-18", empty
+// for none.
+type (
+	HeldSession struct {
+		ID, Name, Cluster, HeldOn string
+		Invited, Attended         int
+		Rate                      *int
+		Teachers, Leaders         int
+	}
+	SchoolAt struct {
+		ID, Code, Name, Cluster string
+		Invited, Attended       int
+		Rate                    *int
+		Teachers, Leaders       int
+		LastAttended            string
+		Drifting                bool
+		Standing, Tone          string
+	}
+)
+
+// Attendance reads who came to the clusters' sessions in the year
+// (profile_insights.attendance_by_cluster): the sessions with a register,
+// and each member school's own line.
+func (c CardReader) Attendance(ctx context.Context, clusterIDs []string, fy, today string) ([]HeldSession, []SchoolAt, error) {
+	if len(clusterIDs) == 0 {
+		return nil, nil, nil
+	}
+	r, err := readClusters(ctx, c.DB, func(b *sqlb) string { return "c.id = ANY(" + b.arg(clusterIDs) + ")" }, "LEFT", fy)
+	if err != nil {
+		return nil, nil, err
+	}
+	ws := load(r, fy, today, nil)
+	var held []HeldSession
+	var schools []SchoolAt
+	for _, id := range clusterIDs {
+		a := ws.facts[id].attendance
+		for _, s := range a.sessions {
+			held = append(held, HeldSession{ID: s.id, Name: s.name, Cluster: id, HeldOn: s.heldOn, Invited: len(s.invited), Attended: len(s.attended),
+				Rate: s.rate(), Teachers: s.teachers, Leaders: s.leaders})
+		}
+		for _, x := range a.schools {
+			words, tone := x.standing()
+			schools = append(schools, SchoolAt{ID: x.id, Code: x.code, Name: x.name, Cluster: id, Invited: x.invited, Attended: x.attended, Rate: x.rate(),
+				Teachers: x.teachers, Leaders: x.leaders, LastAttended: x.lastAttended, Drifting: x.isDrifting(), Standing: words, Tone: tone})
+		}
+	}
+	return held, schools, nil
+}

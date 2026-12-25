@@ -29,6 +29,8 @@ type cpoNarrow struct {
 // cpoPerson is people.PersonPlan: one person's own year.
 type cpoPerson struct {
 	key, name, role, teamKey, teamName string
+	// roleInUse is the working role of somebody the roster does not name.
+	roleInUse                          string
 	schools                            map[string]int
 	visits                             map[string]int
 	visitsByType                       map[string]int
@@ -131,17 +133,17 @@ func (pp *cpoPeople) resolve(ctx context.Context, db schooldirectory.Querier) er
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := db.Query(ctx, `SELECT sp.id, COALESCE(sp.user_id, ''), COALESCE(NULLIF(u.name, ''), NULLIF(u.email, ''), sp.id)
+	rows, err := db.Query(ctx, `SELECT sp.id, COALESCE(sp.user_id, ''), COALESCE(NULLIF(u.name, ''), NULLIF(u.email, ''), sp.id), COALESCE(u.active_role, '')
 FROM staff_profile sp LEFT JOIN "user" u ON u.id = sp.user_id WHERE sp.id = ANY($1) OR sp.user_id = ANY($1)`, ids)
 	if err != nil {
 		return fmt.Errorf("planningmonitor: the other people: %w", err)
 	}
-	type entry struct{ profile, name string }
+	type entry struct{ profile, name, role string }
 	found := map[string]entry{}
 	order := []string{}
 	for rows.Next() {
-		var profile, user, name string
-		if err := rows.Scan(&profile, &user, &name); err != nil {
+		var profile, user, name, role string
+		if err := rows.Scan(&profile, &user, &name, &role); err != nil {
 			rows.Close()
 			return err
 		}
@@ -150,7 +152,7 @@ FROM staff_profile sp LEFT JOIN "user" u ON u.id = sp.user_id WHERE sp.id = ANY(
 				if _, seen := found[k]; !seen {
 					order = append(order, k)
 				}
-				found[k] = entry{profile, name}
+				found[k] = entry{profile, name, role}
 			}
 		}
 	}
@@ -166,6 +168,7 @@ FROM staff_profile sp LEFT JOIN "user" u ON u.id = sp.user_id WHERE sp.id = ANY(
 		row := pp.byID[e.profile]
 		if row == nil {
 			row = newPerson(e.profile, e.name, "", cpoOtherTeam, cpoOtherTeamLabel)
+			row.roleInUse = e.role
 			pp.otherTeam().people = append(pp.otherTeam().people, row)
 			pp.byID[e.profile] = row
 		}

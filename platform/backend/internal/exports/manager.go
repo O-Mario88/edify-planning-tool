@@ -77,6 +77,9 @@ func NewManager(pool *pgxpool.Pool, now func() time.Time) *Manager {
 	return &Manager{pool: pool, now: now, jobs: map[string]*Job{}}
 }
 
+// Allowed is whether a role may run an export of this kind.
+func Allowed(kind, role string) bool { return allowedRoles[kind][role] }
+
 var allowedRoles = map[string]map[string]bool{
 	"completed_visits": {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
 	"finance_weekly":   {"Admin": true, "CountryDirector": true, "Program Lead": true, "Accountant": true},

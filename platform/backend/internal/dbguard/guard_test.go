@@ -299,7 +299,7 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			"hr_employee_skill"},
 		// Training ceilings, fiscal years, measurement rules, the year's
 		// priorities and how their targets are distributed (apps.hr).
-		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling",
+		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling", "country_report_target",
 			"fiscal_year_planning_policy", "activity_intervention_mapping", "hr_strategic_priority_cycle",
 			"hr_strategic_priority", "hr_priority_milestone", "hr_milestone_metric_definition", "hr_milestone_allocation",
 			"hr_milestone_allocation_amendment", "hr_milestone_period_target", "hr_milestone_target_component",
@@ -407,7 +407,8 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 	// reporting line or a school split changes and a roster entry removed
 	// (apps/accounts/supervisor_service.py, apps/partners); a record's scores
 	// rewritten by its correction (apps.ssa); a ceiling taken off
-	// (apps.targets.training_ceilings); a draft priority, milestone or
+	// (apps.targets.training_ceilings); a country target
+	// left blank (apps.team_performance.country_targets); a draft priority, milestone or
 	// distribution replaced or removed (apps.hr); and an officer taken off
 	// guidance not issued yet (apps.cce_leadership.guidance); and a monthly
 	// target an agreement no longer carries (apps.hr.performance_engine); and
@@ -419,7 +420,7 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "ssadesk") + sep:     {"ssa_score"},
 		filepath.Join(root, "internal", "iadesk") + sep:      {"ia_returned_reason"},
 		filepath.Join(root, "internal", "hrdesk") + sep:      {"public_holiday", "calendar_block", "monthly_personal_target"},
-		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling", "hr_strategic_priority",
+		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling", "country_report_target", "hr_strategic_priority",
 			"hr_strategic_priority_role_rule", "hr_priority_milestone", "hr_milestone_target_component", "hr_milestone_activity_rule",
 			"hr_milestone_allocation", "hr_milestone_period_target", "cce_team_guidance_receipt"},
 	}

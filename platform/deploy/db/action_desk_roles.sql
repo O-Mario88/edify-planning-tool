@@ -661,6 +661,7 @@ GRANT SELECT ON pd_evidence, pd_certificate, pd_fund_request, pd_disbursement, p
 -- ── Training ceilings, fiscal years, measurement rules and priorities ──────
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON training_ceiling, training_country_ceiling TO edify_activities_rw;
+GRANT SELECT, INSERT, UPDATE, DELETE ON country_report_target TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE ON fiscal_year_planning_policy, activity_intervention_mapping, hr_strategic_priority_cycle, hr_milestone_metric_definition,
   hr_priority_import_batch, hr_priority_import_row TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON hr_strategic_priority, hr_priority_milestone, hr_milestone_activity_rule, hr_milestone_allocation,

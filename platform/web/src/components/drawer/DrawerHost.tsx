@@ -10,7 +10,7 @@
  */
 import { fromJson } from '@bufbuild/protobuf';
 import type { JsonValue } from '@bufbuild/protobuf';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { loadDrawer, loadDrawerOptions, submitDrawer } from '@/app/(app)/actions/drawer';
@@ -221,6 +221,7 @@ interface Open {
 
 export function DrawerHost() {
   const router = useRouter();
+  const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
@@ -247,6 +248,39 @@ export function DrawerHost() {
     close();
   }, [close, dirty]);
 
+  const show = useCallback((target: Open, from: HTMLElement | null) => {
+    opener.current = from;
+    setSaved('');
+    setError('');
+    setDrawer(null);
+    setOpen(target);
+    if (!dialog.current?.open) dialog.current?.showModal();
+    // A planning drawer's form loads itself.
+    if (planningDrawerOf(target.path)) return;
+    loadDrawer(target.path)
+      .then((answer) => {
+        if (answer.drawer) {
+          setDrawer(answer.drawer);
+          setValues(initialValues(answer.drawer));
+        } else if (answer.notHere && target.fallback) {
+          window.location.assign(target.fallback);
+        } else {
+          setError(answer.notHere ? 'This action is not available here yet.' : answer.refusal || 'This action could not be opened.');
+        }
+      })
+      .catch(() => setError('This action could not be opened. Please try again.'));
+  }, []);
+
+  // A page reached with a drawer in its address (a notification's link, one
+  // opened in a new tab) opens it once, and drops it from the address.
+  useEffect(() => {
+    const target = drawerFromHash(window.location.hash);
+    if (!target) return;
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is outside React
+    show(target, null);
+  }, [pathname, show]);
+
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -255,30 +289,11 @@ export function DrawerHost() {
       const target = drawerFromHash(link.getAttribute('href') ?? '');
       if (!target) return;
       event.preventDefault();
-      opener.current = link;
-      setSaved('');
-      setError('');
-      setDrawer(null);
-      setOpen(target);
-      if (!dialog.current?.open) dialog.current?.showModal();
-      // A planning drawer's form loads itself.
-      if (planningDrawerOf(target.path)) return;
-      loadDrawer(target.path)
-        .then((answer) => {
-          if (answer.drawer) {
-            setDrawer(answer.drawer);
-            setValues(initialValues(answer.drawer));
-          } else if (answer.notHere && target.fallback) {
-            window.location.assign(target.fallback);
-          } else {
-            setError(answer.notHere ? 'This action is not available here yet.' : answer.refusal || 'This action could not be opened.');
-          }
-        })
-        .catch(() => setError('This action could not be opened. Please try again.'));
+      show(target, link);
     };
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
-  }, []);
+  }, [show]);
 
   const change = (field: DrawerFieldJson, value: string) => {
     if (!drawer) return;

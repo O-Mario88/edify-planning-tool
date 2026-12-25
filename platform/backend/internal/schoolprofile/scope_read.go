@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -35,7 +36,8 @@ type scopeOf struct {
 }
 
 // readScopeSchools is engine._schools: the scope's operating schools by
-// name.
+// name. A school's own profile reads it closed or not: it still tells what
+// happened there.
 func (s *Service) readScopeSchools(ctx context.Context, sc scopeOf) ([]scopeSchool, error) {
 	args := append([]any{rules.Engine.Scope.OperatingStatuses}, sc.args...)
 	rows, err := s.db.Query(ctx, `
@@ -44,7 +46,7 @@ SELECT s.id, COALESCE(s.school_id, ''), s.name, COALESCE(s.school_type, ''), COA
   COALESCE(d.sub_region_id, s.sub_region_id, ''), COALESCE(s.sub_county_id, ''), COALESCE(s.enrollment, 0),
   s.enrollment IS NOT NULL, COALESCE(d.name, '')
 FROM school s LEFT JOIN district d ON d.id = s.district_id
-WHERE s.deleted_at IS NULL AND s.operational_status = ANY($1) AND `+sc.where+`
+WHERE s.deleted_at IS NULL AND (s.operational_status = ANY($1) OR `+strconv.FormatBool(sc.kind == "school")+`) AND `+sc.where+`
 ORDER BY s.name, s.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("schoolprofile: reading the profile's schools: %w", err)

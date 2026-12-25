@@ -182,6 +182,8 @@ type plan struct {
 	valid            bool
 	canApprove       bool
 	canReturn        bool
+	// chips are the week's work by kind, as the export counts it.
+	chips struct{ visits, partner, clusters, trainings int }
 }
 
 // buildPlan is _build_cceo_plan: the staff lines (partner-delivered work
@@ -194,7 +196,11 @@ func buildPlan(o officer, lines []line, req request, awaiting string) plan {
 	districtOrder, regionOrder := []string{}, []string{}
 	seen := map[string]bool{}
 	issues := false
+	partnerWork := map[string]bool{}
 	for _, l := range lines {
+		if l.partner() {
+			partnerWork[l.activityID] = true
+		}
 		if l.partner() || l.vendorTransport() || (l.lineType == "accommodation" && l.vendorPaid) {
 			continue
 		}
@@ -206,6 +212,15 @@ func buildPlan(o officer, lines []line, req request, awaiting string) plan {
 			continue
 		}
 		seen[l.activityID] = true
+		if slices.Contains(rules.VisitTypes, l.activityType) {
+			p.chips.visits++
+		}
+		if slices.Contains(rules.ClusterMeetingTypes, l.activityType) || slices.Contains(rules.ClusterTrainingTypes, l.activityType) {
+			p.chips.clusters++
+		}
+		if slices.Contains(rules.TrainingTypes, l.activityType) {
+			p.chips.trainings++
+		}
 		if l.costMissing {
 			issues = true
 		}
@@ -228,6 +243,7 @@ func buildPlan(o officer, lines []line, req request, awaiting string) plan {
 	}
 	p.district, p.region = commonest(districtOrder, districts), commonest(regionOrder, regions)
 	p.valid = !issues
+	p.chips.partner = len(partnerWork)
 	p.status = statusLabel(req.status)
 	if req.status == awaiting {
 		p.status = "Awaiting Approval"

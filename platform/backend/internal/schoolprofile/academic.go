@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
 // academicTab is the school's learners: its enrolment and learning results
@@ -105,7 +106,7 @@ func (s *Service) academicTab(ctx context.Context, sc school, l lens) ([]*screen
 			{"Subject · Class", ""}, {"Learners Tested", "num"}, {"Mean Score", "num"}, {"Verification", ""}},
 		rows: learning.rows,
 	}
-	if len(learning.rows) > maxRows {
+	if len(learning.rows) > maxRows && !pagegate.DjangoAbsent(ctx) {
 		return nil, errTooLong
 	}
 	return append(blocks, enrolmentTable.block(), learningTable.block()), nil

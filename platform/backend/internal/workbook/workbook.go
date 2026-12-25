@@ -190,6 +190,30 @@ func stringsCells(values []string) []Cell {
 // formula-shaped text given a leading apostrophe.
 func SafeCSVRow(row []Cell) []string { return safeRow(row) }
 
+// CSV is the file apps.core.excel.safe_csv_writer writes: the rows, their
+// formula-shaped text neutralised, under Python's line endings.
+func CSV(rows ...[]Cell) ([]byte, error) {
+	var buf bytes.Buffer
+	w := csv.NewWriter(&buf)
+	w.UseCRLF = true
+	for _, row := range rows {
+		if err := w.Write(SafeCSVRow(row)); err != nil {
+			return nil, err
+		}
+	}
+	w.Flush()
+	return buf.Bytes(), w.Error()
+}
+
+// Texts is a row of text cells.
+func Texts(values ...string) []Cell {
+	out := make([]Cell, len(values))
+	for i, v := range values {
+		out[i] = Text(v)
+	}
+	return out
+}
+
 // DateValue is the cell's day when it holds a date.
 func (c Cell) DateValue() (time.Time, bool) { return c.when, c.kind == kindDate }
 

@@ -392,7 +392,7 @@ func (s *Service) getPageDrawerInGo(ctx context.Context, p auth.Principal, rawPa
 	if answer, served, err := s.bulkProjectDrawerInGo(ctx, p, rawPath); served {
 		return answer, true, err
 	}
-	if answer, served, err := s.rolloutDrawerInGo(ctx, p, rawPath); served {
+	if answer, served, err := s.listDrawerInGo(ctx, p, rawPath); served {
 		return answer, true, err
 	}
 	if answer, served, err := s.costRowDrawerInGo(ctx, p, rawPath); served {

@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/origin"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/trace"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
 )
@@ -129,6 +130,12 @@ func (s *Service) fileFor(target string) (FileExport, bool) {
 	return nil, false
 }
 
+// WithDjangoAbsent says whether an existing application is behind the gateway.
+func (s *Service) WithDjangoAbsent(absent bool) *Service {
+	s.djangoAbsent = absent
+	return s
+}
+
 // WithFile serves the file export at target from Go.
 func (s *Service) WithFile(target string, export FileExport) *Service {
 	if s.files == nil {
@@ -199,6 +206,8 @@ func (s *Service) exportFailed(w http.ResponseWriter, r *http.Request, p auth.Pr
 		http.Error(w, "You do not have access to this export.", http.StatusForbidden)
 	case errors.As(err, &refusal):
 		http.Error(w, string(refusal), http.StatusForbidden)
+	case errors.Is(err, privatestore.ErrNotFound):
+		http.Error(w, "This file is no longer kept. Ask for it to be uploaded again.", http.StatusNotFound)
 	case notFound(err):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	default:

@@ -10,6 +10,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
 // HTTPAuth validates Bearer tokens on HTTP endpoints.
@@ -26,6 +27,7 @@ func (s *Service) RegisterHTTP(mux *http.ServeMux, authn HTTPAuth) {
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}
+		r = r.WithContext(pagegate.WithDjangoAbsent(r.Context(), s.djangoAbsent))
 		target := strings.TrimSuffix(strings.TrimSpace(r.URL.Query().Get("target")), "/")
 		if s.serveWorkbook(w, r, p, target) || s.serveFile(w, r, p, target) {
 			return

@@ -74,6 +74,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time) *Service {
 // payment is one piece of work waiting on a payment file.
 type payment struct {
 	id, kind, school, partner string
+	schoolCode, staff         string
 	hasSchool                 bool
 	amount                    int64
 }
@@ -95,9 +96,21 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if len(role.Strip) > 0 && string(role.Strip) != "null" {
 		return nil, false, nil
 	}
+	advances, partners, err := s.payable(ctx, p)
+	if err != nil {
+		return nil, true, err
+	}
+	h := &screensv1.PageHeader{Eyebrow: "Finance", Title: "Batch Payments Center",
+		Description: "Export payment files for confirmed advances and verified Partner work. Staff reimbursements remain in the Disbursement Dashboard through receipt confirmation."}
+	return &screensv1.GetPageResponse{Header: h, Blocks: blocks(budgetpage.CurrencyCode(p.Country), advances, partners), WebPath: PagePath}, true, nil
+}
+
+// payable is the staff work confirmed for an advance and the verified
+// partner work to be paid, in the reader's country.
+func (s *Service) payable(ctx context.Context, p auth.Principal) (advances, partners []payment, err error) {
 	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, s.now())
 	if err != nil {
-		return nil, true, fmt.Errorf("batchpayments: resolving the reader's scope: %w", err)
+		return nil, nil, fmt.Errorf("batchpayments: resolving the reader's scope: %w", err)
 	}
 	// A country reader's money is the request's country's (docs/migration/
 	// 80, §19): the Admin and the regional roles read the country they work
@@ -109,20 +122,18 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	case scope.CountryScope && scope.Country != "":
 		country = scope.CountryIDs()
 	}
-	advances, err := s.read(ctx, country, `a.delivery_type = 'staff' AND NOT (a.payment_status = ANY($2))
+	advances, err = s.read(ctx, country, `a.delivery_type = 'staff' AND NOT (a.payment_status = ANY($2))
   AND EXISTS (SELECT 1 FROM advance_request r WHERE r.activity_id = a.id AND r.status = $3)`,
 		rules.PartnerPaidStatuses, rules.AdvancePayableStatus)
 	if err != nil {
-		return nil, true, err
+		return nil, nil, err
 	}
-	partners, err := s.read(ctx, country, `a.delivery_type = 'partner' AND a.status = 'ia_verified' AND a.payment_status = ANY($2)`,
+	partners, err = s.read(ctx, country, `a.delivery_type = 'partner' AND a.status = 'ia_verified' AND a.payment_status = ANY($2)`,
 		rules.PartnerPayableStatuses)
 	if err != nil {
-		return nil, true, err
+		return nil, nil, err
 	}
-	h := &screensv1.PageHeader{Eyebrow: "Finance", Title: "Batch Payments Center",
-		Description: "Export payment files for confirmed advances and verified Partner work. Staff reimbursements remain in the Disbursement Dashboard through receipt confirmation."}
-	return &screensv1.GetPageResponse{Header: h, Blocks: blocks(budgetpage.CurrencyCode(p.Country), advances, partners), WebPath: PagePath}, true, nil
+	return advances, partners, nil
 }
 
 // read is the live work matching where, in the reader's country when the
@@ -133,7 +144,8 @@ func (s *Service) read(ctx context.Context, country []string, where string, args
 		countryArg = country
 	}
 	rows, err := s.db.Query(ctx, `
-SELECT a.id, a.activity_type, COALESCE(s.name, ''), s.id IS NOT NULL, COALESCE(a.assigned_partner_id, ''), a.est_cost_cents
+SELECT a.id, a.activity_type, COALESCE(s.name, ''), s.id IS NOT NULL, COALESCE(a.assigned_partner_id, ''), a.est_cost_cents,
+       COALESCE(s.school_id, ''), COALESCE(a.responsible_staff_id, '')
 FROM activity a
 LEFT JOIN school s ON s.id = a.school_id
 LEFT JOIN cluster cl ON cl.id = a.cluster_id
@@ -145,7 +157,7 @@ ORDER BY a.created_at DESC`, append([]any{countryArg}, args...)...)
 	}
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (payment, error) {
 		var p payment
-		err := row.Scan(&p.id, &p.kind, &p.school, &p.hasSchool, &p.partner, &p.amount)
+		err := row.Scan(&p.id, &p.kind, &p.school, &p.hasSchool, &p.partner, &p.amount, &p.schoolCode, &p.staff)
 		return p, err
 	})
 	if err != nil {

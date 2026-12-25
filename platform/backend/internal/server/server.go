@@ -252,7 +252,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		staffActivity = staffActivity.WithFollowUpPage()
 	}
 	countryMapSvc := oversightportfolio.NewCountryMap(oversightportfolio.NewService(pool, time.Now))
-	detailPagesSvc := detailpages.NewService(pool, time.Now).WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
+	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
 		WithWorkbook("/staff-activity/export", staffActivity.Export).
 		WithFile(debriefs.WeeklyPDFPath, debriefPage.WeeklyPDF).
 		WithFile("/my-targets/export", mytargets.NewService(pool, time.Now).Export).
@@ -305,6 +305,10 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			return route, ok
 		}).
 		WithViewRoute((&formdesk.Service{Forms: evidenceSvc}).File(pool, time.Now)).
+		WithFile(strings.TrimSuffix(batchpayments.PagePath, "/"), batchpayments.NewService(pool, time.Now).Export).
+		WithFile(disbursements.PagePath, disbursements.NewService(pool, time.Now).Export).
+		WithFile(fundapprovals.PagePath, fundapprovals.NewService(pool, time.Now).Export).
+		WithFile(projectplanning.PagePath, projectplanning.NewService(pool, time.Now).Export).
 		WithFile("/clusters", clusterpage.NewService(pool, time.Now).ListExport).
 		WithFile("/schools", schooldirectory.NewService(pool, time.Now).Export).
 		WithWorkbook("/country-planning-oversight/coverage-export", planningmonitor.CoverageExport(pool, time.Now)).
@@ -508,7 +512,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 				screenService.WithDesk(pageDesk(pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership,
 					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), &formdesk.Service{Work: save, Forms: evidenceSvc}, screenService))
 				screenService.WithStories(mscs.New(pool, time.Now))
-				screenService.WithRolloutDrawer(programmerollout.NewService(pool, time.Now))
+				screenService.WithListDrawers(programmerollout.NewService(pool, time.Now), trainingsummary.NewService(pool, time.Now))
 				screenService.WithCostRows(costsettings.NewRows(pool,
 					activities.NewNativePricing(pool, notificationcenter.NewWriter(pool, time.Now)), logger, time.Now))
 				screenService.WithActivityDetail(myplan.NewService(pool, time.Now)).WithActivityPage(detailPagesSvc)
@@ -863,6 +867,19 @@ func (c clusterCards) Cards(ctx context.Context, ids []string, fy, today string)
 		out[id] = schoolprofile.ClusterCard(card)
 	}
 	return out, nil
+}
+
+// Attendance is who came to the clusters' sessions, in the profiles' types.
+func (c clusterCards) Attendance(ctx context.Context, ids []string, fy, today string) ([]schoolprofile.HeldSession, []schoolprofile.SchoolAt, error) {
+	held, schools, err := c.CardReader.Attendance(ctx, ids, fy, today)
+	sessions, members := make([]schoolprofile.HeldSession, len(held)), make([]schoolprofile.SchoolAt, len(schools))
+	for i, x := range held {
+		sessions[i] = schoolprofile.HeldSession(x)
+	}
+	for i, x := range schools {
+		members[i] = schoolprofile.SchoolAt(x)
+	}
+	return sessions, members, err
 }
 
 // kampalaLocation is the platform's time zone, UTC when the zone database is

@@ -40,6 +40,7 @@ import {
   resolveActionHref,
   resolveSafeHref,
 } from './EdifyDashboardChrome';
+import { ExportLinks } from './ExportLinks';
 
 const FY_MONTHS = ['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'] as const;
 
@@ -176,10 +177,10 @@ export function PersonalTimeOffView({
         }
       }
     }
-    return '/leave/policies';
+    return '';
   })();
 
-  const requestAction = answer.header?.actions.find((a) => a.primary) ?? answer.header?.actions[0];
+  const requestAction = answer.header?.actions.find((a) => a.primary) ?? answer.header?.actions.find((a) => !a.download);
   const requestHref = requestAction ? resolveActionHref(requestAction, pagePath, drawerHref) : drawerHref;
 
   const afterRequests = answer.blocks.slice(answer.blocks.findIndex((b) => b.kind.case === 'segments') + 1);
@@ -211,15 +212,7 @@ export function PersonalTimeOffView({
         icon={<Calendar className="h-5 w-5" />}
         actions={
           <>
-            <a href="/exports/leave_requests" download className={EDIFY_BTN_OUTLINE}>
-              <span>Export CSV</span>
-            </a>
-            <a href="/exports/leave_requests?format=xlsx" download className={EDIFY_BTN_OUTLINE}>
-              <span>Excel</span>
-            </a>
-            <a href="/exports/leave_requests?format=pdf" download className={EDIFY_BTN_OUTLINE}>
-              <span>PDF</span>
-            </a>
+            <ExportLinks actions={answer.header?.actions ?? []} />
             <a href={requestHref} className={EDIFY_BTN_PRIMARY}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>{requestAction?.label || 'Request Leave'}</span>
@@ -390,12 +383,14 @@ export function PersonalTimeOffView({
                   ))}
                 </ul>
               </div>
-              <Link
-                href={policyHref || '/leave/policies'}
-                className="mt-4 flex w-full items-center justify-center rounded-[10px] border border-[var(--brand-primary-border)] bg-[var(--brand-primary-soft)] px-3 py-2 text-[12.5px] font-bold text-[var(--brand-primary-text)] transition-colors hover:bg-[var(--brand-primary)] hover:text-white"
-              >
-                View Leave Policy →
-              </Link>
+              {policyHref && (
+                <Link
+                  href={policyHref}
+                  className="mt-4 flex w-full items-center justify-center rounded-[10px] border border-[var(--brand-primary-border)] bg-[var(--brand-primary-soft)] px-3 py-2 text-[12.5px] font-bold text-[var(--brand-primary-text)] transition-colors hover:bg-[var(--brand-primary)] hover:text-white"
+                >
+                  View Leave Policy →
+                </Link>
+              )}
             </section>
 
             {/* Leave Usage Trend */}

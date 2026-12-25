@@ -144,6 +144,9 @@ FROM sub_region sr LEFT JOIN region r ON r.id = sr.region_id WHERE sr.id = $1`, 
 // Build draws /districts/<id> (extended_views.district_detail_view) and
 // /sub-regions/<id> (profile_views.sub_region_profile_view).
 func (sp *ScopePages) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	if strings.HasPrefix(path, schoolPrefix) && query.Get("what") != "" {
+		return sp.schoolRecords(ctx, p, strings.Trim(strings.TrimPrefix(path, schoolPrefix), "/"), query)
+	}
 	if strings.HasPrefix(path, clusterPrefix) {
 		return sp.clusterProfile(ctx, p, strings.TrimPrefix(path, clusterPrefix), query)
 	}
@@ -278,13 +281,10 @@ func (s *Service) scopePage(ctx context.Context, p auth.Principal, page scopePag
 		if !contains(sections, tab) {
 			tab = "overview"
 		}
-		if !recordsInGo[what] && !contains(rules.Engine.Scope.WorkRecords, what) {
-			return nil, false, nil
-		}
 	} else {
 		what = ""
 	}
-	if !scopeTabsInGo[tab] {
+	if what == "" && !scopeTabsInGo[tab] {
 		return nil, false, nil
 	}
 	l := lens{tab: tab, fy: fy, period: period, running: running, window: periodWindow(fy, period), base: page.base, query: query}
@@ -412,12 +412,11 @@ func (s *Service) scopePage(ctx context.Context, p auth.Principal, page scopePag
 		}
 		blocks = append(blocks, executionTable(ex, l), channelsTable(channels, l), meetingsTable(ex.meetings, meetings, contains(sections, "clusters")))
 		if page.activities != nil {
-			// visible_to keeps every activity for a country reader; a
-			// narrower reader's list is still the existing application's.
-			if !reader.CountryScope {
-				return nil, false, nil
+			source, err := s.visibleTo(ctx, reader, page.activities)
+			if err != nil {
+				return nil, true, err
 			}
-			list, err := s.scopeActivityList(ctx, p, reader, rules.Doors[p.ActiveRole], page.activities, page.activitiesParam, query, today)
+			list, err := s.scopeActivityList(ctx, p, reader, rules.Doors[p.ActiveRole], source, page.activitiesParam, query, today)
 			if err != nil {
 				return nil, true, err
 			}

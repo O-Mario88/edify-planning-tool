@@ -8,12 +8,13 @@
  */
 import { notFound, redirect } from 'next/navigation';
 
+import { loadDrawer } from '@/app/(app)/actions/drawer';
 import type { PageAction } from '@/gen/edify/screens/v1/page_pb';
 import { PageScreenService } from '@/gen/edify/screens/v1/page_screen_pb';
 import type { GetPageResponse } from '@/gen/edify/screens/v1/page_screen_pb';
 import { asReader } from '@/lib/auth';
 import { environment } from '@/lib/environment';
-import { actionHref, drawerPageHref, redirectOf } from '@/lib/feedPage';
+import { actionHref, drawerPageHref, drawerParent, queryString, redirectOf, withDrawer } from '@/lib/feedPage';
 import { gatewayClient, isNotFound, isUnavailable } from '@/lib/gateway';
 import { firstAnswer, type SpellingAnswer } from '@/lib/pageSpellings';
 import { profileTabs } from '@/lib/schoolProfile';
@@ -71,7 +72,12 @@ export async function FeedPage({ path, query, alsoAs = [] }: { path: string; que
   const phone = (await requestView()) === 'phone';
   const answer = await askFirst([path, ...alsoAs], query, !phone);
   const existingHref = drawerPageHref(existingWebUrl, path, query);
-  if (!answer) return <NotMovedYet href={existingHref} />;
+  if (!answer) {
+    // An address that is a drawer's opens over the page it belongs to.
+    const drawerPath = `${path}${queryString(query)}`;
+    if ((await loadDrawer(drawerPath)).drawer) redirect(withDrawer(drawerParent(path), drawerPath));
+    return <NotMovedYet href={existingHref} />;
+  }
   const elsewhere = redirectOf(answer.redirect, path, query);
   if (elsewhere) redirect(elsewhere);
   const pagePath = answer.webPath || path;

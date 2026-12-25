@@ -150,14 +150,8 @@ func (s *Service) log(ctx context.Context, p auth.Principal, query url.Values) (
 	if err != nil {
 		return nil, nil, err
 	}
-	leadOf, names, err := programLeads(ctx, s.db)
-	if err != nil {
+	if err := s.fileLeads(ctx, everyone); err != nil {
 		return nil, nil, err
-	}
-	for _, x := range everyone {
-		if id, ok := leadOf[x.id]; ok {
-			x.lead = &lead{id: id, name: names[id]}
-		}
 	}
 	l := &theLog{
 		period: chosen, everyone: everyone, total: len(everyone), filters: f, today: today,
@@ -187,6 +181,20 @@ func (s *Service) log(ctx context.Context, p auth.Principal, query url.Values) (
 		return nil, nil, err
 	}
 	return l, gs, nil
+}
+
+// fileLeads files each person under their Programme Lead.
+func (s *Service) fileLeads(ctx context.Context, everyone []*person) error {
+	leadOf, names, err := programLeads(ctx, s.db)
+	if err != nil {
+		return err
+	}
+	for _, x := range everyone {
+		if id, ok := leadOf[x.id]; ok {
+			x.lead = &lead{id: id, name: names[id]}
+		}
+	}
+	return nil
 }
 
 // leadOptions is activity_log's program_lead_options: every Programme Lead
