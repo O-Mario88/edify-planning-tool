@@ -379,6 +379,11 @@ func reviewLink(cell *screensv1.PageCell, path string) (string, string) {
 	return review, id
 }
 
+// open is a row's own page.
+func open(review string) *screensv1.PageAction {
+	return &screensv1.PageAction{Key: "menu", Label: "Open Review", Enabled: true, Href: review}
+}
+
 // reviewed is every activity the queue's rows review.
 func reviewed(page *screensv1.GetPageResponse, path string) map[string]bool {
 	out := map[string]bool{}
@@ -394,8 +399,8 @@ func reviewed(page *screensv1.GetPageResponse, path string) map[string]bool {
 	return out
 }
 
-// Draw puts the decisions on the queues' own rows: the review pages they
-// open are not in Go yet.
+// Draw puts the decisions on the queues' own rows, beside the page each row
+// is read on.
 func (s *Service) Draw(d *desk.Desk) {
 	onRows := func(verify, giveBack string) func(*desk.Call, *screensv1.GetPageResponse) error {
 		return func(c *desk.Call, page *screensv1.GetPageResponse) error {
@@ -420,10 +425,10 @@ func (s *Service) Draw(d *desk.Desk) {
 						continue
 					}
 					if !slices.Contains(waiting, id) {
-						cells[len(cells)-1] = &screensv1.PageCell{Text: "—"}
+						cells[len(cells)-1] = &screensv1.PageCell{Actions: []*screensv1.PageAction{open(review)}}
 						continue
 					}
-					cells[len(cells)-1] = &screensv1.PageCell{Actions: []*screensv1.PageAction{desk.Menu(verify, review+strings.ToLower(verify)),
+					cells[len(cells)-1] = &screensv1.PageCell{Actions: []*screensv1.PageAction{open(review), desk.Menu(verify, review+strings.ToLower(verify)),
 						desk.Menu(giveBack, review+"return")}}
 				}
 			})

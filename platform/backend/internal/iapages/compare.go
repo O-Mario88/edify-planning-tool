@@ -264,3 +264,9 @@ func comparePage(p auth.Principal, list []waiting, act *compared, files []eviden
 			linkItem("Review Workspace", "/ia/verification/"+act.id+"/")))
 	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: ComparePath}
 }
+
+// LeadVerifiedSQL is leadVerifiedSQL with the arguments it reads at $n and
+// $n+1.
+func LeadVerifiedSQL(n int) (string, []any) {
+	return leadVerifiedSQL(n), []any{rules.LeadVerifiedRoles, rules.LeadRole}
+}

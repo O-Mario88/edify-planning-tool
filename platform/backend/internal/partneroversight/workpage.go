@@ -35,7 +35,9 @@ type target struct{ target, core, beyond, held int }
 
 // workView is what the page draws for a reader with partner work.
 type workView struct {
-	w        workspace
+	w workspace
+	// alone: nothing else draws what this page leaves out.
+	alone    bool
 	today    time.Time
 	leads    []leadTab
 	requests []request
@@ -476,9 +478,19 @@ func (v *workView) actions(i *item) *screensv1.PageCell {
 		return &screensv1.PageCell{Actions: append(menu, reviewItems(i)...)}
 	}
 	if i.awaitsStaffDecision() && v.w.role.ResolvesReturns && !i.projectLocked {
+		if v.alone {
+			return &screensv1.PageCell{Actions: []*screensv1.PageAction{
+				{Key: "menu", Label: "View", Enabled: true, Href: "/partner-oversight/detail?assignment_id=" + i.assignmentID, Drawer: true},
+				{Key: "menu", Label: "Resolve Exception", Enabled: true, Href: ResolvePath + "?assignment_id=" + i.assignmentID, Drawer: true},
+			}}
+		}
 		return &screensv1.PageCell{Text: "Resolve Exception"}
 	}
 	if i.withdrawalLabel == "" {
+		if v.alone && i.assignmentID != "" {
+			return &screensv1.PageCell{Actions: []*screensv1.PageAction{
+				{Key: "button", Label: "View", Enabled: true, Href: "/partner-oversight/detail?assignment_id=" + i.assignmentID, Drawer: true}}}
+		}
 		return &screensv1.PageCell{Text: "View"}
 	}
 	return &screensv1.PageCell{Actions: []*screensv1.PageAction{
@@ -830,7 +842,7 @@ func (v *workView) cardParts() []*screensv1.PageBlock {
 		if len(t.items) == 0 {
 			table.Rows = []*screensv1.PageRow{{Cells: []*screensv1.PageCell{{Text: noWorkRow}}}}
 		}
-		out = append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: table}})
+		out = append(out, paged(table, w.query, tablePageParams[t.title]))
 	}
 	if len(v.years) > 1 {
 		out = append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{

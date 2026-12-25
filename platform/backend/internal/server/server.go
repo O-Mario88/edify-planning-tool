@@ -485,7 +485,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			visitrequests.NewService(pool, time.Now),
 			stafflogs.NewService(pool, time.Now),
 			closurepages.NewService(pool, time.Now),
-			activitypages.NewService(pool, time.Now),
+			activitypages.NewService(pool, time.Now).WithFlags(technology.Flags),
 			iapages.NewService(pool, time.Now).WithFlags(technology.Flags),
 			ccelead.NewService(pool, time.Now),
 			extraWorkPage,

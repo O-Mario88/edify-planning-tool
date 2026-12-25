@@ -240,7 +240,7 @@ func (v *workView) trainingsBlocks(list []*training) []*screensv1.PageBlock {
 	}
 	return []*screensv1.PageBlock{
 		{Kind: &screensv1.PageBlock_Section{Section: "Trainings and meetings facilitated (" + strconv.Itoa(len(list)) + ")"}},
-		{Kind: &screensv1.PageBlock_Table{Table: table}},
+		paged(table, v.w.query, "partner_facilitated_page"),
 	}
 }
 

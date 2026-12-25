@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolplanning"
@@ -48,8 +49,14 @@ func (s *Service) work(ctx context.Context, p auth.Principal, w workspace, own [
 // country, "" for the whole deployment.
 func (s *Service) country(ctx context.Context, p auth.Principal, role Role, per period, query url.Values,
 	country string, regions, supervised []string, now time.Time) (*screensv1.GetPageResponse, bool, error) {
+	// The staff whose work is read: everyone's, but nobody's for a reader
+	// whose country the account does not belong to.
+	var staff []string
 	if country == schooldirectory.NoCountry {
-		return nil, false, nil
+		if !pagegate.DjangoAbsent(ctx) {
+			return nil, false, nil
+		}
+		staff = []string{}
 	}
 	w := workspace{role: role, period: per, status: query.Get("status"), fyOptions: schooldirectory.FYOptions(now), query: query,
 		country: country, regions: regions, supervised: supervised, withTarget: true}
@@ -58,7 +65,7 @@ func (s *Service) country(ctx context.Context, p auth.Principal, role Role, per 
 	w.partnerAsked = strings.TrimSpace(query.Get("partner"))
 	w.memberAsked = strings.TrimSpace(query.Get("member"))
 	w.activityType = query.Get("activity_type")
-	return s.draw(ctx, p, w, nil, now)
+	return s.draw(ctx, p, w, staff, now)
 }
 
 // draw reads the work of staff (nil for every Partner's work in the
@@ -89,7 +96,8 @@ func (s *Service) draw(ctx context.Context, p auth.Principal, w workspace, staff
 		return nil, true, err
 	}
 
-	v := &workView{w: w, today: today, years: years}
+	alone := pagegate.DjangoAbsent(ctx)
+	v := &workView{w: w, today: today, years: years, alone: alone}
 	if v.requests, err = readRequests(ctx, s.db, staff, w.regions); err != nil {
 		return nil, true, err
 	}
@@ -152,9 +160,9 @@ func (s *Service) draw(ctx context.Context, p auth.Principal, w workspace, staff
 	})
 	for idx, t := range v.partners {
 		v.partners[idx].followUp = follow[t.key]
-		if idx > 0 && t.label == v.partners[idx-1].label {
+		if !alone && idx > 0 && t.label == v.partners[idx-1].label {
 			// Two Partners of one name: Python's set order picks between
-			// them.
+			// them. Alone, their ids do.
 			return nil, false, nil
 		}
 	}
@@ -254,7 +262,7 @@ func (s *Service) draw(ctx context.Context, p auth.Principal, w workspace, staff
 			v.trainings = append(v.trainings, t)
 		}
 	}
-	if len(v.trainings) > tablePageSize {
+	if !alone && len(v.trainings) > tablePageSize {
 		return nil, false, nil
 	}
 	own, err := bothIDSpaces(ctx, s.db, []string{p.UserID, p.StaffProfileID})
@@ -266,6 +274,12 @@ func (s *Service) draw(ctx context.Context, p auth.Principal, w workspace, staff
 	}
 	if err := s.markTrainingReviews(ctx, p, w.supervised, v.trainings); err != nil {
 		return nil, true, err
+	}
+	if alone && !w.role.WithdrawsPartnerWork {
+		// Withdraw is offered only to who may: its drawer refuses the rest.
+		for _, i := range v.shown {
+			i.withdrawalLabel = ""
+		}
 	}
 	orderForMonitoring(v.shown)
 	v.tableItems = v.shown
@@ -289,9 +303,9 @@ func (s *Service) draw(ctx context.Context, p auth.Principal, w workspace, staff
 			return nil, true, err
 		}
 	}
-	if v.tab == "clusters" {
+	if v.tab == "clusters" && !alone {
 		// The Clusters tab's card is read part by part, each table with its
-		// own pager: not drawn past one page yet.
+		// own pager: past one page, only when nothing else draws it.
 		for _, t := range tablesFor(v.shown) {
 			if tableTab[t.title] == v.tab && len(t.items) > tablePageSize {
 				return nil, false, nil
@@ -303,10 +317,10 @@ func (s *Service) draw(ctx context.Context, p auth.Principal, w workspace, staff
 			return nil, false, nil
 		}
 		t, c, b, h, ok, err := s.target(ctx, p, strconv.Itoa(operational), now)
-		if errors.Is(err, ErrTargetNotDrawn) {
+		if errors.Is(err, ErrTargetNotDrawn) && !alone {
 			return nil, false, nil
 		}
-		if err != nil {
+		if err != nil && !errors.Is(err, ErrTargetNotDrawn) {
 			return nil, true, err
 		}
 		if ok {

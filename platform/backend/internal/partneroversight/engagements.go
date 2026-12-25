@@ -4,15 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -130,7 +133,7 @@ LIMIT `+strconv.Itoa(rules.EngagementRowLimit), append([]any{partner, fy}, args.
 			return nil, true, err
 		}
 	}
-	return reg, len(reg.rows) <= tablePageSize, nil
+	return reg, len(reg.rows) <= tablePageSize || pagegate.DjangoAbsent(ctx), nil
 }
 
 // followUpState is follow_up_state's words.
@@ -248,7 +251,16 @@ func register(w workspace, reg *engagementRegister) []*screensv1.PageBlock {
 	if reg != nil && len(reg.observations) > 0 {
 		out = append(out, observationsBlock(reg.observations, w.role.RecordsEngagements))
 	}
-	return append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: table}})
+	return append(out, paged(table, w.query, "partner_engagements_page"))
+}
+
+// paged keeps the asked page of a table whose rows are all drawn.
+func paged(t *screensv1.PageTable, query url.Values, param string) *screensv1.PageBlock {
+	shown := tablepager.Paginate(len(t.Rows), tablePageSize, query, param)
+	if shown.Pager != nil {
+		t.Rows, t.Pager, t.Footnote = t.Rows[shown.Start:shown.End], shown.Pager, shown.Pager.Summary
+	}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}}
 }
 
 // observation is a Regional Lead observation still waiting on work with
