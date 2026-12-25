@@ -27,7 +27,7 @@ func TestGoDrawsTheOfficersOwnWeekAndHandsOnTheRest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := served(query); got != want {
+		if got := served(query, false); got != want {
 			t.Errorf("%q: served %v, want %v", raw, got, want)
 		}
 	}

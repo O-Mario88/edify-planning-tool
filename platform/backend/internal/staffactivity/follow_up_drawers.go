@@ -16,6 +16,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
 var (
@@ -139,7 +140,7 @@ func (s *Service) personFor(ctx context.Context, p auth.Principal, v *viewerScop
 		}
 	}
 	for _, reason := range x.reasons {
-		if _, ok := rules.Person.SuggestionReasons[reason]; !ok {
+		if _, ok := rules.Person.SuggestionReasons[reason]; !ok && !pagegate.DjangoAbsent(ctx) {
 			return nil, chosen, errPassOn
 		}
 	}
@@ -200,7 +201,7 @@ func (s *Service) newFollowUpDrawer(ctx context.Context, p auth.Principal, id, p
 	if len(x.reasons) > 0 {
 		reasons := make([]string, len(x.reasons))
 		for i, key := range x.reasons {
-			reasons[i] = strings.ReplaceAll(rules.Person.SuggestionReasons[key], "{}", fmt.Sprint(x.failed))
+			reasons[i] = x.suggestion(key)
 		}
 		d.Items = append(d.Items, drawerText(strings.Join(reasons, "; ")+"."))
 	}

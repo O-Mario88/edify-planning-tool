@@ -24,10 +24,10 @@ type handover struct {
 	created                                          *time.Time
 }
 
-// handoverDetail is oversight_detail_view for an assignment_id: the
+// handoverRecord is oversight_detail_view for an assignment_id: the
 // hand-over, if it still waits on the Partner (open, not left the Partner)
 // and the lens reads it (record_in_scope's _assignment_scope_q).
-func (s *Service) handoverDetail(ctx context.Context, id string, team, regions []string, now time.Time, canSend bool) (*screensv1.PageDrawer, string, error) {
+func (s *Service) handoverRecord(ctx context.Context, id string, team, regions []string, now time.Time) (*Record, error) {
 	c := rules.TeamPlan.Coverage
 	var h handover
 	err := s.db.QueryRow(ctx, `
@@ -46,37 +46,37 @@ WHERE pa.id = $1 AND pa.status = ANY($2) AND NOT (pa.status = ANY($3) OR (pa.sta
 		id, c.AssignmentStatuses, c.LeftPartnerStatuses, team, regions).Scan(&h.id, &h.activityType, &h.partnerName, &h.schoolPK,
 		&h.schoolName, &h.clusterName, &h.monitoring, &h.assigning, &h.focus, &h.projectID, &h.purpose, &h.created)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return notAvailable, "", nil
+		return &Record{Drawer: notAvailable}, nil
 	}
 	if err != nil {
-		return nil, "", fmt.Errorf("planningoversight: reading the hand-over: %w", err)
+		return nil, fmt.Errorf("planningoversight: reading the hand-over: %w", err)
 	}
 	owner := first(h.monitoring, h.assigning)
 	people, err := s.staffNames(ctx, []string{owner, h.assigning})
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	lead := &item{a: &act{}, owner: owner}
 	if err := s.stampLeads(ctx, []*item{lead}); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	leadName := "Unassigned"
 	if lead.lead != "" {
 		names, err := s.staffNames(ctx, []string{lead.lead})
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		leadName = first(names[lead.lead].name, "Unassigned")
 	}
 	role, err := s.activeRole(ctx, h.assigning)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	intervention := h.focus
 	if intervention == "" && h.projectID != "" {
 		outside, err := visitgate.ProjectsOutsideSSA(ctx, s.db, schoolprofile.GateRules())
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		if slices.Contains(outside, h.projectID) {
 			intervention = rules.TeamPlan.Items.GeneralIntervention
@@ -116,10 +116,11 @@ WHERE pa.id = $1 AND pa.status = ANY($2) AND NOT (pa.status = ANY($3) OR (pa.sta
 		}}
 	local := now.In(zone)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+	rec := &Record{Drawer: d, Found: true, AssignmentID: h.id, SchoolPK: h.schoolPK, Context: first(h.schoolName, h.clusterName, "an activity")}
 	if r, ok := partnerNotScheduled(h.partnerName, ownerName, assignedDay, today); ok {
-		return withRisks(d, []risk{r}, canSend, h.schoolPK != ""), "", nil
+		rec.risks = []risk{r}
 	}
-	return d, "", nil
+	return rec, nil
 }
 
 // partnerNotScheduled is risk_service._partner_not_scheduled for a hand-over

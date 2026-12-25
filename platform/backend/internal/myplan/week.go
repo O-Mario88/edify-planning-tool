@@ -29,8 +29,10 @@ type Week struct {
 	Planned, Verified, Behind   int
 	Leave                       []string
 	Visits, Trainings, Meetings []*weekRow
+	board                       []boardRow
 	// Paged is a table longer than one page: the caller passes the page on.
 	Paged bool
+	Asked
 }
 
 type weekRow struct {
@@ -115,10 +117,10 @@ func ResolveWeek(raw string, today time.Time) time.Time {
 
 // ReadWeek is PLWeek.build for an officer's own week starting start.
 func ReadWeek(ctx context.Context, db schooldirectory.Querier, owners []string, staffProfile string,
-	start time.Time, now time.Time, fy string, pastDue int) (Week, error) {
+	start time.Time, now time.Time, fy string, pastDue int, asked Asked) (Week, error) {
 	local := now.In(kampala)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
-	w := Week{Start: start, End: start.AddDate(0, 0, 6), Today: today, FY: fy, PastDue: pastDue}
+	w := Week{Start: start, End: start.AddDate(0, 0, 6), Today: today, FY: fy, PastDue: pastDue, Asked: asked}
 	if len(owners) > 0 {
 		if err := w.readRows(ctx, db, owners, now); err != nil {
 			return Week{}, err
@@ -161,7 +163,7 @@ ORDER BY a.planned_date ASC, a.scheduled_date ASC, a.id ASC`, owners, rules.Week
 		a     *activity
 		state weekState
 	}
-	var open []listed
+	var open, whole []listed
 	for _, id := range ids {
 		a := byID[id]
 		if a == nil {
@@ -182,9 +184,30 @@ ORDER BY a.planned_date ASC, a.scheduled_date ASC, a.id ASC`, owners, rules.Week
 		if !s.done && d.Before(w.Today) {
 			w.Behind++
 		}
-		if s.open {
+		if w.Board {
+			whole = append(whole, listed{a, s})
+		}
+		if w.keeps(s, d, w.Today) {
 			open = append(open, listed{a, s})
 		}
+	}
+	if w.Partners {
+		return nil
+	}
+	if w.Board {
+		shown := make([]*activity, 0, len(whole))
+		for _, l := range whole {
+			shown = append(shown, l.a)
+		}
+		rows, err := pastDueRows(ctx, db, shown, marks, owners)
+		if err != nil {
+			return err
+		}
+		for _, l := range whole {
+			r := rows[l.a.id]
+			w.board = append(w.board, boardRow{day: *activityDay(l.a), id: l.a.id, kind: r.typeLabel, where: r.placeName(), state: l.state.label})
+		}
+		return nil
 	}
 	var visits, trainings, meetings []listed
 	for _, l := range open {
@@ -198,7 +221,7 @@ ORDER BY a.planned_date ASC, a.scheduled_date ASC, a.id ASC`, owners, rules.Week
 		}
 	}
 	size := rules.Week.RowsPerPage
-	if len(visits) > size || len(trainings) > size || len(meetings) > size {
+	if !w.Native && (len(visits) > size || len(trainings) > size || len(meetings) > size) {
 		w.Paged = true
 		return nil
 	}
@@ -332,15 +355,22 @@ func (w Week) head(query func(who string, week time.Time, show string) string, w
 
 // WeekBlocks are the week panel's blocks as the feed reads them.
 func WeekBlocks(w Week) []*screensv1.PageBlock {
-	head := w.head(w.query, "me")
+	who := "me"
+	switch {
+	case w.Board:
+		who = "everyone"
+	case w.Partners:
+		who = "partners"
+	}
+	head := w.head(w.query, who)
 	mine := "My activities"
 	if w.PastDue > 0 {
 		mine += fmt.Sprintf(" %d", w.PastDue)
 	}
 	tabs := &screensv1.PageLinkTabs{Scrolls: true, Tabs: []*screensv1.PageLinkTab{
-		{Label: mine, Href: w.query("me", w.Start, ""), Active: true},
-		{Label: "My week", Href: w.query("everyone", w.Start, "")},
-		{Label: "My partners", Href: w.query("partners", w.Start, "")},
+		{Label: mine, Href: w.query("me", w.Start, ""), Active: !w.Board && !w.Partners},
+		{Label: "My week", Href: w.query("everyone", w.Start, ""), Active: w.Board},
+		{Label: "My partners", Href: w.query("partners", w.Start, ""), Active: w.Partners},
 	}}
 	blocks := []*screensv1.PageBlock{
 		{Kind: &screensv1.PageBlock_Panel{Panel: head}},
@@ -350,14 +380,24 @@ func WeekBlocks(w Week) []*screensv1.PageBlock {
 		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
 			Items: []*screensv1.PagePanelItem{panelText("On approved leave " + strings.Join(w.Leave, ", ") + ".")}}}})
 	}
+	if w.Partners {
+		return blocks
+	}
+	if w.Board {
+		return append(blocks, w.boardBlocks()...)
+	}
 	facts := linksItem(
-		&screensv1.PageLink{Text: fmt.Sprintf("%d planned this week", w.Planned), Href: w.query("me", w.Start, "planned")},
-		&screensv1.PageLink{Text: fmt.Sprintf("%d verified", w.Verified), Href: w.query("me", w.Start, "verified")},
-		&screensv1.PageLink{Text: fmt.Sprintf("%d past their day, not completed", w.Behind), Href: w.query("me", w.Start, "behind")},
+		&screensv1.PageLink{Text: fmt.Sprintf("%d planned this week", w.Planned), Href: w.query("me", w.Start, w.pressed("planned"))},
+		&screensv1.PageLink{Text: fmt.Sprintf("%d verified", w.Verified), Href: w.query("me", w.Start, w.pressed("verified"))},
+		&screensv1.PageLink{Text: fmt.Sprintf("%d past their day, not completed", w.Behind), Href: w.query("me", w.Start, w.pressed("behind"))},
 		&screensv1.PageLink{Text: fmt.Sprintf("%d past due, any age", w.PastDue), Href: "#what-needs-you-now"},
 	)
 	blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
 		Items: []*screensv1.PagePanelItem{facts}}}})
+	if w.Show != "" {
+		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: fmt.Sprintf("%s %d",
+			showLabels[w.Show], len(w.Visits)+len(w.Trainings)+len(w.Meetings))}})
+	}
 	if !w.HasTables() {
 		return append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Empty{Empty: "Nothing left to complete this week."}})
 	}
@@ -365,15 +405,15 @@ func WeekBlocks(w Week) []*screensv1.PageBlock {
 	for _, t := range rules.Week.Tables {
 		titles[t[0]] = t[1]
 	}
-	blocks = append(blocks, weekTable(titles["visits"], "", false, w.Visits,
+	blocks = append(blocks, w.pages("wk_", rules.Week.RowsPerPage, w.weekTable(titles["visits"], "", false, w.Visits,
 		columns("School ID", "School Name", "Activity", "Planned Date", "Completed Date", "Executor", "Purpose of Visit",
-			"Focus Intervention", "Cost", "Salesforce ID", "Status", "Actions"), weekVisitCells)...)
-	blocks = append(blocks, weekTable(titles["trainings"], "", false, w.Trainings,
+			"Focus Intervention", "Cost", "Salesforce ID", "Status", "Actions"), weekVisitCells))...)
+	blocks = append(blocks, w.pages("wk_", rules.Week.RowsPerPage, w.weekTable(titles["trainings"], "", false, w.Trainings,
 		columns("School ID", "School / Cluster", "Cluster Planned From", "Executor", "Training Name", "Planned Date",
-			"Completed Date", "SSA Intervention", "Participants", "Cost", "Salesforce ID", "Status", "Actions"), weekTrainingCells)...)
-	blocks = append(blocks, weekTable(titles["meetings"], "", false, w.Meetings,
+			"Completed Date", "SSA Intervention", "Participants", "Cost", "Salesforce ID", "Status", "Actions"), weekTrainingCells))...)
+	blocks = append(blocks, w.pages("wk_", rules.Week.RowsPerPage, w.weekTable(titles["meetings"], "", false, w.Meetings,
 		columns("Cluster Name", "District", "Planned Date", "Completed Date", "Executor", "Purpose (Meeting Topic)",
-			"SSA Intervention", "Participants", "Cost", "Salesforce ID", "Status", "Actions"), weekMeetingCells)...)
+			"SSA Intervention", "Participants", "Cost", "Salesforce ID", "Status", "Actions"), weekMeetingCells))...)
 	return blocks
 }
 
@@ -383,7 +423,7 @@ func linksItem(links ...*screensv1.PageLink) *screensv1.PagePanelItem {
 
 // weekTable is one table under its title band. An empty one is drawn as its
 // band alone, saying empty, where drawEmpty; otherwise not at all.
-func weekTable(title, empty string, drawEmpty bool, rows []*weekRow, cols []*screensv1.PageColumn,
+func (asked Asked) weekTable(title, empty string, drawEmpty bool, rows []*weekRow, cols []*screensv1.PageColumn,
 	cells func(*weekRow) []*screensv1.PageCell) []*screensv1.PageBlock {
 	if len(rows) == 0 && !drawEmpty {
 		return nil
@@ -402,7 +442,7 @@ func weekTable(title, empty string, drawEmpty bool, rows []*weekRow, cols []*scr
 	}
 	table := &screensv1.PageTable{Columns: cols}
 	for _, r := range rows {
-		row := &screensv1.PageRow{Cells: append(cells(r), r.weekTail()...)}
+		row := &screensv1.PageRow{Cells: append(cells(r), r.weekTail(asked.Native)...)}
 		if r.overdue {
 			row.Tone = "overdue"
 		}
@@ -424,12 +464,23 @@ func weekTable(title, empty string, drawEmpty bool, rows []*weekRow, cols []*scr
 // weekTail is Cost, Salesforce ID, Status and the row's one action. The
 // feed reads the officer's own menu as actions, and every other ask (Verify,
 // Send to, Sent to, View Details) as the button's words.
-func (r *weekRow) weekTail() []*screensv1.PageCell {
+func (r *weekRow) weekTail(native bool) []*screensv1.PageCell {
 	sf := &screensv1.PageCell{Text: "Not in SF"}
 	if r.salesforce != "" {
 		sf = &screensv1.PageCell{Text: r.salesforce}
 	}
 	var action *screensv1.PageCell
+	switch {
+	case native && r.action == "verify":
+		action = rowButton("Verify", "/pl/review-queue/"+r.a.id+"/drawer")
+	case native && r.action == "send":
+		action = rowButton("Send to "+r.sendName, "/dashboard/pl-week-send/"+r.a.id+"/")
+	case native && r.action == "none":
+		action = rowButton("View Details", "/my-plan/"+r.a.id)
+	}
+	if action != nil {
+		return []*screensv1.PageCell{{Text: r.cost}, sf, badge(r.status, "primary"), action}
+	}
 	switch r.action {
 	case "own":
 		id := r.a.id

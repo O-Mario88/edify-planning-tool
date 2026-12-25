@@ -12,6 +12,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/trainingsummary"
 )
 
@@ -111,7 +112,7 @@ func (s *Service) teamLog(ctx context.Context, p auth.Principal, query url.Value
 	if l.followUpCount, err = followUpCount(ctx, s.db, p.UserID); err != nil {
 		return nil, err
 	}
-	if len(l.people) > rules.PageSize {
+	if len(l.people) > rules.PageSize && !pagegate.DjangoAbsent(ctx) {
 		// More people than one page: the pager is not drawn here.
 		return nil, errPassOn
 	}

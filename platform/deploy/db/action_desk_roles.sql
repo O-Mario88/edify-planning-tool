@@ -31,6 +31,7 @@ GRANT SELECT, INSERT, UPDATE ON school_closure TO edify_action_desk_owner;
 GRANT SELECT, DELETE ON cluster_activity_attendance TO edify_action_desk_owner;
 GRANT SELECT, UPDATE (expected_participants, responsible_staff_id, updated_at) ON activity TO edify_action_desk_owner;
 GRANT SELECT, UPDATE ON core_activity_slot TO edify_action_desk_owner;
+GRANT SELECT (actor_id, created_at, action, success, subject_kind, payload) ON audit_log TO edify_action_desk_owner;
 GRANT SELECT, UPDATE (status, resolved_at, updated_at) ON data_quality_issue TO edify_action_desk_owner;
 
 SET ROLE edify_action_desk_owner;
@@ -848,6 +849,19 @@ BEGIN
   RETURN a.expected_participants IS DISTINCT FROM v_total;
 END
 $fn$;
+
+-- The schools a person's actions name only in their audit rows' payload (a
+-- hand-over, a withdrawal). The payload itself stays unreadable to the
+-- gateway: this returns the school id alone.
+CREATE OR REPLACE FUNCTION gateway_desk.schools_acted_on(p_actors varchar[], p_from timestamptz, p_to timestamptz, p_actions varchar[], p_named varchar[])
+RETURNS TABLE (actor varchar, school text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT DISTINCT a.actor_id, COALESCE(a.payload ->> 'school_id', a.payload ->> 'schoolId')
+    FROM public.audit_log a
+   WHERE a.actor_id = ANY (p_actors) AND a.created_at >= p_from AND a.created_at < p_to
+     AND a.action = ANY (p_actions) AND a.success AND (a.subject_kind IS NULL OR NOT a.subject_kind = ANY (p_named))
+     AND COALESCE(a.payload ->> 'school_id', a.payload ->> 'schoolId') <> ''
+$fn$;
 RESET ROLE;
 
 -- ── The functions are the gateway's to call, and nobody else's ─────────────
@@ -855,6 +869,9 @@ RESET ROLE;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA gateway_desk FROM PUBLIC;
 GRANT USAGE ON SCHEMA gateway_desk TO edify_activities_rw;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA gateway_desk TO edify_activities_rw;
+
+GRANT USAGE ON SCHEMA gateway_desk TO edify_gateway_ro;
+GRANT EXECUTE ON FUNCTION gateway_desk.schools_acted_on(varchar[], timestamptz, timestamptz, varchar[], varchar[]) TO edify_gateway_ro;
 
 -- A partner's My Plan: the clusters it facilitates, and where the invoices of
 -- its work and its facilitation fees stand.

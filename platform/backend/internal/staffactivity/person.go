@@ -120,7 +120,7 @@ func (s *Service) detail(ctx context.Context, p auth.Principal, id string, query
 	}
 	d := &detail{x: people[0], p: chosen, today: today, canFollowUp: p.ActiveRole == rules.Roles.CountryDirector}
 	for _, reason := range d.x.reasons {
-		if _, ok := rules.Person.SuggestionReasons[reason]; !ok {
+		if _, ok := rules.Person.SuggestionReasons[reason]; !ok && !pagegate.DjangoAbsent(ctx) {
 			// Excessive time is judged against three of a role; one person
 			// never is. Its words are the existing application's.
 			return nil, errPassOn
@@ -137,7 +137,7 @@ func (s *Service) detail(ctx context.Context, p auth.Principal, id string, query
 	d.actsTotal = len(acts)
 	d.timeline = acts[:min(len(acts), rules.Person.ActionsShown)]
 	for _, a := range d.timeline {
-		if !a.ok {
+		if !a.ok && !pagegate.DjangoAbsent(ctx) {
 			// A refused request is named by its audit row's reason, which
 			// the gateway does not read (it holds sign-in and MFA reasons).
 			return nil, errPassOn
@@ -416,7 +416,7 @@ func personBlocks(d *detail, id string) *screensv1.GetPageResponse {
 	if len(x.reasons) > 0 {
 		reasons := make([]string, len(x.reasons))
 		for i, key := range x.reasons {
-			reasons[i] = strings.ReplaceAll(rules.Person.SuggestionReasons[key], "{}", fmt.Sprint(x.failed))
+			reasons[i] = x.suggestion(key)
 		}
 		lead := "Follow-up suggested:"
 		blocks = append(blocks, block(&screensv1.PagePanel{Items: []*screensv1.PagePanelItem{{
@@ -512,4 +512,13 @@ func recordLink(a act) string {
 		return "/activities/" + subject
 	}
 	return ""
+}
+
+// suggestion is one reason a follow-up is suggested, in words.
+func (x *person) suggestion(key string) string {
+	words, ok := rules.Person.SuggestionReasons[key]
+	if !ok {
+		return "Far more active time than colleagues in the same role"
+	}
+	return strings.ReplaceAll(words, "{}", fmt.Sprint(x.failed))
 }

@@ -23,6 +23,7 @@ type PastDue struct {
 	// Paged is a table longer than one page: the existing page draws its
 	// pager, which Go does not, so the caller passes the page on.
 	Paged bool
+	Asked
 	// Lead is a Programme Lead's: their own and their team's, Scope ("",
 	// "all", "own" or "team") naming whose plans the tables hold.
 	Lead                   bool
@@ -98,7 +99,7 @@ AND NOT COALESCE(a.status = ANY($3), false)`
 // ReadPastDue is get_past_due_dashboard_context for an officer: their own
 // live past-due work, then their past work a status calls done that still
 // misses its Salesforce ID or form (_incomplete_past_work), each in order.
-func ReadPastDue(ctx context.Context, db schooldirectory.Querier, owners []string, now time.Time) (PastDue, error) {
+func ReadPastDue(ctx context.Context, db schooldirectory.Querier, owners []string, now time.Time, asked Asked) (PastDue, error) {
 	if len(owners) == 0 {
 		return PastDue{}, nil
 	}
@@ -145,7 +146,7 @@ AND a.status = ANY($4) AND `+pastWhere+` AND `+staffPlanWhere+order,
 		}
 		listed = append(listed, a)
 	}
-	var out PastDue
+	out := PastDue{Asked: asked}
 	for _, a := range listed {
 		if in(rules.Plan.OfficerCompletedStatuses, a.status) {
 			out.unfinishedDone++
@@ -166,7 +167,7 @@ AND a.status = ANY($4) AND `+pastWhere+` AND `+staffPlanWhere+order,
 		}
 	}
 	size := rules.PastDue.PageSize
-	if len(visits) > size || len(trainings) > size || len(meetings) > size {
+	if !asked.Native && (len(visits) > size || len(trainings) > size || len(meetings) > size) {
 		return PastDue{Paged: true}, nil
 	}
 	rows, err := pastDueRows(ctx, db, listed, marks, owners)
@@ -191,11 +192,12 @@ var PastDueScopes = []string{"all", "own", "team"}
 // ReadTeamPastDue is get_past_due_dashboard_context for a Programme Lead:
 // their own and their team's live past-due work, the tables narrowed to
 // scope ("own", "team"; "all" or "" for both).
-func ReadTeamPastDue(ctx context.Context, db schooldirectory.Querier, own, team []string, now time.Time, scope string) (PastDue, error) {
+func ReadTeamPastDue(ctx context.Context, db schooldirectory.Querier, own, team []string, now time.Time, scope string,
+	asked Asked) (PastDue, error) {
 	if !in(PastDueScopes, scope) {
 		scope = ""
 	}
-	out := PastDue{Lead: true, Scope: scope}
+	out := PastDue{Lead: true, Scope: scope, Asked: asked}
 	ids := append([]string{}, own...)
 	for _, id := range team {
 		if !in(ids, id) {
@@ -247,7 +249,7 @@ ORDER BY a.planned_date ASC, a.scheduled_date ASC, a.id ASC`,
 		tables[tableIndex(a.activityType)] = append(tables[tableIndex(a.activityType)], a)
 	}
 	for _, t := range tables {
-		if len(t) > rules.PastDue.PageSize {
+		if !asked.Native && len(t) > rules.PastDue.PageSize {
 			return PastDue{Paged: true}, nil
 		}
 	}
@@ -524,15 +526,15 @@ func PastDueBlocks(p PastDue) []*screensv1.PageBlock {
 		blocks = append(blocks, p.scopeBlock())
 	}
 	blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Chips{Chips: chips}})
-	blocks = append(blocks, pastDueTable("School Visits (Past Due)", "No past due school visits.", p.Visits,
+	blocks = append(blocks, p.pages("wnyn_", rules.PastDue.PageSize, p.pastDueTable("School Visits (Past Due)", "No past due school visits.", p.Visits,
 		columns("School ID", "School Name", "Activity", "Planned Date", "Executor", "Purpose of Visit",
-			"Focus Intervention", "Cost", "Salesforce ID", "Status", "Actions"), pastVisitCells)...)
-	blocks = append(blocks, pastDueTable("Trainings (Past Due)", "No past due trainings.", p.Trainings,
+			"Focus Intervention", "Cost", "Salesforce ID", "Status", "Actions"), pastVisitCells))...)
+	blocks = append(blocks, p.pages("wnyn_", rules.PastDue.PageSize, p.pastDueTable("Trainings (Past Due)", "No past due trainings.", p.Trainings,
 		columns("School ID", "School / Cluster", "Cluster Planned From", "Executor", "Training Name", "Planned Date",
-			"SSA Intervention", "Participants", "Cost", "Salesforce ID", "Status", "Actions"), pastTrainingCells)...)
-	blocks = append(blocks, pastDueTable("Cluster Meetings (Past Due)", "No past due cluster meetings.", p.Meetings,
+			"SSA Intervention", "Participants", "Cost", "Salesforce ID", "Status", "Actions"), pastTrainingCells))...)
+	blocks = append(blocks, p.pages("wnyn_", rules.PastDue.PageSize, p.pastDueTable("Cluster Meetings (Past Due)", "No past due cluster meetings.", p.Meetings,
 		columns("Cluster Name", "District", "Planned Date", "Executor", "Purpose (Meeting Topic)", "SSA Intervention",
-			"Participants", "Cost", "Salesforce ID", "Status", "Actions"), pastMeetingCells)...)
+			"Participants", "Cost", "Salesforce ID", "Status", "Actions"), pastMeetingCells))...)
 	return blocks
 }
 
@@ -570,7 +572,7 @@ func panelText(t string) *screensv1.PagePanelItem {
 
 // pastDueTable is one table's heading panel and the table, its rows the
 // reader's own (each tinted overdue, each with its tick box).
-func pastDueTable(title, empty string, rows []*pastDueRow, cols []*screensv1.PageColumn,
+func (p PastDue) pastDueTable(title, empty string, rows []*pastDueRow, cols []*screensv1.PageColumn,
 	cells func(*pastDueRow) ([]*screensv1.PageCell, string)) []*screensv1.PageBlock {
 	head := &screensv1.PagePanel{Title: title,
 		Badges: []*screensv1.PageBadge{{Text: fmt.Sprint(len(rows)), Tone: "alert"}},
@@ -578,7 +580,7 @@ func pastDueTable(title, empty string, rows []*pastDueRow, cols []*screensv1.Pag
 	table := &screensv1.PageTable{Columns: cols}
 	for _, r := range rows {
 		cs, name := cells(r)
-		cs = append(cs, r.tail()...)
+		cs = append(cs, r.tail(p.Native)...)
 		label := "Select " + orDefault(r.typeLabel, "activity")
 		if name != "" {
 			label += " at " + name
@@ -616,7 +618,7 @@ func (r *pastDueRow) focusCell() *screensv1.PageCell {
 }
 
 // tail is every table's last four: Cost, Salesforce ID, Status, Actions.
-func (r *pastDueRow) tail() []*screensv1.PageCell {
+func (r *pastDueRow) tail(native bool) []*screensv1.PageCell {
 	sf := &screensv1.PageCell{Text: "Not in SF"}
 	if r.salesforce != "" {
 		sf = &screensv1.PageCell{Text: r.salesforce}
@@ -632,6 +634,10 @@ func (r *pastDueRow) tail() []*screensv1.PageCell {
 		words := "Send to " + r.ownerFirst
 		if r.reminderSent {
 			words = "Sent to " + r.ownerFirst
+		}
+		if native && !r.reminderSent {
+			return []*screensv1.PageCell{{Text: r.cost}, sf, badge(r.status, "primary"),
+				rowButton(words, "/dashboard/notify-past-due/"+id+"/")}
 		}
 		return []*screensv1.PageCell{{Text: r.cost}, sf, badge(r.status, "primary"), {Text: words}}
 	}

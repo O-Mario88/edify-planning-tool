@@ -11,6 +11,8 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/trainingsummary"
 )
@@ -169,7 +171,8 @@ func othersWithWork(ctx context.Context, db schooldirectory.Querier, supervised 
 func leadWeek(ctx context.Context, db schooldirectory.Querier, p auth.Principal, query url.Values, fy string,
 	now time.Time) ([]*screensv1.PageBlock, bool, error) {
 	who := strings.TrimSpace(query.Get("who"))
-	if p.InActingAppointment || who == "me" || who == "partners" || myplan.ShowFilter(query.Get("show")) {
+	native := pagegate.DjangoAbsent(ctx)
+	if p.InActingAppointment || (!native && (who == "me" || who == "partners" || myplan.ShowFilter(query.Get("show")))) {
 		return nil, false, nil
 	}
 	local := now.In(kampala)
@@ -179,18 +182,27 @@ func leadWeek(ctx context.Context, db schooldirectory.Querier, p auth.Principal,
 	if err != nil {
 		return nil, true, err
 	}
-	week, err := myplan.ReadTeamWeek(ctx, db, people, start, now, fy, who)
+	asked := myplan.AskedOf(native, query)
+	week, err := myplan.ReadTeamWeek(ctx, db, people, start, now, fy, who, asked)
 	if err != nil {
 		return nil, true, err
 	}
-	past, err := myplan.ReadTeamPastDue(ctx, db, myplan.OwnerIDs(p), team, now, strings.TrimSpace(query.Get("plans")))
+	past, err := myplan.ReadTeamPastDue(ctx, db, myplan.OwnerIDs(p), team, now, strings.TrimSpace(query.Get("plans")), asked)
 	if err != nil {
 		return nil, true, err
 	}
 	if week.Paged || past.Paged {
 		return nil, false, nil
 	}
-	return append(myplan.TeamWeekBlocks(week), myplan.PastDueBlocks(past)...), true, nil
+	blocks := myplan.TeamWeekBlocks(week)
+	if asked.Partners {
+		partners, err := partneroversight.WeekBlocks(ctx, db, p, start, now, query, false)
+		if err != nil {
+			return nil, true, err
+		}
+		blocks = append(blocks, partners...)
+	}
+	return append(blocks, myplan.PastDueBlocks(past)...), true, nil
 }
 
 // LeadWeekBlocks is leadWeek for the comparison with the existing page's
