@@ -1011,6 +1011,13 @@ func (e Evidence) notifyReturned(ctx context.Context, kind string, r *evidenceRo
 		route, button = "/my-plan/"+contextID+"?learning_results=1", "Correct Results"
 	} else {
 		route, button = fmt.Sprintf("%s?tab=%s&status=returned&open=%s-%s", Path, tabOf(kind), kind, contextID), "Correct Evidence"
+		if kind == edtech || kind == check {
+			// A Project Coordinator records equipment on the school's EdTech page and corrects it there.
+			var role string
+			if err := e.DB.QueryRow(ctx, `SELECT COALESCE(active_role, '') FROM "user" WHERE id = $1`, r.recorder).Scan(&role); err == nil && role == "ProjectCoordinator" {
+				route = "/edtech/schools/" + r.schoolID
+			}
+		}
 	}
 	body := []rune(r.schoolName + ": " + reason)
 	if len(body) > noticeMax {

@@ -30,15 +30,36 @@ type ClosureWithdrawal struct{ rec withdrawal }
 // that cannot be taken back (paid, in review) never stops the closure.
 func WithdrawForClosure(ctx context.Context, tx pgx.Tx, recaller Recaller, p auth.Principal, assignmentID, schoolName, closureID string,
 	origin activities.Origin, now time.Time) (*ClosureWithdrawal, error) {
+	return withdrawIn(ctx, tx, recaller, p, assignmentID, schoolName, schoolUnavailable, cancelSupport, "School closure "+closureID+".",
+		schoolName+" has closed, so this assignment has been withdrawn. Please stop any preparation for it.", origin, now)
+}
+
+// TakeBack is a hand-over nobody has dated taken back from its partner in
+// one step, inside another save's transaction; told is what the partner
+// reads. A dated one is refused. AfterClosure follows the commit.
+func TakeBack(ctx context.Context, tx pgx.Tx, recaller Recaller, p auth.Principal, assignmentID, schoolName, told string, now time.Time) (*ClosureWithdrawal, error) {
+	w, err := withdrawIn(ctx, tx, recaller, p, assignmentID, schoolName, "strategic_reallocation", "return_to_planning", "", told, activities.Origin{}, now)
+	if err != nil {
+		return nil, err
+	}
+	if w.rec.reused || w.rec.kind != withdrawUnscheduled {
+		return nil, refused("The partner has set a day for this work, or it is being withdrawn already. It stays.")
+	}
+	// Whoever took it back need not be told that they did.
+	w.rec.cceo = ""
+	return w, nil
+}
+
+func withdrawIn(ctx context.Context, tx pgx.Tx, recaller Recaller, p auth.Principal, assignmentID, schoolName, reason, disposition, note, told string,
+	origin activities.Origin, now time.Time) (*ClosureWithdrawal, error) {
 	if p.ActiveRole != rbac.Admin && !rbac.Grants(p.ActiveRole, withdrawPermission) {
 		return nil, refused("Your role cannot withdraw partner assignments.")
 	}
 	sv := rules.Work.Withdrawal.Save
 	it := &item{assignmentID: assignmentID}
-	rec := withdrawal{id: cuid.New(), assignment: assignmentID, reason: schoolUnavailable, note: "School closure " + closureID + ".",
-		disposition: cancelSupport, attribution: sv.ReasonAttribution[schoolUnavailable], state: stateFor(cancelSupport), financial: "unlocked"}
-	rec.told = partnerFacingText(schoolUnavailable,
-		schoolName+" has closed, so this assignment has been withdrawn. Please stop any preparation for it.")
+	rec := withdrawal{id: cuid.New(), assignment: assignmentID, reason: reason, note: note,
+		disposition: disposition, attribution: sv.ReasonAttribution[reason], state: stateFor(disposition), financial: "unlocked"}
+	rec.told = partnerFacingText(reason, told)
 	var locked, held bool
 	if err := tx.QueryRow(ctx, `
 SELECT h.status, COALESCE(h.scheduled_activity_id, ''), COALESCE(h.partner_id, ''), COALESCE(pa.name, ''), COALESCE(h.school_id, ''),
@@ -52,7 +73,7 @@ SELECT h.status, COALESCE(h.scheduled_activity_id, ''), COALESCE(h.partner_id, '
  WHERE h.id = $1 FOR UPDATE OF h`, assignmentID, rules.Work.Withdrawal.MoneyMovedAdvanceStatuses, sv.OpenStates).Scan(&rec.assignmentState,
 		&rec.activity, &rec.partner, &rec.partnerName, &rec.school, &rec.cceo, &rec.actState, &it.evidenceStatus, &it.paymentStatus, &locked,
 		&rec.cost, &held); err != nil {
-		return nil, fmt.Errorf("partneroversight: the closing school's hand-over: %w", err)
+		return nil, fmt.Errorf("partneroversight: the hand-over taken back: %w", err)
 	}
 	rec.schoolName = schoolName
 	if held {
@@ -71,7 +92,7 @@ SELECT h.status, COALESCE(h.scheduled_activity_id, ''), COALESCE(h.partner_id, '
 	}
 	if rec.kind == recallScheduled {
 		recall, err := recaller.PrepareRecall(ctx, p, rec.activity, rec.partner,
-			"Partner withdrawal: "+first(rules.Work.Withdrawal.ReasonLabels[schoolUnavailable], schoolUnavailable), origin)
+			"Partner withdrawal: "+first(rules.Work.Withdrawal.ReasonLabels[reason], reason), origin)
 		if err != nil {
 			return nil, err
 		}
@@ -86,7 +107,7 @@ VALUES ($1, $1, $2, $3, $4, $1, NULLIF($5, ''), $6, $19, $7, $8, $9, $10, $11, $
   NULLIF($17, ''), NULLIF($18, ''))`, now, rec.id, p.UserID, p.ActiveRole, rec.cceo, rec.kind, rec.reason, rec.told, rec.note,
 		rec.attribution, rec.disposition, rec.assignmentState, activityState(&rec), rec.cost, rec.assignment, rec.partner, rec.school,
 		rec.activity, initialState(rec.kind), rec.financial); err != nil {
-		return nil, fmt.Errorf("partneroversight: recording the closure's withdrawal: %w", err)
+		return nil, fmt.Errorf("partneroversight: recording the withdrawal: %w", err)
 	}
 	if isHold(rec.kind) {
 		return &ClosureWithdrawal{rec: rec}, recaller.HoldInTx(ctx, tx, rec.activity, first(rules.Work.Withdrawal.Labels[rec.kind], rec.kind), now)

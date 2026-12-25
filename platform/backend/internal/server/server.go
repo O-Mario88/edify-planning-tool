@@ -70,6 +70,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/decisionlog"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/detailpages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/disbursements"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
+	edtechschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/escalations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/evidence"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/evidencecenter"
@@ -234,6 +236,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	debriefPage := debriefs.NewService(pool, time.Now)
 	extraWorkPage := extrawork.NewService(pool, time.Now)
 	regionPages := regional.NewService(pool, time.Now)
+	technology := edtech.NewService(pool, time.Now, regionPages)
 	// Files people upload as evidence, kept where the existing application
 	// keeps them (local disk in development, private Spaces in production).
 	evidenceSvc := evidence.NewService(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)),
@@ -306,6 +309,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			if route, ok := hrdesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), time.Now)(target); ok {
 				return route, true
 			}
+			if route, ok := technology.Downloads(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target); ok {
+				return route, true
+			}
 			if route, ok := regionPages.Files(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target); ok {
 				return route, true
 			}
@@ -332,9 +338,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	screenService := screens.NewService(existingApp).TrustProxyHeaders(cfg.Loans.TrustProxyHeaders).
 		WithStrictReads(cfg.StrictReads).
 		WithDirectory(schooldirectory.NewService(pool, time.Now), logger).
-		WithProfile(schoolprofile.NewService(pool, time.Now).WithOnlineTraining(regionPages.SchoolSessions), logger).
+		WithProfile(schoolprofile.NewService(pool, time.Now).WithOnlineTraining(regionPages.SchoolSessions).WithTechnology(technology.Panel), logger).
 		WithHome(home.NewService(pool, time.Now), logger).
-		WithNavigation(navigation.NewService(pool).WithRegion(regionPages.Menu, logger)).
+		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, technology.Menu), logger)).
 		WithActingDrawers(actingService).
 		WithCoachingDrawers(ccelead.Coaching{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger, Now: time.Now, Kampala: kampalaLocation()}).
@@ -394,12 +400,13 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			leaveapprovals.NewService(pool, time.Now),
 			hrtoday.NewService(pool, time.Now),
 			btpages.NewService(pool, time.Now),
-			partnerassigned.NewService(pool).WithFacilitated(partneroversight.PartnerFacilitations),
-			formdesk.Workroom{DB: pool},
+			partnerassigned.NewService(pool).WithFacilitated(partneroversight.PartnerFacilitations).WithPrograms(technology),
+			formdesk.Workroom{DB: pool, Programs: technology},
 			partnerworkspace.NewService(pool, time.Now),
 			myteam.NewService(pool, time.Now),
 			myperformance.NewService(pool, time.Now),
 			regionPages,
+			technology,
 			costsettings.NewService(pool, time.Now),
 			budgetpage.NewService(pool, time.Now),
 			platformhealth.NewService(pool, platformhealth.Facts{
@@ -408,7 +415,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 				AnalyticsAddr: cfg.AnalyticsAddr, MailConfigured: cfg.Loans.SMTPAddr != "", DevMailbx: cfg.Loans.DevMailboxDir != "",
 			}, platformhealth.Probe{Pool: poolStat(pool), Reach: reach}, map[string]ownedschema.Spec{
 				schema.Name: schema.Spec, loanschema.Name: loanschema.Spec, routeschema.Name: routeschema.Spec,
-				countryschema.Name: countryschema.Spec, orgschema.Name: orgschema.Spec,
+				countryschema.Name: countryschema.Spec, orgschema.Name: orgschema.Spec, edtechschema.Name: edtechschema.Spec,
 			}, time.Now),
 			myactions.NewService(pool, time.Now),
 			coreoversight.NewService(pool, time.Now),
@@ -417,7 +424,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 				WithReadiness(planningmonitor.OwnReadiness).
 				WithReadinessList(planningmonitor.OwnList),
 			calendarpage.NewService(pool, time.Now),
-			todos.NewService(pool, time.Now),
+			todos.NewService(pool, time.Now).WithTechnology(technologyTodos(technology)),
 			workplan.NewService(pool, time.Now),
 			staffActivity,
 			trainingsummary.NewService(pool, time.Now),
@@ -462,7 +469,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			stafflogs.NewService(pool, time.Now),
 			closurepages.NewService(pool, time.Now),
 			activitypages.NewService(pool, time.Now),
-			iapages.NewService(pool, time.Now),
+			iapages.NewService(pool, time.Now).WithFlags(technology.Flags),
 			ccelead.NewService(pool, time.Now),
 			extraWorkPage,
 			financedesks.NewService(pool, time.Now),
@@ -524,7 +531,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
 				screenService.WithDesk(pageDesk(pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership,
 					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), &formdesk.Service{Work: save, Forms: evidenceSvc}, screenService,
-					&programmedesk.Service{Accounts: accountService, Teams: staffService, Forms: programmeForms}, tickets))
+					&programmedesk.Service{Accounts: accountService, Teams: staffService, Forms: programmeForms}, tickets, regionPages))
 				screenService.WithStories(mscs.New(pool, time.Now))
 				screenService.WithListDrawers(programmerollout.NewService(pool, time.Now), trainingsummary.NewService(pool, time.Now))
 				screenService.WithCostRows(costsettings.NewRows(pool,

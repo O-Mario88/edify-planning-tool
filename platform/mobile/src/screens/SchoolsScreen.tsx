@@ -589,6 +589,7 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
         <BulkProjectDrawer
           schoolIds={selected}
           projects={data.bulkProjects}
+          programForm={data.programForm}
           projectsOf={(id) => data.schools.find((school) => school.id === id)?.projectIds ?? []}
           onClose={() => setBulk(null)}
           onSaved={handleBulkSaved}

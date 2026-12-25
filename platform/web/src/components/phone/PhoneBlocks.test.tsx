@@ -311,3 +311,18 @@ describe('the phone rules', () => {
     expect(phoneTone('plain')).toBeUndefined();
   });
 });
+
+describe('a panel link that opens a form', () => {
+  it('opens it over the page, and leaves a plain link as it is', () => {
+    const html = draw({
+      blocks: [
+        { panel: { title: 'Devices', items: [{ links: { links: [
+          { text: 'Record the devices', href: '/edtech/programs/visits/a1/devices', drawer: true },
+          { text: 'Completed', href: '/partner/completed' },
+        ] } }] } },
+      ],
+    });
+    expect(html).toContain('href="#drawer=%2Fedtech%2Fprograms%2Fvisits%2Fa1%2Fdevices"');
+    expect(html).toContain('href="/partner/completed"');
+  });
+});

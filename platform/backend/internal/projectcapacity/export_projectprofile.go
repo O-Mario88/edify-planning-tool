@@ -161,7 +161,9 @@ type AddForm struct {
 	// Block is why this reader can add none; Closed why the project takes
 	// none.
 	Block, Closed string
-	Schools       []Offer
+	// Program is whether it is an EdTech program, with its own form.
+	Program bool
+	Schools []Offer
 }
 
 // AddSchoolsForm is the drawer for a project the reader may read. The
@@ -174,6 +176,12 @@ func (s *Service) AddSchoolsForm(ctx context.Context, p auth.Principal, scope sc
 	f := AddForm{Project: pr.name}
 	if !rbac.Grants(p.ActiveRole, "project.assignSchool") {
 		return f, noPermission, nil
+	}
+	if program, err := s.IsProgram(ctx, pr.id); err != nil {
+		return f, "", err
+	} else if program {
+		f.Closed, f.Program = programForm(pr.name), true
+		return f, "", nil
 	}
 	places, err := s.placesFor(ctx, consumingStaffID(p), []enrolmentProject{{id: pr.id, name: pr.name}})
 	if err != nil {
@@ -241,6 +249,9 @@ func (s *Service) AddSchools(ctx context.Context, p auth.Principal, projectID st
 	}
 	if len(ids) == 0 {
 		return "", "Tick the schools to add first.", nil
+	}
+	if program, err := s.IsProgram(ctx, pr.id); err != nil || program {
+		return "", programForm(pr.name), err
 	}
 	schools, err := s.enrollable(ctx, p, ids, "s.name")
 	if err != nil {
@@ -448,6 +459,22 @@ func (s *Service) withdraw(ctx context.Context, p auth.Principal, enrolmentID, c
 	if s.saves == nil {
 		return "", "", "", errors.New("projectcapacity: no saves")
 	}
+	tx, err := s.saves.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
+	if err != nil {
+		return "", "", "", fmt.Errorf("projectcapacity: opening the withdrawal: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if school, project, refusal, err = s.WithdrawIn(ctx, tx, p, enrolmentID, code, other, origin); err != nil || refusal != "" {
+		return school, project, refusal, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", "", "", fmt.Errorf("projectcapacity: committing the withdrawal: %w", err)
+	}
+	return school, project, "", nil
+}
+
+// WithdrawIn is withdraw in a save's own transaction.
+func (s *Service) WithdrawIn(ctx context.Context, tx pgx.Tx, p auth.Principal, enrolmentID, code, other string, origin activities.Origin) (school, project, refusal string, err error) {
 	var projectID, schoolID, staffName string
 	var holders enrolmentHolders
 	var joined time.Time
@@ -483,11 +510,6 @@ WHERE a.id = $1 AND pr.deleted_at IS NULL`, enrolmentID).Scan(&projectID, &schoo
 	if block != nil {
 		return school, project, block.Title + ". " + block.Message, nil
 	}
-	tx, err := s.saves.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
-	if err != nil {
-		return "", "", "", fmt.Errorf("projectcapacity: opening the withdrawal: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
 	now := s.now()
 	var answer string
 	if err := tx.QueryRow(ctx, `SELECT gateway_project_profile.withdraw($1, $2, $3, $4, $5, $6)`,
@@ -513,9 +535,6 @@ WHERE a.id = $1 AND pr.deleted_at IS NULL`, enrolmentID).Scan(&projectID, &schoo
 		},
 	}, now); err != nil {
 		return "", "", "", fmt.Errorf("projectcapacity: auditing the withdrawal: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return "", "", "", fmt.Errorf("projectcapacity: committing the withdrawal: %w", err)
 	}
 	return school, project, "", nil
 }

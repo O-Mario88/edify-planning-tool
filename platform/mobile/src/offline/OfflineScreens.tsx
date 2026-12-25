@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight, CloudOff, RefreshCw } from 'lucide-react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fonts, radius, spacing, useTheme } from '../theme';
+import { FormQueue, KeptForms } from './KeptForms';
 import { LocationPanel, dayOf } from './LocationPanel';
 import { todayLocal, useOffline } from './OfflineContext';
 import { STATUS_TEXT } from './queueLogic';
@@ -145,6 +146,7 @@ export function SyncQueueScreen({ onOpenSchool }: { readonly onOpenSchool?: (sch
         ) : null}
       </View>
       {onOpenSchool ? <SavedSchools onOpenSchool={onOpenSchool} /> : null}
+      <FormQueue />
       <Text style={[styles.strong, { color: colors.text }]}>Captures on this phone</Text>
       {captures.length === 0 ? <Text style={[styles.text, { color: colors.textMuted }]}>No captures yet on this phone.</Text> : null}
       {captures.map((c) => (
@@ -213,7 +215,7 @@ export function OfflineFieldApp({ notice, onRetry, onSignOut }: OfflineFieldAppP
         <View style={styles.flex}>
           <Text style={styles.bannerText}>Offline · your saved schools</Text>
           <Text style={styles.bannerSub} numberOfLines={2}>
-            {notice || 'Edify cannot be reached.'} Captures are kept on this phone and sync by themselves.
+            {notice || 'Edify cannot be reached.'} What you record is kept on this phone and sent by itself.
           </Text>
         </View>
         <Pressable onPress={onRetry} accessibilityRole="button" style={styles.bannerButton}>
@@ -234,6 +236,7 @@ export function OfflineFieldApp({ notice, onRetry, onSignOut }: OfflineFieldAppP
           <View style={styles.gap} />
           <VisitPrompt school={open} />
           <LocationPanel school={open} footer={<Text style={[styles.meta, { color: colors.textMuted }]}>Offline: the location saved on this phone{packAt ? ` (${dayOf(packAt)})` : ''}.</Text>} />
+          <KeptForms schoolId={open.schoolId} />
         </ScrollView>
       ) : (
         <>

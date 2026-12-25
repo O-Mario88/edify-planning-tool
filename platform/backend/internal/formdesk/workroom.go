@@ -27,7 +27,8 @@ import (
 // pages/partner/activity_workroom.html). The existing app draws its own page,
 // so this one answers once Go serves alone.
 type Workroom struct {
-	DB schooldirectory.Querier
+	DB       schooldirectory.Querier
+	Programs Programs
 }
 
 var workroomPath = regexp.MustCompile(`^/partner/activities/([A-Za-z0-9]{1,30})/evidence$`)
@@ -131,10 +132,19 @@ func (r Workroom) Build(ctx context.Context, p auth.Principal, path string, _ ur
 			return nil, true, pagegate.ErrNotAvailable
 		}
 	}
-	return b.page(p.Name), true, nil
+	page, open := b.page(p.Name)
+	if r.Programs != nil {
+		more, err := r.Programs.Brief(ctx, b.id, open)
+		if err != nil {
+			return nil, true, err
+		}
+		page.Blocks = append(page.Blocks, more...)
+	}
+	return page, true, nil
 }
 
-func (b *brief) page(reader string) *screensv1.GetPageResponse {
+// page is the page, and whether the work can still be filled in.
+func (b *brief) page(reader string) (*screensv1.GetPageResponse, bool) {
 	kind := myplan.TypeLabel(b.kind)
 	planned := ""
 	if b.planned != nil {
@@ -190,7 +200,7 @@ func (b *brief) page(reader string) *screensv1.GetPageResponse {
 		blocks = append(blocks, panel("", "", &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: words},
 			TextLinks: []*screensv1.PageLink{{Text: "Completed & Payments", Href: completedAt}}}))
 	}
-	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: WorkPath(b.id)}
+	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: WorkPath(b.id)}, open
 }
 
 func panel(title, subtitle string, items ...*screensv1.PagePanelItem) *screensv1.PageBlock {

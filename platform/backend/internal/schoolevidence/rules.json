@@ -27,8 +27,20 @@
       "Desktop computers"
     ],
     [
+      "phone",
+      "Phones"
+    ],
+    [
       "projector",
       "Projectors"
+    ],
+    [
+      "television",
+      "Televisions"
+    ],
+    [
+      "whiteboard",
+      "Interactive whiteboards"
     ],
     [
       "digital_library",
@@ -39,9 +51,35 @@
       "Connectivity"
     ],
     [
+      "printer",
+      "Printers"
+    ],
+    [
+      "solar",
+      "Solar power"
+    ],
+    [
+      "licence",
+      "Software licences"
+    ],
+    [
+      "computer_lab",
+      "Computer laboratories"
+    ],
+    [
       "other",
       "Other"
     ]
+  ],
+  "devices": [
+    "tablet",
+    "laptop",
+    "desktop",
+    "phone",
+    "projector",
+    "television",
+    "whiteboard",
+    "printer"
   ],
   "funding": [
     [

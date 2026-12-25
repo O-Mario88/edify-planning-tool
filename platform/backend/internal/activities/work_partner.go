@@ -30,6 +30,10 @@ const (
 	noEvidenceProfile    = "ADMIN_NONE"
 )
 
+// CanBeHandedIn is whether work in this state has started and is not yet with
+// Impact Assessment.
+func CanBeHandedIn(status string) bool { return in(completableStatuses, status) }
+
 // NotPartnerWork is work that is not the organisation's own.
 const NotPartnerWork = "This activity is not your organisation's."
 
@@ -74,8 +78,9 @@ func (s *Service) StartPartnerWork(ctx context.Context, p auth.Principal, id str
 }
 
 // HandInPartnerWork sends one of partners' activities to Impact Assessment
-// with what was delivered.
-func (s *Service) HandInPartnerWork(ctx context.Context, p auth.Principal, id string, partners []string, form url.Values, origin Origin) error {
+// with what was delivered. also is kept with it, or stops it.
+func (s *Service) HandInPartnerWork(ctx context.Context, p auth.Principal, id string, partners []string, form url.Values, origin Origin,
+	also ...func(context.Context, pgx.Tx) error) error {
 	w, err := s.partnerWork(ctx, id, partners)
 	if err != nil {
 		return err
@@ -90,7 +95,14 @@ func (s *Service) HandInPartnerWork(ctx context.Context, p auth.Principal, id st
 	// The form asks for no Salesforce ID, training or visiting school.
 	pl.form.id, pl.form.visitID, pl.form.followUp, pl.form.visitors, pl.form.guests = "", "", "", false, nil
 	pl.form.uncounted = pl.form.teachers+pl.form.leaders+pl.form.others == 0
-	if err := s.inWriteTx(ctx, func(tx pgx.Tx) error { return s.handInWork(ctx, tx, pl, w, "") }); err != nil {
+	if err := s.inWriteTx(ctx, func(tx pgx.Tx) error {
+		for _, keep := range also {
+			if err := keep(ctx, tx); err != nil {
+				return err
+			}
+		}
+		return s.handInWork(ctx, tx, pl, w, "")
+	}); err != nil {
 		return err
 	}
 	s.afterWork(ctx, pl)

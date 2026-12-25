@@ -43,6 +43,8 @@ export interface DirectoryListProps {
   readonly mayOpenProfile: boolean;
   /** Whether the ticked schools may be given to another owner. */
   readonly mayTransfer?: boolean;
+  /** The form that adds the ticked schools to the EdTech programs, or ''. */
+  readonly programForm?: string;
   readonly clusters?: readonly BulkChoice[];
   readonly projects?: readonly BulkChoice[];
   readonly listed: string;
@@ -405,6 +407,11 @@ export function DirectoryList(props: DirectoryListProps) {
             >
               Add to Project
             </button>
+            {props.programForm ? (
+              <a href={tickedDrawerHref(props.programForm, picked)} className={BULK_BUTTON}>
+                Add to EdTech Program
+              </a>
+            ) : null}
             <a href={tickedDrawerHref('/schools/bulk-match-staff', picked)} className={BULK_BUTTON}>
               Match staff
             </a>

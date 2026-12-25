@@ -76,6 +76,8 @@ type partnerColumns struct {
 	// projectID is the project the hand-over was made under; override is
 	// the reason its item was chosen over the recommended one.
 	projectID, override string
+	// online: the hand-over asks for the training online, which is free.
+	online bool
 }
 
 // outcomeValue is the expected outcome, NULL for a form that has no such field.
@@ -140,14 +142,18 @@ func (r activityRow) groupFields() []struct {
 	name  string
 	value any
 } {
-	g := r.group
-	if g == nil {
-		return nil
-	}
-	fields := []struct {
+	type field = struct {
 		name  string
 		value any
-	}{
+	}
+	g := r.group
+	if g == nil {
+		if r.partner != nil && r.partner.online {
+			return []field{{"programme_delivery_mode", onlineDelivery}}
+		}
+		return nil
+	}
+	fields := []field{
 		{"cluster_id", g.clusterID}, {"expected_participants", g.expected}, {"participants_per_school", g.perSchool},
 		{"cluster_school_count_snapshot", g.schoolCount}, {"schools_invited", g.invited},
 		{"teachers_per_school", g.teachers}, {"leaders_per_school", g.leaders}, {"other_per_school", g.other},
@@ -155,10 +161,7 @@ func (r activityRow) groupFields() []struct {
 		{"photocopy_copies", zeroAsNull(g.photocopyCopies)},
 	}
 	if g.online {
-		fields = append(fields, struct {
-			name  string
-			value any
-		}{"programme_delivery_mode", onlineDelivery})
+		fields = append(fields, field{"programme_delivery_mode", onlineDelivery})
 	}
 	return fields
 }

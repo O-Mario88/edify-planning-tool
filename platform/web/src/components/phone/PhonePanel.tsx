@@ -8,6 +8,7 @@ import type { CSSProperties } from 'react';
 
 import type { PagePanel, PagePanelItem } from '@/gen/edify/screens/v1/page_pb';
 
+import { withDrawer } from '@/lib/feedPage';
 import { isStepper } from '@/lib/presentBlocks';
 
 import { PeriodStepper } from '../page/PeriodStepper';
@@ -63,7 +64,7 @@ function Item({ item, resolve }: { item: PagePanelItem; resolve: (href: string) 
               </>
             );
             return link.href ? (
-              <a key={`${link.text}-${link.caption}`} data-ph="panel-link" href={resolve(link.href)}>
+              <a key={`${link.text}-${link.caption}`} data-ph="panel-link" href={link.drawer ? withDrawer('', resolve(link.href)) : resolve(link.href)}>
                 {words}
               </a>
             ) : (

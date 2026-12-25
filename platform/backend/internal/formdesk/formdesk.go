@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
@@ -40,10 +42,23 @@ const (
 	completedAt = "/partner/completed"
 )
 
+// Programs are the EdTech programs' own part of a partner's work, which
+// answers nothing for any other work.
+type Programs interface {
+	// Asks are the questions beside the ones every activity has.
+	Asks(c *desk.Call, activity string) ([]*desk.Item, error)
+	// Answers reads what was answered, and gives back what keeps it.
+	Answers(c *desk.Call, activity string) (func(context.Context, pgx.Tx) error, error)
+	// Brief is what the work's own page shows beside its form; open is
+	// whether the work can still be filled in.
+	Brief(ctx context.Context, activity string, open bool) ([]*screensv1.PageBlock, error)
+}
+
 // Service makes the saves.
 type Service struct {
-	Work  *activities.Service
-	Forms *evidence.Service
+	Work     *activities.Service
+	Forms    *evidence.Service
+	Programs Programs
 }
 
 // Routes are the partner's paths.
@@ -260,9 +275,19 @@ func (s *Service) submitDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 			items = append(items, desk.Checks("attended_school_ids", "Schools represented", w.Attended, options))
 		}
 	}
-	items = append(items, desk.Area("actual_outcome", "Activity outcome", w.Outcome, false, 0, ""),
-		desk.Area("actual_observations", "Observations", w.Observations, false, 0, ""),
-		desk.Area("follow_up_note", "Follow-up required (optional)", w.FollowUp, false, 0, ""))
+	asks := []*desk.Item{}
+	if s.Programs != nil {
+		if asks, err = s.Programs.Asks(c, w.ID); err != nil {
+			return nil, err
+		}
+	}
+	seen, next := "Observations", "Follow-up required (optional)"
+	if len(asks) > 0 {
+		seen, next = "Problems met", "What you advise next"
+	}
+	items = append(append(items, asks...), desk.Area("actual_outcome", "Activity outcome", w.Outcome, false, 0, ""),
+		desk.Area("actual_observations", seen, w.Observations, len(asks) > 0, 0, ""),
+		desk.Area("follow_up_note", next, w.FollowUp, len(asks) > 0, 0, ""))
 	return desk.Form("Submit Evidence to IA", w.Place, "Submit Evidence to IA", items...), nil
 }
 
@@ -279,7 +304,17 @@ func (s *Service) submit(c *desk.Call) (desk.Answer, error) {
 		form.Set(name, value)
 	}
 	form["attended_school_ids"] = c.Values.List("attended_school_ids")
-	if err := s.Work.HandInPartnerWork(c, c.Person, w.ID, partners, form, c.Origin); err != nil {
+	also := []func(context.Context, pgx.Tx) error{}
+	if s.Programs != nil {
+		keep, err := s.Programs.Answers(c, w.ID)
+		if err != nil {
+			return desk.Answer{}, err
+		}
+		if keep != nil {
+			also = append(also, keep)
+		}
+	}
+	if err := s.Work.HandInPartnerWork(c, c.Person, w.ID, partners, form, c.Origin, also...); err != nil {
 		return desk.Answer{}, said(err)
 	}
 	return desk.Answer{Message: "Submitted to Impact Assessment.", Redirect: completedAt}, nil

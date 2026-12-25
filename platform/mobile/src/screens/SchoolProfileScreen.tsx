@@ -18,11 +18,13 @@ import { ApiError } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
 import { SchoolLoanHistory, canSeeSchoolLoans } from './loans/SchoolLoanHistory';
 import { LocationCard } from './route/LocationCard';
+import { KeptForms } from '../offline/KeptForms';
 import { LocationPanel } from '../offline/LocationPanel';
 import { useCachedSchool } from '../offline/useCachedSchool';
 import { SchoolVisitPrompt } from '../offline/VisitPrompt';
 import type { PageAction } from '../gen/edify/screens/v1/page_pb';
 import type { GetSchoolProfileResponse } from '../gen/edify/screens/v1/school_profile_pb';
+import { isEdTechPage } from '../nativePages';
 import { fonts, useTheme } from '../theme';
 import { MakeRoomContext } from '../ui/Dropdown';
 import { PageBlocksView } from '../ui/page/PageBlocksView';
@@ -68,9 +70,11 @@ interface SchoolProfileScreenProps {
   readonly onOpenRoute?: (url: string) => void;
   /** Open another school's profile (a link on this one). */
   readonly onOpenSchool: (schoolId: string) => void;
+  /** Opens a page the app draws itself. */
+  readonly onOpen: (url: string) => void;
 }
 
-export function SchoolProfileScreen({ schoolId, onBack, onOpenSchool, backLabel, onOpenRoute }: SchoolProfileScreenProps) {
+export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, backLabel, onOpenRoute }: SchoolProfileScreenProps) {
   const { api, environment, signOut, state } = useSession();
   const activeRole = state.status === 'signedIn' ? state.session.activeRole : '';
   const { colors } = useTheme();
@@ -139,9 +143,13 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpenSchool, backLabel,
         onOpenSchool(decodeURIComponent(school[1]));
         return;
       }
+      if (isEdTechPage(url.pathname)) {
+        onOpen(url.pathname + url.search);
+        return;
+      }
       openWeb(url.pathname + url.search);
     },
-    [data?.webPath, onOpenSchool, openWeb, schoolId],
+    [data?.webPath, onOpen, onOpenSchool, openWeb, schoolId],
   );
 
   const makeRoom = useCallback((pixels: number) => {
@@ -236,6 +244,7 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpenSchool, backLabel,
               </Text>
               <SchoolVisitPrompt schoolId={schoolId} />
               <LocationPanel school={cached} />
+              <KeptForms schoolId={cached.schoolId} />
             </>
           ) : error ? (
             <Text style={[styles.error, { color: colors.danger }]} accessibilityRole="alert">

@@ -263,6 +263,10 @@
       "Donor Visit"
     ],
     [
+      "equipment_visit",
+      "Equipment Visit"
+    ],
+    [
       "in_school_coaching",
       "In-school Coaching Visit"
     ],

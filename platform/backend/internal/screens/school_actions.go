@@ -276,7 +276,14 @@ func (s *Service) getAddToProjectInGo(ctx context.Context, p auth.Principal, sch
 	if err != nil {
 		return nil, true, apierr.Internal(ctx, s.logger, err)
 	}
-	return &screensv1.GetAddToProjectResponse{Form: addToProjectForm(name, choices)}, true, nil
+	form := addToProjectForm(name, choices)
+	if form.ProgramForm, err = schooldirectory.ProgramForm(ctx, s.db, p); err != nil {
+		return nil, true, apierr.Internal(ctx, s.logger, err)
+	}
+	if form.ProgramForm != "" && len(form.Projects) == 0 {
+		form.EmptyNotice = "No other project is open. Add the school to an EdTech program instead."
+	}
+	return &screensv1.GetAddToProjectResponse{Form: form}, true, nil
 }
 
 // projectSupportTypes is the feed's SUPPORT_TYPES.

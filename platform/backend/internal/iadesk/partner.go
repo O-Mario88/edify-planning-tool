@@ -83,10 +83,18 @@ func (s *Service) completeDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	id := desk.Input("text", "salesforce_id", "Salesforce ID", w.Salesforce, true)
 	id.GetField().Help = "A duplicate ID is rejected. Today's date and your name are recorded with it."
 	id.GetField().Placeholder = "The activity's Salesforce entry ID"
+	more, err := s.shown(c, w)
+	if err != nil {
+		return nil, err
+	}
+	after := "the partner becomes eligible for payment."
+	if w.Online {
+		after = "this training was online, so nothing is paid."
+	}
 	return desk.Form("Record Salesforce reference for "+w.where("partner work"), myplan.TypeLabel(w.Kind), "Record ID and complete",
-		desk.Facts("Delivered", delivered, "Attendance", attendance), w.uploaded(),
-		desk.Line("Completing verifies the evidence and stores the reference you enter. The system does not contact Salesforce, and the partner becomes eligible for payment."),
-		id, desk.Area("verification_note", "Verification note (optional)", "", false, 500, "")), nil
+		slices.Concat([]*desk.Item{desk.Facts("Delivered", delivered, "Attendance", attendance), w.uploaded()}, more, []*desk.Item{
+			desk.Line("Completing verifies the evidence and stores the reference you enter. The system does not contact Salesforce, and " + after),
+			id, desk.Area("verification_note", "Verification note (optional)", "", false, 500, "")})...), nil
 }
 
 // complete is ia_partner_complete_action.
@@ -182,14 +190,18 @@ func (s *Service) partnerReturnDrawer(c *desk.Call) (*screensv1.PageDrawer, erro
 	if err != nil {
 		return nil, err
 	}
+	more, err := s.shown(c, w)
+	if err != nil {
+		return nil, err
+	}
 	reason := desk.Input("text", "reason", "Return reason", "", true)
 	reason.GetField().Placeholder = "Why this cannot be verified as submitted"
 	fix := desk.Input("text", "correction_fields", "Evidence or field to correct", "", true)
 	fix.GetField().Placeholder = "e.g. attendance photo"
 	return desk.Form("Return "+w.where("partner work")+" for correction", "", "Return to partner",
-		desk.Line("The partner corrects and resubmits from the same evidence page."), reason, fix,
-		desk.Area("instruction", "Detailed instruction", "", true, 1000, "Exactly what the partner should do"),
-		desk.Day("deadline", "Deadline (optional)", "", false, "")), nil
+		append(more, desk.Line("The partner corrects and resubmits from the same evidence page."), reason, fix,
+			desk.Area("instruction", "Detailed instruction", "", true, 1000, "Exactly what the partner should do"),
+			desk.Day("deadline", "Deadline (optional)", "", false, ""))...), nil
 }
 
 // partnerReturn is ia_return.
@@ -279,7 +291,11 @@ func (s *Service) reviewDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	case "visit":
 		label = "Visit ID"
 	}
-	items := []*desk.Item{w.facts(), w.uploaded()}
+	more, err := s.shown(c, w)
+	if err != nil {
+		return nil, err
+	}
+	items := append([]*desk.Item{w.facts(), w.uploaded()}, more...)
 	if w.Salesforce == "" {
 		id := desk.Input("text", "salesforce_id", label, "", true)
 		id.GetField().Placeholder = hint

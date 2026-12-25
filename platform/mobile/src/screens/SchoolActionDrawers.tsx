@@ -24,6 +24,8 @@ import { fonts, radius, toneColors, useTheme } from '../theme';
 import { Drawer } from '../ui/Drawer';
 import { DateField } from '../ui/DateField';
 import { Select } from '../ui/Select';
+import { DrawerButton } from '../ui/drawerParts';
+import { WebDrawer } from '../ui/WebDrawer';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -48,6 +50,12 @@ function Label({ text, isRequired }: { readonly text: string; readonly isRequire
       {isRequired ? <Text style={{ color: colors.danger }}> *</Text> : null}
     </Text>
   );
+}
+
+/** The EdTech programs have their own form, where the Project Coordinator
+ * answers: the web's drawer for the same schools. */
+function programSource(form: string, schoolIds: readonly string[]) {
+  return { path: `${form}?school_ids=${schoolIds.map(encodeURIComponent).join(',')}` };
 }
 
 interface FooterProps {
@@ -292,6 +300,7 @@ export function AddToProjectDrawer({ schoolId, onClose, onSaved }: ActionDrawerP
   const [supportArea, setSupportArea] = useState('');
   const [startDate, setStartDate] = useState('');
   const [notes, setNotes] = useState('');
+  const [isProgram, setIsProgram] = useState(false);
   const { isBusy, error, save } = useSave(onSaved);
 
   useEffect(() => {
@@ -314,6 +323,9 @@ export function AddToProjectDrawer({ schoolId, onClose, onSaved }: ActionDrawerP
         <Notice tone="alert">{form.refused}</Notice>
       </Drawer>
     );
+  }
+  if (isProgram) {
+    return <WebDrawer source={programSource(form.programForm, [schoolId])} onClose={onClose} onSaved={(message) => onSaved(message)} />;
   }
 
   const chosen = form.projects.find((project) => project.value === projectId);
@@ -350,6 +362,7 @@ export function AddToProjectDrawer({ schoolId, onClose, onSaved }: ActionDrawerP
     >
       {error || form.error ? <Notice tone="alert">{error || form.error}</Notice> : null}
       {form.emptyNotice ? <Notice tone="info">{form.emptyNotice}</Notice> : null}
+      {form.programForm ? <DrawerButton label="Add to EdTech Program" onPress={() => setIsProgram(true)} /> : null}
 
       <View style={styles.field}>
         <Label text="Project" isRequired />
@@ -502,9 +515,12 @@ export function BulkProjectDrawer({
   schoolIds,
   projects,
   projectsOf,
+  programForm,
   onClose,
   onSaved,
 }: BulkDrawerProps & {
+  /** The form that adds the schools to the EdTech programs, or ''. */
+  readonly programForm: string;
   readonly projects: readonly BulkProjectChoice[];
   /** The projects each ticked school is already in. */
   readonly projectsOf: (schoolId: string) => readonly string[];
@@ -512,6 +528,7 @@ export function BulkProjectDrawer({
   const { api } = useSession();
   const { colors } = useTheme();
   const [projectId, setProjectId] = useState('');
+  const [isProgram, setIsProgram] = useState(false);
   const { isBusy, error, warnings, save } = useBulkSave(onSaved);
   const chosen = projects.find((project) => project.value === projectId);
   const block = chosen?.block ?? '';
@@ -520,6 +537,9 @@ export function BulkProjectDrawer({
   const newCount = schoolIds.filter((id) => !projectsOf(id).includes(projectId)).length;
   const isOverCapacity = remaining !== undefined && newCount > remaining;
   const canSubmit = projectId !== '' && block === '' && !isOverCapacity;
+  if (isProgram) {
+    return <WebDrawer source={programSource(programForm, schoolIds)} onClose={onClose} onSaved={(message) => onSaved(message, [])} />;
+  }
   return (
     <Drawer
       title="Assign project to selected schools"
@@ -540,6 +560,7 @@ export function BulkProjectDrawer({
           {warning}
         </Notice>
       ))}
+      {programForm ? <DrawerButton label="Add to EdTech Program" onPress={() => setIsProgram(true)} /> : null}
       <View style={styles.field}>
         <Label text="Project" isRequired />
         <Select

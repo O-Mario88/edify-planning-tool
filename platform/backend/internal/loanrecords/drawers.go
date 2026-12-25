@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 )
 
@@ -178,6 +179,9 @@ WHERE `+where+` AND l.id = `+args.Add(id), *args...).Scan(&school, &schoolCode, 
 			fact("Loan purpose", purpose), fact("Approved amount", approvedText), fact("Disbursed amount", disbursedText),
 			fact("Loan status", btportfolio.Label(rules.LoanStatuses, status)), fact("Disbursement date", dayWords(disbursedOn)),
 			fact("Country", "Uganda"), fact("IA validation", btportfolio.Label(rules.IAStatuses, ia)))}}
+	if edtech {
+		drawer.Items = append(drawer.Items, desk.Link("What the loan bought", "/edtech/loans/"+id))
+	}
 	most := int32(1000)
 	switch {
 	case btportfolio.Holds(p, permConfirm) && salesforce == "pending":

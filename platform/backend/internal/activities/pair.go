@@ -53,11 +53,15 @@ type courseMapping struct {
 // offeredCourse is validate_in_school_training_course_selection(id, on):
 // an effective course staff may deliver, or nil.
 func offeredCourse(ctx context.Context, q Querier, id string, on time.Time) (*course, error) {
+	return readCourse(ctx, q, id, " AND i.is_training_course AND i.staff_delivery_allowed", on)
+}
+
+func readCourse(ctx context.Context, q Querier, id, only string, on time.Time) (*course, error) {
 	var c course
 	err := q.QueryRow(ctx, `SELECT i.id, i.stable_code, i.display_name, i.workflow_kind, i.training_category,
   i.ssa_indicator_label, i.universal_training
 FROM activity_catalogue_item i
-WHERE `+effective+` AND i.is_training_course AND i.staff_delivery_allowed AND i.id = $2`,
+WHERE `+effective+only+` AND i.id = $2`,
 		on.Format(time.DateOnly), id).Scan(&c.ID, &c.Code, &c.Name, &c.Kind, &c.Category, &c.Indicator, &c.Universal)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil

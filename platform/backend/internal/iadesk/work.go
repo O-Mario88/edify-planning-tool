@@ -40,9 +40,33 @@ const (
 	noFile       = "Cannot confirm — no partner evidence uploaded."
 )
 
+// Programs are the EdTech programs' own part of a partner's work, which
+// answers nothing for any other work.
+type Programs interface {
+	// Shown is what the partner answered and found, and what looks wrong.
+	Shown(c *desk.Call, activity string) ([]*desk.Item, error)
+	// Decided marks it confirmed or returned with the work.
+	Decided(c *desk.Call, activity string, confirmed bool) error
+}
+
 // Service makes the saves.
 type Service struct {
-	Scores *ssadesk.Service
+	Scores   *ssadesk.Service
+	Programs Programs
+}
+
+func (s *Service) shown(c *desk.Call, w *work) ([]*desk.Item, error) {
+	if s.Programs == nil {
+		return nil, nil
+	}
+	return s.Programs.Shown(c, w.ID)
+}
+
+func (s *Service) decided(c *desk.Call, w *work, confirmed bool) error {
+	if s.Programs == nil || w.Delivery != partnerWork {
+		return nil
+	}
+	return s.Programs.Decided(c, w.ID, confirmed)
 }
 
 // work is one completed activity as its verifier decides it.
@@ -57,6 +81,7 @@ type work struct {
 	Started, Submitted                                  *time.Time
 	Learners                                            *int
 	PartnerName, PartnerUser, Verification              string
+	Online                                              bool
 }
 
 const workSQL = `SELECT a.id, a.activity_type, a.status, COALESCE(a.delivery_type, ''), COALESCE(a.responsible_staff_id, ''), COALESCE(a.monitored_by_staff_id, ''),
@@ -72,7 +97,7 @@ const workSQL = `SELECT a.id, a.activity_type, a.status, COALESCE(a.delivery_typ
   (SELECT count(*) FROM evidence_record e WHERE e.activity_id = a.id AND NOT e.quarantined AND e.status IN ('returned', 'rejected'))::int,
   (COALESCE(a.teachers_attended, 0) + COALESCE(a.leaders_attended, 0) + COALESCE(a.other_participants, 0))::int,
   a.actual_delivery_date::timestamptz, a.planned_date::timestamptz, a.scheduled_date, a.execution_started_at, a.submitted_to_ia_at, s.enrollment,
-  COALESCE(p.name, ''), COALESCE(p.user_id, ''), COALESCE(a.ia_verification_status, '')
+  COALESCE(p.name, ''), COALESCE(p.user_id, ''), COALESCE(a.ia_verification_status, ''), COALESCE(a.programme_delivery_mode, '') = 'online'
  FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster cl ON cl.id = a.cluster_id
  LEFT JOIN activity f ON f.id = a.follow_up_of_activity_id LEFT JOIN partner p ON p.id = a.assigned_partner_id
 WHERE a.deleted_at IS NULL AND a.id = $1`
@@ -296,7 +321,11 @@ func (s *Service) verified(c *desk.Call, w *work) error {
 	if err := plreview.Verified(c, c.Tx(), w.ID, c.Zone, c.Now); err != nil {
 		return err
 	}
-	if w.Delivery == partnerWork {
+	if err := s.decided(c, w, true); err != nil {
+		return err
+	}
+	// A training a partner gives online is free: there is no money to clear.
+	if w.Delivery == partnerWork && !w.Online {
 		if err := clearance(c, w); err != nil {
 			return err
 		}
@@ -353,6 +382,9 @@ func (s *Service) sendBack(c *desk.Call, w *work, note, status, reason string) e
 		return err
 	}
 	if err := returned(c, w); err != nil {
+		return err
+	}
+	if err := s.decided(c, w, false); err != nil {
 		return err
 	}
 	to := []string{}

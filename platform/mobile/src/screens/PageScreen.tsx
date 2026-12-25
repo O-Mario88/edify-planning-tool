@@ -28,6 +28,9 @@ import { selectionPath, webPageFor } from '../ui/page/pageLinks';
 import { PageFormContext, PageLinkContext, PickContext } from '../ui/page/shared';
 import { SelectionBar } from '../ui/page/SelectionBar';
 import { Drawer } from '../ui/Drawer';
+import { KeptForms } from '../offline/KeptForms';
+import { useOffline } from '../offline/OfflineContext';
+import { schoolOfPage } from '../offline/forms';
 import { WebDrawer } from '../ui/WebDrawer';
 import { PlanningDrawer } from '../ui/planning/PlanningDrawer';
 
@@ -58,6 +61,9 @@ interface PageScreenProps {
 export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSchool }: PageScreenProps) {
   const { api, environment, signOut } = useSession();
   const { colors } = useTheme();
+  const { keepSchoolForms } = useOffline();
+  /** The school whose EdTech page this is, or ''. */
+  const school = schoolOfPage(path);
   const [query, setQuery] = useState<Query>(initialQuery);
   const [data, setData] = useState<GetPageResponse | null>(null);
   const [error, setError] = useState('');
@@ -84,6 +90,10 @@ export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSc
       }
       setData(answer);
       setPicked([]);
+      if (school) {
+        // Kept for the visit; a failure only means they are not kept today.
+        void keepSchoolForms(school, answer).catch(() => undefined);
+      }
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'unauthenticated') {
         await signOut();
@@ -93,7 +103,7 @@ export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSc
     } finally {
       setIsBusy(false);
     }
-  }, [api, onOpen, path, query, signOut]);
+  }, [api, keepSchoolForms, onOpen, path, query, school, signOut]);
 
   useEffect(() => {
     void load();
@@ -259,7 +269,9 @@ export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSc
                 <View style={{ opacity: isBusy ? 0.6 : 1 }}>
                   <PageBlocksView blocks={data.blocks} onFilter={filter} isRaised={false} pagePath={path} />
                 </View>
-              ) : error ? null : (
+              ) : error ? (
+                school ? <KeptForms schoolId={school} /> : null
+              ) : (
                 <PageSkeleton />
               )}
             </ScrollView>
