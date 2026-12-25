@@ -69,7 +69,7 @@ Tables download, and each school row has the School ID.
 ## Database and deployment
 
 - `internal/edtech/schema/migrations/0009_equipment_and_results.sql`: four tables in the `edtech` schema. It **must run before the gateway starts**.
-- `platform/deploy/db/edtech_roles.sql` now also lets the gateway write `loan_id` on `impact_edtech_deployment`. It awaits the owner's approval with the rest of that file.
+- `platform/deploy/db/edtech_roles.sql` now also lets the gateway write `loan_id` on `impact_edtech_deployment`. The owner approved the file on 25 December 2026. It is not applied to production yet.
 - Django migration `impact/0002_edtech_asset_types`: seven more kinds of equipment. It changes the list of choices and no column.
 
 ## Tested
