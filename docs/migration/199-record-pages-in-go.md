@@ -20,9 +20,9 @@
 
 The history list of submitted budgets also answers any year and its search in Go.
 
-## Needs approval before production
+## Approved for production
 
-Neither file changes a table or a row.
+Edwin approved both files on 2026-12-25. They are not applied there yet. Neither file changes a table or a row.
 
 - `platform/deploy/db/record_pages_roles.sql` (new): reading only. Named columns of the timeline, payments, accounts, submitted-budget and invoice tables, the uploader's note on an evidence file, and one view, `gateway_read.activity_history`, of the audit rows about activities. The view passes on only four payload entries. The payload itself, an evidence file's storage address and its review note stay unreadable.
 - `platform/deploy/db/settings_roles.sql` (changed): one new function, `gateway_settings.remove_totp`, which takes away one person's own authenticator app.
