@@ -161,10 +161,12 @@ func startRegion(t *testing.T) *regionalRun {
 			r.exec(`INSERT INTO staff_supervisor_assignment (id, supervisee_id, supervisor_id, created_at, updated_at) VALUES ($1, $2, $3, now(), now())`, l.id, l.supervisee, l.supervisor)
 		}
 	})
+	// Checking a password is slow by design, so only the test of the pages
+	// signs the people in with theirs.
 	sign := func(who, email string) {
 		borrowAccount(t, email)
-		r.tokens[who] = sessionOf(t, email, seededPassword).GetAccessToken()
 		r.ids[who] = r.text(`SELECT id FROM "user" WHERE email = $1`, email)
+		r.tokens[who] = token(t, r.ids[who], r.text(`SELECT active_role FROM "user" WHERE email = $1`, email), time.Hour)
 	}
 	sign("admin", "admin@edify.org")
 	sign("cceo", "cceo@edify.org")
@@ -199,6 +201,7 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 	r := startRegion(t)
 	r.furnish()
 	for _, p := range regionalPeople {
+		r.tokens[p.position] = sessionOf(t, p.email, seededPassword).GetAccessToken()
 		menu, err := navigationOf(r.tokens[p.position])
 		if err != nil {
 			t.Fatal(err)
