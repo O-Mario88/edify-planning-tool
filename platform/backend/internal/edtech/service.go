@@ -8,11 +8,14 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/navigation"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -22,6 +25,11 @@ type Service struct {
 	db    schooldirectory.Querier
 	now   func() time.Time
 	Files desk.Files
+	// Plans hands schools to partners, and Partners and Notices tell of one
+	// taken back; a reader of the pages has none of them.
+	Plans    *activities.Service
+	Partners *partneroversight.Service
+	Notices  *notificationcenter.Writer
 	// region counts what the pages show, the same way the region's do.
 	region *regional.Service
 }
@@ -35,7 +43,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the EdTech saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms()) {
+	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms(), partnerWorkForms(), deliveryForms()) {
 		out = append(out, s.route(a))
 	}
 	return out

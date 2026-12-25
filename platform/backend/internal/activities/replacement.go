@@ -170,6 +170,10 @@ func (s *Service) ReplaceInTx(ctx context.Context, tx pgx.Tx, r *Replacement, no
 		slices.Contains(gate.DataCollectionPurposes, deref(r.old.purposeOfVisit))
 	h := &handOver{school: r.old.school, partnerID: r.partner.ID, partnerName: r.partner.Name, isDataCollection: dataCollection,
 		supportType: deref(r.old.support), visitNumber: deref(r.old.visit), trainingNumber: deref(r.old.training)}
+	h.projectID = deref(r.old.project)
+	if err := s.programRoom(ctx, tx, h, r.old.id); err != nil {
+		return "", err
+	}
 	if r.old.school != "" {
 		if !dataCollection && (r.old.project == nil || rules.ProjectHandOversKeepSchoolRules) {
 			if err := takesAnotherPartner(ctx, tx, h.school, h.partnerID, now); err != nil {
@@ -194,7 +198,7 @@ SELECT $2, $3, $3, school_id, cluster_id, $4, COALESCE(NULLIF($5, ''), assigning
 FROM partner_assignment WHERE id = $1`, r.old.id, r.id, now, r.partner.ID, r.by, handOverAssigned); err != nil {
 		return "", fmt.Errorf("activities: writing the replacement hand-over: %w", err)
 	}
-	return r.id, nil
+	return r.id, followProgram(ctx, tx, r.old.id, r.id, r.by, now)
 }
 
 // AfterReplacement is the new hand-over's post_save: its audit row and the

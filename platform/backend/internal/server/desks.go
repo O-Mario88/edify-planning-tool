@@ -97,8 +97,9 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	d.Add((&regionaldesk.Service{Files: files, Work: extrawork.NewService(pool, time.Now)}).Routes()...)
 	region.Draw(d)
 	technology := edtech.NewService(pool, time.Now, region)
-	technology.Files = files
+	technology.Files, technology.Plans, technology.Partners, technology.Notices = files, save, partners.Work, partners.Notices
 	d.Add(technology.Routes()...)
+	forms.Programs, verifying.Programs = technology, technology
 	return d.Add(actiondesk.Routes()...).Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(programmes.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(country.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
 }
 

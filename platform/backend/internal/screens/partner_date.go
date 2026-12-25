@@ -16,6 +16,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programroom"
 )
 
 // A Partner's first date for work handed to it (partner_views.
@@ -83,8 +84,12 @@ func (s *Service) partnerDatingDrawerInGo(ctx context.Context, p auth.Principal,
 			return nil, true, apierr.Internal(ctx, s.logger, err)
 		}
 	}
+	online, err := programroom.Online(ctx, s.db, m[1])
+	if err != nil {
+		return nil, true, apierr.Internal(ctx, s.logger, err)
+	}
 	now := s.clock().In(kampalaZone())
-	drawer, err := partnerassigned.ScheduleDrawer(ctx, s.db, p, d, preview, now)
+	drawer, err := partnerassigned.ScheduleDrawer(ctx, s.db, p, d, preview, online, now)
 	if err != nil {
 		return nil, true, apierr.Internal(ctx, s.logger, err)
 	}

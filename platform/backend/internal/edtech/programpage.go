@@ -25,7 +25,7 @@ func programTabs() [][2]string {
 	for _, k := range programs {
 		out = append(out, [2]string{k.Code, k.Short})
 	}
-	return append(out, [2]string{limitsTab, "Limits"})
+	return append(out, [2]string{limitsTab, "Partners and Limits"})
 }
 
 func (r *reader) follows(country string) bool { return r.watches(country) || r.adds(country) }
@@ -75,7 +75,7 @@ func (v *view) programsPage(args []string) (*screensv1.GetPageResponse, error) {
 		}
 	case limitsTab:
 		if runs && open {
-			h.Actions = append(h.Actions, desk.Button("Give places", programsPage+"/limits/set", false))
+			h.Actions = append(h.Actions, desk.Button("Limit a partner", programsPage+"/partners/limit", false), desk.Button("Give places", programsPage+"/limits/set", false))
 		} else if open && !v.plans(home) && v.adds(home) {
 			h.Actions = append(h.Actions, desk.Button("Ask for more places", programsPage+"/limits/ask", false))
 		}
@@ -94,7 +94,7 @@ func (v *view) programsPage(args []string) (*screensv1.GetPageResponse, error) {
 		}
 		blocks = append([]*screensv1.PageBlock{v.filters(step, kind)}, blocks...)
 		if runs {
-			selection = &screensv1.PageSelection{Noun: "schools selected", Actions: []*screensv1.PageSelectionAction{{Label: "Assign to partner", Href: "/projects/planning/bulk-partner", Param: "assignments", Joined: true}}}
+			selection = &screensv1.PageSelection{Noun: "schools selected", Actions: []*screensv1.PageSelectionAction{{Label: "Assign to partner", Href: assignPath, Param: "assignments", Joined: true}}}
 		}
 	}
 	h.Actions = append(h.Actions, v.download("programs"))
@@ -316,10 +316,17 @@ func (m member) badge() *screensv1.PageCell {
 func (m member) next() string {
 	switch m.Step() {
 	case stepAccepted:
+		if m.Back != "" {
+			return "Assign it again. " + m.Back + " returned it: " + m.backWords()
+		}
 		return "Assign it to a partner, or plan it"
 	case stepAssigned:
 		if m.Partner != "" {
-			return m.Partner + " sets the day"
+			words := m.Partner + " sets the day"
+			if m.Asked {
+				words = "It is asked back from " + m.Partner
+			}
+			return words
 		}
 		return "Set the day"
 	case stepScheduled:
@@ -328,6 +335,19 @@ func (m member) next() string {
 		return "Impact Assessment verifies it"
 	}
 	return "Follow up its use"
+}
+
+// returns are a partner's own reasons for giving a school back
+// (partners.PartnerReturnReason).
+var returns = desk.Choices{{"schedule_conflict", "Schedule conflict"}, {"distance", "Distance or travel"}, {"school_unavailable", "School unavailable"}, {"capacity", "Not enough capacity"}, {"out_of_scope", "Outside agreed scope"},
+	{"duplicate", "Duplicate"}, {"incorrect_details", "Incorrect school or activity"}, {"safety", "Safety or access"}, {"other", "Other"}}
+
+func (m member) backWords() string {
+	words := returns.Label(m.BackCategory)
+	if m.BackWhy != "" {
+		words += ". " + m.BackWhy
+	}
+	return words
 }
 
 // ── One program ─────────────────────────────────────────────────────────────
@@ -431,11 +451,20 @@ func (v *view) programTab(k kind, all []running, step, kind string) ([]*screensv
 			}
 			row.Cells = append(row.Cells, yes, regional.Cell(working(journeys[m.School])))
 		}
-		if v.plans(m.Country) && m.Step() < stepScheduled {
-			if m.Partner == "" {
-				row.PickId, row.PickLabel = m.ID, "Select "+m.Name
-				desk.Act(row, desk.Menu("Assign to partner", "/projects/planning/bulk-partner?assignments="+url.QueryEscape(m.ID)))
+		switch {
+		case m.Undated != "":
+			if v.plans(m.Country) {
+				desk.Act(row, desk.Menu("Take it back", programsPage+"/members/"+m.ID+"/take-back"))
+			} else if v.placed(m) && !m.Asked {
+				desk.Act(row, desk.Menu("Ask to take it back", programsPage+"/members/"+m.ID+"/ask-back"))
 			}
+		case v.plans(m.Country) && m.Step() != stepScheduled:
+			label := "Assign to partner"
+			if m.Step() >= stepDelivered {
+				label = "Assign a follow-up or equipment visit"
+			}
+			row.PickId, row.PickLabel = m.ID, "Select "+m.Name
+			desk.Act(row, desk.Menu(label, assignPath+"?assignments="+url.QueryEscape(m.ID)))
 		}
 		if m.Step() == stepAccepted && (v.plans(m.Country) || v.placed(m)) {
 			desk.Act(row, desk.Menu("Withdraw", programsPage+"/members/"+m.ID+"/withdraw"))
@@ -448,7 +477,15 @@ func (v *view) programTab(k kind, all []running, step, kind string) ([]*screensv
 	}
 	t := regional.Paged(title, "No school here for this year and these filters.", cols(labels...), rows, v.query, "schools_page")
 	t.GetTable().Footnote = "Each step counts the schools that reached it or went further. The steps come from the plans, the partner's work and Impact Assessment's verification; nobody types them."
-	out := []*screensv1.PageBlock{regional.Strip("", strip...), t}
+	out := []*screensv1.PageBlock{regional.Strip("", strip...)}
+	flags, err := v.flagged(list)
+	if err != nil {
+		return nil, err
+	}
+	if flags != nil {
+		out = append(out, flags)
+	}
+	out = append(out, t)
 	for _, p := range list {
 		if v.plans(p.Country) {
 			out = append(out, panel("Plan the work", "", links(&screensv1.PageLink{Text: "Plan visits and trainings", Href: "/projects/planning?project=" + url.QueryEscape(p.Project), Caption: "The schools accepted here, under this program"})))
@@ -505,7 +542,10 @@ func (v *view) limits(list []running, runs bool) ([]*screensv1.PageBlock, error)
 	}
 	t := regional.Paged("Places in FY"+v.fy, "Nobody has a limit, so each CCEO and Program Lead may add any number of their own schools.", cols("Program", "Staff", "#Limit", "#Waiting", "#Accepted", "#Returned", "Places left"), rows, v.query, "limits_page")
 	t.GetTable().Footnote = "A school that is returned or withdrawn frees its place. Adding schools is shown here and is not counted in anybody's targets."
-	out := []*screensv1.PageBlock{}
+	out, err := v.partnerLimits(list, runs)
+	if err != nil {
+		return nil, err
+	}
 	if runs {
 		asks, err := v.asks()
 		if err != nil {
@@ -563,6 +603,13 @@ func (s *Service) programsWaiting(ctx context.Context, r *reader) ([]Item, error
 		}
 		if len(asks) > 0 {
 			out = append(out, Item{"epla-" + home, "Answer who asks for more places", regional.Plural(len(asks), "ask", "asks"), "Open", limitsPage, nil})
+		}
+		var back int
+		if err := s.db.QueryRow(ctx, `SELECT count(*)::int FROM (`+backSQL+`g.country_id::text = $1) x`, home).Scan(&back); err != nil {
+			return nil, fail("counting the schools asked back", err)
+		}
+		if back > 0 {
+			out = append(out, Item{"etbk-" + home, "Take schools back from a partner", regional.Plural(back, "school", "schools") + " asked for", "Open", limitsPage, nil})
 		}
 		return out, nil
 	}

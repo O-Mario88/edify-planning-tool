@@ -6,7 +6,7 @@ import (
 )
 
 func labelsOf(b *brief) (actions, links []string) {
-	page := b.page("Grace A.")
+	page, _ := b.page("Grace A.")
 	for _, a := range page.GetHeader().GetActions() {
 		actions = append(actions, a.GetLabel()+" "+a.GetHref())
 	}

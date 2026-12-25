@@ -434,6 +434,9 @@ func (s *Service) writeProjectHandOver(ctx context.Context, b projectHandOver) e
 		return fmt.Errorf("activities: opening the hand-over: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := s.programRoom(ctx, tx, b.h, ""); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `SELECT gateway_lock.lock_school($1)`, b.h.school); err != nil {
 		return fmt.Errorf("activities: locking the school: %w", err)
 	}

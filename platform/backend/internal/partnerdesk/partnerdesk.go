@@ -230,6 +230,17 @@ func (s *Service) giveBack(c *desk.Call) (desk.Answer, error) {
 	if err := c.Settle("partner_scheduled_activity", "partner_assignment", h.ID); err != nil {
 		return desk.Answer{}, err
 	}
+	// An EdTech program's hand-over comes from the Project Coordinator: the
+	// school's own CCEO sees why it came back as well.
+	officers, err := desk.Column[string](c, `SELECT o.user_id FROM partner_assignment a JOIN edtech.program g ON g.project_id = a.project_id JOIN school s ON s.id = a.school_id
+ JOIN staff_profile o ON o.id = s.account_owner_id JOIN "user" u ON u.id = o.user_id AND u.is_active WHERE a.id = $1 AND o.user_id IS DISTINCT FROM $2`, h.ID, h.Assigner)
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	if len(officers) > 0 {
+		c.Tells(desk.Notice{Event: "edtech.programs", Category: "planning", Priority: "normal", Title: "A partner returned a school",
+			Body: c.Person.Name + " returned " + place + ": " + reasons.Label(category) + ". " + reason, Kind: "edtech_programs", Sender: c.Person.UserID}, officers...)
+	}
 	if h.Assigner == nil || *h.Assigner == "" {
 		return done, nil
 	}

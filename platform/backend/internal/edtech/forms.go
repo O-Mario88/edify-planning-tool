@@ -79,11 +79,7 @@ func (s *Service) route(a act) desk.Route {
 			if err != nil {
 				return nil, err
 			}
-			items := append([]*desk.Item{desk.Field(&desk.F{Kind: "hidden", Name: formKey, Value: cuid.New()})}, f.above...)
-			for _, i := range f.in {
-				items = append(items, i.draw())
-			}
-			return desk.Form(f.title, f.sub, f.submit, items...), nil
+			return f.drawer(cuid.New()), nil
 		},
 		Save: func(c *desk.Call) (desk.Answer, error) {
 			// The same form sent twice, by a second press or a phone that
@@ -114,7 +110,22 @@ func (s *Service) route(a act) desk.Route {
 		}}
 }
 
+// drawer draws the form; key is what tells two sends of it apart.
+func (f *sheet) drawer(key string) *screensv1.PageDrawer {
+	items := append([]*desk.Item{desk.Field(&desk.F{Kind: "hidden", Name: formKey, Value: key})}, f.above...)
+	for _, i := range f.in {
+		items = append(items, i.draw())
+	}
+	return desk.Form(f.title, f.sub, f.submit, items...)
+}
+
+// headingLine is a heading between the fields: nothing is read from it.
+const headingLine = "heading"
+
 func (i in) draw() *desk.Item {
+	if i.kind == headingLine {
+		return desk.Heading(i.label)
+	}
 	f := &desk.F{Name: i.name, Label: i.label, Kind: i.kind, Value: i.value, Required: i.must, Help: i.help, Placeholder: i.place}
 	switch i.kind {
 	case "":
@@ -161,6 +172,9 @@ func (i in) limit() int {
 // read checks what was sent against the form's fields.
 func (c *call) read(f *sheet) error {
 	for _, i := range f.in {
+		if i.kind == headingLine {
+			continue
+		}
 		if i.kind == "file" || i.kind == "photo" {
 			if i.must && c.Values.Text(i.name) == "" {
 				return desk.Refuse("Attach the file: %s.", lower1(i.label))

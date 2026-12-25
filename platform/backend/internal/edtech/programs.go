@@ -123,6 +123,14 @@ type member struct {
 	Held, Scheduled, Delivered         bool
 	Verified                           string
 	ScheduledOn, VerifiedOn, NextVisit *time.Time
+	// Undated is the hand-over no day has been set for, HeldSince when it
+	// was made, and Asked whether it is asked back.
+	Undated   string
+	HeldSince *time.Time
+	Asked     bool
+	// Back is who last returned the school, and BackWhy why, when nobody
+	// has taken it since.
+	Back, BackCategory, BackWhy string
 }
 
 // Step is the furthest the school has come; each step counts as the ones
@@ -163,14 +171,19 @@ func membersOf(ctx context.Context, q orgstructure.Querier, projects []string, s
  done AS (SELECT project_id, school, bool_or(planned_date IS NOT NULL AND status <> 'assigned_to_partner') AS scheduled, bool_or(status = ANY($4::text[]) OR status = ANY($5::text[])) AS delivered,
    COALESCE(min(fy) FILTER (WHERE status = ANY($6::text[])), '') AS verified, max(planned_date) FILTER (WHERE status <> 'assigned_to_partner') AS scheduled_on, min(day) FILTER (WHERE status = ANY($6::text[])) AS verified_on,
    min(planned_date) FILTER (WHERE status = ANY($7::text[]) AND status <> 'assigned_to_partner') AS next FROM work GROUP BY 1, 2),
- given AS (SELECT DISTINCT ON (h.project_id, h.school_id) h.project_id, h.school_id, t.name FROM partner_assignment h JOIN partner t ON t.id = h.partner_id
-   WHERE h.project_id = ANY($1) AND h.school_id IS NOT NULL AND h.status IS DISTINCT FROM 'returned_to_staff' ORDER BY h.project_id, h.school_id, h.created_at DESC, h.id)
+ given AS (SELECT DISTINCT ON (h.project_id, h.school_id) h.project_id, h.school_id, t.name, CASE WHEN h.status IN ('assigned', 'pending_scheduling') THEN h.id END AS undated, h.created_at,
+   EXISTS (SELECT 1 FROM edtech.take_back k WHERE k.assignment_id = h.id AND k.status = 'open') AS asked FROM partner_assignment h JOIN partner t ON t.id = h.partner_id
+   WHERE h.project_id = ANY($1) AND h.school_id IS NOT NULL AND h.status IS DISTINCT FROM 'returned_to_staff' ORDER BY h.project_id, h.school_id, h.created_at DESC, h.id),
+ back AS (SELECT DISTINCT ON (h.project_id, h.school_id) h.project_id, h.school_id, h.created_at, t.name, COALESCE(h.return_reason_category, '') AS category, COALESCE(h.return_reason, '') AS why FROM partner_assignment h JOIN partner t ON t.id = h.partner_id
+   WHERE h.project_id = ANY($1) AND h.school_id IS NOT NULL AND h.status = 'returned_to_staff' AND NOT EXISTS (SELECT 1 FROM partner_assignment_withdrawal w WHERE w.assignment_id = h.id) ORDER BY h.project_id, h.school_id, h.created_at DESC, h.id)
  SELECT a.id, a.project_id, s.id, COALESCE(s.school_id, ''), s.name, COALESCE(s.school_type, ''), COALESCE(d.name, ''), g.country_id::text, COALESCE(s.enrollment, 0), COALESCE(a.assigned_staff_id, ''), COALESCE(ou.name, ''),
   COALESCE(a.assigned_by, ''), COALESCE(bu.name, ''), to_char((a.created_at AT TIME ZONE 'Africa/Kampala') + interval '3 months', 'YYYY'), COALESCE(v.name, ''), w.school IS NOT NULL, COALESCE(w.scheduled, false), COALESCE(w.delivered, false),
-  COALESCE(w.verified, ''), w.scheduled_on, w.verified_on, w.next
+  COALESCE(w.verified, ''), w.scheduled_on, w.verified_on, w.next,
+  COALESCE(v.undated, ''), v.created_at, COALESCE(v.asked, false), COALESCE(b.name, ''), COALESCE(b.category, ''), COALESCE(b.why, '')
  FROM project_school_assignment a JOIN edtech.program g ON g.project_id = a.project_id JOIN school s ON s.id = a.school_id AND s.deleted_at IS NULL LEFT JOIN district d ON d.id = s.district_id
  LEFT JOIN staff_profile o ON o.id = s.account_owner_id LEFT JOIN "user" ou ON ou.id = o.user_id LEFT JOIN "user" bu ON bu.id = a.assigned_by
  LEFT JOIN done w ON w.project_id = a.project_id AND w.school = a.school_id LEFT JOIN given v ON v.project_id = a.project_id AND v.school_id = a.school_id
+ LEFT JOIN back b ON b.project_id = a.project_id AND b.school_id = a.school_id AND (v.created_at IS NULL OR b.created_at > v.created_at)
  WHERE a.project_id = ANY($1) AND ($2 = '' OR a.school_id = $2) ORDER BY s.name, s.id`, projects, school, regional.NotInPlanStatuses(), regional.DeliveredStatuses(), handedIn, regional.VerifiedStatuses(), regional.NotStartedStatuses())
 }
 

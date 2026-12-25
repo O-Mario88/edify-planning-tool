@@ -796,6 +796,11 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	blocks = append(blocks, more...)
+	reported, err := v.deviceReports(s)
+	if err != nil {
+		return nil, err
+	}
+	blocks = append(blocks, reported)
 	faults, err := v.faults(`f.school_id = $1`, s.ID)
 	if err != nil {
 		return nil, err

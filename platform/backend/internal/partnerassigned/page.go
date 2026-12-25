@@ -120,6 +120,20 @@ const (
 type Service struct {
 	db          schooldirectory.Querier
 	facilitated Facilitated
+	programs    Programs
+}
+
+// Programs are the EdTech programs' own part of an organisation's page: its
+// schools in them and its room in each. schools, when set, are the only ones
+// the reader works at.
+type Programs interface {
+	PartnerSchools(ctx context.Context, partners, schools []string, canReturn bool, query url.Values) ([]*screensv1.PageBlock, error)
+}
+
+// WithPrograms gives Assigned Schools the EdTech programs' part.
+func (s *Service) WithPrograms(p Programs) *Service {
+	s.programs = p
+	return s
 }
 
 // NewService is the queues over db.
@@ -188,7 +202,21 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			kept = append(kept, a)
 		}
 	}
-	return page(path, schoolScoped, !member, pagegate.DjangoAbsent(ctx), kept, query), true, nil
+	alone := pagegate.DjangoAbsent(ctx)
+	answer := page(path, schoolScoped, !member, alone, kept, query)
+	if s.programs != nil && schoolScoped && alone && len(partners) > 0 {
+		if !member {
+			schools = nil
+		} else if schools == nil {
+			schools = []string{}
+		}
+		more, err := s.programs.PartnerSchools(ctx, partners, schools, !member, query)
+		if err != nil {
+			return nil, true, err
+		}
+		answer.Blocks = append(answer.Blocks, more...)
+	}
+	return answer, true, nil
 }
 
 // PartnerIDs is apps.core.scoping.resolve_partner_ids: the organisation the

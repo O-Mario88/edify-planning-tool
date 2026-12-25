@@ -65,6 +65,9 @@ WHERE h.id = $1`, id).Scan(&from, &h.kind, &h.purpose, &h.projectID, &h.supportT
 	h.school, h.schoolName, h.partnerID, h.partnerName = sc.ID, sc.Name, partner.ID, partner.Name
 	h.partnerUser, h.partnerRole = partner.UserID, partner.UserRole
 	h.isDataCollection = h.purpose == ssaSupportPurpose
+	if err := s.programRoom(ctx, tx, h, id); err != nil {
+		return nil, err
+	}
 	if sc.ID != "" {
 		if err := s.returnedDoors(ctx, tx, p, h, sc, *partner, now, returnedCourse{id: course, name: courseName, code: code, training: training,
 			universal: universal, staff: monitor}); err != nil {
@@ -91,6 +94,9 @@ FROM partner_assignment WHERE id = $1`, id, h.id, now, partner.ID, h.staff, hand
 		if err := s.holdNextSlot(ctx, tx, h, sc, universal, now); err != nil {
 			return nil, err
 		}
+	}
+	if err := followProgram(ctx, tx, id, h.id, p.UserID, now); err != nil {
+		return nil, err
 	}
 	return &Reassigned{h: h, ID: h.id}, nil
 }

@@ -569,12 +569,7 @@ func (s *Service) afterHandOver(ctx context.Context, p auth.Principal, h *handOv
 // announceHandOver is the hand-over's post_save signals (apps/partners/
 // signals.py): its audit row, then the partner's queue notice.
 func (s *Service) announceHandOver(ctx context.Context, p auth.Principal, h *handOver, origin Origin) {
-	s.SyncPartnerReview(ctx, h.school)
-	if err := s.auditHandOver(ctx, "partner.assigned", h.staff, "", h, origin, map[string]any{
-		"partner_id": h.partnerID, "school_id": h.school, "cluster_id": nil, "project_id": optString(h.projectID),
-	}); err != nil {
-		s.logger.Warn("activities: the hand-over's audit row was not written", "assignment", h.id, "err", err)
-	}
+	s.recordHandOver(ctx, h, origin)
 	if h.partnerUser != "" {
 		route, label := partnerQueueLink(h.partnerRole)
 		if err := s.sendNotice(ctx, h.id, p.UserID, origin, scheduledNotice{
@@ -583,6 +578,17 @@ func (s *Service) announceHandOver(ctx context.Context, p auth.Principal, h *han
 		}); err != nil {
 			s.logger.Warn("activities: the partner was not told", "assignment", h.id, "err", err)
 		}
+	}
+}
+
+// recordHandOver is the school's Partner review and the hand-over's audit
+// row.
+func (s *Service) recordHandOver(ctx context.Context, h *handOver, origin Origin) {
+	s.SyncPartnerReview(ctx, h.school)
+	if err := s.auditHandOver(ctx, "partner.assigned", h.staff, "", h, origin, map[string]any{
+		"partner_id": h.partnerID, "school_id": h.school, "cluster_id": nil, "project_id": optString(h.projectID),
+	}); err != nil {
+		s.logger.Warn("activities: the hand-over's audit row was not written", "assignment", h.id, "err", err)
 	}
 }
 

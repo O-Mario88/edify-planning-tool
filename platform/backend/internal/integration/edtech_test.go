@@ -71,14 +71,17 @@ func f(pairs ...string) map[string]string {
 }
 
 // attach stages a small PDF as the person's own file.
-func (r *technology) attach(who, name string) string {
+func (r *technology) attach(who, name string) string { return r.stage(who, name, "document") }
+
+// stage sends a file ahead of the form that keeps it.
+func (r *technology) stage(who, name, purpose string) string {
 	r.t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	part, _ := form.CreatePart(textproto.MIMEHeader{"Content-Disposition": {`form-data; name="file"; filename="` + name + `"`}, "Content-Type": {"application/pdf"}})
 	_, _ = part.Write([]byte("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"))
 	_ = form.Close()
-	req, _ := http.NewRequestWithContext(r.ctx, http.MethodPost, baseURL+"/api/v1/files/stage?for=document", &body)
+	req, _ := http.NewRequestWithContext(r.ctx, http.MethodPost, baseURL+"/api/v1/files/stage?for="+purpose, &body)
 	req.Header.Set("Authorization", "Bearer "+r.tokens[who])
 	req.Header.Set("Content-Type", form.FormDataContentType())
 	res, err := http.DefaultClient.Do(req)
