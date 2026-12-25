@@ -12,7 +12,7 @@ existing web page's HTML. It moves in pieces.
 | 2 | The open conversation (`thread_detail`) and marking it read: a save, proved in shadow | Backlog `messages-2` |
 | 3 | The Next.js `/messages` page on these answers | Backlog `messages-3` |
 | 4 | The record gate for activity contexts (outside a country lens) and partner hand-overs for partners, officers and leads | Backlog `messages-4`; handed on until then |
-| — | Composing, sending, replying, archiving, starring, drafts, attachments, the context panel | Still the existing application's |
+| — | Composing, sending, replying, archiving, drafts, attachments | Go's since 2026-12-25 with Django absent (doc 191); the context panel is not drawn |
 
 ## 42.1 What moved
 

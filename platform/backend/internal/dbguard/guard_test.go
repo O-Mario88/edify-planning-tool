@@ -284,7 +284,7 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// (apps.ssa), and the rates cards (apps.budget).
 		filepath.Join(root, "internal", "plandesk") + sep:   {"activity"},
 		filepath.Join(root, "internal", "schooldesk") + sep: {"school_ownership_transfer", "district_portfolio_transfer", "cluster_score_setting"},
-		filepath.Join(root, "internal", "ssadesk") + sep:    {"ssa_record", "ssa_score"},
+		filepath.Join(root, "internal", "ssadesk") + sep:    {"ssa_record", "ssa_score", "unmatched_ssa_record"},
 		filepath.Join(root, "internal", "iadesk") + sep: {"ia_verification", "ia_verification_checklist", "ia_verification_decision",
 			"ia_verification_comment", "ia_returned_reason", "ia_verification_history", "ia_verification_sample", "ia_duplicate_activity", "ssa_record"},
 		filepath.Join(root, "internal", "moneydesk") + sep: {"cost_catalogue", "cost_setting"},
@@ -294,7 +294,8 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			"hr_safety_incident", "hr_relations_case", "hr_pulse_survey", "hr_pip_plan", "hr_recovery_milestone", "hr_recovery_check_in"},
 		filepath.Join(root, "internal", "partnerdesk") + sep: {"partner_assignment"},
 		filepath.Join(root, "internal", "admindesk") + sep: {`"user"`, "admin_ops_work_item", "admin_system_incident", "notification", "activity_catalogue_item", "activity_catalogue_version",
-			"activity_catalogue_alias", "activity_catalogue_review_queue", "activity_intervention_mapping", "activity_eligibility_rule", "partner_assignment"},
+			"activity_catalogue_alias", "activity_catalogue_review_queue", "activity_intervention_mapping", "activity_eligibility_rule", "partner_assignment",
+			"district", "secondary_district_group", "secondary_district_group_member"},
 		filepath.Join(root, "internal", "qualitydesk") + sep: {"cd_flag", "data_quality_issue"},
 		filepath.Join(root, "internal", "pddesk") + sep: {"pd_request", "pd_evidence", "pd_certificate", "pd_fund_request",
 			"pd_disbursement", "pd_allocation", "pd_role_allocation", "calendar_block", "hr_cpd_assignment", "hr_skill",
@@ -419,6 +420,7 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 	removable := map[string][]string{
 		filepath.Join(root, "internal", "countrydesk") + sep: {"leadership_decision_insight", "budget_intelligence_insight"},
 		filepath.Join(root, "internal", "teams") + sep:       {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
+		filepath.Join(root, "internal", "admindesk") + sep:   {"secondary_district_group_member"},
 		filepath.Join(root, "internal", "ssadesk") + sep:     {"ssa_score"},
 		filepath.Join(root, "internal", "iadesk") + sep:      {"ia_returned_reason"},
 		filepath.Join(root, "internal", "hrdesk") + sep:      {"public_holiday", "calendar_block", "monthly_personal_target"},
