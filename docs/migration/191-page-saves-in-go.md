@@ -41,9 +41,20 @@ Some buttons appear only when a record is in a rare state, and the first sweeps 
 
 ## Still not Go's
 
-- **Pages with no Go version**, so their own actions are missing too: the Finance Command Center, an activity's finance detail, the accountant's evidence review, the partner invoice page, a submitted budget; the closure workspace, evidence packet, activity timeline and completed activity record; the Core School plan; the school upload, preview and result; the SSA upload preview and result; the bulk completion batch review and its error report; the IA review workspace and partner evidence review; the partner's assignment and evidence pages; one user's page (edit, invite, unlock, managed people); notification delivery health; the Help manager and editor; a performance conversation's record; a pulse survey's answer page; the web's password reset pages.
+Checked 2026-12-25 by opening every page address of Django's as sixteen accounts with Django off.
+
+- **Pages with no Go version**, so their own actions are missing too:
+  - Money: the Finance Command Center (`/accounts`), an activity's finance detail, the accountant's evidence review, a partner invoice, a submitted budget.
+  - Activities: the closure workspace, evidence packet, timeline and completed activity record.
+  - Schools and uploads: the Core School plan; the school upload, its preview and result; the SSA upload's preview and result; a bulk completion batch and its error report.
+  - Impact Assessment: the review workspace and the partner evidence review.
+  - Partners: one assignment's page (for the partner); Partner Monitoring for the Regional Vice President.
+  - People and admin: one user's page (edit, invite, unlock, managed people), notification delivery health, a performance conversation's document, a pulse survey's answer page.
+  - Help: the manager, the article editor and the per-role manual.
+  - Sign-in: password reset, forced password change, authenticator set-up; also the offline page.
+- **Dashboards of three roles**: HR is sent to HR Today and the Coordinator to Projects instead; the Regional Lead's does not open.
+- **Old addresses** Django redirects and Go does not, such as `/analytics`, `/ssa`, `/impact`, `/decisions`, `/trainings`, `/fund-requests`, `/projects/filter`, `/leave-requests` and `/mfi-portal`. The page each leads to is in Go.
 - **A person acting in another role's appointment** is refused by many pages and saves.
-- **HR's and the Coordinator's dashboards**, and those of the Business Transformation Officer and Regional Lead.
 - **Not proved:** the OneTest results save was not compared with Django; file attachments made by Django in a message do not open from Go.
 
 ## Never saved in Django either
