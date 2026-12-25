@@ -105,7 +105,10 @@ func (s *Service) fileOf(ctx context.Context, p auth.Principal, kind, id string)
 		if err := one(`SELECT file_name, stored_name, region_id::text FROM edtech.content WHERE id::text = $1`, &name, &stored, &region); err != nil {
 			return "", "", err
 		}
-		may = len(r.places(func(c string) bool { at, _ := r.placeOf(c); return at.Region.ID == region && r.watches(c) })) > 0
+		may = len(r.places(func(c string) bool {
+			at, _ := r.placeOf(c)
+			return at.Region.ID == region && (r.watches(c) || r.runsOnline(c))
+		})) > 0
 	default:
 		rows, err := s.db.Query(ctx, storySQL+`t.id::text = $1`, id)
 		if err != nil {

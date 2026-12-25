@@ -740,7 +740,7 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 	at := schoolPage(s.ID)
 	h := &screensv1.PageHeader{Eyebrow: s.CountryName, Title: s.Name, Description: "Education technology at this school. School ID " + s.Code + "."}
 	if v.plans(s.Country) && !s.Closed {
-		h.Actions = append(h.Actions, desk.Button("Assess readiness", at+"/assess", true), desk.Button("Record equipment", at+"/equip", false), desk.Button("Observe teachers", at+"/observe", false), desk.Button("Record a need", at+"/need", false), desk.Button("Tell a story", at+"/story", false))
+		h.Actions = append(h.Actions, desk.Button("Assess readiness", at+"/assess", true), desk.Button("Record equipment", at+"/equip", false), desk.Button("Record a need", at+"/need", false), desk.Button("Tell a story", at+"/story", false))
 	}
 	if !s.Closed {
 		if in, err := v.visits(v.ctx, s, v.now); err != nil {
@@ -752,6 +752,9 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 	j, err := v.s.journey(v.ctx, s, v.today)
 	if err != nil {
 		return nil, err
+	}
+	if v.plans(s.Country) && !s.Closed && j.TrainedOn != nil {
+		h.Actions = append(h.Actions, desk.Button("Observe teachers", at+"/observe", false))
 	}
 	step := j.Step()
 	kind := upperFirst(regional.OrNone(s.Type) + " school")

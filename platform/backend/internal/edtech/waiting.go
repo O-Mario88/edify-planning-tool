@@ -38,7 +38,7 @@ func (s *Service) Waiting(ctx context.Context, p auth.Principal) ([]Item, error)
 
 func (s *Service) waiting(ctx context.Context, r *reader, today time.Time) ([]Item, error) {
 	out := []Item{}
-	reach := r.places(func(c string) bool { return r.meets(c) || r.answersTo(suggestion{To: roleBTO, Country: c}) })
+	reach := r.places(func(c string) bool { return r.attends(c) || r.runsOnline(c) })
 	ids := idsOf(reach)
 	if len(ids) == 0 && len(r.approves) == 0 {
 		return nil, nil
@@ -159,7 +159,7 @@ func (s *Service) waiting(ctx context.Context, r *reader, today time.Time) ([]It
 		}
 	}
 	mine := slices.DeleteFunc(slices.Clone(reach), func(p place) bool {
-		return !r.plans(p.ID) && !r.leadsIn(p.ID) && !r.answersTo(suggestion{To: roleBTO, Country: p.ID})
+		return !r.plans(p.ID) && !r.leadsIn(p.ID) && !r.lends(p.ID)
 	})
 	open, err := s.suggestions(ctx, mine, today)
 	if err != nil {
@@ -210,7 +210,7 @@ func (s *Service) contentWaiting(ctx context.Context, r *reader, out *[]Item) er
 	for _, x := range list {
 		for _, p := range contentParts {
 			if given[x.ID+p[0]] == "" && r.reviewsContent(x, p[0]) {
-				*out = append(*out, Item{"ecnt-" + x.ID + p[0], "Review training content", x.Title + ": " + lower1(p[1]), "Review", Root + "/oversight?tab=training", nil})
+				*out = append(*out, Item{"ecnt-" + x.ID + p[0], "Review training content", x.Title + ": " + lower1(p[1]), "Review", Root + "/content", nil})
 			}
 		}
 	}
@@ -262,7 +262,7 @@ func (v *view) workspace([]string) (*screensv1.GetPageResponse, error) {
 	}
 	mine := []string{}
 	for _, p := range v.countries {
-		if v.plans(p.ID) || v.leadsIn(p.ID) || v.answersTo(suggestion{To: roleBTO, Country: p.ID}) {
+		if v.plans(p.ID) || v.leadsIn(p.ID) || v.lends(p.ID) {
 			mine = append(mine, p.ID)
 		}
 	}

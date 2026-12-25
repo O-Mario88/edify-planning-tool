@@ -134,6 +134,22 @@ func price(p purchase) string {
 	return regional.MoneyOf(p.Currency, p.Price)
 }
 
+// choosable is whether the Country Director has approved any solution yet.
+func (v *view) choosable(country string) bool {
+	if v.sold == nil {
+		v.sold = map[string]bool{}
+	}
+	ok, known := v.sold[country]
+	if !known {
+		if err := v.s.db.QueryRow(v.ctx, `SELECT EXISTS (SELECT 1 FROM edtech.solution_country o JOIN edtech.solution s ON s.id = o.solution_id AND s.active JOIN edtech.vendor n ON n.id = s.vendor_id AND n.active WHERE o.country_id::text = $1 AND o.status = 'approved')`, country).Scan(&ok); err != nil {
+			// The form says why there is nothing to choose.
+			return true
+		}
+		v.sold[country] = ok
+	}
+	return ok
+}
+
 func (v *view) purchaseActions(p purchase, control func(label, path string) *screensv1.PageAction) []*screensv1.PageAction {
 	at := Root + "/purchases/" + p.ID
 	out := []*screensv1.PageAction{}
@@ -141,7 +157,9 @@ func (v *view) purchaseActions(p purchase, control func(label, path string) *scr
 	if v.plans(p.Country) {
 		switch p.Status {
 		case "need":
-			add("Choose a solution", "/choose")
+			if v.choosable(p.Country) {
+				add("Choose a solution", "/choose")
+			}
 		case "chosen":
 			add("Say how it is paid", "/fund")
 			add("Change the solution", "/choose")

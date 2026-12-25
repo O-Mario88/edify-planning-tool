@@ -39,6 +39,24 @@ func mustZone(name string) *time.Location {
 type Service struct {
 	db  schooldirectory.Querier
 	now func() time.Time
+	// technology is what EdTech asks of a reader; nil asks nothing.
+	technology Outside
+}
+
+// Ask is one thing another part of the platform asks of a reader. Whoever
+// asks has decided that its page opens for them.
+type Ask struct {
+	ID, Title, Linked, Label, URL string
+	Due                           *time.Time
+}
+
+// Outside answers what is asked of a reader.
+type Outside func(context.Context, auth.Principal) ([]Ask, error)
+
+// WithTechnology adds what EdTech asks of a reader to their list.
+func (s *Service) WithTechnology(asks Outside) *Service {
+	s.technology = asks
+	return s
 }
 
 // NewService wires the service to the database it reads.

@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countrydesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/debriefdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/formdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iadesk"
@@ -47,7 +48,7 @@ import (
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
-func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, tickets admindesk.Tickets) *desk.Desk {
+func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, tickets admindesk.Tickets, region *regional.Service) *desk.Desk {
 	zone, err := time.LoadLocation("Africa/Kampala")
 	if err != nil {
 		zone = time.FixedZone("EAT", 3*60*60)
@@ -94,7 +95,10 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	actiondesk.Draw(d)
 	d.Add((&messagedesk.Service{Files: files}).Routes()...)
 	d.Add((&regionaldesk.Service{Files: files, Work: extrawork.NewService(pool, time.Now)}).Routes()...)
-	regional.NewService(pool, time.Now).Draw(d)
+	region.Draw(d)
+	technology := edtech.NewService(pool, time.Now, region)
+	technology.Files = files
+	d.Add(technology.Routes()...)
 	return d.Add(actiondesk.Routes()...).Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(programmes.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(country.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
 }
 

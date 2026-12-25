@@ -226,17 +226,22 @@ func (r *reader) answersTo(x suggestion) bool {
 	case officeLead:
 		return r.leadsIn(x.Country)
 	case roleBTO:
-		if r.p.ActiveRole != roleBTO {
-			return false
-		}
-		if r.home.ID == x.Country {
-			return true
-		}
-		at, _ := r.placeOf(x.Country)
-		_, holds := r.Position(at.Region.ID)
-		return holds
+		return r.lends(x.Country)
 	}
 	return false
+}
+
+// lends is whether the country's loans are the person's work.
+func (r *reader) lends(country string) bool {
+	if r.p.ActiveRole != roleBTO {
+		return false
+	}
+	if r.home.ID == country {
+		return true
+	}
+	at, _ := r.placeOf(country)
+	_, holds := r.Position(at.Region.ID)
+	return holds
 }
 
 func officeName(o string) string {
@@ -397,6 +402,16 @@ VALUES ($1, $2, $2, $3, $4, $5, 'Education technology', 'leadership', NULL, NULL
 		return "", err
 	}
 	c.Tells(desk.Notice{Event: "edtech.tasks", Category: "extra_work", Priority: "normal", Title: "EdTech task", Body: short(a.title, 300) + ". Due " + dayWords(a.due) + ".", Kind: "extra_assignment", ID: made, Sender: c.Person.UserID}, a.to)
+	// A Program Lead's own supervisor hears of work given from outside.
+	if role == rolePL && !c.who.is(a.country, roleCD) {
+		if at, ok := c.who.placeOf(a.country); ok {
+			who, err := c.who.holders(c, office{roleCD, a.country}, at.Region.ID)
+			if err != nil {
+				return "", err
+			}
+			c.says("reviews", a.review, "EdTech task for a Program Lead", short(a.title, 300)+". Due "+dayWords(a.due)+".", "normal", who...)
+		}
+	}
 	return made, c.Audit("edtech.task_assigned", "ExtraAssignment", made, map[string]any{"title": a.title, "assignee": a.to, "country": a.country, "due_date": a.due.Format(time.DateOnly), "suggestion": a.key})
 }
 

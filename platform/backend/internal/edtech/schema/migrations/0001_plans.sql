@@ -173,6 +173,7 @@ CREATE TABLE edtech.task (
   country_id uuid NOT NULL,
   review_id uuid REFERENCES edtech.review (id),
   suggestion_key varchar(120) NOT NULL DEFAULT '',
+  reminded_at timestamptz,
   created_by varchar(30) NOT NULL,
   created_at timestamptz NOT NULL
 );
@@ -186,5 +187,5 @@ CREATE TABLE edtech.sent_form (
   at timestamptz NOT NULL
 );
 
-GRANT SELECT, INSERT, UPDATE ON edtech.project, edtech.approver, edtech.document, edtech.plan_line, edtech.target, edtech.milestone, edtech.review TO edify_edtech_rw;
-GRANT SELECT, INSERT ON edtech.plan_progress, edtech.decision, edtech.task, edtech.sent_form TO edify_edtech_rw;
+GRANT SELECT, INSERT, UPDATE ON edtech.project, edtech.approver, edtech.document, edtech.plan_line, edtech.target, edtech.milestone, edtech.review, edtech.task TO edify_edtech_rw;
+GRANT SELECT, INSERT ON edtech.plan_progress, edtech.decision, edtech.sent_form TO edify_edtech_rw;

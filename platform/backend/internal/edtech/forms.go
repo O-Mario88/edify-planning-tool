@@ -1,6 +1,7 @@
 package edtech
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -107,6 +108,8 @@ func (s *Service) route(a act) desk.Route {
 			if err := x.read(f); err != nil {
 				return desk.Answer{}, err
 			}
+			// The figures are kept for a minute: a save shows at once.
+			c.AfterCommit(func(context.Context) { s.region.Forget() })
 			return a.save(x, f)
 		}}
 }
@@ -384,7 +387,8 @@ func countriesOf(list []place) []orgstructure.Country {
 
 // currencies are the registry's own for some countries, and the dollar.
 func (c *call) currencies(countries ...string) (desk.Choices, error) {
-	list, err := desk.Column[string](c.Call, `SELECT DISTINCT currency_code::text FROM country_registry.country WHERE id::text = ANY($1) ORDER BY 1`, countries)
+	list, err := desk.Column[string](c.Call, `SELECT DISTINCT v.currency_code::text FROM (SELECT DISTINCT ON (country_id) currency_code FROM country_registry.country_config_version
+ WHERE country_id::text = ANY($1) AND effective_from <= current_date ORDER BY country_id, effective_from DESC) v ORDER BY 1`, countries)
 	out := desk.Choices{}
 	for _, x := range append(list, "USD") {
 		if !out.Has(x) {

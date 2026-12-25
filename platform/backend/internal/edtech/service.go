@@ -53,6 +53,8 @@ type view struct {
 	// those chosen among them.
 	allowed, countries []place
 	country, tab, fy   string
+	// sold are the countries with a solution approved, as far as asked.
+	sold map[string]bool
 }
 
 type page struct {
@@ -70,10 +72,11 @@ func init() {
 	watches, trades, meets := (*reader).watches, (*reader).trades, (*reader).meets
 	approves := func(r *reader) bool { return len(r.approves) > 0 }
 	pages = map[string]page{
-		"workspace": {reads: meets, opens: approves, build: (*view).workspace},
+		"workspace": {reads: (*reader).attends, opens: approves, build: (*view).workspace},
 		"strategy":  {reads: watches, tabs: [][2]string{{"strategy", "Strategy"}, {"plans", "Country Plans"}, {"priorities", "Priorities"}, {"milestones", "Milestones"}}, build: (*view).strategy},
 		"documents": {reads: watches, opens: approves, build: (*view).document},
 		"oversight": {reads: watches, tabs: [][2]string{{"countries", "Countries"}, {"core", "Core Schools"}, {"schools", "Schools"}, {"training", "Training"}, {"quality", "Data Quality"}}, build: (*view).oversight},
+		"content":   {reads: func(r *reader, c string) bool { return r.watches(c) || r.runsOnline(c) }, build: (*view).content},
 		"schools":   {opens: func(r *reader) bool { return r.p.UserID != "" && !r.p.InActingAppointment }, build: (*view).school},
 		"partners":  {reads: trades, tabs: [][2]string{{"vendors", "Vendors"}, {"solutions", "Solutions"}, {"agreements", "Agreements"}, {"financing", "Financing"}, {"purchases", "Purchases"}, {"events", "Events"}}, build: (*view).partners},
 		"vendors":   {reads: trades, build: (*view).vendor},
@@ -267,10 +270,13 @@ func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extr
 	out := []navigation.Extra{}
 	for _, m := range []struct{ page, label, icon string }{
 		{"workspace", "EdTech Workspace", "dashboard"}, {"strategy", "EdTech Strategy and Plans", "priorities_master"}, {"oversight", "EdTech Oversight", "projects"},
-		{"partners", "EdTech Partners and Financing", "partners"}, {"reviews", "EdTech Reviews and Tasks", "my_actions"}, {"reports", "EdTech Reports", "reports"}, {"settings", "EdTech Settings", "settings"},
+		{"partners", "EdTech Partners and Financing", "partners"}, {"reviews", "EdTech Reviews and Tasks", "my_actions"}, {"reports", "EdTech Reports", "reports"}, {"content", "EdTech Training Content", "my_actions"}, {"settings", "EdTech Settings", "settings"},
 	} {
 		pg := pages[m.page]
 		if pg.opens != nil && pg.opens(r) || pg.reads != nil && r.anywhere(func(c string) bool { return pg.reads(r, c) }) {
+			if m.page == "content" && r.anywhere(r.watches) {
+				continue // Oversight's Training tab has it.
+			}
 			out = append(out, navigation.Extra{Label: m.label, URL: Root + "/" + m.page, Icon: m.icon, Key: "edtech_" + m.page})
 		}
 	}

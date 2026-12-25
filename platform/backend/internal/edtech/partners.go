@@ -371,7 +371,7 @@ func saveSolutionAnswer(approve bool) func(*call, *sheet) (desk.Answer, error) {
 			body, message = x.Name+": not approved, because the Country Director declared an interest in the vendor.", "Not approved, because you declared an interest. The Regional EdTech Lead has been told."
 		}
 		c.says("vendors", x.Vendor, "EdTech solution "+status, body, "normal", x.proposer)
-		return done(message, Root+"/vendors/"+x.Vendor), c.Audit("edtech.solution_"+status, "EdTechSolution", x.ID, map[string]any{"country": x.country, "conflict": conflict, "note": c.text("note")})
+		return done(message, Root+"/vendors/"+x.Vendor), c.Audit("edtech.solution_"+status, "EdTechSolution", x.ID, map[string]any{"country": x.country, "conflict": c.text("conflict"), "note": c.text("note")})
 	}
 }
 

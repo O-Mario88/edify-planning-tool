@@ -242,7 +242,7 @@ func saveContent(c *call, f *sheet) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	to := []string{}
-	for _, x := range append([]office{{officeLead, ""}, {officeVP, ""}}, perCountry(r, officeCoordinator, roleCD)...) {
+	for _, x := range append([]office{{officeLead, ""}, {officeVP, ""}, {officeOnline, ""}}, perCountry(r, officeCoordinator, roleCD)...) {
 		more, err := c.who.holders(c, x, r.ID)
 		if err != nil {
 			return desk.Answer{}, err
@@ -251,7 +251,7 @@ func saveContent(c *call, f *sheet) (desk.Answer, error) {
 	}
 	slices.Sort(to)
 	c.says("content", "", "Training content to review", c.text("title")+". "+c.text("changes"), "normal", slices.Compact(to)...)
-	return done("Sent for review.", Root+"/oversight?tab=training"), c.Audit("edtech.content_sent", "EdTechContent", id, map[string]any{"title": c.text("title")})
+	return done("Sent for review.", Root+"/content"), c.Audit("edtech.content_sent", "EdTechContent", id, map[string]any{"title": c.text("title")})
 }
 
 func perCountry(r orgstructure.Region, roles ...string) []office {
@@ -325,8 +325,22 @@ func saveContentAnswer(approve bool) func(*call, *sheet) (desk.Answer, error) {
 		if status != "" {
 			c.says("content", "", "Training content "+status, x.Title+", version "+strconv.Itoa(x.Version)+". "+c.text("note"), "normal", x.Author)
 		}
-		return done(message, Root+"/oversight?tab=training"), c.Audit("edtech.content_"+word, "EdTechContent", x.ID, map[string]any{"part": c.Args[1], "note": c.text("note")})
+		return done(message, Root+"/content"), c.Audit("edtech.content_"+word, "EdTechContent", x.ID, map[string]any{"part": c.Args[1], "note": c.text("note")})
 	}
+}
+
+// content is the page of the training content: the reviewers' own, for the
+// Online Training Coordinator too, whose field is not EdTech.
+func (v *view) content([]string) (*screensv1.GetPageResponse, error) {
+	h := v.header("EdTech Training Content", "What trainers use, and the three reviews each version needs before it is used.")
+	if len(v.leading()) > 0 || v.coordinates {
+		h.Actions = append(h.Actions, desk.Button("Put content to review", Root+"/content/new", true))
+	}
+	t, err := v.contentTable()
+	if err != nil {
+		return nil, err
+	}
+	return answer(h, t), nil
 }
 
 func (v *view) contentTable() (*screensv1.PageBlock, error) {

@@ -216,7 +216,13 @@ func (v *view) strategy([]string) (*screensv1.GetPageResponse, error) {
 	switch v.tab {
 	case "plans":
 		if v.anywhere(v.plans) {
-			h.Actions = append(h.Actions, desk.Button("Start the plan", Root+"/plans/new"+year, true))
+			made, err := readDocuments(v.ctx, v.s.db, `d.kind = 'plan' AND d.country_id::text = $1 AND d.fy = $2`, v.home.ID, v.fy)
+			if err != nil {
+				return nil, err
+			}
+			if len(made) == 0 {
+				h.Actions = append(h.Actions, desk.Button("Start the plan", Root+"/plans/new"+year, true))
+			}
 		}
 		blocks, err = v.plansTab()
 	case "priorities":

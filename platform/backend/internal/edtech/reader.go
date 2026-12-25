@@ -147,6 +147,16 @@ func (r *reader) trades(country string) bool {
 // meets is whether they take part in the country's review.
 func (r *reader) meets(country string) bool { return r.watches(country) || r.is(country, rolePL) }
 
+// attends is whether EdTech asks anything of them in the country.
+func (r *reader) attends(country string) bool { return r.meets(country) || r.lends(country) }
+
+// runsOnline is whether they run the region's online training, and so
+// review what its trainers use.
+func (r *reader) runsOnline(country string) bool {
+	at, ok := r.placeOf(country)
+	return ok && r.May(at.Region.ID, orgstructure.OnlineManage)
+}
+
 // places are the countries a test admits, those of the person's own region
 // or country first.
 func (r *reader) places(admits func(string) bool) []place {
@@ -186,12 +196,13 @@ type office struct {
 const (
 	officeLead        = "lead"
 	officeVP          = "rvp"
+	officeOnline      = "online"
 	officeCoordinator = "coordinator"
 )
 
 // holders are who holds an office for a country (or, with none, a region).
 func (r *reader) holders(ctx context.Context, o office, region string) ([]string, error) {
-	permission := map[string]string{officeLead: orgstructure.EdTechManage, officeVP: orgstructure.EdTechApprove}[o.role]
+	permission := map[string]string{officeLead: orgstructure.EdTechManage, officeVP: orgstructure.EdTechApprove, officeOnline: orgstructure.OnlineManage}[o.role]
 	if permission != "" {
 		out := []string{}
 		add := func(id string) {
