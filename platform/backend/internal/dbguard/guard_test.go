@@ -281,7 +281,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "ssadesk") + sep:    {"ssa_record", "ssa_score"},
 		filepath.Join(root, "internal", "iadesk") + sep: {"ia_verification", "ia_verification_checklist", "ia_verification_decision",
 			"ia_verification_comment", "ia_returned_reason", "ia_verification_history", "ia_verification_sample", "ia_duplicate_activity", "ssa_record"},
-		filepath.Join(root, "internal", "moneydesk") + sep:   {"cost_catalogue", "cost_setting"},
+		filepath.Join(root, "internal", "moneydesk") + sep: {"cost_catalogue", "cost_setting"},
+		filepath.Join(root, "internal", "hrdesk") + sep: {"hr_performance_cycle", "hr_performance_review", "hr_performance_priority", "hr_value_commitment",
+			"hr_performance_snapshot", "hr_pip_plan", "monthly_personal_target"},
 		filepath.Join(root, "internal", "qualitydesk") + sep: {"cd_flag", "data_quality_issue"},
 		filepath.Join(root, "internal", "pddesk") + sep: {"pd_request", "pd_evidence", "pd_certificate", "pd_fund_request",
 			"pd_disbursement", "pd_allocation", "pd_role_allocation", "calendar_block", "hr_cpd_assignment", "hr_skill",
@@ -398,11 +400,13 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 	// rewritten by its correction (apps.ssa); a ceiling taken off
 	// (apps.targets.training_ceilings); a draft priority, milestone or
 	// distribution replaced or removed (apps.hr); and an officer taken off
-	// guidance not issued yet (apps.cce_leadership.guidance).
+	// guidance not issued yet (apps.cce_leadership.guidance); and a monthly
+	// target an agreement no longer carries (apps.hr.performance_engine).
 	removable := map[string][]string{
 		filepath.Join(root, "internal", "teams") + sep:   {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
 		filepath.Join(root, "internal", "ssadesk") + sep: {"ssa_score"},
 		filepath.Join(root, "internal", "iadesk") + sep:  {"ia_returned_reason"},
+		filepath.Join(root, "internal", "hrdesk") + sep:  {"monthly_personal_target"},
 		filepath.Join(root, "internal", "targetdesk") + sep: {"training_ceiling", "training_country_ceiling", "hr_strategic_priority",
 			"hr_strategic_priority_role_rule", "hr_priority_milestone", "hr_milestone_target_component", "hr_milestone_activity_rule",
 			"hr_milestone_allocation", "hr_milestone_period_target", "cce_team_guidance_receipt"},

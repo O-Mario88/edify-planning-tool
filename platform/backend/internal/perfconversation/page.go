@@ -12,7 +12,8 @@
 // acting appointment, and, in an open window, a conversation frozen by its
 // snapshot, a measured priority (its live figures and milestones), an
 // inherited priority carried under a role rule, or a contract longer than
-// one page. Every save stays with the existing application.
+// one page. The saves are internal/hrdesk's; alone.go draws the page once
+// the existing application is gone.
 //
 // The rules are exported to rules.json by `manage.py
 // export_perf_conversation_rules`; apps/hr/test_perf_conversation_rules_export.py
@@ -108,11 +109,15 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !rules.Roles[p.ActiveRole] {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	if p.InActingAppointment {
+	alone := pagegate.DjangoAbsent(ctx)
+	if p.InActingAppointment && !alone {
 		return nil, false, nil
 	}
 	resp, err := s.page(ctx, p, query)
 	if errors.Is(err, errHandOn) {
+		if alone {
+			return nil, true, pagegate.ErrNotAvailable
+		}
 		return nil, false, nil
 	}
 	if err != nil {
@@ -154,6 +159,12 @@ func (s *Service) page(ctx context.Context, p auth.Principal, query url.Values) 
 		if priorities, err = s.priorities(ctx, c.reviewID); err != nil {
 			return nil, err
 		}
+	}
+	if pagegate.DjangoAbsent(ctx) {
+		if blocks, err = s.alone(ctx, c, window, open, priorities, now); err != nil {
+			return nil, err
+		}
+		return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: Path}, nil
 	}
 	if c.reviewID != "" && c.caps["manager"] && c.stage == "priorities_manager_review" {
 		blocks = feedOf(blocks, agreementCard(c, priorities))
@@ -357,12 +368,13 @@ type priority struct {
 	assessment, managerRating, action *string
 	functionalRating                  *string
 	mandatory, ruled                  bool
+	target                            *int
 }
 
 func (s *Service) priorities(ctx context.Context, reviewID string) ([]priority, error) {
 	rows, err := s.db.Query(ctx, `
 SELECT id, sequence, outcome_statement, strategic_alignment, weight, COALESCE(metric_key, ''), employee_reflection, employee_rating,
-       manager_assessment, manager_rating, agreed_action, functional_manager_rating, is_mandatory, source_rule_id IS NOT NULL
+       manager_assessment, manager_rating, agreed_action, functional_manager_rating, is_mandatory, source_rule_id IS NOT NULL, target_number
 FROM hr_performance_priority WHERE review_id = $1 ORDER BY sequence`, reviewID)
 	if err != nil {
 		return nil, fmt.Errorf("perfconversation: reading the priorities: %w", err)
@@ -370,7 +382,7 @@ FROM hr_performance_priority WHERE review_id = $1 ORDER BY sequence`, reviewID)
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (priority, error) {
 		var pr priority
 		err := r.Scan(&pr.id, &pr.sequence, &pr.outcome, &pr.alignment, &pr.weight, &pr.metricKey, &pr.reflection, &pr.employeeRating,
-			&pr.assessment, &pr.managerRating, &pr.action, &pr.functionalRating, &pr.mandatory, &pr.ruled)
+			&pr.assessment, &pr.managerRating, &pr.action, &pr.functionalRating, &pr.mandatory, &pr.ruled, &pr.target)
 		return pr, err
 	})
 }

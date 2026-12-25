@@ -14,6 +14,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
 )
@@ -228,3 +229,10 @@ func label(choices map[string]string, value string) string {
 	}
 	return value
 }
+
+// VisitTypes and TrainingTypes are the activity types counted as a visit to
+// a school and as a training (core.activity_types).
+func VisitTypes() []string { return slices.Clone(rules.Engine.VisitTypes) }
+
+// TrainingTypes: see VisitTypes.
+func TrainingTypes() []string { return slices.Clone(rules.Engine.TrainingTypes) }

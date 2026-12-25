@@ -33,3 +33,6 @@ func Reviews(ctx context.Context, db schooldirectory.Querier, target, targetRole
 	}
 	return (&Service{db: db}).reviews(ctx, person{id: target, role: targetRole}, viewer, now)
 }
+
+// LiveStates are the onboarding states of someone who can review.
+func LiveStates() []string { return slices.Clone(rules.LiveStates) }

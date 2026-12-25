@@ -81,6 +81,8 @@ type Row struct {
 	Pct                  *float64
 	Weight               float64
 	Progress             *Progress
+	// Allocations are the approved allocations the row adds up.
+	Allocations []string
 }
 
 // Contract is the reader's approved contract for the year.
@@ -385,7 +387,11 @@ func read(ctx context.Context, db schooldirectory.Querier, p auth.Principal, fy 
 		if weight == 0 && m.milestoneWeight != nil {
 			weight, _ = m.milestoneWeight.Float64()
 		}
-		c.Rows = append(c.Rows, Row{ID: m.milestoneID, Title: m.title, Priority: m.priority, Unit: m.unit, Source: "Approved allocation",
+		ids := make([]string, len(e.group))
+		for i, a := range e.group {
+			ids[i] = a.id
+		}
+		c.Rows = append(c.Rows, Row{ID: m.milestoneID, Allocations: ids, Title: m.title, Priority: m.priority, Unit: m.unit, Source: "Approved allocation",
 			Target: e.target, Actual: actual, TargetDec: e.targetDec, ActualDec: actualDec, Pct: pct, Weight: weight, Progress: progress})
 	}
 	eligible, withTarget, ready := 0, 0, true

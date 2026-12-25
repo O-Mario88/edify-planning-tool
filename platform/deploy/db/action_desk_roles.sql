@@ -933,3 +933,31 @@ GRANT UPDATE (status) ON daily_debrief_insight TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE (status, updated_at, resolution_note, resolved_at) ON cd_flag TO edify_activities_rw;
 GRANT SELECT (id, issue_type, suggested_fix, status), UPDATE (assigned_to, status, resolved_at, updated_at) ON data_quality_issue TO edify_activities_rw;
 GRANT SELECT (id) ON data_quality_issue TO edify_gateway_ro;
+
+-- The performance cycle and its conversations (internal/hrdesk): the cycle
+-- opened, agreements drafted from the published priorities, windows opened
+-- (which freezes the figures) and closed, each person's columns, sign-off,
+-- calibration, and the agreed numbers written to My Targets.
+GRANT SELECT, INSERT (id, created_at, updated_at, fy, active_window, status, opened_by_id, reopening_reason),
+      UPDATE (active_window, window_opened_at, window_deadline, window_closed_at, updated_at) ON hr_performance_cycle TO edify_activities_rw;
+GRANT SELECT, INSERT (id, created_at, updated_at, staff_id, fy, review_type, period, due_date, stage, status, score),
+      UPDATE (stage, status, updated_at, rating, acknowledged_at, closed_at, calibration_result, calibration_note, calibrated_by_id, calibrated_at, employee_reflection_at)
+  ON hr_performance_review TO edify_activities_rw;
+GRANT SELECT, INSERT (id, created_at, updated_at, review_id, sequence, priority_layer, strategic_alignment, outcome_statement, metric_key, weight, target_number,
+                      denominator_note, target, source_rule_id, is_mandatory, status),
+      UPDATE (employee_reflection, employee_rating, manager_assessment, manager_rating, agreed_action, functional_manager_rating, updated_at)
+  ON hr_performance_priority TO edify_activities_rw;
+GRANT SELECT, INSERT (id, created_at, updated_at, review_id, kind, value_name),
+      UPDATE (agreed_behaviour, employee_reflection, manager_evidence, functional_manager_observation, updated_at) ON hr_value_commitment TO edify_activities_rw;
+GRANT SELECT, INSERT (id, created_at, updated_at, review_id, "window", data, taken_at),
+      UPDATE (signed_off_at, signed_off_by_id, updated_at) ON hr_performance_snapshot TO edify_activities_rw;
+GRANT SELECT, INSERT, DELETE, UPDATE (target, updated_at) ON monthly_personal_target TO edify_activities_rw;
+GRANT SELECT ON hr_strategic_priority_role_rule, hr_strategic_priority, hr_priority_milestone, hr_milestone_allocation, hr_milestone_period_target, target_area
+  TO edify_activities_rw;
+GRANT SELECT (id, created_at, updated_at, stage, period, employee_reflection, employee_reflection_at, rating) ON hr_performance_review TO edify_gateway_ro;
+GRANT SELECT (id, review_id, "window", taken_at, signed_off_at, data) ON hr_performance_snapshot TO edify_gateway_ro;
+GRANT SELECT (functional_manager_observation) ON hr_value_commitment TO edify_gateway_ro;
+GRANT SELECT (target_number) ON hr_performance_priority TO edify_gateway_ro;
+GRANT SELECT (status, responsible_user_id, fy) ON advance_request TO edify_gateway_ro;
+GRANT SELECT (user_id, status, story_date) ON mscs_story TO edify_gateway_ro;
+GRANT SELECT (verified_by_user_id) ON ssa_record TO edify_gateway_ro;
