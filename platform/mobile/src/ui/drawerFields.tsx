@@ -12,6 +12,7 @@ import type { DrawerField } from '../gen/edify/screens/v1/form_pb';
 import { fonts, radius, useTheme } from '../theme';
 import { Checklist } from './Checklist';
 import { DateField } from './DateField';
+import { FileField } from './fileField';
 import { DrawerHeading, DrawerInput, DrawerNote, DrawerText, FieldShell, partStyles as styles } from './drawerParts';
 import { choicesFor, isShown } from './drawerLogic';
 import type { Reloaded, Values } from './drawerLogic';
@@ -104,6 +105,10 @@ function Field({ field, values, reloaded, onChange }: FieldProps) {
       />
     );
   }
+  // Sent with the form, never shown.
+  if (field.kind === 'hidden') {
+    return null;
+  }
   let control;
   if (field.kind === 'date') {
     control = (
@@ -118,6 +123,8 @@ function Field({ field, values, reloaded, onChange }: FieldProps) {
         hasError={field.error !== ''}
       />
     );
+  } else if (field.kind === 'file') {
+    control = <FileField field={field} value={value} onChange={(next) => onChange(field, next)} />;
   } else if (field.kind === 'radio') {
     control = <RadioChoice field={field} value={value} onChange={(next) => onChange(field, next)} />;
   } else if (field.kind === 'select') {

@@ -80,7 +80,7 @@ func bulkProjects(ctx context.Context, q Querier, p auth.Principal, s Scope) ([]
 	sql := `SELECT pr.id, pr.name, COALESCE(c.name, '') FROM project pr
 LEFT JOIN (SELECT sp.id, u.name FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id WHERE sp.deleted_at IS NULL) c
   ON c.id = pr.manager_staff_id
-WHERE pr.deleted_at IS NULL AND pr.status = ANY($1)`
+WHERE pr.deleted_at IS NULL AND pr.status = ANY($1) AND NOT ` + EdTechProgram
 	args := []any{rules.OpenProjectStatuses}
 	switch {
 	case s.CountryScope:

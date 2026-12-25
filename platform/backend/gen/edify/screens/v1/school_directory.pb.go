@@ -159,8 +159,10 @@ type GetSchoolDirectoryResponse struct {
 	MayTransferSchool bool `protobuf:"varint,11,opt,name=may_transfer_school,json=mayTransferSchool,proto3" json:"may_transfer_school,omitempty"`
 	// Whether a school's name links to its profile (the row's can_open check).
 	MayOpenProfile bool `protobuf:"varint,12,opt,name=may_open_profile,json=mayOpenProfile,proto3" json:"may_open_profile,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// As AddToProjectForm.program_form.
+	ProgramForm   string `protobuf:"bytes,13,opt,name=program_form,json=programForm,proto3" json:"program_form,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetSchoolDirectoryResponse) Reset() {
@@ -275,6 +277,13 @@ func (x *GetSchoolDirectoryResponse) GetMayOpenProfile() bool {
 		return x.MayOpenProfile
 	}
 	return false
+}
+
+func (x *GetSchoolDirectoryResponse) GetProgramForm() string {
+	if x != nil {
+		return x.ProgramForm
+	}
+	return ""
 }
 
 type BulkProjectChoice struct {
@@ -1081,7 +1090,7 @@ const file_edify_screens_v1_school_directory_proto_rawDesc = "" +
 	"\x03gap\x18\b \x01(\tR\x03gap\x12\x10\n" +
 	"\x03tab\x18\t \x01(\tR\x03tab\x12\x12\n" +
 	"\x04page\x18\n" +
-	" \x01(\x05R\x04page\"\xe6\x04\n" +
+	" \x01(\x05R\x04page\"\x89\x05\n" +
 	"\x1aGetSchoolDirectoryResponse\x122\n" +
 	"\x04tabs\x18\x01 \x03(\v2\x1e.edify.screens.v1.DirectoryTabR\x04tabs\x12\x1d\n" +
 	"\n" +
@@ -1097,7 +1106,8 @@ const file_edify_screens_v1_school_directory_proto_rawDesc = "" +
 	"\rbulk_projects\x18\n" +
 	" \x03(\v2#.edify.screens.v1.BulkProjectChoiceR\fbulkProjects\x12.\n" +
 	"\x13may_transfer_school\x18\v \x01(\bR\x11mayTransferSchool\x12(\n" +
-	"\x10may_open_profile\x18\f \x01(\bR\x0emayOpenProfile\"\x86\x01\n" +
+	"\x10may_open_profile\x18\f \x01(\bR\x0emayOpenProfile\x12!\n" +
+	"\fprogram_form\x18\r \x01(\tR\vprogramForm\"\x86\x01\n" +
 	"\x11BulkProjectChoice\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\tR\x05value\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12!\n" +

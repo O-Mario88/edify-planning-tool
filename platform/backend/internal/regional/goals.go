@@ -57,11 +57,19 @@ func (f facts) technology() (out Technology, err error) {
 		out.Learners += t.Learners
 		out.Waiting += t.Waiting
 		out.Checked += t.Checked
-		out.Trained += t.Trained
-		out.Trainings += t.Trainings
+		out.UnitsChecked += t.UnitsChecked
+		out.Due += t.Due
+		out.Attendances += t.Attendances
+		out.Trainings += t.Trainings - len(t.Sessions)
+		for _, x := range t.Sessions {
+			if !slices.Contains(out.Sessions, x) {
+				out.Sessions = append(out.Sessions, x)
+			}
+		}
 		out.Projects += t.Projects
 		out.Financed += t.Financed
 	}
+	out.Trainings += len(out.Sessions)
 	return out, err
 }
 
@@ -140,8 +148,8 @@ var measures = []measure{
 		return share(l.InstallmentsOnTime, l.InstallmentsDue), err
 	}},
 	{"edtech_schools", "Schools with confirmed technology", "schools", false, func(f facts) (*float64, error) { t, err := f.technology(); return whole(t.Schools, err) }},
-	{"edtech_teachers", "Teachers trained in EdTech", "teachers", false, func(f facts) (*float64, error) { t, err := f.technology(); return whole(t.Trained, err) }},
-	{"edtech_learners", "Learners using technology", "learners", false, func(f facts) (*float64, error) { t, err := f.technology(); return whole(t.Learners, err) }},
+	{"edtech_teachers", "Teacher attendances at EdTech training", "attendances", false, func(f facts) (*float64, error) { t, err := f.technology(); return whole(t.Attendances, err) }},
+	{"edtech_learners", "Learners in schools using technology", "learners", false, func(f facts) (*float64, error) { t, err := f.technology(); return whole(t.Learners, err) }},
 	{"online_schools", "Schools reached online", "schools", false, func(f facts) (*float64, error) { o, err := f.online(); return whole(o.Schools, err) }},
 	{"online_participants", "Online training participants", "people", false, func(f facts) (*float64, error) { o, err := f.online(); return whole(o.Teachers+o.Leaders, err) }},
 	{"online_completed", "Online training completions", "people", false, func(f facts) (*float64, error) { o, err := f.online(); return whole(o.Completed, err) }},

@@ -3,6 +3,7 @@ package todos
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -425,7 +426,11 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 		return nil, err
 	}
 	more, err := regionTodos(ctx, s, r)
-	return append(out, more...), err
+	if err != nil {
+		return nil, err
+	}
+	asked, err := technologyTodos(ctx, s, r)
+	return slices.Concat(out, more, asked), err
 }
 
 // returnedAssignmentTodos is _returned_assignment_todos: partner work handed

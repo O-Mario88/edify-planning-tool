@@ -3901,6 +3901,7 @@
   },
   "visit_purpose_labels": {
     "donor_visit": "Donor Visit",
+    "equipment_visit": "Equipment Visit",
     "in_school_coaching": "In-school Coaching Visit",
     "in_school_training": "In-school Training",
     "in_school_training_delivery_visit": "In-school Training Delivery Visit",

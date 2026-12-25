@@ -29,6 +29,8 @@ const (
 	HRSensitive     = "regional.hr_sensitive"
 	Business        = "regional.business"
 	EdTech          = "regional.edtech"
+	EdTechManage    = "regional.edtech_manage"
+	EdTechApprove   = "regional.edtech_approve"
 	OnlineTraining  = "regional.online"
 	OnlineManage    = "regional.online_manage"
 	Budget          = "regional.budget"
@@ -63,6 +65,8 @@ var Permissions = []Permission{
 	{HRSensitive, "Sensitive HR records", "Named improvement plans and staff cases"},
 	{Business, "Business Transformation", "Loans, lenders and repayment. Never approves a payment"},
 	{EdTech, "Education technology", "Devices, use, EdTech training and projects"},
+	{EdTechManage, "Lead education technology", "Write the EdTech strategy and reports, answer the countries' EdTech plans first, keep vendors and reviews"},
+	{EdTechApprove, "Approve EdTech plans", "Approve or return the EdTech plans, strategy and reports after the Regional EdTech Lead"},
 	{OnlineTraining, "Online training", "Sessions, attendance and completion"},
 	{OnlineManage, "Run online training", "Schedule sessions and record attendance"},
 	{Budget, "Budget oversight", "Budgets and spending by country, read only"},
@@ -119,7 +123,7 @@ type Position struct {
 var Positions = []Position{
 	{Key: RVP, Title: "Regional Vice President", Short: "RVP", Role: "RegionalVicePresident", Department: "Regional Leadership", Scope: ScopeRegion, Seats: 1,
 		Grants: []string{Overview, DirectReports, Countries, Priorities, PrioritiesSet, WorkPlan, Performance, Programs, HumanResources, Business,
-			EdTech, OnlineTraining, Budget, Reports, TasksAssign, StructureView}, Page: "/dashboard"},
+			EdTech, EdTechApprove, OnlineTraining, Budget, Reports, TasksAssign, StructureView}, Page: "/dashboard"},
 	{Key: HRD, Title: "HR Director", Short: "HRD", Role: "HumanResources", Department: "Human Resources", Scope: ScopeRegion, Seats: 1,
 		Oversees: []string{"HumanResources"}, Grants: []string{HumanResources, StructureView, Reports, Recommend}, Page: "/regional/hr"},
 	{Key: ACD, Title: "Associate Country Director", Short: "ACD", Role: "AssociateCountryDirector", Department: "Country Operations", Scope: ScopeCountries,
@@ -131,7 +135,7 @@ var Positions = []Position{
 	{Key: CD, Title: "Country Director", Short: "CD", Role: "CountryDirector", Department: "Country Leadership", Scope: ScopeCountry,
 		Grants: []string{Countries, Recommend}, Page: "/country-planning-oversight/"},
 	{Key: RETL, Title: "Regional Education Technology Lead", Short: "RETL", Role: "RegionalEducationTechnologyLead", Department: "Education Technology",
-		Scope: ScopeRegion, Seats: 1, Grants: []string{EdTech, Reports, Recommend}, Page: "/regional/edtech"},
+		Scope: ScopeRegion, Seats: 1, Grants: []string{EdTech, EdTechManage, Reports, Recommend}, Page: "/regional/edtech"},
 	{Key: OTC, Title: "Online Training Coordinator", Short: "OTC", Role: "OnlineTrainingCoordinator", Department: "Online Training",
 		Scope: ScopeRegion, Seats: 1, Grants: []string{OnlineTraining, OnlineManage, Reports, Recommend}, Page: "/regional/online-training"},
 }

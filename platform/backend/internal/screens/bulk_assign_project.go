@@ -115,7 +115,15 @@ func (s *Service) bulkProjectDrawerInGo(ctx context.Context, p auth.Principal, r
 	if err != nil {
 		return nil, true, err
 	}
-	return &screensv1.GetDrawerResponse{Drawer: bulkProjectDrawer(schools, outside, projects)}, true, nil
+	form, err := schooldirectory.ProgramForm(ctx, s.db, p)
+	if err != nil {
+		return nil, true, err
+	}
+	codes := make([]string, len(schools))
+	for i, sc := range schools {
+		codes[i] = sc.Code
+	}
+	return &screensv1.GetDrawerResponse{Drawer: withProgramLink(bulkProjectDrawer(schools, outside, projects), form, codes)}, true, nil
 }
 
 func (s *Service) bulkProjectSaveInGo(ctx context.Context, message *screensv1.SaveDrawerRequest, from activities.Origin) (*screensv1.SaveDrawerResponse, bool, error) {

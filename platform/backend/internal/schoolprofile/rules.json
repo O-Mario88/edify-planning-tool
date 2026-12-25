@@ -1394,6 +1394,7 @@
       ],
       "purpose_activity_types": {
         "donor_visit": "donor_visit",
+        "equipment_visit": "school_visit",
         "in_school_coaching": "in_school_coaching_visit",
         "in_school_training": "in_school_training",
         "in_school_training_ssa": "in_school_training",

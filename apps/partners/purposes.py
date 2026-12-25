@@ -60,6 +60,12 @@ RETIRED_VISIT_PURPOSES: tuple[tuple[str, str], ...] = (
     ("in_school_coaching", "In-school Coaching Visit"),
 )
 
+# An EdTech program's visit about its equipment: technology assessment,
+# installation, technical support or a device check. Only the program's own
+# form hands it to a partner (platform/backend/internal/edtech), so neither
+# list above offers it.
+EQUIPMENT_VISIT = "equipment_visit"
+
 # The purposes a cluster roster may schedule for several member schools on one
 # day (owner, 2026-09-21). In-school Training is deliberately absent: it pairs
 # a governed course with its own companion visit and is chosen one school at a
@@ -91,6 +97,7 @@ INTERVENTION_FREE_PURPOSES = frozenset(
         "story_gathering",
         "school_invitation",
         "social_visit",
+        EQUIPMENT_VISIT,
     }
 )
 
@@ -104,6 +111,7 @@ PURPOSE_ACTIVITY_TYPES = {
     "school_invitation": "school_invitation",
     "social_visit": "social_visit",
     "in_school_coaching": "in_school_coaching_visit",
+    EQUIPMENT_VISIT: "school_visit",
 }
 
 _PARTNER_VALUES = {value for value, _label in PARTNER_VISIT_PURPOSES}
@@ -114,6 +122,7 @@ _LABELS = {
     **{value: label for value, label in STAFF_VISIT_PURPOSES},
     **{value: label for value, label in RETIRED_VISIT_PURPOSES},
     "in_school_training_delivery_visit": "In-school Training Delivery Visit",
+    EQUIPMENT_VISIT: "Equipment Visit",
 }
 
 
@@ -212,6 +221,7 @@ def _fallback_for_activity_type(activity_type: str | None, for_partner: bool) ->
 __all__ = [
     "CLUSTER_BULK_MAXIMUM_SCHOOLS",
     "CLUSTER_BULK_VISIT_PURPOSES",
+    "EQUIPMENT_VISIT",
     "IN_SCHOOL_TRAINING",
     "IN_SCHOOL_TRAINING_PURPOSES",
     "IN_SCHOOL_TRAINING_SSA",

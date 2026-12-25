@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -28,6 +30,8 @@ type partnerWork struct {
 	Code      string
 	Submitted *time.Time
 	Held      []string
+	// Flags are what looks wrong in work for an EdTech program.
+	Flags []string
 }
 
 // partnerEvidence is ia_partner_evidence_queue_view: the partner work in
@@ -58,6 +62,21 @@ ORDER BY a.submitted_to_ia_at LIMIT $%d`, where, len(args)), args...)
 	})
 	if err != nil {
 		return nil, true, fmt.Errorf("iapages: reading the partner queue: %w", err)
+	}
+	if s.flags != nil {
+		ids := make([]string, len(work))
+		for i, w := range work {
+			ids[i] = w.ID
+		}
+		flags, err := s.flags(ctx, ids)
+		if err != nil {
+			return nil, true, err
+		}
+		for i := range work {
+			work[i].Flags = flags[work[i].ID]
+		}
+		// What looks wrong is looked at first, the longest waiting among it.
+		slices.SortStableFunc(work, func(a, b partnerWork) int { return min(len(b.Flags), 1) - min(len(a.Flags), 1) })
 	}
 	return partnerPage(p, work, total, s.now().In(zone), query), true, nil
 }
@@ -97,6 +116,10 @@ func partnerPage(p auth.Principal, work []partnerWork, total int, now time.Time,
 	t := &screensv1.PageTable{}
 	for _, c := range []string{"School ID", "School / Activity", "Partner", "Activity", "Submitted", "Evidence", "Salesforce", "Payment"} {
 		t.Columns = append(t.Columns, &screensv1.PageColumn{Label: c})
+	}
+	flagged := slices.ContainsFunc(work, func(w partnerWork) bool { return len(w.Flags) > 0 })
+	if flagged {
+		t.Columns = append(t.Columns, &screensv1.PageColumn{Label: "Look at first"})
 	}
 	t.Columns = append(t.Columns, &screensv1.PageColumn{Label: "Action", Numeric: true})
 	blocks := []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Table{Table: t}}}
@@ -143,7 +166,7 @@ func partnerPage(p auth.Principal, work []partnerWork, total int, now time.Time,
 		if complete {
 			tone = "success"
 		}
-		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
+		cells := []*screensv1.PageCell{
 			{Text: code},
 			{Text: closedschools.Collapse(where), Href: review},
 			{Text: closedschools.Collapse(partner + w.Officer)},
@@ -152,8 +175,15 @@ func partnerPage(p auth.Principal, work []partnerWork, total int, now time.Time,
 			{Text: label, Tone: tone},
 			{Text: "Pending", Tone: "neutral"},
 			{Text: "Not Yet Eligible", Tone: "neutral"},
-			{Actions: []*screensv1.PageAction{{Key: "button", Label: "Review", Primary: true, Enabled: true, Href: review}}},
-		}})
+		}
+		if flagged {
+			cell := &screensv1.PageCell{Text: strings.Join(w.Flags, " ")}
+			if len(w.Flags) > 0 {
+				cell.Tone = "warning"
+			}
+			cells = append(cells, cell)
+		}
+		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: append(cells, &screensv1.PageCell{Actions: []*screensv1.PageAction{{Key: "button", Label: "Review", Primary: true, Enabled: true, Href: review}}})})
 	}
 	if pages > 1 {
 		blocks = append(blocks, closedschools.PagerPanel(partnerPageParam, number, pages, len(work), returnedPageSize, query, rules.QueryKeysNotPassed))

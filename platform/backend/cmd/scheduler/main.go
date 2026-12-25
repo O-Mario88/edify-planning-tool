@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regionaldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/scheduler"
@@ -29,6 +30,7 @@ const (
 	lockClusterFollowUp = 400101
 	lockHealthHeartbeat = 400102
 	lockRegionalSweep   = 400103
+	lockEdTechSweep     = 400104
 )
 
 func main() {
@@ -112,6 +114,16 @@ func run(logger *slog.Logger) error {
 			Interval: time.Hour,
 			Run: func(jctx context.Context) error {
 				return regionaldesk.Sweep(jctx, region)
+			},
+		},
+		{
+			// An approval left unanswered, an agreement near its end and an
+			// EdTech task past its day are each said once.
+			Name:     "edtech_reminders",
+			LockKey:  lockEdTechSweep,
+			Interval: time.Hour,
+			Run: func(jctx context.Context) error {
+				return edtech.Sweep(jctx, region)
 			},
 		},
 	}, scheduler.BuildUgandaJobs(pool)...)

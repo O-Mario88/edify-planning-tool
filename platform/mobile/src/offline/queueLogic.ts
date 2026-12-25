@@ -25,6 +25,15 @@ export const STATUS_TEXT: Record<QueueStatus, string> = {
   failed: 'Not synced: action needed',
 };
 
+/** The same for a form filled in on this phone. */
+export const FORM_STATUS_TEXT: Record<QueueStatus, string> = {
+  ...STATUS_TEXT,
+  pending_sync: 'Waiting to be sent',
+  syncing: 'Sending…',
+  synced: 'Sent',
+  failed: 'Not sent: action needed',
+};
+
 /** Statuses still to be sent. */
 export const TO_SEND: readonly QueueStatus[] = ['saved_offline', 'pending_sync', 'syncing'];
 /** Statuses the Pending Sync count shows. */

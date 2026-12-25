@@ -236,11 +236,25 @@ export function DrawerHost() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [reloaded, setReloaded] = useState<Reloaded>({});
   const [error, setError] = useState('');
+  const body = useRef<HTMLDivElement>(null);
+  // The reason stands above the fields: from the foot of a long form it would not be seen.
+  useEffect(() => {
+    if (error) body.current?.scrollTo?.({ top: 0 });
+  }, [error]);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState('');
   /** The last redraw asked for: an earlier one's answer, or one for a drawer since closed, is dropped. */
   const redraw = useRef(0);
+
+  /** The address a drawer was last opened from, so that it opens once. */
+  const arrived = useRef('');
+
+  /** After a save: on to the page it names, or this one drawn again. */
+  const goOn = (redirect: string) => {
+    if (redirect && redirect !== window.location.pathname + window.location.search) router.push(redirect);
+    else router.refresh();
+  };
 
   const close = useCallback(() => {
     dialog.current?.close();
@@ -286,9 +300,17 @@ export function DrawerHost() {
   useEffect(() => {
     const target = drawerFromHash(window.location.hash);
     if (!target) return;
-    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is outside React
-    show(target, null);
+    // After this effect, because Next starts following the address only then.
+    const later = window.setTimeout(() => {
+      const address = window.location.pathname + window.location.hash;
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      // Next remembers a page by the address it was loaded with, so coming back
+      // to it brings the drawer's address along. That is not a second request.
+      if (arrived.current === address) return;
+      arrived.current = address;
+      show(target, null);
+    }, 0);
+    return () => window.clearTimeout(later);
   }, [pathname, show]);
 
   useEffect(() => {
@@ -360,8 +382,7 @@ export function DrawerHost() {
         close();
         setSaved(savedWords(answer.message));
         if (answer.redirect && isExportDrawer(open.path)) window.location.assign(answer.redirect);
-        else if (answer.redirect) router.push(answer.redirect);
-        else router.refresh();
+        else goOn(answer.redirect);
         return;
       }
       if (answer.drawer) {
@@ -388,8 +409,7 @@ export function DrawerHost() {
   const planningSaved = (message: string, redirect: string) => {
     close();
     setSaved(savedWords(message));
-    if (redirect) router.push(redirect);
-    else router.refresh();
+    goOn(redirect);
   };
 
   return (
@@ -435,7 +455,7 @@ export function DrawerHost() {
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </header>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4" tabIndex={-1}>
+          <div ref={body} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4" tabIndex={-1}>
             {error ? <Note tone="danger" text={error} /> : null}
             {drawer?.hasRequired ? <p className="text-[length:var(--edify-text-micro-size)] text-[var(--edify-text-muted)]">Fields marked * are required.</p> : null}
             {drawer

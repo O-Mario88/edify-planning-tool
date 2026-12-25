@@ -42,7 +42,7 @@ export async function loadDrawer(path: string): Promise<DrawerLoad> {
         const { form } = await gatewayClient(SchoolActionService, token).getAddToProject({ schoolId: projectSchool });
         if (!form) return { notHere: true };
         if (form.refused) return { refusal: form.refused };
-        return { drawer: addToProjectDrawer(toJson(AddToProjectFormSchema, form) as AddToProjectFormJson) };
+        return { drawer: addToProjectDrawer(toJson(AddToProjectFormSchema, form) as AddToProjectFormJson, projectSchool) };
       }
       if (school) {
         const answer = await gatewayClient(SchoolDrawerService, token).getSchoolDrawer(school);

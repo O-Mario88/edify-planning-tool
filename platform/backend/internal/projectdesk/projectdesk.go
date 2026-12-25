@@ -311,6 +311,11 @@ func (s *Service) saveCapacity(c *desk.Call, projectID, staffID string, fresh bo
 	if !directs {
 		return desk.Answer{}, desk.Refuse("Only %s's Project Coordinator can set staff school allocations.", project)
 	}
+	if program, err := s.places.IsProgram(c, projectID); err != nil {
+		return desk.Answer{}, err
+	} else if program {
+		return desk.Answer{}, desk.Refuse("%s is an EdTech program. Set its yearly limits on the EdTech Programs page.", project)
+	}
 	eligible, err := s.places.Eligible(c, projectID)
 	if err != nil {
 		return desk.Answer{}, err

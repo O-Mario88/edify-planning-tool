@@ -109,6 +109,44 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return under("/staff-activity/follow-ups", id), "Open Follow-up"
 	case begins("acting."):
 		return "/acting-leadership", "Open Acting Leadership"
+	case event == "edtech.tasks":
+		return "/extra-work", "Open Task"
+	case event == "edtech.document" && id != "":
+		return under("/edtech/documents", orgstructure.LongID(id)), "Open Document"
+	case event == "edtech.schools" && id != "":
+		return under("/edtech/schools", id), "Open School"
+	case event == "edtech.vendors" && id != "":
+		return under("/edtech/vendors", orgstructure.LongID(id)), "Open Vendor"
+	case event == "edtech.loans" && id != "":
+		return under("/edtech/loans", id), "Open Loan"
+	case event == "edtech.events" && id != "":
+		return under("/edtech/events", orgstructure.LongID(id)), "Open Event"
+	case event == "edtech.reviews" && id != "":
+		return under("/edtech/reviews", orgstructure.LongID(id)), "Open Review"
+	case event == "edtech.stories" && id != "":
+		return under("/edtech/stories", orgstructure.LongID(id)), "Open Story"
+	case event == "edtech.innovations" && id != "":
+		return under("/edtech/innovations", orgstructure.LongID(id)), "Open Project"
+	case event == "edtech.innovations":
+		return "/edtech/programs?tab=eic", "Open Innovation"
+	case event == "edtech.priorities", event == "edtech.milestones":
+		return "/edtech/strategy?tab=" + strings.TrimPrefix(event, "edtech."), "Open Strategy"
+	case event == "edtech.programs":
+		return "/edtech/programs", "Open EdTech Programs"
+	case event == "edtech.followups":
+		return "/edtech/programs?tab=followup", "Open Follow-up"
+	case event == "edtech.online":
+		return "/edtech/programs?tab=olp", "Open Online Learning"
+	case event == "edtech.assigned":
+		return "/partner/assigned-schools", "Open Assigned Schools"
+	case event == "edtech.limits":
+		return "/edtech/programs?tab=limits", "Open Limits"
+	case event == "edtech.content":
+		return "/edtech/content", "Open Training Content"
+	case event == "edtech.skills":
+		return "/edtech/oversight?tab=training", "Open Training"
+	case begins("edtech."):
+		return "/edtech/workspace", "Open EdTech Workspace"
 	case begins("regional_task."):
 		return under("/regional/tasks", id), "Open Task"
 	case begins("regional_goal."):

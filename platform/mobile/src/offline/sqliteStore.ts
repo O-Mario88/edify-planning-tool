@@ -10,7 +10,7 @@ import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as SQLite from 'expo-sqlite';
 
-import type { CachedSchool, CapturePatch, OfflineStore, PlannedVisit, QueuedCapture, SchoolChange } from './store';
+import type { CachedSchool, CapturePatch, FormFile, FormPatch, OfflineStore, PlannedVisit, QueuedCapture, QueuedForm, SavedForm, SchoolChange } from './store';
 import { TO_SEND } from './queueLogic';
 import type { QueueStatus } from './queueLogic';
 
@@ -35,6 +35,18 @@ CREATE TABLE IF NOT EXISTS capture (
   attempts INTEGER NOT NULL, next_try_at INTEGER NOT NULL, note TEXT NOT NULL, flags TEXT NOT NULL,
   result_version INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS capture_due ON capture (user_id, status, next_try_at);
+CREATE TABLE IF NOT EXISTS kept_form (
+  user_id TEXT NOT NULL, path TEXT NOT NULL, school_id TEXT NOT NULL, title TEXT NOT NULL, about TEXT NOT NULL,
+  drawer TEXT NOT NULL, kept_on TEXT NOT NULL, PRIMARY KEY (user_id, path));
+CREATE INDEX IF NOT EXISTS kept_form_school ON kept_form (user_id, school_id);
+CREATE TABLE IF NOT EXISTS form (
+  id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL, path TEXT NOT NULL, title TEXT NOT NULL, about TEXT NOT NULL,
+  field_values TEXT NOT NULL, drawer TEXT NOT NULL, status TEXT NOT NULL, attempts INTEGER NOT NULL,
+  next_try_at INTEGER NOT NULL, note TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS form_due ON form (user_id, status, next_try_at);
+CREATE TABLE IF NOT EXISTS form_file (
+  form_id TEXT NOT NULL, field TEXT NOT NULL, name TEXT NOT NULL, mime_type TEXT NOT NULL, purpose TEXT NOT NULL,
+  bytes BLOB NOT NULL, PRIMARY KEY (form_id, field));
 CREATE TABLE IF NOT EXISTS prompt (user_id TEXT NOT NULL, school_id TEXT NOT NULL, date TEXT NOT NULL, PRIMARY KEY (user_id, school_id, date));
 `;
 
@@ -162,6 +174,51 @@ const CAPTURE_PATCH_COLUMNS: Record<keyof CapturePatch, string> = {
   resultVersion: 'result_version',
 };
 
+interface KeptRow {
+  path: string;
+  school_id: string;
+  title: string;
+  about: string;
+  drawer: string;
+  kept_on: string;
+}
+
+const keptOf = (r: KeptRow): SavedForm => ({ path: r.path, schoolId: r.school_id, title: r.title, about: r.about, drawer: r.drawer, keptOn: r.kept_on });
+
+interface FormRow {
+  id: string;
+  user_id: string;
+  path: string;
+  title: string;
+  about: string;
+  field_values: string;
+  drawer: string;
+  status: string;
+  attempts: number;
+  next_try_at: number;
+  note: string;
+  created_at: number;
+  updated_at: number;
+}
+
+const formOf = (r: FormRow): QueuedForm => ({
+  id: r.id,
+  userId: r.user_id,
+  path: r.path,
+  title: r.title,
+  about: r.about,
+  values: JSON.parse(r.field_values) as Record<string, string>,
+  drawer: r.drawer,
+  status: r.status as QueueStatus,
+  attempts: r.attempts,
+  nextTryAt: r.next_try_at,
+  note: r.note,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+
+const FORM_PATCH_COLUMNS: Record<keyof FormPatch, string> = { status: 'status', attempts: 'attempts', nextTryAt: 'next_try_at', note: 'note' };
+
 let opening: Promise<OfflineStore> | null = null;
 
 /**
@@ -228,6 +285,7 @@ async function openOnce(): Promise<OfflineStore> {
       await db.withTransactionAsync(async () => {
         await db.runAsync('DELETE FROM school WHERE user_id <> ?', userId);
         await db.runAsync('DELETE FROM planned WHERE user_id <> ?', userId);
+        await db.runAsync('DELETE FROM kept_form WHERE user_id <> ?', userId);
       });
     },
     async schools(userId) {
@@ -304,6 +362,88 @@ async function openOnce(): Promise<OfflineStore> {
     },
     async recoverSyncing() {
       await db.runAsync("UPDATE capture SET status = 'pending_sync' WHERE status = 'syncing'");
+      await db.runAsync("UPDATE form SET status = 'pending_sync' WHERE status = 'syncing'");
+    },
+    async keepForms(userId, schoolId, forms) {
+      await db.withTransactionAsync(async () => {
+        await db.runAsync('DELETE FROM kept_form WHERE user_id = ? AND school_id = ?', userId, schoolId);
+        for (const f of forms) {
+          await db.runAsync(
+            'INSERT OR REPLACE INTO kept_form (user_id, path, school_id, title, about, drawer, kept_on) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            params([userId, f.path, f.schoolId, f.title, f.about, f.drawer, f.keptOn]),
+          );
+        }
+      });
+    },
+    async keptForms(userId, schoolId) {
+      const rows = await db.getAllAsync<KeptRow>('SELECT * FROM kept_form WHERE user_id = ? AND school_id = ? ORDER BY rowid', userId, schoolId);
+      return rows.map(keptOf);
+    },
+    async keptForm(userId, path) {
+      const row = await db.getFirstAsync<KeptRow>('SELECT * FROM kept_form WHERE user_id = ? AND path = ?', userId, path);
+      return row ? keptOf(row) : null;
+    },
+    async addForm(f, files: readonly FormFile[]) {
+      await db.withTransactionAsync(async () => {
+        await db.runAsync(
+          `INSERT OR REPLACE INTO form (id, user_id, path, title, about, field_values, drawer, status, attempts, next_try_at, note, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          params([f.id, f.userId, f.path, f.title, f.about, JSON.stringify(f.values), f.drawer, f.status, f.attempts, f.nextTryAt, f.note, f.createdAt, f.updatedAt]),
+        );
+        await db.runAsync('DELETE FROM form_file WHERE form_id = ?', f.id);
+        for (const file of files) {
+          await db.runAsync(
+            'INSERT INTO form_file (form_id, field, name, mime_type, purpose, bytes) VALUES (?, ?, ?, ?, ?, ?)',
+            f.id,
+            file.field,
+            file.name,
+            file.mimeType,
+            file.purpose,
+            file.bytes,
+          );
+        }
+      });
+    },
+    async forms(userId) {
+      const rows = await db.getAllAsync<FormRow>('SELECT * FROM form WHERE user_id = ? ORDER BY created_at DESC', userId);
+      return rows.map(formOf);
+    },
+    async dueForms(userId, now) {
+      const marks = TO_SEND.map(() => '?').join(', ');
+      const rows = await db.getAllAsync<FormRow>(
+        `SELECT * FROM form WHERE user_id = ? AND status IN (${marks}) AND next_try_at <= ? ORDER BY created_at`,
+        userId,
+        ...TO_SEND,
+        now,
+      );
+      return rows.map(formOf);
+    },
+    async updateForm(id, patch, now) {
+      const sets = ['updated_at = ?'];
+      const values: (string | number)[] = [now];
+      for (const [field, column] of Object.entries(FORM_PATCH_COLUMNS) as [keyof FormPatch, string][]) {
+        const value = patch[field];
+        if (value === undefined) continue;
+        sets.push(`${column} = ?`);
+        values.push(value);
+      }
+      await db.runAsync(`UPDATE form SET ${sets.join(', ')} WHERE id = ?`, ...values, id);
+    },
+    async dropForm(id) {
+      await db.withTransactionAsync(async () => {
+        await db.runAsync('DELETE FROM form_file WHERE form_id = ?', id);
+        await db.runAsync('DELETE FROM form WHERE id = ?', id);
+      });
+    },
+    async filesOf(id) {
+      const rows = await db.getAllAsync<{ field: string; name: string; mime_type: string; purpose: string; bytes: Uint8Array }>(
+        'SELECT field, name, mime_type, purpose, bytes FROM form_file WHERE form_id = ?',
+        id,
+      );
+      return rows.map((r) => ({ field: r.field, name: r.name, mimeType: r.mime_type, purpose: r.purpose, bytes: r.bytes }));
+    },
+    async dropFiles(id) {
+      await db.runAsync('DELETE FROM form_file WHERE form_id = ?', id);
     },
     async wasPrompted(userId, schoolId, date) {
       const row = await db.getFirstAsync('SELECT 1 FROM prompt WHERE user_id = ? AND school_id = ? AND date = ?', userId, schoolId, date);

@@ -60,7 +60,7 @@ export function SessionProvider({ environment, tokenStore, children }: ProviderP
   const signInTransport = useMemo(() => {
     const screen = Dimensions.get('screen');
     const device = appDevice(Platform.OS, Platform.OS === 'ios' && Platform.isPad, screen.width, screen.height);
-    return publicTransport(environment.gatewayUrl, (url, init) => fetch(url, init), device);
+    return publicTransport(environment.gatewayUrl, (url, init) => fetch(url, init as RequestInit), device);
   }, [environment.gatewayUrl]);
 
   // One refresh at a time: refresh tokens rotate, and the whole session is
@@ -99,7 +99,7 @@ export function SessionProvider({ environment, tokenStore, children }: ProviderP
     () =>
       createEdifyApi({
         baseUrl: environment.gatewayUrl,
-        fetch: (url, init) => fetch(url, init),
+        fetch: (url, init) => fetch(url, init as RequestInit),
         getAccessToken: async () => (await tokenStore.load())?.accessToken ?? null,
         refresh,
       }),

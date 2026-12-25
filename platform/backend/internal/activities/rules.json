@@ -534,6 +534,7 @@
   "purposes": {
     "activity_types": {
       "donor_visit": "donor_visit",
+      "equipment_visit": "school_visit",
       "in_school_coaching": "in_school_coaching_visit",
       "in_school_training": "in_school_training",
       "in_school_training_ssa": "in_school_training",
@@ -545,6 +546,7 @@
     },
     "intervention_free": [
       "donor_visit",
+      "equipment_visit",
       "school_invitation",
       "social_visit",
       "ssa_support",
@@ -552,6 +554,7 @@
     ],
     "labels": {
       "donor_visit": "Donor Visit",
+      "equipment_visit": "Equipment Visit",
       "in_school_coaching": "In-school Coaching Visit",
       "in_school_training": "In-school Training",
       "in_school_training_delivery_visit": "In-school Training Delivery Visit",

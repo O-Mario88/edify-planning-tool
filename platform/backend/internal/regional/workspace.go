@@ -109,12 +109,11 @@ func (v *view) headlines(position string, countries []orgstructure.Country) ([]*
 		return []*screensv1.PageMetric{metric("Loans disbursed", count(t.LoansDisbursed), "This year", page), metric("Schools financed", count(t.SchoolsImpacted), "", page),
 			metric("Installments on time", percent(share(t.InstallmentsOnTime, t.InstallmentsDue)), "", page), metric("Loan use verified", percent(share(t.VerificationDone, t.VerificationDue)), "", page)}, nil
 	case orgstructure.RETL:
-		t, err := f.technology()
+		m, err := v.s.EdTech(v.ctx, countries, v.fy, v.today)
 		if err != nil {
 			return nil, err
 		}
-		return []*screensv1.PageMetric{metric("Schools with technology", count(t.Schools), "Confirmed", page), metric("Devices working", percent(share(t.Working, t.Units)), "At the last check", page),
-			metric("Teachers trained", count(t.Trained), "", page), metric("Learners using it", count(t.Learners), "", page)}, nil
+		return m.Metrics(v.at), nil
 	case orgstructure.OTC:
 		t, err := f.online()
 		if err != nil {

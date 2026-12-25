@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programroom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
@@ -246,8 +247,12 @@ func (s *Service) prepareDating(ctx context.Context, p auth.Principal, req Partn
 	if err != nil {
 		return nil, err
 	}
+	online, err := programroom.Online(ctx, s.db, h.id)
+	if err != nil {
+		return nil, err
+	}
 	row.partner = &partnerColumns{partnerID: h.partner, monitor: monitor, contact: contact, dateSetBy: partnerDateAuthor,
-		projectID: h.project, override: h.override}
+		projectID: h.project, override: h.override, online: online && in(schoolTrainingTypes, activityType)}
 	return &datingPlan{h: h, school: *sc, row: row, first: !ok, resolved: resolved, monitor: monitor, day: day, itemName: it.DisplayName}, nil
 }
 

@@ -283,10 +283,31 @@ class EdTechAssetType(models.TextChoices):
     TABLET = "tablet", "Tablets"
     LAPTOP = "laptop", "Laptops"
     DESKTOP = "desktop", "Desktop computers"
+    PHONE = "phone", "Phones"
     PROJECTOR = "projector", "Projectors"
+    TELEVISION = "television", "Televisions"
+    WHITEBOARD = "whiteboard", "Interactive whiteboards"
     DIGITAL_LIBRARY = "digital_library", "Digital library / server"
     CONNECTIVITY = "connectivity", "Connectivity"
+    PRINTER = "printer", "Printers"
+    SOLAR = "solar", "Solar power"
+    LICENCE = "licence", "Software licences"
+    COMPUTER_LAB = "computer_lab", "Computer laboratories"
     OTHER = "other", "Other"
+
+
+#: The technologies that are counted as devices. The rest is listed apart: a
+#: router, a licence or a laboratory is not a device.
+EDTECH_DEVICES = (
+    EdTechAssetType.TABLET,
+    EdTechAssetType.LAPTOP,
+    EdTechAssetType.DESKTOP,
+    EdTechAssetType.PHONE,
+    EdTechAssetType.PROJECTOR,
+    EdTechAssetType.TELEVISION,
+    EdTechAssetType.WHITEBOARD,
+    EdTechAssetType.PRINTER,
+)
 
 
 class EdTechFunding(models.TextChoices):

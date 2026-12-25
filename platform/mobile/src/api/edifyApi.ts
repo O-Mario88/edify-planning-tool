@@ -67,7 +67,7 @@ import { ClusterLeadershipService } from '../gen/edify/clusters/v1/leadership_pb
 type Fields<T> = Partial<Omit<T, '$typeName' | '$unknown'>>;
 import type { DescMessage, MessageInitShape, MessageShape } from '@bufbuild/protobuf';
 
-import { ApiError, callUnary } from './connect';
+import { ApiError, callUnary, postFile } from './connect';
 import type { UnaryMethod } from './connect';
 import type { ConnectTransport } from './connect';
 
@@ -111,6 +111,8 @@ export interface EdifyApi {
   /** Any drawer a page opens, by its web path and query. */
   getDrawer(path: string): Promise<GetDrawerResponse>;
   /** Save a drawer by its path, or (with `form`) a form the page at `path` shows itself. */
+  /** Sends a file for the save that follows, and gives its id. */
+  stageFile(file: { readonly name: string; readonly mimeType: string; readonly bytes: Uint8Array }, purpose?: string): Promise<string>;
   saveDrawer(path: string, values: Readonly<Record<string, string>>, form?: string): Promise<SaveDrawerResponse>;
   /** How an export is coming along, and its download link once ready. */
   getExport(jobId: string): Promise<GetExportResponse>;
@@ -212,6 +214,14 @@ export function createEdifyApi(transport: ConnectTransport): EdifyApi {
     },
     saveDrawer(path, values, form = '') {
       return callUnary(transport, PageDrawerService.method.saveDrawer, { path, values: { ...values }, form });
+    },
+    async stageFile(file, purpose = '') {
+      const answer = await postFile(transport, `/api/v1/files/stage${purpose ? `?for=${encodeURIComponent(purpose)}` : ''}`, file);
+      const id = typeof answer === 'object' && answer !== null ? (answer as { id?: unknown }).id : undefined;
+      if (typeof id !== 'string' || !id) {
+        throw new ApiError('The file could not be kept. Try again.', 'unavailable', '', '');
+      }
+      return id;
     },
     getExport(jobId) {
       return callUnary(transport, ExportService.method.getExport, { jobId });

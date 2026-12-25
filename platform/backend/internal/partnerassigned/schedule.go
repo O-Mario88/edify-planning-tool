@@ -25,6 +25,7 @@ import (
 
 const (
 	scheduleTeamHelp = "Your team is the Staff and volunteers list on your organisation's profile."
+	onlineNote       = "This training is given online, so nothing is paid for it."
 	noRateNote       = "The Cost Catalogue has no rate for this work yet, so its payment is set by Edify after you schedule."
 )
 
@@ -63,9 +64,9 @@ func paymentNote(preview *pricing.PartnerPreview) *screensv1.DrawerItem {
 }
 
 // ScheduleDrawer draws the drawer for the hand-over, today being the first
-// day the calendar offers.
+// day the calendar offers. An online training is free, whatever the preview.
 func ScheduleDrawer(ctx context.Context, db schooldirectory.Querier, p auth.Principal, d *activities.DatingDrawer,
-	preview *pricing.PartnerPreview, today time.Time) (*screensv1.PageDrawer, error) {
+	preview *pricing.PartnerPreview, online bool, today time.Time) (*screensv1.PageDrawer, error) {
 	team, err := teamNames(ctx, db, p, d.PartnerID)
 	if err != nil {
 		return nil, err
@@ -90,7 +91,9 @@ func ScheduleDrawer(ctx context.Context, db schooldirectory.Querier, p auth.Prin
 	}
 	purposeLabel := rules.PurposeLabels[d.PurposeOfVisit]
 	items := []*screensv1.DrawerItem{{Kind: &screensv1.DrawerItem_Text{Text: d.ItemName + " · " + or(purposeLabel, "Support")}}}
-	if note := paymentNote(preview); note != nil {
+	if online {
+		items = append(items, &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Note{Note: &screensv1.DrawerNote{Text: onlineNote}}})
+	} else if note := paymentNote(preview); note != nil {
 		items = append(items, note)
 	}
 	items = append(items,

@@ -120,6 +120,20 @@ const (
 type Service struct {
 	db          schooldirectory.Querier
 	facilitated Facilitated
+	programs    Programs
+}
+
+// Programs are the EdTech programs' own part of an organisation's page: its
+// schools in them and its room in each, with the hand-overs shown there.
+// schools, when set, are the only ones the reader works at.
+type Programs interface {
+	PartnerSchools(ctx context.Context, partners, schools []string, canReturn bool, query url.Values) (blocks []*screensv1.PageBlock, shown []string, err error)
+}
+
+// WithPrograms gives Assigned Schools the EdTech programs' part.
+func (s *Service) WithPrograms(p Programs) *Service {
+	s.programs = p
+	return s
 }
 
 // NewService is the queues over db.
@@ -188,7 +202,27 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			kept = append(kept, a)
 		}
 	}
-	return page(path, schoolScoped, !member, pagegate.DjangoAbsent(ctx), kept, query), true, nil
+	alone := pagegate.DjangoAbsent(ctx)
+	if s.programs == nil || !schoolScoped || !alone || len(partners) == 0 {
+		return page(path, schoolScoped, !member, alone, kept, query), true, nil
+	}
+	if !member {
+		schools = nil
+	} else if schools == nil {
+		schools = []string{}
+	}
+	programs, shown, err := s.programs.PartnerSchools(ctx, partners, schools, !member, query)
+	if err != nil {
+		return nil, true, err
+	}
+	// A program's school is shown once, with what the program asks.
+	kept = slices.DeleteFunc(kept, func(a assignment) bool { return slices.Contains(shown, a.ID) })
+	answer := page(path, schoolScoped, !member, alone, kept, query)
+	if len(kept) == 0 && len(shown) > 0 {
+		answer.Blocks = nil
+	}
+	answer.Blocks = append(programs, answer.Blocks...)
+	return answer, true, nil
 }
 
 // PartnerIDs is apps.core.scoping.resolve_partner_ids: the organisation the

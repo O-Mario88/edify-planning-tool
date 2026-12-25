@@ -93,3 +93,29 @@ func regionTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 	}
 	return out, nil
 }
+
+// technologyTodos is what EdTech asks of the reader: approvals, corrections,
+// confirmations and the work a school needs.
+func technologyTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
+	if s.technology == nil {
+		return nil, nil
+	}
+	list, err := s.technology(ctx, r.p)
+	if err != nil {
+		return nil, fmt.Errorf("todos: reading what EdTech asks: %w", err)
+	}
+	out := make([]todo, 0, len(list))
+	for _, x := range list {
+		t := todo{ID: x.ID, Title: x.Title, Category: "EdTech", Priority: "medium", StatusKey: "open", Actionable: true, StatusLabel: "Waiting for you", StatusTone: "warning",
+			Linked: x.Linked, ActionLabel: x.Label, ActionURL: x.URL, Shape: "/edtech/"}
+		if x.Due != nil {
+			t = withDue(t, r.today)
+			t.Due = x.Due
+			if x.Due.Before(r.today) {
+				t.Priority, t.StatusLabel, t.StatusTone = "high", "Overdue", "danger"
+			}
+		}
+		out = append(out, t)
+	}
+	return out, nil
+}

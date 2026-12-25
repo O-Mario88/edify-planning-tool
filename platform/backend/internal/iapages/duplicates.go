@@ -31,6 +31,14 @@ var zone = func() *time.Location {
 type Service struct {
 	db  schooldirectory.Querier
 	now func() time.Time
+	// flags are what looks wrong in partners' work, by activity.
+	flags func(context.Context, []string) (map[string][]string, error)
+}
+
+// WithFlags puts what looks wrong first on Partner Evidence.
+func (s *Service) WithFlags(read func(context.Context, []string) (map[string][]string, error)) *Service {
+	s.flags = read
+	return s
 }
 
 // NewService wires the service to the database it reads.

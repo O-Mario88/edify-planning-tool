@@ -43,6 +43,15 @@ type Service struct {
 	// online is the online training a school was invited to, below its
 	// activities; nil leaves it out.
 	online func(ctx context.Context, schoolID string) (*screensv1.PageBlock, error)
+	// technology is where the school stands with education technology; nil
+	// leaves it out.
+	technology func(ctx context.Context, schoolID string) (*screensv1.PageBlock, error)
+}
+
+// WithTechnology adds a school's education technology to its activities.
+func (s *Service) WithTechnology(read func(ctx context.Context, schoolID string) (*screensv1.PageBlock, error)) *Service {
+	s.technology = read
+	return s
 }
 
 // WithOnlineTraining adds a school's online training to its activities.
@@ -110,6 +119,12 @@ func (s *Service) section(ctx context.Context, p auth.Principal, scope schooldir
 			var online *screensv1.PageBlock
 			if online, err = s.online(ctx, sc.ID); online != nil {
 				blocks = append(blocks, online)
+			}
+		}
+		if err == nil && s.technology != nil {
+			var technology *screensv1.PageBlock
+			if technology, err = s.technology(ctx, sc.ID); technology != nil {
+				blocks = append(blocks, technology)
 			}
 		}
 	}
