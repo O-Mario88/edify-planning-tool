@@ -33,6 +33,7 @@ func (r *refusal) Error() string { return r.text }
 var (
 	notHere   = &refusal{http.StatusConflict, "not_configured", "Phone notifications are not set up on this server yet."}
 	notUsable = &refusal{http.StatusBadRequest, "not_usable", "This device can't be used for notifications."}
+	allOff    = &refusal{http.StatusConflict, "all_off", "Phone and desktop notifications are off in your settings below. Turn them on, save, then send the test again."}
 	unread    = &refusal{http.StatusBadRequest, "not_read", "That request couldn't be read."}
 )
 
@@ -161,7 +162,10 @@ func (s *Service) RegisterHTTP(mux *http.ServeMux, auther Authenticator, logger 
 		return map[string]any{"ok": true, "removed": n}, err
 	})
 	handle("POST push/app", func(ctx context.Context, p auth.Principal, r *http.Request) (any, error) {
-		var in struct{ Token, Platform, Model string }
+		var in struct {
+			Token, Platform, Model string
+			Asked                  bool
+		}
 		if err := read(r, &in); err != nil {
 			return nil, err
 		}
@@ -174,7 +178,7 @@ func (s *Service) RegisterHTTP(mux *http.ServeMux, auther Authenticator, logger 
 			return nil, notUsable
 		}
 		label := map[string]string{"android": "Android", "ios": "iPhone"}[platform] + " · Edify app"
-		id, err := s.turnOn(ctx, p.UserID, device{kind: platform, endpoint: token, userAgent: in.Model, label: label}, true)
+		id, err := s.turnOn(ctx, p.UserID, device{kind: platform, endpoint: token, userAgent: in.Model, label: label}, in.Asked)
 		return map[string]any{"ok": true, "id": id, "device": label}, err
 	})
 	handle("POST push/test", func(ctx context.Context, p auth.Principal, _ *http.Request) (any, error) {

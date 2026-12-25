@@ -117,9 +117,12 @@ func browserLabel(userAgent string) string {
 // device is one to turn on.
 type device struct{ kind, endpoint, p256dh, auth, userAgent, label string }
 
-// turnOn records the device as the person's, and tells it so when it is new
-// to them: the first message proves the whole path.
-func (s *Service) turnOn(ctx context.Context, userID string, d device, announce bool) (string, error) {
+// turnOn records the device as the person's. asked is that the person just
+// pressed the button, rather than the device keeping its address current:
+// then a delivery preference that was off is turned on again, since the
+// device would otherwise say On and never be told anything, and a device new
+// to them is told so: the first message proves the whole path.
+func (s *Service) turnOn(ctx context.Context, userID string, d device, asked bool) (string, error) {
 	now := s.Now().UTC()
 	tx, err := s.DB.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {
@@ -136,10 +139,15 @@ func (s *Service) turnOn(ctx context.Context, userID string, d device, announce 
 	if err != nil {
 		return "", fmt.Errorf("pushdevices: turning the device on: %w", err)
 	}
+	if asked {
+		if err := noticesettings.TurnPushOn(ctx, tx, userID, now); err != nil {
+			return "", err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return "", fmt.Errorf("pushdevices: keeping the device: %w", err)
 	}
-	if fresh && announce {
+	if fresh && asked {
 		_, err := s.Notices.Deliver(ctx, notificationcenter.Delivery{RecipientID: userID, Title: "Phone notifications are on",
 			Body:     "This device (" + d.label + ") will now be told about work that needs you, even when Edify is closed.",
 			Category: "system", ContextType: "system", ContextID: "push-" + id, TargetRoute: "/settings/notifications",
@@ -173,12 +181,20 @@ func (s *Service) turnOff(ctx context.Context, sql string, args ...any) (int, er
 }
 
 // Try sends the person a test notification on each device they turned on,
-// and says how many it was queued for. It goes whatever their settings are:
-// it asks whether the device works.
+// and says how many it was queued for. It goes whatever kinds they chose and
+// in quiet hours, since it asks whether the device works; with phone and
+// desktop notifications off altogether nothing is sent, and it says so.
 func (s *Service) Try(ctx context.Context, userID string) (int, error) {
 	devices, err := s.reachable(ctx, userID)
 	if err != nil || devices == 0 {
 		return 0, err
+	}
+	settings, err := noticesettings.Load(ctx, s.DB, userID)
+	if err != nil {
+		return 0, err
+	}
+	if !settings.PushOn {
+		return 0, allOff
 	}
 	_, err = s.Notices.Deliver(ctx, notificationcenter.Delivery{RecipientID: userID, Title: "Test notification",
 		Body: "Notifications from Edify reach this device.", Category: "system", ContextType: "system", ContextID: "push-test",

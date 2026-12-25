@@ -21,7 +21,8 @@ export const PHONE_WORDS: Readonly<Record<PhoneState, { button: string; line: st
 };
 
 interface Config {
-  readonly apps: boolean;
+  /** Whether the server holds the keys for each kind of phone. */
+  readonly apps: { readonly android: boolean; readonly ios: boolean };
   readonly unread: readonly string[];
   readonly count: number;
 }
@@ -54,6 +55,7 @@ export function offerDue(held: Kept, now: number): boolean {
 }
 
 const config = (api: EdifyApi) => api.json<Config>('GET', '/api/v1/notifications/push/config');
+const isSetUp = ({ apps }: Config) => (Platform.OS === 'ios' ? apps.ios : apps.android);
 
 /**
  * Android asks each app to name its channels, and a channel's sound and
@@ -90,19 +92,19 @@ export function showWhileOpen(): void {
 }
 
 export async function phoneState(api: EdifyApi, userId: string): Promise<PhoneState> {
-  if (!(await config(api)).apps) return 'unavailable';
+  if (!isSetUp(await config(api))) return 'unavailable';
   const permission = await Notifications.getPermissionsAsync();
   if (!permission.granted) return permission.canAskAgain ? 'off' : 'blocked';
   return (await kept()).on === userId ? 'on' : 'off';
 }
 
-async function register(api: EdifyApi, userId: string, token: string): Promise<void> {
+async function register(api: EdifyApi, userId: string, token: string, asked = false): Promise<void> {
   const before = (await kept()).token;
   if (before && before !== token) {
     // The phone was given a new address: the old one is dead.
     await api.json('POST', '/api/v1/notifications/push/unsubscribe', { endpoint: before, reason: 'replaced' }).catch(() => undefined);
   }
-  await api.json('POST', '/api/v1/notifications/push/app', { token, platform: Platform.OS, model: modelOf() });
+  await api.json('POST', '/api/v1/notifications/push/app', { token, platform: Platform.OS, model: modelOf(), asked });
   await keep({ on: userId, token });
 }
 
@@ -117,7 +119,7 @@ export async function turnOn(api: EdifyApi, userId: string): Promise<PhoneState>
   await makeChannels();
   const permission = await Notifications.requestPermissionsAsync();
   if (!permission.granted) return permission.canAskAgain ? 'off' : 'blocked';
-  await register(api, userId, String((await Notifications.getDevicePushTokenAsync()).data));
+  await register(api, userId, String((await Notifications.getDevicePushTokenAsync()).data), true);
   return 'on';
 }
 
@@ -140,7 +142,7 @@ export async function endPhone(api: EdifyApi): Promise<void> {
 /** On each opening: the phone's address is refreshed, and what was read elsewhere leaves its tray and icon. */
 export async function syncPhone(api: EdifyApi, userId: string): Promise<void> {
   const now = await config(api);
-  if (!now.apps) return;
+  if (!isSetUp(now)) return;
   await Notifications.setBadgeCountAsync(now.count);
   const unread = new Set(now.unread);
   for (const shown of await Notifications.getPresentedNotificationsAsync()) {

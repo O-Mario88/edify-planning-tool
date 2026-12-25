@@ -29,7 +29,7 @@ export function SettingsForm({ settings, save }: { settings: NotificationSetting
       <section aria-labelledby="kinds" className="card space-y-3 p-4">
         <h2 id="kinds" className="text-[15px] font-bold">What you are told about</h2>
         <p className="text-[13px] text-[var(--edify-text-muted)]">Everything is always in the app. Urgent notices reach you whatever you choose here.</p>
-        <table className="w-full table-fixed border-collapse text-[13px]">
+        <table data-fits-phone className="w-full table-fixed border-collapse text-[13px]">
           <thead>
             <tr className="border-b border-[var(--edify-border)] text-[12px] text-[var(--edify-text-muted)]">
               <th scope="col" className="w-[36%] py-2 text-left font-semibold">Category</th>

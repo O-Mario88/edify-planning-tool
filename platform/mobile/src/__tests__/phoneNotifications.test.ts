@@ -30,7 +30,7 @@ function gateway(answers: Record<string, unknown> = {}) {
   const api = {
     json: async (_method: string, path: string, body: unknown) => {
       calls.push({ path: path.replace('/api/v1/notifications/', ''), body });
-      return answers[path.replace('/api/v1/notifications/', '')] ?? { apps: true, unread: [], count: 0 };
+      return answers[path.replace('/api/v1/notifications/', '')] ?? { apps: { android: false, ios: true }, unread: [], count: 0 };
     },
   } as unknown as EdifyApi;
   return { api, calls };
@@ -75,7 +75,7 @@ test('a phone is on for the person who turned it on, and signing out ends it', a
 test('what was read elsewhere leaves the tray, and the icon shows the count', async () => {
   const note = (id: string) => ({ request: { identifier: `shown-${id}`, content: { data: { id } }, trigger: null } });
   jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValueOnce([note('read'), note('unread')] as never);
-  await syncPhone(gateway({ 'push/config': { apps: true, unread: ['unread'], count: 4 } }).api, 'u1');
+  await syncPhone(gateway({ 'push/config': { apps: { android: false, ios: true }, unread: ['unread'], count: 4 } }).api, 'u1');
   expect(jest.mocked(Notifications.dismissNotificationAsync).mock.calls).toEqual([['shown-read']]);
   expect(Notifications.setBadgeCountAsync).toHaveBeenLastCalledWith(4);
 });
@@ -83,7 +83,7 @@ test('what was read elsewhere leaves the tray, and the icon shows the count', as
 test('a refusal is said, and so is a server with no keys', async () => {
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce({ granted: false, canAskAgain: false } as never);
   expect(await phoneState(gateway().api, 'u1')).toBe('blocked');
-  expect(await phoneState(gateway({ 'push/config': { apps: false, unread: [], count: 0 } }).api, 'u1')).toBe('unavailable');
+  expect(await phoneState(gateway({ 'push/config': { apps: { android: true, ios: false }, unread: [], count: 0 } }).api, 'u1')).toBe('unavailable');
 });
 
 test('the offer waits a week, and unreadable notes on the phone start afresh', () => {

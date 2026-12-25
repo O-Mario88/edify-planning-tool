@@ -182,6 +182,18 @@ ON CONFLICT (user_id, kind, channel) DO UPDATE SET is_on = EXCLUDED.is_on, updat
 	return nil
 }
 
+// TurnPushOn undoes a delivery preference that had phone and desktop
+// notifications off altogether; the rest of it stays as it was.
+func TurnPushOn(ctx context.Context, tx pgx.Tx, userID string, now time.Time) error {
+	var saved bool
+	err := tx.QueryRow(ctx, `SELECT gateway_notifications.update_preferences(user_id, email_enabled, true, email_muted_categories, $2)
+  FROM notification_preference WHERE user_id = $1 AND NOT push_enabled ORDER BY id LIMIT 1`, userID, now).Scan(&saved)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("noticesettings: turning phone notifications on: %w", err)
+	}
+	return nil
+}
+
 // daily are the notices that are the day's summary: one switch turns them
 // all off.
 var daily = map[string]bool{"daily_plan_today": true, "pl_team_daily_monitor": true, "daily_digest": true}

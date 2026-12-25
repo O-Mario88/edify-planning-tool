@@ -403,3 +403,34 @@ func TestAQueuedCopyIsTakenAtOnce(t *testing.T) {
 	}
 	t.Fatal("the copy waited for the minute's drain")
 }
+
+// Someone who once had phone notifications off altogether and now turns a
+// device on is told: only their own press does it, not a device that keeps
+// its address current. With them off, the test says so instead of "Sent".
+func TestTurningADeviceOnUndoesAnOldOff(t *testing.T) {
+	b := newPushBench(t, "cceo@edify.org")
+	b.settings(func(s map[string]any) { s["phone"], s["email"] = false, false })
+	sub := b.phone.signUp()
+	if code, out := b.call("POST", "push/subscribe", sub); code != 200 {
+		t.Fatalf("%d %v", code, out)
+	}
+	if _, held := b.call("GET", "settings", nil); held["phone"] != false {
+		t.Fatal("a device keeping its address current turned them on")
+	}
+	if code, out := b.call("POST", "push/test", nil); code != 409 || out["reason"] != "all_off" {
+		t.Fatalf("a test with everything off: %d %v", code, out)
+	}
+	sub["announce"] = true
+	if code, out := b.call("POST", "push/subscribe", sub); code != 200 {
+		t.Fatalf("%d %v", code, out)
+	}
+	if _, held := b.call("GET", "settings", nil); held["phone"] != true || held["email"] != false {
+		t.Fatalf("after pressing Turn on: %v", held)
+	}
+	if code, out := b.call("POST", "push/test", nil); code != 200 || out["devices"] != float64(1) {
+		t.Fatalf("the test: %d %v", code, out)
+	}
+	if got := b.send(); len(got) != 1 || got[0]["title"] != "Test notification" {
+		t.Fatalf("%v", got)
+	}
+}
