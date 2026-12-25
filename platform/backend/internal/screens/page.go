@@ -3,6 +3,7 @@ package screens
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/url"
 	"regexp"
 
@@ -70,8 +71,12 @@ func (s *Service) GetPage(
 		// A page whose reading is itself audited records who read it from
 		// where (Employee Relations).
 		ctx = origin.With(ctx, origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID))
-		for _, pages := range s.pages {
-			response, served, err := pages.Build(ctx, effective, message.GetPath(), query)
+		for _, ask := range s.asks(query) {
+			if len(ask) < len(query) {
+				s.logger.InfoContext(ctx, "screens: page opened without its query",
+					slog.String("path", redactPath(message.GetPath())))
+			}
+			response, served, err := s.buildPage(ctx, effective, message.GetPath(), ask)
 			if (served && err == nil && response.GetError() != "") || errors.Is(err, pagegate.ErrForbidden) {
 				o, _ := origin.From(ctx)
 				s.auditRefusedPage(ctx, effective, message.GetPath(), o)
@@ -87,7 +92,7 @@ func (s *Service) GetPage(
 				return nil, apierr.Internal(ctx, s.logger, err)
 			case served:
 				if s.desk != nil && s.nativeForms() {
-					if err := s.desk.Dress(ctx, effective, message.GetPath(), query, response); err != nil {
+					if err := s.desk.Dress(ctx, effective, message.GetPath(), ask, response); err != nil {
 						return nil, apierr.Internal(ctx, s.logger, err)
 					}
 				}
@@ -105,4 +110,25 @@ func (s *Service) GetPage(
 		full.Set("_desktop", "1")
 	}
 	return fetch[screensv1.GetPageResponse](ctx, s, pathPage+"?"+full.Encode())
+}
+
+// asks is the readings of a page's query to try in turn. With no existing
+// application behind the gateway, a query no page can read (a date that is
+// not one, a key it does not have) opens the page as it first opens rather
+// than not at all; an export is never answered with a page.
+func (s *Service) asks(query url.Values) []url.Values {
+	if s.existingApp != nil || len(query) == 0 || query.Has("export") {
+		return []url.Values{query}
+	}
+	return []url.Values{query, {}}
+}
+
+// buildPage is the first answer among the pages Go draws.
+func (s *Service) buildPage(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	for _, pages := range s.pages {
+		if response, served, err := pages.Build(ctx, p, path, query); served || err != nil {
+			return response, served, err
+		}
+	}
+	return nil, false, nil
 }

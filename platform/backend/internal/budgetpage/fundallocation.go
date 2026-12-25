@@ -3,6 +3,8 @@ package budgetpage
 import (
 	"context"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 	"net/url"
 	"slices"
 	"sort"
@@ -61,7 +63,7 @@ func (s *Service) fundAllocation(ctx context.Context, p auth.Principal, query ur
 		anchor = parsed
 	}
 	a := ask{fy: fy, anchor: anchor, period: query.Get("period"), budgetScope: "country",
-		district: strings.TrimSpace(query.Get("district"))}
+		district: strings.TrimSpace(query.Get("district")), groupsQuery: query}
 	if !slices.Contains([]string{"week", "month", "quarter", "fy"}, a.period) {
 		a.period = "week"
 	}
@@ -71,6 +73,9 @@ func (s *Service) fundAllocation(ctx context.Context, p auth.Principal, query ur
 		return nil, fmt.Errorf("budgetpage: resolving the reader's scope: %w", err)
 	}
 	if !scope.CountryScope && !in(rules.CountryLedgerRoles, p.ActiveRole) {
+		if pagegate.DjangoAbsent(ctx) {
+			return nil, pagegate.ErrForbidden
+		}
 		return nil, errPassOn
 	}
 	if p.Country != nil {
@@ -78,6 +83,9 @@ func (s *Service) fundAllocation(ctx context.Context, p auth.Principal, query ur
 	} else if several, err := s.multiCountry(ctx); err != nil || several {
 		if err != nil {
 			return nil, err
+		}
+		if pagegate.DjangoAbsent(ctx) {
+			return nil, pagegate.ErrForbidden
 		}
 		return nil, errPassOn
 	}
@@ -108,7 +116,7 @@ func (s *Service) fundAllocation(ctx context.Context, p auth.Principal, query ur
 			})
 		}
 	}
-	if len(gs) > groupsPageSize {
+	if len(gs) > groupsPageSize && !pagegate.DjangoAbsent(ctx) {
 		return nil, errPassOn
 	}
 	f := fundView{a: a, groups: gs, now: now}
@@ -340,10 +348,13 @@ func (f fundView) blocks() []*screensv1.PageBlock {
 		cells("Grand total", f.amount(staff), f.amount(total)),
 	}
 	if len(f.groups) > 0 {
-		rows = ledgerRows(f.code(), f.groups, staff, total)
+		rows = ledgerRows(f.code(), a.pageOf(f.groups), staff, total)
 	}
 	out = append(out, panel("", "", figure("Grand total", f.amount(total))),
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{Rows: rows}}})
+	if pager := tablepager.Panel(len(f.groups), groupsPageSize, a.groupsQuery, "groups_page"); pager != nil {
+		out = append(out, pager)
+	}
 	if len(f.groups) == 0 {
 		return append(out, panel("", "", text("No costed activities in this period"),
 			text("Choose another time view; the country roll-up fills in as staff schedule and cost their work.")))

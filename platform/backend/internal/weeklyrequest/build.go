@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/jackc/pgx/v5"
 	"math"
 	"strconv"
 	"strings"
@@ -240,7 +242,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, r role, a ask, no
 	if err != nil {
 		return nil, err
 	}
-	if writes {
+	if writes && !pagegate.DjangoAbsent(ctx) {
 		return nil, errPassOn
 	}
 	if err := s.request(ctx, v, p, sc); err != nil {
@@ -290,6 +292,21 @@ func (s *Service) figures(ctx context.Context, v *view, p auth.Principal, sc sch
 	return nil
 }
 
+// costedLedger is the ledger of a costed week no request has been made for.
+func (s *Service) costedLedger(ctx context.Context, v *view, p auth.Principal) ([]*screensv1.PageRow, error) {
+	where, args := costedWeekSQL(v, p)
+	rows, err := s.db.Query(ctx, `SELECT l.id FROM activity_schedule_cost_line l LEFT JOIN activity a ON a.id = l.activity_id WHERE `+where, args...)
+	if err != nil {
+		return nil, fmt.Errorf("weeklyrequest: reading the week's cost lines: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("weeklyrequest: reading the week's cost lines: %w", err)
+	}
+	ledger, _, err := budgetpage.CostLineLedger(ctx, s.db, ids)
+	return ledger, err
+}
+
 const supervisesSQL = `SELECT EXISTS (SELECT 1 FROM staff_supervisor_assignment a
 JOIN staff_profile sup ON sup.id = a.supervisor_id JOIN staff_profile sub ON sub.id = a.supervisee_id
 WHERE sup.user_id = $1 AND sub.user_id = $2)`
@@ -334,7 +351,7 @@ func (s *Service) request(ctx context.Context, v *view, p auth.Principal, sc sch
 		}
 		weekScope = ws
 	}
-	active, err := s.weekRequest(ctx, weekScope, v.a, v.weekStart)
+	active, err := s.weekRequest(ctx, weekScope, v.a, v.weekStart, p.UserID)
 	if errors.Is(err, errMany) {
 		return errPassOn
 	}
@@ -347,8 +364,12 @@ func (s *Service) request(ctx context.Context, v *view, p auth.Principal, sc sch
 			return err
 		}
 		if costed {
-			// The card draws the week's budget workspace: handed on.
-			return errPassOn
+			if !pagegate.DjangoAbsent(ctx) {
+				// The card draws the week's budget workspace: handed on.
+				return errPassOn
+			}
+			v.ledger, err = s.costedLedger(ctx, v, p)
+			return err
 		}
 		return nil
 	}
@@ -451,31 +472,28 @@ const staffMoney = `l.partner_id IS NULL AND a.delivery_type IS DISTINCT FROM 'p
 // reader — or any line at all for a country reader asking for everyone. A
 // superset of the workspace's lines, so an empty answer means an empty card.
 func (s *Service) costedWeek(ctx context.Context, v *view, p auth.Principal) (bool, error) {
-	from, to := v.weekStart, v.weekEnd.AddDate(0, 0, 1)
+	where, args := costedWeekSQL(v, p)
 	var costed bool
+	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM activity_schedule_cost_line l
+LEFT JOIN activity a ON a.id = l.activity_id WHERE `+where+`)`, args...).Scan(&costed); err != nil {
+		return false, fmt.Errorf("weeklyrequest: reading the week's costs: %w", err)
+	}
+	return costed, nil
+}
+
+func costedWeekSQL(v *view, p auth.Principal) (string, []any) {
+	args := []any{v.weekStart, v.weekEnd.AddDate(0, 0, 1)}
+	where := `l.planned_date >= $1 AND l.planned_date < $2 AND ` + staffMoney
 	if v.base.country && v.base.staff == "" {
-		err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM activity_schedule_cost_line l
-LEFT JOIN activity a ON a.id = l.activity_id
-WHERE l.planned_date >= $1 AND l.planned_date < $2 AND `+staffMoney+`)`, from, to).Scan(&costed)
-		if err != nil {
-			return false, fmt.Errorf("weeklyrequest: reading the week's costs: %w", err)
-		}
-		return costed, nil
+		return where, args
 	}
 	who := v.base.staff
 	if who == "" {
 		who = p.UserID
 	}
-	err := s.db.QueryRow(ctx, `
-WITH ids AS (SELECT $3::text AS id UNION SELECT sp.id FROM staff_profile sp WHERE sp.user_id = $3)
-SELECT EXISTS (SELECT 1 FROM activity_schedule_cost_line l LEFT JOIN activity a ON a.id = l.activity_id
-WHERE l.planned_date >= $1 AND l.planned_date < $2 AND `+staffMoney+`
-  AND (l.responsible_user IN (SELECT id FROM ids) OR a.responsible_staff_id IN (SELECT id FROM ids)
-       OR a.monitored_by_staff_id IN (SELECT id FROM ids)))`, from, to, who).Scan(&costed)
-	if err != nil {
-		return false, fmt.Errorf("weeklyrequest: reading the week's costs: %w", err)
-	}
-	return costed, nil
+	const own = `(SELECT $3::text UNION SELECT sp.id FROM staff_profile sp WHERE sp.user_id = $3)`
+	return where + ` AND (l.responsible_user IN ` + own + ` OR a.responsible_staff_id IN ` + own +
+		` OR a.monitored_by_staff_id IN ` + own + `)`, append(args, who)
 }
 
 // receiptPending is receipt_pending_plans: at most three, latest paid first.

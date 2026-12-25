@@ -1,11 +1,16 @@
-// Package partnerdesk saves the two partner actions that belong to no
-// partner's own profile: an organisation added, and an unscheduled hand-over
-// the partner gives back (apps.partners.services.onboard and
-// return_assignment).
+// Package partnerdesk saves the partner actions that belong to no partner's
+// own profile: an organisation added, an unscheduled hand-over the partner
+// gives back, and what staff decide about it (apps.partners.services.onboard,
+// return_assignment and resolve_returned_assignment).
 package partnerdesk
 
 import (
 	"errors"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectmonitoring"
 	"slices"
 	"unicode/utf8"
 
@@ -41,7 +46,12 @@ var reasons = desk.Choices{{"schedule_conflict", "Schedule conflict"}, {"distanc
 	{"other", "Other"}}
 
 // Service saves them.
-type Service struct{}
+type Service struct {
+	Work     *partneroversight.Service
+	Plans    *activities.Service
+	Notices  *notificationcenter.Writer
+	Projects *projectcapacity.Service
+}
 
 // Routes are its actions.
 func (s *Service) Routes() []desk.Route {
@@ -49,6 +59,9 @@ func (s *Service) Routes() []desk.Route {
 		// The organisation's form is the page drawer Go already draws.
 		{Path: createPath, Gate: "/partners", Save: s.create},
 		{Path: "/partner/assignments/([^/]+)/return-drawer", Gate: partnerassigned.PortalActivitiesPath, Drawer: s.returnDrawer, Save: s.giveBack},
+		{Path: partneroversight.ResolvePath, Gate: partneroversight.Path, Drawer: s.resolveDrawer(s.inScope), Save: s.resolve(s.inScope)},
+		{Path: projectmonitoring.ResolvePath, Gate: projectmonitoring.Path, Drawer: s.resolveDrawer(s.coordinated), Save: s.resolve(s.coordinated)},
+		{Path: projectmonitoring.WithdrawPath, Gate: projectmonitoring.Path, Drawer: s.withdrawDrawer, Save: s.withdraw, Own: true},
 	}
 }
 

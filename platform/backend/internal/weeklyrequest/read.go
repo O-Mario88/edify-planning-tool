@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"strings"
 	"time"
 
@@ -127,7 +128,7 @@ type weekRequest struct {
 // whichever the database returns first, which Go does not guess.
 var errMany = errors.New("weeklyrequest: more than one request in the week")
 
-func (s *Service) weekRequest(ctx context.Context, sc scope, a ask, start time.Time) (*weekRequest, error) {
+func (s *Service) weekRequest(ctx context.Context, sc scope, a ask, start time.Time, reader string) (*weekRequest, error) {
 	q := args{}
 	rows, err := s.db.Query(ctx, `
 SELECT w.id, COALESCE(w.responsible_user, ''), COALESCE(u.name, ''), w.status, COALESCE(w.return_reason, ''),
@@ -137,7 +138,8 @@ SELECT w.id, COALESCE(w.responsible_user, ''), COALESCE(u.name, ''), w.status, C
           WHERE s.weekly_fund_request_id = w.id AND r.status = 'accountability_pending'),
   EXISTS (SELECT 1 FROM staff_profile sp WHERE sp.user_id = w.responsible_user AND sp.deleted_at IS NULL)
 FROM weekly_fund_request w LEFT JOIN "user" u ON u.id = w.responsible_user
-WHERE `+sc.requests(a, &q)+` AND w.week_start_date = `+q.add(start)+` LIMIT 2`, q...)
+WHERE `+sc.requests(a, &q)+` AND w.week_start_date = `+q.add(start)+`
+ORDER BY w.responsible_user = `+q.add(reader)+` DESC, w.status IN ('submitted_to_pl', 'submitted_to_cd') DESC, w.updated_at DESC, w.id LIMIT 2`, q...)
 	if err != nil {
 		return nil, fmt.Errorf("weeklyrequest: reading the week's request: %w", err)
 	}
@@ -158,6 +160,10 @@ WHERE `+sc.requests(a, &q)+` AND w.week_start_date = `+q.add(start)+` LIMIT 2`, 
 	case 0:
 		return nil, nil
 	case 1:
+		return &list[0], nil
+	}
+	if pagegate.DjangoAbsent(ctx) {
+		// The reader's own, then one waiting on a decision, then the newest.
 		return &list[0], nil
 	}
 	return nil, errMany

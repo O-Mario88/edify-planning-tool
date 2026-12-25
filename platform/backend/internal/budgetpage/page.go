@@ -1,6 +1,7 @@
 package budgetpage
 
 import (
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 	"net/url"
 	"sort"
 	"strconv"
@@ -153,6 +154,9 @@ func (v view) blocks() []*screensv1.PageBlock {
 		staff += g.staffTotal
 	}
 	out = append(out, panel("", "", figure("Grand total", v.amount(total))), v.ledger(staff, total))
+	if pager := tablepager.Panel(len(v.groups), groupsPageSize, a.groupsQuery, "groups_page"); pager != nil {
+		out = append(out, pager)
+	}
 	source := map[string]string{
 		"my": "My planned activities", "team": "Team planned activities", "country": "Scheduled planned activities",
 	}[a.budgetScope]
@@ -161,7 +165,7 @@ func (v view) blocks() []*screensv1.PageBlock {
 }
 
 func (v view) districtFilter() *screensv1.PageBlock {
-	f := &screensv1.PageFilter{Name: "district", Label: "District", Value: "",
+	f := &screensv1.PageFilter{Name: "district", Label: "District", Value: v.a.district,
 		Options: []*screensv1.PageFilterOption{{Value: "", Label: "All districts"}}}
 	for _, d := range v.districts {
 		f.Options = append(f.Options, &screensv1.PageFilterOption{Value: d.id, Label: d.name})
@@ -242,11 +246,17 @@ func (v view) countryBlocks() []*screensv1.PageBlock {
 	)
 }
 
+// pageOf is the page of the ledger's groups the reader asked for.
+func (a ask) pageOf(gs []*group) []*group {
+	page := tablepager.Paginate(len(gs), groupsPageSize, a.groupsQuery, "groups_page")
+	return gs[page.Start:page.End]
+}
+
 // ledger is partials/budgets/budget_group_tables.html as the feed reads
 // it: every group's band, its column names, its rows and its subtotal, then
 // the grand total.
 func (v view) ledger(staff, total int64) *screensv1.PageBlock {
-	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{Rows: ledgerRows(v.code(), v.groups, staff, total)}}}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{Rows: ledgerRows(v.code(), v.a.pageOf(v.groups), staff, total)}}}
 }
 
 // ledgerRows is the ledger's rows: each group's band, column names, rows

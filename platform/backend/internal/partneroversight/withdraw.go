@@ -24,6 +24,9 @@ import (
 // WithdrawPath is the drawer's path.
 const WithdrawPath = "/partner-oversight/withdraw"
 
+// ResolvePath decides what happens to work a Partner handed back.
+const ResolvePath = "/partner-oversight/resolve"
+
 // replacementLimit is _eligible_replacements' first hundred partners.
 const replacementLimit = 100
 
@@ -60,16 +63,23 @@ func (s *Service) Withdraw(ctx context.Context, p auth.Principal, assignmentID, 
 		return &screensv1.PageDrawer{Title: "Not available", HasRequired: true, CancelLabel: "Cancel",
 			Items: []*screensv1.DrawerItem{dText(notInScope)}}, "", nil
 	}
+	d, err := s.withdrawDrawer(ctx, p, it, directsProjects(p))
+	return d, "", err
+}
+
+// withdrawDrawer draws the withdrawal of one piece of work; directs is
+// whether the reader decides on Special Project work.
+func (s *Service) withdrawDrawer(ctx context.Context, p auth.Principal, it *item, directs bool) (*screensv1.PageDrawer, error) {
 	pv, err := s.previewOf(ctx, it)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	d := &screensv1.PageDrawer{Title: pv.kindLabel, Subtitle: strings.TrimSpace(pv.school + " · " + pv.partner), HasRequired: true, CancelLabel: "Cancel"}
 	switch {
-	case it.projectID != "" && !directsProjects(p):
+	case it.projectID != "" && !directs:
 		name, err := s.projectNamed(ctx, it)
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		d.Items = []*screensv1.DrawerItem{
 			dText("This school's work belongs to " + first(name, "a Special Project") + "."),
@@ -85,7 +95,7 @@ func (s *Service) Withdraw(ctx context.Context, p auth.Principal, assignmentID, 
 	default:
 		partners, err := s.replacements(ctx, it.partnerID)
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		request := mustRequest(p.ActiveRole, pv)
 		d.Items = withdrawForm(pv, request, partners)
@@ -94,7 +104,7 @@ func (s *Service) Withdraw(ctx context.Context, p auth.Principal, assignmentID, 
 			d.SubmitLabel = "Send request to Program Lead"
 		}
 	}
-	return d, "", nil
+	return d, nil
 }
 
 // directsProjects is directs_project_work for those who open Partner

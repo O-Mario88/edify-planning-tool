@@ -31,7 +31,7 @@ func TestAFocusLineReadsAsTheDrawerWritesIt(t *testing.T) {
 
 func TestASchoolWithNoWorkReadsAsAwaitingTheCoordinator(t *testing.T) {
 	enrolled := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
-	row := schoolRow{
+	row := schoolRow{site: siteWork{stage: "not_planned", execution: "none"},
 		e:            enrolment{SchoolName: "Goma", SchoolCode: "1699", District: "Mukono", StartDate: &enrolled},
 		ProjectName:  "EdTech",
 		AddedBy:      "—",

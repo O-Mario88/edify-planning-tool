@@ -3,6 +3,7 @@ package budgetpage
 import (
 	"context"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -71,7 +72,7 @@ func ledgerFrom(ctx context.Context, db schooldirectory.Querier, sql string, arg
 		return nil, false, err
 	}
 	gs := groups(lines, dayRates)
-	if len(gs) > groupsPageSize {
+	if len(gs) > groupsPageSize && !pagegate.DjangoAbsent(ctx) {
 		return nil, false, nil
 	}
 	if len(gs) == 0 {

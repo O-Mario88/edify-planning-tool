@@ -1006,7 +1006,8 @@ GRANT SELECT (id, title, created_at, status, source_event_type, context_id), UPD
 GRANT SELECT (description) ON admin_support_ticket TO edify_gateway_ro;
 GRANT SELECT (resolved_at) ON admin_system_incident TO edify_gateway_ro;
 GRANT SELECT (id, title, created_at, status, source_event_type, context_id) ON notification TO edify_gateway_ro;
-GRANT SELECT (activity_name_snapshot, cost_missing) ON activity TO edify_gateway_ro;
+GRANT SELECT (activity_name_snapshot, cost_missing, visit_justification) ON activity TO edify_gateway_ro;
+GRANT SELECT (description) ON activity_schedule_cost_line TO edify_gateway_ro;
 GRANT SELECT, INSERT ON activity_catalogue_item, activity_catalogue_version, activity_catalogue_alias, activity_eligibility_rule TO edify_activities_rw;
 GRANT UPDATE (status, display_name, description, training_category, ssa_indicator_label, target_audience, edited_fields, updated_by, updated_at)
   ON activity_catalogue_item TO edify_activities_rw;

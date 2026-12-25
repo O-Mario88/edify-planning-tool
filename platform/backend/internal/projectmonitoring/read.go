@@ -79,7 +79,7 @@ type enrolment struct {
 	AssignedBy, Participation, Matched, SupportArea, Impact   string
 	StartDate                                                 *time.Time
 	CreatedAt                                                 time.Time
-	Baseline                                                  *float64
+	Baseline, FollowUp                                        *float64
 }
 
 // enrolledOn is the assignment's start date, else the day (UTC) it was made.
@@ -158,7 +158,7 @@ func enrolments(ctx context.Context, q schooldirectory.Querier, l lens, projectI
 	sql := `
 SELECT a.id, a.project_id, s.id, COALESCE(s.school_id, ''), s.name, COALESCE(d.name, ''), COALESCE(a.assigned_by, ''),
   COALESCE(a.participation_type, ''), COALESCE(a.matched_intervention, ''), COALESCE(a.support_area, ''),
-  a.impact_classification, a.start_date, a.created_at, a.baseline_score
+  a.impact_classification, a.start_date, a.created_at, a.baseline_score, a.follow_up_score
 FROM project_school_assignment a INNER JOIN school s ON a.school_id = s.id
 INNER JOIN project p ON a.project_id = p.id LEFT OUTER JOIN district d ON s.district_id = d.id
 WHERE s.deleted_at IS NULL AND s.operational_status = ANY($1) AND a.project_id = ANY($2)`
@@ -174,7 +174,7 @@ WHERE s.deleted_at IS NULL AND s.operational_status = ANY($1) AND a.project_id =
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (enrolment, error) {
 		var e enrolment
 		err := r.Scan(&e.ID, &e.ProjectID, &e.SchoolPK, &e.SchoolCode, &e.SchoolName, &e.District, &e.AssignedBy,
-			&e.Participation, &e.Matched, &e.SupportArea, &e.Impact, &e.StartDate, &e.CreatedAt, &e.Baseline)
+			&e.Participation, &e.Matched, &e.SupportArea, &e.Impact, &e.StartDate, &e.CreatedAt, &e.Baseline, &e.FollowUp)
 		if e.SchoolCode == "" {
 			e.SchoolCode = e.SchoolPK
 		}
@@ -187,32 +187,102 @@ WHERE s.deleted_at IS NULL AND s.operational_status = ANY($1) AND a.project_id =
 // engine's whole-project cohort.
 func allEnrolments(ctx context.Context, q schooldirectory.Querier, projectID string) ([]enrolment, error) {
 	rows, err := q.Query(ctx, `
-SELECT a.impact_classification, a.baseline_score FROM project_school_assignment a WHERE a.project_id = $1`, projectID)
+SELECT a.impact_classification, a.baseline_score, a.follow_up_score FROM project_school_assignment a WHERE a.project_id = $1`, projectID)
 	if err != nil {
 		return nil, fmt.Errorf("projectmonitoring: reading the project's cohort: %w", err)
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (enrolment, error) {
 		var e enrolment
-		return e, r.Scan(&e.Impact, &e.Baseline)
+		return e, r.Scan(&e.Impact, &e.Baseline, &e.FollowUp)
 	})
 }
 
-// hasWork is whether anything this piece does not draw exists in view:
-// project activities (any year, any state, which also decide the withdrawal
-// blocks), partner hand-overs, or school allocations of these projects or of
-// the reader. The page then needs the work lines Go does not build yet.
-func hasWork(ctx context.Context, q schooldirectory.Querier, projectIDs []string, staffID string) (bool, error) {
-	var found bool
-	err := q.QueryRow(ctx, `
-SELECT EXISTS (SELECT 1 FROM activity WHERE project_id = ANY($1) AND deleted_at IS NULL)
-  OR EXISTS (SELECT 1 FROM partner_assignment WHERE project_id = ANY($1))
-  OR EXISTS (SELECT 1 FROM project_staff_capacity WHERE project_id = ANY($1))
-  OR EXISTS (SELECT 1 FROM project_staff_capacity c INNER JOIN project p ON c.project_id = p.id
-             WHERE $2 <> '' AND c.staff_id = $2 AND p.deleted_at IS NULL)`, projectIDs, staffID).Scan(&found)
-	if err != nil {
-		return false, fmt.Errorf("projectmonitoring: looking for project work: %w", err)
+// activityTotals is monitoring._activity_totals: scheduled and delivered
+// counts per project in these years, bounded by the reader's schools unless
+// they read the whole project.
+func activityTotals(ctx context.Context, q schooldirectory.Querier, whole bool, projects, schools, years []string) (map[string]totals, error) {
+	out := map[string]totals{}
+	if !whole && len(schools) == 0 {
+		return out, nil
 	}
-	return found, nil
+	w := rules.Work
+	rows, err := q.Query(ctx, `
+SELECT a.project_id, COUNT(*) FILTER (WHERE a.activity_type = ANY($4)), COUNT(*) FILTER (WHERE a.activity_type = ANY($4) AND a.status = ANY($6)),
+  COUNT(*) FILTER (WHERE a.activity_type = ANY($5)), COUNT(*) FILTER (WHERE a.activity_type = ANY($5) AND a.status = ANY($6)),
+  COUNT(*) FILTER (WHERE NOT a.activity_type = ANY($4 || $5)), COUNT(*) FILTER (WHERE NOT a.activity_type = ANY($4 || $5) AND a.status = ANY($6)),
+  COUNT(*) FILTER (WHERE a.delivery_type = 'partner'), COUNT(*) FILTER (WHERE a.delivery_type IS DISTINCT FROM 'partner')
+FROM activity a WHERE a.project_id = ANY($1) AND a.fy = ANY($2) AND a.deleted_at IS NULL AND NOT a.status = ANY($3)
+  AND ($7 OR a.school_id = ANY($8)) GROUP BY a.project_id`, projects, years, w.NotLive, w.TrainingTypes, w.VisitTypes, w.Completed, whole, schools)
+	if err != nil {
+		return nil, fmt.Errorf("projectmonitoring: counting the project work: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var t totals
+		if err := rows.Scan(&id, &t.trainings, &t.trainingsDone, &t.visits, &t.visitsDone, &t.other, &t.otherDone, &t.partner, &t.staff); err != nil {
+			return nil, fmt.Errorf("projectmonitoring: counting the project work: %w", err)
+		}
+		out[id] = t
+	}
+	return out, rows.Err()
+}
+
+// allocation is one project school allocation (projects.capacity.Allocation).
+type allocation struct {
+	project, name, code, staff string
+	maximum, assigned          int
+}
+
+func (a allocation) remaining() int { return max(a.maximum-a.assigned, 0) }
+
+// nearCapacity is NEAR_CAPACITY_SHARE.
+const nearCapacity = 0.8
+
+func (a allocation) status() (label, tone string) {
+	switch {
+	case a.assigned >= a.maximum:
+		return "Full", "danger"
+	case float64(a.assigned) >= float64(a.maximum)*nearCapacity:
+		return "Near capacity", "warning"
+	}
+	return "Available", "success"
+}
+
+// allocations reads the allocations of these projects, and the reader's own
+// in any project that is not deleted, by the project's name.
+func allocations(ctx context.Context, q schooldirectory.Querier, projects []string, staff string) ([]allocation, error) {
+	rows, err := q.Query(ctx, `
+SELECT c.project_id, p.name, COALESCE(p.code, ''), c.staff_id, c.max_schools,
+  (SELECT COUNT(*) FROM project_school_assignment a WHERE a.project_id = c.project_id AND a.assigned_staff_id = c.staff_id)
+FROM project_staff_capacity c JOIN project p ON p.id = c.project_id
+WHERE c.project_id = ANY($1) OR ($2 <> '' AND c.staff_id = $2 AND p.deleted_at IS NULL) ORDER BY lower(p.name), c.id`, projects, staff)
+	if err != nil {
+		return nil, fmt.Errorf("projectmonitoring: reading the school allocations: %w", err)
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (allocation, error) {
+		var a allocation
+		return a, r.Scan(&a.project, &a.name, &a.code, &a.staff, &a.maximum, &a.assigned)
+	})
+}
+
+// capacityLine is the pill over one project's allocations: the whole
+// project's for a reader of all of it, the reader's own otherwise.
+func capacityLine(list []allocation, project, staff string, whole bool) string {
+	total, assigned, left, held := 0, 0, 0, false
+	for _, a := range list {
+		switch {
+		case a.project != project:
+		case whole:
+			total, assigned, left, held = total+a.maximum, assigned+a.assigned, left+a.remaining(), true
+		case staff != "" && a.staff == staff:
+			return fmt.Sprintf("Your allocation: %d of %d used · %d left", a.assigned, a.maximum, a.remaining())
+		}
+	}
+	if !held {
+		return ""
+	}
+	return fmt.Sprintf("Capacity: %d / %d allocated · %d left", assigned, total, left)
 }
 
 // reading is one confirmed score of one intervention at one school.

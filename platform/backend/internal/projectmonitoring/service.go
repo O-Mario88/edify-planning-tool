@@ -2,7 +2,6 @@ package projectmonitoring
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -36,9 +35,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time) *Service {
 }
 
 // Build answers path for p with the page's query. served is false for a
-// path this package does not answer, and for a page holding what this piece
-// does not build (see the package comment), which the existing application
-// answers instead.
+// path this package does not answer.
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	if path != Path {
 		return nil, false, nil
@@ -48,9 +45,6 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, ErrNotAvailable
 	}
 	page, err := s.build(ctx, p, doors, query)
-	if errors.Is(err, errUnread) {
-		return nil, false, nil
-	}
 	if err != nil {
 		return nil, true, err
 	}
@@ -69,13 +63,19 @@ type view struct {
 	projects   []projectRow
 	open       *projectRow
 	workload   *screensv1.PageBlock
+	// years are the fiscal years the page reads forward (planning_horizon);
+	// held is every school allocation in view; query is the page's own.
+	years []string
+	held  []allocation
+	query url.Values
+	today time.Time
 }
 
 func (s *Service) build(ctx context.Context, p auth.Principal, doors Doors, query url.Values) (*screensv1.GetPageResponse, error) {
 	now := s.now()
 	options := schooldirectory.FYOptions(now)
 	operational := schooldirectory.OperationalFY(now)
-	v := view{doors: doors, fy: operational, options: options, picks: map[string]string{}}
+	v := view{query: query, today: schoolDay(now), doors: doors, fy: operational, options: options, picks: map[string]string{}}
 	// _monitoring_fy: the year asked for, if the selector offers it.
 	if asked := strings.TrimSpace(query.Get("fy")); in(options, asked) {
 		v.fy = asked
@@ -98,7 +98,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, doors Doors, quer
 	if err != nil {
 		return nil, err
 	}
-	v.period = horizonLabel(years)
+	v.years, v.period = years, horizonLabel(years)
 	if v.workload, err = planningpage.WorkloadLine(ctx, s.db, p, v.fy); err != nil {
 		return nil, err
 	}
@@ -114,10 +114,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, doors Doors, quer
 	for i, pr := range projects {
 		ids[i] = pr.ID
 	}
-	if busy, err := hasWork(ctx, s.db, ids, v.l.staffID); err != nil || busy {
-		if err == nil {
-			err = errUnread
-		}
+	if v.held, err = allocations(ctx, s.db, ids, v.l.staffID); err != nil {
 		return nil, err
 	}
 	if len(projects) > 0 {
@@ -144,8 +141,7 @@ func lensFor(p auth.Principal) lens {
 	return l
 }
 
-// choose picks the open tab (the project asked for, else the first) and
-// refuses what this piece does not draw for it.
+// choose picks the open tab: the project asked for, else the first.
 func (v view) choose(asked string) (*screensv1.GetPageResponse, error) {
 	for i := range v.projects {
 		if v.projects[i].p.ID == asked {
@@ -157,11 +153,6 @@ func (v view) choose(asked string) (*screensv1.GetPageResponse, error) {
 	}
 	if v.open != nil {
 		v.selected = v.open.p.ID
-		// A measured cohort draws the impact grid; a table past one page
-		// draws a pager. Neither is built here yet.
-		if v.open.impact.Cohort > 0 || len(v.open.rows) > rules.PageSize {
-			return nil, errUnread
-		}
 	}
 	return page(v), nil
 }
@@ -190,11 +181,30 @@ func (s *Service) projectRows(ctx context.Context, v view, projects []project, i
 		if e.AssignedBy != "" && !in(assigners, e.AssignedBy) {
 			assigners = append(assigners, e.AssignedBy)
 		}
-		for _, c := range []string{e.Matched, e.SupportArea} {
-			if isIntervention(c) && !in(codes, c) {
-				codes = append(codes, c)
+	}
+	work, err := readWork(ctx, s.db, ids, schoolIDs, v.years, s.now())
+	if err != nil {
+		return nil, err
+	}
+	sites, priced := map[string]siteWork{}, map[string]bool{}
+	for _, pr := range projects {
+		for _, e := range byProject[pr.ID] {
+			site := work.at(e, pr)
+			sites[e.ID] = site
+			for _, c := range []string{e.Matched, e.SupportArea, site.impCode} {
+				if isIntervention(c) && !in(codes, c) {
+					codes = append(codes, c)
+				}
+			}
+			if site.costed() {
+				for _, id := range site.speaks.costOf {
+					priced[id] = true
+				}
 			}
 		}
+	}
+	if err := work.readCosts(ctx, s.db, keysOf(priced)); err != nil {
+		return nil, err
 	}
 	readings, err := focusReadings(ctx, s.db, codes, schoolIDs)
 	if err != nil {
@@ -209,6 +219,10 @@ func (s *Service) projectRows(ctx context.Context, v view, projects []project, i
 		return nil, err
 	}
 	readsWhole := l.whole || l.controls
+	counts, err := activityTotals(ctx, s.db, readsWhole, ids, schoolIDs, v.years)
+	if err != nil {
+		return nil, err
+	}
 	mayWithdraw := l.controls || in(rules.WithdrawAnySchoolRoles, l.role) || !l.whole
 	out := []projectRow{}
 	for _, pr := range projects {
@@ -216,12 +230,14 @@ func (s *Service) projectRows(ctx context.Context, v view, projects []project, i
 		if !readsWhole && len(mine) == 0 {
 			continue
 		}
-		row := projectRow{p: pr, mine: len(mine), schools: len(mine)}
+		row := projectRow{p: pr, mine: len(mine), schools: len(mine), totals: counts[pr.ID],
+			capacity: capacityLine(v.held, pr.ID, l.staffID, readsWhole)}
 		if n, ok := totals[pr.ID]; ok {
 			row.schools = n
 		}
 		for _, e := range mine {
-			r := schoolRowOf(e, pr, names, readings, l)
+			r := schoolRowOf(e, pr, sites[e.ID], names, readings)
+			r.Cost, r.Overdue = work.costAt(r.site), r.site.overdue(work.today)
 			if mayWithdraw {
 				r.LeaveURL = "/projects/capacity/withdraw?enrolment=" + e.ID
 			}

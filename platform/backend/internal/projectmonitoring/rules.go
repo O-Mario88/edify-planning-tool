@@ -99,6 +99,11 @@ type WorkRules struct {
 	ActivityStates       map[string]string `json:"activity_states"`
 	CostedStates         []string          `json:"costed_states"`
 	AwaitingScheduling   string            `json:"awaiting_scheduling"`
+	// Completed, TrainingTypes and VisitTypes count the open project's own
+	// figures (monitoring._activity_totals).
+	Completed     []string `json:"completed"`
+	TrainingTypes []string `json:"training_types"`
+	VisitTypes    []string `json:"visit_types"`
 }
 
 var rules = mustLoad(rulesJSON)
@@ -107,7 +112,7 @@ func mustLoad(raw []byte) Rules {
 	var r Rules
 	if err := json.Unmarshal(raw, &r); err != nil || len(r.Doors) == 0 || len(r.LiveStatuses) == 0 ||
 		len(r.Interventions) == 0 || len(r.StageFilters) == 0 || len(r.RowFilters) != 5 ||
-		r.RowFilters[0][0] != "district" || r.PageSize <= 0 || len(r.Work.NotLive) == 0 || len(r.Work.ActivityStates) != 4 || r.Work.ReturnedHandover == "" || r.CoordinatorRole == "" || !r.PastSchoolRules || r.ScoreMax <= r.ScoreMin {
+		r.RowFilters[0][0] != "district" || r.PageSize <= 0 || len(r.Work.NotLive) == 0 || len(r.Work.Completed) == 0 || len(r.Work.TrainingTypes) == 0 || len(r.Work.ActivityStates) != 4 || r.Work.ReturnedHandover == "" || r.CoordinatorRole == "" || !r.PastSchoolRules || r.ScoreMax <= r.ScoreMin {
 		panic(fmt.Sprintf("projectmonitoring: the embedded rules are unreadable: %v", err))
 	}
 	for _, key := range []string{"not_planned"} {

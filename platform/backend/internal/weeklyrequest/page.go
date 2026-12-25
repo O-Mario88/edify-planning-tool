@@ -229,6 +229,10 @@ func (v *view) card() []*screensv1.PageBlock {
 		}
 	}
 	w := v.active
+	if w == nil && len(v.ledger) > 0 {
+		head.Items = []*screensv1.PagePanelItem{text(title), text("No request has been made for this week yet. These are the costs planned in it.")}
+		return append([]*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Panel{Panel: head}}}, v.ledgerBlocks()...)
+	}
 	if w == nil {
 		head.Items = []*screensv1.PagePanelItem{text(title), text("No activities scheduled for this week."),
 			text("The fund request populates automatically the moment an activity is scheduled in My Plan — nothing to generate manually."),

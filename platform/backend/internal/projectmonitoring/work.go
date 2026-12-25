@@ -28,6 +28,7 @@ type projectActivity struct {
 	kind, purpose, focus, purposeFocus, snapshot, course  string
 	rescheduled                                           int
 	pair                                                  string
+	payment, evidence                                     string
 }
 
 // byPartner is whether a Partner delivers it.
@@ -54,6 +55,7 @@ type projectHandover struct {
 	purpose, expected, course, catalogue, focus    string
 	hasSource                                      bool
 	sourceCourse, sourceSnapshot, sourceType       string
+	scheduled                                      *time.Time
 }
 
 func (h *projectHandover) describe() (string, string, string) {
@@ -68,6 +70,11 @@ type workLine struct {
 	status, state                         string
 	costOf                                []string
 	day                                   *time.Time
+	// deliveredBy is the Partner or the staff member who has it; resolve and
+	// withdraw name the hand-over the Project Coordinator decides on.
+	deliveredBy       string
+	byPartner         bool
+	resolve, withdraw string
 }
 
 // siteWork is what the work at one enrolled school says of it.
@@ -75,7 +82,7 @@ type siteWork struct {
 	stage, partner, plannedBy         string
 	byCoordinator                     bool
 	execution                         string
-	planned, delivered                int
+	planned, delivered, verified      int
 	speaks                            *workLine
 	calledOff                         *workLine
 	training, purpose, label, impCode string
@@ -83,6 +90,10 @@ type siteWork struct {
 	day                               *time.Time
 	awaitingDate                      bool
 	cost                              *int
+	// lines is every piece of work at the school, dated ones first by day.
+	lines []*workLine
+	// next is the day of the next piece, last the day work was last done.
+	next, last *time.Time
 }
 
 // isPlanned is ProjectSchoolRow.is_planned.
@@ -138,11 +149,10 @@ type projectWork struct {
 // readWork reads the project work at these schools in these years: the
 // activities, the hand-overs and the names on them.
 func readWork(ctx context.Context, q schooldirectory.Querier, projects, schools, years []string, now time.Time) (*projectWork, error) {
-	l := now.In(kampala)
 	w := &projectWork{live: map[siteKey][]*projectActivity{}, calledOff: map[siteKey][]*projectActivity{},
 		open: map[siteKey][]*projectHandover{}, byActivity: map[string]*projectHandover{}, partners: map[string]string{},
 		staff: map[string]string{}, coordinators: map[string][]string{}, costs: map[string]int{},
-		today: time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, time.UTC)}
+		today: schoolDay(now)}
 	if len(projects) == 0 || len(schools) == 0 {
 		return w, nil
 	}
@@ -151,7 +161,8 @@ SELECT a.id, a.project_id, a.school_id, COALESCE(a.status, ''), COALESCE(a.deliv
   COALESCE(a.responsible_staff_id, ''), a.planned_date, a.actual_delivery_date, a.scheduled_date, COALESCE(a.activity_type, ''),
   COALESCE(a.purpose_type, ''), COALESCE(a.focus_intervention, ''), COALESCE(a.purpose_intervention, ''),
   COALESCE(a.activity_name_snapshot, ''), COALESCE(NULLIF(tc.display_name, ''), tc.source_name, ''),
-  COALESCE(a.reschedule_count, 0), COALESCE(a.paired_school_visit_id, '')
+  COALESCE(a.reschedule_count, 0), COALESCE(a.paired_school_visit_id, ''), COALESCE(a.payment_status, ''),
+  COALESCE(a.evidence_status, '')
 FROM activity a LEFT JOIN activity_catalogue_item tc ON tc.id = a.training_course_id
 WHERE a.project_id = ANY($1) AND a.school_id = ANY($2) AND a.fy = ANY($3) AND a.deleted_at IS NULL
   AND (a.status = 'cancelled' OR NOT (a.status = ANY($4)))
@@ -163,7 +174,8 @@ ORDER BY a.planned_date, CASE WHEN a.status = 'cancelled' THEN a.updated_at END,
 	for rows.Next() {
 		a := &projectActivity{}
 		if err := rows.Scan(&a.id, &a.project, &a.school, &a.status, &a.delivery, &a.partner, &a.staff, &a.planned, &a.delivered,
-			&a.scheduled, &a.kind, &a.purpose, &a.focus, &a.purposeFocus, &a.snapshot, &a.course, &a.rescheduled, &a.pair); err != nil {
+			&a.scheduled, &a.kind, &a.purpose, &a.focus, &a.purposeFocus, &a.snapshot, &a.course, &a.rescheduled, &a.pair,
+			&a.payment, &a.evidence); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("projectmonitoring: reading the project work: %w", err)
 		}
@@ -211,7 +223,7 @@ SELECT pa.id, pa.project_id, pa.school_id, pa.status, COALESCE(pa.scheduled_acti
   pa.resolved_at IS NOT NULL, COALESCE(pa.purpose_of_visit, ''), COALESCE(pa.expected_activity_type, ''),
   COALESCE(NULLIF(tc.display_name, ''), tc.source_name, ''), COALESCE(NULLIF(ci.display_name, ''), ci.source_name, ''),
   COALESCE(pa.focus_intervention, ''), sa.id IS NOT NULL, COALESCE(NULLIF(sc.display_name, ''), sc.source_name, ''),
-  COALESCE(sa.activity_name_snapshot, ''), COALESCE(sa.activity_type, '')
+  COALESCE(sa.activity_name_snapshot, ''), COALESCE(sa.activity_type, ''), pa.scheduled_date
 FROM partner_assignment pa LEFT JOIN partner p ON p.id = pa.partner_id
 LEFT JOIN activity_catalogue_item tc ON tc.id = pa.training_course_id
 LEFT JOIN activity_catalogue_item ci ON ci.id = pa.catalogue_item_id
@@ -225,7 +237,7 @@ WHERE pa.project_id = ANY($1) AND pa.school_id = ANY($2) ORDER BY pa.created_at,
 	for rows.Next() {
 		h := &projectHandover{}
 		if err := rows.Scan(&h.id, &h.project, &h.school, &h.status, &h.activity, &h.partner, &h.resolved, &h.purpose, &h.expected,
-			&h.course, &h.catalogue, &h.focus, &h.hasSource, &h.sourceCourse, &h.sourceSnapshot, &h.sourceType); err != nil {
+			&h.course, &h.catalogue, &h.focus, &h.hasSource, &h.sourceCourse, &h.sourceSnapshot, &h.sourceType, &h.scheduled); err != nil {
 			return fmt.Errorf("projectmonitoring: reading the project hand-overs: %w", err)
 		}
 		if h.activity != "" {
@@ -319,8 +331,12 @@ func first(values ...string) string {
 
 // activityLine is _activity_line.
 func (w *projectWork) activityLine(a *projectActivity, site []*projectActivity) *workLine {
-	line := &workLine{status: statusOf(a)}
+	line := &workLine{status: statusOf(a), byPartner: a.byPartner(), deliveredBy: w.staff[a.staff]}
+	if line.byPartner {
+		line.deliveredBy = w.partners[a.partner]
+	}
 	if h := w.byActivity[a.id]; h != nil {
+		line.doors(h, a)
 		// The hand-over says why and which course; the activity says when.
 		line.training, line.purpose, line.intervention = partneroversight.DescribeHandedWork(h.purpose, h.course, h.catalogue, h.focus,
 			h.hasSource, h.sourceCourse, h.sourceSnapshot, h.sourceType, a.purpose, a.kind, a.course, a.snapshot, a.focus, a.purposeFocus)
@@ -354,9 +370,36 @@ func (w *projectWork) activityLine(a *projectActivity, site []*projectActivity) 
 }
 
 func handoverLine(h *projectHandover, status string) *workLine {
-	line := &workLine{status: status, code: h.focus}
+	line := &workLine{status: status, code: h.focus, byPartner: true, deliveredBy: h.partner}
+	line.doors(h, nil)
 	line.training, line.purpose, line.intervention = h.describe()
 	return line
+}
+
+// doors are the Project Coordinator's on one piece of partner work
+// (monitoring._attach_doors): Resolve on a hand-back nobody has decided,
+// Withdraw or reassign while the withdrawal would act on it. A hand-over
+// whose activity lies outside the years read says nothing here.
+func (line *workLine) doors(h *projectHandover, a *projectActivity) {
+	if h.status == rules.Work.ReturnedHandover {
+		if !h.resolved {
+			line.resolve = h.id
+		}
+		return
+	}
+	if h.activity != "" && a == nil {
+		return
+	}
+	if a != nil && !partneroversight.Withdrawable(h.status, a.id, a.status, a.payment, a.evidence) {
+		return
+	}
+	line.withdraw = h.id
+}
+
+// overdue is ProjectSchoolRow.is_overdue: the next day has passed and
+// nothing was delivered.
+func (w siteWork) overdue(today time.Time) bool {
+	return w.next != nil && w.next.Before(today) && (w.execution == "scheduled" || w.execution == "none")
 }
 
 // at is what the work at one school says.
@@ -378,7 +421,7 @@ func (w *projectWork) at(e enrolment, p project) siteWork {
 			upcoming = append(upcoming, a)
 		}
 	}
-	out.delivered = done + verified
+	out.delivered, out.verified = done+verified, verified
 	switch {
 	case verified > 0:
 		out.execution = "verified"
@@ -399,6 +442,9 @@ func (w *projectWork) at(e enrolment, p project) siteWork {
 	if ahead == nil && len(upcoming) > 0 {
 		ahead = upcoming[0]
 	}
+	if ahead != nil {
+		out.next = ahead.planned
+	}
 	latest := ahead
 	if latest == nil && len(site) > 0 {
 		latest = site[len(site)-1]
@@ -416,23 +462,33 @@ func (w *projectWork) at(e enrolment, p project) siteWork {
 			out.byCoordinator = latest.staff != "" && in(w.coordinators[e.ProjectID], latest.staff)
 		}
 	}
+	of := map[string]*workLine{}
+	for _, a := range site {
+		of[a.id] = w.activityLine(a, site)
+		out.lines = append(out.lines, of[a.id])
+	}
 	var awaiting, back *projectHandover
+	var waits, returnedLine *workLine
+	var given []*workLine
 	for _, h := range w.open[key] {
 		if h.status == rules.Work.ReturnedHandover {
-			back = h
+			back, returnedLine = h, handoverLine(h, "partner_returned")
+			given = append(given, returnedLine)
 		} else {
-			awaiting = h
+			awaiting, waits = h, handoverLine(h, "awaiting_partner")
+			out.lines = append(out.lines, waits)
 		}
 	}
+	out.lines = append(out.lines, given...)
 	switch {
 	case ahead != nil:
-		out.speaks = w.activityLine(ahead, site)
+		out.speaks = of[ahead.id]
 	case awaiting != nil:
 		out.stage, out.partner = "partner_awaiting", awaiting.partner
-		out.speaks = handoverLine(awaiting, "awaiting_partner")
+		out.speaks, out.next = waits, awaiting.scheduled
 	case back != nil:
 		out.stage, out.partner = "partner_returned", back.partner
-		out.speaks = handoverLine(back, "partner_returned")
+		out.speaks = returnedLine
 	case len(site) > 0:
 		last, lastDay := site[0], time.Time{}
 		for i, a := range site {
@@ -446,8 +502,38 @@ func (w *projectWork) at(e enrolment, p project) siteWork {
 				last, lastDay = a, day
 			}
 		}
-		out.speaks = w.activityLine(last, site)
+		out.speaks = of[last.id]
 	}
+	for _, a := range site {
+		if !in(rules.Work.Verified, a.status) && !in(rules.Work.AwaitingVerification, a.status) {
+			continue
+		}
+		day := a.delivered
+		if day == nil {
+			day = a.planned
+		}
+		if day != nil && (out.last == nil || day.After(*out.last)) {
+			out.last = day
+		}
+	}
+	if !p.measuredBySSA() {
+		// No SSA intervention measures this project: its work is General,
+		// whatever a record happens to name.
+		for _, line := range out.lines {
+			line.intervention, line.code = rules.General, ""
+		}
+	}
+	slices.SortStableFunc(out.lines, func(a, b *workLine) int {
+		switch {
+		case a.day == nil && b.day == nil:
+			return 0
+		case a.day == nil:
+			return 1
+		case b.day == nil:
+			return -1
+		}
+		return a.day.Compare(*b.day)
+	})
 	out.fill(e, p, w.calledOff[key])
 	return out
 }
@@ -458,9 +544,6 @@ func (out *siteWork) fill(e enrolment, p project, calledOff []*projectActivity) 
 	measured := p.measuredBySSA()
 	out.label, out.impCode = enrolmentLabel(e, p), enrolmentCode(e, p)
 	if f := out.speaks; f != nil {
-		if !measured {
-			f.intervention, f.code = rules.General, ""
-		}
 		out.training, out.purpose, out.state, out.day = f.training, f.purpose, f.state, f.day
 		if f.intervention != "" {
 			out.label, out.impCode = f.intervention, f.code
@@ -550,7 +633,7 @@ func EnrolledSchools(ctx context.Context, q schooldirectory.Querier, p auth.Prin
 			if isIntervention(site.impCode) {
 				add(site.impCode)
 			}
-			if site.speaks != nil && in(rules.Work.CostedStates, site.state) {
+			if site.costed() {
 				for _, id := range site.speaks.costOf {
 					wanted[id] = true
 				}
@@ -627,18 +710,36 @@ func (w *projectWork) cells(e enrolment, p project, site siteWork, history map[s
 			out["improvement"] = *change
 		}
 	}
-	if site.speaks != nil && in(rules.Work.CostedStates, site.state) {
-		total, priced := 0, false
-		for _, id := range site.speaks.costOf {
-			if c, ok := w.costs[id]; ok {
-				total, priced = total+c, true
-			}
-		}
-		if priced {
-			out["cost"] = total
-		}
+	if cost := w.costAt(site); cost != nil {
+		out["cost"] = *cost
 	}
 	return out
+}
+
+// costed is whether the row's own piece of work shows its cost.
+func (w siteWork) costed() bool { return w.speaks != nil && in(rules.Work.CostedStates, w.state) }
+
+// costAt is _attach_costs for one school: nil until its work is priced.
+func (w *projectWork) costAt(site siteWork) *int {
+	if !site.costed() {
+		return nil
+	}
+	total, priced := 0, false
+	for _, id := range site.speaks.costOf {
+		if c, ok := w.costs[id]; ok {
+			total, priced = total+c, true
+		}
+	}
+	if !priced {
+		return nil
+	}
+	return &total
+}
+
+// schoolDay is the day it is in Uganda.
+func schoolDay(now time.Time) time.Time {
+	l := now.In(kampala)
+	return time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, time.UTC)
 }
 
 // FloatText is a score as Python writes it.

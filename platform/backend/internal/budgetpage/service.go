@@ -34,7 +34,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time) *Service {
 	return &Service{db: db, now: now}
 }
 
-var ownQuery = []string{"fy", "date", "period", "budget_scope", "groups_page"}
+var ownQuery = []string{"fy", "date", "period", "budget_scope", "groups_page", "district"}
 
 var (
 	plainYear = regexp.MustCompile(`^[0-9]{4}$`)
@@ -67,6 +67,8 @@ type ask struct {
 	// district narrows every horizon to one district's lines (the Fund
 	// Allocation's filter); empty reads them all.
 	district string
+	// groupsQuery is the request's query, which the ledger's pager carries.
+	groupsQuery url.Values
 }
 
 func readAsk(p auth.Principal, query url.Values, now time.Time) (ask, error) {
@@ -114,6 +116,8 @@ func readAsk(p auth.Principal, query url.Values, now time.Time) (ask, error) {
 	if a.isProgramLead && requested == "team" {
 		a.budgetScope = "team"
 	}
+	a.district = strings.TrimSpace(query.Get("district"))
+	a.groupsQuery = query
 	a.settle()
 	return a, nil
 }
@@ -219,7 +223,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, r role, query url
 		return nil, err
 	}
 	gs := groups(lines, dayRates)
-	if len(gs) > groupsPageSize {
+	if len(gs) > groupsPageSize && !pagegate.DjangoAbsent(ctx) {
 		return nil, errPassOn
 	}
 	var team []member
@@ -243,6 +247,10 @@ func (s *Service) build(ctx context.Context, p auth.Principal, r role, query url
 				return nil, err
 			}
 			if several {
+				// Money is never summed across countries.
+				if pagegate.DjangoAbsent(ctx) {
+					return nil, pagegate.ErrForbidden
+				}
 				return nil, errPassOn
 			}
 		}

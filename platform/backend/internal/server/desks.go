@@ -73,7 +73,8 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	answers := &debriefdesk.Service{Plans: save}
 	platform := &admindesk.Service{}
 	platform.Draw(d)
-	partners := &partnerdesk.Service{}
+	partners := &partnerdesk.Service{Work: partneroversight.NewService(pool, time.Now), Plans: save,
+		Notices: notificationcenter.NewWriter(pool, time.Now), Projects: projectcapacity.NewService(pool, time.Now)}
 	snoozes, err := todosnooze.NewService(pool, time.Now)
 	if err != nil {
 		logger.Error("Today's snoozes are off", slog.String("error", err.Error()))

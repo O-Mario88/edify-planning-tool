@@ -94,12 +94,18 @@ func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices 
 		}
 		return "", projectRefusal(name)
 	}
+	return s.withdrawWork(ctx, pool, notices, logger, recaller, p, it, f, now)
+}
+
+// withdrawWork withdraws one piece of work the reader may decide on.
+func (s *Service) withdrawWork(ctx context.Context, pool *pgxpool.Pool, notices *notificationcenter.Writer, logger *slog.Logger,
+	recaller Recaller, p auth.Principal, it *item, f WithdrawForm, now time.Time) (string, error) {
 	pv, err := s.previewOf(ctx, it)
 	if err != nil {
 		return "", err
 	}
 	if !pv.available {
-		return "", ErrDetailHandOn
+		return "", refused("%s", withdrawBlocked)
 	}
 	// The drawer's own must_request input decides between a request to the
 	// Programme Lead and a withdrawal; what the client posts as intent does
