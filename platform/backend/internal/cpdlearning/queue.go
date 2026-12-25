@@ -119,7 +119,7 @@ func dayMonthYear(t time.Time) string { return strconv.Itoa(t.Day()) + " " + t.F
 // queueBlocks is supervisor_queue.html as the feed reads it: the count and
 // the table, each row's Return drawer its one action (Approve posts in
 // place). always draws the heading and empty state when nothing waits.
-func queueBlocks(queue []queueRow, always bool) []*screensv1.PageBlock {
+func queueBlocks(queue []queueRow, always, saves bool) []*screensv1.PageBlock {
 	if len(queue) == 0 {
 		if !always {
 			return nil
@@ -149,6 +149,11 @@ func queueBlocks(queue []queueRow, always bool) []*screensv1.PageBlock {
 			{Actions: []*screensv1.PageAction{{Key: "menu", Label: "Return", Enabled: true,
 				Href: PagePath + "/return?request_id=" + r.id, Drawer: true}}},
 		}})
+		if saves {
+			last := rows[len(rows)-1].GetCells()[5]
+			last.Actions = append([]*screensv1.PageAction{{Key: "menu", Label: "Approve", Enabled: true, Drawer: true,
+				Href: PagePath + "/action?action=supervisor_approve&request_id=" + r.id}}, last.GetActions()...)
+		}
 	}
 	return []*screensv1.PageBlock{
 		fundworkspace.Panel("Waiting for your approval", fundworkspace.Text(fmt.Sprintf("%d request%s", len(queue), plural(len(queue))))),

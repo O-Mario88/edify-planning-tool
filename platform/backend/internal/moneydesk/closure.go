@@ -136,7 +136,7 @@ func (s *Service) reopen(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	if !desk.Among(status, "closed", "accountant_confirmed", "ia_verified") {
-		return desk.Answer{}, desk.Refuse("%s", "Reopen failed: Only closed or verified activities can be reopened; this one is '" + status +
+		return desk.Answer{}, desk.Refuse("%s", "Reopen failed: Only closed or verified activities can be reopened; this one is '"+status+
 			"'. Nothing has been closed to reopen.")
 	}
 	if twice {

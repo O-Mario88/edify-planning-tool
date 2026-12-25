@@ -171,7 +171,7 @@ func (s *Service) payInvoice(c *desk.Call) (desk.Answer, error) {
 		id, err := s.payPartner(c, payment{Activity: it.Activity, Partner: i.Partner, Type: it.Instalment, Amount: it.Payable,
 			Method: method, Reference: reference, Notes: fmt.Sprintf("Invoice %s · item %d", i.ID, n+1), Quiet: true})
 		if said, ok := desk.Said(err); ok {
-			return desk.Answer{}, desk.Refuse("%s", invoiceFailed + said)
+			return desk.Answer{}, desk.Refuse("%s", invoiceFailed+said)
 		}
 		if err != nil {
 			return desk.Answer{}, err
@@ -286,7 +286,7 @@ type payment struct {
 // payment completes.
 func (s *Service) payPartner(c *desk.Call, p payment) (string, error) {
 	if p.Type != "advance" && p.Type != "clearance" {
-		return "", desk.Refuse("%s", "Unknown partner payment type '" + p.Type + "'.")
+		return "", desk.Refuse("%s", "Unknown partner payment type '"+p.Type+"'.")
 	}
 	if err := hold(c, "activity", p.Activity); err != nil {
 		return "", err

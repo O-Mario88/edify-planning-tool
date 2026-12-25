@@ -125,7 +125,7 @@ func (s *Service) month(c *desk.Call) (desk.Answer, error) {
 	from := map[string][]string{"disburse": {"sent_to_accountant"}, "hold": {"sent_to_accountant"}, "release": {"held"},
 		"return": {"sent_to_accountant", "held"}}[kind]
 	if !desk.Among(p.Status, from...) {
-		return desk.Answer{}, desk.Refuse("%s", "This fund plan is not in a state for that action (currently " + statusLabels[p.Status] + ").")
+		return desk.Answer{}, desk.Refuse("%s", "This fund plan is not in a state for that action (currently "+statusLabels[p.Status]+").")
 	}
 	audited := func(action string, more map[string]any) error {
 		payload := map[string]any{"period_key": p.Key, "total": p.Total}

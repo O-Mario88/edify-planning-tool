@@ -17,7 +17,7 @@ import (
 // the feed reads it.
 func (d *dashboard) blocks() []*screensv1.PageBlock {
 	out := []*screensv1.PageBlock{d.filters(), d.strip()}
-	out = append(out, queueBlocks(d.queue, false)...)
+	out = append(out, queueBlocks(d.queue, false, d.saves)...)
 	out = append(out, fundworkspace.Panel("1. Staff Professional Development Tracker",
 		fundworkspace.Text(fmt.Sprintf("%d request%s", d.trackerEntries, plural(d.trackerEntries)))),
 		d.trackerTable(), section("2. HR Action Center"))
@@ -47,7 +47,7 @@ func (d *dashboard) teamBlocks() []*screensv1.PageBlock {
 			Tabs: tabs, Label: st.Label, Scrolls: st.Scrolls}}})
 	}
 	out = append(out, strip)
-	out = append(out, queueBlocks(d.queue, true)...)
+	out = append(out, queueBlocks(d.queue, true, d.saves)...)
 	out = append(out, fundworkspace.Panel("Your team's requests", fundworkspace.Text(fmt.Sprintf("%d request%s", d.trackerEntries, plural(d.trackerEntries)))),
 		d.trackerTable(), section("Follow up with your team"))
 	out = append(out, d.actionCenter(false)...)
@@ -287,10 +287,20 @@ func (d *dashboard) actionCenter(signOff bool) []*screensv1.PageBlock {
 		for _, r := range items[:min(len(items), queueSample)] {
 			lines = append(lines, fundworkspace.Text(strings.Join(strings.Fields(r.staffName), " ")),
 				fundworkspace.Text(r.course), fundworkspace.Text(d.dueLabel(r, g[0])))
+			if d.saves {
+				what, label := "send_reminder", "Send Reminder"
+				if g[0] == "ready_signoff" {
+					what, label = "sign_off", "Sign Off"
+				}
+				lines = append(lines, fundworkspace.Links(d.acts(label, what, "request_id", r.id)))
+			}
 		}
 		out = append(out, fundworkspace.Panel("", feeddom.Paired(lines)...))
 		if len(items) > queueSample {
 			out = append(out, fundworkspace.Panel("", fundworkspace.Text(fmt.Sprintf("+%d more", len(items)-queueSample))))
+		}
+		if d.saves && g[0] != "ready_signoff" {
+			out = append(out, fundworkspace.Panel("", fundworkspace.Links(d.acts(fmt.Sprintf("Remind All (%d)", len(items)), "bulk_send_reminders", "bucket", g[0]))))
 		}
 	}
 	return out
@@ -339,6 +349,9 @@ func (d *dashboard) fundBlocks() []*screensv1.PageBlock {
 		}
 		action := cell(strings.Join(actions, " "))
 		action.Href = href
+		if d.saves {
+			action = d.fundActions(p, status, certificate)
+		}
 		rows = append(rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			cell(country), d.staffCell(p.name, p.staffID, "", course), cell(roleLabel(p.role)),
 			cell(money(p.currency, p.cents)), cell(rules.FundStatusLabels[status]),
@@ -348,6 +361,9 @@ func (d *dashboard) fundBlocks() []*screensv1.PageBlock {
 	chips := []*screensv1.PageLink{{Text: fmt.Sprintf("All (%d)", len(d.fund)), Href: PagePath}}
 	for _, k := range fundOrder {
 		chips = append(chips, &screensv1.PageLink{Text: fmt.Sprintf("%s (%d)", rules.FundStatusLabels[k], counts[k]), Href: PagePath})
+	}
+	if d.saves && d.role.AdjustAllocation && counts["not_applied"] > 0 {
+		chips = append(chips, d.acts(fmt.Sprintf("Remind All to Apply (%d)", counts["not_applied"]), "bulk_apply_reminders", "role", d.ask.role))
 	}
 	return []*screensv1.PageBlock{
 		fundworkspace.Panel(fmt.Sprintf("2b. Staff Development Fund · Not Yet Applied (%d)", counts["not_applied"])),
@@ -372,6 +388,11 @@ func (d *dashboard) roleBlocks() []*screensv1.PageBlock {
 			cell(roleLabel(r.role)), cell(money(r.currency, r.perStaff)), cell(strconv.Itoa(r.count)),
 			cell(money(r.currency, r.perStaff*int64(r.count))), cell(action),
 		}})
+		if d.saves && d.role.AdjustAllocation {
+			cells := rows[len(rows)-1].GetCells()
+			cells[4] = &screensv1.PageCell{Actions: []*screensv1.PageAction{{Key: "adjust", Label: "Adjust", Enabled: true, Drawer: true,
+				Href: PagePath + "/adjust-allocation?" + url.Values{"role": {r.role}, "fy": {d.fy}, "country": {country}}.Encode()}}}
+		}
 	}
 	return []*screensv1.PageBlock{
 		fundworkspace.Panel("3. Role-Based PD Allocation Settings", fundworkspace.Text(fmt.Sprintf(
@@ -494,9 +515,51 @@ func (d *dashboard) upcoming(team bool) *screensv1.PageBlock {
 }
 
 func (d *dashboard) quickActions() *screensv1.PageBlock {
+	if d.saves {
+		links := []*screensv1.PageLink{d.acts("Remind Not-Started", "bulk_send_reminders", "bucket", "not_started"),
+			d.acts("Remind Pending Certificate", "bulk_send_reminders", "bucket", "pending_certificate"),
+			d.acts("Remind Pending Accountability", "bulk_send_reminders", "bucket", "pending_accountability")}
+		if d.role.AdjustAllocation {
+			links = append(links, &screensv1.PageLink{Text: "Adjust Allocations", Href: "#pd-role-settings"})
+		}
+		return fundworkspace.Panel("8. Quick Actions", fundworkspace.Links(links...))
+	}
 	if !d.role.AdjustAllocation {
 		return fundworkspace.Panel("8. Quick Actions")
 	}
 	return fundworkspace.Panel("8. Quick Actions",
 		fundworkspace.Links(&screensv1.PageLink{Text: "Adjust Allocations", Href: "#pd-role-settings"}))
+}
+
+// acts is a button's link: a drawer that says what it does, then does it for
+// the year and country the page shows.
+func (d *dashboard) acts(label, action, name, value string) *screensv1.PageLink {
+	q := url.Values{"action": {action}, "fy": {d.fy}}
+	if d.country != "" {
+		q.Set("country", d.country)
+	}
+	if value != "" {
+		q.Set(name, value)
+	}
+	return &screensv1.PageLink{Text: label, Href: PagePath + "/action?" + q.Encode(), Drawer: true}
+}
+
+// fundActions are a person's buttons: the reminder their request calls for,
+// their form and their certificate.
+func (d *dashboard) fundActions(p person, status, certificate string) *screensv1.PageCell {
+	out := &screensv1.PageCell{}
+	add := func(l *screensv1.PageLink) {
+		out.Actions = append(out.Actions, &screensv1.PageAction{Key: "menu", Label: l.GetText(), Enabled: true, Href: l.GetHref(), Drawer: l.GetDrawer()})
+	}
+	if label := fundReminder(status, certificate); label == "Remind to Apply" {
+		if d.role.AdjustAllocation {
+			add(d.acts(label, "send_apply_reminder", "staff_user_id", p.userID))
+		}
+	} else if label != "" && p.req != nil {
+		add(d.acts(label, "send_reminder", "request_id", p.req.id))
+	}
+	if p.certificateID != "" {
+		add(&screensv1.PageLink{Text: "Certificate", Href: "/my-professional-development/certificate/" + p.certificateID})
+	}
+	return out
 }

@@ -163,7 +163,7 @@ func (s *Service) leaving(c *desk.Call, clusterID, schoolKey string) (*cluster, 
 	case !direct:
 		return nil, nil, desk.Refuse(oversightOnly)
 	case rows[0].Cluster != k.ID:
-		return nil, nil, desk.Refuse("%s", rows[0].Name + " is not in " + k.Name + ".")
+		return nil, nil, desk.Refuse("%s", rows[0].Name+" is not in "+k.Name+".")
 	}
 	return k, &rows[0].memberOf, nil
 }
@@ -367,7 +367,7 @@ func (s *Service) editCluster(c *desk.Call) (desk.Answer, error) {
 				continue
 			}
 			if _, _, err := s.leaving(c, k.ID, m.ID); err != nil {
-				return desk.Answer{}, desk.Refuse("%s", updateRefused + err.Error())
+				return desk.Answer{}, desk.Refuse("%s", updateRefused+err.Error())
 			}
 			if err := s.release(c, k, m); err != nil {
 				return desk.Answer{}, err
@@ -541,7 +541,7 @@ func (s *Service) serve(c *desk.Call) (desk.Answer, error) {
 	case !found:
 		return desk.Answer{}, desk.Refuse("Choose a district.")
 	case id == k.District:
-		return desk.Answer{}, desk.Refuse("%s", name + " is already " + k.Name + "'s own district.")
+		return desk.Answer{}, desk.Refuse("%s", name+" is already "+k.Name+"'s own district.")
 	case country != k.Country:
 		return desk.Answer{}, desk.Refuse("%s", say("%s is in %s; %s serves %s. A cluster never serves another country.", name, country, k.Name, k.Country))
 	case scope.CountryScope && scope.Country != "" && scope.Country != k.Country:
@@ -556,7 +556,7 @@ func (s *Service) serve(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	if !made {
-		return desk.Answer{}, desk.Refuse("%s", k.Name + " already serves " + name + ".")
+		return desk.Answer{}, desk.Refuse("%s", k.Name+" already serves "+name+".")
 	}
 	var until any
 	if to != nil {
@@ -680,7 +680,7 @@ func (s *Service) saveScores(c *desk.Call) (desk.Answer, error) {
 			total += w[p.Key]
 		}
 		if total == 0 {
-			return desk.Answer{}, desk.Refuse("%s", score.Title + " needs at least one part with a weight.")
+			return desk.Answer{}, desk.Refuse("%s", score.Title+" needs at least one part with a weight.")
 		}
 		set[score.Key] = w
 	}
@@ -688,7 +688,7 @@ func (s *Service) saveScores(c *desk.Call) (desk.Answer, error) {
 	for _, p := range clusteroversight.MaturityRules() {
 		v, err := strconv.ParseFloat(c.Values.Text("maturity__"+p.Key), 64)
 		if err != nil {
-			return desk.Answer{}, desk.Refuse("%s", p.Label + " must be a number.")
+			return desk.Answer{}, desk.Refuse("%s", p.Label+" must be a number.")
 		}
 		maturity[p.Key] = max(0, v)
 	}

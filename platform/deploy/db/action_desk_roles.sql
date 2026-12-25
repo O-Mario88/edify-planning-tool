@@ -604,6 +604,13 @@ RESET ROLE;
 
 GRANT SELECT, INSERT ON cluster_score_setting TO edify_activities_rw;
 
+-- ── Professional Development (apps.professional_development) ───────────────
+
+GRANT SELECT, INSERT, UPDATE ON pd_request, pd_fund_request, pd_allocation, pd_role_allocation, hr_cpd_assignment, hr_skill, hr_employee_skill
+  TO edify_activities_rw;
+GRANT SELECT, INSERT ON pd_evidence, pd_certificate, pd_disbursement, calendar_block TO edify_activities_rw;
+GRANT SELECT ON pd_evidence, pd_certificate, pd_fund_request, pd_disbursement, pd_role_allocation TO edify_gateway_ro;
+
 -- ── The functions are the gateway's to call, and nobody else's ─────────────
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA gateway_desk FROM PUBLIC;

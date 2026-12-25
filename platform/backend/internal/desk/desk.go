@@ -118,6 +118,7 @@ type Call struct {
 	live  []string
 	last  []func()
 	after []func(context.Context)
+	undo  []func(context.Context)
 }
 
 // Route is one path a page's action posts to, and the drawer at the same
@@ -304,7 +305,15 @@ func (c *Call) InTx(do func() error) error {
 		return fmt.Errorf("desk: opening the save: %w", err)
 	}
 	defer func() { _ = tx.Rollback(c) }()
-	c.tx, c.Q, c.live, c.last, c.after = tx, tx, nil, nil, nil
+	c.tx, c.Q, c.live, c.last, c.after, c.undo = tx, tx, nil, nil, nil, nil
+	stands := false
+	defer func() {
+		if !stands {
+			for _, f := range c.undo {
+				f(context.WithoutCancel(c))
+			}
+		}
+	}()
 	defer func() { c.tx, c.Q = nil, c.Pool }()
 	if err := do(); err != nil {
 		return err
@@ -315,6 +324,7 @@ func (c *Call) InTx(do func() error) error {
 	if err := tx.Commit(c); err != nil {
 		return fmt.Errorf("desk: committing the save: %w", err)
 	}
+	stands = true
 	for _, who := range c.live {
 		if c.desk.Live != nil {
 			c.desk.Live.Publish(realtime.Event{Type: "notification.created", TargetUserID: who})
@@ -653,4 +663,35 @@ func Said(err error) (words string, ok bool) {
 		return r.Message, true
 	}
 	return "", false
+}
+
+// IfUndone runs f when the save does not commit: what it did outside the
+// database (a kept file) is taken back.
+func (c *Call) IfUndone(f func(context.Context)) { c.undo = append(c.undo, f) }
+
+// Files is where private uploads are kept (privatestore.Store).
+type Files interface {
+	Put(ctx context.Context, ns, name string, body []byte, contentType string) error
+	Get(ctx context.Context, ns, name string) ([]byte, error)
+	Delete(ctx context.Context, ns, name string) error
+}
+
+// KeepFile copies a sent file from the staging namespace into a domain's
+// own: gone again if the save fails, and the staged copy removed once it
+// stands.
+func KeepFile(c *Call, files Files, from, to, name, contentType string) error {
+	body, err := files.Get(c, from, name)
+	if err != nil {
+		return fmt.Errorf("desk: reading the sent file: %w", err)
+	}
+	if err := files.Put(c, to, name, body, contentType); err != nil {
+		return fmt.Errorf("desk: keeping the file: %w", err)
+	}
+	c.IfUndone(func(ctx context.Context) { _ = files.Delete(ctx, to, name) })
+	c.AfterCommit(func(ctx context.Context) {
+		if err := files.Delete(ctx, from, name); err != nil {
+			c.desk.Logger.WarnContext(ctx, "the staged copy of a file was not removed", slog.String("error", err.Error()))
+		}
+	})
+	return nil
 }

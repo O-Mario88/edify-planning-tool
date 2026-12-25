@@ -102,7 +102,7 @@ func withheld(c *desk.Call, what string) error {
 	if !c.Person.InActingAppointment || c.Person.Acting == nil {
 		return nil
 	}
-	return desk.Refuse("%s", what + " is not part of an acting appointment. It stays with " + c.Person.Acting.SeatName + ".")
+	return desk.Refuse("%s", what+" is not part of an acting appointment. It stays with "+c.Person.Acting.SeatName+".")
 }
 
 // supervises is whether the person leads the owner of the money.
@@ -187,7 +187,7 @@ func (s *Service) resplit(c *desk.Call, owner string, start, end time.Time) erro
 }
 
 // pages with no row of this name answer what get_object_or_404 does.
-func missing(what string) error { return desk.Refuse("%s", what + " not found.") }
+func missing(what string) error { return desk.Refuse("%s", what+" not found.") }
 
 // span is "Jan 05 – Jan 11".
 func span(start, end time.Time) string {

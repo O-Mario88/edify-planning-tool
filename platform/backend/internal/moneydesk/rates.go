@@ -140,7 +140,7 @@ func (s *Service) carryRates(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	if !open {
-		return desk.Answer{}, desk.Refuse("%s", "FY" + fy + " is not open for planning yet.")
+		return desk.Answer{}, desk.Refuse("%s", "FY"+fy+" is not open for planning yet.")
 	}
 	year, _ := strconv.Atoi(fy)
 	before := strconv.Itoa(year - 1)
@@ -154,7 +154,7 @@ func (s *Service) carryRates(c *desk.Call) (desk.Answer, error) {
 	}
 	if got, err := active(fy, "operational"); err != nil || got != nil {
 		if err == nil {
-			err = desk.Refuse("%s", "FY" + fy + " already has a published operational rate card.")
+			err = desk.Refuse("%s", "FY"+fy+" already has a published operational rate card.")
 		}
 		return desk.Answer{}, err
 	}
@@ -166,7 +166,7 @@ func (s *Service) carryRates(c *desk.Call) (desk.Answer, error) {
 		}
 		if source == nil {
 			if kind == "operational" {
-				return desk.Answer{}, desk.Refuse("%s", "FY" + before + " has no published operational rate card to carry forward.")
+				return desk.Answer{}, desk.Refuse("%s", "FY"+before+" has no published operational rate card to carry forward.")
 			}
 			continue
 		}

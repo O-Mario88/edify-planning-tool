@@ -103,7 +103,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	if len(queue) > tablePageSize {
+	if len(queue) > tablePageSize && !pagegate.DjangoAbsent(ctx) {
 		return nil, false, nil // the queue's own pager is not drawn yet
 	}
 	sc, err := readScope(ctx, s.db, p, now)
@@ -135,6 +135,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 // dashboard is get_dashboard's context, as far as the body draws it.
 type dashboard struct {
 	ask
+	// saves is whether the page's buttons are Go's to answer: the existing
+	// application, which has its own, is not there.
+	saves          bool
 	role           roleRules
 	years          []string
 	locked         string
@@ -172,7 +175,7 @@ type roleRow struct {
 // read gathers the dashboard; false hands the page on (a table longer
 // than one page).
 func read(ctx context.Context, r reader, a ask, role roleRules, now time.Time) (*dashboard, bool, error) {
-	d := &dashboard{ask: a, role: role, years: schooldirectory.FYOptions(now), locked: r.sc.locked, today: dayOf(now.In(zone))}
+	d := &dashboard{saves: pagegate.DjangoAbsent(ctx), ask: a, role: role, years: schooldirectory.FYOptions(now), locked: r.sc.locked, today: dayOf(now.In(zone))}
 	d.country = a.country
 	if d.locked != "" {
 		d.country = d.locked
@@ -218,7 +221,7 @@ func read(ctx context.Context, r reader, a ask, role roleRules, now time.Time) (
 	if d.fund, err = r.people(ctx, d.country, a.role); err != nil {
 		return nil, false, err
 	}
-	if len(d.fund) > tablePageSize {
+	if len(d.fund) > tablePageSize && !d.saves {
 		return nil, false, nil
 	}
 	sortFund(d.fund)
@@ -251,7 +254,7 @@ func (d *dashboard) readTracker(ctx context.Context, r reader, allocs []allocati
 		d.tracker = append(d.tracker, trackerRow{request: req, tag: tag})
 	}
 	d.trackerEntries = len(d.tracker)
-	if d.trackerEntries > tablePageSize {
+	if d.trackerEntries > tablePageSize && !d.saves {
 		return false, nil
 	}
 	byStaff := map[string]allocation{}

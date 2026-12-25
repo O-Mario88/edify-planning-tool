@@ -86,10 +86,10 @@ func (s *Service) approvePlan(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	if p.Status != fundapprovals.Awaiting(c.Person.ActiveRole) {
-		return desk.Answer{}, desk.Refuse("%s", "This request is not awaiting your approval (" + p.Label() + ").")
+		return desk.Answer{}, desk.Refuse("%s", "This request is not awaiting your approval ("+p.Label()+").")
 	}
 	if len(p.Issues) > 0 {
-		return desk.Answer{}, desk.Refuse("%s", "Cannot approve — request needs review: " + p.Issues[0])
+		return desk.Answer{}, desk.Refuse("%s", "Cannot approve — request needs review: "+p.Issues[0])
 	}
 	return desk.Answer{Message: p.Name + "'s fund plan was approved and sent to the Accountant."}, approveWeek(c, p.RequestID)
 }

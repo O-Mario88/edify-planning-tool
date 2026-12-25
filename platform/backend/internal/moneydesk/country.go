@@ -401,7 +401,7 @@ func (s *Service) submitBudget(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	if fault != "" {
-		return desk.Answer{}, desk.Refuse("%s", "Cannot submit — validation failed: " + fault)
+		return desk.Answer{}, desk.Refuse("%s", "Cannot submit — validation failed: "+fault)
 	}
 	staff, items := frozen(lines)
 	var version int
@@ -497,7 +497,7 @@ func budgetToDecide(c *desk.Call, verb string) (*submitted, error) {
 	case b.Country != "" && b.Country != mine && b.Country != homeCountry:
 		return nil, desk.Refuse("This budget belongs to a country outside your region.")
 	case b.Status != "submitted_to_rvp":
-		return nil, desk.Refuse("%s", "Only a submitted budget can be " + verb + ".")
+		return nil, desk.Refuse("%s", "Only a submitted budget can be "+verb+".")
 	}
 	return b, nil
 }

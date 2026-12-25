@@ -14,6 +14,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneydesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pddesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldesk"
@@ -22,7 +24,7 @@ import (
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
-func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins schooldesk.Joins) *desk.Desk {
+func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins schooldesk.Joins, files privatestore.Store) *desk.Desk {
 	zone, err := time.LoadLocation("Africa/Kampala")
 	if err != nil {
 		zone = time.FixedZone("EAT", 3*60*60)
@@ -37,7 +39,8 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	money.Draw(d)
 	projects := projectdesk.New(save, projectcapacity.NewService(pool, time.Now))
 	projects.Draw(d)
-	return d.Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...)
+	learning := &pddesk.Service{Files: files}
+	return d.Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...)
 }
 
 // clusterStaff offers a district's staff to a cluster's own form.
