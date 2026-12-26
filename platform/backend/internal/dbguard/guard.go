@@ -28,7 +28,7 @@ import (
 // can run in. Deployments add their exact production hostname through
 // EDIFY_DB_PRODUCTION_MARKERS.
 var builtinProductionMarkers = []string{
-	"edify-production-db",
+	"edify-production",
 	"edifyplanning.app",
 }
 

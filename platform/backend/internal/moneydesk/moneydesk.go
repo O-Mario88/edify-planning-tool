@@ -57,8 +57,7 @@ func (s *Service) Routes() []desk.Route {
 	return []desk.Route{
 		{Path: week + "/approve", Gate: weeklyGate, Drawer: s.approveWeekDrawer, Save: s.approveWeek},
 		{Path: week + "/(?:return|return-drawer)", Gate: weeklyGate, Drawer: s.returnWeekDrawer, Save: s.returnWeek},
-		{Path: "/fund-requests/advances/([^/]+)/pl-approve", Gate: weeklyGate, Save: s.approveAccounts,
-			Drawer: desk.Confirm("Approve Accountability", "", "You confirm the money is accounted for. It goes to the Accountant to clear.", "Approve")},
+		{Path: "/fund-requests/advances/([^/]+)/pl-approve", Gate: weeklyGate, Save: s.approveAccounts, Drawer: s.approveAccountsDrawer},
 		{Path: "/fund-requests/advances/([^/]+)/pl-return", Gate: weeklyGate, Save: s.returnAccounts, Drawer: s.returnAccountsDrawer},
 		{Path: "/fund-approvals/approve", Gate: approvalsGate, Drawer: s.approvePlanDrawer, Save: s.approvePlan},
 		{Path: "/fund-approvals/return", Gate: approvalsGate, Drawer: s.returnPlanDrawer, Save: s.returnPlan},
@@ -80,6 +79,7 @@ func (s *Service) Routes() []desk.Route {
 		{Path: "/disbursements/drawer", Gate: desksGate, Drawer: s.monthDrawer, Save: s.month},
 		{Path: "/finance/actions/drawer", Gate: desksGate, Drawer: s.actionDrawer, Save: s.action},
 		{Path: "/accounts/partner-invoices/([^/]+)/pay", Gate: partnersGate, Drawer: s.payInvoiceDrawer, Save: s.payInvoice},
+		{Path: "/accounts/partner-invoices/([^/]+)/void", Gate: partnersGate, Drawer: s.voidInvoiceDrawer, Save: s.voidInvoice},
 		{Path: amendmentsPage + "/([^/]+)/(approve|return|reject)", Gate: amendmentsPage, Drawer: s.amendmentDrawer, Save: s.reviewAmendment},
 		{Path: "/activities/([^/]+)/closure/close", Gate: closureGate, Save: s.close,
 			Drawer: desk.Confirm("Close Activity", "", "The record is locked, its figures are frozen and it moves to Completed Activities.", "Close Activity")},

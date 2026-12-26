@@ -47,6 +47,12 @@ func TestCheckDSN(t *testing.T) {
 			refused: "production marker",
 		},
 		{
+			name:    "any cluster named for production is refused",
+			policy:  Policy{Env: config.Development},
+			dsn:     "postgresql://u:p@edify-production-fra-do-user-1.b.db.ondigitalocean.com:25060/edify?sslmode=require",
+			refused: "production marker",
+		},
+		{
 			name:    "the production marker is refused even when allow-listed",
 			policy:  Policy{Env: config.Staging, AllowedHosts: []string{"edify-production-db.example.com"}},
 			dsn:     "postgresql://u:p@edify-production-db.example.com/db?sslmode=require",

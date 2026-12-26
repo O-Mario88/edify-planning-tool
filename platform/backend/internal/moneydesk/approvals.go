@@ -386,6 +386,15 @@ func (s *Service) drawInvoice(c *desk.Call, page *screensv1.GetPageResponse) err
 	h := page.GetHeader()
 	switch {
 	case i.Status == "confirmed_by_pl" && c.May(payAct):
+		off, _, err := i.calledOff(c)
+		if err != nil {
+			return err
+		}
+		if len(off) > 0 {
+			h.Badges = append(h.Badges, &screensv1.PageBadge{Text: "Work cancelled", Tone: "alert"})
+			h.Actions = append([]*screensv1.PageAction{desk.Button("Void Invoice", "/accounts/partner-invoices/"+i.ID+"/void", true)}, h.Actions...)
+			break
+		}
 		h.Actions = append([]*screensv1.PageAction{desk.Button("Pay Invoice", "/accounts/partner-invoices/"+i.ID+"/pay", true)}, h.Actions...)
 	case s.reviewer(c, i) == nil && c.Opens(approvalsGate):
 		path := "/fund-approvals/invoices/" + i.ID
@@ -399,11 +408,22 @@ func drawPartners(c *desk.Call, page *screensv1.GetPageResponse) error {
 	if !c.May(payAct) {
 		return nil
 	}
+	voids, err := desk.Column[string](c, `SELECT DISTINCT i.id FROM partner_invoice i JOIN partner_invoice_item it ON it.invoice_id = i.id
+  JOIN activity a ON a.id = it.activity_id WHERE i.status = 'confirmed_by_pl' AND (a.status IN ('cancelled', 'rejected') OR a.deleted_at IS NOT NULL)`)
+	if err != nil {
+		return err
+	}
 	desk.Tables(page, func(t *screensv1.PageTable) {
 		for _, row := range t.GetRows() {
 			for _, cell := range row.GetCells() {
 				for _, a := range cell.GetActions() {
 					if id, ok := strings.CutPrefix(a.GetHref(), "/partner-invoices/"); ok {
+						if desk.Among(id, voids...) {
+							// It cannot be paid: its row says why, and offers what can be done.
+							row.Cells[1].Text += " · WORK CANCELLED"
+							cell.Actions = append(cell.Actions, desk.Menu("Void Invoice", "/accounts/partner-invoices/"+id+"/void"))
+							break
+						}
 						cell.Actions = append(cell.Actions, desk.Menu("Pay Invoice", "/accounts/partner-invoices/"+id+"/pay"))
 						break
 					}

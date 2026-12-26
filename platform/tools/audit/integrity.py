@@ -105,9 +105,11 @@ CHECKS = [
     ),
     (
         "Money",
-        "Cleared accounts balance: paid out and paid back equal spent and returned",
+        "Cleared accounts balance, or the shortfall was explained and a lead agreed",
         """SELECT count(*) FROM advance_request WHERE status IN ('cleared', 'closed', 'accounted')
-  AND COALESCE(disbursed_amount, 0) + COALESCE(reimbursed_amount, 0) <> COALESCE(accounted_amount, 0) + COALESCE(returned_amount, 0)""",
+  AND COALESCE(disbursed_amount, 0) + COALESCE(reimbursed_amount, 0) <> COALESCE(accounted_amount, 0) + COALESCE(returned_amount, 0)
+  AND NOT (disbursed_amount > COALESCE(accounted_amount, 0) + COALESCE(returned_amount, 0) AND COALESCE(last_note, '') <> ''
+    AND accountability_pl_approved_by IS NOT NULL)""",
     ),
     (
         "Money",

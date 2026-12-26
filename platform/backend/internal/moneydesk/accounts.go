@@ -19,14 +19,17 @@ type advance struct {
 	Disbursed, Accounted, Returned, Reimbursed      *int64
 	Verified                                        bool
 	Activity, ActivityStatus, IAStatus, Label, Note string
+	// AgreedBy is the Program Lead (or country leader) who approved it.
+	AgreedBy, AgreedName string
 }
 
 var advanceSQL = `SELECT r.id, r.status, COALESCE(r.advance_type, ''), COALESCE(r.responsible_user_id, ''),
   COALESCE(NULLIF(u.name, ''), 'a staff member'), TRIM(COALESCE(r.accountability_netsuite_id, '')), COALESCE(r.amount, 0), r.disbursed_amount,
   r.accounted_amount, r.returned_amount, r.reimbursed_amount, r.return_verified_at IS NOT NULL, r.activity_id, a.status,
-  COALESCE(a.ia_verification_status, ''), COALESCE(l.label, ''), COALESCE(r.last_note, '')
+  COALESCE(a.ia_verification_status, ''), COALESCE(l.label, ''), COALESCE(r.last_note, ''),
+  COALESCE(r.accountability_pl_approved_by, ''), COALESCE(NULLIF(pl.name, ''), 'the Program Lead')
   FROM advance_request r JOIN activity a ON a.id = r.activity_id LEFT JOIN activity_schedule_cost_line l ON l.id = r.budget_line_id
-  LEFT JOIN "user" u ON u.id = r.responsible_user_id WHERE `
+  LEFT JOIN "user" u ON u.id = r.responsible_user_id LEFT JOIN "user" pl ON pl.id = r.accountability_pl_approved_by WHERE `
 
 func (a *advance) disbursed() int64 {
 	if a.Disbursed != nil {
@@ -44,6 +47,26 @@ func (a *advance) returned() int64  { return pick(a.Returned, 0) }
 // due is what a claim is owed: the spend less what was already paid out,
 // plus anything given back.
 func (a *advance) due() int64 { return a.accounted() - a.disbursed() + a.returned() }
+
+// short is what was neither spent nor given back.
+func (a *advance) short() int64 { return max(a.disbursed()-a.accounted()-a.returned(), 0) }
+
+// unagreed is why an accountant may not accept a's shortfall, or "". The
+// owner's rule (2026-12-26): the one who had the money explains it, the lead
+// agrees, and then the accountant clears it. Three people, never one.
+func (a *advance) unagreed(accountant string) string {
+	switch {
+	case a.short() == 0:
+		return ""
+	case strings.TrimSpace(a.Note) == "":
+		return "Cannot clear — " + ugx(a.short()) + " was neither spent nor returned, and nobody has explained it."
+	case a.AgreedBy == "" || a.AgreedBy == a.Owner:
+		return "Cannot clear — " + ugx(a.short()) + " was neither spent nor returned, and the Program Lead has not agreed to the explanation."
+	case accountant == a.AgreedBy || accountant == a.Owner:
+		return "Cannot clear — someone else must accept this explanation: you have already had a part in it."
+	}
+	return ""
+}
 
 func (a *advance) worked() bool {
 	return a.IAStatus == "confirmed" || a.ActivityStatus == "ia_verified" || a.ActivityStatus == "closed"
@@ -96,6 +119,24 @@ func (a *advance) waiting() bool {
 func review(c *desk.Call, a *advance, reason any) (now string, err error) {
 	_, err = c.One(`SELECT gateway_money_desk.review_accounts($1, $2, $3, $4)`, []any{a.ID, c.Person.UserID, reason, c.Now}, &now)
 	return now, err
+}
+
+// approveAccountsDrawer asks the lead to agree, with what they agree to.
+func (s *Service) approveAccountsDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
+	a, err := readAdvance(c, c.Args[0])
+	if err != nil {
+		return nil, err
+	}
+	if err := a.reviewer(c); err != nil {
+		return nil, err
+	}
+	items := []*desk.Item{desk.Facts("Activity cost", a.Label, "Given", ugx(a.disbursed()), "Spent", ugx(a.accounted()), "Returned", ugx(a.returned()))}
+	if a.short() > 0 {
+		items = append(items, desk.Note(ugx(a.short())+" was neither spent nor returned. "+a.OwnerName+" explained: “"+a.Note+
+			"” Approve only if you agree. The Accountant then decides whether to accept it.", "warning"))
+	}
+	items = append(items, desk.Note("You confirm the money is accounted for. It goes to the Accountant to clear.", "info"))
+	return desk.Form("Approve Accountability", a.OwnerName, "Approve", items...), nil
 }
 
 // approveAccounts is advance_service.pl_approve_accountability.
@@ -197,13 +238,14 @@ func (s *Service) clearWeek(c *desk.Call, id string) error {
 	if len(pending) == 0 {
 		return desk.Refuse("No submitted accountability awaits review on this request.")
 	}
-	var spent, back, owed int64
+	var spent, back, owed, short int64
 	for i := range pending {
 		a := &pending[i]
 		if err := clearAccounts(c, a.ID); err != nil {
 			return err
 		}
 		spent, back, owed = spent+a.accounted(), back+a.returned(), owed+max(a.accounted()-a.disbursed(), 0)
+		short += a.short()
 	}
 	if _, err = c.Exec(`SELECT gateway_money_desk.close_week($1, $2)`, id, c.Now); err != nil {
 		return err
@@ -211,6 +253,9 @@ func (s *Service) clearWeek(c *desk.Call, id string) error {
 	body := fmt.Sprintf("The Accountant cleared your accountability for the week of %s: %s spent, %s returned.", w.Start.Format("02 Jan"), ugx(spent), ugx(back))
 	if owed > 0 {
 		body += " " + ugx(owed) + " is owed to you and will be paid back."
+	}
+	if short > 0 {
+		body += " Your explanation for the other " + ugx(short) + " was accepted."
 	}
 	w.tell(c, "accountability_cleared", "Accountability cleared", body)
 	return nil
@@ -239,6 +284,16 @@ func clearAccounts(c *desk.Call, id string) error {
 		}
 		a.Verified = true
 	}
+	short, explained := a.short(), false
+	if short > 0 {
+		if said := a.unagreed(c.Person.UserID); said != "" {
+			return desk.Refuse("%s", said)
+		}
+		if !c.Values.On("accept_short") {
+			return desk.Refuse("Tick that you accept the explanation for the money that was neither spent nor returned, or return the accountability.")
+		}
+		explained = true
+	}
 	calledOff := a.ActivityStatus == "cancelled" || a.ActivityStatus == "deferred"
 	over := a.accounted() - a.disbursed()
 	switch {
@@ -246,9 +301,9 @@ func clearAccounts(c *desk.Call, id string) error {
 		return desk.Refuse("Cannot clear — no NetSuite Code on this accountability submission.")
 	case !a.worked() && !calledOff:
 		return desk.Refuse("Cannot final-clear — IA has not verified this activity yet. Finance clearance requires IA verification.")
-	case over < 0 && !a.Verified:
+	case over < 0 && !a.Verified && !explained:
 		return desk.Refuse("Cannot clear — the returned funds have not been verified by the Accountant yet (verify the return first).")
-	case over <= 0 && a.accounted() != a.disbursed()-a.returned()+pick(a.Reimbursed, 0):
+	case over <= 0 && a.accounted() != a.disbursed()-a.returned()-short+pick(a.Reimbursed, 0):
 		return desk.Refuse("Cannot clear — accounted amount does not reconcile with disbursed minus returned plus reimbursed. Critical finance error.")
 	}
 	if _, err := c.Exec(`SELECT gateway_money_desk.clear_accounts($1, $2, $3)`, a.ID, over <= 0, c.Now); err != nil {
@@ -269,8 +324,11 @@ func clearAccounts(c *desk.Call, id string) error {
 		return c.Audit("advance_request.route_to_reimbursement", "AdvanceRequest", a.ID,
 			map[string]any{"reimbursement_due": over, "activity_id": a.Activity})
 	}
-	return c.Audit("advance_request.approve_accountability", "AdvanceRequest", a.ID,
-		map[string]any{"accounted_amount": a.accounted(), "activity_id": a.Activity})
+	record := map[string]any{"accounted_amount": a.accounted(), "activity_id": a.Activity}
+	if explained {
+		record["not_returned"], record["explanation"], record["agreed_by"] = short, a.Note, a.AgreedBy
+	}
+	return c.Audit("advance_request.approve_accountability", "AdvanceRequest", a.ID, record)
 }
 
 // reimburse is process_reimbursement_action and advance_service.reimburse.
@@ -376,9 +434,26 @@ func clearDrawer(c *desk.Call, w *weekly, under string) (*screensv1.PageDrawer, 
 	if note != "" {
 		facts = append(facts, "Variance note", note)
 	}
-	return desk.Form("Confirm accountability for "+w.OwnerName, under, "Confirm clearance", desk.Heading("Submitted accountability"),
-		desk.Facts(facts...), desk.Lines(lines...),
-		desk.Note("Clearing is blocked while the NetSuite code is missing or IA has not verified the activity.", "info")), nil
+	items := []*desk.Item{desk.Heading("Submitted accountability"), desk.Facts(facts...), desk.Lines(lines...)}
+	var short int64
+	for i := range pending {
+		a := &pending[i]
+		if a.short() == 0 {
+			continue
+		}
+		if said := a.unagreed(c.Person.UserID); said != "" {
+			items = append(items, desk.Note(said, "warning"))
+			continue
+		}
+		short += a.short()
+		items = append(items, desk.Note(a.Label+": "+ugx(a.short())+" was neither spent nor returned. "+a.OwnerName+" explained: “"+a.Note+"” "+a.AgreedName+" agreed.", "warning"))
+	}
+	if short > 0 {
+		items = append(items, desk.Tick("accept_short", "I accept the explanation for "+ugx(short)+" not returned", false,
+			"The amount is recorded with your name, the explanation and who agreed. It cannot be undone."))
+	}
+	items = append(items, desk.Note("Clearing is blocked while the NetSuite code is missing or IA has not verified the activity.", "info"))
+	return desk.Form("Confirm accountability for "+w.OwnerName, under, "Confirm clearance", items...), nil
 }
 
 // action saves whichever finance action the drawer opened on.

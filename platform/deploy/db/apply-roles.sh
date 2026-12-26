@@ -29,7 +29,7 @@ if [[ -z "$url" ]]; then
 fi
 
 lowered="$(printf '%s' "$url" | tr '[:upper:]' '[:lower:]')"
-markers="edify-production-db,edifyplanning.app,${EDIFY_DB_PRODUCTION_MARKERS:-}"
+markers="edify-production,edifyplanning.app,${EDIFY_DB_PRODUCTION_MARKERS:-}"
 IFS=',' read -r -a marker_list <<<"$markers"
 for marker in "${marker_list[@]}"; do
   marker="$(printf '%s' "$marker" | tr '[:upper:]' '[:lower:]' | xargs)"

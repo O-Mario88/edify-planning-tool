@@ -194,6 +194,87 @@ func (s *Service) payInvoice(c *desk.Call) (desk.Answer, error) {
 	return desk.Answer{Message: fmt.Sprintf("Invoice paid — %d "+homecountry.Currency+" to the partner.", total)}, nil
 }
 
+// calledOff are the pieces of a confirmed invoice's work that were cancelled
+// or rejected after it was sent, and how many pieces it has.
+func (i *invoice) calledOff(c *desk.Call) (off []string, all int, err error) {
+	rows, err := desk.Rows[struct {
+		Name string
+		Off  bool
+	}](c, `SELECT COALESCE(NULLIF(a.activity_name_snapshot, ''), REPLACE(a.activity_type, '_', ' ')) || COALESCE(' · ' || sc.name, ''),
+  a.status IN ('cancelled', 'rejected') OR a.deleted_at IS NOT NULL
+  FROM partner_invoice_item it JOIN activity a ON a.id = it.activity_id LEFT JOIN school sc ON sc.id = a.school_id
+  WHERE it.invoice_id = $1 ORDER BY it.created_at, it.id`, i.ID)
+	for _, r := range rows {
+		if r.Off {
+			off = append(off, r.Name)
+		}
+	}
+	return off, len(rows), err
+}
+
+// voidable is why an invoice may not be voided, or its cancelled work.
+func (i *invoice) voidable(c *desk.Call) (off []string, all int, err error) {
+	if !c.May(payAct) {
+		return nil, 0, desk.Refuse(unauthorized)
+	}
+	if i.Status != "confirmed_by_pl" {
+		return nil, 0, desk.Refuse("Only an invoice waiting to be paid can be voided.")
+	}
+	if off, all, err = i.calledOff(c); err == nil && len(off) == 0 {
+		err = desk.Refuse("None of this invoice's work was cancelled. Pay it, or ask the Program Lead about it.")
+	}
+	return off, all, err
+}
+
+func (s *Service) voidInvoiceDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
+	i, err := readInvoice(c, false)
+	if err != nil {
+		return nil, err
+	}
+	off, all, err := i.voidable(c)
+	if err != nil {
+		return nil, err
+	}
+	said := "This invoice's work was cancelled: " + strings.Join(off, "; ") + "."
+	if len(off) < all {
+		said += fmt.Sprintf(" The other %d can go on a new invoice from the partner.", all-len(off))
+	}
+	return desk.Form("Void Invoice", i.Partner+" · "+i.period(), "Void Invoice", desk.Facts("Invoice", i.typeName(), "Payable", ugx(i.Payable)),
+		desk.Note(said+" Nothing is paid. The partner is told why, and this cannot be undone.", "warning"),
+		desk.Area("reason", "Reason", "", true, 512, "What the partner should know…")), nil
+}
+
+// voidInvoice takes an invoice whose work was cancelled off the payable list
+// (the owner's rule, 2026-12-26: the accountant does it, with a reason).
+func (s *Service) voidInvoice(c *desk.Call) (desk.Answer, error) {
+	reason := c.Values.Text("reason")
+	if reason == "" {
+		return desk.Answer{}, desk.Refuse(noReason)
+	}
+	i, err := readInvoice(c, true)
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	off, all, err := i.voidable(c)
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	if _, err := c.Exec(`SELECT gateway_money_desk.void_invoice($1, $2, $3)`, i.ID, cut(reason, 512), c.Now); err != nil {
+		return desk.Answer{}, err
+	}
+	if err := c.Audit("partner_invoice.void", "PartnerInvoice", i.ID,
+		map[string]any{"reason": reason, "payable_amount": i.Payable, "cancelled_work": len(off), "work": all}); err != nil {
+		return desk.Answer{}, err
+	}
+	next := ""
+	if len(off) < all {
+		next = " Send a new invoice for the work that was done."
+	}
+	i.tellPartner(c, "partner_invoice_voided", "Your invoice was voided",
+		"Your "+i.typeName()+" for "+i.period()+" was voided because its work was cancelled: "+strings.TrimRight(reason, ". ")+"."+next)
+	return desk.Answer{Message: "Invoice voided. The partner was told why."}, nil
+}
+
 // work is an activity as its partner's payment reads it.
 type work struct {
 	ID, Kind, Status, Delivery, PaymentStatus, Salesforce, RecordType string

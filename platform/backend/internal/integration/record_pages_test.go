@@ -264,6 +264,38 @@ func authenticatorCode(t *testing.T, secret string) string {
 	return fmt.Sprintf("%06d", (binary.BigEndian.Uint32(digest[at:at+4])&0x7fffffff)%1_000_000)
 }
 
+// An invoice whose work was cancelled cannot be paid: the accountant voids it
+// with a reason, once, and the partner is told (the owner's rule, 2026-12-26).
+func TestAnInvoiceWhoseWorkWasCancelledIsVoidedByTheAccountant(t *testing.T) {
+	r := openRecords(t)
+	const page, pay, void = "/partner-invoices/rpinv000001", "/accounts/partner-invoices/rpinv000001/pay", "/accounts/partner-invoices/rpinv000001/void"
+	why := map[string]string{"reason": "The school closed for the term"}
+	r.saves("pl1", "/fund-approvals/invoices/rpinv000001/confirm", nil)
+	r.shows("accountant", page, "Pay Invoice", "!Void Invoice")
+	r.refused(r.press("accountant", void, "", why), "None of this invoice's work was cancelled")
+
+	r.put(`UPDATE activity SET status = 'cancelled' WHERE id = 'rppart'`)
+	r.shows("accountant", page, "!Pay Invoice", "Void Invoice", "Work cancelled")
+	r.shows("accountant", "/accounts/partner-payments", "WORK CANCELLED", void)
+	r.shows("accountant", "/todos", "Void Partner Invoice")
+	r.shows("pl1", page, "!Void Invoice")
+	r.shows("partner", page, "!Void Invoice")
+	for _, who := range []string{"pl1", "partner", "cceo", "cd"} {
+		r.declined(r.press(who, void, "", why))
+	}
+	r.refused(r.press("accountant", void, "", nil), "eason")
+	r.is(`SELECT status FROM partner_invoice WHERE id = 'rpinv000001'`, "confirmed_by_pl")
+
+	r.kept(r.fills("accountant", void, why), "voided")
+	r.is(`SELECT status || ' ' || pl_note FROM partner_invoice WHERE id = 'rpinv000001'`, "voided The school closed for the term")
+	r.is(`SELECT count(*)::text FROM partner_payment WHERE activity_id = 'rppart'`, "0")
+	r.is(`SELECT count(*)::text FROM audit_log WHERE action = 'partner_invoice.void' AND subject_id = 'rpinv000001'`, "1")
+	r.told("partner", "partner_invoice_voided", "rpinv000001", 1)
+	r.shows("partner", page, "The school closed for the term", "Voided")
+	r.shows("accountant", "/accounts/partner-payments", "!"+void)
+	r.refused(r.press("accountant", void, "", why), "waiting to be paid")
+}
+
 func TestAnAuthenticatorAppIsSetUpAndRemovedInGo(t *testing.T) {
 	const email = "cceo11@edify.org"
 	userID := borrowAccount(t, email)

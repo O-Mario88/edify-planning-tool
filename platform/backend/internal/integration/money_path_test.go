@@ -204,3 +204,44 @@ func TestAccountsAreCorrectedReimbursedAndClosed(t *testing.T) {
 		t.Errorf("the settled week is %q: %v", status, err)
 	}
 }
+
+// Money neither spent nor given back is cleared only when the officer has
+// explained it, the lead has agreed and the accountant accepts it by a tick
+// (the owner's rule, 2026-12-26), and the record says all three.
+func TestExplainedUnderSpendingIsClearedByTheAccountantAfterTheLeadAgrees(t *testing.T) {
+	f := fund(t, 12000)
+	r := asPeople(t)
+	put := func(q string, args ...any) {
+		t.Helper()
+		if _, err := admin.Exec(context.Background(), q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	advance := f.advance[0]
+	put(`UPDATE advance_request SET status = 'accountability_pl_pending', disbursed_amount = amount, accounted_amount = 9000, returned_amount = 0,
+  accountability_netsuite_id = 'EXP-' || id, last_note = '' WHERE id = $1`, advance)
+	put(`UPDATE weekly_fund_request SET status = 'disbursed', disbursed_amount = total_amount, receipt_confirmed_at = now() WHERE id = $1`, f.week)
+	put(`UPDATE activity SET status = 'ia_verified', ia_verification_status = 'confirmed' WHERE id = $1`, f.work[0])
+	const accept = "accept_short"
+	clear := "/finance/actions/drawer?action=confirm_accountability&request_id=" + f.week
+	approve := "/fund-requests/advances/" + advance + "/pl-approve"
+	const lead = "pl1"
+
+	r.refused(r.press("accountant", clear, "", map[string]string{accept: "true"}), "No submitted accountability")
+	// A record that reached the accountant another way, unexplained or unagreed.
+	put(`UPDATE advance_request SET status = 'accountability_pending' WHERE id = $1`, advance)
+	r.refused(r.press("accountant", clear, "", map[string]string{accept: "true"}), "nobody has explained it")
+	put(`UPDATE advance_request SET last_note = 'The bus fare had no receipt' WHERE id = $1`, advance)
+	r.refused(r.press("accountant", clear, "", map[string]string{accept: "true"}), "Program Lead has not agreed")
+	put(`UPDATE advance_request SET status = 'accountability_pl_pending' WHERE id = $1`, advance)
+	r.opensDrawer(lead, approve, "3,000", "was neither spent nor returned", "The bus fare had no receipt")
+	r.kept(r.press(lead, approve, "", nil), "sent to the Accountant")
+	r.opensDrawer("accountant", clear, "The bus fare had no receipt", "I accept the explanation", "agreed.")
+	r.refused(r.press("accountant", clear, "", nil), "Tick that you accept")
+	r.kept(r.press("accountant", clear, "", map[string]string{accept: "true"}), "cleared")
+	r.is(`SELECT status || ' ' || accounted_amount || ' ' || COALESCE(returned_amount, 0) FROM advance_request WHERE id = '`+advance+`'`, "accounted 9000 0")
+	r.is(`SELECT status FROM weekly_fund_request WHERE id = '`+f.week+`'`, "accounted")
+	r.is(`SELECT count(*)::text FROM notification WHERE recipient_id = '`+f.officer+`' AND context_id = '`+f.week+`' AND body LIKE '%explanation for the other%3,000 was accepted%'`, "1")
+	r.is(`SELECT count(*)::text FROM audit_log WHERE action = 'advance_request.approve_accountability' AND subject_id = '`+advance+`'
+  AND payload::text LIKE '%bus fare%' AND payload::text LIKE '%3000%' AND payload::text LIKE '%agreed_by%'`, "1")
+}

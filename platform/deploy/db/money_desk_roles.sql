@@ -32,7 +32,7 @@ GRANT SELECT, INSERT ON disbursement, partner_payment, finance_audit_log, activi
 GRANT SELECT, UPDATE, DELETE ON partner_invoice_item TO edify_money_desk_owner;
 GRANT SELECT, INSERT, UPDATE ON activity_closure, completed_activity_snapshot, analytics_publish_record
   TO edify_money_desk_owner;
-GRANT SELECT (id, status, payment_status, ia_verification_status),
+GRANT SELECT (id, status, payment_status, ia_verification_status, deleted_at),
   UPDATE (status, payment_status, ia_verification_status, updated_at) ON activity TO edify_money_desk_owner;
 GRANT SELECT (id, rule_id, activity_id, reversed_at), UPDATE (reversed_at, reversed_reason)
   ON hr_milestone_progress_credit TO edify_money_desk_owner;
@@ -58,6 +58,8 @@ GRANT SELECT (activity_id, is_current, reference_cost, operational_cost, referen
   ON activity_cost_snapshot TO edify_activities_rw;
 GRANT INSERT (source_note) ON cost_catalogue TO edify_activities_rw;
 GRANT SELECT (source_note) ON cost_catalogue TO edify_gateway_ro;
+-- Who agreed to an explained shortfall, before the accountant accepts it.
+GRANT SELECT (accountability_pl_approved_by) ON advance_request TO edify_gateway_ro;
 GRANT SELECT ON weekly_fund_request, weekly_fund_request_line, fund_request, fund_request_item, advance_request,
   partner_invoice, partner_invoice_item, partner_payment, activity_closure, activity_reopen_request,
   completed_activity_snapshot, analytics_publish_record TO edify_activities_rw;
@@ -477,6 +479,25 @@ BEGIN
   IF p_reason IS NOT NULL THEN
     DELETE FROM public.partner_invoice_item WHERE invoice_id = p_id;
   END IF;
+END
+$fn$;
+
+-- An invoice whose work was cancelled after the lead confirmed it, taken off
+-- the payable list by the accountant. Its pieces are freed, so work that was
+-- done can go on a new invoice. An invoice with any payment on it, or with no
+-- cancelled work, is left as it is.
+CREATE OR REPLACE FUNCTION gateway_money_desk.void_invoice(p_id varchar, p_reason text, p_now timestamptz) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE n bigint;
+BEGIN
+  UPDATE public.partner_invoice i SET status = 'voided', pl_note = p_reason, updated_at = p_now
+   WHERE i.id = p_id AND i.status = 'confirmed_by_pl' AND btrim(p_reason) <> ''
+     AND NOT EXISTS (SELECT 1 FROM public.partner_invoice_item it WHERE it.invoice_id = i.id AND it.payment_id IS NOT NULL)
+     AND EXISTS (SELECT 1 FROM public.partner_invoice_item it JOIN public.activity a ON a.id = it.activity_id
+                  WHERE it.invoice_id = i.id AND (a.status IN ('cancelled', 'rejected') OR a.deleted_at IS NOT NULL));
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM gateway_money_desk.moved(n, 'the invoice');
+  DELETE FROM public.partner_invoice_item WHERE invoice_id = p_id;
 END
 $fn$;
 

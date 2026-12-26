@@ -189,15 +189,23 @@ func partnerInvoiceTodos(ctx context.Context, s *Service, r *reader) ([]todo, er
 	return rowsOf(ctx, s, func(row pgx.CollectableRow) (todo, error) {
 		var id, partner, kind string
 		var from, to time.Time
-		if err := row.Scan(&id, &partner, &kind, &from, &to); err != nil {
+		var off bool
+		if err := row.Scan(&id, &partner, &kind, &from, &to, &off); err != nil {
 			return todo{}, err
 		}
 		label := rules.Handoffs.InvoiceLabels[kind]
 		if label == "" {
 			label = kind
 		}
+		title, action := title, action
+		if off && status == "confirmed_by_pl" {
+			// It cannot be paid: the accountant takes it off the list.
+			title, action = "Void Partner Invoice: Its Work Was Cancelled", "Open"
+		}
 		return asked("pinv-"+id, title, partner+" · "+label+" · "+from.Format("02 Jan")+" – "+to.Format("02 Jan 2006"), "Finance", "high", partner, action, "/partner-invoices/"+id), nil
-	}, `SELECT pi.id, COALESCE(p.name, 'Partner'), pi.invoice_type, pi.period_start, pi.period_end FROM partner_invoice pi
+	}, `SELECT pi.id, COALESCE(p.name, 'Partner'), pi.invoice_type, pi.period_start, pi.period_end,
+  EXISTS (SELECT 1 FROM partner_invoice_item i JOIN activity a ON a.id = i.activity_id WHERE i.invoice_id = pi.id AND (a.status IN ('cancelled', 'rejected') OR a.deleted_at IS NOT NULL))
+FROM partner_invoice pi
 LEFT JOIN partner p ON p.id = pi.partner_id AND p.deleted_at IS NULL WHERE pi.status = $1 AND `+where+` ORDER BY pi.created_at, pi.id LIMIT 20`, args...)
 }
 

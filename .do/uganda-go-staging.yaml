@@ -58,7 +58,7 @@ services:
         scope: RUN_TIME
         value: ${db.HOSTNAME}
       - key: EDIFY_DB_PRODUCTION_MARKERS
-        value: edify-production-db,edifyplanning.app
+        value: edify-production,edifyplanning.app
       - key: EDIFY_ANALYTICS_ADDR
         scope: RUN_TIME
         value: ${analytics.PRIVATE_DOMAIN}:50061
@@ -145,7 +145,7 @@ workers:
         scope: RUN_TIME
         value: ${db.HOSTNAME}
       - key: EDIFY_DB_PRODUCTION_MARKERS
-        value: edify-production-db,edifyplanning.app
+        value: edify-production,edifyplanning.app
       - key: EDIFY_DATABASE_URL
         scope: RUN_TIME
         type: SECRET

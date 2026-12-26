@@ -196,6 +196,11 @@ func (i raisedInvoice) words() (what, stage, tone string) {
 		if i.note != "" {
 			stage = "Returned — " + i.note
 		}
+	case "voided":
+		stage, tone = "Voided — its work was cancelled", "danger"
+		if i.note != "" {
+			stage = "Voided — " + i.note
+		}
 	case "paid":
 		stage, tone = "Paid", "success"
 	default:

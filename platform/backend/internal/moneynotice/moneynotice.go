@@ -44,6 +44,7 @@ var answered = map[string][]string{
 
 	"partner_invoice_confirmed": {"partner_invoice_submitted"},
 	"partner_invoice_returned":  {"partner_invoice_submitted"},
+	"partner_invoice_voided":    {"partner_invoice_confirmed"},
 	"partner_invoice_paid":      {"partner_invoice_submitted", "partner_invoice_confirmed"},
 
 	"country_budget_submitted": {"country_budget_returned"},
