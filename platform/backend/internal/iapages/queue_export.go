@@ -105,7 +105,7 @@ func (s *Service) verificationExport(ctx context.Context, p auth.Principal, quer
 		return "", nil, handled, err
 	}
 	for key := range query {
-		if !slices.Contains(verificationQuery, key) && key != "export" && key != "format" {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(verificationQuery, key) && key != "export" && key != "format" {
 			return "", nil, false, nil
 		}
 	}

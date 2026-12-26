@@ -171,6 +171,14 @@ WHERE school_id = ANY($1) AND status IS DISTINCT FROM $2 GROUP BY school_id`, pk
 	}
 	gateRules := schoolprofile.GateRules()
 	core := gateRules.Core
+	asked := make([]visitgate.School, len(list))
+	for i, sc := range list {
+		asked[i] = visitgate.School{ID: sc.id, Code: sc.code, Name: sc.name, Type: sc.schoolType}
+	}
+	gates, err := visitgate.OfMany(ctx, db, gateRules, asked, fy, pg.operational)
+	if err != nil {
+		return nil, err
+	}
 	out := []row{}
 	for _, sc := range list {
 		r := row{school: sc, assessment: cells[sc.id], partnerCount: partners[sc.id], extraGroupTrainings: extra[sc.id]}
@@ -232,10 +240,7 @@ WHERE school_id = ANY($1) AND status IS DISTINCT FROM $2 GROUP BY school_id`, pk
 				break
 			}
 		}
-		if r.gate, err = visitgate.Of(ctx, db, gateRules, visitgate.School{ID: sc.id, Code: sc.code, Name: sc.name, Type: sc.schoolType},
-			fy, pg.operational); err != nil {
-			return nil, err
-		}
+		r.gate = gates[sc.id]
 		out = append(out, r)
 	}
 	return out, nil

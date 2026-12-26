@@ -20,6 +20,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
 // DB is what the page reads and writes through: the gateway's pool.
@@ -72,7 +73,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	for key := range query {
-		if key != "fy" {
+		if !pagegate.DjangoAbsent(ctx) && key != "fy" {
 			return nil, false, nil
 		}
 	}
@@ -115,13 +116,11 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	if len(v.rows) > pageSize {
-		return nil, false, nil
-	}
+	v.query = query
 	return v.page(doors, schooldirectory.FYOptions(now), now.In(zone)), true, nil
 }
 
-// pageSize is TABLE_PAGE_SIZE: a longer table has a pager (not built here).
+// pageSize is TABLE_PAGE_SIZE, the courses table's page.
 const pageSize = 50
 
 func dateOf(t time.Time) time.Time {
@@ -233,6 +232,7 @@ type message struct {
 }
 
 type view struct {
+	query       url.Values
 	fy          string
 	today       time.Time
 	allocation  int64
@@ -818,6 +818,7 @@ func (v *view) courses() []*screensv1.PageBlock {
 			{Text: statusLabel(r.status), Tone: "primary", Badge: true}, cell(funding), cell(nextAction(r.status) + " →"),
 		}})
 	}
+	tablepager.Cut(table, pageSize, v.query, "courses_page")
 	return []*screensv1.PageBlock{
 		{Kind: &screensv1.PageBlock_Section{Section: "My Courses"}},
 		{Kind: &screensv1.PageBlock_Chips{Chips: chips}},

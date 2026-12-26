@@ -315,19 +315,22 @@ func (s *School) listed(canAssign bool) myplan.ListSchool {
 // (list_actions.offer); a colleague's school offers nothing.
 func ownMenus(ctx context.Context, db schooldirectory.Querier, p auth.Principal, fy string, schools []*School, now time.Time) (map[string][]*screensv1.PageAction, error) {
 	gateRules, operational := schoolprofile.GateRules(), schooldirectory.OperationalFY(now)
-	own := []myplan.ListSchool{}
+	mine := []*School{}
 	for _, s := range schools {
-		if s.OfficerID == "" || (s.OfficerID != p.StaffProfileID && s.OfficerID != p.UserID) {
-			continue
+		if s.OfficerID != "" && (s.OfficerID == p.StaffProfileID || s.OfficerID == p.UserID) {
+			mine = append(mine, s)
 		}
-		g, err := visitgate.Of(ctx, db, gateRules, visitgate.School{ID: s.ID, Code: s.Code, Name: s.Name, Type: s.Type}, fy, operational)
-		if err != nil {
-			return nil, err
-		}
-		own = append(own, s.listed(g.CanAssignPartner))
 	}
-	if len(own) == 0 {
+	if len(mine) == 0 {
 		return nil, nil
+	}
+	gates, err := visitgate.OfMany(ctx, db, gateRules, gateSchools(mine), fy, operational)
+	if err != nil {
+		return nil, err
+	}
+	own := make([]myplan.ListSchool, len(mine))
+	for i, s := range mine {
+		own[i] = s.listed(gates[s.ID].CanAssignPartner)
 	}
 	return myplan.ListMenus(ctx, db, p, fy, own)
 }

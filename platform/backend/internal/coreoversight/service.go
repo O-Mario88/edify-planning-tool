@@ -59,6 +59,10 @@ func passed(query url.Values) url.Values {
 // Every other address under the page is not found there for every reader,
 // and so it is here.
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	if path == under && pagegate.DjangoAbsent(ctx) {
+		// The address without its slash is the same page (APPEND_SLASH).
+		path = Path
+	}
 	if path != Path {
 		if (path == under || strings.HasPrefix(path, Path)) && rules.FeedOpensPage {
 			return nil, true, ErrNotAvailable

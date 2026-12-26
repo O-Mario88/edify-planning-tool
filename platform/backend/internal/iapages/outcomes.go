@@ -13,6 +13,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolcode"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -149,63 +150,36 @@ func localDay(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-// outcomes is the Outcomes view's blocks, or served false where it reads
-// what Go does not draw yet: paired SSAs, published measurement rules,
-// evidence beyond the SSA, an empty scope or enrolment list, or a second
-// page.
-func (s *Service) outcomes(ctx context.Context, scope schooldirectory.Scope, query url.Values, now time.Time) ([]*screensv1.PageBlock, bool, error) {
-	o := rules.Dashboard.Outcomes
-	if scope.SummaryOnly {
-		return nil, false, nil
-	}
+// outcomes is the Outcomes view's blocks: school change across the
+// portfolio, the evidence beyond the SSA and the project cohorts.
+func (s *Service) outcomes(ctx context.Context, scope schooldirectory.Scope, query url.Values, now time.Time) ([]*screensv1.PageBlock, error) {
 	fy, choices := chosenFY(query, now)
-	prev := strconv.Itoa(mustInt(fy) - 1)
-	schools, sargs := activeSchools(scope)
-	var inScope int
-	var paired, published, evidence bool
-	n := len(sargs)
-	if err := s.db.QueryRow(ctx, fmt.Sprintf(`
-WITH sc AS (SELECT s.id FROM school s WHERE %[1]s),
-cur AS (SELECT DISTINCT ON (r.school_id) r.school_id, (r.date_of_ssa AT TIME ZONE 'UTC')::date AS d FROM ssa_record r
-        WHERE r.school_id IN (SELECT id FROM sc) AND r.fy = $%[2]d AND r.deleted_at IS NULL AND r.verification_status = 'confirmed'
-        ORDER BY r.school_id, r.date_of_ssa DESC, r.created_at DESC),
-pre AS (SELECT DISTINCT ON (r.school_id) r.school_id, (r.date_of_ssa AT TIME ZONE 'UTC')::date AS d FROM ssa_record r
-        WHERE r.school_id IN (SELECT school_id FROM cur) AND r.fy = $%[3]d AND r.deleted_at IS NULL AND r.verification_status = 'confirmed'
-        ORDER BY r.school_id, r.date_of_ssa DESC, r.created_at DESC)
-SELECT (SELECT count(*) FROM sc),
-       EXISTS (SELECT 1 FROM cur JOIN pre USING (school_id) WHERE cur.d IS NULL OR pre.d IS NULL OR cur.d - pre.d >= $%[4]d),
-       EXISTS (SELECT 1 FROM activity_intervention_mapping m WHERE m.status = $%[5]d AND m.active
-               AND COALESCE(m.intervention, '') <> '' AND btrim(COALESCE(m.country, '')) = ''),
-       EXISTS (SELECT 1 FROM impact_learning_result) OR EXISTS (SELECT 1 FROM impact_discipleship_record)
-       OR EXISTS (SELECT 1 FROM impact_edtech_deployment) OR EXISTS (SELECT 1 FROM impact_edtech_check)
-       OR EXISTS (SELECT 1 FROM mscs_story)`, schools, n+1, n+2, n+3, n+4),
-		append(slices.Clone(sargs), fy, prev, o.MinIntervalDays, o.RulePublishedStatus)...).Scan(&inScope, &paired, &published, &evidence); err != nil {
-		return nil, true, fmt.Errorf("iapages: reading the portfolio's evidence: %w", err)
-	}
-	// Each of these reads figures Go does not compute yet.
-	if inScope == 0 || paired || published || evidence {
-		return nil, false, nil
-	}
-	groups, err := s.outcomeAreaGroups(ctx)
+	w, err := s.scopeWorkspace(ctx, scope, query.Get("project"), now)
 	if err != nil {
-		return nil, true, err
+		return nil, err
 	}
-	if len(groups) > outcomesPageSize {
-		return nil, false, nil
-	}
-	w, err := s.workspace(ctx, scope, schools, sargs, query.Get("project"), now)
+	portfolio, err := s.portfolioChange(ctx, scope, fy)
 	if err != nil {
-		return nil, true, err
+		return nil, err
 	}
-	if w.total == 0 || w.total > outcomesPageSize {
-		// The empty table's words and a second page are not drawn here yet.
-		return nil, false, nil
+	evidence, err := s.outcomeEvidence(ctx, scope, fy)
+	if err != nil {
+		return nil, err
 	}
 	blocks := outcomeFilters(fy, choices, w)
-	blocks = append(blocks, portfolioBlocks(w.scopeLabel, fy, prev, inScope, groups)...)
-	blocks = append(blocks, beyondSSABlocks()...)
-	blocks = append(blocks, cohortBlocks(w)...)
-	return blocks, true, nil
+	blocks = append(blocks, portfolioBlocks(w.scopeLabel, portfolio, query)...)
+	blocks = append(blocks, beyondSSABlocks(evidence)...)
+	return append(blocks, cohortBlocks(w, query)...), nil
+}
+
+// scopeWorkspace is outcome_workspace over the reader's operating schools;
+// a reader of summaries alone has none.
+func (s *Service) scopeWorkspace(ctx context.Context, scope schooldirectory.Scope, project string, now time.Time) (outcomeWorkspace, error) {
+	schools, args := "FALSE", []any{}
+	if !scope.SummaryOnly {
+		schools, args = activeSchools(scope)
+	}
+	return s.workspace(ctx, scope, schools, args, project, now)
 }
 
 func mustInt(s string) int {
@@ -227,19 +201,6 @@ func activeSchools(scope schooldirectory.Scope) (string, []any) {
 type areaGroup struct {
 	name    string
 	domains []string
-}
-
-// outcomeAreaGroups is _outcome_area_groups' names.
-func (s *Service) outcomeAreaGroups(ctx context.Context) ([]string, error) {
-	groups, err := s.areaGroups(ctx)
-	if err != nil {
-		return nil, err
-	}
-	names := make([]string, 0, len(groups))
-	for _, g := range groups {
-		names = append(names, g.name)
-	}
-	return names, nil
 }
 
 // areaGroups is _outcome_area_groups: the approved areas (the newest
@@ -489,7 +450,7 @@ func (e enrolment) row(today time.Time) evidenceRow {
 		r.due = e.due.Format("2006-01-02")
 	}
 	if measured {
-		d := math.RoundToEven((*e.followUpScore-*e.baselineScore)*100) / 100
+		d := pyRound2(*e.followUpScore - *e.baselineScore)
 		r.delta = &d
 	}
 	return r
@@ -659,49 +620,151 @@ func tableBlock(t *screensv1.PageTable) *screensv1.PageBlock {
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}}
 }
 
-// portfolioBlocks is School change across the portfolio with nothing
-// measured: every area unmeasured.
-func portfolioBlocks(scopeLabel, fy, prev string, inScope int, groups []string) []*screensv1.PageBlock {
-	o := rules.Dashboard.Outcomes
-	period := fmt.Sprintf("FY%s → FY%s", prev, fy)
-	strip := tileStrip("School change", []metricTile{
-		tile("Schools With Paired Confirmed SSAs", fmt.Sprintf("0 / %d", inScope), period+", readings at least 120 days apart", "info", ""),
-		tile("Schools Improved (Share of Measured)", "Not measured", "no school has two comparable confirmed SSAs", "neutral", ""),
-		tile("Schools Declined (Share of Measured)", "Not measured", "no school has two comparable confirmed SSAs", "neutral", ""),
-		tile("Median Days Between Paired SSAs", "Not measured", "between the two confirmed readings compared", "neutral", ""),
-	})
-	t := &screensv1.PageTable{Columns: columns("Outcome area / domain", "Schools measured", "Improved", "Declined", "No change", "Median change", "Evidence")}
-	for _, g := range groups {
-		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: g, Strong: true}, cell("Not measured"), cell("—"), cell("—"), cell("—"), cell("Not measured"), cell(o.InsufficientLabel),
-		}})
+// pageOfTable is a table's page of rows, its pager after it.
+func pageOfTable(t *screensv1.PageTable, param string, query url.Values) []*screensv1.PageBlock {
+	total := len(t.Rows)
+	number, pages := closedschools.PageOf(query.Get(param), total, outcomesPageSize)
+	t.Rows = t.Rows[(number-1)*outcomesPageSize : min(number*outcomesPageSize, total)]
+	blocks := []*screensv1.PageBlock{tableBlock(t)}
+	if pages > 1 {
+		blocks = append(blocks, closedschools.PagerPanel(param, number, pages, total, outcomesPageSize, query, rules.QueryKeysNotPassed))
 	}
-	return []*screensv1.PageBlock{
-		panelOf("School change across the portfolio", textItem(fmt.Sprintf("%s · every school in scope with a confirmed SSA in FY%s and FY%s · %s",
-			scopeLabel, prev, fy, o.FallbackLabel))),
-		strip,
-		panelOf("By outcome area and SSA domain"),
-		tableBlock(t),
-		panelOf("", textItem(o.PortfolioLimitation+" "+o.RuleSentence)),
-	}
+	return blocks
 }
 
-// beyondSSABlocks is Student learning, discipleship and EdTech with no
-// record of any of them.
-func beyondSSABlocks() []*screensv1.PageBlock {
+// counted is a share beside its count: "40% (2)".
+func counted(row map[string]any, key string) *screensv1.PageCell {
+	return cell(fmt.Sprintf("%s%% (%s)", pyStr(row[key+"_pct"]), pyStr(row[key])))
+}
+
+// portfolioBlocks is School change across the portfolio (portfolio_tiles
+// and the area table). Nothing measured reads "Not measured", never 0.
+func portfolioBlocks(scopeLabel string, pf map[string]any, query url.Values) []*screensv1.PageBlock {
 	o := rules.Dashboard.Outcomes
+	text := func(key string) string { return pyStr(pf[key]) }
+	measured := pf["measured"].(int)
+	const none = "no school has two comparable confirmed SSAs"
+	improved, declined, median := "Not measured", "Not measured", "Not measured"
+	improvedNote, declinedNote, improvedTone, declinedTone := none, none, "neutral", "neutral"
+	if measured > 0 {
+		improved, declined = text("improved_pct")+"%", text("declined_pct")+"%"
+		improvedNote = fmt.Sprintf("%s of %d schools · %s", text("improved"), measured, text("rule_label"))
+		declinedNote = fmt.Sprintf("%s of %d schools · %s", text("declined"), measured, text("rule_label"))
+		improvedTone = "success"
+		if pf["declined"].(int) > 0 {
+			declinedTone = "danger"
+		}
+		if pf["median_interval_days"] != nil {
+			median = text("median_interval_days")
+		}
+	}
+	strip := tileStrip("School change", []metricTile{
+		tile("Schools With Paired Confirmed SSAs", fmt.Sprintf("%d / %s", measured, text("schools_in_scope")),
+			fmt.Sprintf("FY%s → FY%s, readings at least 120 days apart", text("prev_fy"), text("fy")), "info", ""),
+		tile("Schools Improved (Share of Measured)", improved, improvedNote, improvedTone, ""),
+		tile("Schools Declined (Share of Measured)", declined, declinedNote, declinedTone, ""),
+		tile("Median Days Between Paired SSAs", median, "between the two confirmed readings compared", "neutral", ""),
+	})
+	t := &screensv1.PageTable{Columns: columns("Outcome area / domain", "Schools measured", "Improved", "Declined", "No change", "Median change", "Evidence")}
+	for _, v := range list(pf["rows"]) {
+		row := obj(v)
+		name := &screensv1.PageCell{Text: pyStr(row["name"]), Strong: true}
+		if row["is_area"] != true {
+			name = cell("— " + pyStr(row["name"]))
+		}
+		if row["n"] == 0 {
+			t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
+				name, cell("Not measured"), cell("—"), cell("—"), cell("—"), cell("Not measured"), cell(o.InsufficientLabel)}})
+			continue
+		}
+		unchanged := pyStr(row["no_change"])
+		if kept := row["maintained"].(int); kept > 0 {
+			unchanged += fmt.Sprintf(" · %d kept strong", kept)
+		}
+		change := "Not measured"
+		if row["withheld"] == true {
+			change = "n too small"
+		} else if m, ok := row["median_change"].(float64); ok {
+			change = strconv.FormatFloat(m, 'f', 2, 64)
+		}
+		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
+			name, cell(pyStr(row["n"])), counted(row, "improved"), counted(row, "declined"), cell(unchanged), cell(change),
+			cell(pyStr(obj(row["grade"])["label"]))}})
+	}
+	area := panelOf("By outcome area and SSA domain")
+	area.GetPanel().Subtitle = "Evidence: " + pyStr(obj(pf["grade"])["label"])
+	limits := text("limitation") + " " + text("rule_sentence")
+	if days, ok := pf["median_interval_days"].(int); ok && days > 0 {
+		limits += fmt.Sprintf(" Median %d days between the readings compared.", days)
+	}
+	blocks := []*screensv1.PageBlock{
+		panelOf("School change across the portfolio", textItem(fmt.Sprintf("%s · every school in scope with a confirmed SSA in FY%s and FY%s · %s",
+			scopeLabel, text("prev_fy"), text("fy"), text("rule_label")))),
+		strip,
+		area,
+	}
+	blocks = append(blocks, pageOfTable(t, "pf_rows_page", query)...)
+	return append(blocks, panelOf("", textItem(limits)))
+}
+
+// beyondSSABlocks is Student learning, discipleship and EdTech
+// (outcome_evidence).
+func beyondSSABlocks(ev map[string]any) []*screensv1.PageBlock {
+	learning, discipleship, edtech := obj(ev["learning"]), obj(ev["discipleship"]), obj(ev["edtech"])
+	schoolsOf := func(m map[string]any, key, suffix string) string {
+		if !truthy(m[key]) {
+			return "Not measured"
+		}
+		return pyStr(m[key]) + suffix
+	}
+	grade := func(m map[string]any) string { return pyStr(obj(m["grade"])["label"]) }
+
+	shown := "No class has confirmed results in both years"
+	if truthy(learning["comparisons"]) {
+		shown = fmt.Sprintf("%s of %s class comparisons improved (%s%%), %s declined · same class and subject year on year · %s",
+			pyStr(learning["improved"]), pyStr(learning["comparisons"]), pyStr(learning["improved_pct"]), pyStr(learning["declined"]), pyStr(learning["rule_label"]))
+	}
+	if truthy(learning["withheld"]) {
+		shown += fmt.Sprintf(" · %s withheld (fewer than %s learners)", pyStr(learning["withheld"]), pyStr(learning["min_learners"]))
+	}
+	practice := "No confirmed discipleship record this year"
+	if truthy(discipleship["schools"]) {
+		practice = fmt.Sprintf("%s%% run active discipleship groups · %s%% have a spiritual lead in post",
+			pyStr(discipleship["with_groups_pct"]), pyStr(discipleship["with_lead_pct"]))
+		if v := discipleship["learners_in_groups_pct"]; v != nil {
+			practice += fmt.Sprintf(" · %s%% of learners in groups", pyStr(v))
+		}
+	}
+	rollout := "No confirmed deployment"
+	if n, _ := edtech["deployments"].(int); n > 0 {
+		units, _ := edtech["units"].(int)
+		rollout = fmt.Sprintf("%d %s in %d %s · ", units, plural(units, "unit"), n, plural(n, "deployment"))
+		if truthy(edtech["checked"]) {
+			rollout += fmt.Sprintf("%s%% of checked units working, %s teachers and %s learners using",
+				pyStr(edtech["functional_pct"]), pyStr(edtech["teachers_using"]), pyStr(edtech["learners_using"]))
+			if truthy(edtech["learners_with_access"]) {
+				rollout += fmt.Sprintf(" of %s with access", pyStr(edtech["learners_with_access"]))
+			}
+		} else {
+			rollout += "no confirmed check yet"
+		}
+	}
 	t := &screensv1.PageTable{Columns: columns("Measure", "Schools with confirmed evidence", "What it shows", "Awaiting verification", "Evidence")}
-	for _, r := range [][4]string{
-		{"Student learning results", "/ia/school-evidence/?tab=learning", "No class has confirmed results in both years", o.InsufficientLabel},
-		{"Discipleship practice", "/ia/school-evidence/?tab=discipleship", "No confirmed discipleship record this year", o.InsufficientLabel},
-		{"Most Significant Change stories", "/ia/stories/", "Reviewed stories of spiritual formation, beside the self-scored Christ-like Behaviour and Word of God domains", "Qualitative"},
-		{"EdTech rollout", "/ia/school-evidence/?tab=edtech", "No confirmed deployment", o.InsufficientLabel},
+	for _, r := range [][6]string{
+		{"Student learning results", "/ia/school-evidence/?tab=learning", schoolsOf(learning, "schools", ""), shown, pyStr(learning["pending"]), grade(learning)},
+		{"Discipleship practice", "/ia/school-evidence/?tab=discipleship", schoolsOf(discipleship, "schools", ""), practice, pyStr(discipleship["pending"]), grade(discipleship)},
+		{"Most Significant Change stories", "/ia/stories/", schoolsOf(discipleship, "stories_approved", " approved"),
+			"Reviewed stories of spiritual formation, beside the self-scored Christ-like Behaviour and Word of God domains",
+			pyStr(discipleship["stories_waiting"]), "Qualitative"},
+		{"EdTech rollout", "/ia/school-evidence/?tab=edtech", schoolsOf(edtech, "schools", ""), rollout, pyStr(edtech["pending"]), grade(edtech)},
 	} {
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: r[0], Href: r[1]}, cell("Not measured"), cell(r[2]), cell("0"), cell(r[3]),
+			{Text: r[0], Href: r[1]}, cell(r[2]), cell(r[3]), cell(r[4]), cell(r[5]),
 		}})
 	}
-	return []*screensv1.PageBlock{panelOf("Student learning, discipleship and EdTech"), tableBlock(t)}
+	head := panelOf("Student learning, discipleship and EdTech")
+	head.GetPanel().Subtitle = fmt.Sprintf("FY%s · confirmed school evidence only; pending records wait for a second verifier", pyStr(ev["fy"]))
+	return []*screensv1.PageBlock{head, tableBlock(t)}
 }
 
 func plural(n int, word string) string {
@@ -727,7 +790,7 @@ func score(v *float64) string {
 
 // cohortBlocks is the project cohorts: the tiles, the evidence context, the
 // domains and the enrolments.
-func cohortBlocks(w outcomeWorkspace) []*screensv1.PageBlock {
+func cohortBlocks(w outcomeWorkspace, query url.Values) []*screensv1.PageBlock {
 	o := rules.Dashboard.Outcomes
 	suffix := ""
 	if w.project != "" {
@@ -796,16 +859,22 @@ func cohortBlocks(w outcomeWorkspace) []*screensv1.PageBlock {
 			cell(r.intervention), cell(score(r.baseline) + " → " + score(r.followUp)), cell(r.status), cell(due), cell(r.owner), cell(r.action),
 		}})
 	}
-	return []*screensv1.PageBlock{
+	if len(list.Rows) == 0 {
+		list.EmptyMessage = "No project enrolments"
+		list.Rows = []*screensv1.PageRow{{Cells: []*screensv1.PageCell{cell("No project enrolments Choose another project cohort, or enrol schools in a special project to measure its cohort.")}}}
+	}
+	byDomain, next := panelOf("Project cohorts by SSA domain"), panelOf("Project enrolments and next actions")
+	byDomain.GetPanel().Subtitle = "Measured enrolments; median change leaves out enrolments judged on keeping a Strong score"
+	next.GetPanel().Subtitle = fmt.Sprintf("%d %s", w.total, plural(w.total, "enrolment"))
+	return append([]*screensv1.PageBlock{
 		head,
 		tileStrip("Project cohorts", tiles),
 		panelOf("", headingItem(fmt.Sprintf("Evidence context %d unmeasured enrolments", w.total-w.measured)),
 			textItem(fmt.Sprintf("%d maintained strong performance · %d unchanged · %d follow-ups due today · %d without a follow-up date.",
 				w.counts["maintained_strong"], w.counts["no_change"], w.counts["due"], w.counts["not_scheduled"])),
 			textItem(o.Limitation)),
-		panelOf("Project cohorts by SSA domain"),
+		byDomain,
 		tableBlock(domains),
-		panelOf("Project enrolments and next actions"),
-		tableBlock(list),
-	}
+		next,
+	}, pageOfTable(list, "page", query)...)
 }

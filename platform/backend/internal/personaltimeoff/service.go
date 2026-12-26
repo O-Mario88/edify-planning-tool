@@ -115,7 +115,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	for key := range query {
-		if key != "tab" {
+		if !pagegate.DjangoAbsent(ctx) && key != "tab" {
 			return nil, false, nil
 		}
 	}

@@ -83,9 +83,6 @@ func (s *Service) Detail(ctx context.Context, p auth.Principal, assignmentID str
 	if err != nil {
 		return nil, "", err
 	}
-	if len(lines) > detailCostPage {
-		return nil, "", ErrDetailHandOn
-	}
 	canAct := role.Lens == "team"
 	escalateTo := ""
 	if canAct && escalation != nil {

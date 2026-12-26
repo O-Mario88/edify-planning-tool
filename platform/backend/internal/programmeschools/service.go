@@ -185,6 +185,14 @@ WHERE %s ORDER BY s.name ASC LIMIT %d`, where, rules.MaxRows), args...)
 		return nil, err
 	}
 	gate := schoolprofile.GateRules()
+	asked := make([]visitgate.School, len(list))
+	for i, sc := range list {
+		asked[i] = visitgate.School{ID: sc.ID, Code: sc.Code, Name: sc.Name, Type: sc.Type}
+	}
+	gates, err := visitgate.OfMany(ctx, s.db, gate, asked, fy, operational)
+	if err != nil {
+		return nil, err
+	}
 	for i := range list {
 		sc := &list[i]
 		sc.TypeLabel = typeLabel(sc.Type)
@@ -193,11 +201,7 @@ WHERE %s ORDER BY s.name ASC LIMIT %d`, where, rules.MaxRows), args...)
 			sc.SSAAverage = &average
 			_, sc.SSATone = schooldirectory.SSABand(average)
 		}
-		g, err := visitgate.Of(ctx, s.db, gate, visitgate.School{ID: sc.ID, Code: sc.Code, Name: sc.Name, Type: sc.Type}, fy, operational)
-		if err != nil {
-			return nil, err
-		}
-		sc.VisitsUsed, sc.VisitsAllowed = entitlement(g, gate)
+		sc.VisitsUsed, sc.VisitsAllowed = entitlement(gates[sc.ID], gate)
 		status := statuses[sc.ID]
 		sc.VisitLabel, sc.VisitTone, sc.NextVisit = status.Label, status.Tone, status.Next
 		sc.TrainingLabel, sc.TrainingPlanned = coverage[sc.ID].Label, coverage[sc.ID].Planned

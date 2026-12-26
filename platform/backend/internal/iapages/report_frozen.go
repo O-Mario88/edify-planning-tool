@@ -98,6 +98,10 @@ func truthy(v jsonValue) bool {
 		return false
 	case bool:
 		return x
+	case int:
+		return x != 0
+	case float64:
+		return x != 0
 	case json.Number:
 		f, _ := x.Float64()
 		return f != 0

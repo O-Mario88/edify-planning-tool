@@ -18,6 +18,7 @@ import (
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/oversightfollowup"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -118,7 +119,7 @@ func (s *Service) buildTeamLens(ctx context.Context, p auth.Principal, query url
 	if to := movedLens(reader, query); to != "" {
 		return &screensv1.GetPageResponse{Redirect: to}, true, nil
 	}
-	if !plainTeamQuery(query) {
+	if !pagegate.DjangoAbsent(ctx) && !plainTeamQuery(query) {
 		return nil, false, nil
 	}
 	switch activeLens(reader, query) {

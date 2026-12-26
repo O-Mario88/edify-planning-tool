@@ -184,6 +184,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 
 func (s *Service) build(ctx context.Context, p auth.Principal, r role, query url.Values) (*screensv1.GetPageResponse, error) {
 	now := s.now()
+	query = pagegate.OnlyKnown(ctx, query, func(key string) bool { return slices.Contains(ownQuery, key) })
 	a, err := readAsk(p, query, now)
 	if err != nil {
 		return nil, err

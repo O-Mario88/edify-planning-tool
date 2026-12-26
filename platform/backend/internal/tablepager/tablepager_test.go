@@ -3,8 +3,11 @@ package tablepager
 import (
 	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
+
+	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 )
 
 func labels(t *testing.T, p Page) []string {
@@ -106,5 +109,28 @@ func TestThePanelPagerGroupsTheLinksAroundTheCurrentPage(t *testing.T) {
 	want := []string{"Showing 101–150 of 260", "[Prev‹ 1 2]", "3", "[4 5 6 Next›]"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestATableIsCutToThePageAskedFor(t *testing.T) {
+	table := func(rows int) *screensv1.PageTable {
+		out := &screensv1.PageTable{}
+		for i := range rows {
+			out.Rows = append(out.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: strconv.Itoa(i)}}})
+		}
+		return out
+	}
+	short := table(50)
+	Cut(short, 50, url.Values{"p": {"3"}}, "p")
+	if len(short.Rows) != 50 || short.Pager != nil {
+		t.Errorf("a table of one page was cut: %d rows, pager %v", len(short.Rows), short.Pager)
+	}
+	long := table(120)
+	Cut(long, 50, url.Values{"p": {"3"}, "tab": {"mine"}}, "p")
+	if len(long.Rows) != 20 || long.Rows[0].Cells[0].Text != "100" || long.Pager.GetSummary() != "Showing 101–120 of 120" {
+		t.Errorf("the third page: %d rows, %q", len(long.Rows), long.Pager.GetSummary())
+	}
+	if first := long.Pager.GetPages()[0]; first.GetHref() != "?tab=mine&p=2" {
+		t.Errorf("the pager drops the page's own filters: %q", first.GetHref())
 	}
 }

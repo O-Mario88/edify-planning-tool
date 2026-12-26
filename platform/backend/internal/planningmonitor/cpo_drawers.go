@@ -100,9 +100,6 @@ func cpoKPIDrawer(ctx context.Context, db schooldirectory.Querier, p auth.Princi
 	if err != nil {
 		return nil, err
 	}
-	if len(snap.tree.leads) > cpoDrawerPage {
-		return nil, errCPOHandOn
-	}
 	country, err := cpoCountry(ctx, db, scope)
 	if err != nil {
 		return nil, err
@@ -405,9 +402,6 @@ func cpoLeadDrawer(ctx context.Context, db schooldirectory.Querier, r cpoDrawerR
 		d.SubmitLabel, d.CanSubmit = "Send", true
 		return d, nil
 	}
-	if len(lead.owners) == 0 || len(lead.owners) > cpoDrawerPage {
-		return nil, errCPOHandOn
-	}
 	followups, err := cpoOpenFollowUpLines(ctx, db, r.snap.filters.fy, lead.key, "")
 	if err != nil {
 		return nil, err
@@ -663,9 +657,6 @@ func cpoPeopleTable(lead *cpoLeadRow) *screensv1.DrawerItem {
 // cpoPartnerShares is drawer_owner.html's Partners table (partner_rows):
 // what the person assigned each Partner, by the Partner's name.
 func cpoPartnerShares(ctx context.Context, db schooldirectory.Querier, owner *cpoOwnerRow) (*screensv1.DrawerItem, error) {
-	if len(owner.assigned) > cpoDrawerPage {
-		return nil, errCPOHandOn
-	}
 	ids := []string{}
 	for pid := range owner.assigned {
 		ids = append(ids, pid)

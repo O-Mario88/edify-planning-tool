@@ -106,9 +106,6 @@ func (d *data) blocks(ctx context.Context, db schooldirectory.Querier, p auth.Pr
 	if err != nil {
 		return nil, err
 	}
-	if len(partners) > maxPartners {
-		return nil, ErrHandOn
-	}
 	teamPct, _, _ := d.t.weighted([]int{d.month})
 	quarterPct, _, _ := d.t.raw(targets.MonthsOfQuarter(targets.QuarterOfMonth(d.month)))
 	fyPct, _, _ := d.t.weighted([]int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})

@@ -127,7 +127,7 @@ func pageNumber(raw string, pages int) (int, error) {
 
 func (s *Service) build(ctx context.Context, p auth.Principal, d door, query url.Values) (*screensv1.GetPageResponse, error) {
 	for key, values := range query {
-		if !slices.Contains(knownKeys, key) && strings.Join(values, "") != "" {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(knownKeys, key) && strings.Join(values, "") != "" {
 			return nil, fmt.Errorf("the query %q: %w", key, errPassOn)
 		}
 	}
@@ -145,7 +145,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, d door, query url
 	}
 	pg.f = filters{fy: pg.fy, q: strings.TrimSpace(query.Get("q")), region: get("region"), district: get("district"), staff: get("staff"),
 		partner: get("partner"), schoolType: get("school_type_filter"), ssaStatus: get("ssa_status"), partnerAssigned: get("partner_assigned")}
-	if strings.IndexFunc(pg.f.q, func(r rune) bool { return r > unicode.MaxASCII }) >= 0 {
+	if !pagegate.DjangoAbsent(ctx) && strings.IndexFunc(pg.f.q, func(r rune) bool { return r > unicode.MaxASCII }) >= 0 {
 		// icontains folds case as the database does; Go's ILIKE is the same
 		// only for ASCII.
 		return nil, fmt.Errorf("a search beyond ASCII: %w", errPassOn)
@@ -155,7 +155,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, d door, query url
 		if n, err := strconv.Atoi(raw); err == nil && slices.Contains(rules.PageSizes, n) {
 			pg.perPage = n
 		}
-	} else if strings.IndexFunc(raw, func(r rune) bool { return r > unicode.MaxASCII }) >= 0 {
+	} else if !pagegate.DjangoAbsent(ctx) && strings.IndexFunc(raw, func(r rune) bool { return r > unicode.MaxASCII }) >= 0 {
 		return nil, fmt.Errorf("a page size beyond ASCII: %w", errPassOn)
 	}
 	var err error
@@ -191,7 +191,10 @@ func (s *Service) build(ctx context.Context, p auth.Principal, d door, query url
 	}
 	pg.pages = max(1, (len(pg.all)+pg.perPage-1)/pg.perPage)
 	if pg.number, err = pageNumber(query.Get("page"), pg.pages); err != nil {
-		return nil, err
+		if !pagegate.DjangoAbsent(ctx) {
+			return nil, err
+		}
+		pg.number = 1
 	}
 	start := (pg.number - 1) * pg.perPage
 	pg.shown = pg.all[start:min(start+pg.perPage, len(pg.all))]

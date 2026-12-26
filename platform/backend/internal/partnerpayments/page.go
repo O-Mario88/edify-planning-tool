@@ -34,6 +34,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
 // PagePath is the page's path.
@@ -119,7 +120,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !ok || !role.Page {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	if len(query) > 0 || (len(role.Strip) > 0 && string(role.Strip) != "null") {
+	if !pagegate.DjangoAbsent(ctx) && len(query) > 0 || (len(role.Strip) > 0 && string(role.Strip) != "null") {
 		return nil, false, nil
 	}
 	// The request's country's partners and work only (docs/migration/80,
@@ -137,20 +138,17 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	if len(invoices) > rules.PageSize || len(works) > rules.PageSize {
-		return nil, false, nil
-	}
 	h := &screensv1.PageHeader{Eyebrow: "Finance", Title: "Partner Payment Queue",
 		Description: "The MOU pays partners in two instalments: 50% of the planned activity cost up front, and the balance cleared once the partner finishes the work and IA verifies it."}
 	out := []*screensv1.PageBlock{}
 	if len(invoices) > 0 {
 		out = append(out, fundworkspace.Panel("Partner Invoices — Awaiting Payment", fundworkspace.Text(
 			"Confirmed by the Programme Lead against the plan. Each invoice is written from the plan's costs; the payable instalment is derived from them.")),
-			invoiceTable(invoices, role, in(rules.Document.FinanceRoles, p.RoleKey()), code))
+			tablepager.CutBlock(invoiceTable(invoices, role, in(rules.Document.FinanceRoles, p.RoleKey()), code), rules.PageSize, query, "invoice_queue_page"))
 	}
 	out = append(out, fundworkspace.Panel("Verified — Awaiting Clearance",
 		fundworkspace.Text("The partner finished and IA verified the work; the remaining balance clears here.")),
-		workTable(works, role, code))
+		tablepager.CutBlock(workTable(works, role, code), rules.PageSize, query, "payments_page"))
 	dialog := &screensv1.PageDialog{Key: "payOpen", Title: "Process Partner Payment ·", Blocks: []*screensv1.PageBlock{
 		fundworkspace.Panel("Process Partner Payment ·"),
 		fundworkspace.Panel("", fundworkspace.Text("Confirm Payment"), fundworkspace.Text("Cancel")),

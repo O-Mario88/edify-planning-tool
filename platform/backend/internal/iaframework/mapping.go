@@ -22,11 +22,6 @@ func (s *Service) mappingPage(ctx context.Context, query url.Values) (*screensv1
 	if err != nil {
 		return nil, true, err
 	}
-	if len(rows) == 0 {
-		// The register's empty state is the components/empty_state.html
-		// card, which no register Go builds draws yet.
-		return nil, false, nil
-	}
 	header := &screensv1.PageHeader{Eyebrow: "Measurement framework", Title: "Measurement Rules",
 		Description: "Which SSA domain each school-facing, cluster or training activity is meant to move, and how that is judged. " +
 			"Impact Assessment writes each rule and a second reviewer publishes it; only a published rule measures anything."}
@@ -40,6 +35,9 @@ func (s *Service) mappingPage(ctx context.Context, query url.Values) (*screensv1
 			cell(r.programme), cell(r.name), cell(r.intervention), cell(r.window), cell(r.threshold), cell(r.state),
 			actions([2]string{"History", MappingPath + "/" + r.itemID + "/history"}),
 		}})
+	}
+	if len(rows) == 0 {
+		table.EmptyMessage = "No school-outcome activities. Active catalogue activities with a school outcome appear here."
 	}
 	blocks := []*screensv1.PageBlock{panel("Measurement rules"), {Kind: &screensv1.PageBlock_Table{Table: table}}}
 	if pages > 1 {

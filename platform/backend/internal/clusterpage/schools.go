@@ -210,12 +210,17 @@ FROM cluster WHERE id = $1 AND deleted_at IS NULL`, clusterID).Scan(&c.id, &c.na
 		}
 	}
 	gates := schoolprofile.GateRules()
+	asked := make([]visitgate.School, len(list))
+	for i, sc := range list {
+		asked[i] = visitgate.School{ID: sc.ID, Code: sc.Code, Name: sc.Name, Type: sc.Type}
+	}
+	found, err := visitgate.OfMany(ctx, s.db, gates, asked, operational, operational)
+	if err != nil {
+		return nil, err
+	}
 	for i := range list {
 		sc := &list[i]
-		school := visitgate.School{ID: sc.ID, Code: sc.Code, Name: sc.Name, Type: sc.Type}
-		if sc.gate, err = visitgate.Of(ctx, s.db, gates, school, operational, operational); err != nil {
-			return nil, err
-		}
+		sc.gate = found[sc.ID]
 		if !scope.CountryScope && !in(scope.OwnSchoolIDs, sc.ID) {
 			sc.gate.CanAssignPartner = false // A supervisor reads a CCEO's school and assigns nothing on it.
 		}

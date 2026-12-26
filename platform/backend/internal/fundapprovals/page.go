@@ -348,7 +348,7 @@ type view struct {
 // view reads the plans the query asks for; nil for a query Go does not read.
 func (s *Service) view(ctx context.Context, p auth.Principal, query url.Values) (*view, error) {
 	for key := range query {
-		if !slices.Contains(ownQuery, key) {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(ownQuery, key) {
 			return nil, nil
 		}
 	}

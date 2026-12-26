@@ -188,40 +188,99 @@ type Exclude struct {
 
 // OfExcluding is Of with ex left out of the count.
 func OfExcluding(ctx context.Context, q Querier, r Rules, school School, fy, operational string, ex Exclude) (Gate, error) {
-	g := Gate{exclude: ex,
-		School: school, FY: fy, Rule: ruleFor(r, school.Type),
-		StaffCanSchedule: true, CanAssignVisit: true, CanAssignSSA: true, CanAssignPartner: true,
+	gates, err := ofMany(ctx, q, r, []School{school}, fy, operational, ex)
+	if err != nil {
+		return Gate{}, err
 	}
-	if g.Rule == "none" {
-		return g, nil
+	return *gates[school.ID], nil
+}
+
+// OfMany is visit_gates(schools, fy): the gate of each school by its id, in
+// the same few reads whatever the number of schools.
+func OfMany(ctx context.Context, q Querier, r Rules, schools []School, fy, operational string) (map[string]Gate, error) {
+	gates, err := ofMany(ctx, q, r, schools, fy, operational, Exclude{})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]Gate, len(gates))
+	for id, g := range gates {
+		out[id] = *g
+	}
+	return out, nil
+}
+
+func ofMany(ctx context.Context, q Querier, r Rules, schools []School, fy, operational string, ex Exclude) (map[string]*Gate, error) {
+	gates := make(map[string]*Gate, len(schools))
+	clients, ruled, core := []string{}, []string{}, []School{}
+	for _, school := range schools {
+		if gates[school.ID] != nil {
+			continue
+		}
+		g := &Gate{exclude: ex,
+			School: school, FY: fy, Rule: ruleFor(r, school.Type),
+			StaffCanSchedule: true, CanAssignVisit: true, CanAssignSSA: true, CanAssignPartner: true,
+		}
+		gates[school.ID] = g
+		switch g.Rule {
+		case "none":
+			continue
+		case "core":
+			core = append(core, school)
+		default:
+			clients = append(clients, school.ID)
+		}
+		ruled = append(ruled, school.ID)
+	}
+	if len(ruled) == 0 {
+		return gates, nil
 	}
 	outside, err := projectsOutsideSSA(ctx, q, r)
 	if err != nil {
-		return g, err
+		return nil, err
 	}
-	if g.Rule == "core" {
-		if g.Split, err = splitOf(ctx, q, r, school, fy, operational, outside, ""); err != nil {
-			return g, err
+	if len(core) > 0 {
+		splits, err := splitsOf(ctx, q, r, core, fy, operational, outside, "")
+		if err != nil {
+			return nil, err
 		}
-	} else {
-		if err := g.countVisits(ctx, q, r, outside); err != nil {
-			return g, err
-		}
-		if err := g.countHandovers(ctx, q, r, outside); err != nil {
-			return g, err
+		for id, split := range splits {
+			gates[id].Split = *split
 		}
 	}
-	if err := q.QueryRow(ctx, `
-SELECT EXISTS (SELECT 1 FROM ssa_record WHERE school_id = $1 AND fy = $2 AND deleted_at IS NULL AND verification_status = 'confirmed')`,
-		school.ID, fy).Scan(&g.HasSSA); err != nil {
-		return g, fmt.Errorf("visitgate: reading the year's SSA: %w", err)
+	if len(clients) > 0 {
+		if err := countVisits(ctx, q, r, gates, clients, fy, outside, ex); err != nil {
+			return nil, err
+		}
+		if err := countHandovers(ctx, q, r, gates, clients, outside, ex); err != nil {
+			return nil, err
+		}
 	}
-	if g.Rule == "core" {
-		g.decideCore(r)
-	} else {
-		g.decide(r)
+	rows, err := q.Query(ctx, `
+SELECT DISTINCT school_id FROM ssa_record WHERE school_id = ANY($1) AND fy = $2 AND deleted_at IS NULL AND verification_status = 'confirmed'`, ruled, fy)
+	if err != nil {
+		return nil, fmt.Errorf("visitgate: reading the year's SSA: %w", err)
 	}
-	return g, nil
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("visitgate: reading the year's SSA: %w", err)
+		}
+		gates[id].HasSSA = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("visitgate: reading the year's SSA: %w", err)
+	}
+	for _, g := range gates {
+		switch g.Rule {
+		case "none":
+		case "core":
+			g.decideCore(r)
+		default:
+			g.decide(r)
+		}
+	}
+	return gates, nil
 }
 
 // projectsOutsideSSA is projects.models.projects_outside_ssa: live projects
@@ -270,7 +329,7 @@ LEFT JOIN activity_eligibility_rule er ON er.catalogue_item_id = ci.id
 LEFT JOIN activity_catalogue_item t5 ON t5.id = a.training_course_id
 LEFT JOIN activity t6 ON t6.paired_school_visit_id = a.id
 LEFT JOIN activity_catalogue_item t7 ON t7.id = t6.training_course_id
-WHERE a.deleted_at IS NULL AND a.fy = $1 AND NOT (a.status = ANY($2)) AND a.school_id = $3
+WHERE a.deleted_at IS NULL AND a.fy = $1 AND NOT (a.status = ANY($2)) AND a.school_id = ANY($3)
   AND NOT (a.project_id IS NOT NULL AND a.project_id = ANY($4))
   AND NOT (a.purpose_type IS NOT NULL AND a.purpose_type = $5)
   AND NOT (ci.counts_toward_client_visit IS NOT NULL AND ci.counts_toward_client_visit
@@ -283,53 +342,55 @@ WHERE a.deleted_at IS NULL AND a.fy = $1 AND NOT (a.status = ANY($2)) AND a.scho
         AND NOT (a.activity_type = ANY($8)))
        OR a.activity_type = ANY($9))`
 
-func (g *Gate) countVisits(ctx context.Context, q Querier, r Rules, outside []string) error {
-	args := []any{g.FY, r.NotLiveStatuses, g.School.ID, outside, r.CompanionPurpose,
-		r.FollowUpVisitTypes, r.ClientVisitLegacyTypes, r.SSASupportVisitTypes, r.InSchoolSupportTypes, g.exclude.Activity}
-	if err := q.QueryRow(ctx, `SELECT COUNT(a.id)`+supportVisits+`
-  AND a.id <> $10 AND a.delivery_type IS DISTINCT FROM 'partner'`, args...).Scan(&g.StaffVisits); err != nil {
-		return fmt.Errorf("visitgate: counting staff support visits: %w", err)
-	}
-	// The partner's dated visits that hold the school's visit: not a
-	// Special Project's (owner, 2026-10-08).
-	rows, err := q.Query(ctx, `SELECT COALESCE(p.name, '')`+supportVisits+`
-  AND a.id <> $10 AND a.delivery_type = 'partner' AND a.project_id IS NULL ORDER BY a.created_at`, args...)
+func countVisits(ctx context.Context, q Querier, r Rules, gates map[string]*Gate, schools []string, fy string, outside []string, ex Exclude) error {
+	// A partner's dated visit holds the school's visit unless it is a
+	// Special Project's (owner, 2026-10-08); each counts every row.
+	rows, err := q.Query(ctx, `SELECT a.school_id, a.delivery_type IS NOT DISTINCT FROM 'partner', a.project_id IS NOT NULL, COALESCE(p.name, '')`+supportVisits+`
+  AND a.id <> $10 ORDER BY a.created_at`, fy, r.NotLiveStatuses, schools, outside, r.CompanionPurpose,
+		r.FollowUpVisitTypes, r.ClientVisitLegacyTypes, r.SSASupportVisitTypes, r.InSchoolSupportTypes, ex.Activity)
 	if err != nil {
-		return fmt.Errorf("visitgate: reading partner visits: %w", err)
+		return fmt.Errorf("visitgate: reading support visits: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return err
+		var school, name string
+		var partner, project bool
+		if err := rows.Scan(&school, &partner, &project, &name); err != nil {
+			return fmt.Errorf("visitgate: reading support visits: %w", err)
 		}
-		g.PartnerHoldingDated++
-		g.nameHolder(name)
+		g := gates[school]
+		switch {
+		case !partner:
+			g.StaffVisits++
+		case !project:
+			g.PartnerHoldingDated++
+			g.nameHolder(name)
+		}
 	}
 	return rows.Err()
 }
 
 // countHandovers is visit_gates' hand-overs still waiting on the partner.
-func (g *Gate) countHandovers(ctx context.Context, q Querier, r Rules, outside []string) error {
+func countHandovers(ctx context.Context, q Querier, r Rules, gates map[string]*Gate, schools, outside []string, ex Exclude) error {
 	rows, err := q.Query(ctx, `
-SELECT COALESCE(pa.partner_id, ''), COALESCE(p.name, ''), pa.project_id IS NOT NULL,
+SELECT pa.school_id, COALESCE(pa.partner_id, ''), COALESCE(p.name, ''), pa.project_id IS NOT NULL,
   COALESCE(pa.expected_activity_type, ''), COALESCE(pa.purpose_of_visit, ''),
   COALESCE(ci.is_training_course AND ci.universal_training, false)
 FROM partner_assignment pa
 LEFT JOIN partner p ON p.id = pa.partner_id
 LEFT JOIN activity_catalogue_item ci ON ci.id = pa.training_course_id
-WHERE pa.school_id = $1 AND pa.status = ANY($2)
+WHERE pa.school_id = ANY($1) AND pa.status = ANY($2)
   AND NOT (pa.project_id IS NOT NULL AND pa.project_id = ANY($3)) AND pa.id <> $4
-ORDER BY pa.created_at`, g.School.ID, r.UnscheduledHandoverStatuses, outside, g.exclude.Assignment)
+ORDER BY pa.created_at`, schools, r.UnscheduledHandoverStatuses, outside, ex.Assignment)
 	if err != nil {
 		return fmt.Errorf("visitgate: reading hand-overs: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var partnerID, name, expected, purpose string
+		var school, partnerID, name, expected, purpose string
 		var project, universal bool
-		if err := rows.Scan(&partnerID, &name, &project, &expected, &purpose, &universal); err != nil {
-			return err
+		if err := rows.Scan(&school, &partnerID, &name, &project, &expected, &purpose, &universal); err != nil {
+			return fmt.Errorf("visitgate: reading a hand-over: %w", err)
 		}
 		// Data collection is assigned on any school and is not its visit; a
 		// universal training is on top of the school's entitlement; a
@@ -338,6 +399,7 @@ ORDER BY pa.created_at`, g.School.ID, r.UnscheduledHandoverStatuses, outside, g.
 		if dataCollection || universal || project {
 			continue
 		}
+		g := gates[school]
 		g.PartnerHoldingPending++
 		if partnerID != "" {
 			g.nameHolder(name)

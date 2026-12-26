@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -37,7 +38,6 @@ const RowPathPrefix = "/cost-settings/row/"
 
 const (
 	countryDirector = "CountryDirector"
-	historyPageSize = 50
 	notWholeCost    = "Enter a valid whole-number cost."
 )
 
@@ -111,17 +111,20 @@ WHERE country = $1 AND kind = $2 AND status = $3 AND is_active ORDER BY fy DESC,
 	return &c, nil
 }
 
-// referenced is whether a published regional reference card carries the
-// key: the drawer then shows the reference rate, which Go does not draw.
-func referenced(ctx context.Context, tx pgx.Tx, key string) (bool, error) {
-	var found bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM cost_setting s WHERE s.key = $3 AND s.catalogue_id = (
+// referenceRate is the key's rate on the published regional reference card,
+// which the drawer shows beside the country's; nil where there is none.
+func referenceRate(ctx context.Context, tx pgx.Tx, key string) (*int64, error) {
+	var rate *int64
+	err := tx.QueryRow(ctx, `SELECT s.unit_cost FROM cost_setting s WHERE s.key = $3 AND s.catalogue_id = (
   SELECT id FROM cost_catalogue WHERE country = $1 AND kind = 'reference' AND status = $2 AND is_active
-  ORDER BY fy DESC, version DESC LIMIT 1))`, auth.SettingsName(ctx, rules.Country), rules.PublishedStatus, key).Scan(&found)
-	if err != nil {
-		return false, fmt.Errorf("costsettings: reading the reference card: %w", err)
+  ORDER BY fy DESC, version DESC LIMIT 1) ORDER BY s.id LIMIT 1`, auth.SettingsName(ctx, rules.Country), rules.PublishedStatus, key).Scan(&rate)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
 	}
-	return found, nil
+	if err != nil {
+		return nil, fmt.Errorf("costsettings: reading the reference card: %w", err)
+	}
+	return rate, nil
 }
 
 // readOnly runs read in a read-only transaction.
@@ -155,17 +158,15 @@ func (r *Rows) Drawer(ctx context.Context, p auth.Principal, key string, query u
 		if err != nil || s == nil {
 			return errors.Join(err, ErrHandOn)
 		}
-		if ref, err := referenced(ctx, tx, key); err != nil || ref {
-			return errors.Join(err, ErrHandOn)
+		reference, err := referenceRate(ctx, tx, key)
+		if err != nil {
+			return err
 		}
 		history, err := readHistory(ctx, tx, key)
 		if err != nil {
 			return err
 		}
-		if len(history) > historyPageSize {
-			return ErrHandOn
-		}
-		d = rowDrawer(s, history)
+		d = rowDrawer(s, reference, history)
 		return nil
 	})
 	if err != nil {
@@ -207,7 +208,7 @@ WHERE h.key = $1 ORDER BY h.changed_at DESC`, key)
 }
 
 // rowDrawer is edit_drawer.html as the feed reads it.
-func rowDrawer(s *setting, history []change) *screensv1.PageDrawer {
+func rowDrawer(s *setting, reference *int64, history []change) *screensv1.PageDrawer {
 	subtitle := s.unit
 	if s.itemID != nil {
 		subtitle += " · linked to " + deref(s.itemName)
@@ -229,6 +230,10 @@ func rowDrawer(s *setting, history []change) *screensv1.PageDrawer {
 		field(&screensv1.DrawerField{Name: "reason", Label: "Why is this rate changing?", Kind: "text", Required: true,
 			Help:        "Saving publishes a new catalogue version; every budget priced from this rate uses the new figure.",
 			Placeholder: "Kept on the rate's record", MaxLength: &most}),
+	}
+	if reference != nil {
+		items = slices.Insert(items, 2, &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Text{
+			Text: "Regional reference for this rate: " + homecountry.Currency + " " + currency(reference)}})
 	}
 	if len(history) == 0 {
 		items = append(items, &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Text{

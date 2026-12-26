@@ -95,6 +95,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, false, nil
 	}
 	now := s.now()
+	query = pagegate.OnlyKnown(ctx, query, func(key string) bool { return slices.Contains(ownQuery, key) })
 	a, ok := readAsk(query, now)
 	if !ok {
 		return nil, false, nil

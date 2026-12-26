@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
@@ -190,7 +191,7 @@ func (s *Service) Record(ctx context.Context, p auth.Principal, query url.Values
 		return nil, "", err
 	}
 	risks := risksFor(it, today)
-	if hasRisk(it, today) != (len(risks) > 0) {
+	if !pagegate.DjangoAbsent(ctx) && hasRisk(it, today) != (len(risks) > 0) {
 		return nil, "", ErrDetailHandOn
 	}
 	handover, err := s.handoverOf(ctx, a.id)
@@ -200,9 +201,6 @@ func (s *Service) Record(ctx context.Context, p auth.Principal, query url.Values
 	lines, err := s.costLines(ctx, a.id)
 	if err != nil {
 		return nil, "", err
-	}
-	if len(lines) > costPageSize {
-		return nil, "", ErrDetailHandOn
 	}
 	d, err := s.detailDrawer(ctx, it, lines, handover, reader.OpenActivity && p.ActiveRole != "Accountant")
 	if err != nil {

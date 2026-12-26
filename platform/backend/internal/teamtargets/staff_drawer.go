@@ -60,9 +60,6 @@ func StaffDrawer(ctx context.Context, db schooldirectory.Querier, p auth.Princip
 		return nil, err
 	}
 	member := roster.TeamMember(person, month, fy == current, today, nil)
-	if len(member.PerArea) > perAreaPage {
-		return nil, ErrHandOn
-	}
 	districts, sf, err := staffFacts(ctx, db, m, fy)
 	if err != nil {
 		return nil, err

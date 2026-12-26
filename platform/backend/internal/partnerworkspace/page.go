@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
 // The page's words, as templates/pages/partners/index.html writes them.
@@ -282,6 +283,7 @@ func share(part, total int) int {
 }
 
 type view struct {
+	query     url.Values
 	w         workspace
 	f         filters
 	fyOptions []string
@@ -443,7 +445,7 @@ func orDefault(s, fallback string) string {
 	return s
 }
 
-func (v view) cardNode(c card) *feeddom.Node {
+func (v view) cardNode(c card, number int) *feeddom.Node {
 	p := c.p
 	el := feeddom.El
 	role := rules.PartnerRoles[p.role]
@@ -482,7 +484,7 @@ func (v view) cardNode(c card) *feeddom.Node {
 	if len(c.rows) == 0 {
 		return article.Add(el("div", "partner-activity-card__empty", noRows))
 	}
-	return article.Add(el("div", "partner-activity-card__table-wrap", feeddom.PreBlock(v.table(c.rows))))
+	return article.Add(el("div", "partner-activity-card__table-wrap", feeddom.PreBlock(tablepager.CutBlock(v.table(c.rows), rules.PageSize, v.query, fmt.Sprintf("card_rows_page-%d", number)))))
 }
 
 func (v view) table(rows []row) *screensv1.PageBlock {
@@ -528,8 +530,8 @@ func (v view) groups() *feeddom.Node {
 		return section.Add(feeddom.El("section", "partner-empty-state",
 			feeddom.El("svg", ""), feeddom.El("h2", "", noCardsTitle), feeddom.El("p", "", noCardsHint)))
 	}
-	for _, c := range v.w.cards {
-		section.Add(v.cardNode(c))
+	for i, c := range v.w.cards {
+		section.Add(v.cardNode(c, i+1))
 	}
 	return section
 }

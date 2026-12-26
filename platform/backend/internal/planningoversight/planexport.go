@@ -98,10 +98,7 @@ func last(q url.Values, key string) string {
 // period, Plan Status and Activity Type (_filter_export_items).
 func (s *Service) exportedWork(ctx context.Context, p auth.Principal, page string, q url.Values) ([]string, string, bool, error) {
 	reader, ok := rules.TeamPlan.Readers[p.ActiveRole]
-	if !ok || p.InActingAppointment || reader.Scope == "region" || hasAdvancedFilter(q) {
-		return nil, "", false, nil
-	}
-	if page == "team" && last(q, "team_member") != "" {
+	if !ok || p.InActingAppointment && !pagegate.DjangoAbsent(ctx) {
 		return nil, "", false, nil
 	}
 	now := s.now()
@@ -173,25 +170,36 @@ func (s *Service) exportedWork(ctx context.Context, p auth.Principal, page strin
 	return ids, fy, true, nil
 }
 
-// hasAdvancedFilter is whether export_filters reads any filter: the
-// drawer's kind of work and the Plan Status are the export's own.
-func hasAdvancedFilter(q url.Values) bool {
-	for _, key := range rules.TeamPlan.FilterKeys {
-		v := last(q, key)
-		switch {
-		case v == "", key == "status", key == "activity_type" && myplan.IsExportKind(v):
-		default:
-			return true
-		}
-	}
-	return false
+// exportFilters is export_filters: the page's advanced filters without the
+// status, which the export reads itself with a wider meaning.
+func exportFilters(q url.Values) planFilters {
+	f := readFilters(q)
+	delete(f, "status")
+	return f
 }
 
 // exportItems is build_items for the export's lens with every Partner's
 // work kept, narrowed as the view narrows it: the team's owner tab, the
-// country's Lead tab, or the Lead the country export asks for.
+// country's Lead tab, or the Lead the country export asks for; then the
+// page's advanced filters and, on the team page, the one person asked for.
 func (s *Service) exportItems(ctx context.Context, p auth.Principal, reader Reader, page string, q url.Values,
 	years []string, read periodRead, today, now time.Time) ([]*item, bool, error) {
+	filters := exportFilters(q)
+	member := []string{}
+	if asked := last(q, "team_member"); page == "team" && asked != "" {
+		var err error
+		if member, err = partneroversight.BothIDSpaces(ctx, s.db, []string{asked}); err != nil {
+			return nil, true, err
+		}
+	}
+	narrow := func(items []*item) []*item {
+		if len(member) > 0 {
+			items = slices.DeleteFunc(items, func(it *item) bool {
+				return !slices.Contains(member, it.owner) && !slices.Contains(member, it.a.monitored)
+			})
+		}
+		return filters.apply(items, today)
+	}
 	if reader.Scope == "pl" {
 		if page != "team" {
 			return nil, false, nil
@@ -217,6 +225,7 @@ func (s *Service) exportItems(ctx context.Context, p auth.Principal, reader Read
 		if err != nil {
 			return nil, true, err
 		}
+		items = narrow(items)
 		members, err := s.members(ctx, supervised)
 		if err != nil {
 			return nil, true, err
@@ -235,15 +244,24 @@ func (s *Service) exportItems(ctx context.Context, p auth.Principal, reader Read
 		}
 		return nil, false, nil
 	}
-	items, err := s.buildItemsKeeping(ctx, nil, nil, years, read, today, true)
+	var regions []string
+	if reader.Scope == "region" {
+		var err error
+		if regions, err = s.regionalReach(ctx, p, now); err != nil {
+			return nil, true, err
+		}
+	}
+	items, err := s.buildItemsKeeping(ctx, nil, regions, years, read, today, true)
 	if err != nil {
 		return nil, true, err
 	}
+	items = narrow(items)
 	if err := s.stampLeads(ctx, items); err != nil {
 		return nil, true, err
 	}
 	lead := last(q, "program_lead")
-	if lead == "" || lead == "all" {
+	if lead == "" || lead == "all" || (reader.Scope == "region" && page == "team") {
+		// The region's team page has no tab a Lead: it exports the region's.
 		return items, true, nil
 	}
 	if page == "country" {
@@ -261,7 +279,7 @@ func (s *Service) exportItems(ctx context.Context, p auth.Principal, reader Read
 	}
 	tabs, filed := leadTabs(leads, items)
 	if len(tabs) == 0 {
-		return nil, false, nil
+		return nil, true, nil
 	}
 	key := tabs[0].Key
 	for _, t := range tabs {

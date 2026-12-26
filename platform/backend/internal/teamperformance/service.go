@@ -55,6 +55,10 @@ func localToday(now time.Time) day {
 // page's, and for a role the page's own gate would turn away with its
 // access-denied page rather than the feed's not-found.
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	if path == under && pagegate.DjangoAbsent(ctx) {
+		// The address without its slash is the same page (APPEND_SLASH).
+		path = Path
+	}
 	if path != Path {
 		if isCountryTargets(path) && pagegate.DjangoAbsent(ctx) {
 			page, err := s.countryTargets(ctx, p, query)

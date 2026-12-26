@@ -68,7 +68,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	}
 	chooser := slices.Contains(rules.LeadChoosers, p.ActiveRole)
 	for key := range query {
-		if key != "view" && key != "fy" && !slices.Contains(pageParams, key) && (key != "lead" || !chooser) {
+		if !pagegate.DjangoAbsent(ctx) && key != "view" && key != "fy" && !slices.Contains(pageParams, key) && (key != "lead" || !chooser) {
 			return nil, false, nil
 		}
 	}

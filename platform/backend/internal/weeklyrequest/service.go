@@ -153,6 +153,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, err
 	}
 	now := s.now()
+	query = pagegate.OnlyKnown(ctx, query, func(key string) bool { return known[key] })
 	a, err := readAsk(query, now.In(kampala))
 	if err != nil {
 		return nil, false, nil

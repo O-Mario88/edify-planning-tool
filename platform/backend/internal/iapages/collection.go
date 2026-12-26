@@ -56,6 +56,9 @@ type openVisit struct {
 // collectionScope is collection_schools over school `s`: the scope's
 // operating, live schools.
 func collectionScope(scope schooldirectory.Scope) (string, []any) {
+	if scope.SummaryOnly {
+		return "FALSE", []any{}
+	}
 	args := []any{}
 	where := schooldirectory.AnalyticsReach(scope, &args)
 	args = append(args, rules.Dashboard.Collection.OperatingStatuses)
@@ -85,17 +88,14 @@ const latestJoin = `LEFT JOIN LATERAL (SELECT r.verification_status, r.collector
   WHERE r.school_id = s.id AND r.deleted_at IS NULL ORDER BY r.date_of_ssa DESC, r.created_at DESC LIMIT 1) ls ON TRUE`
 
 // collection is the Collection view (collection_worklist and
-// collection_tiles). It hands on a summary-only reader and an empty page.
-func (s *Service) collection(ctx context.Context, p auth.Principal, scope schooldirectory.Scope, query url.Values, now time.Time) ([]*screensv1.PageBlock, bool, error) {
+// collection_tiles).
+func (s *Service) collection(ctx context.Context, p auth.Principal, scope schooldirectory.Scope, query url.Values, now time.Time) ([]*screensv1.PageBlock, error) {
 	c := rules.Dashboard.Collection
-	if scope.SummaryOnly {
-		return nil, false, nil
-	}
 	fy := schooldirectory.OperationalFY(now)
 	schools, args := collectionScope(scope)
 	options, err := s.collectionOptions(ctx, schools, args)
 	if err != nil {
-		return nil, true, err
+		return nil, err
 	}
 	chosen := map[string]string{}
 	filtered, fargs := schools, slices.Clone(args)
@@ -121,14 +121,14 @@ FROM school s LEFT JOIN district d ON d.id = s.district_id %s WHERE %s`, state, 
 	counts := map[string]int{}
 	rows, err := s.db.Query(ctx, "SELECT state, count(*) FROM ("+counted+") x GROUP BY state", sargs...)
 	if err != nil {
-		return nil, true, fmt.Errorf("iapages: counting the collection states: %w", err)
+		return nil, fmt.Errorf("iapages: counting the collection states: %w", err)
 	}
 	for rows.Next() {
 		var st string
 		var k int
 		if err := rows.Scan(&st, &k); err != nil {
 			rows.Close()
-			return nil, true, fmt.Errorf("iapages: counting a collection state: %w", err)
+			return nil, fmt.Errorf("iapages: counting a collection state: %w", err)
 		}
 		counts[st] = k
 	}
@@ -142,12 +142,6 @@ FROM school s LEFT JOIN district d ON d.id = s.district_id %s WHERE %s`, state, 
 		total += counts[st]
 	}
 	number, pages := closedschools.PageOf(query.Get(c.PageParam), total, c.PageSize)
-	if pages > 1 && carriedKeys(query, c.PageParam) > 1 && !pagegate.DjangoAbsent(ctx) {
-		// The existing pager's links keep the request's own query in its
-		// order, which the query as Go receives it no longer holds. Go's own
-		// name the same page with the keys sorted.
-		return nil, false, nil
-	}
 	order := "CASE x.state"
 	for i, st := range c.States {
 		order += fmt.Sprintf(" WHEN '%s' THEN %d", st[0], i+1)
@@ -158,29 +152,29 @@ FROM school s LEFT JOIN district d ON d.id = s.district_id %s WHERE %s`, state, 
 	rows, err = s.db.Query(ctx, fmt.Sprintf(`SELECT x.* FROM (%s) x WHERE x.state = ANY($%d) ORDER BY %s, x.name, x.id LIMIT $%d OFFSET $%d`,
 		counted, k-2, order, k-1, k), pargs...)
 	if err != nil {
-		return nil, true, fmt.Errorf("iapages: reading the collection worklist: %w", err)
+		return nil, fmt.Errorf("iapages: reading the collection worklist: %w", err)
 	}
 	page := []collectionSchool{}
 	for rows.Next() {
 		var x collectionSchool
 		if err := rows.Scan(&x.id, &x.code, &x.name, &x.districtName, &x.ownerID, &x.state); err != nil {
 			rows.Close()
-			return nil, true, fmt.Errorf("iapages: reading a worklist school: %w", err)
+			return nil, fmt.Errorf("iapages: reading a worklist school: %w", err)
 		}
 		page = append(page, x)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return nil, true, fmt.Errorf("iapages: reading the collection worklist: %w", err)
+		return nil, fmt.Errorf("iapages: reading the collection worklist: %w", err)
 	}
 	table, err := s.worklistTable(ctx, p, page)
 	if err != nil {
-		return nil, true, err
+		return nil, err
 	}
 	unmatched, uargs := unmatchedSSA(scope)
 	var unmatchedRows int
 	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM unmatched_ssa_record u WHERE "+unmatched, uargs...).Scan(&unmatchedRows); err != nil {
-		return nil, true, fmt.Errorf("iapages: counting the unmatched SSA rows: %w", err)
+		return nil, fmt.Errorf("iapages: counting the unmatched SSA rows: %w", err)
 	}
 	blocks := []*screensv1.PageBlock{
 		collectionFilters(options, chosen),
@@ -197,18 +191,7 @@ FROM school s LEFT JOIN district d ON d.id = s.district_id %s WHERE %s`, state, 
 	if pages > 1 {
 		blocks = append(blocks, closedschools.PagerPanel(c.PageParam, number, pages, total, c.PageSize, query, rules.QueryKeysNotPassed))
 	}
-	return blocks, true, nil
-}
-
-// carriedKeys counts the query keys the pager carries besides its own.
-func carriedKeys(query url.Values, param string) int {
-	n := 0
-	for key := range query {
-		if key != param && !slices.Contains(rules.QueryKeysNotPassed, key) {
-			n++
-		}
-	}
-	return n
+	return blocks, nil
 }
 
 // collectionOptions is _filter_options: the districts, account owners,

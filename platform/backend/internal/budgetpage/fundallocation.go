@@ -40,7 +40,7 @@ var fundQuery = []string{"fy", "date", "period", "district", "groups_page", "pag
 
 func (s *Service) fundAllocation(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, error) {
 	for key := range query {
-		if !slices.Contains(fundQuery, key) {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(fundQuery, key) {
 			return nil, errPassOn
 		}
 	}

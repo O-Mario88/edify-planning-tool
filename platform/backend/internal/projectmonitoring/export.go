@@ -60,7 +60,7 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, projectID string
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	for key := range query {
-		if !in(exportQueryKeys, key) && !rowFilterKey(key) {
+		if !pagegate.DjangoAbsent(ctx) && !in(exportQueryKeys, key) && !rowFilterKey(key) {
 			return "", nil, false, nil
 		}
 	}

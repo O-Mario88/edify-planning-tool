@@ -14,7 +14,9 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
 // LendingPath is Lending Evidence (apps.frontend.views.ia_lending_views:
@@ -149,7 +151,7 @@ func pyCapitalize(s string) string {
 
 func (s *Service) lending(ctx context.Context, p auth.Principal, role Role, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	for key := range query {
-		if !slices.Contains(lendingQuery, key) {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(lendingQuery, key) {
 			return nil, false, nil
 		}
 	}
@@ -190,11 +192,7 @@ func (s *Service) lending(ctx context.Context, p auth.Principal, role Role, quer
 	if err != nil {
 		return nil, true, err
 	}
-	if len(t.rows) > rules.Lending.PageSize {
-		// A queue past one page carries a pager (not built here).
-		return nil, false, nil
-	}
-	return lendingPage(role, tab, counts, t), true, nil
+	return lendingPage(role, tab, counts, t, query), true, nil
 }
 
 type lendingCounts struct {
@@ -668,7 +666,7 @@ func (c *cohort) cells() []string {
 	}
 }
 
-func lendingPage(role Role, active string, counts lendingCounts, t lendingTab) *screensv1.GetPageResponse {
+func lendingPage(role Role, active string, counts lendingCounts, t lendingTab, query url.Values) *screensv1.GetPageResponse {
 	header := &screensv1.PageHeader{Eyebrow: "Analysis & learning", Title: "Lending Evidence",
 		Description: "Verify what school loans were used for and what they produced, then publish loan impact conclusions " +
 			"that someone other than their preparer has checked."}
@@ -700,9 +698,11 @@ func lendingPage(role Role, active string, counts lendingCounts, t lendingTab) *
 		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Filters{Filters: &screensv1.PageFilters{
 			Filters: []*screensv1.PageFilter{t.filter}, Hidden: t.hidden}}})
 	}
+	table := t.table(active)
+	tablepager.Cut(table, rules.Lending.PageSize, query, "page")
 	blocks = append(blocks,
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: t.title}}},
-		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t.table(active)}})
+		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: table}})
 	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: LendingPath}
 }
 

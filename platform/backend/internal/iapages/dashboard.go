@@ -106,29 +106,21 @@ func (s *Service) dashboard(ctx context.Context, p auth.Principal, role Role, qu
 			}
 		}
 	case "outcomes":
-		blocks, served, err := s.outcomes(ctx, scope, query, now)
-		if err != nil || !served {
-			return nil, served, err
+		if viewBlocks, err = s.outcomes(ctx, scope, query, now); err != nil {
+			return nil, true, err
 		}
-		viewBlocks = blocks
 	case "map":
-		blocks, served, err := s.mapView(ctx, scope, where, args, now)
-		if err != nil || !served {
-			return nil, served, err
+		if viewBlocks, err = s.mapView(ctx, scope, where, args, query, now); err != nil {
+			return nil, true, err
 		}
-		viewBlocks = blocks
 	case "collection":
-		blocks, served, err := s.collection(ctx, p, scope, query, now)
-		if err != nil || !served {
-			return nil, served, err
+		if viewBlocks, err = s.collection(ctx, p, scope, query, now); err != nil {
+			return nil, true, err
 		}
-		viewBlocks = blocks
 	case "reports":
-		blocks, served, err := s.reportsView(ctx, p, scope, query, now)
-		if err != nil || !served {
-			return nil, served, err
+		if viewBlocks, err = s.reportsView(ctx, p, scope, query, now); err != nil {
+			return nil, true, err
 		}
-		viewBlocks = blocks
 	case "operations":
 		ops, err := s.dashboardOperations(ctx, scope, where, args, h, now)
 		if err != nil {
