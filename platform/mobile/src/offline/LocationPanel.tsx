@@ -156,13 +156,17 @@ export function LocationPanel({ school, verifiedByName = '', footer, onCaptured,
         <View style={styles.none}>
           <View style={styles.noneHeader}>
             <MapPinOff size={22} color="#92400e" />
-            <Text style={styles.noneTitle}>No verified GPS location has been recorded for this school.</Text>
+            <Text style={styles.noneTitle}>
+              {waiting ? 'A location was captured on this phone and is not accepted yet.' : 'No verified GPS location has been recorded for this school.'}
+            </Text>
           </View>
-          <Text style={styles.noneText}>Capture the school&apos;s location while physically at the premises.</Text>
+          <Text style={styles.noneText}>
+            {waiting ? 'Capture again only if you were not at the school.' : 'Capture the school\u2019s location while physically at the premises.'}
+          </Text>
           {canCapture ? (
             <Pressable onPress={() => setCapturing('school')} style={[styles.primary, styles.wide]} accessibilityRole="button">
               <Crosshair size={20} color="#fff" />
-              <Text style={styles.primaryText}>Tap to Add GPS Coordinates</Text>
+              <Text style={styles.primaryText}>{waiting ? 'Capture again' : 'Tap to Add GPS Coordinates'}</Text>
             </Pressable>
           ) : null}
         </View>

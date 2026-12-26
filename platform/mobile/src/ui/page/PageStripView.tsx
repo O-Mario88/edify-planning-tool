@@ -231,7 +231,8 @@ const styles = StyleSheet.create({
   icon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   words: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 1 },
   value: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 24 },
-  valueCompact: { fontSize: 18, lineHeight: 22 },
+  // Beside its icon a long figure gets smaller, never under the info mark.
+  valueCompact: { flexShrink: 1, minWidth: 0, fontSize: 18, lineHeight: 22 },
   // A page's hero figures (heroStrip): larger.
   valueHero: { fontSize: 28, lineHeight: 32 },
   valueWords: { fontSize: 14, lineHeight: 18 },

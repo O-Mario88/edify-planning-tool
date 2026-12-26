@@ -72,7 +72,6 @@ html,body,#map{margin:0;height:100%;width:100%;background:#eef2f3;font-family:-a
 .legend i{width:12px;height:12px;border-radius:50%}
 .credit{position:absolute;right:10px;bottom:66px;background:rgba(255,255,255,.85);border-radius:6px;padding:2px 6px;font:500 10px system-ui;color:#334155}
 .credit a{color:inherit;text-decoration:none}
-.msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font:500 15px system-ui;color:#334155;background:#eef2f3}
 </style></head><body><div id="map"></div>
 <div class="ctl" style="left:10px;top:10px" data-overlay><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit" aria-label="Show the whole route">◎</button></div>
 <div class="ctl" style="right:10px;bottom:12px" data-overlay><button id="layers" aria-label="Change the map style">≋</button></div>
@@ -162,7 +161,6 @@ try {
   document.getElementById('fit').onclick = fit;
   document.getElementById('layers').onclick = () => { style = style === 'streets' ? 'light' : 'streets'; map.setStyle(STYLES[style]); map.once('idle', () => layers()); };
 } catch (e) {
-  document.body.insertAdjacentHTML('beforeend', '<div class="msg">The map could not load. Your route is in the list, with every distance and time.</div>');
   post({ type: 'failed' });
 }
 </script></body></html>`;

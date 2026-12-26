@@ -168,7 +168,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
               <ActivityIndicator size="large" color={BLUE} />
               <Text style={[styles.lead, { color: colors.text }]}>Capturing GPS…</Text>
               <Text style={[styles.hint, { color: colors.textMuted }]}>
-                {step.best === null ? 'Waiting for satellites' : `Best so far: ${Math.round(step.best)} m (${step.samples} readings)`}
+                {step.best === null ? 'Waiting for satellites' : `Best so far: ${Math.round(step.best)} m (${readings(step.samples)})`}
               </Text>
               <Pressable onPress={cancel} accessibilityRole="button" style={styles.plain}>
                 <Text style={[styles.plainText, { color: colors.textMuted }]}>Cancel</Text>
@@ -299,7 +299,7 @@ function Result({
           Captured: {new Date(shown.at).toLocaleString()} · Source: Device location services
         </Text>
         <Text style={[styles.hint, { color: colors.textMuted }]}>
-          {shown.sampleCount} readings, {Math.round(shown.spread)} m spread.
+          {readings(shown.sampleCount)}, {Math.round(shown.spread)} m spread.
         </Text>
         {moved !== null ? (
           <Text style={[styles.hint, { color: largeMove ? '#b91c1c' : colors.text }]}>
@@ -409,13 +409,17 @@ function Saved({ capture, isSignedIn, onDone }: { readonly capture: QueuedCaptur
       <Text style={[styles.hint, { color: colors.textMuted, textAlign: 'center' }]}>
         {local
           ? isSignedIn
-            ? 'Not saved to PostgreSQL yet. Edify will sync automatically once internet connectivity returns.'
+            ? 'Not sent yet. It is sent by itself when there is a connection.'
             : 'You are offline. Marked Pending Sync — will upload automatically when back online.'
           : capture.note}
       </Text>
       <BigButton label="Done" onPress={onDone} />
     </View>
   );
+}
+
+function readings(count: number): string {
+  return `${count} reading${count === 1 ? '' : 's'}`;
 }
 
 function BigButton({ label, icon, onPress, isDisabled = false }: { readonly label: string; readonly icon?: React.ReactNode; onPress(): void; readonly isDisabled?: boolean }) {

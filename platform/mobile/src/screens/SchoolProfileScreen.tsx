@@ -17,7 +17,7 @@ import { ChevronLeft } from 'lucide-react-native';
 import { KeptNote } from '../offline/KeptNote';
 import { useOffline } from '../offline/OfflineContext';
 import { GetSchoolProfileResponseSchema } from '../gen/edify/screens/v1/school_profile_pb';
-import { ApiError } from '../api/connect';
+import { ApiError, isUnreached } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
 import { SchoolLoanHistory, canSeeSchoolLoans } from './loans/SchoolLoanHistory';
 import { LocationCard } from './route/LocationCard';
@@ -259,7 +259,7 @@ export function SchoolProfileScreen({
               />
               <KeptNote at={keptAt} isFailed={error !== ''} />
               {isBusy && keptAt === 0 ? <ActivityIndicator color={colors.primary} accessibilityLabel="Loading" /> : null}
-              {error ? (
+              {error && !(keptAt > 0 && isUnreached(error)) ? (
                 <Text style={[styles.error, { color: colors.danger }]} accessibilityRole="alert">
                   {error}
                 </Text>

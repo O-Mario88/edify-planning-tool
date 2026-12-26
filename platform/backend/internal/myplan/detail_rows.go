@@ -395,4 +395,4 @@ AND activity_type = 'in_school_training' AND deleted_at IS NULL AND NOT COALESCE
 }
 
 // pyTitle is str.title for the words of a key.
-func pyTitle(s string) string { return detailTitle(s) }
+func pyTitle(s string) string { return typeLabel(s) }

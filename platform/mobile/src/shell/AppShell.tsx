@@ -11,7 +11,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NavItem } from '../gen/edify/screens/v1/navigation_pb';
 import { fonts, radius, sizes, spacing, type, useTheme } from '../theme';
 import { SvgIcon } from '../ui/SvgIcon';
+import type { Unread } from '../api/edifyApi';
 import { BackArea } from './back';
+import { badgeCount, unreadName } from './badge';
 
 /** The path that stands for the menu behind "More". */
 export const MENU_URL = 'app:menu';
@@ -29,6 +31,7 @@ interface AppShellProps {
   readonly onSearch: () => void;
   /** Messages and Notifications in the top bar; a Cluster Leader has neither. */
   readonly hasInbox?: boolean;
+  readonly unread?: Unread;
   /** A short status in the top bar (offline, captures waiting to sync) and where it leads. */
   readonly status?: { readonly label: string; readonly url: string; readonly isWarning: boolean } | null;
   /** Goes back a page (Android's Back, the iPhone's edge swipe); null on the first page. */
@@ -40,7 +43,7 @@ function pathOf(url: string): string {
   return url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
 }
 
-export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInbox = true, status = null, onBack, children }: AppShellProps) {
+export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInbox = true, unread, status = null, onBack, children }: AppShellProps) {
   const { colors, isDark, toggle } = useTheme();
   const insets = useSafeAreaInsets();
   const active = pathOf(activeUrl);
@@ -91,17 +94,19 @@ export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInb
                 onPress={() => onOpen('/messages', 'Messages')}
                 style={styles.control}
                 accessibilityRole="button"
-                accessibilityLabel="Messages"
+                accessibilityLabel={unreadName('Messages', unread?.messages ?? 0)}
               >
                 <MessageCircleMore size={TOPBAR_ICON} color={colors.textMuted} />
+                <UnreadBadge count={unread?.messages ?? 0} />
               </Pressable>
               <Pressable
                 onPress={() => onOpen('/notifications', 'Notification centre')}
                 style={styles.control}
                 accessibilityRole="button"
-                accessibilityLabel="Notifications"
+                accessibilityLabel={unreadName('Notifications', unread?.notifications ?? 0)}
               >
                 <Bell size={TOPBAR_ICON} color={colors.textMuted} />
+                <UnreadBadge count={unread?.notifications ?? 0} />
               </Pressable>
             </>
           ) : null}
@@ -185,7 +190,22 @@ export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInb
   );
 }
 
+function UnreadBadge({ count }: { readonly count: number }) {
+  const { colors } = useTheme();
+  const text = badgeCount(count);
+  if (!text) return null;
+  return (
+    <View style={[styles.badge, { backgroundColor: colors.danger, borderColor: colors.topbar }]} pointerEvents="none">
+      <Text style={styles.badgeText} maxFontSizeMultiplier={1.2}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  badge: { position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, borderWidth: 1, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 13, color: '#ffffff' },
   status: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, minHeight: 32, justifyContent: 'center', maxWidth: 140 },
   statusText: { fontFamily: fonts.semibold, fontSize: 12 },
   frame: { flex: 1 },

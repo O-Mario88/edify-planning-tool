@@ -138,7 +138,7 @@ func (c *Composer) Records(ctx context.Context, contextType, words string) ([]Re
 		if err != nil {
 			return nil, err
 		}
-		statement = `SELECT COALESCE(NULLIF(s.school_id, ''), s.id), s.name, COALESCE(d.name, '—'), COALESCE(NULLIF(s.planning_readiness, ''), 'pending')
+		statement = `SELECT COALESCE(NULLIF(s.school_id, ''), s.id), s.name, COALESCE('School ID ' || NULLIF(s.school_id, '') || ' · ', '') || COALESCE(d.name, '—'), COALESCE(NULLIF(s.planning_readiness, ''), 'pending')
  FROM school s LEFT JOIN district d ON d.id = s.district_id WHERE $1 <> '' AND s.name ILIKE $2 AND ` + schooldirectory.ReadScope(scope, arg) + ` ORDER BY s.name, s.id`
 	case "cluster":
 		scope, err := g.readerScope(ctx)

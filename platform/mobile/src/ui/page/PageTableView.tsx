@@ -18,13 +18,14 @@ import type { PageAction, PageCell, PageColumn, PagePager, PageRow, PageTable } 
 import type { Palette } from '../../theme';
 import { fonts, useTheme } from '../../theme';
 import { useOverPage } from '../overPage';
-import { PageBlockView } from './PageBlocksView';
+import { NestedBlock } from './nestedBlock';
 import { NameActions, RowActions } from './RowActions';
 import { nameActions } from './rowName';
 import { asList, rowCard, summaryOf } from './rowCard';
 import { titleCase } from './titleCase';
 import type { RowCard, RowFact } from './rowCard';
 import { cardStyles, toneColor, usePageLink, usePicks } from './shared';
+import { leadRoom } from './leadRoom';
 
 /** The Actions column: the menu button, and a row's own button beside it. */
 const ACTIONS_WIDTH = 104;
@@ -140,7 +141,7 @@ function Grid({ table }: { readonly table: PageTable }) {
   const pickable = pick.isOn ? table.rows.map((row) => row.pickId).filter((id) => id !== '') : [];
   // The first column leads the row when no tick box comes before it.
   const isLead = pickable.length === 0;
-  const widths = table.columns.map((column, index) => {
+  const natural = table.columns.map((column, index) => {
     const edges = (index === 0 && isLead ? EDGE_SIDE - CELL_SIDE : 0) + (index === table.columns.length - 1 ? EDGE_SIDE - CELL_SIDE : 0);
     return (
       columnWidth(
@@ -149,6 +150,7 @@ function Grid({ table }: { readonly table: PageTable }) {
       ) + edges
     );
   });
+  const widths = leadRoom(natural, table.columns, viewWidth);
   const ticked = pickable.filter((id) => pick.picked.includes(id)).length;
   const contentWidth = widths.reduce((sum, width) => sum + width, 0) + (pickable.length > 0 ? PICK_WIDTH : 0);
   const isWide = viewWidth > 0 && contentWidth > viewWidth + 2;
@@ -651,7 +653,7 @@ function RowDetails({ row, width }: { readonly row: PageRow; readonly width: num
         ))}
       </View>
       {row.detailBlocks.map((block, index) => (
-        <PageBlockView key={index} block={block} />
+        <NestedBlock key={index} block={block} />
       ))}
     </View>
   );

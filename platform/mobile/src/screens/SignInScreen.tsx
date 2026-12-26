@@ -174,7 +174,7 @@ export function SignInScreen({ notice }: SignInScreenProps) {
   // The web's labels are inline-block in a 16 px line, which sets them a
   // little down: 2.5 px at desktop size, 3.5 px at a phone's.
   const labelDrop = 2.5 + (13.6896 - sizes.label) * 1.5;
-  const field = (name: 'email' | 'password' | 'code') => [styles.input, label, focused === name && styles.inputFocused];
+  const field = (name: 'email' | 'password' | 'code') => [styles.box, focused === name && styles.boxFocused];
   const card = (
     <View style={[styles.card, { width: layout.cardWidth }]}>
       <View style={{ paddingHorizontal: layout.innerSide, paddingVertical: layout.innerVertical }}>
@@ -193,25 +193,27 @@ export function SignInScreen({ notice }: SignInScreenProps) {
             <Text style={[styles.fieldLabel, label, { marginTop: labelDrop }]} nativeID="code-label">
               Sign-in code
             </Text>
-            <TextInput
-              style={[field('code'), styles.codeInput]}
-              value={code}
-              onChangeText={(text) => {
-                setCode(text.replace(/\D/g, '').slice(0, CODE_DIGITS));
-                setStatus(null);
-              }}
-              onFocus={() => setFocused('code')}
-              onBlur={() => setFocused('')}
-              keyboardType="number-pad"
-              textContentType="oneTimeCode"
-              autoComplete="one-time-code"
-              maxLength={CODE_DIGITS}
-              autoFocus
-              returnKeyType="go"
-              onSubmitEditing={() => void handleVerify()}
-              accessibilityLabel="Sign-in code"
-              accessibilityLabelledBy="code-label"
-            />
+            <View style={field('code')}>
+              <TextInput
+                style={[styles.input, label, styles.codeInput]}
+                value={code}
+                onChangeText={(text) => {
+                  setCode(text.replace(/\D/g, '').slice(0, CODE_DIGITS));
+                  setStatus(null);
+                }}
+                onFocus={() => setFocused('code')}
+                onBlur={() => setFocused('')}
+                keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
+                maxLength={CODE_DIGITS}
+                autoFocus
+                returnKeyType="go"
+                onSubmitEditing={() => void handleVerify()}
+                accessibilityLabel="Sign-in code"
+                accessibilityLabelledBy="code-label"
+              />
+            </View>
             {status ? (
               <View style={[styles.alert, ALERT[status.tone], { marginTop: layout.isPhone ? 10.4 : 12 }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
                 <AlertCircle size={18.4} color={ALERT_INK[status.tone]} />
@@ -239,49 +241,53 @@ export function SignInScreen({ notice }: SignInScreenProps) {
           <Text style={[styles.fieldLabel, label, { marginTop: labelDrop }]} nativeID="email-label">
             Email address
           </Text>
-          <TextInput
-            style={field('email')}
-            value={email}
-            onChangeText={(text) => {
-              setEmail(text);
-              setStatus(null);
-            }}
-            onFocus={() => setFocused('email')}
-            onBlur={() => setFocused('')}
-            autoCapitalize="none"
-            autoCorrect={false}
-            spellCheck={false}
-            keyboardType="email-address"
-            textContentType="username"
-            autoComplete="email"
-            returnKeyType="next"
-            onSubmitEditing={() => passwordRef.current?.focus()}
-            accessibilityLabel="Email address"
-            accessibilityLabelledBy="email-label"
-          />
+          <View style={field('email')}>
+            <TextInput
+              style={[styles.input, label]}
+              value={email}
+              onChangeText={(text) => {
+                setEmail(text);
+                setStatus(null);
+              }}
+              onFocus={() => setFocused('email')}
+              onBlur={() => setFocused('')}
+              autoCapitalize="none"
+              autoCorrect={false}
+              spellCheck={false}
+              keyboardType="email-address"
+              textContentType="username"
+              autoComplete="email"
+              returnKeyType="next"
+              onSubmitEditing={() => passwordRef.current?.focus()}
+              accessibilityLabel="Email address"
+              accessibilityLabelledBy="email-label"
+            />
+          </View>
 
           <Text style={[styles.fieldLabel, label, { marginTop: 20 + labelDrop }]} nativeID="password-label">
             Password
           </Text>
           <View>
-            <TextInput
-              ref={passwordRef}
-              style={[field('password'), styles.passwordInput]}
-              value={password}
-              onChangeText={(text) => {
-                setPassword(text);
-                setStatus(null);
-              }}
-              onFocus={() => setFocused('password')}
-              onBlur={() => setFocused('')}
-              secureTextEntry={!isPasswordShown}
-              textContentType="password"
-              autoComplete="current-password"
-              returnKeyType="go"
-              onSubmitEditing={() => void handleSubmit()}
-              accessibilityLabel="Password"
-              accessibilityLabelledBy="password-label"
-            />
+            <View style={field('password')}>
+              <TextInput
+                ref={passwordRef}
+                style={[styles.input, label, styles.passwordInput]}
+                value={password}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  setStatus(null);
+                }}
+                onFocus={() => setFocused('password')}
+                onBlur={() => setFocused('')}
+                secureTextEntry={!isPasswordShown}
+                textContentType="password"
+                autoComplete="current-password"
+                returnKeyType="go"
+                onSubmitEditing={() => void handleSubmit()}
+                accessibilityLabel="Password"
+                accessibilityLabelledBy="password-label"
+              />
+            </View>
             <Pressable
               style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
               onPress={() => setIsPasswordShown((shown) => !shown)}
@@ -444,18 +450,11 @@ const styles = StyleSheet.create({
   subtitle: { fontFamily: fonts.medium, color: ink.muted, textAlign: 'center', marginTop: 8 },
   form: { marginTop: 28 },
   fieldLabel: { fontFamily: fonts.semibold, color: ink.label, marginBottom: 6.4 },
-  input: {
-    height: 50,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: ink.fieldBorder,
-    borderRadius: 12,
-    backgroundColor: ink.field,
-    color: ink.title,
-    fontFamily: fonts.semibold,
-  },
-  inputFocused: { borderColor: ink.focus, backgroundColor: '#ffffff', boxShadow: '0px 0px 0px 4px rgba(24, 114, 189, 0.13)' },
+  // The box is drawn around the field, not on it: Android drops a field's own
+  // side padding when its border or shadow changes as it is tapped.
+  box: { height: 50, borderWidth: 1, borderColor: ink.fieldBorder, borderRadius: 12, backgroundColor: ink.field },
+  boxFocused: { borderColor: ink.focus, backgroundColor: '#ffffff', boxShadow: '0px 0px 0px 4px rgba(24, 114, 189, 0.13)' },
+  input: { flex: 1, paddingHorizontal: 12, paddingVertical: 8, color: ink.title, fontFamily: fonts.semibold },
   passwordInput: { paddingRight: 56 },
   toggle: { position: 'absolute', right: 6, top: 3, width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   togglePressed: { backgroundColor: '#eef7fd' },

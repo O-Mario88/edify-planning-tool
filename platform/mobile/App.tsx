@@ -44,6 +44,7 @@ import { OfflineProvider, useOffline } from './src/offline/OfflineContext';
 import { OfflineFieldApp, SyncQueueScreen } from './src/offline/OfflineScreens';
 import { CaptureHost } from './src/offline/CaptureHost';
 import { AppShell, MENU_URL } from './src/shell/AppShell';
+import { useUnread } from './src/shell/useUnread';
 import { backTo, currentOf, pop, push } from './src/shell/routeStack';
 import type { Route, RouteStack } from './src/shell/routeStack';
 import { ThemeProvider, signInPalette, spacing, useTheme } from './src/theme';
@@ -247,6 +248,7 @@ function SignedIn({ session }: { readonly session: Session }) {
   // The pages the person came through; the last is the one on screen.
   const [stack, setStack] = useState<RouteStack>([HOME]);
   const route = currentOf(stack);
+  const unread = useUnread(api, route.url);
   const [searchSignal, setSearchSignal] = useState(0);
   const [navigation, setNavigation] = useState<GetNavigationResponse | null>(null);
   // Entering or leaving an acting capacity keeps the role's name ("CCEO")
@@ -307,6 +309,7 @@ function SignedIn({ session }: { readonly session: Session }) {
   const before = stack[stack.length - 2];
   const schoolFrom = before && (isRouteUrl(before.url) || before.url === LOCATION_REPORTS_URL) ? before : null;
 
+  const searching = useCallback(() => setSearchSignal(0), []);
   function handleSearch() {
     open('/schools', 'Schools');
     setSearchSignal((count) => count + 1);
@@ -342,7 +345,7 @@ function SignedIn({ session }: { readonly session: Session }) {
   } else if (path === NOTIFICATIONS_URL) {
     screen = <NotificationsScreen onOpen={openLink} />;
   } else if (path === '/schools') {
-    screen = <SchoolsScreen searchSignal={searchSignal} onOpenSchool={openSchool} />;
+    screen = <SchoolsScreen searchSignal={searchSignal} onSearching={searching} onOpenSchool={openSchool} />;
   } else if (schoolOf(route.url)) {
     const schoolId = schoolOf(route.url) ?? '';
     screen = (
@@ -385,6 +388,7 @@ function SignedIn({ session }: { readonly session: Session }) {
       initials={initialsOf(session.name)}
       onSearch={handleSearch}
       status={shellStatus}
+      unread={unread}
       onBack={stack.length > 1 ? goBack : null}
     >
       {screen}

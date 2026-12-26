@@ -16,7 +16,7 @@ import { FileField } from './fileField';
 import { DrawerHeading, DrawerInput, DrawerNote, DrawerText, FieldShell, partStyles as styles } from './drawerParts';
 import { choicesFor, isShown } from './drawerLogic';
 import type { Reloaded, Values } from './drawerLogic';
-import { PageBlockView } from './page/PageBlocksView';
+import { NestedBlock } from './page/nestedBlock';
 import { InFormContext } from './page/shared';
 import { Select } from './Select';
 
@@ -62,7 +62,7 @@ export function DrawerItemView({ item, values, reloaded, onChange }: ItemProps) 
     case 'block':
       return (
         <InFormContext.Provider value>
-          <PageBlockView block={kind.value} />
+          <NestedBlock block={kind.value} />
         </InFormContext.Provider>
       );
     case 'field':

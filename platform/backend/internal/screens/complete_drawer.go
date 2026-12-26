@@ -9,6 +9,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/coreforms"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
@@ -76,7 +77,7 @@ func completionDrawer(f activities.CompleteFacts, canAddSchool bool, followUps [
 	if f.Pair {
 		return pairCompletionDrawer(f)
 	}
-	title := "Complete " + strings.ReplaceAll(f.ActivityType, "_", " ")
+	title := "Complete " + calendarpage.ActivityTypeLabel(f.ActivityType)
 	if f.SchoolName != "" {
 		title += " at " + f.SchoolName
 	}

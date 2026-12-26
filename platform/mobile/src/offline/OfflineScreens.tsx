@@ -214,7 +214,7 @@ export function OfflineFieldApp({ notice, onRetry, onSignOut }: OfflineFieldAppP
         <CloudOff size={18} color="#fff" />
         <View style={styles.flex}>
           <Text style={styles.bannerText}>Offline · your saved schools</Text>
-          <Text style={styles.bannerSub} numberOfLines={2}>
+          <Text style={styles.bannerSub}>
             {notice || 'Edify cannot be reached.'} What you record is kept on this phone and sent by itself.
           </Text>
         </View>

@@ -15,7 +15,7 @@ import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View 
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { ChevronLeft, Download } from 'lucide-react-native';
 
-import { ApiError } from '../api/connect';
+import { ApiError, isUnreached } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
 import { GetPageResponseSchema } from '../gen/edify/screens/v1/page_screen_pb';
 import type { GetPageResponse } from '../gen/edify/screens/v1/page_screen_pb';
@@ -355,7 +355,7 @@ export function PageScreen({
                   onPick={(tab) => setQuery((current) => ({ ...current, tab }))}
                 />
               ) : null}
-              {error ? (
+              {error && !(data && keptAt > 0 && isUnreached(error)) ? (
                 <Text style={[styles.error, { color: colors.danger }]} accessibilityRole="alert">
                   {error}
                 </Text>

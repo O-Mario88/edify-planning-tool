@@ -135,7 +135,7 @@ describe('gateway client', () => {
       .getSession()
       .catch((error: unknown) => error);
 
-    expect(failure).toMatchObject({ code: 'network', message: 'Could not reach the server.' });
+    expect(failure).toMatchObject({ code: 'network', message: 'No connection to Edify. Check your signal and try again.' });
   });
 
   test('a response without a session is an error, not an empty session', async () => {

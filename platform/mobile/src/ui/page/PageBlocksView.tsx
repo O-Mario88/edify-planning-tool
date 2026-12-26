@@ -27,6 +27,7 @@ import { liftHeroes } from './heroStrip';
 import { presentBlocks } from './presentBlocks';
 import { anchorIndex } from './pageAnchor';
 import { headingOnly, tableNote } from './tableNote';
+import { drawNestedWith } from './nestedBlock';
 
 /** A table's note on a card of its own, folded under its chevron. */
 function NoteCard({ text }: { readonly text: string }) {
@@ -319,3 +320,5 @@ const styles = StyleSheet.create({
   countText: { fontFamily: fonts.semibold, fontSize: 12 },
   caption: { fontFamily: fonts.medium, fontSize: 12 },
 });
+
+drawNestedWith(PageBlockView);

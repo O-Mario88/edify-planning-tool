@@ -61,6 +61,8 @@ import type {
   ListMemberSchoolsResponse,
   ReplaceLeaderResponse,
 } from '../gen/edify/clusters/v1/leadership_pb';
+import { MessagingService } from '../gen/edify/messaging/v1/messaging_pb';
+import { NotificationCenterService } from '../gen/edify/screens/v1/notification_center_pb';
 import { ClusterLeadershipService } from '../gen/edify/clusters/v1/leadership_pb';
 
 /** A request message's own fields, without the generated bookkeeping. */
@@ -71,6 +73,11 @@ import { isNotDrawn } from '../webOnly';
 import { ApiError, askJson, callUnary, postFile } from './connect';
 import type { UnaryMethod } from './connect';
 import type { ConnectTransport } from './connect';
+
+export interface Unread {
+  readonly messages: number;
+  readonly notifications: number;
+}
 
 export interface EdifyApi {
   getSession(): Promise<Session>;
@@ -109,6 +116,8 @@ export interface EdifyApi {
   getMyPlan(query: Readonly<Record<string, string>>): Promise<GetMyPlanResponse>;
   /** Any page the app draws from its components, with its own query. */
   getPage(path: string, query: Readonly<Record<string, string>>): Promise<GetPageResponse>;
+  /** How many messages and notifications wait unread; a figure that could not be asked is left out. */
+  getUnread(): Promise<Partial<Unread>>;
   /** Which of these links the reader's role opens. */
   getOpenable(links: readonly string[]): Promise<readonly string[]>;
   /** Any drawer a page opens, by its web path and query. */
@@ -233,6 +242,14 @@ export function createEdifyApi(transport: ConnectTransport): EdifyApi {
     },
     getExport(jobId) {
       return callUnary(transport, ExportService.method.getExport, { jobId });
+    },
+    async getUnread() {
+      const count = (asked: Promise<{ readonly unread: number }>) => asked.then((answer) => answer.unread, () => null);
+      const [messages, notifications] = await Promise.all([
+        count(callUnary(transport, MessagingService.method.getUnreadCount, {})),
+        count(callUnary(transport, NotificationCenterService.method.getUnreadNotificationCount, {})),
+      ]);
+      return { ...(messages === null ? {} : { messages }), ...(notifications === null ? {} : { notifications }) };
     },
     async getOpenable(links) {
       return (await callUnary(transport, NavigationService.method.getOpenable, { links: [...links] })).open;

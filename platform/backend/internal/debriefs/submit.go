@@ -201,8 +201,11 @@ func (w dailyWork) words(focus string, today time.Time) string {
 	if w.focus != "" {
 		parts = append(parts, label(rules.Interventions, w.focus))
 	}
+	// Work given a day and no hour is stored at midnight.
 	if w.scheduled != nil {
-		parts = append(parts, w.scheduled.In(zone).Format("3:04 PM"))
+		if at := w.scheduled.In(zone); at.Hour() != 0 || at.Minute() != 0 {
+			parts = append(parts, at.Format("3:04 PM"))
+		}
 	}
 	state := label(rules.ActivityStatuses, w.status)
 	if focus != "" && w.id == focus && w.planned != nil && !day(*w.planned).Equal(today) {

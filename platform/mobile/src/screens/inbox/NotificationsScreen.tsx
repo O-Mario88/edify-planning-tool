@@ -229,7 +229,7 @@ function Choice({ label, isOn, onChange }: { readonly label: string; readonly is
   return (
     <View style={styles.choice}>
       <Text style={[styles.text, styles.grow, { color: colors.text }]}>{label}</Text>
-      <Switch value={isOn} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: colors.primary, false: colors.borderStrong }} />
+      <Switch style={styles.toggle} value={isOn} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: colors.primary, false: colors.borderStrong }} />
     </View>
   );
 }
@@ -248,5 +248,7 @@ const styles = StyleSheet.create({
   text: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18 },
   small: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  // React Native sets an iPhone's switch at the top of its row.
+  toggle: { alignSelf: 'center' },
   link: { minHeight: 44, justifyContent: 'center' },
 });

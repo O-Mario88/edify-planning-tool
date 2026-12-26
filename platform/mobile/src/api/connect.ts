@@ -12,6 +12,15 @@ import { base64Decode } from '@bufbuild/protobuf/wire';
 
 import { ErrorDetailSchema } from '../gen/edify/common/v1/common_pb';
 
+/** What a person reads when the phone has no signal, or the server is down. */
+export const NO_CONNECTION = 'No connection to Edify. Check your signal and try again.';
+export const TOO_SLOW = 'The server took too long to answer.';
+
+/** Whether a page's error only says that Edify was not reached, which its kept copy says already. */
+export function isUnreached(message: string): boolean {
+  return message === NO_CONNECTION || message === TOO_SLOW;
+}
+
 export interface FetchResponse {
   readonly ok: boolean;
   readonly status: number;
@@ -138,7 +147,7 @@ async function sendUnary<I extends DescMessage, O extends DescMessage>(
   } catch {
     const timedOut = controller.signal.aborted;
     throw new ApiError(
-      timedOut ? 'The server took too long to answer.' : 'Could not reach the server.',
+      timedOut ? TOO_SLOW : NO_CONNECTION,
       timedOut ? 'timeout' : 'network',
       '',
       '',
@@ -190,7 +199,7 @@ export async function postFile(transport: ConnectTransport, path: string, file: 
       });
     } catch {
       const timedOut = controller.signal.aborted;
-      throw new ApiError(timedOut ? 'The server took too long to answer.' : 'Could not reach the server.', timedOut ? 'timeout' : 'network', '', '');
+      throw new ApiError(timedOut ? TOO_SLOW : NO_CONNECTION, timedOut ? 'timeout' : 'network', '', '');
     } finally {
       clearTimeout(timer);
     }
@@ -221,7 +230,7 @@ export async function askJson(transport: ConnectTransport, path: string, body?: 
       });
     } catch {
       const timedOut = controller.signal.aborted;
-      throw new ApiError(timedOut ? 'The server took too long to answer.' : 'Could not reach the server.', timedOut ? 'timeout' : 'network', '', '');
+      throw new ApiError(timedOut ? TOO_SLOW : NO_CONNECTION, timedOut ? 'timeout' : 'network', '', '');
     } finally {
       clearTimeout(timer);
     }

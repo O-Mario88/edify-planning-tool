@@ -56,7 +56,7 @@ func ReadActivityAccess(ctx context.Context, db schooldirectory.Querier, p auth.
 }
 
 // TitleWords is |title of a key's words ("in_progress": "In Progress").
-func TitleWords(key string) string { return detailTitle(key) }
+func TitleWords(key string) string { return typeLabel(key) }
 
 // ActivityVisible is can_view_record for a member of staff and one activity:
 // the Admin reads every one, the Country Director and the Regional Vice

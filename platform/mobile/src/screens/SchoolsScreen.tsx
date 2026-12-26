@@ -90,11 +90,13 @@ const EMPTY_STATES: Readonly<Record<string, string>> = {
 interface SchoolsScreenProps {
   /** Changes each time the top bar's search button is pressed. */
   readonly searchSignal: number;
+  /** The press was answered: coming back to the list does not search again. */
+  readonly onSearching: () => void;
   /** Open a school's profile (its name is a link, as on the web). */
   readonly onOpenSchool: (schoolId: string) => void;
 }
 
-export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps) {
+export function SchoolsScreen({ searchSignal, onSearching, onOpenSchool }: SchoolsScreenProps) {
   const { api, environment, signOut } = useSession();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
@@ -172,8 +174,9 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
       setIsSearching(true);
       // Focus once the field has been drawn.
       setTimeout(() => searchField.current?.focus(), 0);
+      onSearching();
     }
-  }, [searchSignal]);
+  }, [searchSignal, onSearching]);
 
   /** Change filters; every change goes back to the first page, as the page does. */
   function update(change: Partial<Query>) {

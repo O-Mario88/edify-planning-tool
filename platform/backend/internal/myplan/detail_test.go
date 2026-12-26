@@ -5,17 +5,17 @@ import (
 	"time"
 )
 
-func TestDetailTitleIsTheTypeTitled(t *testing.T) {
-	cases := map[string]string{
-		"school_visit":                "School Visit",
-		"school_visit_ssa_collection": "School Visit Ssa Collection",
-		"donor_visit":                 "Donor Visit",
-		"":                            "",
+func TestDetailNamesTheWorkAndItsStateAsPeopleReadThem(t *testing.T) {
+	if got := typeLabel("school_visit_ssa_collection"); got != "School Visit + SSA Collection" {
+		t.Errorf("title = %q", got)
 	}
-	for kind, want := range cases {
-		if got := detailTitle(kind); got != want {
-			t.Errorf("detailTitle(%q) = %q, want %q", kind, got, want)
+	for state, want := range map[string]string{"pending": "Pending", "not_required": "Not required", "": ""} {
+		if got := stateWords(state); got != want {
+			t.Errorf("stateWords(%q) = %q, want %q", state, got, want)
 		}
+	}
+	if got := responsible(&detailActivity{delivery: "partner"}, "Grace Achieng"); got != "Grace Achieng (partner monitored)" {
+		t.Errorf("responsible = %q", got)
 	}
 }
 
