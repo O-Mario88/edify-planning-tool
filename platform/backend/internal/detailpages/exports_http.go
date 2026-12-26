@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
@@ -88,8 +89,8 @@ func (s *Service) writeSchoolUploadTemplate(w http.ResponseWriter, p auth.Princi
 	w.Header().Set("Content-Disposition", `attachment; filename="school_upload_template.csv"`)
 	cw := csv.NewWriter(w)
 	cw.UseCRLF = true
-	_ = cw.Write([]string{"School ID", "School Name", "District", "Sub County", "Current Partner Type", "Staff Name",
+	_ = cw.Write([]string{"School ID", "School Name", "Country", "District", "Sub County", "Current Partner Type", "Staff Name",
 		"Enrolment", "Last Date of Enrolment", "Phone", "Primary Contact", "School Shipping Address"})
-	_ = cw.Write([]string{"SCH-0001", "St. Mary's Primary School", "", "", "", "", "", "", "", "", ""})
+	_ = cw.Write([]string{"SCH-0001", "St. Mary's Primary School", homecountry.Name, "", "", "", "", "", "", "", "", ""})
 	cw.Flush()
 }

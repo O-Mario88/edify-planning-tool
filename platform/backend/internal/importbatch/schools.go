@@ -18,6 +18,7 @@ import (
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
@@ -48,12 +49,14 @@ var (
 		"enrolment": "enrollment", "enrollment": "enrollment", "last date of enrolment": "enrolled_on", "last date of enrollment": "enrolled_on",
 		"last enrolment date": "enrolled_on", "last enrollment date": "enrolled_on", "phone": "phone", "school phone": "phone",
 		"primary contact": "contact", "primary contact name": "contact", "school shipping address": "address", "shipping address": "address", "address": "address",
+		"country": "country", "country name": "country", "country code": "country", "billing country": "country", "shipping country": "country", "mailing country": "country",
 	}
 	// schoolColumns are the file's columns as the page lists them: heading,
 	// whether it must be there, what it holds.
 	schoolColumns = [][3]string{
 		{"School ID", "Yes", "The official ID, exactly as assigned"}, {"School Name", "Yes", "The school's full name"},
-		{"District", "No", "Matched to the district list"}, {"Sub County", "No", "Places the school, and its district when that is left out"},
+		{"Country", "No", "The country the school is in. Any other country's name rejects the file"},
+		{"District", "No", "Matched to the district list. A row with a district that is not on it is left out"}, {"Sub County", "No", "Places the school, and its district when that is left out"},
 		{"Staff Name", "No", "The CCEO or Program Lead who holds the school"}, {"Current Partner Type", "No", "Client, Core, Core Trained, Core Graduate or Champion"},
 		{"Enrolment", "No", "The number of pupils"}, {"Last Date of Enrolment", "No", "The day the pupils were counted"}, {"Phone", "No", "The school's phone"},
 		{"Primary Contact", "No", "Who to ask for"}, {"School Shipping Address", "No", "Where the school is"},
@@ -77,7 +80,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	}
 	schools := slices.Contains(schoolUploaders, p.ActiveRole) && pageaccess.CanOpen(p.RoleKey(), false, SchoolsPath)
 	if strings.TrimSuffix(path, "/") == SchoolsPath {
-		return draw(schools, func() (*screensv1.GetPageResponse, error) { return schoolUpload(), nil })
+		return draw(schools, func() (*screensv1.GetPageResponse, error) { return s.schoolUpload(ctx), nil })
 	}
 	if m := schoolPreviewPath.FindStringSubmatch(path); m != nil {
 		return draw(schools, func() (*screensv1.GetPageResponse, error) { return s.schoolPreview(ctx, p, m[1], query) })
@@ -94,7 +97,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	return nil, false, nil
 }
 
-func schoolUpload() *screensv1.GetPageResponse {
+func (s *Service) schoolUpload(ctx context.Context) *screensv1.GetPageResponse {
 	columns := pagedraw.Table("Columns", "", "Column Header", "Required", "What it holds")
 	for _, x := range schoolColumns {
 		row := pagedraw.Row(x[0], x[1], x[2])
@@ -111,6 +114,7 @@ func schoolUpload() *screensv1.GetPageResponse {
 		}},
 		pagedraw.Form(&screensv1.PageForm{Title: "Upload a school file", Text: "CSV or XLSX, up to 5 MB, with the headings on the first row.", Key: schoolForm,
 			SubmitLabel: "Upload and preview", Items: []*screensv1.PageFormItem{
+				pagedraw.Field(s.countries.field(ctx)),
 				pagedraw.Field(&screensv1.DrawerField{Name: "schools_file", Label: "School file", Kind: "file", Required: true, Help: "CSV or XLSX."}),
 				pagedraw.Field(&screensv1.DrawerField{Name: "update_existing", Label: "Update existing school records", Kind: "checkbox",
 					Help: "A row whose School ID is already in the directory updates that school. An empty cell never clears what the school has. Left unticked, those rows are skipped."}),
@@ -171,7 +175,7 @@ func (s *Service) schoolPreview(ctx context.Context, p auth.Principal, id string
 		return nil, err
 	}
 	at := SchoolsPath + "/" + b.id
-	header := &screensv1.PageHeader{BackLabel: "School Upload", BackHref: SchoolsPath, Eyebrow: "Schools & Field", Title: "Upload Preview & Validate", Description: about}
+	header := &screensv1.PageHeader{BackLabel: "School Upload", BackHref: SchoolsPath, Eyebrow: "Schools & Field", Title: "Upload Preview & Validate", Description: homecountry.Name + ". " + about}
 	block := pagedraw.Card("Nothing is saved yet", "", pagedraw.Text("Confirming adds "+plural(counts[ready], "school", "schools")+" and updates "+strconv.Itoa(counts[update])+
 		". Duplicates and blocked rows are left out.", ""))
 	switch {
@@ -300,6 +304,8 @@ type known struct {
 	// held are the School IDs already used.
 	held  map[string]holding
 	names map[string]bool
+	// away is why a line's school is another country's.
+	away map[int]string
 }
 
 // holding says whether the school with an ID is one the uploader may write
@@ -334,12 +340,15 @@ func judgeSchools(s sheet, k known, updating bool) (lines []schoolLine, counts m
 			stop("School Name is longer than 512 characters")
 			x.Name = clip(x.Name, 512)
 		}
+		if why := k.away[r.line]; why != "" {
+			stop("%s", why)
+		}
 		switch at, _, unsure := k.ground.find(x.District, x.Sub); {
 		case x.District == "" && x.Sub == "":
 			say("District not provided; complete it in the School Profile")
 		case at != nil:
 		case x.District != "":
-			say("District '%s' could not be matched", x.District)
+			// whose has left it out.
 		case len(unsure) > 0:
 			say("Sub-county '%s' exists in multiple districts (%s); complete the location in the School Profile.", x.Sub, strings.Join(unsure, ", "))
 		default:
@@ -404,6 +413,9 @@ func judgeSchools(s sheet, k known, updating bool) (lines []schoolLine, counts m
 }
 
 func (d *Desk) stageSchools(c *desk.Call) (desk.Answer, error) {
+	if err := d.Countries.chosen(c, c.Values.Text(countryField)); err != nil {
+		return desk.Answer{}, err
+	}
 	file, blank, err := d.taken(c, "schools_file", schoolHeads)
 	if err != nil {
 		return desk.Answer{}, err
@@ -422,6 +434,13 @@ func (d *Desk) stageSchools(c *desk.Call) (desk.Answer, error) {
 	}
 	k := known{held: map[string]holding{}, names: map[string]bool{}}
 	if k.ground, err = readGround(c); err != nil {
+		return desk.Answer{}, err
+	}
+	home, err := homeNames(c)
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	if k.away, err = abroad(file, k.ground, home); err != nil {
 		return desk.Answer{}, err
 	}
 	codes := []string{}

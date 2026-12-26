@@ -39,6 +39,20 @@ A platform super admin is an Admin whose address was granted with `frontdoor gra
 - **Country Totals** are counts and sums that each copy sends. A country that has sent nothing reads "Not sent yet", never zero.
 - The phone app keeps saved work for each country apart.
 
+## Uploading schools
+
+**School Upload** asks for the country first and lists every open country. Each copy keeps its own country's schools only, so choosing another country is refused with how to sign in there. The file is then checked (`internal/importbatch/whose.go`):
+
+| What the file says | What happens |
+|---|---|
+| Any row's Country column names another country | The whole file is rejected |
+| No row's place is in this country, or every phone is another country's | The whole file is rejected |
+| One row's District is not in this country | That row is left out, with the reason |
+| One row's phone is another country's and it has no Country | That row is left out. Writing this country in its Country column lets it in |
+| Nothing says where the school is | It is accepted, as before |
+
+A rejected file saves nothing. The template has a Country column; a file without one still works. This applies in Uganda too, where a row with an unknown district used to be added with a note.
+
 ## Uganda
 
 With `EDIFY_COUNTRY` unset, a copy is Uganda's and behaves as before. Uganda's database gets one new table and one index in the registry schema (`0008_installation.sql`) and no change to an existing table. No role file in `platform/deploy/db` changed.
@@ -69,6 +83,7 @@ After an app update, run `make-blank.sh --update` and restart `countryhost`. Set
 - a killed copy comes back, other copies do not notice, and copies run while the front door is down;
 - pause, resume, a stopped setup, try again, and a lost link;
 - places are typed, uploaded, corrected and put back, and the country's administrator adds to every level afterwards;
+- a school file for another country is rejected in every country, and its own is kept;
 - the first administrator's pages show no Ugandan words.
 
 The Go gateway's existing Uganda tests also pass. CI runs the countries' tests in the job "Separate countries".

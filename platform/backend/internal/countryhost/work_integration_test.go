@@ -3,12 +3,16 @@
 package countryhost
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 )
 
 // at is one country's copy, used by its own people through the front door.
@@ -103,6 +107,82 @@ func (a at) addPlaces() {
 		map[string]any{"path": path, "form": "create_region", "values": map[string]string{"place_name": "Officer's Region"}})
 	if strings.Contains(string(r.body), `"saved":true`) || id("region", "Officer's Region") != "" {
 		t.Errorf("%s: an officer added a region", a.code)
+	}
+}
+
+// sendSchools uploads a school file said to be for a country, and answers
+// what the page said.
+func (a at) sendSchools(forCountry, name, file string) string {
+	t := a.w.t
+	t.Helper()
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, err := form.CreateFormFile("file", name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = part.Write([]byte(file))
+	_ = form.Close()
+	req, _ := http.NewRequest(http.MethodPost, a.w.door+"/api/v1/files/stage", &body)
+	req.Header.Set("Content-Type", form.FormDataContentType())
+	req.Header.Set(frontdoor.CountryHeader, a.code)
+	req.Header.Set("Authorization", "Bearer "+a.tokens["admin"])
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	var kept struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&kept); err != nil || kept.ID == "" {
+		t.Fatalf("%s: staging %s: %d %v", a.code, name, res.StatusCode, err)
+	}
+	r := a.w.ask(a.code, a.tokens["admin"], http.MethodPost, "/edify.screens.v1.PageDrawerService/SaveDrawer", map[string]any{"path": "/schools/upload", "form": "upload",
+		"values": map[string]string{"country": forCountry, "schools_file": kept.ID}})
+	return string(r.body)
+}
+
+// uploadSchools sends this country's schools and another's, each said to be
+// for one and the other: only this country's own are kept.
+func (a at) uploadSchools(s, other sample) {
+	t := a.w.t
+	t.Helper()
+	district := func(of sample) string { return strings.Split(strings.Split(of.places, "\n")[1], ",")[1] }
+	list := func(of sample, more string) string {
+		return "School ID,School Name,District,Phone" + more + "\nUP-1,First " + of.name + " School," + district(of) + ",+" + of.dial + " 700000001\n"
+	}
+	refused := func(said, words string) {
+		t.Helper()
+		if strings.Contains(said, `"saved":true`) || !strings.Contains(said, words) {
+			t.Errorf("%s: %.500s, want %q", a.code, said, words)
+		}
+	}
+	page := a.page("admin", "/schools/upload")
+	for _, name := range []string{"Choose the country", s.name, other.name, "Uganda"} {
+		if !strings.Contains(page, name) {
+			t.Errorf("%s's upload does not offer %q", a.code, name)
+		}
+	}
+	refused(a.sendSchools("", "a.csv", list(s, "")), "Choose the country")
+	refused(a.sendSchools(other.code, "b.csv", list(other, "")), "only "+s.name+"'s schools can be uploaded here")
+	refused(a.sendSchools(s.code, "c.csv", list(other, "")), "None of its places are in "+s.name)
+	refused(a.sendSchools(s.code, "d.csv", "School ID,School Name,Country\nUP-1,One,"+s.name+"\nUP-2,Two,"+other.name+"\n"), "a country other than "+s.name+" ("+other.name+")")
+	if n := a.sql(`SELECT count(*)::text FROM school_import_batch`); n != "0" {
+		t.Errorf("%s kept %s rejected files", a.code, n)
+	}
+	said := a.sendSchools(s.code, "e.csv", list(s, ""))
+	var kept struct {
+		Saved    bool   `json:"saved"`
+		Redirect string `json:"redirect"`
+	}
+	if err := json.Unmarshal([]byte(said), &kept); err != nil || !kept.Saved {
+		t.Fatalf("%s refused its own schools: %.500s", a.code, said)
+	}
+	a.save("admin", strings.TrimSuffix(kept.Redirect, "/preview")+"/confirm", nil)
+	if got := a.sql(`SELECT k.code FROM country_registry.school_country c JOIN country_registry.country k ON k.id = c.country_id JOIN school s ON s.id = c.school_id
+ WHERE s.school_id = 'UP-1' AND s.name = $1`, "First "+s.name+" School"); got != a.code {
+		t.Errorf("%s's uploaded school is recorded in %q", a.code, got)
 	}
 }
 

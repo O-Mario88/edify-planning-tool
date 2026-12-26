@@ -52,7 +52,7 @@ import (
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
-func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service) *desk.Desk {
+func pageDesk(countries importbatch.Countries, pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service) *desk.Desk {
 	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		zone = homecountry.Zone()
@@ -61,7 +61,7 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	schools := schooldesk.New(save, partneroversight.NewService(pool, time.Now), notificationcenter.NewWriter(pool, time.Now), clusterStaff(pool, logger), joins)
 	schools.Offer(d)
 	schools.Draw(d)
-	d.Add((&importbatch.Desk{Files: files, Places: schools}).Routes()...)
+	d.Add((&importbatch.Desk{Files: files, Places: schools, Countries: countries}).Routes()...)
 	scores := &ssadesk.Service{Schools: schools}
 	scores.Draw(d)
 	scores.Offer(d)

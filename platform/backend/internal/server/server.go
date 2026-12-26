@@ -366,6 +366,13 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	for target, file := range uploadtemplates.Files(time.Now) {
 		detailPagesSvc = detailPagesSvc.WithFile(target, detailpages.FileExport(file))
 	}
+	door := doorlink.New(cfg.Door, pool, logger)
+	openCountries := func(ctx context.Context) (out []importbatch.Country) {
+		for _, c := range door.Countries(ctx) {
+			out = append(out, importbatch.Country{Code: c.Code, Name: c.Name})
+		}
+		return out
+	}
 	screenService := screens.NewService(existingApp).TrustProxyHeaders(cfg.Loans.TrustProxyHeaders).
 		WithStrictReads(cfg.StrictReads).
 		WithDirectory(schooldirectory.NewService(pool, time.Now), logger).
@@ -510,7 +517,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			profilepage.NewService(pool),
 			helpcontext.NewService(pool),
 			performanceDocuments,
-			importbatch.NewService(pool, time.Now, kampalaLocation()),
+			importbatch.NewService(pool, time.Now, kampalaLocation(), openCountries),
 			bulkUploads,
 			pulse,
 			delivery,
@@ -567,7 +574,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
 				screenService.WithPartnerProfile(partnerprofile.NewService(pool, partnerTeams, time.Now).
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
-				screenService.WithDesk(pageDesk(pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership,
+				screenService.WithDesk(pageDesk(openCountries, pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership,
 					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), &formdesk.Service{Work: save, Forms: evidenceSvc}, screenService,
 					&programmedesk.Service{Accounts: accountService, Teams: staffService, Forms: programmeForms},
 					&admindesk.Service{Tickets: tickets, Accounts: accountService, Teams: staffService}, regionPages).
@@ -659,7 +666,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	settingspage.RegisterHTTP(mux, capacity, pool, settingsSvc, settingsFieldKey, time.Now)
 	// Edify Global's countries and their versioned settings
 	// (docs/migration/80 §8), from the Go-owned country_registry.
-	doorlink.Register(mux, authenticator, doorlink.New(cfg.Door, pool, logger), logger)
+	doorlink.Register(mux, authenticator, door, logger)
 	mux.Handle(countriesv1connect.NewCountryServiceHandler(countryconfig.NewService(pool,
 		func(ctx context.Context) error { return countryschema.Spec.Ready(ctx, pool) }, logger), options...))
 	routePlanSvc := routeplan.NewService(pool,

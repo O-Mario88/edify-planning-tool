@@ -308,8 +308,19 @@ func TestSchoolsAreAddedAndUpdatedFromAFile(t *testing.T) {
 	row := func(code, name string, more ...string) []string {
 		return append([]string{code, name}, append(more, make([]string, 9-len(more))...)...)
 	}
-	r.refused(r.send("ia", page, "upload", "schools_file", "up-heads.csv", [][]string{{"School ID", "Place"}, {"UPT-1", "x"}}), "Missing required column(s): School Name")
-	r.refused(r.sendFile("ia", page, "upload", "schools_file", "up-photo.pdf", "application/pdf", []byte("%PDF-1.4\n%%EOF")), "CSV")
+	r.refused(r.send("ia", page, "upload", "schools_file", "up-heads.csv", [][]string{{"School ID", "Place"}, {"UPT-1", "x"}}, "country", "UG"), "Missing required column(s): School Name")
+	r.refused(r.sendFile("ia", page, "upload", "schools_file", "up-photo.pdf", "application/pdf", []byte("%PDF-1.4\n%%EOF"), "country", "UG"), "CSV")
+
+	// The country comes first, and only this one's schools are taken.
+	r.shows("ia", page, "Choose the country", "Uganda")
+	one := [][]string{head, row("UPT-9", "Uplands Ninth", place[0])}
+	r.refused(r.send("ia", page, "upload", "schools_file", "up-unsaid.csv", one), "Choose the country these schools are in.")
+	r.refused(r.send("ia", page, "upload", "schools_file", "up-wrong.csv", one, "country", "KE"), "Choose a country from the list.")
+	r.refused(r.send("ia", page, "upload", "schools_file", "up-kenya.csv", [][]string{{"School ID", "School Name", "Country"}, {"UPT-9", "Uplands Ninth", "Uganda"}, {"UPT-8", "Nairobi Hill", "Kenya"}}, "country", "UG"),
+		"1 row names a country other than Uganda (Kenya). The first is row 3.")
+	r.refused(r.send("ia", page, "upload", "schools_file", "up-elsewhere.csv", [][]string{head, row("UPT-9", "Uplands Ninth", "Kiambuland"), row("UPT-8", "Nairobi Hill", "Nakuruland")}, "country", "UG"),
+		"None of its places are in Uganda (Kiambuland, Nakuruland)")
+	r.is(`SELECT count(*)::text FROM school_import_batch WHERE file_name IN ('up-unsaid.csv', 'up-wrong.csv', 'up-kenya.csv', 'up-elsewhere.csv')`, "0")
 
 	// A score for a school the directory does not have yet waits for it.
 	scores := []string{"8", "7", "6", "5", "4", "3", "2", "1"}
@@ -320,18 +331,18 @@ func TestSchoolsAreAddedAndUpdatedFromAFile(t *testing.T) {
 
 	file := [][]string{head,
 		row("UPT-1", "Uplands Primary Unique", place[0], place[1], "Upload Newperson", "Core Trained", "1,240", "05/11/2026", "0700000001", "Head One", "Plot 1"),
-		row("UPT-2", "Uplands Secondary Unique", "Nowhereland", "", "Program Lead 1", "Odd"),
+		row("UPT-2", "Uplands Secondary Unique", "", "", "Program Lead 1", "Odd"), row("UPT-5", "Uplands Fifth", "Nowhereland"),
 		row(taken, "Renamed", place[0]), row("UPT-1", "Again"), row("", "No code"), row("UPT-3", ""), row("UPT-4", "Uplands Fourth", "", "", "", "", "lots", "someday")}
-	at := r.kept(r.send("ia", page, "upload", "schools_file", "up-schools.csv", file), "Checked 7 rows.")
-	r.shows("ia", at, "Confirming adds 3 schools and updates 0", "Uplands Primary Unique", "Confirm & Import", "District 'Nowhereland' could not be matched", "was not recognised; Client is assumed", "'lots' is not a number of pupils", "'someday' is not a date")
+	at := r.kept(r.send("ia", page, "upload", "schools_file", "up-schools.csv", file, "country", "UG"), "Checked 8 rows.")
+	r.shows("ia", at, "Confirming adds 3 schools and updates 0", "Uplands Primary Unique", "Confirm & Import", "was not recognised; Client is assumed", "'lots' is not a number of pupils", "'someday' is not a date")
 	r.shows("ia", at+"?tab=duplicate", "is already in the directory", "it is on row 2")
-	r.shows("ia", at+"?tab=blocked", "Missing School ID", "Missing School Name")
+	r.shows("ia", at+"?tab=blocked", "Missing School ID", "Missing School Name", "District 'Nowhereland' is not in Uganda")
 	r.is(`SELECT count(*)::text FROM school WHERE school_id LIKE 'UPT-%'`, "0")
 	r.refuses(at, "cceo", "cd")
 	batch := strings.TrimSuffix(at, "/preview")
 	r.opensDrawer("ia", batch+"/confirm", "Import these schools?", "New schools")
 	r.refused(r.press("cceo", batch+"/confirm", "", nil), "permission")
-	result := r.kept(r.press("ia", batch+"/confirm", "", nil), "3 created, 0 updated, 4 not imported.")
+	result := r.kept(r.press("ia", batch+"/confirm", "", nil), "3 created, 0 updated, 5 not imported.")
 	r.refused(r.press("ia", batch+"/confirm", "", nil), "already")
 	r.shows("ia", result, "Import Summary", "Created (New)", "Rows not imported", "Missing School ID")
 	r.is(`SELECT s.name || '|' || s.school_type || '|' || s.enrollment || '|' || s.last_enrollment_date || '|' || s.school_phone || '|' || s.primary_contact_name || '|' || s.shipping_address || '|' || d.name || '|' || g.name
@@ -349,13 +360,13 @@ func TestSchoolsAreAddedAndUpdatedFromAFile(t *testing.T) {
 	// The same School IDs again: skipped, or updated when asked, and an empty
 	// cell clears nothing.
 	again := [][]string{head, row("UPT-1", "Uplands Renamed", "", "", "", "", "1300"), row("UPT-2", "Uplands Secondary Unique", place[0], "", "Nobody Atall Upload Newperson Two")}
-	skipped := r.kept(r.send("ia", page, "upload", "schools_file", "up-again.csv", again), "Checked 2 rows.")
+	skipped := r.kept(r.send("ia", page, "upload", "schools_file", "up-again.csv", again, "country", "UG"), "Checked 2 rows.")
 	r.shows("ia", skipped, "No row can be imported", "!Confirm & Import")
 	r.opensDrawer("ia", strings.TrimSuffix(skipped, "/preview")+"/cancel", "Cancel this import?")
 	r.kept(r.press("ia", strings.TrimSuffix(skipped, "/preview")+"/cancel", "", nil), "Import cancelled.")
 	r.shows("ia", strings.Replace(strings.TrimSuffix(skipped, "/preview"), "/upload/", "/uploads/", 1)+"/result", "Nothing was imported")
 	again[2][4] = "Program Lead 2"
-	updates := r.kept(r.send("admin", page, "upload", "schools_file", "up-update.csv", again, "update_existing", "on"), "Checked 2 rows.")
+	updates := r.kept(r.send("admin", page, "upload", "schools_file", "up-update.csv", again, "country", "UG", "update_existing", "on"), "Checked 2 rows.")
 	r.shows("admin", updates+"?tab=update", "Uplands Renamed")
 	r.kept(r.press("admin", strings.TrimSuffix(updates, "/preview")+"/confirm", "", nil), "0 created, 2 updated, 0 not imported.")
 	r.is(`SELECT name || '|' || enrollment || '|' || school_type || '|' || school_phone || '|' || account_owner_name_raw FROM school WHERE school_id = 'UPT-1'`, "Uplands Renamed|1300|core_trained|0700000001|Upload Newperson")
@@ -373,7 +384,7 @@ func TestAssessmentsAreUploadedForAVerifier(t *testing.T) {
 	now := time.Now().In(eastAfrica)
 	recent, future := now.AddDate(0, 0, -1).Format(time.DateOnly), now.AddDate(0, 0, 3).Format(time.DateOnly)
 	lastYear := now.AddDate(-1, 0, 0).Format(time.DateOnly)
-	made := r.kept(r.send("ia", "/schools/upload", "upload", "schools_file", "up-base.csv", [][]string{{"School ID", "School Name", "Phone"}, {"UPT-10", "Uplands Ten", "1"}, {"UPT-11", "Uplands Eleven", "1"}, {"UPT-12", "Uplands Twelve", "1"}}), "Checked 3 rows.")
+	made := r.kept(r.send("ia", "/schools/upload", "upload", "schools_file", "up-base.csv", [][]string{{"School ID", "School Name", "Phone"}, {"UPT-10", "Uplands Ten", "1"}, {"UPT-11", "Uplands Eleven", "1"}, {"UPT-12", "Uplands Twelve", "1"}}, "country", "UG"), "Checked 3 rows.")
 	r.kept(r.press("ia", strings.TrimSuffix(made, "/preview")+"/confirm", "", nil), "3 created")
 	r.shows("ia", page+"/", "file")
 	r.refuses(page+"/", "cceo", "partner")

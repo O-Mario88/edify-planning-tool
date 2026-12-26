@@ -17,6 +17,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -32,9 +33,10 @@ const (
 	peopleEvery = 10 * time.Second
 	// A list that has not changed is sent again this often, in case the
 	// door lost it.
-	peopleAgain = 10 * time.Minute
-	totalsEvery = 15 * time.Minute
-	answerLimit = 32 << 20
+	peopleAgain    = 10 * time.Minute
+	totalsEvery    = 15 * time.Minute
+	countriesEvery = 30 * time.Second
+	answerLimit    = 32 << 20
 )
 
 // Link is the copy's line to the door.
@@ -44,6 +46,10 @@ type Link struct {
 	logger *slog.Logger
 	client *http.Client
 	now    func() time.Time
+
+	mu     sync.Mutex
+	open   []Country
+	openAt time.Time
 }
 
 // New is nil where the copy stands alone.
@@ -51,7 +57,7 @@ func New(cfg config.Door, db *pgxpool.Pool, logger *slog.Logger) *Link {
 	if cfg.URL == "" {
 		return nil
 	}
-	return &Link{cfg, db, logger, &http.Client{Timeout: 20 * time.Second}, time.Now}
+	return &Link{cfg: cfg, db: db, logger: logger, client: &http.Client{Timeout: 20 * time.Second}, now: time.Now}
 }
 
 // answer is what the door said.
@@ -99,6 +105,43 @@ func (l *Link) put(ctx context.Context, path string, body any) error {
 		return fmt.Errorf("doorlink: the front door answered %d", a.status)
 	}
 	return nil
+}
+
+// Country is one Edify is open in.
+type Country struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+// Countries are the ones open now, as the door lists them to anybody. It
+// waits only briefly: a door that is away gives the last list it gave.
+func (l *Link) Countries(ctx context.Context) []Country {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.openAt.IsZero() && l.now().Sub(l.openAt) < countriesEvery {
+		return l.open
+	}
+	soon, stop := context.WithTimeout(ctx, 2*time.Second)
+	defer stop()
+	a, err := l.call(soon, http.MethodGet, "/door/countries", l.cfg.Key, nil, nil)
+	var out struct {
+		Countries []Country `json:"countries"`
+	}
+	if err == nil && a.status == http.StatusOK {
+		err = json.Unmarshal(a.body, &out)
+	} else if err == nil {
+		err = fmt.Errorf("doorlink: the front door answered %d", a.status)
+	}
+	if err != nil {
+		l.warn(ctx, "countries", err)
+	} else {
+		l.open = out.Countries
+	}
+	l.openAt = l.now()
+	return l.open
 }
 
 // Run keeps the door informed until ctx ends. The copy works the same

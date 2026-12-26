@@ -63,20 +63,22 @@ type Places interface {
 
 // Service draws the uploads' pages.
 type Service struct {
-	db   schooldirectory.Querier
-	now  func() time.Time
-	zone *time.Location
+	db        schooldirectory.Querier
+	now       func() time.Time
+	zone      *time.Location
+	countries Countries
 }
 
 // NewService is the pages over db.
-func NewService(db schooldirectory.Querier, now func() time.Time, zone *time.Location) *Service {
-	return &Service{db: db, now: now, zone: zone}
+func NewService(db schooldirectory.Querier, now func() time.Time, zone *time.Location, countries Countries) *Service {
+	return &Service{db: db, now: now, zone: zone, countries: countries}
 }
 
 // Desk keeps what the uploads save.
 type Desk struct {
-	Files  desk.Files
-	Places Places
+	Files     desk.Files
+	Places    Places
+	Countries Countries
 }
 
 // Routes are the uploads' saves.

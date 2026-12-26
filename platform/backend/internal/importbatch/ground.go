@@ -23,12 +23,18 @@ type ground struct {
 	districtAlso, subAlso map[string]string
 }
 
+// ours leaves out the places of a region recorded in another country.
+func ours(region string) string {
+	return `NOT EXISTS (SELECT 1 FROM region g JOIN country_registry.country_alias a ON a.alias = btrim(g.country)
+  JOIN country_registry.country k ON k.id = a.country_id WHERE g.id = ` + region + ` AND k.code <> $1)`
+}
+
 func readGround(c *desk.Call) (*ground, error) {
-	districts, err := desk.Rows[spot](c, `SELECT id, name, COALESCE(region_id, '') FROM district ORDER BY name, id`)
+	districts, err := desk.Rows[spot](c, `SELECT d.id, d.name, COALESCE(d.region_id, '') FROM district d WHERE `+ours("d.region_id")+` ORDER BY d.name, d.id`, homecountry.Code)
 	if err != nil {
 		return nil, err
 	}
-	subs, err := desk.Rows[spot](c, `SELECT id, name, district_id FROM sub_county ORDER BY name, id`)
+	subs, err := desk.Rows[spot](c, `SELECT s.id, s.name, s.district_id FROM sub_county s JOIN district d ON d.id = s.district_id WHERE `+ours("d.region_id")+` ORDER BY s.name, s.id`, homecountry.Code)
 	if err != nil {
 		return nil, err
 	}

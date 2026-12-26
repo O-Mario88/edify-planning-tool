@@ -157,6 +157,24 @@ try {
   must(await page.getByRole('row', { name: /Arusha Meru Usa River/ }).isVisible(), 'and sees every place with its menu');
   await picture('places-after-opening');
   say('ok: the country’s administrator adds a region after it opens');
+
+  // Schools are uploaded for a chosen country, and only this one's are taken.
+  const schoolFile = (district) => ({ name: 'schools.csv', mimeType: 'text/csv', buffer: Buffer.from(`School ID,School Name,District\nTZ-1,Mlimani School,${district}\n`) });
+  const upload = async (country, district) => {
+    await page.goto(`${door}/schools/upload`);
+    await page.getByLabel(/^Country/).selectOption({ label: country });
+    await page.getByLabel(/^School file/).setInputFiles(schoolFile(district));
+    await page.getByRole('button', { name: 'Upload and preview' }).click();
+  };
+  await upload('Uganda', 'Gulu');
+  await page.getByText(/only Tanzania's schools can be uploaded here/).first().waitFor();
+  await upload('Tanzania', 'Nakuru');
+  await page.getByText(/None of its places are in Tanzania \(Nakuru\)/).first().waitFor();
+  await picture('schools-rejected');
+  await upload('Tanzania', 'Meru');
+  await page.getByText('Mlimani School').first().waitFor();
+  await picture('schools-preview');
+  say('ok: a school file is taken for the chosen country only');
   must(!(await page.getByRole('link', { name: 'Add a country' }).count()), 'a country’s own administrator is not offered to add countries');
 
   await page.goto(invitation);

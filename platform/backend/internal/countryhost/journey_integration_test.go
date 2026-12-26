@@ -152,6 +152,14 @@ func TestASuperAdminOnboardsCountriesFromTheApp(t *testing.T) {
 		}
 	})
 
+	t.Run("a school file is taken for its own country only", func(t *testing.T) {
+		defer w.as(t)()
+		for i, s := range samples {
+			a := at{w, s.code, "edify_country_" + strings.ToLower(s.code), map[string]string{"admin": tokens[s.code]}}
+			a.uploadSchools(s, samples[(i+1)%len(samples)])
+		}
+	})
+
 	if web := os.Getenv("EDIFY_TEST_WEB"); web != "" {
 		t.Run("a country is added in a browser, and its administrator signs in there", func(t *testing.T) {
 			cmd := exec.Command("node", "scripts/check-add-country.mjs", w.door, bossEmail, goodSecret, os.Getenv("EDIFY_TEST_PICTURES"))
@@ -194,13 +202,13 @@ func TestASuperAdminOnboardsCountriesFromTheApp(t *testing.T) {
 					}
 				}
 			}
-			if r.status != 200 || json.Unmarshal(r.body, &in) != nil || strings.Contains(string(r.body), "Hope School") {
+			if r.status != 200 || json.Unmarshal(r.body, &in) != nil || strings.Contains(string(r.body), " School") {
 				t.Fatalf("totals: %d %s", r.status, r.body)
 			}
 			ready := 0
 			for _, c := range in.Countries {
 				for i, s := range samples {
-					if c.Code == s.code && c.Figures != nil && c.Figures.Currency == s.currency && c.Figures.Schools == 1 && c.Figures.ActivitiesDone == 1 &&
+					if c.Code == s.code && c.Figures != nil && c.Figures.Currency == s.currency && c.Figures.Schools == 2 && c.Figures.ActivitiesDone == 1 &&
 						c.Figures.MoneySpent == int64(4000+i*100) {
 						ready++
 					}
