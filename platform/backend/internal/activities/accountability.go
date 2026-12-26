@@ -341,6 +341,7 @@ WHERE sv.user_id = $1 AND sup.user_id IS NOT NULL AND sup.user_id <> '' ORDER BY
 WHERE a.id = $1 ORDER BY l.created_at DESC LIMIT 1`, a.id).Scan(&week); err == nil {
 		request += "/" + week
 	}
+	s.closeMoney(ctx, "advance_accountability_submitted", "AdvanceRequest", a.id)
 	seen := map[string]bool{}
 	recipients := make([]noticeRecipient, 0, len(leads))
 	for _, l := range leads {

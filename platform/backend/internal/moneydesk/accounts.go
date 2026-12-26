@@ -8,6 +8,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closurepages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneynotice"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 )
 
@@ -258,6 +259,7 @@ func clearAccounts(c *desk.Call, id string) error {
 	if _, err := c.One(`SELECT updated_at = $2 FROM activity WHERE id = $1`, []any{a.Activity, c.Now}, &saved); err != nil {
 		return err
 	}
+	closes(c, moneynotice.AccountsCleared, "AdvanceRequest", a.ID)
 	if saved {
 		if err := plreview.RaiseSaved(c, c.Tx(), a.Activity, c.Now); err != nil {
 			return err

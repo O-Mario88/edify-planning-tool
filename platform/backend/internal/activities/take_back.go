@@ -150,6 +150,7 @@ func (s *Service) tellOneTakenBack(ctx context.Context, pl *movePlan, w takenWee
 	if stillThere {
 		context = w.id
 	}
+	s.closeMoney(ctx, takenBackEvent, "WeeklyFundRequest", w.id)
 	owner := workflowNotices{db: s.db, push: s.noticePush, live: s.live, logger: s.logger}
 	if err := owner.sendTo(ctx, s.now(), context, pl.p.UserID, Origin{}, scheduledNotice{
 		title: "Weekly fund request came back to you", body: takenBackOwnerBody(what, week, w.was, stillThere),

@@ -18,6 +18,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneynotice"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
 
@@ -126,7 +127,16 @@ func accountants(c *desk.Call) ([]string, error) {
 	return desk.Column[string](c, `SELECT id FROM "user" WHERE active_role = 'Accountant' AND is_active ORDER BY created_at DESC`)
 }
 
-// tell sends a finance notice; the decision stands without it.
+// closes takes down the notices a step has answered; the decision stands
+// without it.
+func closes(c *desk.Call, step, kind, id string) {
+	if err := c.Try(func() error { return moneynotice.Close(c, c.Tx(), step, kind, id, c.Now) }); err != nil {
+		c.Logger().WarnContext(c, "the notices a money step answered stay open", "step", step, "record", id, "error", err.Error())
+	}
+}
+
+// tell sends a finance notice and takes down the ones it answers; the
+// decision stands without it.
 func tell(c *desk.Call, kind, id, event, title, body string, to ...string) {
 	people := []string{}
 	for _, p := range to {
@@ -134,6 +144,7 @@ func tell(c *desk.Call, kind, id, event, title, body string, to ...string) {
 			people = append(people, p)
 		}
 	}
+	closes(c, event, kind, id)
 	c.Tells(desk.Notice{Event: event, Category: "finance", Priority: "high", Title: title, Body: body, Kind: kind, ID: id}, people...)
 }
 

@@ -191,17 +191,36 @@ func TestANewSchoolGoesFromTheRegisterToClearedAccounts(t *testing.T) {
 	asked := func() string { return r.one(`SELECT status FROM weekly_fund_request WHERE id = '` + week + `'`) }
 	owner := r.one(`SELECT id FROM "user" WHERE email = 'cceo@edify.org'`)
 	tail := "?" + url.Values{"fy": {fy}, "week": {starts.Format(time.DateOnly)}, "staff": {""}, "period_tab": {"week"}}.Encode()
-	r.kept(r.fills("cceo", "/fund-requests/weekly/"+week+"/confirm"+tail, nil), "submitted for supervisor approval")
-	approve := "/fund-approvals/approve?" + url.Values{"cceo": {owner}, "fy": {fy}, "month": {month}, "week": {starts.Format(time.DateOnly)}}.Encode()
+	send, theWeek := "/fund-requests/weekly/"+week+"/confirm"+tail, url.Values{"cceo": {owner}, "fy": {fy}, "month": {month}, "week": {starts.Format(time.DateOnly)}}.Encode()
+	r.kept(r.fills("cceo", send, nil), "submitted for supervisor approval")
+
+	// Journey 24: each decision reaches the person waiting for it, and a
+	// notice is gone once what it asked for is done.
+	r.told("pl1", "weekly_fund_request_submitted", week, 1)
+	r.told("pl2", "weekly_fund_request_submitted", week, 0)
+	r.refused(r.press("pl1", "/fund-approvals/return?"+theWeek, "", nil), "reason")
+	r.kept(r.fills("pl1", "/fund-approvals/return?"+theWeek, map[string]string{"reason": "Add the second visit"}), "returned")
+	r.told("cceo", "weekly_fund_request_returned", week, 1)
+	r.told("pl1", "weekly_fund_request_submitted", week, 0)
+	r.kept(r.fills("cceo", send, nil), "submitted for supervisor approval")
+	r.told("cceo", "weekly_fund_request_returned", week, 0)
+	r.told("pl1", "weekly_fund_request_submitted", week, 1)
+	approve := "/fund-approvals/approve?" + theWeek
 	r.kept(r.fills("pl1", approve, nil), "approved and sent to the Accountant")
+	r.told("pl1", "weekly_fund_request_submitted", week, 0)
+	r.told("cceo", "weekly_fund_request_approved", week, 1)
+	r.told("accountant", "weekly_fund_request_ready", week, 1)
 	r.refused(r.press("pl1", approve, "", nil), "not awaiting your approval")
 	desk := r.link("accountant", "/todos", "/disbursements?", week)
 	pay := r.link("accountant", desk, "action=disburse_advance", week)
 	r.kept(r.fills("accountant", pay, map[string]string{"reference": "MM-778899"}), "Advance disbursed")
+	r.told("accountant", "weekly_fund_request_ready", week, 0)
+	r.told("cceo", "weekly_fund_request_disbursed", week, 1)
 	r.refused(r.press("accountant", pay, "", map[string]string{"reference": "MM-778899", "method": "mobile_money"}), "Only a confirmed request")
 	receipt := "/fund-requests/weekly/" + week + "/confirm-receipt" + tail
 	r.refused(r.press("cceo", receipt, "", nil), "Confirm only after receiving the bank message")
 	r.kept(r.fills("cceo", receipt, map[string]string{"bank_message_received": "yes"}), "Receipt confirmed")
+	r.told("cceo", "weekly_fund_request_disbursed", week, 0)
 
 	// The day comes: the pair is handed in together.
 	r.comesDue(training, visit)
@@ -245,9 +264,13 @@ func TestANewSchoolGoesFromTheRegisterToClearedAccounts(t *testing.T) {
 	advance := r.one(`SELECT id FROM advance_request WHERE activity_id = '` + visit + `'`)
 	r.refused(r.press("cceo", "/fund-requests/advances/"+advance+"/pl-approve"+tail, "", nil), "cannot approve your own")
 	r.refused(r.press("pl2", "/fund-requests/advances/"+advance+"/pl-approve"+tail, "", nil), "another Program Lead's team")
+	r.told("pl1", "advance_accountability_submitted", advance, 1)
 	r.kept(r.press("pl1", "/fund-requests/advances/"+advance+"/pl-approve"+tail, "", nil), "sent to the Accountant")
+	r.told("pl1", "advance_accountability_submitted", advance, 0)
+	r.told("accountant", "advance_accountability_ready", advance, 1)
 	clear := r.link("accountant", r.link("accountant", "/todos", "/disbursements?", week), "action=confirm_accountability", week)
 	r.kept(r.fills("accountant", clear, nil), "Accountability cleared")
+	r.told("accountant", "advance_accountability_ready", advance, 0)
 	r.refused(r.press("accountant", clear, "", nil), "No submitted accountability")
 	// Every notice of the money opens the week it is about.
 	r.is(`SELECT count(*)::text FROM notification n JOIN "user" u ON u.id = n.recipient_id WHERE n.category = 'finance' AND n.context_type IN ('WeeklyFundRequest', 'AdvanceRequest')
@@ -256,6 +279,24 @@ func TestANewSchoolGoesFromTheRegisterToClearedAccounts(t *testing.T) {
 		"Accountability cleared /fund-requests/weekly/"+week)
 	if got := asked() + " " + r.one(`SELECT accounted_amount::text || ' ' || (accounted_amount + returned_amount = disbursed_amount)::text FROM weekly_fund_request WHERE id = '`+week+`'`); got != "accounted 9000 true" {
 		t.Errorf("the week in the end: %s", got)
+	}
+
+	// A year on the school is assessed again, and what the training was for
+	// has moved. The year is made to pass by dating the first score back.
+	if _, err := admin.Exec(context.Background(), `UPDATE ssa_record SET fy = (fy::int - 1)::text, date_of_ssa = date_of_ssa - interval '1 year' WHERE school_id = $1`, school); err != nil {
+		t.Fatal(err)
+	}
+	r.kept(r.scores("cceo", school, map[string]string{"financial_health": "6"}), "SSA score saved")
+	assessed := func() string {
+		profile, err := profileClient().GetSchoolProfile(context.Background(), authed(&screensv1.GetSchoolProfileRequest{SchoolId: school, Tab: "ssa"}, r.tokens["cceo"]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return profile.Msg.String()
+	}
+	r.kept(r.fills("ia", "/ssa/verification/"+r.one(`SELECT id FROM ssa_record WHERE school_id = '`+school+`' ORDER BY date_of_ssa DESC LIMIT 1`)+"/verify", nil), "verified")
+	if text := assessed(); !strings.Contains(text, "+4") {
+		t.Errorf("the profile does not show the gain of four: %.4000s", text)
 	}
 }
 
