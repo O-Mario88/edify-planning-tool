@@ -172,7 +172,8 @@ try {
   // Schools are uploaded for a chosen country, and only this one's are taken.
   const schoolFile = (district) => ({ name: 'schools.csv', mimeType: 'text/csv', buffer: Buffer.from(`School ID,School Name,District\nTZ-1,Mlimani School,${district}\n`) });
   const upload = async (country, district) => {
-    await page.goto(`${door}/schools/upload`);
+    // A choice made before the page has woken up is lost when it does.
+    await page.goto(`${door}/schools/upload`, { waitUntil: 'networkidle' });
     await page.getByLabel(/^Country/).selectOption({ label: country });
     await page.getByLabel(/^School file/).setInputFiles(schoolFile(district));
     await page.getByRole('button', { name: 'Upload and preview' }).click();
@@ -211,7 +212,9 @@ try {
   must(problems.length === 0, `no page reported an error${problems.length ? `: ${problems.join(' | ')}` : ''}`);
 } catch (error) {
   await page.screenshot({ path: `${pictures ?? '/tmp'}/failed.png`, fullPage: true }).catch(() => {});
-  say(`at ${page.url()}\n${error.message}\n${problems.join('\n')}`);
+  // What the page said instead is most of the answer.
+  const words = await page.locator('body').innerText({ timeout: 2_000 }).catch(() => '');
+  say(`at ${page.url()}\n${error.message}\nthe page read: ${words.slice(0, 600)}\n${problems.join('\n')}`);
   process.exitCode = 1;
 } finally {
   await browser.close();
