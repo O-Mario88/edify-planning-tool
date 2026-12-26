@@ -44,3 +44,13 @@ func (s *Service) WaitingOwners(ctx context.Context, p auth.Principal) ([]string
 	}
 	return owners, err
 }
+
+// WaitingIDs are the completions waiting on this reviewer.
+func (s *Service) WaitingIDs(ctx context.Context, p auth.Principal) ([]string, error) {
+	rows, err := s.queue(ctx, p)
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+	}
+	return ids, err
+}

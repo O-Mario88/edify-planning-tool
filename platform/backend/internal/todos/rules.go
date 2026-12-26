@@ -64,6 +64,7 @@ type Rules struct {
 	Waiting           []string                   `json:"waiting"`
 	ActionMeta        map[string][2]string       `json:"action_meta"`
 	GroupMin          int                        `json:"group_min"`
+	Handoffs          Handoffs                   `json:"handoffs"`
 
 	ActivityTypeLabels          map[string]string   `json:"activity_type_labels"`
 	ActivityFieldChoices        map[string][]string `json:"activity_field_choices"`

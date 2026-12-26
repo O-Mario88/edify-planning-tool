@@ -303,7 +303,10 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			"ia_verification_comment", "ia_returned_reason", "ia_verification_history", "ia_verification_sample", "ia_duplicate_activity", "ssa_record"},
 		filepath.Join(root, "internal", "moneydesk") + sep: {"cost_catalogue", "cost_setting"},
 		filepath.Join(root, "internal", "hrdesk") + sep: {"leave", "leave_balance", "leave_type_policy", "temporary_coverage_assignment", "public_holiday", "calendar_block", "document_comment", "hr_performance_cycle", "hr_performance_review", "hr_performance_priority", "hr_value_commitment",
-			"hr_performance_snapshot", "hr_pip_plan", "monthly_personal_target"},
+			"hr_performance_snapshot", "hr_pip_plan", "monthly_personal_target",
+			// The financial-year roll-over (yearstart.go).
+			"hr_fiscal_year_rollover", "hr_strategic_priority_cycle", "hr_strategic_priority"},
+		filepath.Join(root, "internal", "findingdesk") + sep: {"impact_finding"},
 		filepath.Join(root, "internal", "programmedesk") + sep: {"hr_vacancy", "hr_application", "hr_onboarding_plan", "hr_onboarding_task", "hr_performance_review", "hr_offboarding", "staff_profile",
 			"hr_safety_incident", "hr_relations_case", "hr_pulse_survey", "hr_pip_plan", "hr_recovery_milestone", "hr_recovery_check_in"},
 		filepath.Join(root, "internal", "partnerdesk") + sep: {"partner_assignment"},

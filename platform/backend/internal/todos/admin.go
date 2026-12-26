@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // adminRole is the Admin (EdifyRole.ADMIN).
@@ -45,43 +47,11 @@ func init() {
 		"_accountant_todos":     accountantTodos,
 		"_country_budget_todos": countryBudgetTodos,
 		"_cost_catalogue_todos": costCatalogueTodos,
-		"_escalation_todos":     escalationTodos,
+		"_escalation_todos":     countryEscalationTodos,
 		"apps.partners.user_setup_todos:partner_user_setup_todos": partnerUserSetupTodos,
 	} {
 		register(name, build)
 	}
-}
-
-// _ia_todos lists activities awaiting IA verification in the reader's
-// country; for the Admin, plReviewGuard passes on any activity in that
-// status (it is one of pl_review.LEAD_REVIEWABLE_STATUSES), wherever it is,
-// so it stands for it. It is registered once, in ia.go.
-
-// hrExceptionGuard stands for _hr_exception_todos, the "waiting on HR"
-// group of hr.hr_exceptions: any leave or Professional Development request
-// (an escalated leave, a request waiting on HR), a policy waiting to be
-// reviewed or published, an onboarding plan whose probation review is due.
-func hrExceptionGuard(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM leave
-UNION ALL SELECT 1 FROM pd_request
-UNION ALL SELECT 1 FROM document_asset WHERE archived_at IS NULL AND status = ANY($1)
-UNION ALL SELECT 1 FROM hr_onboarding_plan WHERE probation_review_date <= $2`,
-		rules.Admin.PolicyAwaitingPublicationStatuses, r.today))
-}
-
-// accountantGuard stands for _accountant_todos and its settlement queues:
-// any request, advance or partner work at one of the Accountant's desks
-// (partner work only: both partner queues read delivery_type "partner")
-// (ACCOUNTANT_QUEUE_STATUSES), and cash handed back that nobody verified.
-func accountantGuard(ctx context.Context, s *Service, _ *reader) ([]todo, error) {
-	st := rules.Admin.AccountantQueueStatuses
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM fund_request WHERE status = $1
-UNION ALL SELECT 1 FROM activity WHERE deleted_at IS NULL AND delivery_type = 'partner' AND (status = $2 OR payment_status = $3)
-UNION ALL SELECT 1 FROM weekly_fund_request WHERE status = $4
-UNION ALL SELECT 1 FROM advance_request WHERE status = ANY($5)
-UNION ALL SELECT 1 FROM advance_request WHERE returned_amount > 0 AND return_verified_at IS NULL`,
-		st["monthly_request"], st["partner_clearance"], st["partner_payable"], st["weekly_request"],
-		[]string{st["accountability"], st["reimbursement"], st["disbursed"]}))
 }
 
 // countryBudgetTodos is _country_budget_todos: the General Budget's desks.
@@ -259,7 +229,11 @@ ORDER BY created_at ASC LIMIT 4`, pending)
 // first.
 func loanVerificationsToSchedule(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 	if r.scope.Country != "" {
-		return loanVerificationsForCountry(ctx, s, r)
+		schools, err := schooldirectory.CountrySchoolIDs(ctx, s.db, r.scope.Country)
+		if err != nil || len(schools) == 0 {
+			return nil, err
+		}
+		return btVerificationTodos(ctx, s, r, schools)
 	}
 	rows, err := s.db.Query(ctx, `
 SELECT r.id, r.due_date, s.name, s.school_id, m.name

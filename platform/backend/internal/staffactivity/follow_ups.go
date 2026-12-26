@@ -48,6 +48,7 @@ const (
 	routeDirector          = "director_to_manager"
 	statusSent             = "sent"
 	statusEscalated        = "escalated"
+	statusSentBack         = "returned"
 	statusClosed           = "closed"
 	statusResolvedManager  = "resolved_by_manager"
 	statusResolvedActivity = "resolved_by_activity"

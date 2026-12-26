@@ -416,7 +416,7 @@ func rowOf(a assignment, pair []activity, ho *handover, partnerNames map[string]
 		}
 	}
 	if a.ssaAverage != nil {
-		v := math.RoundToEven(*a.ssaAverage*100) / 100
+		v, _ := strconv.ParseFloat(strconv.FormatFloat(*a.ssaAverage, 'f', 2, 64), 64)
 		r.average = &v
 	}
 	r.partner, r.activityType = "—", "—"

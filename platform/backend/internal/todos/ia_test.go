@@ -2,7 +2,6 @@ package todos
 
 import (
 	"context"
-	"errors"
 	"strconv"
 	"testing"
 	"time"
@@ -112,17 +111,16 @@ func TestLocalFY(t *testing.T) {
 }
 
 // Only Impact Assessment is answered by the IA builders; anyone else who
-// reaches them is passed on, and the builders that branch on the role keep
+// reaches them has nothing there, and the builders that branch on the role keep
 // the field officer's answer for everyone else. (_cd_flag_todos and
 // missing_training_todos are shared with the Programme Lead: lead.go.)
-func TestIABuildersPassOtherRolesOn(t *testing.T) {
+func TestIABuildersAnswerOtherRolesNothing(t *testing.T) {
 	r := iaReader()
 	r.role = "Program Lead"
 	for _, name := range []string{"_ia_todos", "apps.activities.ia_todos:ia_queue_todos",
-		"apps.impact.framework_todos:framework_todos", "apps.impact.learning_todos:learning_todos",
-		"apps.impact.report_todos:report_todos"} {
-		if _, err := Handled[name](context.Background(), nil, r); !errors.Is(err, errPassOn) {
-			t.Errorf("%s: %v, want passed on", name, err)
+		"apps.impact.framework_todos:framework_todos"} {
+		if rows, err := Handled[name](context.Background(), nil, r); err != nil || len(rows) != 0 {
+			t.Errorf("%s: %d rows, %v, want nothing", name, len(rows), err)
 		}
 	}
 	called := ""

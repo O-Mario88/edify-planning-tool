@@ -224,9 +224,6 @@ func (s *Service) buildCountryExecution(ctx context.Context, p auth.Principal, q
 		}
 	}
 	page, err := planningmonitor.CountryExecutionPage(ctx, s.db, p, q, s.now())
-	if errors.Is(err, planningmonitor.ErrCountryExecutionHandOn) {
-		return nil, false, nil
-	}
 	if err != nil {
 		return nil, true, err
 	}

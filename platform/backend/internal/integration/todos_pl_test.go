@@ -80,14 +80,15 @@ SELECT 'gtpl-coach-1', now(), now(), 'someone-else', $1::varchar, o.user_id, 'on
 		t.Errorf("want the overdue review and no one-to-one row for %s: %s", officerName, got)
 	}
 
-	if _, err := admin.Exec(ctx, `UPDATE cce_cceo_coaching SET author_id = $1 WHERE id = 'gtpl-coach-1'`, leadID); err != nil {
+	// A note is a draft to chase once it is over two days old.
+	if _, err := admin.Exec(ctx, `UPDATE cce_cceo_coaching SET author_id = $1, created_at = now() - interval '3 days' WHERE id = 'gtpl-coach-1'`, leadID); err != nil {
 		t.Fatal(err)
 	}
 	got, err = ask()
 	if err != nil {
 		t.Fatalf("with coaching the lead wrote: %v, want native Go draft coaching row", err)
 	}
-	if !strings.Contains(got, "Share Draft Coaching Note") {
+	if !strings.Contains(got, "Share coaching notes with "+officerName) {
 		t.Fatalf("expected native draft coaching row for authored unshared coaching, got: %.600s", got)
 	}
 }

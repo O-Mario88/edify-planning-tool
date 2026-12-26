@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strconv"
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
@@ -334,8 +335,8 @@ AND school_id = ANY($1) AND verification_status = 'confirmed' AND fy = $2 AND av
 }
 
 func roundTo(v float64, places int) float64 {
-	p := math.Pow(10, float64(places))
-	return math.RoundToEven(v*p) / p
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'f', places, 64), 64)
+	return r
 }
 
 // cceoRisk is _cceo_risk's band.

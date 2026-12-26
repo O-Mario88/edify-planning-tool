@@ -39,7 +39,10 @@ var fallbackMeasurementRule = measurementRule{direction: "improve", label: fallb
 
 type measurementBook map[[2]string]measurementRule
 
-func pyRound2(x float64) float64 { return math.RoundToEven(x*100) / 100 }
+func pyRound2(x float64) float64 {
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(x, 'f', 2, 64), 64)
+	return r
+}
 
 func pyG(x float64) string { return strconv.FormatFloat(x, 'g', -1, 64) }
 

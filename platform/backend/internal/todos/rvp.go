@@ -135,11 +135,3 @@ func cdOr(cd, other builder) builder {
 		return other(ctx, s, r)
 	}
 }
-
-// directorSSAGuard is collection_todos for the Country Director, the
-// fallback verifier of SSA scores an Impact Assessment officer keyed: any
-// record awaiting verification passes the reader on.
-func directorSSAGuard(ctx context.Context, s *Service, _ *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM ssa_record WHERE deleted_at IS NULL AND verification_status = $1`,
-		rules.IA.CollectionRecordPending))
-}

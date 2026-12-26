@@ -54,10 +54,22 @@ func TestReviewerRowsAreTheExistingOnes(t *testing.T) {
 	if len(got) != 1 || got[0].Priority != "medium" || got[0].StatusKey != "waiting_me" || !got[0].Due.Equal(r.today) {
 		t.Errorf("waiting %+v", got)
 	}
-	// A conversation window open on an agreed review is passed on.
+	// An agreed review asks for its conversation once the open window's
+	// figures are frozen, until it is signed off.
+	window := rules.Lead.ConversationWindows[0]
 	reviews[0].stage = "agreed"
-	if _, err := reviewRows(r, people[:1], reviews[:1], rules.Lead.ConversationWindows[0]); err != errPassOn {
-		t.Errorf("open window: %v", err)
+	if got, _ = reviewRows(r, people[:1], reviews[:1], window); len(got) != 0 {
+		t.Errorf("a window with no figures frozen: %+v", got)
+	}
+	reviews[0].talk = conversation{frozen: true, reflected: true, priorities: 3, rated: 1}
+	got, _ = reviewRows(r, people[:1], reviews[:1], window)
+	if len(got) != 1 || got[0].ID != "review-hold-"+reviews[0].id+"-"+window ||
+		got[0].Description != "1 of 3 manager columns saved. Rate each priority, then sign off to lock the record." {
+		t.Errorf("a conversation to hold: %+v", got)
+	}
+	reviews[0].talk.signedOff = true
+	if got, _ = reviewRows(r, people[:1], reviews[:1], window); len(got) != 0 {
+		t.Errorf("a conversation signed off: %+v", got)
 	}
 	// None in a name prints as Python does.
 	reviews[6].stage = rules.Lead.ReviewStageManagerReview

@@ -109,7 +109,7 @@ func medianOf(values []float64) *float64 {
 	if len(v)%2 == 0 {
 		m = (v[len(v)/2-1] + v[len(v)/2]) / 2
 	}
-	r := math.RoundToEven(m*100) / 100
+	r := pyRound2(m)
 	return &r
 }
 

@@ -164,3 +164,25 @@ func firstRunes(s string, n int) string {
 	}
 	return string(runes[:n])
 }
+
+// Submitted is a Regional Lead's monthly report waiting on its reviewer.
+type Submitted struct {
+	ID, Summary string
+	Period      time.Time
+	Countries   []string
+}
+
+// ToReview are the submitted reports p may read, the latest month first.
+func ToReview(ctx context.Context, db schooldirectory.Querier, p auth.Principal, now time.Time, limit int) ([]Submitted, error) {
+	where, args, err := visible(ctx, db, p, now)
+	if err != nil {
+		return nil, err
+	}
+	args = append(args, limit)
+	rows, err := db.Query(ctx, `SELECT r.id, COALESCE(r.executive_summary, ''), r.period, COALESCE(r.countries, '{}')::text[] FROM cce_regional_report r
+WHERE `+where+` AND r.status = 'submitted' ORDER BY r.period DESC, r.created_at DESC LIMIT $`+strconv.Itoa(len(args)), args...)
+	if err != nil {
+		return nil, fmt.Errorf("ccelead: reading the reports to review: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Submitted])
+}

@@ -2,6 +2,7 @@ package todos
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -11,6 +12,16 @@ import (
 type review struct {
 	id, staffID, reviewType, stage, status string
 	due                                    *time.Time
+	// talk is where the open window's conversation stands.
+	talk conversation
+}
+
+// conversation is performance_engine.conversation_progress of one review:
+// whether the window's figures are frozen, its sign-off, whether the employee
+// has spoken since, and how many of the priorities the manager has rated.
+type conversation struct {
+	frozen, signedOff, reflected bool
+	priorities, rated            int
 }
 
 // reviewee is one person the reader reviews.
@@ -20,9 +31,9 @@ type reviewee struct {
 }
 
 // reviewerTodos is hr.review_todos.reviewer_todos over
-// performance_engine.team_review_rows: priorities waiting on the reviewer
-// and reviews past their due date. A conversation the open window asks for
-// (hold_needed, read from conversation_progress) passes the reader on.
+// performance_engine.team_review_rows: priorities waiting on the reviewer,
+// conversations the open window still asks for, and reviews past their due
+// date.
 func reviewerTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 	var reviewable []string
 	for reviewee, reviewers := range rules.Lead.ReviewerRoles {
@@ -56,14 +67,26 @@ ORDER BY u.name ASC`, r.p.StaffProfileID, reviewable)
 		r.fy).Scan(&window); err != nil {
 		return nil, err
 	}
-	rows, err = s.db.Query(ctx, `SELECT id, staff_id, review_type, stage, status, due_date FROM hr_performance_review
-WHERE staff_id = ANY($1) AND fy = $2 ORDER BY due_date ASC, created_at ASC`, ids, r.fy)
+	rows, err = s.db.Query(ctx, `
+SELECT r.id, r.staff_id, r.review_type, r.stage, r.status, r.due_date, w.id IS NOT NULL, w.signed_off_at IS NOT NULL,
+  (btrim(COALESCE(r.employee_reflection, '')) <> '' OR COALESCE(p.spoke, false)
+    OR EXISTS (SELECT 1 FROM hr_value_commitment v WHERE v.review_id = r.id AND COALESCE(v.employee_reflection, '') <> ''))
+    AND (r.employee_reflection_at IS NULL OR w.taken_at IS NULL OR r.employee_reflection_at >= w.taken_at),
+  COALESCE(p.n, 0), COALESCE(p.rated, 0)
+FROM hr_performance_review r LEFT JOIN hr_performance_snapshot w ON w.review_id = r.id AND w."window" = $3
+LEFT JOIN LATERAL (SELECT count(*) AS n,
+    count(*) FILTER (WHERE (COALESCE(q.manager_rating, '') <> '' OR btrim(COALESCE(q.manager_assessment, '')) <> '')
+      AND (w.taken_at IS NULL OR q.updated_at >= w.taken_at)) AS rated,
+    bool_or(btrim(COALESCE(q.employee_reflection, '')) <> '' OR COALESCE(q.employee_rating, '') <> '') AS spoke
+  FROM hr_performance_priority q WHERE q.review_id = r.id) p ON true
+WHERE r.staff_id = ANY($1) AND r.fy = $2 ORDER BY r.due_date ASC, r.created_at ASC`, ids, r.fy, window)
 	if err != nil {
 		return nil, err
 	}
 	reviews, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (review, error) {
 		var v review
-		err := row.Scan(&v.id, &v.staffID, &v.reviewType, &v.stage, &v.status, &v.due)
+		err := row.Scan(&v.id, &v.staffID, &v.reviewType, &v.stage, &v.status, &v.due, &v.talk.frozen, &v.talk.signedOff,
+			&v.talk.reflected, &v.talk.priorities, &v.talk.rated)
 		if v.due != nil {
 			v.due = dateOf(*v.due)
 		}
@@ -89,10 +112,8 @@ func reviewRows(r *reader, people []reviewee, reviews []review, window string) (
 	for _, p := range people {
 		name := pyStr(p.name)
 		v, hasAnnual := annual[p.staffID]
-		if hasAnnual && contains(rules.Lead.ConversationWindows, window) &&
-			!contains(rules.Lead.ReviewStagesBeforeConversation, v.stage) {
-			return nil, errPassOn
-		}
+		hold := hasAnnual && contains(rules.Lead.ConversationWindows, window) && v.talk.frozen && !v.talk.signedOff &&
+			!contains(rules.Lead.ReviewStagesBeforeConversation, v.stage)
 		var overdue []review
 		for _, late := range byStaff[p.staffID] {
 			if late.due != nil && late.due.Before(r.today) && !contains(rules.Lead.ReviewDoneStages, late.stage) &&
@@ -105,21 +126,39 @@ func reviewRows(r *reader, people []reviewee, reviews []review, window string) (
 			annualOverdue = annualOverdue || (hasAnnual && late.id == v.id)
 		}
 		waiting := hasAnnual && v.stage == rules.Lead.ReviewStageManagerReview
+		var due *time.Time
+		if annualOverdue {
+			due = v.due
+		}
+		if hold {
+			t := reviewRow(r, "review-hold-"+v.id+"-"+window, "Hold the "+rules.Lead.ConversationWindowLabels[window]+" conversation with "+name, p.staffID, name, due, annualOverdue)
+			t.Description, t.Described = v.talk.left(name), true
+			out = append(out, t)
+		}
 		if waiting {
-			var due *time.Time
-			if annualOverdue {
-				due = v.due
-			}
 			out = append(out, reviewRow(r, "review-agree-"+v.id, "Review "+name+"'s priorities", p.staffID, name, due, annualOverdue))
 		}
 		for _, late := range overdue {
-			if hasAnnual && late.id == v.id && waiting {
+			if hasAnnual && late.id == v.id && (waiting || hold) {
 				continue
 			}
 			out = append(out, reviewRow(r, "review-overdue-"+late.id, "Complete "+name+"'s overdue performance review", p.staffID, name, late.due, true))
 		}
 	}
 	return out, nil
+}
+
+// left is what the open window's conversation still lacks, in words
+// (_conversation_left).
+func (c conversation) left(name string) string {
+	rated := strconv.Itoa(c.rated) + " of " + strconv.Itoa(c.priorities) + " manager columns saved."
+	switch {
+	case !c.reflected:
+		return "Waiting for " + name + "'s reflection · " + rated
+	case c.rated < c.priorities:
+		return rated + " Rate each priority, then sign off to lock the record."
+	}
+	return "Every column is saved. Sign the conversation off to lock the record."
 }
 
 func reviewRow(r *reader, key, title, staffID, name string, due *time.Time, overdue bool) todo {
