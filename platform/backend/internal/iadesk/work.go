@@ -182,6 +182,30 @@ func mayConfirmPartner(c *desk.Call, w *work) (may, verifier bool, err error) {
 	return c.Is("CCEO", "Program Lead", "ProjectCoordinator") && own(c, w.Monitor), false, nil
 }
 
+// ConfirmsPartner is whether the reader may confirm partner work whose
+// responsible person is owner.
+func ConfirmsPartner(c *desk.Call, owner string) bool { return c.May(verifyRight) && !own(c, owner) }
+
+// ConfirmUploaded is ia_confirm for one line of a bulk upload: partner work
+// that waits for its Salesforce ID, in the reader's country.
+func (s *Service) ConfirmUploaded(c *desk.Call, id, salesforceID, note string) error {
+	w, err := inCountry(c, id)
+	if err != nil {
+		return err
+	}
+	if w == nil || w.Delivery != partnerWork {
+		return desk.Refuse(gone)
+	}
+	may, _, err := mayConfirmPartner(c, w)
+	if err != nil {
+		return err
+	}
+	if !may {
+		return desk.Refuse("Impact Assessment or the monitoring staff member confirms partner work.")
+	}
+	return s.confirm(c, w, salesforceID, note, byVerifier)
+}
+
 // hold locks the work and refuses it once it no longer waits.
 func hold(c *desk.Call, id string) error {
 	var waits bool

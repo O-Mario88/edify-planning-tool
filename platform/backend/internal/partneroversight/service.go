@@ -102,6 +102,15 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, false, nil
 	}
 	query = passed(query)
+	if pagegate.DjangoAbsent(ctx) {
+		// Nothing else answers a link that carries the Export drawer's
+		// period or a drawer to open: the page is drawn without them.
+		for key := range query {
+			if contains(customPeriodKeys, key) || contains(rules.EngagementAutoloadParams, key) {
+				delete(query, key)
+			}
+		}
+	}
 	if !plain(query) {
 		return nil, false, nil
 	}

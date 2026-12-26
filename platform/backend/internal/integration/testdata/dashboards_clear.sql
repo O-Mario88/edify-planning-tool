@@ -1,0 +1,20 @@
+-- Everything dashboards.sql put there.
+DELETE FROM hr_pulse_response WHERE survey_id LIKE 'db%';
+DELETE FROM hr_pulse_survey WHERE id LIKE 'db%';
+DELETE FROM hr_employee_compliance_record WHERE id LIKE 'db%';
+DELETE FROM hr_compliance_requirement WHERE id LIKE 'db%';
+DELETE FROM hr_application WHERE id LIKE 'db%';
+DELETE FROM hr_candidate WHERE id LIKE 'db%';
+DELETE FROM hr_vacancy WHERE id LIKE 'db%';
+DELETE FROM hr_offboarding WHERE id LIKE 'db%';
+DELETE FROM hr_onboarding_plan WHERE id LIKE 'db%';
+DELETE FROM hr_pip_plan WHERE id LIKE 'db%';
+DELETE FROM pd_request WHERE id LIKE 'db%';
+DELETE FROM hr_relations_case WHERE id LIKE 'db%';
+DELETE FROM hr_safety_incident WHERE id LIKE 'db%';
+DELETE FROM hr_staff_recognition WHERE id LIKE 'db%';
+DELETE FROM leave WHERE id LIKE 'db%';
+DELETE FROM hr_compensation WHERE id LIKE 'db%';
+DELETE FROM notification WHERE id LIKE 'db%';
+DELETE FROM activity WHERE id LIKE 'db%';
+DELETE FROM document_acknowledgement WHERE id LIKE 'db%';

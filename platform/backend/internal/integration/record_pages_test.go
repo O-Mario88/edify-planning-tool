@@ -62,6 +62,12 @@ func openRecords(t *testing.T) recordPages {
 	runSQL(t, "testdata/record_pages_clear.sql")
 	runSQL(t, "testdata/record_pages.sql")
 	t.Cleanup(func() { runSQL(t, "testdata/record_pages_clear.sql") })
+	return asPeople(t)
+}
+
+// asPeople signs every seeded account in, by the name before its @.
+func asPeople(t *testing.T) recordPages {
+	t.Helper()
 	r := recordPages{T: t, tokens: map[string]string{}}
 	rows, err := admin.Query(context.Background(), `SELECT split_part(email, '@', 1), id, active_role FROM "user" WHERE email LIKE '%@edify.org'`)
 	if err != nil {

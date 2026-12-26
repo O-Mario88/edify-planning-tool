@@ -5,13 +5,14 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
 // UploadCenterPath is Upload SSA Scores (ssa_views.ssa_upload_center_view,
 // pages/ssa/upload_center.html): the sheet's columns (one per intervention),
 // the two notes and the file picker, for the roles that may upload official
-// SSA. A role the page opens to without that permission is sent away by the
-// existing page: handed on. Uploading stays the existing page's.
+// SSA; to any other role the page is not available. internal/importbatch
+// takes the file it sends.
 const UploadCenterPath = "/ssa/upload/"
 
 // uploadColumns are the sheet's fixed columns before the scores.
@@ -23,7 +24,7 @@ var uploadColumns = [][3]string{
 
 func (s *Service) uploadCenter(p auth.Principal) (*screensv1.GetPageResponse, bool, error) {
 	if !slices.Contains(rules.SSAUploadRoles, p.ActiveRole) {
-		return nil, false, nil
+		return nil, true, pagegate.ErrNotAvailable
 	}
 	row := func(name, description, example string) *screensv1.PageRow {
 		return &screensv1.PageRow{Cells: []*screensv1.PageCell{
@@ -58,10 +59,10 @@ func (s *Service) uploadCenter(p auth.Principal) (*screensv1.GetPageResponse, bo
 					Links: []*screensv1.PageLink{{Text: "Download Template", Href: "/ssa/upload/template"}}}}}}}}},
 			{Kind: &screensv1.PageBlock_Table{Table: t}},
 			note("Enrolment:", "In this SSA file, Enrolment is a performance score from 0 to 10. Pupil headcount belongs in the School Upload file or can be updated from the School Profile."),
-			note("Assessment history:", "A school may have several SSA assessments in one FY when the dates differ. The same School ID and Assessment Date can only appear once. A first-ever current-FY assessment is accepted as that school's baseline."),
-			{Kind: &screensv1.PageBlock_Form{Form: &screensv1.PageForm{SubmitLabel: "Upload and Import", Key: "form",
+			note("Assessment history:", "A school has one SSA assessment in each FY. A row for a year the school already has is skipped and the existing record is kept. A first-ever current-FY assessment is accepted as that school's baseline."),
+			{Kind: &screensv1.PageBlock_Form{Form: &screensv1.PageForm{SubmitLabel: "Upload and preview", Key: "form",
 				Items: []*screensv1.PageFormItem{{Kind: &screensv1.PageFormItem_Field{Field: &screensv1.DrawerField{
-					Name: "file", Label: "Browse Files", Kind: "file", Required: true, Help: "Drag & drop your SSA file here"}}}}}}},
+					Name: "file", Label: "Browse Files", Kind: "file", Required: true, Help: "CSV or XLSX, up to 5 MB. You see what each row will do before anything is saved."}}}}}}},
 		},
 		Tabs: []*screensv1.PageTab{}, Dialogs: []*screensv1.PageDialog{}, WebPath: UploadCenterPath,
 	}, true, nil

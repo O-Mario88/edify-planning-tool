@@ -150,7 +150,8 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, _ ur
 	}
 	return &screensv1.GetPageResponse{
 		Header: &screensv1.PageHeader{Eyebrow: "Go platform", Title: "Platform Health",
-			Description: "The Go gateway's own health. Checks of the existing application stay on System Health."},
+			Description: "The Go gateway's own health. Checks of the existing application stay on System Health.",
+			Actions:     []*screensv1.PageAction{{Key: "delivery", Label: "Notification delivery health", Enabled: true, Href: "/system-health/notifications"}}},
 		Blocks:  blocks,
 		WebPath: Path,
 	}, true, nil

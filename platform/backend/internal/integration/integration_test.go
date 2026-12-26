@@ -152,6 +152,11 @@ const (
 	presenceRolesFile = "../../../deploy/db/presence_roles.sql"
 	// The pages about one record: reads, and the view of an activity's history.
 	recordPagesRolesFile = "../../../deploy/db/record_pages_roles.sql"
+	// The uploads and four pages about people: column grants only.
+	uploadPeopleRolesFile = "../../../deploy/db/upload_people_roles.sql"
+	// The Impact Assessment reviews, the help manager and the last role
+	// dashboards.
+	reviewHelpRolesFile = "../../../deploy/db/review_help_roles.sql"
 	// My Professional Development's read writes (owner, 2026-11-16).
 	mypdRolesFile = "../../../deploy/db/mypd_roles.sql"
 	// Where the loan portal's emails go in this run.
@@ -621,6 +626,20 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(recordPagesRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	uploadPeopleRoles, err := os.ReadFile(filepath.FromSlash(uploadPeopleRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(uploadPeopleRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	reviewHelpRoles, err := os.ReadFile(filepath.FromSlash(reviewHelpRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(reviewHelpRoles)).ReadAll(); err != nil {
 		return "", err
 	}
 	mypdRoles, err := os.ReadFile(filepath.FromSlash(mypdRolesFile))

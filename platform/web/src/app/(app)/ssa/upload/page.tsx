@@ -1,11 +1,12 @@
-import type { Metadata } from 'next';
-
+import { FeedPage } from '@/components/page/FeedPage';
 import { SsaUploadCenterView } from '@/components/pages/SsaUploadCenterView';
+import { pageQuery } from '@/lib/feedPage';
 
-export const metadata: Metadata = {
-  title: 'Bulk Upload Center — Edify',
-};
+type Search = Promise<Record<string, string | string[] | undefined>>;
 
-export default function SsaUploadPage() {
-  return <SsaUploadCenterView />;
+/* Upload SSA Scores; ?tab=planned-activities is the activity completion sheet. */
+export default async function SsaUploadPage({ searchParams }: { searchParams: Search }) {
+  const query = pageQuery(await searchParams);
+  if (query.tab === 'planned-activities') return <SsaUploadCenterView />;
+  return <FeedPage path="/ssa/upload/" query={query} />;
 }

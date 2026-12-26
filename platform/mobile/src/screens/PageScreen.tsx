@@ -24,7 +24,7 @@ import { MakeRoomContext } from '../ui/Dropdown';
 import { PageBlocksView } from '../ui/page/PageBlocksView';
 import { PageSkeleton } from '../ui/page/PageSkeleton';
 import { ActionButton, Badge, Description, TabRail } from '../ui/page/PageHeaderParts';
-import { selectionPath, webPageFor } from '../ui/page/pageLinks';
+import { asksForFile, onwardFrom, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
 import { PageFormContext, PageLinkContext, PickContext } from '../ui/page/shared';
 import { SelectionBar } from '../ui/page/SelectionBar';
 import { Drawer } from '../ui/Drawer';
@@ -131,6 +131,10 @@ export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSc
         setDrawer(url.pathname + url.search);
         return;
       }
+      if (asksForFile(url.searchParams)) {
+        openWeb(url.pathname + url.search);
+        return;
+      }
       const own = url.pathname.replace(/\/+$/, '') === path.replace(/\/+$/, '');
       if (own) {
         // The page's own tabs, filters and pagers: their link is the whole
@@ -143,9 +147,9 @@ export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSc
         scroller.current?.scrollTo({ y: 0, animated: false });
         return;
       }
-      const school = /^\/schools\/([^/]+)$/.exec(url.pathname);
-      if (school && school[1] !== 'closed') {
-        onOpenSchool(decodeURIComponent(school[1]));
+      const school = schoolOf(url.pathname);
+      if (school) {
+        onOpenSchool(school);
         return;
       }
       if (isNative(url.pathname)) {
@@ -205,10 +209,26 @@ export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSc
     }),
     [data, picked],
   );
+  // A page's form goes on to the page its save names (a file's preview), as the web does.
+  const savedThen = useCallback(
+    (message: string, redirect: string) => {
+      const next = onwardFrom(path, redirect);
+      if (next.startsWith(`${path}?`)) {
+        // This page again with other filters: that reading is the one to show.
+        setToast(message);
+      } else {
+        saved(message);
+      }
+      if (next) {
+        openLink(next);
+      }
+    },
+    [openLink, path, saved],
+  );
   // A form the page shows itself saves with the page's path, then the page reloads.
   const formHost = useMemo(
-    () => ({ path, onSaved: saved, onOpenWeb: () => openWeb(webPageFor(path)) }),
-    [openWeb, path, saved],
+    () => ({ path, onSaved: savedThen, onOpenWeb: () => openWeb(webPageFor(path)) }),
+    [openWeb, path, savedThen],
   );
 
   const openDialog = dialogKey ? data?.dialogs.find((dialog) => dialog.key === dialogKey) : undefined;

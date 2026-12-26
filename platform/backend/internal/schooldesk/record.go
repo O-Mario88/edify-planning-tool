@@ -822,3 +822,23 @@ func (s *Service) add(c *desk.Call) (desk.Answer, error) {
 	}
 	return desk.Answer{Message: say("School '%s' (%s) was added to the directory.", name, code), Redirect: "/schools/" + code}, nil
 }
+
+// Placed puts a school whose district or sub-county an upload just changed
+// into the cluster its new place brings; wasSub is the sub-county it left.
+func (s *Service) Placed(c *desk.Call, id, wasSub string) error {
+	sc, err := read(c, id)
+	if err != nil {
+		return err
+	}
+	if sc == nil {
+		return errors.New("schooldesk: the school to place was not found")
+	}
+	brings, err := covering(c, sc.District, sc.SubCounty)
+	if err != nil {
+		return err
+	}
+	sub := sc.SubCounty
+	sc.SubCounty = wasSub
+	_, err = s.ground(c, sc, sc.District, sub, brings)
+	return err
+}
