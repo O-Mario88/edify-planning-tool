@@ -131,5 +131,5 @@ func Decides(p auth.Principal, owner string) bool {
 	if owner != "" && (owner == p.UserID || owner == p.StaffProfileID) {
 		return false
 	}
-	return slices.Contains(rules.IAVerifyRoles, p.ActiveRole) || p.ActiveRole == "CountryDirector" && !p.InActingAppointment
+	return slices.Contains(rules.IAVerifyRoles, p.ActiveRole) || p.ActiveRole == "CountryDirector" && !p.ActsForLeader()
 }

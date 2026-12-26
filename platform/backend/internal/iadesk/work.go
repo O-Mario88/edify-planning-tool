@@ -158,7 +158,7 @@ func mayVerify(c *desk.Call, w *work) (bool, error) {
 	if c.May(verifyRight) {
 		return true, nil
 	}
-	if !c.Is(directorRole) || c.Person.InActingAppointment || w.Owner == "" {
+	if !c.Is(directorRole) || c.Person.ActsForLeader() || w.Owner == "" {
 		return false, nil
 	}
 	scope, err := schooldirectory.ResolveScope(c, c.Pool, c.Person, c.Now)

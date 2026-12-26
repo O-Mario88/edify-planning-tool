@@ -77,11 +77,11 @@ func bulkIDs(raw string) []string { return strings.Split(raw, ",") }
 
 // bulkGate is the view's door for the reader, as the single save's.
 func (s *Service) bulkGate(p auth.Principal) (Role, bool) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, WithdrawPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, WithdrawPath) {
 		return Role{}, false
 	}
 	role, ok := rules.Roles[p.ActiveRole]
-	if !ok || p.Acting != nil || p.InActingAppointment || (p.Country != nil && p.Country.FromRegistry()) ||
+	if !ok || p.InActingAppointment || (p.Country != nil && p.Country.FromRegistry()) ||
 		p.ActiveRole == "ProjectCoordinator" {
 		return Role{}, false
 	}

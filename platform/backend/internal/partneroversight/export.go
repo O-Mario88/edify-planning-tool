@@ -41,7 +41,7 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 	if !role.Page {
 		return "", nil, true, ErrNotAvailable
 	}
-	if !rbac.Grants(p.ActiveRole, "data.export") {
+	if !rbac.Grants(p.RoleKey(), "data.export") {
 		return "", nil, true, workbook.Refusal(exportRefusal)
 	}
 	if !drawn(p, role) {

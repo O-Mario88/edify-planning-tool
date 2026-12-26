@@ -55,7 +55,7 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, projectID string
 	if !ok || !doors.Page || p.InActingAppointment {
 		return "", nil, false, nil
 	}
-	if !rbac.Grants(p.ActiveRole, "data.export") {
+	if !rbac.Grants(p.RoleKey(), "data.export") {
 		// require_export_permission.
 		return "", nil, true, pagegate.ErrNotAvailable
 	}

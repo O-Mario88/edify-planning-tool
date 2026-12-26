@@ -60,11 +60,11 @@ type Escalation func(ctx context.Context, userID, activeRole string) (string, er
 // a country whose roles come from the registry are handed on; refusal is
 // the view's own.
 func (s *Service) Detail(ctx context.Context, p auth.Principal, assignmentID string, escalation Escalation) (*screensv1.PageDrawer, string, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, DetailPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, DetailPath) {
 		return nil, DetailRefusal, nil
 	}
 	role, ok := rules.Roles[p.ActiveRole]
-	if !ok || p.Acting != nil || p.InActingAppointment || (p.Country != nil && p.Country.FromRegistry()) {
+	if !ok || p.InActingAppointment || (p.Country != nil && p.Country.FromRegistry()) {
 		return nil, "", ErrDetailHandOn
 	}
 	notAvailable := &screensv1.PageDrawer{Title: "Not available", Subtitle: notInScope, HasRequired: true, CancelLabel: "Cancel",
@@ -93,7 +93,7 @@ func (s *Service) Detail(ctx context.Context, p auth.Principal, assignmentID str
 			return nil, "", err
 		}
 	}
-	openRecord := it.activityID != "" && p.ActiveRole != "Accountant" && pageaccess.CanOpen(p.ActiveRole, false, "/activities/0")
+	openRecord := it.activityID != "" && p.ActiveRole != "Accountant" && pageaccess.CanOpen(p.RoleKey(), false, "/activities/0")
 	return detailDrawer(it, risksWithWords(it, today), lines, version, canAct, escalateTo, openRecord), "", nil
 }
 

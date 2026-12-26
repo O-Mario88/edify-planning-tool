@@ -19,7 +19,7 @@ import (
 // auditRefusedPage writes the row when the gate refuses p at path. It is
 // best-effort: a failure is logged and the answer stands.
 func (s *Service) auditRefusedPage(ctx context.Context, p auth.Principal, path string, o origin.Origin) {
-	pages := pageaccess.RefusedPages(p.ActiveRole, false, path)
+	pages := pageaccess.RefusedPages(p.RoleKey(), false, path)
 	if len(pages) == 0 || s.db == nil || p.UserID == "" {
 		return
 	}

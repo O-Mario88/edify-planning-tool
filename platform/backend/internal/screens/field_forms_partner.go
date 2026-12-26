@@ -34,7 +34,7 @@ func partnerCreateForm(ctx context.Context, s *Service, p auth.Principal, _ fiel
 	if err != nil {
 		return nil, err
 	}
-	managesLogins := rbac.Grants(p.ActiveRole, rbac.PartnerUserManage) && rbac.Grants(p.ActiveRole, rbac.UserManage)
+	managesLogins := rbac.Grants(p.RoleKey(), rbac.PartnerUserManage) && rbac.Grants(p.RoleKey(), rbac.UserManage)
 	return partnerCreateDrawer(regions, groups, managesLogins), nil
 }
 

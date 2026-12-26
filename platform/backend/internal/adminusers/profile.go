@@ -99,7 +99,7 @@ WHERE u.id = $1 AND u.deleted_at IS NULL`, id, s.now()).Scan(&a.name, &a.email, 
 }
 
 func (s *Service) profile(ctx context.Context, p auth.Principal, id string) (*screensv1.GetPageResponse, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, Path) || p.ActiveRole != "Admin" {
+	if !pageaccess.CanOpen(p.RoleKey(), false, Path) || p.ActiveRole != "Admin" {
 		return nil, pagegate.ErrNotAvailable
 	}
 	a, err := s.account(ctx, id)

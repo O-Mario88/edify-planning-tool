@@ -159,7 +159,7 @@ func (s *Service) AuthorizeEvidenceRead(ctx context.Context, p auth.Principal, e
 		var supervised bool
 		_ = s.pool.QueryRow(ctx, `SELECT EXISTS(
 			SELECT 1 FROM staff_supervisor_assignment
-			WHERE supervisor_id = $1 AND supervisee_id = $2)`, p.StaffProfileID, ownerStaff).Scan(&supervised)
+			WHERE supervisor_id = ANY($1) AND supervisee_id = $2)`, p.SupervisorIDs(), ownerStaff).Scan(&supervised)
 		if supervised {
 			return uri, nil
 		}

@@ -395,8 +395,8 @@ func (s *Store) UserOfStaff(ctx context.Context, staffID string) (string, error)
 }
 
 // Supervisees is the staff-profile ids a supervisor supervises.
-func (s *Store) SuperviseesOf(ctx context.Context, staffID string) ([]string, error) {
-	rows, err := s.db.Query(ctx, `SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id = $1`, staffID)
+func (s *Store) SuperviseesOf(ctx context.Context, supervisors []string) ([]string, error) {
+	rows, err := s.db.Query(ctx, `SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id = ANY($1)`, supervisors)
 	if err != nil {
 		return nil, fmt.Errorf("clusterlead: reading supervisees: %w", err)
 	}

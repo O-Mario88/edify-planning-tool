@@ -42,7 +42,7 @@ type rateChange struct {
 // Save saves the rate key from the drawer's values and answers the view's
 // message. A refusal is a *Refusal; ErrHandOn is a save Go does not make.
 func (r *Rows) Save(ctx context.Context, p auth.Principal, key string, values map[string]string) (string, error) {
-	if p.ActiveRole != countryDirector || p.Acting != nil || p.InActingAppointment {
+	if p.ActiveRole != countryDirector || p.ActsForLeader() {
 		return "", ErrHandOn
 	}
 	var s *setting

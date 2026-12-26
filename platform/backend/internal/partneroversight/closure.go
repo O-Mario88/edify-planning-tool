@@ -52,7 +52,7 @@ func TakeBack(ctx context.Context, tx pgx.Tx, recaller Recaller, p auth.Principa
 
 func withdrawIn(ctx context.Context, tx pgx.Tx, recaller Recaller, p auth.Principal, assignmentID, schoolName, reason, disposition, note, told string,
 	origin activities.Origin, now time.Time) (*ClosureWithdrawal, error) {
-	if p.ActiveRole != rbac.Admin && !rbac.Grants(p.ActiveRole, withdrawPermission) {
+	if p.ActiveRole != rbac.Admin && !rbac.Grants(p.RoleKey(), withdrawPermission) {
 		return nil, refused("Your role cannot withdraw partner assignments.")
 	}
 	sv := rules.Work.Withdrawal.Save

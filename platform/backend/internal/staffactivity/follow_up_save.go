@@ -388,7 +388,7 @@ func (f FollowUps) Save(ctx context.Context, p auth.Principal, rawPath, form str
 				}
 			}
 		}
-		if !pageaccess.CanOpen(p.ActiveRole, false, followUpPrefix+id) {
+		if !pageaccess.CanOpen(p.RoleKey(), false, followUpPrefix+id) {
 			return nil, false, nil
 		}
 		err = f.Transition(ctx, p, id, action, values["note"])

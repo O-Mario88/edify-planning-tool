@@ -120,7 +120,7 @@ func (d *Desk) create(ctx context.Context, p auth.Principal, v map[string]string
 		if !training && !listed(rules.NewDocumentTypes, kind) {
 			return refuse("Choose a document type.")
 		}
-		if (training && !doors.TrainingCreate) || (!training && !doors.DocumentsCreate) || !rbac.Grants(p.ActiveRole, "documents.manage_audience") {
+		if (training && !doors.TrainingCreate) || (!training && !doors.DocumentsCreate) || !rbac.Grants(p.RoleKey(), "documents.manage_audience") {
 			return refuse("You cannot create this kind of document.")
 		}
 		title = cut(strings.TrimSpace(v["title"]), titleMaxLength)

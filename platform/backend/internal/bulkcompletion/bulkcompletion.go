@@ -161,7 +161,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, zone *time.Loc
 }
 
 func may(p auth.Principal) bool {
-	return !p.InActingAppointment && rbac.Grants(p.ActiveRole, bulkRight)
+	return !p.InActingAppointment && rbac.Grants(p.RoleKey(), bulkRight)
 }
 
 const idPart = `([A-Za-z0-9]{1,30})`

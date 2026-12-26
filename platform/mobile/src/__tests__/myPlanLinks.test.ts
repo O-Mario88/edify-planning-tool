@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 
 import { PageLinkTabSchema } from '../gen/edify/screens/v1/page_pb';
-import { asksForFile, isShownFor, onwardFrom, railTabs, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
+import { asksForFile, drawerOf, isShownFor, onwardFrom, railTabs, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
 
 const tab = (label: string, active = false) => create(PageLinkTabSchema, { label, href: `?period=${label}`, active });
 
@@ -88,4 +88,11 @@ describe('a link that asks for a file', () => {
   it.each(['/dashboard?view=talent', '/my-plan?export=', '/reports?format=summary'])('%s is a page', (href) => {
     expect(asks(href)).toBe(false);
   });
+});
+
+it('opens the record a link names on top of its page', () => {
+  expect(drawerOf('/team/coaching#drawer=%2Fteam%2Fcoaching%2Fnew%3Fcceo%3Dx1')).toBe('/team/coaching/new?cceo=x1');
+  expect(drawerOf('/team/coaching?open=1')).toBe('');
+  expect(drawerOf('/team/coaching#drawer=%2F%2Fevil.example')).toBe('');
+  expect(drawerOf('/team/coaching#drawer=%E0%A4%A')).toBe('');
 });

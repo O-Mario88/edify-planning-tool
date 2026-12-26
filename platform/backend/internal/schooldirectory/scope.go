@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,6 +60,9 @@ type Scope struct {
 	// what deciding who may run a piece of work reads.
 	OwnDistrictIDs     []string
 	SupervisedStaffIDs []string
+	// Seat is the Program Lead an acting reader reads the team of, empty for
+	// a reader in their own role (acting_seat_staff_id).
+	Seat string
 }
 
 // CountryIDs is the scope's country as the registry clauses take it (a
@@ -102,6 +106,9 @@ func strings1(ctx context.Context, q Querier, sql string, args ...any) ([]string
 // moment temporary coverage is read at.
 func resolveScope(ctx context.Context, q Querier, p auth.Principal, now time.Time) (Scope, error) {
 	s := Scope{Role: p.ActiveRole, UserID: p.UserID, StaffID: p.StaffProfileID}
+	if ids := p.SupervisorIDs(); len(ids) > 1 {
+		s.Seat = ids[1]
+	}
 	s.CountryScope = in(rules.CountryRoles, s.Role)
 	s.SummaryOnly = in(rules.SummaryOnlyRoles, s.Role)
 	s.RegionScope = in(rules.RegionRoles, s.Role)
@@ -191,6 +198,11 @@ WHERE psa.project_id IN (
 		if country != nil {
 			s.Country = strings.TrimSpace(*country)
 		}
+		if seat := p.SeatCountryName(); seat != "" {
+			// An acting Country Director works in the country the appointment
+			// was made for, and no other.
+			s.Country = seat
+		}
 		if s.Country != "" {
 			// Edify Global: the profile's country counts only while the
 			// account belongs to it (internal/country). Otherwise the reader
@@ -267,11 +279,16 @@ SELECT EXISTS (SELECT 1 FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
 		supervisees, err := strings1(ctx, q, `
 SELECT a.supervisee_id FROM staff_supervisor_assignment a
 JOIN staff_profile sp ON sp.id = a.supervisee_id AND sp.deleted_at IS NULL
-WHERE a.supervisor_id = ANY($1)`, holders)
+WHERE a.supervisor_id = ANY($1)`, uniq(append(slices.Clone(holders), s.Seat)))
 		if err != nil {
 			return fmt.Errorf("schooldirectory: reading the team: %w", err)
 		}
 		supervisees = uniq(supervisees)
+		if s.Seat != "" {
+			// The whole team, the Lead included, and never the person acting:
+			// their own work stays their own.
+			supervisees = uniq(append(slices.DeleteFunc(supervisees, func(id string) bool { return id == s.StaffID }), s.Seat))
+		}
 		s.SupervisedStaffIDs = supervisees
 		if len(supervisees) > 0 {
 			schools, err := strings1(ctx, q, `SELECT school_id FROM staff_school_assignment WHERE staff_id = ANY($1)`, supervisees)

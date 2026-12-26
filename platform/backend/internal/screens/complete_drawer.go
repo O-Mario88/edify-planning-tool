@@ -68,7 +68,7 @@ func (s *Service) completeDrawerInGo(ctx context.Context, p auth.Principal, path
 			return nil, true, err
 		}
 	}
-	return &screensv1.GetDrawerResponse{Drawer: completionDrawer(f, rbac.Grants(p.ActiveRole, schoolCreatePerm), followUps, courses...)}, true, nil
+	return &screensv1.GetDrawerResponse{Drawer: completionDrawer(f, rbac.Grants(p.RoleKey(), schoolCreatePerm), followUps, courses...)}, true, nil
 }
 
 // completionDrawer is complete_drawer.html as the feed reads it.

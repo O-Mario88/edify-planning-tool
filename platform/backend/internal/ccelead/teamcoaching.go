@@ -37,13 +37,13 @@ func leadTeam(ctx context.Context, db schooldirectory.Querier, profileID string,
 	}
 	rows, err := db.Query(ctx, `SELECT sp.id, COALESCE(sp.user_id, ''), COALESCE(u.name, '') FROM staff_profile sp JOIN "user" u ON sp.user_id = u.id
 WHERE `+holds("$1")+` AND sp.id IN (
-    SELECT a.supervisee_id FROM staff_supervisor_assignment a WHERE a.supervisor_id = $3 OR a.supervisor_id IN (
+    SELECT a.supervisee_id FROM staff_supervisor_assignment a WHERE a.supervisor_id = ANY($5) OR a.supervisor_id IN (
       SELECT c.id FROM staff_profile c JOIN "user" cu ON c.user_id = cu.id
       WHERE c.deleted_at IS NULL AND (cu.active_role = $2 OR cu.roles @> (ARRAY[$2])::varchar(64)[]) AND c.id IN (
         SELECT t.original_staff_id FROM temporary_coverage_assignment t
         WHERE t.covering_staff_id = $3 AND t.start_datetime <= $4 AND t.end_datetime >= $4 AND t.status = 'active')))
   AND sp.deleted_at IS NULL AND u.deleted_at IS NULL AND u.is_active AND NOT (sp.id = $3)
-ORDER BY u.name ASC`, cceo, programLead, profileID, now)
+ORDER BY u.name ASC`, cceo, programLead, profileID, now, auth.TeamSeats(ctx, profileID))
 	if err != nil {
 		return nil, fmt.Errorf("ccelead: reading the lead's team: %w", err)
 	}

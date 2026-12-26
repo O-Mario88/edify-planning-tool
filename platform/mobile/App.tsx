@@ -16,7 +16,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { MenuScreen, WebOnlyScreen } from './src/screens/MoreScreen';
 import { SchoolProfileScreen } from './src/screens/SchoolProfileScreen';
 import { PageScreen } from './src/screens/PageScreen';
-import { schoolOf as schoolAt } from './src/ui/page/pageLinks';
+import { drawerOf, schoolOf as schoolAt } from './src/ui/page/pageLinks';
 import { PAGE_PATHS, isEdTechPage } from './src/nativePages';
 import { HOME_URL, landingUrl } from './src/landing';
 import { SchoolsScreen } from './src/screens/SchoolsScreen';
@@ -88,8 +88,9 @@ function schoolOf(url: string): string | null {
 
 /** The query a route opened with, as a page's own parameters. */
 function queryOf(url: string): Record<string, string> {
-  const at = url.indexOf('?');
-  return at < 0 ? {} : Object.fromEntries(new URLSearchParams(url.slice(at + 1)).entries());
+  const [address] = url.split('#');
+  const at = address.indexOf('?');
+  return at < 0 ? {} : Object.fromEntries(new URLSearchParams(address.slice(at + 1)).entries());
 }
 
 /** The pages the app draws from their components: those the menu marks
@@ -363,6 +364,7 @@ function SignedIn({ session }: { readonly session: Session }) {
         key={route.url}
         path={path}
         initialQuery={queryOf(route.url)}
+        initialDrawer={drawerOf(route.url)}
         isNative={isNative}
         onOpen={openPage}
         onOpenSchool={openSchool}

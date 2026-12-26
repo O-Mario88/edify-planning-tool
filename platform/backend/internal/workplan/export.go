@@ -33,7 +33,7 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 	if !ok || !door.Page {
 		return "", nil, false, nil
 	}
-	if !rbac.Grants(p.ActiveRole, "data.export") {
+	if !rbac.Grants(p.RoleKey(), "data.export") {
 		return "", nil, true, workbook.Refusal(exportRefusal)
 	}
 	passed := url.Values{}

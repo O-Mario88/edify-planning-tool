@@ -21,7 +21,7 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 	if kindAsked != "advances" && kindAsked != "partners" {
 		return "", nil, true, workbook.BadRequest("Choose the advances or the partner payments to export.")
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, PagePath+"?export="+kindAsked) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, PagePath+"?export="+kindAsked) {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	advances, partners, err := s.payable(ctx, p)

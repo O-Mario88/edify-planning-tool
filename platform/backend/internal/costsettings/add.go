@@ -51,7 +51,7 @@ func linkedKey(stableCode, label string) (string, error) {
 // AddDrawer is add_drawer.html as the feed reads it: the activities in
 // force today, by name. ErrHandOn is a drawer Go does not draw.
 func (r *Rows) AddDrawer(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.PageDrawer, error) {
-	if p.ActiveRole != countryDirector || p.Acting != nil || p.InActingAppointment {
+	if p.ActiveRole != countryDirector || p.ActsForLeader() {
 		return nil, ErrHandOn
 	}
 	for name := range query {
@@ -103,7 +103,7 @@ ORDER BY display_name, stable_code`, rules.ActiveItemStatus, today)
 // AddSave adds the cost and answers the view's message. A refusal is a
 // *Refusal; ErrHandOn is a save Go does not make.
 func (r *Rows) AddSave(ctx context.Context, p auth.Principal, values map[string]string) (string, error) {
-	if p.ActiveRole != countryDirector || p.Acting != nil || p.InActingAppointment {
+	if p.ActiveRole != countryDirector || p.ActsForLeader() {
 		return "", ErrHandOn
 	}
 	itemID := strings.TrimSpace(values["catalogue_item"])

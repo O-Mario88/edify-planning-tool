@@ -22,6 +22,7 @@ const chainLockID int64 = 0x4544494659415544
 // application does when it appends outside a caller's transaction. The chain
 // lock is held until tx ends, so callers keep their transactions short.
 func Append(ctx context.Context, tx pgx.Tx, e Entry, now time.Time) (int64, error) {
+	e = underAppointment(ctx, e)
 	e.Payload = noPayload(e.Payload)
 	canonical, err := Canonical(e)
 	if err != nil {

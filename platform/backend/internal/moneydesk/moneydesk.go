@@ -104,7 +104,7 @@ func one[T any](c *desk.Call, sql string, args ...any) (*T, error) {
 // withheld is refuse_withheld for a fund decision: an acting appointment
 // leaves it with the leader.
 func withheld(c *desk.Call, what string) error {
-	if !c.Person.InActingAppointment || c.Person.Acting == nil {
+	if !c.Person.ActsForLeader() || c.Person.Acting == nil {
 		return nil
 	}
 	return desk.Refuse("%s", what+" is not part of an acting appointment. It stays with "+c.Person.Acting.SeatName+".")
@@ -118,7 +118,7 @@ func supervises(c *desk.Call, owner string) (yes bool, err error) {
 }
 
 func countryAuthority(c *desk.Call) bool {
-	return rbac.Grants(c.Person.ActiveRole, escalated) || c.Is(director)
+	return rbac.Grants(c.Person.RoleKey(), escalated) || c.Is(director)
 }
 
 // accountants are who is told money waits on them.

@@ -125,7 +125,7 @@ func (f fieldForm) refusal(p auth.Principal) string {
 	if f.page != "" && !slices.Contains(fieldFormPages[f.page], p.ActiveRole) {
 		return f.pageDenied()
 	}
-	if f.permission != "" && !rbac.Grants(p.ActiveRole, f.permission) {
+	if f.permission != "" && !rbac.Grants(p.RoleKey(), f.permission) {
 		return f.permissionRefusal
 	}
 	return ""

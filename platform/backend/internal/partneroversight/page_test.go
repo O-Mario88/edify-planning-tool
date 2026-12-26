@@ -109,7 +109,7 @@ func TestDrawnReaders(t *testing.T) {
 		{auth.Principal{Account: auth.Account{ActiveRole: "CountryDirector", InActingAppointment: true}}, false},
 		{auth.Principal{Account: auth.Account{ActiveRole: "RegionalProgramLead"}}, true},
 		{auth.Principal{Account: auth.Account{ActiveRole: "CCEO", InActingAppointment: true}}, false},
-		{auth.Principal{Account: auth.Account{ActiveRole: "CCEO", Acting: &auth.ActingAppointment{}}}, false},
+		{auth.Principal{Account: auth.Account{ActiveRole: "CCEO", Acting: &auth.ActingAppointment{}}}, true}, // in their own role,
 	} {
 		if got := drawn(c.p, role(c.p.ActiveRole)); got != c.want {
 			t.Errorf("%+v: got %v want %v", c.p.Account, got, c.want)

@@ -133,7 +133,7 @@ WHERE h.id = $1 FOR UPDATE OF h`, rec.assignment).Scan(&rec.assignmentState, &sc
 		return false, refused("%s", requestUnscheduled)
 	}
 	// _assert_owns: the CCEO asks, so only the scope is checked.
-	if !rbac.Grants(p.ActiveRole, withdrawPermission) {
+	if !rbac.Grants(p.RoleKey(), withdrawPermission) {
 		return false, refused("%s", requestNotPermitted)
 	}
 	if !(monitoring != "" && slices.Contains(own, monitoring)) && !(assigning != "" && slices.Contains(own, assigning)) {

@@ -75,7 +75,7 @@ WITH covered AS (
   SELECT original_staff_id FROM temporary_coverage_assignment
   WHERE covering_staff_id = $1 AND start_datetime <= $2 AND end_datetime >= $2 AND status = 'active'),
 supervisors AS (
-  SELECT $1::varchar AS id
+  SELECT unnest($5::varchar[]) AS id
   UNION SELECT sp.id FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
   WHERE sp.deleted_at IS NULL AND sp.id IN (SELECT original_staff_id FROM covered)
     AND (u.active_role = $3 OR u.roles @> ARRAY[$3]::varchar[]))
@@ -84,7 +84,7 @@ FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
 WHERE (u.active_role = $4 OR u.roles @> ARRAY[$4]::varchar[])
   AND sp.id IN (SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id IN (SELECT id FROM supervisors))
   AND sp.deleted_at IS NULL AND u.deleted_at IS NULL AND u.is_active AND sp.id <> $1
-ORDER BY u.name ASC`, p.StaffProfileID, now, rules.LeadRole, rules.PlanningCCEORole)
+ORDER BY u.name ASC`, p.StaffProfileID, now, rules.LeadRole, rules.PlanningCCEORole, p.SupervisorIDs())
 	if err != nil {
 		return nil, fmt.Errorf("calendarpage: reading the lead's team: %w", err)
 	}
@@ -100,6 +100,11 @@ ORDER BY u.name ASC`, p.StaffProfileID, now, rules.LeadRole, rules.PlanningCCEOR
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("calendarpage: reading the lead's team: %w", err)
+	}
+	if p.TeamStaffID() != p.StaffProfileID {
+		// An acting appointment is for the whole team, the Lead included: the
+		// Lead is nobody's officer, so their calendar is read from the seat.
+		people = append([]person{{key: p.TeamStaffID(), name: p.Seat.SeatName, ids: bothIDs(p.TeamStaffID(), p.TeamUserID())}}, people...)
 	}
 	if len(people) == 0 {
 		return nil, nil

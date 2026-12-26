@@ -123,7 +123,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	var supervisees []string
 	if lead {
 		var err error
-		if supervisees, err = s.supervisees(ctx, p.UserID); err != nil {
+		if supervisees, err = s.supervisees(ctx, []string{p.UserID, p.TeamUserID()}); err != nil {
 			return nil, true, err
 		}
 	}
@@ -153,9 +153,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 }
 
 // supervisees is everyone a People record of the reader supervises.
-func (s *Service) supervisees(ctx context.Context, userID string) ([]string, error) {
+func (s *Service) supervisees(ctx context.Context, users []string) ([]string, error) {
 	rows, err := s.db.Query(ctx, `SELECT a.supervisee_id FROM staff_supervisor_assignment a
-JOIN staff_profile sv ON sv.id = a.supervisor_id WHERE sv.user_id = $1`, userID)
+JOIN staff_profile sv ON sv.id = a.supervisor_id WHERE sv.user_id = ANY($1)`, users)
 	if err != nil {
 		return nil, fmt.Errorf("leavetracker: reading the lead's team: %w", err)
 	}

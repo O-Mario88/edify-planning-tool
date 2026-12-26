@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -349,13 +350,13 @@ func teamMembers(ctx context.Context, q schooldirectory.Querier, profileID strin
 	}
 	out, err := profiles(ctx, q, `SELECT `+profileColumns+` FROM staff_profile sp JOIN "user" u ON sp.user_id = u.id
 WHERE `+holdsSQL("$1")+` AND sp.id IN (
-    SELECT a.supervisee_id FROM staff_supervisor_assignment a WHERE a.supervisor_id = $3 OR a.supervisor_id IN (
+    SELECT a.supervisee_id FROM staff_supervisor_assignment a WHERE a.supervisor_id = ANY($5) OR a.supervisor_id IN (
       SELECT c.id FROM staff_profile c JOIN "user" cu ON c.user_id = cu.id
       WHERE c.deleted_at IS NULL AND (cu.active_role = $2 OR cu.roles @> (ARRAY[$2])::varchar(64)[]) AND c.id IN (
         SELECT t.original_staff_id FROM temporary_coverage_assignment t
         WHERE t.covering_staff_id = $3 AND t.start_datetime <= $4 AND t.end_datetime >= $4 AND t.status = 'active')))
   AND sp.deleted_at IS NULL AND u.deleted_at IS NULL AND u.is_active AND NOT (sp.id = $3)
-ORDER BY u.name ASC`, rules.CCEORole, rules.ProgramLeadRole, profileID, now)
+ORDER BY u.name ASC`, rules.CCEORole, rules.ProgramLeadRole, profileID, now, auth.TeamSeats(ctx, profileID))
 	if err != nil {
 		return nil, fmt.Errorf("trainingsummary: reading the team: %w", err)
 	}

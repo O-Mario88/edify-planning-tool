@@ -560,59 +560,6 @@ func leadApprovalsTodos(ctx context.Context, s *Service, r *reader, status strin
 	return out, nil
 }
 
-// leadCoreTodos replaces leadCoreGuard in coreSchoolTodos.
-func leadCoreTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	schoolIDs := append([]string(nil), r.scope.OwnSchoolIDs...)
-	team, err := s.supervisees(ctx, r)
-	if err != nil {
-		return nil, err
-	}
-	if len(team) > 0 {
-		rows, err := s.db.Query(ctx, `SELECT DISTINCT school_id FROM staff_school_assignment WHERE staff_id = ANY($1)`, team)
-		if err != nil {
-			return nil, err
-		}
-		teamSchools, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range teamSchools {
-			if !contains(schoolIDs, id) {
-				schoolIDs = append(schoolIDs, id)
-			}
-		}
-	}
-	if len(schoolIDs) == 0 {
-		return nil, nil
-	}
-	var gapCount int
-	if err := s.db.QueryRow(ctx, `
-SELECT COUNT(DISTINCT cp.id)
-FROM core_plan cp
-JOIN school s ON s.school_id = cp.school_id
-JOIN core_activity_slot sl ON sl.core_plan_id = cp.id
-WHERE s.deleted_at IS NULL AND s.operational_status = ANY($1) AND s.id = ANY($2)
-  AND s.school_type = 'core' AND cp.fy = $3
-  AND NOT (cp.status = ANY($4) AND cp.status IS NOT NULL)
-  AND NOT (sl.status = ANY($5)) AND NOT (sl.status = ANY($6))`,
-		rules.OperatingStatuses, schoolIDs, r.fy, []string{"Cancelled", "cancelled"},
-		rules.CoreDoneStatuses, rules.CoreInFlightStatuses).Scan(&gapCount); err != nil {
-		return nil, err
-	}
-	if gapCount == 0 {
-		return nil, nil
-	}
-	return []todo{{
-		ID: "lead-core-gaps", Title: "Follow up core school gaps across " + plural(gapCount, "school"),
-		Category: "Core Schools", Priority: "medium",
-		StatusKey: "waiting_me", StatusLabel: "Waiting on Me", StatusTone: "info",
-		DueLabel: "—", DueTone: "neutral",
-		Linked: plural(gapCount, "core school"), ActionLabel: "Open Core Schools",
-		ActionURL: "/core-schools", Shape: "/core-schools",
-		Actionable: true, Due: &r.today,
-	}}, nil
-}
-
 // leadSSAConfirmTodos replaces leadSSAConfirmGuard in returnedSSATodos.
 func leadSSAConfirmTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 	var n int

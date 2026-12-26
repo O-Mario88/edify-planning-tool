@@ -80,7 +80,7 @@ func startCSV(w http.ResponseWriter, filename string) *csv.Writer {
 // own column headings, required first, and its minimal sample row, for a
 // role the School Upload page admits.
 func (s *Service) writeSchoolUploadTemplate(w http.ResponseWriter, p auth.Principal) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, "/schools/upload/template") {
+	if !pageaccess.CanOpen(p.RoleKey(), false, "/schools/upload/template") {
 		http.Error(w, "You do not have access to this export.", http.StatusForbidden)
 		return
 	}

@@ -106,11 +106,18 @@ func planOwnerIDs(ctx context.Context, db schooldirectory.Querier, p auth.Princi
 	}
 	rows, err := db.Query(ctx, `SELECT a.supervisee_id, sp.user_id FROM staff_supervisor_assignment a
 JOIN staff_profile sp ON sp.id = a.supervisee_id
-WHERE a.supervisor_id = $1 AND sp.deleted_at IS NULL`, p.StaffProfileID)
+WHERE a.supervisor_id = ANY($1) AND sp.deleted_at IS NULL`, p.SupervisorIDs())
 	if err != nil {
 		return nil, fmt.Errorf("workplan: team: %w", err)
 	}
 	defer rows.Close()
+	// Acting for a Program Lead, that Lead's own plan is the team's too
+	// (seat_leader_ids).
+	for _, v := range []string{p.TeamUserID(), p.TeamStaffID()} {
+		if v != "" && !in(ids, v) {
+			ids = append(ids, v)
+		}
+	}
 	for rows.Next() {
 		var staff string
 		var user *string
@@ -155,12 +162,12 @@ func scopedProjects(ctx context.Context, db schooldirectory.Querier, p auth.Prin
 	default:
 		parts := []string{}
 		if staff := p.StaffProfileID; staff != "" {
-			args = append(args, staff)
+			args = append(args, staff, p.SupervisorIDs())
 			parts = append(parts, `pr.manager_staff_id = $1`,
 				`EXISTS (SELECT 1 FROM project_staff_assignment a WHERE a.project_id = pr.id AND a.staff_id = $1 AND a.is_active)`,
 				`EXISTS (SELECT 1 FROM project_staff_capacity c WHERE c.project_id = pr.id AND c.staff_id = $1)`,
 				`EXISTS (SELECT 1 FROM project_staff_capacity c WHERE c.project_id = pr.id AND c.staff_id IN (
-    SELECT s.supervisee_id FROM staff_supervisor_assignment s WHERE s.supervisor_id = $1))`)
+    SELECT s.supervisee_id FROM staff_supervisor_assignment s WHERE s.supervisor_id = ANY($2)))`)
 		}
 		if len(scope.SchoolIDs) > 0 {
 			args = append(args, scope.SchoolIDs)

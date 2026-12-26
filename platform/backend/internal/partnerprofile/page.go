@@ -129,7 +129,7 @@ func (s *Service) reader(ctx context.Context, p auth.Principal, id string) (read
 	inCountry := team.Roster && !slices.Contains(partnerLogins, p.ActiveRole)
 	return reader{
 		own:        slices.Contains(own, id),
-		directory:  inCountry && rbac.Grants(p.ActiveRole, permEdit),
+		directory:  inCountry && rbac.Grants(p.RoleKey(), permEdit),
 		status:     inCountry && (p.ActiveRole == rbac.Admin || p.ActiveRole == roleCD),
 		loginAdmin: adminusers.MayManagePartnerLogins(p), team: team,
 	}, nil
@@ -275,10 +275,9 @@ func (s *Service) profileTab(ctx context.Context, p auth.Principal, pt partner, 
 		names = append(names, m.Name)
 	}
 	answer.Selection = bar
-	answer.Blocks = append(answer.Blocks, log.asked...)
 	answer.Blocks = append(answer.Blocks, organisation(pt, len(who.team.Members)), figures(count(list), years),
 		visitTable(pt, visits, query), trainingTable(pt, trainings, query), supportedTable(schools, query), acts)
-	answer.Blocks = append(answer.Blocks, log.blocks...)
+	answer.Blocks = append(answer.Blocks, log...)
 	answer.Blocks = append(answer.Blocks, teamTable(p, pt, who.team, namedOnDeliveries(list, names), query))
 	return nil
 }

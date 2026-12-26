@@ -106,7 +106,7 @@ func (r Workroom) Build(ctx context.Context, p auth.Principal, path string, _ ur
 	if at == nil || !pagegate.DjangoAbsent(ctx) {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, partnerassigned.EvidencePath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, partnerassigned.EvidencePath) {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	b, err := r.read(ctx, at[1])

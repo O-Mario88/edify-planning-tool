@@ -184,6 +184,9 @@ func (s *Service) GetDrawer(
 				s.auditRefusedPage(ctx, p, path, origin.Read(request.Peer().Addr, request.Header(), s.trustProxy,
 					trace.FromContext(ctx).RequestID))
 			}
+			if p.Seat != nil {
+				s.onlyRead(p, path, resp.GetDrawer())
+			}
 			return connect.NewResponse(resp), nil
 		}
 	}

@@ -171,8 +171,8 @@ func exportFormFor(path string) (exportForm, bool) {
 func (f exportForm) allowed(p auth.Principal) bool { return f.refusal(p) == "" }
 
 // refusal is the view's page and export gates, in their order and words. An
-// acting appointment's withheld pages are not decided here, so it is refused
-// rather than guessed.
+// acting appointment's withheld pages are the gate's to refuse, so a caller it
+// has not passed is refused here.
 func (f exportForm) refusal(p auth.Principal) string {
 	if p.InActingAppointment {
 		return "This export is not available while you are acting in another role."
@@ -180,7 +180,7 @@ func (f exportForm) refusal(p auth.Principal) string {
 	if !slices.ContainsFunc(f.pages, func(page string) bool { return slices.Contains(exportPages[page], p.ActiveRole) }) {
 		return "Access Denied: Your active role does not have permission to view " + f.pageName + "."
 	}
-	if f.needsExport && !rbac.Grants(p.ActiveRole, exportGrant) {
+	if f.needsExport && !rbac.Grants(p.RoleKey(), exportGrant) {
 		return "Your role does not include data export."
 	}
 	return ""
