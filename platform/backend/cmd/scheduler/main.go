@@ -21,6 +21,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regionaldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/scheduler"
@@ -75,6 +76,10 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 	if _, err := dbguard.VerifyIdentity(startupCtx, policy, pool); err != nil {
+		return err
+	}
+
+	if err := installation.Verify(startupCtx, pool); err != nil {
 		return err
 	}
 

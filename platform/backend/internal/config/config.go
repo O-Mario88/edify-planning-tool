@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/url"
 	"strings"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Environment names the deployment a process runs in.
@@ -139,6 +141,9 @@ func LoadGuard(getenv func(string) string) (Config, error) {
 // Load reads and validates configuration through getenv (os.Getenv in
 // production code, a map lookup in tests).
 func Load(getenv func(string) string) (Config, error) {
+	if err := homecountry.Err(); err != nil {
+		return Config{}, err
+	}
 	env, err := parseEnvironment(getenv(envEnvironment))
 	if err != nil {
 		return Config{}, err

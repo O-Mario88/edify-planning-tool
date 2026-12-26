@@ -402,7 +402,11 @@ func TestAssessmentsAreUploadedForAVerifier(t *testing.T) {
 	r.is(`SELECT u.school_name_raw || '|' || s.school_id FROM unmatched_ssa_record u JOIN school s ON s.id = u.suggested_school_id WHERE u.school_id = 'UPT-99'`, "Uplands Tenn|UPT-10")
 	r.shows("ia", "/ssa/unmatched", "UPT-99")
 	r.shows("ia", "/ssa/upload/history/", "up-scores.csv")
-	r.shows("ia", "/ssa/verification/", "!Uplands Ten")
+	// The uploaded school has no region, but every school carries its country
+	// (country.PlaceSchools), so its uploader sees it and cannot confirm it.
+	r.shows("ia", "/ssa/verification/", "Uplands Ten", "Your scores: a different verifier confirms them")
+	r.is(`SELECT string_agg(DISTINCT c.code || ' ' || sc.source, ',') FROM country_registry.school_country sc
+ JOIN country_registry.country c ON c.id = sc.country_id JOIN school s ON s.id = sc.school_id WHERE s.school_id LIKE 'UPT-%'`, "UG import")
 	r.shows("admin", "/ssa/verification/", "Uplands Ten")
 
 	// This year waits for last year's to be confirmed.

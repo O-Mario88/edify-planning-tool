@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -788,6 +789,9 @@ func (s *Service) add(c *desk.Call) (desk.Answer, error) {
 		if errors.As(err, &pg) && pg.Code == "23505" {
 			return desk.Answer{}, desk.Refuse("School ID %s already exists. Open the existing directory record instead.", code)
 		}
+		return desk.Answer{}, err
+	}
+	if err := country.PlaceSchools(c, c.Tx(), []string{id}, "assignment", c.Person.UserID); err != nil {
 		return desk.Answer{}, err
 	}
 	brings, err := covering(c, district, sub)

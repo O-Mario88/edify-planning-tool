@@ -664,6 +664,9 @@ func (d *Desk) confirmSchools(c *desk.Call) (desk.Answer, error) {
 		if _, err := c.Exec(`SELECT gateway_desk.add_school(x.id::varchar, x.f::jsonb, $1) FROM unnest($2::text[], $3::text[]) AS x (id, f)`, c.Now, freshIDs, fields); err != nil {
 			return fail(err)
 		}
+		if err := registry.PlaceSchools(c, c.Tx(), freshIDs, "import", c.Person.UserID); err != nil {
+			return fail(err)
+		}
 		if err := cluster(c, clusterOf); err != nil {
 			return fail(err)
 		}

@@ -28,6 +28,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
@@ -201,9 +203,14 @@ func openDatabase(ctx context.Context, cfg config.Config, logger *slog.Logger) (
 		pool.Close()
 		return nil, err
 	}
+	if err := installation.Verify(ctx, pool); err != nil {
+		pool.Close()
+		return nil, err
+	}
 	logger.Info("database approved by the production-protection guard",
 		slog.Any("hosts", target.Hosts),
 		slog.String("database", identity.Database),
+		slog.String("country", homecountry.Code),
 		slog.String("role", identity.Role),
 		slog.Bool("superuser", identity.Superuser),
 		slog.Any("writable_protected_tables", identity.WritableTables),
