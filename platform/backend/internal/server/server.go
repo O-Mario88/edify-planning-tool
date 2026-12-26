@@ -582,7 +582,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 					&admindesk.Service{Tickets: tickets, Accounts: accountService, Teams: staffService}, regionPages).
 					Add(pulse.Routes()...).Add(delivery.Routes()...))
 				screenService.WithStories(mscs.New(pool, time.Now))
-				screenService.WithListDrawers(programmerollout.NewService(pool, time.Now), trainingsummary.NewService(pool, time.Now))
+				screenService.WithListDrawers(programmerollout.NewService(pool, time.Now), trainingsummary.NewService(pool, time.Now),
+					dashboard.NewLeadDrawer(pool, time.Now), dashboard.NewCCEODrawer(pool, time.Now))
 				screenService.WithCostRows(costsettings.NewRows(pool,
 					activities.NewNativePricing(pool, notificationcenter.NewWriter(pool, time.Now)), logger, time.Now))
 				screenService.WithActivityDetail(myplan.NewService(pool, time.Now)).WithActivityPage(detailPagesSvc)

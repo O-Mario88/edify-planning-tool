@@ -84,10 +84,45 @@ def lead() -> dict:
     from apps.analytics import pl_dashboard_service as pl
     from apps.core.permissions import can_open_url
     from apps.core.rbac import EdifyRole
+    from apps.analytics import rpl_dashboard_service as rpl
+    from apps.cce_leadership.coaching import KIND_LABELS as coaching_kinds
+    from apps.cce_leadership.models import RegionalEngagement
+    from apps.flags.models import CdFlag, LeadershipEscalation
     from apps.hr.leave_services import _APPROVER_SENIORITY
+    from apps.hr.models import RecoveryPlanType, RecoveryStatus, ReviewStage
+    from apps.partners.engagement_services import KIND_LABELS as partner_kinds
+    from apps.planning.action_models import ACTIVE_STATES, ActionState
     from apps.schools.lifecycle_models import OPERATING_STATUSES
 
+    from apps.ssa.plan_alignment import INFORMED
+
+    def labels(choices) -> dict:
+        return {str(value): str(label) for value, label in choices}
+
+    def field_labels(model, name) -> dict:
+        return labels(model._meta.get_field(name).choices or ())
+
     return {
+        # The words and lists the lead's secondary views read by.
+        "verified_statuses": list(pl.VERIFIED_STATUSES),
+        "informed_alignments": [str(getattr(v, "value", v)) for v in INFORMED],
+        "manager_review_stages": list(pl.MANAGER_REVIEW_STAGES),
+        "review_stages": labels(ReviewStage.choices),
+        "open_recovery_statuses": list(pl.OPEN_RECOVERY_STATUSES),
+        "recovery_types": labels(RecoveryPlanType.choices),
+        "recovery_statuses": labels(RecoveryStatus.choices),
+        "coaching_kinds": labels(coaching_kinds.items()),
+        "partner_engagement_kinds": labels(partner_kinds.items()),
+        "recommendations": field_labels(RegionalEngagement, "recommendation"),
+        "flag_statuses": field_labels(CdFlag, "status"),
+        "escalation_statuses": field_labels(LeadershipEscalation, "status"),
+        "action_states": labels(ActionState.choices),
+        "active_action_states": sorted(str(s) for s in ACTIVE_STATES),
+        "delivery_families": [
+            {"label": label, "hint": hint, "types": sorted(types)}
+            for _key, label, hint, types in rpl.DELIVERY_FAMILIES
+        ]
+        + [{"label": rpl.OTHER_FAMILY[1], "hint": rpl.OTHER_FAMILY[2], "types": []}],
         "role": EdifyRole.COUNTRY_PROGRAM_LEAD.value,
         "default_view": pl.DEFAULT_VIEW,
         "views": list(pl.VIEWS),

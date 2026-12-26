@@ -2,11 +2,14 @@ package screens
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dashboard"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmerollout"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/trainingsummary"
 )
@@ -21,9 +24,12 @@ type ListDrawer interface {
 	Drawer(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.PageDrawer, bool, error)
 }
 
-// WithListDrawers makes the two drawers Go's with Django absent.
-func (s *Service) WithListDrawers(rollout, trainings ListDrawer) *Service {
-	s.lists = map[string]ListDrawer{programmerollout.DrawerPath: rollout, trainingsummary.DrawerPath: trainings}
+// WithListDrawers makes these drawers Go's with Django absent: those two, and
+// the Programme Lead dashboard's own (internal/dashboard.LeadDrawer,
+// CCEODrawer).
+func (s *Service) WithListDrawers(rollout, trainings, lead, cceo ListDrawer) *Service {
+	s.lists = map[string]ListDrawer{programmerollout.DrawerPath: rollout, trainingsummary.DrawerPath: trainings,
+		dashboard.LeadDrawerPath: lead, dashboard.CCEODrawerPath: cceo}
 	return s
 }
 
@@ -40,6 +46,9 @@ func (s *Service) listDrawerInGo(ctx context.Context, p auth.Principal, rawPath 
 		return nil, false, nil
 	}
 	d, served, err := list.Drawer(ctx, p, parsed.Query())
+	if errors.Is(err, pagegate.ErrNotAvailable) {
+		return &screensv1.GetDrawerResponse{Refusal: "This is for the Program Lead who supervises the team."}, true, nil
+	}
 	if !served || err != nil {
 		return nil, served, err
 	}

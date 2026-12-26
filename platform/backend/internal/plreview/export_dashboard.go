@@ -33,3 +33,14 @@ func (s *Service) Waiting(ctx context.Context, p auth.Principal) (int, error) {
 	rows, err := s.queue(ctx, p)
 	return len(rows), err
 }
+
+// WaitingOwners is whose completions those are: the staff member responsible
+// for each, or "" where none is recorded.
+func (s *Service) WaitingOwners(ctx context.Context, p auth.Principal) ([]string, error) {
+	rows, err := s.queue(ctx, p)
+	owners := make([]string, len(rows))
+	for i, r := range rows {
+		owners[i] = r.Owner
+	}
+	return owners, err
+}

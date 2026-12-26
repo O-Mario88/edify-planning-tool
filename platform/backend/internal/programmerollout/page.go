@@ -9,8 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
@@ -40,12 +38,12 @@ var nairobi = func() *time.Location {
 
 // Service answers /programme-rollout.
 type Service struct {
-	db  *pgxpool.Pool
+	db  schooldirectory.Querier
 	now func() time.Time
 }
 
 // NewService is the page over pool.
-func NewService(pool *pgxpool.Pool, now func() time.Time) *Service {
+func NewService(pool schooldirectory.Querier, now func() time.Time) *Service {
 	return &Service{db: pool, now: now}
 }
 

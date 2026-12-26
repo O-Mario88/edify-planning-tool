@@ -88,6 +88,26 @@ var rules = func() (r struct {
 		LeaveLookaheadDays     int               `json:"leave_lookahead_days"`
 		CardURLs               map[string]string `json:"card_urls"`
 		Opens                  map[string]bool   `json:"opens"`
+		// What the secondary views read by.
+		VerifiedStatuses     []string          `json:"verified_statuses"`
+		InformedAlignments   []string          `json:"informed_alignments"`
+		ManagerReviewStages  []string          `json:"manager_review_stages"`
+		ReviewStages         map[string]string `json:"review_stages"`
+		OpenRecoveryStatuses []string          `json:"open_recovery_statuses"`
+		RecoveryTypes        map[string]string `json:"recovery_types"`
+		RecoveryStatuses     map[string]string `json:"recovery_statuses"`
+		CoachingKinds        map[string]string `json:"coaching_kinds"`
+		PartnerKinds         map[string]string `json:"partner_engagement_kinds"`
+		Recommendations      map[string]string `json:"recommendations"`
+		FlagStatuses         map[string]string `json:"flag_statuses"`
+		EscalationStatuses   map[string]string `json:"escalation_statuses"`
+		ActionStates         map[string]string `json:"action_states"`
+		ActiveActionStates   []string          `json:"active_action_states"`
+		DeliveryFamilies     []struct {
+			Label string   `json:"label"`
+			Hint  string   `json:"hint"`
+			Types []string `json:"types"`
+		} `json:"delivery_families"`
 	} `json:"lead"`
 }) {
 	if err := json.Unmarshal(rulesJSON, &r); err != nil {
@@ -95,7 +115,7 @@ var rules = func() (r struct {
 	}
 	o := r.Officer
 	if o.Role == "" || len(o.Metrics) != 4 || len(o.Views) == 0 || len(o.DoneStatuses) == 0 ||
-		r.Lead.Role == "" || len(r.Lead.ViewTabs) == 0 || len(r.Lead.OperatingStatuses) == 0 || r.Lead.ListRows == 0 {
+		r.Lead.Role == "" || len(r.Lead.ViewTabs) == 0 || len(r.Lead.OperatingStatuses) == 0 || len(r.Lead.DeliveryFamilies) == 0 || len(r.Lead.ReviewStages) == 0 || r.Lead.ListRows == 0 {
 		panic("dashboard: rules.json lacks the role, the figures, the views or the statuses")
 	}
 	return r
@@ -106,14 +126,13 @@ var kampala = homecountry.Zone()
 
 // Service builds the page.
 type Service struct {
-	db    schooldirectory.Querier
-	now   func() time.Time
-	cache *viewCache
+	db  schooldirectory.Querier
+	now func() time.Time
 }
 
 // NewService is the page over db.
 func NewService(db schooldirectory.Querier, now func() time.Time) *Service {
-	return &Service{db: db, now: now, cache: newViewCache()}
+	return &Service{db: db, now: now}
 }
 
 // served is whether Go draws the page this query asks for: This Week (the
@@ -177,7 +196,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	local := now.In(kampala)
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 	if strings.EqualFold(strings.TrimSpace(query.Get("view")), "operations") {
-		return s.buildOfficerOperationsView(ctx, p, owners, today)
+		return s.officerUrgentView(ctx, p, owners, today, now, query)
 	}
 	asked := myplan.AskedOf(pagegate.DjangoAbsent(ctx), query)
 	past, err := myplan.ReadPastDue(ctx, s.db, owners, now, asked)
