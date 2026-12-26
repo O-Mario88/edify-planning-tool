@@ -92,7 +92,7 @@ What is known to be missing or judged:
 - Villages, and levels under the fourth, are not kept.
 - National parks, reserves and the Ilemi Triangle are left out.
 
-Uganda's app holds 4 regions and 10 sub-regions (`apps/geography/subregions.py`). The 2024 census reports use a finer grouping, with Buganda, Kigezi, Ankole, Bukedi, Busoga and others. Changing it changes the live database, so it waits for Edwin.
+Uganda's app holds 4 regions and 10 sub-regions (`apps/geography/subregions.py`). The 2024 census reports use a finer grouping, with Buganda, Kigezi, Ankole, Bukedi, Busoga and others. The change is prepared, with a preview and a way back, and waits for Edwin's approval: see [206](206-census-sub-regions.md).
 
 To refresh a list, download the source files, run the script, and correct the expected counts in it. It stops when a count is not the one written there.
 

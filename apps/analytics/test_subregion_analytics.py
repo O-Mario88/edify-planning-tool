@@ -15,6 +15,15 @@ class SubRegionMappingTest(TestCase):
         self.assertEqual(len(SUBREGIONS), 10)
         self.assertEqual(flat["Terego"], "West Nile")
 
+    def test_every_name_in_either_grouping_has_a_colour(self):
+        from apps.analytics.subregion_analytics import SUBREGION_COLOURS
+        from apps.geography.subregions import GROUPINGS
+
+        for grouping in GROUPINGS.values():
+            self.assertEqual(set(grouping) - set(SUBREGION_COLOURS), set())
+            colours = [SUBREGION_COLOURS[name] for name in grouping]
+            self.assertEqual(len(set(colours)), len(grouping))
+
     def test_check_rejects_a_district_in_two_sub_regions(self):
         """A guard that cannot fail is not a guard."""
         original = SUBREGIONS["Acholi"]

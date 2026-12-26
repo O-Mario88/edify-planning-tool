@@ -55,6 +55,20 @@ const SUB_REGION_COLORS: Readonly<Record<string, { fill: string; swatch: string;
   'East Central': { fill: '#fab884', swatch: '#f7a161', donut: '#34d399' },
   Central: { fill: '#c4f177', swatch: '#a7e649', donut: '#0e5da3' },
   'South Western': { fill: '#f7b3e0', swatch: '#f094d1', donut: '#a855f7' },
+  // The 2024 census groups that the ten above do not have. Uganda's database
+  // holds one grouping or the other (apps/geography/subregions.py), never both.
+  Ankole: { fill: '#f7b3e0', swatch: '#f094d1', donut: '#a855f7' },
+  Buganda: { fill: '#c4f177', swatch: '#a7e649', donut: '#0e5da3' },
+  Bugisu: { fill: '#fbcfe8', swatch: '#f4a8d4', donut: '#f472b6' },
+  Bukedi: { fill: '#d4c4fb', swatch: '#bda5f8', donut: '#7c3aed' },
+  Bunyoro: { fill: '#9bc7fb', swatch: '#7bb5f9', donut: '#38bdf8' },
+  Busoga: { fill: '#fab884', swatch: '#f7a161', donut: '#34d399' },
+  Kampala: { fill: '#f08a8a', swatch: '#ea6a6a', donut: '#dc2626' },
+  Kigezi: { fill: '#c9d98a', swatch: '#b0c55f', donut: '#84a019' },
+  Madi: { fill: '#fcd48b', swatch: '#f9c15c', donut: '#d97706' },
+  Rwenzori: { fill: '#9fd9d0', swatch: '#75c7ba', donut: '#0d9488' },
+  Sebei: { fill: '#e3c9a8', swatch: '#d3ae80', donut: '#a16207' },
+  Tooro: { fill: '#ffcfa3', swatch: '#fdb473', donut: '#ea580c' },
 };
 
 const DEFAULT_SR_COLOR = { fill: '#cbd5e1', swatch: '#94a3b8', donut: '#94a3b8' };
@@ -161,6 +175,16 @@ const LABEL_NUDGE: Readonly<Record<string, [number, number]>> = {
   'East Central': [16, 16],
   Central: [-4, 16],
   'South Western': [-4, 8],
+  // The census groups. Kampala's name stands clear of so small a district.
+  Buganda: [-4, -28],
+  Bugisu: [22, 0],
+  Bukedi: [-4, 10],
+  Busoga: [-10, 10],
+  Kampala: [0, 22],
+  Kigezi: [4, 4],
+  Rwenzori: [-12, -10],
+  Sebei: [20, -6],
+  Tooro: [14, 4],
 };
 
 /* ── Tab Icons ────────────────────────────────────────────────────────── */
@@ -193,7 +217,7 @@ function TabIcon({ kind }: { readonly kind: MapNavTab['icon'] }) {
 
 export function CountryMapView({
   data,
-  geo,
+  geo: outlines,
   mode = 'country-map',
   eyebrow,
   title,
@@ -255,6 +279,16 @@ export function CountryMapView({
   for (const d of data.districts) {
     districtByName.set(normalizeName(d.name), d);
   }
+
+  // The outlines file gives each district the surveys' sub-region. The database
+  // says which one it is in, and may use the census's.
+  const geo: UgandaDistrictGeoJSON = {
+    ...outlines,
+    features: outlines.features.map((ft) => {
+      const s = districtByName.get(normalizeName(ft.properties.d))?.sub_region || ft.properties.s;
+      return { ...ft, properties: { ...ft.properties, s } };
+    }),
+  };
 
   const visibleSRSet = new Set(visibleSubRegions.map(normalizeName));
   const visibleTypeSet = new Set(visibleSchoolTypes);
