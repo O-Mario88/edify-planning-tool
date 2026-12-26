@@ -47,6 +47,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
 	edtechschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech/schema"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	loanschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/schema"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
@@ -181,6 +182,9 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	// The country's day: from 21:00 to midnight UTC the build machine's own
+	// day is yesterday in Kampala, and "today" was refused as past.
+	time.Local = homecountry.Zone()
 	os.Exit(run(m))
 }
 
