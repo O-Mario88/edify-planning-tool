@@ -49,7 +49,7 @@ var (
 // The plans it saves are returned: each save's package credit follows the
 // commit (CreditSchoolActivity), as Activity.save queues it.
 func SyncSSARecommendations(ctx context.Context, tx pgx.Tx, now time.Time, kampala *time.Location, logger *slog.Logger) (int, []string, error) {
-	fy := schooldirectory.OperationalFY(now.In(kampala))
+	fy := schooldirectory.FYOfDay(now.In(kampala))
 	side := &packageSide{kampala: kampala}
 	created, err := generateMissing(ctx, tx, now, kampala)
 	if err != nil {

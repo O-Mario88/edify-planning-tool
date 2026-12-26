@@ -294,12 +294,7 @@ FROM hr_performance_review r WHERE r.fy = $1 AND r.review_type = $2 ORDER BY r.i
 		if r.Frozen {
 			continue
 		}
-		data, err := perfconversation.Freeze(c, c.Q, r.ID, c.Now)
-		if err != nil {
-			return desk.Answer{}, err
-		}
-		if _, err := c.Exec(`INSERT INTO hr_performance_snapshot (id, created_at, updated_at, review_id, "window", data, taken_at) VALUES ($1, $2, $2, $3, $4, $5, $2)`,
-			cuid.New(), c.Now, r.ID, window, data); err != nil {
+		if err := freeze(c, r.ID, window); err != nil {
 			return desk.Answer{}, err
 		}
 	}

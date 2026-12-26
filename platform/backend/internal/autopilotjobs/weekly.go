@@ -335,7 +335,7 @@ type candidate struct {
 func candidateSchools(ctx context.Context, tx pgx.Tx, o officer, limit int, today, now time.Time,
 	kampala *time.Location) ([]candidate, error) {
 	monthStart := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
-	fy := schooldirectory.OperationalFY(now.In(kampala))
+	fy := schooldirectory.FYOfDay(now.In(kampala))
 	rows, err := tx.Query(ctx, `
 WITH portfolio AS (SELECT school_id FROM staff_school_assignment WHERE staff_id = $1),
 covered AS (SELECT school_id FROM activity WHERE school_id IN (SELECT school_id FROM portfolio) AND planned_date >= $2
