@@ -73,7 +73,7 @@ func run(logger *slog.Logger) error {
 	}
 	poolCfg.MaxConns = workConns
 	poolCfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
-	poolCfg.ConnConfig.RuntimeParams["application_name"] = "edify-scheduler"
+	poolCfg.ConnConfig.RuntimeParams["application_name"] = readcache.SessionName("edify-scheduler", cfg, os.Getenv("EDIFY_PAGE_CACHE"))
 	countryctx.Configure(poolCfg)
 	// The gateways' kept pages learn what a job changed.
 	tracer := readcache.NewTracer(poolgate.New(workConns))

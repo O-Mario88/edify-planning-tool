@@ -136,8 +136,8 @@ func TestPrioritySettingShowsTheYearsCycle(t *testing.T) {
 		stage(t, "hr_priority_milestone", map[string]any{"priority_id": priority, "title": title, "active": false, "weight": 5, "target_value": 1250})
 	}
 	for _, who := range []string{"cd", "pl1", "ia"} {
-		r.shows(who, "/strategic-priorities", "Priority Setting Dashboard", "Teach every child to read", "Reading camps held")
-		r.lacks(who, "/strategic-priorities", "Only for Kenya", "Kenyan camps held")
+		r.shows(who, "/strategic-priorities?fy="+fy, "Priority Setting Dashboard", "Teach every child to read", "Reading camps held")
+		r.lacks(who, "/strategic-priorities?fy="+fy, "Only for Kenya", "Kenyan camps held")
 	}
 	r.lacks("pl1", "/team-targets", "Only for Kenya")
 	r.lacks("cceo", "/my-targets", "Only for Kenya")

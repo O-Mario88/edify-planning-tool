@@ -203,6 +203,8 @@ jobs:
         working-directory: platform/backend
         env:
           EDIFY_TEST_ADMIN_DATABASE_URL: ${{ env.ADMIN_URL }}
+          # As it runs in use: every page a test reads may come from a copy.
+          EDIFY_TEST_PAGE_CACHE: memory
         # The suite takes 16 to 21 minutes under the race detector, by the runner's speed.
         run: go test -race -count=1 -timeout 30m -tags integration ./internal/integration/ -v
 

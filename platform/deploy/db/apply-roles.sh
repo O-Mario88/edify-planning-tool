@@ -161,4 +161,6 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/year_rollover_roles.sq
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/programme_learning_roles.sql"
 # System Health: what its checks count, the audit chain's check and the request notes.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/system_health_roles.sql"
+# The change feed: a trigger on each table that tells the gateways of writes made around them.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/change_feed_roles.sql"
 echo "done"

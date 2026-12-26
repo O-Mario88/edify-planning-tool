@@ -539,6 +539,12 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 		)
 	capacity.SentTo = screenService.SentTo
 	realtimeBroker := realtime.NewBroker(time.Now)
+	// Whoever is told of a change opens the page as it now is.
+	realtimeBroker.Before(func(e realtime.Event) {
+		if e.TargetUserID != "" {
+			set.kept.ChangedFor(context.Background(), e.TargetUserID)
+		}
+	})
 	tickets := support.NewService(pool, notificationcenter.NewWriter(pool, time.Now), time.Now).
 		WithNotices(plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger)
 	programmeForms := hrforms.Forms{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
@@ -746,7 +752,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	mux.Handle(loansv1connect.NewLendingServiceHandler(loans.NewLendingService(lending), options...))
 	mux.Handle(loansv1connect.NewLoanFollowUpServiceHandler(loans.NewFollowUpService(lending), options...))
 	mux.Handle("POST /sms/delivery-report/{secret}", loanStore.DeliveryReports(cfg.Loans.SMSCallbackSecret, logger))
-	return poolgate.Handler(httpmw.Chain(logger, httpmw.CORS(cfg.CORSAllowedOrigins, capacity.HTTP(mux))))
+	return poolgate.Handler(httpmw.Chain(logger, httpmw.CORS(cfg.CORSAllowedOrigins, capacity.HTTP(set.kept.HTTP(mux)))))
 }
 
 // visitSave is the Go visit save (docs/migration/27 §27.10), switched on by

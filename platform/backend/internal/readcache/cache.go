@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"net/http"
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
@@ -53,8 +54,11 @@ type Options struct {
 	Release string
 	// MemoryBytes is how much this process keeps itself.
 	MemoryBytes int64
-	Logger      *slog.Logger
-	Now         func() time.Time
+	// Exact shows nobody a page somebody else changed a moment ago, not even
+	// while it is made anew.
+	Exact  bool
+	Logger *slog.Logger
+	Now    func() time.Time
 }
 
 // Cache is one country's kept pages and figures.
@@ -74,6 +78,9 @@ type Cache struct {
 	leaving chan struct{}
 	habits  habits
 	openers map[string]Opener
+	// feeding is whether writes made around the gateways are being heard.
+	feeding atomic.Bool
+	marks   sync.Map
 }
 
 // kept is one copy: what it holds and what it depends on.
@@ -129,6 +136,7 @@ func (c *Cache) Run(ctx context.Context) {
 	}
 	var work sync.WaitGroup
 	work.Go(func() { c.versions.follow(ctx) })
+	work.Go(func() { c.outside(ctx) })
 	for range refreshers {
 		work.Go(func() {
 			for {
@@ -218,7 +226,7 @@ func (c *Cache) judge(copied *kept, policy Policy, who string) state {
 	}
 	// Someone else changed it. A page of figures may be shown as it was a
 	// moment ago while it is made anew; never to whoever made the change.
-	if policy.Behind == 0 || who == "" || !c.versions.current(copied.era, copied.count, []string{personMark + who}) ||
+	if policy.Behind == 0 || c.opts.Exact || who == "" || !c.versions.current(copied.era, copied.count, []string{personMark + who}) ||
 		now.Sub(time.Unix(0, copied.seen.Load())) > policy.Behind {
 		return gone
 	}
@@ -302,6 +310,20 @@ func With(ctx context.Context, c *Cache) context.Context {
 		return ctx
 	}
 	return context.WithValue(ctx, cacheKey{}, c)
+}
+
+// HTTP lets the addresses beside the screens use what Do keeps.
+func (c *Cache) HTTP(next http.Handler) http.Handler {
+	if c == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { next.ServeHTTP(w, r.WithContext(With(r.Context(), c))) })
+}
+
+// On is whether Do keeps anything under ctx.
+func On(ctx context.Context) bool {
+	c, _ := ctx.Value(cacheKey{}).(*Cache)
+	return c != nil
 }
 
 // Do is fn's answer for key, worked out once for everyone it is the same

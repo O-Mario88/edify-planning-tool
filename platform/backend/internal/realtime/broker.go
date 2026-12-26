@@ -80,6 +80,7 @@ type Broker struct {
 	ring    []Event
 	subs    map[uint64]*subscriber
 	pubsub  *redisPubSub
+	before  func(Event)
 
 	published atomic.Uint64
 	delivered atomic.Uint64
@@ -100,12 +101,19 @@ func NewBroker(now func() time.Time) *Broker {
 	}
 }
 
+// Before is run with each event published here, before anybody hears it: what
+// the event sends people to look at is then ready to be looked at.
+func (b *Broker) Before(fn func(Event)) { b.before = fn }
+
 // Publish records an event into the replay ring, fans it out non-blockingly
 // to matching local authorized subscribers, and bridges it to peer replicas
 // if Redis Pub/Sub is configured.
 func (b *Broker) Publish(ev Event) Event {
 	if b == nil {
 		return ev
+	}
+	if b.before != nil {
+		b.before(ev)
 	}
 	ev = b.publishLocal(ev)
 	b.mu.RLock()

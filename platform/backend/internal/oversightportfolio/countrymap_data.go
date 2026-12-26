@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -148,6 +150,12 @@ func (c *CountryMap) MapData(ctx context.Context, fy string) (*MapDataResponse, 
 		fy = schooldirectory.OperationalFY(now)
 	}
 
+	// The same for everyone who may open the map, so it is worked out once and
+	// kept until a school, an activity or a score changes.
+	if readcache.On(ctx) {
+		key := "country-map:" + countryctx.Wanted(ctx) + ":" + fy + ":" + now.Format(time.DateOnly)
+		return readcache.Do(ctx, key, func(ctx context.Context) (*MapDataResponse, error) { return c.mapData(ctx, fy, options) })
+	}
 	if c.cache != nil {
 		c.cache.mu.RLock()
 		if entry, ok := c.cache.entries[fy]; ok && now.Before(entry.expiresAt) {
@@ -156,7 +164,16 @@ func (c *CountryMap) MapData(ctx context.Context, fy string) (*MapDataResponse, 
 		}
 		c.cache.mu.RUnlock()
 	}
+	resp, err := c.mapData(ctx, fy, options)
+	if err == nil && c.cache != nil {
+		c.cache.mu.Lock()
+		c.cache.entries[fy] = cachedMapEntry{data: resp, expiresAt: now.Add(mapDataCacheTTL)}
+		c.cache.mu.Unlock()
+	}
+	return resp, err
+}
 
+func (c *CountryMap) mapData(ctx context.Context, fy string, options []string) (*MapDataResponse, error) {
 	resp := &MapDataResponse{
 		FY:         fy,
 		FYOptions:  options,
@@ -338,12 +355,6 @@ LIMIT 1500`, rules.OperatingStatuses)
 	resp.WithCoordinatesCount = len(resp.Pins)
 	if resp.Totals.Schools > len(resp.Pins) {
 		resp.MissingCoordinatesCount = resp.Totals.Schools - len(resp.Pins)
-	}
-
-	if c.cache != nil {
-		c.cache.mu.Lock()
-		c.cache.entries[fy] = cachedMapEntry{data: resp, expiresAt: now.Add(mapDataCacheTTL)}
-		c.cache.mu.Unlock()
 	}
 
 	return resp, nil

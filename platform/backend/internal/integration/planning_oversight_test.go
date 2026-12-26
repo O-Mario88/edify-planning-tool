@@ -373,7 +373,7 @@ func TestCountryExecutionIsGos(t *testing.T) {
 		if s := b.GetSection(); s != "" {
 			sections = append(sections, s)
 			if strings.HasPrefix(s, "Execution Funnel") {
-				funnel = blocks[i+2].GetTable()
+				funnel = blocks[i+1].GetTable()
 			}
 		}
 	}

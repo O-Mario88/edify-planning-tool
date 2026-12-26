@@ -89,6 +89,7 @@ func TestALeadsAsksAreAnsweredAndClosed(t *testing.T) {
 
 	late := map[string]string{"staff_user_id": r.one(`SELECT id FROM "user" WHERE email = 'cceo@edify.org'`), "area": "school_visits", "month": "1", "note": "Journey"}
 	r.kept(r.fills("pl1", "/team-targets/catchup", late), "submitted for approval")
+	clear(t, `DELETE FROM target_catchup_plan WHERE note = 'Journey'`)
 	plan := "/team-targets/catchup/" + r.newest("target_catchup_plan", `TRUE`) + "/action"
 	r.refused(r.press("pl2", plan, "", map[string]string{"action": "approve"}), "Not your catch-up plan")
 	r.kept(r.fills("pl1", plan, map[string]string{"action": "approve"}), "")

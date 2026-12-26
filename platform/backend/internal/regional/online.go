@@ -28,7 +28,7 @@ type Online struct {
 }
 
 func (s *Service) online(ctx context.Context, countries []string, fy string) (map[string]Online, error) {
-	return cached(s, "online/"+fy+"/"+strings.Join(countries, ","), func() (map[string]Online, error) {
+	return cached(ctx, s, "online/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) (map[string]Online, error) {
 		out := map[string]Online{}
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
  held AS (SELECT x.*, s.status FROM org_structure.online_session_school x JOIN org_structure.online_session s ON s.id = x.session_id WHERE s.fy = $2 AND s.status <> 'cancelled'),

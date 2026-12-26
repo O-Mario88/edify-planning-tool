@@ -50,6 +50,7 @@ import (
 	loanschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/schema"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
 
@@ -112,6 +113,7 @@ const (
 	yearRolloverRolesFile   = "../../../deploy/db/year_rollover_roles.sql"
 	learningRolesFile       = "../../../deploy/db/programme_learning_roles.sql"
 	systemHealthRolesFile   = "../../../deploy/db/system_health_roles.sql"
+	changeFeedRolesFile     = "../../../deploy/db/change_feed_roles.sql"
 	partnerProfileRolesFile = "../../../deploy/db/partner_profile_roles.sql"
 	// SSA scores keyed on a visit through Go.
 	ssaEntryRolesFile = "../../../deploy/db/ssa_entry_roles.sql"
@@ -196,6 +198,7 @@ func run(m *testing.M) int {
 		return 1
 	}
 
+	adminConfig.ConnConfig.Tracer = heard{}
 	admin, err = pgxpool.NewWithConfig(ctx, adminConfig)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "integration: connecting as admin:", err)
@@ -215,7 +218,9 @@ func run(m *testing.M) int {
 	gatewayConfig.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
 	// As cmd/gateway: each connection carries its request's country.
 	countryctx.Configure(gatewayConfig)
-	gatewayConfig.ConnConfig.Tracer = poolgate.New(gatewayConfig.MaxConns)
+	gatewayConfig.ConnConfig.RuntimeParams["application_name"] = "edify-gateway"
+	tracer := readcache.NewTracer(poolgate.New(gatewayConfig.MaxConns))
+	gatewayConfig.ConnConfig.Tracer = tracer
 	gateway, err = pgxpool.NewWithConfig(ctx, gatewayConfig)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "integration: connecting as the gateway role:", err)
@@ -227,6 +232,10 @@ func run(m *testing.M) int {
 		return 1
 	}
 
+	if err := keepPages(ctx, gateway, tracer); err != nil {
+		fmt.Fprintln(os.Stderr, "integration: starting the page cache:", err)
+		return 1
+	}
 	logger := slog.New(slog.NewTextHandler(testLog(), nil))
 	// Private files (evidence, documents) a test keeps go here.
 	files, err := os.MkdirTemp("", "edify-private-files-")
@@ -258,7 +267,7 @@ func run(m *testing.M) int {
 			// per test rather than across the run.
 			TrustProxyHeaders: true},
 		SignIn: config.SignIn{AppBaseURL: publicBaseURL}}
-	httpServer := httptest.NewServer(server.New(cfg, gateway, nil, nil, logger))
+	httpServer := httptest.NewServer(server.New(cfg, gateway, nil, nil, logger, server.WithKept(kept)))
 	defer httpServer.Close()
 	baseURL = httpServer.URL
 
@@ -696,6 +705,13 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(systemHealthRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	changeFeedRoles, err := os.ReadFile(filepath.FromSlash(changeFeedRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(changeFeedRoles)).ReadAll(); err != nil {
 		return "", err
 	}
 	buffer := make([]byte, 24)

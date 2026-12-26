@@ -21,7 +21,7 @@ import (
 func TestNothingIsPlannedOnAPublicHoliday(t *testing.T) {
 	r := asPeople(t)
 	ctx := context.Background()
-	const code = "JRN-201"
+	const code = "JRN-231"
 	school := r.newSchool("cceo", code, "Mulberry Close Primary School")
 	r.kept(r.scores("cceo", school, nil), "SSA score saved")
 	training, visit := r.plansTraining("cceo", code, "financial_health")

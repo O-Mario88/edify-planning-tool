@@ -107,7 +107,7 @@ const inPlaced = `school_id IN (SELECT id FROM placed)`
 
 // Journeys are every open school of some countries, by name.
 func (s *Service) Journeys(ctx context.Context, countries []string, today time.Time) ([]Journey, error) {
-	return cached(s, "journeys/"+today.Format(time.DateOnly)+"/"+strings.Join(countries, ","), func() ([]Journey, error) {
+	return cached(ctx, s, "journeys/"+today.Format(time.DateOnly)+"/"+strings.Join(countries, ","), func(ctx context.Context) ([]Journey, error) {
 		rows, err := s.db.Query(ctx, `WITH `+placed+`, `+taught+`,
 `+Gear("gear", inPlaced, "$2::date - $5::int", false)+`, `+used("gear", inPlaced, "$2::date - $5::int", "$6::int")+`,
  has AS (SELECT school_id, sum(units) AS units, max(equipped) AS day, max(last) AS checked, sum(spoken) AS checked_units, sum(working) AS working, COALESCE(sum(damaged), 0) AS damaged FROM gear WHERE kind IN `+DevicesSQL+` GROUP BY 1),
@@ -197,7 +197,7 @@ const (
 
 // Accepted are a year's confirmed results in some countries.
 func (s *Service) Accepted(ctx context.Context, countries []string, fy string, today time.Time) ([]Counted, error) {
-	return cached(s, "accepted/"+fy+"/"+today.Format(time.DateOnly)+"/"+strings.Join(countries, ","), func() ([]Counted, error) {
+	return cached(ctx, s, "accepted/"+fy+"/"+today.Format(time.DateOnly)+"/"+strings.Join(countries, ","), func(ctx context.Context) ([]Counted, error) {
 		first, last := yearDays(fy)
 		courses, codes := []string{}, []string{}
 		for _, p := range EdTechPriorities {
@@ -388,7 +388,7 @@ func (s *Service) warm(ctx context.Context, ids []string, fy string, today time.
 // environment is the change between a school's first and last confirmed
 // Learning Environment scores, where it has two and has confirmed equipment.
 func (s *Service) environment(ctx context.Context, ids []string) (change, error) {
-	return cached(s, "edtech-ssa/"+strings.Join(ids, ","), func() (change, error) {
+	return cached(ctx, s, "edtech-ssa/"+strings.Join(ids, ","), func(ctx context.Context) (change, error) {
 		var x change
 		err := s.db.QueryRow(ctx, `WITH `+placed+`, score AS (SELECT r.school_id, x.score, r.date_of_ssa, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa, r.id) AS up, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa DESC, r.id DESC) AS down
    FROM ssa_record r JOIN ssa_score x ON x.ssa_record_id = r.id AND x.intervention = 'learning_environment' JOIN placed p ON p.id = r.school_id AND NOT p.closed WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed'

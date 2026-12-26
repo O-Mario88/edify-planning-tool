@@ -15,6 +15,7 @@ type counts struct {
 	memoryHits, redisHits, renewing, misses  atomic.Int64
 	figureHits, figureMisses                 atomic.Int64
 	changes, left, ahead, redisErrors, asked atomic.Int64
+	outside                                  atomic.Int64
 
 	mu    sync.Mutex
 	times [1024]time.Duration
@@ -50,10 +51,11 @@ func (n *counts) redis(took time.Duration, err error) {
 
 // Report is how the cache is doing, for Platform Health and the monitor.
 type Report struct {
-	Shared, Sure                         bool
+	Shared, Sure, Feeding                bool
 	MemoryHits, RedisHits, Renewing      int64
 	Misses, FigureHits, FigureMisses     int64
 	Changes, LeftOut, Ahead, RedisErrors int64
+	Outside                              int64
 	Copies                               int
 	Bytes                                int64
 	RedisHalf, RedisMost                 time.Duration
@@ -75,7 +77,7 @@ func (c *Cache) Report() Report {
 	}
 	n := &c.counts
 	_, _, sure := c.versions.now()
-	r := Report{Shared: c.shared.redis != nil, Sure: sure, MemoryHits: n.memoryHits.Load(), RedisHits: n.redisHits.Load(),
+	r := Report{Shared: c.shared.redis != nil, Sure: sure, Feeding: c.feeding.Load(), Outside: n.outside.Load(), MemoryHits: n.memoryHits.Load(), RedisHits: n.redisHits.Load(),
 		Renewing: n.renewing.Load(), Misses: n.misses.Load(), FigureHits: n.figureHits.Load(), FigureMisses: n.figureMisses.Load(),
 		Changes: n.changes.Load(), LeftOut: n.left.Load(), Ahead: n.ahead.Load(), RedisErrors: n.redisErrors.Load()}
 	r.Copies, r.Bytes = c.memory.stat()
@@ -110,6 +112,8 @@ func (c *Cache) WriteMetrics(w io.Writer) error {
 		{"edify_page_cache_prepared_ahead_total", "counter", float64(r.Ahead)},
 		{"edify_page_cache_left_out_total", "counter", float64(r.LeftOut)},
 		{"edify_page_cache_changes_total", "counter", float64(r.Changes)},
+		{"edify_change_feed_listening", "gauge", float64(yes(r.Feeding))},
+		{"edify_change_feed_total", "counter", float64(r.Outside)},
 		{"edify_page_cache_redis_errors_total", "counter", float64(r.RedisErrors)},
 		{"edify_figure_cache_hits_total", "counter", float64(r.FigureHits)},
 		{"edify_figure_cache_misses_total", "counter", float64(r.FigureMisses)},
