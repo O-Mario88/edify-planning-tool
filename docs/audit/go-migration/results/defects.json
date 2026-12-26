@@ -1346,40 +1346,6 @@
  },
  {
   "severity": "P2",
-  "status": "open",
-  "module": "Money",
-  "role": "Accountant",
-  "country": "All",
-  "what happened": "Under-spending explained without returning money can never be cleared (also in the old app)",
-  "steps": "Explain an under-spend with no return",
-  "cause": "No rule for it",
-  "what should happen": "Owner to decide who may clear it",
-  "what was done": "Not changed: a money rule",
-  "commit": "-",
-  "regression test": "-",
-  "id": "GO-027",
-  "files changed": [],
-  "retest": "not fixed"
- },
- {
-  "severity": "P2",
-  "status": "open",
-  "module": "Money",
-  "role": "Accountant",
-  "country": "All",
-  "what happened": "A confirmed invoice for work then cancelled stays listed as payable but refuses (also in the old app)",
-  "steps": "Cancel the work after confirming",
-  "cause": "No rule for it",
-  "what should happen": "Owner to decide",
-  "what was done": "Not changed: a money rule; no payment is possible",
-  "commit": "-",
-  "regression test": "-",
-  "id": "GO-028",
-  "files changed": [],
-  "retest": "not fixed"
- },
- {
-  "severity": "P2",
   "status": "fixed",
   "module": "Batch Payments",
   "role": "Accountant, Admin",
@@ -1391,7 +1357,7 @@
   "what was done": "The table and its export form are drawn by the server",
   "commit": "6cc2ee46",
   "regression test": "TestAPaymentFileHoldsTheTickedPayments",
-  "id": "GO-029",
+  "id": "GO-027",
   "files changed": [
    "platform/backend/internal/activities/bulk_assign.go",
    "platform/backend/internal/activities/project_assign.go",
@@ -1510,7 +1476,7 @@
   "what was done": "Go reads and pages both; a role that sees totals only is told so",
   "commit": "b5882eb9",
   "regression test": "TestNoPageWaitsForAPartThatNeverComes",
-  "id": "GO-030",
+  "id": "GO-028",
   "files changed": [
    "platform/backend/internal/aboutfile/aboutfile.go",
    "platform/backend/internal/btpages/lending.go",
@@ -1563,7 +1529,7 @@
   "what was done": "Copied on reading",
   "commit": "0377bfe6",
   "regression test": "unit test",
-  "id": "GO-031",
+  "id": "GO-029",
   "files changed": [
    "apps/frontend/management/commands/export_dashboard_rules.py",
    "platform/backend/internal/dashboard/attention.go",
@@ -1601,7 +1567,7 @@
   "what was done": "Same rule as the old app",
   "commit": "fc362155",
   "regression test": "TestAClusterMeetsTrainsAndCountsWhoCame",
-  "id": "GO-032",
+  "id": "GO-030",
   "files changed": [
    "platform/backend/internal/activities/cluster_meeting.go",
    "platform/backend/internal/activities/core_assign.go",
@@ -1632,7 +1598,7 @@
   "what was done": "Gate on opening",
   "commit": "fc362155",
   "regression test": "role replay",
-  "id": "GO-033",
+  "id": "GO-031",
   "files changed": [
    "platform/backend/internal/activities/cluster_meeting.go",
    "platform/backend/internal/activities/core_assign.go",
@@ -1663,7 +1629,7 @@
   "what was done": "The contents are in the tabs, once; the queue's next step is a button",
   "commit": "b5882eb9",
   "regression test": "TestNoPageWaitsForAPartThatNeverComes",
-  "id": "GO-034",
+  "id": "GO-032",
   "files changed": [
    "platform/backend/internal/aboutfile/aboutfile.go",
    "platform/backend/internal/btpages/lending.go",
@@ -1716,7 +1682,7 @@
   "what was done": "Letters allowed",
   "commit": "6cc2ee46",
   "regression test": "TestACoreSchoolBecomesAChampion",
-  "id": "GO-035",
+  "id": "GO-033",
   "files changed": [
    "platform/backend/internal/activities/bulk_assign.go",
    "platform/backend/internal/activities/project_assign.go",
@@ -1835,7 +1801,7 @@
   "what was done": "A row for each sub-region, counted from the records",
   "commit": "b5882eb9",
   "regression test": "TestTheCountryMapsRowsAddUpToTheCountry",
-  "id": "GO-036",
+  "id": "GO-034",
   "files changed": [
    "platform/backend/internal/aboutfile/aboutfile.go",
    "platform/backend/internal/btpages/lending.go",
@@ -1888,7 +1854,7 @@
   "what was done": "Rule added",
   "commit": "c6f0295a",
   "regression test": "TestWhatASchoolNeedsNextIsSuggestedAndAnswered",
-  "id": "GO-037",
+  "id": "GO-035",
   "files changed": [
    "platform/backend/internal/aboutfile/aboutfile.go",
    "platform/backend/internal/acting/gate.go",
@@ -1940,7 +1906,7 @@
   "what was done": "Every filter passed",
   "commit": "c6f0295a",
   "regression test": "TestAFileHoldsOnlyWhatItsReaderMayOpen",
-  "id": "GO-038",
+  "id": "GO-036",
   "files changed": [
    "platform/backend/internal/aboutfile/aboutfile.go",
    "platform/backend/internal/acting/gate.go",
@@ -1992,7 +1958,7 @@
   "what was done": "Month named from the year's start",
   "commit": "c6f0295a",
   "regression test": "aboutfile unit tests",
-  "id": "GO-039",
+  "id": "GO-037",
   "files changed": [
    "platform/backend/internal/aboutfile/aboutfile.go",
    "platform/backend/internal/acting/gate.go",
@@ -2044,7 +2010,7 @@
   "what was done": "Column added",
   "commit": "c6f0295a",
   "regression test": "TestAFileHoldsOnlyWhatItsReaderMayOpen",
-  "id": "GO-040",
+  "id": "GO-038",
   "files changed": [
    "platform/backend/internal/aboutfile/aboutfile.go",
    "platform/backend/internal/acting/gate.go",
@@ -2096,7 +2062,7 @@
   "what was done": "Sheet or lines added to every file",
   "commit": "c6f0295a",
   "regression test": "TestAFileHoldsOnlyWhatItsReaderMayOpen",
-  "id": "GO-041",
+  "id": "GO-039",
   "files changed": [
    "platform/backend/internal/aboutfile/aboutfile.go",
    "platform/backend/internal/acting/gate.go",
@@ -2148,7 +2114,7 @@
   "what was done": "The file comes in the first answer",
   "commit": "c6f0295a",
   "regression test": "exports unit tests",
-  "id": "GO-042",
+  "id": "GO-040",
   "files changed": [
    "platform/backend/internal/aboutfile/aboutfile.go",
    "platform/backend/internal/acting/gate.go",
@@ -2200,7 +2166,7 @@
   "what was done": "Filter added",
   "commit": "c79ad32e",
   "regression test": "TestSixCountriesAndTheThirtyWaysAcross",
-  "id": "GO-043",
+  "id": "GO-041",
   "files changed": [
    "platform/backend/internal/adminops/teamplans_page.go",
    "platform/backend/internal/adminpanel/hub.go",
@@ -2242,7 +2208,7 @@
   "what was done": "Read one by one",
   "commit": "b405455d",
   "regression test": "query walk",
-  "id": "GO-044",
+  "id": "GO-042",
   "files changed": [
    "platform/backend/internal/acting/page.go",
    "platform/backend/internal/activities/session_credit.go",
@@ -2330,7 +2296,7 @@
   "what was done": "Only the named school",
   "commit": "ce9cc11f",
   "regression test": "TestADirectorsFollowUpReachesTheOfficerAndCloses",
-  "id": "GO-045",
+  "id": "GO-043",
   "files changed": [
    "platform/backend/internal/leaddesk/followup.go",
    "platform/backend/internal/planningmonitor/fu_answer.go"
@@ -2350,7 +2316,7 @@
   "what was done": "Exact link",
   "commit": "b405455d",
   "regression test": "link walk",
-  "id": "GO-046",
+  "id": "GO-044",
   "files changed": [
    "platform/backend/internal/acting/page.go",
    "platform/backend/internal/activities/session_credit.go",
@@ -2438,7 +2404,7 @@
   "what was done": "Route matching corrected for every page",
   "commit": "c6f0295a",
   "regression test": "TestClassResultsAreUploadedFromTheirTemplate",
-  "id": "GO-047",
+  "id": "GO-045",
   "files changed": [
    "platform/backend/internal/aboutfile/aboutfile.go",
    "platform/backend/internal/acting/gate.go",
@@ -2490,7 +2456,7 @@
   "what was done": "Built",
   "commit": "5d0314c9",
   "regression test": "TestLeaveGoesFromTheRequestToThePlan",
-  "id": "GO-048",
+  "id": "GO-046",
   "files changed": [
    "platform/backend/internal/hrdesk/cycle.go",
    "platform/backend/internal/hrdesk/hrdesk.go",
@@ -2516,7 +2482,7 @@
   "what was done": "Built",
   "commit": "5d0314c9",
   "regression test": "TestLeaveGoesFromTheRequestToThePlan",
-  "id": "GO-049",
+  "id": "GO-047",
   "files changed": [
    "platform/backend/internal/hrdesk/cycle.go",
    "platform/backend/internal/hrdesk/hrdesk.go",
@@ -2542,7 +2508,7 @@
   "what was done": "Filter added",
   "commit": "5d0314c9",
   "regression test": "TestSixCountriesAndTheThirtyWaysAcross",
-  "id": "GO-050",
+  "id": "GO-048",
   "files changed": [
    "platform/backend/internal/hrdesk/cycle.go",
    "platform/backend/internal/hrdesk/hrdesk.go",
@@ -2568,7 +2534,7 @@
   "what was done": "Rule corrected",
   "commit": "57077f89",
   "regression test": "TestLeaveGoesFromTheRequestToThePlan",
-  "id": "GO-051",
+  "id": "GO-049",
   "files changed": [
    "platform/backend/cmd/gateway/main.go",
    "platform/backend/internal/activities/facilitator.go",
@@ -2608,7 +2574,7 @@
   "what was done": "Each check and count is a labelled row",
   "commit": "6cc2ee46",
   "regression test": "TestTheRequestsCountsStandBesideTheirOwnLabels",
-  "id": "GO-052",
+  "id": "GO-050",
   "files changed": [
    "platform/backend/internal/activities/bulk_assign.go",
    "platform/backend/internal/activities/project_assign.go",
@@ -2727,7 +2693,7 @@
   "what was done": "Filter added",
   "commit": "14d6c5e3",
   "regression test": "TestSixCountriesAndTheThirtyWaysAcross",
-  "id": "GO-053",
+  "id": "GO-051",
   "files changed": [
    "apps/activities/management/commands/export_ia_pages_rules.py",
    "platform/backend/internal/allocations/engine.go",
@@ -2761,7 +2727,7 @@
   "what was done": "Added",
   "commit": "14d6c5e3",
   "regression test": "figure comparison",
-  "id": "GO-054",
+  "id": "GO-052",
   "files changed": [
    "apps/activities/management/commands/export_ia_pages_rules.py",
    "platform/backend/internal/allocations/engine.go",
@@ -2795,7 +2761,7 @@
   "what was done": "Screens built; every page the server draws opens in the app",
   "commit": "6cc2ee46",
   "regression test": "platform/mobile/src/__tests__/inbox.test.ts",
-  "id": "GO-055",
+  "id": "GO-053",
   "files changed": [
    "platform/backend/internal/activities/bulk_assign.go",
    "platform/backend/internal/activities/project_assign.go",
@@ -2914,7 +2880,7 @@
   "what was done": "Added",
   "commit": "107c2455",
   "regression test": "TestANewSchoolGoesFromTheRegisterToClearedAccounts",
-  "id": "GO-056",
+  "id": "GO-054",
   "files changed": [
    "platform/backend/internal/activities/accountability.go",
    "platform/backend/internal/activities/partner_invoice_save.go",
@@ -2938,11 +2904,79 @@
   "what was done": "Kept until saved",
   "commit": "d65d0018",
   "regression test": "money path tests",
-  "id": "GO-057",
+  "id": "GO-055",
   "files changed": [
    "platform/backend/internal/activities/accountability.go",
    "platform/backend/internal/activities/reimbursement.go",
    "platform/deploy/db/money_desk_roles.sql"
+  ],
+  "retest": "passed"
+ },
+ {
+  "severity": "P2",
+  "status": "fixed",
+  "module": "Money",
+  "role": "Accountant",
+  "country": "All",
+  "what happened": "Under-spending explained without returning money can never be cleared (also in the old app)",
+  "steps": "Explain an under-spend with no return",
+  "cause": "No rule for it",
+  "what should happen": "The accountant clears it once the lead agrees",
+  "what was done": "Owner decided 2026-12-26. The lead and the accountant each see the shortfall and its explanation; the accountant accepts it by a tick",
+  "commit": "d3abafef",
+  "regression test": "TestExplainedUnderSpendingIsClearedByTheAccountantAfterTheLeadAgrees",
+  "id": "GO-056",
+  "files changed": [
+   "platform/backend/internal/dbguard/guard.go",
+   "platform/backend/internal/moneydesk/accounts.go",
+   "platform/backend/internal/moneydesk/approvals.go",
+   "platform/backend/internal/moneydesk/moneydesk.go",
+   "platform/backend/internal/moneydesk/partner.go",
+   "platform/backend/internal/moneynotice/moneynotice.go",
+   "platform/backend/internal/partnerassigned/facilitation.go",
+   "platform/backend/internal/partneroversight/facilitations.go",
+   "platform/backend/internal/partnerpayments/invoice.go",
+   "platform/backend/internal/todos/handoffs.go",
+   "platform/deploy/db/apply-roles.sh",
+   "platform/deploy/db/money_desk_roles.sql",
+   "platform/deploy/db/rehearse-backup-restore.sh",
+   "platform/tools/audit/integrity.py",
+   "platform/tools/audit/rehearsal.py",
+   "platform/tools/audit/rehearse_copy.sh"
+  ],
+  "retest": "passed"
+ },
+ {
+  "severity": "P2",
+  "status": "fixed",
+  "module": "Money",
+  "role": "Accountant",
+  "country": "All",
+  "what happened": "A confirmed invoice for work then cancelled stays listed as payable but refuses (also in the old app)",
+  "steps": "Cancel the work after confirming",
+  "cause": "No rule for it",
+  "what should happen": "The accountant voids it with a reason",
+  "what was done": "Owner decided 2026-12-26. Void Invoice, offered only when work on it was cancelled; the partner is told",
+  "commit": "d3abafef",
+  "regression test": "TestAnInvoiceWhoseWorkWasCancelledIsVoidedByTheAccountant",
+  "id": "GO-057",
+  "files changed": [
+   "platform/backend/internal/dbguard/guard.go",
+   "platform/backend/internal/moneydesk/accounts.go",
+   "platform/backend/internal/moneydesk/approvals.go",
+   "platform/backend/internal/moneydesk/moneydesk.go",
+   "platform/backend/internal/moneydesk/partner.go",
+   "platform/backend/internal/moneynotice/moneynotice.go",
+   "platform/backend/internal/partnerassigned/facilitation.go",
+   "platform/backend/internal/partneroversight/facilitations.go",
+   "platform/backend/internal/partnerpayments/invoice.go",
+   "platform/backend/internal/todos/handoffs.go",
+   "platform/deploy/db/apply-roles.sh",
+   "platform/deploy/db/money_desk_roles.sql",
+   "platform/deploy/db/rehearse-backup-restore.sh",
+   "platform/tools/audit/integrity.py",
+   "platform/tools/audit/rehearsal.py",
+   "platform/tools/audit/rehearse_copy.sh"
   ],
   "retest": "passed"
  },

@@ -20,7 +20,7 @@
 | Seen across countries | Zero | Zero | GREEN |
 | Open P0 | Zero | 0 | GREEN |
 | Open P1 | Zero | 0 | GREEN |
-| Open P2 in required workflows | Zero | 2, both money rules for the owner | AMBER |
+| Open P2 in required workflows | Zero | 0 | GREEN |
 | Speed | Targets met | Met for one person. Reads miss 0.25 s at 50 people; requests fail at 250 | AMBER |
 | Recovery | Rehearsed and written | 7 of 7 on one machine. No backup restored | AMBER |
 | Changes to production | Zero | Zero | GREEN |
@@ -29,12 +29,14 @@ GREEN here means shown on made-up data. It does not say that production has been
 
 ## Database files that need the owner's approval before any launch
 
+The owner approved all ten on 2026-12-26, as they stood at commit 4cc5b6fb. `money_desk_roles.sql` has changed since, for the two money rules: that addition still needs approval. None is applied to production.
+
 Each gives the app's own database account a right it did not have, or adds a table.
 
 | File | What is new |
 |---|---|
 | `0008_installation.sql` | One table and one index for the copy's own country |
-| `money_desk_roles.sql` | The month an accountant pays for |
+| `money_desk_roles.sql` | The month an accountant pays for. **Added since the approval:** seeing who agreed to an explanation, and voiding an unpaid invoice whose work was cancelled |
 | `roles.sql` | Reading budget reasons, To-Do columns and annual budget totals |
 | `loan_roles.sql` | Reading the amount asked for and the date of a referral to a lender |
 | `year_rollover_roles.sql` | Starting a financial year |
@@ -46,7 +48,7 @@ Each gives the app's own database account a right it did not have, or adds a tab
 
 ## Before launch
 
-1. The five steps named in [01](01-executive-audit.md).
+1. The four steps named in [01](01-executive-audit.md).
 2. A decision on hosting, and where each country's data may be kept.
 3. A restore from backup, timed.
 4. A two-week watch on staging with real users and no real money.

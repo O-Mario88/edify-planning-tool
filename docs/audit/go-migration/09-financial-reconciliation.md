@@ -23,9 +23,10 @@ No unexplained difference and no double payment was found in the test records.
 - Nothing is paid before it is approved, and nothing is paid twice.
 - Decisions about money always read the current record.
 
-## Open: two rules for the owner
+## Two rules the owner settled on 2026-12-26
 
-Neither can lose or pay money. The old app does the same.
+The old app has neither, and could finish neither case.
 
-1. **GO-026.** When someone spends less than they received and explains it without returning money, the item can never be cleared. Who may clear it, and on what ground?
-2. **GO-027.** When an invoice was confirmed and its work is then cancelled, it stays on the payable list and refuses payment. Should it leave the list by itself, or should the accountant void it?
+1. **Explained under-spending with no money returned.** The officer explains it, the lead agrees, and the accountant accepts it by a tick. The three are different people. The record keeps the amount, the explanation and who agreed. The item is then accounted, with less spent and returned than was paid out.
+2. **An invoice whose work was cancelled.** It stays on the payable list, marked, until the accountant voids it with a reason. The partner is told. Work on it that was done can go on a new invoice. An invoice with any payment on it cannot be voided.
+

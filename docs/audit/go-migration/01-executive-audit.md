@@ -19,17 +19,16 @@ The app works end to end without the old backend, and no serious defect found is
 
 ## Defects
 
-137 were recorded: 127 fixed and checked again, 10 open. No P0 or P1 is open. The full list is in [13](13-defect-register.md).
+137 were recorded: 129 fixed and checked again, 8 open. No P0 or P1 is open. The full list is in [13](13-defect-register.md).
 
-Two open P2 items are money rules that only the owner can settle. The old app has both:
+The owner settled the two open money rules on 2026-12-26, and both are built and tested:
 
-1. Under-spending that is explained with no money returned can never be cleared.
-2. An invoice confirmed before its work was cancelled stays on the payable list, though it cannot be paid.
+1. Under-spending that is explained with no money returned is cleared by the accountant, once the lead has agreed.
+2. An invoice whose work was cancelled is voided by the accountant, with a reason the partner sees.
 
 ## What stands between here and GREEN
 
-1. A rehearsal on an approved, isolated copy of Uganda's database, with counts and money compared before and after.
+1. A rehearsal on an approved, isolated copy of Uganda's database, with counts and money compared before and after. The owner asked for it on 2026-12-26. It is ready (`platform/tools/audit/rehearse_copy.sh`) and was practised on made-up data; it waits for the copy.
 2. The phone app on a real Android phone and a real iPhone.
 3. A load test on the intended servers. The caching work that follows this audit aims at the shortfall.
-4. The owner's answers on the two money rules.
-5. The owner's approval of the changed database permission files named in [17](17-production-readiness.md).
+4. The owner's approval of the addition to `money_desk_roles.sql` made for the two money rules. The owner approved the other files named in [17](17-production-readiness.md) on 2026-12-26.

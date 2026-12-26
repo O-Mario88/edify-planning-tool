@@ -6,30 +6,10 @@ Made by `platform/tools/audit/defects.py` from `defects.tsv`. The same list with
 |---|--:|--:|
 | P0 | 1 | 0 |
 | P1 | 25 | 0 |
-| P2 | 65 | 2 |
+| P2 | 67 | 0 |
 | P3 | 36 | 8 |
 
 ## Open
-
-### GO-027 · P2 · Money
-
-Under-spending explained without returning money can never be cleared (also in the old app).
-
-- Who and where: Accountant; country: All
-- To see it: Explain an under-spend with no return
-- Cause: No rule for it
-- Expected: Owner to decide who may clear it
-- Why it is open: Not changed: a money rule
-
-### GO-028 · P2 · Money
-
-A confirmed invoice for work then cancelled stays listed as payable but refuses (also in the old app).
-
-- Who and where: Accountant; country: All
-- To see it: Cancel the work after confirming
-- Cause: No rule for it
-- Expected: Owner to decide
-- Why it is open: Not changed: a money rule; no payment is possible
 
 ### GO-094 · P3 · Clusters
 
@@ -399,7 +379,7 @@ The To-Do queue was a stand-in; lists were lost for missing read rights and once
 - Done: Rebuilt from its rules; each list read on its own
 - Commit `61e4ca88` (47 source files); checked again by: To-Do comparison, identical
 
-### GO-029 · P2 · Batch Payments
+### GO-027 · P2 · Batch Payments
 
 Single payments could not be ticked for a payment file, only all of them, and a partner was shown by code.
 
@@ -410,7 +390,7 @@ Single payments could not be ticked for a payment file, only all of them, and a 
 - Done: The table and its export form are drawn by the server
 - Commit `6cc2ee46` (101 source files); checked again by: TestAPaymentFileHoldsTheTickedPayments
 
-### GO-030 · P2 · Business Transformation
+### GO-028 · P2 · Business Transformation
 
 The loan portfolio and the referrals never appeared on the overview.
 
@@ -421,7 +401,7 @@ The loan portfolio and the referrals never appeared on the overview.
 - Done: Go reads and pages both; a role that sees totals only is told so
 - Commit `b5882eb9` (35 source files); checked again by: TestNoPageWaitsForAPartThatNeverComes
 
-### GO-031 · P2 · Cache
+### GO-029 · P2 · Cache
 
 A cached dashboard page repeated its sections and could be stale.
 
@@ -432,7 +412,7 @@ A cached dashboard page repeated its sections and could be stale.
 - Done: Copied on reading
 - Commit `0377bfe6` (20 source files); checked again by: unit test
 
-### GO-032 · P2 · Clusters
+### GO-030 · P2 · Clusters
 
 School Participation was wrong.
 
@@ -443,7 +423,7 @@ School Participation was wrong.
 - Done: Same rule as the old app
 - Commit `fc362155` (13 source files); checked again by: TestAClusterMeetsTrainsAndCountsWhoCame
 
-### GO-033 · P2 · Clusters
+### GO-031 · P2 · Clusters
 
 The cluster session drawer opened for roles refused at the end.
 
@@ -454,7 +434,7 @@ The cluster session drawer opened for roles refused at the end.
 - Done: Gate on opening
 - Commit `fc362155` (13 source files); checked again by: role replay
 
-### GO-034 · P2 · Core Schools
+### GO-032 · P2 · Core Schools
 
 The Planning Queue, Impact and Performance tabs said "Loading…" for ever, and the school list was drawn twice.
 
@@ -465,7 +445,7 @@ The Planning Queue, Impact and Performance tabs said "Loading…" for ever, and 
 - Done: The contents are in the tabs, once; the queue's next step is a button
 - Commit `b5882eb9` (35 source files); checked again by: TestNoPageWaitsForAPartThatNeverComes
 
-### GO-035 · P2 · Core schools
+### GO-033 · P2 · Core schools
 
 A core school whose School ID holds letters could open none of its drawers.
 
@@ -476,7 +456,7 @@ A core school whose School ID holds letters could open none of its drawers.
 - Done: Letters allowed
 - Commit `6cc2ee46` (101 source files); checked again by: TestACoreSchoolBecomesAChampion
 
-### GO-036 · P2 · Country Map (phone)
+### GO-034 · P2 · Country Map (phone)
 
 The map card showed "The map could not load. Try again" and an empty table.
 
@@ -487,7 +467,7 @@ The map card showed "The map could not load. Try again" and an empty table.
 - Done: A row for each sub-region, counted from the records
 - Commit `b5882eb9` (35 source files); checked again by: TestTheCountryMapsRowsAddUpToTheCountry
 
-### GO-037 · P2 · EdTech
+### GO-035 · P2 · EdTech
 
 Nothing was suggested where trained schools hardly use their devices.
 
@@ -498,7 +478,7 @@ Nothing was suggested where trained schools hardly use their devices.
 - Done: Rule added
 - Commit `c6f0295a` (34 source files); checked again by: TestWhatASchoolNeedsNextIsSuggestedAndAnswered
 
-### GO-038 · P2 · Exports
+### GO-036 · P2 · Exports
 
 The directory file ignored most of the page's filters.
 
@@ -509,7 +489,7 @@ The directory file ignored most of the page's filters.
 - Done: Every filter passed
 - Commit `c6f0295a` (34 source files); checked again by: TestAFileHoldsOnlyWhatItsReaderMayOpen
 
-### GO-039 · P2 · Exports
+### GO-037 · P2 · Exports
 
 A payment voucher said December 2027 for December of FY 2027 (also in the old app).
 
@@ -520,7 +500,7 @@ A payment voucher said December 2027 for December of FY 2027 (also in the old ap
 - Done: Month named from the year's start
 - Commit `c6f0295a` (34 source files); checked again by: aboutfile unit tests
 
-### GO-040 · P2 · Exports
+### GO-038 · P2 · Exports
 
 The disbursement list had no School ID.
 
@@ -531,7 +511,7 @@ The disbursement list had no School ID.
 - Done: Column added
 - Commit `c6f0295a` (34 source files); checked again by: TestAFileHoldsOnlyWhatItsReaderMayOpen
 
-### GO-041 · P2 · Exports
+### GO-039 · P2 · Exports
 
 Files did not say their title, period, year, country, filters, date or totals.
 
@@ -542,7 +522,7 @@ Files did not say their title, period, year, country, filters, date or totals.
 - Done: Sheet or lines added to every file
 - Commit `c6f0295a` (34 source files); checked again by: TestAFileHoldsOnlyWhatItsReaderMayOpen
 
-### GO-042 · P2 · Exports
+### GO-040 · P2 · Exports
 
 A download needed two requests answered by the same server, so it would fail behind several.
 
@@ -553,7 +533,7 @@ A download needed two requests answered by the same server, so it would fail beh
 - Done: The file comes in the first answer
 - Commit `c6f0295a` (34 source files); checked again by: exports unit tests
 
-### GO-043 · P2 · Exports
+### GO-041 · P2 · Exports
 
 Export lists of people and partners named other countries' staff.
 
@@ -564,7 +544,7 @@ Export lists of people and partners named other countries' staff.
 - Done: Filter added
 - Commit `c79ad32e` (24 source files); checked again by: TestSixCountriesAndTheThirtyWaysAcross
 
-### GO-044 · P2 · Filters
+### GO-042 · P2 · Filters
 
 An unknown filter in a link silently dropped the others.
 
@@ -575,7 +555,7 @@ An unknown filter in a link silently dropped the others.
 - Done: Read one by one
 - Commit `b405455d` (70 source files); checked again by: query walk
 
-### GO-045 · P2 · Follow-ups
+### GO-043 · P2 · Follow-ups
 
 A follow-up about one school asked for up to 25 others.
 
@@ -586,7 +566,7 @@ A follow-up about one school asked for up to 25 others.
 - Done: Only the named school
 - Commit `ce9cc11f` (2 source files); checked again by: TestADirectorsFollowUpReachesTheOfficerAndCloses
 
-### GO-046 · P2 · Guidance
+### GO-044 · P2 · Guidance
 
 A guidance notice did not open the acknowledgement.
 
@@ -597,7 +577,7 @@ A guidance notice did not open the acknowledgement.
 - Done: Exact link
 - Commit `b405455d` (70 source files); checked again by: link walk
 
-### GO-047 · P2 · Imports
+### GO-045 · P2 · Imports
 
 The class results upload did not answer at an address without its final slash.
 
@@ -608,7 +588,7 @@ The class results upload did not answer at an address without its final slash.
 - Done: Route matching corrected for every page
 - Commit `c6f0295a` (34 source files); checked again by: TestClassResultsAreUploadedFromTheirTemplate
 
-### GO-048 · P2 · Leave
+### GO-046 · P2 · Leave
 
 A leave request could not be cancelled.
 
@@ -619,7 +599,7 @@ A leave request could not be cancelled.
 - Done: Built
 - Commit `5d0314c9` (8 source files); checked again by: TestLeaveGoesFromTheRequestToThePlan
 
-### GO-049 · P2 · Leave
+### GO-047 · P2 · Leave
 
 The person named as cover was not told until approval.
 
@@ -630,7 +610,7 @@ The person named as cover was not told until approval.
 - Done: Built
 - Commit `5d0314c9` (8 source files); checked again by: TestLeaveGoesFromTheRequestToThePlan
 
-### GO-050 · P2 · Leave
+### GO-048 · P2 · Leave
 
 Cover lists and lead leave notices reached other countries.
 
@@ -641,7 +621,7 @@ Cover lists and lead leave notices reached other countries.
 - Done: Filter added
 - Commit `5d0314c9` (8 source files); checked again by: TestSixCountriesAndTheThirtyWaysAcross
 
-### GO-051 · P2 · Leave
+### GO-049 · P2 · Leave
 
 Maternity leave asked for a Program Lead's approval.
 
@@ -652,7 +632,7 @@ Maternity leave asked for a Program Lead's approval.
 - Done: Rule corrected
 - Commit `57077f89` (22 source files); checked again by: TestLeaveGoesFromTheRequestToThePlan
 
-### GO-052 · P2 · Leave Approvals
+### GO-050 · P2 · Leave Approvals
 
 A request's counts stood against the wrong labels: Activities showed the plan items, Plan Items the partner work, and so on.
 
@@ -663,7 +643,7 @@ A request's counts stood against the wrong labels: Activities showed the plan it
 - Done: Each check and count is a labelled row
 - Commit `6cc2ee46` (101 source files); checked again by: TestTheRequestsCountsStandBesideTheirOwnLabels
 
-### GO-053 · P2 · Loans
+### GO-051 · P2 · Loans
 
 The lending gap counted other countries.
 
@@ -674,7 +654,7 @@ The lending gap counted other countries.
 - Done: Filter added
 - Commit `14d6c5e3` (16 source files); checked again by: TestSixCountriesAndTheThirtyWaysAcross
 
-### GO-054 · P2 · Loans
+### GO-052 · P2 · Loans
 
 Partner work was missing from people totals.
 
@@ -685,7 +665,7 @@ Partner work was missing from people totals.
 - Done: Added
 - Commit `14d6c5e3` (16 source files); checked again by: figure comparison
 
-### GO-055 · P2 · Messages, Notifications (phone)
+### GO-053 · P2 · Messages, Notifications (phone)
 
 Messages, the notification centre and record pages opened the website instead of the app.
 
@@ -696,7 +676,7 @@ Messages, the notification centre and record pages opened the website instead of
 - Done: Screens built; every page the server draws opens in the app
 - Commit `6cc2ee46` (101 source files); checked again by: platform/mobile/src/__tests__/inbox.test.ts
 
-### GO-056 · P2 · Money
+### GO-054 · P2 · Money
 
 An officer was never told their accounts were cleared.
 
@@ -707,7 +687,7 @@ An officer was never told their accounts were cleared.
 - Done: Added
 - Commit `107c2455` (6 source files); checked again by: TestANewSchoolGoesFromTheRegisterToClearedAccounts
 
-### GO-057 · P2 · Money
+### GO-055 · P2 · Money
 
 A receipt was lost when the form was refused.
 
@@ -717,6 +697,28 @@ A receipt was lost when the form was refused.
 - Expected: Kept
 - Done: Kept until saved
 - Commit `d65d0018` (3 source files); checked again by: money path tests
+
+### GO-056 · P2 · Money
+
+Under-spending explained without returning money can never be cleared (also in the old app).
+
+- Who and where: Accountant; country: All
+- To see it: Explain an under-spend with no return
+- Cause: No rule for it
+- Expected: The accountant clears it once the lead agrees
+- Done: Owner decided 2026-12-26. The lead and the accountant each see the shortfall and its explanation; the accountant accepts it by a tick
+- Commit `d3abafef` (16 source files); checked again by: TestExplainedUnderSpendingIsClearedByTheAccountantAfterTheLeadAgrees
+
+### GO-057 · P2 · Money
+
+A confirmed invoice for work then cancelled stays listed as payable but refuses (also in the old app).
+
+- Who and where: Accountant; country: All
+- To see it: Cancel the work after confirming
+- Cause: No rule for it
+- Expected: The accountant voids it with a reason
+- Done: Owner decided 2026-12-26. Void Invoice, offered only when work on it was cancelled; the partner is told
+- Commit `d3abafef` (16 source files); checked again by: TestAnInvoiceWhoseWorkWasCancelledIsVoidedByTheAccountant
 
 ### GO-058 · P2 · Money
 
