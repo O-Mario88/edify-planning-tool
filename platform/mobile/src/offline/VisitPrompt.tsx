@@ -15,6 +15,7 @@ import type { CachedSchool } from './store';
 import { useCachedSchool } from './useCachedSchool';
 
 const BLUE = '#1d6fe0';
+const WAITS: ReadonlySet<string> = new Set(['saved_offline', 'pending_sync', 'syncing', 'awaiting_review', 'conflict']);
 
 export interface VisitPromptProps {
   /** The school, as the phone holds it (null when it is not among the person's schools). */
@@ -24,7 +25,7 @@ export interface VisitPromptProps {
 }
 
 export function VisitPrompt({ school, isVisitDay = false }: VisitPromptProps) {
-  const { store, account, canCapture, saveCapture, markChanged, openCapture } = useOffline();
+  const { store, account, revision, canCapture, saveCapture, markChanged, openCapture } = useOffline();
   const [isShown, setIsShown] = useState(false);
   const [thanks, setThanks] = useState('');
   const today = todayLocal();
@@ -35,12 +36,16 @@ export function VisitPrompt({ school, isVisitDay = false }: VisitPromptProps) {
     void (async () => {
       const planned = isVisitDay || (await store.plannedOn(account.userId, today)).some((v) => v.schoolId === school.schoolId);
       const asked = await store.wasPrompted(account.userId, school.schoolId, today);
-      if (isCurrent) setIsShown(planned && !asked);
+      // A location captured and not yet accepted is not asked for again.
+      const captured = (await store.captures(account.userId)).some(
+        (c) => c.schoolId === school.schoolId && c.target === 'school' && c.lat !== null && WAITS.has(c.status),
+      );
+      if (isCurrent) setIsShown(planned && !asked && !captured);
     })();
     return () => {
       isCurrent = false;
     };
-  }, [store, account, school, canCapture, isVisitDay, today]);
+  }, [store, account, school, canCapture, isVisitDay, today, revision]);
 
   if (!school || (!isShown && !thanks)) return null;
   const done = async (message: string) => {

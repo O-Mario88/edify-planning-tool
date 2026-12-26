@@ -155,6 +155,11 @@ try {
   setWorkerUrl(worker);
   map = new Map({ container: 'map', style: STYLES.streets, center: ${JSON.stringify(centre())}, zoom: 9, attributionControl: false });
   map.on('load', () => { layers(); window.edifyRender = (json) => { scene = JSON.parse(json); draw(Marker, LngLatBounds); }; post({ type: 'ready' }); });
+  // Pieces of the map that cannot be fetched leave the pins on an empty ground; one that comes ends it.
+  let ground = '';
+  const told = (type) => { if (ground !== type) { ground = type; post({ type }); } };
+  map.on('error', () => { if (ground !== 'drawn') told('bare'); });
+  map.on('sourcedata', (e) => { if (e.sourceId !== 'route' && e.tile && e.tile.state === 'loaded') told('drawn'); });
   map.on('moveend', () => requestAnimationFrame(place));
   document.getElementById('zin').onclick = () => map.zoomIn();
   document.getElementById('zout').onclick = () => map.zoomOut();

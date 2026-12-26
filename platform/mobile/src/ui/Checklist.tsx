@@ -43,8 +43,21 @@ export function Checklist({ field, choices, value, isPicked, onChange }: Checkli
   } else if (choices.length === 0) {
     body = <Empty text="There is nothing to choose here yet." />;
   } else {
+    // "Show fewer" is above the list: pressed below it, the form was left far down, past what it shortened.
+    const more =
+      choices.length > SHOWN_FIRST ? (
+        <Pressable
+          onPress={() => setIsWhole(!isWhole)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isWhole }}
+          style={[styles.more, isWhole ? { borderBottomWidth: 1, borderBottomColor: colors.raisedBorder } : { borderTopWidth: 1, borderTopColor: colors.raisedBorder }]}
+        >
+          <Text style={[styles.moreText, { color: colors.link }]}>{isWhole ? 'Show fewer' : `Show all ${choices.length}`}</Text>
+        </Pressable>
+      ) : null;
     body = (
       <>
+        {isWhole ? more : null}
         {(isWhole ? choices : choices.slice(0, SHOWN_FIRST)).map((choice, index) => (
           <Row
             key={choice.value}
@@ -54,16 +67,7 @@ export function Checklist({ field, choices, value, isPicked, onChange }: Checkli
             onPress={() => onChange(withTicked(value, choices, [choice.value], !chosen.has(choice.value)))}
           />
         ))}
-        {choices.length > SHOWN_FIRST ? (
-          <Pressable
-            onPress={() => setIsWhole(!isWhole)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: isWhole }}
-            style={[styles.more, { borderTopColor: colors.raisedBorder }]}
-          >
-            <Text style={[styles.moreText, { color: colors.link }]}>{isWhole ? 'Show fewer' : `Show all ${choices.length}`}</Text>
-          </Pressable>
-        ) : null}
+        {isWhole ? null : more}
       </>
     );
   }
@@ -154,7 +158,7 @@ const styles = StyleSheet.create({
   all: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' },
   allText: { fontFamily: fonts.semibold, fontSize: 12 },
   list: { borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
-  more: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1 },
+  more: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   moreText: { fontFamily: fonts.semibold, fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 44 },
   words: { flex: 1, gap: 2 },

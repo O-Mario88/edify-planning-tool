@@ -15,6 +15,7 @@ import type { Session } from '../gen/edify/identity/v1/identity_pb';
 import type { NavSection } from '../gen/edify/screens/v1/navigation_pb';
 import { fonts, radius, spacing, type, useTheme } from '../theme';
 import { SvgIcon } from '../ui/SvgIcon';
+import { roleLabel } from './admin/accountsData';
 import { isWorkingAsActing, offersWorkAs, workAsChoices } from './acting/actingData';
 
 interface WebOnlyScreenProps {
@@ -60,7 +61,7 @@ export function MenuScreen({ session, sections, isNative, onOpen }: MenuScreenPr
         <View style={styles.accountText}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>{session.name}</Text>
           <Text style={[styles.body, styles.accountBody, { color: colors.textMuted }]}>
-            {[session.activeRole, ...(isWorkingAsActing(session) && session.acting ? [session.acting.shortLabel, session.acting.monthLabel] : []), session.email].join(' · ')}
+            {[roleLabel(session.activeRole), ...(isWorkingAsActing(session) && session.acting ? [session.acting.shortLabel, session.acting.monthLabel] : []), session.email].join(' · ')}
           </Text>
         </View>
       </View>

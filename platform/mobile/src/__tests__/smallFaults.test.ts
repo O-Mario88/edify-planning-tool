@@ -2,6 +2,8 @@ import { stillToFill } from '../offline/stillToFill';
 import type { QueuedForm, SavedForm } from '../offline/store';
 import { badgeCount, unreadName } from '../shell/badge';
 import { leadRoom } from '../ui/page/leadRoom';
+import { rowKeysOf } from '../ui/page/rowKeys';
+import type { PageRow } from '../gen/edify/screens/v1/page_pb';
 
 describe('a planned visit filled in with no signal', () => {
   const kept = { path: '/my-plan/a1/complete-drawer', keptOn: '2026-12-26' } as SavedForm;
@@ -25,7 +27,7 @@ describe('a planned visit filled in with no signal', () => {
 test('names beside figures wrap to show the figures; other tables keep their widths', () => {
   const figures = [{ numeric: false }, { numeric: true }, { numeric: true }];
   expect(leadRoom([300, 90, 80], figures, 360)).toEqual([190, 90, 80]);
-  expect(leadRoom([300, 90, 200], figures, 360)).toEqual([120, 90, 200]);
+  expect(leadRoom([300, 90, 200], figures, 360)).toEqual([104, 84, 194]);
   expect(leadRoom([100, 90, 80], figures, 360)).toEqual([100, 90, 80]);
   expect(leadRoom([300, 90, 80], [{ numeric: false }, { numeric: false }, { numeric: true }], 360)).toEqual([300, 90, 80]);
 });
@@ -34,4 +36,17 @@ test('the unread mark says how many, and is not drawn for none', () => {
   expect([badgeCount(0), badgeCount(3), badgeCount(138)]).toEqual(['', '3', '99+']);
   expect(unreadName('Messages', 3)).toBe('Messages, 3 unread');
   expect(unreadName('Messages', 0)).toBe('Messages');
+});
+
+test('two rows for one school have keys of their own', () => {
+  const row = { pickId: '', detailsHref: '', cells: [{ text: 'S-1', href: '/schools/1' }] } as unknown as PageRow;
+  const [first, second] = rowKeysOf([row, row]);
+  expect(first).not.toBe(second);
+  expect(rowKeysOf([row])).toEqual([first]);
+});
+
+test('Planned, Target and Remaining all show on a 402-wide phone', () => {
+  const numeric = { numeric: true };
+  const widths = leadRoom([300, 91, 82, 108], [{ numeric: false }, numeric, numeric, numeric], 368);
+  expect(widths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(368);
 });

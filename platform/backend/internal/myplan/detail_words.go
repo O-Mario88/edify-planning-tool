@@ -29,6 +29,21 @@ func stateWords(state string) string {
 	return string(words)
 }
 
+// titled is a stored key as a heading: the activity type's own name, or the
+// key's words each with a capital ("requires_cluster": "Requires Cluster").
+func titled(key string) string {
+	if label := typeLabel(key); label != key {
+		return label
+	}
+	words := strings.Fields(strings.ReplaceAll(key, "_", " "))
+	for i, w := range words {
+		letters := []rune(w)
+		letters[0] = unicode.ToUpper(letters[0])
+		words[i] = string(letters)
+	}
+	return strings.Join(words, " ")
+}
+
 // plannedWords is {{ act.planned_date|default:"Unscheduled" }}: a date in
 // Django's default DATE_FORMAT, "N j, Y".
 func plannedWords(day *time.Time) string {

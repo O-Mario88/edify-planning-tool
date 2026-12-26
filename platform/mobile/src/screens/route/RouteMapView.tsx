@@ -41,6 +41,8 @@ export function RouteMapView({ scene, onSelect, otherwise = '' }: RouteMapViewPr
   const ref = useRef<MapWebViewHandle>(null);
   const [isReady, setIsReady] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
+  /** The pins are drawn but no map came behind them. */
+  const [isBare, setIsBare] = useState(false);
   const html = useMemo(() => mapHtml(), []);
   const latest = useRef(scene);
 
@@ -71,6 +73,8 @@ export function RouteMapView({ scene, onSelect, otherwise = '' }: RouteMapViewPr
       send(latest.current);
     }
     if (message.type === 'failed') setHasFailed(true);
+    if (message.type === 'bare') setIsBare(true);
+    if (message.type === 'drawn') setIsBare(false);
     if (message.type === 'select' && message.id) onSelect(message.id);
   }
 
@@ -92,6 +96,11 @@ export function RouteMapView({ scene, onSelect, otherwise = '' }: RouteMapViewPr
           </Text>
         </View>
       ) : null}
+      {isReady && isBare ? (
+        <Text style={styles.bare} accessibilityLiveRegion="polite">
+          The pins are right. The map behind them needs a connection.
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -100,5 +109,6 @@ const styles = StyleSheet.create({
   box: { flex: 1, overflow: 'hidden' },
   web: { flex: 1, backgroundColor: '#eef2f3' },
   cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#eef2f3' },
+  bare: { position: 'absolute', left: 12, right: 12, bottom: 12, padding: 8, borderRadius: 8, overflow: 'hidden', backgroundColor: '#ffffff', fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: '#334155', textAlign: 'center' },
   note: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: '#334155', textAlign: 'center' },
 });

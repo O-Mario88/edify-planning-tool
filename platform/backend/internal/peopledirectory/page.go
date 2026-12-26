@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -297,8 +298,11 @@ func roleLabel(role string) string {
 	if l, ok := rules.RoleLabels[role]; ok {
 		return l
 	}
-	return role
+	// A role with no name of its own reads by its words (ClusterLeader → Cluster Leader).
+	return joinedWord.ReplaceAllString(role, "$1 $2")
 }
+
+var joinedWord = regexp.MustCompile(`([a-z])([A-Z])`)
 
 // initials is the name's first two characters, upper-cased.
 func initials(name string) string {

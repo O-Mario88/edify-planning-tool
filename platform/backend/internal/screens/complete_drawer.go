@@ -117,9 +117,18 @@ func completionDrawer(f activities.CompleteFacts, canAddSchool bool, followUps [
 		drawerField(&screensv1.DrawerField{Name: "follow_up_note", Label: "Follow-up needed (optional)", Kind: "text", Value: f.FollowUp, MaxLength: length(followUpMax)}),
 	)
 	return &screensv1.PageDrawer{
-		Title: title, HasRequired: true, Items: items,
+		Title: title, Subtitle: plannedFor(f), HasRequired: true, Items: items,
 		SubmitLabel: "Submit completion", CancelLabel: "Cancel", CanSubmit: true,
 	}
+}
+
+// plannedFor tells two visits of one kind to one school apart, in the list a
+// phone keeps too.
+func plannedFor(f activities.CompleteFacts) string {
+	if f.Planned.IsZero() {
+		return ""
+	}
+	return "Planned for " + f.Planned.Format("2 Jan 2006")
 }
 
 func completedOnLabel(activityType string) string {
@@ -283,7 +292,6 @@ func ssaItems() []*screensv1.DrawerItem {
 	zero, ten, tenth := 0.0, 10.0, 0.1
 	collected := []*screensv1.DrawerCondition{{Field: "ssa_collected", Values: []string{"yes"}}}
 	items := []*screensv1.DrawerItem{
-		{Kind: &screensv1.DrawerItem_Heading{Heading: asked}},
 		{Kind: &screensv1.DrawerItem_Heading{Heading: "SSA scores (optional)"}},
 		drawerText("Enter all eight scores if they were collected, or leave them blank. The Salesforce ID below is what completes the visit."),
 		drawerField(&screensv1.DrawerField{Name: "ssa_collected", Label: asked, Kind: "radio", Value: "yes",
@@ -355,7 +363,7 @@ func pairCompletionDrawer(f activities.CompleteFacts) *screensv1.PageDrawer {
 		drawerField(&screensv1.DrawerField{Name: "follow_up_note", Label: "Follow-up needed (optional)", Kind: "text", Value: f.FollowUp, MaxLength: length(followUpMax)}),
 	)
 	return &screensv1.PageDrawer{
-		Title: title, Subtitle: f.Name, HasRequired: true, Items: items,
+		Title: title, Subtitle: strings.Trim(f.Name+" · "+plannedFor(f), " ·"), HasRequired: true, Items: items,
 		SubmitLabel: "Submit training + visit", CancelLabel: "Cancel", CanSubmit: true,
 	}
 }
@@ -371,7 +379,6 @@ func pairSSAItems(collects bool) []*screensv1.DrawerItem {
 		answer = "yes"
 	}
 	items := []*screensv1.DrawerItem{
-		{Kind: &screensv1.DrawerItem_Heading{Heading: asked}},
 		{Kind: &screensv1.DrawerItem_Heading{Heading: "SSA scores (optional)"}},
 		drawerText("If the school's SSA was collected at this training, enter all eight scores. They are recorded on the school visit. The Salesforce IDs below are what complete the training and the visit."),
 		drawerField(&screensv1.DrawerField{Name: "ssa_collected", Label: asked, Kind: "radio", Value: answer,

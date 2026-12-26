@@ -26,6 +26,7 @@ import { titleCase } from './titleCase';
 import type { RowCard, RowFact } from './rowCard';
 import { cardStyles, toneColor, usePageLink, usePicks } from './shared';
 import { leadRoom } from './leadRoom';
+import { rowKeysOf } from './rowKeys';
 
 /** The Actions column: the menu button, and a row's own button beside it. */
 const ACTIONS_WIDTH = 104;
@@ -120,20 +121,6 @@ export function PageTableView({ table, isBare = false }: PageTableViewProps) {
   );
 }
 
-/** Stable identifier for a row so filtering, sorting or paging cannot attach details to a different record. */
-function stableRowKey(row: PageRow, fallbackIndex: number): string {
-  if (row.pickId) return `pick:${row.pickId}`;
-  if (row.detailsHref) return `detail:${row.detailsHref}`;
-  const linked = row.cells.find((cell) => cell.href);
-  if (linked?.href) return `href:${linked.href}:${row.cells[0]?.text ?? ''}`;
-  const signature = row.cells
-    .map((cell) => cell.text.trim())
-    .filter(Boolean)
-    .slice(0, 3)
-    .join('|');
-  return signature ? `sig:${signature}` : `row:${fallbackIndex}`;
-}
-
 function Grid({ table }: { readonly table: PageTable }) {
   const { colors } = useTheme();
   const [viewWidth, setViewWidth] = useState(0);
@@ -155,6 +142,7 @@ function Grid({ table }: { readonly table: PageTable }) {
   const contentWidth = widths.reduce((sum, width) => sum + width, 0) + (pickable.length > 0 ? PICK_WIDTH : 0);
   const isWide = viewWidth > 0 && contentWidth > viewWidth + 2;
   // As the web's table: one row open at a time, keyed by stable record ID.
+  const rowKeys = rowKeysOf(table.rows);
   const [openRowKey, setOpenRowKey] = useState<string | null>(null);
   return (
     <View onLayout={(event) => setViewWidth(event.nativeEvent.layout.width)}>
@@ -190,7 +178,7 @@ function Grid({ table }: { readonly table: PageTable }) {
             </View>
           ) : null}
           {table.rows.map((row, rowIndex) => {
-            const rowKey = stableRowKey(row, rowIndex);
+            const rowKey = rowKeys[rowIndex]!;
             return (
               <BodyRow
                 key={rowKey}

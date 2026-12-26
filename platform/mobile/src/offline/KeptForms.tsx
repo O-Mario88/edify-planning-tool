@@ -9,6 +9,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { fonts, radius, spacing, useTheme } from '../theme';
 import { WebDrawer } from '../ui/WebDrawer';
 import type { DrawerSource } from '../ui/WebDrawer';
+import { savedWords } from '../ui/page/savedWords';
 import { RECORDER } from './forms';
 import { useOffline } from './OfflineContext';
 import { FORM_STATUS_TEXT } from './queueLogic';
@@ -129,7 +130,7 @@ export function FormQueue() {
           <Text style={[styles.text, { color: form.status === 'failed' ? colors.danger : form.status === 'synced' ? colors.success : colors.warning }]}>
             {FORM_STATUS_TEXT[form.status]}
           </Text>
-          {form.note ? <Text style={[styles.meta, { color: colors.textMuted }]}>{form.note}</Text> : null}
+          {form.note ? <Text style={[styles.meta, { color: colors.textMuted }]}>{savedWords(form.note)}</Text> : null}
           <Text style={[styles.meta, { color: colors.textMuted }]}>Filled in {TIME.format(new Date(form.createdAt))}</Text>
           {form.status === 'failed' ? (
             <View style={styles.buttons}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, Geist_700Bold_Italic, useFonts } from '@expo-google-fonts/geist';
 import * as SplashScreen from 'expo-splash-screen';
@@ -23,6 +23,7 @@ import { MessagesScreen } from './src/screens/inbox/MessagesScreen';
 import { NotificationsScreen } from './src/screens/inbox/NotificationsScreen';
 import { NOTIFICATIONS_URL, isInboxUrl } from './src/screens/inbox/inboxData';
 import { SchoolsScreen } from './src/screens/SchoolsScreen';
+import type { SchoolListState } from './src/screens/SchoolsScreen';
 import { NewPasswordScreen } from './src/screens/NewPasswordScreen';
 import { UsersScreen } from './src/screens/admin/UsersScreen';
 import { PartnerTeamScreen } from './src/screens/partner/PartnerTeamScreen';
@@ -295,7 +296,12 @@ function SignedIn({ session }: { readonly session: Session }) {
     },
     [navigation, session.activeRole],
   );
-  const open = useCallback((url: string, label: string) => setStack((now) => push(now, { url, label })), []);
+  // The Schools list as it was left: back from a school it is as it was; opened anew it starts again.
+  const schoolList = useRef<SchoolListState | null>(null);
+  const open = useCallback((url: string, label: string) => {
+    if (pathOf(url) === '/schools') schoolList.current = null;
+    setStack((now) => push(now, { url, label }));
+  }, []);
   const goBack = useCallback(() => setStack(pop), []);
   const openPage = useCallback((url: string) => open(isDrawerOnly(pathOf(url)) ? overItsPage(url) : url, ''), [open]);
   const replacePage = useCallback((url: string) => setStack((now) => backTo(now, { url, label: '' })), []);
@@ -345,7 +351,7 @@ function SignedIn({ session }: { readonly session: Session }) {
   } else if (path === NOTIFICATIONS_URL) {
     screen = <NotificationsScreen onOpen={openLink} />;
   } else if (path === '/schools') {
-    screen = <SchoolsScreen searchSignal={searchSignal} onSearching={searching} onOpenSchool={openSchool} />;
+    screen = <SchoolsScreen searchSignal={searchSignal} onSearching={searching} kept={schoolList} onOpenSchool={openSchool} />;
   } else if (schoolOf(route.url)) {
     const schoolId = schoolOf(route.url) ?? '';
     screen = (

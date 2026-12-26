@@ -9,6 +9,11 @@ func TestDetailNamesTheWorkAndItsStateAsPeopleReadThem(t *testing.T) {
 	if got := typeLabel("school_visit_ssa_collection"); got != "School Visit + SSA Collection" {
 		t.Errorf("title = %q", got)
 	}
+	for key, want := range map[string]string{"requires_cluster": "Requires Cluster", "school_visit_ssa_collection": "School Visit + SSA Collection", "": ""} {
+		if got := titled(key); got != want {
+			t.Errorf("titled(%q) = %q, want %q", key, got, want)
+		}
+	}
 	for state, want := range map[string]string{"pending": "Pending", "not_required": "Not required", "": ""} {
 		if got := stateWords(state); got != want {
 			t.Errorf("stateWords(%q) = %q, want %q", state, got, want)

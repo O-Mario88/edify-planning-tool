@@ -4,11 +4,13 @@
  * view-model, with the same rows, order, counts, filters and row actions.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ComponentRef } from 'react';
+import type { ComponentRef, RefObject } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -41,6 +43,26 @@ import { AddToClusterDrawer, AddToProjectDrawer, BulkClusterDrawer, BulkProjectD
 import { SchoolRow, TickBox } from './SchoolRow';
 
 const TOAST_MS = 4000;
+const KEYBOARD_TRIES = 4;
+const KEYBOARD_WAIT_MS = 250;
+
+/**
+ * Starts typing in a field once it has been drawn. While a page is still
+ * arriving Android can give the field the cursor and no keyboard, so there it
+ * is asked again until the keyboard is up.
+ */
+function openKeyboard(field: RefObject<ComponentRef<typeof TextInput> | null>, tries = KEYBOARD_TRIES) {
+  setTimeout(
+    () => {
+      if (!field.current || (tries < KEYBOARD_TRIES && (Keyboard.isVisible() || !field.current.isFocused()))) return;
+      if (tries < KEYBOARD_TRIES) field.current.blur();
+      field.current.focus();
+      if (Platform.OS === 'android' && tries > 1) openKeyboard(field, tries - 1);
+    },
+    tries === KEYBOARD_TRIES ? 0 : KEYBOARD_WAIT_MS,
+  );
+}
+
 const DIRECTORY_EXPORT = '/exports/school_directory';
 const ADD_SCHOOL = '/schools/create-drawer';
 
@@ -87,7 +109,15 @@ const EMPTY_STATES: Readonly<Record<string, string>> = {
   no_matches: 'No school matches these filters.',
 };
 
+/** The list's search, filters and page. */
+export interface SchoolListState {
+  readonly query: Query;
+  readonly isSearching: boolean;
+}
+
 interface SchoolsScreenProps {
+  /** The list as the person left it to open a school. */
+  readonly kept: RefObject<SchoolListState | null>;
   /** Changes each time the top bar's search button is pressed. */
   readonly searchSignal: number;
   /** The press was answered: coming back to the list does not search again. */
@@ -96,13 +126,13 @@ interface SchoolsScreenProps {
   readonly onOpenSchool: (schoolId: string) => void;
 }
 
-export function SchoolsScreen({ searchSignal, onSearching, onOpenSchool }: SchoolsScreenProps) {
+export function SchoolsScreen({ kept, searchSignal, onSearching, onOpenSchool }: SchoolsScreenProps) {
   const { api, environment, signOut } = useSession();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const searchField = useRef<ComponentRef<typeof TextInput>>(null);
-  const [query, setQuery] = useState<Query>(DEFAULT_QUERY);
-  const [draft, setDraft] = useState('');
+  const [query, setQuery] = useState<Query>(() => kept.current?.query ?? DEFAULT_QUERY);
+  const [draft, setDraft] = useState(query.q);
   const [data, setData] = useState<GetSchoolDirectoryResponse | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const { askKept } = useOffline();
@@ -116,7 +146,10 @@ export function SchoolsScreen({ searchSignal, onSearching, onOpenSchool }: Schoo
   const list = useRef<FlatList<DirectorySchool>>(null);
   const scrollOffset = useRef(0);
   // The page searches from the top bar's search button, as on the web.
-  const [isSearching, setIsSearching] = useState(false);
+  const [isSearching, setIsSearching] = useState(() => kept.current?.isSearching ?? false);
+  useEffect(() => {
+    kept.current = { query, isSearching };
+  }, [kept, query, isSearching]);
   const [drawer, setDrawer] = useState<{ kind: 'cluster' | 'project' | 'schedule'; schoolId: string } | null>(null);
   /** Any other form over the list, by its path. */
   const [form, setForm] = useState('');
@@ -172,8 +205,7 @@ export function SchoolsScreen({ searchSignal, onSearching, onOpenSchool }: Schoo
   useEffect(() => {
     if (searchSignal > 0) {
       setIsSearching(true);
-      // Focus once the field has been drawn.
-      setTimeout(() => searchField.current?.focus(), 0);
+      openKeyboard(searchField);
       onSearching();
     }
   }, [searchSignal, onSearching]);

@@ -53,7 +53,7 @@ func EvidenceFiles(ctx context.Context, db schooldirectory.Querier, id string) (
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*screensv1.PageLink, error) {
 		var file, name, status, day string
 		err := row.Scan(&file, &name, &status, &day)
-		return &screensv1.PageLink{Text: name + " · " + typeLabel(status) + " · Uploaded " + day, Href: "/api/evidence/" + file + "/file"}, err
+		return &screensv1.PageLink{Text: name + " · " + titled(status) + " · Uploaded " + day, Href: "/api/evidence/" + file + "/file"}, err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("myplan: reading the activity's evidence: %w", err)
