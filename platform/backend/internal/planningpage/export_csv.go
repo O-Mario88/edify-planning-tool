@@ -72,10 +72,13 @@ func (s *Service) ExportCSV(ctx context.Context, p auth.Principal, query url.Val
 	}
 	operational := schooldirectory.OperationalFY(now)
 	f, readable := readFilters(query, operational, scope.CountryScope, now)
-	if !readable || !in([]string{"client", "core", "partner", "scheduled"}, f.tab) {
+	if !readable || !in([]string{"client", "core", "partner", "scheduled", "clusters"}, f.tab) {
 		return "", nil, false, nil
 	}
 	f.page, f.perPage = 1, csvExportLimit
+	if f.tab == "clusters" {
+		return s.clustersCSV(ctx, scope, f)
+	}
 	support := clusterpage.SupportRuleOn(p)
 	owners := []string{}
 	for _, id := range []string{p.UserID, p.StaffProfileID} {

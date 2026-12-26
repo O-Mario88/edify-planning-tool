@@ -12,6 +12,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/acting"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/catalogue"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/exports"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
@@ -40,8 +41,14 @@ func (s *Service) opens(ctx context.Context, p auth.Principal) (func(link string
 		if p.ActiveRole == "ImpactAssessment" && path == policycompliance.Path {
 			return false
 		}
+		if path = strings.TrimSuffix(path, "/"); path+"/" == catalogue.Path && !catalogue.MayView(p.ActiveRole) {
+			return false
+		}
 		if form, ok := exportFormFor(path); ok && !form.allowed(p) {
 			return false // an Export options form that would only refuse them
+		}
+		if kind, ok := strings.CutPrefix(path, "/exports/"); ok && exports.Known(kind) && !exports.Allowed(kind, p.ActiveRole) {
+			return false
 		}
 		return pageaccess.CanOpen(p.RoleKey(), member, link)
 	}, nil
@@ -69,7 +76,11 @@ func (s *Service) reachable(ctx context.Context, p auth.Principal, page *screens
 		}
 		return href
 	})
-	prune(page.ProtoReflect(), func(href string) bool { return drawable(href, base, opens) })
+	records, err := s.recordsOpen(ctx, p, page)
+	if err != nil {
+		return err
+	}
+	prune(page.ProtoReflect(), func(href string) bool { return drawable(href, base, opens) && records(href) })
 	if h := page.GetHeader(); h != nil && !drawable(h.GetBackHref(), base, opens) {
 		h.BackLabel, h.BackHref = "", ""
 	}

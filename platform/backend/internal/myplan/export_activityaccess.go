@@ -77,6 +77,24 @@ func ActivityVisible(ctx context.Context, db schooldirectory.Querier, p auth.Pri
 	return mayView(ctx, db, p, scope, a, now)
 }
 
+// VisibleOf is ActivityVisible for many activities at once.
+func VisibleOf(ctx context.Context, db schooldirectory.Querier, p auth.Principal, scope schooldirectory.Scope, ids []string, now time.Time) (map[string]bool, error) {
+	open := map[string]bool{}
+	for _, id := range ids {
+		a, err := readDetailActivity(ctx, db, id, scope)
+		if err != nil {
+			return nil, err
+		}
+		if a == nil {
+			continue
+		}
+		if open[id], err = mayView(ctx, db, p, scope, a, now); err != nil {
+			return nil, err
+		}
+	}
+	return open, nil
+}
+
 // ActivityHolder is the partner an activity is given to and its school.
 func ActivityHolder(ctx context.Context, db schooldirectory.Querier, id string) (partner, school string, found bool, err error) {
 	a, err := readDetailActivity(ctx, db, id, schooldirectory.Scope{})

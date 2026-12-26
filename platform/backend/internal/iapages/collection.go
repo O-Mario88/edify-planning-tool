@@ -442,7 +442,7 @@ ORDER BY a.school_id, a.planned_date ASC NULLS LAST`, ids, c.OpenStatuses)
 		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			cell(code), {Text: x.name, Href: "/schools/" + x.id}, cell(district), cell(owner), cell(label),
-			cell(collectionDetail(x.state, latest, visits, names, x.id)), {Actions: worklistActions(x, mayAsk)},
+			cell(collectionDetail(x.state, latest, visits, names, x.id)), {Actions: worklistActions(x, mayAsk, p.ActiveRole != rbac.Admin)},
 		}})
 	}
 	return t, nil
@@ -471,7 +471,7 @@ func AskSchool(ctx context.Context, db schooldirectory.Querier, p auth.Principal
 // worklistActions is the row's actions: Add SSA, Ask owner to collect for
 // Impact Assessment where the school has an owner, and Request SSA visit where
 // it needs one, in one menu when there are several.
-func worklistActions(x collectionSchool, mayAsk bool) []*screensv1.PageAction {
+func worklistActions(x collectionSchool, mayAsk, plans bool) []*screensv1.PageAction {
 	due := slices.Contains([]string{"never_assessed", "follow_up_due", "visit_completed_without_scores"}, x.state)
 	add := &screensv1.PageAction{Label: "Add SSA", Enabled: true, Href: "/ssa/manual/?school_id=" + x.code}
 	if !due && x.state != "returned" {
@@ -483,6 +483,9 @@ func worklistActions(x collectionSchool, mayAsk bool) []*screensv1.PageAction {
 	if due && mayAsk && x.ownerID != "" {
 		actions = append(actions, &screensv1.PageAction{Key: "menu", Label: "Ask owner to collect", Enabled: true,
 			Href: "/ia/collection/" + x.id + "/ask-owner", Drawer: true})
+	}
+	if !plans { // The Admin role schedules no field work.
+		return actions
 	}
 	return append(actions, &screensv1.PageAction{Key: "menu", Label: "Request SSA visit", Enabled: true,
 		Href: "/planning/schedule-modal?school_id=" + x.code, Drawer: true})

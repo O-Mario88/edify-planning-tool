@@ -224,6 +224,8 @@ export function CountryMapView({
   description,
   basePath,
   tabs,
+  mayOpenDirectory = true,
+  mayExportDirectory = true,
 }: {
   readonly data: CountryMapData;
   readonly geo: UgandaDistrictGeoJSON;
@@ -233,6 +235,9 @@ export function CountryMapView({
   readonly description: string;
   readonly basePath: string;
   readonly tabs: readonly MapNavTab[];
+  /** Whether the School Directory, and its files, open for the reader. */
+  readonly mayOpenDirectory?: boolean;
+  readonly mayExportDirectory?: boolean;
 }) {
   const router = useRouter();
   const mapCardRef = useRef<HTMLDivElement | null>(null);
@@ -933,12 +938,16 @@ export function CountryMapView({
                 <div className="absolute bottom-3.5 left-3.5 z-30 max-w-[270px] rounded-[12px] border border-[var(--brand-primary-border)] bg-[var(--edify-card-surface)] p-3 shadow-lg">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <Link
-                        href={selectedPin.href}
-                        className="block truncate text-[13px] font-bold text-[var(--brand-primary)] hover:underline"
-                      >
-                        {selectedPin.name}
-                      </Link>
+                      {selectedPin.href ? (
+                        <Link
+                          href={selectedPin.href}
+                          className="block truncate text-[13px] font-bold text-[var(--brand-primary)] hover:underline"
+                        >
+                          {selectedPin.name}
+                        </Link>
+                      ) : (
+                        <span className="block truncate text-[13px] font-bold">{selectedPin.name}</span>
+                      )}
                       <p className="mt-0.5 text-[11.5px] text-[var(--edify-text-muted)]">
                         {selectedPin.district} · {selectedPin.sub_region}
                       </p>
@@ -960,9 +969,11 @@ export function CountryMapView({
                       />
                       {selectedPin.school_type.replace('_', ' ')}
                     </span>
-                    <Link href={selectedPin.href} className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline">
-                      Profile <ArrowRight className="h-3 w-3" />
-                    </Link>
+                    {selectedPin.href ? (
+                      <Link href={selectedPin.href} className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline">
+                        Profile <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -1361,16 +1372,18 @@ export function CountryMapView({
             </div>
 
             <div className="mt-3.5 space-y-2.5">
-              <Link
-                href="/schools"
-                className="flex w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
-              >
-                <span className="flex items-center gap-2.5">
-                  <BookOpen className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
-                  <span>View School Directory</span>
-                </span>
-                <ChevronRight className="h-4 w-4 text-[var(--edify-text-muted)]" aria-hidden="true" />
-              </Link>
+              {mayOpenDirectory ? (
+                <Link
+                  href="/schools"
+                  className="flex w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <BookOpen className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
+                    <span>View School Directory</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-[var(--edify-text-muted)]" aria-hidden="true" />
+                </Link>
+              ) : null}
 
               <button
                 type="button"
@@ -1400,24 +1413,26 @@ export function CountryMapView({
                 <ChevronRight className="h-4 w-4 text-[var(--edify-text-muted)]" aria-hidden="true" />
               </button>
 
-              <div className="grid grid-cols-2 gap-2 pt-0.5">
-                <a
-                  href={`/exports/school_directory?format=xlsx&fy=${encodeURIComponent(data.fy)}`}
-                  download
-                  className="flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
-                >
-                  <Download className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
-                  <span>Excel (.xlsx)</span>
-                </a>
-                <a
-                  href={`/exports/school_directory?format=pdf&fy=${encodeURIComponent(data.fy)}`}
-                  download
-                  className="flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
-                >
-                  <Download className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
-                  <span>PDF Report</span>
-                </a>
-              </div>
+              {mayExportDirectory ? (
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <a
+                    href={`/exports/school_directory?format=xlsx&fy=${encodeURIComponent(data.fy)}`}
+                    download
+                    className="flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
+                    <span>Excel (.xlsx)</span>
+                  </a>
+                  <a
+                    href={`/exports/school_directory?format=pdf&fy=${encodeURIComponent(data.fy)}`}
+                    download
+                    className="flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
+                    <span>PDF Report</span>
+                  </a>
+                </div>
+              ) : null}
             </div>
           </div>
         </section>

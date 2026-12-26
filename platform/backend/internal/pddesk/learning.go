@@ -187,9 +187,8 @@ func applyReminders(c *desk.Call, bulk bool) (desk.Answer, error) {
 	return desk.Answer{Message: fmt.Sprintf("Apply reminders sent to %d staff member%s.", sent, s), Redirect: learning}, nil
 }
 
-// roles are PD_ELIGIBLE_ROLES.
-var roles = desk.Choices{{"CCEO", "CCEO"}, {"Program Lead", "Program Lead"}, {director, "Country Director"}, {regional, "Regional VP"},
-	{"ImpactAssessment", "IA Advisor"}, {accountant, "Accountant"}, {hr, "HR Officer"}, {"ProjectCoordinator", "Project Coordinator"}, {admin, "Admin"}}
+// roles are PD_ELIGIBLE_ROLES, as the page lists them.
+var roles = desk.Choices(cpdlearning.EligibleRoles())
 
 func allocationOf(c *desk.Call) (role, fy, country string) {
 	role, fy, country = value(c, "role"), value(c, "fy"), value(c, "country")

@@ -39,3 +39,33 @@ func (s *Service) GetNavigation(
 	}
 	return fetch[screensv1.GetNavigationResponse](ctx, s, pathNavigation)
 }
+
+// openableAsk is how many addresses one GetOpenable takes.
+const openableAsk = 40
+
+// GetOpenable is which of a page's own links the caller's role opens
+// (reach.go's rule), for the pages the web app draws itself.
+func (s *Service) GetOpenable(
+	ctx context.Context, request *connect.Request[screensv1.GetOpenableRequest],
+) (*connect.Response[screensv1.GetOpenableResponse], error) {
+	asked := request.Msg.GetLinks()
+	if len(asked) > openableAsk {
+		return nil, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "Too many links were asked about at once.")
+	}
+	response := &screensv1.GetOpenableResponse{Open: asked}
+	principal, ok := auth.PrincipalFrom(ctx)
+	if !ok || s.existingApp != nil {
+		return connect.NewResponse(response), nil // The existing application draws and refuses its own.
+	}
+	opens, err := s.opens(ctx, principal)
+	if err != nil {
+		return nil, apierr.Internal(ctx, s.logger, err)
+	}
+	response.Open = []string{}
+	for _, link := range asked {
+		if opens(link) {
+			response.Open = append(response.Open, link)
+		}
+	}
+	return connect.NewResponse(response), nil
+}

@@ -22,6 +22,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/navigation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
@@ -30,6 +31,8 @@ import (
 
 // Service answers entity detail and sub-pages directly from PostgreSQL.
 type Service struct {
+	// menu is what a regional appointment opens; nil where there are none.
+	menu func(context.Context, auth.Principal) ([]navigation.Extra, error)
 	// region is the top of the Regional Vice President's dashboard.
 	region func(context.Context, auth.Principal, url.Values) ([]*screensv1.PageBlock, bool, error)
 	// roleHomes are the dashboards of the roles that have their own.

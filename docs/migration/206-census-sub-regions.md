@@ -1,8 +1,9 @@
 # 206 · Uganda's census sub-regions
 
-Edwin asked on 26 December 2026 for this to be prepared for approval. **It has
-not been applied to the live database, and must not be without Edwin's own
-go-ahead.** It was tried only on made-up data.
+Edwin asked on 26 December 2026 for this to be prepared, and the same day chose
+to switch Uganda **when the new app launches**, after a backup and a check of
+what will move. **It has not been applied to the live database**, and is not to
+be before that. It was tried only on made-up data.
 
 ## What changes
 
@@ -65,7 +66,7 @@ from the database, in the new app and in the present one, so they follow either
 grouping. The new names were checked for overlaps at phone, tablet and desktop
 widths. The present app keeps a map for up to five minutes.
 
-## On the live database, once approved
+## On the live database, at the launch
 
 1. This code must be live first: without it the maps would still draw the ten.
 2. Do it before the country registry is filled.

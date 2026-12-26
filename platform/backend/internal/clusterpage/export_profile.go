@@ -62,6 +62,31 @@ FROM cluster WHERE id = $1 AND deleted_at IS NULL`, clusterID).Scan(&c.id, &c.na
 	return access, nil
 }
 
+// ReadableOf are the clusters among ids whose profile a reader of scope may
+// open (ProfileAccess's own rule, for many at once).
+func ReadableOf(ctx context.Context, q schooldirectory.Querier, scope schooldirectory.Scope, ids []string) (map[string]bool, error) {
+	rows, err := q.Query(ctx, `
+SELECT id, COALESCE(name, ''), COALESCE(responsible_staff_id, ''), COALESCE(district_id, ''), COALESCE(region_id, '')
+FROM cluster WHERE id = ANY($1) AND deleted_at IS NULL`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("clusterpage: reading the clusters: %w", err)
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (clusterRef, error) {
+		var c clusterRef
+		return c, row.Scan(&c.id, &c.name, &c.owner, &c.districtID, &c.regionID)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("clusterpage: reading the clusters: %w", err)
+	}
+	open := map[string]bool{}
+	for _, c := range list {
+		if open[c.id], err = readable(ctx, q, scope, c); err != nil {
+			return nil, err
+		}
+	}
+	return open, nil
+}
+
 // Roster is the cluster's school list as its card opens it, for p.
 func (s *Service) Roster(ctx context.Context, p auth.Principal, clusterID, fy string) (*screensv1.GetPageResponse, error) {
 	return s.schools(ctx, p, clusterID, url.Values{"fy": {fy}})

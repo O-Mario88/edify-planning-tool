@@ -6,6 +6,20 @@ package edify.screens.v1;
 // role (apps.core.navigation): the bottom bar and the full menu.
 service NavigationService {
   rpc GetNavigation(GetNavigationRequest) returns (GetNavigationResponse);
+  // Which of these addresses the caller's role opens, for a page the web app
+  // draws from its own components: it leaves out a link that would only be
+  // refused. It decides nothing; every page still asks for itself.
+  rpc GetOpenable(GetOpenableRequest) returns (GetOpenableResponse);
+}
+
+message GetOpenableRequest {
+  // At most 40 addresses, each with its query: "/schools?tab=core".
+  repeated string links = 1;
+}
+
+message GetOpenableResponse {
+  // Those of the links that open, as they were asked.
+  repeated string open = 1;
 }
 
 message GetNavigationRequest {}

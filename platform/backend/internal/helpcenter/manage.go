@@ -361,7 +361,16 @@ func (r *reader) managedArticle(slug string) (*screensv1.GetPageResponse, error)
 	}
 	header := &screensv1.PageHeader{Eyebrow: managerTitle, Title: m.Title, Description: m.Summary, BackLabel: "All articles", BackHref: ManagePath,
 		Badges: []*screensv1.PageBadge{{Text: StateName(m.State), Tone: stateNames[m.State][2]}}, Actions: moves(m.Slug, m.State)}
+	reads := false
 	if slices.Contains(rules.ReadableStates, m.State) {
+		own := &reader{s: r.s, ctx: r.ctx, p: r.p, role: r.role}
+		visible := own.visible()
+		var err error
+		if reads, err = own.exists(`SELECT 1`+articleFrom+` WHERE `+visible+` AND a.slug = `+own.arg(slug), own.args...); err != nil {
+			return nil, err
+		}
+	}
+	if reads { // An article for other roles is read here, not in the manager's own manual.
 		header.Actions = append(header.Actions, opens("Read it in the manual", "/help/articles/"+m.Slug, false))
 	}
 	names := []string{}

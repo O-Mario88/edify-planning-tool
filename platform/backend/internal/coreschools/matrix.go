@@ -432,7 +432,7 @@ func (pg *page) record(r row) *screensv1.PageBlock {
 		Href: "/core-schools/schedule-activity?school_id=" + r.code}}
 	split := r.gate.Split
 	caps := schoolprofile.GateRules().Core.Caps
-	if r.available && split.StaffTrainings < caps.StaffTrainings {
+	if r.available && split.StaffTrainings < caps.StaffTrainings && !SchedulesVisitsOnly(pg.p.ActiveRole) {
 		actions = append(actions, &screensv1.PageAction{Key: "menu", Label: "Training", Enabled: true, Drawer: true,
 			Href: "/core-schools/schedule-training?school_id=" + r.code})
 	}

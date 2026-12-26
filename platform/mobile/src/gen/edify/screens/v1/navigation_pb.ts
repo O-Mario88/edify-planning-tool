@@ -10,7 +10,45 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file edify/screens/v1/navigation.proto.
  */
 export const file_edify_screens_v1_navigation: GenFile = /*@__PURE__*/
-  fileDesc("CiFlZGlmeS9zY3JlZW5zL3YxL25hdmlnYXRpb24ucHJvdG8SEGVkaWZ5LnNjcmVlbnMudjEiFgoUR2V0TmF2aWdhdGlvblJlcXVlc3QicgoVR2V0TmF2aWdhdGlvblJlc3BvbnNlEikKBmJvdHRvbRgBIAMoCzIZLmVkaWZ5LnNjcmVlbnMudjEuTmF2SXRlbRIuCghzZWN0aW9ucxgCIAMoCzIcLmVkaWZ5LnNjcmVlbnMudjEuTmF2U2VjdGlvbiJFCgpOYXZTZWN0aW9uEg0KBWxhYmVsGAEgASgJEigKBWl0ZW1zGAIgAygLMhkuZWRpZnkuc2NyZWVucy52MS5OYXZJdGVtIlkKB05hdkl0ZW0SDQoFbGFiZWwYASABKAkSCwoDdXJsGAIgASgJEhAKCGljb25fc3ZnGAMgASgJEhAKCHBhZ2Vfa2V5GAQgASgJEg4KBm5hdGl2ZRgFIAEoCDJ1ChFOYXZpZ2F0aW9uU2VydmljZRJgCg1HZXROYXZpZ2F0aW9uEiYuZWRpZnkuc2NyZWVucy52MS5HZXROYXZpZ2F0aW9uUmVxdWVzdBonLmVkaWZ5LnNjcmVlbnMudjEuR2V0TmF2aWdhdGlvblJlc3BvbnNlQuMBChRjb20uZWRpZnkuc2NyZWVucy52MUIPTmF2aWdhdGlvblByb3RvUAFaWGdpdGh1Yi5jb20vTy1NYXJpbzg4L2VkaWZ5LXBsYW5uaW5nLXRvb2wvcGxhdGZvcm0vYmFja2VuZC9nZW4vZWRpZnkvc2NyZWVucy92MTtzY3JlZW5zdjGiAgNFU1iqAhBFZGlmeS5TY3JlZW5zLlYxygIQRWRpZnlcU2NyZWVuc1xWMeICHEVkaWZ5XFNjcmVlbnNcVjFcR1BCTWV0YWRhdGHqAhJFZGlmeTo6U2NyZWVuczo6VjFiBnByb3RvMw");
+  fileDesc("CiFlZGlmeS9zY3JlZW5zL3YxL25hdmlnYXRpb24ucHJvdG8SEGVkaWZ5LnNjcmVlbnMudjEiIwoSR2V0T3BlbmFibGVSZXF1ZXN0Eg0KBWxpbmtzGAEgAygJIiMKE0dldE9wZW5hYmxlUmVzcG9uc2USDAoEb3BlbhgBIAMoCSIWChRHZXROYXZpZ2F0aW9uUmVxdWVzdCJyChVHZXROYXZpZ2F0aW9uUmVzcG9uc2USKQoGYm90dG9tGAEgAygLMhkuZWRpZnkuc2NyZWVucy52MS5OYXZJdGVtEi4KCHNlY3Rpb25zGAIgAygLMhwuZWRpZnkuc2NyZWVucy52MS5OYXZTZWN0aW9uIkUKCk5hdlNlY3Rpb24SDQoFbGFiZWwYASABKAkSKAoFaXRlbXMYAiADKAsyGS5lZGlmeS5zY3JlZW5zLnYxLk5hdkl0ZW0iWQoHTmF2SXRlbRINCgVsYWJlbBgBIAEoCRILCgN1cmwYAiABKAkSEAoIaWNvbl9zdmcYAyABKAkSEAoIcGFnZV9rZXkYBCABKAkSDgoGbmF0aXZlGAUgASgIMtEBChFOYXZpZ2F0aW9uU2VydmljZRJgCg1HZXROYXZpZ2F0aW9uEiYuZWRpZnkuc2NyZWVucy52MS5HZXROYXZpZ2F0aW9uUmVxdWVzdBonLmVkaWZ5LnNjcmVlbnMudjEuR2V0TmF2aWdhdGlvblJlc3BvbnNlEloKC0dldE9wZW5hYmxlEiQuZWRpZnkuc2NyZWVucy52MS5HZXRPcGVuYWJsZVJlcXVlc3QaJS5lZGlmeS5zY3JlZW5zLnYxLkdldE9wZW5hYmxlUmVzcG9uc2VC4wEKFGNvbS5lZGlmeS5zY3JlZW5zLnYxQg9OYXZpZ2F0aW9uUHJvdG9QAVpYZ2l0aHViLmNvbS9PLU1hcmlvODgvZWRpZnktcGxhbm5pbmctdG9vbC9wbGF0Zm9ybS9iYWNrZW5kL2dlbi9lZGlmeS9zY3JlZW5zL3YxO3NjcmVlbnN2MaICA0VTWKoCEEVkaWZ5LlNjcmVlbnMuVjHKAhBFZGlmeVxTY3JlZW5zXFYx4gIcRWRpZnlcU2NyZWVuc1xWMVxHUEJNZXRhZGF0YeoCEkVkaWZ5OjpTY3JlZW5zOjpWMWIGcHJvdG8z");
+
+/**
+ * @generated from message edify.screens.v1.GetOpenableRequest
+ */
+export type GetOpenableRequest = Message<"edify.screens.v1.GetOpenableRequest"> & {
+  /**
+   * At most 40 addresses, each with its query: "/schools?tab=core".
+   *
+   * @generated from field: repeated string links = 1;
+   */
+  links: string[];
+};
+
+/**
+ * Describes the message edify.screens.v1.GetOpenableRequest.
+ * Use `create(GetOpenableRequestSchema)` to create a new message.
+ */
+export const GetOpenableRequestSchema: GenMessage<GetOpenableRequest> = /*@__PURE__*/
+  messageDesc(file_edify_screens_v1_navigation, 0);
+
+/**
+ * @generated from message edify.screens.v1.GetOpenableResponse
+ */
+export type GetOpenableResponse = Message<"edify.screens.v1.GetOpenableResponse"> & {
+  /**
+   * Those of the links that open, as they were asked.
+   *
+   * @generated from field: repeated string open = 1;
+   */
+  open: string[];
+};
+
+/**
+ * Describes the message edify.screens.v1.GetOpenableResponse.
+ * Use `create(GetOpenableResponseSchema)` to create a new message.
+ */
+export const GetOpenableResponseSchema: GenMessage<GetOpenableResponse> = /*@__PURE__*/
+  messageDesc(file_edify_screens_v1_navigation, 1);
 
 /**
  * @generated from message edify.screens.v1.GetNavigationRequest
@@ -23,7 +61,7 @@ export type GetNavigationRequest = Message<"edify.screens.v1.GetNavigationReques
  * Use `create(GetNavigationRequestSchema)` to create a new message.
  */
 export const GetNavigationRequestSchema: GenMessage<GetNavigationRequest> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_navigation, 0);
+  messageDesc(file_edify_screens_v1_navigation, 2);
 
 /**
  * @generated from message edify.screens.v1.GetNavigationResponse
@@ -49,7 +87,7 @@ export type GetNavigationResponse = Message<"edify.screens.v1.GetNavigationRespo
  * Use `create(GetNavigationResponseSchema)` to create a new message.
  */
 export const GetNavigationResponseSchema: GenMessage<GetNavigationResponse> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_navigation, 1);
+  messageDesc(file_edify_screens_v1_navigation, 3);
 
 /**
  * @generated from message edify.screens.v1.NavSection
@@ -71,7 +109,7 @@ export type NavSection = Message<"edify.screens.v1.NavSection"> & {
  * Use `create(NavSectionSchema)` to create a new message.
  */
 export const NavSectionSchema: GenMessage<NavSection> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_navigation, 2);
+  messageDesc(file_edify_screens_v1_navigation, 4);
 
 /**
  * @generated from message edify.screens.v1.NavItem
@@ -117,7 +155,7 @@ export type NavItem = Message<"edify.screens.v1.NavItem"> & {
  * Use `create(NavItemSchema)` to create a new message.
  */
 export const NavItemSchema: GenMessage<NavItem> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_navigation, 3);
+  messageDesc(file_edify_screens_v1_navigation, 5);
 
 /**
  * The caller's navigation, as the existing application builds it for their
@@ -133,6 +171,18 @@ export const NavigationService: GenService<{
     methodKind: "unary";
     input: typeof GetNavigationRequestSchema;
     output: typeof GetNavigationResponseSchema;
+  },
+  /**
+   * Which of these addresses the caller's role opens, for a page the web app
+   * draws from its own components: it leaves out a link that would only be
+   * refused. It decides nothing; every page still asks for itself.
+   *
+   * @generated from rpc edify.screens.v1.NavigationService.GetOpenable
+   */
+  getOpenable: {
+    methodKind: "unary";
+    input: typeof GetOpenableRequestSchema;
+    output: typeof GetOpenableResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_edify_screens_v1_navigation, 0);

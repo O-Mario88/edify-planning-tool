@@ -11,6 +11,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
 )
@@ -68,7 +69,19 @@ func (s *Service) header(ctx context.Context, p auth.Principal, scope schooldire
 		}
 	}
 
-	h.Actions = append(h.Actions, drawer("Edit Details", "/schools/"+sc.ID+"/edit-drawer", true))
+	// A role that reads its region's schools changes nothing on them.
+	changes := func(form string) bool {
+		return !scope.RegionScope && pageaccess.CanOpen(p.RoleKey(), false, "/schools/any/"+form)
+	}
+	editable := changes("edit-drawer")
+	if editable {
+		if editable, err = MayEdit(ctx, s.db, p, scope, sc.ID); err != nil {
+			return nil, err
+		}
+	}
+	if editable {
+		h.Actions = append(h.Actions, drawer("Edit Details", "/schools/"+sc.ID+"/edit-drawer", true))
+	}
 	// A Core school's doors are the Core Schools drawers, for a reader of
 	// that page (profile_core_routes).
 	schedule, assign := "/planning/schedule-modal?school_id=", "/planning/assign-partner-modal?school_id="
@@ -100,7 +113,7 @@ func (s *Service) header(ctx context.Context, p auth.Principal, scope schooldire
 	if d.TransferOwner {
 		h.Actions = append(h.Actions, drawer("Reassign Owner", "/schools/"+sc.SchoolID+"/transfer-owner", false))
 	}
-	if !closed {
+	if !closed && changes("close-drawer") {
 		h.Actions = append(h.Actions, drawer("Close School", "/schools/"+sc.SchoolID+"/close-drawer", false))
 	}
 	return h, nil
@@ -257,4 +270,16 @@ FROM school_closure WHERE school_id = $1 ORDER BY effective_date DESC, created_a
 	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
 		Badges: []*screensv1.PageBadge{}, Items: pairedItems(items)}}}, nil
+}
+
+// MayEdit is whether p may change the school's record: a country role, the
+// person who holds it, or, for a school nobody holds, whoever may take it on
+// (data_gaps.open_to).
+func MayEdit(ctx context.Context, db schooldirectory.Querier, p auth.Principal, scope schooldirectory.Scope, schoolID string) (bool, error) {
+	if p.ActiveRole == "Admin" || p.ActiveRole == "CountryDirector" || slices.Contains(scope.OwnSchoolIDs, schoolID) {
+		return true, nil
+	}
+	held := scope
+	held.CountryScope, held.SchoolIDs = false, nil
+	return schooldirectory.RecordVisible(ctx, db, p, held, schoolID, MayTakeSchools(p.ActiveRole))
 }

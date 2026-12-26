@@ -95,10 +95,12 @@ export function CoreSchoolOversightView({
   answer,
   pagePath,
   drawerHref,
+  mayOpenCoreSchools = true,
 }: {
   readonly answer: GetPageResponse;
   readonly pagePath: string;
   readonly drawerHref: string;
+  readonly mayOpenCoreSchools?: boolean;
 }) {
   const router = useRouter();
   const filters = findFilters(answer.blocks);
@@ -274,12 +276,12 @@ export function CoreSchoolOversightView({
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{primaryHeaderAction.label}</span>
               </a>
-            ) : (
+            ) : mayOpenCoreSchools ? (
               <Link href="/core-schools" className={EDIFY_BTN_PRIMARY}>
                 <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Core Schools</span>
               </Link>
-            )}
+            ) : null}
           </>
         }
       />

@@ -29,7 +29,7 @@ func TestAction(t *testing.T) {
 		text, href string
 		drawer     bool
 	}{
-		{"pending", partner, "Upload evidence", "/activities/a2/evidence", true},
+		{"pending", partner, "View details", "/my-plan/a2", false}, // A partner's work is theirs to prove.
 		{"pending", staff, "View details", "/my-plan/a1", false},
 		{"sf_missing", staff, "Enter SF ID", "/activities/a1/salesforce-id", true},
 		{"verified", partner, "View evidence packet", "/activities/a2/evidence/detail", false},

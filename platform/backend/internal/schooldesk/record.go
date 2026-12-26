@@ -315,17 +315,10 @@ func (s *Service) edit(c *desk.Call) (desk.Answer, error) {
 	if err != nil {
 		return desk.Answer{}, err
 	}
-	if !c.Is("Admin", "CountryDirector") && !slices.Contains(scope.OwnSchoolIDs, sc.ID) {
-		// A school nobody holds has no owner to ask (data_gaps.open_to).
-		held := scope
-		held.CountryScope, held.SchoolIDs = false, nil
-		free, err := schooldirectory.RecordVisible(c, c.Pool, c.Person, held, sc.ID, schoolprofile.MayTakeSchools(c.Person.ActiveRole))
-		if err != nil {
-			return desk.Answer{}, err
-		}
-		if !free {
-			return desk.Answer{}, desk.Refuse(notYours)
-		}
+	if yours, err := schoolprofile.MayEdit(c, c.Pool, c.Person, scope, sc.ID); err != nil {
+		return desk.Answer{}, err
+	} else if !yours {
+		return desk.Answer{}, desk.Refuse(notYours)
 	}
 	e, err := s.judge(c, sc)
 	if err != nil {

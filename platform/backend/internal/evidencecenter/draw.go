@@ -101,11 +101,10 @@ func panelBlock(panel *screensv1.PagePanel) *screensv1.PageBlock {
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: panel}}
 }
 
-// action is the record's one action for the state (the view's `action`).
+// action is the record's one action for the state (the view's `action`). A
+// partner's own work is theirs to prove: staff open it and add nothing.
 func action(tab string, r record) *screensv1.PageLink {
 	switch {
-	case tab == "pending" && r.delivery == "partner":
-		return &screensv1.PageLink{Text: "Upload evidence", Href: "/activities/" + r.id + "/evidence", Drawer: true}
 	case tab == "sf_missing":
 		return &screensv1.PageLink{Text: "Enter SF ID", Href: "/activities/" + r.id + "/salesforce-id", Drawer: true}
 	case tab == "verified":

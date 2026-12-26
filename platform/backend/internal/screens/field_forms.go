@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -17,6 +16,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/mypd"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
@@ -26,24 +26,6 @@ import (
 // refusals of the view it replaces.
 
 const roleHR = "HumanResources"
-
-// everyStaffAndPartnerRole is ALL_ROLES. A Cluster Leader is not one of them.
-var everyStaffAndPartnerRole = []string{rbac.Admin, rbac.CCEO, rbac.ProgramLead, roleCD, roleIA, roleRVP, roleRPL, roleHR,
-	roleAccountant, "PartnerAdmin", "PartnerFieldOfficer", rolePC, "BusinessTransformationOfficer", "MfiPartnerAdmin", "MfiLoanOfficer"}
-
-// fieldFormPages is PAGE_PERMISSIONS for the pages these forms belong to.
-var fieldFormPages = map[string][]string{
-	"core_schools":                {rbac.CCEO, rbac.ProgramLead, roleIA, roleCD, roleAccountant, rbac.Admin},
-	"my_professional_development": {rbac.CCEO, rbac.ProgramLead, roleCD, roleRVP, roleIA, roleAccountant, roleHR, rolePC, rbac.Admin},
-	"partner_detail":              everyStaffAndPartnerRole,
-	"partners":                    everyStaffAndPartnerRole,
-	"projects":                    {rbac.Admin, rbac.CCEO, roleCD, roleIA, rbac.ProgramLead, rolePC},
-	"extra_work":                  {rbac.Admin, rbac.CCEO, roleCD, rbac.ProgramLead, roleIA},
-	"pl_review_queue":             {rbac.Admin, rbac.ProgramLead, roleIA},
-	"project_capacity":            {rbac.Admin, rolePC, roleIA},
-	"school_directory":            {rbac.Admin, rbac.CCEO, roleCD, roleIA, rbac.ProgramLead, rolePC, roleRPL},
-	"project_monitoring":          {rbac.Admin, rbac.CCEO, roleCD, roleIA, rbac.ProgramLead, rolePC},
-}
 
 // fieldFormRequest is what a form is opened with: the record in its address
 // and the page's query.
@@ -122,7 +104,7 @@ func (f fieldForm) refusal(p auth.Principal) string {
 	if p.InActingAppointment {
 		return "This form is not available while you are acting in another role."
 	}
-	if f.page != "" && !slices.Contains(fieldFormPages[f.page], p.ActiveRole) {
+	if f.page != "" && !pageaccess.Holds(p.ActiveRole, f.page) {
 		return f.pageDenied()
 	}
 	if f.permission != "" && !rbac.Grants(p.RoleKey(), f.permission) {

@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	NavigationService_GetNavigation_FullMethodName = "/edify.screens.v1.NavigationService/GetNavigation"
+	NavigationService_GetOpenable_FullMethodName   = "/edify.screens.v1.NavigationService/GetOpenable"
 )
 
 // NavigationServiceClient is the client API for NavigationService service.
@@ -30,6 +31,10 @@ const (
 // role (apps.core.navigation): the bottom bar and the full menu.
 type NavigationServiceClient interface {
 	GetNavigation(ctx context.Context, in *GetNavigationRequest, opts ...grpc.CallOption) (*GetNavigationResponse, error)
+	// Which of these addresses the caller's role opens, for a page the web app
+	// draws from its own components: it leaves out a link that would only be
+	// refused. It decides nothing; every page still asks for itself.
+	GetOpenable(ctx context.Context, in *GetOpenableRequest, opts ...grpc.CallOption) (*GetOpenableResponse, error)
 }
 
 type navigationServiceClient struct {
@@ -50,6 +55,16 @@ func (c *navigationServiceClient) GetNavigation(ctx context.Context, in *GetNavi
 	return out, nil
 }
 
+func (c *navigationServiceClient) GetOpenable(ctx context.Context, in *GetOpenableRequest, opts ...grpc.CallOption) (*GetOpenableResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetOpenableResponse)
+	err := c.cc.Invoke(ctx, NavigationService_GetOpenable_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // NavigationServiceServer is the server API for NavigationService service.
 // All implementations must embed UnimplementedNavigationServiceServer
 // for forward compatibility.
@@ -58,6 +73,10 @@ func (c *navigationServiceClient) GetNavigation(ctx context.Context, in *GetNavi
 // role (apps.core.navigation): the bottom bar and the full menu.
 type NavigationServiceServer interface {
 	GetNavigation(context.Context, *GetNavigationRequest) (*GetNavigationResponse, error)
+	// Which of these addresses the caller's role opens, for a page the web app
+	// draws from its own components: it leaves out a link that would only be
+	// refused. It decides nothing; every page still asks for itself.
+	GetOpenable(context.Context, *GetOpenableRequest) (*GetOpenableResponse, error)
 	mustEmbedUnimplementedNavigationServiceServer()
 }
 
@@ -70,6 +89,9 @@ type UnimplementedNavigationServiceServer struct{}
 
 func (UnimplementedNavigationServiceServer) GetNavigation(context.Context, *GetNavigationRequest) (*GetNavigationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetNavigation not implemented")
+}
+func (UnimplementedNavigationServiceServer) GetOpenable(context.Context, *GetOpenableRequest) (*GetOpenableResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetOpenable not implemented")
 }
 func (UnimplementedNavigationServiceServer) mustEmbedUnimplementedNavigationServiceServer() {}
 func (UnimplementedNavigationServiceServer) testEmbeddedByValue()                           {}
@@ -110,6 +132,24 @@ func _NavigationService_GetNavigation_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _NavigationService_GetOpenable_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetOpenableRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NavigationServiceServer).GetOpenable(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NavigationService_GetOpenable_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NavigationServiceServer).GetOpenable(ctx, req.(*GetOpenableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // NavigationService_ServiceDesc is the grpc.ServiceDesc for NavigationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -120,6 +160,10 @@ var NavigationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetNavigation",
 			Handler:    _NavigationService_GetNavigation_Handler,
+		},
+		{
+			MethodName: "GetOpenable",
+			Handler:    _NavigationService_GetOpenable_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -216,6 +216,9 @@ FROM cluster WHERE id = $1 AND deleted_at IS NULL`, clusterID).Scan(&c.id, &c.na
 		if sc.gate, err = visitgate.Of(ctx, s.db, gates, school, operational, operational); err != nil {
 			return nil, err
 		}
+		if !scope.CountryScope && !in(scope.OwnSchoolIDs, sc.ID) {
+			sc.gate.CanAssignPartner = false // A supervisor reads a CCEO's school and assigns nothing on it.
+		}
 	}
 	return schoolsPage(c, list, badges, partner, next, support, doors, gates), nil
 }
@@ -364,7 +367,7 @@ func schoolsPage(c clusterRef, list []listedSchool, badges map[string]*schoolpla
 	page.Blocks = []*screensv1.PageBlock{head, {Kind: &screensv1.PageBlock_Table{Table: table}}}
 	if tick {
 		actions := []*screensv1.PageSelectionAction{}
-		if d.AssignPartner {
+		if d.AssignPartner && anyAssign {
 			actions = append(actions, &screensv1.PageSelectionAction{Label: "Assign to partner", Href: "/planning/bulk-assign-partner-drawer", Param: "school_ids"})
 		}
 		if d.BulkSchedule {

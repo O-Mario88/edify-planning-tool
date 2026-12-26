@@ -12,7 +12,9 @@ import { asReader } from '@/lib/auth';
 import { environment } from '@/lib/environment';
 import { withDrawer } from '@/lib/feedPage';
 import { gatewayClient, isNotFound } from '@/lib/gateway';
+import { openable } from '@/lib/openable';
 import {
+  DIRECTORY_EXPORT,
   DIRECTORY_PATH,
   directoryFilters,
   directoryHeader,
@@ -45,6 +47,8 @@ export default async function SchoolDirectoryPage({ searchParams }: { searchPara
     }
   });
   const existingWebUrl = environment().existingWebUrl;
+  const open = await openable([DIRECTORY_EXPORT, '/districts/any', '/clusters/any']);
+  const mayExport = open.includes(DIRECTORY_EXPORT);
   const filters = directoryFilters(answer, query);
   const disabled = disabledFilters(filters);
   const tabs = directoryTabs(answer, query);
@@ -64,25 +68,27 @@ export default async function SchoolDirectoryPage({ searchParams }: { searchPara
     <div className="mx-auto max-w-[1500px] space-y-4 px-4 pb-5 pt-5 sm:px-6">
       <div className="space-y-2">
         <PageHeader
-          header={directoryHeader(answer)}
+          header={directoryHeader(answer, mayExport)}
           hrefOf={(action) => (action.key === 'export' ? exportHref : withDrawer(DIRECTORY_PATH, '/schools/create-drawer'))}
         />
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <a
-            href={`/exports/school_directory?${xlsxParams.toString()}`}
-            download
-            className="inline-flex items-center rounded-[9px] border border-[var(--edify-border)] bg-[var(--edify-card-surface)] px-3 py-1.5 text-[12px] font-semibold text-[var(--edify-text)] hover:border-[var(--brand-primary-border)] hover:text-[var(--brand-primary-text)]"
-          >
-            Export Excel (.xlsx)
-          </a>
-          <a
-            href={`/exports/school_directory?${pdfParams.toString()}`}
-            download
-            className="inline-flex items-center rounded-[9px] border border-[var(--edify-border)] bg-[var(--edify-card-surface)] px-3 py-1.5 text-[12px] font-semibold text-[var(--edify-text)] hover:border-[var(--brand-primary-border)] hover:text-[var(--brand-primary-text)]"
-          >
-            Export PDF
-          </a>
-        </div>
+        {mayExport ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <a
+              href={`/exports/school_directory?${xlsxParams.toString()}`}
+              download
+              className="inline-flex items-center rounded-[9px] border border-[var(--edify-border)] bg-[var(--edify-card-surface)] px-3 py-1.5 text-[12px] font-semibold text-[var(--edify-text)] hover:border-[var(--brand-primary-border)] hover:text-[var(--brand-primary-text)]"
+            >
+              Export Excel (.xlsx)
+            </a>
+            <a
+              href={`/exports/school_directory?${pdfParams.toString()}`}
+              download
+              className="inline-flex items-center rounded-[9px] border border-[var(--edify-border)] bg-[var(--edify-card-surface)] px-3 py-1.5 text-[12px] font-semibold text-[var(--edify-text)] hover:border-[var(--brand-primary-border)] hover:text-[var(--brand-primary-text)]"
+            >
+              Export PDF
+            </a>
+          </div>
+        ) : null}
       </div>
       <FilterBar
         action={DIRECTORY_PATH}
@@ -105,6 +111,8 @@ export default async function SchoolDirectoryPage({ searchParams }: { searchPara
           schools={answer.schools}
           readOnly={answer.readOnly}
           mayOpenProfile={answer.mayOpenProfile}
+          mayOpenDistrict={open.includes('/districts/any')}
+          mayOpenCluster={open.includes('/clusters/any')}
           mayTransfer={answer.mayTransferSchool}
           programForm={answer.programForm}
           clusters={answer.bulkClusters.map(({ value, label, disabled }) => ({ value, label, disabled }))}

@@ -122,6 +122,9 @@ func roleLabel(role string) string {
 	return role
 }
 
+// EligibleRoles are PD_ELIGIBLE_ROLES and their names.
+func EligibleRoles() [][2]string { return slices.Clone(rules.EligibleRoles) }
+
 func eligibleRoles() []string {
 	out := make([]string, len(rules.EligibleRoles))
 	for i, pair := range rules.EligibleRoles {

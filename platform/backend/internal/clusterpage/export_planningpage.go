@@ -80,6 +80,43 @@ func PlanningRecords(ctx context.Context, q schooldirectory.Querier, p auth.Prin
 	if len(ids) == 0 {
 		return nil, nil
 	}
+	ordered, err := clustersOf(ctx, q, ids)
+	if err != nil {
+		return nil, err
+	}
+	all, err := cards(ctx, q, ordered, fy)
+	if err != nil {
+		return nil, err
+	}
+	// cluster_planning reads the reader's own active clusters only.
+	owners, err := ownerIDs(ctx, q, s)
+	if err != nil {
+		return nil, err
+	}
+	b := &sqlb{}
+	planned := map[string]bool{}
+	direct, err := strings1(ctx, q, "SELECT c.id FROM cluster c WHERE c.id = ANY("+b.arg(ids)+") AND "+base(b, s, owners), b.args...)
+	if err != nil {
+		return nil, fmt.Errorf("clusterpage: reading the planned clusters: %w", err)
+	}
+	for _, id := range direct {
+		planned[id] = true
+	}
+	doors := rules.Doors[p.ActiveRole]
+	out := []*screensv1.PageRecord{}
+	for _, c := range all {
+		open := doors
+		if !planned[c.ID] {
+			c.plan = planning{missing: true}
+			open.Plan, open.AddSchools = false, false // A supervisor reads a CCEO's cluster and plans nothing on it.
+		}
+		out = append(out, record(c, open, fy))
+	}
+	return out, nil
+}
+
+// clustersOf are the clusters ids, in their order.
+func clustersOf(ctx context.Context, q schooldirectory.Querier, ids []string) ([]cluster, error) {
 	list := []cluster{}
 	at := map[string]int{}
 	err := each(ctx, q, "the tab's clusters", `
@@ -108,33 +145,7 @@ WHERE c.id = ANY($1)`, func(rows pgx.Rows) error {
 	if err := covered(ctx, q, ordered); err != nil {
 		return nil, err
 	}
-	all, err := cards(ctx, q, ordered, fy)
-	if err != nil {
-		return nil, err
-	}
-	// cluster_planning reads the reader's own active clusters only.
-	owners, err := ownerIDs(ctx, q, s)
-	if err != nil {
-		return nil, err
-	}
-	b := &sqlb{}
-	planned := map[string]bool{}
-	direct, err := strings1(ctx, q, "SELECT c.id FROM cluster c WHERE c.id = ANY("+b.arg(ids)+") AND "+base(b, s, owners), b.args...)
-	if err != nil {
-		return nil, fmt.Errorf("clusterpage: reading the planned clusters: %w", err)
-	}
-	for _, id := range direct {
-		planned[id] = true
-	}
-	doors := rules.Doors[p.ActiveRole]
-	out := []*screensv1.PageRecord{}
-	for _, c := range all {
-		if !planned[c.ID] {
-			c.plan = planning{missing: true}
-		}
-		out = append(out, record(c, doors, fy))
-	}
-	return out, nil
+	return ordered, nil
 }
 
 func strings1(ctx context.Context, q schooldirectory.Querier, sql string, args ...any) ([]string, error) {

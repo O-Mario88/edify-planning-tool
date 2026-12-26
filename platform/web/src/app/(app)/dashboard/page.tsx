@@ -10,6 +10,8 @@ import { environment } from '@/lib/environment';
 import { drawerPageHref, pageQuery } from '@/lib/feedPage';
 import { gatewayClient } from '@/lib/gateway';
 import { home } from '@/lib/home';
+import { openable } from '@/lib/openable';
+import { DIRECTORY_EXPORT } from '@/lib/schoolDirectory';
 
 export const metadata: Metadata = { title: 'Dashboard — Edify' };
 
@@ -17,7 +19,10 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 
 const figuresOnly = new Set(['HumanResources', 'ProjectCoordinator']);
 
-function dashboardHeaderForRole(role: string): { title: string; description: string } {
+function dashboardHeaderForRole(role: string): {
+  title: string;
+  description: string;
+} {
   switch (role) {
     case 'Program Lead':
       return {
@@ -69,6 +74,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const role = session.session?.activeRole || 'Program Lead';
   const hdr = dashboardHeaderForRole(role);
   const geo = loadUgandaGeoJSON();
+  const open = await openable(['/schools', DIRECTORY_EXPORT]);
 
   return (
     <CountryMapView
@@ -80,6 +86,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       description={hdr.description}
       basePath="/dashboard"
       tabs={buildDashboardMapTabs(role, data.fy)}
+      mayOpenDirectory={open.includes('/schools')}
+      mayExportDirectory={open.includes(DIRECTORY_EXPORT)}
     />
   );
 }

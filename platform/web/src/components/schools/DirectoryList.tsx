@@ -41,6 +41,9 @@ export interface DirectoryListProps {
   readonly schools: readonly DirectorySchool[];
   readonly readOnly: boolean;
   readonly mayOpenProfile: boolean;
+  /** Whether a district's and a cluster's own pages open for the reader. */
+  readonly mayOpenDistrict?: boolean;
+  readonly mayOpenCluster?: boolean;
   /** Whether the ticked schools may be given to another owner. */
   readonly mayTransfer?: boolean;
   /** The form that adds the ticked schools to the EdTech programs, or ''. */
@@ -124,8 +127,8 @@ function Row({
 }) {
   const detailsId = `school-directory-details-${school.id}`;
   const schoolHref = props.mayOpenProfile && school.schoolId ? `/schools/${encodeURIComponent(school.schoolId)}` : '';
-  const districtHref = districtHrefOf(school);
-  const clusterHref = clusterHrefOf(school);
+  const districtHref = props.mayOpenDistrict === false ? '' : districtHrefOf(school);
+  const clusterHref = props.mayOpenCluster === false ? '' : clusterHrefOf(school);
   const hasAssessment = school.ssaAverage !== undefined || school.ssaGroups.some((group) => group.items.length > 0);
 
   const actions = school.actions.map((action) => ({

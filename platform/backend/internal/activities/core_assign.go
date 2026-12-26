@@ -46,7 +46,7 @@ const (
 
 // partnerPurposes are PARTNER_VISIT_PURPOSES.
 var (
-	coreAssignRoles  = []string{"CCEO", "Program Lead", "ProjectCoordinator", "Admin"}
+	coreAssignRoles  = []string{"CCEO", "Program Lead", "ProjectCoordinator", "Admin", "ImpactAssessment"}
 	partnerPurposes  = []string{"in_school_training", followUpPurpose, ssaSupportPurpose}
 	coreAssignFields = map[string]bool{
 		"csrfmiddlewaretoken": true, "school_id": true, "partner_id": true, "purpose_of_visit": true, "notes": true,

@@ -20,6 +20,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/coreforms"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -60,21 +61,22 @@ func New(db *pgxpool.Pool, push activities.NoticePush, live activities.NoticePub
 func assignedMessage() string { return "Saved. Press Refresh to see it on the page." }
 
 // cluster is _facilitator_cluster: a role that may assign to a partner, then
-// get_operational_cluster_or_404 for a field reader's own cluster. A country
-// reader and a supervisor opening a CCEO's cluster are handed on.
+// get_operational_cluster_or_404: a country reader's any cluster of the
+// country, a field reader's own. A supervisor reads a CCEO's cluster and
+// changes nothing on it.
 func (s *Service) cluster(ctx context.Context, p auth.Principal, id string) (*Cluster, string, error) {
 	if !coreforms.MayAssign(p.ActiveRole) {
 		return nil, coreforms.AssignPartnerRefused, nil
 	}
-	if p.InActingAppointment || p.StaffProfileID == "" {
-		return nil, "", ErrHandOn
+	if p.InActingAppointment {
+		return nil, "This form is not available while you are acting in another role.", nil
 	}
 	var c Cluster
 	var lead, district, fac *string
 	err := s.db.QueryRow(ctx, `SELECT id, name, responsible_staff_id, district_id, facilitating_partner_id
 FROM cluster WHERE id = $1 AND deleted_at IS NULL`, strings.TrimSpace(id)).Scan(&c.ID, &c.Name, &lead, &district, &fac)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, "", ErrHandOn
+		return nil, coreforms.RecordDenied, nil
 	}
 	if err != nil {
 		return nil, "", fmt.Errorf("clusterfacilitation: reading the cluster: %w", err)
@@ -85,14 +87,23 @@ FROM cluster WHERE id = $1 AND deleted_at IS NULL`, strings.TrimSpace(id)).Scan(
 		}
 	}
 	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, s.now())
-	if err != nil || scope.CountryScope || scope.SummaryOnly {
-		return nil, "", ErrHandOn
+	if err != nil {
+		return nil, "", err
+	}
+	open, err := clusterpage.ReadableOf(ctx, s.db, scope, []string{c.ID})
+	switch {
+	case err != nil:
+		return nil, "", err
+	case !open[c.ID]:
+		return nil, coreforms.RecordDenied, nil
+	case scope.CountryScope:
+		return &c, "", nil
 	}
 	direct := slices.Contains(scope.OwnClusterIDs, c.ID) ||
 		(c.Lead != "" && (c.Lead == p.UserID || c.Lead == p.StaffProfileID)) ||
 		(c.Lead == "" && c.DistrictID != "" && slices.Contains(scope.OwnDistrictIDs, c.DistrictID))
 	if !direct {
-		return nil, "", ErrHandOn
+		return nil, coreforms.OversightOnly, nil
 	}
 	return &c, "", nil
 }
