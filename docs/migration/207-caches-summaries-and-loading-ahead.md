@@ -82,3 +82,60 @@ connection. The phone loads its bottom-bar pages ahead on Wi-Fi alone.
 
 `change_feed_roles.sql` and `summary_roles.sql` are new. Each adds one trigger
 to each table and changes no existing row.
+
+## Measured, 2026-12-26
+
+Made-up data, 42,700 schools, one 4-core machine holding the app, the
+database, Redis and the load itself. Each run is 60 seconds with an average
+pause of 8 seconds between pages. Times are for every page together.
+
+| People at once | Copies off: median / p95, failed | Copies on: median / p95, failed |
+|---|---|---|
+| 50 | 83 / 563 ms, 0 of 377 | 7 / 185 ms, 0 of 372 |
+| 100 | 84 / 640 ms, 0 of 736 | 4 / 135 ms, 0 of 729 |
+| 250 | 1,811 / 10,911 ms, 4 of 1,396 | 3 / 97 ms, 0 of 1,855 |
+| 500 | 6,850 / 29,699 ms, 91 of 1,886 | 3 / 101 ms, 0 of 3,762 |
+| 1,000 | 23,065 / 30,001 ms, 878 of 2,572 | 2 / 100 ms, 0 of 7,549 |
+
+**Read these with care.** The test data has 41 accounts, so 1,000 people are
+41 accounts working many times over and share each other's copies. A thousand
+different people would open more pages for the first time.
+
+| Proposed target | Result |
+|---|---|
+| Redis median 1 ms, p95 3 ms | 0.12 and 0.45 ms at 1,000 people. Met |
+| Dashboard hit rate 90%, reference 95% | 94.6% of all pages. Not split by kind |
+| Warm answer p95 20 ms | Not shown: the p95 above includes first openings |
+| Warm dashboard p95 300 ms | Met by four of the five dashboards measured. A Program Lead's is 4 ms at the median and 2.2 s at p95 |
+| Database question p95 50 ms, page change p95 100 ms, no freezes | Not measured |
+
+- **Slowest pages, nothing kept:** 1.4 to 2.1 s. After a restart, 0.4 to 1.1 s
+  from the ready-made summaries. After a save elsewhere, 11 to 23 ms.
+- **Cost to a save:** 0.13 to 0.23 ms for writing the change log.
+- **Redis stopped and started again, emptied four times, and full,** each with
+  250 people working for 40 seconds: no request failed in about 4,700. Pages
+  were slower while Redis was away (p95 3.7 s, and up to 17 s for a Program
+  Lead's dashboard).
+- **Signing in at the same moment,** each from an own address: 50 people in 3
+  seconds, 200 in 8, none refused. Nearly all of it is the password check.
+  The existing limit of 10 sign-ins a minute from one address stands, so an
+  office behind one address is held to it.
+
+**A fault this found.** In the first run with copies on, 135 of 142 My Plan
+requests failed. A kept answer took its column names after the last row, when
+the connection could already be answering somebody else. Go's race detector
+points at that line in the old code and at nothing in the new. The failure
+itself was not seen again in four more runs of the old code, so the link
+between the two is likely, not proven.
+
+## Not done, or different from the plan
+
+- One summary table instead of sixteen. Loans, EdTech and budget stay live.
+- Changes are followed by triggers in each save's own transaction, not by a
+  replication slot.
+- Two of the five set-ups were compared (off and on), up to 1,000 people and
+  42,700 schools. The tiers from 50,000 schools up need larger machines.
+- Not tested: a country database failing over, several bulk uploads at once,
+  delayed changes, slow mobile networks and the change of financial year.
+- The web keeps no pages on the device, and the phone cannot search the whole
+  school directory without a connection.

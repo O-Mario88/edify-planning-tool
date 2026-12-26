@@ -4,7 +4,7 @@ Audit of the Go, web and phone app on `feature/edify-go-rn-migration`, done on 2
 
 ## Verdict: AMBER
 
-The app works end to end without the old backend, and no serious defect found is still open. It is not ready to replace the live app, because some of the proof this brief asks for cannot be made here: a run on an approved copy of Uganda's real data, real phones, and the real server size. Speed also falls short with 250 or more people working at the same moment on the test machine.
+The app works end to end without the old backend, and no serious defect found is still open. It is not ready to replace the live app, because some of the proof this brief asks for cannot be made here: a run on an approved copy of Uganda's real data, real phones, and the real server size. Without the kept copies of doc 207, speed also falls short with 250 or more people working at the same moment on the test machine; with them no request failed at 1,000, on 41 test accounts.
 
 | What was asked | What was found |
 |---|---|
