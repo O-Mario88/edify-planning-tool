@@ -174,15 +174,28 @@ export function DrawerButton({ label, onPress, isPrimary, isBusy, isDisabled }: 
   );
 }
 
+interface DiscardWords {
+  readonly title: string;
+  readonly text: string;
+  readonly keep: string;
+  readonly discard: string;
+}
+const FORM_WORDS: DiscardWords = {
+  title: 'Discard your changes?',
+  text: 'What you have typed here has not been saved and will be lost.',
+  keep: 'Keep editing',
+  discard: 'Discard changes',
+};
+
 /** The web's "Discard your changes?" panel (base_drawer.html). */
-export function DiscardPrompt({ onKeep, onDiscard }: { readonly onKeep: () => void; readonly onDiscard: () => void }) {
+export function DiscardPrompt({ onKeep, onDiscard, words = FORM_WORDS }: { readonly onKeep: () => void; readonly onDiscard: () => void; readonly words?: DiscardWords }) {
   const { colors } = useTheme();
   return (
     <View style={[StyleSheet.absoluteFill, styles.discardShade]} accessibilityViewIsModal>
       <View style={[styles.discard, { backgroundColor: colors.raised, borderColor: colors.border }]} accessibilityRole="alert">
-        <Text style={[styles.discardTitle, { color: colors.text }]}>Discard your changes?</Text>
+        <Text style={[styles.discardTitle, { color: colors.text }]}>{words.title}</Text>
         <Text style={[styles.text, { color: colors.textMuted }]}>
-          What you have typed here has not been saved and will be lost.
+          {words.text}
         </Text>
         <View style={styles.discardActions}>
           <Pressable
@@ -190,14 +203,14 @@ export function DiscardPrompt({ onKeep, onDiscard }: { readonly onKeep: () => vo
             accessibilityRole="button"
             style={[styles.button, { borderColor: colors.borderStrong, backgroundColor: colors.raised }]}
           >
-            <Text style={[styles.buttonText, { color: colors.text }]}>Keep editing</Text>
+            <Text style={[styles.buttonText, { color: colors.text }]}>{words.keep}</Text>
           </Pressable>
           <Pressable
             onPress={onDiscard}
             accessibilityRole="button"
             style={[styles.button, { borderColor: DISCARD_RED, backgroundColor: DISCARD_RED }]}
           >
-            <Text style={[styles.buttonText, { color: '#ffffff' }]}>Discard changes</Text>
+            <Text style={[styles.buttonText, { color: '#ffffff' }]}>{words.discard}</Text>
           </Pressable>
         </View>
       </View>

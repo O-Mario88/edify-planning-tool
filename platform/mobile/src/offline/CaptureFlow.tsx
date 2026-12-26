@@ -21,6 +21,7 @@ import { useOffline } from './OfflineContext';
 import { STATUS_TEXT } from './queueLogic';
 import { sheetTop } from './sheetTop';
 import type { CachedSchool, CaptureKind, CaptureTarget, QueuedCapture } from './store';
+import { DiscardPrompt } from '../ui/drawerParts';
 import { FormScroll } from '../ui/FormScroll';
 import { useOverPage } from '../ui/overPage';
 
@@ -44,6 +45,15 @@ export interface CaptureFlowProps {
   readonly onClose: (saved: QueuedCapture | null) => void;
 }
 
+const DISCARD_WORDS = {
+  title: 'Discard this location?',
+  text: 'The location read here has not been saved and will be lost.',
+  keep: 'Keep it',
+  discard: 'Discard location',
+};
+/** Room for the zoom buttons above the legend. */
+const PREVIEW_HEIGHT = 250;
+
 /** Whether a capture of this target is a first location or a correction. */
 export function kindFor(school: CachedSchool, target: CaptureTarget): CaptureKind {
   const has = target === 'entrance' ? school.entranceLat !== null : school.lat !== null;
@@ -62,6 +72,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
   const [access, setAccess] = useState(target === 'school' ? '' : school.accessNote);
   const [confirmedAtSchool, setConfirmedAtSchool] = useState(false);
   const [error, setError] = useState('');
+  const [isAsking, setIsAsking] = useState(false);
   const gps = useRef<GpsCapture | null>(null);
 
   // Leaving the screen stops the readings.
@@ -94,6 +105,13 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
     gps.current?.stop();
     gps.current = null;
     onClose(null);
+  };
+
+  // A reading taken is not dropped by one touch, and one already saved is what the page behind is told of.
+  const leave = () => {
+    if (step.name === 'result') setIsAsking(true);
+    else if (step.name === 'saved') onClose(step.capture);
+    else if (step.name !== 'saving') cancel();
   };
 
   const save = async (fix: GpsFix) => {
@@ -134,7 +152,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
   const previous = target === 'entrance' ? (school.entranceLat !== null ? { lat: school.entranceLat, lng: school.entranceLng! } : null) : school.lat !== null ? { lat: school.lat, lng: school.lng! } : null;
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={cancel}>
+    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={leave}>
       <View style={[styles.sheet, { backgroundColor: colors.bg, paddingTop: sheetTop(insets.top), paddingBottom: insets.bottom + spacing.md }]}>
         <View style={styles.header}>
           <View style={styles.flex}>
@@ -145,7 +163,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
               {school.name} · School ID {school.code || '—'}
             </Text>
           </View>
-          <Pressable onPress={cancel} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={styles.close}>
+          <Pressable onPress={leave} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={styles.close}>
             <X size={24} color={colors.text} />
           </Pressable>
         </View>
@@ -210,6 +228,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
           ) : null}
           {step.name === 'saved' ? <Saved capture={step.capture} isSignedIn={isSignedIn} onDone={() => onClose(step.capture)} /> : null}
         </FormScroll>
+        {isAsking ? <DiscardPrompt words={DISCARD_WORDS} onKeep={() => setIsAsking(false)} onDiscard={cancel} /> : null}
       </View>
     </Modal>
   );
@@ -280,7 +299,7 @@ function Result({
   return (
     <>
       <View style={[styles.previewMap, { borderColor: colors.border }]}>
-        <RouteMapView height={180} scene={previewScene} onSelect={() => undefined} />
+        <RouteMapView height={PREVIEW_HEIGHT} scene={previewScene} onSelect={() => undefined} />
       </View>
       <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <View style={styles.row}>
