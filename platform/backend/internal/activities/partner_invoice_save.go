@@ -29,8 +29,8 @@ const (
 	invoiceEvent       = "partner_invoice_submitted"
 	invoiceNoticeTitle = "Partner invoice awaiting your confirmation"
 	invoiceContext     = "PartnerInvoice"
-	invoiceRoute       = "/dashboard"
-	invoiceRouteLabel  = "View Dashboard"
+	invoiceRoute       = "/partner-invoices/"
+	invoiceRouteLabel  = "Open Invoice"
 	financeCategory    = "finance"
 	highPriority       = "high"
 )
@@ -243,7 +243,7 @@ func (s *Service) noticeInvoice(ctx context.Context, p auth.Principal, id string
 	typeLabel := rules.PartnerInvoice.InvoiceTypeLabels[b.Instalment]
 	people := make([]noticeRecipient, 0, len(recipients))
 	for _, r := range recipients {
-		people = append(people, noticeRecipient{id: r, route: invoiceRoute, label: invoiceRouteLabel})
+		people = append(people, noticeRecipient{id: r, route: invoiceRoute + id, label: invoiceRouteLabel})
 	}
 	notice := scheduledNotice{title: invoiceNoticeTitle, event: invoiceEvent, category: financeCategory, priority: highPriority,
 		contextType: invoiceContext,

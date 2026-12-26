@@ -3,14 +3,12 @@ package todos
 import (
 	"context"
 	"fmt"
-	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 )
 
 // What the money asks of the people who approve and pay it. Each row names
@@ -130,8 +128,7 @@ func accountantTodos(ctx context.Context, s *Service, r *reader) ([]todo, error)
 		if request == "" || week == nil {
 			return "/disbursements"
 		}
-		return "/disbursements?" + url.Values{"fy": {schooldirectory.OperationalFY(*week)}, "month": {strconv.Itoa(int(week.Month()))},
-			"item": {"wfr:" + request}}.Encode()
+		return desk.DisbursementsOf(desk.Week{ID: request, Starts: *week})
 	}
 	const desk, partners = "/disbursements", "/accounts/partner-payments/"
 	stale := r.today.AddDate(0, 0, -staleAdvanceDays)

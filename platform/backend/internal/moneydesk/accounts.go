@@ -1,6 +1,7 @@
 package moneydesk
 
 import (
+	"fmt"
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
@@ -184,7 +185,8 @@ func (s *Service) clearWeek(c *desk.Call, id string) error {
 	if err := hold(c, "week", id); err != nil {
 		return err
 	}
-	if _, err := week(c, id); err != nil {
+	w, err := week(c, id)
+	if err != nil {
 		return err
 	}
 	pending, err := weekAdvances(c, id, true)
@@ -194,13 +196,23 @@ func (s *Service) clearWeek(c *desk.Call, id string) error {
 	if len(pending) == 0 {
 		return desk.Refuse("No submitted accountability awaits review on this request.")
 	}
+	var spent, back, owed int64
 	for i := range pending {
-		if err := clearAccounts(c, pending[i].ID); err != nil {
+		a := &pending[i]
+		if err := clearAccounts(c, a.ID); err != nil {
 			return err
 		}
+		spent, back, owed = spent+a.accounted(), back+a.returned(), owed+max(a.accounted()-a.disbursed(), 0)
 	}
-	_, err = c.Exec(`SELECT gateway_money_desk.close_week($1, $2)`, id, c.Now)
-	return err
+	if _, err = c.Exec(`SELECT gateway_money_desk.close_week($1, $2)`, id, c.Now); err != nil {
+		return err
+	}
+	body := fmt.Sprintf("The Accountant cleared your accountability for the week of %s: %s spent, %s returned.", w.Start.Format("02 Jan"), ugx(spent), ugx(back))
+	if owed > 0 {
+		body += " " + ugx(owed) + " is owed to you and will be paid back."
+	}
+	w.tell(c, "accountability_cleared", "Accountability cleared", body)
+	return nil
 }
 
 // clearAccounts is verify_return and approve_accountability.

@@ -170,12 +170,12 @@ WHERE a.id = ANY($1) ORDER BY a.updated_at DESC, a.id LIMIT $2`, ids, completion
 // their own team's invoices against the plan; the Accountant pays confirmed
 // ones.
 func partnerInvoiceTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	status, title, action, url := "confirmed_by_pl", "Process Partner Payment", "Pay", "/accounts/partner-payments"
+	status, title, action := "confirmed_by_pl", "Process Partner Payment", "Pay"
 	// An invoice with nothing on it yet is in no country, so everyone sees it.
 	where, args := `($2::text IS NULL OR NOT EXISTS (SELECT 1 FROM partner_invoice_item i WHERE i.invoice_id = pi.id) OR EXISTS (SELECT 1 FROM partner_invoice_item i WHERE i.invoice_id = pi.id AND `+workHeld("i.activity_id", 2)+`))`, []any{status, r.heldBy()}
 	switch r.role {
 	case leadRole:
-		status, title, action, url = "submitted_to_pl", "Confirm Partner Invoice Against the Plan", "Confirm", "/fund-approvals"
+		status, title, action = "submitted_to_pl", "Confirm Partner Invoice Against the Plan", "Confirm"
 		team, err := s.supervisees(ctx, r)
 		if err != nil || len(team) == 0 {
 			return nil, err
@@ -196,7 +196,7 @@ func partnerInvoiceTodos(ctx context.Context, s *Service, r *reader) ([]todo, er
 		if label == "" {
 			label = kind
 		}
-		return asked("pinv-"+id, title, partner+" · "+label+" · "+from.Format("02 Jan")+" – "+to.Format("02 Jan 2006"), "Finance", "high", partner, action, url), nil
+		return asked("pinv-"+id, title, partner+" · "+label+" · "+from.Format("02 Jan")+" – "+to.Format("02 Jan 2006"), "Finance", "high", partner, action, "/partner-invoices/"+id), nil
 	}, `SELECT pi.id, COALESCE(p.name, 'Partner'), pi.invoice_type, pi.period_start, pi.period_end FROM partner_invoice pi
 LEFT JOIN partner p ON p.id = pi.partner_id AND p.deleted_at IS NULL WHERE pi.status = $1 AND `+where+` ORDER BY pi.created_at, pi.id LIMIT 20`, args...)
 }

@@ -334,6 +334,13 @@ WHERE sv.user_id = $1 AND sup.user_id IS NOT NULL AND sup.user_id <> '' ORDER BY
 	if err := s.db.QueryRow(ctx, `SELECT COALESCE(name, '') FROM "user" WHERE id = $1`, a.owner).Scan(&found); err == nil && found != "" {
 		name = found
 	}
+	// The week the money was paid in, where the Lead confirms it.
+	request := "/fund-requests/weekly"
+	var week string
+	if err := s.db.QueryRow(ctx, `SELECT l.weekly_fund_request_id FROM weekly_fund_request_line l JOIN advance_request a ON a.budget_line_id = l.activity_budget_line_id
+WHERE a.id = $1 ORDER BY l.created_at DESC LIMIT 1`, a.id).Scan(&week); err == nil {
+		request += "/" + week
+	}
 	seen := map[string]bool{}
 	recipients := make([]noticeRecipient, 0, len(leads))
 	for _, l := range leads {
@@ -341,7 +348,7 @@ WHERE sv.user_id = $1 AND sup.user_id IS NOT NULL AND sup.user_id <> '' ORDER BY
 			continue
 		}
 		seen[l.id] = true
-		r := noticeRecipient{id: l.id, route: "/fund-requests/weekly", label: "Open Fund Request"}
+		r := noticeRecipient{id: l.id, route: request, label: "Open Fund Request"}
 		if strings.EqualFold(l.role, "Accountant") {
 			r.route, r.label = "/disbursements", "Open Finance Queue"
 		}

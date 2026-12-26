@@ -214,6 +214,11 @@ func TestANewSchoolGoesFromTheRegisterToClearedAccounts(t *testing.T) {
 	clear := r.link("accountant", r.link("accountant", "/todos", "/disbursements?", week), "action=confirm_accountability", week)
 	r.kept(r.fills("accountant", clear, nil), "Accountability cleared")
 	r.refused(r.press("accountant", clear, "", nil), "No submitted accountability")
+	// Every notice of the money opens the week it is about.
+	r.is(`SELECT count(*)::text FROM notification n JOIN "user" u ON u.id = n.recipient_id WHERE n.category = 'finance' AND n.context_type IN ('WeeklyFundRequest', 'AdvanceRequest')
+  AND (n.context_id = '`+week+`' OR n.context_id = '`+advance+`') AND n.target_route NOT LIKE '%`+week+`%'`, "0")
+	r.is(`SELECT n.title || ' ' || n.target_route FROM notification n WHERE n.recipient_id = '`+owner+`' AND n.source_event_type = 'accountability_cleared' AND n.context_id = '`+week+`'`,
+		"Accountability cleared /fund-requests/weekly/"+week)
 	if got := asked() + " " + r.one(`SELECT accounted_amount::text || ' ' || (accounted_amount + returned_amount = disbursed_amount)::text FROM weekly_fund_request WHERE id = '`+week+`'`); got != "accounted 9000 true" {
 		t.Errorf("the week in the end: %s", got)
 	}
