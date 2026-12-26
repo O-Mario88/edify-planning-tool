@@ -131,15 +131,22 @@ func (v *view) balanceStrip() *screensv1.PageBlock {
 // application draws them.
 func (v *view) requestTables() *screensv1.PageBlock {
 	all := func(leave) bool { return true }
-	past := func(l leave) bool { return slices.Contains(rules.PastStatuses, l.status) }
+	today := v.today.Format(time.DateOnly)
+	past := func(l leave) bool {
+		return slices.Contains(rules.PastStatuses, l.status) || l.status == "cancelled" || l.end < today
+	}
 	segment := func(label string, active bool, keep func(leave) bool) *screensv1.PageSegment {
 		t := &screensv1.PageTable{EmptyMessage: "When you submit a request, its approval and coverage status will appear here."}
-		for _, c := range []string{"Leave type", "Start date", "End date", "Duration", "Status", "Coverage", "Reviewer"} {
+		for _, c := range []string{"Leave type", "Start date", "End date", "Duration", "Status", "Coverage", "Reviewer", ""} {
 			t.Columns = append(t.Columns, &screensv1.PageColumn{Label: c})
 		}
 		for _, l := range v.leaves {
 			if !keep(l) {
 				continue
+			}
+			own := &screensv1.PageCell{}
+			if slices.Contains([]string{"pending", "hr_review"}, l.status) {
+				own.Actions = []*screensv1.PageAction{{Key: "button", Label: "Cancel request", Enabled: true, Href: Path + l.id + "/cancel", Drawer: true}}
 			}
 			covered := l.coverName
 			if covered == "" {
@@ -147,7 +154,7 @@ func (v *view) requestTables() *screensv1.PageBlock {
 			}
 			t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: v.label(l.kind), Strong: true}, {Text: l.start}, {Text: l.end},
 				{Text: fmt.Sprintf("%d day%s", l.charged, plural(l.charged))}, {Text: pyTitle(strings.ReplaceAll(l.status, "_", " ")), Tone: "primary", Badge: true},
-				{Text: covered}, {Text: v.reviewer(l, "Pending Review")}}})
+				{Text: covered}, {Text: v.reviewer(l, "Pending Review")}, own}})
 		}
 		return &screensv1.PageSegment{Label: label + " " + strconv.Itoa(len(t.Rows)), Active: active, Blocks: []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Table{Table: t}}}}
 	}
@@ -202,9 +209,13 @@ func (v *view) impactPanel() *screensv1.PageBlock {
 	} else {
 		items = append(items, text("No leave period to assess"), text("Impact analysis appears after you create a request."))
 	}
+	active := 0
+	if v.alone {
+		active = len(v.mine) + len(v.delegated)
+	}
 	// "{{ my_coverages|length|add:delegations_for_me|length }} active": add
-	// cannot add a queryset to a number, so the count always reads 0.
-	items = append(items, text("Accountability"), heading("Coverage & handover"), text("0 active"))
+	// cannot add a queryset to a number, so the existing page always reads 0.
+	items = append(items, text("Accountability"), heading("Coverage & handover"), text(strconv.Itoa(active)+" active"))
 	for _, c := range v.pending {
 		items = append(items, text("Coverage request"), text(c.name), text(slice(c.start, 5, 99)+" – "+slice(c.end, 5, 99)))
 		if v.alone {

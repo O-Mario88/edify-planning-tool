@@ -3,6 +3,7 @@ package leaveapprovals
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -251,6 +252,12 @@ type candidate struct{ id, name, role string }
 func eligibleCover(ctx context.Context, db schooldirectory.Querier, l leave) ([]candidate, error) {
 	base := `sp.deleted_at IS NULL AND sp.onboarding_state = 'active' AND NOT (sp.id = $1)
   AND NOT (sp.id IN (SELECT staff_id FROM leave WHERE status = 'approved' AND start_date <= $2 AND end_date >= $3 AND staff_id IS NOT NULL))`
+	if slices.Contains([]string{"CCEO", "Program Lead", "CountryDirector", "ImpactAssessment", "Accountant"}, l.staffRole) {
+		// A country's own staff are covered from their country, or by the
+		// Regional Vice President, who reaches every one.
+		base += ` AND (COALESCE(sp.country, '') = '' OR u.active_role = 'RegionalVicePresident'
+  OR EXISTS (SELECT 1 FROM staff_profile own WHERE own.id = $1 AND COALESCE(own.country, '') IN ('', sp.country)))`
+	}
 	args := []any{l.staffID, l.end, l.start}
 	var supervisor string
 	if err := db.QueryRow(ctx, `SELECT supervisor_id FROM staff_supervisor_assignment WHERE supervisee_id = $1 ORDER BY id LIMIT 1`, l.staffID).Scan(&supervisor); err != nil && err != pgx.ErrNoRows {

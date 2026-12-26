@@ -39,7 +39,7 @@ func recordsOf(page *screensv1.GetPageResponse) []*screensv1.PageRecord {
 func TestTheClustersPageListsTheOfficersOwnClusters(t *testing.T) {
 	var owned int
 	if err := admin.QueryRow(context.Background(), `
-SELECT count(*) FROM cluster c JOIN staff_profile sp ON sp.id = c.responsible_staff_id JOIN "user" u ON u.id = sp.user_id
+SELECT count(*) FROM cluster c JOIN "user" u ON true JOIN staff_profile sp ON sp.user_id = u.id AND c.responsible_staff_id IN (sp.id, u.id)
 WHERE u.email = 'cceo@edify.org' AND c.deleted_at IS NULL AND c.status = 'active'`).Scan(&owned); err != nil || owned == 0 {
 		t.Skip("the seeded officer owns no cluster")
 	}

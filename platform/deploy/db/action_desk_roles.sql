@@ -1033,7 +1033,7 @@ GRANT SELECT (id) ON data_quality_issue TO edify_gateway_ro;
 -- (which freezes the figures) and closed, each person's columns, sign-off,
 -- calibration, and the agreed numbers written to My Targets.
 GRANT SELECT, INSERT (id, created_at, updated_at, fy, active_window, status, opened_by_id, reopening_reason),
-      UPDATE (active_window, window_opened_at, window_deadline, window_closed_at, updated_at) ON hr_performance_cycle TO edify_activities_rw;
+      UPDATE (active_window, window_opened_at, window_deadline, window_closed_at, reopened_by_id, reopened_at, reopening_reason, updated_at) ON hr_performance_cycle TO edify_activities_rw;
 GRANT SELECT, INSERT (id, created_at, updated_at, staff_id, fy, review_type, period, due_date, stage, status, score),
       UPDATE (stage, status, updated_at, rating, acknowledged_at, closed_at, calibration_result, calibration_note, calibrated_by_id, calibrated_at, employee_reflection_at)
   ON hr_performance_review TO edify_activities_rw;

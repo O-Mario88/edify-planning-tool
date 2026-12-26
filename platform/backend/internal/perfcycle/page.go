@@ -31,6 +31,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrregister"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -90,7 +91,11 @@ type readiness struct {
 }
 
 // agreement is one annual agreement's row.
-type agreement struct{ id, staff, name, stage string }
+type agreement struct {
+	id, staff, name, stage string
+	// signed is whether the open window's conversation is signed off.
+	signed bool
+}
 
 // quarterEnd is the quarter today falls in (October starts Q1) and the day
 // it ends.
@@ -162,7 +167,8 @@ SELECT (SELECT count(*) FROM staff),
 		return nil, true, fmt.Errorf("perfcycle: reading the people reach: %w", err)
 	}
 	rows, err := s.db.Query(ctx, `
-SELECT r.id, r.staff_id, COALESCE(u.name, '—'), r.stage FROM hr_performance_review r
+SELECT r.id, r.staff_id, COALESCE(u.name, '—'), r.stage, EXISTS (SELECT 1 FROM hr_performance_snapshot s JOIN hr_performance_cycle c ON c.fy = r.fy AND c.active_window = s."window"
+  WHERE s.review_id = r.id AND s.signed_off_at IS NOT NULL) FROM hr_performance_review r
 JOIN staff_profile rp ON rp.id = r.staff_id LEFT JOIN "user" u ON u.id = rp.user_id
 WHERE r.fy = $1 AND r.review_type = $2 AND r.staff_id IN (
   SELECT sp.id FROM staff_profile sp JOIN "user" pu ON pu.id = sp.user_id
@@ -173,7 +179,7 @@ ORDER BY u.name`, args...)
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (agreement, error) {
 		var a agreement
-		return a, row.Scan(&a.id, &a.staff, &a.name, &a.stage)
+		return a, row.Scan(&a.id, &a.staff, &a.name, &a.stage, &a.signed)
 	})
 	if err != nil {
 		return nil, true, fmt.Errorf("perfcycle: reading the agreements: %w", err)
@@ -307,16 +313,18 @@ func cycleActions(fy string, open bool, window string) []*screensv1.PageAction {
 func rowActions(a agreement, yearEnd bool) []*screensv1.PageAction {
 	at := Path + "/" + a.id + "/"
 	out := []*screensv1.PageAction{}
-	if a.stage == "priorities_agreed" {
-		out = append(out, desk.Menu("Return for correction", at+"return"))
-	} else {
-		out = append(out, desk.Menu("Approve & lock", at+"approve"), desk.Menu("Return for correction", at+"return"))
+	if !hrdesk.Agreed(a.stage) {
+		out = append(out, desk.Menu("Approve & lock", at+"approve"))
+	}
+	out = append(out, desk.Menu("Return for correction", at+"return"))
+	if a.signed {
+		out = append(out, desk.Menu("Reopen conversation", at+"reopen"))
 	}
 	if !yearEnd {
 		return out
 	}
 	switch a.stage {
-	case "hr_quality_review", "manager_assessment":
+	case "priorities_agreed", "hr_quality_review", "manager_assessment":
 		out = append(out, desk.Menu("Ready for SLT", at+"submit_calibration"))
 	case "ready_for_slt_calibration":
 		out = append(out, desk.Menu("Record calibration", at+"calibrate"))

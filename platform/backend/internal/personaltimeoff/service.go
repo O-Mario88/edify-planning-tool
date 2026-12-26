@@ -216,7 +216,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, r role) (*screens
 		return nil, err
 	}
 	if len(v.leaves) > 0 {
-		if v.impact, err = s.preview(ctx, p, staffID, v.leaves[0]); err != nil {
+		if v.impact, err = s.preview(ctx, v, p, staffID, v.leaves[0]); err != nil {
 			return nil, err
 		}
 	}
@@ -556,10 +556,13 @@ WHERE a.responsible_staff_id = ANY($1) AND a.status = ANY($2) AND a.deleted_at I
 
 // preview is LeaveImpactPreviewService.preview_impact over the latest
 // request.
-func (s *Service) preview(ctx context.Context, p auth.Principal, staffID string, l leave) (*impact, error) {
+func (s *Service) preview(ctx context.Context, v *view, p auth.Principal, staffID string, l leave) (*impact, error) {
 	start, err1 := time.Parse(time.DateOnly, l.start)
 	end, err2 := time.Parse(time.DateOnly, l.end)
 	if err1 != nil || err2 != nil {
+		if v.alone {
+			return nil, nil // dates nobody can read have no impact to work out
+		}
 		return nil, errPassOn
 	}
 	im := &impact{start: l.start, end: l.end}
