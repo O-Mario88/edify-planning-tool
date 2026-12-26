@@ -88,7 +88,7 @@ func (s *Service) Enrol(ctx context.Context, p auth.Principal, schoolPK string, 
 	if s.saves == nil {
 		return EnrolAnswer{}, errors.New("projectcapacity: no saves")
 	}
-	if !rbac.Grants(p.ActiveRole, "project.assignSchool") {
+	if !rbac.Grants(p.RoleKey(), "project.assignSchool") {
 		return EnrolAnswer{Refused: "You do not have permission to assign projects."}, nil
 	}
 	if strings.TrimSpace(f.ProjectID) == "" {

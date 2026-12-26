@@ -53,7 +53,7 @@ type moneyWork struct {
 }
 
 func (s *Service) readWork(ctx context.Context, p auth.Principal, id string) (w moneyWork, err error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, "/disbursements") {
+	if !pageaccess.CanOpen(p.RoleKey(), false, "/disbursements") {
 		return w, pagegate.ErrNotAvailable
 	}
 	var countries []string
@@ -117,7 +117,7 @@ func (s *Service) activityFinance(ctx context.Context, p auth.Principal, id stri
 	if w.schoolID != "" {
 		what += " at " + w.schoolName
 		place.Value = w.schoolName
-		if link := "/schools/" + w.schoolID; pageaccess.CanOpen(p.ActiveRole, false, link) {
+		if link := "/schools/" + w.schoolID; pageaccess.CanOpen(p.RoleKey(), false, link) {
 			place.Href = link
 		}
 	}

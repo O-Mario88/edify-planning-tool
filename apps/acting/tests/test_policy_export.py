@@ -19,8 +19,10 @@ from django.test import SimpleTestCase
 from apps.acting import services
 from apps.acting.management.commands.export_acting_policy import (
     EXPORT_PATH,
+    WRITES_PATH,
     granted,
     rendered,
+    rendered_writes,
 )
 from apps.acting.policy import ACTING_ROLES
 
@@ -34,6 +36,16 @@ class ActingPolicyExportTest(SimpleTestCase):
             rendered(),
             "The acting policy changed; run `python manage.py export_acting_policy` "
             "so the Go gateway appoints by the same one.",
+        )
+
+    def test_the_gateways_answers_for_every_action_are_current(self):
+        exported = (Path(settings.BASE_DIR) / WRITES_PATH).read_text(encoding="utf-8")
+
+        self.assertEqual(
+            exported,
+            rendered_writes(),
+            "What an acting appointment may send changed; run `python manage.py "
+            "export_acting_policy` so the Go gateway is tested against it.",
         )
 
     def test_the_export_records_what_an_appointment_here_records(self):

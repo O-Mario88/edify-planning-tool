@@ -136,7 +136,7 @@ func (r *Rows) readOnly(ctx context.Context, read func(tx pgx.Tx) error) error {
 // Drawer is the edit drawer for the rate key (mode=edit). ErrHandOn is a
 // drawer Go does not draw.
 func (r *Rows) Drawer(ctx context.Context, p auth.Principal, key string, query url.Values) (*screensv1.PageDrawer, error) {
-	if p.ActiveRole != countryDirector || p.Acting != nil || p.InActingAppointment || query.Get("mode") != "edit" {
+	if p.ActiveRole != countryDirector || p.ActsForLeader() || query.Get("mode") != "edit" {
 		return nil, ErrHandOn
 	}
 	for name := range query {

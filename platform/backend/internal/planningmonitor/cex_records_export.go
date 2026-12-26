@@ -31,7 +31,7 @@ func CountryExecutionRecordsExportRoute(db schooldirectory.Querier, now func() t
 
 func cexRecordsExport(ctx context.Context, db schooldirectory.Querier, p auth.Principal, key string, query url.Values,
 	now time.Time) (string, []workbook.Sheet, bool, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, cexBase+"/records-export/"+key) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, cexBase+"/records-export/"+key) {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	spec, ok := cexRecordsSpec(key)

@@ -145,7 +145,7 @@ func (s *Service) AddProgrammeActivity(ctx context.Context, p auth.Principal, fo
 
 // prepareProgramme is the view and create() up to the transaction.
 func (s *Service) prepareProgramme(ctx context.Context, p auth.Principal, form url.Values, origin Origin) (*programmePlan, error) {
-	if p.InActingAppointment || !rbac.Grants(p.ActiveRole, manualActivityPermission) || rules.CalendarBlocksRefuse {
+	if p.InActingAppointment || !rbac.Grants(p.RoleKey(), manualActivityPermission) || rules.CalendarBlocksRefuse {
 		return nil, handOn("not a person adding their own programme activity")
 	}
 	own := p.StaffProfileID

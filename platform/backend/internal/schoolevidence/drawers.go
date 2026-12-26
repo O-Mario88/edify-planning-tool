@@ -502,7 +502,7 @@ func (e Evidence) checkDrawer(ctx context.Context, p auth.Principal, id string) 
 // path or a role whose page refuses it.
 func (e Evidence) Drawer(ctx context.Context, p auth.Principal, rawPath string) (*screensv1.PageDrawer, bool, error) {
 	path, _, _ := strings.Cut(rawPath, "?")
-	if !strings.HasPrefix(path, Path) || !pageaccess.CanOpen(p.ActiveRole, false, path) {
+	if !strings.HasPrefix(path, Path) || !pageaccess.CanOpen(p.RoleKey(), false, path) {
 		return nil, false, nil
 	}
 	var d *screensv1.PageDrawer
@@ -532,7 +532,7 @@ func tabURL(kind string) string { return Path + "?" + url.Values{"tab": {tabOf(k
 // Save is school evidence's saves; served is false for any other path.
 func (e Evidence) Save(ctx context.Context, p auth.Principal, rawPath string, values map[string]string) (*Saved, bool, error) {
 	path, _, _ := strings.Cut(rawPath, "?")
-	if !strings.HasPrefix(path, Path) || !pageaccess.CanOpen(p.ActiveRole, false, path) {
+	if !strings.HasPrefix(path, Path) || !pageaccess.CanOpen(p.RoleKey(), false, path) {
 		return nil, false, nil
 	}
 	switch {

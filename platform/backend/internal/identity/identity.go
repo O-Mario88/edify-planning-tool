@@ -43,7 +43,9 @@ func NewStore(db Querier) *Store {
 // that still stands on the people it names (apps.acting.services
 // .still_valid): the appointee holds the role it was made from and is not an
 // Admin; the seat and its leader are live and the leader still holds the
-// appointing role; a country seat has a country. Its labels come from the
+// appointing role; a country seat has a country. The appointee must still work
+// in the seat's country: an appointment is for the country it was made in, so
+// it lapses for a person who has moved to another. Its labels come from the
 // policy (acting.ByKey), so an entry the policy no longer has grants nothing.
 const loadAccountSQL = `
 SELECT u.id,
@@ -61,12 +63,17 @@ SELECT u.id,
        COALESCE(a.seat_name, ''),
        COALESCE(a.country, ''),
        COALESCE(a.in_capacity, false),
+       COALESCE(a.seat_user_id, ''),
+       COALESCE(a.end_date, DATE '0001-01-01'),
+       COALESCE(a.appointed_by_id, ''),
+       COALESCE(a.appointed_by_name, ''),
        COALESCE(btrim(sp.country), '')
 FROM "user" u
 LEFT JOIN staff_profile sp ON sp.user_id = u.id AND sp.deleted_at IS NULL
 LEFT JOIN LATERAL (
-  SELECT x.id, x.role_key, x.start_date, x.seat_id, x.in_capacity,
-         lu.name AS seat_name, btrim(seat.country) AS country
+  SELECT x.id, x.role_key, x.start_date, x.end_date, x.seat_id, x.in_capacity,
+         lu.id AS seat_user_id, lu.name AS seat_name, btrim(seat.country) AS country,
+         x.appointed_by_id, (SELECT ab.name FROM "user" ab WHERE ab.id = x.appointed_by_id) AS appointed_by_name
   FROM acting_assignment x
   JOIN staff_profile seat ON seat.id = x.seat_id AND seat.deleted_at IS NULL
   JOIN "user" lu ON lu.id = seat.user_id AND lu.deleted_at IS NULL AND lu.is_active
@@ -78,6 +85,7 @@ LEFT JOIN LATERAL (
     AND NOT ('Admin' = ANY(u.roles))
     AND (lu.active_role = x.appointed_by_role OR x.appointed_by_role = ANY(lu.roles))
     AND (x.scope_type <> 'country' OR btrim(seat.country) <> '')
+    AND lower(btrim(COALESCE(seat.country, ''))) = lower(btrim(COALESCE(sp.country, '')))
   ORDER BY x.start_date DESC
   LIMIT 1
 ) a ON true
@@ -92,8 +100,9 @@ func (s *Store) LoadAccount(ctx context.Context, userID string) (auth.Account, e
 		row     struct {
 			id, key, seatID, seatName, country string
 			profileCountry                     string
-			start                              time.Time
+			start, end                         time.Time
 			inCapacity                         bool
+			seatUser, byID, byName             string
 		}
 	)
 	today := acting.Today(s.now()).Format("2006-01-02")
@@ -107,6 +116,7 @@ func (s *Store) LoadAccount(ctx context.Context, userID string) (auth.Account, e
 		&account.MustChangePassword,
 		&account.StaffProfileID,
 		&row.id, &row.key, &row.start, &row.seatID, &row.seatName, &row.country, &row.inCapacity,
+		&row.seatUser, &row.end, &row.byID, &row.byName,
 		&row.profileCountry,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -120,7 +130,9 @@ func (s *Store) LoadAccount(ctx context.Context, userID string) (auth.Account, e
 			AppointmentID: row.id, RoleKey: entry.Key, ActingRole: entry.ActingRole, AppointeeRole: entry.AppointeeRole,
 			Label: entry.Label, ShortLabel: entry.ShortLabel, MonthLabel: row.start.Format("January 2006"),
 			SeatStaffID: row.seatID, SeatName: row.seatName, ScopeType: entry.ScopeType, Country: row.country,
-			InCapacity: row.inCapacity,
+			InCapacity: row.inCapacity, SeatUserID: row.seatUser,
+			StartDate: row.start.Format("2006-01-02"), EndDate: row.end.Format("2006-01-02"),
+			AppointedByID: row.byID, AppointedByName: row.byName,
 		}
 	}
 	// Edify Global (docs/migration/80, §12): the country the request is made

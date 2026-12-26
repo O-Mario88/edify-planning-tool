@@ -222,7 +222,7 @@ func (s *Service) exportFailed(w http.ResponseWriter, r *http.Request, p auth.Pr
 // refuses p the export's page. It is best-effort: a failure is logged and
 // the refusal stands.
 func (s *Service) auditRefusal(r *http.Request, p auth.Principal, target string) {
-	pages := pageaccess.RefusedPages(p.ActiveRole, false, target)
+	pages := pageaccess.RefusedPages(p.RoleKey(), false, target)
 	if len(pages) == 0 || s.refusals == nil || p.UserID == "" {
 		return
 	}

@@ -792,22 +792,72 @@ LIMIT 8`, r.p.UserID, r.p.StaffProfileID)
 	})
 }
 
-// coreSchoolTodos is _core_school_todos for a field officer: for each core
-// school in their scope, its returned slots (two) and the next unscheduled
-// slot of each kind, twelve rows at most.
+// coreSchoolTodos is _core_school_todos: for each core school of the
+// reader's own (a lead) or in their scope (a field officer), its returned
+// slots (two) and the next unscheduled slot of each kind, twelve rows at
+// most; and for a lead one follow-up per officer whose core schools have
+// gaps.
 func coreSchoolTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	if r.role == leadRole {
-		return leadCoreTodos(ctx, s, r)
+	switch r.role {
+	case leadRole:
+		own, err := s.ownCoreTodos(ctx, r, r.scope.OwnSchoolIDs)
+		if err != nil {
+			return nil, err
+		}
+		team, err := s.teamCoreTodos(ctx, r)
+		return append(own, team...), err
+	case "CCEO":
+		return s.ownCoreTodos(ctx, r, r.scope.SchoolIDs)
 	}
-	if r.role != "CCEO" {
-		return nil, errPassOn
+	return nil, errPassOn
+}
+
+// corePlans reads the year's core plans of the schools named by code, with
+// their slots.
+func (s *Service) corePlans(ctx context.Context, codes []string, fy, limit string) (plans []corePlan, err error) {
+	rows, err := s.db.Query(ctx, `SELECT id, school_id FROM core_plan
+WHERE school_id = ANY($1) AND fy = $2 AND NOT (status = ANY($3) AND status IS NOT NULL)`+limit,
+		codes, fy, []string{"Cancelled", "cancelled"})
+	if err != nil {
+		return nil, err
 	}
-	if len(r.scope.SchoolIDs) == 0 {
+	plans, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (corePlan, error) {
+		var p corePlan
+		return p, row.Scan(&p.id, &p.school)
+	})
+	if err != nil || len(plans) == 0 {
+		return nil, err
+	}
+	at := map[string]int{}
+	ids := make([]string, len(plans))
+	for i, p := range plans {
+		ids[i], at[p.id] = p.id, i
+	}
+	rows, err = s.db.Query(ctx, `SELECT id, core_plan_id, activity_type, sequence_number, status FROM core_activity_slot
+WHERE core_plan_id = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var sl coreSlot
+		var planID string
+		if err := rows.Scan(&sl.ID, &planID, &sl.Kind, &sl.Sequence, &sl.Status); err != nil {
+			return nil, err
+		}
+		p := &plans[at[planID]]
+		p.slots = append(p.slots, sl)
+	}
+	return plans, rows.Err()
+}
+
+func (s *Service) ownCoreTodos(ctx context.Context, r *reader, schoolIDs []string) ([]todo, error) {
+	if len(schoolIDs) == 0 {
 		return nil, nil
 	}
 	rows, err := s.db.Query(ctx, `SELECT school_id, name FROM school
 WHERE deleted_at IS NULL AND operational_status = ANY($1) AND id = ANY($2) AND school_type = 'core' ORDER BY created_at DESC`,
-		rules.OperatingStatuses, r.scope.SchoolIDs)
+		rules.OperatingStatuses, schoolIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -831,41 +881,8 @@ WHERE deleted_at IS NULL AND operational_status = ANY($1) AND id = ANY($2) AND s
 	if err := rows.Err(); err != nil || len(codes) == 0 {
 		return nil, err
 	}
-	rows, err = s.db.Query(ctx, `SELECT id, school_id FROM core_plan
-WHERE school_id = ANY($1) AND fy = $2 AND NOT (status = ANY($3) AND status IS NOT NULL) LIMIT 40`,
-		codes, r.fy, []string{"Cancelled", "cancelled"})
+	plans, err := s.corePlans(ctx, codes, r.fy, " LIMIT 40")
 	if err != nil {
-		return nil, err
-	}
-	type plan struct{ id, school string }
-	plans, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (plan, error) {
-		var p plan
-		return p, row.Scan(&p.id, &p.school)
-	})
-	if err != nil || len(plans) == 0 {
-		return nil, err
-	}
-	planIDs := make([]string, len(plans))
-	for i, p := range plans {
-		planIDs[i] = p.id
-	}
-	rows, err = s.db.Query(ctx, `SELECT id, core_plan_id, activity_type, sequence_number, status FROM core_activity_slot
-WHERE core_plan_id = ANY($1)`, planIDs)
-	if err != nil {
-		return nil, err
-	}
-	slots := map[string][]coreSlot{}
-	for rows.Next() {
-		var sl coreSlot
-		var planID string
-		if err := rows.Scan(&sl.ID, &planID, &sl.Kind, &sl.Sequence, &sl.Status); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		slots[planID] = append(slots[planID], sl)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	var out []todo
@@ -874,7 +891,7 @@ WHERE core_plan_id = ANY($1)`, planIDs)
 		if !ok {
 			name = p.school
 		}
-		returned, missing := corePlanGaps(slots[p.id])
+		returned, missing := corePlanGaps(p.slots)
 		for _, sl := range returned[:min(2, len(returned))] {
 			out = append(out, todo{ID: "core-returned-" + sl.ID, Title: "Fix returned core " + sl.Kind + " — " + name, Category: "Core Schools",
 				Priority: "high", StatusKey: "returned", StatusLabel: "Returned", StatusTone: "danger", DueLabel: "—", DueTone: "neutral",
@@ -893,6 +910,93 @@ WHERE core_plan_id = ANY($1)`, planIDs)
 		}
 	}
 	return out[:min(12, len(out))], nil
+}
+
+// teamCoreTodos is _team_core_school_todos.
+func (s *Service) teamCoreTodos(ctx context.Context, r *reader) ([]todo, error) {
+	team, err := s.supervisees(ctx, r)
+	if err != nil || len(team) == 0 {
+		return nil, err
+	}
+	rows, err := s.db.Query(ctx, `SELECT sp.id, COALESCE(NULLIF(u.name, ''), 'CCEO'), s.school_id FROM staff_school_assignment a
+JOIN staff_profile sp ON sp.id = a.staff_id LEFT JOIN "user" u ON u.id = sp.user_id
+JOIN school s ON s.id = a.school_id
+WHERE sp.id = ANY($1) AND s.deleted_at IS NULL AND s.operational_status = ANY($2) AND s.school_type = 'core' AND s.school_id IS NOT NULL
+GROUP BY 1, 2, 3 ORDER BY 2, 1, 3`, team, rules.OperatingStatuses)
+	if err != nil {
+		return nil, err
+	}
+	var officers []*coreOfficer
+	holders, codes := map[string][]*coreOfficer{}, []string{}
+	for rows.Next() {
+		var id, name, code string
+		if err := rows.Scan(&id, &name, &code); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if n := len(officers); n == 0 || officers[n-1].id != id {
+			officers = append(officers, &coreOfficer{id: id, name: name})
+		}
+		if holders[code] == nil {
+			codes = append(codes, code)
+		}
+		holders[code] = append(holders[code], officers[len(officers)-1])
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(codes) == 0 {
+		return nil, err
+	}
+	plans, err := s.corePlans(ctx, codes, r.fy, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range plans {
+		returned, missing := corePlanGaps(p.slots)
+		if len(returned) == 0 && len(missing) == 0 {
+			continue
+		}
+		for _, o := range holders[p.school] {
+			o.schools, o.missing, o.returned = o.schools+1, o.missing+len(missing), o.returned+len(returned)
+		}
+	}
+	var out []todo
+	for _, o := range officers {
+		if o.schools == 0 {
+			continue
+		}
+		priority, tone := "medium", "info"
+		if o.returned > 0 {
+			priority, tone = "high", "warning"
+		}
+		out = append(out, todo{ID: "core-team-" + o.id, Title: "Follow up " + o.name + "'s core school plan", Category: "Programme Implementation",
+			Priority: priority, StatusKey: "waiting_me", StatusLabel: "Waiting on Me", StatusTone: tone, DueLabel: "—", DueTone: "neutral",
+			Actionable: true, Linked: o.name + " · core schools", ActionLabel: "Open Core Schools", ActionURL: "/core-schools",
+			Shape: "/core-schools", Due: &r.today, Description: o.gaps()})
+	}
+	return out, nil
+}
+
+// gaps is what an officer's core schools still need.
+func (o *coreOfficer) gaps() string {
+	var parts []string
+	if o.missing > 0 {
+		parts = append(parts, plural(o.missing, "slot")+" not yet scheduled")
+	}
+	if o.returned > 0 {
+		parts = append(parts, strconv.Itoa(o.returned)+" returned")
+	}
+	return strings.Join(parts, " and ") + " across " + plural(o.schools, "core school") + " this financial year."
+}
+
+// coreOfficer is one officer's core schools with gaps.
+type coreOfficer struct {
+	id, name                   string
+	schools, missing, returned int
+}
+
+type corePlan struct {
+	id, school string
+	slots      []coreSlot
 }
 
 // coreSlot is one slot of a core plan.

@@ -16,7 +16,7 @@ import (
 // *CEXFollowUpError is a refusal to show.
 func SendPlanningFollowUp(ctx context.Context, db *pgxpool.Pool, deps CEXSendDeps, p auth.Principal, values map[string]string,
 	origin activities.Origin, now time.Time) (string, error) {
-	if p.Acting != nil || p.InActingAppointment {
+	if p.InActingAppointment {
 		return "", ErrCEXFollowUpHandOn
 	}
 	if p.ActiveRole != cexFollowUpRole {

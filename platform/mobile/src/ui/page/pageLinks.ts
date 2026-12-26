@@ -39,6 +39,17 @@ export function asksForFile(params: URLSearchParams): boolean {
   return Boolean(params.get('export')?.trim()) || ['csv', 'xlsx', 'excel', 'docx'].includes((params.get('format') ?? '').trim().toLowerCase());
 }
 
+/** The drawer an address opens on top of its page ("#drawer=<its path>"), or ''. */
+export function drawerOf(url: string): string {
+  const named = /#drawer=(.+)$/.exec(url)?.[1] ?? '';
+  try {
+    const path = decodeURIComponent(named);
+    return /^\/[^/]/.test(path) ? path : '';
+  } catch {
+    return '';
+  }
+}
+
 /** The web page an activity's drawer belongs to: its activity page. */
 export function webPageFor(href: string): string {
   const url = new URL(href, 'http://edify.local');

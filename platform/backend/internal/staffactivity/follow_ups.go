@@ -225,14 +225,11 @@ type viewerScope struct {
 
 func (v *viewerScope) holds(id string) bool { return v != nil && slices.Contains(v.ids, id) }
 
-// scope is viewer_scope. A Lead in an acting appointment reads the seat's
-// team too (seat(user, SCOPE_PL_TEAM)), which Go does not read: handed on.
+// scope is viewer_scope. A person acting as a Lead reads the seat's team,
+// the Lead included (teamIDs).
 func (s *Service) scope(ctx context.Context, p auth.Principal) (*viewerScope, error) {
 	switch p.ActiveRole {
 	case rules.Roles.ProgramLead:
-		if p.Acting != nil {
-			return nil, errPassOn
-		}
 		ids, err := s.teamIDs(ctx, p, s.now())
 		if err != nil {
 			return nil, err

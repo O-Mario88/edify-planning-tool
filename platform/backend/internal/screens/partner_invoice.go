@@ -87,7 +87,7 @@ func (s *Service) invoiceDrawerInGo(ctx context.Context, p auth.Principal, path 
 	if !ok || p.InActingAppointment {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, invoiceDrawerPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, invoiceDrawerPath) {
 		return &screensv1.GetDrawerResponse{Refusal: invoicePageDenied}, true, nil
 	}
 	kind := activities.OrThenStrip(query.Get("period_kind"), "month")
@@ -215,7 +215,7 @@ func (s *Service) invoiceInGo(ctx context.Context, message *screensv1.SaveDrawer
 	if !ok || !signed || p.InActingAppointment {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, invoiceDrawerPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, invoiceDrawerPath) {
 		return &screensv1.SaveDrawerResponse{Saved: false, Error: invoicePageDenied}, true, nil
 	}
 	values := message.GetValues()

@@ -83,7 +83,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if strings.TrimSuffix(path, "/") != Path {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, Path) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, Path) {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	page, err := s.page(ctx, query)

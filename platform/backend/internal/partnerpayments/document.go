@@ -51,7 +51,7 @@ func document(ctx context.Context, db schooldirectory.Querier, files Files, p au
 	if p.InActingAppointment {
 		return "", nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, target) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, target) {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	var stored, original string

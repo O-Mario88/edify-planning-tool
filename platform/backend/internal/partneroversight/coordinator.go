@@ -37,7 +37,7 @@ func returnedOf(it *item) *Returned {
 // own list on Partner Oversight holds it.
 func (s *Service) ReturnedInScope(ctx context.Context, p auth.Principal, id string) (*Returned, error) {
 	role, ok := rules.Roles[p.ActiveRole]
-	if !ok || !pageaccess.CanOpen(p.ActiveRole, false, WithdrawPath) {
+	if !ok || !pageaccess.CanOpen(p.RoleKey(), false, WithdrawPath) {
 		return nil, nil
 	}
 	it, err := s.itemInScope(ctx, p, role.Lens, id, s.now())

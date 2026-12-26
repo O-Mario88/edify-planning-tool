@@ -42,7 +42,7 @@ func dayCell(t *time.Time) workbook.Cell {
 }
 
 func cexExport(ctx context.Context, db schooldirectory.Querier, p auth.Principal, query url.Values, now time.Time) (string, []workbook.Sheet, bool, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, cexBase+"/export") {
+	if !pageaccess.CanOpen(p.RoleKey(), false, cexBase+"/export") {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	scope, err := schooldirectory.ResolveScope(ctx, db, p, now)

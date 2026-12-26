@@ -117,6 +117,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/navigation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notifymail"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/oldaddress"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/oversightportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ownedschema"
@@ -197,9 +198,13 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		auth.NewVerifier(cfg.JWTSecret, time.Now),
 		identity.NewStore(pool),
 	)
-	// Outermost first: errors are structured, then the caller is authenticated.
+	// A person working in an acting appointment is presented in the acting
+	// role, and refused what it leaves with the leader, before any module.
+	capacity := &acting.Gate{DB: pool, Logger: logger, Now: time.Now, TrustProxy: cfg.Loans.TrustProxyHeaders, Accounts: authenticator}
+	// Outermost first: errors are structured, then the caller is
+	// authenticated, then the capacity they work in is settled.
 	options := []connect.HandlerOption{
-		connect.WithInterceptors(apierr.Interceptor(logger), authenticator.Interceptor()),
+		connect.WithInterceptors(apierr.Interceptor(logger), authenticator.Interceptor(), capacity.Interceptor()),
 		connect.WithReadMaxBytes(maxRequestBytes),
 	}
 
@@ -389,6 +394,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		WithPartnerOversightSend(partneroversight.SendDeps{Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger, Delegate: actionsweep.PartnerDelegate(plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, logger)}).
 		WithPages(logger,
+			oldaddress.NewPages(time.Now),
 			clusterpage.NewService(pool, time.Now),
 			closedschools.NewService(pool, time.Now),
 			programmeschools.NewService(pool, time.Now),
@@ -486,7 +492,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			programmerollout.NewService(pool, time.Now),
 			partneroversight.NewService(pool, time.Now).WithTarget(planningmonitor.PartnerTargetReader(pool)),
 			schoolprofile.NewScopePages(pool, time.Now).WithClusterCards(clusterCards{clusteroversight.CardReader{DB: pool}}).
-				WithClusterWorkspace(clusterpage.NewService(pool, time.Now)),
+				WithClusterWorkspace(clusterpage.NewService(pool, time.Now)).WithPeople(staffPeople(pool)),
 			hrregister.NewService(pool, time.Now).WithAccessLog(pool, logger),
 			leavepolicies.NewService(pool, time.Now),
 			visitrequests.NewService(pool, time.Now),
@@ -508,6 +514,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			delivery,
 			detailPagesSvc,
 		)
+	capacity.SentTo = screenService.SentTo
 	realtimeBroker := realtime.NewBroker(time.Now)
 	tickets := support.NewService(pool, notificationcenter.NewWriter(pool, time.Now), time.Now).
 		WithNotices(plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger)
@@ -621,33 +628,33 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	mux.Handle(screensv1connect.NewPageScreenServiceHandler(screenService, options...))
 	mux.Handle(screensv1connect.NewPageDrawerServiceHandler(screenService, options...))
 	mux.Handle(screensv1connect.NewExportServiceHandler(screenService, options...))
-	exportsMgr.RegisterHTTP(mux, authenticator)
-	uploadsSvc.RegisterHTTP(mux, authenticator)
-	evidenceSvc.RegisterHTTP(mux, authenticator)
-	documentsDesk.RegisterHTTP(mux, authenticator, cfg.Loans.TrustProxyHeaders)
-	ssadecision.NewService(pool, time.Now).RegisterHTTP(mux, authenticator)
-	clusterOversightSvc.RegisterHTTP(mux, authenticator)
-	countryMapSvc.RegisterMapHTTP(mux, authenticator)
-	detailPagesSvc.RegisterHTTP(mux, authenticator)
-	realtimeBroker.RegisterHTTP(mux, authenticator)
+	exportsMgr.RegisterHTTP(mux, capacity)
+	uploadsSvc.RegisterHTTP(mux, capacity)
+	evidenceSvc.RegisterHTTP(mux, capacity)
+	documentsDesk.RegisterHTTP(mux, capacity, cfg.Loans.TrustProxyHeaders)
+	ssadecision.NewService(pool, time.Now).RegisterHTTP(mux, capacity)
+	clusterOversightSvc.RegisterHTTP(mux, capacity)
+	countryMapSvc.RegisterMapHTTP(mux, capacity)
+	detailPagesSvc.RegisterHTTP(mux, capacity)
+	realtimeBroker.RegisterHTTP(mux, capacity)
 	mux.Handle(screensv1connect.NewNotificationCenterServiceHandler(notificationcenter.NewHandler(notificationcenter.NewService(pool, notificationcenter.EmailConfigured(nil)), logger), options...))
-	notificationcenter.RegisterPreferencesHTTP(mux, authenticator, pool, time.Now)
-	tickets.Register(mux, authenticator)
-	messaging.NewNativeStore(pool, time.Now).RegisterHTTP(mux, authenticator)
+	notificationcenter.RegisterPreferencesHTTP(mux, capacity, pool, time.Now)
+	tickets.Register(mux, capacity)
+	messaging.NewNativeStore(pool, time.Now).RegisterHTTP(mux, capacity)
 	bulkActivities := activities.NewBulkHTTPHandler(visitSave(cfg, pool, logger, realtimeBroker))
 	if cfg.ExistingAppURL == "" {
 		bulkActivities = bulkActivities.WithNative(func(ctx context.Context, p auth.Principal) (activities.PartnerReach, bool, error) {
 			return partnerassigned.Reach(ctx, pool, p)
 		})
 	}
-	bulkActivities.Register(mux, authenticator)
+	bulkActivities.Register(mux, capacity)
 	// Settings (/settings): the reader's own account, read through the
 	// sign-in grant, with the same two-step policy sign-in applies.
 	settingsFieldKey, _ := signin.ParseFieldKey(cfg.SignIn.FieldEncryptionKey)
 	settingsSvc := settingspage.NewService(pool,
 		settingspage.Policy{RequiredForAll: cfg.SignIn.MFARequiredForAll, RequiredRoles: cfg.SignIn.MFARequiredRoles}, nil)
 	mux.Handle(screensv1connect.NewSettingsScreenServiceHandler(settingspage.NewHandler(settingsSvc, logger), options...))
-	settingspage.RegisterHTTP(mux, authenticator, pool, settingsSvc, settingsFieldKey, time.Now)
+	settingspage.RegisterHTTP(mux, capacity, pool, settingsSvc, settingsFieldKey, time.Now)
 	// Edify Global's countries and their versioned settings
 	// (docs/migration/80 §8), from the Go-owned country_registry.
 	mux.Handle(countriesv1connect.NewCountryServiceHandler(countryconfig.NewService(pool,
@@ -656,7 +663,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		routeplan.RouterFor(cfg.Routing.Provider, cfg.Routing.OSRMURL, cfg.Routing.GoogleKey, cfg.Routing.DailyLimit, time.Now),
 		time.Now, logger).WithVerification(pool, routesSchemaReady(pool)).WithLocationInvalidator(countryMapSvc.InvalidateMapCache)
 	mux.Handle(routesv1connect.NewRoutePlannerServiceHandler(routePlanSvc, options...))
-	routePlanSvc.RegisterHTTP(mux, authenticator, realtimeBroker)
+	routePlanSvc.RegisterHTTP(mux, capacity, realtimeBroker)
 	mux.Handle(messagingv1connect.NewMessagingServiceHandler(messaging.NewService(pool, time.Now, logger), options...))
 	mailer := loans.NewMailer(cfg.Loans)
 	clusterStore := clusterlead.NewStore(pool)
@@ -710,7 +717,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	mux.Handle(loansv1connect.NewLendingServiceHandler(loans.NewLendingService(lending), options...))
 	mux.Handle(loansv1connect.NewLoanFollowUpServiceHandler(loans.NewFollowUpService(lending), options...))
 	mux.Handle("POST /sms/delivery-report/{secret}", loanStore.DeliveryReports(cfg.Loans.SMSCallbackSecret, logger))
-	return httpmw.Chain(logger, httpmw.CORS(cfg.CORSAllowedOrigins, mux))
+	return httpmw.Chain(logger, httpmw.CORS(cfg.CORSAllowedOrigins, capacity.HTTP(mux)))
 }
 
 // visitSave is the Go visit save (docs/migration/27 §27.10), switched on by

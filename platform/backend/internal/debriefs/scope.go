@@ -91,8 +91,8 @@ func readScope(ctx context.Context, db schooldirectory.Querier, p auth.Principal
 		}
 		s.team = team
 		own := s.arg(*profile)
-		s.where = "(d.staff_id = " + own + " OR d.staff_id IN (SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id = " +
-			own + ") OR d.staff_id = ANY(" + s.arg(team) + "))"
+		s.where = "(d.staff_id = " + own + " OR d.staff_id IN (SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id = ANY(" +
+			s.arg(auth.TeamSeats(ctx, *profile)) + ")) OR d.staff_id = ANY(" + s.arg(team) + "))"
 	case p.ActiveRole == "CCEO" && profile != nil:
 		var lead *string
 		err := db.QueryRow(ctx, `SELECT supervisor_id FROM staff_supervisor_assignment WHERE supervisee_id = $1 ORDER BY id LIMIT 1`,

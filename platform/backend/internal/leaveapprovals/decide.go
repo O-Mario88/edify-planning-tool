@@ -37,7 +37,7 @@ func MayDecide(ctx context.Context, db schooldirectory.Querier, p auth.Principal
 	if err != nil || len(rows) == 0 {
 		return false, false, err
 	}
-	if p.InActingAppointment {
+	if p.ActsForLeader() {
 		return false, true, nil
 	}
 	rev, err := loadReviewer(ctx, db, p, now)

@@ -263,7 +263,7 @@ func (h Handler) whyNot(ctx context.Context, pool *pgxpool.Pool, n pushNotice, s
 				return "", "", fmt.Errorf("pushdelivery: reading whether the recipient is a team member: %w", err)
 			}
 		}
-		if !pageaccess.CanOpen(p.ActiveRole, member, n.route) {
+		if !pageaccess.CanOpen(p.RoleKey(), member, n.route) {
 			return statusSkipped, "The recipient's role cannot open what it is about.", nil
 		}
 	}

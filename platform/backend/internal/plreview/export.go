@@ -40,19 +40,21 @@ WHERE a.deleted_at IS NULL
 	case "Admin", "CountryDirector":
 		sql = cols + ` ORDER BY a.actual_delivery_date DESC NULLS LAST, a.id ASC LIMIT 1000`
 	case "Program Lead":
+		// Whose officers they are: their own, or the leader's they act for,
+		// that leader's own visits with them.
 		sql = cols + `
   AND (
-    a.responsible_staff_id IN ($1, $2)
+    a.responsible_staff_id = ANY($1)
     OR a.responsible_staff_id IN (
-      SELECT ssa.supervisee_id FROM staff_supervisor_assignment ssa WHERE ssa.supervisor_id IN ($1, $2)
+      SELECT ssa.supervisee_id FROM staff_supervisor_assignment ssa WHERE ssa.supervisor_id = ANY($2)
       UNION
       SELECT sp.user_id FROM staff_supervisor_assignment ssa
       JOIN staff_profile sp ON sp.id = ssa.supervisee_id
-      WHERE ssa.supervisor_id IN ($1, $2) AND sp.user_id IS NOT NULL
+      WHERE ssa.supervisor_id = ANY($2) AND sp.user_id IS NOT NULL
     )
   )
 ORDER BY a.actual_delivery_date DESC NULLS LAST, a.id ASC LIMIT 1000`
-		args = []any{p.StaffProfileID, p.UserID}
+		args = []any{[]string{p.StaffProfileID, p.UserID, p.TeamStaffID(), p.TeamUserID()}, append([]string{p.UserID}, p.SupervisorIDs()...)}
 	case "CCEO":
 		sql = cols + `
   AND a.responsible_staff_id IN ($1, $2)

@@ -109,10 +109,10 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, req *screensv1.Ge
 		Page: &commonv1.PageInfo{
 			Page: int32(pageNumber), PageSize: pageSize, Total: int64(total), TotalPages: int32(totalPages),
 		},
-		CanAddSchool: (rbac.Grants(p.ActiveRole, "school.createSingle") || rbac.Grants(p.ActiveRole, "school.upload")) &&
+		CanAddSchool: (rbac.Grants(p.RoleKey(), "school.createSingle") || rbac.Grants(p.RoleKey(), "school.upload")) &&
 			!scope.RegionScope,
 		ReadOnly:          scope.RegionScope,
-		MayTransferSchool: rbac.Grants(p.ActiveRole, "school.ownershipTransfer"),
+		MayTransferSchool: rbac.Grants(p.RoleKey(), "school.ownershipTransfer"),
 		MayOpenProfile:    rules.PageAccess[p.ActiveRole].Profile,
 	}
 	if response.ProgramForm, err = ProgramForm(ctx, s.db, p); err != nil {
@@ -440,17 +440,17 @@ func actions(p auth.Principal, clustered, activeProjects, takeable bool) []*scre
 	if p.ActiveRole == roleImpact {
 		add("schedule", "Schedule", true, "")
 	}
-	if rbac.Grants(p.ActiveRole, "cluster.assign") {
+	if rbac.Grants(p.RoleKey(), "cluster.assign") {
 		if clustered {
 			add("change_cluster", "Change Cluster", true, "")
 		} else {
 			add("add_to_cluster", "Add to Cluster", true, "")
 		}
 	}
-	if rbac.Grants(p.ActiveRole, "school.ownershipTransfer") {
+	if rbac.Grants(p.RoleKey(), "school.ownershipTransfer") {
 		add("reassign_owner", "Reassign Owner", true, "")
 	}
-	if rbac.Grants(p.ActiveRole, "project.assignSchool") {
+	if rbac.Grants(p.RoleKey(), "project.assignSchool") {
 		if activeProjects {
 			add("assign_to_project", "Add to Project", true, "")
 		} else {

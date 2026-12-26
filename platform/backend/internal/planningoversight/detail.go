@@ -115,11 +115,11 @@ var queueRoutes = map[string]string{"ia_verification_overdue": "/ia/verification
 
 // Record reads the work the query names, as Detail draws it.
 func (s *Service) Record(ctx context.Context, p auth.Principal, query url.Values) (*Record, string, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, DetailPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, DetailPath) {
 		return nil, DetailRefusal, nil
 	}
 	reader, ok := rules.TeamPlan.Readers[p.ActiveRole]
-	if !ok || p.Acting != nil || p.InActingAppointment || (reader.Scope == "pl" && p.ActiveRole != rules.TeamPlan.LeadRole) ||
+	if !ok || p.InActingAppointment || (reader.Scope == "pl" && p.ActiveRole != rules.TeamPlan.LeadRole) ||
 		(reader.Scope != "country" && reader.Scope != "pl" && reader.Scope != "region") {
 		return nil, "", ErrDetailHandOn
 	}

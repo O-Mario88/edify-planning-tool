@@ -47,12 +47,12 @@ func supervisedUsers(ctx context.Context, db schooldirectory.Querier, p auth.Pri
 	if p.StaffProfileID == "" {
 		return []Member{}, nil
 	}
-	if p.Acting != nil || p.InActingAppointment {
+	if p.InActingAppointment {
 		return nil, ErrHandOn
 	}
 	return readMembers(ctx, db, cols+` WHERE u.status = 'active' AND u.deleted_at IS NULL AND sp.id IN (
-		SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id = $1 AND supervisee_id <> $1)
-		ORDER BY u.name, u.id`, p.StaffProfileID)
+		SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id = ANY($1) AND NOT (supervisee_id = ANY($1)))
+		ORDER BY u.name, u.id`, p.SupervisorIDs())
 }
 
 // operating are lifecycle_models.OPERATING_STATUSES.

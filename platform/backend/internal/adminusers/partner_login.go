@@ -34,7 +34,7 @@ var partnerSetupLabels = map[string]string{
 
 // MayManagePartnerLogins is may_manage_partner_users.
 func MayManagePartnerLogins(p auth.Principal) bool {
-	return rbac.Grants(p.ActiveRole, rbac.PartnerUserManage) && rbac.Grants(p.ActiveRole, rbac.UserManage)
+	return rbac.Grants(p.RoleKey(), rbac.PartnerUserManage) && rbac.Grants(p.RoleKey(), rbac.UserManage)
 }
 
 type partnerRow struct {

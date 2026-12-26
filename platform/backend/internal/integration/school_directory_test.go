@@ -119,23 +119,33 @@ func TestOnlyTheRolesThePageAdmitsReadTheDirectory(t *testing.T) {
 	requireCode(t, err, connect.CodePermissionDenied, "")
 }
 
-func TestSomeoneActingIsStillServedByTheExistingApplication(t *testing.T) {
+// The directory lists the schools a person holds themselves, a Programme
+// Lead's too, so someone acting for the lead reads their own there, answered
+// in Go (their appointment opens the lead's team on the team's pages).
+func TestSomeoneActingReadsTheirOwnSchoolsInTheDirectory(t *testing.T) {
 	ctx := context.Background()
 	leadUser := borrowAccount(t, "pl1@edify.org")
-	_, leadSeat := staffOf(t, "pl1@edify.org")
-	cceoUser, cceo := aCCEOOf(t, leadSeat)
-	var email string
-	_ = admin.QueryRow(ctx, `SELECT email FROM "user" WHERE id = $1`, cceoUser).Scan(&email)
-	borrowAccount(t, email)
-	clearAppointments(t, leadUser, cceoUser)
+	borrowAccount(t, "cceo@edify.org")
+	officerUser, officer := staffOf(t, "cceo@edify.org") // reports to pl1
+	clearAppointments(t, leadUser, officerUser)
 	this, _, _ := months()
+	appointee := sessionOf(t, "cceo@edify.org", seededPassword).GetAccessToken()
+	own := directoryOf(t, appointee, &screensv1.GetSchoolDirectoryRequest{})
+	if own.GetPage().GetTotal() == 0 {
+		t.Skip("the seeded officer holds no school")
+	}
+
 	lead := sessionOf(t, "pl1@edify.org", seededPassword).GetAccessToken()
-	if _, err := actingClient().Appoint(ctx, authed(&identityv1.AppointRequest{AppointeeStaffId: cceo, Month: this}, lead)); err != nil {
+	if _, err := actingClient().Appoint(ctx, authed(&identityv1.AppointRequest{AppointeeStaffId: officer, Month: this}, lead)); err != nil {
 		t.Fatal(err)
 	}
-	appointee := sessionOf(t, email, seededPassword).GetAccessToken()
-	// The existing application presents an acting leader in the acting seat;
-	// the gateway sends them there (here none is configured, so it says so).
-	_, err := directoryClient().GetSchoolDirectory(ctx, authed(&screensv1.GetSchoolDirectoryRequest{}, appointee))
-	requireCode(t, err, connect.CodeUnavailable, "")
+	acting := directoryOf(t, appointee, &screensv1.GetSchoolDirectoryRequest{})
+	if acting.GetPage().GetTotal() != own.GetPage().GetTotal() {
+		t.Fatalf("acting, the officer reads %d schools; in their own role, %d", acting.GetPage().GetTotal(), own.GetPage().GetTotal())
+	}
+	// The appointment lets them add a school and never move one to another
+	// person (the existing application's acting rules).
+	if !acting.GetCanAddSchool() || acting.GetMayTransferSchool() {
+		t.Fatalf("acting for the lead: adds schools %v, transfers them %v", acting.GetCanAddSchool(), acting.GetMayTransferSchool())
+	}
 }

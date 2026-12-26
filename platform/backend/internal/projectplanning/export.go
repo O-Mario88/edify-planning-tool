@@ -17,7 +17,7 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 	if query.Get("export") != "csv" {
 		return "", nil, true, workbook.BadRequest("Only a CSV export is offered here.")
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, PagePath+"?export=csv") {
+	if !pageaccess.CanOpen(p.RoleKey(), false, PagePath+"?export=csv") {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	now := s.now()

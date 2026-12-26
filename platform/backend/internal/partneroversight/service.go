@@ -149,7 +149,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	w := workspace{role: role, period: per, status: query.Get("status"), fyOptions: schooldirectory.FYOptions(now),
 		query: query}
 	w.programLead = strings.TrimSpace(query.Get("program_lead"))
-	if w.members, err = roster(ctx, s.db, p.UserID); err != nil {
+	if w.members, err = roster(ctx, s.db, p.TeamUserID()); err != nil {
 		return nil, true, err
 	}
 	if w.withTarget, err = isRosterLead(ctx, s.db, own); err != nil {
@@ -179,7 +179,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 // drawn is whether this piece draws the reader at all: a field officer or a
 // Programme Lead in their own role, reading through their team.
 func drawn(p auth.Principal, role Role) bool {
-	if p.Acting != nil || p.InActingAppointment {
+	if p.InActingAppointment {
 		return false
 	}
 	if role.Lens == "country" || role.Lens == "region" {
