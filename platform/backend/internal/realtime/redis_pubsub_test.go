@@ -1,118 +1,15 @@
 package realtime
 
 import (
-	"bufio"
 	"context"
-	"fmt"
-	"net"
-	"strings"
-	"sync"
 	"testing"
 	"time"
+
+	"github.com/alicebob/miniredis/v2"
 )
 
-// startMockRedisPubSub spins up an in-process RESP2 Pub/Sub server to prove
-// multi-replica SSE event fan-out and strict country/role isolation across
-// independent Broker instances.
-func startMockRedisPubSub(t *testing.T) string {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	t.Cleanup(func() { _ = ln.Close() })
-
-	type lockedWriter struct {
-		mu sync.Mutex
-		w  *bufio.Writer
-	}
-	var (
-		mu   sync.Mutex
-		subs = map[string][]*lockedWriter{}
-	)
-
-	go func() {
-		for {
-			conn, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			go func(c net.Conn) {
-				defer func() { _ = c.Close() }()
-				br := bufio.NewReader(c)
-				lw := &lockedWriter{w: bufio.NewWriter(c)}
-				var subChannel string
-				defer func() {
-					if subChannel != "" {
-						mu.Lock()
-						list := subs[subChannel]
-						for i, w := range list {
-							if w == lw {
-								subs[subChannel] = append(list[:i], list[i+1:]...)
-								break
-							}
-						}
-						mu.Unlock()
-					}
-				}()
-				for {
-					val, err := readRESP(br)
-					if err != nil {
-						return
-					}
-					args, ok := val.([]any)
-					if !ok || len(args) == 0 {
-						continue
-					}
-					cmd := strings.ToUpper(fmt.Sprint(args[0]))
-					switch cmd {
-					case "SUBSCRIBE":
-						if len(args) < 2 {
-							continue
-						}
-						ch := fmt.Sprint(args[1])
-						subChannel = ch
-						mu.Lock()
-						subs[ch] = append(subs[ch], lw)
-						mu.Unlock()
-						lw.mu.Lock()
-						_ = writeRESP(lw.w, "subscribe", ch, "1")
-						_ = lw.w.Flush()
-						lw.mu.Unlock()
-					case "PUBLISH":
-						if len(args) < 3 {
-							continue
-						}
-						ch := fmt.Sprint(args[1])
-						msg := fmt.Sprint(args[2])
-						mu.Lock()
-						targets := append([]*lockedWriter(nil), subs[ch]...)
-						mu.Unlock()
-						for _, tw := range targets {
-							tw.mu.Lock()
-							_ = writeRESP(tw.w, "message", ch, msg)
-							_ = tw.w.Flush()
-							tw.mu.Unlock()
-						}
-						lw.mu.Lock()
-						_, _ = fmt.Fprintf(lw.w, ":%d\r\n", len(targets))
-						_ = lw.w.Flush()
-						lw.mu.Unlock()
-					default:
-						lw.mu.Lock()
-						_, _ = fmt.Fprintf(lw.w, "+OK\r\n")
-						_ = lw.w.Flush()
-						lw.mu.Unlock()
-					}
-				}
-			}(conn)
-		}
-	}()
-	return "redis://" + ln.Addr().String()
-}
-
 func TestMultiReplicaRedisPubSubFanoutAndIsolation(t *testing.T) {
-	redisURL := startMockRedisPubSub(t)
+	redisURL := "redis://" + miniredis.RunT(t).Addr()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

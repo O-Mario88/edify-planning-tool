@@ -158,6 +158,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectspage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/qualityflags"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/reports"
@@ -200,7 +201,11 @@ const maxRequestBytes = 1 << 20
 
 // New returns the gateway handler. summarizer may be nil.
 // Requests are noted by requests, which may be nil.
-func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, requests *telemetry.Recorder, logger *slog.Logger) http.Handler {
+func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, requests *telemetry.Recorder, logger *slog.Logger, settings ...Setting) http.Handler {
+	var set setup
+	for _, apply := range settings {
+		apply(&set)
+	}
 	authenticator := auth.NewAuthenticator(
 		auth.NewVerifier(cfg.JWTSecret, time.Now),
 		identity.NewStore(pool),
@@ -212,11 +217,12 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	// authenticated, then the capacity they work in is settled. Innermost, a
 	// save a deadlock undid is made again.
 	options := []connect.HandlerOption{
-		connect.WithInterceptors(apierr.Interceptor(logger), authenticator.Interceptor(), requests.Interceptor(), capacity.Interceptor(), deadlock.Interceptor(logger)),
+		connect.WithInterceptors(apierr.Interceptor(logger), authenticator.Interceptor(), requests.Interceptor(), capacity.Interceptor(), set.kept.Interceptor(), deadlock.Interceptor(logger)),
 		connect.WithReadMaxBytes(maxRequestBytes),
 	}
 
 	mux := http.NewServeMux()
+	metrics(mux, os.Getenv("EDIFY_METRICS_TOKEN"), set.kept, pool)
 	health.NewHandler(string(cfg.Env), cfg.Release, pool).Register(mux)
 	mux.Handle(grpchealth.NewHandler(grpchealth.NewStaticChecker(
 		identityv1connect.IdentityServiceName,
@@ -635,6 +641,10 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	if effectiveSaves.SchoolActions {
 		screenService.WithSchoolDB(pool, time.Now)
 	}
+	readcache.Opens(set.kept, screensv1connect.PageScreenServiceGetPageProcedure, screenService.GetPage)
+	readcache.Opens(set.kept, screensv1connect.HomeScreenServiceGetHomeProcedure, screenService.GetHome)
+	readcache.Opens(set.kept, screensv1connect.SchoolDirectoryScreenServiceGetSchoolDirectoryProcedure, screenService.GetSchoolDirectory)
+	readcache.Opens(set.kept, screensv1connect.MyPlanScreenServiceGetMyPlanProcedure, screenService.GetMyPlan)
 	mux.Handle(screensv1connect.NewHomeScreenServiceHandler(screenService, options...))
 	mux.Handle(screensv1connect.NewNavigationServiceHandler(screenService, options...))
 	mux.Handle(screensv1connect.NewSchoolDirectoryScreenServiceHandler(screenService, options...))

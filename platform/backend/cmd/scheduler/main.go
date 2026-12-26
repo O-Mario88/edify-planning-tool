@@ -23,6 +23,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regionaldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/scheduler"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
@@ -73,6 +75,9 @@ func run(logger *slog.Logger) error {
 	poolCfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
 	poolCfg.ConnConfig.RuntimeParams["application_name"] = "edify-scheduler"
 	countryctx.Configure(poolCfg)
+	// The gateways' kept pages learn what a job changed.
+	tracer := readcache.NewTracer(poolgate.New(workConns))
+	poolCfg.ConnConfig.Tracer = tracer
 
 	startupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -89,7 +94,14 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	kept, err := readcache.Start(startupCtx, cfg, os.Getenv("EDIFY_PAGE_CACHE"), pool, tracer, logger)
+	if err != nil {
+		return err
+	}
+	go kept.Run(ctx)
+
 	leaseCfg := poolCfg.Copy()
+	leaseCfg.ConnConfig.Tracer = nil
 	leaseCfg.MaxConns = leaseConns
 	leases, err := pgxpool.NewWithConfig(startupCtx, leaseCfg)
 	if err != nil {

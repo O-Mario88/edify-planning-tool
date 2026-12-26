@@ -272,6 +272,18 @@ func (a *Authenticator) Authenticate(ctx context.Context, header string) (Princi
 			"Invalid authentication token.")
 	}
 
+	return a.admit(ctx, claims)
+}
+
+// Admit is the person of userID as their next request would find them in
+// their own role: for a page made ready before they ask. It opens nothing
+// for anyone: what it makes is kept under what is read here, and used only
+// once they have signed in and are read the same way again.
+func (a *Authenticator) Admit(ctx context.Context, userID string) (Principal, error) {
+	return a.admit(ctx, Claims{UserID: userID})
+}
+
+func (a *Authenticator) admit(ctx context.Context, claims Claims) (Principal, error) {
 	account, err := a.accounts.LoadAccount(ctx, claims.UserID)
 	if errors.Is(err, ErrAccountNotFound) {
 		return Principal{}, apierr.New(ctx, connect.CodeUnauthenticated, apierr.ReasonAuthInvalid,
