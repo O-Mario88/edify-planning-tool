@@ -3,10 +3,14 @@ package todos
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // What the money asks of the people who approve and pay it. Each row names
@@ -96,6 +100,14 @@ const (
 	staleAdvanceDays = 14
 )
 
+// The week's request an advance is paid from, and the week it starts.
+const (
+	weekLine = `FROM weekly_fund_request_line l JOIN weekly_fund_request w ON w.id = l.weekly_fund_request_id
+  WHERE l.activity_budget_line_id = a.budget_line_id ORDER BY l.created_at DESC, l.id LIMIT 1`
+	weekOf   = `COALESCE((SELECT w.id ` + weekLine + `), '')`
+	weekFrom = `(SELECT w.week_start_date ` + weekLine + `)`
+)
+
 // accountantTodos is _accountant_todos: what is ready to pay out in the
 // reader's country, the accountabilities to clear, and the settlements that
 // stayed open.
@@ -112,6 +124,14 @@ func accountantTodos(ctx context.Context, s *Service, r *reader) ([]todo, error)
 	owed := func(id, title, description, url string) todo {
 		t := asked(id, title, description, "Finance", "high", truncateRunes(description, 60), "Open", url)
 		return t
+	}
+	// deskOn is the disbursement desk with a week's request open, or the desk.
+	deskOn := func(request string, week *time.Time) string {
+		if request == "" || week == nil {
+			return "/disbursements"
+		}
+		return "/disbursements?" + url.Values{"fy": {schooldirectory.OperationalFY(*week)}, "month": {strconv.Itoa(int(week.Month()))},
+			"item": {"wfr:" + request}}.Encode()
 	}
 	const desk, partners = "/disbursements", "/accounts/partner-payments/"
 	stale := r.today.AddDate(0, 0, -staleAdvanceDays)
@@ -134,34 +154,35 @@ WHERE f.period = 'monthly' AND f.status = $1 AND ` + personHeld("f.submitted_by_
   AND EXISTS (SELECT 1 FROM partner_payment p WHERE p.activity_id = a.id AND p.payment_type = 'advance')
   AND NOT EXISTS (SELECT 1 FROM partner_payment p WHERE p.activity_id = a.id AND p.payment_type = 'clearance') ORDER BY a.updated_at, a.id LIMIT 10`, []any{at["partner_clearance"], held}},
 		{func(id, _ string, _ int64, week *time.Time) todo {
-			return ready("disb-wfr-"+id, "Disburse Weekly Advance", "Confirmed advance for week "+monthDay(*week)+" awaits disbursement", "Weekly Advance · "+monthDay(*week), "Disburse", desk)
+			return ready("disb-wfr-"+id, "Disburse Weekly Advance", "Confirmed advance for week "+monthDay(*week)+" awaits disbursement", "Weekly Advance · "+monthDay(*week), "Disburse", deskOn(id, week))
 		}, `SELECT w.id, '', 0::bigint, w.week_start_date FROM weekly_fund_request w WHERE w.status = $1 AND ` + personHeld("w.responsible_user", 2) + `
 ORDER BY w.week_start_date DESC, w.id LIMIT 10`, []any{at["weekly_request"], held}},
-		{func(id, words string, spent int64, _ *time.Time) todo {
-			activity, receipt := cutPair(words)
-			return ready("acct-review-"+id, "Review Accountability", "Accountability submitted (NetSuite "+receipt+", "+money(spent)+" spent) awaits your clearance", "Advance · "+activity, "Review", desk)
-		}, `SELECT a.id, a.activity_id || E'\n' || COALESCE(NULLIF(a.accountability_netsuite_id, ''), '—'), COALESCE(a.accounted_amount, 0)::bigint, NULL::date FROM advance_request a
+		{func(id, words string, spent int64, week *time.Time) todo {
+			activity, words := cutPair(words)
+			receipt, request := cutPair(words)
+			return ready("acct-review-"+id, "Review Accountability", "Accountability submitted (NetSuite "+receipt+", "+money(spent)+" spent) awaits your clearance", "Advance · "+activity, "Review", deskOn(request, week))
+		}, `SELECT a.id, a.activity_id || E'\n' || COALESCE(NULLIF(a.accountability_netsuite_id, ''), '—') || E'\n' || ` + weekOf + `, COALESCE(a.accounted_amount, 0)::bigint, ` + weekFrom + ` FROM advance_request a
 WHERE a.status = $1 AND ` + workHeld("a.activity_id", 2) + ` ORDER BY a.accountability_submitted_at NULLS LAST, a.id LIMIT 8`, []any{at["accountability"], held}},
-		{func(id, _ string, amount int64, _ *time.Time) todo {
-			t := owed("reimb-"+id, "Process Reimbursement", money(amount)+" owed on an advance-funded over-spend", desk)
+		{func(id, request string, amount int64, week *time.Time) todo {
+			t := owed("reimb-"+id, "Process Reimbursement", money(amount)+" owed on an advance-funded over-spend", deskOn(request, week))
 			t.Priority = "critical"
 			return t
-		}, `SELECT a.id, '', COALESCE(NULLIF(a.reimbursed_amount, 0), a.accounted_amount, 0)::bigint, NULL::date FROM advance_request a
+		}, `SELECT a.id, ` + weekOf + `, COALESCE(NULLIF(a.reimbursed_amount, 0), a.accounted_amount, 0)::bigint, ` + weekFrom + ` FROM advance_request a
 WHERE a.status = $1 AND ` + workHeld("a.activity_id", 2) + ` ORDER BY a.created_at, a.id LIMIT 5`, []any{at["reimbursement"], held}},
-		{func(id, _ string, amount int64, _ *time.Time) todo {
-			return owed("return-"+id, "Verify Returned Cash", money(amount)+" returned and awaiting your verification", desk)
-		}, `SELECT a.id, '', a.returned_amount::bigint, NULL::date FROM advance_request a
+		{func(id, request string, amount int64, week *time.Time) todo {
+			return owed("return-"+id, "Verify Returned Cash", money(amount)+" returned and awaiting your verification", deskOn(request, week))
+		}, `SELECT a.id, ` + weekOf + `, a.returned_amount::bigint, ` + weekFrom + ` FROM advance_request a
 WHERE a.returned_amount > $1 AND a.return_verified_at IS NULL AND ` + workHeld("a.activity_id", 2) + ` ORDER BY a.created_at, a.id LIMIT 5`, []any{0, held}},
 		{func(id, who string, _ int64, _ *time.Time) todo {
 			return owed("ppay-"+id, "Pay Partner", who+" has IA-verified work awaiting payment", partners)
 		}, `SELECT a.id, COALESCE(NULLIF(p.name, ''), 'A partner'), 0::bigint, NULL::date FROM activity a LEFT JOIN partner p ON p.id = a.assigned_partner_id
 WHERE a.deleted_at IS NULL AND a.delivery_type = 'partner' AND a.payment_status = $1 AND ` + workHeld("a.id", 2) + ` ORDER BY a.created_at, a.id LIMIT 5`, []any{at["partner_payable"], held}},
-		{func(id, _ string, amount int64, _ *time.Time) todo {
-			t := owed("stale-"+id, "Chase Overdue Accountability", money(amount)+" disbursed over 14 days ago with no accountability submitted", desk)
+		{func(id, request string, amount int64, week *time.Time) todo {
+			t := owed("stale-"+id, "Chase Overdue Accountability", money(amount)+" disbursed over 14 days ago with no accountability submitted", deskOn(request, week))
 			t.Priority, t.StatusKey, t.StatusLabel, t.StatusTone = "critical", "overdue", "Overdue", "danger"
 			t.DueLabel, t.DueTone, t.Due = "Overdue", "danger", &stale
 			return t
-		}, `SELECT a.id, '', COALESCE(a.disbursed_amount, 0)::bigint, NULL::date FROM advance_request a WHERE a.status = $1 AND ` + workHeld("a.activity_id", 2) + `
+		}, `SELECT a.id, ` + weekOf + `, COALESCE(a.disbursed_amount, 0)::bigint, ` + weekFrom + ` FROM advance_request a WHERE a.status = $1 AND ` + workHeld("a.activity_id", 2) + `
   AND (a.disbursed_at AT TIME ZONE $3)::date < $4 ORDER BY a.created_at, a.id LIMIT 5`, []any{at["disbursed"], held, zone.String(), stale}},
 	} {
 		got, err := rowsOf(ctx, s, func(row pgx.CollectableRow) (todo, error) {

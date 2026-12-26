@@ -234,9 +234,22 @@ func (s *Service) workOf(ctx context.Context, p auth.Principal, id string) (main
 		return nil, nil, err
 	}
 	if other.activityType == inSchoolTrainingType {
-		return other, main, nil
+		main, other = other, main
+	}
+	// One half a lead or a verifier returned is sent again by itself: the
+	// other is already with them, or verified.
+	switch {
+	case main.ready() && !other.ready():
+		return main, nil, nil
+	case other.ready() && !main.ready():
+		return other, nil, nil
 	}
 	return main, other, nil
+}
+
+// ready is whether the work may be handed in now.
+func (w *work) ready() bool {
+	return in(startableStatuses, w.status) || in(completableStatuses, w.status)
 }
 
 func (s *Service) prepareWork(ctx context.Context, p auth.Principal, id string, form url.Values, origin Origin) (*workPlan, error) {
@@ -961,7 +974,7 @@ func (s *Service) completeFactsOfWork(ctx context.Context, p auth.Principal, id 
 		return CompleteFacts{}, err
 	}
 	for _, half := range []*work{w, visit} {
-		if half != nil && !in(startableStatuses, half.status) && !in(completableStatuses, half.status) {
+		if half != nil && !half.ready() {
 			return CompleteFacts{}, refuse(startFirst)
 		}
 	}

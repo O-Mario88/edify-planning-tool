@@ -1,0 +1,239 @@
+//go:build integration
+
+package integration
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1/screensv1connect"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+)
+
+// drawer opens a drawer as who, failing when it is refused.
+func (r recordPages) drawer(who, path string) *screensv1.PageDrawer {
+	r.Helper()
+	answer, err := screensv1connect.NewPageDrawerServiceClient(http.DefaultClient, baseURL).GetDrawer(context.Background(),
+		authed(&screensv1.GetDrawerRequest{Path: path}, r.tokens[who]))
+	if err != nil || answer.Msg.GetDrawer() == nil {
+		r.Fatalf("%s as %s did not open: %v %v", path, who, answer, err)
+	}
+	return answer.Msg.GetDrawer()
+}
+
+// fills opens a drawer, changes the named fields and saves what it then
+// holds, as the app does.
+func (r recordPages) fills(who, path string, changed map[string]string) *screensv1.SaveDrawerResponse {
+	r.Helper()
+	values := map[string]string{}
+	for _, item := range r.drawer(who, path).GetItems() {
+		if f := item.GetField(); f.GetName() != "" && f.GetValue() != "" {
+			values[f.GetName()] = f.GetValue()
+		}
+	}
+	for name, value := range changed {
+		values[name] = value
+	}
+	return r.press(who, path, "", values)
+}
+
+// link is the address on who's page that holds every part.
+func (r recordPages) link(who, path string, parts ...string) string {
+	r.Helper()
+	page, err := r.get(who, path)
+	if err != nil {
+		r.Fatalf("%s as %s: %v", path, who, err)
+	}
+next:
+	for _, piece := range strings.Split(page, `"href":"`)[1:] {
+		href, _, _ := strings.Cut(piece, `"`)
+		for _, part := range parts {
+			if !strings.Contains(href, part) {
+				continue next
+			}
+		}
+		return href
+	}
+	r.Fatalf("%s as %s holds no link with %v:\n%s", path, who, parts, shorten(page))
+	return ""
+}
+
+// newSchool puts a client school in the officer's own cluster, through the
+// Add School drawer.
+func (r recordPages) newSchool(who, code, name string) (id string) {
+	r.Helper()
+	cluster := r.one(`SELECT c.id FROM cluster c JOIN "user" u ON u.email = '` + who + `@edify.org' JOIN staff_profile sp ON sp.user_id = u.id
+ WHERE c.deleted_at IS NULL AND c.status = 'active' AND c.responsible_staff_id = sp.id ORDER BY c.id LIMIT 1`)
+	r.kept(r.fills(who, "/schools/create-drawer", map[string]string{"school_id": code, "salesforce_account_id": "001" + code, "name": name,
+		"district_id": r.one(`SELECT district_id FROM cluster WHERE id = '` + cluster + `'`), "sub_county_id": r.one(`SELECT COALESCE(sub_county_id, '') FROM cluster WHERE id = '` + cluster + `'`),
+		"school_type": "client", "enrollment": "320", "cluster_id": cluster}), "was added to the directory")
+	return r.one(`SELECT id FROM school WHERE school_id = '` + code + `'`)
+}
+
+func (r recordPages) scores(who, school string, scores map[string]string) *screensv1.SaveDrawerResponse {
+	r.Helper()
+	all := map[string]string{"score_christlike_behaviour": "7", "score_exposure_to_word_of_god": "6", "score_financial_health": "2", "score_leadership": "4",
+		"score_government_requirement": "6", "score_learning_environment": "5", "score_teaching_environment": "6", "score_enrolment": "7"}
+	for name, score := range scores {
+		all["score_"+name] = score
+	}
+	return r.fills(who, "/schools/"+school+"/ssa-entry", all)
+}
+
+// plansTraining books an In-school Training and its visit from the Schedule
+// drawer, on the first day the calendar takes, and answers the pair.
+func (r recordPages) plansTraining(who, code, intervention string) (training, visit string) {
+	r.Helper()
+	client := screensv1connect.NewPlanningDrawerServiceClient(http.DefaultClient, baseURL)
+	opened, err := client.GetPlanningDrawer(context.Background(), authed(&screensv1.GetPlanningDrawerRequest{SchoolId: code, Kind: "schedule"}, r.tokens[who]))
+	if err != nil {
+		r.Fatal(err)
+	}
+	d := opened.Msg.GetDrawer()
+	course := ""
+	for _, t := range d.GetTrainings() {
+		if t.GetSsaIntervention() == intervention {
+			course = t.GetId()
+			break
+		}
+	}
+	said := ""
+	for day := time.Now().AddDate(0, 0, 3); said != "yes" && day.Before(time.Now().AddDate(0, 0, 20)); day = day.AddDate(0, 0, 1) {
+		saved, err := client.SavePlanningDrawer(context.Background(), authed(&screensv1.SavePlanningDrawerRequest{SchoolId: code, Kind: "schedule", Values: map[string]string{
+			"purpose_of_visit": "in_school_training", "activity_type": "in_school_training", "recommendation_reason": d.GetRecommendationReason(),
+			"scheduled_date": day.Format(time.DateOnly), "executor_type": "staff", "delivery_type": "staff", "activity_purpose_text": "Keep a budget",
+			"catalogue_item_id": course, "facilitating_partner_id": ""}}, r.tokens[who]))
+		if err != nil {
+			r.Fatal(err)
+		}
+		if said = saved.Msg.GetError(); saved.Msg.GetSaved() {
+			said = "yes"
+		}
+	}
+	if said != "yes" {
+		r.Fatalf("no day took the training: %s", said)
+	}
+	of := `SELECT id FROM activity WHERE school_id = (SELECT id FROM school WHERE school_id = '` + code + `') AND deleted_at IS NULL AND activity_type = `
+	return r.one(of + `'in_school_training'`), r.one(of + `'school_visit'`)
+}
+
+// comesDue makes planned work due today, as if its day had come.
+func (r recordPages) comesDue(activities ...string) {
+	r.Helper()
+	if _, err := admin.Exec(context.Background(), `UPDATE activity SET planned_date = current_date, scheduled_date = now() WHERE id = ANY($1)`, activities); err != nil {
+		r.Fatal(err)
+	}
+}
+
+// Journeys 3 and 4 of the acceptance list: a school is added, assessed and
+// verified, the training its weakest score asks for is planned, its money
+// asked for, approved, paid, received and accounted for, and the training is
+// held, returned once, sent again and verified.
+func TestANewSchoolGoesFromTheRegisterToClearedAccounts(t *testing.T) {
+	r := asPeople(t)
+	const code, name = "JRN-001", "Journey Hope Primary School"
+	school := r.newSchool("cceo", code, name)
+	status := func(id string) string { return r.one(`SELECT status FROM activity WHERE id = '` + id + `'`) }
+
+	r.refused(r.fills("cceo", "/schools/create-drawer", map[string]string{"school_id": code, "salesforce_account_id": "001" + code + "B", "name": name + " Annex",
+		"district_id": r.one(`SELECT district_id FROM school WHERE id = '` + school + `'`), "school_type": "client"}), "already")
+	r.shows("cceo", "/clusters/"+r.one(`SELECT cluster_id FROM school WHERE id = '`+school+`'`), name)
+
+	// The score: refused past 10, taken once, verified by another.
+	r.refused(r.scores("cceo", school, map[string]string{"leadership": "14"}), "Enter a score from 0 to 10")
+	r.kept(r.scores("cceo", school, nil), "SSA score saved")
+	r.refused(r.press("cceo", "/schools/"+school+"/ssa-entry", "", map[string]string{"date_of_ssa": time.Now().Format(time.DateOnly), "score_christlike_behaviour": "1",
+		"score_exposure_to_word_of_god": "1", "score_financial_health": "1", "score_leadership": "1", "score_government_requirement": "1",
+		"score_learning_environment": "1", "score_teaching_environment": "1", "score_enrolment": "1"}), "SSA already exists")
+	r.kept(r.fills("ia", "/ssa/verification/"+r.one(`SELECT id FROM ssa_record WHERE school_id = '`+school+`'`)+"/verify", nil), "verified")
+
+	training, visit := r.plansTraining("cceo", code, "financial_health")
+	r.shows("cceo", "/my-plan", name)
+
+	// The week's money, taken from the plan.
+	week := r.one(`SELECT l.weekly_fund_request_id FROM weekly_fund_request_line l JOIN activity_schedule_cost_line c ON c.id = l.activity_budget_line_id WHERE c.activity_id = '` + visit + `' LIMIT 1`)
+	starts, err := time.Parse(time.DateOnly, r.one(`SELECT week_start_date::text FROM weekly_fund_request WHERE id = '`+week+`'`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fy, month := schooldirectory.OperationalFY(starts), starts.Format("1")
+	asked := func() string { return r.one(`SELECT status FROM weekly_fund_request WHERE id = '` + week + `'`) }
+	owner := r.one(`SELECT id FROM "user" WHERE email = 'cceo@edify.org'`)
+	tail := "?" + url.Values{"fy": {fy}, "week": {starts.Format(time.DateOnly)}, "staff": {""}, "period_tab": {"week"}}.Encode()
+	r.kept(r.fills("cceo", "/fund-requests/weekly/"+week+"/confirm"+tail, nil), "submitted for supervisor approval")
+	approve := "/fund-approvals/approve?" + url.Values{"cceo": {owner}, "fy": {fy}, "month": {month}, "week": {starts.Format(time.DateOnly)}}.Encode()
+	r.kept(r.fills("pl1", approve, nil), "approved and sent to the Accountant")
+	r.refused(r.press("pl1", approve, "", nil), "not awaiting your approval")
+	desk := r.link("accountant", "/todos", "/disbursements?", week)
+	pay := r.link("accountant", desk, "action=disburse_advance", week)
+	r.kept(r.fills("accountant", pay, map[string]string{"reference": "MM-778899"}), "Advance disbursed")
+	r.refused(r.press("accountant", pay, "", map[string]string{"reference": "MM-778899", "method": "mobile_money"}), "Only a confirmed request")
+	receipt := "/fund-requests/weekly/" + week + "/confirm-receipt" + tail
+	r.refused(r.press("cceo", receipt, "", nil), "Confirm only after receiving the bank message")
+	r.kept(r.fills("cceo", receipt, map[string]string{"bank_message_received": "yes"}), "Receipt confirmed")
+
+	// The day comes: the pair is handed in together.
+	r.comesDue(training, visit)
+	complete := "/my-plan/" + visit + "/complete-drawer"
+	r.kept(r.fills("cceo", complete, map[string]string{"ssa_collected": "no", "salesforce_id": "TS-700001", "visit_salesforce_id": "SV-700001",
+		"teachers_attended": "6", "leaders_attended": "2", "actual_outcome": "A term budget was drafted"}), "")
+	r.leads("pl1", "/dashboard?view=execution", "/pl/review-queue/"+visit+"/drawer")
+
+	// The lead returns only the visit; the officer sends it again by itself.
+	r.kept(r.fills("pl1", "/pl/review-queue/"+visit+"/return-drawer", map[string]string{"reason": "Say what was agreed"}), "returned to CCEO")
+	r.kept(r.fills("pl1", "/pl/review-queue/"+training+"/drawer", nil), "verified")
+	again := r.drawer("cceo", complete)
+	if text := again.String(); strings.Contains(text, "Training ID") || !strings.Contains(text, "Say what was agreed") {
+		t.Errorf("the returned visit's drawer: %.600s", text)
+	}
+	r.kept(r.fills("cceo", complete, map[string]string{"actual_outcome": "The head teacher agreed to keep the budget"}), "")
+	if got := status(training) + " " + status(visit); got != "ia_verified submitted_to_pl" {
+		t.Errorf("the pair after the visit was sent again: %s", got)
+	}
+	r.kept(r.fills("pl1", "/pl/review-queue/"+visit+"/drawer", nil), "verified")
+	if got := status(training) + " " + status(visit); got != "ia_verified ia_verified" {
+		t.Errorf("the pair in the end: %s", got)
+	}
+
+	// The accounts: a shortfall is explained, the lead agrees, the accountant clears.
+	accounts := "/my-plan/" + visit + "/accountability"
+	paid := r.one(`SELECT disbursed_amount::text FROM weekly_fund_request WHERE id = '` + week + `'`)
+	file := stageFile(t, r.tokens["cceo"], "receipt.pdf", "application/pdf", []byte("%PDF-1.4\n%%EOF\n"))
+	r.refused(r.fills("cceo", accounts, map[string]string{"amount_spent": "9000", "amount_returned": "0", "netsuite_code": "EXP-1", "receipt_file": file}), "less than the disbursed amount")
+	r.kept(r.fills("cceo", accounts, map[string]string{"amount_spent": "9000", "amount_returned": r.one(`SELECT (` + paid + ` - 9000)::text`), "netsuite_code": "EXP-1", "receipt_file": file,
+		"variance_note": "Lunch was cheaper"}), "")
+	advance := r.one(`SELECT id FROM advance_request WHERE activity_id = '` + visit + `'`)
+	r.refused(r.press("cceo", "/fund-requests/advances/"+advance+"/pl-approve"+tail, "", nil), "cannot approve your own")
+	r.refused(r.press("pl2", "/fund-requests/advances/"+advance+"/pl-approve"+tail, "", nil), "another Program Lead's team")
+	r.kept(r.press("pl1", "/fund-requests/advances/"+advance+"/pl-approve"+tail, "", nil), "sent to the Accountant")
+	clear := r.link("accountant", r.link("accountant", "/todos", "/disbursements?", week), "action=confirm_accountability", week)
+	r.kept(r.fills("accountant", clear, nil), "Accountability cleared")
+	r.refused(r.press("accountant", clear, "", nil), "No submitted accountability")
+	if got := asked() + " " + r.one(`SELECT accounted_amount::text || ' ' || (accounted_amount + returned_amount = disbursed_amount)::text FROM weekly_fund_request WHERE id = '`+week+`'`); got != "accounted 9000 true" {
+		t.Errorf("the week in the end: %s", got)
+	}
+}
+
+// The other half: the training comes back and is sent again without its visit.
+func TestAReturnedTrainingIsSentAgainWithoutItsVisit(t *testing.T) {
+	r := asPeople(t)
+	const code = "JRN-002"
+	school := r.newSchool("cceo", code, "Kalungi Faith Academy")
+	r.kept(r.scores("cceo", school, nil), "SSA score saved")
+	training, visit := r.plansTraining("cceo", code, "financial_health")
+	r.comesDue(training, visit)
+	complete := "/my-plan/" + training + "/complete-drawer"
+	r.kept(r.fills("cceo", complete, map[string]string{"ssa_collected": "no", "salesforce_id": "TS-700002", "visit_salesforce_id": "SV-700002", "teachers_attended": "6"}), "")
+	r.kept(r.fills("pl1", "/pl/review-queue/"+training+"/return-drawer", map[string]string{"reason": "Count the teachers again"}), "returned to CCEO")
+	if text := r.drawer("cceo", complete).String(); strings.Contains(text, "School visit ID") || !strings.Contains(text, "Teachers attended") {
+		t.Errorf("the returned training's drawer: %.600s", text)
+	}
+	r.kept(r.fills("cceo", complete, map[string]string{"teachers_attended": "9"}), "")
+	r.is(`SELECT status || ' ' || teachers_attended FROM activity WHERE id = '`+training+`'`, "submitted_to_pl 9")
+	r.is(`SELECT status || ' ' || salesforce_activity_id FROM activity WHERE id = '`+visit+`'`, "submitted_to_pl SV-700002")
+}
