@@ -144,7 +144,7 @@ function Root() {
   );
   const capacity = state.status === 'signedIn' ? `${state.session.activeRole}${isWorkingAsActing(state.session) ? ':acting' : ''}` : '';
   return (
-    <OfflineProvider signedIn={signedIn} capacity={capacity} isSignedOut={state.status === 'signedOut'} api={api} isUnreachable={state.status === 'unreachable'} onReconnect={() => void retry()}>
+    <OfflineProvider signedIn={signedIn} capacity={capacity} isSignedOut={state.status === 'signedOut'} api={api} isUnreachable={state.status === 'unreachable'} onReconnect={() => void retry(true)}>
       <RootScreens />
       <CaptureHost />
     </OfflineProvider>
@@ -158,7 +158,7 @@ function Unreachable({ notice }: { readonly notice: string }) {
   if (account) {
     return (
       <>
-        <OfflineFieldApp notice={notice} onRetry={() => void retry()} onSignOut={() => void signOut()} />
+        <OfflineFieldApp notice={notice} onRetry={() => retry(true)} onSignOut={() => void signOut()} />
         <StatusBar style="light" />
       </>
     );

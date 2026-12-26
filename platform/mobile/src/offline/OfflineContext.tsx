@@ -42,6 +42,7 @@ export interface CaptureRequest {
   readonly onDone?: (saved: QueuedCapture | null) => void;
 }
 import { META } from './store';
+import { isPageCovered } from '../ui/overPage';
 import { syncQueue } from './sync';
 import type { CaptureApi, SyncResult } from './sync';
 
@@ -51,6 +52,8 @@ const PACK_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 const SYNC_EVERY_MS = 60_000;
 /** After a capture, the screen waits at most this long for the server's answer. */
 const SAVE_WAIT_MS = 8_000;
+/** While a form or a capture is open, signing back in waits, and looks again this often. */
+const WHEN_FREE_MS = 3_000;
 
 export interface NewCapture {
   readonly school: CachedSchool;
@@ -222,6 +225,15 @@ export function OfflineProvider({ signedIn, capacity, isSignedOut, api, isUnreac
   const markChanged = useCallback(() => setRevision((n) => n + 1), []);
   const reconnect = useRef(onReconnect);
   reconnect.current = onReconnect;
+  // Signing back in leaves the offline screens, and would take a half-written
+  // form or a capture with them: coming back from the camera is enough to ask.
+  const waitingToReconnect = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const reconnectWhenFree = useCallback(() => {
+    clearTimeout(waitingToReconnect.current);
+    if (isPageCovered()) waitingToReconnect.current = setTimeout(reconnectWhenFree, WHEN_FREE_MS);
+    else reconnect.current();
+  }, []);
+  useEffect(() => () => clearTimeout(waitingToReconnect.current), [isUnreachable]);
 
   // Open the encrypted store once; a crash mid-send leaves nothing half done.
   useEffect(() => {
@@ -446,23 +458,23 @@ export function OfflineProvider({ signedIn, capacity, isSignedOut, api, isUnreac
       wasOnline.current = online;
       setIsOnline(online);
       if (!cameBack) return;
-      if (isUnreachable) reconnect.current();
+      if (isUnreachable) reconnectWhenFree();
       else void syncNow();
     };
     void Network.getNetworkStateAsync().then(apply).catch(() => undefined);
     const subscription = Network.addNetworkStateListener(apply);
     return () => subscription.remove();
-  }, [isUnreachable, syncNow]);
+  }, [isUnreachable, syncNow, reconnectWhenFree]);
 
   // Back in the foreground: try again.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
       if (next !== 'active') return;
-      if (isUnreachable) reconnect.current();
+      if (isUnreachable) reconnectWhenFree();
       else void syncNow();
     });
     return () => subscription.remove();
-  }, [isUnreachable, syncNow]);
+  }, [isUnreachable, syncNow, reconnectWhenFree]);
 
   // While something waits and the app is open, try once a minute.
   useEffect(() => {

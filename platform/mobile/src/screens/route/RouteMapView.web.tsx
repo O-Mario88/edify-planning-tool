@@ -10,7 +10,7 @@ import type { RouteMapViewProps } from './RouteMapView';
 
 type MapFrame = HTMLIFrameElement & { contentWindow: (Window & { edifyRender?: (json: string) => void }) | null };
 
-export function RouteMapView({ scene, onSelect }: RouteMapViewProps) {
+export function RouteMapView({ scene, onSelect, height }: RouteMapViewProps) {
   const frame = useRef<MapFrame | null>(null);
   const [isReady, setIsReady] = useState(false);
   const html = useMemo(() => mapHtml(), []);
@@ -44,7 +44,7 @@ export function RouteMapView({ scene, onSelect }: RouteMapViewProps) {
   }, [isReady, scene]);
 
   return (
-    <View style={styles.box} accessibilityLabel="Route map">
+    <View style={height === undefined ? styles.box : { height, overflow: 'hidden' }} accessibilityLabel="Route map">
       {createElement('iframe', { ref: frame, srcDoc: html, title: 'Route map', style: { border: 0, width: '100%', height: '100%' } })}
     </View>
   );

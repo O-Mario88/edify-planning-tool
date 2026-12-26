@@ -280,7 +280,7 @@ function Result({
   return (
     <>
       <View style={[styles.previewMap, { borderColor: colors.border }]}>
-        <RouteMapView scene={previewScene} onSelect={() => undefined} />
+        <RouteMapView height={180} scene={previewScene} onSelect={() => undefined} />
       </View>
       <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <View style={styles.row}>
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
   problem: { fontFamily: fonts.medium, fontSize: 15, borderRadius: radius.sm, padding: spacing.md, lineHeight: 21 },
   card: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: 6 },
-  previewMap: { height: 180, borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
+  previewMap: { borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
   confirmRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: radius.md, padding: spacing.md },
   checkbox: { width: 22, height: 22, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   confirmText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14 },

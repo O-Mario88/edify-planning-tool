@@ -175,7 +175,7 @@ type Tab = 'today' | 'schools' | 'sync';
 
 export interface OfflineFieldAppProps {
   readonly notice: string;
-  onRetry(): void;
+  onRetry(): Promise<void>;
   onSignOut(): void;
 }
 
@@ -185,6 +185,11 @@ export function OfflineFieldApp({ notice, onRetry, onSignOut }: OfflineFieldAppP
   const insets = useSafeAreaInsets();
   const { store, account, revision, pendingCount, packAt } = useOffline();
   const [tab, setTab] = useState<Tab>('today');
+  const [isTrying, setIsTrying] = useState(false);
+  const tryAgain = () => {
+    setIsTrying(true);
+    void onRetry().finally(() => setIsTrying(false));
+  };
   const [schools, setSchools] = useState<CachedSchool[]>([]);
   const [todayIds, setTodayIds] = useState<string[]>([]);
   const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
@@ -223,8 +228,8 @@ export function OfflineFieldApp({ notice, onRetry, onSignOut }: OfflineFieldAppP
             {notice || 'Edify cannot be reached.'} What you record is kept on this phone and sent by itself.
           </Text>
         </View>
-        <Pressable onPress={onRetry} accessibilityRole="button" style={styles.bannerButton}>
-          <Text style={styles.bannerButtonText}>Try again</Text>
+        <Pressable onPress={tryAgain} disabled={isTrying} accessibilityRole="button" style={styles.bannerButton}>
+          <Text style={styles.bannerButtonText}>{isTrying ? 'Trying…' : 'Try again'}</Text>
         </Pressable>
       </View>
       {open ? (

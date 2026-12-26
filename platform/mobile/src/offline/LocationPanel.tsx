@@ -118,7 +118,7 @@ export function LocationPanel({ school, verifiedByName = '', footer, onCaptured,
       </View>
       {scene.pins.length ? (
         <View style={[styles.map, { borderColor: colors.border }]}>
-          <RouteMapView scene={scene} onSelect={() => undefined} />
+          <RouteMapView height={220} scene={scene} onSelect={() => undefined} />
         </View>
       ) : null}
       {hasPoint ? (
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   badgeMissingText: { fontFamily: fonts.semibold, fontSize: 12, color: '#92400e' },
   badgePending: { backgroundColor: '#ffedd5' },
   badgePendingText: { fontFamily: fonts.semibold, fontSize: 12, color: '#9a3412' },
-  map: { height: 220, borderRadius: radius.sm, borderWidth: 1, overflow: 'hidden', marginBottom: spacing.sm },
+  map: { borderRadius: radius.sm, borderWidth: 1, overflow: 'hidden', marginBottom: spacing.sm },
   label: { fontFamily: fonts.regular, fontSize: 13, marginTop: spacing.xs },
   value: { fontFamily: fonts.medium, fontSize: 14 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md, alignItems: 'center' },

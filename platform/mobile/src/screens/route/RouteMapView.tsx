@@ -35,9 +35,11 @@ export interface RouteMapViewProps {
   readonly onSelect: (id: string) => void;
   /** Where the same things are when the map cannot load, on a page that has them. */
   readonly otherwise?: string;
+  /** The map's own height, for a box that grows with the words under it; without it the map fills its box. */
+  readonly height?: number;
 }
 
-export function RouteMapView({ scene, onSelect, otherwise = '' }: RouteMapViewProps) {
+export function RouteMapView({ scene, onSelect, otherwise = '', height }: RouteMapViewProps) {
   const ref = useRef<MapWebViewHandle>(null);
   const [isReady, setIsReady] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
@@ -79,23 +81,25 @@ export function RouteMapView({ scene, onSelect, otherwise = '' }: RouteMapViewPr
   }
 
   return (
-    <View style={styles.box} accessibilityLabel="Route map">
-      <MapWebView
-        ref={ref}
-        source={{ html, baseUrl: 'https://localhost/' }}
-        originWhitelist={['https://*']}
-        onMessage={handleMessage}
-        javaScriptEnabled
-        scrollEnabled={false}
-        style={styles.web}
-      />
-      {!isReady ? (
-        <View style={styles.cover} pointerEvents="none">
-          <Text style={styles.note} accessibilityLiveRegion="polite">
-            {hasFailed ? `The map could not load. It needs a connection.${otherwise ? ` ${otherwise}` : ''}` : 'Loading the map…'}
-          </Text>
-        </View>
-      ) : null}
+    <View style={height === undefined ? styles.box : styles.own} accessibilityLabel="Route map">
+      <View style={height === undefined ? styles.fill : { height }}>
+        <MapWebView
+          ref={ref}
+          source={{ html, baseUrl: 'https://localhost/' }}
+          originWhitelist={['https://*']}
+          onMessage={handleMessage}
+          javaScriptEnabled
+          scrollEnabled={false}
+          style={styles.web}
+        />
+        {!isReady ? (
+          <View style={styles.cover} pointerEvents="none">
+            <Text style={styles.note} accessibilityLiveRegion="polite">
+              {hasFailed ? `The map could not load. It needs a connection.${otherwise ? ` ${otherwise}` : ''}` : 'Loading the map…'}
+            </Text>
+          </View>
+        ) : null}
+      </View>
       {isReady && isBare ? (
         <Text style={styles.bare} accessibilityLiveRegion="polite">
           The pins are right. The map behind them needs a connection.
@@ -107,6 +111,8 @@ export function RouteMapView({ scene, onSelect, otherwise = '' }: RouteMapViewPr
 
 const styles = StyleSheet.create({
   box: { flex: 1, overflow: 'hidden' },
+  own: { overflow: 'hidden' },
+  fill: { flex: 1 },
   web: { flex: 1, backgroundColor: '#eef2f3' },
   cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#eef2f3' },
   // Under the map, so that it covers no pin, name or button.

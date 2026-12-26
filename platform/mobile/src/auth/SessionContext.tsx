@@ -46,8 +46,11 @@ interface SessionContextValue {
   /** Replaces a password an administrator chose. */
   setNewPassword(password: string, confirm: string): Promise<void>;
   signOut(): Promise<void>;
-  /** Ask the server again about a saved sign-in it could not be reached for. */
-  retry(): Promise<void>;
+  /**
+   * Ask the server again about a saved sign-in it could not be reached for.
+   * From the offline screens it is asked with them left as they are.
+   */
+  retry(isInPlace?: boolean): Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -239,8 +242,8 @@ export function SessionProvider({ environment, tokenStore, children }: ProviderP
     }
   }, [signInTransport, tokenStore]);
 
-  const retry = useCallback(async () => {
-    setState({ status: 'loading' });
+  const retry = useCallback(async (isInPlace = false) => {
+    if (!isInPlace) setState({ status: 'loading' });
     await loadSession();
   }, [loadSession]);
 
