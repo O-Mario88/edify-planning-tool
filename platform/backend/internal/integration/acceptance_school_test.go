@@ -127,6 +127,27 @@ func (r recordPages) plansTraining(who, code, intervention string) (training, vi
 	return r.one(of + `'in_school_training'`), r.one(of + `'school_visit'`)
 }
 
+// plansVisit books a donor's visit from the Schedule drawer on the first day
+// the calendar takes.
+func (r recordPages) plansVisit(who, code string) string {
+	r.Helper()
+	client, said := screensv1connect.NewPlanningDrawerServiceClient(http.DefaultClient, baseURL), ""
+	for day := time.Now().AddDate(0, 0, 3); day.Before(time.Now().AddDate(0, 0, 20)); day = day.AddDate(0, 0, 1) {
+		saved, err := client.SavePlanningDrawer(context.Background(), authed(&screensv1.SavePlanningDrawerRequest{SchoolId: code, Kind: "schedule", Values: map[string]string{
+			"purpose_of_visit": "donor_visit", "activity_type": "school_visit", "scheduled_date": day.Format(time.DateOnly), "executor_type": "staff",
+			"delivery_type": "staff", "activity_purpose_text": "Show the donor the school"}}, r.tokens[who]))
+		if err != nil {
+			r.Fatal(err)
+		}
+		if saved.Msg.GetSaved() {
+			return r.one(`SELECT id FROM activity WHERE school_id = (SELECT id FROM school WHERE school_id = '` + code + `') AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1`)
+		}
+		said = saved.Msg.GetError()
+	}
+	r.Fatalf("no day took the visit: %s", said)
+	return ""
+}
+
 // comesDue makes planned work due today, as if its day had come.
 func (r recordPages) comesDue(activities ...string) {
 	r.Helper()

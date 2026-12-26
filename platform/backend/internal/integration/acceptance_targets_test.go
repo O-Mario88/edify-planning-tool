@@ -119,11 +119,7 @@ func TestACountryPriorityBecomesAnOfficersResult(t *testing.T) {
 	r.is(actual+`'`+mine+`'`, "0")
 
 	// The officer's own priority opens what counted and what did not yet.
-	if _, err := admin.Exec(context.Background(), `INSERT INTO monthly_personal_target (created_at, updated_at, id, user_id, fy, month_of_fy, target, area_id)
-SELECT now(), now(), 'jrn-visits', u.id, $1, $2::int, 4, a.id FROM "user" u, target_area a WHERE u.email = 'cceo@edify.org' AND a.key = 'school_visits'
-ON CONFLICT (user_id, area_id, fy, month_of_fy) DO UPDATE SET target = 4`, fy, monthOfFY()); err != nil {
-		t.Fatal(err)
-	}
+	r.aimsForVisits("cceo", fy)
 	tile := r.link("cceo", "/my-targets?fy="+fy+"&month="+monthOfFY(), "/my-targets/area-drawer", "area=school_visits")
 	r.opensDrawer("cceo", tile, "Validated", "Journey Target School", "Credited")
 	r.refused(&screensv1.SaveDrawerResponse{Message: r.drawerText("cceo", strings.Replace(tile, "school_visits", "nothing", 1))}, "not one of your agreed priorities")
@@ -169,3 +165,13 @@ const visitCode = "STANDARD_SCHOOL_VISIT"
 
 // monthOfFY is this month counted from October.
 func monthOfFY() string { return strconv.Itoa((int(time.Now().Month())+2)%12 + 1) }
+
+// aimsForVisits gives a person four school visits to make this month.
+func (r recordPages) aimsForVisits(who, fy string) {
+	r.Helper()
+	if _, err := admin.Exec(context.Background(), `INSERT INTO monthly_personal_target (created_at, updated_at, id, user_id, fy, month_of_fy, target, area_id)
+SELECT now(), now(), 'jrn-visits', u.id, $1, $2::int, 4, a.id FROM "user" u, target_area a WHERE u.email = $3 AND a.key = 'school_visits'
+ON CONFLICT (user_id, area_id, fy, month_of_fy) DO UPDATE SET target = 4`, fy, monthOfFY(), who+"@edify.org"); err != nil {
+		r.Fatal(err)
+	}
+}
