@@ -832,7 +832,7 @@ const styles = StyleSheet.create({
   pager: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, paddingHorizontal: 16, paddingVertical: 12 },
   pagerSummary: { fontFamily: fonts.semibold, fontSize: 12 },
   pagerAlone: { borderTopWidth: 0 },
-  pagerControls: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  pagerControls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   pageButton: { minWidth: 44, minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
   pageGap: { borderColor: 'transparent' },
   pageText: { fontFamily: fonts.bold, fontSize: 12 },

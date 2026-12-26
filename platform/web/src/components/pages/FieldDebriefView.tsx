@@ -25,6 +25,7 @@ import type { GetPageResponse } from '@/gen/edify/screens/v1/page_screen_pb';
 import type { PagePanel, PageTable } from '@/gen/edify/screens/v1/page_pb';
 
 import { Badge } from '../blocks/Badge';
+import { RailMore } from '../blocks/RailMore';
 import {
   AreaLineChart,
   DonutChart,
@@ -468,6 +469,7 @@ export function FieldDebriefView({
                 </button>
               );
             })}
+            <RailMore watch={String(activeSegIdx)} />
           </div>
         </div>
 

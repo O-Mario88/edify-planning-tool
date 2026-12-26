@@ -77,6 +77,7 @@ function Rail({ tabs }: { readonly tabs: PageLinkTabs }) {
             accessibilityState={{ selected: tab.active }}
             style={[
               styles.tab,
+              styles.gives,
               tab.active && { backgroundColor: colors.segmentActive },
               index === 0 && styles.first,
             ]}
@@ -142,6 +143,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   rail: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, borderWidth: 1, borderRadius: radius.sm },
   tab: { height: 36, paddingHorizontal: 16, justifyContent: 'center' },
+  // On a small phone the tabs give way, so More stays on the screen.
+  gives: { flexShrink: 1, minWidth: 0, paddingHorizontal: 12 },
   first: { borderTopLeftRadius: radius.sm - 1, borderBottomLeftRadius: radius.sm - 1 },
   tabText: { fontFamily: fonts.semibold, fontSize: 12 },
   tabOn: { fontFamily: fonts.bold, color: '#ffffff' },

@@ -19,6 +19,8 @@ import { cardStyles } from './shared';
 const SHADES = [100, 33, 78, 10, 55, 89, 44, 22];
 /** Room after the longest bar for its value. */
 const END_ROOM = 52;
+/** The width of one letter of the words after a bar, at most. */
+const END_LETTER = 7.5;
 const BAR_HEIGHT = 24;
 /** Narrower than this, a bar's number is written after it instead. */
 const INSIDE_MIN = 34;
@@ -108,9 +110,12 @@ export function PageChartView({ chart }: { readonly chart: PageChart }) {
                   : longest
                     ? mark(longest.value)
                     : '';
+              // Words with no room after the bar go beside the name, whole.
+              const room = width - (longest ? share(longest.value) : 0);
+              const isBeside = after.length * END_LETTER + 8 > room;
               return (
                 <View key={category} accessible accessibilityLabel={`${category}: ${bars.map((b) => `${mark(b.value)} ${chart.series[b.index].name}`).join(', ')}`}>
-                  <Text style={[styles.name, { color: colors.text }]}>{category}</Text>
+                  <Text style={[styles.name, { color: colors.text }]}>{isBeside ? `${category}: ${after}` : category}</Text>
                   <View style={styles.track}>
                     {chart.series.length === 1 ? (
                       // One series: its bar is the dark part of the pale whole
@@ -135,10 +140,10 @@ export function PageChartView({ chart }: { readonly chart: PageChart }) {
                       numberOfLines={1}
                       style={[
                         styles.end,
-                        { left: longest ? share(longest.value) : 0, maxWidth: width - (longest ? share(longest.value) : 0), color: colors.textMuted },
+                        { left: longest ? share(longest.value) : 0, maxWidth: room, color: colors.textMuted },
                       ]}
                     >
-                      {after}
+                      {isBeside ? '' : after}
                     </Text>
                   </View>
                 </View>
