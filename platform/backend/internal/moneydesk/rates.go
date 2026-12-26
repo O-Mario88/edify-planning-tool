@@ -60,6 +60,10 @@ func onlyDirector(c *desk.Call) error {
 }
 
 func (s *Service) defaultRatesDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
+	if !homecountry.IsUganda() {
+		return desk.Form("Add the Standard Costs", "FY"+c.Query.Get("fy"), "Add the List",
+			desk.Line("Every standard cost is added with no price. Work can be costed once you have entered "+homecountry.Name+"'s own amounts, in "+homecountry.Currency+".")), nil
+	}
 	return desk.Form("Initialize Default Catalogue", "FY"+c.Query.Get("fy"), "Initialize",
 		desk.Line("Every standard rate is added at its default cost. You can revise any of them afterwards.")), nil
 }
@@ -100,12 +104,18 @@ SELECT $1, $1, $2, $3::varchar, $4::varchar, 'reference', 0, false, 'draft', 'Re
 	}
 	batch := &pgx.Batch{}
 	for _, r := range canonical {
+		if !homecountry.IsUganda() {
+			r.cost = 0 // the amounts are Uganda's
+		}
 		batch.Queue(`INSERT INTO cost_setting (created_at, updated_at, id, catalogue_id, key, label, unit_cost, approved_minimum, fy, version, unit)
 SELECT $1, $1, $2, $3::varchar, $4::varchar, $5, $6::bigint, $6::bigint, $7, 1, $8 WHERE NOT EXISTS (SELECT 1 FROM cost_setting WHERE catalogue_id = $3 AND key = $4)`,
 			c.Now, cuid.New(), id, r.key, r.label, r.cost, fy, r.unit)
 	}
 	if err := c.Tx().SendBatch(c, batch).Close(); err != nil {
 		return desk.Answer{}, err
+	}
+	if !homecountry.IsUganda() {
+		return desk.Answer{Message: "The FY" + fy + " list of costs is ready. Enter each amount in " + homecountry.Currency + "."}, nil
 	}
 	return desk.Answer{Message: "The FY" + fy + " cost catalogue is ready."}, nil
 }

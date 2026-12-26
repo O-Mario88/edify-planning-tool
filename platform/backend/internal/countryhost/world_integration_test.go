@@ -43,25 +43,24 @@ const (
 func random(n int) string { return strings.Repeat(fmt.Sprintf("%x", time.Now().UnixNano()), 8)[:n] }
 
 type world struct {
-	t          *testing.T
-	ctx        context.Context
-	admin      string // the database server's address
-	blank      string
-	bin        string
-	door       string
-	doorPort   int
-	manager    string
-	placeKey   string
-	hostKey    string
-	hostPort   int
-	uganda     string
-	doorEnv    []string
-	hostEnv    []string
-	hostCmd    *exec.Cmd
-	doorCmd    *exec.Cmd
-	log        *os.File
-	bossToken  string
-	webCookies map[string]string
+	t, whole  *testing.T
+	ctx       context.Context
+	admin     string // the database server's address
+	blank     string
+	bin       string
+	door      string
+	doorPort  int
+	manager   string
+	placeKey  string
+	hostKey   string
+	hostPort  int
+	uganda    string
+	doorEnv   []string
+	hostEnv   []string
+	hostCmd   *exec.Cmd
+	doorCmd   *exec.Cmd
+	log       *os.File
+	bossToken string
 }
 
 func freePort(t *testing.T) int {
@@ -111,7 +110,7 @@ func (w *world) start(env []string, name string, args ...string) *exec.Cmd {
 	if err := cmd.Start(); err != nil {
 		w.t.Fatal(err)
 	}
-	w.t.Cleanup(func() { stop(cmd) })
+	w.whole.Cleanup(func() { stop(cmd) })
 	return cmd
 }
 
@@ -145,7 +144,7 @@ func (w *world) run(env []string, name string, args ...string) string {
 // newWorld starts the front door, Uganda's copy and one empty place.
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	w := &world{t: t, ctx: context.Background(), admin: os.Getenv("EDIFY_TEST_ADMIN_DATABASE_URL"), blank: os.Getenv("EDIFY_TEST_BLANK_DATABASE"),
+	w := &world{t: t, whole: t, ctx: context.Background(), admin: os.Getenv("EDIFY_TEST_ADMIN_DATABASE_URL"), blank: os.Getenv("EDIFY_TEST_BLANK_DATABASE"),
 		manager: random(40), placeKey: "", hostKey: random(44), doorPort: freePort(t)}
 	if w.admin == "" || w.blank == "" {
 		t.Skip("EDIFY_TEST_ADMIN_DATABASE_URL and EDIFY_TEST_BLANK_DATABASE are not set")
@@ -158,9 +157,13 @@ func newWorld(t *testing.T) *world {
 	t.Cleanup(func() {
 		if t.Failed() {
 			raw, _ := os.ReadFile(w.log.Name())
-			if len(raw) > 12000 {
-				raw = raw[len(raw)-12000:]
+			said := []string{}
+			for _, line := range strings.Split(string(raw), "\n") {
+				if !strings.Contains(line, `"level":"INFO"`) && !strings.Contains(line, "no mail provider") {
+					said = append(said, line)
+				}
 			}
+			raw = []byte(strings.Join(said[max(0, len(said)-40):], "\n"))
 			t.Logf("what the programs said:\n%s", raw)
 		}
 	})
@@ -242,7 +245,7 @@ CREATE ROLE edify_uganda_test LOGIN; END IF; END $$; GRANT edify_gateway TO edif
 			}
 		}
 	}
-	w.hostCmd = w.start(w.hostEnv, "countryhost", "run")
+	w.startHost()
 
 	w.eventually("the front door opens", func() bool { return w.get("", "/door/healthz").status == 200 })
 	w.eventually("Uganda's copy answers", func() bool { return w.get("UG", "/readyz").status == 200 })
@@ -346,7 +349,14 @@ func (w *world) choosePassword(country, token string) {
 
 func (w *world) trySignIn(country, email string) (string, reply) {
 	w.t.Helper()
-	r := w.ask(country, "", http.MethodPost, "/edify.identity.v1.SignInService/SignIn", map[string]string{"email": email, "password": goodSecret})
+	ask := func() reply {
+		return w.ask(country, "", http.MethodPost, "/edify.identity.v1.SignInService/SignIn", map[string]string{"email": email, "password": goodSecret})
+	}
+	r := ask()
+	for r.status == http.StatusTooManyRequests { // everybody here signs in from one address
+		time.Sleep(3 * time.Second)
+		r = ask()
+	}
 	var in struct {
 		Session struct {
 			AccessToken string `json:"accessToken"`
@@ -405,3 +415,34 @@ func (w *world) act(code, action, dataRules string) {
 }
 
 func (w *world) boss() string { return w.bossToken }
+
+func (w *world) startHost() { w.hostCmd = w.start(w.hostEnv, "countryhost", "run") }
+
+func (w *world) stopHost() { stop(w.hostCmd) }
+
+// gatewayOf is the process that answers for a country now.
+func (w *world) gatewayOf(code string) int {
+	out, _ := exec.Command("pgrep", "-f", "^"+w.bin+"/gateway$").Output()
+	for _, line := range strings.Fields(string(out)) {
+		var pid int
+		_, _ = fmt.Sscan(line, &pid)
+		for _, at := range w.environmentOf(pid) {
+			if strings.HasPrefix(at, `EDIFY_COUNTRY={"code":"`+code+`"`) {
+				return pid
+			}
+		}
+	}
+	return 0
+}
+
+func (w *world) environmentOf(pid int) []string {
+	raw, _ := os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid))
+	return strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
+}
+
+// as makes t the test that fails, until the function it returns is called.
+func (w *world) as(t *testing.T) func() {
+	before := w.t
+	w.t = t
+	return func() { w.t = before }
+}

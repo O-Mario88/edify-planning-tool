@@ -3,11 +3,14 @@
 package countryhost
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -99,6 +102,7 @@ func TestASuperAdminOnboardsCountriesFromTheApp(t *testing.T) {
 	tokens["UG"] = w.boss()
 
 	t.Run("a session works in its own country only", func(t *testing.T) {
+		defer w.as(t)()
 		for from, token := range tokens {
 			for to := range tokens {
 				r := w.ask(to, token, http.MethodPost, "/edify.identity.v1.IdentityService/GetSession", map[string]any{})
@@ -117,12 +121,127 @@ func TestASuperAdminOnboardsCountriesFromTheApp(t *testing.T) {
 	})
 
 	t.Run("a copy's database sign-in opens its own database only", func(t *testing.T) {
+		defer w.as(t)()
 		for _, a := range samples {
 			for _, b := range samples {
 				want := a.code == b.code
 				got := w.sql("postgres", `SELECT has_database_privilege($1, $2, 'CONNECT')::text`, "edify_copy_"+strings.ToLower(a.code), "edify_country_"+strings.ToLower(b.code))
 				if got != fmt.Sprint(want) {
 					t.Errorf("%s into %s: %s", a.code, b.code, got)
+				}
+			}
+		}
+	})
+
+	t.Run("each country goes from empty to an accounted visit in its own money", func(t *testing.T) {
+		defer w.as(t)()
+		for i, s := range samples {
+			a := at{w, s.code, "edify_country_" + strings.ToLower(s.code), map[string]string{"admin": tokens[s.code]}}
+			a.schoolToPayment(s, 15000+i*1000, 4000+i*100)
+		}
+		if n := w.sql(w.uganda, `SELECT count(*)::text FROM school`) + w.sql(w.uganda, `SELECT count(*)::text FROM activity`); n != "00" {
+			t.Errorf("the other countries' work reached Uganda's database: %s", n)
+		}
+	})
+
+	t.Run("each country's background jobs finish", func(t *testing.T) {
+		defer w.as(t)()
+		for _, job := range []string{"cluster_action_followup", "scheduler_heartbeat", "regional_structure", "edtech_reminders"} {
+			w.eventually(job+" finishes in every country", func() bool {
+				raw, _ := os.ReadFile(w.log.Name())
+				if n := strings.Count(string(raw), `"scheduler: job failed"`); n != 0 {
+					t.Fatalf("%d background jobs failed", n)
+				}
+				return strings.Count(string(raw), `"scheduler: job completed","job":"`+job+`"`) >= len(samples)
+			})
+		}
+	})
+
+	t.Run("the region sees each country's totals and no name", func(t *testing.T) {
+		defer w.as(t)()
+		if r := w.ask("RW", tokens["RW"], http.MethodPost, "/api/v1/onboarding", map[string]any{}); r.status != 503 {
+			t.Errorf("another country's administrator could add a country: %d %s", r.status, r.body)
+		}
+		w.stopHost()
+		w.startHost() // a copy sends its totals as it starts
+		w.eventually("every country's totals arrive", func() bool {
+			r := w.ask("UG", w.boss(), http.MethodGet, "/api/v1/country-totals", nil)
+			var in struct {
+				Countries []struct {
+					Code    string
+					Figures *struct {
+						Currency            string
+						Schools, MoneySpent int64
+						ActivitiesDone      int64
+					}
+				}
+			}
+			if r.status != 200 || json.Unmarshal(r.body, &in) != nil || strings.Contains(string(r.body), "Hope School") {
+				t.Fatalf("totals: %d %s", r.status, r.body)
+			}
+			ready := 0
+			for _, c := range in.Countries {
+				for i, s := range samples {
+					if c.Code == s.code && c.Figures != nil && c.Figures.Currency == s.currency && c.Figures.Schools == 1 && c.Figures.ActivitiesDone == 1 &&
+						c.Figures.MoneySpent == int64(4000+i*100) {
+						ready++
+					}
+				}
+			}
+			return ready == len(samples)
+		})
+	})
+
+	t.Run("a copy that stops is started again, and the front door can go away", func(t *testing.T) {
+		defer w.as(t)()
+		pid := w.gatewayOf("RW")
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+		w.eventually("Rwanda's copy is back", func() bool { return w.gatewayOf("RW") != pid && w.get("RW", "/readyz").status == 200 })
+		if w.get("KE", "/readyz").status != 200 {
+			t.Error("Kenya's copy stopped with Rwanda's")
+		}
+		stop(w.doorCmd)
+		gateway, _ := (Settings{FirstPort: w.hostPort}).ports("KE")
+		time.Sleep(2 * askEvery)
+		if res, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/readyz", gateway)); err != nil || res.StatusCode != 200 {
+			t.Errorf("Kenya's copy needs the front door: %v", err)
+		}
+		w.doorCmd = w.start(w.doorEnv, "frontdoor", "serve")
+		w.eventually("the front door is back", func() bool { return w.get("KE", "/readyz").status == 200 })
+	})
+
+	t.Run("a paused country is closed and nobody else's is", func(t *testing.T) {
+		defer w.as(t)()
+		w.act("KE", "pause", "")
+		w.eventually("Kenya closes", func() bool { return w.get("KE", "/readyz").status == 503 })
+		if w.get("RW", "/readyz").status != 200 || w.get("UG", "/readyz").status != 200 {
+			t.Error("another country closed too")
+		}
+		w.act("KE", "resume", "")
+		w.eventually("Kenya opens again", func() bool { return w.get("KE", "/readyz").status == 200 })
+	})
+
+	t.Run("a copy refuses another country's database", func(t *testing.T) {
+		defer w.as(t)()
+		env := w.environmentOf(w.gatewayOf("RW"))
+		for i, line := range env {
+			if strings.HasPrefix(line, "EDIFY_HTTP_ADDR=") {
+				env[i] = fmt.Sprintf("EDIFY_HTTP_ADDR=127.0.0.1:%d", freePort(t))
+			}
+		}
+		for database, words := range map[string]string{"edify_country_ke": "Kenya's", w.uganda: "not sealed to any country"} {
+			for i, line := range env {
+				if strings.HasPrefix(line, "EDIFY_DATABASE_URL=") {
+					// As the database's own administrator: only the seal stands in the way.
+					env[i] = "EDIFY_DATABASE_URL=" + w.at(database)
+				}
+			}
+			for _, program := range []string{"gateway", "scheduler"} {
+				cmd := exec.Command(w.bin + "/" + program)
+				cmd.Env = env
+				out, err := cmd.CombinedOutput()
+				if err == nil || !strings.Contains(string(out), words) {
+					t.Errorf("Rwanda's %s on %s: %v %s", program, database, err, out)
 				}
 			}
 		}

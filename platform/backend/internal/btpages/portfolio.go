@@ -46,8 +46,9 @@ func kindOf(path string) portfolioKind {
 			listHelper: "Performance compares the first and latest confirmed Financial Health SSA; training and verified practice adoption remain separate."}
 	}
 	return portfolioKind{path: path, intervention: p.GovernmentRequirement, title: "Government Requirements",
-		description: "A school-centred view of registration, taxation and NSSF support, evidence verification and SSA performance.",
-		listTitle:   "Government Requirements portfolio", stripTitle: "Government requirements headline",
+		description: homecountry.Example("A school-centred view of registration, taxation and NSSF support, evidence verification and SSA performance.",
+			"A school-centred view of registration, taxation and social security support, evidence verification and SSA performance."),
+		listTitle: "Government Requirements portfolio", stripTitle: "Government requirements headline",
 		listHelper: "Schools supported for Government Requirements, with verified compliance evidence kept distinct from SSA improvement."}
 }
 

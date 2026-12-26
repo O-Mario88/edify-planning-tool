@@ -33,6 +33,12 @@ const (
 	lockHealthHeartbeat = 400102
 	lockRegionalSweep   = 400103
 	lockEdTechSweep     = 400104
+
+	// A job holds its lease on one connection while it works on others. Leases
+	// have a pool of their own: sharing one, as many jobs as it has
+	// connections could each hold a lease and wait forever for a second.
+	leaseConns = 2
+	workConns  = 4
 )
 
 func main() {
@@ -63,7 +69,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("scheduler: parsing database URL")
 	}
-	poolCfg.MaxConns = 4
+	poolCfg.MaxConns = workConns
 	poolCfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
 	poolCfg.ConnConfig.RuntimeParams["application_name"] = "edify-scheduler"
 	countryctx.Configure(poolCfg)
@@ -82,6 +88,14 @@ func run(logger *slog.Logger) error {
 	if err := installation.Verify(startupCtx, pool); err != nil {
 		return err
 	}
+
+	leaseCfg := poolCfg.Copy()
+	leaseCfg.MaxConns = leaseConns
+	leases, err := pgxpool.NewWithConfig(startupCtx, leaseCfg)
+	if err != nil {
+		return fmt.Errorf("scheduler: opening the pool for leases: %w", err)
+	}
+	defer leases.Close()
 
 	actions, noticeSender, clusterReady := server.ClusterActionFollowUp(cfg, pool, logger)
 	region := &desk.Desk{Pool: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now, Zone: kampala}
@@ -134,7 +148,7 @@ func run(logger *slog.Logger) error {
 		},
 	}, scheduler.BuildUgandaJobs(pool)...)
 	runner := scheduler.NewRunner(
-		scheduler.NewPGLocker(pool),
+		scheduler.NewPGLocker(leases),
 		logger,
 		time.Now,
 		jobs...,

@@ -116,7 +116,25 @@ func (s Settings) Validate() error {
 // HasBuiltInHolidays says whether the national holiday calendar written into
 // the page rules is this country's: it is Uganda's. Any other country's
 // holidays are the ones recorded under Public Holidays.
-func HasBuiltInHolidays() bool { return Code == uganda.Code }
+func HasBuiltInHolidays() bool { return IsUganda() }
+
+// IsUganda says whether this is the existing copy, whose standard amounts
+// and examples are written into the pages.
+func IsUganda() bool { return Code == uganda.Code }
+
+// ClockName is what times on the country's clock are called: Kampala time,
+// Kigali time.
+func ClockName() string {
+	return strings.ReplaceAll(ZoneName[strings.LastIndex(ZoneName, "/")+1:], "_", " ")
+}
+
+// Example is a hint in a form: Uganda's own, or one that fits anywhere.
+func Example(uganda, anywhere string) string {
+	if IsUganda() {
+		return uganda
+	}
+	return anywhere
+}
 
 var (
 	countryWord  = regexp.MustCompile(`\bUganda\b`)

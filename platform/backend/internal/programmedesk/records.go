@@ -62,7 +62,7 @@ FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id LEFT JOIN hr_compensati
 		whole("base_salary", "Base salary (monthly)", amount(r.Base)),
 		whole("allowances", "Allowances (monthly)", amount(r.Allowances)),
 		desk.Select("medical_cover", "Medical cover", r.Medical, false, choices(hrforms.MedicalCovers).Options("")),
-		field("text", "pension_scheme", "Pension or social security scheme", r.Pension, 128, "e.g. NSSF"),
+		field("text", "pension_scheme", "Pension or social security scheme", r.Pension, 128, homecountry.Example("e.g. NSSF", "e.g. the national fund")),
 		desk.Area("other_benefits", "Other benefits", r.Other, false, 0, ""),
 		desk.Day("effective_date", "Effective from", iso(r.Effective), false, ""),
 		desk.Day("next_review_date", "Next pay review", iso(r.Review), false, ""),

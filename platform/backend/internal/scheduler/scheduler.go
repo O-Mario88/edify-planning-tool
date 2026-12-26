@@ -47,7 +47,9 @@ type PGLocker struct {
 	pool *pgxpool.Pool
 }
 
-// NewPGLocker builds a PostgreSQL advisory-lock Locker over pool.
+// NewPGLocker builds a PostgreSQL advisory-lock Locker over pool, which must
+// not be the pool the jobs work on: a lease keeps its connection for as long
+// as the job runs.
 func NewPGLocker(pool *pgxpool.Pool) *PGLocker {
 	return &PGLocker{pool: pool}
 }

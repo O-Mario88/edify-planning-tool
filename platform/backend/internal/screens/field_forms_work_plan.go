@@ -12,6 +12,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 const (
@@ -118,7 +119,7 @@ func workPlanAddDrawer(items []programmeChoice, districts []fieldChoice, startDa
 			formField(&screensv1.DrawerField{Name: "scheduled_date", Label: "Start date", Kind: "date", Value: startDate, Required: true}),
 			formField(&screensv1.DrawerField{Name: "end_date", Label: "End date (multi-day events only)", Kind: "date"}),
 			formField(&screensv1.DrawerField{Name: "district_id", Label: "District", Kind: "select", Options: places}),
-			formField(&screensv1.DrawerField{Name: "venue", Label: "Venue", Kind: "text", Placeholder: "e.g. Kampala Serena", MaxLength: proto.Int32(maxVenueLength)}),
+			formField(&screensv1.DrawerField{Name: "venue", Label: "Venue", Kind: "text", Placeholder: homecountry.Example("e.g. Kampala Serena", "e.g. Central Hotel"), MaxLength: proto.Int32(maxVenueLength)}),
 			formField(&screensv1.DrawerField{Name: "planned_school_count", Label: "Schools reached", Kind: "number",
 				Min: proto.Float64(1), Max: proto.Float64(maxSchoolsReached)}),
 			formField(&screensv1.DrawerField{Name: "expected_participants", Label: "Participants * (if the activity feeds or hosts people)", Kind: "number",

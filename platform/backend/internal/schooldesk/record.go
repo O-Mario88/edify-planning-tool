@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -653,7 +654,7 @@ func (s *Service) addDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	return desk.Form("Onboard new school", "", "Create school",
 		field("text", "school_id", "Official school ID", true, 64, "e.g. 9999", "Exactly as assigned. No S- prefix is added."),
 		field("text", "salesforce_account_id", "Salesforce school ID", true, 128, "e.g. 0011a00000ABCDEfgh", "Add the school in Salesforce first, then type its ID here."),
-		field("text", "name", "School name", true, 255, "e.g. Kampala Hope Academy", ""), district,
+		field("text", "name", "School name", true, 255, homecountry.Example("e.g. Kampala Hope Academy", "e.g. Hope Academy"), ""), district,
 		desk.Select("sub_county_id", "Sub-county", "", false, []*screensv1.DrawerOption{{Label: "Choose a district first"}}), owner,
 		desk.Select("school_type", "Current partner type", "client", false, types.Options("")), pupils, cluster,
 		desk.Tick("confirm_distinct", "It is a different school from any with a similar name in this district", false, "Tick this only when you are told a similar name is already there.")), nil

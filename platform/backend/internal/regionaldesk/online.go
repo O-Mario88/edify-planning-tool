@@ -8,6 +8,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -49,7 +50,7 @@ func scheduleForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	least, most := 10.0, 720.0
 	return desk.Form("Schedule online session", r.Name, "Schedule session", desk.Select("course", "Course", "", true, list.Options("Choose from the training catalogue")), desk.Input("text", "title", "Session title", "", true),
 		desk.Checks("countries", "Countries", nil, countryChoices(a.Countries(r.ID, orgstructure.OnlineManage)).Options("")), desk.Day("day", "Day", "", true, ""),
-		desk.Field(&desk.F{Kind: "text", Name: "time", Label: "Start time", Required: true, Placeholder: "14:30", Help: "Kampala time, 24 hours."}),
+		desk.Field(&desk.F{Kind: "text", Name: "time", Label: "Start time", Required: true, Placeholder: "14:30", Help: homecountry.ClockName() + " time, 24 hours."}),
 		desk.Field(&desk.F{Kind: "number", Name: "minutes", Label: "Length in minutes", Value: "60", Required: true, Min: &least, Max: &most}), desk.Input("text", "facilitator", "Facilitator", "", false),
 		desk.Field(&desk.F{Kind: "text", Name: "join_link", Label: "Meeting link", Placeholder: "https://"})), nil
 }
@@ -114,7 +115,7 @@ func saveSession(c *desk.Call) (desk.Answer, error) {
 			to = append(to, x.UserID)
 		}
 	}
-	c.Tells(desk.Notice{Event: "online_training.scheduled", Category: "schedule", Priority: "normal", Title: "Online training scheduled for your schools", Body: title + ", " + starts.Format("2 Jan 2006 15:04") + " (Kampala).", Kind: "online_session", ID: orgstructure.ShortID(made), Sender: c.Person.UserID}, to...)
+	c.Tells(desk.Notice{Event: "online_training.scheduled", Category: "schedule", Priority: "normal", Title: "Online training scheduled for your schools", Body: title + ", " + starts.Format("2 Jan 2006 15:04") + " (" + homecountry.ClockName() + ").", Kind: "online_session", ID: orgstructure.ShortID(made), Sender: c.Person.UserID}, to...)
 	return desk.Answer{Message: "Session scheduled. Now invite schools.", Redirect: onlinePage + "/sessions/" + made}, c.Audit("online_training.scheduled", "OnlineSession", made, map[string]any{"title": title, "course": course, "countries": orgstructure.IDs(countries), "starts_at": starts.Format(time.RFC3339)})
 }
 

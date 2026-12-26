@@ -143,7 +143,7 @@ SELECT id, version, COALESCE(currency, '`+homecountry.Currency+`'), required_sch
 		card.RequiredTarget = *target
 	}
 	card.Rates = map[string]int64{}
-	rows, err := n.pool.Query(ctx, `SELECT key, unit_cost FROM cost_setting WHERE catalogue_id = $1`, card.ID)
+	rows, err := n.pool.Query(ctx, `SELECT key, unit_cost FROM cost_setting WHERE catalogue_id = $1`+costing.PricedOnly(), card.ID)
 	if err != nil {
 		return nil, fmt.Errorf("activities: loading rate card settings: %w", err)
 	}

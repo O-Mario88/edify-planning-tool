@@ -11,6 +11,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // GeographyPath is Geographical Location Setup
@@ -75,7 +76,7 @@ func (s *Service) geography(ctx context.Context, p auth.Principal) (*screensv1.G
 	blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Form{Form: &screensv1.PageForm{
 		Title: "Add New District", SubmitLabel: "Create District", Key: NewDistrictForm,
 		Items: []*screensv1.PageFormItem{
-			field(&screensv1.DrawerField{Name: "district_name", Label: "District Name", Kind: "text", Required: true, Placeholder: "e.g. Mukono"}),
+			field(&screensv1.DrawerField{Name: "district_name", Label: "District Name", Kind: "text", Required: true, Placeholder: homecountry.Example("e.g. Mukono", "")}),
 			field(&screensv1.DrawerField{Name: "region_id", Label: "Region Assignment", Kind: "select", Required: true, Options: options}),
 		}}}})
 	return page(header("Administration", "Geographical Location Setup", "Manage administrative levels, regions, districts, and parishes"),
