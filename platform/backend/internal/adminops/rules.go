@@ -65,13 +65,30 @@ var rules = func() (r struct {
 		ReadLimit        int               `json:"read_limit"`
 		ActivityTypes    map[string]string `json:"activity_types"`
 	} `json:"team_plans"`
+	// Dashboard is what the Admin's own dashboard counts.
+	Dashboard struct {
+		ActiveWorkStatuses       []string          `json:"active_work_statuses"`
+		Critical                 string            `json:"critical"`
+		Security                 string            `json:"security"`
+		JobFailure               string            `json:"job_failure"`
+		Performance              string            `json:"performance"`
+		CompletedStatuses        []string          `json:"completed_statuses"`
+		NotInPlanStatuses        []string          `json:"not_in_plan_statuses"`
+		NonFundableStatuses      []string          `json:"non_fundable_statuses"`
+		CurrentSSAStatuses       []string          `json:"current_ssa_statuses"`
+		LiveRecommendationStates []string          `json:"live_recommendation_states"`
+		Interventions            [][2]string       `json:"interventions"`
+		ActivityTypes            map[string]string `json:"activity_types"`
+		ProgressPeriods          []progressPeriod  `json:"progress_periods"`
+	} `json:"dashboard"`
 	Limits struct {
 		Tickets         int `json:"tickets"`
 		Incidents       int `json:"incidents"`
 		MaintenanceWork int `json:"maintenance_work"`
 	} `json:"limits"`
 }) {
-	if err := json.Unmarshal(rulesJSON, &r); err != nil || len(r.Pages) == 0 || len(r.TicketStatuses) == 0 || r.Limits.Tickets == 0 || r.UntriagedTicketStatus == "" || len(r.TeamPlans.Roles) == 0 || r.TeamPlans.ReadLimit == 0 {
+	if err := json.Unmarshal(rulesJSON, &r); err != nil || len(r.Pages) == 0 || len(r.TicketStatuses) == 0 || r.Limits.Tickets == 0 || r.UntriagedTicketStatus == "" || len(r.TeamPlans.Roles) == 0 || r.TeamPlans.ReadLimit == 0 ||
+		r.Dashboard.Critical == "" || len(r.Dashboard.ActiveWorkStatuses) == 0 || len(r.Dashboard.CompletedStatuses) == 0 || len(r.Dashboard.Interventions) == 0 || len(r.Dashboard.ProgressPeriods) == 0 {
 		panic(fmt.Sprintf("adminops: the embedded rules are unreadable: %v", err))
 	}
 	return r

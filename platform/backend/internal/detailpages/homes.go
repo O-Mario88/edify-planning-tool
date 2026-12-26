@@ -95,8 +95,6 @@ func (s *Service) home(ctx context.Context, p auth.Principal, query url.Values) 
 			page.Blocks = append(top, page.Blocks...)
 		}
 		return page, true, nil
-	case "Admin":
-		return s.executiveDashboard(ctx, p, query)
 	}
 	return nil, true, pagegate.ErrNotAvailable
 }

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/adminops"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -16,6 +17,7 @@ import (
 func roleHomes(pool *pgxpool.Pool, hr rolehome.HumanResources, region *regional.Service, country rolehome.CountryMap, tasks *todos.Service) map[string]detailpages.RoleHome {
 	return map[string]detailpages.RoleHome{
 		"RegionalProgramLead": rolehome.RegionalLead{DB: pool, Now: time.Now, Menu: region.Menu}.Page,
+		"Admin":               adminops.NewService(pool).Dashboard,
 		"HumanResources":      hr.Page,
 		"ProjectCoordinator":  rolehome.Coordinator{DB: pool, Now: time.Now, Todos: tasks, Today: todaypage.NewService(pool, time.Now), Map: country}.Page,
 	}
