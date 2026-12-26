@@ -47,7 +47,7 @@ export function resolveHref(pagePath: string, href: string): string {
 }
 
 /** Addresses that are only ever a drawer over the page that links them: they have no page of their own. */
-const DRAWER_PATH = /^\/(?:my-professional-development\/request|programme-rollout\/schools|training-summary\/schools|activities\/[^/?#]+\/complete)\/?(?:[?#]|$)/;
+const DRAWER_PATH = /^\/(?:my-targets\/area-drawer|my-professional-development\/request|programme-rollout\/schools|training-summary\/schools|activities\/[^/?#]+\/complete)\/?(?:[?#]|$)/;
 
 /**
  * The page a drawer's address opens over when it is reached on its own (a

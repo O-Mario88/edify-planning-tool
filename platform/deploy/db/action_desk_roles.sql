@@ -704,7 +704,7 @@ GRANT SELECT ON pd_evidence, pd_certificate, pd_fund_request, pd_disbursement, p
 GRANT SELECT, INSERT, UPDATE, DELETE ON training_ceiling, training_country_ceiling TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON country_report_target TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE ON fiscal_year_planning_policy, activity_intervention_mapping, hr_strategic_priority_cycle, hr_milestone_metric_definition,
-  hr_priority_import_batch, hr_priority_import_row TO edify_activities_rw;
+  hr_priority_import_batch, hr_priority_import_row, hr_milestone_allocation_amendment TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON hr_strategic_priority, hr_priority_milestone, hr_milestone_activity_rule, hr_milestone_allocation,
   hr_milestone_period_target TO edify_activities_rw;
 GRANT SELECT, DELETE ON hr_strategic_priority_role_rule, hr_milestone_target_component TO edify_activities_rw;
@@ -712,7 +712,8 @@ GRANT SELECT ON hr_milestone_progress_credit TO edify_activities_rw;
 GRANT SELECT (linked_milestone_id, linked_priority_id), UPDATE (linked_milestone_id, linked_priority_id) ON hr_extra_assignment TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE ON cce_team_guidance, target_catchup_plan TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cce_team_guidance_receipt TO edify_activities_rw;
-GRANT SELECT ON cce_team_guidance, cce_team_guidance_receipt, target_catchup_plan, hr_priority_import_batch, hr_priority_import_row TO edify_gateway_ro;
+GRANT SELECT ON cce_team_guidance, cce_team_guidance_receipt, target_catchup_plan, hr_priority_import_batch, hr_priority_import_row,
+  hr_milestone_allocation_amendment TO edify_gateway_ro;
 GRANT SELECT ON target_area TO edify_activities_rw;
 
 -- ── Impact Assessment's decisions and partner work (internal/iadesk) ───────

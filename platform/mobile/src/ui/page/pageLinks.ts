@@ -50,6 +50,13 @@ export function drawerOf(url: string): string {
   }
 }
 
+/** Addresses that are only ever a drawer over the page that links them (the web's DRAWER_PATH). */
+const DRAWER_ONLY = /^\/(?:my-targets\/area-drawer|my-professional-development\/request|programme-rollout\/schools|training-summary\/schools)\/?$/;
+
+export function isDrawerOnly(pathname: string): boolean {
+  return DRAWER_ONLY.test(pathname);
+}
+
 /** The web page an activity's drawer belongs to: its activity page. */
 export function webPageFor(href: string): string {
   const url = new URL(href, 'http://edify.local');

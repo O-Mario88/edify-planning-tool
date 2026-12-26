@@ -125,6 +125,13 @@ func (s *Service) buildTeam(ctx context.Context, p auth.Principal, query url.Val
 			Empty: "No approved team priorities for FY" + fy + ". Your priorities appear here after Impact Assessment distributes and approves the " +
 				homecountry.Name + " annual allocations. Nothing is invented in the meantime."}})
 	} else {
+		if pagegate.DjangoAbsent(ctx) {
+			waiting, err := s.waitingChanges(ctx, p, fy, leads, TeamPath, allocates)
+			if err != nil {
+				return nil, true, err
+			}
+			blocks = append(blocks, waiting...)
+		}
 		blocks = append(blocks, ws.blocks(allocates)...)
 	}
 	return &screensv1.GetPageResponse{Header: header, WebPath: TeamPath, Blocks: blocks}, true, nil
@@ -408,6 +415,9 @@ func (t *teamTarget) delivery(allocates bool) *screensv1.PageTable {
 			{Text: figure(m.verified)}, {Text: figure(m.missing)}, spread}}
 		if allocates && m.pending() {
 			desk.Act(row, desk.Button("Approve spread", TeamPath+"/"+url.PathEscape(m.id)+"/quarters", true))
+		}
+		if allocates && m.status == "approved" {
+			desk.Act(row, desk.Button("Change", TeamPath+"/allocations/"+url.PathEscape(m.id)+"/amend", false))
 		}
 		table.Rows = append(table.Rows, row)
 	}

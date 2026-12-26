@@ -237,7 +237,7 @@ func (f *figures) priorities(pg *page) *screensv1.PageBlock {
 			helper = fmt.Sprintf("%d%% · %s", *c.pct, c.status)
 		}
 		m := &screensv1.PageMetric{Label: c.area.Label, Value: comma(c.achieved) + " / " + comma(c.target),
-			Href: fmt.Sprintf("/my-targets/area-drawer?area=%s&fy=%s&month=%d", c.area.Key, pg.fy, pg.month)}
+			Href: fmt.Sprintf(AreaDrawerPath+"?area=%s&fy=%s&month=%d", c.area.Key, pg.fy, pg.month)}
 		brief := schoolprofile.BriefHelper(helper)
 		m.Helper = brief
 		if brief != helper {

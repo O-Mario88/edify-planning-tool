@@ -29,6 +29,9 @@ type selection struct {
 	role door
 	// acts: the rows carry the buttons their saves need.
 	acts bool
+	// divides and publishes are the acts of Impact Assessment and of the
+	// Country Director alone; an Admin reads both.
+	divides, publishes bool
 }
 
 // selectionOf reads the ask; any key the view does not read is handed on.

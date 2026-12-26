@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 
 import { PageLinkTabSchema } from '../gen/edify/screens/v1/page_pb';
-import { asksForFile, drawerOf, isShownFor, onwardFrom, railTabs, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
+import { asksForFile, drawerOf, isDrawerOnly, isShownFor, onwardFrom, railTabs, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
 
 const tab = (label: string, active = false) => create(PageLinkTabSchema, { label, href: `?period=${label}`, active });
 
@@ -17,6 +17,14 @@ describe('railTabs', () => {
     const { shown } = railTabs([tab('week', true), tab('month'), tab('quarter')]);
 
     expect(shown.map((t) => t.label)).toEqual(['week', 'month']);
+  });
+});
+
+describe('isDrawerOnly', () => {
+  test('a priority of My Targets opens over the page, not in the browser', () => {
+    expect(isDrawerOnly('/my-targets/area-drawer')).toBe(true);
+    expect(isDrawerOnly('/my-professional-development/request')).toBe(true);
+    expect(isDrawerOnly('/my-targets')).toBe(false);
   });
 });
 

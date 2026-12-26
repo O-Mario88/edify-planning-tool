@@ -24,7 +24,7 @@ import { MakeRoomContext } from '../ui/Dropdown';
 import { PageBlocksView } from '../ui/page/PageBlocksView';
 import { PageSkeleton } from '../ui/page/PageSkeleton';
 import { ActionButton, Badge, Description, TabRail } from '../ui/page/PageHeaderParts';
-import { asksForFile, onwardFrom, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
+import { asksForFile, isDrawerOnly, onwardFrom, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
 import { PageFormContext, PageLinkContext, PickContext } from '../ui/page/shared';
 import { SelectionBar } from '../ui/page/SelectionBar';
 import { Drawer } from '../ui/Drawer';
@@ -123,7 +123,7 @@ export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNati
         return;
       }
       const url = new URL(href, `http://edify.local${path}`);
-      if (isDrawer) {
+      if (isDrawer || isDrawerOnly(url.pathname)) {
         const planningKind = PLANNING_DRAWERS[url.pathname];
         const school = url.searchParams.get('school_id');
         if (planningKind && school) {

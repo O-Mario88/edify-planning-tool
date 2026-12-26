@@ -20,11 +20,11 @@ import (
 
 // rowActions are the milestone's button: the Director confirms its source
 // figure until the master is published, then Impact Assessment distributes
-// it.
+// it and the Director reads who holds it.
 func (sel selection) rowActions(ws *workspace, r *row) []*screensv1.PageAction {
 	base := Path + "/milestones/" + url.PathEscape(r.id) + "/"
 	switch {
-	case sel.role.Distributor && ws.published && r.method == fieldCascade && !r.needsConfirmation:
+	case sel.divides && ws.published && r.method == fieldCascade && !r.needsConfirmation:
 		label := "Distribute"
 		switch r.status {
 		case "Distributed":
@@ -35,6 +35,8 @@ func (sel selection) rowActions(ws *workspace, r *row) []*screensv1.PageAction {
 			label = "Continue"
 		}
 		return []*screensv1.PageAction{desk.Button(label, base+"distribute", r.status != "Distributed")}
+	case sel.role.Director && ws.published && r.method == fieldCascade && r.state != nil && len(r.state.rows) > 0:
+		return []*screensv1.PageAction{desk.Button("Holders", base+"holders", false)}
 	case sel.role.Director && !ws.published:
 		return []*screensv1.PageAction{desk.Button("Confirm source figure", base+"confirm", r.needsConfirmation)}
 	}
@@ -42,12 +44,12 @@ func (sel selection) rowActions(ws *workspace, r *row) []*screensv1.PageAction {
 }
 
 // headerActions are the page's: publishing the master, and staging a file.
-func headerActions(role door, ws *workspace, fy string) []*screensv1.PageAction {
+func headerActions(sel selection, ws *workspace, fy string) []*screensv1.PageAction {
 	out := []*screensv1.PageAction{}
-	if role.Director && ws != nil && !ws.published {
+	if sel.publishes && ws != nil && !ws.published {
 		out = append(out, desk.Button("Publish and lock master", Path+"/publish/"+url.PathEscape(fy), true))
 	}
-	if role.Import {
+	if sel.role.Import {
 		out = append(out, desk.Button("Import country priorities", Path+"/import?fy="+url.QueryEscape(fy), false))
 	}
 	return out
