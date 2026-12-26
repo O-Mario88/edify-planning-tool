@@ -252,3 +252,63 @@ func TestSummariesInTheDatabaseAreClosed(t *testing.T) {
 		t.Errorf("not followed: %v", missing)
 	}
 }
+
+// Kept answers hold their own copy of everything: a connection that was given
+// back is used by somebody else at once. Many different questions at the same
+// time must each read as they do alone.
+func TestAnswersKeptAtTheSameTimeDoNotMix(t *testing.T) {
+	pool, c := anotherGateway(t)
+	from := c.Summaries(pool, "test_together")
+	ctx := readcache.ForPage(t.Context())
+	const slow = `, (SELECT count(*) AS n_ FROM generate_series(1, 20000)) z `
+	questions := []string{
+		`SELECT id, name FROM school` + slow + `ORDER BY id LIMIT 3`,
+		`SELECT count(*), count(*)::float8, 'x'::text, now_.d FROM school, (SELECT DATE '2027-01-05' AS d) now_` + slow + `GROUP BY now_.d`,
+		`SELECT array_agg(id ORDER BY id) FROM cluster` + slow,
+		`SELECT count(*)::int, true, NULL::text FROM district` + slow,
+		`SELECT created_at, id FROM school` + slow + `ORDER BY id LIMIT 2`,
+	}
+	read := func(q schooldirectory.Querier, sql string) (string, error) {
+		rows, err := q.Query(ctx, sql)
+		if err != nil {
+			return "", err
+		}
+		defer rows.Close()
+		out := ""
+		for rows.Next() {
+			values, err := rows.Values()
+			if err != nil {
+				return "", err
+			}
+			for _, v := range values {
+				out += fmt.Sprintf("%T %v|", v, v)
+			}
+		}
+		return out, rows.Err()
+	}
+	for round := range 40 {
+		var wait sync.WaitGroup
+		for i, sql := range questions {
+			// Each round asks something new, so that each is kept anew.
+			sql += fmt.Sprintf(" OFFSET %d", round%2)
+			sql += fmt.Sprintf(" /* %d */", round)
+			want, err := read(pool, sql)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range 3 {
+				wait.Go(func() {
+					for range 2 {
+						if got, err := read(from, sql); err != nil || got != want {
+							t.Errorf("question %d: %v\n got %s\nwant %s", i, err, got, want)
+						}
+					}
+				})
+			}
+		}
+		wait.Wait()
+		if t.Failed() {
+			return
+		}
+	}
+}

@@ -37,6 +37,12 @@ func gather(rows pgx.Rows, limit int64) (*rowset, error) {
 	defer rows.Close()
 	set := &rowset{}
 	for rows.Next() {
+		if set.fields == nil {
+			// While the connection is still this query's: it describes the
+			// next one's columns in the same place, and after the last row
+			// somebody else may already have it.
+			set.fields = slices.Clone(rows.FieldDescriptions())
+		}
 		for _, cell := range rows.RawValues() {
 			// The connection uses its buffer again for the next row.
 			set.cells = append(set.cells, slices.Clone(cell))
@@ -46,7 +52,6 @@ func gather(rows pgx.Rows, limit int64) (*rowset, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	set.fields = slices.Clone(rows.FieldDescriptions())
 	if set.bytes > limit {
 		return set, errTooBig
 	}

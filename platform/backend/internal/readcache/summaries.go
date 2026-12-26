@@ -154,6 +154,14 @@ func (s *summaries) answer(ctx context.Context, key, sql string, args []any) (*r
 	}
 	if joined && (copied == nil || !c.versions.current(copied.era, copied.count, copied.tables)) {
 		// It was not to be shared, or changed since it was begun.
+		if heavy, _ := c.questions.heavy.Load(sql); heavy == true {
+			if set, tables := c.standing(ctx, key); set != nil {
+				if outer != nil {
+					outer.add(tables)
+				}
+				return set, nil
+			}
+		}
 		rows, err := s.pool.Query(ctx, sql, args...)
 		if err != nil {
 			return nil, err
@@ -187,10 +195,19 @@ func (s *summaries) make(ctx context.Context, key, sql string, args []any) (*kep
 		if found := c.fetchFigures(ctx, key); found != nil {
 			return found, found.value.(*rowset), shares, nil //nolint:forcetypeassert // as above
 		}
-		if found := c.standing(ctx, key); found != nil {
-			c.memory.put(key, found, found.value.(*rowset).bytes) //nolint:forcetypeassert // as above
+		// The count is read first: a save after it makes the copy old.
+		era, count, sure := c.versions.now()
+		if set, tables := c.standing(ctx, key); set != nil {
+			if !sure {
+				// Redis is away. The database vouches for this answer now,
+				// and nothing could later say that it has changed.
+				return nil, set, stays, nil
+			}
+			found := &kept{era: era, count: count, tables: tables, made: c.opts.Now(), value: set}
+			found.seen.Store(found.made.UnixNano())
+			c.memory.put(key, found, set.bytes)
 			c.leaveFigures(ctx, key, found)
-			return found, found.value.(*rowset), stays, nil //nolint:forcetypeassert // as above
+			return found, set, stays, nil
 		}
 	}
 	if heavy == true || !isKnown {
@@ -221,15 +238,15 @@ func (s *summaries) make(ctx context.Context, key, sql string, args []any) (*kep
 	if took >= shares || !isKnown {
 		c.questions.heavy.Store(sql, took >= shares)
 	}
+	if snapshot != "" && !limited && took >= stays && set.bytes <= largestStays {
+		c.keepStanding(key, s.name, set, c.tables.Load().of(sql).reads, snapshot, took)
+	}
 	if copied == nil || took < noticed {
 		return nil, set, took, nil
 	}
 	c.memory.put(key, copied, set.bytes)
 	if took >= shares {
 		c.leaveFigures(ctx, key, copied)
-	}
-	if snapshot != "" && took >= stays && set.bytes <= largestStays {
-		c.keepStanding(key, s.name, copied, snapshot, took)
 	}
 	return copied, set, took, nil
 }
@@ -268,10 +285,9 @@ func (c *Cache) leaveFigures(ctx context.Context, key string, copied *kept) {
 
 // standing is the summary in the database, if nothing it was made from has
 // changed: the database itself says so.
-func (c *Cache) standing(ctx context.Context, key string) *kept {
-	era, count, sure := c.versions.now()
-	if !sure || c.unready.Load() {
-		return nil
+func (c *Cache) standing(ctx context.Context, key string) (*rowset, []string) {
+	if c.unready.Load() {
+		return nil, nil
 	}
 	var body []byte
 	var tables []string
@@ -279,16 +295,14 @@ func (c *Cache) standing(ctx context.Context, key string) *kept {
 	err := c.pool.QueryRow(ctx, "SELECT body, tables, made_at FROM gateway_summaries.find($1)", key).Scan(&body, &tables, &made)
 	if err != nil {
 		c.notReady(err)
-		return nil
+		return nil, nil
 	}
 	set, err := unpack(body)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	c.counts.standing.Add(1)
-	copied := &kept{era: era, count: count, tables: tables, made: c.opts.Now(), value: set}
-	copied.seen.Store(copied.made.UnixNano())
-	return copied
+	return set, tables
 }
 
 // notReady stops asking a database that has no place for summaries (its role
@@ -303,7 +317,7 @@ func (c *Cache) notReady(err error) {
 	}
 }
 
-func (c *Cache) keepStanding(key, name string, copied *kept, snapshot string, took time.Duration) {
+func (c *Cache) keepStanding(key, name string, set *rowset, tables []string, snapshot string, took time.Duration) {
 	if c.unready.Load() {
 		return
 	}
@@ -317,9 +331,8 @@ func (c *Cache) keepStanding(key, name string, copied *kept, snapshot string, to
 		// Nobody's own save, so nobody's pages are made anew for it.
 		ctx, cancel := context.WithTimeout(context.Background(), leaving)
 		defer cancel()
-		set := copied.value.(*rowset) //nolint:forcetypeassert // as above
 		err := pgx.BeginTxFunc(ctx, c.pool, pgx.TxOptions{AccessMode: pgx.ReadWrite}, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, "SELECT gateway_summaries.keep($1, $2, $3, $4, $5, $6)", key, name, set.pack(), copied.tables, snapshot, int(took.Milliseconds()))
+			_, err := tx.Exec(ctx, "SELECT gateway_summaries.keep($1, $2, $3, $4, $5, $6)", key, name, set.pack(), tables, snapshot, int(took.Milliseconds()))
 			return err
 		})
 		c.notReady(err)
