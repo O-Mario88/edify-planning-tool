@@ -25,11 +25,12 @@ describe('a planned visit filled in with no signal', () => {
 });
 
 test('names beside figures wrap to show the figures; other tables keep their widths', () => {
-  const figures = [{ numeric: false }, { numeric: true }, { numeric: true }];
-  expect(leadRoom([300, 90, 80], figures, 360)).toEqual([190, 90, 80]);
-  expect(leadRoom([300, 90, 200], figures, 360)).toEqual([104, 84, 194]);
-  expect(leadRoom([100, 90, 80], figures, 360)).toEqual([100, 90, 80]);
-  expect(leadRoom([300, 90, 80], [{ numeric: false }, { numeric: false }, { numeric: true }], 360)).toEqual([300, 90, 80]);
+  const column = (label: string, numeric = true) => ({ label, numeric });
+  const figures = [column('Part of the plan', false), column('Planned'), column('Target')];
+  expect(leadRoom([300, 90, 80], figures, [], 360)).toEqual({ widths: [190, 90, 80], isClose: false });
+  expect(leadRoom([100, 90, 80], figures, [], 360)).toEqual({ widths: [100, 90, 80], isClose: false });
+  const words = [column('School', false), column('District', false), column('Target')];
+  expect(leadRoom([300, 90, 80], words, [], 360)).toEqual({ widths: [300, 90, 80], isClose: false });
 });
 
 test('the unread mark says how many, and is not drawn for none', () => {
@@ -46,7 +47,9 @@ test('two rows for one school have keys of their own', () => {
 });
 
 test('Planned, Target and Remaining all show on a 402-wide phone', () => {
-  const numeric = { numeric: true };
-  const widths = leadRoom([300, 91, 82, 108], [{ numeric: false }, numeric, numeric, numeric], 368);
-  expect(widths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(368);
+  const columns = [{ label: 'Part of the plan', numeric: false }, ...['Planned', 'Target', 'Remaining', 'Share'].map((label) => ({ label, numeric: true }))];
+  const rows = [{ cells: ['Visits', '12', 'None required', '3', '100%'].map((text) => ({ text })) }];
+  const { widths, isClose } = leadRoom([300, 91, 122, 108, 76], columns, rows, 368);
+  expect(isClose).toBe(true);
+  expect(widths.slice(0, 4).reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(368);
 });

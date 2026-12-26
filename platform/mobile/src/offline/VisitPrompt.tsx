@@ -10,12 +10,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MapPinned } from 'lucide-react-native';
 
 import { fonts, radius, spacing } from '../theme';
+import { waitingSchools } from './locationWords';
 import { todayLocal, useOffline } from './OfflineContext';
 import type { CachedSchool } from './store';
 import { useCachedSchool } from './useCachedSchool';
 
 const BLUE = '#1d6fe0';
-const WAITS: ReadonlySet<string> = new Set(['saved_offline', 'pending_sync', 'syncing', 'awaiting_review', 'conflict']);
 
 export interface VisitPromptProps {
   /** The school, as the phone holds it (null when it is not among the person's schools). */
@@ -37,9 +37,7 @@ export function VisitPrompt({ school, isVisitDay = false }: VisitPromptProps) {
       const planned = isVisitDay || (await store.plannedOn(account.userId, today)).some((v) => v.schoolId === school.schoolId);
       const asked = await store.wasPrompted(account.userId, school.schoolId, today);
       // A location captured and not yet accepted is not asked for again.
-      const captured = (await store.captures(account.userId)).some(
-        (c) => c.schoolId === school.schoolId && c.target === 'school' && c.lat !== null && WAITS.has(c.status),
-      );
+      const captured = waitingSchools(await store.captures(account.userId)).has(school.schoolId);
       if (isCurrent) setIsShown(planned && !asked && !captured);
     })();
     return () => {

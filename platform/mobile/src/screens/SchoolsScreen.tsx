@@ -43,24 +43,31 @@ import { AddToClusterDrawer, AddToProjectDrawer, BulkClusterDrawer, BulkProjectD
 import { SchoolRow, TickBox } from './SchoolRow';
 
 const TOAST_MS = 4000;
-const KEYBOARD_TRIES = 4;
+const KEYBOARD_TRIES = 8;
 const KEYBOARD_WAIT_MS = 250;
+const BLUR_MS = 50;
 
 /**
  * Starts typing in a field once it has been drawn. While a page is still
- * arriving Android can give the field the cursor and no keyboard, so there it
- * is asked again until the keyboard is up.
+ * arriving Android can give the field the cursor and no keyboard, or neither,
+ * so there it is asked again until the keyboard is up. The answer stops the asking.
  */
-function openKeyboard(field: RefObject<ComponentRef<typeof TextInput> | null>, tries = KEYBOARD_TRIES) {
-  setTimeout(
-    () => {
-      if (!field.current || (tries < KEYBOARD_TRIES && (Keyboard.isVisible() || !field.current.isFocused()))) return;
-      if (tries < KEYBOARD_TRIES) field.current.blur();
-      field.current.focus();
-      if (Platform.OS === 'android' && tries > 1) openKeyboard(field, tries - 1);
-    },
-    tries === KEYBOARD_TRIES ? 0 : KEYBOARD_WAIT_MS,
-  );
+function openKeyboard(field: RefObject<ComponentRef<typeof TextInput> | null>): () => void {
+  let tries = 0;
+  const again = () => {
+    if (!field.current || Keyboard.isVisible() || ++tries >= KEYBOARD_TRIES) return;
+    // A field that already has the cursor does nothing when it is given it.
+    field.current.blur();
+    timer = setTimeout(() => {
+      field.current?.focus();
+      timer = setTimeout(again, KEYBOARD_WAIT_MS);
+    }, BLUR_MS);
+  };
+  let timer = setTimeout(() => {
+    field.current?.focus();
+    if (Platform.OS === 'android') timer = setTimeout(again, KEYBOARD_WAIT_MS);
+  }, 0);
+  return () => clearTimeout(timer);
 }
 
 const DIRECTORY_EXPORT = '/exports/school_directory';
@@ -131,6 +138,9 @@ export function SchoolsScreen({ kept, searchSignal, onSearching, onOpenSchool }:
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const searchField = useRef<ComponentRef<typeof TextInput>>(null);
+  /** Leaving the page ends the asking for its keyboard. */
+  const stopAsking = useRef<() => void>(() => undefined);
+  useEffect(() => () => stopAsking.current(), []);
   const [query, setQuery] = useState<Query>(() => kept.current?.query ?? DEFAULT_QUERY);
   const [draft, setDraft] = useState(query.q);
   const [data, setData] = useState<GetSchoolDirectoryResponse | null>(null);
@@ -205,7 +215,8 @@ export function SchoolsScreen({ kept, searchSignal, onSearching, onOpenSchool }:
   useEffect(() => {
     if (searchSignal > 0) {
       setIsSearching(true);
-      openKeyboard(searchField);
+      stopAsking.current();
+      stopAsking.current = openKeyboard(searchField);
       onSearching();
     }
   }, [searchSignal, onSearching]);

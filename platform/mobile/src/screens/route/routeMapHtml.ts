@@ -63,7 +63,7 @@ html,body,#map{margin:0;height:100%;width:100%;background:#eef2f3;font-family:-a
 .pin[data-label=below] .card{left:50%;top:40px;transform:translateX(-50%)}
 .pin[data-label=above] .card{left:50%;top:auto;bottom:40px;transform:translateX(-50%)}
 .pin[data-label=hidden] .card{display:none}
-.ctl{position:absolute;display:flex;flex-direction:column;background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,.2);overflow:hidden}
+.ctl{position:absolute;z-index:5;display:flex;flex-direction:column;background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,.2);overflow:hidden}
 .ctl button{width:46px;height:46px;border:0;background:#fff;font:600 22px system-ui;color:#0f172a}
 .ctl button+button{border-top:1px solid #e2e8f0}
 .legend{position:absolute;left:10px;bottom:12px;background:#fff;border-radius:12px;padding:8px 12px;box-shadow:0 2px 8px rgba(15,23,42,.2);font:500 13px system-ui;color:#0f172a}
@@ -155,11 +155,19 @@ try {
   setWorkerUrl(worker);
   map = new Map({ container: 'map', style: STYLES.streets, center: ${JSON.stringify(centre())}, zoom: 9, attributionControl: false });
   map.on('load', () => { layers(); window.edifyRender = (json) => { scene = JSON.parse(json); draw(Marker, LngLatBounds); }; post({ type: 'ready' }); });
-  // Pieces of the map that cannot be fetched leave the pins on an empty ground; one that comes ends it.
-  let ground = '';
-  const told = (type) => { if (ground !== type) { ground = type; post({ type }); } };
-  map.on('error', () => { if (ground !== 'drawn') told('bare'); });
-  map.on('sourcedata', (e) => { if (e.sourceId !== 'route' && e.tile && e.tile.state === 'loaded') told('drawn'); });
+  // With no connection the pins stand on an empty ground: say so by what is on the screen. A
+  // piece can fail, or be waited for without end; a wide piece kept from before has no roads or names.
+  let ground = '', failed = false, looking = 0;
+  const look = () => {
+    const isDrawn = map.queryRenderedFeatures().some((f) => f.source !== 'route' && (f.layer.type === 'line' || f.layer.type === 'symbol'));
+    const type = isDrawn || (!failed && map.areTilesLoaded()) ? 'drawn' : 'bare';
+    if (ground !== type) { ground = type; post({ type }); }
+  };
+  const lookSoon = () => { clearTimeout(looking); looking = setTimeout(look, failed ? 1000 : 8000); };
+  map.on('error', () => { failed = true; lookSoon(); });
+  map.on('load', lookSoon);
+  map.on('idle', look);
+  map.on('moveend', lookSoon);
   map.on('moveend', () => requestAnimationFrame(place));
   document.getElementById('zin').onclick = () => map.zoomIn();
   document.getElementById('zout').onclick = () => map.zoomOut();

@@ -25,7 +25,7 @@ import { asList, rowCard, summaryOf } from './rowCard';
 import { titleCase } from './titleCase';
 import type { RowCard, RowFact } from './rowCard';
 import { cardStyles, toneColor, usePageLink, usePicks } from './shared';
-import { leadRoom } from './leadRoom';
+import { CLOSE_SIDE, leadRoom } from './leadRoom';
 import { rowKeysOf } from './rowKeys';
 
 /** The Actions column: the menu button, and a row's own button beside it. */
@@ -137,7 +137,7 @@ function Grid({ table }: { readonly table: PageTable }) {
       ) + edges
     );
   });
-  const widths = leadRoom(natural, table.columns, viewWidth);
+  const { widths, isClose } = leadRoom(natural, table.columns, table.rows, viewWidth);
   const ticked = pickable.filter((id) => pick.picked.includes(id)).length;
   const contentWidth = widths.reduce((sum, width) => sum + width, 0) + (pickable.length > 0 ? PICK_WIDTH : 0);
   const isWide = viewWidth > 0 && contentWidth > viewWidth + 2;
@@ -168,6 +168,7 @@ function Grid({ table }: { readonly table: PageTable }) {
                   style={[
                     styles.head,
                     { width: widths[index], color: colors.textMuted },
+                    isClose && styles.close,
                     edgePad(index, table.columns.length, isLead),
                     column.numeric && styles.numeric,
                   ]}
@@ -185,6 +186,7 @@ function Grid({ table }: { readonly table: PageTable }) {
                 row={row}
                 table={table}
                 widths={widths}
+                isClose={isClose}
                 isFirst={rowIndex === 0}
                 isLead={isLead}
                 picks={pickable.length > 0}
@@ -205,6 +207,8 @@ interface BodyRowProps {
   readonly row: PageRow;
   readonly table: PageTable;
   readonly widths: readonly number[];
+  /** The figures are drawn close together, to fit a phone. */
+  readonly isClose: boolean;
   readonly isFirst: boolean;
   /** The first column is the row's first cell (no tick box before it). */
   readonly isLead: boolean;
@@ -247,7 +251,7 @@ export function Explanation({ text, isBare = false }: { readonly text: string; r
 }
 
 /** One record row: its cells, and what opening it shows under it. */
-function BodyRow({ row, table, widths, isFirst, isLead, picks, isOpen, onToggle, detailsWidth }: BodyRowProps) {
+function BodyRow({ row, table, widths, isClose, isFirst, isLead, picks, isOpen, onToggle, detailsWidth }: BodyRowProps) {
   const { colors } = useTheme();
   const openLink = usePageLink();
   const pick = usePicks();
@@ -315,13 +319,13 @@ function BodyRow({ row, table, widths, isFirst, isLead, picks, isOpen, onToggle,
           const edge = edgePad(index, row.cells.length, isLead);
           if (named?.index === index) {
             return (
-              <View key={index} style={[styles.cellBox, { width: widths[index] ?? 120, alignItems: 'flex-start' }, edge]}>
+              <View key={index} style={[styles.cellBox, { width: widths[index] ?? 120, alignItems: 'flex-start' }, isClose && styles.close, edge]}>
                 <NameActions actions={named.actions} label={cell.text} style={[styles.cell, { color: rowInk(colors, row) ?? colors.tableLink, fontFamily: fonts.semibold }]} />
               </View>
             );
           }
           return (
-            <View key={index} style={[styles.cellBox, { width: widths[index] ?? 120, alignItems: table.columns[index]?.numeric ? 'flex-end' : 'flex-start' }, edge]}>
+            <View key={index} style={[styles.cellBox, { width: widths[index] ?? 120, alignItems: table.columns[index]?.numeric ? 'flex-end' : 'flex-start' }, isClose && styles.close, edge]}>
               <Text
                 onPress={isLink ? () => openLink(cell.href) : undefined}
                 accessibilityRole={isLink ? 'link' : undefined}
@@ -847,6 +851,7 @@ const styles = StyleSheet.create({
     lineHeight: 32,
     paddingHorizontal: CELL_SIDE,
   },
+  close: { paddingHorizontal: CLOSE_SIDE },
   cellBox: { minHeight: 32, justifyContent: 'center', paddingHorizontal: CELL_SIDE, paddingVertical: 7 },
   cell: { fontSize: 13, lineHeight: 18 },
   nothing: { opacity: 0.7 },

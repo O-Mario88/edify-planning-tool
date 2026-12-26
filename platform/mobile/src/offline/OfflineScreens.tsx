@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, radius, spacing, useTheme } from '../theme';
 import { FormQueue, KeptForms } from './KeptForms';
 import { LocationPanel, dayOf } from './LocationPanel';
+import { locationWords, waitingSchools } from './locationWords';
 import { todayLocal, useOffline } from './OfflineContext';
 import { STATUS_TEXT } from './queueLogic';
 import type { CachedSchool, QueuedCapture } from './store';
@@ -34,13 +35,15 @@ export function SavedSchools({ onOpenSchool }: { readonly onOpenSchool: (schoolI
   const { store, account, revision } = useOffline();
   const [schools, setSchools] = useState<CachedSchool[]>([]);
   const [todayIds, setTodayIds] = useState<string[]>([]);
+  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState('');
   useEffect(() => {
     if (!store || !account) return;
     let isCurrent = true;
-    void Promise.all([store.schools(account.userId), store.plannedOn(account.userId, todayLocal())]).then(([all, planned]) => {
+    void Promise.all([store.schools(account.userId), store.plannedOn(account.userId, todayLocal()), store.captures(account.userId)]).then(([all, planned, captures]) => {
       if (!isCurrent) return;
       setSchools(all);
+      setWaiting(waitingSchools(captures));
       setTodayIds(planned.map((p) => p.schoolId));
     });
     return () => {
@@ -72,7 +75,7 @@ export function SavedSchools({ onOpenSchool }: { readonly onOpenSchool: (schoolI
               {item.name}
             </Text>
             <Text style={[styles.meta, { color: item.lat === null ? '#b45309' : colors.textMuted }]}>
-              {item.code} · {item.lat === null ? 'GPS location not captured' : item.locationStatus === 'verified' ? 'Verified location' : 'Location not yet verified'}
+              {item.code} · {locationWords(item, waiting.has(item.schoolId))}
             </Text>
           </View>
           <ChevronRight size={20} color={colors.textMuted} />
@@ -184,15 +187,17 @@ export function OfflineFieldApp({ notice, onRetry, onSignOut }: OfflineFieldAppP
   const [tab, setTab] = useState<Tab>('today');
   const [schools, setSchools] = useState<CachedSchool[]>([]);
   const [todayIds, setTodayIds] = useState<string[]>([]);
+  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState('');
 
   useEffect(() => {
     if (!store || !account) return;
     let isCurrent = true;
-    void Promise.all([store.schools(account.userId), store.plannedOn(account.userId, todayLocal())]).then(([all, planned]) => {
+    void Promise.all([store.schools(account.userId), store.plannedOn(account.userId, todayLocal()), store.captures(account.userId)]).then(([all, planned, captures]) => {
       if (!isCurrent) return;
       setSchools(all);
+      setWaiting(waitingSchools(captures));
       setTodayIds(planned.map((p) => p.schoolId));
     });
     return () => {
@@ -295,7 +300,7 @@ export function OfflineFieldApp({ notice, onRetry, onSignOut }: OfflineFieldAppP
                       {item.name}
                     </Text>
                     <Text style={[styles.meta, { color: item.lat === null ? '#b45309' : colors.textMuted }]}>
-                      {item.code} · {item.lat === null ? 'GPS location not captured' : item.locationStatus === 'verified' ? 'Verified location' : 'Location not yet verified'}
+                      {item.code} · {locationWords(item, waiting.has(item.schoolId))}
                     </Text>
                   </View>
                   <ChevronRight size={20} color={colors.textMuted} />
