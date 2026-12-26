@@ -11,6 +11,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
 
@@ -342,7 +343,7 @@ func metric(key, value, helper, tone string) *screensv1.PageMetric {
 	return m
 }
 
-func ugx(n int64) string { return "UGX " + intcomma(n) }
+func ugx(n int64) string { return homecountry.Currency + " " + intcomma(n) }
 
 func (v view) strip() *screensv1.PageBlock {
 	w := v.w

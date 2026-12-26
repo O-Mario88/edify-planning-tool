@@ -15,6 +15,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/mypd"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
@@ -234,7 +235,7 @@ func partnerMemberDrawer(partner, name string) *screensv1.PageDrawer {
 				Options: []*screensv1.DrawerOption{{Value: "staff", Label: "Staff"}, {Value: "volunteer", Label: "Volunteer"}},
 			}}},
 			hintedField("title", "Title", "text", "", "e.g. Literacy trainer", false),
-			hintedField("phone", "Phone", "text", "", "+256 700 000 000", false),
+			hintedField("phone", "Phone", "text", "", homecountry.DialCode+" 700 000 000", false),
 			hintedField("email", "Email", "email", "", "name@partner.org", false),
 		},
 	}

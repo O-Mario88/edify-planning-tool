@@ -15,6 +15,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -65,7 +66,7 @@ var (
 	exportTabKinds = map[string]string{"visits": "visits", "meetings": "meetings", "trainings": "trainings"}
 	exportQuarters = map[string][2]int{"Q1": {10, 12}, "Q2": {1, 3}, "Q3": {4, 6}, "Q4": {7, 9}}
 	isoWeek        = regexp.MustCompile(`^(\d{4})-W(\d{1,2})$`)
-	exportDayZone  = time.FixedZone("EAT", 3*60*60)
+	exportDayZone  = homecountry.Zone()
 )
 
 const planningSubtitle = "Choose the period, then download the planned visits, trainings and cluster meetings in it"

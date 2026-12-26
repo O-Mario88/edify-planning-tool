@@ -253,7 +253,7 @@ LEFT JOIN district cd ON cd.id = c.district_id
 LEFT JOIN district ed ON ed.id = a.event_district_id
 LEFT JOIN activity_catalogue_item ci ON ci.id = a.catalogue_item_id`
 
-const activitySelect = `SELECT a.id, COALESCE(a.status, ''), a.activity_type, a.delivery_type, a.planning_source,
+var activitySelect = `SELECT a.id, COALESCE(a.status, ''), a.activity_type, a.delivery_type, a.planning_source,
   a.planned_date, a.end_date, (a.scheduled_date AT TIME ZONE '` + zoneName + `')::date, a.month,
   a.responsible_staff_id, a.monitored_by_staff_id, a.assigned_partner_id, a.project_id,
   a.school_id, a.cluster_id, a.event_district_id, a.catalogue_item_id, ci.display_name, a.activity_name_snapshot,

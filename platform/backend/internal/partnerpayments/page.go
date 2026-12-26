@@ -31,6 +31,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundworkspace"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -71,7 +72,7 @@ var rules = func() (r struct {
 }()
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("partnerpayments: " + err.Error())
 	}
@@ -225,7 +226,7 @@ func menu(items ...[2]string) *screensv1.PageCell {
 
 // amount is the ugx_amount filter: the whole figure with thousands commas,
 // its currency written in the column's label.
-func amount(n int64) string { return strings.TrimPrefix(budgetpage.UGX(n), "UGX ") }
+func amount(n int64) string { return strings.TrimPrefix(budgetpage.UGX(n), homecountry.Currency+" ") }
 
 func plural(n int) string {
 	if n == 1 {

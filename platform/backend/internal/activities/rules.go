@@ -18,6 +18,7 @@ import (
 	"slices"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -171,7 +172,7 @@ var rules = mustRules()
 
 func mustRules() Rules {
 	var r Rules
-	if err := json.Unmarshal(rulesJSON, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &r); err != nil {
 		panic(fmt.Sprintf("activities: rules.json: %v", err))
 	}
 	for _, pair := range r.Engine.Weights {

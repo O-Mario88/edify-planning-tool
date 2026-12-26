@@ -11,6 +11,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -23,7 +24,7 @@ const Path = "/work-plan"
 
 // zoneName is the project's timezone (settings.TIME_ZONE): today, and the
 // day a scheduled instant falls on.
-const zoneName = "Africa/Nairobi"
+var zoneName = homecountry.ZoneName
 
 // Service builds the Work Plan.
 type Service struct {

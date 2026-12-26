@@ -10,6 +10,7 @@ import (
 	routesv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/routes/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -266,7 +267,7 @@ func (s *Service) PlanRoute(ctx context.Context, req *connect.Request[routesv1.P
 	if pt := req.Msg.GetStart(); pt != nil {
 		at, status := Locate(nil, nil, &pt.Lat, &pt.Lng)
 		if !Placed(status) {
-			return nil, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "the start is not a point in Uganda")
+			return nil, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "the start is not a point in "+homecountry.Name)
 		}
 		t.start = &at
 		if t.startLabel == "" {

@@ -32,11 +32,11 @@
     <form method="post">
       <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="action" value="{{.}}">
       {{if eq . "approve"}}
-        <div class="field"><label>Approved amount (UGX)<input type="text" name="approved_amount" inputmode="numeric" required></label></div>
+        <div class="field"><label>Approved amount ({{currency}})<input type="text" name="approved_amount" inputmode="numeric" required></label></div>
         <div class="grid grid--two"><div class="field"><label>Term in months <span class="optional">(optional)</span><input type="text" name="term_months" inputmode="numeric"></label></div>
         <div class="field"><label>Interest rate <span class="optional">(optional)</span><input type="text" name="interest_rate" placeholder="e.g. 2% a month"></label></div></div>
       {{else if eq . "disburse"}}
-        <div class="field"><label>Amount actually disbursed (UGX)<input type="text" name="disbursed_amount" inputmode="numeric" required></label></div>
+        <div class="field"><label>Amount actually disbursed ({{currency}})<input type="text" name="disbursed_amount" inputmode="numeric" required></label></div>
         <div class="grid grid--two"><div class="field"><label>Disbursement date<input type="text" name="disbursement_date" placeholder="{{$today}}" required></label></div>
         <div class="field"><label>Loan or transaction reference<input type="text" name="disbursement_reference" required></label></div></div>
       {{end}}

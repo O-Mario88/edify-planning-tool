@@ -21,6 +21,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/budgetpage"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	fw "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundworkspace"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -37,7 +38,7 @@ var (
 )
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("disbursements: " + err.Error())
 	}
@@ -252,10 +253,10 @@ func (s *Service) figures(ctx context.Context, a ask, q *queue, all []item, toda
 	day := today.Format(time.DateOnly)
 	err := s.db.QueryRow(ctx, `
 		SELECT COALESCE((SELECT SUM(COALESCE(NULLIF(disbursed_amount, 0), total_amount)) FROM fund_request
-		                 WHERE period = 'monthly' AND (disbursed_at AT TIME ZONE 'Africa/Nairobi')::date = $1::date
+		                 WHERE period = 'monthly' AND (disbursed_at AT TIME ZONE '`+homecountry.ZoneName+`')::date = $1::date
 		                   AND ($6::text IS NULL OR `+registry.AccountIn("submitted_by_user_id", "$6")+`)), 0)
 		     + COALESCE((SELECT SUM(COALESCE(NULLIF(disbursed_amount, 0), total_amount)) FROM weekly_fund_request
-		                 WHERE (disbursed_at AT TIME ZONE 'Africa/Nairobi')::date = $1::date
+		                 WHERE (disbursed_at AT TIME ZONE '`+homecountry.ZoneName+`')::date = $1::date
 		                   AND ($6::text IS NULL OR `+registry.AccountIn("responsible_user", "$6")+`)), 0),
 		       COALESCE((SELECT SUM(disbursed_amount) FROM advance_request
 		                 WHERE fy = $2 AND month = $3 AND status = ANY($4)

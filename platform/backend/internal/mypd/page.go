@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -43,7 +44,7 @@ func NewService(db DB, now func() time.Time, writes bool) *Service {
 // zone is the application's TIME_ZONE (and the process's, which
 // date.today() reads).
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Kampala")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("mypd: " + err.Error())
 	}
@@ -55,8 +56,9 @@ const (
 	maxFY            = 16
 	allocationStatus = "active"
 	allocationCcy    = "USD"
-	defaultCountry   = "Uganda"
 )
+
+var defaultCountry = homecountry.Name
 
 type staff struct{ id, country string }
 

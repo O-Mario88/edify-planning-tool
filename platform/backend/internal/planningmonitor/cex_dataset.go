@@ -134,7 +134,7 @@ type cexRow struct {
 // is_uncounted_visit read as nobody's staff (an empty one is staff's).
 const cexNoDelivery = "<null>"
 
-const cexColumns = `a.id, COALESCE(a.activity_type, ''), a.status, COALESCE(a.delivery_type, '<null>'), COALESCE(a.school_id, ''),
+var cexColumns = `a.id, COALESCE(a.activity_type, ''), a.status, COALESCE(a.delivery_type, '<null>'), COALESCE(a.school_id, ''),
   COALESCE(a.cluster_id, ''), COALESCE(a.responsible_staff_id, ''), COALESCE(a.monitored_by_staff_id, ''),
   COALESCE(a.assigned_partner_id, ''), COALESCE(a.purpose_type, ''), a.execution_started_at, a.pl_reviewed_at,
   a.ia_confirmed_at, a.updated_at, a.created_at, ac.closed_at, a.actual_delivery_date, ` + "COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE '" + cpoZone + "')::date)" + `,

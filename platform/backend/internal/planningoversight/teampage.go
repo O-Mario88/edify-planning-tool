@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 )
 
@@ -227,7 +228,7 @@ func (w teamPlan) tabLinks() []*screensv1.PageLink {
 // fieldPlan is one panel's header summary (the officer's name, the Field
 // Plan heading, the counts of its four tables and its money).
 func fieldPlan(name, title string, f fold, streams [4][]*item) *screensv1.PageBlock {
-	budget := "UGX " + intcomma(f.budget)
+	budget := homecountry.Currency + " " + intcomma(f.budget)
 	items := []*screensv1.PagePanelItem{
 		text(initials(name)),
 		heading(title),

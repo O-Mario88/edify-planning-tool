@@ -26,6 +26,8 @@ import (
 	"fmt"
 	"time"
 	_ "time/tzdata" // the page's days are Nairobi's wherever the gateway runs
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -125,7 +127,7 @@ var zone = mustZone(rules.TimeZone)
 
 func mustLoad(raw []byte) Rules {
 	var r Rules
-	if err := json.Unmarshal(raw, &r); err != nil || len(r.Doors) == 0 || len(r.InternalRoles) == 0 ||
+	if err := json.Unmarshal(homecountry.Localize(raw), &r); err != nil || len(r.Doors) == 0 || len(r.InternalRoles) == 0 ||
 		len(r.MeaningfulActions) == 0 || len(r.StatusOptions) == 0 || len(r.Periods) == 0 ||
 		r.PageSize <= 0 || r.TimeZone == "" || r.Thresholds.IdleSeconds <= 0 || r.Thresholds.SessionCookieAge <= 0 {
 		panic(fmt.Sprintf("staffactivity: the embedded rules are unreadable: %v", err))

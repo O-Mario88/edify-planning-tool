@@ -14,6 +14,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/budgetpage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
@@ -38,7 +39,7 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 	if kind == "voucher" {
 		return s.voucher(ctx, v)
 	}
-	rows := [][]workbook.Cell{workbook.Texts("Requester", "Fund type", "Reference", "Amount (UGX)", "Status")}
+	rows := [][]workbook.Cell{workbook.Texts("Requester", "Fund type", "Reference", "Amount ("+homecountry.Currency+")", "Status")}
 	for _, it := range v.visible {
 		rows = append(rows, append(workbook.Texts(it.name, it.kindLabel, it.subtitle), workbook.Int(it.amount), workbook.Text(it.status)))
 	}
@@ -85,7 +86,7 @@ func (s *Service) voucher(ctx context.Context, v *view) (string, []byte, bool, e
 	for _, stage := range chain {
 		rows = append(rows, workbook.Texts(stage[0], strings.ReplaceAll(stage[1], "_", " ")))
 	}
-	rows = append(rows, []workbook.Cell{}, workbook.Texts("Activity category", "Planned qty", "Unit cost (UGX)", "Total (UGX)"))
+	rows = append(rows, []workbook.Cell{}, workbook.Texts("Activity category", "Planned qty", "Unit cost ("+homecountry.Currency+")", "Total ("+homecountry.Currency+")"))
 	total := it.amount
 	sum := int64(0)
 	for _, c := range costs {
@@ -94,7 +95,7 @@ func (s *Service) voucher(ctx context.Context, v *view) (string, []byte, bool, e
 			qty = workbook.Int(c.qty)
 		}
 		if c.unitKnown {
-			unit = budgetpage.In("UGX", c.unit)
+			unit = budgetpage.In(homecountry.Currency, c.unit)
 		}
 		sum += c.total
 		rows = append(rows, []workbook.Cell{workbook.Text(c.label), qty, workbook.Text(unit), workbook.Int(c.total)})

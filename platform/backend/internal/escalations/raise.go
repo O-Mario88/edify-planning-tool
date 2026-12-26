@@ -16,6 +16,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // RaiseError is raise_escalation's BadRequest or Forbidden, in its words.
@@ -72,7 +73,7 @@ func RaiseIn(ctx context.Context, tx pgx.Tx, push activities.NoticePush, now tim
 		r.RaiserID).Scan(&country); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return Raised{}, fmt.Errorf("escalations: the raiser's country: %w", err)
 	}
-	countryID := "Uganda"
+	countryID := homecountry.Name
 	if country != nil && *country != "" {
 		countryID = *country
 	}

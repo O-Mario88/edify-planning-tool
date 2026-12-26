@@ -8,6 +8,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
@@ -17,11 +18,14 @@ import (
 // target between the Program Leads, and each lead within their own team.
 
 const (
-	masterPage   = "/target-distribution"
-	teamPage     = "/target-distribution/team"
-	masterReason = "Uganda master annual distribution."
-	iaOnly       = "Impact Assessment distributes Uganda targets to Program Leads."
-	ownTeamOnly  = "Program Leads distribute only their own team target."
+	masterPage  = "/target-distribution"
+	teamPage    = "/target-distribution/team"
+	ownTeamOnly = "Program Leads distribute only their own team target."
+)
+
+var (
+	masterReason = homecountry.Name + " master annual distribution."
+	iaOnly       = "Impact Assessment distributes " + homecountry.Name + " targets to Program Leads."
 )
 
 func distributionRoutes() []desk.Route {
@@ -110,7 +114,7 @@ func backToMaster(message, fy string) desk.Answer {
 
 func publishDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if !c.Is(director) {
-		return nil, desk.Refuse("The Uganda master is published by the Country Director.")
+		return nil, desk.Refuse("The %s master is published by the Country Director.", homecountry.Name)
 	}
 	return desk.Confirm("Publish FY"+c.Args[0]+" master", "", "The master is locked once it is published: its figures then change only with a recorded reason, and Impact Assessment can distribute them to the Program Leads.",
 		"Publish FY"+c.Args[0]+" master")(c)
@@ -120,7 +124,7 @@ func publishDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 func publish(c *desk.Call) (desk.Answer, error) {
 	fy := c.Args[0]
 	if !c.Is(director) {
-		return desk.Answer{}, desk.Refuse("The Uganda master is published by the Country Director.")
+		return desk.Answer{}, desk.Refuse("The %s master is published by the Country Director.", homecountry.Name)
 	}
 	groups, err := desk.Column[string](c, `SELECT id FROM hr_strategic_priority WHERE fy = $1 AND level = 'country' AND country_id = $2 AND cycle_id IS NOT NULL
  ORDER BY sequence, title FOR UPDATE`, fy, homeCountry)
@@ -128,7 +132,7 @@ func publish(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	if len(groups) == 0 {
-		return desk.Answer{}, desk.Refuse("There is no Uganda master to publish for this year.")
+		return desk.Answer{}, desk.Refuse("There is no %s master to publish for this year.", homecountry.Name)
 	}
 	list, err := milestones(c, "m.priority_id = ANY($1) ORDER BY m.id FOR UPDATE OF m", groups)
 	if err != nil {
@@ -174,7 +178,7 @@ func publish(c *desk.Call) (desk.Answer, error) {
 		groups, c.Now, c.Person.UserID); err != nil {
 		return desk.Answer{}, err
 	}
-	return backToMaster("Uganda master published and locked — "+strconv.FormatInt(activated, 10)+" milestones are now allocatable.", fy),
+	return backToMaster(homecountry.Name+" master published and locked — "+strconv.FormatInt(activated, 10)+" milestones are now allocatable.", fy),
 		c.Audit("hr.uganda_master_published", "StrategicPriority", groups[0], map[string]any{"fy": fy, "activatedMilestones": activated})
 }
 
@@ -435,14 +439,14 @@ func hold(rows []*holder, b *balance, of func(allocation) string) {
 // masterMilestone is a milestone Impact Assessment may distribute.
 func masterMilestone(c *desk.Call, lock bool) (*milestone, error) {
 	if !c.Is(ia) || !c.May(allocateRight) {
-		return nil, desk.Refuse(iaOnly)
+		return nil, desk.Refuse("%s", iaOnly)
 	}
 	m, err := milestoneOf(c, c.Args[0], lock)
 	switch {
 	case err != nil:
 		return nil, err
 	case m.Level != countryScope || m.Country == nil || *m.Country != homeCountry:
-		return nil, desk.Refuse("Choose a valid Uganda master milestone.")
+		return nil, desk.Refuse("Choose a valid %s master milestone.", homecountry.Name)
 	case !m.published() || m.Unconfirmed:
 		return nil, desk.Refuse("This milestone must be confirmed and published before distribution.")
 	case m.Method != fieldCascade:

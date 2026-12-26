@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -62,7 +63,7 @@ FROM activity a
 LEFT JOIN school s ON s.id = a.school_id LEFT JOIN district sd ON sd.id = s.district_id
 LEFT JOIN cluster c ON c.id = a.cluster_id LEFT JOIN district cd ON cd.id = c.district_id
 LEFT JOIN district ed ON ed.id = a.event_district_id
-WHERE `+where+` AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date BETWEEN `+q.add(v.weekStart)+` AND `+q.add(v.weekEnd)+`
+WHERE `+where+` AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN `+q.add(v.weekStart)+` AND `+q.add(v.weekEnd)+`
 ORDER BY a.created_at DESC`, q...)
 	if err != nil {
 		return fmt.Errorf("weeklyrequest: reading the week's activities: %w", err)
@@ -156,7 +157,7 @@ func (s *Service) readInsights(ctx context.Context, v *view, p auth.Principal, s
 		return fmt.Errorf("weeklyrequest: counting the requests awaiting confirmation: %w", err)
 	}
 	selfFunded := `SELECT count(*) FROM advance_request r WHERE r.status = 'self_funded_pending_reimbursement'
-AND (r.planned_date AT TIME ZONE 'Africa/Kampala')::date BETWEEN $1 AND $2`
+AND (r.planned_date AT TIME ZONE '` + homecountry.ZoneName + `')::date BETWEEN $1 AND $2`
 	sfArgs := []any{v.weekStart, v.weekEnd}
 	if !sc.CountryScope {
 		selfFunded += ` AND r.responsible_user_id = ANY($3)`
@@ -167,7 +168,7 @@ AND (r.planned_date AT TIME ZONE 'Africa/Kampala')::date BETWEEN $1 AND $2`
 	}
 	q = args{}
 	if err := s.db.QueryRow(ctx, `SELECT count(*) FROM activity a WHERE `+v.base.activities(v.a, &q)+
-		fmt.Sprintf(` AND EXTRACT(MONTH FROM a.scheduled_date AT TIME ZONE 'Africa/Kampala') = %d AND a.cost_missing`, v.month), q...).Scan(&ins.missingCosted); err != nil {
+		fmt.Sprintf(` AND EXTRACT(MONTH FROM a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`') = %d AND a.cost_missing`, v.month), q...).Scan(&ins.missingCosted); err != nil {
 		return fmt.Errorf("weeklyrequest: counting uncosted work: %w", err)
 	}
 	due := time.Date(v.year, time.Month(v.month), 25, 0, 0, 0, 0, time.UTC)

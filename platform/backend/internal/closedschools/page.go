@@ -8,6 +8,7 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
 
@@ -80,7 +81,7 @@ func strips(v view) []*screensv1.PageBlock {
 	if i := v.impact; i != nil {
 		out = append(out, schoolprofile.Strip("Closure Impact", []schoolprofile.StripFigure{
 			{Label: "Districts affected", Value: comma(i.Districts), Helper: comma(i.Schools) + " schools closed in " + i.FY},
-			{Label: "Budget released", Value: "UGX " + thousands(i.Budget), Helper: "Planned money given back by the closures"},
+			{Label: "Budget released", Value: homecountry.Currency + " " + thousands(i.Budget), Helper: "Planned money given back by the closures"},
 			{Label: "Activities cancelled", Value: comma(i.Activities), Helper: "Planned work at the closed schools"},
 			{Label: "Partner work withdrawn", Value: comma(i.Partners), Helper: "Hand-overs taken back from Partners"},
 		}))

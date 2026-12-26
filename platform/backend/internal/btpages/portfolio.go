@@ -18,6 +18,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -116,7 +117,7 @@ WHERE `+where+` ORDER BY s.name, s.school_id`, *a...)
 	if err != nil {
 		return nil, true, err
 	}
-	header := &screensv1.PageHeader{Eyebrow: "Uganda Business Transformation", Title: k.title, Description: k.description}
+	header := &screensv1.PageHeader{Eyebrow: homecountry.Name + " Business Transformation", Title: k.title, Description: k.description}
 	blocks := append(nav(p.ActiveRole), filters, strip)
 	count := strconv.Itoa(len(ids)) + " school"
 	if len(ids) != 1 {
@@ -631,8 +632,8 @@ func (s *Service) portfolioAside(ctx context.Context, k portfolioKind) (*screens
 			text("Performance"), text("Movement between confirmed Financial Health SSA assessments."),
 			text("BT reads this portfolio and only writes the Salesforce Loan ID confirmation on the Loans page. The responsible CCEO or PL plans every training and visit.")), nil
 	}
-	rows, err := s.db.Query(ctx, `SELECT label, COALESCE(NULLIF(responsible_authority, ''), 'Uganda authority') FROM bt_compliance_requirement
-WHERE country_code = 'UG' AND active ORDER BY label`)
+	rows, err := s.db.Query(ctx, `SELECT label, COALESCE(NULLIF(responsible_authority, ''), '`+homecountry.Name+` authority') FROM bt_compliance_requirement
+WHERE country_code = '`+homecountry.Code+`' AND active ORDER BY label`)
 	if err != nil {
 		return nil, fmt.Errorf("btpages: reading the requirements: %w", err)
 	}
@@ -650,8 +651,8 @@ WHERE country_code = 'UG' AND active ORDER BY label`)
 	if len(links) > 0 {
 		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}})
 	} else {
-		items = append(items, text("No active Uganda requirements are configured."))
+		items = append(items, text("No active "+homecountry.Name+" requirements are configured."))
 	}
 	items = append(items, text("BT reads this portfolio and only writes the Salesforce Loan ID confirmation on the Loans page. The responsible CCEO or PL plans every training and visit; IA verifies evidence."))
-	return panel("Uganda requirements", "Missing evidence remains Unknown or Not Assessed; it is never silently presented as non-compliance.", items...), rows.Err()
+	return panel(homecountry.Name+" requirements", "Missing evidence remains Unknown or Not Assessed; it is never silently presented as non-compliance.", items...), rows.Err()
 }

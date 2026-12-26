@@ -119,7 +119,7 @@
     <div class="field">
       <label for="fees_collected">Average actual school fees collected per term</label>
       <span class="help" id="fees-help">Enter the average total amount of school fees your school actually collects in one term, preferably based on your last three completed terms. Not the fees billed or expected: the money actually received.</span>
-      <div class="money"><span class="money__unit" aria-hidden="true">UGX</span>
+      <div class="money"><span class="money__unit" aria-hidden="true">{{currency}}</span>
         <input type="text" id="fees_collected" name="fees_collected" value="{{.Value "fees_collected"}}" required inputmode="numeric" data-money aria-describedby="fees-help" {{.Invalid "fees_collected"}}></div>
       {{template "problem" .Problem "fees_collected"}}
     </div>
@@ -143,7 +143,7 @@
     </div>
     <div class="field">
       <label for="requested">Requested loan amount</label>
-      <div class="money"><span class="money__unit" aria-hidden="true">UGX</span>
+      <div class="money"><span class="money__unit" aria-hidden="true">{{currency}}</span>
         <input type="text" id="requested" name="requested" value="{{.Value "requested"}}" required inputmode="numeric" data-money {{.Invalid "requested"}}></div>
       {{template "problem" .Problem "requested"}}
     </div>

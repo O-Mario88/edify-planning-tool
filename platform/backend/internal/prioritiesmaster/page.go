@@ -31,6 +31,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -41,7 +42,7 @@ const Path = "/priorities/master"
 // workspace is where the roles that run the master are sent.
 const workspace = "/target-distribution"
 
-const country = "Uganda"
+var country = homecountry.Name
 
 //go:embed rules.json
 var rulesJSON []byte
@@ -127,14 +128,14 @@ func (s *Service) build(ctx context.Context, p auth.Principal, role door, query 
 		return nil, err
 	}
 	now := s.now()
-	header := &screensv1.PageHeader{Eyebrow: "Strategy", Title: "Uganda Priorities"}
+	header := &screensv1.PageHeader{Eyebrow: "Strategy", Title: homecountry.Name + " Priorities"}
 	switch {
 	case role.Lead:
 		header.Description = "The country plan with the target your team received from Impact Assessment and your own share of it once you distribute it within the team — neither is the country total."
 	case role.Scoped:
 		header.Description = "The country plan with your approved share of every target — the number in the last column is yours, not the country total."
 	default:
-		header.Description = "The Uganda Master Priority Plan, exactly as sourced — priorities, milestones, activities and Uganda's targets · FY " + fy + "."
+		header.Description = "The " + homecountry.Name + " Master Priority Plan, exactly as sourced — priorities, milestones, activities and " + homecountry.Name + "'s targets · FY " + fy + "."
 	}
 	view := []*screensv1.PageBlock{yearFilter(fy, schooldirectory.FYOptions(now))}
 	if len(role.Tabs) >= 2 {

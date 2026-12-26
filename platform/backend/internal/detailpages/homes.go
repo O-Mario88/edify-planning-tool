@@ -10,6 +10,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -26,7 +27,7 @@ var homes = map[string]string{
 	"BusinessTransformationOfficer": "/business-transformation/overview", "MfiPartnerAdmin": "/mfi-portal/dashboard", "MfiLoanOfficer": "/mfi-portal/dashboard",
 }
 
-var kampala = time.FixedZone("EAT", 3*60*60)
+var kampala = homecountry.Zone()
 
 const regionalVP = "RegionalVicePresident"
 
@@ -152,11 +153,11 @@ func badge(state map[string][2]string, key string) *screensv1.PageCell {
 	return &screensv1.PageCell{Text: s[0], Tone: s[1], Badge: true}
 }
 
-func money(n int64) string { return "UGX " + commaInt(n) }
+func money(n int64) string { return homecountry.Currency + " " + commaInt(n) }
 
 // inRegion are the budgets of the one country the deployment runs, a budget
 // without a country included (_rvp_country_scope).
-const inRegion = `(b.country_id = 'Uganda' OR COALESCE(b.country_id, '') = '')`
+var inRegion = `(b.country_id = '` + homecountry.SQLName + `' OR COALESCE(b.country_id, '') = '')`
 
 func (s *Service) budgetsWaiting(ctx context.Context, fy string) (*screensv1.PageBlock, int, error) {
 	rows, err := s.db.Query(ctx, `SELECT b.id, b.month_key, b.activity_count, b.total_amount FROM monthly_work_plan_budget b
@@ -186,7 +187,7 @@ func (s *Service) budgetsWaiting(ctx context.Context, fy string) (*screensv1.Pag
 }
 
 func (s *Service) annualBudgets(ctx context.Context, fy string) (*screensv1.PageBlock, int, error) {
-	rows, err := s.db.Query(ctx, `SELECT b.id, b.fy, b.status, b.total_amount FROM country_annual_budget b WHERE b.fy = $1 AND b.country_id = 'Uganda' ORDER BY b.id`, fy)
+	rows, err := s.db.Query(ctx, `SELECT b.id, b.fy, b.status, b.total_amount FROM country_annual_budget b WHERE b.fy = $1 AND b.country_id = '`+homecountry.SQLName+`' ORDER BY b.id`, fy)
 	if err != nil {
 		return nil, 0, err
 	}

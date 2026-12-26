@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/costing"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/costing/daypool"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
@@ -118,14 +119,14 @@ func (n *NativePricing) loadRateCard(ctx context.Context, fy, kind string) (*rat
 	var card rateCard
 	var target *int
 	err := n.pool.QueryRow(ctx, `
-SELECT id, version, COALESCE(currency, 'UGX'), required_school_visits_per_day
+SELECT id, version, COALESCE(currency, '`+homecountry.Currency+`'), required_school_visits_per_day
   FROM cost_catalogue
  WHERE is_active = true AND kind = $1 AND ($2 = '' OR fy = $2)
  ORDER BY CASE WHEN fy = $2 THEN 0 ELSE 1 END, version DESC
  LIMIT 1`, kind, fy).Scan(&card.ID, &card.Version, &card.Currency, &target)
 	if errors.Is(err, pgx.ErrNoRows) && fy != "" {
 		err = n.pool.QueryRow(ctx, `
-SELECT id, version, COALESCE(currency, 'UGX'), required_school_visits_per_day
+SELECT id, version, COALESCE(currency, '`+homecountry.Currency+`'), required_school_visits_per_day
   FROM cost_catalogue
  WHERE is_active = true AND kind = $1
  ORDER BY version DESC

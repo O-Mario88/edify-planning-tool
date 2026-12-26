@@ -9,6 +9,7 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The lead's leadership attention (ProgramLeadDashboardService
@@ -353,7 +354,7 @@ func (s *Service) overloaded(ctx context.Context, c *leadCtx) (int, error) {
 	for _, o := range c.team {
 		load, err := count(ctx, s.db, `SELECT count(*) FROM activity a WHERE a.fy = $1 AND a.deleted_at IS NULL
 AND (a.responsible_staff_id = ANY($2) OR a.school_id = ANY($3)) AND a.responsible_staff_id = ANY($4)
-AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date BETWEEN $5 AND $6`,
+AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $5 AND $6`,
 			c.fy, ids, c.schoolRef, o.ids(), monday.Format(time.DateOnly), monday.AddDate(0, 0, 6).Format(time.DateOnly))
 		if err != nil {
 			return 0, err
@@ -416,10 +417,10 @@ AND status IN ('approved', 'pending') AND start_date <= $2 AND end_date >= $3`,
 			ownerOf[id] = o.staffID
 		}
 	}
-	acts, err := s.db.Query(ctx, `SELECT a.responsible_staff_id, a.monitored_by_staff_id, (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date
+	acts, err := s.db.Query(ctx, `SELECT a.responsible_staff_id, a.monitored_by_staff_id, (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date
 FROM activity a WHERE a.deleted_at IS NULL
 AND (a.responsible_staff_id = ANY($1) OR (a.responsible_staff_id IS NULL AND a.monitored_by_staff_id = ANY($1)))
-AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date BETWEEN $2 AND $3 AND a.status IS DISTINCT FROM 'cancelled'`,
+AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $2 AND $3 AND a.status IS DISTINCT FROM 'cancelled'`,
 		c.teamIDs, first.Format(time.DateOnly), last.Format(time.DateOnly))
 	if err != nil {
 		return 0, fmt.Errorf("dashboard: leave conflicts: %w", err)

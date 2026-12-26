@@ -21,6 +21,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // applicationRecipientRoles are APPLICATION_RECIPIENT_ROLES.
@@ -90,7 +91,7 @@ func (n Notices) tell(ctx context.Context, tx pgx.Tx, now time.Time, to recipien
 func applicationRecipients(ctx context.Context, tx pgx.Tx, schoolID string) ([]recipient, error) {
 	var owner *string
 	var country string
-	if err := tx.QueryRow(ctx, `SELECT s.account_owner_id, COALESCE(NULLIF(r.country, ''), 'Uganda') FROM school s
+	if err := tx.QueryRow(ctx, `SELECT s.account_owner_id, COALESCE(NULLIF(r.country, ''), '`+homecountry.SQLName+`') FROM school s
 LEFT JOIN region r ON r.id = s.region_id WHERE s.id = $1`, schoolID).Scan(&owner, &country); err != nil {
 		return nil, fmt.Errorf("btcases: reading the loan's school: %w", err)
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 )
@@ -74,9 +75,9 @@ func (s *Service) invoiceToday() time.Time {
 
 // activitiesZone is the zone the partner's days are read in.
 var activitiesZone = func() *time.Location {
-	zone, err := time.LoadLocation("Africa/Kampala")
+	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		return time.FixedZone("EAT", 3*60*60)
+		return homecountry.Zone()
 	}
 	return zone
 }()

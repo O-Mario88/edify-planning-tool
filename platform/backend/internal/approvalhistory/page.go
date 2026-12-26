@@ -26,6 +26,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -158,7 +159,7 @@ func blocks(rows []request, query url.Values) []*screensv1.PageBlock {
 	number, pages := closedschools.PageOf(query.Get(pageParam), len(rows), rules.PageSize)
 	for _, r := range rows[(number-1)*rules.PageSize : min(number*rules.PageSize, len(rows))] {
 		cells := []*screensv1.PageCell{
-			{Text: fmt.Sprintf("Request: %s Amount: %d UGX", weekLabel(r.week), r.amount)},
+			{Text: fmt.Sprintf("Request: %s Amount: %d "+homecountry.Currency, weekLabel(r.week), r.amount)},
 			{Text: r.owner},
 		}
 		for _, state := range chain(r.status) {

@@ -27,6 +27,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrforms"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
@@ -51,10 +52,10 @@ var (
 
 // kampala is the platform's day.
 var kampala = func() *time.Location {
-	if z, err := time.LoadLocation("Africa/Kampala"); err == nil {
+	if z, err := time.LoadLocation(homecountry.ZoneName); err == nil {
 		return z
 	}
-	return time.FixedZone("EAT", 3*60*60)
+	return homecountry.Zone()
 }()
 
 // Service shows the page and keeps the answer.

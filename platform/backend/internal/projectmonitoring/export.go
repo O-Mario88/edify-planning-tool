@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -26,7 +27,7 @@ import (
 // exportColumns are school_table.EXPORT_COLUMNS.
 var exportColumns = []string{"Project Name", "School ID", "School Name", "District", "District Type", "Training",
 	"Purpose of Assignment", "SSA Intervention", "Previous SSA Score", "Current SSA Score", "SSA Improvement", "Status",
-	"Activity Date", "Enrolled On", "Planning Stage", "Planned By", "Execution", "Activity Status", "Activity Cost (UGX)"}
+	"Activity Date", "Enrolled On", "Planning Stage", "Planned By", "Execution", "Activity Status", "Activity Cost (" + homecountry.Currency + ")"}
 
 // summaryColumns are school_table._SUMMARY.
 var summaryColumns = []string{"Project ID", "Project Code", "Project Name", "Coordinator", "Status", "Partners",

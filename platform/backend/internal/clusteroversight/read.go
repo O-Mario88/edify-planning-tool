@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -493,7 +494,7 @@ func readScoreSetting(ctx context.Context, q schooldirectory.Querier) (*settingR
 	var setBy, setByName, setAt, note string
 	err := q.QueryRow(ctx, `
 SELECT cs.health_weights, cs.impact_weights, cs.teacher_weights, cs.leader_weights, cs.maturity_rules,
-  COALESCE(cs.set_by, ''), COALESCE(u.name, ''), COALESCE((cs.created_at AT TIME ZONE 'Africa/Kampala')::date::text, ''), COALESCE(cs.note, '')
+  COALESCE(cs.set_by, ''), COALESCE(u.name, ''), COALESCE((cs.created_at AT TIME ZONE '`+homecountry.ZoneName+`')::date::text, ''), COALESCE(cs.note, '')
 FROM cluster_score_setting cs
 LEFT JOIN "user" u ON u.id = cs.set_by
 ORDER BY cs.created_at DESC LIMIT 1`).Scan(&health, &impact, &teacher, &leader, &maturity, &setBy, &setByName, &setAt, &note)

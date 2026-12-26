@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolevidence"
 )
 
@@ -51,7 +52,7 @@ func Gear(name, schools, since string, waiting bool) string {
    FROM (SELECT * FROM impact_edtech_deployment WHERE deleted_at IS NULL AND verification_status IN #records AND quantity > 0 AND #schools) d
    LEFT JOIN LATERAL (SELECT x.checked_on, x.units_functional FROM impact_edtech_check x WHERE x.deployment_id = d.id AND x.deleted_at IS NULL AND x.verification_status = 'confirmed' ORDER BY x.checked_on DESC, x.id LIMIT 1) k ON true),
  @_said AS MATERIALIZED (
-  SELECT r.school_id, r.activity_id, r.kind, COALESCE(a.actual_delivery_date, (r.sent_at AT TIME ZONE 'Africa/Kampala')::date) AS day, sum(r.found) AS found, sum(r.working) AS working, sum(r.in_use) AS in_use, sum(r.damaged) AS damaged
+  SELECT r.school_id, r.activity_id, r.kind, COALESCE(a.actual_delivery_date, (r.sent_at AT TIME ZONE '` + homecountry.ZoneName + `')::date) AS day, sum(r.found) AS found, sum(r.working) AS working, sum(r.in_use) AS in_use, sum(r.damaged) AS damaged
    FROM (SELECT * FROM edtech.device_report WHERE status IN #counts AND #schools) r JOIN activity a ON a.id = r.activity_id AND a.deleted_at IS NULL GROUP BY 1, 2, 3, 4),
  @_all AS (SELECT school_id, activity_id, kind, day, found, working, in_use, damaged FROM @_said WHERE kind <> 'none'
   UNION ALL SELECT n.school_id, n.activity_id, k.kind, n.day, 0, 0, 0, 0 FROM @_said n JOIN (SELECT school_id, kind FROM @_rec UNION SELECT school_id, kind FROM @_said WHERE kind <> 'none') k ON k.school_id = n.school_id WHERE n.kind = 'none'),

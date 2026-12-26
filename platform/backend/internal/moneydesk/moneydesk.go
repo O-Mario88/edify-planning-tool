@@ -17,6 +17,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
 
@@ -145,7 +146,7 @@ func tellAccountants(c *desk.Call, kind, id, event, title, body string) error {
 	return nil
 }
 
-func ugx(n int64) string { return "UGX " + desk.Thousands(n) }
+func ugx(n int64) string { return homecountry.Currency + " " + desk.Thousands(n) }
 
 func pick(n *int64, other int64) int64 {
 	if n == nil {

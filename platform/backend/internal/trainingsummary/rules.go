@@ -26,6 +26,8 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -114,7 +116,7 @@ var queryKey = regexp.MustCompile(rules.QueryKeyPattern)
 
 func mustLoad(raw []byte) Rules {
 	var r Rules
-	if err := json.Unmarshal(raw, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(raw), &r); err != nil {
 		panic(fmt.Sprintf("trainingsummary: rules.json: %v", err))
 	}
 	if len(r.Doors) == 0 || len(r.TrainingTypes) == 0 || r.QueryKeyPattern == "" || r.MaxQueryValue == 0 ||

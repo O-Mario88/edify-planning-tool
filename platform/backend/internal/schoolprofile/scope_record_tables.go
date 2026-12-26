@@ -6,6 +6,7 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
@@ -647,7 +648,7 @@ ORDER BY sc.name, l.disbursement_date DESC, l.created_at DESC`, readable)
 		if f, err := fmt.Sscanf(floatformat(*v, 0), "%d", &whole); f != 1 || err != nil {
 			whole = 0
 		}
-		return &screensv1.PageCell{Text: "UGX " + intcomma(whole)}
+		return &screensv1.PageCell{Text: homecountry.Currency + " " + intcomma(whole)}
 	}
 	tones := map[string]string{"repaid": "success", "active": "info", "disbursed": "info", "defaulted": "danger"}
 	for rows.Next() {

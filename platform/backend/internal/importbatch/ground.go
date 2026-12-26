@@ -7,6 +7,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // spot is a district or a sub-county: Region is a district's region, or a
@@ -269,7 +270,7 @@ func openAccount(c *desk.Call, name string) (string, error) {
 		return "", err
 	}
 	if _, err := c.Exec(`INSERT INTO staff_profile (id, user_id, title, country, onboarding_state, environment, source, created_at, updated_at)
- VALUES ($1, $2, 'CCEO', 'Uganda', 'pending', 'production', 'manual_upload', $3, $3)`, staff, user, c.Now); err != nil {
+ VALUES ($1, $2, 'CCEO', '`+homecountry.SQLName+`', 'pending', 'production', 'manual_upload', $3, $3)`, staff, user, c.Now); err != nil {
 		return "", err
 	}
 	_, err := c.Exec(`INSERT INTO staff_setup_candidate (id, created_at, updated_at, full_name, normalized_name, school_count, sample_school_ids, email, status, matched_user_id)

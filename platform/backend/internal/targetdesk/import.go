@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/evidence"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
@@ -418,7 +419,7 @@ func commit(c *desk.Call) (desk.Answer, error) {
 			". Archive or version them through the governed amendment flow first.")
 	}
 	if _, err := c.Exec(`INSERT INTO hr_strategic_priority_cycle (created_at, updated_at, id, financial_year, title, scope_type, country_id, status, version, created_by, updated_by)
- VALUES ($1, $1, $2, $3::varchar, 'Uganda Master Priority Plan FY' || $3::varchar, 'country', $4, 'draft', 1, $5, $5) ON CONFLICT (financial_year) DO NOTHING`,
+ VALUES ($1, $1, $2, $3::varchar, '`+homecountry.Name+` Master Priority Plan FY' || $3::varchar, 'country', $4, 'draft', 1, $5, $5) ON CONFLICT (financial_year) DO NOTHING`,
 		c.Now, cuid.New(), fy, country, c.Person.UserID); err != nil {
 		return desk.Answer{}, err
 	}

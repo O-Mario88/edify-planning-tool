@@ -22,6 +22,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/formdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/helpdesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iadesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iaframework"
@@ -52,9 +53,9 @@ import (
 
 // pageDesk gathers the page actions of every domain (internal/desk).
 func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service) *desk.Desk {
-	zone, err := time.LoadLocation("Africa/Kampala")
+	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		zone = time.FixedZone("EAT", 3*60*60)
+		zone = homecountry.Zone()
 	}
 	d := &desk.Desk{Pool: pool, Push: push, Live: live, Logger: logger, Now: time.Now, Zone: zone}
 	schools := schooldesk.New(save, partneroversight.NewService(pool, time.Now), notificationcenter.NewWriter(pool, time.Now), clusterStaff(pool, logger), joins)

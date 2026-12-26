@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The figures of a profile of many schools, each read once for the whole
@@ -301,7 +303,7 @@ func (s *Service) scopeExecution(ctx context.Context, ids, clusters []string, fy
 		rules.Engine.VisitTypes, rules.Engine.TrainingTypes, rules.Engine.MeetingTypes)
 	k := len(args)
 	done, waiting := fmt.Sprintf("a.status = ANY($%d)", k-5), fmt.Sprintf("a.status = ANY($%d)", k-4)
-	past := fmt.Sprintf(`(a.planned_date < $%[1]d::date OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date < $%[1]d::date))`, k-3)
+	past := fmt.Sprintf(`(a.planned_date < $%[1]d::date OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date < $%[1]d::date))`, k-3)
 	kind := func(i int) string { return fmt.Sprintf("a.activity_type = ANY($%d)", k-3+i) }
 	count := func(filter string) string { return "count(a.id) FILTER (WHERE " + filter + ")" }
 	cols := ""

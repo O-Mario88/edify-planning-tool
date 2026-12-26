@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -145,8 +146,8 @@ WHERE school_id = ANY($1) AND fy = $2 AND baseline_average IS NOT NULL AND follo
 	trows, err := db.Query(ctx, `
 SELECT sc.intervention, avg(sc.score) FROM ssa_score sc JOIN ssa_record r ON r.id = sc.ssa_record_id JOIN school s ON s.id = r.school_id
 WHERE s.school_id = ANY($1) AND r.deleted_at IS NULL
-GROUP BY sc.intervention, date_trunc('month', r.date_of_ssa AT TIME ZONE 'Africa/Nairobi')
-ORDER BY sc.intervention, date_trunc('month', r.date_of_ssa AT TIME ZONE 'Africa/Nairobi')`, codes)
+GROUP BY sc.intervention, date_trunc('month', r.date_of_ssa AT TIME ZONE '`+homecountry.ZoneName+`')
+ORDER BY sc.intervention, date_trunc('month', r.date_of_ssa AT TIME ZONE '`+homecountry.ZoneName+`')`, codes)
 	if err != nil {
 		return nil, fmt.Errorf("coreschools: reading the score trends: %w", err)
 	}

@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/costing/daypool"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The words of an activity's detail drawer (/my-plan/<id>): its title and
@@ -57,7 +58,7 @@ func andJoined(words []string) string {
 
 // grouped is Python's f"{n:,}".
 func grouped(n int64) string {
-	return strings.TrimPrefix(money(n), "UGX ")
+	return strings.TrimPrefix(money(n), homecountry.Currency+" ")
 }
 
 // dayBasis is how the breakdown works out a share of a day's transport or

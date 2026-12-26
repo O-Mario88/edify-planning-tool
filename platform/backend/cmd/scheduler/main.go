@@ -20,6 +20,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regionaldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/scheduler"
@@ -46,9 +47,9 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	kampala, err := time.LoadLocation("Africa/Kampala")
+	kampala, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		return fmt.Errorf("scheduler: loading Africa/Kampala timezone: %w", err)
+		return fmt.Errorf("scheduler: loading "+homecountry.ZoneName+" timezone: %w", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

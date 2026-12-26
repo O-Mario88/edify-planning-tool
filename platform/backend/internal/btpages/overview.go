@@ -21,6 +21,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
@@ -106,7 +107,7 @@ func nav(role string) []*screensv1.PageBlock {
 // shillings rounded half to even (the strip writes it short).
 func ugx(m ledger.Money) string {
 	shillings := math.RoundToEven(float64(m) / 100)
-	return "UGX " + comma(int64(shillings))
+	return homecountry.Currency + " " + comma(int64(shillings))
 }
 
 func comma(n int64) string {
@@ -162,7 +163,7 @@ func (s *Service) overview(ctx context.Context, p auth.Principal, path string, q
 	if err != nil {
 		return nil, true, err
 	}
-	header := &screensv1.PageHeader{Eyebrow: "Uganda portfolio", Title: "Business Transformation",
+	header := &screensv1.PageHeader{Eyebrow: homecountry.Name + " portfolio", Title: "Business Transformation",
 		Description: "Move verified financial and compliance needs through readiness, responsible finance, loan-use verification, repayment monitoring, and impact."}
 	blocks := append(nav(p.ActiveRole), filters, scorecard(metrics))
 	if !btportfolio.SummaryOnly(p.ActiveRole) && !btportfolio.MfiUser(p.ActiveRole) {

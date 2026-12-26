@@ -10,11 +10,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // blackoutCountry is get_blackout_dates_in_range's default country.
-const blackoutCountry = "Uganda"
+var blackoutCountry = homecountry.Name
 
 // coverWorkload is "cover_acts_count > 5": a cover this busy is a warning.
 const coverWorkload = 5

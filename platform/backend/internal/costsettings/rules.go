@@ -26,6 +26,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -53,7 +55,7 @@ var rules = func() (r struct {
 	ReviewQueueLimit  int                  `json:"review_queue_limit"`
 	TablePageSize     int                  `json:"table_page_size"`
 }) {
-	if err := json.Unmarshal(rulesJSON, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &r); err != nil {
 		panic(fmt.Sprintf("costsettings: rules.json: %v", err))
 	}
 	if r.TablePageSize < 1 || r.ReviewQueueLimit < 1 || r.Country == "" {
@@ -76,7 +78,7 @@ func mayOpen(r, path string) bool {
 
 // zone is the application's TIME_ZONE: timezone.localdate().
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Kampala")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("costsettings: " + err.Error())
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // A plan that changes takes its unpaid weekly fund request back
@@ -66,7 +67,7 @@ func takenBackWaiting(was string) string {
 
 // takenBackReviewerBody is _notify_reviewers' words.
 func takenBackReviewerBody(owner, week string, total int64, what, waiting string) string {
-	return fmt.Sprintf("%s's fund request for %s (UGX %s) went back to them because %s in that week changed. "+
+	return fmt.Sprintf("%s's fund request for %s ("+homecountry.Currency+" %s) went back to them because %s in that week changed. "+
 		"There is nothing to %s until it is sent again with the new figures.", owner, week, groupThousands(total), what, waiting)
 }
 

@@ -14,6 +14,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
@@ -366,7 +367,7 @@ func (s *Service) hrExceptions(ctx context.Context, members []member, today time
 	rows, err := s.db.Query(ctx, `
 SELECT l.id, (l.created_at AT TIME ZONE 'UTC')::date, COALESCE(NULLIF(u.name, ''), NULLIF(u.email, ''), 'Staff member')
 FROM leave l JOIN staff_profile sp ON sp.id = l.staff_id LEFT JOIN "user" u ON u.id = sp.user_id
-WHERE l.status = 'pending' AND l.staff_id = ANY($1) AND (l.created_at AT TIME ZONE 'Africa/Nairobi')::date <= $2::date
+WHERE l.status = 'pending' AND l.staff_id = ANY($1) AND (l.created_at AT TIME ZONE '`+homecountry.ZoneName+`')::date <= $2::date
 ORDER BY l.created_at LIMIT 50`, staff, cutoff)
 	if err != nil {
 		return nil, fmt.Errorf("myteam: reading the leave decisions: %w", err)

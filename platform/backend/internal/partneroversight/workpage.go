@@ -7,6 +7,7 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
@@ -316,7 +317,7 @@ func (v *workView) tiles() *screensv1.PageBlock {
 		{Label: rules.ZeroTiles[1].Label, Value: intcomma(int64(s.awaiting)), Note: rules.ZeroTiles[1].Note},
 		{Label: rules.ZeroTiles[2].Label, Value: intcomma(int64(s.scheduled)), Helper: intcomma(int64(s.inProgress)) + " in progress", Tone: "neutral"},
 		{Label: rules.ZeroTiles[3].Label, Value: intcomma(int64(s.atRisk)), Helper: intcomma(int64(s.returned)) + " returned to staff", Tone: attention},
-		{Label: rules.ZeroTiles[4].Label, Value: "UGX " + intcomma(s.budget), Note: rules.ZeroTiles[4].Note},
+		{Label: rules.ZeroTiles[4].Label, Value: homecountry.Currency + " " + intcomma(s.budget), Note: rules.ZeroTiles[4].Note},
 		{Label: rules.ZeroTiles[5].Label, Value: intcomma(int64(s.payments)), Note: rules.ZeroTiles[5].Note},
 	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{Title: tilesTitle, Metrics: metrics}}}
@@ -686,7 +687,7 @@ func (v *workView) coreRow(i *item) *screensv1.PageRow {
 	}
 	cost := "Rate not set"
 	if c := i.displayCost(); c != nil {
-		cost = "UGX " + intcomma(*c)
+		cost = homecountry.Currency + " " + intcomma(*c)
 	} else if i.isReturned() {
 		cost = "—"
 	}

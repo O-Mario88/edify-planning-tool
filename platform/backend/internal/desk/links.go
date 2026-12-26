@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -359,7 +360,7 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 	case begins("bt.loan_application"), begins("bt.loan_repayment"):
 		return "/loans", "Open Loan Tracking"
 	case begins("bt."):
-		return "/business-transformation", "Open Uganda Portfolio"
+		return "/business-transformation", "Open " + homecountry.Name + " Portfolio"
 	case event == "team_target_staff_at_risk":
 		return "/team-targets", "Review Team Targets"
 	case event == "team_target_own_at_risk":

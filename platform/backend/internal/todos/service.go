@@ -12,6 +12,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -25,7 +26,7 @@ var ErrNotAvailable = pagegate.ErrNotAvailable
 
 // zone is settings.TIME_ZONE: date.today() and timezone.localdate() are its
 // day.
-var zone = mustZone("Africa/Nairobi")
+var zone = mustZone(homecountry.ZoneName)
 
 func mustZone(name string) *time.Location {
 	z, err := time.LoadLocation(name)

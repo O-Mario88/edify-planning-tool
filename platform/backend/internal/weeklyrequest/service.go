@@ -17,6 +17,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -25,7 +26,7 @@ import (
 const Path = "/fund-requests/weekly"
 
 // kampala is the page's local day (Uganda keeps no summer time).
-var kampala = time.FixedZone("EAT", 3*60*60)
+var kampala = homecountry.Zone()
 
 // Service builds the page.
 type Service struct {

@@ -20,6 +20,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -163,11 +165,14 @@ var rules = mustRules()
 
 func mustRules() Rules {
 	var r Rules
-	if err := json.Unmarshal(rulesJSON, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &r); err != nil {
 		panic(fmt.Sprintf("workplan: rules.json: %v", err))
 	}
 	if len(r.Strip) != stripFigures {
 		panic("workplan: rules.json: the strip is not the page's six figures")
+	}
+	if !homecountry.HasBuiltInHolidays() {
+		r.DayOff.Holidays = nil
 	}
 	r.choice = map[string]map[string]string{}
 	for field, pairs := range r.FieldChoices {

@@ -21,6 +21,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
@@ -229,7 +230,7 @@ INSERT INTO partner_assignment (id, created_at, updated_at, school_id, cluster_i
 SELECT $2, $3, $3, a.school_id, a.cluster_id, a.assigned_partner_id, s.staff, s.staff, 'specific_activity', a.catalogue_item_id,
   a.training_course_id, a.source_ssa_id, NULL, false, NULLIF(a.activity_purpose_text, ''), NULLIF(a.purpose_type, ''),
   NULLIF(a.focus_intervention, ''), a.activity_type,
-  COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date), a.id, 'partner_scheduled', $6, '{}'::jsonb,
+  COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date), a.id, 'partner_scheduled', $6, '{}'::jsonb,
   '', '', '', '', 0
 FROM activity a, LATERAL (SELECT COALESCE(NULLIF(a.monitored_by_staff_id, ''), NULLIF(a.responsible_staff_id, ''),
   NULLIF($4, ''), NULLIF($5, '')) AS staff) s

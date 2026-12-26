@@ -12,6 +12,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -47,7 +48,7 @@ func (sp *ScopePages) staffProfile(ctx context.Context, p auth.Principal, prefix
 	err := s.db.QueryRow(ctx, `
 SELECT u.id, COALESCE(sp.id, ''), COALESCE(u.name, ''), COALESCE(u.email, ''), COALESCE(u.phone, ''),
        COALESCE(u.roles, ARRAY[]::text[]), COALESCE(u.active_role, ''), COALESCE(u.status, 'active'),
-       COALESCE(sp.staff_number, ''), COALESCE(sp.title, ''), COALESCE(sp.department, ''), COALESCE(sp.country, 'UG'),
+       COALESCE(sp.staff_number, ''), COALESCE(sp.title, ''), COALESCE(sp.department, ''), COALESCE(sp.country, '`+homecountry.Code+`'),
        COALESCE(sp.primary_district_id, ''), COALESCE(d.name, '')
 FROM "user" u
 LEFT JOIN staff_profile sp ON sp.user_id = u.id AND sp.deleted_at IS NULL

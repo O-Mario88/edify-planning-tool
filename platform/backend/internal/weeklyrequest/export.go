@@ -12,6 +12,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/budgetpage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -29,7 +30,7 @@ type exportBook struct {
 }
 
 // csvHeaders are _export_weekly_fund_requests_csv's.
-var csvHeaders = []string{"Request ID", "Week Start", "Requested By", "Total Amount (UGX)", "Disbursed (UGX)", "Status", "FY"}
+var csvHeaders = []string{"Request ID", "Week Start", "Requested By", "Total Amount (" + homecountry.Currency + ")", "Disbursed (" + homecountry.Currency + ")", "Status", "FY"}
 
 // exportLimit is the [:5000] both exports read the requests through.
 const exportLimit = 5000

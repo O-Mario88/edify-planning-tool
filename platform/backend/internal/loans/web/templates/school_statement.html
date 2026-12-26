@@ -64,7 +64,7 @@
   <form method="post" action="/loan/statement/payment" enctype="multipart/form-data" class="mt">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <div class="grid grid--two">
-      <div class="field"><label>Amount paid (UGX)<input type="text" name="amount" inputmode="numeric" required{{if eq .Field "amount"}} aria-invalid="true"{{end}}></label></div>
+      <div class="field"><label>Amount paid ({{currency}})<input type="text" name="amount" inputmode="numeric" required{{if eq .Field "amount"}} aria-invalid="true"{{end}}></label></div>
       <div class="field"><label>Payment date<input type="date" name="paid_on" max="{{.Today}}" required{{if eq .Field "paid_on"}} aria-invalid="true"{{end}}></label></div>
       <div class="field"><label>How you paid<select name="method" required>{{range .PaymentMethods}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label></div>
       <div class="field"><label>Transaction reference<input type="text" name="reference" maxlength="120" required{{if eq .Field "reference"}} aria-invalid="true"{{end}}></label></div>

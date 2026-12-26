@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -152,7 +153,7 @@ WITH work AS (
   LEFT JOIN cluster cl ON cl.id = a.cluster_id LEFT JOIN district cd ON cd.id = cl.district_id
   WHERE a.deleted_at IS NULL
     AND ((a.assigned_partner_id = ANY($1) AND a.delivery_type = 'partner') OR (a.facilitating_partner_id = ANY($1) AND a.delivery_type = 'staff'))
-    AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date BETWEEN $2 AND $3
+    AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $2 AND $3
     AND NOT COALESCE(a.status = ANY($4), false))
 SELECT w.id, w.scheduled_date, w.activity_type, w.status, w.delivery_type, w.assigned, w.facilitating, w.school_id,
   w.responsible, w.monitor, w.place, w.district, w.work, w.delivered_by,

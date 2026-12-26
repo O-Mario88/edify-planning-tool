@@ -7,6 +7,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 )
 
@@ -186,7 +187,7 @@ func (s *Service) payInvoice(c *desk.Call) (desk.Answer, error) {
 	}
 	i.tellPartner(c, "partner_invoice_paid", "Your invoice has been paid",
 		ugx(total)+" was paid against your invoice for "+i.period()+". Check your account.")
-	return desk.Answer{Message: fmt.Sprintf("Invoice paid — %d UGX to the partner.", total)}, nil
+	return desk.Answer{Message: fmt.Sprintf("Invoice paid — %d "+homecountry.Currency+" to the partner.", total)}, nil
 }
 
 // work is an activity as its partner's payment reads it.
@@ -263,11 +264,11 @@ func (w *work) refusal(p payment) string {
 	case early && w.Planned/2 <= 0:
 		return "This activity has no planned budget to advance."
 	case early && p.Amount != w.Planned/2:
-		return fmt.Sprintf("The MOU advance is exactly 50%% of the planned activity cost — %d UGX for this activity.", w.Planned/2)
+		return fmt.Sprintf("The MOU advance is exactly 50%% of the planned activity cost — %d "+homecountry.Currency+" for this activity.", w.Planned/2)
 	case !early && left <= 0:
 		return "Nothing remains to clear on this activity — the planned budget is already fully paid."
 	case !early && (p.Amount <= 0 || p.Amount > left):
-		return fmt.Sprintf("Partner clearance must be positive and within the remaining balance of %d UGX (planned %d, already paid %d).", left, w.Planned, w.Paid)
+		return fmt.Sprintf("Partner clearance must be positive and within the remaining balance of %d "+homecountry.Currency+" (planned %d, already paid %d).", left, w.Planned, w.Paid)
 	case w.Clash:
 		return "This activity already has money released through the advance channel — settle that accountability instead of issuing a " +
 			"partner payment for the same cost lines."
@@ -302,7 +303,7 @@ func (s *Service) payPartner(c *desk.Call, p payment) (string, error) {
 	if p.Type == "advance" {
 		kind = "50% MOU Advance"
 	}
-	line := fmt.Sprintf("Paid partner %s %d UGX (%s) via %s (Ref: %s).", p.Partner, p.Amount, kind, p.Method, p.Reference)
+	line := fmt.Sprintf("Paid partner %s %d "+homecountry.Currency+" (%s) via %s (Ref: %s).", p.Partner, p.Amount, kind, p.Method, p.Reference)
 	var id string
 	if _, err := c.One(`SELECT gateway_money_desk.pay_partner($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 		[]any{p.Activity, p.Partner, p.Type, p.Amount, p.Method, p.Reference, c.Person.UserID, p.Notes, w.Facilitated, line, c.Now}, &id); err != nil {
@@ -343,7 +344,7 @@ func (s *Service) partnerDrawer(c *desk.Call, id string) (*screensv1.PageDrawer,
 	}
 	return desk.Form("Clear partner payment", w.PartnerName, "Clear payment",
 		hinted(desk.Input("text", "netsuite_id", "NetSuite expense or bill ID", "", true), "e.g. EXP-100458"),
-		desk.Input("number", "amount", "Amount paid (UGX)", itoa(max(w.Planned-w.Paid, 0)), true),
+		desk.Input("number", "amount", "Amount paid ("+homecountry.Currency+")", itoa(max(w.Planned-w.Paid, 0)), true),
 		hinted(desk.Input("text", "reference", "Payment or bank reference", "", true), "e.g. Bank transfer code")), nil
 }
 

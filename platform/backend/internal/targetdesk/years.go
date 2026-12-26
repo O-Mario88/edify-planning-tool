@@ -7,6 +7,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
@@ -18,8 +19,9 @@ const (
 	yearsPage   = "/planning/fiscal-years"
 	yearPolicy  = "fiscal_year_planning_policy"
 	policyRight = "planningPolicy.manage"
-	homeCountry = "Uganda"
 )
+
+var homeCountry = homecountry.Name
 
 func yearRoutes() []desk.Route {
 	return []desk.Route{

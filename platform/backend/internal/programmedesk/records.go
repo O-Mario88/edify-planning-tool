@@ -8,6 +8,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrforms"
 )
 
@@ -45,7 +46,7 @@ func (s *Service) payDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		Name, Country, Title, Band, Currency, Base, Allowances, Medical, Pension, Other string
 		Effective, Review                                                               *time.Time
 		Status                                                                          string
-	}](c, `SELECT u.name, COALESCE(sp.country, ''), COALESCE(NULLIF(sp.title, ''), u.active_role, ''), COALESCE(r.salary_band, ''), COALESCE(r.currency, 'UGX'), COALESCE(r.base_salary, 0)::text,
+	}](c, `SELECT u.name, COALESCE(sp.country, ''), COALESCE(NULLIF(sp.title, ''), u.active_role, ''), COALESCE(r.salary_band, ''), COALESCE(r.currency, '`+homecountry.Currency+`'), COALESCE(r.base_salary, 0)::text,
   COALESCE(r.allowances, 0)::text, COALESCE(r.medical_cover, 'none'), COALESCE(r.pension_scheme, ''), COALESCE(r.other_benefits, ''), r.effective_date, r.next_review_date, COALESCE(r.status, 'HR Review')
 FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id LEFT JOIN hr_compensation r ON r.staff_id = sp.id WHERE sp.id = $1 AND `+where, args...)
 	if err != nil {

@@ -11,13 +11,14 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // pageParam is the queue's own page ({% paginate rows "table_rows_page" %}).
 const pageParam = "table_rows_page"
 
 // zone is settings.TIME_ZONE: date.today() is its day.
-var zone = mustZone("Africa/Nairobi")
+var zone = mustZone(homecountry.ZoneName)
 
 func mustZone(name string) *time.Location {
 	z, err := time.LoadLocation(name)

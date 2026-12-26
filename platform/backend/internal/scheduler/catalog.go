@@ -22,6 +22,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dataqualityscan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/debriefs"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iasampling"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationjobs"
@@ -112,9 +113,9 @@ var notRunByGo = map[string]string{
 // KampalaOperationalFY returns the Uganda fiscal year (Oct 1 – Sep 30) in
 // Africa/Kampala timezone for moment t.
 func KampalaOperationalFY(t time.Time) (int, error) {
-	loc, err := time.LoadLocation("Africa/Kampala")
+	loc, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		return 0, fmt.Errorf("scheduler: loading Africa/Kampala: %w", err)
+		return 0, fmt.Errorf("scheduler: loading "+homecountry.ZoneName+": %w", err)
 	}
 	local := t.In(loc)
 	if local.Month() >= time.October {
@@ -141,9 +142,9 @@ func BuildUgandaJobsWithClock(pool *pgxpool.Pool, nowFn func() time.Time, runner
 	}
 	writer := notificationcenter.NewWriter(pool, nowFn)
 	pricing := activities.NewNativePricing(pool, writer)
-	kampala, err := time.LoadLocation("Africa/Kampala")
+	kampala, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		kampala = time.FixedZone("EAT", 3*3600)
+		kampala = homecountry.Zone()
 	}
 	schedules, err := djangoSchedules(kampala)
 	if err != nil {
@@ -213,7 +214,7 @@ func executeJob(
 	m JobMeta,
 	now time.Time,
 ) (int, error) {
-	loc, err := time.LoadLocation("Africa/Kampala")
+	loc, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		loc = time.UTC
 	}
@@ -321,7 +322,7 @@ func executeJob(
 		}
 		return callIntRW(ctx, pool,
 			`SELECT gateway_scheduler.upsert_monthly_budget_draft($1, $2, $3, $4)`,
-			strconv.Itoa(fy), nextMonth.Format("2006-01"), "Uganda", now)
+			strconv.Itoa(fy), nextMonth.Format("2006-01"), homecountry.Name, now)
 
 	case "document_lifecycle":
 		push := plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy
@@ -580,7 +581,7 @@ func lockExecutionSnapshot(ctx context.Context, pool *pgxpool.Pool, country stri
 // (a day at UTC midnight), the required slots read on the application's
 // own day of now; for proving the close against the existing one.
 func LockExecutionSnapshotsFor(ctx context.Context, pool *pgxpool.Pool, day, now time.Time) (int, error) {
-	loc, err := time.LoadLocation("Africa/Kampala")
+	loc, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		loc = time.UTC
 	}

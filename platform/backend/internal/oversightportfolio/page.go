@@ -8,6 +8,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -31,7 +32,7 @@ func plural(n int) string {
 	return "s"
 }
 
-func ugx(n int64) string { return "UGX " + closedschools.Comma(n) }
+func ugx(n int64) string { return homecountry.Currency + " " + closedschools.Comma(n) }
 
 // view is one reading of the lens: what was asked and what was found.
 type view struct {

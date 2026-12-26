@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -84,15 +85,15 @@ func (s *Service) defaultRates(c *desk.Call) (desk.Answer, error) {
 	} else {
 		id = cuid.New()
 		if _, err := c.Exec(`INSERT INTO cost_catalogue (created_at, updated_at, id, country, fy, kind, version, is_active, status, label,
-  currency, required_school_visits_per_day, is_provisional) VALUES ($1, $1, $2, $3, $4, 'operational', 1, true, 'published', $5, 'UGX', $6, false)`,
-			c.Now, id, homeCountry, fy, "Uganda FY"+fy+" Country Cost Catalogue", dailyVisits); err != nil {
+  currency, required_school_visits_per_day, is_provisional) VALUES ($1, $1, $2, $3, $4, 'operational', 1, true, 'published', $5, '`+homecountry.Currency+`', $6, false)`,
+			c.Now, id, homeCountry, fy, homecountry.Name+" FY"+fy+" Country Cost Catalogue", dailyVisits); err != nil {
 			return desk.Answer{}, err
 		}
 	}
 	if _, err := c.Exec(`INSERT INTO cost_catalogue (created_at, updated_at, id, country, fy, kind, version, is_active, status, label, notes,
   currency, required_school_visits_per_day, is_provisional)
 SELECT $1, $1, $2, $3::varchar, $4::varchar, 'reference', 0, false, 'draft', 'Regional Standard Funding Rate Card — Configuration Required',
-  'Reference rates have not been approved. Operational values were not copied into this card.', 'UGX', $5, false
+  'Reference rates have not been approved. Operational values were not copied into this card.', '`+homecountry.Currency+`', $5, false
  WHERE NOT EXISTS (SELECT 1 FROM cost_catalogue WHERE country = $3 AND fy = $4 AND kind = 'reference' AND version = 0)`,
 		c.Now, cuid.New(), country, fy, dailyVisits); err != nil {
 		return desk.Answer{}, err
@@ -193,7 +194,7 @@ func carry(c *desk.Call, source card, fy, before string) (int64, error) {
 	}
 	label := strings.ReplaceAll(source.Label, "FY"+before, "FY"+fy)
 	if label == "" {
-		label = "Uganda FY" + fy + " Country Cost Catalogue"
+		label = homecountry.Name + " FY" + fy + " Country Cost Catalogue"
 	}
 	year, _ := strconv.Atoi(fy)
 	id := cuid.New()

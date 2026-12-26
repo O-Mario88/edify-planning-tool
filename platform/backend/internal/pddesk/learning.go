@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cpdlearning"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrregister"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -196,7 +197,7 @@ func allocationOf(c *desk.Call) (role, fy, country string) {
 		fy = schooldirectory.OperationalFY(c.Now)
 	}
 	if country == "" {
-		country = "Uganda"
+		country = homecountry.Name
 	}
 	return
 }
@@ -228,7 +229,7 @@ func allocationDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	low, step := 0.0, 1.0
 	each.GetField().Min, each.GetField().Step = &low, &step
 	units := desk.Choices{}
-	for _, u := range []string{"USD", "UGX", "KES", "RWF", "TZS"} {
+	for _, u := range []string{"USD", homecountry.Currency, "KES", "RWF", "TZS"} {
 		units = append(units, [2]string{u, u})
 	}
 	return desk.Form("Adjust PD allocation for "+roles.Label(role), "FY "+fy+" · "+country, "Save allocation", desk.Line(holds), each,

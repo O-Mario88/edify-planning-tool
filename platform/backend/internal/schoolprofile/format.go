@@ -5,14 +5,16 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // the page's dates are Kampala's wherever the gateway runs
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // kampala is the existing TIME_ZONE ("Africa/Nairobi"), in which a template
 // prints a stored moment.
 var kampala = func() *time.Location {
-	zone, err := time.LoadLocation("Africa/Nairobi")
+	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		return time.FixedZone("EAT", 3*60*60)
+		return homecountry.Zone()
 	}
 	return zone
 }()

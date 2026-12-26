@@ -20,6 +20,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolcode"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -33,7 +34,7 @@ var ownQuery = []string{"fy", "tab", "page", "district_id", "staff_id", "partner
 var plainNumber = regexp.MustCompile(`^\d+$`)
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("debriefs: " + err.Error())
 	}
@@ -226,7 +227,7 @@ func (r *reader) debriefs(ctx context.Context, start, end time.Time, extra strin
 		       (SELECT COUNT(*) FROM daily_debrief_peer_solution ps WHERE ps.debrief_id = d.id)
 		FROM daily_debrief d
 		WHERE d.deleted_at IS NULL AND %s
-		  AND (d.date AT TIME ZONE 'Africa/Nairobi')::date BETWEEN $%d AND $%d %s
+		  AND (d.date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $%d AND $%d %s
 		ORDER BY d.date DESC`, r.sc.where, n-1, n, extra)
 	return r.collect(ctx, sql, args...)
 }

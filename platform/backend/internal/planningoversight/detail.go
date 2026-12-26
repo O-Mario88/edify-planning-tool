@@ -15,6 +15,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -397,7 +398,7 @@ func (s *Service) detailDrawer(ctx context.Context, it *item, lines []costLine, 
 				label += " v" + strconv.FormatInt(l.version, 10)
 			}
 			row := &screensv1.PageRow{}
-			for _, t := range []string{label, "UGX " + intcomma(l.unit), strconv.FormatInt(l.quantity, 10), "UGX " + intcomma(l.amount)} {
+			for _, t := range []string{label, homecountry.Currency + " " + intcomma(l.unit), strconv.FormatInt(l.quantity, 10), homecountry.Currency + " " + intcomma(l.amount)} {
 				row.Cells = append(row.Cells, &screensv1.PageCell{Text: t})
 			}
 			table.Rows = append(table.Rows, row)

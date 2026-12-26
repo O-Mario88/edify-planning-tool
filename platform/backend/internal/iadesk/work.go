@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -230,9 +231,9 @@ func scoresEntered(c *desk.Call, w *work) error {
 	var entered bool
 	if _, err := c.One(`SELECT EXISTS (SELECT 1 FROM ssa_record r JOIN activity a ON a.id = $1
   WHERE r.deleted_at IS NULL AND ((r.source_activity_id = a.id AND r.verification_status IN ('pending', 'confirmed'))
-    OR (r.school_id = a.school_id AND r.verification_status = 'confirmed' AND ((r.date_of_ssa AT TIME ZONE 'Africa/Kampala')::date >=
-      LEAST(a.planned_date, a.actual_delivery_date, (a.execution_started_at AT TIME ZONE 'Africa/Kampala')::date)
-      OR LEAST(a.planned_date, a.actual_delivery_date, (a.execution_started_at AT TIME ZONE 'Africa/Kampala')::date) IS NULL))))`,
+    OR (r.school_id = a.school_id AND r.verification_status = 'confirmed' AND ((r.date_of_ssa AT TIME ZONE '`+homecountry.ZoneName+`')::date >=
+      LEAST(a.planned_date, a.actual_delivery_date, (a.execution_started_at AT TIME ZONE '`+homecountry.ZoneName+`')::date)
+      OR LEAST(a.planned_date, a.actual_delivery_date, (a.execution_started_at AT TIME ZONE '`+homecountry.ZoneName+`')::date) IS NULL))))`,
 		[]any{w.ID}, &entered); err != nil || entered {
 		return err
 	}

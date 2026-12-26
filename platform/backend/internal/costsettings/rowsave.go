@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/repricing"
 )
 
@@ -76,7 +77,7 @@ func (r *Rows) Save(ctx context.Context, p auth.Principal, key string, values ma
 		if posted != "" {
 			m, ok := pyInt(strings.ReplaceAll(posted, ",", ""))
 			if !ok {
-				return "", refuse("Minimum viable cost must be a whole UGX value.")
+				return "", refuse("Minimum viable cost must be a whole " + homecountry.Currency + " value.")
 			}
 			ch.minimum = &m
 		}

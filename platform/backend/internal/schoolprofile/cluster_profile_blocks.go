@@ -12,6 +12,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
@@ -695,7 +696,7 @@ func (s *Service) clusterParticipation(ctx context.Context, clusterID, fy string
 SELECT caa.school_id, caa.invited, caa.attended
 FROM cluster_activity_attendance caa JOIN activity a ON a.id = caa.activity_id
 WHERE a.cluster_id = $1 AND a.fy = $2 AND a.deleted_at IS NULL AND a.status = ANY($3) AND caa.school_id = ANY($4)
-ORDER BY COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date) DESC NULLS LAST`,
+ORDER BY COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date) DESC NULLS LAST`,
 		clusterID, fy, rules.Engine.CompletedWorkStatuses, idsOf(pr.schools))
 	if err != nil {
 		return nil, fmt.Errorf("schoolprofile: reading the cluster's registers: %w", err)

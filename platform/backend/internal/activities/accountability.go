@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	evidencestore "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/evidence"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The officer's accountability for a disbursed activity
@@ -68,7 +69,7 @@ func allocateAccountability(spent, returned int64, shares []int64) [][2]int64 {
 // accountabilityAmounts reads the two figures: an empty spend is the whole
 // advance, an empty return none.
 func accountabilityAmounts(rawSpent, rawReturned string, total int64) (int64, int64, error) {
-	bad := refuse("%s", "Amounts must be whole UGX numbers.")
+	bad := refuse("%s", "Amounts must be whole "+homecountry.Currency+" numbers.")
 	spent := total
 	if s := strings.TrimSpace(rawSpent); s != "" {
 		v, err := strconv.ParseInt(s, 10, 64)
@@ -112,7 +113,7 @@ func accountabilityRefusal(answer string, spent int64) error {
 		return refuse("%s", "Amount returned must be zero unless actual spend is less than the disbursed amount.")
 	case strings.HasPrefix(answer, "variance:"):
 		under, _ := strconv.ParseInt(strings.TrimPrefix(answer, "variance:"), 10, 64)
-		return refuse("Actual spend (UGX %s) is UGX %s less than the disbursed amount — enter the returned amount or a variance explanation.",
+		return refuse("Actual spend ("+homecountry.Currency+" %s) is "+homecountry.Currency+" %s less than the disbursed amount — enter the returned amount or a variance explanation.",
 			groupThousands(spent), groupThousands(under))
 	}
 	return fmt.Errorf("activities: the accountability answered %q", answer)
@@ -120,7 +121,7 @@ func accountabilityRefusal(answer string, spent int64) error {
 
 // accountedBody is the Programme Lead's notice.
 func accountedBody(owner string, accounted int64, netsuite string) string {
-	return fmt.Sprintf("%s accounted for UGX %s (%s). Confirm the money is accounted for so the Accountant can settle it.",
+	return fmt.Sprintf("%s accounted for "+homecountry.Currency+" %s (%s). Confirm the money is accounted for so the Accountant can settle it.",
 		owner, groupThousands(accounted), netsuite)
 }
 
@@ -355,7 +356,7 @@ func (s *Service) AccountabilityDrawer(ctx context.Context, p auth.Principal, ac
 			return AccountabilityView{}, err
 		}
 		view.Total += amount
-		view.Lines = append(view.Lines, [2]string{label, "UGX " + groupThousands(amount)})
+		view.Lines = append(view.Lines, [2]string{label, homecountry.Currency + " " + groupThousands(amount)})
 	}
 	return view, rows.Err()
 }

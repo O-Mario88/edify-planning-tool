@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 type referral struct {
@@ -146,7 +147,7 @@ func (d Desk) SaveLoan(ctx context.Context, p auth.Principal, form map[string]st
   requested_amount, approved_amount, processing_date, approved_at, term_months, repayment_frequency, installment_amount, maturity_date,
   status, default_classified_at, default_reason, salesforce_status, salesforce_confirmation_note, salesforce_return_reason,
   salesforce_return_note, ia_validation_status, ia_return_reason, impact_status)
-VALUES ($17, $18, $18, 'manual_upload', 'production', $19, $20, $21, $21, $18, 'UGX', $1, $2, $3, $4, $5, $6::numeric, $7::numeric,
+VALUES ($17, $18, $18, 'manual_upload', 'production', $19, $20, $21, $21, $18, '`+homecountry.Currency+`', $1, $2, $3, $4, $5, $6::numeric, $7::numeric,
   $8::date, $9, $10, $11, $12::numeric, $13::date, $14, $15::date, $16, 'pending', '', '', '', 'pending', '', 'not_due')`,
 				append(facts, loan.id, s.now, r.mfi, reference, s.p.UserID)...)
 			if violates(err, "uniq_bt_mfi_external_loan_reference") {

@@ -14,6 +14,7 @@ import (
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iadesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/importbatch"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
@@ -175,7 +176,7 @@ func look(c *desk.Call, lines []*line) (found, error) {
 
 func bound(scope schooldirectory.Scope) bool { return scope.CountryScope && scope.Country != "" }
 
-const dayOf = `COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date)`
+var dayOf = `COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date)`
 
 func targets(c *desk.Call, scope schooldirectory.Scope, where string, ids []string) ([]target, error) {
 	here, args := "true", []any{ids}

@@ -7,6 +7,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/budgetpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 func ptr(n float64) *float64 { return &n }
@@ -73,7 +74,7 @@ func (s *Service) monthDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		if p.Role == "ProjectCoordinator" {
 			kind = "Special Project Fund Plan"
 		}
-		amount := desk.Input("number", "amount", "Amount (UGX)", itoa(p.Total), true)
+		amount := desk.Input("number", "amount", "Amount ("+homecountry.Currency+")", itoa(p.Total), true)
 		amount.GetField().Min, amount.GetField().Max = ptr(1), ptr(float64(p.Total))
 		return desk.Form("Disburse "+p.OwnerName, kind+" · "+p.Key+" · Approved "+ugx(p.Total), "Disburse funds", amount,
 			desk.Select("method", "Payment method", "", true, methods.Options("Select…")),

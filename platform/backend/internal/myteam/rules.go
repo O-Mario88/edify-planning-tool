@@ -23,6 +23,8 @@ import (
 	"time"
 
 	_ "time/tzdata" // the page's day is Nairobi's wherever the gateway runs
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Path is the page Go answers.
@@ -62,7 +64,7 @@ var rules = func() (r struct {
 
 // zone is settings.TIME_ZONE: timezone.localdate() and a created_at's __date.
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("myteam: " + err.Error())
 	}

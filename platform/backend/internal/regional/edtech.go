@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 )
 
@@ -90,13 +91,13 @@ func (j Journey) Need() string {
 // the Online Training Coordinator's sessions it came to. A partner's training
 // is a standard one that names its course; a follow-up names it too and is not
 // a training.
-const taught = `taught AS MATERIALIZED (
+var taught = `taught AS MATERIALIZED (
  SELECT x.school, i.stable_code AS course, x.day, x.fy, x.verified, x.who, x.ref FROM activity_catalogue_item i JOIN LATERAL (
    SELECT u.school, COALESCE(a.actual_delivery_date, a.planned_date) AS day, a.fy, a.status = ANY($4::text[]) AS verified, COALESCE(a.teachers_attended, 0) AS who, a.id AS ref
     FROM activity a CROSS JOIN LATERAL (SELECT a.school_id AS school WHERE a.school_id IS NOT NULL UNION SELECT unnest(a.attended_school_ids)) u
     WHERE (a.catalogue_item_id = i.id OR a.training_course_id = i.id AND a.activity_type LIKE '%training%' AND a.activity_type NOT LIKE '%follow_up%') AND a.deleted_at IS NULL AND a.status = ANY($3::text[])
    UNION ALL
-   SELECT o.school_id, (s.starts_at AT TIME ZONE 'Africa/Kampala')::date, s.fy, true, COALESCE(o.teachers_attended, 0), s.id::text
+   SELECT o.school_id, (s.starts_at AT TIME ZONE '` + homecountry.ZoneName + `')::date, s.fy, true, COALESCE(o.teachers_attended, 0), s.id::text
     FROM org_structure.online_session s JOIN org_structure.online_session_school o ON o.session_id = s.id
     WHERE s.catalogue_item_id = i.id AND s.status = 'completed' AND COALESCE(o.teachers_attended, 0) + COALESCE(o.leaders_attended, 0) > 0) x ON true
  WHERE i.training_category = 'EdTech' OR i.stable_code = 'LEARNER_CENTERED_APPROACHES')`

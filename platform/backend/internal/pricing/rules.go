@@ -18,6 +18,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -50,7 +52,7 @@ var rules = func() (r struct {
 	TransportGoneStatuses        []string             `json:"transport_gone_statuses"`
 	TransportPaid                string               `json:"transport_paid"`
 }) {
-	if err := json.Unmarshal(rulesJSON, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &r); err != nil {
 		panic(fmt.Sprintf("pricing: rules.json: %v", err))
 	}
 	if r.AccommodationKey == "" || r.OperationalKind == "" || len(r.FieldRoles) == 0 || r.TransportPaid == "" {
@@ -92,7 +94,7 @@ func holdsFieldRole(roles []string, active string) bool {
 
 // hqDistrictType is districts.hq_district_type.
 func hqDistrictType(name string) string {
-	for _, d := range rules.HQPrimaryDistricts {
+	for _, d := range homecountry.Current().HeadOfficeDistricts {
 		if norm(d) == norm(name) {
 			return "primary"
 		}

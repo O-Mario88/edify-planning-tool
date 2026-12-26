@@ -14,6 +14,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -38,7 +39,7 @@ var (
 
 // zone is the application's TIME_ZONE.
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Kampala")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("projectspage: " + err.Error())
 	}
@@ -232,13 +233,13 @@ func thousands(n int64) string {
 func ugx(a int64) string {
 	switch {
 	case a >= 1_000_000_000:
-		return "UGX " + strconv.FormatFloat(float64(a)/1_000_000_000, 'f', 2, 64) + "B"
+		return homecountry.Currency + " " + strconv.FormatFloat(float64(a)/1_000_000_000, 'f', 2, 64) + "B"
 	case a >= 1_000_000:
-		return "UGX " + strconv.FormatFloat(float64(a)/1_000_000, 'f', 1, 64) + "M"
+		return homecountry.Currency + " " + strconv.FormatFloat(float64(a)/1_000_000, 'f', 1, 64) + "M"
 	case a >= 1_000:
-		return "UGX " + strconv.FormatFloat(float64(a)/1_000, 'f', 0, 64) + "K"
+		return homecountry.Currency + " " + strconv.FormatFloat(float64(a)/1_000, 'f', 0, 64) + "K"
 	}
-	return "UGX " + thousands(a)
+	return homecountry.Currency + " " + thousands(a)
 }
 
 // figures is the KPI strip.

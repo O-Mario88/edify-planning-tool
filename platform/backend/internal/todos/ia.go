@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -302,7 +303,7 @@ func missingTrainingTodos(ctx context.Context, s *Service, r *reader) ([]todo, e
 	from, to := arg(start), arg(end)
 	sessions, inSchool := arg(rules.IA.CoverageSessionTypes), arg(rules.IA.CoverageSchoolTrainingTypes)
 	inPeriod := `(a.planned_date BETWEEN ` + from + `::date AND ` + to + `::date
-    OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date BETWEEN ` + from + `::date AND ` + to + `::date))`
+    OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date BETWEEN ` + from + `::date AND ` + to + `::date))`
 	var missing int
 	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM school s
 WHERE `+reach+` AND s.operational_status = ANY(`+ops+`) AND s.school_type = ANY(`+trained+`)

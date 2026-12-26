@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // the platform's day is Kampala's wherever the gateway runs
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Scope types (apps.core.acting).
@@ -167,7 +169,7 @@ func offeredBy(role string) (Role, bool) {
 
 // platformZone is the existing TIME_ZONE: an appointment for October begins
 // at midnight in Kampala, not three hours later.
-var platformZone = mustZone("Africa/Nairobi")
+var platformZone = mustZone(homecountry.ZoneName)
 
 func mustZone(name string) *time.Location {
 	zone, err := time.LoadLocation(name)

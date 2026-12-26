@@ -9,6 +9,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/costing"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
 )
 
@@ -172,7 +173,7 @@ func (v view) blocks() ([]*screensv1.PageBlock, bool) {
 	for _, r := range ordered[start:min(start+rules.TablePageSize, len(ordered))] {
 		rateRows = append(rateRows, v.rateRow(r))
 	}
-	out = append(out, table(columns("Item", "#Country operational (UGX)", "#Minimum viable (UGX)", ""), rateRows))
+	out = append(out, table(columns("Item", "#Country operational ("+homecountry.Currency+")", "#Minimum viable ("+homecountry.Currency+")", ""), rateRows))
 	if pages > 1 {
 		out = append(out, v.pager(ratesPageParam, number, pages, len(ordered), len(rateRows)))
 	}
@@ -210,7 +211,7 @@ func (v view) reviewRows() []*screensv1.PageRow {
 		reason := r.reason
 		rows = append(rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			cell(r.activity), cell(display(rules.ReviewReasons, &reason)),
-			cell("UGX " + currency(&current)), cell("UGX " + currency(r.proposed)), cell(pyTitle(r.status)),
+			cell(homecountry.Currency + " " + currency(&current)), cell(homecountry.Currency + " " + currency(r.proposed)), cell(pyTitle(r.status)),
 		}})
 	}
 	return rows
@@ -253,7 +254,7 @@ func (v view) rateRow(r rate) *screensv1.PageRow {
 	name += " Key: " + r.key + " · Ver: " + strconv.Itoa(r.version)
 	minimum := "Not set"
 	if r.minimum != nil {
-		minimum = "UGX " + currency(r.minimum)
+		minimum = homecountry.Currency + " " + currency(r.minimum)
 	}
 	cost := r.unitCost
 	action := &screensv1.PageCell{}
@@ -263,7 +264,7 @@ func (v view) rateRow(r rate) *screensv1.PageRow {
 			Href: "/cost-settings/row/" + r.key + "?mode=edit", Drawer: true,
 		}}
 	}
-	return &screensv1.PageRow{Cells: []*screensv1.PageCell{cell(name), cell("UGX " + currency(&cost)), cell(minimum), action}}
+	return &screensv1.PageRow{Cells: []*screensv1.PageCell{cell(name), cell(homecountry.Currency + " " + currency(&cost)), cell(minimum), action}}
 }
 
 // pageOf is {% paginate %}: a number from one up (the first for anything

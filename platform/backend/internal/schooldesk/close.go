@@ -12,6 +12,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 )
@@ -129,7 +130,7 @@ func (s *Service) closeDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		}
 	}
 	items := []*desk.Item{desk.Heading("Impact"), desk.Lines("Active schools", "-1", enrolment, learners,
-		"Future work cancelled", strconv.FormatInt(cancelled, 10), "Budget released", "UGX "+desk.Thousands(released))}
+		"Future work cancelled", strconv.FormatInt(cancelled, 10), "Budget released", homecountry.Currency+" "+desk.Thousands(released))}
 	if missing {
 		items = append(items, desk.Line("No enrolment count is recorded, so the loss is reported as a gap. It can still be closed."))
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
 )
 
@@ -120,7 +121,7 @@ func asked(f *screensv1.DrawerField) *screensv1.PageFormItem {
 
 func typed(name, label, kind string) *screensv1.PageFormItem {
 	f := &screensv1.DrawerField{Name: name, Label: label, Kind: kind}
-	if strings.HasSuffix(label, "(UGX)") {
+	if strings.HasSuffix(label, "("+homecountry.Currency+")") {
 		f.Placeholder = "0"
 	}
 	return asked(f)
@@ -180,7 +181,7 @@ WHERE `+where+` AND p.active AND r.status NOT IN ('declined', 'withdrawn') ORDER
 	if err != nil {
 		return nil, err
 	}
-	approved := panel("Approved loan purposes", "New referrals and loan records must use one of these Uganda categories.")
+	approved := panel("Approved loan purposes", "New referrals and loan records must use one of these "+homecountry.Name+" categories.")
 	for _, x := range purposes {
 		approved.GetPanel().Badges = append(approved.GetPanel().Badges, &screensv1.PageBadge{Text: x[1], Tone: "info"})
 	}
@@ -191,15 +192,15 @@ WHERE `+where+` AND p.active AND r.status NOT IN ('declined', 'withdrawn') ORDER
 			short("externalLoanReference", "External loan reference", 128, true, ""),
 			asked(&screensv1.DrawerField{Name: "status", Label: "Status", Kind: "select", Required: true, Value: btportfolio.Rules.LoanStatuses[0][0],
 				Options: options("", btportfolio.Rules.LoanStatuses)}),
-			typed("approvedAmount", "Approved amount (UGX)", "text"),
-			typed("requestedAmount", "Requested amount (UGX)", "text"),
-			typed("disbursedAmount", "Disbursed amount (UGX)", "text"),
+			typed("approvedAmount", "Approved amount ("+homecountry.Currency+")", "text"),
+			typed("requestedAmount", "Requested amount ("+homecountry.Currency+")", "text"),
+			typed("disbursedAmount", "Disbursed amount ("+homecountry.Currency+")", "text"),
 			typed("approvedAt", "Approved at", "date"),
 			typed("processingDate", "Processing date", "date"),
 			typed("disbursementDate", "Disbursement date", "date"),
 			typed("termMonths", "Term (months)", "number"),
 			short("repaymentFrequency", "Repayment frequency", 32, false, ""),
-			typed("installmentAmount", "Installment amount (UGX)", "text"),
+			typed("installmentAmount", "Installment amount ("+homecountry.Currency+")", "text"),
 			typed("maturityDate", "Maturity date", "date"),
 			short("assignedOfficerReference", "Responsible loan officer reference", 64, false, ""),
 			typed("defaultClassifiedAt", "Default classification date", "date"),
@@ -224,14 +225,14 @@ func snapshotForm(list []loanRow) *screensv1.PageBlock {
 		SubmitLabel: "Record repayment snapshot", Items: []*screensv1.PageFormItem{
 			asked(&screensv1.DrawerField{Name: "loanId", Label: "Loan", Kind: "select", Required: true, Options: options("Select a disbursed loan", disbursed)}),
 			asked(&screensv1.DrawerField{Name: "asOfDate", Label: "As-of date", Kind: "date", Required: true}),
-			asked(&screensv1.DrawerField{Name: "outstandingAmount", Label: "Outstanding amount (UGX)", Kind: "text", Required: true}),
+			asked(&screensv1.DrawerField{Name: "outstandingAmount", Label: "Outstanding amount (" + homecountry.Currency + ")", Kind: "text", Required: true}),
 			asked(&screensv1.DrawerField{Name: "reportingMonth", Label: "Reporting month", Kind: "text", Required: true, Placeholder: "2027-03",
 				Help: "The year and month, for example 2027-03."}),
-			zero("amountDueDuringPeriod", "Amount due in period (UGX)", "text"),
-			zero("amountPaidDuringPeriod", "Amount paid in period (UGX)", "text"),
-			zero("principalRepaid", "Principal repaid (UGX)", "text"),
-			zero("amountCurrentlyDue", "Currently due (UGX)", "text"),
-			zero("amountOverdue", "Overdue amount (UGX)", "text"),
+			zero("amountDueDuringPeriod", "Amount due in period ("+homecountry.Currency+")", "text"),
+			zero("amountPaidDuringPeriod", "Amount paid in period ("+homecountry.Currency+")", "text"),
+			zero("principalRepaid", "Principal repaid ("+homecountry.Currency+")", "text"),
+			zero("amountCurrentlyDue", "Currently due ("+homecountry.Currency+")", "text"),
+			zero("amountOverdue", "Overdue amount ("+homecountry.Currency+")", "text"),
 			zero("daysInArrears", "Days in arrears", "number"),
 			typed("lastPaymentDate", "Last payment date", "date"),
 			typed("nextPaymentDate", "Next payment date", "date"),

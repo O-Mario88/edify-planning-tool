@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundworkspace"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -29,7 +30,7 @@ var ownQuery = []string{"fy", "quarter", "region", "district", "staff", "project
 	"activity_type", "tab", "q", "selected", "page", "per_page"}
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("projectplanning: " + err.Error())
 	}
@@ -810,13 +811,13 @@ func (pg *page) side() *screensv1.PageBlock {
 func fmtUGX(a int64) string {
 	switch {
 	case a >= 1_000_000_000:
-		return fmt.Sprintf("UGX %.2fB", float64(a)/1e9)
+		return fmt.Sprintf(homecountry.Currency+" %.2fB", float64(a)/1e9)
 	case a >= 1_000_000:
-		return fmt.Sprintf("UGX %.1fM", float64(a)/1e6)
+		return fmt.Sprintf(homecountry.Currency+" %.1fM", float64(a)/1e6)
 	case a >= 1_000:
-		return fmt.Sprintf("UGX %.0fK", float64(a)/1e3)
+		return fmt.Sprintf(homecountry.Currency+" %.0fK", float64(a)/1e3)
 	}
-	return fmt.Sprintf("UGX %d", a)
+	return fmt.Sprintf(homecountry.Currency+" %d", a)
 }
 
 func (pg *page) summary() []*screensv1.PageBlock {

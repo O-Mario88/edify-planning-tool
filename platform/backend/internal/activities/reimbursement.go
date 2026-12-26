@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The officer confirming a disbursed reimbursement arrived
@@ -44,7 +45,7 @@ func reimbursementAmount(raw string, sent bool) (*int64, error) {
 	if raw != "" {
 		parsed, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			return nil, refuse("%s", "Amount received must be a whole UGX number.")
+			return nil, refuse("%s", "Amount received must be a whole "+homecountry.Currency+" number.")
 		}
 		v = parsed
 	}

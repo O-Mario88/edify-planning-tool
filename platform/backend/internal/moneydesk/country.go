@@ -14,14 +14,17 @@ import (
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundapprovals"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 const (
 	countryGate = "/country-budget/"
-	homeCountry = "Uganda"
-	regional    = "RegionalVicePresident"
-	noBudget    = "Country monthly budget not found."
+
+	regional = "RegionalVicePresident"
+	noBudget = "Country monthly budget not found."
 )
+
+var homeCountry = homecountry.Name
 
 var budgetReasons = listed("Budget too high", "Unplanned activity included", "Admin budget unclear", "Missing plan source",
 	"Cost Catalogue issue", "Partner activity not scheduled", "Cluster training count unclear", "Daily Visit Batch issue",
@@ -416,7 +419,7 @@ func (s *Service) submitBudget(c *desk.Call) (desk.Answer, error) {
 	}
 	name, year := budgetpage.MonthName(month), strconv.Itoa(fy)
 	if err := tellRole(c, regional, id, "country_budget_submitted", "Monthly Fund Request ready for approval",
-		"Uganda "+name+" "+year+" Monthly Fund Request ("+budgetpage.UGXCompact(e.Program)+") is ready for your approval."); err != nil {
+		homecountry.Name+" "+name+" "+year+" Monthly Fund Request ("+budgetpage.UGXCompact(e.Program)+") is ready for your approval."); err != nil {
 		return desk.Answer{}, err
 	}
 	if err := budgetAudit(c, "country_budget.submitted_to_rvp", id, key, year, figures); err != nil {

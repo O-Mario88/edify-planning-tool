@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -350,7 +351,7 @@ func (b *budgetBreakdown) finish(ctx context.Context, db schooldirectory.Querier
 	}
 	if pairNote != "" && len(b.rows) == 0 {
 		// "UGX 0 (captured …)" and the link to the other half: Go hands on.
-		return handOn("the UGX 0 half of a training and visit pair")
+		return handOn("the " + homecountry.Currency + " 0 half of a training and visit pair")
 	}
 	if len(b.rows) > 0 && a.kind == "school_visit" && !in(rules.Rows.CompanionGoneStatuses, a.status) {
 		var paired bool
@@ -360,7 +361,7 @@ AND activity_type = 'in_school_training' AND deleted_at IS NULL AND NOT COALESCE
 			return fmt.Errorf("myplan: reading the visit's training: %w", err)
 		}
 		if paired {
-			b.notes = append(b.notes, "This visit carries the in-school training done during it; the training itself is kept at UGX 0.")
+			b.notes = append(b.notes, "This visit carries the in-school training done during it; the training itself is kept at "+homecountry.Currency+" 0.")
 		}
 	}
 	note := ""

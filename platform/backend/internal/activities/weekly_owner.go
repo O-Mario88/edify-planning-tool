@@ -12,6 +12,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The owner's own decisions on their weekly fund request, from the Fund
@@ -84,7 +85,7 @@ func ownerRoleOf(stamped string, found bool, active string, roles []string) stri
 
 // weekSubmittedBody is _notify_weekly_approver's body.
 func weekSubmittedBody(start, end time.Time, total int64) string {
-	return fmt.Sprintf("A weekly fund request (%s – %s, UGX %s) needs your review.",
+	return fmt.Sprintf("A weekly fund request (%s – %s, "+homecountry.Currency+" %s) needs your review.",
 		start.Format("Jan 02"), end.Format("Jan 02"), groupThousands(total))
 }
 

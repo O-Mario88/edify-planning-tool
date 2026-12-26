@@ -24,6 +24,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 )
@@ -222,7 +223,7 @@ func bulkDrawer(rows []bulkRow, partners []*screensv1.DrawerOption) *screensv1.P
 	if withdraws+requests == 0 {
 		return d
 	}
-	impact := []line{{"Planned cost on this work", "UGX " + intcomma(planned)}, {"Leaves the live budget", "UGX " + intcomma(removed)}}
+	impact := []line{{"Planned cost on this work", homecountry.Currency + " " + intcomma(planned)}, {"Leaves the live budget", homecountry.Currency + " " + intcomma(removed)}}
 	if requests > 0 {
 		impact = append(impact, line{label: fmt.Sprintf("%d already scheduled by the partner: your Program Lead decides those.", requests)})
 	}

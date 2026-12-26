@@ -14,6 +14,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectplanning"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -490,13 +491,13 @@ func ugx(a int64) string {
 	fixed := func(unit float64, places int) string { return strconv.FormatFloat(float64(a)/unit, 'f', places, 64) }
 	switch {
 	case a >= 1_000_000_000:
-		return "UGX " + fixed(1_000_000_000, 2) + "B"
+		return homecountry.Currency + " " + fixed(1_000_000_000, 2) + "B"
 	case a >= 1_000_000:
-		return "UGX " + fixed(1_000_000, 1) + "M"
+		return homecountry.Currency + " " + fixed(1_000_000, 1) + "M"
 	case a >= 1_000:
-		return "UGX " + fixed(1_000, 0) + "K"
+		return homecountry.Currency + " " + fixed(1_000, 0) + "K"
 	}
-	return "UGX " + strconv.FormatInt(a, 10)
+	return homecountry.Currency + " " + strconv.FormatInt(a, 10)
 }
 
 // Export writes the page's two files: the impact matrix (export=csv) and the

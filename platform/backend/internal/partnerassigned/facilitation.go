@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
@@ -163,7 +164,7 @@ func (m partnerMoney) trainingBlocks(query url.Values) []*screensv1.PageBlock {
 		}
 		out = append(out, &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: or(collapse(t.Training), "Training")}, {Text: or(collapse(t.Place), "—")},
 			{Text: or(t.District, "—")}, {Text: dayOr(t.Day, "Not dated")}, who, {Text: or(t.Officer, "—")}, {Text: t.Status},
-			{Text: "UGX " + ugx(t.Fee)}, {Text: t.Invoice}, act}})
+			{Text: homecountry.Currency + " " + ugx(t.Fee)}, {Text: t.Invoice}, act}})
 	}
 	columns := []string{"Training", "Cluster / School", "District", "Training Date", "Facilitator", "Edify Officer", "Status",
 		"Facilitation Fee", "Invoice", "Actions"}
@@ -221,5 +222,5 @@ func (m partnerMoney) invoiceBlocks() []*screensv1.PageBlock {
 		out = append(out, &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: i.reference(), Href: "/partner-invoices/" + i.id},
 			{Text: what}, {Text: stage, Tone: tone}, {Text: ugx(i.amount)}}})
 	}
-	return []*screensv1.PageBlock{head, table([]string{"Invoice", "For", "Stage", "Amount (UGX)"}, 3, out)}
+	return []*screensv1.PageBlock{head, table([]string{"Invoice", "For", "Stage", "Amount (" + homecountry.Currency + ")"}, 3, out)}
 }

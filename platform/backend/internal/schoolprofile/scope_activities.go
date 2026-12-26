@@ -10,6 +10,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
@@ -30,7 +31,7 @@ func (s *Service) scopeExecutionFigures(ctx context.Context, pr *scopeProfile, l
 	k := len(args)
 	done := fmt.Sprintf("a.status = ANY($%d)", k-2)
 	waiting := fmt.Sprintf("a.status = ANY($%d)", k-1)
-	past := fmt.Sprintf(`(a.planned_date < $%[1]d::date OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date < $%[1]d::date))`, k)
+	past := fmt.Sprintf(`(a.planned_date < $%[1]d::date OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date < $%[1]d::date))`, k)
 	cols := []string{}
 	targets := []any{}
 	for _, kind := range []struct {

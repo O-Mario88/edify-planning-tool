@@ -13,6 +13,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -43,7 +44,7 @@ WHERE sp.deleted_at IS NULL AND u.deleted_at IS NULL AND u.active_role = ANY($1)
 	}
 	people, err := options(ctx, db, `SELECT sp.id, COALESCE(u.name, ''), COALESCE(u.active_role, '') || ' · ' || COALESCE(u.email, '')
 FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
-WHERE sp.deleted_at IS NULL AND u.deleted_at IS NULL AND sp.country = 'Uganda' AND NOT (COALESCE(u.active_role, '') = ANY($1))
+WHERE sp.deleted_at IS NULL AND u.deleted_at IS NULL AND sp.country = '`+homecountry.SQLName+`' AND NOT (COALESCE(u.active_role, '') = ANY($1))
 ORDER BY u.name`, managementExcluded)
 	if err != nil {
 		return nil, err
@@ -55,7 +56,7 @@ ORDER BY u.name`, managementExcluded)
 	items := []*screensv1.DrawerItem{
 		field(&screensv1.DrawerField{Name: "name", Label: "Full Name", Kind: "text", Required: true, Placeholder: "e.g. John Doe"}),
 		field(&screensv1.DrawerField{Name: "email", Label: "Email Address", Kind: "email", Required: true, Placeholder: "johndoe@edify.org"}),
-		field(&screensv1.DrawerField{Name: "phone", Label: "Phone Number", Kind: "text", Placeholder: "+256..."}),
+		field(&screensv1.DrawerField{Name: "phone", Label: "Phone Number", Kind: "text", Placeholder: homecountry.DialCode + "..."}),
 		field(&screensv1.DrawerField{Name: "password", Label: "Password — optional", Kind: "password",
 			Help:        "Leave blank and the new user sets their own password from a one-time invitation link — nobody else ever knows it.",
 			Placeholder: "Leave blank to send an invitation instead"}),
@@ -71,7 +72,7 @@ ORDER BY u.name`, managementExcluded)
 		items = append(items, field(&screensv1.DrawerField{Name: "managed_staff_ids", Label: "People this user will manage", Kind: "checklist",
 			Options: people}))
 	} else {
-		items = append(items, &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Text{Text: "No eligible Uganda staff profiles are available yet."}})
+		items = append(items, &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Text{Text: "No eligible " + homecountry.Name + " staff profiles are available yet."}})
 	}
 	items = append(items,
 		field(&screensv1.DrawerField{Name: "additional_districts", Label: "Secondary District Assignments", Kind: "checklist",

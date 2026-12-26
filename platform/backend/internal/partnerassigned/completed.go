@@ -13,6 +13,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // CompletedPath is Completed Work & Payments.
@@ -208,7 +209,7 @@ func completedPage(p auth.Principal, tab string, list []done, payments map[strin
 		firstColumn = "Activity"
 	}
 	t := &screensv1.PageTable{}
-	for i, c := range []string{firstColumn, "Activity Type", "Date", "IA Status", "Salesforce", "Payment", "Paid (UGX)", "Reference"} {
+	for i, c := range []string{firstColumn, "Activity Type", "Date", "IA Status", "Salesforce", "Payment", "Paid (" + homecountry.Currency + ")", "Reference"} {
 		t.Columns = append(t.Columns, &screensv1.PageColumn{Label: c, Numeric: i == 6})
 	}
 	size := rules.PageSize

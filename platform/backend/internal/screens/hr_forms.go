@@ -20,6 +20,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrforms"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 )
@@ -131,7 +132,7 @@ func hrDrawerFor(ctx context.Context, f HRForms, p auth.Principal, path string, 
 			fields: []*screensv1.DrawerField{
 				hrSelect("staff_id", "Employee", "Choose the employee", true, people),
 				{Name: "salary_band", Label: "Salary band", Kind: "text", MaxLength: length(64)},
-				chosen("currency", "Currency", hrforms.Currencies, "UGX"),
+				chosen("currency", "Currency", hrforms.Currencies, homecountry.Currency),
 				whole("base_salary", "Base salary (monthly)"),
 				whole("allowances", "Allowances (monthly)"),
 				chosen("medical_cover", "Medical cover", hrforms.MedicalCovers, "none"),

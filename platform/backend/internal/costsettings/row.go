@@ -28,6 +28,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/costing"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/repricing"
 )
 
@@ -221,9 +222,9 @@ func rowDrawer(s *setting, history []change) *screensv1.PageDrawer {
 	}
 	zero, one, most := float64(0), float64(1), int32(512)
 	items := []*screensv1.DrawerItem{
-		field(&screensv1.DrawerField{Name: "unit_cost", Label: "Country operational cost (UGX)", Kind: "text",
+		field(&screensv1.DrawerField{Name: "unit_cost", Label: "Country operational cost (" + homecountry.Currency + ")", Kind: "text",
 			Value: strconv.FormatInt(s.unitCost, 10), Required: true}),
-		field(&screensv1.DrawerField{Name: "approved_minimum", Label: "Minimum viable cost (UGX) (optional)", Kind: "number",
+		field(&screensv1.DrawerField{Name: "approved_minimum", Label: "Minimum viable cost (" + homecountry.Currency + ") (optional)", Kind: "number",
 			Value: minimum, Placeholder: "Not set", Min: &zero, Step: &one}),
 		field(&screensv1.DrawerField{Name: "reason", Label: "Why is this rate changing?", Kind: "text", Required: true,
 			Help:        "Saving publishes a new catalogue version; every budget priced from this rate uses the new figure.",

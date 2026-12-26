@@ -92,6 +92,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/helpcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/helpcontext"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/home"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrforms"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrregister"
@@ -948,7 +949,7 @@ func deliveryChannels(getenv func(string) string, readFile func(string) ([]byte,
 // kampalaLocation is the platform's time zone, UTC when the zone database is
 // missing.
 func kampalaLocation() *time.Location {
-	if loc, err := time.LoadLocation("Africa/Kampala"); err == nil {
+	if loc, err := time.LoadLocation(homecountry.ZoneName); err == nil {
 		return loc
 	}
 	return time.UTC

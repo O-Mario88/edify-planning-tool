@@ -11,6 +11,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -293,7 +294,7 @@ func Tickable(status string) bool { return mayTick(status) }
 // not paid, and comes back to its owner when the plan under it changes.
 func (s *Service) sentWeeks(ctx context.Context, id string) (string, error) {
 	rows, err := s.db.Query(ctx, `
-WITH a AS (SELECT id, COALESCE(planned_date, (scheduled_date AT TIME ZONE 'Africa/Kampala')::date) AS day, responsible_staff_id
+WITH a AS (SELECT id, COALESCE(planned_date, (scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date) AS day, responsible_staff_id
              FROM activity WHERE id = $1),
 owners AS (SELECT c.responsible_user AS id FROM activity_schedule_cost_line c WHERE c.activity_id = $1
   UNION SELECT sp.user_id FROM staff_profile sp, a WHERE sp.id = a.responsible_staff_id OR sp.user_id = a.responsible_staff_id)

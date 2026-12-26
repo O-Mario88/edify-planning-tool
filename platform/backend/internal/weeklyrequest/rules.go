@@ -24,6 +24,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -50,7 +52,7 @@ var rules = func() (r struct {
 	PurposeInterventions map[string]string `json:"purpose_interventions"`
 	ExportBook           exportBook        `json:"export_book"`
 }) {
-	if err := json.Unmarshal(rulesJSON, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &r); err != nil {
 		panic(fmt.Sprintf("weeklyrequest: reading rules.json: %v", err))
 	}
 	if len(r.Roles) == 0 || len(r.StageLabels) != 6 || r.EveryoneStaff == "" {

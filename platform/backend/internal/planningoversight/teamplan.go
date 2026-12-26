@@ -16,6 +16,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/oversightfollowup"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
@@ -37,8 +38,10 @@ const (
 	myWorkKey    = "mine"
 	allActivity  = "all"
 	// kampala is the application's TIME_ZONE (a date is read in it).
-	kampala = "Africa/Kampala"
+
 )
+
+var kampala = homecountry.ZoneName
 
 var zone = mustZone(kampala)
 

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pdfdoc"
 )
@@ -447,21 +448,21 @@ func statementPDF(data statementPage) []byte {
 		d.Mono(pdfdoc.Columns([]int{58, -30}, step.Label, step.Value))
 	}
 	d.Text("Only payments your lender has verified count towards the balance.")
-	d.Heading("Repayment schedule (amounts in UGX)")
+	d.Heading("Repayment schedule (amounts in " + homecountry.Currency + ")")
 	widths := []int{2, 11, -11, -10, -9, -11, -11, -11, 15}
 	d.Mono(pdfdoc.Columns(widths, "No", "Due", "Principal", "Interest", "Fees", "Total", "Paid", "Remaining", "Status"))
 	for _, i := range data.Installments {
 		d.Mono(pdfdoc.Columns(widths, fmt.Sprint(i.Number), i.Due, bare(i.Principal), bare(i.Interest), bare(i.Fee), bare(i.Total),
 			bare(i.Paid), bare(i.Remaining), i.Status))
 	}
-	d.Heading("Statement (amounts in UGX)")
+	d.Heading("Statement (amounts in " + homecountry.Currency + ")")
 	widths = []int{11, 28, 17, -11, -11, -21}
 	d.Mono(pdfdoc.Columns(widths, "Date", "Description", "Reference", "Charged", "Paid", "Balance"))
 	for _, l := range data.Lines {
 		d.Mono(pdfdoc.Columns(widths, l.Date, l.Description, l.Reference, bare(l.Charged), bare(l.Paid), bare(l.Balance)))
 	}
 	if len(data.Payments) > 0 {
-		d.Heading("Payments reported (amounts in UGX)")
+		d.Heading("Payments reported (amounts in " + homecountry.Currency + ")")
 		widths = []int{11, -11, 18, 24, 22}
 		d.Mono(pdfdoc.Columns(widths, "Paid on", "Amount", "Reference", "Method", "Status"))
 		for _, p := range data.Payments {
@@ -480,7 +481,7 @@ func statementPDF(data statementPage) []byte {
 }
 
 // bare drops the currency from a formatted amount, for tables headed in UGX.
-func bare(amount string) string { return strings.TrimPrefix(amount, "UGX ") }
+func bare(amount string) string { return strings.TrimPrefix(amount, homecountry.Currency+" ") }
 
 // receipt is a verified payment's receipt, for its own school only.
 func (s *schoolPages) receipt(writer http.ResponseWriter, request *http.Request) {
@@ -619,7 +620,7 @@ func (s *schoolPages) recordSchoolPayment(ctx context.Context, c *caseData, sess
 		return err
 	}
 	if amount <= 0 {
-		return need("amount", "The amount must be more than UGX 0.")
+		return need("amount", "The amount must be more than "+homecountry.Currency+" 0.")
 	}
 	paidOn, err := in.date("paid_on", "The payment date", true, true)
 	if err != nil {

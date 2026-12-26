@@ -10,6 +10,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/coreforms"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
 
@@ -194,15 +195,15 @@ func accountabilityItems(f activities.CompleteFacts) []*screensv1.DrawerItem {
 	}
 	zero, given := 0.0, ""
 	if f.Disbursed > 0 {
-		given = " (UGX " + strconv.FormatInt(f.Disbursed, 10) + ")"
+		given = " (" + homecountry.Currency + " " + strconv.FormatInt(f.Disbursed, 10) + ")"
 	}
 	return []*screensv1.DrawerItem{
 		{Kind: &screensv1.DrawerItem_Heading{Heading: "Accountability"}},
 		drawerText("This activity was disbursed" + given + ". The Accountant clears it once you account for it."),
 		drawerField(&screensv1.DrawerField{Name: "netsuite_id", Label: "NetSuite expense ID", Kind: "text", Required: true, Placeholder: "e.g. EXP-2026-00889"}),
-		drawerField(&screensv1.DrawerField{Name: "amount_spent", Label: "Amount spent (UGX)", Kind: "number", Required: true, Min: &zero,
+		drawerField(&screensv1.DrawerField{Name: "amount_spent", Label: "Amount spent (" + homecountry.Currency + ")", Kind: "number", Required: true, Min: &zero,
 			Placeholder: strconv.FormatInt(f.Disbursed, 10)}),
-		drawerField(&screensv1.DrawerField{Name: "amount_returned", Label: "Amount returned (UGX)", Kind: "number", Min: &zero, Placeholder: "0"}),
+		drawerField(&screensv1.DrawerField{Name: "amount_returned", Label: "Amount returned (" + homecountry.Currency + ")", Kind: "number", Min: &zero, Placeholder: "0"}),
 		drawerField(&screensv1.DrawerField{Name: "variance_note", Label: "Variance explanation", Kind: "textarea", Placeholder: "Why the amounts differ",
 			Help: "Needed when the amount spent and the amount returned do not add up to the amount given."}),
 	}

@@ -14,6 +14,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/adminusers"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
@@ -36,7 +37,7 @@ const (
 var partnerLogins = []string{"PartnerAdmin", "PartnerFieldOfficer"}
 
 var kampala = func() *time.Location {
-	zone, err := time.LoadLocation("Africa/Kampala")
+	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("partnerprofile: " + err.Error())
 	}

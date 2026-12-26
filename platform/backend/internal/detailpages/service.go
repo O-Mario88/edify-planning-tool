@@ -20,6 +20,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
@@ -152,9 +153,9 @@ func orDash(v string) string {
 
 func fmtUGX(n int64) string {
 	if n == 0 {
-		return "UGX 0"
+		return homecountry.Currency + " 0"
 	}
-	return "UGX " + commaInt(n)
+	return homecountry.Currency + " " + commaInt(n)
 }
 
 func commaInt(n int64) string {
@@ -540,7 +541,7 @@ SELECT
 	header := &screensv1.PageHeader{
 		Eyebrow:     "Operations Dashboard",
 		Title:       fmt.Sprintf("%s Dashboard", orDash(p.ActiveRole)),
-		Description: fmt.Sprintf("Live PostgreSQL operational health across Uganda · FY %s", fy),
+		Description: fmt.Sprintf("Live PostgreSQL operational health across "+homecountry.Name+" · FY %s", fy),
 		Actions: []*screensv1.PageAction{
 			{Key: "map", Label: "Open Interactive Map", Enabled: true, Primary: true, Href: "/dashboard?view=map&fy=" + url.QueryEscape(fy)},
 			{Key: "route", Label: "Smart Route Planner", Enabled: true, Href: "/my-plan/smart-route"},

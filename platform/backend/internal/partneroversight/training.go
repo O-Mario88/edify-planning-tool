@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -231,7 +232,7 @@ func (v *workView) trainingsBlocks(list []*training) []*screensv1.PageBlock {
 		row := &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			{Text: orDash(t.place)}, {Text: orDash(t.district)}, {Text: orDefault(t.name, "Group training")},
 			{Text: orDash(t.intervention)}, {Text: dated}, {Text: sf}, {Text: t.statusLabel(v.today)},
-			{Text: "UGX " + intcomma(t.fee)}, action,
+			{Text: homecountry.Currency + " " + intcomma(t.fee)}, action,
 		}}
 		if t.isOverdue(v.today) {
 			row.Tone = "overdue"

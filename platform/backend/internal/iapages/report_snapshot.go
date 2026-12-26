@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -326,11 +327,11 @@ func (s *Service) approvedFindings(ctx context.Context, r SnapshotReport, start,
 	where := "f.country = $1 AND f.status = 'approved'"
 	if start != nil {
 		args = append(args, start.Format(time.DateOnly))
-		where += fmt.Sprintf(" AND (f.reviewed_at AT TIME ZONE 'Africa/Kampala')::date >= $%d::date", len(args))
+		where += fmt.Sprintf(" AND (f.reviewed_at AT TIME ZONE '"+homecountry.ZoneName+"')::date >= $%d::date", len(args))
 	}
 	if end != nil {
 		args = append(args, end.Format(time.DateOnly))
-		where += fmt.Sprintf(" AND (f.reviewed_at AT TIME ZONE 'Africa/Kampala')::date <= $%d::date", len(args))
+		where += fmt.Sprintf(" AND (f.reviewed_at AT TIME ZONE '"+homecountry.ZoneName+"')::date <= $%d::date", len(args))
 	}
 	if len(r.ProgrammeAreas) > 0 {
 		args = append(args, r.ProgrammeAreas)
@@ -383,11 +384,11 @@ func (s *Service) lendingEvidence(ctx context.Context, p auth.Principal, start, 
 	where := "a.loan_id IN " + fmt.Sprintf(inScope, scope) + " AND a.ia_status = 'verified'"
 	if start != nil {
 		args = append(args, start.Format(time.DateOnly))
-		where += fmt.Sprintf(" AND (a.ia_verified_at AT TIME ZONE 'Africa/Kampala')::date >= $%d::date", len(args))
+		where += fmt.Sprintf(" AND (a.ia_verified_at AT TIME ZONE '"+homecountry.ZoneName+"')::date >= $%d::date", len(args))
 	}
 	if end != nil {
 		args = append(args, end.Format(time.DateOnly))
-		where += fmt.Sprintf(" AND (a.ia_verified_at AT TIME ZONE 'Africa/Kampala')::date <= $%d::date", len(args))
+		where += fmt.Sprintf(" AND (a.ia_verified_at AT TIME ZONE '"+homecountry.ZoneName+"')::date <= $%d::date", len(args))
 	}
 	rows, err := s.db.Query(ctx, "SELECT a.id, COALESCE(a.classification, '') FROM bt_loan_impact_assessment a WHERE "+where+" ORDER BY a.id", args...)
 	if err != nil {

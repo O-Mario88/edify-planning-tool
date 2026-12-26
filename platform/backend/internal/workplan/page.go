@@ -8,6 +8,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -64,7 +65,7 @@ func panel(p *screensv1.PagePanel) *screensv1.PageBlock {
 }
 
 // figure is page_blocks.FIGURE: a figure standing on its own.
-var figure = regexp.MustCompile(`^(?:—|[-+−]?(?:UGX\s+)?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMB])?(?:\s*/\s*\d[\d,]*(?:\.\d+)?)?)$`)
+var figure = regexp.MustCompile(`^(?:—|[-+−]?(?:` + homecountry.Currency + `\s+)?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMB])?(?:\s*/\s*\d[\d,]*(?:\.\d+)?)?)$`)
 
 var pagerCaption = regexp.MustCompile(`^Showing\s+\d`)
 
@@ -118,12 +119,12 @@ func (v *view) page(path string) *screensv1.GetPageResponse {
 	blocks = append(blocks, v.strip())
 	for _, b := range v.bands {
 		blocks = append(blocks, panel(&screensv1.PagePanel{Items: paired([]string{
-			b.label, activities(b.count), "UGX " + comma(b.cost),
+			b.label, activities(b.count), homecountry.Currency + " " + comma(b.cost),
 			itoa(b.completed) + " completed", itoa(b.atRisk) + " at risk"})}))
 	}
 	if t := v.fyTotals; t != nil {
 		blocks = append(blocks, panel(&screensv1.PagePanel{Items: paired([]string{
-			"FY " + st.fy + " total", itoa(t.count) + " activities", "UGX " + comma(t.cost),
+			"FY " + st.fy + " total", itoa(t.count) + " activities", homecountry.Currency + " " + comma(t.cost),
 			itoa(t.completed) + " completed", itoa(t.atRisk) + " at risk"})}))
 	}
 	blocks = append(blocks, panel(&screensv1.PagePanel{Title: "Detailed Activity Plan — " + st.periodLabel(),
@@ -328,7 +329,7 @@ func (v *view) summaryBlocks() []*screensv1.PageBlock {
 		}})
 		out = append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
 			Columns: []*screensv1.PageColumn{{Label: "Activity"}, {Label: "Number of Activities", Numeric: true},
-				{Label: "Unit Cost (UGX)", Numeric: true}, {Label: "Total Cost (UGX)", Numeric: true}},
+				{Label: "Unit Cost (" + homecountry.Currency + ")", Numeric: true}, {Label: "Total Cost (" + homecountry.Currency + ")", Numeric: true}},
 			Rows: rows,
 		}}})
 		if pages > 1 {
@@ -338,7 +339,7 @@ func (v *view) summaryBlocks() []*screensv1.PageBlock {
 	total := v.totals[0].count + v.totals[1].count
 	cost := v.totals[0].cost + v.totals[1].cost
 	out = append(out, panel(&screensv1.PagePanel{Items: paired([]string{
-		"Grand total", comma(int64(total)) + " activities", "UGX " + comma(cost)})}))
+		"Grand total", comma(int64(total)) + " activities", homecountry.Currency + " " + comma(cost)})}))
 	return out
 }
 
@@ -358,7 +359,7 @@ func (v *view) strip() *screensv1.PageBlock {
 	for i, m := range rules.Strip {
 		value := comma(values[i])
 		if m.Unit == "money_ugx" {
-			value = "UGX " + value
+			value = homecountry.Currency + " " + value
 		}
 		figures = append(figures, schoolprofile.StripFigure{Label: m.Label, Value: value, Link: hrefs[i]})
 	}
@@ -440,7 +441,7 @@ func (v *view) detailRow(r *row, selectable bool) *screensv1.PageRow {
 	}
 	cost := "Cost setup required"
 	if !r.costMissing {
-		cost = "UGX " + comma(r.cost)
+		cost = homecountry.Currency + " " + comma(r.cost)
 		if r.costNote != "" {
 			cost += " " + r.costNote
 		}
@@ -448,7 +449,7 @@ func (v *view) detailRow(r *row, selectable bool) *screensv1.PageRow {
 	if len(r.lines) > 0 {
 		cost += " Breakdown"
 		for _, l := range r.lines {
-			cost += l.label + ": UGX " + comma(l.amount)
+			cost += l.label + ": " + homecountry.Currency + " " + comma(l.amount)
 		}
 	}
 	cells := []*screensv1.PageCell{

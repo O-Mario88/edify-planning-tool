@@ -6,6 +6,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closurepages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 )
 
@@ -18,7 +19,7 @@ type advance struct {
 	Activity, ActivityStatus, IAStatus, Label, Note string
 }
 
-const advanceSQL = `SELECT r.id, r.status, COALESCE(r.advance_type, ''), COALESCE(r.responsible_user_id, ''),
+var advanceSQL = `SELECT r.id, r.status, COALESCE(r.advance_type, ''), COALESCE(r.responsible_user_id, ''),
   COALESCE(NULLIF(u.name, ''), 'a staff member'), TRIM(COALESCE(r.accountability_netsuite_id, '')), COALESCE(r.amount, 0), r.disbursed_amount,
   r.accounted_amount, r.returned_amount, r.reimbursed_amount, r.return_verified_at IS NOT NULL, r.activity_id, a.status,
   COALESCE(a.ia_verification_status, ''), COALESCE(l.label, ''), COALESCE(r.last_note, '')
@@ -262,7 +263,7 @@ func clearAccounts(c *desk.Call, id string) error {
 func reimburse(c *desk.Call, id string) error {
 	amount, given, ok := whole(c.Values.Text("amount"))
 	if !ok {
-		return desk.Refuse("Reimbursed amount must be a whole number of UGX.")
+		return desk.Refuse("Reimbursed amount must be a whole number of %s.", homecountry.Currency)
 	}
 	a, err := lockedAdvance(c, id)
 	if err != nil {
@@ -304,7 +305,7 @@ func (s *Service) actionDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		under := "Week of " + w.Start.Format("2006-01-02")
 		switch action {
 		case "disburse_advance":
-			amount := desk.Input("number", "amount", "Disbursed amount (UGX)", itoa(w.Total), true)
+			amount := desk.Input("number", "amount", "Disbursed amount ("+homecountry.Currency+")", itoa(w.Total), true)
 			amount.GetField().Min, amount.GetField().Max = ptr(1), ptr(float64(w.Total))
 			return desk.Form("Disburse advance to "+w.OwnerName, under, "Disburse advance", amount,
 				desk.Select("method", "Disbursement method", "mobile_money", true, desk.Choices{{"mobile_money", "Mobile Money"},
@@ -326,7 +327,7 @@ func (s *Service) actionDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		// advance's own amount and the save then refuses it.
 		return desk.Form("Process reimbursement", a.OwnerName, "Process reimbursement",
 			hinted(desk.Input("text", "netsuite_id", "NetSuite expense ID", a.NetSuite, true), "e.g. EXP-200394"),
-			desk.Input("number", "amount", "Reimbursement amount (UGX)", itoa(a.due()), true),
+			desk.Input("number", "amount", "Reimbursement amount ("+homecountry.Currency+")", itoa(a.due()), true),
 			hinted(desk.Input("text", "reference", "Transaction reference", "", true), "e.g. Mobile money transaction ID")), nil
 	}
 	return nil, desk.Refuse("Unknown action.")

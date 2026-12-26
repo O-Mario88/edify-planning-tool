@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -18,7 +19,7 @@ const noHolder = "\x00"
 // localDay is Django's _day for a stored moment: the calendar day it falls
 // on where the platform works (TIME_ZONE, Africa/Nairobi).
 func localDay(column string) string {
-	return "(" + column + " AT TIME ZONE 'Africa/Nairobi')::date"
+	return "(" + column + " AT TIME ZONE '" + homecountry.ZoneName + "')::date"
 }
 
 type school struct {
@@ -261,7 +262,7 @@ func (l *ledger) loadSchools(ctx context.Context, db schooldirectory.Querier, ow
 }
 
 func (l *ledger) loadRegions(ctx context.Context, db schooldirectory.Querier) error {
-	rows, err := db.Query(ctx, `SELECT name FROM region WHERE country = 'Uganda' ORDER BY name ASC`)
+	rows, err := db.Query(ctx, `SELECT name FROM region WHERE country = '`+homecountry.SQLName+`' ORDER BY name ASC`)
 	if err != nil {
 		return fmt.Errorf("teamperformance: regions: %w", err)
 	}
@@ -332,9 +333,9 @@ type work struct {
 	meetingKind, projectID                                               string
 }
 
-const workColumns = `a.id, a.activity_type, COALESCE(ci.stable_code, ''), COALESCE(tc.stable_code, ''),
+var workColumns = `a.id, a.activity_type, COALESCE(ci.stable_code, ''), COALESCE(tc.stable_code, ''),
 	COALESCE(a.delivery_method_snapshot, ''), COALESCE(ci.delivery_method, ''), COALESCE(a.delivery_type, ''),
-	a.actual_delivery_date, a.planned_date, ` + `(a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date` + `,
+	a.actual_delivery_date, a.planned_date, ` + `(a.scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date` + `,
 	COALESCE(a.teachers_attended, 0), COALESCE(a.leaders_attended, 0), COALESCE(a.meeting_kind, ''), COALESCE(a.project_id, '')`
 
 const workJoins = ` LEFT JOIN activity_catalogue_item ci ON a.catalogue_item_id = ci.id

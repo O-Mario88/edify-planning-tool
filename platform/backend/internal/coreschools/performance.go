@@ -11,6 +11,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -476,7 +477,7 @@ func trendBlocks(panel panelOf, head []*screensv1.PagePanelItem, trend []trendMo
 // month with one.
 func (pg *page) verifiedTrend(ctx context.Context) ([]trendMonth, error) {
 	pks, _ := ids(pg.all)
-	rows, err := pg.db.Query(ctx, `SELECT date_trunc('month', date_of_ssa AT TIME ZONE 'Africa/Nairobi') AS month, avg(average_score) FROM ssa_record
+	rows, err := pg.db.Query(ctx, `SELECT date_trunc('month', date_of_ssa AT TIME ZONE '`+homecountry.ZoneName+`') AS month, avg(average_score) FROM ssa_record
 WHERE school_id = ANY($1) AND deleted_at IS NULL AND verification_status = 'confirmed' AND average_score IS NOT NULL
   AND date_of_ssa IS NOT NULL GROUP BY 1 ORDER BY 1`, pks)
 	if err != nil {

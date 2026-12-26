@@ -12,6 +12,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/jackc/pgx/v5"
@@ -171,7 +172,7 @@ func strategicTabs(activeRole string, role door) [][2]string {
 	}
 	return [][2]string{
 		{"Priority Setting", StrategicPath},
-		{"Uganda Priorities", Path},
+		{homecountry.Name + " Priorities", Path},
 	}
 }
 

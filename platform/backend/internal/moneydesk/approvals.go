@@ -10,6 +10,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closurepages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundapprovals"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerpayments"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -273,7 +274,7 @@ func (s *Service) drawInvoices(c *desk.Call, page *screensv1.GetPageResponse) er
 	}
 	t := &screensv1.PageTable{Title: partnerQueue,
 		Subtitle: "Each invoice is written from the plan for the schools you and your officers hold. Open it, check the work, then send it to the accountant or return it.",
-		Columns:  []*screensv1.PageColumn{{Label: "Invoice"}, {Label: "Period"}, {Label: "Work"}, {Label: "Payable (UGX)", Numeric: true}, {Label: "Actions", Numeric: true}}}
+		Columns:  []*screensv1.PageColumn{{Label: "Invoice"}, {Label: "Period"}, {Label: "Work"}, {Label: "Payable (" + homecountry.Currency + ")", Numeric: true}, {Label: "Actions", Numeric: true}}}
 	for i := range list {
 		v := &list[i]
 		if s.reviewer(c, &v.invoice) != nil {

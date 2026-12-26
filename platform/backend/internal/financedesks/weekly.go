@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/stafflogs"
 )
 
@@ -54,7 +55,7 @@ ORDER BY r.week_start_date DESC`)
 		}
 		return &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			cell(joined(isoWeek(start), day(start)+" to "+day(end))), cell(who), cell(strconv.Itoa(lines)),
-			cell(requested + " UGX"), cell(paid + " UGX"), badge(stafflogs.StatusLabel(status)),
+			cell(requested + " " + homecountry.Currency), cell(paid + " " + homecountry.Currency), badge(stafflogs.StatusLabel(status)),
 			button("Clear Advances", "/accounts/advances/"),
 		}}, nil
 	})

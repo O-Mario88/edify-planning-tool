@@ -15,6 +15,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
@@ -110,10 +111,10 @@ func (s *Service) loans(ctx context.Context, p auth.Principal, query url.Values)
 	if canExecute {
 		blocks = append(blocks, snapshotForm(list))
 	}
-	blocks = append(blocks, panel("Loan register", "Uganda school loans matching the current filters.", text(access)))
+	blocks = append(blocks, panel("Loan register", homecountry.Name+" school loans matching the current filters.", text(access)))
 	blocks = append(blocks, register...)
 	return &screensv1.GetPageResponse{
-		Header: &screensv1.PageHeader{Eyebrow: "Uganda lending portfolio", Title: "Loans",
+		Header: &screensv1.PageHeader{Eyebrow: homecountry.Name + " lending portfolio", Title: "Loans",
 			Description: "Track every governed school loan across lending partners, Salesforce confirmation, disbursement, repayment position, and student reach."},
 		Blocks: blocks, WebPath: LoansPath,
 	}, true, nil
@@ -148,7 +149,7 @@ func loanFilterQuery(raw btportfolio.Filters) string {
 // disbursed and the active portfolio.
 func loanScorecard(m btportfolio.Metrics) *screensv1.PageBlock {
 	l := btportfolio.Rules.MetricLabels
-	return schoolprofile.Strip("Uganda loan scorecard", []schoolprofile.StripFigure{
+	return schoolprofile.Strip(homecountry.Name+" loan scorecard", []schoolprofile.StripFigure{
 		{Label: l["bt_value_disbursed"], Value: ugx(m.ValueDisbursed), Helper: "Net confirmed in FY " + m.FY},
 		{Label: l["bt_active_portfolio"], Value: ugx(m.Outstanding), Helper: "Ledger-derived outstanding principal"},
 	})
@@ -365,7 +366,7 @@ WHERE `+where+` ORDER BY l.disbursement_date DESC, l.created_at DESC LIMIT `+str
 func loanRegister(p auth.Principal, list []loanRow, query url.Values) ([]*screensv1.PageBlock, error) {
 	columns := []string{"Loan Reference", "School ID", "School", "MFI", "Purpose", "Amount", "Loan Status", "Repayment", "Salesforce", "IA", "Impact", "Last Updated", "Action"}
 	if len(list) == 0 {
-		return []*screensv1.PageBlock{emptyTable(columns, "No loans found", "No Uganda loans match the current filters.")}, nil
+		return []*screensv1.PageBlock{emptyTable(columns, "No loans found", "No "+homecountry.Name+" loans match the current filters.")}, nil
 	}
 	shown, pager := paged(list, "loans_page", query)
 	canConfirm := btportfolio.Holds(p, permConfirm)

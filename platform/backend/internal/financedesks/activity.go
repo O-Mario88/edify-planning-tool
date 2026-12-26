@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/coreschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
@@ -188,7 +189,7 @@ FROM activity_schedule_cost_line WHERE activity_id = $1 ORDER BY created_at, id`
 			return nil, err
 		}
 		return &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: label, Strong: true}, cell(titled(strings.ReplaceAll(kind, "_", " "))),
-			cell(whole(float64(unit))), cell(strconv.Itoa(quantity)), cell(whole(float64(amount)) + " UGX")}}, nil
+			cell(whole(float64(unit))), cell(strconv.Itoa(quantity)), cell(whole(float64(amount)) + " " + homecountry.Currency)}}, nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("financedesks: reading the activity's cost lines: %w", err)
@@ -219,7 +220,7 @@ ORDER BY paid_at, 1`, id)
 		if err := row.Scan(&kind, &amount, &method, &reference, &at); err != nil {
 			return nil, err
 		}
-		return &screensv1.PageListItem{Title: whole(float64(amount)) + " UGX", Lines: []string{kind,
+		return &screensv1.PageListItem{Title: whole(float64(amount)) + " " + homecountry.Currency, Lines: []string{kind,
 			"Method: " + or(method, "—") + " • Ref: " + or(reference, "—"), local(at).Format("Jan 02, 2006")}}, nil
 	})
 	if err != nil {
@@ -241,7 +242,7 @@ WHERE activity_id = $1 ORDER BY created_at, id`, id)
 		if err := row.Scan(&spend, &variance, &reason, &netsuite); err != nil {
 			return nil, err
 		}
-		item := &screensv1.PageListItem{Title: "Actual spend " + whole(float64(spend)) + " UGX", Lines: []string{"Variance " + whole(float64(variance)) + " UGX"}}
+		item := &screensv1.PageListItem{Title: "Actual spend " + whole(float64(spend)) + " " + homecountry.Currency, Lines: []string{"Variance " + whole(float64(variance)) + " " + homecountry.Currency}}
 		if netsuite != "" {
 			item.Lines = append(item.Lines, "NetSuite Expense ID "+netsuite)
 		}

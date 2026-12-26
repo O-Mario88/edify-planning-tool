@@ -27,6 +27,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/decisionlog"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leaveapprovals"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -55,7 +56,7 @@ var rules = func() (r struct {
 }()
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("leavepolicies: " + err.Error())
 	}
@@ -181,7 +182,7 @@ func page(role Role, policies [][2]string, recorded []added, national []calendar
 	}
 	blocks = append(blocks,
 		panel("Leave Entitlement Policies", "Days per year, who approves, whether a supporting document is required and whether weekends count.", items...),
-		panel("Public Holidays", "Dates planning treats as holidays for every team. Uganda's national holidays are built in; add a day only when "+
+		panel("Public Holidays", "Dates planning treats as holidays for every team. "+homecountry.Name+"'s national holidays are built in; add a day only when "+
 			"the Government declares one or announces an Eid date.",
 			text(fmt.Sprintf("%d added · %d national in the next 12 months", len(recorded), len(national)))))
 	days := []*screensv1.PagePanelItem{}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -32,7 +33,7 @@ func SignalsOf(ctx context.Context, db schooldirectory.Querier, p auth.Principal
 		return s, false, err
 	}
 	since := day(now.In(zone)).AddDate(0, 0, -SignalDays)
-	where := sc.where + " AND d.deleted_at IS NULL AND (d.date AT TIME ZONE 'Africa/Kampala')::date >= " + sc.arg(since) + "::date"
+	where := sc.where + " AND d.deleted_at IS NULL AND (d.date AT TIME ZONE '" + homecountry.ZoneName + "')::date >= " + sc.arg(since) + "::date"
 	if err := db.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE d.risk_level = 'critical'), count(*) FILTER (WHERE d.status = 'action_required'),
   count(*) FILTER (WHERE d.status = 'escalated') FROM daily_debrief d WHERE `+where, sc.args...).
 		Scan(&s.Filed, &s.Critical, &s.ActionRequired, &s.Escalated); err != nil {

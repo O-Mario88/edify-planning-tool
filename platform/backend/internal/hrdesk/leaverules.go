@@ -8,6 +8,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leaveapprovals"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
@@ -22,10 +23,12 @@ const (
 	compliancePage = "/policy-compliance"
 
 	holidayBlock = "PUBLIC_HOLIDAY"
-	uganda       = "Uganda"
-	mostDays     = 365
-	noteLength   = 400
+
+	mostDays   = 365
+	noteLength = 400
 )
+
+var uganda = homecountry.Name
 
 // longest is the most a name of either calendar holds.
 var longest int32 = 255

@@ -13,6 +13,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // fieldChoice is a record offered by a form.
@@ -175,7 +176,7 @@ func projectCreateDrawer(catalogue []projectCatalogueChoice, partners []fieldCho
 			formField(&screensv1.DrawerField{Name: "code", Label: "Stable project code", Kind: "text", Placeholder: "SP-…", MaxLength: proto.Int32(64)}),
 			formField(&screensv1.DrawerField{Name: "category", Label: "Category", Kind: "select", Required: true, Options: choiceOptions(projectCategoryChoices)}),
 			formField(&screensv1.DrawerField{Name: "schoolFocus", Label: "School focus", Kind: "select", Value: "all", Required: true, Options: choiceOptions(projectFocusChoices)}),
-			formField(&screensv1.DrawerField{Name: "budgetCeilingUgx", Label: "Budget ceiling (UGX)", Kind: "number", Min: proto.Float64(0), Step: proto.Float64(1)}),
+			formField(&screensv1.DrawerField{Name: "budgetCeilingUgx", Label: "Budget ceiling (" + homecountry.Currency + ")", Kind: "number", Min: proto.Float64(0), Step: proto.Float64(1)}),
 			formField(&screensv1.DrawerField{Name: "measurementStartFy", Label: "Measurement start FY", Kind: "text", Placeholder: "2027"}),
 			formField(&screensv1.DrawerField{Name: "measurementEndFy", Label: "Measurement end FY", Kind: "text", Placeholder: "2028"}),
 			formField(&screensv1.DrawerField{Name: "targetInterventions", Label: "Target interventions", Kind: "checklist", Help: projectInterventionHelp, Options: choiceOptions(interventions)}),
