@@ -26,13 +26,20 @@ page.on('console', (message) => {
   if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) problems.push(`${page.url()}: ${message.text()}`);
 });
 let shot = 0;
+// Back to a computer's screen, and settled there: a page opened while the
+// server still remembers a phone is drawn again under whatever is being typed.
+const wide = async () => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForFunction(() => !document.cookie.includes('edify_view=phone'));
+  await page.waitForTimeout(500); // the page draws itself again for the new width
+};
 const picture = async (name) => {
   if (!pictures) return;
   for (const [size, width] of [['wide', 1280], ['phone', 390]]) {
     await page.setViewportSize({ width, height: 900 });
     await page.screenshot({ path: `${pictures}/${String(++shot).padStart(2, '0')}-${name}-${size}.png`, fullPage: true });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await wide();
 };
 const signIn = async (who, secret) => {
   for (let tries = 1; ; tries++) {
@@ -49,7 +56,7 @@ const signIn = async (who, secret) => {
 const noSidewaysScroll = async (name) => {
   await page.setViewportSize({ width: 390, height: 844 });
   must(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} fits a phone`);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await wide();
 };
 
 try {
@@ -172,8 +179,7 @@ try {
   // Schools are uploaded for a chosen country, and only this one's are taken.
   const schoolFile = (district) => ({ name: 'schools.csv', mimeType: 'text/csv', buffer: Buffer.from(`School ID,School Name,District\nTZ-1,Mlimani School,${district}\n`) });
   const upload = async (country, district) => {
-    // A choice made before the page has woken up is lost when it does.
-    await page.goto(`${door}/schools/upload`, { waitUntil: 'networkidle' });
+    await page.goto(`${door}/schools/upload`);
     await page.getByLabel(/^Country/).selectOption({ label: country });
     await page.getByLabel(/^School file/).setInputFiles(schoolFile(district));
     await page.getByRole('button', { name: 'Upload and preview' }).click();
