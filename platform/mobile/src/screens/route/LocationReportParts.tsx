@@ -9,6 +9,7 @@
 import * as Location from 'expo-location';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { KeyboardTypeOptions } from 'react-native';
 import { Check, Crosshair } from 'lucide-react-native';
 
 import { ApiError } from '../../api/connect';
@@ -21,6 +22,7 @@ import type { ReportKind, TypedPoint } from './locationReport';
 import { PIN_TONES } from './routeData';
 import { WITHOUT_ACCURACY_PROMPT } from '../../offline/gps';
 import { FLAG_TEXT } from '../../offline/LocationHistory';
+import { SIGNED_NUMBER } from '../../ui/signedNumber';
 
 const BLUE = PIN_TONES.planned;
 
@@ -51,7 +53,7 @@ interface FieldProps {
   readonly value: string;
   readonly onChange: (next: string) => void;
   readonly placeholder?: string;
-  readonly keyboard?: 'default' | 'numbers-and-punctuation';
+  readonly keyboard?: KeyboardTypeOptions;
   readonly multiline?: boolean;
   readonly maxLength: number;
 }
@@ -185,10 +187,10 @@ export function ReportForm({ school, onFiled, onCancel }: ReportFormProps) {
       </View>
       <View style={styles.pair}>
         <View style={styles.half}>
-          <Field label="Latitude" value={lat} onChange={setLat} placeholder={examplePoint()[0]} keyboard="numbers-and-punctuation" maxLength={20} />
+          <Field label="Latitude" value={lat} onChange={setLat} placeholder={examplePoint()[0]} keyboard={SIGNED_NUMBER} maxLength={20} />
         </View>
         <View style={styles.half}>
-          <Field label="Longitude" value={lng} onChange={setLng} placeholder={examplePoint()[1]} keyboard="numbers-and-punctuation" maxLength={20} />
+          <Field label="Longitude" value={lng} onChange={setLng} placeholder={examplePoint()[1]} keyboard={SIGNED_NUMBER} maxLength={20} />
         </View>
       </View>
       <Pressable onPress={useDevice} disabled={isLocating} style={[styles.outline, isLocating && styles.dim]} accessibilityRole="button" accessibilityLabel="Use my location">

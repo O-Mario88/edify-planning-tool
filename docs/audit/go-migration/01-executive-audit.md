@@ -29,6 +29,6 @@ The owner settled the two open money rules on 2026-12-26, and both are built and
 ## What stands between here and GREEN
 
 1. A rehearsal on an approved, isolated copy of Uganda's database, with counts and money compared before and after. The owner asked for it on 2026-12-26. It is ready (`platform/tools/audit/rehearse_copy.sh`) and was practised on made-up data; it waits for the copy.
-2. The phone app on a real Android phone and a real iPhone.
+2. The phone app on a real Android phone and a real iPhone. It has been tried on simulators of both ([10](10-web-mobile-audit.md)).
 3. A load test on the intended servers. The caching work that follows this audit aims at the shortfall.
 4. The owner's approval of the addition to `money_desk_roles.sql` made for the two money rules. The owner approved the other files named in [17](17-production-readiness.md) on 2026-12-26.

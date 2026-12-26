@@ -18,6 +18,7 @@ import { choicesFor, isShown } from './drawerLogic';
 import type { Reloaded, Values } from './drawerLogic';
 import { PageBlockView } from './page/PageBlocksView';
 import { InFormContext } from './page/shared';
+import { SIGNED_NUMBER } from './signedNumber';
 import { Select } from './Select';
 
 interface ItemProps {
@@ -83,7 +84,7 @@ function keyboardOf(field: DrawerField): KeyboardTypeOptions {
     case 'email':
       return 'email-address';
     case 'date':
-      return 'numbers-and-punctuation';
+      return SIGNED_NUMBER;
     default:
       return 'default';
   }

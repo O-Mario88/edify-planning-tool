@@ -23,7 +23,7 @@ Pictures are in [screenshots](screenshots).
 
 ## What was not done
 
-- **No real phone was used.** The phone app ran in a browser at phone sizes. Camera, GPS, notifications arriving, and the shop builds are untested. This keeps the phone journeys at AMBER.
+- **No real phone was used.** The phone app ran in a browser at phone sizes, and then on an iPhone and an Android simulator with made-up data. The simulators showed eight faults; all are fixed and pass there. A visit, a message reply and a location report were saved on each and found in the test database. The camera, GPS outdoors, notifications arriving, and the shop builds are untested. This keeps the phone journeys at AMBER.
 - Map pictures come from a host that this machine may not reach. The outlines and figures were checked.
 
 ## For the owner
