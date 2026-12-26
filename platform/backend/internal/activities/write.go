@@ -623,6 +623,35 @@ func markPlanned(ctx context.Context, tx pgx.Tx, pl *plan, ids []string) error {
 	return err
 }
 
+// releaseNeeds is settle_recommendations for a plan that stopped answering
+// its needs (cancelled, rejected or deferred): each goes back to the queue,
+// so the school is recommended again.
+func releaseNeeds(ctx context.Context, tx pgx.Tx, activityID, status, why string, now time.Time) error {
+	rows, err := tx.Query(ctx, `UPDATE ssa_recommendation SET state = 'accepted', planned_activity_id = NULL, decided_at = $2, updated_at = $2,
+  decision_reason = $3 WHERE planned_activity_id = $1 AND state = 'planned' RETURNING id`, activityID, now, why)
+	if err != nil {
+		return fmt.Errorf("activities: releasing the recommendations: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("activities: releasing the recommendations: %w", err)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	listed := []any{}
+	for _, id := range ids[:min(len(ids), 200)] {
+		listed = append(listed, id)
+	}
+	empty := ""
+	_, err = audit.Append(ctx, tx, audit.Entry{
+		Action: "ssa.recommendation_released", SubjectKind: audit.Text("Activity"), SubjectID: audit.Text(activityID),
+		ActorID: audit.Text("system"), ActorRole: &empty, Success: true,
+		Payload: map[string]any{"recommendationIds": listed, "status": status},
+	}, now)
+	return err
+}
+
 // keepCosts is costs_follow._hand_over's row: the day to price, for whom,
 // who asked and the request it came in on.
 func keepCosts(ctx context.Context, tx pgx.Tx, pl *plan) (int64, error) {

@@ -245,8 +245,10 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	actingService := acting.NewService(acting.NewStore(pool), time.Now, actingNotice, accountService.IssueToken)
 	actingHandler := acting.NewHandler(actingService, logger)
 	mux.Handle(identityv1connect.NewActingLeadershipServiceHandler(actingHandler, options...))
+	documentsDesk := &uploadcenter.Desk{DB: pool, Files: privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)),
+		Scanner: evidence.ScannerFromEnv(os.Getenv), Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now}
 	// Signing in needs no session: structured errors, no authentication.
-	mux.Handle(identityv1connect.NewSignInServiceHandler(signInHandler(cfg, pool, logger),
+	mux.Handle(identityv1connect.NewSignInServiceHandler(signInHandler(cfg, pool, logger, documentsDesk),
 		connect.WithInterceptors(apierr.Interceptor(logger)), connect.WithReadMaxBytes(maxRequestBytes)))
 	mux.Handle(schoolsv1connect.NewSchoolServiceHandler(
 		schools.NewService(schools.NewStore(pool), summarizer, logger), options...,
@@ -260,8 +262,6 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	// keeps them (local disk in development, private Spaces in production).
 	evidenceSvc := evidence.NewService(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)),
 		evidence.ScannerFromEnv(os.Getenv), time.Now, logger)
-	documentsDesk := &uploadcenter.Desk{DB: pool, Files: privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)),
-		Scanner: evidence.ScannerFromEnv(os.Getenv), Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now}
 	var existingApp screens.Fetcher
 	if cfg.ExistingAppURL != "" {
 		existingApp = feed.NewClient(cfg.ExistingAppURL, logger)
@@ -775,7 +775,7 @@ func visitSave(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger, live 
 
 // signInHandler assembles sign-in: the existing accounts, the existing
 // policy, and the same mail and SMS providers the portal uses.
-func signInHandler(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) *signin.Handler {
+func signInHandler(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger, documents *uploadcenter.Desk) *signin.Handler {
 	key, err := signin.ParseFieldKey(cfg.SignIn.FieldEncryptionKey)
 	if err != nil {
 		// config.Load validated the format; a failure here is a broken build.
@@ -784,11 +784,14 @@ func signInHandler(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) *
 	policy := signin.DefaultPolicy()
 	policy.MFARequiredForAll = cfg.SignIn.MFARequiredForAll
 	policy.MFARequiredRoles = cfg.SignIn.MFARequiredRoles
+	followUps := staffactivity.FollowUps{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now}
 	deps := signin.Deps{
 		Store: signin.NewStore(pool), Policy: policy, JWTSecret: []byte(cfg.JWTSecret), FieldKey: key,
 		AppBaseURL: cfg.SignIn.AppBaseURL, Logger: logger, Now: time.Now,
-		AfterSignIn: staffactivity.FollowUps{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
-			Logger: logger, Now: time.Now}.ResolveOnSignIn,
+		AfterSignIn: func(ctx context.Context, userID string) {
+			followUps.ResolveOnSignIn(ctx, userID)
+			documents.OweOnSignIn(ctx, userID)
+		},
 	}
 	if mailer := loans.NewMailer(cfg.Loans); mailer != nil {
 		deps.Mail = mailAdapter{mailer}

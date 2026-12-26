@@ -124,7 +124,8 @@ func (r recordPages) plansTraining(who, code, intervention string) (training, vi
 		r.Fatalf("no day took the training: %s", said)
 	}
 	of := `SELECT id FROM activity WHERE school_id = (SELECT id FROM school WHERE school_id = '` + code + `') AND deleted_at IS NULL AND activity_type = `
-	return r.one(of + `'in_school_training'`), r.one(of + `'school_visit'`)
+	const newest = ` ORDER BY created_at DESC LIMIT 1`
+	return r.one(of + `'in_school_training'` + newest), r.one(of + `'school_visit'` + newest)
 }
 
 // plansVisit books a donor's visit from the Schedule drawer on the first day
