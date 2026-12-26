@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
@@ -33,6 +34,14 @@ type leadCtx struct {
 	teamIDs     []string
 	teamUserIDs []string
 	teamStaff   []string
+
+	// Read once a request, by whichever part asks first.
+	figures   sync.Once
+	people    []officerFigures
+	peopleErr error
+	latest    sync.Once
+	latestFY  string
+	latestErr error
 }
 
 // readLeadCtx is DashboardContext: the line-managed team (supervised, by

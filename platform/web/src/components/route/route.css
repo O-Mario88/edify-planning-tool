@@ -162,7 +162,7 @@
 .sr-bottom { order: 4; margin-top: 0; }
 .sr-panel-config { gap: 10px; }
 
-.sr-config-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sr-config-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .sr-config-head h2 { display: flex; align-items: center; gap: 8px; font-size: 15px !important; font-weight: 700 !important; color: var(--edify-text); white-space: nowrap; }
 .sr-role-chip { flex-shrink: 0; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--brand-primary) 11%, transparent); color: var(--brand-primary); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .sr-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -320,6 +320,7 @@
   .sr-workspace[data-layout='both'] { grid-template-rows: 30rem auto auto; grid-template-columns: 17rem minmax(0, 1fr); grid-template-areas: 'config map' 'config list' 'config bottom'; }
 }
 @media (min-width: 1024px) and (max-width: 1599.98px) {
+  .sr-map-desk { flex-wrap: wrap; justify-content: flex-start; }
   .sr-map-toggles { gap: 8px; padding: 0 8px; font-size: 11.5px; }
   .sr-map-seg button { padding: 0 9px; }
 }

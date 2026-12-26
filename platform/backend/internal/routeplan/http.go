@@ -15,6 +15,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/peopledirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -214,7 +215,7 @@ func (s *Service) httpGetDay(w http.ResponseWriter, r *http.Request, p auth.Prin
 		"date":            day.Format(time.DateOnly),
 		"date_label":      day.Format("Mon, 02 Jan 2006"),
 		"owner_name":      p.Name,
-		"owner_role":      p.ActiveRole,
+		"owner_role":      peopledirectory.RoleLabel(p.ActiveRole),
 		"result":          result,
 		"saved_plan":      savedPlan,
 		"road_conditions": roadConds,

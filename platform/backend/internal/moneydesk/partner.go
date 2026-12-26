@@ -58,23 +58,27 @@ func readInvoice(c *desk.Call, locked bool) (*invoice, error) {
 
 // reviewer is the PL stage's gate: the state, then _pl_may_act.
 func (s *Service) reviewer(c *desk.Call, i *invoice) error {
+	var leads map[string][]string
+	if c.Is(lead) && i.Lead == "" {
+		var err error
+		if leads, err = s.visits.InvoiceLeads(c, i.ID); err != nil {
+			return err
+		}
+	}
+	return i.reviewed(c, leads[i.ID])
+}
+
+// reviewed is reviewer with the Leads of the invoice's schools at hand, for
+// one that names no Lead of its own.
+func (i *invoice) reviewed(c *desk.Call, leads []string) error {
 	if i.Status != "submitted_to_pl" {
 		return desk.Refuse("This invoice is not awaiting PL confirmation.")
 	}
-	if c.Is(accountant, director, "Admin") {
-		return nil
+	if i.Lead != "" {
+		leads = []string{i.LeadUser}
 	}
-	if c.Is(lead) {
-		leads := []string{i.LeadUser}
-		if i.Lead == "" {
-			var err error
-			if leads, err = s.visits.InvoiceLeads(c, i.ID); err != nil {
-				return err
-			}
-		}
-		if desk.Among(c.Person.UserID, leads...) {
-			return nil
-		}
+	if c.Is(accountant, director, "Admin") || c.Is(lead) && desk.Among(c.Person.UserID, leads...) {
+		return nil
 	}
 	return desk.Refuse("This invoice belongs to another Program Lead's team.")
 }

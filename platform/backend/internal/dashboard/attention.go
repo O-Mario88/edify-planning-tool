@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
@@ -204,7 +206,14 @@ type officerFigures struct {
 	district                     string
 }
 
+// officerFigures reads them once for a request, however many of its parts
+// ask. The answer is the caller's own to add to.
 func (s *Service) officerFigures(ctx context.Context, c *leadCtx) ([]officerFigures, error) {
+	c.figures.Do(func() { c.people, c.peopleErr = s.readOfficerFigures(ctx, c) })
+	return slices.Clone(c.people), c.peopleErr
+}
+
+func (s *Service) readOfficerFigures(ctx context.Context, c *leadCtx) ([]officerFigures, error) {
 	if len(c.team) == 0 {
 		return nil, nil
 	}
@@ -272,22 +281,20 @@ AND (a.responsible_staff_id = ANY($3) OR (a.responsible_staff_id IS NULL AND a.m
 	if err != nil {
 		return nil, err
 	}
+	works, err := s.officerWork(ctx, c, schools)
+	if err != nil {
+		return nil, err
+	}
+	averages, err := s.averageSSA(ctx, latest, c.team, schools)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]officerFigures, 0, len(c.team))
-	for _, o := range c.team {
-		var completed, backlog int
-		if err := s.db.QueryRow(ctx, `SELECT count(*) FILTER (WHERE a.status = ANY($8)), count(*) FILTER (WHERE a.status = ANY($5))
-FROM activity a WHERE `+teamActivityWhere+` AND (a.responsible_staff_id = ANY($6) OR a.school_id = ANY($7))`,
-			c.fy, rules.Lead.NotInPlanStatuses, c.teamIDs, c.schoolRef, rules.Lead.CCEOBacklogStatuses, o.ids(), schools[o.staffID],
-			rules.Lead.CompletedStatuses).Scan(&completed, &backlog); err != nil {
-			return nil, fmt.Errorf("dashboard: an officer's work: %w", err)
-		}
+	for n, o := range c.team {
+		completed, backlog, avg := works[n].completed, works[n].backlog, averages[n]
 		pct := 0
 		if t := targets[o.staffID]; t > 0 {
 			pct = int(math.RoundToEven(float64(achieved[o.staffID]) / float64(t) * 100))
-		}
-		avg, err := s.averageSSA(ctx, latest, schools[o.staffID])
-		if err != nil {
-			return nil, err
 		}
 		out = append(out, officerFigures{officer: o, schools: schools[o.staffID], completed: completed, backlog: backlog,
 			targetPct: pct, target: targets[o.staffID], avgSSA: avg,
@@ -306,6 +313,11 @@ FROM activity a WHERE `+teamActivityWhere+` AND (a.responsible_staff_id = ANY($6
 // latestSSAYear is _cycle_fys' latest: the newest year up to this one with
 // a confirmed SSA at a portfolio school.
 func (s *Service) latestSSAYear(ctx context.Context, c *leadCtx) (string, error) {
+	c.latest.Do(func() { c.latestFY, c.latestErr = s.readLatestSSAYear(ctx, c) })
+	return c.latestFY, c.latestErr
+}
+
+func (s *Service) readLatestSSAYear(ctx context.Context, c *leadCtx) (string, error) {
 	var fy *string
 	if err := s.db.QueryRow(ctx, `SELECT max(fy) FROM ssa_record WHERE deleted_at IS NULL AND school_id = ANY($1)
 AND verification_status = 'confirmed' AND fy <= $2`, c.schoolRef, c.fy).Scan(&fy); err != nil {
@@ -314,24 +326,78 @@ AND verification_status = 'confirmed' AND fy <= $2`, c.schoolRef, c.fy).Scan(&fy
 	return deref(fy), nil
 }
 
-// averageSSA is an officer's mean confirmed SSA score in the year, over
-// records (a school with two weighs twice), on the 0–10 scale to one place.
-func (s *Service) averageSSA(ctx context.Context, fy string, schools []string) (*float64, error) {
-	if fy == "" || len(schools) == 0 {
-		return nil, nil
+// officerWork is each team member's completed and waiting work of the year,
+// their own and their schools', read once for the whole team.
+func (s *Service) officerWork(ctx context.Context, c *leadCtx, schools map[string][]string) ([]workCount, error) {
+	out := make([]workCount, len(c.team))
+	school, schoolOf := bySchool(c.team, schools)
+	var ids []string
+	var idOf []int
+	for n, o := range c.team {
+		for _, id := range o.ids() {
+			ids, idOf = append(ids, id), append(idOf, n)
+		}
 	}
-	var sum *float64
+	rows, err := s.db.Query(ctx, `WITH work AS (
+  SELECT a.id, a.responsible_staff_id AS person, a.school_id AS school, a.status = ANY($5) AS completed, a.status = ANY($6) AS waiting
+  FROM activity a WHERE `+teamActivityWhere+` AND a.status = ANY($5::varchar[] || $6::varchar[]))
+SELECT mine.n, count(*) FILTER (WHERE mine.completed), count(*) FILTER (WHERE mine.waiting) FROM (
+  SELECT w.id, w.completed, w.waiting, o.n FROM work w JOIN unnest($7::varchar[], $8::int[]) o(id, n) ON o.id = w.person
+  UNION
+  SELECT w.id, w.completed, w.waiting, o.n FROM work w JOIN unnest($9::varchar[], $10::int[]) o(id, n) ON o.id = w.school) mine
+GROUP BY mine.n`, c.fy, rules.Lead.NotInPlanStatuses, c.teamIDs, c.schoolRef, rules.Lead.CompletedStatuses, rules.Lead.CCEOBacklogStatuses,
+		ids, idOf, school, schoolOf)
+	if err != nil {
+		return nil, fmt.Errorf("dashboard: officers' work: %w", err)
+	}
 	var n int
-	if err := s.db.QueryRow(ctx, `SELECT sum(average_score), count(*) FROM ssa_record WHERE deleted_at IS NULL
-AND school_id = ANY($1) AND verification_status = 'confirmed' AND fy = $2 AND average_score IS NOT NULL`, schools, fy).
-		Scan(&sum, &n); err != nil {
-		return nil, fmt.Errorf("dashboard: an officer's SSA: %w", err)
+	var one workCount
+	if _, err := pgx.ForEachRow(rows, []any{&n, &one.completed, &one.backlog}, func() error {
+		out[n] = one
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("dashboard: officers' work: %w", err)
 	}
-	if n == 0 || sum == nil {
-		return nil, nil
+	return out, nil
+}
+
+type workCount struct{ completed, backlog int }
+
+// bySchool pairs every team member's school with their place in the team.
+func bySchool(team []officer, schools map[string][]string) (ids []string, of []int) {
+	for n, o := range team {
+		for _, id := range schools[o.staffID] {
+			ids, of = append(ids, id), append(of, n)
+		}
 	}
-	v := roundTo(roundTo(*sum/float64(n), 6), 1)
-	return &v, nil
+	return ids, of
+}
+
+// averageSSA is each team member's mean confirmed SSA score in the year,
+// over records (a school with two weighs twice), on the 0–10 scale to one
+// place; nil where none is confirmed.
+func (s *Service) averageSSA(ctx context.Context, fy string, team []officer, schools map[string][]string) ([]*float64, error) {
+	out := make([]*float64, len(team))
+	ids, of := bySchool(team, schools)
+	if fy == "" || len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.Query(ctx, `SELECT o.n, sum(r.average_score), count(*) FROM unnest($1::varchar[], $2::int[]) o(school, n)
+JOIN ssa_record r ON r.school_id = o.school WHERE r.deleted_at IS NULL
+AND r.verification_status = 'confirmed' AND r.fy = $3 AND r.average_score IS NOT NULL GROUP BY o.n`, ids, of, fy)
+	if err != nil {
+		return nil, fmt.Errorf("dashboard: officers' SSA: %w", err)
+	}
+	var n, count int
+	var sum float64
+	if _, err := pgx.ForEachRow(rows, []any{&n, &sum, &count}, func() error {
+		v := roundTo(roundTo(sum/float64(count), 6), 1)
+		out[n] = &v
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("dashboard: officers' SSA: %w", err)
+	}
+	return out, nil
 }
 
 func roundTo(v float64, places int) float64 {
@@ -391,15 +457,27 @@ func (s *Service) overloaded(ctx context.Context, c *leadCtx) ([]overload, error
 		return nil, err
 	}
 	monday := c.today.AddDate(0, 0, -((int(c.today.Weekday()) + 6) % 7))
-	ids := append(append([]string{}, c.teamIDs...), c.ownIDs...)
+	rows, err := s.db.Query(ctx, `SELECT a.responsible_staff_id, count(*) FROM activity a
+WHERE a.fy = $1 AND a.deleted_at IS NULL AND a.responsible_staff_id = ANY($2)
+AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $3 AND $4 GROUP BY a.responsible_staff_id`,
+		c.fy, c.teamIDs, monday.Format(time.DateOnly), monday.AddDate(0, 0, 6).Format(time.DateOnly))
+	if err != nil {
+		return nil, fmt.Errorf("dashboard: the team's week: %w", err)
+	}
+	week := map[string]int{}
+	var person string
+	var n int
+	if _, err := pgx.ForEachRow(rows, []any{&person, &n}, func() error {
+		week[person] = n
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("dashboard: the team's week: %w", err)
+	}
 	var out []overload
 	for _, o := range c.team {
-		load, err := count(ctx, s.db, `SELECT count(*) FROM activity a WHERE a.fy = $1 AND a.deleted_at IS NULL
-AND (a.responsible_staff_id = ANY($2) OR a.school_id = ANY($3)) AND a.responsible_staff_id = ANY($4)
-AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $5 AND $6`,
-			c.fy, ids, c.schoolRef, o.ids(), monday.Format(time.DateOnly), monday.AddDate(0, 0, 6).Format(time.DateOnly))
-		if err != nil {
-			return nil, err
+		load := 0
+		for _, id := range o.ids() {
+			load += week[id]
 		}
 		if len(schools[o.staffID]) > rules.Lead.SchoolCapacity || load > rules.Lead.WeeklyCapacity {
 			out = append(out, overload{o.name, len(schools[o.staffID]), load})

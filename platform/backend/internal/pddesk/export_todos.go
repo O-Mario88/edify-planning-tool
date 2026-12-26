@@ -49,11 +49,17 @@ FROM pd_request WHERE staff_id <> $1 AND status = ANY($2) ORDER BY created_at, i
 	}
 	c := &desk.Call{Context: ctx, Person: p, Now: now, Q: reads{db}}
 	var out []Asked
+	// Who may review turns on the stage and whose request it is, so each such
+	// pair is asked once however many requests wait at it.
+	answered := map[[3]string]bool{}
 	for _, w := range all {
-		r := &request{ID: w.ID, Status: w.Status, Staff: w.staff, Country: w.country}
-		may, err := r.reviews(c)
-		if err != nil {
-			return nil, err
+		pair := [3]string{w.Status, w.staff, w.country}
+		may, known := answered[pair]
+		if !known {
+			if may, err = (&request{ID: w.ID, Status: w.Status, Staff: w.staff, Country: w.country}).reviews(c); err != nil {
+				return nil, err
+			}
+			answered[pair] = may
 		}
 		if may {
 			out = append(out, w.Asked)

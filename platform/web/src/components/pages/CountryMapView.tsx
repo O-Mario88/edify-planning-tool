@@ -1145,7 +1145,8 @@ export function CountryMapView({
               {formatNumber(data.totals.schools)} schools
             </p>
 
-            <div className="mt-4 flex items-center justify-between gap-4">
+            {/* Beside the ring where there is room for a whole name, else under it. */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
               <DonutChart
                 slices={donutSlices}
                 centerValue={formatNumber(data.totals.schools)}
@@ -1153,7 +1154,7 @@ export function CountryMapView({
                 size={128}
                 strokeWidth={19}
               />
-              <ul className="min-w-0 flex-1 space-y-2 text-[12.5px]">
+              <ul className="min-w-[150px] flex-1 space-y-2 text-[12.5px]">
                 {donutSlices.map((slice) => (
                   <li key={slice.label} className="flex items-center justify-between gap-2">
                     <span className="flex min-w-0 items-center gap-2">

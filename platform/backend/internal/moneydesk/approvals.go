@@ -272,12 +272,24 @@ func (s *Service) drawInvoices(c *desk.Call, page *screensv1.GetPageResponse) er
 	if err != nil {
 		return err
 	}
+	var leads map[string][]string
+	if c.Is(lead) {
+		var unnamed []string
+		for i := range list {
+			if list[i].Lead == "" {
+				unnamed = append(unnamed, list[i].ID)
+			}
+		}
+		if leads, err = s.visits.InvoiceLeads(c, unnamed...); err != nil {
+			return err
+		}
+	}
 	t := &screensv1.PageTable{Title: partnerQueue,
 		Subtitle: "Each invoice is written from the plan for the schools you and your officers hold. Open it, check the work, then send it to the accountant or return it.",
 		Columns:  []*screensv1.PageColumn{{Label: "Invoice"}, {Label: "Period"}, {Label: "Work"}, {Label: "Payable (" + homecountry.Currency + ")", Numeric: true}, {Label: "Actions", Numeric: true}}}
 	for i := range list {
 		v := &list[i]
-		if s.reviewer(c, &v.invoice) != nil {
+		if v.reviewed(c, leads[v.ID]) != nil {
 			continue
 		}
 		path := "/fund-approvals/invoices/" + v.ID
