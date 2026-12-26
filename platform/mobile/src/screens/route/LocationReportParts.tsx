@@ -16,7 +16,7 @@ import { useSession } from '../../auth/SessionContext';
 import { RoutePlannerService } from '../../gen/edify/routes/v1/routes_pb';
 import type { LocationReport, SchoolPin } from '../../gen/edify/routes/v1/routes_pb';
 import { fonts, radius, spacing, useTheme } from '../../theme';
-import { DEVICE_ACCURACY_MAX_M, LOCATE_TIMEOUT_MS, kindFor, movedText, parsePoint, pointText, reportKey, reportedText, sourceText } from './locationReport';
+import { DEVICE_ACCURACY_MAX_M, LOCATE_TIMEOUT_MS, examplePoint, kindFor, movedText, parsePoint, pointText, reportKey, reportedText, sourceText } from './locationReport';
 import type { ReportKind, TypedPoint } from './locationReport';
 import { PIN_TONES } from './routeData';
 import { FLAG_TEXT } from '../../offline/LocationHistory';
@@ -184,10 +184,10 @@ export function ReportForm({ school, onFiled, onCancel }: ReportFormProps) {
       </View>
       <View style={styles.pair}>
         <View style={styles.half}>
-          <Field label="Latitude" value={lat} onChange={setLat} placeholder="0.347600" keyboard="numbers-and-punctuation" maxLength={20} />
+          <Field label="Latitude" value={lat} onChange={setLat} placeholder={examplePoint()[0]} keyboard="numbers-and-punctuation" maxLength={20} />
         </View>
         <View style={styles.half}>
-          <Field label="Longitude" value={lng} onChange={setLng} placeholder="32.582500" keyboard="numbers-and-punctuation" maxLength={20} />
+          <Field label="Longitude" value={lng} onChange={setLng} placeholder={examplePoint()[1]} keyboard="numbers-and-punctuation" maxLength={20} />
         </View>
       </View>
       <Pressable onPress={useDevice} disabled={isLocating} style={[styles.outline, isLocating && styles.dim]} accessibilityRole="button" accessibilityLabel="Use my location">

@@ -29,7 +29,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describe, useSession } from '../auth/SessionContext';
-import { requestPasswordReset, signInFigures } from '../auth/identityClient';
+import { signInFigures } from '../auth/identityClient';
 import type { CodeChallenge } from '../auth/identityClient';
 import { loadRememberedEmail, rememberEmail } from '../auth/rememberedEmail';
 import { fonts } from '../theme';
@@ -50,7 +50,7 @@ interface SignInScreenProps {
 }
 
 export function SignInScreen({ notice }: SignInScreenProps) {
-  const { signIn, verifyCode, signInTransport } = useSession();
+  const { signIn, requestReset, verifyCode, signInTransport } = useSession();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const layout = signInLayout(width, height);
@@ -161,7 +161,7 @@ export function SignInScreen({ notice }: SignInScreenProps) {
     }
     setIsSending(true);
     setStatus({ tone: 'info', text: 'Sending a secure reset link…' });
-    const isSent = await requestPasswordReset(signInTransport, email);
+    const isSent = await requestReset(email);
     setIsSending(false);
     setStatus(
       isSent

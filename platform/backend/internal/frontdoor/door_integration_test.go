@@ -224,6 +224,24 @@ func TestAPersonReachesTheirOwnCountryAndNoOther(t *testing.T) {
 	w.want("find zoe still", w.do("POST", "/door/find", `{"email":"zoe@zz.test"}`, nil), 200, `"code":"ZZ"`)
 }
 
+// A phone whose app is older than the countries says none: it is Uganda's.
+func TestAnOldPhoneAppStaysWithTheFirstCopy(t *testing.T) {
+	w := newWorld(t)
+	w.openZedland()
+	for _, path := range []string{"/edify.identity.v1.SignInService/SignIn", "/api/v1/uploads"} {
+		if r := w.do("POST", path, "{}", nil); !strings.HasPrefix(r.body, "ug-gateway|") {
+			t.Errorf("%s without a country went to %.60s", path, r.body)
+		}
+	}
+	if r := w.do("GET", "/login", "", nil); !strings.HasPrefix(r.body, "ug-web|") {
+		t.Errorf("the sign-in page came from %.60s", r.body)
+	}
+	r := w.do("POST", "/door/find", `{"email":"nobody@zed.test","country":"ZZ"}`, map[string]string{"Content-Type": "application/json"})
+	if !strings.Contains(r.body, `"currency":"ZZD"`) || !strings.Contains(r.body, `"timeZone"`) || !strings.Contains(r.body, `"minLat"`) {
+		t.Errorf("the phone was not given the country's money, clock and map: %s", r.body)
+	}
+}
+
 func TestLinksCarryTheirCountry(t *testing.T) {
 	w := newWorld(t)
 	w.openZedland()

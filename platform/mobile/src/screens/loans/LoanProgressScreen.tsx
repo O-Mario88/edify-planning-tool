@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { home } from '../../config/homeCountry';
 import { CalendarCheck, Check, Circle, Clock, MessageSquare } from 'lucide-react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
@@ -15,7 +16,7 @@ import { LoanFollowUpService } from '../../gen/edify/loans/v1/follow_up_pb';
 import { fonts, radius, toneColors, useTheme } from '../../theme';
 import { DateField } from '../../ui/DateField';
 import { Select } from '../../ui/Select';
-import { parseUGX } from './loanRoutes';
+import { parseMoney } from './loanRoutes';
 import { LoanHero, LoanSheet, PrimaryButton, StatusChip } from './loanUi';
 import type { ProgressPanel } from './StaffLoansScreen';
 
@@ -349,7 +350,7 @@ function FollowUpPanel({ applicationId, onSaved, onCancel }: FollowUpPanelProps)
   const set = (key: keyof typeof form) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
 
   const save = () => {
-    const parsed = isPaid && amount.trim() ? parseUGX(amount) : 0n;
+    const parsed = isPaid && amount.trim() ? parseMoney(amount) : 0n;
     if (parsed === null) {
       setError('Write the amount like 1,500,000.');
       return;
@@ -404,7 +405,7 @@ function FollowUpPanel({ applicationId, onSaved, onCancel }: FollowUpPanelProps)
           <TextInput
             value={amount}
             onChangeText={setAmount}
-            placeholder="Amount the school reports (UGX)"
+            placeholder={`Amount the school reports (${home().currency})`}
             placeholderTextColor={colors.textSubtle}
             accessibilityLabel="Amount the school reports"
             keyboardType="number-pad"

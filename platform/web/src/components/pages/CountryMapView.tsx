@@ -624,7 +624,7 @@ export function CountryMapView({
                   </span>
                 </div>
                 <p className="text-[12px] text-[var(--edify-text-muted)]">
-                  UBOS boundaries · sub-county detail on district zoom ·{' '}
+                  {isUganda() ? 'UBOS boundaries · sub-county detail on district zoom' : 'Schools at their recorded places'} ·{' '}
                   <strong className="font-semibold text-[var(--edify-text)]">{data.scope_label}</strong>
                 </p>
               </div>

@@ -6,6 +6,7 @@
  * accuracy shown is what the phone reported; it is never claimed to be
  * guaranteed.
  */
+import { home } from '../config/homeCountry';
 
 export interface GpsSample {
   readonly lat: number;
@@ -112,7 +113,8 @@ export function isSettled(samples: readonly GpsSample[], startedAt: number, poli
   return fix !== null && fix.sampleCount >= 3 && freshSamples(samples, startedAt).length >= SAMPLES_WANTED && fix.accuracy <= policy.goodM && fix.spread <= policy.goodM;
 }
 
-/** Uganda's extent with a margin, as the gateway checks it. */
-export function inUganda(lat: number, lng: number): boolean {
-  return !(lat === 0 && lng === 0) && lat >= -1.6 && lat <= 4.4 && lng >= 29.4 && lng <= 35.2;
+/** The country's extent with a margin, as the gateway checks it. */
+export function inCountry(lat: number, lng: number): boolean {
+  const { minLat, maxLat, minLng, maxLng } = home().bounds;
+  return !(lat === 0 && lng === 0) && lat >= minLat && lat <= maxLat && lng >= minLng && lng <= maxLng;
 }

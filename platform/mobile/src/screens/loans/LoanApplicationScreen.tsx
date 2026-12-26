@@ -15,7 +15,7 @@ import { DrawerButton } from '../../ui/drawerParts';
 import { Muted, Notice, OpsCard, OpsTitle, SectionLabel, opsStyles } from '../cluster/opsParts';
 import { CorrectionForm, FollowUpForm, LinkLoanForm, OversightForm, ResendButton, SchoolMatchForm } from './LoanApplicationActions';
 import { Line, StatusPill } from './loanParts';
-import { formatUGX, shortDate } from './loanRoutes';
+import { formatMoney, shortDate } from './loanRoutes';
 
 const MATCH_LABELS: Readonly<Record<string, string>> = {
   matched: 'Matched',
@@ -72,9 +72,9 @@ export function LoanApplicationScreen({ applicationId, onBack }: { readonly appl
       <OpsCard>
         <SectionLabel>The loan</SectionLabel>
         <Line label="Purpose" value={row.purposeLabel + (application.purposeOther ? `: ${application.purposeOther}` : '')} />
-        <Line label="Requested" value={formatUGX(row.requestedUgx)} isStrong />
-        <Line label="Approved" value={row.approvedUgx > 0 ? formatUGX(row.approvedUgx) : 'Not yet'} />
-        <Line label="Disbursed" value={row.disbursedUgx > 0 ? formatUGX(row.disbursedUgx) : 'Not yet'} />
+        <Line label="Requested" value={formatMoney(row.requestedUgx)} isStrong />
+        <Line label="Approved" value={row.approvedUgx > 0 ? formatMoney(row.approvedUgx) : 'Not yet'} />
+        <Line label="Disbursed" value={row.disbursedUgx > 0 ? formatMoney(row.disbursedUgx) : 'Not yet'} />
         <Line label="Disbursement date" value={shortDate(application.disbursementDate)} />
         <Line label="Disbursement reference" value={application.disbursementReference} />
         <Line label="Preferred repayment period" value={application.preferredTermMonths ? `${application.preferredTermMonths} months` : ''} />
@@ -93,7 +93,7 @@ export function LoanApplicationScreen({ applicationId, onBack }: { readonly appl
           <Muted>Your role sees this application without the director's contact details or the school's fees.</Muted>
         ) : (
           <>
-            <Line label="Fees collected per term" value={formatUGX(row.feesCollectedUgx)} />
+            <Line label="Fees collected per term" value={formatMoney(row.feesCollectedUgx)} />
             <Line label="Director" value={row.directorName} />
             <Line label="Director's phone" value={row.directorPhone} />
             <Line label="Director's email" value={application.directorEmail} />

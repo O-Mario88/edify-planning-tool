@@ -15,7 +15,7 @@ import { DrawerButton } from '../../ui/drawerParts';
 import { Select } from '../../ui/Select';
 import { ChoiceRow, Muted, Notice, OpsCard, OpsTitle, SectionLabel, opsStyles } from '../cluster/opsParts';
 import { Line, StatusPill, Tile, TileGrid, shareCsv } from './loanParts';
-import { formatUGX, shortDate } from './loanRoutes';
+import { formatMoney, shortDate } from './loanRoutes';
 
 const METHOD = LoanReferralService.method;
 
@@ -111,9 +111,9 @@ export function LoanReferralsScreen({ onOpen, onShare }: LoanReferralsScreenProp
             <Tile label="School to match" value={String(dashboard.needsSchoolMatch)} tone="caution" onPress={() => only({ matchStatus: 'needs_review' })} />
           </TileGrid>
           <OpsCard>
-            <Line label="Requested" value={formatUGX(dashboard.requestedUgx)} isFirst />
-            <Line label="Approved" value={formatUGX(dashboard.approvedUgx)} />
-            <Line label="Disbursed (lender-confirmed)" value={formatUGX(dashboard.disbursedUgx)} isStrong />
+            <Line label="Requested" value={formatMoney(dashboard.requestedUgx)} isFirst />
+            <Line label="Approved" value={formatMoney(dashboard.approvedUgx)} />
+            <Line label="Disbursed (lender-confirmed)" value={formatMoney(dashboard.disbursedUgx)} isStrong />
           </OpsCard>
           <Measures dashboard={dashboard} />
           <Breakdowns dashboard={dashboard} />
@@ -200,7 +200,7 @@ function ApplicationCard({ row, onOpen }: { readonly row: LoanApplicationRow; re
         <StatusPill status={row.status} label={row.statusLabel} />
       </View>
       <View style={styles.cardFacts}>
-        <Text style={[styles.amount, { color: colors.text }]}>{formatUGX(row.requestedUgx)}</Text>
+        <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(row.requestedUgx)}</Text>
         <Text style={[opsStyles.meta, { color: colors.textMuted }]} numberOfLines={1}>
           {row.purposeLabel} · {row.lenderName}
         </Text>
@@ -217,7 +217,7 @@ function ApplicationCard({ row, onOpen }: { readonly row: LoanApplicationRow; re
 function Measures({ dashboard }: { readonly dashboard: GetLoanDashboardResponse }) {
   const { colors } = useTheme();
   const shown = (value: number, unit: string) =>
-    unit === 'percent' ? `${Math.round(value)}%` : unit === 'ugx' ? formatUGX(Math.round(value)) : `${value.toFixed(1)} ${unit}`;
+    unit === 'percent' ? `${Math.round(value)}%` : unit === 'ugx' ? formatMoney(Math.round(value)) : `${value.toFixed(1)} ${unit}`;
   return (
     <OpsCard>
       <SectionLabel>How quickly lenders act</SectionLabel>
@@ -274,8 +274,8 @@ function Breakdowns({ dashboard }: { readonly dashboard: GetLoanDashboardRespons
             </Text>
           </View>
           <View style={styles.breakdownAmounts}>
-            <Text style={[styles.amountSmall, { color: colors.text }]}>{formatUGX(row.requestedUgx)}</Text>
-            <Text style={[opsStyles.meta, { color: colors.success }]}>{formatUGX(row.disbursedUgx)} out</Text>
+            <Text style={[styles.amountSmall, { color: colors.text }]}>{formatMoney(row.requestedUgx)}</Text>
+            <Text style={[opsStyles.meta, { color: colors.success }]}>{formatMoney(row.disbursedUgx)} out</Text>
           </View>
         </View>
       ))}

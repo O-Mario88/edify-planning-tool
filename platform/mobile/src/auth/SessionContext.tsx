@@ -9,10 +9,13 @@ import type { ConnectTransport } from '../api/connect';
 import { AccountService } from '../gen/edify/identity/v1/accounts_pb';
 import { ActingLeadershipService } from '../gen/edify/identity/v1/acting_pb';
 import type { AppEnvironment } from '../config/environment';
+import { findCountry, loadHome, setHome, toHome, webAddress } from '../config/homeCountry';
 import {
+  SignInError,
   appDevice,
   publicTransport,
   refreshTokens,
+  requestPasswordReset,
   revokeSession,
   signIn as signInThroughGateway,
   verifySignInCode,
@@ -32,6 +35,8 @@ interface SessionContextValue {
   readonly signInTransport: ConnectTransport;
   /** Signs in, or returns the code the account needs entered first. */
   signIn(email: string, password: string): Promise<CodeChallenge | null>;
+  /** Asks for a password reset link; true when the request was accepted. */
+  requestReset(email: string): Promise<boolean>;
   /** Finishes a sign-in that stopped for its code. */
   verifyCode(challenge: CodeChallenge, code: string): Promise<void>;
   /** Work in another role the account holds; the screens follow. */
@@ -60,7 +65,7 @@ export function SessionProvider({ environment, tokenStore, children }: ProviderP
   const signInTransport = useMemo(() => {
     const screen = Dimensions.get('screen');
     const device = appDevice(Platform.OS, Platform.OS === 'ios' && Platform.isPad, screen.width, screen.height);
-    return publicTransport(environment.gatewayUrl, (url, init) => fetch(url, init as RequestInit), device);
+    return publicTransport(environment.gatewayUrl, toHome((url, init) => fetch(url, init as RequestInit)), device);
   }, [environment.gatewayUrl]);
 
   // One refresh at a time: refresh tokens rotate, and the whole session is
@@ -99,7 +104,7 @@ export function SessionProvider({ environment, tokenStore, children }: ProviderP
     () =>
       createEdifyApi({
         baseUrl: environment.gatewayUrl,
-        fetch: (url, init) => fetch(url, init as RequestInit),
+        fetch: toHome((url, init) => fetch(url, init as RequestInit)),
         getAccessToken: async () => (await tokenStore.load())?.accessToken ?? null,
         refresh,
       }),
@@ -109,7 +114,7 @@ export function SessionProvider({ environment, tokenStore, children }: ProviderP
   const loadSession = useCallback(async () => {
     // The phone's keystore can refuse to answer (a broken install, a locked
     // device policy). Startup must still reach Sign in rather than wait on it.
-    const stored = await tokenStore.load().catch(() => undefined);
+    const stored = await loadHome().then(() => tokenStore.load()).catch(() => undefined);
     if (stored === undefined) {
       setState({ status: 'signedOut', notice: KEYSTORE_UNREADABLE });
       return;
@@ -133,8 +138,39 @@ export function SessionProvider({ environment, tokenStore, children }: ProviderP
     void loadSession();
   }, [loadSession]);
 
+  // Which country's copy the address belongs to comes before anything is asked
+  // of it: the password then goes to that copy and to no other.
+  const goHome = useCallback(
+    async (email: string) => {
+      let found;
+      try {
+        found = await findCountry(environment.gatewayUrl, (url, init) => fetch(url, init as RequestInit), email);
+      } catch {
+        throw new SignInError('Could not reach the server.', 'network');
+      }
+      if (found.kind === 'refused') {
+        throw new SignInError(found.message, found.isBusy ? 'rate_limited' : 'unexpected');
+      }
+      await setHome(found.kind === 'country' ? found.country : null);
+    },
+    [environment.gatewayUrl],
+  );
+
+  const requestReset = useCallback(
+    async (email: string) => {
+      try {
+        await goHome(email);
+      } catch {
+        return false;
+      }
+      return requestPasswordReset(signInTransport, email);
+    },
+    [goHome, signInTransport],
+  );
+
   const signIn = useCallback(
     async (email: string, password: string): Promise<CodeChallenge | null> => {
+      await goHome(email);
       const result = await signInThroughGateway(signInTransport, email, password);
       if (result.kind === 'code') {
         return result.challenge;
@@ -143,7 +179,7 @@ export function SessionProvider({ environment, tokenStore, children }: ProviderP
       await loadSession();
       return null;
     },
-    [signInTransport, loadSession, tokenStore],
+    [goHome, signInTransport, loadSession, tokenStore],
   );
 
   const verifyCode = useCallback(
@@ -210,9 +246,10 @@ export function SessionProvider({ environment, tokenStore, children }: ProviderP
 
   const value = useMemo(
     () => ({
-      state, api, environment, signInTransport, signIn, verifyCode, switchRole, setActingCapacity, setNewPassword, signOut, retry,
+      // A link to the web opens the person's own country there.
+      state, api, environment: { ...environment, identityUrl: webAddress(environment.identityUrl) }, signInTransport, signIn, requestReset, verifyCode, switchRole, setActingCapacity, setNewPassword, signOut, retry,
     }),
-    [state, api, environment, signInTransport, signIn, verifyCode, switchRole, setActingCapacity, setNewPassword, signOut, retry],
+    [state, api, environment, signInTransport, signIn, requestReset, verifyCode, switchRole, setActingCapacity, setNewPassword, signOut, retry],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

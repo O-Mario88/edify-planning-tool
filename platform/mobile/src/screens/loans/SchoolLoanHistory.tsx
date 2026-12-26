@@ -14,7 +14,7 @@ import { LoanReferralService } from '../../gen/edify/loans/v1/loans_pb';
 import { useTheme } from '../../theme';
 import { Muted, OpsCard, SectionLabel, opsStyles } from '../cluster/opsParts';
 import { StatusPill } from './loanParts';
-import { formatUGX, shortDate } from './loanRoutes';
+import { formatMoney, shortDate } from './loanRoutes';
 
 const HISTORY_ROLES = new Set(['BusinessTransformationOfficer', 'CountryDirector']);
 
@@ -51,12 +51,12 @@ export function SchoolLoanHistory({ schoolId }: { readonly schoolId: string }) {
         <View key={row.id} style={opsStyles.spread}>
           <View style={opsStyles.grow}>
             <Text style={[opsStyles.name, { color: colors.text, fontSize: 14 }]}>
-              {row.purposeLabel} · {formatUGX(row.requestedUgx)} requested
+              {row.purposeLabel} · {formatMoney(row.requestedUgx)} requested
             </Text>
             <Text style={[opsStyles.meta, { color: colors.textMuted }]}>
               {row.reference} · {row.lenderName} · {shortDate(row.submittedAt)}
-              {row.approvedUgx > 0 ? ` · ${formatUGX(row.approvedUgx)} approved` : ''}
-              {row.disbursedUgx > 0 ? ` · ${formatUGX(row.disbursedUgx)} disbursed` : ''}
+              {row.approvedUgx > 0 ? ` · ${formatMoney(row.approvedUgx)} approved` : ''}
+              {row.disbursedUgx > 0 ? ` · ${formatMoney(row.disbursedUgx)} disbursed` : ''}
             </Text>
           </View>
           <StatusPill status={row.status} label={row.statusLabel} />
@@ -66,7 +66,7 @@ export function SchoolLoanHistory({ schoolId }: { readonly schoolId: string }) {
         <View key={application.id} style={opsStyles.spread}>
           <View style={opsStyles.grow}>
             <Text style={[opsStyles.name, { color: colors.text, fontSize: 14 }]}>
-              {application.purpose} · {formatUGX(application.requestedUgx)} requested
+              {application.purpose} · {formatMoney(application.requestedUgx)} requested
             </Text>
             <Text style={[opsStyles.meta, { color: colors.textMuted }]}>
               Web form · {application.lenderName || 'No lender chosen'} · {shortDate(application.submittedAt)}
@@ -79,7 +79,7 @@ export function SchoolLoanHistory({ schoolId }: { readonly schoolId: string }) {
         <View key={loan.id} style={opsStyles.spread}>
           <View style={opsStyles.grow}>
             <Text style={[opsStyles.name, { color: colors.text, fontSize: 14 }]}>
-              {loan.purpose} · {loan.disbursedUgx > 0 ? `${formatUGX(loan.disbursedUgx)} disbursed` : 'not disbursed'}
+              {loan.purpose} · {loan.disbursedUgx > 0 ? `${formatMoney(loan.disbursedUgx)} disbursed` : 'not disbursed'}
             </Text>
             <Text style={[opsStyles.meta, { color: colors.textMuted }]}>
               Registered loan · {loan.lenderName}

@@ -6,6 +6,7 @@
  * with `window.edifyRender(json)`; the page answers taps with postMessage.
  */
 
+import { home } from '../../config/homeCountry';
 import { SYSTEM_BLUE } from './routeData';
 
 export const MAPLIBRE_VERSION = '6.16.0';
@@ -40,6 +41,12 @@ export interface MapScene {
   join?: boolean;
   /** The pin drawn on top and named first (the school the map is about). */
   primaryId?: string;
+}
+
+/** Where the map opens before there is a route: Kampala, or the middle of another country. */
+function centre(): [number, number] {
+  const { minLat, maxLat, minLng, maxLng } = home().bounds;
+  return home().code === 'UG' ? [32.58, 0.35] : [(minLng + maxLng) / 2, (minLat + maxLat) / 2];
 }
 
 export function mapHtml(): string {
@@ -137,7 +144,7 @@ function draw(Marker, LngLatBounds) {
   extent = bounds.isEmpty() ? null : [bounds.getSouthWest().toArray(), bounds.getNorthEast().toArray()];
   layers();
   // No pins: back to the wide view, not wherever the last scene left it.
-  if (extent) fit(); else map.easeTo({ center: [32.58, 0.35], zoom: 9, duration: 300 });
+  if (extent) fit(); else map.easeTo({ center: ${JSON.stringify(centre())}, zoom: 9, duration: 300 });
   setTimeout(place, 350);
 }
 try {
@@ -147,7 +154,7 @@ try {
   const worker = URL.createObjectURL(new Blob([await (await checked('${CDN}/maplibre-gl-worker.mjs', '${INTEGRITY.worker}')).text()], { type: 'text/javascript' }));
   const { Map, Marker, LngLatBounds, setWorkerUrl } = await import(main);
   setWorkerUrl(worker);
-  map = new Map({ container: 'map', style: STYLES.streets, center: [32.58, 0.35], zoom: 9, attributionControl: false });
+  map = new Map({ container: 'map', style: STYLES.streets, center: ${JSON.stringify(centre())}, zoom: 9, attributionControl: false });
   map.on('load', () => { layers(); window.edifyRender = (json) => { scene = JSON.parse(json); draw(Marker, LngLatBounds); }; post({ type: 'ready' }); });
   map.on('moveend', () => requestAnimationFrame(place));
   document.getElementById('zin').onclick = () => map.zoomIn();

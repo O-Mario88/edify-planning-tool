@@ -35,6 +35,7 @@ import { isLoansUrl, loansSection } from './src/screens/loans/loanRoutes';
 import { RouteFlow } from './src/screens/route/RouteFlow';
 import { LocationReportsScreen } from './src/screens/route/LocationReportsScreen';
 import { LOCATION_REPORTS_URL, OFFLINE_QUEUE_URL, isRouteUrl, routeSection } from './src/screens/route/routeData';
+import { offlineOwner } from './src/config/homeCountry';
 import { OfflineProvider, useOffline } from './src/offline/OfflineContext';
 import { OfflineFieldApp, SyncQueueScreen } from './src/offline/OfflineScreens';
 import { CaptureHost } from './src/offline/CaptureHost';
@@ -138,7 +139,7 @@ function hideLaunchScreen() {
 function Root() {
   const { state, retry, signOut, api } = useSession();
   const signedIn = useMemo(
-    () => (state.status === 'signedIn' ? { userId: state.session.userId, name: state.session.name, role: state.session.activeRole } : null),
+    () => (state.status === 'signedIn' ? { userId: offlineOwner(state.session.userId), name: state.session.name, role: state.session.activeRole } : null),
     [state],
   );
   return (

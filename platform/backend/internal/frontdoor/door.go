@@ -332,6 +332,10 @@ func (d *Door) leave(w http.ResponseWriter, r *http.Request) {
 // they ask for one; a request is never guessed into a country.
 var public = regexp.MustCompile(`^/(loans/(apply|track)|loan-applications|apply/school-loan|lender|loan/(statement|agreement|track))(/|$)`)
 
+// program are the gateway's own addresses, which only the phone app asks for
+// without a cookie.
+var program = regexp.MustCompile(`^/(edify\.[a-z]+\.v1\.|api/v1/)`)
+
 // pass sends a request to its country's copy.
 func (d *Door) pass(w http.ResponseWriter, r *http.Request) {
 	if code := r.Header.Get(CountryHeader); code != "" {
@@ -358,13 +362,22 @@ func (d *Door) pass(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/door/choose?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
 		return
 	}
-	// Nobody has signed in: the sign-in page and its pictures are the same
-	// in every copy, so any live one can show them. It is sent no session.
 	live := d.live(r.Context())
 	if len(live) == 0 {
 		d.closed(w, r, Country{})
 		return
 	}
+	// The copy that was here before the door, or the first of the others.
+	first := live[max(0, slices.IndexFunc(live, func(c Country) bool { return c.Existing }))]
+	if program.MatchString(r.URL.Path) {
+		// A phone whose app is older than the countries names none: it was
+		// signed in before there were others. Any other country's session is
+		// refused there.
+		d.proxy(w, r, first, first.GatewayURL)
+		return
+	}
+	// Nobody has signed in: the sign-in page is the same in every copy. It is
+	// sent no session.
 	for _, s := range sessionCookies {
 		if _, err := r.Cookie(s.name); err == nil {
 			// A session whose country is not known is nobody's.
@@ -372,7 +385,7 @@ func (d *Door) pass(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	d.proxy(w, r, live[0], live[0].WebURL)
+	d.proxy(w, r, first, first.WebURL)
 }
 
 func (d *Door) visitor(r *http.Request) string {
