@@ -163,6 +163,7 @@ func (c *Cache) answer(ctx context.Context, key string, k kind, policy Policy, w
 // build makes the page once for all who ask for it now, here and on the
 // country's other gateways, and keeps it.
 func (c *Cache) build(ctx context.Context, key string, k kind, policy Policy, who string, request connect.AnyRequest, next connect.UnaryFunc) (connect.AnyResponse, error) {
+	ctx = ForPage(ctx)
 	making := func(ctx context.Context) (*kept, any, error) {
 		mine, release := c.shared.claim(ctx, key)
 		defer release()

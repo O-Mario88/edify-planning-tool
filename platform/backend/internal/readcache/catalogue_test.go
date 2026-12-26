@@ -12,11 +12,12 @@ func testCatalogue() *catalogue {
 	}
 	c.settle(map[string]string{"busy": "SELECT 1 FROM activity a"},
 		[]function{
-			{name: "deliver", body: "INSERT INTO notification (id) VALUES (1)", volatile: true},
-			{name: "tally", body: "SELECT count(*) FROM school"},
+			{schema: "gateway_x", name: "deliver", body: "INSERT INTO notification (id) VALUES (1)", volatile: true},
+			{schema: "public", name: "tally", body: "SELECT count(*) FROM school"},
 			{name: "after_school", body: "BEGIN UPDATE cluster SET n = 1; RETURN NEW; END", volatile: true},
-			{name: "any_of", body: "BEGIN EXECUTE format('DELETE FROM %I', t) FROM cluster; END", volatile: true},
-			{name: "outer_one", body: "SELECT deliver()", volatile: true},
+			{schema: "public", name: "any_of", body: "BEGIN EXECUTE format('DELETE FROM %I', t) FROM cluster; END", volatile: true},
+			{schema: "public", name: "outer_one", body: "SELECT deliver()", volatile: true},
+			{schema: "gateway_x", name: "join", body: "INSERT INTO cluster (id) VALUES (1)", volatile: true},
 		},
 		map[string][]string{"school": {"after_school"}}, map[string][]string{"activity": {"activity_school"}})
 	return c
@@ -30,7 +31,11 @@ func TestWhatAStatementReadsAndWrites(t *testing.T) {
 		// A column that has a table's name, and a word in a text or a remark.
 		`SELECT s.cluster, 'activity' FROM public.school s -- notification`: {reads: []string{"school"}},
 		`WITH x AS (SELECT 1 FROM busy) SELECT * FROM x`:                    {reads: []string{"activity", "busy"}},
-		`SELECT tally()`: {reads: []string{"school"}},
+		// JOIN and a column are not the function of that name; its call is.
+		`SELECT a.join FROM activity a JOIN (SELECT id FROM school) s ON s.id = a.id`: {reads: []string{"activity", "school"}},
+		`SELECT gateway_x.join($1)`:                                             {writes: []string{"cluster"}},
+		`SELECT tally FROM activity`:                                            {reads: []string{"activity"}},
+		`SELECT tally()`:                                                        {reads: []string{"school"}},
 		`UPDATE activity SET status = 'x' WHERE id = $1`:                        {reads: []string{"activity"}, writes: []string{"activity"}},
 		`DELETE FROM ONLY public.activity a WHERE a.id = $1`:                    {reads: []string{"activity"}, writes: []string{"activity", "activity_school"}},
 		`UPDATE school SET name = 'x'`:                                          {reads: []string{"school"}, writes: []string{"cluster", "school"}},

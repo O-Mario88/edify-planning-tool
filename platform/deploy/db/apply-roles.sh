@@ -163,4 +163,6 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/programme_learning_rol
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/system_health_roles.sql"
 # The change feed: a trigger on each table that tells the gateways of writes made around them.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/change_feed_roles.sql"
+# Ready-made summaries, and the log of changes that says whether one still stands.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/summary_roles.sql"
 echo "done"

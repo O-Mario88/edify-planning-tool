@@ -114,6 +114,7 @@ const (
 	learningRolesFile       = "../../../deploy/db/programme_learning_roles.sql"
 	systemHealthRolesFile   = "../../../deploy/db/system_health_roles.sql"
 	changeFeedRolesFile     = "../../../deploy/db/change_feed_roles.sql"
+	summaryRolesFile        = "../../../deploy/db/summary_roles.sql"
 	partnerProfileRolesFile = "../../../deploy/db/partner_profile_roles.sql"
 	// SSA scores keyed on a visit through Go.
 	ssaEntryRolesFile = "../../../deploy/db/ssa_entry_roles.sql"
@@ -712,6 +713,13 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(changeFeedRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	summaryRoles, err := os.ReadFile(filepath.FromSlash(summaryRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(summaryRoles)).ReadAll(); err != nil {
 		return "", err
 	}
 	buffer := make([]byte, 24)

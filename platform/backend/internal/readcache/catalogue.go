@@ -44,6 +44,10 @@ type catalogue struct {
 	tables  map[string]bool
 	// means is what naming a view or a function stands for.
 	means map[string]uses
+	// called are the names that are functions alone, which count only where
+	// they are called; elsewhere those that only a schema's name leads to:
+	// JOIN is a word of SQL besides being gateway_cluster_membership.join.
+	called, elsewhere map[string]bool
 	// follows is what else a write to a table changes, through its triggers;
 	// goes is what a deleted row takes with it besides.
 	follows, goes map[string][]string
@@ -55,12 +59,12 @@ const relationsSQL = `
 SELECT n.nspname, c.relname, c.relkind::text,
        CASE WHEN c.relkind IN ('v', 'm') THEN pg_get_viewdef(c.oid) ELSE '' END
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND n.nspname NOT LIKE 'pg\_%' AND n.nspname <> 'information_schema'`
+WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND n.nspname NOT LIKE 'pg\_%' AND n.nspname NOT IN ('information_schema', 'gateway_changes', 'gateway_summaries')`
 
 const functionsSQL = `
 SELECT n.nspname, p.proname, coalesce(p.prosrc, '') || ' ' || coalesce(pg_get_function_sqlbody(p.oid), ''), p.provolatile = 'v'
 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_language l ON l.oid = p.prolang
-WHERE n.nspname NOT LIKE 'pg\_%' AND n.nspname <> 'information_schema' AND l.lanname IN ('sql', 'plpgsql')`
+WHERE n.nspname NOT LIKE 'pg\_%' AND n.nspname NOT IN ('information_schema', 'gateway_changes', 'gateway_summaries') AND l.lanname IN ('sql', 'plpgsql')`
 
 const followsSQL = `
 SELECT c.relname, p.proname, false FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_proc p ON p.oid = t.tgfoid
@@ -71,8 +75,8 @@ JOIN pg_class parent ON parent.oid = k.confrelid JOIN pg_class child ON child.oi
 WHERE k.contype = 'f' AND k.confdeltype IN ('c', 'n', 'd')`
 
 type function struct {
-	name, body string
-	volatile   bool
+	schema, name, body string
+	volatile           bool
 }
 
 func loadCatalogue(ctx context.Context, pool *pgxpool.Pool) (*catalogue, error) {
@@ -105,7 +109,7 @@ func loadCatalogue(ctx context.Context, pool *pgxpool.Pool) (*catalogue, error) 
 	var f function
 	if _, err := pgx.ForEachRow(rows, []any{&schema, &f.name, &f.body, &f.volatile}, func() error {
 		c.schemas[strings.ToLower(schema)] = true
-		f.name = strings.ToLower(f.name)
+		f.schema, f.name = strings.ToLower(schema), strings.ToLower(f.name)
 		functions = append(functions, f)
 		return nil
 	}); err != nil {
@@ -135,12 +139,21 @@ func loadCatalogue(ctx context.Context, pool *pgxpool.Pool) (*catalogue, error) 
 // settle works out what each view, function and write comes to, following
 // one to the next until nothing is added.
 func (c *catalogue) settle(views map[string]string, functions []function, next, gone map[string][]string) {
+	c.called, c.elsewhere = map[string]bool{}, map[string]bool{}
 	named := map[string]bool{}
 	for name := range views {
 		named[name] = true
 	}
 	for _, f := range functions {
+		if !named[f.name] {
+			c.called[f.name], c.elsewhere[f.name] = true, true
+		}
+	}
+	for _, f := range functions {
 		named[f.name] = true
+		if f.schema == "public" {
+			delete(c.elsewhere, f.name)
+		}
 	}
 	for name := range named {
 		c.means[name] = uses{}
@@ -156,10 +169,10 @@ func (c *catalogue) settle(views map[string]string, functions []function, next, 
 			}
 		}
 		for name, text := range views {
-			add(name, uses{reads: c.read(text).reads})
+			add(name, uses{reads: c.read(text, true).reads})
 		}
 		for _, f := range functions {
-			found := c.read(f.body)
+			found := c.read(f.body, true)
 			if f.volatile && slices.Contains(words(f.body), "execute") {
 				// The statement it runs is put together as it goes: any
 				// table it names may be the one it writes.
@@ -205,7 +218,7 @@ func (c *catalogue) of(sql string) uses {
 	if found, ok := c.known.Load(sql); ok {
 		return found.(uses) //nolint:forcetypeassert // only uses are stored
 	}
-	found := c.read(sql)
+	found := c.read(sql, false)
 	if c.kept.Load() < maxStatements {
 		c.known.Store(sql, found)
 		c.kept.Add(1)
@@ -213,7 +226,18 @@ func (c *catalogue) of(sql string) uses {
 	return found
 }
 
-func (c *catalogue) read(sql string) uses {
+// meant is what the word at i stands for when it names a view or calls a
+// function. inside is for the body of one, whose own schema may go unsaid.
+func (c *catalogue) meant(w []string, i int, inside bool) (uses, bool) {
+	m, ok := c.means[w[i]]
+	if !ok || c.called[w[i]] && (i+1 >= len(w) || w[i+1] != "(") ||
+		!inside && c.elsewhere[w[i]] && (i == 0 || w[i-1] != ".") {
+		return uses{}, false
+	}
+	return m, true
+}
+
+func (c *catalogue) read(sql string, inside bool) uses {
 	w := words(sql)
 	reads, writes := map[string]bool{}, map[string]bool{}
 	mark := func(into map[string]bool, names []string) {
@@ -225,7 +249,7 @@ func (c *catalogue) read(sql string) uses {
 		if word == "." || i > 0 && w[i-1] == "." && (i < 2 || !c.schemas[w[i-2]]) {
 			continue
 		}
-		if m, ok := c.means[word]; ok {
+		if m, ok := c.meant(w, i, inside); ok {
 			mark(reads, m.reads)
 			mark(writes, m.writes)
 		}

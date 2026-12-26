@@ -81,6 +81,12 @@ type Cache struct {
 	// feeding is whether writes made around the gateways are being heard.
 	feeding atomic.Bool
 	marks   sync.Map
+	// questions are the slow ones in use, steadily which statements may be
+	// kept at all, and unready is set by a database without summaries.
+	questions asking
+	setly     sync.Map
+	steadily  sync.Map
+	unready   atomic.Bool
 }
 
 // kept is one copy: what it holds and what it depends on.
@@ -107,7 +113,7 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options) (*Cache, error) 
 		opts.Now = time.Now
 	}
 	if opts.MemoryBytes <= 0 {
-		opts.MemoryBytes = 64 << 20
+		opts.MemoryBytes = 128 << 20
 	}
 	prefix := fmt.Sprintf("edify:%s:%s:", place(opts.Place), homecountry.Code)
 	c := &Cache{opts: opts, prefix: prefix, pool: pool, versions: newVersions(opts.Redis, prefix, opts.Logger),
@@ -137,6 +143,7 @@ func (c *Cache) Run(ctx context.Context) {
 	var work sync.WaitGroup
 	work.Go(func() { c.versions.follow(ctx) })
 	work.Go(func() { c.outside(ctx) })
+	work.Go(func() { c.workOut(ctx) })
 	for range refreshers {
 		work.Go(func() {
 			for {
@@ -159,6 +166,7 @@ func (c *Cache) Run(ctx context.Context) {
 			case <-tick.C:
 				if tables, err := loadCatalogue(ctx, c.pool); err == nil {
 					c.tables.Store(tables)
+					c.steadily.Clear()
 				}
 			}
 		}

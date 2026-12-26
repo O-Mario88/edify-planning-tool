@@ -259,6 +259,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	mux.Handle(schoolsv1connect.NewSchoolServiceHandler(
 		schools.NewService(schools.NewStore(pool), summarizer, logger), options...,
 	))
+	// The figures a page shows, some of them kept ready made. A page's service
+	// is given these; whatever saves or decides is given the pool.
+	figures := func(name string) schooldirectory.Querier { return set.kept.Summaries(pool, name) }
 	weeklyPage := weeklyrequest.NewService(pool, time.Now)
 	debriefPage := debriefs.NewService(pool, time.Now)
 	extraWorkPage := extrawork.NewService(pool, time.Now)
@@ -272,7 +275,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	if cfg.ExistingAppURL != "" {
 		existingApp = feed.NewClient(cfg.ExistingAppURL, logger)
 	}
-	clusterOversightSvc := clusteroversight.NewService(pool, time.Now)
+	clusterOversightSvc := clusteroversight.NewService(figures("cluster_summary"), time.Now)
 	staffActivity := staffactivity.NewService(pool, time.Now)
 	frameworkPage := iaframework.NewService(pool)
 	if cfg.ExistingAppURL == "" {
@@ -281,7 +284,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	if cfg.ExistingAppURL == "" {
 		staffActivity = staffActivity.WithFollowUpPage()
 	}
-	countryMapSvc := oversightportfolio.NewCountryMap(oversightportfolio.NewService(pool, time.Now))
+	countryMapSvc := oversightportfolio.NewCountryMap(oversightportfolio.NewService(figures("country_execution_summary"), time.Now))
 	bulkUploads := bulkcompletion.NewService(pool, time.Now, kampalaLocation())
 	performanceDocuments := perfconversation.NewDocuments(pool, pool, logger, time.Now)
 	pulse := pulseanswer.NewService(pool, time.Now, pulseKey(cfg, os.Getenv))
@@ -387,9 +390,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	}
 	screenService := screens.NewService(existingApp).TrustProxyHeaders(cfg.Loans.TrustProxyHeaders).
 		WithStrictReads(cfg.StrictReads).
-		WithDirectory(schooldirectory.NewService(pool, time.Now), logger).
+		WithDirectory(schooldirectory.NewService(figures("school_summary"), time.Now), logger).
 		WithProfile(schoolprofile.NewService(pool, time.Now).WithOnlineTraining(regionPages.SchoolSessions).WithTechnology(technology.Panel), logger).
-		WithHome(home.NewService(pool, time.Now), logger).
+		WithHome(home.NewService(figures("staff_planning_summary"), time.Now), logger).
 		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, technology.Menu), logger)).
 		WithActingDrawers(actingService).
 		WithCoachingDrawers(ccelead.Coaching{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
@@ -416,11 +419,11 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			Logger: logger, Delegate: actionsweep.PartnerDelegate(plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, logger)}).
 		WithPages(logger,
 			oldaddress.NewPages(time.Now),
-			clusterpage.NewService(pool, time.Now),
+			clusterpage.NewService(figures("cluster_summary"), time.Now),
 			closedschools.NewService(pool, time.Now),
 			programmeschools.NewService(pool, time.Now),
 			clusterOversightSvc,
-			planningpage.NewService(pool, time.Now),
+			planningpage.NewService(figures("staff_planning_summary"), time.Now),
 			decisionlog.NewService(pool, time.Now),
 			escalations.NewService(pool, time.Now),
 			qualityflags.NewService(pool, time.Now),
@@ -443,7 +446,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			frameworkPage,
 			ownership.NewService(pool),
 			dataquality.NewService(pool),
-			coverage.NewService(pool, time.Now),
+			coverage.NewService(figures("district_summary"), time.Now),
 			ssaverify.NewService(pool, time.Now),
 			peopledirectory.NewService(pool, time.Now),
 			reports.NewService(pool, time.Now),
@@ -471,20 +474,20 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			systemhealth.NewService(pool, systemhealth.Facts{Production: cfg.Env == config.Production, Telemetry: requests != nil,
 				Salesforce: cfg.SalesforceSync}, func(ctx context.Context) (int, error) { return adminpanel.MissingCostLines(ctx, pool) }, time.Now),
 			myactions.NewService(pool, time.Now),
-			coreoversight.NewService(pool, time.Now),
-			myplan.NewService(pool, time.Now).
+			coreoversight.NewService(figures("core_school_summary"), time.Now),
+			myplan.NewService(figures("staff_planning_summary"), time.Now).
 				WithTrainingSummary(trainingsummary.OwnSummary).
 				WithReadiness(planningmonitor.OwnReadiness).
 				WithReadinessList(planningmonitor.OwnList),
-			calendarpage.NewService(pool, time.Now),
-			todos.NewService(pool, time.Now).WithTechnology(technologyTodos(technology)),
-			workplan.NewService(pool, time.Now),
+			calendarpage.NewService(figures("staff_planning_summary"), time.Now),
+			todos.NewService(figures("staff_planning_summary"), time.Now).WithTechnology(technologyTodos(technology)),
+			workplan.NewService(figures("staff_planning_summary"), time.Now),
 			staffActivity,
-			trainingsummary.NewService(pool, time.Now),
-			teamperformance.NewService(pool, time.Now),
-			teamtargets.NewService(pool, time.Now),
+			trainingsummary.NewService(figures("training_coverage_summary"), time.Now),
+			teamperformance.NewService(figures("team_performance_summary"), time.Now),
+			teamtargets.NewService(figures("team_performance_summary"), time.Now),
 			projectmonitoring.NewService(pool, time.Now),
-			projectspage.NewService(pool, time.Now).WithRoster(projectprofile.NewService(pool, time.Now).Roster),
+			projectspage.NewService(figures("school_summary"), time.Now).WithRoster(projectprofile.NewService(pool, time.Now).Roster),
 			projectanalytics.NewService(pool, time.Now),
 			projectprofile.NewService(pool, time.Now).WithClusterCards(clusterCards{clusteroversight.CardReader{DB: pool}}),
 			partnerprofile.NewService(pool, partnerTeams, time.Now).WithClusterCards(clusterCards{clusteroversight.CardReader{DB: pool}}),
@@ -499,21 +502,21 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			projectmyplan.NewService(pool, time.Now),
 			projectplanning.NewService(pool, time.Now),
 			mypd.NewService(pool, time.Now, cfg.PageWrites.MyProfessionalDevelopment),
-			planningoversight.NewService(pool, time.Now),
-			oversightportfolio.NewService(pool, time.Now),
+			planningoversight.NewService(figures("country_planning_summary"), time.Now),
+			oversightportfolio.NewService(figures("country_execution_summary"), time.Now),
 			countryMapSvc,
 			weeklyPage,
 			adminusers.NewService(pool).WithTeams(staffService, time.Now),
 			personaltimeoff.NewService(pool, time.Now),
-			dashboard.NewService(pool, time.Now),
+			dashboard.NewService(figures("country_dashboard_summary"), time.Now),
 			mytargets.NewService(pool, time.Now),
 			targetdistribution.NewService(pool, time.Now),
-			prioritiesmaster.NewService(pool, time.Now),
-			coreschools.NewService(pool, time.Now).WithHeal(coreHeal(cfg.ExistingAppURL == "", pool, logger)),
+			prioritiesmaster.NewService(figures("priority_achievement_summary"), time.Now),
+			coreschools.NewService(figures("core_school_summary"), time.Now).WithHeal(coreHeal(cfg.ExistingAppURL == "", pool, logger)),
 			acting.NewPage(pool, time.Now),
 			planningmonitor.NewPage(pool, time.Now),
 			programmerollout.NewService(pool, time.Now),
-			partneroversight.NewService(pool, time.Now).WithTarget(planningmonitor.PartnerTargetReader(pool)),
+			partneroversight.NewService(figures("partner_performance_summary"), time.Now).WithTarget(planningmonitor.PartnerTargetReader(figures("country_planning_summary"))),
 			schoolprofile.NewScopePages(pool, time.Now).WithClusterCards(clusterCards{clusteroversight.CardReader{DB: pool}}).
 				WithClusterWorkspace(clusterpage.NewService(pool, time.Now)).WithPeople(staffPeople(pool)),
 			hrregister.NewService(pool, time.Now).WithAccessLog(pool, logger),
@@ -522,7 +525,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			stafflogs.NewService(pool, time.Now),
 			closurepages.NewService(pool, time.Now),
 			activitypages.NewService(pool, time.Now).WithFlags(technology.Flags),
-			iapages.NewService(pool, time.Now).WithFlags(technology.Flags),
+			iapages.NewService(figures("ssa_performance_summary"), time.Now).WithFlags(technology.Flags),
 			ccelead.NewService(pool, time.Now),
 			extraWorkPage,
 			financedesks.NewService(pool, time.Now),

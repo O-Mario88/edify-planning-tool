@@ -15,7 +15,7 @@ type counts struct {
 	memoryHits, redisHits, renewing, misses  atomic.Int64
 	figureHits, figureMisses                 atomic.Int64
 	changes, left, ahead, redisErrors, asked atomic.Int64
-	outside                                  atomic.Int64
+	outside, standing, renewed               atomic.Int64
 
 	mu    sync.Mutex
 	times [1024]time.Duration
@@ -55,7 +55,7 @@ type Report struct {
 	MemoryHits, RedisHits, Renewing      int64
 	Misses, FigureHits, FigureMisses     int64
 	Changes, LeftOut, Ahead, RedisErrors int64
-	Outside                              int64
+	Outside, Standing, Renewed           int64
 	Copies                               int
 	Bytes                                int64
 	RedisHalf, RedisMost                 time.Duration
@@ -77,7 +77,7 @@ func (c *Cache) Report() Report {
 	}
 	n := &c.counts
 	_, _, sure := c.versions.now()
-	r := Report{Shared: c.shared.redis != nil, Sure: sure, Feeding: c.feeding.Load(), Outside: n.outside.Load(), MemoryHits: n.memoryHits.Load(), RedisHits: n.redisHits.Load(),
+	r := Report{Shared: c.shared.redis != nil, Sure: sure, Feeding: c.feeding.Load(), Outside: n.outside.Load(), Standing: n.standing.Load(), Renewed: n.renewed.Load(), MemoryHits: n.memoryHits.Load(), RedisHits: n.redisHits.Load(),
 		Renewing: n.renewing.Load(), Misses: n.misses.Load(), FigureHits: n.figureHits.Load(), FigureMisses: n.figureMisses.Load(),
 		Changes: n.changes.Load(), LeftOut: n.left.Load(), Ahead: n.ahead.Load(), RedisErrors: n.redisErrors.Load()}
 	r.Copies, r.Bytes = c.memory.stat()
@@ -117,6 +117,8 @@ func (c *Cache) WriteMetrics(w io.Writer) error {
 		{"edify_page_cache_redis_errors_total", "counter", float64(r.RedisErrors)},
 		{"edify_figure_cache_hits_total", "counter", float64(r.FigureHits)},
 		{"edify_figure_cache_misses_total", "counter", float64(r.FigureMisses)},
+		{"edify_summary_found_in_database_total", "counter", float64(r.Standing)},
+		{"edify_summary_renewed_behind_total", "counter", float64(r.Renewed)},
 		{"edify_page_cache_copies", "gauge", float64(r.Copies)},
 		{"edify_page_cache_bytes", "gauge", float64(r.Bytes)},
 		{"edify_redis_read_seconds_p50", "gauge", r.RedisHalf.Seconds()},
