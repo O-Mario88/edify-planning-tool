@@ -142,6 +142,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/platformhealth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/policycompliance"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/presence"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/prioritiesmaster"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
@@ -730,7 +731,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	mux.Handle(loansv1connect.NewLendingServiceHandler(loans.NewLendingService(lending), options...))
 	mux.Handle(loansv1connect.NewLoanFollowUpServiceHandler(loans.NewFollowUpService(lending), options...))
 	mux.Handle("POST /sms/delivery-report/{secret}", loanStore.DeliveryReports(cfg.Loans.SMSCallbackSecret, logger))
-	return httpmw.Chain(logger, httpmw.CORS(cfg.CORSAllowedOrigins, capacity.HTTP(mux)))
+	return poolgate.Handler(httpmw.Chain(logger, httpmw.CORS(cfg.CORSAllowedOrigins, capacity.HTTP(mux))))
 }
 
 // visitSave is the Go visit save (docs/migration/27 §27.10), switched on by

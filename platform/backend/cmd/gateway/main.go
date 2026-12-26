@@ -28,11 +28,11 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/deadlock"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/doorlink"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
 )
@@ -193,11 +193,15 @@ func openDatabase(ctx context.Context, cfg config.Config, logger *slog.Logger) (
 	// A page's queries are short. Compiling one (PostgreSQL's JIT) took
 	// about a second where the query itself took 50 ms, with 50,000 schools.
 	poolConfig.ConnConfig.RuntimeParams["jit"] = "off"
+	// A save waits for another's row this long and then says it could not be
+	// saved; it never waits past the answer's own time limit.
+	poolConfig.ConnConfig.RuntimeParams["lock_timeout"] = "20s"
 	// Each connection carries the country its request is made in, for the
 	// guarded tables' row-level security (docs/migration/80, §23).
 	countryctx.Configure(poolConfig)
-	// A save PostgreSQL undid to end a deadlock is made again.
-	poolConfig.ConnConfig.Tracer = deadlock.Tracer{}
+	// A save PostgreSQL undid to end a deadlock is made again, and a save
+	// that needs a second connection always finds one.
+	poolConfig.ConnConfig.Tracer = poolgate.New(poolConfig.MaxConns)
 
 	ctx, cancel := context.WithTimeout(ctx, startupTimeout)
 	defer cancel()

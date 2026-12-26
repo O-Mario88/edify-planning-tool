@@ -78,10 +78,10 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		}
 		return s.reportDetail(ctx, p, role, m[1], query)
 	}
-	if path == LearningPath || path == "/ia/learning" {
-		return s.learning(ctx, p, query)
+	if path == "/ia/learning" {
+		path = LearningPath
 	}
-	if path != DuplicatesPath && path != ReturnedPath && path != HistoryPath && path != PartnerEvidencePath && path != SamplesPath && path != AnalyticsPath && path != StoriesPath && path != ComparePath && path != ReportsPath && path != LendingPath && path != VerificationPath && path != DashboardPath && path != NotificationsPath && path != UnmatchedPath && path != UploadHistoryPath && path != ManualPath && path != UploadCenterPath {
+	if path != LearningPath && path != DuplicatesPath && path != ReturnedPath && path != HistoryPath && path != PartnerEvidencePath && path != SamplesPath && path != AnalyticsPath && path != StoriesPath && path != ComparePath && path != ReportsPath && path != LendingPath && path != VerificationPath && path != DashboardPath && path != NotificationsPath && path != UnmatchedPath && path != UploadHistoryPath && path != ManualPath && path != UploadCenterPath {
 		return nil, false, nil
 	}
 	role, ok := rules.Pages[path].Roles[p.ActiveRole]
@@ -89,6 +89,8 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	switch path {
+	case LearningPath:
+		return s.learning(ctx, p, role, query)
 	case SamplesPath:
 		return s.samples(ctx, p, role, query)
 	case AnalyticsPath:

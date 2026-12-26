@@ -155,4 +155,6 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/action_desk_roles.sql"
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/money_desk_roles.sql"
 # Starting a financial year from the scheduler: after scheduler_jobs_roles.sql and the desks.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/year_rollover_roles.sql"
+# Programme Learning: the reads the page adds and saving a finding.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/programme_learning_roles.sql"
 echo "done"

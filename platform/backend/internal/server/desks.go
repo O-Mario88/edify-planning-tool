@@ -20,6 +20,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/debriefdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/findingdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/formdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/helpdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
@@ -73,6 +74,7 @@ func pageDesk(countries importbatch.Countries, pool *pgxpool.Pool, save *activit
 	learning := &pddesk.Service{Files: files}
 	aims := &targetdesk.Service{Files: files, Save: save, Reviews: iaframework.Framework{DB: pool, Push: push, Logger: logger, Now: time.Now}}
 	aims.Draw(d)
+	d.Add((&findingdesk.Service{Reviews: aims.Reviews}).Routes()...)
 	verifying := &iadesk.Service{Scores: scores}
 	verifying.Draw(d)
 	d.Add((&bulkcompletion.Desk{Files: files, Work: save, Verifies: verifying}).Routes()...)

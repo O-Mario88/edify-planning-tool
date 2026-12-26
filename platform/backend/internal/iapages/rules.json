@@ -334,6 +334,262 @@
     "CCEO",
     "Program Lead"
   ],
+  "learning": {
+    "association_caveat": "Association, not proof: schools were not randomly chosen for the programme, so a difference may reflect which schools took part. The SSA is each school's own assessment.",
+    "challenge_labels": {
+      "community_resistance": "Community Resistance",
+      "data_quality": "Data-Quality Problem",
+      "distance_route": "Distance or Route Problem",
+      "funds_delayed": "Funds Delayed",
+      "funds_insufficient": "Funds Insufficient",
+      "government_regulatory": "Government or Regulatory Issue",
+      "health_concern": "Health Concern",
+      "holiday_conflict": "Public Holiday Conflict",
+      "language_communication": "Language or Communication Problem",
+      "leader_unavailable": "School Leader Unavailable",
+      "low_attendance": "Low Attendance",
+      "materials_unavailable": "Materials Unavailable",
+      "no_transport": "No Transport",
+      "other": "Other",
+      "partner_delayed": "Partner Delayed",
+      "road_conditions": "Road Conditions",
+      "safety_concern": "Safety Concern",
+      "school_event_conflict": "School Event Conflict",
+      "ssa_form_issue": "SSA Form Issue",
+      "started_late": "Activity Started Late",
+      "teachers_unavailable": "Teachers Unavailable",
+      "technology_problem": "Technology Problem",
+      "transport_late": "Transport Came Late",
+      "weather": "Weather"
+    },
+    "cluster_delivery_types": [
+      "cluster_meeting",
+      "cluster_meeting_ssa_review",
+      "cluster_training",
+      "cluster_training_ssa_collection"
+    ],
+    "delivered_statuses": [
+      "ia_verified",
+      "closed",
+      "accountant_confirmed",
+      "completed"
+    ],
+    "delivery_modes": {
+      "admin": "Admin",
+      "cluster": "Cluster",
+      "group": "Group",
+      "in_school": "In-school",
+      "online": "Online",
+      "other": "Other delivery",
+      "visit": "School Visit"
+    },
+    "descriptions": {
+      "edtech": "Schools reached by EdTech trainings, the EdTech Pilot, EdTech loans or a confirmed deployment, against similar schools with none of these, on the SSA Learning Environment domain; with IA's checks of the technology in use.",
+      "findings": "What Impact Assessment concluded from the evidence, with the figures it rested on. A second officer reviews each finding; only approved findings are cited.",
+      "lending": "Schools financed inside their SSA window against similar schools never financed, on Financial Health and Enrolment; with the verified loan impact conclusions and enrolment evidence.",
+      "training": "Christian training, grouped by the course taught, how it was delivered and who delivered it: the SSA change of weak-baseline schools each group reached, against similar schools no training focused on, with the Regional Lead's observation of delivery quality beside it.",
+      "visits": "Verified school visits focused on each SSA domain against similar schools no visit focused on, beside the School Visit Effectiveness cohort."
+    },
+    "design": "Weak-baseline schools: exposed against not exposed",
+    "edtech_category": "EdTech",
+    "edtech_caveat": "No learner-level digital-skill or learning result is captured for EdTech. The outcome is the SSA Learning Environment domain, a school-level proxy, read beside Impact Assessment's deployment checks (units working, teachers and learners using them).",
+    "edtech_project": "SP-EDTECH",
+    "effectiveness_baseline": "2024",
+    "effectiveness_excluded": [
+      "2025"
+    ],
+    "effectiveness_follow_up": "2026",
+    "effectiveness_min": 10,
+    "finding_owners": [
+      [
+        "CountryDirector",
+        "Country Director"
+      ],
+      [
+        "Program Lead",
+        "Programme Lead"
+      ],
+      [
+        "RegionalProgramLead",
+        "Regional Lead for CCE"
+      ],
+      [
+        "BusinessTransformationOfficer",
+        "Business Transformation"
+      ],
+      [
+        "ImpactAssessment",
+        "Impact Assessment"
+      ]
+    ],
+    "finding_programmes": [
+      [
+        "training",
+        "Christian training"
+      ],
+      [
+        "lending",
+        "Lending"
+      ],
+      [
+        "edtech",
+        "Educational technology"
+      ],
+      [
+        "visits",
+        "School visits"
+      ],
+      [
+        "cross",
+        "Across programmes"
+      ]
+    ],
+    "finding_statuses": [
+      [
+        "draft",
+        "Draft"
+      ],
+      [
+        "in_review",
+        "In review"
+      ],
+      [
+        "returned",
+        "Returned"
+      ],
+      [
+        "approved",
+        "Approved"
+      ],
+      [
+        "superseded",
+        "Superseded"
+      ]
+    ],
+    "finding_tones": {
+      "approved": "success",
+      "draft": "neutral",
+      "in_review": "warning",
+      "returned": "danger",
+      "superseded": "neutral"
+    },
+    "flag_text": {
+      "immature_cohort": "Some exposures are too recent for their follow-up window; change may not have had time to show.",
+      "non_comparable_cycle": "The two assessment cycles used different instruments or timing; change may reflect the instrument.",
+      "overlap": "Schools in the exposed group also received other programmes.",
+      "proxy_measure": "The outcome is a school-level proxy for what the programme targets.",
+      "self_reported": "The outcome is the school's own self-assessment."
+    },
+    "grade_labels": {
+      "associational": "Association (compared with similar schools)",
+      "descriptive": "Descriptive (before and after only)",
+      "insufficient": "Insufficient evidence"
+    },
+    "grade_tones": {
+      "associational": "info",
+      "descriptive": "warning",
+      "insufficient": "neutral"
+    },
+    "learning_environment": "learning_environment",
+    "lending_caveat": "A loan takes time to change a school: exposures closer to the follow-up assessment than the purpose's follow-up window are flagged immature. Financial Health and Enrolment are self-assessed SSA domains.",
+    "lending_domains": [
+      "financial_health",
+      "enrolment"
+    ],
+    "min_group": 8,
+    "observation_note": "The Regional Lead's observation rubric describes how well a training was delivered. It is delivery quality, not an outcome.",
+    "observation_ratings": [
+      "rating_biblical_integration",
+      "rating_need_alignment",
+      "rating_facilitation",
+      "rating_participation",
+      "rating_application"
+    ],
+    "observation_recommendations": {
+      "continue": "Continue as delivered",
+      "economize": "Economize the delivery",
+      "replace": "Replace the training",
+      "strengthen": "Strengthen with the training partner"
+    },
+    "outputs_note": "Delivery, not impact: these count what was done, not what changed.",
+    "page_size": 50,
+    "significant_p": 0.05,
+    "snapshot_keys": [
+      "row_key",
+      "label",
+      "exposed_n",
+      "comparison_n",
+      "coverage_pct",
+      "missing_pct",
+      "period",
+      "design",
+      "median_exposed",
+      "median_comparison",
+      "difference",
+      "p",
+      "p_adjusted",
+      "verdict",
+      "grade",
+      "grade_label",
+      "grade_reasons",
+      "outcome",
+      "caveat"
+    ],
+    "suggestive_p": 0.1,
+    "tabs": [
+      [
+        "training",
+        "Training"
+      ],
+      [
+        "lending",
+        "Lending"
+      ],
+      [
+        "edtech",
+        "EdTech"
+      ],
+      [
+        "visits",
+        "Visits"
+      ],
+      [
+        "findings",
+        "Findings"
+      ]
+    ],
+    "training_types": [
+      "training",
+      "in_school_training",
+      "school_improvement_training",
+      "cluster_training",
+      "core_training",
+      "cluster_training_ssa_collection"
+    ],
+    "verified_statuses": [
+      "ia_verified",
+      "closed",
+      "accountant_confirmed"
+    ],
+    "visit_types": [
+      "school_visit",
+      "follow_up_visit",
+      "coaching_visit",
+      "in_school_support",
+      "donor_visit",
+      "story_gathering_visit",
+      "school_invitation",
+      "social_visit",
+      "training_follow_up_visit",
+      "in_school_coaching_visit",
+      "core_visit",
+      "core_assessment_visit",
+      "baseline_ssa_visit",
+      "school_visit_ssa_collection",
+      "partner_ssa_collection"
+    ],
+    "weak_baseline": 7.0
+  },
   "lending": {
     "baseline_kind": "baseline",
     "classification_labels": {
@@ -1182,6 +1438,206 @@
               }
             ]
           }
+        }
+      }
+    },
+    "/ia/learning/": {
+      "roles": {
+        "Accountant": {
+          "page": false,
+          "strip": null
+        },
+        "Admin": {
+          "page": true,
+          "strip": {
+            "label": "Impact Assessment",
+            "scrolls": true,
+            "tabs": [
+              {
+                "active": false,
+                "href": "/ia/dashboard/",
+                "label": "Overview"
+              },
+              {
+                "active": false,
+                "href": "/ia/framework/",
+                "label": "Framework & Strategy"
+              },
+              {
+                "active": false,
+                "href": "/ia/school-evidence/",
+                "label": "Baseline & Field Data"
+              },
+              {
+                "active": false,
+                "href": "/ia/stories/",
+                "label": "School Progress"
+              },
+              {
+                "active": true,
+                "href": "/ia/learning/",
+                "label": "Analysis & Learning"
+              },
+              {
+                "active": false,
+                "href": "/ia/impact-reports/",
+                "label": "Reporting & Accountability"
+              },
+              {
+                "active": false,
+                "href": "/country-planning-oversight/",
+                "label": "Data Quality & Verification"
+              }
+            ]
+          }
+        },
+        "AssociateCountryDirector": {
+          "page": false,
+          "strip": null
+        },
+        "BusinessTransformationOfficer": {
+          "page": false,
+          "strip": null
+        },
+        "CCEO": {
+          "page": false,
+          "strip": null
+        },
+        "ClusterLeader": {
+          "page": false,
+          "strip": null
+        },
+        "CountryDirector": {
+          "page": true,
+          "strip": {
+            "label": "Impact Assessment",
+            "scrolls": true,
+            "tabs": [
+              {
+                "active": false,
+                "href": "/ia/dashboard/",
+                "label": "Overview"
+              },
+              {
+                "active": false,
+                "href": "/ia/framework/",
+                "label": "Framework & Strategy"
+              },
+              {
+                "active": false,
+                "href": "/ia/school-evidence/",
+                "label": "Baseline & Field Data"
+              },
+              {
+                "active": false,
+                "href": "/ia/stories/",
+                "label": "School Progress"
+              },
+              {
+                "active": true,
+                "href": "/ia/learning/",
+                "label": "Analysis & Learning"
+              },
+              {
+                "active": false,
+                "href": "/ia/impact-reports/",
+                "label": "Reporting & Accountability"
+              },
+              {
+                "active": false,
+                "href": "/country-planning-oversight/",
+                "label": "Data Quality & Verification"
+              }
+            ]
+          }
+        },
+        "HumanResources": {
+          "page": false,
+          "strip": null
+        },
+        "ImpactAssessment": {
+          "page": true,
+          "strip": {
+            "label": "Impact Assessment",
+            "scrolls": true,
+            "tabs": [
+              {
+                "active": false,
+                "href": "/ia/dashboard/",
+                "label": "Overview"
+              },
+              {
+                "active": false,
+                "href": "/ia/framework/",
+                "label": "Framework & Strategy"
+              },
+              {
+                "active": false,
+                "href": "/ia/school-evidence/",
+                "label": "Baseline & Field Data"
+              },
+              {
+                "active": false,
+                "href": "/ia/stories/",
+                "label": "School Progress"
+              },
+              {
+                "active": true,
+                "href": "/ia/learning/",
+                "label": "Analysis & Learning"
+              },
+              {
+                "active": false,
+                "href": "/ia/impact-reports/",
+                "label": "Reporting & Accountability"
+              },
+              {
+                "active": false,
+                "href": "/country-planning-oversight/",
+                "label": "Data Quality & Verification"
+              }
+            ]
+          }
+        },
+        "MfiLoanOfficer": {
+          "page": false,
+          "strip": null
+        },
+        "MfiPartnerAdmin": {
+          "page": false,
+          "strip": null
+        },
+        "OnlineTrainingCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "PartnerAdmin": {
+          "page": false,
+          "strip": null
+        },
+        "PartnerFieldOfficer": {
+          "page": false,
+          "strip": null
+        },
+        "Program Lead": {
+          "page": false,
+          "strip": null
+        },
+        "ProjectCoordinator": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalEducationTechnologyLead": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalProgramLead": {
+          "page": false,
+          "strip": null
+        },
+        "RegionalVicePresident": {
+          "page": false,
+          "strip": null
         }
       }
     },

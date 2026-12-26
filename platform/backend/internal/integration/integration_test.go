@@ -49,6 +49,7 @@ import (
 	edtechschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech/schema"
 	loanschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/schema"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
 
@@ -109,6 +110,7 @@ const (
 	actionDeskRolesFile     = "../../../deploy/db/action_desk_roles.sql"
 	moneyDeskRolesFile      = "../../../deploy/db/money_desk_roles.sql"
 	yearRolloverRolesFile   = "../../../deploy/db/year_rollover_roles.sql"
+	learningRolesFile       = "../../../deploy/db/programme_learning_roles.sql"
 	partnerProfileRolesFile = "../../../deploy/db/partner_profile_roles.sql"
 	// SSA scores keyed on a visit through Go.
 	ssaEntryRolesFile = "../../../deploy/db/ssa_entry_roles.sql"
@@ -210,6 +212,7 @@ func run(m *testing.M) int {
 	gatewayConfig.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
 	// As cmd/gateway: each connection carries its request's country.
 	countryctx.Configure(gatewayConfig)
+	gatewayConfig.ConnConfig.Tracer = poolgate.New(gatewayConfig.MaxConns)
 	gateway, err = pgxpool.NewWithConfig(ctx, gatewayConfig)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "integration: connecting as the gateway role:", err)
@@ -669,6 +672,13 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(yearRolloverRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	learningRoles, err := os.ReadFile(filepath.FromSlash(learningRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(learningRoles)).ReadAll(); err != nil {
 		return "", err
 	}
 	buffer := make([]byte, 24)
