@@ -861,10 +861,11 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
             <p className="font-bold">My Plan synchronization notice</p>
             <p>{syncWarnings.join(' ')}</p>
           </div>
+          {/* Not an amber class: the shared styles put dark words on every amber fill in a page. */}
           <button
             type="button"
             onClick={() => void runOptimize()}
-            className="rounded-[8px] bg-amber-700 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-amber-800"
+            className="rounded-[8px] bg-[#b45309] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#92400e]"
           >
             Re-optimize now
           </button>

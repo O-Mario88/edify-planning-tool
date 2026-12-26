@@ -234,7 +234,7 @@ export function LocationCard({ answer: json, variant = 'wide' }: { answer: JsonV
             type="button"
             disabled={syncingOffline}
             onClick={() => void handleManualOfflineSync()}
-            className="rounded-[8px] bg-amber-700 px-3 py-1.5 text-[12px] font-bold text-white hover:bg-amber-800 disabled:opacity-50"
+            className="rounded-[8px] bg-[#b45309] px-3 py-1.5 text-[12px] font-bold text-white hover:bg-[#92400e] disabled:opacity-50"
           >
             {syncingOffline ? 'Syncing…' : 'Sync Now'}
           </button>

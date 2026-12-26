@@ -274,7 +274,7 @@ export function InAppNavigationPanel({
                   setOffRoute(false);
                   onRecalculateFromGps(userPos);
                 }}
-                className="rounded-[7px] bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700"
+                className="rounded-[7px] bg-[#b45309] px-2.5 py-1 font-semibold text-white hover:bg-[#92400e]"
               >
                 Recalculate now
               </button>
