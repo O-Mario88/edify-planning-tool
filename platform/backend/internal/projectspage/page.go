@@ -22,13 +22,23 @@ import (
 
 // Service builds the page.
 type Service struct {
-	db  schooldirectory.Querier
-	now func() time.Time
+	db     schooldirectory.Querier
+	now    func() time.Time
+	roster Roster
 }
+
+// Roster is the schools of one project, as its card on this page lists them.
+type Roster func(ctx context.Context, p auth.Principal, projectID string) ([]*screensv1.PageBlock, error)
 
 // NewService is the page over db.
 func NewService(db schooldirectory.Querier, now func() time.Time) *Service {
 	return &Service{db: db, now: now}
+}
+
+// WithRoster fills the open project's card with its schools.
+func (s *Service) WithRoster(r Roster) *Service {
+	s.roster = r
+	return s
 }
 
 // The query the page reads, in the order its filter form sends it; the
@@ -92,7 +102,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			"appear here — all driven by the same planning engine."))
 		return response(doors, blocks), true, nil
 	}
-	rest, err := s.body(ctx, d, doors, query, now)
+	rest, err := s.body(ctx, p, d, doors, query, now)
 	if errors.Is(err, errUnpriced) {
 		return nil, false, nil
 	}
@@ -179,7 +189,7 @@ func plural(n int, word string) string {
 }
 
 // body is everything under the filters for a reader with projects.
-func (s *Service) body(ctx context.Context, d *dashboard, doors Doors, query url.Values, now time.Time) ([]*screensv1.PageBlock, error) {
+func (s *Service) body(ctx context.Context, p auth.Principal, d *dashboard, doors Doors, query url.Values, now time.Time) ([]*screensv1.PageBlock, error) {
 	bars, err := d.impactBars()
 	if err != nil {
 		return nil, err
@@ -197,7 +207,22 @@ func (s *Service) body(ctx context.Context, d *dashboard, doors Doors, query url
 		portfolio = kept
 	}
 	if len(portfolio) > 0 {
-		blocks = append(blocks, projectTabs(portfolio, query, doors.Export)...)
+		open := openProject(portfolio, query)
+		// The old card fetched its schools when it was opened and held a
+		// waiting line until then. With Go alone they stand under the card.
+		filled := s.roster != nil && pagegate.DjangoAbsent(ctx)
+		details := []*screensv1.PageBlock{panel("", "", text("Loading the schools in this project..."))}
+		if filled {
+			details = nil
+		}
+		blocks = append(blocks, projectTabs(portfolio, open, query, doors.Export, details)...)
+		if filled {
+			schools, err := s.roster(ctx, p, open.id)
+			if err != nil {
+				return nil, err
+			}
+			blocks = append(blocks, schools...)
+		}
 	} else {
 		blocks = append(blocks, empty("No project matches these filters."))
 	}
@@ -405,14 +430,19 @@ func keptQuery(query url.Values) string {
 	return strings.Join(parts, "&") + "&"
 }
 
-// projectTabs is one tab per project and the open project's card.
-func projectTabs(portfolio []portfolioRow, query url.Values, export bool) []*screensv1.PageBlock {
+// openProject is the project whose tab is open: the first unless one is named.
+func openProject(portfolio []portfolioRow, query url.Values) portfolioRow {
 	open := portfolio[0]
 	for _, r := range portfolio {
 		if r.id == strings.TrimSpace(query.Get("tab")) {
 			open = r
 		}
 	}
+	return open
+}
+
+// projectTabs is one tab per project and the open project's card.
+func projectTabs(portfolio []portfolioRow, open portfolioRow, query url.Values, export bool, details []*screensv1.PageBlock) []*screensv1.PageBlock {
 	kept := keptQuery(query)
 	tabs := &screensv1.PageLinkTabs{Scrolls: true}
 	for _, r := range portfolio {
@@ -421,7 +451,7 @@ func projectTabs(portfolio []portfolioRow, query url.Values, export bool) []*scr
 	}
 	return []*screensv1.PageBlock{
 		{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: tabs}},
-		{Kind: &screensv1.PageBlock_Record{Record: open.record(export)}},
+		{Kind: &screensv1.PageBlock_Record{Record: open.record(export, details)}},
 	}
 }
 
@@ -432,7 +462,7 @@ func orDash(s string) string {
 	return s
 }
 
-func (r portfolioRow) record(export bool) *screensv1.PageRecord {
+func (r portfolioRow) record(export bool, details []*screensv1.PageBlock) *screensv1.PageRecord {
 	menu := func(label, href string) *screensv1.PageAction {
 		return &screensv1.PageAction{Key: "menu", Label: label, Enabled: true, Href: href}
 	}
@@ -445,7 +475,7 @@ func (r portfolioRow) record(export bool) *screensv1.PageRecord {
 			menu("Assign", "/projects/planning?project="+r.id+"&partner_type=unassigned"),
 			menu("View Impact", "/projects/analytics?project="+r.id),
 		},
-		Details: []*screensv1.PageBlock{panel("", "", text("Loading the schools in this project..."))},
+		Details: details,
 	}
 	if export {
 		// {% url 'frontend:special_project_export' row.id %}
@@ -599,6 +629,21 @@ func (s *Service) selectedBlocks(ctx context.Context, d *dashboard, sel project)
 		text("Recommended Next Step"), text(step),
 		links(link("Go to Planning →", plan)),
 	)
+	if pagegate.DjangoAbsent(ctx) {
+		// Each label beside its value; the old card stacked them line by line.
+		facts := &screensv1.PageFacts{}
+		for _, f := range [][2]string{{"Status", status}, {"Type", kind}, {"Coordinator", coordinator}, {"Focus", focus},
+			{"Regions", orDash(strings.Join(sortedKeys(regions), ", "))}, {"Start", startText}} {
+			if f[1] != "" {
+				facts.Facts = append(facts.Facts, &screensv1.PageFact{Label: f[0], Value: f[1]})
+			}
+		}
+		card = panel(sel.name, "Selected project",
+			&screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Fields{Fields: facts}},
+			&screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: "Recommended next step: " + step}, Lead: "Recommended next step:"},
+			links(link("Open Project", "/projects/"+sel.id), link("Go to Planning →", plan)),
+		)
+	}
 	return []*screensv1.PageBlock{attention, card}, nil
 }
 

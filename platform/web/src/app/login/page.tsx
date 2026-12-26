@@ -166,7 +166,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
               <input type="hidden" name="next" value={next} />
               <Field label="Email address" name="email" type="email" autoComplete="username" required />
               <Field label="Password" id="current-password" name="password" type="password" autoComplete="current-password" required />
-              <Link href="/login?step=forgot" className="block text-right text-[0.875rem] font-semibold text-[#0b55a0] hover:underline">Forgot password?</Link>
+              <Link href="/login?step=forgot" className="ml-auto block w-fit py-1.5 text-right text-[0.875rem] font-semibold text-[#0b55a0] hover:underline">Forgot password?</Link>
               <button type="submit" className="h-14 w-full rounded-[10px] bg-[#0b55a0] text-[1rem] font-semibold text-white shadow-[0_10px_24px_-14px_rgba(11,85,160,0.9)] hover:bg-[#0a4d86]">
                 Access workspace
               </button>

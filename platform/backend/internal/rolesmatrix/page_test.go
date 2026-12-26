@@ -51,7 +51,7 @@ func TestTheMatrixPagesItsGroups(t *testing.T) {
 	if rows := r.Blocks[0].GetTable().Rows; len(rows) != 1 || rows[0].Cells[0].Text != "G"+strconv.Itoa(rules.PageSize) {
 		t.Errorf("second page: %v", rows)
 	}
-	if len(r.Blocks) != 2 || r.Blocks[1].GetPanel() == nil {
+	if len(r.Blocks) != 2 || r.Blocks[1].GetPager() == nil {
 		t.Errorf("pager: %v", r.Blocks)
 	}
 }

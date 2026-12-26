@@ -324,8 +324,8 @@ type loanRow struct {
 	edtech                                                                   bool
 	disbursed, approved, paid, outstanding                                   *string
 	status, health, salesforce, salesforceID, ia, impact                     string
-	hasDisbursementDate                                                      bool
-	lastData                                                                 *time.Time
+	enrolment                                                                *int
+	disbursedOn, lastData                                                    *time.Time
 	updated                                                                  time.Time
 }
 
@@ -337,7 +337,7 @@ func (s *Service) loanRows(ctx context.Context, p auth.Principal, f btportfolio.
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, `SELECT l.id, l.disbursement_date IS NOT NULL, l.external_loan_reference, l.assigned_officer_reference, COALESCE(s.id, ''), COALESCE(s.school_id, ''), COALESCE(s.name, ''),
+	rows, err := s.db.Query(ctx, `SELECT l.id, l.disbursement_date, s.enrollment, l.external_loan_reference, l.assigned_officer_reference, COALESCE(s.id, ''), COALESCE(s.school_id, ''), COALESCE(s.name, ''),
   COALESCE(d.name, ''), COALESCE(g.name, ''), COALESCE(m.name, ''), COALESCE(p.label, ''), COALESCE(p.is_edtech, FALSE),
   l.disbursed_amount::text, l.approved_amount::text, r.amount_paid_during_period::text, r.outstanding_amount::text,
   l.status, COALESCE(r.status, ''), l.salesforce_status, COALESCE(l.salesforce_loan_id, ''), l.ia_validation_status, l.impact_status,
@@ -352,7 +352,7 @@ WHERE `+where+` ORDER BY l.disbursement_date DESC, l.created_at DESC LIMIT `+str
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (loanRow, error) {
 		var x loanRow
-		return x, r.Scan(&x.id, &x.hasDisbursementDate, &x.ref, &x.officer, &x.schoolPK, &x.code, &x.school, &x.district, &x.region, &x.mfi, &x.purpose, &x.edtech,
+		return x, r.Scan(&x.id, &x.disbursedOn, &x.enrolment, &x.ref, &x.officer, &x.schoolPK, &x.code, &x.school, &x.district, &x.region, &x.mfi, &x.purpose, &x.edtech,
 			&x.disbursed, &x.approved, &x.paid, &x.outstanding, &x.status, &x.health, &x.salesforce, &x.salesforceID,
 			&x.ia, &x.impact, &x.lastData, &x.updated)
 	})

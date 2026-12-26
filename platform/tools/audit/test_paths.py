@@ -43,7 +43,9 @@ def evidence(routes, folder):
     out = {}
     for route in routes:
         match = pattern(route)
-        out[route] = sorted({t for path, tests in found.items() if match.fullmatch(path) for t in tests})
+        out[route] = sorted(
+            {t for path, tests in found.items() if match.fullmatch(path) for t in tests}
+        )
     return out
 
 

@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -245,6 +246,9 @@ func (pg *page) impact(ctx context.Context) ([]*screensv1.PageBlock, error) {
 			trend = ""
 		}
 		owner := string([]rune(r.owner)[:min(2, len([]rune(r.owner)))]) + " " + r.owner
+		if pagegate.DjangoAbsent(ctx) {
+			owner = r.owner
+		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			{Text: r.label}, {Text: strconv.Itoa(r.supported)}, {Text: r.improvement}, {Text: owner},
 			{Text: r.comparison, Tone: tone, Badge: true}, {Text: trend},

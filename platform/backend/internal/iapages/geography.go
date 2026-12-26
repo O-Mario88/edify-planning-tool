@@ -50,7 +50,7 @@ type districtGroup struct {
 // performance and district monitoring (_ia_map_view over
 // _ia_geography_context). A group running past a page hands on.
 func (s *Service) mapView(ctx context.Context, scope schooldirectory.Scope, where string, args []any, query url.Values, now time.Time) ([]*screensv1.PageBlock, error) {
-	blocks, err := oversightportfolio.MapCard(ctx, s.db)
+	blocks, err := oversightportfolio.MapCard(ctx, s.db, schooldirectory.OperationalFY(now))
 	if err != nil {
 		return nil, err
 	}

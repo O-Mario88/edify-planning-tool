@@ -213,7 +213,7 @@ WHERE `+where+` AND p.active AND r.status NOT IN ('declined', 'withdrawn') ORDER
 func snapshotForm(list []loanRow) *screensv1.PageBlock {
 	disbursed := [][2]string{}
 	for _, x := range list {
-		if x.hasDisbursementDate {
+		if x.disbursedOn != nil {
 			disbursed = append(disbursed, [2]string{x.id, x.school + " · " + x.mfi + " · " + x.ref})
 		}
 	}

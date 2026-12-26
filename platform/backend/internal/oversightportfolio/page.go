@@ -174,7 +174,7 @@ func lead(t, l string) *screensv1.PagePanelItem {
 
 // leadBlock is a lead's <summary>: the name, the folded figures and the
 // planned share in its tone.
-func leadBlock(l *leadGroup) *screensv1.PageBlock {
+func leadBlock(l *leadGroup, whole bool) *screensv1.PageBlock {
 	count, planned := l.count(), l.planned()
 	coverage := text("No schools")
 	coverage.Tone = "neutral"
@@ -188,6 +188,12 @@ func leadBlock(l *leadGroup) *screensv1.PageBlock {
 		default:
 			coverage.Tone = "danger"
 		}
+	}
+	if whole {
+		return block(&screensv1.PagePanel{Title: l.name, Items: []*screensv1.PagePanelItem{
+			text(fmt.Sprintf("%d school%s · %d planned · %d not planned · %s", count, plural(count), planned, count-planned, ugx(l.budget()))),
+			coverage,
+		}})
 	}
 	return block(&screensv1.PagePanel{Items: []*screensv1.PagePanelItem{
 		text(l.name),
@@ -249,7 +255,7 @@ func schoolRow(s school) *screensv1.PageRow {
 // officerBlocks is one officer's table: the group heading folded from the
 // officer's whole portfolio, the page of the listed schools, and the pager
 // when there is more than one page.
-func officerBlocks(o *officerGroup, query url.Values) []*screensv1.PageBlock {
+func officerBlocks(o *officerGroup, query url.Values, whole bool) []*screensv1.PageBlock {
 	count, planned := o.count(), o.planned()
 	head := fmt.Sprintf("%s %d school%s · %d planned", o.name, count, plural(count), planned)
 	if count-planned > 0 {
@@ -265,7 +271,20 @@ func officerBlocks(o *officerGroup, query url.Values) []*screensv1.PageBlock {
 	for _, s := range o.visible[start:min(start+rules.PageSize, len(o.visible))] {
 		rows = append(rows, schoolRow(s))
 	}
-	out := []*screensv1.PageBlock{block(&screensv1.PageTable{Columns: columns, Rows: rows})}
+	table := &screensv1.PageTable{Columns: columns, Rows: rows}
+	if whole {
+		// The officer's name and figures head the table; the old page held
+		// them in its first row.
+		table.Title, table.Rows = o.name, rows[1:]
+		table.Count = fmt.Sprintf("%d school%s · %d planned", count, plural(count), planned)
+		if count > planned {
+			table.Count += fmt.Sprintf(" · %d with no plan", count-planned)
+		}
+		if len(o.visible) != count {
+			table.Count += fmt.Sprintf(" · showing %d", len(o.visible))
+		}
+	}
+	out := []*screensv1.PageBlock{block(table)}
 	if pages > 1 {
 		out = append(out, closedschools.PagerPanel(param, number, pages, len(o.visible), rules.PageSize, query, rules.QueryKeysNotPassed))
 	}
@@ -273,7 +292,7 @@ func officerBlocks(o *officerGroup, query url.Values) []*screensv1.PageBlock {
 }
 
 // page is the lens as the feed reads it.
-func page(v view, years []string) *screensv1.GetPageResponse {
+func page(v view, years []string, whole bool) *screensv1.GetPageResponse {
 	blocks := []*screensv1.PageBlock{}
 	if b := lensBlock(v.lens); b != nil {
 		blocks = append(blocks, b)
@@ -283,9 +302,9 @@ func page(v view, years []string) *screensv1.GetPageResponse {
 		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Empty{Empty: emptyMessage}})
 	}
 	for _, l := range v.p.leads {
-		blocks = append(blocks, leadBlock(l))
+		blocks = append(blocks, leadBlock(l, whole))
 		for _, o := range l.officers {
-			blocks = append(blocks, officerBlocks(o, v.query)...)
+			blocks = append(blocks, officerBlocks(o, v.query, whole)...)
 		}
 	}
 	description := teamDescription

@@ -1,6 +1,6 @@
 """Writes the defect register, as a page and as JSON, from defects.tsv.
 
-    python defects.py ../../../docs/audit/go-migration
+python defects.py ../../../docs/audit/go-migration
 """
 
 import csv
@@ -17,8 +17,19 @@ def files(commit):
     """The source files a commit changed, tests and copies left out."""
     if commit == "-":
         return []
-    done = subprocess.run(["git", "show", "--format=", "--name-only", commit], capture_output=True, text=True, check=True, cwd=HERE)
-    return [f for f in done.stdout.split() if f.startswith(("platform/", "apps/", "templates/", "static/")) and "test" not in f.lower()]
+    done = subprocess.run(
+        ["git", "show", "--format=", "--name-only", commit],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=HERE,
+    )
+    return [
+        f
+        for f in done.stdout.split()
+        if f.startswith(("platform/", "apps/", "templates/", "static/"))
+        and "test" not in f.lower()
+    ]
 
 
 def main():
@@ -30,7 +41,9 @@ def main():
         row["id"] = f"GO-{number:03d}"
         row["files changed"] = changed[row["commit"]]
         row["retest"] = "passed" if row["status"] == "fixed" else "not fixed"
-    (out / "results" / "defects.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False) + "\n")
+    (out / "results" / "defects.json").write_text(
+        json.dumps(rows, indent=1, ensure_ascii=False) + "\n"
+    )
     count = Counter((r["severity"], r["status"]) for r in rows)
     lines = [
         "# 13. Defect register",
@@ -41,7 +54,10 @@ def main():
         "",
         "| Severity | Fixed | Open |",
         "|---|--:|--:|",
-        *(f"| {s} | {count[s, 'fixed']} | {count[s, 'open']} |" for s in ("P0", "P1", "P2", "P3")),
+        *(
+            f"| {s} | {count[s, 'fixed']} | {count[s, 'open']} |"
+            for s in ("P0", "P1", "P2", "P3")
+        ),
         "",
     ]
     for title, status in (("Open", "open"), ("Fixed", "fixed")):
@@ -61,7 +77,9 @@ def main():
                 f"- {'Done' if status == 'fixed' else 'Why it is open'}: {r['what was done']}",
             ]
             if status == "fixed":
-                lines.append(f"- Commit `{r['commit']}` ({len(r['files changed'])} source files); checked again by: {r['regression test']}")
+                lines.append(
+                    f"- Commit `{r['commit']}` ({len(r['files changed'])} source files); checked again by: {r['regression test']}"
+                )
             lines.append("")
     (out / "13-defect-register.md").write_text("\n".join(lines).rstrip() + "\n")
     print(len(rows), "defects")

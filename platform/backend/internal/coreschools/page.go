@@ -254,9 +254,27 @@ func (pg *page) response(ctx context.Context) (*screensv1.GetPageResponse, error
 	if err != nil {
 		return nil, err
 	}
-	blocks = append(blocks, filters, strip, pg.segments(matrix, pg.matrixCaption()))
-	blocks = append(blocks, matrix...)
-	for _, part := range []func(context.Context) ([]*screensv1.PageBlock, error){pg.queue, pg.impact, pg.performance, pg.right, pg.programme} {
+	tabs := pg.segments(matrix, pg.matrixCaption())
+	blocks = append(blocks, filters, strip, tabs)
+	// The old app fetched the last three tabs when they were opened, so its
+	// page held a waiting line in each and Go stacked their contents below.
+	// With Go alone each part sits in its own tab, once.
+	filled := pagegate.DjangoAbsent(ctx)
+	if !filled {
+		blocks = append(blocks, matrix...)
+	}
+	for i, part := range []func(context.Context) ([]*screensv1.PageBlock, error){pg.queue, pg.impact, pg.performance} {
+		more, err := part(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if filled {
+			tabs.GetSegments().Segments[i+1].Blocks = more
+		} else {
+			blocks = append(blocks, more...)
+		}
+	}
+	for _, part := range []func(context.Context) ([]*screensv1.PageBlock, error){pg.right, pg.programme} {
 		more, err := part(ctx)
 		if err != nil {
 			return nil, err

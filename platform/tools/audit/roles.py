@@ -11,7 +11,13 @@ import json
 import sys
 from pathlib import Path
 
-RBAC = Path(__file__).resolve().parents[2] / "backend" / "internal" / "rbac" / "role_permissions.json"
+RBAC = (
+    Path(__file__).resolve().parents[2]
+    / "backend"
+    / "internal"
+    / "rbac"
+    / "role_permissions.json"
+)
 
 
 def main():
@@ -23,8 +29,10 @@ def main():
         writer = csv.writer(file)
         writer.writerow(["permission", *roles])
         for permission in sorted(table["permissions"]):
-            writer.writerow([permission, *("yes" if permission in grants[r] else "" for r in roles)])
-    opened, saved = {}, {}
+            writer.writerow(
+                [permission, *("yes" if permission in grants[r] else "" for r in roles)]
+            )
+    opened = {}
     for row in csv.DictReader(open(out / "feature-matrix.csv")):
         for role in filter(None, row["roles seen using it"].split(", ")):
             opened[role] = opened.get(role, 0) + 1

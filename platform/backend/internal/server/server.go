@@ -478,7 +478,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			teamperformance.NewService(pool, time.Now),
 			teamtargets.NewService(pool, time.Now),
 			projectmonitoring.NewService(pool, time.Now),
-			projectspage.NewService(pool, time.Now),
+			projectspage.NewService(pool, time.Now).WithRoster(projectprofile.NewService(pool, time.Now).Roster),
 			projectanalytics.NewService(pool, time.Now),
 			projectprofile.NewService(pool, time.Now).WithClusterCards(clusterCards{clusteroversight.CardReader{DB: pool}}),
 			partnerprofile.NewService(pool, partnerTeams, time.Now).WithClusterCards(clusterCards{clusteroversight.CardReader{DB: pool}}),

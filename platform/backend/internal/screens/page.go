@@ -93,6 +93,9 @@ func (s *Service) GetPage(
 			case err != nil:
 				return nil, apierr.Internal(ctx, s.logger, err)
 			case served:
+				if s.existingApp == nil {
+					response.Blocks = tidyBlocks(response.GetBlocks())
+				}
 				offerDoors(effective, message.GetPath(), ask, response)
 				if message.GetDesktop() {
 					offerExports(effective, message.GetPath(), response)

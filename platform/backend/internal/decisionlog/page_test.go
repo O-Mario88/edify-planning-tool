@@ -119,7 +119,7 @@ func TestOnlyTheFirstFiftyAreShownAndThePagerFollows(t *testing.T) {
 	if got := len(p.GetBlocks()[4].GetTable().GetRows()); got != 20 {
 		t.Errorf("the third page holds %d rows, want 20", got)
 	}
-	if got := p.GetBlocks()[5].GetPanel().GetItems()[0].GetText(); got != "Showing 101–120 of 120" {
+	if got := p.GetBlocks()[5].GetPager().GetSummary(); got != "Showing 101–120 of 120" {
 		t.Errorf("the pager says %q", got)
 	}
 }

@@ -189,6 +189,13 @@ func workspaceNav(pr project) *screensv1.PageBlock {
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: t}}
 }
 
+// adds is whether the reader may add schools to the project: they configure
+// projects, hold schools of their own, manage it or are on its staff.
+func adds(p auth.Principal, pr project, staff []priority, own int) bool {
+	return configures(p) || own > 0 || p.StaffProfileID != "" && (p.StaffProfileID == pr.manager ||
+		slices.ContainsFunc(staff, func(x priority) bool { return x.staffID == p.StaffProfileID }))
+}
+
 func (s *Service) deliveryTab(ctx context.Context, p auth.Principal, scope schooldirectory.Scope, pr project, work delivery,
 	query url.Values, answer *screensv1.GetPageResponse) error {
 	now := s.now()
@@ -217,9 +224,7 @@ func (s *Service) deliveryTab(ctx context.Context, p auth.Principal, scope schoo
 	if err != nil {
 		return err
 	}
-	mine := p.StaffProfileID != "" && (p.StaffProfileID == pr.manager ||
-		slices.ContainsFunc(priorities, func(x priority) bool { return x.staffID == p.StaffProfileID }))
-	canAdd := configures(p) || len(own) > 0 || mine
+	canAdd := adds(p, pr, priorities, len(own))
 	if canAdd {
 		answer.Header.Actions = append(answer.Header.Actions, &screensv1.PageAction{Key: "add_schools", Label: "Add Schools", Enabled: true,
 			Href: "/projects/" + url.PathEscape(pr.id) + "/schools/bulk-assign-drawer", Drawer: true})

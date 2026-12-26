@@ -173,7 +173,15 @@ func (s *Service) overview(ctx context.Context, p auth.Principal, path string, q
 		}
 		blocks = append(blocks, queue...)
 	}
-	blocks = append(blocks, panel("", "", text("Loading the scoped loan portfolio…")))
+	if pagegate.DjangoAbsent(ctx) {
+		portfolio, err := s.lending(ctx, p, f, now, query)
+		if err != nil {
+			return nil, true, err
+		}
+		blocks = append(blocks, portfolio...)
+	} else {
+		blocks = append(blocks, panel("", "", text("Loading the scoped loan portfolio…")))
+	}
 	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: path}, true, nil
 }
 

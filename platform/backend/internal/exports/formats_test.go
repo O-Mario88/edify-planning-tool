@@ -73,3 +73,20 @@ func TestEachFormatSaysWhatItIs(t *testing.T) {
 		t.Fatalf("the PDF does not name its year: %v", err)
 	}
 }
+
+// A workbook of several sheets says how many records each lists: one count
+// for the whole would be its first sheet's only.
+func TestAWorkbookOfSeveralSheetsCountsEach(t *testing.T) {
+	about := aboutfile.About{Title: "Loans", At: time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)}
+	row := workbook.Texts("a")
+	sheets := about.Sheets([]workbook.Sheet{{Title: "Summary", Rows: [][]workbook.Cell{row}}, {Title: "Loans", Rows: [][]workbook.Cell{row, row}}})
+	said := map[string]string{}
+	for _, line := range sheets[2].Rows {
+		if len(line) > 1 {
+			said[line[0].String()] = line[1].String()
+		}
+	}
+	if said["Records in Summary"] != "1" || said["Records in Loans"] != "2" || said["Records in this file"] != "" {
+		t.Errorf("the description says %v", said)
+	}
+}

@@ -182,12 +182,20 @@ func spaced(role string) string {
 	return b.String()
 }
 
-// Sheets is a workbook with its description as the last sheet.
+// Sheets is a workbook with its description as the last sheet. A workbook of
+// several sheets says how many records each one lists.
 func (a About) Sheets(sheets []workbook.Sheet) []workbook.Sheet {
 	if len(sheets) == 0 {
 		return sheets
 	}
-	return append(slices.Clone(sheets), workbook.Sheet{Title: SheetTitle, Rows: a.Lines(len(sheets[0].Rows), totalsOf(sheets[0])),
+	records, counts := len(sheets[0].Rows), [][]workbook.Cell{}
+	if len(sheets) > 1 {
+		records = unknown
+		for _, sheet := range sheets {
+			counts = append(counts, append(workbook.Texts("Records in "+sheet.Title), workbook.Int(int64(len(sheet.Rows)))))
+		}
+	}
+	return append(slices.Clone(sheets), workbook.Sheet{Title: SheetTitle, Rows: a.Lines(records, append(counts, totalsOf(sheets[0])...)),
 		Widths: []float64{34, 70}, NoFilter: true, NoFreeze: true, RowStyles: map[int]string{1: workbook.RowTitle}})
 }
 
