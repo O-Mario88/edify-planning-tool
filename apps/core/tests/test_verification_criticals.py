@@ -15,6 +15,7 @@ from apps.activities.models import Activity
 from apps.core.activity_types import COMPLETED_WORK_STATUSES
 from apps.core.exceptions import BadRequest
 from apps.core.rbac import EdifyRole
+from apps.core.tests.days import takes_no_work
 from apps.geography.models import District, Region
 from apps.schools.models import School
 
@@ -41,7 +42,7 @@ def _schedulable_date():
     reason, which is worse.
     """
     candidate = date.today() + timedelta(days=7)
-    while candidate.weekday() >= 5:  # Saturday or Sunday
+    while candidate.weekday() >= 5 or takes_no_work(candidate):  # Saturday or Sunday
         candidate += timedelta(days=1)
     return candidate
 
@@ -132,10 +133,10 @@ class UnverifiedSsaTests(Fixture):
     """C2 — official surfaces read confirmed SSA only."""
 
     def test_champion_eligibility_ignores_unconfirmed_ssa(self):
+        from django.utils import timezone
+
         from apps.core_schools.champion_services import ChampionEligibilityService
         from apps.ssa.models import SsaRecord
-
-        from django.utils import timezone
 
         SsaRecord.objects.create(
             school=self.school,
@@ -248,14 +249,13 @@ class StaffCoreAnnualCapTests(TestCase):
         """
         import inspect
 
-        from apps.core_schools.core_planning_services import (
-            CorePackageSchedulingService,
-        )
-
         # Since 2026-09-30 the package is split 2 + 2 for visits and for
         # trainings, both sides, and the count lives in one place
         # (`package_split`), which every door asks.
         from apps.core_schools import package_split
+        from apps.core_schools.core_planning_services import (
+            CorePackageSchedulingService,
+        )
 
         source = inspect.getsource(CorePackageSchedulingService.assert_can_schedule)
         self.assertIn("assert_side_open", source)
@@ -413,6 +413,12 @@ class VolumeReconciliationTests(Fixture):
         first_monday = date.today() + timedelta(
             days=(7 - date.today().weekday()) % 7 or 7
         )
+        while any(
+            takes_no_work(first_monday + timedelta(days=7 * w + d))
+            for w in range(3)
+            for d in range(5)
+        ):
+            first_monday += timedelta(days=7)
         # This scenario verifies reconciliation after valid operational setup;
         # the production scheduling path deliberately rejects an absent or
         # incomplete Country Cost Catalogue. Near the 30 September boundary,

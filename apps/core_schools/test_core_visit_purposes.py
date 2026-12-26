@@ -19,19 +19,18 @@
 from __future__ import annotations
 
 import json
-
 from datetime import timedelta
 
-from django.utils import timezone
-
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.activities.models import Activity, ClusterActivityAttendance
 from apps.activity_catalogue.availability import in_school_training_course_options
 from apps.activity_catalogue.models import ActivityCatalogueItem
+from apps.core.tests.days import takes_no_work
+from apps.core_schools import test_core_planning as _planning
 from apps.core_schools.core_planning_services import CorePackageSchedulingService
 from apps.core_schools.models import CoreActivitySlot, CorePlan, cslot_id
-from apps.core_schools import test_core_planning as _planning
 from apps.partners.models import Partner, PartnerAssignment
 
 
@@ -42,7 +41,7 @@ def _today():
     "today" as a day that had passed. Sundays take no scheduling, so a run on a
     Sunday plans for the Monday (every test here failed on 2026-09-27)."""
     day = timezone.localdate()
-    while day.weekday() == 6:
+    while takes_no_work(day):
         day += timedelta(days=1)
     return day
 

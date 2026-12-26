@@ -29,6 +29,7 @@ from apps.audit.models import AuditLog
 from apps.core.enums import ActivityType
 from apps.core.fy import get_operational_fy
 from apps.core.rbac import EdifyRole
+from apps.core.tests.days import takes_no_work
 from apps.partners import services as partner_services
 from apps.partners.models import Partner, PartnerAssignment
 from apps.planning.test_standard_support_scheduling import (
@@ -45,7 +46,7 @@ def _day(offset: int = 0) -> datetime.date:
     day = _schedulable_date(room=30)
     for _ in range(offset):
         day += datetime.timedelta(days=1)
-        while day.weekday() == 6:
+        while takes_no_work(day):
             day += datetime.timedelta(days=1)
     return day
 

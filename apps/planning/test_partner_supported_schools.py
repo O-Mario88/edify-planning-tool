@@ -36,6 +36,7 @@ from apps.activities.models import (
 )
 from apps.core.exceptions import BadRequest, ConflictError
 from apps.core.fy import get_operational_fy
+from apps.core.tests.days import takes_no_work
 from apps.partners.models import Partner, PartnerAssignment
 from apps.partners.services import create_assignment
 from apps.partners.support_responsibility import (
@@ -62,7 +63,7 @@ ROOT = Path(settings.BASE_DIR)
 def _later_date(days: int) -> datetime.date:
     """A schedulable date ``days`` after the first one, skipping Sundays."""
     day = _schedulable_date() + datetime.timedelta(days=days)
-    while day.weekday() == 6:
+    while takes_no_work(day):
         day += datetime.timedelta(days=1)
     return day
 
@@ -872,7 +873,7 @@ class PlanningBadgesOnPartnerSchoolsTest(PartnerSchoolFixture):
         # run starts on 1 October and the badges count that year.
         first = _schedulable_date(room=3)
         second = first + datetime.timedelta(days=1)
-        while second.weekday() == 6:
+        while takes_no_work(second):
             second += datetime.timedelta(days=1)
         fy = get_operational_fy(first)
         self.staff_activity(
@@ -1150,9 +1151,8 @@ class QueryCountTest(PartnerSchoolFixture):
             self.assertEqual(len(upcoming(many)), 12)
 
     def test_a_planning_page_costs_the_same_with_more_partner_schools(self):
-        from apps.planning.planning_service import PlanningDashboardService
-
         from apps.core.request_cache import scoped
+        from apps.planning.planning_service import PlanningDashboardService
 
         def page():
             # Inside a request scope, as the page runs: the SSA readiness each

@@ -1,15 +1,16 @@
 import json
 from datetime import date
 
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
 from freezegun import freeze_time
 
-from django.test import TestCase
-from django.contrib.auth import get_user_model
-from django.utils import timezone
 from apps.accounts.models import StaffProfile, StaffSchoolAssignment
-from apps.geography.models import Region, District, SubCounty
-from apps.schools.models import School
 from apps.clusters.models import Cluster, ClusterSubCounty
+from apps.core.tests.days import takes_no_work
+from apps.geography.models import District, Region, SubCounty
+from apps.schools.models import School
 
 
 # Scheduling refuses a date that is not ahead of today (owner, 2026-09-16),
@@ -127,9 +128,8 @@ class FrontendViewsTestCase(TestCase):
         is Schedule SSA and no intervention conclusion may render."""
         from django.utils import timezone as _tz
 
-        from apps.core.fy import get_operational_fy
-
         from apps.activities.models import Activity as _A
+        from apps.core.fy import get_operational_fy
 
         _A.objects.create(
             school_id=self.school.id,
@@ -260,7 +260,7 @@ class FrontendViewsTestCase(TestCase):
         from apps.activities.models import Activity
 
         scheduled = timezone.localdate() + timedelta(days=2)
-        while scheduled.weekday() == 6:
+        while takes_no_work(scheduled):
             scheduled += timedelta(days=1)
         self._publish_test_catalogue(scheduled.isoformat())
         selected_item = next(
@@ -373,9 +373,10 @@ class FrontendViewsTestCase(TestCase):
         when there is nothing real to act on, and reflect a real pending
         fund request when one exists, matching the same count already shown
         in Attention Needed."""
-        from apps.fund_requests.models import WeeklyFundRequest
-        from apps.core.fy import get_operational_fy
         from datetime import date, timedelta
+
+        from apps.core.fy import get_operational_fy
+        from apps.fund_requests.models import WeeklyFundRequest
 
         User = get_user_model()
         admin_user = User.objects.create(
@@ -790,6 +791,7 @@ class FrontendViewsTestCase(TestCase):
 
     def test_planning_dashboard_view_renders(self):
         from django.utils import timezone
+
         from apps.core.fy import get_operational_fy
         from apps.ssa.models import SsaRecord, SsaScore
 
@@ -1457,9 +1459,9 @@ class FrontendViewsTestCase(TestCase):
 
     def test_partner_assignment_and_scheduling_flow(self):
         # 1. Setup a partner user and a partner organization
-        from apps.partners.models import Partner
+        from apps.accounts.models import StaffProfile, StaffSupervisorAssignment
         from apps.activities.models import Activity
-        from apps.accounts.models import StaffSupervisorAssignment, StaffProfile
+        from apps.partners.models import Partner
 
         User = get_user_model()
 
@@ -1614,10 +1616,11 @@ class FrontendViewsTestCase(TestCase):
         rendering all four pages structurally empty for every real partner
         login. This also guards against the opposite failure: leaking another
         partner's activities/schools/evidence into view."""
-        from apps.partners.models import Partner
+        from datetime import date, timedelta
+
         from apps.activities.models import Activity
         from apps.evidence.models import EvidenceRecord
-        from datetime import date, timedelta
+        from apps.partners.models import Partner
 
         User = get_user_model()
         today = date.today()
@@ -1799,9 +1802,9 @@ class FrontendViewsTestCase(TestCase):
         """Assignment records the handoff and target date but stays uncosted;
         the costed Activity is created exactly once when the Partner
         schedules (assignment is not scheduling — §12/§13)."""
-        from apps.partners.models import Partner, PartnerAssignment
         from apps.activities.models import Activity, ActivityScheduleCostLine
         from apps.budget.models import CostSetting
+        from apps.partners.models import Partner, PartnerAssignment
 
         self._publish_test_catalogue("2026-07-20")
         CostSetting.objects.get_or_create(
@@ -1850,9 +1853,9 @@ class FrontendViewsTestCase(TestCase):
         """A double-click or a retried htmx POST for the same handoff must
         not create a second PartnerAssignment or a second costed Activity —
         the money only exists once."""
-        from apps.partners.models import Partner, PartnerAssignment
         from apps.activities.models import Activity
         from apps.budget.models import CostSetting
+        from apps.partners.models import Partner, PartnerAssignment
 
         self._publish_test_catalogue("2026-07-20")
         CostSetting.objects.get_or_create(
@@ -1902,8 +1905,8 @@ class FrontendViewsTestCase(TestCase):
         schedule-time (activities.services.partner_schedule's own documented
         contract, same as Core Schools' assign -> schedule flow) instead of
         an un-costed Activity being created via raw ORM."""
-        from apps.partners.models import Partner, PartnerAssignment
         from apps.activities.models import Activity
+        from apps.partners.models import Partner, PartnerAssignment
 
         partner = Partner.objects.create(name="Deferred Partner", active_status=True)
 
@@ -1929,7 +1932,6 @@ class FrontendViewsTestCase(TestCase):
 
     def test_assign_partner_action_saves_when_no_cost_rate_is_configured(self):
         """A missing rate flags the snapshot but never blocks scheduling."""
-        from apps.partners.models import Partner, PartnerAssignment
         from apps.activities.models import Activity
 
         # `ensure_cost_reference` seeds the whole canonical catalogue on
@@ -1939,6 +1941,7 @@ class FrontendViewsTestCase(TestCase):
         # premise. Remove the rate the partner path resolves to, so the
         # unpriced case is real again.
         from apps.budget.models import CostSetting
+        from apps.partners.models import Partner, PartnerAssignment
 
         CostSetting.objects.filter(key="client_partner_visit").delete()
 
@@ -1969,9 +1972,9 @@ class FrontendViewsTestCase(TestCase):
 
     def test_assign_partner_action_allows_an_ssa_non_recommended_focus(self):
         """SSA recommendations guide the work but do not block it."""
-        from apps.partners.models import Partner, PartnerAssignment
         from apps.activities.models import Activity
         from apps.budget.models import CostSetting
+        from apps.partners.models import Partner, PartnerAssignment
         from apps.ssa.models import SsaRecord, SsaScore
 
         CostSetting.objects.get_or_create(
@@ -2040,11 +2043,11 @@ class FrontendViewsTestCase(TestCase):
         the partner's My Plan feed and the assigning staff's Partner
         Monitoring bucket — instead of the PartnerAssignment-only write that
         left both feeds blind to the handoff (the HIGH finding)."""
-        from apps.partners.models import Partner, PartnerAssignment
+        from apps.accounts.models import StaffSchoolAssignment
         from apps.activities.models import Activity
         from apps.budget.models import CostSetting
+        from apps.partners.models import Partner, PartnerAssignment
         from apps.schools.models import School
-        from apps.accounts.models import StaffSchoolAssignment
 
         self._publish_test_catalogue("2026-07-21")
         CostSetting.objects.get_or_create(
@@ -2125,8 +2128,8 @@ class FrontendViewsTestCase(TestCase):
         previously NO Activity was EVER created for bulk assignment, so the
         handoff was invisible everywhere. It now correctly defers to
         schedule-time instead of silently losing the work item forever."""
-        from apps.partners.models import Partner, PartnerAssignment
         from apps.activities.models import Activity
+        from apps.partners.models import Partner, PartnerAssignment
 
         partner = Partner.objects.create(
             name="Bulk Deferred Partner", active_status=True
@@ -2205,9 +2208,9 @@ class FrontendViewsTestCase(TestCase):
     def test_bulk_assign_partner_double_submit_does_not_duplicate(self):
         """A double-click on 'Confirm Handoff' must not create a second
         PartnerAssignment/Activity per school."""
-        from apps.partners.models import Partner, PartnerAssignment
         from apps.activities.models import Activity
         from apps.budget.models import CostSetting
+        from apps.partners.models import Partner, PartnerAssignment
 
         self._publish_test_catalogue("2026-07-21")
         CostSetting.objects.get_or_create(
@@ -2250,7 +2253,6 @@ class FrontendViewsTestCase(TestCase):
 
     def test_bulk_assign_partner_saves_when_no_cost_rate_is_configured(self):
         """Bulk scheduling also records an unpriced snapshot instead of blocking."""
-        from apps.partners.models import Partner, PartnerAssignment
         from apps.activities.models import Activity
 
         # `ensure_cost_reference` seeds the whole canonical catalogue on
@@ -2260,6 +2262,7 @@ class FrontendViewsTestCase(TestCase):
         # premise. Remove the rate the partner path resolves to, so the
         # unpriced case is real again.
         from apps.budget.models import CostSetting
+        from apps.partners.models import Partner, PartnerAssignment
 
         CostSetting.objects.filter(key="client_partner_visit").delete()
 
@@ -2548,8 +2551,9 @@ class FrontendViewsTestCase(TestCase):
         'verified' — neither exists in apps.core.enums.EvidenceStatus
         (none/uploaded/accepted/returned/rejected), so every visit showed
         the evidence column as missing/blank regardless of actual state."""
-        from apps.activities.models import Activity
         from django.utils import timezone
+
+        from apps.activities.models import Activity
 
         with_evidence = Activity.objects.create(
             school=self.school,
@@ -2858,9 +2862,10 @@ class SchoolDirectoryQueryCountTest(TestCase):
             name="Perf Subcounty", district=self.district
         )
 
+        from django.utils import timezone
+
         from apps.activities.models import Activity
         from apps.ssa.models import SsaRecord
-        from django.utils import timezone
 
         self.schools = []
         for i in range(12):
@@ -2903,8 +2908,8 @@ class SchoolDirectoryQueryCountTest(TestCase):
                 )
 
     def test_school_directory_query_count_is_bounded_not_linear_in_school_count(self):
-        from django.test.utils import CaptureQueriesContext
         from django.db import connection
+        from django.test.utils import CaptureQueriesContext
 
         self.client.force_login(self.admin_user)
 
@@ -2917,9 +2922,10 @@ class SchoolDirectoryQueryCountTest(TestCase):
         # query count for rendering a page does NOT grow with total schools
         # in the system (pagination is fixed at 15/page) — this is the
         # signature of a fixed N+1 rather than a real per-page cost.
+        from django.utils import timezone
+
         from apps.activities.models import Activity
         from apps.ssa.models import SsaRecord
-        from django.utils import timezone
 
         for i in range(12, 40):
             school = School.objects.create(
@@ -2988,8 +2994,8 @@ class StaffDirectoryQueryCountTest(TestCase):
         self.admin_user.save()
 
         from apps.activities.models import Activity
+        from apps.geography.models import District, Region, SubCounty
         from apps.schools.models import School
-        from apps.geography.models import Region, District, SubCounty
 
         region = Region.objects.create(name="Staff Perf Region")
         district = District.objects.create(name="Staff Perf District", region=region)
@@ -3043,8 +3049,9 @@ class StaffDirectoryQueryCountTest(TestCase):
         )
 
     def test_staff_directory_query_count_is_bounded_not_linear_in_staff_count(self):
-        from django.test.utils import CaptureQueriesContext
         from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
         from apps.accounts.models import User as AccountsUser
         from apps.activities.models import Activity
 
@@ -3142,8 +3149,8 @@ class LeaveTrackerQueryCountTest(TestCase):
         self.assertGreaterEqual(len(response.context["team"]), 6)
 
     def test_leave_tracker_query_count_is_bounded_not_linear_in_staff_count(self):
-        from django.test.utils import CaptureQueriesContext
         from django.db import connection
+        from django.test.utils import CaptureQueriesContext
 
         self.client.force_login(self.hr_user)
 
@@ -3202,8 +3209,9 @@ class ChampionsListQueryCountTest(TestCase):
         self._make_champions(count=3, prefix="ch")
 
     def _make_champions(self, count, prefix):
-        from apps.ssa.models import SsaRecord
         from django.utils import timezone
+
+        from apps.ssa.models import SsaRecord
 
         for i in range(count):
             school = School.objects.create(
@@ -3225,8 +3233,8 @@ class ChampionsListQueryCountTest(TestCase):
             )
 
     def test_champions_list_query_count_is_bounded_not_linear_in_champion_count(self):
-        from django.test.utils import CaptureQueriesContext
         from django.db import connection
+        from django.test.utils import CaptureQueriesContext
 
         self.client.force_login(self.admin_user)
 

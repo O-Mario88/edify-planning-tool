@@ -45,6 +45,7 @@ from apps.clusters.models import Cluster
 from apps.core.enums import ExecutorType, ParticipantMode, SsaIntervention
 from apps.core.exceptions import BadRequest
 from apps.core.fy import get_operational_fy
+from apps.core.tests.days import takes_no_work
 from apps.geography.models import District, Region, SubCounty
 from apps.partners.models import Partner
 from apps.projects.models import Project
@@ -65,7 +66,7 @@ def _schedulable_date(room=0):
         year_end = datetime.date(day.year + (day.month >= 10), 9, 30)
         if (year_end - day).days < room:
             day = year_end + datetime.timedelta(days=1)
-    while day.weekday() == 6:
+    while takes_no_work(day):
         day += datetime.timedelta(days=1)
     return day
 

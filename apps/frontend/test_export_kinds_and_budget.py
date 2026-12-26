@@ -29,6 +29,7 @@ from apps.clusters.models import Cluster
 from apps.core import export_kinds
 from apps.core.fy import get_operational_fy
 from apps.core.rbac import EdifyRole
+from apps.core.tests.days import takes_no_work
 from apps.geography.models import District, Region
 from apps.schools.models import School
 
@@ -79,18 +80,18 @@ class KindsTest(SimpleTestCase):
         self.assertEqual(export_kinds.read_kind({"activity_type": "visits"}), "visits")
 
     def test_every_plan_export_names_its_budget_column(self):
-        from apps.core import plan_export
-        from apps.planning.partner_oversight_service import EXPORT_HEADER
-        from apps.projects.school_table import COLUMNS
         from apps.budget.services import (
             ACTIVITY_SHEET_HEADERS,
             LINE_SHEET_HEADERS,
             SUMMARY_SHEET_HEADERS,
         )
+        from apps.core import plan_export
         from apps.frontend.views.budget_views import (
             REQUEST_LINE_SHEET_HEADERS,
             REQUEST_SHEET_HEADERS,
         )
+        from apps.planning.partner_oversight_service import EXPORT_HEADER
+        from apps.projects.school_table import COLUMNS
 
         for headers in (
             *plan_export.ALL_HEADERS,
@@ -134,6 +135,8 @@ class BudgetExportTest(TestCase):
         cls.start = cls.today
         cls.end = cls.today + timedelta(days=10)
         inside = cls.today + timedelta(days=6)
+        while takes_no_work(inside):
+            inside += timedelta(days=1)
         outside = cls.today + timedelta(days=40)
         cls.visit = cls._activity("school_visit", inside, cost=40_000)
         cls.meeting = cls._activity(
