@@ -10,7 +10,7 @@
  */
 import { fromJson } from '@bufbuild/protobuf';
 import type { JsonValue } from '@bufbuild/protobuf';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { loadDrawer, loadDrawerOptions, submitDrawer } from '@/app/(app)/actions/drawer';
@@ -19,7 +19,7 @@ import { EdifyDatePicker } from '@/components/ui/EdifyDatePicker';
 import { PageTableSchema } from '@/gen/edify/screens/v1/page_pb';
 import { choicesFor, clearedBy, drawerLinksOf, drawerTableOf, initialValues, isExportDrawer, isShown, missingField, planningDrawerOf, redrawPath, redrawnValues, savedWords, suggests, ticked, valuesToSend, withHiddenReset, withTicked, withTickedKept } from '@/lib/drawerLogic';
 import type { DrawerFieldJson, DrawerItemJson, DrawerJson, DrawerLinkJson, Reloaded, Values } from '@/lib/drawerLogic';
-import { drawerFromHash, isRouteHandlerHref, withDrawer } from '@/lib/feedPage';
+import { drawerFromHash, isRouteHandlerHref, namesRecord, withDrawer } from '@/lib/feedPage';
 import '@/lib/fieldOutbox';
 import { stageFile } from '@/lib/stageFile';
 
@@ -234,6 +234,7 @@ interface Open {
 export function DrawerHost() {
   const router = useRouter();
   const pathname = usePathname();
+  const search = useSearchParams().toString();
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
@@ -316,10 +317,13 @@ export function DrawerHost() {
       show(target, null);
     }, 0);
     return () => window.clearTimeout(later);
-  }, [pathname, show]);
+  }, [pathname, search, show]);
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
+      // A To-Do's link to one record asks for it each time it is followed.
+      const named = (event.target as Element | null)?.closest?.('a[href]')?.getAttribute('href');
+      if (named && namesRecord(named)) arrived.current = '';
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
       const link = (event.target as Element | null)?.closest?.('a[href*="#drawer="]') as HTMLAnchorElement | null;
       if (!link) return;

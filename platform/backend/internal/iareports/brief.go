@@ -22,7 +22,7 @@ var briefPagePath = regexp.MustCompile(`^/impact-briefs/([A-Za-z0-9]{1,30})/$`)
 
 // saveBrief is the brief page's form.
 func (r Reports) saveBrief(ctx context.Context, p auth.Principal, release string, values map[string]string) (Saved, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, "/impact-briefs/"+release+"/") {
+	if !pageaccess.CanOpen(p.RoleKey(), false, "/impact-briefs/"+release+"/") {
 		return Saved{}, refuse("This page is not available.")
 	}
 	now := r.now()

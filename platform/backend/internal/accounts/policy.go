@@ -57,7 +57,7 @@ func administrator(ctx context.Context) (auth.Principal, error) {
 	if err != nil {
 		return auth.Principal{}, err
 	}
-	if !rbac.Grants(principal.ActiveRole, rbac.UserManage) {
+	if !rbac.Grants(principal.RoleKey(), rbac.UserManage) {
 		return auth.Principal{}, apierr.New(ctx, connect.CodePermissionDenied, apierr.ReasonPermissionDenied,
 			"Only an Admin can manage accounts.")
 	}

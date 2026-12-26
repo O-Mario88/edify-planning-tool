@@ -43,8 +43,8 @@ Some buttons appear only when a record is in a rare state, and the first sweeps 
 
 Checked 2026-12-25 by opening every page address of Django's as sixteen accounts with Django off. The money, activity record, sign-in and offline pages have since been built: [199](199-record-pages-in-go.md). So have the pages for schools and uploads, and for people and admin: [200](200-uploads-and-people-in-go.md). The last ten, for Impact Assessment, partners, help and three roles' dashboards, are in [201](201-review-help-dashboards-in-go.md), so every page on that list now has a Go version.
 
-- **Old addresses** Django redirects and Go does not, such as `/analytics`, `/ssa`, `/impact`, `/decisions`, `/trainings`, `/fund-requests`, `/projects/filter`, `/leave-requests` and `/mfi-portal`. The page each leads to is in Go.
-- **A person acting in another role's appointment** is refused by many pages and saves.
+Old addresses, and people working in another role's appointment, were finished on 2026-12-26: [205](205-acting-roles-and-old-addresses.md).
+
 - **Not proved:** the OneTest results save was not compared with Django; file attachments made by Django in a message do not open from Go.
 
 ## Never saved in Django either

@@ -436,7 +436,7 @@ func (f Framework) reviewDrawer(ctx context.Context, p auth.Principal, kind, id 
 // or a role whose page refuses it.
 func (f Framework) Drawer(ctx context.Context, p auth.Principal, rawPath string) (*screensv1.PageDrawer, bool, error) {
 	path, _, _ := strings.Cut(rawPath, "?")
-	if !strings.HasPrefix(path, Path) || !pageaccess.CanOpen(p.ActiveRole, false, path) {
+	if !strings.HasPrefix(path, Path) || !pageaccess.CanOpen(p.RoleKey(), false, path) {
 		return nil, false, nil
 	}
 	var d *screensv1.PageDrawer
@@ -484,7 +484,7 @@ type Saved struct{ Message, Back string }
 // Save is the framework's saves; served is false for any other path.
 func (f Framework) Save(ctx context.Context, p auth.Principal, rawPath, form string, values map[string]string) (*Saved, bool, error) {
 	path, _, _ := strings.Cut(rawPath, "?")
-	if !strings.HasPrefix(path, Path) || !pageaccess.CanOpen(p.ActiveRole, false, path) {
+	if !strings.HasPrefix(path, Path) || !pageaccess.CanOpen(p.RoleKey(), false, path) {
 		return nil, false, nil
 	}
 	area := func() map[string]string {

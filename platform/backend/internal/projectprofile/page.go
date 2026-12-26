@@ -81,7 +81,7 @@ func (s *Service) WithClusterCards(c schoolprofile.ClusterCards) *Service {
 }
 
 // configures is _can_configure_project_priorities.
-func configures(p auth.Principal) bool { return rbac.Grants(p.ActiveRole, permConfigure) }
+func configures(p auth.Principal) bool { return rbac.Grants(p.RoleKey(), permConfigure) }
 
 // owns is _assert_project_owner: a country role, or the coordinator who
 // runs the project.

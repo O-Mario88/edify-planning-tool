@@ -107,6 +107,11 @@ export function withDrawer(pageHref: string, drawerPath: string): string {
   return `${pageHref.split('#')[0]}#drawer=${encodeURIComponent(drawerPath)}`;
 }
 
+/** Whether a link names the record its page opens on top (?open=<id>), which the gateway answers with the page and the record's drawer. */
+export function namesRecord(href: string): boolean {
+  return /[?&](?:open|resolve|engagement|record|pm)=./.test(href);
+}
+
 /** The drawer a link names, and the existing web's page to fall back to, if that is where the link leads. */
 export function drawerFromHash(href: string): { path: string; fallback: string } | null {
   const at = href.indexOf('#drawer=');

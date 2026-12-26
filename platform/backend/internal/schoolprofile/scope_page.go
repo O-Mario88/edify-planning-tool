@@ -22,7 +22,11 @@ import (
 // pages/profiles/profile.html): a District's first. Every tab but the
 // Overview, a figure's records (what=) and the other kinds of profile are
 // still the existing application's.
-type ScopePages struct{ s *Service }
+type ScopePages struct {
+	s *Service
+	// people is who a staff profile opens to and who is on a lead's team.
+	people People
+}
 
 // NewScopePages builds the profiles of many schools.
 func NewScopePages(db Querier, now func() time.Time) *ScopePages {

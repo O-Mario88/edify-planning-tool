@@ -14,9 +14,42 @@ import (
 //
 // _acting_for: an actor covering a colleague on leave right now carries who
 // they cover. audit_stamp_for: an actor working in an acting appointment
-// carries the appointment; Go hands such a reader or save on, as every Go
-// module does for a person working in another's seat, so no Go row writes
-// that stamp yet.
+// carries the appointment, which the request's context holds (WithActing) and
+// Append writes on every row of theirs, whoever builds the row.
+
+type actingKey struct{}
+
+type actingStamp struct {
+	actor string
+	stamp map[string]any
+}
+
+// WithActing is a context whose rows by actorUserID say which appointment
+// they were done under. A row about another actor carries no stamp.
+func WithActing(ctx context.Context, actorUserID string, stamp map[string]any) context.Context {
+	return context.WithValue(ctx, actingKey{}, actingStamp{actor: actorUserID, stamp: stamp})
+}
+
+// underAppointment is e with its actor's acting stamp, when they have one.
+func underAppointment(ctx context.Context, e Entry) Entry {
+	held, ok := ctx.Value(actingKey{}).(actingStamp)
+	if !ok || e.ActorID == nil || *e.ActorID != held.actor {
+		return e
+	}
+	payload := map[string]any{}
+	switch given := e.Payload.(type) {
+	case nil:
+	case map[string]any:
+		for k, v := range given {
+			payload[k] = v
+		}
+	default:
+		payload["original_payload"] = given
+	}
+	payload["acting"] = held.stamp
+	e.Payload = payload
+	return e
+}
 
 // RowQuerier reads one row (a pool, a connection or a transaction).
 type RowQuerier interface {

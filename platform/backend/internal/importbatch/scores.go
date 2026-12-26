@@ -74,7 +74,7 @@ var (
 )
 
 func mayUploadScores(p auth.Principal) bool {
-	return iapages.MayUploadSSA(p.ActiveRole) && pageaccess.CanOpen(p.ActiveRole, false, ScoresPath+"/")
+	return iapages.MayUploadSSA(p.ActiveRole) && pageaccess.CanOpen(p.RoleKey(), false, ScoresPath+"/")
 }
 
 // ── Pages ───────────────────────────────────────────────────────────────────

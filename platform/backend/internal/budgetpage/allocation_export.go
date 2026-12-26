@@ -61,7 +61,7 @@ var approvedPlans = []string{"approved_by_rvp", "sent_to_accountant", "disbursed
 // (fund_allocation_view with export=xlsx).
 func AllocationExport(db schooldirectory.Querier, now func() time.Time) func(context.Context, auth.Principal, url.Values) (string, []workbook.Sheet, bool, error) {
 	return func(ctx context.Context, p auth.Principal, query url.Values) (string, []workbook.Sheet, bool, error) {
-		if !pageaccess.CanOpen(p.ActiveRole, false, FundAllocationPath+"?export=xlsx") {
+		if !pageaccess.CanOpen(p.RoleKey(), false, FundAllocationPath+"?export=xlsx") {
 			return "", nil, true, pagegate.ErrForbidden
 		}
 		get := func(name string) string { return strings.TrimSpace(query.Get(name)) }

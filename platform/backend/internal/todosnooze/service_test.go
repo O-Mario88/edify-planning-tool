@@ -39,7 +39,7 @@ func TestTakesOnlyReadersTheTodayPageOpensFor(t *testing.T) {
 		{"a role the rules do not know", person("Nobody"), false},
 		{"no role", person(""), false},
 		{"working in an acting appointment", acting, false},
-		{"holding an acting appointment", holding, false},
+		{"holding an acting appointment, in their own role", holding, true},
 		{"must change their password", mustChange, false},
 		{"not active", inactive, false},
 	}

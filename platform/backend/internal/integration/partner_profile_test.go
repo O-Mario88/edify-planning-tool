@@ -391,8 +391,8 @@ func TestAPartnerIsRunFromItsPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if asked := page.Msg.GetBlocks()[0].GetPanel(); asked.GetTitle() != "Partner engagement" || asked.GetItems()[0].GetLinks().GetLinks()[0].GetHref() != it+"/follow-up" {
-		t.Fatalf("a To-Do's link shows %v", asked)
+	if to := page.Msg.GetRedirect(); to != at+"#drawer="+url.QueryEscape(it+"/follow-up") {
+		t.Fatalf("a To-Do's link leads to %q", to)
 	}
 	want(save(lead, it+"/follow-up", nil), "refused: Say what the follow-up found")
 	want(save(lead, it+"/follow-up", map[string]string{"follow_up_note": "Done in both schools."}), "Follow-up with Prt Readers closed.")

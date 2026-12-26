@@ -87,7 +87,7 @@ func (s *Service) supervisees(ctx context.Context, r *reader) ([]string, error) 
 		return nil, nil
 	}
 	rows, err := s.db.Query(ctx, `SELECT sp.id, COALESCE(sp.user_id, '') FROM staff_supervisor_assignment a
-JOIN staff_profile sp ON sp.id = a.supervisee_id WHERE a.supervisor_id = $1`, r.p.StaffProfileID)
+JOIN staff_profile sp ON sp.id = a.supervisee_id WHERE a.supervisor_id = ANY($1) AND sp.id <> $2`, r.p.SupervisorIDs(), r.p.StaffProfileID)
 	if err != nil {
 		return nil, err
 	}

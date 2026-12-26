@@ -27,7 +27,7 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 	if kind != "csv" && kind != "voucher" {
 		return "", nil, true, workbook.BadRequest("Choose the queue or a voucher to export.")
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, PagePath+"?export="+kind) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, PagePath+"?export="+kind) {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	query.Del("export")

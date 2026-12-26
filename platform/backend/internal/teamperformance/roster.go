@@ -113,7 +113,7 @@ func visibleStaff(ctx context.Context, db schooldirectory.Querier, p auth.Princi
 	if reach == reachOwn {
 		return map[string]bool{me: true}, nil
 	}
-	rows, err := db.Query(ctx, `SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id = $1`, me)
+	rows, err := db.Query(ctx, `SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id = ANY($1)`, p.SupervisorIDs())
 	if err != nil {
 		return nil, fmt.Errorf("teamperformance: supervised: %w", err)
 	}

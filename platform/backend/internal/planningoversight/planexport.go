@@ -98,7 +98,7 @@ func last(q url.Values, key string) string {
 // period, Plan Status and Activity Type (_filter_export_items).
 func (s *Service) exportedWork(ctx context.Context, p auth.Principal, page string, q url.Values) ([]string, string, bool, error) {
 	reader, ok := rules.TeamPlan.Readers[p.ActiveRole]
-	if !ok || p.Acting != nil || p.InActingAppointment || reader.Scope == "region" || hasAdvancedFilter(q) {
+	if !ok || p.InActingAppointment || reader.Scope == "region" || hasAdvancedFilter(q) {
 		return nil, "", false, nil
 	}
 	if page == "team" && last(q, "team_member") != "" {

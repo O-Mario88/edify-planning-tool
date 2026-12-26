@@ -142,7 +142,7 @@ func (d *Documents) Download(target string) (func(context.Context, auth.Principa
 // open reads the record for someone who may, and audits it.
 func (d *Documents) open(ctx context.Context, p auth.Principal, review, window string) (record, error) {
 	r := record{Review: review, Window: window}
-	if !pageaccess.CanOpen(p.ActiveRole, false, Path+"/"+review+"/document/"+window) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, Path+"/"+review+"/document/"+window) {
 		return r, pagegate.ErrNotAvailable
 	}
 	var title, functional *string

@@ -269,7 +269,7 @@ func (s *Service) getAddToProjectInGo(ctx context.Context, p auth.Principal, sch
 		return nil, true, apierr.New(ctx, connect.CodePermissionDenied, apierr.ReasonPermissionDenied,
 			"Access Denied: Your active role or assigned portfolio scope does not permit accessing this record.")
 	}
-	if !rbac.Grants(p.ActiveRole, "project.assignSchool") {
+	if !rbac.Grants(p.RoleKey(), "project.assignSchool") {
 		return refused("You do not have permission to assign projects.")
 	}
 	choices, err := projectcapacity.NewService(s.db, s.clock).EnrolmentChoices(ctx, p, schoolID)

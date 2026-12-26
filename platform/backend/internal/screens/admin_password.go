@@ -50,7 +50,7 @@ func (s *Service) adminPasswordDrawerInGo(ctx context.Context, p auth.Principal,
 	if !ok || s.db == nil || p.InActingAppointment {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, path) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, path) {
 		return &screensv1.GetDrawerResponse{Refusal: usersRefusal}, true, nil
 	}
 	d, err := adminusers.PasswordDrawer(ctx, s.db, p, id)
@@ -72,7 +72,7 @@ func (s *Service) adminPasswordSaveInGo(ctx context.Context, message *screensv1.
 	if !ok || !target || !s.nativeForms() || s.passwords == nil || p.InActingAppointment {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, path) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, path) {
 		return &screensv1.SaveDrawerResponse{Error: "This drawer is not available."}, true, nil
 	}
 	if _, err := adminusers.PasswordDrawer(ctx, s.db, p, id); err != nil {
