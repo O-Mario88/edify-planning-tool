@@ -52,6 +52,7 @@ type (
 		Rate                    *int
 		Teachers, Leaders       int
 		LastAttended            string
+		MissedInARow            int
 		Drifting                bool
 		Standing, Tone          string
 	}

@@ -125,6 +125,15 @@ func (s *Service) sessionDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 			title = "Schedule Online Training"
 		}
 		items = append(items, desk.Select("catalogue_item_id", "Training", "", true, trainings.Options("Select a training")))
+		open, err := s.visits.OpenTrainings(c)
+		if err != nil {
+			return nil, err
+		}
+		if len(open) > 0 {
+			focus := desk.Select("focus_intervention", "SSA intervention", "", false, desk.Choices(activities.Interventions()).Options("No specific intervention"))
+			focus.GetField().ShowWhen = []*screensv1.DrawerCondition{{Field: "catalogue_item_id", Values: open}}
+			items = append(items, focus)
+		}
 	}
 	day := c.Today().AddDate(0, 0, 1).Format(time.DateOnly)
 	date := desk.Day("scheduled_date", "Date", day, true, "")

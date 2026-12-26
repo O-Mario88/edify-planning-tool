@@ -71,7 +71,22 @@ func TestTheTrainingSummaryReadsTheCountryCeilingAdminSets(t *testing.T) {
 		t.Fatal("the hand-over filed for the test is not listed")
 	}
 	fy := page.GetBlocks()[1].GetFilters().GetFilters()[0].GetValue()
-	first := table.GetRows()[0].GetCells()[2]
+	// The hand-over's own training: other tests' trainings may be listed too.
+	var name string
+	if err := admin.QueryRow(context.Background(), `SELECT i.display_name FROM partner_assignment a
+JOIN activity_catalogue_item i ON i.id = COALESCE(NULLIF(a.training_course_id, ''), a.catalogue_item_id) WHERE a.id = 'gpts900002'`).Scan(&name); err != nil {
+		t.Fatal(err)
+	}
+	cellsOf := func(table *screensv1.PageTable) []*screensv1.PageCell {
+		for _, row := range table.GetRows() {
+			if strings.Contains(row.GetCells()[0].GetText()+row.GetCells()[1].GetText(), name) {
+				return row.GetCells()
+			}
+		}
+		t.Fatalf("%s is not listed", name)
+		return nil
+	}
+	first := cellsOf(table)[2]
 	if !strings.HasSuffix(first.GetText(), " / Set") || !strings.HasPrefix(first.GetHref(), "/team-planning-oversight/?view=trainings&tab=schools") {
 		t.Fatalf("Total Covered with no Country Ceiling, for Admin: %q %q", first.GetText(), first.GetHref())
 	}
@@ -86,11 +101,11 @@ VALUES ('gpts900001', now(), now(), $1, 'Uganda', 1000, '', 'Admin', '[Go parity
 			t.Errorf("removing the test's ceiling: %v", err)
 		}
 	})
-	cells := summaryTable(t, trainingSummaryOf(t, "admin@edify.org", map[string]string{"view": "trainings"})).GetRows()[0].GetCells()
+	cells := cellsOf(summaryTable(t, trainingSummaryOf(t, "admin@edify.org", map[string]string{"view": "trainings"})))
 	if !strings.HasSuffix(cells[2].GetText(), " / 1,000") || cells[5].GetText() == "—" {
 		t.Fatalf("with a Country Ceiling of 1,000: %q, remaining %q", cells[2].GetText(), cells[5].GetText())
 	}
-	lead := summaryTable(t, trainingSummaryOf(t, "pl1@edify.org", map[string]string{"view": "trainings"})).GetRows()[0].GetCells()
+	lead := cellsOf(summaryTable(t, trainingSummaryOf(t, "pl1@edify.org", map[string]string{"view": "trainings"})))
 	if !strings.HasSuffix(lead[2].GetText(), " / 1,000") || lead[2].GetHref() != "" {
 		t.Fatalf("a Programme Lead reads the country's ceiling and opens nothing from it: %q %q", lead[2].GetText(), lead[2].GetHref())
 	}

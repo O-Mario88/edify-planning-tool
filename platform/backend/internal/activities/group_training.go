@@ -79,10 +79,12 @@ type GroupTrainingRequest struct {
 	InvitedShown bool
 	// Delivered online (docs/migration/48): the drawer's delivery_mode.
 	Online bool
+	// The planner's intervention, read only for a training open to any.
+	Focus string
 }
 
 // groupFormFields are the fields the drawer posts for this case. Any other
-// field carrying a value (a school, a focus the planner names, online
+// field carrying a value (a school, online
 // delivery, a responsible person, a project, a priority) names a case Go
 // does not take, and the request is handed on whole.
 var groupFormFields = map[string]bool{
@@ -93,6 +95,8 @@ var groupFormFields = map[string]bool{
 	"activity_purpose_text": true, "expected_outcome": true, "catalogue_item_id": true, "scheduled_date": true,
 	// The online drawer's hidden field (docs/migration/48).
 	"delivery_mode": true,
+	// The planner's intervention, for a training open to any.
+	"focus_intervention": true,
 }
 
 // IsGroupTrainingForm is whether the posted form is a cluster's Group
@@ -156,7 +160,7 @@ func GroupTrainingRequestFromForm(form url.Values) (GroupTrainingRequest, bool) 
 		Teachers: trimmed("teachers_per_school"), Leaders: trimmed("leaders_per_school"), Other: trimmed("other_per_school"),
 		Printing: trimmed("printing_pages"), PhotocopyPages: trimmed("photocopy_pages"),
 		PhotocopyCopies: trimmed("photocopy_copies"), Invited: invited,
-		InvitedShown: trimmed("invited_schools_shown") != "", Online: online,
+		InvitedShown: trimmed("invited_schools_shown") != "", Online: online, Focus: trimmed("focus_intervention"),
 	}, true
 }
 
@@ -275,9 +279,12 @@ func (s *Service) prepareGroup(ctx context.Context, p auth.Principal, req GroupT
 	if c == nil {
 		return nil, refuse(notOffered)
 	}
-	focus, taken := c.focus()
-	if !taken || c.Kind != g.ActivityType {
-		return nil, handOn("a course Go does not take (its intervention mapping or kind)")
+	if c.Kind != g.ActivityType {
+		return nil, handOn("a course of another kind of session")
+	}
+	focus, err := c.focus(req.Focus)
+	if err != nil {
+		return nil, err
 	}
 	// The schools ticked (2396–2415).
 	if !req.InvitedShown || len(req.Invited) == 0 {

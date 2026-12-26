@@ -237,3 +237,75 @@ func TestAReturnedTrainingIsSentAgainWithoutItsVisit(t *testing.T) {
 	r.is(`SELECT status || ' ' || teachers_attended FROM activity WHERE id = '`+training+`'`, "submitted_to_pl 9")
 	r.is(`SELECT status || ' ' || salesforce_activity_id FROM activity WHERE id = '`+visit+`'`, "submitted_to_pl SV-700002")
 }
+
+// Journeys 6 and 7: a cluster is made and filled, a meeting and a training
+// are held there, a school that was not invited comes, and each school's
+// record and the cluster's figures say so. The training is one Impact
+// Assessment has linked to a second intervention, which once could not be
+// planned at all.
+func TestAClusterMeetsTrainsAndCountsWhoCame(t *testing.T) {
+	r := asPeople(t)
+	ctx := context.Background()
+	district, sub := r.one(`SELECT district_id FROM cluster WHERE name = 'Cluster A'`), r.one(`SELECT sc.id FROM sub_county sc JOIN cluster c ON c.district_id = sc.district_id WHERE c.name = 'Cluster A' ORDER BY sc.name LIMIT 1`)
+	officer := r.one(`SELECT id FROM "user" WHERE email = 'cceo@edify.org'`)
+	r.kept(r.fills("cceo", "/clusters/create-drawer", map[string]string{"district_id": district, "name": "Journey Cluster", "sub_county_ids": sub,
+		"responsible_staff_id": officer, "cluster_leader_name": "Grace N"}), "Successfully created cluster")
+	cluster := r.one(`SELECT id FROM cluster WHERE name = 'Journey Cluster'`)
+	ids := []string{}
+	for code, name := range map[string]string{"JRN-011": "Lakeview Bright Academy", "JRN-012": "Hillside Morning Star", "JRN-013": "Riverbank Seed School"} {
+		r.kept(r.fills("cceo", "/schools/create-drawer", map[string]string{"school_id": code, "salesforce_account_id": "001" + code, "name": name,
+			"district_id": district, "sub_county_id": sub, "school_type": "client", "enrollment": "200", "cluster_id": ""}), "was added to the directory")
+		ids = append(ids, r.one(`SELECT id FROM school WHERE school_id = '`+code+`'`))
+	}
+	r.kept(r.fills("cceo", "/clusters/"+cluster+"/bulk-assign-drawer", map[string]string{"school_ids": strings.Join(ids, ",")}), "assigned 3 schools")
+
+	course := r.one(`SELECT i.id FROM activity_catalogue_item i WHERE i.display_name = 'Budgeting'`)
+	if _, err := admin.Exec(ctx, `INSERT INTO activity_intervention_mapping SELECT (jsonb_populate_record(m, jsonb_build_object('id', 'jrn000001', 'is_primary', false,
+  'relationship', 'secondary', 'intervention', 'leadership', 'priority', 99))).* FROM activity_intervention_mapping m WHERE m.catalogue_item_id = $1 AND m.active AND m.is_primary LIMIT 1`, course); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := admin.Exec(ctx, `DELETE FROM activity_intervention_mapping WHERE id = 'jrn000001'`); err != nil {
+			t.Errorf("removing the test's mapping: %v", err)
+		}
+	})
+	plans := func(path string, values map[string]string) string {
+		said := ""
+		for day := time.Now().AddDate(0, 0, 3); day.Before(time.Now().AddDate(0, 0, 20)); day = day.AddDate(0, 0, 1) {
+			values["scheduled_date"], values["cluster_id"], values["invited_school_ids"], values["facilitating_partner_id"] = day.Format(time.DateOnly), cluster, ids[0]+","+ids[1], "staff"
+			saved := r.fills("cceo", path+"?cluster_id="+cluster, values)
+			if saved.GetSaved() {
+				return r.one(`SELECT id FROM activity WHERE cluster_id = '` + cluster + `' ORDER BY created_at DESC LIMIT 1`)
+			}
+			said = saved.GetError()
+		}
+		t.Fatalf("%s: no day took it: %s", path, said)
+		return ""
+	}
+	training := plans("/clusters/schedule-training-drawer", map[string]string{"catalogue_item_id": course})
+	r.is(`SELECT focus_intervention FROM activity WHERE id = '`+training+`'`, "financial_health")
+	meeting := plans("/clusters/schedule-meeting-drawer", map[string]string{"meeting_kind": "only_meeting", "focus_intervention": "leadership"})
+	r.comesDue(training, meeting)
+
+	held := func(id string) string { return "/my-plan/" + id + "/complete-drawer" }
+	r.refused(r.fills("cceo", held(training), map[string]string{"salesforce_id": "TS-700011"}), "requires attendance")
+	r.kept(r.fills("cceo", held(training), map[string]string{"salesforce_id": "TS-700011", "teachers_attended": "9", "leaders_attended": "3",
+		"attended_school_ids": strings.Join(ids, ","), "actual_outcome": "Budgets were drafted"}), "")
+	r.refused(r.fills("cceo", held(meeting), map[string]string{"salesforce_id": "TS-700011", "leaders_attended": "4"}), "already used")
+	r.kept(r.fills("cceo", held(meeting), map[string]string{"salesforce_id": "TS-700012", "leaders_attended": "4", "attended_school_ids": ids[0]}), "")
+	for _, id := range []string{training, meeting} {
+		r.kept(r.fills("pl1", "/pl/review-queue/"+id+"/drawer", nil), "verified")
+	}
+
+	// A school that came unasked counts as asked, one that stayed away goes
+	// back to unplanned (the owner's rule), and the work names who led it.
+	register := "/clusters/" + cluster + "?tab=attendance"
+	r.shows("cceo", register, `"text":"100%"`, `"label":"Consecutive Misses"`, "Attending")
+	leader := r.one(`SELECT name FROM "user" WHERE id = '` + officer + `'`)
+	page, err := r.get("cceo", register)
+	if err != nil || strings.Count(page, `"text":"`+leader+`"`) < 2 {
+		t.Errorf("the two sessions do not name %s (%v)", leader, err)
+	}
+	r.is(`SELECT string_agg(attended::text, ',' ORDER BY attended) FROM cluster_activity_attendance WHERE activity_id = '`+training+`'`, "true,true,true")
+	r.is(`SELECT string_agg(school_id, ',') FROM cluster_activity_attendance WHERE activity_id = '`+meeting+`'`, ids[0])
+}
