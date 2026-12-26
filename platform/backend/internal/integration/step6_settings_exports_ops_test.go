@@ -68,7 +68,7 @@ func TestBatch19To21SettingsExportsSchedulerAndOpsWithoutDjango(t *testing.T) {
 		SignIn: config.SignIn{AppBaseURL: publicBaseURL},
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv := httptest.NewServer(server.New(cfg, gateway, nil, logger))
+	srv := httptest.NewServer(server.New(cfg, gateway, nil, nil, logger))
 	t.Cleanup(srv.Close)
 
 	cceoToken := sessionOf(t, "cceo@edify.org", seededPassword).GetAccessToken()

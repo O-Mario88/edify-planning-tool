@@ -41,7 +41,7 @@ func TestUgandaCutoverAcceptanceRehearsalAndSLO(t *testing.T) {
 		StrictReads:    true,
 		SignIn:         config.SignIn{AppBaseURL: publicBaseURL},
 	}
-	gw := httptest.NewServer(server.New(cfg, gateway, nil, logger))
+	gw := httptest.NewServer(server.New(cfg, gateway, nil, nil, logger))
 	defer gw.Close()
 
 	pageClient := screensv1connect.NewPageScreenServiceClient(http.DefaultClient, gw.URL)

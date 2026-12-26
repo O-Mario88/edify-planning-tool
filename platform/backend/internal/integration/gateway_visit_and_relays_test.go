@@ -94,7 +94,7 @@ func TestGatewaySchoolVisitFinancialCorrectnessWithoutDjango(t *testing.T) {
 		SignIn: config.SignIn{AppBaseURL: publicBaseURL},
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	gw := httptest.NewServer(server.New(cfg, gateway, nil, logger))
+	gw := httptest.NewServer(server.New(cfg, gateway, nil, nil, logger))
 	t.Cleanup(gw.Close)
 
 	cceoToken := sessionOf(t, cceoEmail, seededPassword).GetAccessToken()

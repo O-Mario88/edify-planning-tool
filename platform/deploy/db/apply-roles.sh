@@ -157,4 +157,6 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/money_desk_roles.sql"
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/year_rollover_roles.sql"
 # Programme Learning: the reads the page adds and saving a finding.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/programme_learning_roles.sql"
+# System Health: what its checks count, the audit chain's check and the request notes.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/system_health_roles.sql"
 echo "done"

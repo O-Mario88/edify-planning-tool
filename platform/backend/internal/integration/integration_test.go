@@ -111,6 +111,7 @@ const (
 	moneyDeskRolesFile      = "../../../deploy/db/money_desk_roles.sql"
 	yearRolloverRolesFile   = "../../../deploy/db/year_rollover_roles.sql"
 	learningRolesFile       = "../../../deploy/db/programme_learning_roles.sql"
+	systemHealthRolesFile   = "../../../deploy/db/system_health_roles.sql"
 	partnerProfileRolesFile = "../../../deploy/db/partner_profile_roles.sql"
 	// SSA scores keyed on a visit through Go.
 	ssaEntryRolesFile = "../../../deploy/db/ssa_entry_roles.sql"
@@ -255,7 +256,7 @@ func run(m *testing.M) int {
 			// per test rather than across the run.
 			TrustProxyHeaders: true},
 		SignIn: config.SignIn{AppBaseURL: publicBaseURL}}
-	httpServer := httptest.NewServer(server.New(cfg, gateway, nil, logger))
+	httpServer := httptest.NewServer(server.New(cfg, gateway, nil, nil, logger))
 	defer httpServer.Close()
 	baseURL = httpServer.URL
 
@@ -679,6 +680,13 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(learningRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	systemHealthRoles, err := os.ReadFile(filepath.FromSlash(systemHealthRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(systemHealthRoles)).ReadAll(); err != nil {
 		return "", err
 	}
 	buffer := make([]byte, 24)

@@ -94,14 +94,9 @@ const (
 	bad  = "danger"
 )
 
-// SystemHealthPath is the legacy navigation path that maps to Platform Health
-// when Django is absent.
-const SystemHealthPath = "/system-health"
-
-// Build answers /platform-health (and /system-health when Django is absent);
-// every other path is not its own.
+// Build answers /platform-health; every other path is not its own.
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, _ url.Values) (*screensv1.GetPageResponse, bool, error) {
-	if path != Path && !(path == SystemHealthPath && pagegate.DjangoAbsent(ctx)) {
+	if path != Path {
 		return nil, false, nil
 	}
 	if !slices.Contains(rules.PageRoles, p.ActiveRole) {
@@ -150,7 +145,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, _ ur
 	}
 	return &screensv1.GetPageResponse{
 		Header: &screensv1.PageHeader{Eyebrow: "Go platform", Title: "Platform Health",
-			Description: "The Go gateway's own health. Checks of the existing application stay on System Health.",
+			Description: "The Go gateway's own health. The checks of the platform's data are on System Health.",
 			Actions:     []*screensv1.PageAction{{Key: "delivery", Label: "Notification delivery health", Enabled: true, Href: "/system-health/notifications"}}},
 		Blocks:  blocks,
 		WebPath: Path,

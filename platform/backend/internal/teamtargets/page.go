@@ -73,7 +73,7 @@ func handOnOr(err error) error {
 
 // blocks draws the workspace.
 func (d *data) blocks(ctx context.Context, db schooldirectory.Querier, p auth.Principal, now time.Time) ([]*screensv1.PageBlock, error) {
-	strategic, err := mytargets.StrategicPriorityBlocks(ctx, db, d.fy, d.t.staffIDs(), "the selected supervised-team target ledger")
+	strategic, err := mytargets.StrategicPriorityBlocks(ctx, db, p, d.fy, d.t.staffIDs(), "the selected supervised-team target ledger")
 	if err != nil {
 		return nil, err
 	}

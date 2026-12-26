@@ -72,7 +72,7 @@ func TestSchoolVisitVerticalSliceWithoutDjango(t *testing.T) {
 		SignIn: config.SignIn{AppBaseURL: publicBaseURL},
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	gw1 := httptest.NewServer(server.New(strictCfg, gateway, nil, logger))
+	gw1 := httptest.NewServer(server.New(strictCfg, gateway, nil, nil, logger))
 	t.Cleanup(gw1.Close)
 
 	cceoToken := sessionOf(t, cceoEmail, seededPassword).GetAccessToken()
@@ -390,7 +390,7 @@ LIMIT 1`, cceoPrincipal.StaffProfileID, cceoPrincipal.UserID).Scan(&schoolID)
 	// ExistingAppURL=""), reopen records, verify persisted state survives restart.
 	gw1.Close()
 	strictCfg.Release = "vertical-slice-2-restarted"
-	gw2 := httptest.NewServer(server.New(strictCfg, gateway, nil, logger))
+	gw2 := httptest.NewServer(server.New(strictCfg, gateway, nil, nil, logger))
 	t.Cleanup(gw2.Close)
 
 	pageClient2 := screensv1connect.NewPageScreenServiceClient(http.DefaultClient, gw2.URL)

@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // HubPath is the Admin Dashboard (extended_views.admin_panel_view,
@@ -30,6 +31,18 @@ const missingLinesWhere = `a.deleted_at IS NULL AND a.status <> ALL($1)
   AND NOT COALESCE((a.activity_type = ANY($4) AND a.programme_delivery_mode = $5), FALSE)
   AND NOT EXISTS (SELECT 1 FROM activity_schedule_cost_line l WHERE l.activity_id = a.id)
   AND (COALESCE(a.est_cost_cents, 0) > 0 OR (a.catalogue_item_id IS NOT NULL AND a.scheduled_date IS NOT NULL))`
+
+// MissingCostLines is missing_cost_lines_count: how many activities that
+// carry a cost have no budget line, as the hub counts them.
+func MissingCostLines(ctx context.Context, db schooldirectory.Querier) (n int, err error) {
+	m := rules.MissingLines
+	err = db.QueryRow(ctx, `SELECT count(*) FROM activity a LEFT JOIN activity pv ON pv.id = a.paired_school_visit_id WHERE `+missingLinesWhere,
+		m.ExemptStatuses, m.CompanionGoneStatuses, m.RepriceablePairStatuses, m.OnlineTrainingTypes, m.OnlineMode).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("adminpanel: counting the activities without budget lines: %w", err)
+	}
+	return n, nil
+}
 
 func (s *Service) hubFigures(ctx context.Context) (hubFigures, error) {
 	var f hubFigures

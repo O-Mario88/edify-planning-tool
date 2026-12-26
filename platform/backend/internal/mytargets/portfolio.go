@@ -8,9 +8,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -22,15 +24,20 @@ func strategicPriorities(ctx context.Context, db schooldirectory.Querier, pg *pa
 		// Read only for a People record (a partner's login has none).
 		return nil, nil
 	}
-	return StrategicPriorityBlocks(ctx, db, pg.fy, []string{pg.p.StaffProfileID}, "your personal target ledger")
+	return StrategicPriorityBlocks(ctx, db, pg.p, pg.fy, []string{pg.p.StaffProfileID}, "your personal target ledger")
 }
 
 // StrategicPriorityBlocks is strategic_priority_overview(fy, staff_ids)
 // through the template with its scope_label: the year's governed
 // priorities, each with its milestones and those allocated to the people
-// named; nothing when the year has none.
-func StrategicPriorityBlocks(ctx context.Context, db schooldirectory.Querier, fy string, staffIDs []string,
+// named; nothing when the year has none. Another country's own priorities
+// are left out.
+func StrategicPriorityBlocks(ctx context.Context, db schooldirectory.Querier, p auth.Principal, fy string, staffIDs []string,
 	scopeLabel string) ([]*screensv1.PageBlock, error) {
+	country, err := schooldirectory.PlanCountry(ctx, db, p, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("mytargets: the reader's country: %w", err)
+	}
 	rows, err := db.Query(ctx, `
 SELECT sp.title, sp.sequence,
        count(DISTINCT m.id),
@@ -40,9 +47,9 @@ SELECT sp.title, sp.sequence,
 FROM hr_strategic_priority sp
 LEFT JOIN hr_priority_milestone m ON m.priority_id = sp.id
 LEFT JOIN hr_milestone_allocation a ON a.milestone_id = m.id
-WHERE sp.fy = $1 AND sp.cycle_id IS NOT NULL
+WHERE sp.fy = $1 AND sp.cycle_id IS NOT NULL AND ($3 = '' OR COALESCE(sp.country_id, '') IN ('', $3))
 GROUP BY sp.id, sp.title, sp.sequence
-ORDER BY sp.sequence, sp.title`, fy, staffIDs)
+ORDER BY sp.sequence, sp.title`, fy, staffIDs, country)
 	if err != nil {
 		return nil, fmt.Errorf("mytargets: the strategic priorities: %w", err)
 	}

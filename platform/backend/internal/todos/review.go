@@ -5,7 +5,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/perfconversation"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/reviewteam"
 )
 
 // review is an hr_performance_review row.
@@ -35,65 +36,22 @@ type reviewee struct {
 // conversations the open window still asks for, and reviews past their due
 // date.
 func reviewerTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	var reviewable []string
-	for reviewee, reviewers := range rules.Lead.ReviewerRoles {
-		if contains(reviewers, r.role) {
-			reviewable = append(reviewable, reviewee)
+	staff, found, window, err := reviewteam.Team(ctx, s.db, reviewteam.Reader{Role: r.role, StaffID: r.p.StaffProfileID,
+		Reviewable: perfconversation.ReviewedRoles(r.role), LiveStates: perfconversation.LiveStates()}, r.fy)
+	if err != nil || len(staff) == 0 {
+		return nil, err
+	}
+	people := make([]reviewee, len(staff))
+	for i, p := range staff {
+		people[i] = reviewee{staffID: p.StaffID, name: p.Name}
+	}
+	reviews := make([]review, len(found))
+	for i, v := range found {
+		reviews[i] = review{id: v.ID, staffID: v.StaffID, reviewType: v.Type, stage: v.Stage, status: v.Status, due: v.Due,
+			talk: conversation{frozen: v.Frozen, signedOff: v.SignedOff != nil, reflected: v.Reflected, priorities: v.Priorities, rated: v.Rated}}
+		if v.Due != nil {
+			reviews[i].due = dateOf(*v.Due)
 		}
-	}
-	if len(reviewable) == 0 || r.p.StaffProfileID == "" {
-		return nil, nil
-	}
-	rows, err := s.db.Query(ctx, `SELECT sp.id, u.name FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
-WHERE sp.id IN (SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id = $1)
-  AND u.active_role = ANY($2) AND sp.deleted_at IS NULL AND NOT (sp.id = $1) AND u.deleted_at IS NULL
-ORDER BY u.name ASC`, r.p.StaffProfileID, reviewable)
-	if err != nil {
-		return nil, err
-	}
-	people, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (reviewee, error) {
-		var p reviewee
-		return p, row.Scan(&p.staffID, &p.name)
-	})
-	if err != nil || len(people) == 0 {
-		return nil, err
-	}
-	ids := make([]string, len(people))
-	for i, p := range people {
-		ids[i] = p.staffID
-	}
-	window := "none"
-	if err := s.db.QueryRow(ctx, `SELECT COALESCE((SELECT active_window FROM hr_performance_cycle WHERE fy = $1 ORDER BY id ASC LIMIT 1), 'none')`,
-		r.fy).Scan(&window); err != nil {
-		return nil, err
-	}
-	rows, err = s.db.Query(ctx, `
-SELECT r.id, r.staff_id, r.review_type, r.stage, r.status, r.due_date, w.id IS NOT NULL, w.signed_off_at IS NOT NULL,
-  (btrim(COALESCE(r.employee_reflection, '')) <> '' OR COALESCE(p.spoke, false)
-    OR EXISTS (SELECT 1 FROM hr_value_commitment v WHERE v.review_id = r.id AND COALESCE(v.employee_reflection, '') <> ''))
-    AND (r.employee_reflection_at IS NULL OR w.taken_at IS NULL OR r.employee_reflection_at >= w.taken_at),
-  COALESCE(p.n, 0), COALESCE(p.rated, 0)
-FROM hr_performance_review r LEFT JOIN hr_performance_snapshot w ON w.review_id = r.id AND w."window" = $3
-LEFT JOIN LATERAL (SELECT count(*) AS n,
-    count(*) FILTER (WHERE (COALESCE(q.manager_rating, '') <> '' OR btrim(COALESCE(q.manager_assessment, '')) <> '')
-      AND (w.taken_at IS NULL OR q.updated_at >= w.taken_at)) AS rated,
-    bool_or(btrim(COALESCE(q.employee_reflection, '')) <> '' OR COALESCE(q.employee_rating, '') <> '') AS spoke
-  FROM hr_performance_priority q WHERE q.review_id = r.id) p ON true
-WHERE r.staff_id = ANY($1) AND r.fy = $2 ORDER BY r.due_date ASC, r.created_at ASC`, ids, r.fy, window)
-	if err != nil {
-		return nil, err
-	}
-	reviews, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (review, error) {
-		var v review
-		err := row.Scan(&v.id, &v.staffID, &v.reviewType, &v.stage, &v.status, &v.due, &v.talk.frozen, &v.talk.signedOff,
-			&v.talk.reflected, &v.talk.priorities, &v.talk.rated)
-		if v.due != nil {
-			v.due = dateOf(*v.due)
-		}
-		return v, err
-	})
-	if err != nil {
-		return nil, err
 	}
 	return reviewRows(r, people, reviews, window)
 }

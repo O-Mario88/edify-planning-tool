@@ -178,11 +178,13 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/stafflogs"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/staffsetup"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/support"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/systemhealth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targetdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targetdistribution"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teamperformance"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teams"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teamtargets"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/telemetry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todaypage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todos"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/trainingsummary"
@@ -197,7 +199,8 @@ import (
 const maxRequestBytes = 1 << 20
 
 // New returns the gateway handler. summarizer may be nil.
-func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, logger *slog.Logger) http.Handler {
+// Requests are noted by requests, which may be nil.
+func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, requests *telemetry.Recorder, logger *slog.Logger) http.Handler {
 	authenticator := auth.NewAuthenticator(
 		auth.NewVerifier(cfg.JWTSecret, time.Now),
 		identity.NewStore(pool),
@@ -209,7 +212,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	// authenticated, then the capacity they work in is settled. Innermost, a
 	// save a deadlock undid is made again.
 	options := []connect.HandlerOption{
-		connect.WithInterceptors(apierr.Interceptor(logger), authenticator.Interceptor(), capacity.Interceptor(), deadlock.Interceptor(logger)),
+		connect.WithInterceptors(apierr.Interceptor(logger), authenticator.Interceptor(), requests.Interceptor(), capacity.Interceptor(), deadlock.Interceptor(logger)),
 		connect.WithReadMaxBytes(maxRequestBytes),
 	}
 
@@ -459,6 +462,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 				schema.Name: schema.Spec, loanschema.Name: loanschema.Spec, routeschema.Name: routeschema.Spec,
 				countryschema.Name: countryschema.Spec, orgschema.Name: orgschema.Spec, edtechschema.Name: edtechschema.Spec,
 			}, time.Now),
+			systemhealth.NewService(pool, systemhealth.Facts{Production: cfg.Env == config.Production, Telemetry: requests != nil,
+				Salesforce: cfg.SalesforceSync}, func(ctx context.Context) (int, error) { return adminpanel.MissingCostLines(ctx, pool) }, time.Now),
 			myactions.NewService(pool, time.Now),
 			coreoversight.NewService(pool, time.Now),
 			myplan.NewService(pool, time.Now).

@@ -120,7 +120,7 @@ func TestTheGoTrainingPairIsOffByDefaultAndRefusedInProduction(t *testing.T) {
 	if cfg.GoSaves.ScheduleTrainingPair {
 		t.Fatal("the Go training pair must be off unless EDIFY_GO_SAVES names it")
 	}
-	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
+	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
 	defer gatewayServer.Close()
 	var userID, schoolID string
 	if err := admin.QueryRow(ctx, `SELECT u.id, s.id FROM "user" u

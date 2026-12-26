@@ -35,6 +35,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/telemetry"
 )
 
 const (
@@ -109,9 +110,17 @@ func run(logger *slog.Logger) error {
 	// The front door learns whom this copy can sign in, and its totals.
 	startWorker(func() { doorlink.New(cfg.Door, pool, logger).Run(ctx) })
 
+	// Each signed-in request is noted for the Staff Time Standard and the slow
+	// pages System Health lists, unless switched off as in the existing app.
+	var requests *telemetry.Recorder
+	if value := os.Getenv("INTERACTION_TELEMETRY_ENABLED"); value == "" || value == "1" {
+		requests = telemetry.New(pool, logger, time.Now)
+		startWorker(func() { requests.Run(ctx) })
+	}
+
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           server.New(cfg, pool, summarizer, logger),
+		Handler:           server.New(cfg, pool, summarizer, requests, logger),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,

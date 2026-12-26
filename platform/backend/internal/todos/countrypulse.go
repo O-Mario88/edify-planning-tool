@@ -51,4 +51,6 @@ func (s *Service) CountryAchievement(ctx context.Context, p auth.Principal, coun
 
 // BudgetUse is the share of the year's approved budget that was paid out
 // (CDAnalyticsService._budget_utilization).
-func (s *Service) BudgetUse(ctx context.Context, fy string) (int, error) { return s.cdBudgetUse(ctx, fy) }
+func (s *Service) BudgetUse(ctx context.Context, fy string) (int, error) {
+	return s.cdBudgetUse(ctx, fy)
+}

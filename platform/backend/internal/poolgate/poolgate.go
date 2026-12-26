@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -25,8 +26,50 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/deadlock"
 )
 
-// held is how many connections one request has.
-type held struct{ n atomic.Int32 }
+// held is how many connections one request has, and what the database cost
+// it so far.
+type held struct {
+	n                        atomic.Int32
+	queries, database, queue atomic.Int64
+}
+
+// Spent is what the database cost a request: how many statements, the time
+// in them, and the time spent waiting for a connection. Statements made side
+// by side each count in full.
+type Spent struct {
+	Queries          int
+	Database, Queued time.Duration
+}
+
+// SpentIn is what the request of ctx has spent so far.
+func SpentIn(ctx context.Context) Spent {
+	by, _ := ctx.Value(heldKey{}).(*held)
+	if by == nil {
+		return Spent{}
+	}
+	return Spent{Queries: int(by.queries.Load()), Database: time.Duration(by.database.Load()), Queued: time.Duration(by.queue.Load())}
+}
+
+type queryKey struct{}
+
+// TraceQueryStart notes when a request's statement began.
+func (g *Gate) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	ctx = g.Tracer.TraceQueryStart(ctx, conn, data)
+	if by, _ := ctx.Value(heldKey{}).(*held); by == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, queryKey{}, time.Now())
+}
+
+// TraceQueryEnd adds the statement to what its request has spent.
+func (g *Gate) TraceQueryEnd(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryEndData) {
+	g.Tracer.TraceQueryEnd(ctx, conn, data)
+	began, timed := ctx.Value(queryKey{}).(time.Time)
+	if by, _ := ctx.Value(heldKey{}).(*held); by != nil && timed {
+		by.queries.Add(1)
+		by.database.Add(int64(time.Since(began)))
+	}
+}
 
 type heldKey struct{}
 
@@ -36,6 +79,7 @@ type claimKey struct{}
 type claim struct {
 	by    *held
 	first bool
+	asked time.Time
 }
 
 // Gate is the pool's tracer (pgx.ConnConfig.Tracer), and deadlock's with it.
@@ -71,7 +115,7 @@ func (g *Gate) TraceAcquireStart(ctx context.Context, _ *pgxpool.Pool, _ pgxpool
 	if by == nil {
 		return ctx
 	}
-	c := &claim{by: by}
+	c := &claim{by: by, asked: time.Now()}
 	if by.n.Load() == 0 {
 		select {
 		case g.first <- struct{}{}:
@@ -93,6 +137,7 @@ func (g *Gate) TraceAcquireEnd(ctx context.Context, _ *pgxpool.Pool, data pgxpoo
 		g.leave(c)
 		return
 	}
+	c.by.queue.Add(int64(time.Since(c.asked)))
 	c.by.n.Add(1)
 	g.out.Store(data.Conn, c)
 }

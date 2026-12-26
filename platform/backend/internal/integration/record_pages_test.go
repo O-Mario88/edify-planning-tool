@@ -268,7 +268,7 @@ func TestAnAuthenticatorAppIsSetUpAndRemovedInGo(t *testing.T) {
 	cfg := config.Config{Env: config.Test, JWTSecret: signingSecret,
 		Loans:  config.Loans{PublicBaseURL: publicBaseURL, DevMailboxDir: mailbox, MailFrom: "loans@edify.test", SMSProvider: "dev_file", SMSDevDir: smsbox},
 		SignIn: config.SignIn{AppBaseURL: publicBaseURL, FieldEncryptionKey: strings.Repeat("5a", 32)}}
-	srv := httptest.NewServer(server.New(cfg, gateway, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
+	srv := httptest.NewServer(server.New(cfg, gateway, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
 	t.Cleanup(srv.Close)
 	bearer := token(t, userID, "CCEO", time.Hour)
 	at := srv.URL + "/api/v1/settings/two-step/totp/"

@@ -74,6 +74,10 @@
     "retirement": "Retirement"
   },
   "helper_figure_chars": 28,
+  "live_states": [
+    "active",
+    "pending"
+  ],
   "medical_covers": {
     "family": "Employee and family",
     "individual": "Individual",
@@ -3101,6 +3105,13 @@
     "probation": "Probation review",
     "quarterly": "Quarterly review",
     "year_end": "Year-end review"
+  },
+  "review_windows": {
+    "mid_year": "mid-year",
+    "priority_setting": "FY priority setting",
+    "q1": "Q1",
+    "q3": "Q3",
+    "year_end": "end-of-year"
   },
   "reviews": {
     "Admin": [
