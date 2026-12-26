@@ -54,27 +54,7 @@ func (r recordPages) send(who, path, form, field, name string, rows [][]string, 
 
 func (r recordPages) sendFile(who, path, form, field, name, kind string, content []byte, more ...string) *screensv1.SaveDrawerResponse {
 	r.Helper()
-	var body bytes.Buffer
-	sent := multipart.NewWriter(&body)
-	part, _ := sent.CreatePart(textproto.MIMEHeader{"Content-Disposition": {`form-data; name="file"; filename="` + name + `"`}, "Content-Type": {kind}})
-	_, _ = part.Write(content)
-	_ = sent.Close()
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, baseURL+"/api/v1/files/stage", &body)
-	req.Header.Set("Authorization", "Bearer "+r.tokens[who])
-	req.Header.Set("Content-Type", sent.FormDataContentType())
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		r.Fatal(err)
-	}
-	defer func() { _ = res.Body.Close() }()
-	raw, _ := io.ReadAll(res.Body)
-	var kept struct {
-		ID string `json:"id"`
-	}
-	if res.StatusCode != http.StatusOK || json.Unmarshal(raw, &kept) != nil || kept.ID == "" {
-		r.Fatalf("staging %s: %d %s", name, res.StatusCode, raw)
-	}
-	values := map[string]string{field: kept.ID}
+	values := map[string]string{field: stageFile(r.T, r.tokens[who], name, kind, content)}
 	for i := 0; i+1 < len(more); i += 2 {
 		values[more[i]] = more[i+1]
 	}
@@ -427,4 +407,30 @@ func TestAssessmentsAreUploadedForAVerifier(t *testing.T) {
 	r.shows("ia", late+"?tab=blocked", "Verify it first.", "No row can be imported")
 	r.kept(r.press("ia", strings.TrimSuffix(late, "/preview/")+"/cancel", "", nil), "Import cancelled.")
 	r.shows("ia", strings.TrimSuffix(late, "/preview/")+"/result/", "Nothing was imported")
+}
+
+// stageFile leaves a file waiting for the form it is sent with.
+func stageFile(t *testing.T, token, name, kind string, content []byte) string {
+	t.Helper()
+	var body bytes.Buffer
+	sent := multipart.NewWriter(&body)
+	part, _ := sent.CreatePart(textproto.MIMEHeader{"Content-Disposition": {`form-data; name="file"; filename="` + name + `"`}, "Content-Type": {kind}})
+	_, _ = part.Write(content)
+	_ = sent.Close()
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, baseURL+"/api/v1/files/stage", &body)
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", sent.FormDataContentType())
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	raw, _ := io.ReadAll(res.Body)
+	var kept struct {
+		ID string `json:"id"`
+	}
+	if res.StatusCode != http.StatusOK || json.Unmarshal(raw, &kept) != nil || kept.ID == "" {
+		t.Fatalf("staging %s: %d %s", name, res.StatusCode, raw)
+	}
+	return kept.ID
 }

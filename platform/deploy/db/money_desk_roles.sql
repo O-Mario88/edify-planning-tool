@@ -286,6 +286,7 @@ DECLARE
   v_key varchar;
   v_lines varchar[];
   v_barred integer;
+  v_activities varchar[];
 BEGIN
   SELECT total_amount, period_key INTO v_total, v_key FROM public.fund_request
    WHERE id = p_id AND period = 'monthly' AND status = 'sent_to_accountant' FOR UPDATE;
@@ -305,15 +306,35 @@ BEGIN
      SET status = 'disbursed', disbursed_amount = p_amount, disbursed_at = p_now, disbursed_by_user_id = p_user,
          disburse_method = NULLIF(p_method, ''), disburse_reference = NULLIF(p_reference, ''), updated_at = p_now
    WHERE id = p_id;
-  UPDATE public.advance_request
-     SET status = 'disbursed', disbursed_amount = amount, disbursed_at = p_now, disbursed_by_user_id = p_user,
-         disburse_method = NULLIF(p_method, ''), disburse_reference = NULLIF(p_reference, ''), updated_at = p_now
-   WHERE budget_line_id = ANY (v_lines);
-  INSERT INTO public.disbursement (id, created_at, updated_at, amount_disbursed, disbursed_at, disbursed_by,
-      payment_method, payment_reference, notes, activity_id, fund_request_id)
-  SELECT gateway_day_money.new_id(), p_now, p_now, round(i.amount * (p_amount::double precision / v_total::double precision))::bigint,
-         p_now, p_user, p_method, p_reference, 'Monthly fund plan ' || v_key, i.activity_id, p_id
-    FROM public.fund_request_item i WHERE i.fund_request_id = p_id AND i.activity_schedule_cost_line_id IS NOT NULL;
+  -- What was paid is shared over the lines by largest remainder, as a week's
+  -- is: each officer accounts for what they received, and the advances and the
+  -- disbursement records both sum to exactly the amount paid.
+  WITH exact AS (
+    SELECT i.id AS item, i.ctid AS place, i.activity_id, i.activity_schedule_cost_line_id AS line,
+           i.amount * (p_amount::double precision / v_total::double precision) AS part
+      FROM public.fund_request_item i
+     WHERE i.fund_request_id = p_id AND i.activity_schedule_cost_line_id IS NOT NULL
+  ), ranked AS (
+    SELECT item, activity_id, line, floor(part)::bigint AS whole,
+           row_number() OVER (ORDER BY part - floor(part) DESC, place) AS turn,
+           round(sum(part) OVER ())::bigint - sum(floor(part)::bigint) OVER () AS short
+      FROM exact
+  ), shared AS (
+    SELECT item, activity_id, line, whole + CASE WHEN turn <= short THEN 1 ELSE 0 END AS paid FROM ranked
+  ), advanced AS (
+    UPDATE public.advance_request r
+       SET status = 'disbursed', disbursed_amount = k.paid, disbursed_at = p_now, disbursed_by_user_id = p_user,
+           disburse_method = NULLIF(p_method, ''), disburse_reference = NULLIF(p_reference, ''), updated_at = p_now
+      FROM (SELECT line, sum(paid)::bigint AS paid FROM shared GROUP BY line) k WHERE r.budget_line_id = k.line
+    RETURNING r.activity_id
+  ), recorded AS (
+    INSERT INTO public.disbursement (id, created_at, updated_at, amount_disbursed, disbursed_at, disbursed_by,
+        payment_method, payment_reference, notes, activity_id, fund_request_id)
+    SELECT gateway_day_money.new_id(), p_now, p_now, k.paid, p_now, p_user, p_method, p_reference,
+           'Monthly fund plan ' || v_key, k.activity_id, p_id FROM shared k
+    RETURNING activity_id)
+  SELECT array_agg(DISTINCT activity_id) INTO v_activities FROM advanced;
+  PERFORM gateway_day_money.project_actuals(v_activities, p_now);
   RETURN 0;
 END
 $fn$;

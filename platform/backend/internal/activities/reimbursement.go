@@ -123,6 +123,15 @@ func (s *Service) ConfirmReimbursement(ctx context.Context, p auth.Principal, ac
 	if err := reimbursementRefusal(answer); err != nil {
 		return Answer{}, err
 	}
+	// The last reimbursement received settles its week, which clearing the
+	// accounts could not close while the money was still owed.
+	if _, err := tx.Exec(ctx, `SELECT gateway_money_desk.close_week(w.id, $2)
+  FROM weekly_fund_request w
+ WHERE w.status = 'disbursed' AND EXISTS (
+   SELECT 1 FROM weekly_fund_request_line l JOIN advance_request r ON r.budget_line_id = l.activity_budget_line_id
+    WHERE l.weekly_fund_request_id = w.id AND r.id = $1)`, advanceID, s.now()); err != nil {
+		return Answer{}, fmt.Errorf("activities: closing the reimbursed week: %w", err)
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return Answer{}, fmt.Errorf("activities: committing the reimbursement: %w", err)
 	}
