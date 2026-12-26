@@ -300,7 +300,11 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "schooldesk") + sep: {"school_ownership_transfer", "district_portfolio_transfer", "cluster_score_setting"},
 		filepath.Join(root, "internal", "ssadesk") + sep:    {"ssa_record", "ssa_score", "unmatched_ssa_record"},
 		filepath.Join(root, "internal", "iadesk") + sep: {"ia_verification", "ia_verification_checklist", "ia_verification_decision",
-			"ia_verification_comment", "ia_returned_reason", "ia_verification_history", "ia_verification_sample", "ia_duplicate_activity", "ssa_record"},
+			"ia_verification_comment", "ia_returned_reason", "ia_verification_history", "ia_verification_sample", "ia_duplicate_activity", "ssa_record",
+			// Change stories judged, and the lending evidence and conclusions
+			// checked (deploy/db/mscs_roles.sql, lending_evidence_roles.sql).
+			"mscs_story", "target_ledger_dirty", "bt_loan_purpose_allocation", "bt_enrolment_snapshot", "bt_purpose_asset_output",
+			"bt_teacher_degree_beneficiary", "bt_loan_impact_assessment", "bt_mfi_loan"},
 		filepath.Join(root, "internal", "moneydesk") + sep: {"cost_catalogue", "cost_setting"},
 		filepath.Join(root, "internal", "hrdesk") + sep: {"leave", "leave_balance", "leave_type_policy", "temporary_coverage_assignment", "public_holiday", "calendar_block", "document_comment", "hr_performance_cycle", "hr_performance_review", "hr_performance_priority", "hr_value_commitment",
 			"hr_performance_snapshot", "hr_pip_plan", "monthly_personal_target",

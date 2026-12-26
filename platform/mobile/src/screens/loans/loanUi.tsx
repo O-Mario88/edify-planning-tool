@@ -70,12 +70,22 @@ export function CounterTile({ label, value, detail, icon: Icon, tone, isSelected
     >
       <Icon size={22} color={toneSet.fg} />
       <View style={styles.counterText}>
-        <Text style={[styles.counterLabel, { color: colors.text }]} numberOfLines={1}>
+        <Text
+          style={[styles.counterLabel, { color: colors.text }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+        >
           {label}
         </Text>
         <Text style={[styles.counterValue, { color: tone === 'alert' ? toneSet.fg : colors.text }]}>{value}</Text>
         {detail ? (
-          <Text style={[styles.counterDetail, { color: colors.textMuted }]} numberOfLines={1}>
+          <Text
+            style={[styles.counterDetail, { color: colors.textMuted }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
             {detail}
           </Text>
         ) : null}
@@ -109,7 +119,12 @@ export function SegmentTabs<T extends string>({ tabs, value, onChange }: Segment
             accessibilityState={{ selected: isOn }}
             style={[styles.segment, isOn && { backgroundColor: colors.primary }]}
           >
-            <Text style={[styles.segmentText, { color: isOn ? colors.primaryInk : colors.text }]} numberOfLines={1}>
+            <Text
+              style={[styles.segmentText, { color: isOn ? colors.primaryInk : colors.text }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
               {tab.label}
             </Text>
           </Pressable>
@@ -125,7 +140,12 @@ export function StatusChip({ label, tone }: { readonly label: string; readonly t
   const toneSet = toneColors(colors, tone);
   return (
     <View style={[styles.chip, { backgroundColor: toneSet.soft }]} accessibilityLabel={label}>
-      <Text style={[styles.chipText, { color: toneSet.fg }]} numberOfLines={1}>
+      <Text
+        style={[styles.chipText, { color: toneSet.fg }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
         {label}
       </Text>
     </View>

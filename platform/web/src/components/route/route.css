@@ -433,3 +433,8 @@ html:not(.theme-dark) [data-page='smart-route'] { background: linear-gradient(18
 .sr-stop__conflict { color: var(--edify-danger-text, #b91c1c) !important; }
 .sr-stop[data-kind='start'] .sr-stop__num { background: #15803d; color: #ffffff; }
 .sr-stop[data-kind='end'] .sr-stop__num { color: var(--brand-primary); }
+
+/* The narrowest phones give the whole date the calendar picture's room. */
+@media (max-width: 22.4rem) {
+  .sr-quick [data-edify-date-picker] > button > svg { display: none; }
+}

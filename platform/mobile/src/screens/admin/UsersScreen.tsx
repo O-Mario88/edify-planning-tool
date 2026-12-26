@@ -208,10 +208,10 @@ function AccountRow({ account, selfId, onAct }: {
     <View style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.raisedBorder }]}>
       <View style={styles.cardTop}>
         <View style={styles.grow}>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+          <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
             {account.name}
           </Text>
-          <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
+          <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={2}>
             {account.email}
           </Text>
         </View>

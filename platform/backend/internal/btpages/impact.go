@@ -119,7 +119,7 @@ ORDER BY i.due_date, i.id LIMIT `+strconv.Itoa(btportfolio.Rules.Loans.RowLimit)
 		if x.school != "" && x.schoolPK != "" && slices.Contains(btportfolio.Rules.SchoolLinkRoles, p.ActiveRole) {
 			school.Href = "/schools/" + url.PathEscape(x.schoolPK)
 		}
-		cells := []*screensv1.PageCell{{Text: x.code}, school, {Text: closedschools.Collapse(x.mfi + x.purpose)},
+		cells := []*screensv1.PageCell{{Text: x.code}, school, {Text: closedschools.Collapse(x.mfi + " · " + x.purpose)},
 			{Text: x.due.Format("02 Jan 2006")},
 			badgeCell(btportfolio.Label(btportfolio.Rules.ImpactStatuses, x.classification), ""),
 			badgeCell(btportfolio.Label(btportfolio.Rules.IAStatuses, x.ia), "")}

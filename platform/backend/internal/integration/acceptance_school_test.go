@@ -205,6 +205,11 @@ func TestANewSchoolGoesFromTheRegisterToClearedAccounts(t *testing.T) {
 	r.told("pl1", "weekly_fund_request_submitted", week, 0)
 	r.kept(r.fills("cceo", send, nil), "submitted for supervisor approval")
 	r.told("cceo", "weekly_fund_request_returned", week, 0)
+	back := "/fund-requests/weekly/" + week + "/return-drawer" + tail
+	r.declined(r.press("pl2", back, "", map[string]string{"reason": "Not my team"}))
+	r.kept(r.fills("pl1", back, map[string]string{"reason": "Check the day"}), "returned to its owner")
+	r.is(`SELECT status FROM weekly_fund_request WHERE id = '`+week+`'`, "returned_by_pl")
+	r.kept(r.fills("cceo", send, nil), "submitted for supervisor approval")
 	r.told("pl1", "weekly_fund_request_submitted", week, 1)
 	approve := "/fund-approvals/approve?" + theWeek
 	r.kept(r.fills("pl1", approve, nil), "approved and sent to the Accountant")
@@ -266,6 +271,13 @@ func TestANewSchoolGoesFromTheRegisterToClearedAccounts(t *testing.T) {
 	r.refused(r.press("cceo", "/fund-requests/advances/"+advance+"/pl-approve"+tail, "", nil), "cannot approve your own")
 	r.refused(r.press("pl2", "/fund-requests/advances/"+advance+"/pl-approve"+tail, "", nil), "another Program Lead's team")
 	r.told("pl1", "advance_accountability_submitted", advance, 1)
+	redo := "/fund-requests/advances/" + advance + "/pl-return" + tail
+	r.declined(r.press("pl2", redo, "", map[string]string{"reason": "Not my team"}))
+	r.kept(r.fills("pl1", redo, map[string]string{"reason": "The receipt is blurred"}), "returned for correction")
+	r.told("cceo", "accountability_pl_returned", advance, 1)
+	file = stageFile(t, r.tokens["cceo"], "clear receipt.pdf", "application/pdf", []byte("%PDF-1.4\n%%EOF\n"))
+	r.kept(r.fills("cceo", accounts, map[string]string{"amount_spent": "9000", "amount_returned": r.one(`SELECT (` + paid + ` - 9000)::text`), "netsuite_code": "EXP-1", "receipt_file": file,
+		"variance_note": "Lunch was cheaper"}), "")
 	r.kept(r.press("pl1", "/fund-requests/advances/"+advance+"/pl-approve"+tail, "", nil), "sent to the Accountant")
 	r.told("pl1", "advance_accountability_submitted", advance, 0)
 	r.told("accountant", "advance_accountability_ready", advance, 1)

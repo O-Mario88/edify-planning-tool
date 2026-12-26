@@ -71,6 +71,10 @@ func TestEveryRoleIsSentWhereTheExistingApplicationSendsIt(t *testing.T) {
 	}
 }
 
+// drawnBefore are addresses the existing application draws a page at, so its
+// export has no redirect for them; the same reading is another page's here.
+var drawnBefore = map[string]bool{"/mfi-portal": true, "/rvp/approvals": true}
+
 // Every address of the table is one the answers cover.
 func TestEveryOldAddressIsCompared(t *testing.T) {
 	raw, err := os.ReadFile("testdata/redirects.json")
@@ -87,7 +91,7 @@ func TestEveryOldAddressIsCompared(t *testing.T) {
 		asked[strings.TrimSuffix(path, "/")] = true
 	}
 	for address := range addresses {
-		if !asked[address] {
+		if !asked[address] && !drawnBefore[address] {
 			t.Errorf("%s is not in the exported answers", address)
 		}
 	}

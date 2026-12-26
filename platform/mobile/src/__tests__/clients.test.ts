@@ -31,6 +31,20 @@ function transport(fetchImpl: FetchLike, token: string | null = 'access-token'):
 }
 
 describe('gateway client', () => {
+  test('asks for a page under its other spelling before saying it is not there', async () => {
+    const asked: string[] = [];
+    const fetchImpl: FetchLike = async (_url, init) => {
+      const { path } = JSON.parse(String(init.body)) as { path: string };
+      asked.push(path);
+      return path === '/planning-monitor/' ? response(200, { header: { title: 'Planning Monitor' } }) : response(404, { code: 'not_found', message: 'This was not found.' });
+    };
+    const api = createEdifyApi(transport(fetchImpl));
+    expect((await api.getPage('/planning-monitor', {})).header?.title).toBe('Planning Monitor');
+    await expect(api.getPage('/nowhere', {})).rejects.toMatchObject({ code: 'not_found' });
+    expect(asked).toEqual(['/planning-monitor', '/planning-monitor/', '/nowhere', '/nowhere/']);
+  });
+
+
   test('lists schools through the contract route with the bearer token', async () => {
     const fetchImpl = jest.fn<ReturnType<FetchLike>, Parameters<FetchLike>>(async () =>
       response(200, {

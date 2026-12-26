@@ -356,7 +356,7 @@ func (d *dashboard) portfolio(now time.Time) []portfolioRow {
 			r.partner = prs[0]
 		}
 		if at, ok := upcoming[p.id]; ok {
-			r.next = djangoDateTime(at.In(zone))
+			r.next = dayOrHour(at.In(zone))
 		}
 		for _, i := range p.targetList() {
 			r.interventions = append(r.interventions, interventionLabel(i))
@@ -728,6 +728,11 @@ var apMonths = [...]string{"Jan.", "Feb.", "March", "April", "May", "June", "Jul
 // "midnight" / "noon", as the template's default datetime rendering writes it.
 func djangoDateTime(t time.Time) string {
 	return fmt.Sprintf("%s %d, %d, %s", apMonths[t.Month()-1], t.Day(), t.Year(), djangoP(t))
+}
+
+// dayOrHour is a planned moment: the day alone when no hour was set.
+func dayOrHour(t time.Time) string {
+	return strings.TrimSuffix(djangoDateTime(t), ", midnight")
 }
 
 func djangoP(t time.Time) string {

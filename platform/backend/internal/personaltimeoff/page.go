@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/peopledirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
 
@@ -306,8 +307,8 @@ func (v *view) trackerBlocks() []*screensv1.PageBlock {
 			coverName = l.coverName
 		}
 		rows = append(rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			cell(l.staffName + v.reviewer(l, "System")), cell(l.staffRole), cell(v.label(l.kind)), cell(l.start + " – " + l.end),
-			cell(strconv.Itoa(l.charged) + "d"), cell(balance), cell(coverName), cell(l.status)}})
+			cell(l.staffName + " · Reviewer: " + v.reviewer(l, "System")), cell(peopledirectory.RoleLabel(l.staffRole)), cell(v.label(l.kind)), cell(l.start + " – " + l.end),
+			cell(strconv.Itoa(l.charged) + "d"), cell(balance), cell(coverName), cell(pyTitle(strings.ReplaceAll(l.status, "_", " ")))}})
 	}
 	if len(v.tracker) == 0 {
 		rows = append(rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{

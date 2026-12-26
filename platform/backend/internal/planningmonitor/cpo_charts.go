@@ -89,7 +89,7 @@ func cpoChartBlocks(snap *cpoSnapshot) []*screensv1.PageBlock {
 			table.Rows = append(table.Rows, &screensv1.PageRow{Cells: cells})
 		}
 		out = append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: chart.title}},
-			textPanel("Chart data"), &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: table}})
+			&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: table}})
 	}
 	return out
 }

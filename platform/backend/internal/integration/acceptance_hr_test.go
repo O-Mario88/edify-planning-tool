@@ -121,7 +121,29 @@ func TestLeaveGoesFromTheRequestToThePlan(t *testing.T) {
 	r.is(balance, "0/"+days+"/"+days)
 	r.told(lead, "leave_requested", extra, 0)
 	r.refused(r.press(lead, "/leave/approvals/"+extra+"/approve", "", nil), "already cancelled")
-	r.kept(r.fills("cceo", ask, form(later, later, "")), "submitted successfully")
+	r.kept(r.fills("cceo", ask, form(later, later, peer)), "submitted successfully")
+
+	// The lead returns it, passes it up, or says no with a reason.
+	newest := func() string {
+		return "/leave/approvals/" + r.newest("leave", `staff_id = '`+staff+`'`)
+	}
+	returned := newest()
+	r.declined(r.press("pl2", returned+"/return", "", map[string]string{"reason": "Not yours"}))
+	r.kept(r.fills(lead, returned+"/return", map[string]string{"reason": "Pick another week"}), "")
+	r.told("cceo", "leave_returned", strings.TrimPrefix(returned, "/leave/approvals/"), 1)
+	r.declined(r.press(lead, returned+"/approve", "", nil))
+	r.kept(r.fills("cceo", ask, form(later, later, peer)), "submitted successfully")
+	refused := newest()
+	r.declined(r.press("cceo", refused+"/escalate", "", map[string]string{"reason": "Me"}))
+	r.kept(r.fills(lead, refused+"/escalate", map[string]string{"reason": "Needs the Country Director"}), "")
+	r.kept(r.fills("hr", refused+"/reject", map[string]string{"reason": "The week is full"}), "")
+	r.is(balance, "0/"+days+"/"+days)
+
+	// Human Resources ends an arranged cover.
+	revoke := "/leave/coverage/" + r.one(`SELECT id FROM temporary_coverage_assignment WHERE leave_request_id = '`+request+`'`) + "/revoke"
+	r.declined(r.press("cceo", revoke, "", nil))
+	r.kept(r.fills("hr", revoke, map[string]string{"reason": "Back early"}), "")
+	r.is(`SELECT count(*) FROM temporary_coverage_assignment WHERE leave_request_id = '`+request+`' AND status = 'active'`, "0")
 }
 
 // Journey 13 of the acceptance list: Human Resources drafts the year's
@@ -152,6 +174,15 @@ func TestAPerformanceReviewGoesFromTheDraftToTheArchive(t *testing.T) {
 	}
 	priority := r.one(`SELECT id FROM hr_performance_priority WHERE review_id = '` + review + `' ORDER BY sequence LIMIT 1`)
 	at, says := cycle+"/"+review, conversation+"/priority/"+priority
+	agree := conversation + "/" + review + "/agree-priorities"
+	r.declined(r.press("cceo", agree, "", nil))
+	r.declined(r.press("pl2", agree, "", nil))
+	// No screen sends priorities to the lead yet, in either application.
+	if _, err := admin.Exec(context.Background(), `UPDATE hr_performance_review SET stage = 'priorities_manager_review' WHERE id = $1`, review); err != nil {
+		t.Fatal(err)
+	}
+	r.kept(r.fills("pl1", agree, nil), "priorities are agreed")
+	r.kept(r.fills("hr", at+"/return", map[string]string{"reason": "One figure is wrong"}), "")
 	r.kept(r.fills("hr", at+"/approve", nil), "Agreement approved")
 	r.refused(r.press("hr", at+"/approve", "", nil), "approved and locked already")
 
@@ -171,6 +202,12 @@ func TestAPerformanceReviewGoesFromTheDraftToTheArchive(t *testing.T) {
 	r.kept(r.fills("cceo", says+"/employee", mine), "")
 	r.shows("pl1", conversation+"?staff="+r.staffOf("cceo"), "Reached most schools")
 	r.kept(r.fills("pl1", says+"/manager", theirs), "")
+	// A value is reflected on in the same way as a priority.
+	value := conversation + "/value/" + r.one(`SELECT id FROM hr_value_commitment WHERE review_id = '`+review+`' ORDER BY id LIMIT 1`)
+	r.declined(r.press("pl2", value+"/manager", "", map[string]string{"manager_evidence": "Not mine"}))
+	r.kept(r.fills("cceo", value+"/employee", map[string]string{"employee_reflection": "Prayed with each school"}), "")
+	r.kept(r.fills("pl1", value+"/manager", map[string]string{"manager_evidence": "Seen every week"}), "")
+	r.is(`SELECT employee_reflection || '/' || manager_evidence FROM hr_value_commitment WHERE id = '`+strings.TrimPrefix(value, conversation+"/value/")+`'`, "Prayed with each school/Seen every week")
 	r.kept(r.fills("pl1", sign, nil), "signed off and locked")
 	r.refused(r.press("cceo", says+"/employee", "", mine), "signed off")
 	r.refused(r.press("pl1", at+"/reopen", "", map[string]string{"reason": "x"}), "do not have permission")

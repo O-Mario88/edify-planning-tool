@@ -17,7 +17,7 @@ func TestTheProjectAssignDrawerNamesEachSchoolsProjectAndOffersTheProjectsPartne
 		ProjectPartners: []string{"p2"}, Listed: true,
 	}
 	partners := []coreforms.Partner{{ID: "p1", Name: "Build Africa"}, {ID: "p2", Name: "Room to Read"}}
-	d := projectAssignDrawer(sel, partners, true)
+	d := projectAssignDrawer(sel, partners, true, nil)
 	if d.GetTitle() != "Assign 1 project school to a partner" || d.GetSubmitLabel() != "Assign 1 school" || !d.GetCanSubmit() {
 		t.Fatalf("head: %v", d)
 	}
@@ -47,7 +47,7 @@ func TestTheProjectAssignDrawerNamesEachSchoolsProjectAndOffersTheProjectsPartne
 		}
 	}
 	sel.ProjectPartners = nil
-	options = projectAssignDrawer(sel, partners, false).GetItems()[3].GetField().GetOptions()
+	options = projectAssignDrawer(sel, partners, false, nil).GetItems()[3].GetField().GetOptions()
 	if len(options) != 4 || !options[1].GetDisabled() || options[1].GetLabel() != projectAssignNoListed {
 		t.Fatalf("no shared partner: %v", options)
 	}

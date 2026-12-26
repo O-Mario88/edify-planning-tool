@@ -112,6 +112,8 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/cluster_membership_rol
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/cluster_create_roles.sql"
 # A Most Significant Change Story submitted through Go: the story's columns.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/mscs_roles.sql"
+# The lending evidence checked, and loan impact conclusions prepared and verified, through Go.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/lending_evidence_roles.sql"
 # Native Go security incident & partner login release relay replacements (Step 2).
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/relay_ops_roles.sql"
 # Native Go cluster leader account onboarding (Batch 10).

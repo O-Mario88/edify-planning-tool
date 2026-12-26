@@ -201,7 +201,7 @@ function ApplicationCard({ row, onOpen }: { readonly row: LoanApplicationRow; re
       </View>
       <View style={styles.cardFacts}>
         <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(row.requestedUgx)}</Text>
-        <Text style={[opsStyles.meta, { color: colors.textMuted }]} numberOfLines={1}>
+        <Text style={[opsStyles.meta, { color: colors.textMuted }]} numberOfLines={2}>
           {row.purposeLabel} · {row.lenderName}
         </Text>
       </View>

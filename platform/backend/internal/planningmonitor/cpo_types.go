@@ -45,11 +45,11 @@ func typeRow(key, label string, t cpoTally, total bool, query, typeQuery string,
 	cells := []*screensv1.PageCell{}
 	head := []any{feeddom.El("span", "", label)}
 	if !needsVisits {
-		head = append(head, feeddom.El("span", "cpo-hint", feeddom.El("span", "", "outreach only")))
+		head = append(head, " ", feeddom.El("span", "cpo-hint", feeddom.El("span", "", "outreach only")))
 	}
 	status := t.n("planned_full") + t.n("planned_part") + t.partnerToPlan() + t.n("unplanned")
 	if unaccounted := t.n("visit_schools") - status; unaccounted != 0 {
-		head = append(head, feeddom.El("span", "cpo-flagged", feeddom.El("span", "",
+		head = append(head, " ", feeddom.El("span", "cpo-flagged", feeddom.El("span", "",
 			cpoFmtRaw(unaccounted)+" school"+pluralize(unaccounted, "", "s")+" not accounted for")))
 	}
 	cells = append(cells, cellOf(head...), cellOf(fig(t.n("schools"), "", "all")))

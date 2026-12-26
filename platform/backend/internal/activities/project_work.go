@@ -214,9 +214,19 @@ type Training struct {
 // StaffTrainings are the courses staff may deliver in school today, the
 // projects' own first.
 func (s *Service) StaffTrainings(ctx context.Context, projects []string) ([]Training, error) {
+	return s.trainings(ctx, projects, "i.staff_delivery_allowed")
+}
+
+// PartnerTrainings are the courses a partner may be handed, the projects'
+// own first.
+func (s *Service) PartnerTrainings(ctx context.Context, projects []string) ([]Training, error) {
+	return s.trainings(ctx, projects, "i.partner_delivery_allowed")
+}
+
+func (s *Service) trainings(ctx context.Context, projects []string, by string) ([]Training, error) {
 	rows, err := s.db.Query(ctx, `SELECT i.id, i.display_name, EXISTS (SELECT 1 FROM activity_project_mapping m
    WHERE m.catalogue_item_id = i.id AND m.active AND m.project_id = ANY($2))
-FROM activity_catalogue_item i WHERE `+effective+` AND i.is_training_course AND i.staff_delivery_allowed
+FROM activity_catalogue_item i WHERE `+effective+` AND i.is_training_course AND `+by+`
 ORDER BY 3 DESC, lower(i.display_name)`, dateOnly(s.now().In(s.kampala)).Format(time.DateOnly), projects)
 	if err != nil {
 		return nil, fmt.Errorf("activities: reading the trainings: %w", err)

@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iaframework"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -54,6 +55,8 @@ type Programs interface {
 type Service struct {
 	Scores   *ssadesk.Service
 	Programs Programs
+	// Reviews says who may judge what a colleague wrote.
+	Reviews iaframework.Framework
 }
 
 func (s *Service) shown(c *desk.Call, w *work) ([]*desk.Item, error) {

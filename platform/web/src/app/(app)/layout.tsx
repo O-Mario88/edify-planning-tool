@@ -12,6 +12,7 @@ import { OfflineSupport } from '@/components/shell/OfflineSupport';
 import { PhoneMenu } from '@/components/shell/TopBarControls';
 import { RealtimeBridge } from '@/components/shell/RealtimeBridge';
 import { ViewportSync } from '@/components/shell/ViewportSync';
+import { appOnlyRole } from '@/lib/appOnly';
 import { asReader, currentPath } from '@/lib/auth';
 import { environment } from '@/lib/environment';
 import { gatewayClient, isUnavailable } from '@/lib/gateway';
@@ -74,7 +75,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
       >
         Skip to main content
       </a>
-      <Sidebar sections={sections} path={path} />
+      <Sidebar sections={sections} path={path} notices={!appOnlyRole(account.activeRole)} />
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <TopBar search={pageSearch(path)} account={account} existingWebUrl={environment().existingWebUrl} counts={{ messages, notifications }} />
         {/* The page scrolls inside main, so main takes keyboard focus (tab order),

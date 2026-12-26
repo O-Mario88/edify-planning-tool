@@ -25,6 +25,7 @@ import { SchoolVisitPrompt } from '../offline/VisitPrompt';
 import type { PageAction } from '../gen/edify/screens/v1/page_pb';
 import type { GetSchoolProfileResponse } from '../gen/edify/screens/v1/school_profile_pb';
 import { isEdTechPage } from '../nativePages';
+import { asksForFile, isDrawerOnly } from '../ui/page/pageLinks';
 import { fonts, useTheme } from '../theme';
 import { MakeRoomContext } from '../ui/Dropdown';
 import { PageBlocksView } from '../ui/page/PageBlocksView';
@@ -72,9 +73,19 @@ interface SchoolProfileScreenProps {
   readonly onOpenSchool: (schoolId: string) => void;
   /** Opens a page the app draws itself. */
   readonly onOpen: (url: string) => void;
+  /** Whether the app draws a web path itself. */
+  readonly isNative: (path: string) => boolean;
 }
 
-export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, backLabel, onOpenRoute }: SchoolProfileScreenProps) {
+export function SchoolProfileScreen({
+  schoolId,
+  onBack,
+  onOpen,
+  onOpenSchool,
+  isNative,
+  backLabel,
+  onOpenRoute,
+}: SchoolProfileScreenProps) {
   const { api, environment, signOut, state } = useSession();
   const activeRole = state.status === 'signedIn' ? state.session.activeRole : '';
   const { colors } = useTheme();
@@ -86,6 +97,8 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
   const [isProjectOpen, setIsProjectOpen] = useState(false);
   const [webDrawer, setWebDrawer] = useState<string | null>(null);
   const [planningDrawer, setPlanningDrawer] = useState<'schedule' | 'assign' | null>(null);
+  /** Any other form of the page, by its path. */
+  const [form, setForm] = useState('');
   const [toast, setToast] = useState('');
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
@@ -143,13 +156,21 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
         onOpenSchool(decodeURIComponent(school[1]));
         return;
       }
-      if (isEdTechPage(url.pathname)) {
+      if (isDrawerOnly(url.pathname)) {
+        setForm(url.pathname + url.search);
+        return;
+      }
+      if (asksForFile(url.searchParams)) {
+        openWeb(url.pathname + url.search);
+        return;
+      }
+      if (isEdTechPage(url.pathname) || isNative(url.pathname)) {
         onOpen(url.pathname + url.search);
         return;
       }
       openWeb(url.pathname + url.search);
     },
-    [data?.webPath, onOpen, onOpenSchool, openWeb, schoolId],
+    [data?.webPath, isNative, onOpen, onOpenSchool, openWeb, schoolId],
   );
 
   const makeRoom = useCallback((pixels: number) => {
@@ -171,8 +192,12 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
       setPlanningDrawer(planning[1]);
       return;
     }
-    // The page's other drawers are on the web: open the profile there.
-    openWeb(`${data?.webPath ?? `/schools/${schoolId}`}?tab=${query.tab || 'overview'}`);
+    // The page's other forms, by their own address.
+    if (action.drawer) {
+      setForm(action.href);
+      return;
+    }
+    openLink(action.href);
   }
 
   function trackScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -277,6 +302,17 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
                 onBack();
                 return;
               }
+              setToast(message);
+              void load();
+            }}
+          />
+        ) : null}
+        {form ? (
+          <WebDrawer
+            source={{ path: form }}
+            onClose={() => setForm('')}
+            onSaved={(message) => {
+              setForm('');
               setToast(message);
               void load();
             }}

@@ -506,3 +506,8 @@ dialog[data-ph='sheet'] [data-ph='row-name'] { font-size: 16px !important; line-
 [data-ph][hidden], [data-ph] [hidden] { display: none !important; }
 
 }
+
+/* The narrowest phones: a switch of two long names keeps both whole. */
+@media (max-width: 22.4rem) {
+  [data-ph='switch'] > [data-ph='seg'] { padding: 0 6px !important; letter-spacing: -0.01em !important; }
+}

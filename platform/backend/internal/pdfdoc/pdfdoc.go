@@ -53,7 +53,7 @@ func pdfText(raw string) string {
 		case r < 127:
 			b.WriteRune(r)
 		default:
-			b.WriteByte('?')
+			b.WriteString(Latin(string(r)))
 		}
 	}
 	return b.String()

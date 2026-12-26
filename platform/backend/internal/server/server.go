@@ -586,7 +586,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), &formdesk.Service{Work: save, Forms: evidenceSvc}, screenService,
 					&programmedesk.Service{Accounts: accountService, Teams: staffService, Forms: programmeForms},
 					&admindesk.Service{Tickets: tickets, Accounts: accountService, Teams: staffService}, regionPages).
-					Add(pulse.Routes()...).Add(delivery.Routes()...))
+					Add(pulse.Routes()...).Add(delivery.Routes()...).Add(batchpayments.NewService(pool, time.Now).Routes()...))
 				screenService.WithStories(mscs.New(pool, time.Now))
 				screenService.WithListDrawers(programmerollout.NewService(pool, time.Now), trainingsummary.NewService(pool, time.Now),
 					dashboard.NewLeadDrawer(pool, time.Now), dashboard.NewCCEODrawer(pool, time.Now))

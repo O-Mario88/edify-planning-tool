@@ -160,6 +160,15 @@ CHECKS = r"""(size) => {
     .filter((e) => drawn(e) && cutBy(e)).map(say).slice(0, 8);
   out['tick-box-clipped'] = [...main.querySelectorAll('input[type=checkbox], input[type=radio]')]
     .filter((e) => drawn(e) && cutBy(e)).map((e) => say(e.closest('label, td, li') || e) || 'a tick box').slice(0, 8);
+  // A line a list has scrolled past is not on the page until it is scrolled to.
+  const scrolledPast = (r, e) => {
+    for (; e && e !== document.body; e = e.parentElement) {
+      if (!/auto|scroll|hidden|clip/.test(getComputedStyle(e).overflowY)) continue;
+      const b = e.getBoundingClientRect(), middle = (r.top + r.bottom) / 2;
+      if (middle > b.bottom || middle < b.top) return true;
+    }
+    return false;
+  };
   const lines = [];
   const words = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
   for (let n = words.nextNode(); n && lines.length < 1500; n = words.nextNode()) {
@@ -167,7 +176,7 @@ CHECKS = r"""(size) => {
     if (!n.textContent.trim() || !el || !drawn(el) || el.closest('svg, canvas, script, style, option, select, .leaflet-container')) continue;
     const range = document.createRange();
     range.selectNodeContents(n);
-    for (const r of range.getClientRects()) if (r.width > 4 && r.height > 6 && r.bottom > 0) lines.push([r, el, n.textContent.trim().slice(0, 40)]);
+    for (const r of range.getClientRects()) if (r.width > 4 && r.height > 6 && r.bottom > 0 && !scrolledPast(r, el)) lines.push([r, el, n.textContent.trim().slice(0, 40)]);
   }
   lines.sort((a, b) => a[0].top - b[0].top);
   const fixed = (e) => { for (; e && e !== document.body; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position)) return true; return false; };

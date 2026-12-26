@@ -2,6 +2,7 @@ package iapages
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -170,7 +171,12 @@ SELECT m.id, m.title, m.user_id, m.status, m.outcome_area, m.intervention, s.nam
 // each code's newest version that is not retired or superseded, a draft
 // marked so.
 func (s *Service) outcomeAreaLabels(ctx context.Context) (map[string]string, error) {
-	rows, err := s.db.Query(ctx, `SELECT code, name, status FROM impact_outcome_area
+	return OutcomeAreas(ctx, s.db)
+}
+
+// OutcomeAreas are the areas a story may be tagged with, by code.
+func OutcomeAreas(ctx context.Context, db schooldirectory.Querier) (map[string]string, error) {
+	rows, err := db.Query(ctx, `SELECT code, name, status FROM impact_outcome_area
 WHERE status <> ALL($1) ORDER BY code, version DESC`, rules.OutcomeAreaHiddenStatuses)
 	if err != nil {
 		return nil, fmt.Errorf("iapages: reading the outcome areas: %w", err)
@@ -192,6 +198,46 @@ WHERE status <> ALL($1) ORDER BY code, version DESC`, rules.OutcomeAreaHiddenSta
 	}
 	return out, rows.Err()
 }
+
+// Told is one story as its reviewer reads it.
+type Told struct {
+	ID, Title, Author, AuthorName, Country, Narrative, Status, OutcomeArea, Intervention, Reviewer string
+	School, Evidence, ReturnReason                                                                 string
+	Date                                                                                           time.Time
+	Reviewed                                                                                       *time.Time
+}
+
+// ReadStory is mscs_review.assert_readable: a story the reader may open,
+// held for a save when lock says so; nil for none. A story's country is its
+// school's, else the one it was told in, else its author's.
+func ReadStory(ctx context.Context, db schooldirectory.Querier, scope schooldirectory.Scope, id, lock string) (*Told, error) {
+	args := []any{id}
+	where := storyReach(scope, &args)
+	var t Told
+	err := db.QueryRow(ctx, `SELECT m.id, m.title, m.user_id, COALESCE((SELECT u.name FROM "user" u WHERE u.id = m.user_id), ''),
+  COALESCE(NULLIF(TRIM((SELECT r.country FROM region r WHERE r.id = s.region_id)), ''), NULLIF(TRIM(m.country), ''),
+    (SELECT TRIM(sp.country) FROM staff_profile sp WHERE sp.user_id = m.user_id LIMIT 1), ''),
+  m.narrative, m.status, m.outcome_area, m.intervention, COALESCE((SELECT u.name FROM "user" u WHERE u.id = m.reviewed_by), ''),
+  COALESCE(s.name, ''), COALESCE(m.evidence_uri, ''), COALESCE(m.return_reason, ''), m.story_date, m.reviewed_at
+ FROM mscs_story m LEFT JOIN school s ON s.id = m.school_id WHERE m.id = $1 AND `+where+lock, args...).Scan(&t.ID, &t.Title, &t.Author, &t.AuthorName,
+		&t.Country, &t.Narrative, &t.Status, &t.OutcomeArea, &t.Intervention, &t.Reviewer, &t.School, &t.Evidence, &t.ReturnReason, &t.Date, &t.Reviewed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("iapages: reading a change story: %w", err)
+	}
+	return &t, nil
+}
+
+// StoryStatus is a story status in words, and StoryDomain an SSA domain.
+func StoryStatus(status string) string { return statusLabel(status) }
+
+// StoryDomain is an SSA domain in words, or "".
+func StoryDomain(key string) string { return rules.InterventionLabels[key] }
+
+// StoryDomains are the SSA domains a story may be tagged with, by key.
+func StoryDomains() map[string]string { return rules.InterventionLabels }
 
 type storiesView struct {
 	role                 Role

@@ -79,7 +79,7 @@ export function MenuScreen({ session, sections, isNative, onOpen }: MenuScreenPr
                 style={[styles.row, index > 0 && { borderTopWidth: 1, borderTopColor: colors.raisedBorder }]}
               >
                 <SvgIcon xml={item.iconSvg} size={20} color={colors.textMuted} />
-                <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={1}>
+                <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={2}>
                   {item.label}
                 </Text>
                 {isNative(item.url) ? (
@@ -156,7 +156,7 @@ function RoleSwitcher({ session }: { readonly session: Session }) {
             accessibilityLabel={choice.isCurrent ? `${choice.label}, current` : `Work as ${choice.label}`}
             style={[styles.row, index > 0 && { borderTopWidth: 1, borderTopColor: colors.raisedBorder }]}
           >
-            <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={1}>
+            <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={2}>
               {choice.label}
             </Text>
             {pending === choice.key ? <ActivityIndicator size="small" color={colors.primary} /> : null}

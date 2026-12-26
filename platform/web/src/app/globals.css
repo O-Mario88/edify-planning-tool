@@ -309,3 +309,9 @@ main [data-directory-name]:not(#edify-wrap) {
 main [data-rail-folded] { display: none !important; }
 main .edify-rail-more__menu:not(:popover-open) { display: none !important; }
 main .edify-rail-more__menu:popover-open { position: fixed; }
+
+/* On a narrow phone a filter's name takes a second line instead of being cut. */
+@media (max-width: 24.4rem) {
+  main .edify-filter-row__field { justify-content: flex-end; }
+  main .edify-filter-row__field .edify-filter-label { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.15; }
+}

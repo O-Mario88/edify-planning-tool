@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, Geist_700Bold_Italic, useFonts } from '@expo-google-fonts/geist';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -16,9 +16,12 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { MenuScreen, WebOnlyScreen } from './src/screens/MoreScreen';
 import { SchoolProfileScreen } from './src/screens/SchoolProfileScreen';
 import { PageScreen } from './src/screens/PageScreen';
-import { drawerOf, schoolOf as schoolAt } from './src/ui/page/pageLinks';
-import { PAGE_PATHS, isEdTechPage } from './src/nativePages';
+import { drawerOf, isDrawerOnly, overItsPage, schoolOf as schoolAt } from './src/ui/page/pageLinks';
+import { opensOnWeb } from './src/webOnly';
 import { HOME_URL, landingUrl } from './src/landing';
+import { MessagesScreen } from './src/screens/inbox/MessagesScreen';
+import { NotificationsScreen } from './src/screens/inbox/NotificationsScreen';
+import { NOTIFICATIONS_URL, isInboxUrl } from './src/screens/inbox/inboxData';
 import { SchoolsScreen } from './src/screens/SchoolsScreen';
 import { NewPasswordScreen } from './src/screens/NewPasswordScreen';
 import { UsersScreen } from './src/screens/admin/UsersScreen';
@@ -72,8 +75,6 @@ function start(): Startup {
 
 const startup = start();
 
-/** The screens the app draws itself beside its pages. */
-const OWN_SCREENS: readonly string[] = ['/home', '/schools'];
 /** The existing role a Cluster Leader signs in with (apps/core/rbac.py). */
 const CLUSTER_LEADER = 'ClusterLeader';
 
@@ -91,13 +92,6 @@ function queryOf(url: string): Record<string, string> {
   const [address] = url.split('#');
   const at = address.indexOf('?');
   return at < 0 ? {} : Object.fromEntries(new URLSearchParams(address.slice(at + 1)).entries());
-}
-
-/** The pages the app draws from their components: those the menu marks
- * (the feed's own list, for this reader), and the known ones until it loads. */
-function pagesOf(navigation: GetNavigationResponse | null): ReadonlySet<string> {
-  const items = [...(navigation?.bottom ?? []), ...(navigation?.sections ?? []).flatMap((section) => section.items)];
-  return new Set([...PAGE_PATHS, ...items.filter((item) => item.native).map((item) => pathOf(item.url))]);
 }
 
 export default function App() {
@@ -241,7 +235,7 @@ const PARTNER_TEAM_URL = '/partner/users';
 const PARTNER_ADMIN = 'PartnerAdmin';
 
 function SignedIn({ session }: { readonly session: Session }) {
-  const { api } = useSession();
+  const { api, environment } = useSession();
   const { isDark } = useTheme();
   const { pendingCount, isOnline } = useOffline();
   // Offline, or captures waiting: say so in the top bar, leading to the queue.
@@ -280,25 +274,9 @@ function SignedIn({ session }: { readonly session: Session }) {
     };
   }, [api, session.activeRole, actingNow]);
 
-  const pages = useMemo(() => pagesOf(navigation), [navigation]);
-  // Every other path opens on the web.
-  const isNative = useCallback(
-    (url: string) =>
-      url === LEADERS_URL ||
-      url === SUPPORT_URL ||
-      (pathOf(url) === USERS_URL && session.activeRole === ADMIN) ||
-      (pathOf(url) === PARTNER_TEAM_URL && session.activeRole === PARTNER_ADMIN) ||
-      pathOf(url) === ACTING_URL ||
-      isLoansUrl(url) ||
-      isRouteUrl(url) ||
-      url === LOCATION_REPORTS_URL ||
-      url === OFFLINE_QUEUE_URL ||
-      OWN_SCREENS.includes(pathOf(url)) ||
-      pages.has(pathOf(url)) ||
-      isEdTechPage(pathOf(url)) ||
-      schoolOf(url) !== null,
-    [pages, session.activeRole],
-  );
+  // The site's own addresses and files go to the browser; the app opens the
+  // rest, and PageScreen says so when a page turns out not to be drawn.
+  const isNative = useCallback((url: string) => url.startsWith('app:') || !opensOnWeb(pathOf(url)), []);
   // Staff who manage cluster leaders find them under their own menu.
   const sections = useMemo(
     () => {
@@ -314,7 +292,12 @@ function SignedIn({ session }: { readonly session: Session }) {
     [navigation, session.activeRole],
   );
   const open = useCallback((url: string, label: string) => setRoute({ url, label }), []);
-  const openPage = useCallback((url: string) => open(url, ''), [open]);
+  const openPage = useCallback((url: string) => open(isDrawerOnly(pathOf(url)) ? overItsPage(url) : url, ''), [open]);
+  // A notice's own link: a page here, or a file or site page in the browser.
+  const openLink = useCallback(
+    (url: string) => (isNative(url) ? openPage(url) : void Linking.openURL(`${environment.identityUrl}${url}`)),
+    [environment.identityUrl, isNative, openPage],
+  );
   // A school opened from a field route (or the location reports) goes back there (same day).
   const [schoolFrom, setSchoolFrom] = useState<Route | null>(null);
   const openSchool = useCallback(
@@ -356,20 +339,12 @@ function SignedIn({ session }: { readonly session: Session }) {
     screen = <RouteFlow url={route.url} onOpen={open} onOpenSchool={openSchool} />;
   } else if (path === '/home') {
     screen = <HomeScreen onOpen={open} />;
+  } else if (isInboxUrl(route.url)) {
+    screen = <MessagesScreen key={route.url} url={route.url} />;
+  } else if (path === NOTIFICATIONS_URL) {
+    screen = <NotificationsScreen onOpen={openLink} />;
   } else if (path === '/schools') {
     screen = <SchoolsScreen searchSignal={searchSignal} onOpenSchool={openSchool} />;
-  } else if (pages.has(path) || isEdTechPage(path)) {
-    screen = (
-      <PageScreen
-        key={route.url}
-        path={path}
-        initialQuery={queryOf(route.url)}
-        initialDrawer={drawerOf(route.url)}
-        isNative={isNative}
-        onOpen={openPage}
-        onOpenSchool={openSchool}
-      />
-    );
   } else if (schoolOf(route.url)) {
     const schoolId = schoolOf(route.url) ?? '';
     screen = (
@@ -379,6 +354,20 @@ function SignedIn({ session }: { readonly session: Session }) {
         onBack={() => (schoolFrom ? open(schoolFrom.url, schoolFrom.label) : open('/schools', 'Schools'))}
         backLabel={schoolFrom ? (schoolFrom.url === LOCATION_REPORTS_URL ? 'Back to reports' : 'Back to route') : undefined}
         onOpenRoute={(url) => open(url, url === LOCATION_REPORTS_URL ? 'Location Reports' : 'Smart Route Planner')}
+        isNative={isNative}
+        onOpen={openPage}
+        onOpenSchool={openSchool}
+      />
+    );
+  } else if (isNative(route.url)) {
+    screen = (
+      <PageScreen
+        key={route.url}
+        path={path}
+        label={route.label}
+        initialQuery={queryOf(route.url)}
+        initialDrawer={drawerOf(route.url)}
+        isNative={isNative}
         onOpen={openPage}
         onOpenSchool={openSchool}
       />

@@ -125,6 +125,8 @@ const (
 	clusterCreateRolesFile = "../../../deploy/db/cluster_create_roles.sql"
 	// A Most Significant Change Story submitted through Go.
 	mscsRolesFile = "../../../deploy/db/mscs_roles.sql"
+	// The lending evidence checked, and loan impact conclusions decided.
+	lendingEvidenceRolesFile = "../../../deploy/db/lending_evidence_roles.sql"
 	// Native Go security/account relay side effects (Step 2).
 	relayOpsRolesFile = "../../../deploy/db/relay_ops_roles.sql"
 	// Native Go cluster leader account onboarding (Batch 10).
@@ -519,6 +521,13 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(mscsRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	lendingEvidenceRoles, err := os.ReadFile(filepath.FromSlash(lendingEvidenceRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(lendingEvidenceRoles)).ReadAll(); err != nil {
 		return "", err
 	}
 	relayOpsRoles, err := os.ReadFile(filepath.FromSlash(relayOpsRolesFile))

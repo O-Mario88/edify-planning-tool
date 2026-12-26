@@ -6,6 +6,13 @@ import { asksForFile, drawerOf, isDrawerOnly, isShownFor, onwardFrom, railTabs, 
 const tab = (label: string, active = false) => create(PageLinkTabSchema, { label, href: `?period=${label}`, active });
 
 describe('railTabs', () => {
+  it('shows the open one alone where two would be cut', () => {
+    const tabs = [{ ...tab('client'), label: 'Client Schools' }, { ...tab('core', true), label: 'Core Schools' }, tab('all')];
+    expect(railTabs(tabs, 180).shown.map((t) => t.label)).toEqual(['Core Schools']);
+    expect(railTabs(tabs, 250).shown).toHaveLength(2);
+  });
+
+
   test('a phone shows the first tab and the open one, the rest under More', () => {
     const { shown, rest } = railTabs([tab('week'), tab('month'), tab('quarter'), tab('fy', true)]);
 

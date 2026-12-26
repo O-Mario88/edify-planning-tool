@@ -67,7 +67,8 @@ import { ClusterLeadershipService } from '../gen/edify/clusters/v1/leadership_pb
 type Fields<T> = Partial<Omit<T, '$typeName' | '$unknown'>>;
 import type { DescMessage, MessageInitShape, MessageShape } from '@bufbuild/protobuf';
 
-import { ApiError, callUnary, postFile } from './connect';
+import { isNotDrawn } from '../webOnly';
+import { ApiError, askJson, callUnary, postFile } from './connect';
 import type { UnaryMethod } from './connect';
 import type { ConnectTransport } from './connect';
 
@@ -108,12 +109,16 @@ export interface EdifyApi {
   getMyPlan(query: Readonly<Record<string, string>>): Promise<GetMyPlanResponse>;
   /** Any page the app draws from its components, with its own query. */
   getPage(path: string, query: Readonly<Record<string, string>>): Promise<GetPageResponse>;
+  /** Which of these links the reader's role opens. */
+  getOpenable(links: readonly string[]): Promise<readonly string[]>;
   /** Any drawer a page opens, by its web path and query. */
   getDrawer(path: string): Promise<GetDrawerResponse>;
   /** Save a drawer by its path, or (with `form`) a form the page at `path` shows itself. */
   /** Sends a file for the save that follows, and gives its id. */
   stageFile(file: { readonly name: string; readonly mimeType: string; readonly bytes: Uint8Array }, purpose?: string): Promise<string>;
   saveDrawer(path: string, values: Readonly<Record<string, string>>, form?: string): Promise<SaveDrawerResponse>;
+  /** One of the gateway's plain JSON addresses: read, or saved when there is a body. */
+  json<T>(path: string, body?: unknown): Promise<T>;
   /** How an export is coming along, and its download link once ready. */
   getExport(jobId: string): Promise<GetExportResponse>;
   // The Cluster Leader Portal (edify.clusters.v1.ClusterLeadershipService).
@@ -223,11 +228,30 @@ export function createEdifyApi(transport: ConnectTransport): EdifyApi {
       }
       return id;
     },
+    async json<T>(path: string, body?: unknown) {
+      return (await askJson(transport, path, body)) as T;
+    },
     getExport(jobId) {
       return callUnary(transport, ExportService.method.getExport, { jobId });
     },
-    getPage(path, query) {
-      return callUnary(transport, PageScreenService.method.getPage, { path, query: { ...query } });
+    async getOpenable(links) {
+      return (await callUnary(transport, NavigationService.method.getOpenable, { links: [...links] })).open;
+    },
+    async getPage(path, query) {
+      // The gateway knows some pages only as "/x/" and others only as "/x", and
+      // the menu writes either: the other spelling is asked before giving up.
+      const ask = (as: string) => callUnary(transport, PageScreenService.method.getPage, { path: as, query: { ...query } });
+      try {
+        return await ask(path);
+      } catch (cause) {
+        if (!(cause instanceof ApiError) || !(cause.code === 'not_found' || isNotDrawn(cause))) throw cause;
+        try {
+          return await ask(path.endsWith('/') ? path.slice(0, -1) : `${path}/`);
+        } catch (other) {
+          // A page not drawn here exists, which says more than one that does not.
+          throw cause.code === 'not_found' && other instanceof ApiError && isNotDrawn(other) ? other : cause;
+        }
+      }
     },
     async getAddToCluster(schoolId) {
       const answer = await callUnary(transport, SchoolActionService.method.getAddToCluster, { schoolId });

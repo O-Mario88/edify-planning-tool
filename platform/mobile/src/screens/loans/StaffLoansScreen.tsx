@@ -245,7 +245,7 @@ function SchoolLoanCard({ row, onOpen }: { readonly row: PortfolioLoanRow; reado
         <School size={22} color={colors.link} />
         <View style={styles.cardBody}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>{row.schoolName}</Text>
-          <Text style={[styles.cardMeta, { color: colors.textMuted }]} numberOfLines={1}>
+          <Text style={[styles.cardMeta, { color: colors.textMuted }]} numberOfLines={2}>
             {row.reference} · {row.lenderName}
           </Text>
           <View style={styles.chips}>
@@ -257,7 +257,7 @@ function SchoolLoanCard({ row, onOpen }: { readonly row: PortfolioLoanRow; reado
             {row.responsibleStaff ? ` · ${row.responsibleStaff}` : ''}
           </Text>
           {row.lastNotification ? (
-            <Text style={[styles.cardMeta, { color: colors.textSubtle }]} numberOfLines={1}>
+            <Text style={[styles.cardMeta, { color: colors.textSubtle }]} numberOfLines={2}>
               Last reminder: {row.lastNotification}
             </Text>
           ) : null}

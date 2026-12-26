@@ -120,12 +120,12 @@ export function SchoolRow({
               accessibilityRole="link"
               accessibilityLabel={`Open ${school.name}'s profile`}
               style={[styles.nameInline, { color: colors.text }]}
-              numberOfLines={isOpen ? 3 : 1}
+              numberOfLines={isOpen ? 3 : 2}
             >
               {school.name}
             </Text>
           ) : (
-            <Text style={[styles.nameInline, { color: colors.text }]} numberOfLines={isOpen ? 3 : 1}>
+            <Text style={[styles.nameInline, { color: colors.text }]} numberOfLines={isOpen ? 3 : 2}>
               {school.name}
             </Text>
           )}

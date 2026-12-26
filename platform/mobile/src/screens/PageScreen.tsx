@@ -24,13 +24,23 @@ import { MakeRoomContext } from '../ui/Dropdown';
 import { PageBlocksView } from '../ui/page/PageBlocksView';
 import { PageSkeleton } from '../ui/page/PageSkeleton';
 import { ActionButton, Badge, Description, TabRail } from '../ui/page/PageHeaderParts';
-import { asksForFile, isDrawerOnly, onwardFrom, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
+import {
+  asksForFile,
+  isDrawerOnly,
+  onwardFrom,
+  overItsPage,
+  schoolOf,
+  selectionPath,
+  webPageFor,
+} from '../ui/page/pageLinks';
 import { PageFormContext, PageLinkContext, PickContext } from '../ui/page/shared';
 import { SelectionBar } from '../ui/page/SelectionBar';
 import { Drawer } from '../ui/Drawer';
 import { KeptForms } from '../offline/KeptForms';
 import { useOffline } from '../offline/OfflineContext';
 import { schoolOfPage } from '../offline/forms';
+import { isNotDrawn } from '../webOnly';
+import { WebOnlyScreen } from './MoreScreen';
 import { WebDrawer } from '../ui/WebDrawer';
 import { PlanningDrawer } from '../ui/planning/PlanningDrawer';
 
@@ -48,6 +58,8 @@ const PLANNING_DRAWERS: Readonly<Record<string, 'schedule' | 'assign'>> = {
 interface PageScreenProps {
   /** The page's web path ("/my-plan"). */
   readonly path: string;
+  /** What the link that opened it was called, for a page the app does not draw. */
+  readonly label?: string;
   /** The query the page opened with ("?fy=2026"). */
   readonly initialQuery?: Query;
   /** The drawer the page opened with on top, by its path (a link to one record). */
@@ -60,7 +72,15 @@ interface PageScreenProps {
   readonly onOpenSchool: (schoolId: string) => void;
 }
 
-export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNative, onOpen, onOpenSchool }: PageScreenProps) {
+export function PageScreen({
+  path,
+  label = '',
+  initialQuery = {},
+  initialDrawer = '',
+  isNative,
+  onOpen,
+  onOpenSchool,
+}: PageScreenProps) {
   const { api, environment, signOut } = useSession();
   const { colors } = useTheme();
   const { keepSchoolForms } = useOffline();
@@ -70,6 +90,7 @@ export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNati
   const [data, setData] = useState<GetPageResponse | null>(null);
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
+  const [isWebOnly, setIsWebOnly] = useState(false);
   /** The drawer open on this page: any drawer by its path, or a school's planning drawer. */
   const [drawer, setDrawer] = useState<string | null>(initialDrawer || null);
   const [planning, setPlanning] = useState<{ readonly schoolId: string; readonly kind: 'schedule' | 'assign' } | null>(null);
@@ -99,6 +120,18 @@ export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNati
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'unauthenticated') {
         await signOut();
+        return;
+      }
+      if (cause instanceof ApiError && isNotDrawn(cause)) {
+        // A form's address has no page of its own: it opens over the page it belongs to.
+        const asked = new URLSearchParams(query).toString();
+        const address = asked ? `${path}?${asked}` : path;
+        const form = await api.getDrawer(address).catch(() => null);
+        if (form?.drawer || form?.refusal) {
+          onOpen(overItsPage(address));
+        } else {
+          setIsWebOnly(true);
+        }
         return;
       }
       setError(describe(cause));
@@ -229,10 +262,14 @@ export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNati
   );
   // A form the page shows itself saves with the page's path, then the page reloads.
   const formHost = useMemo(
-    () => ({ path, onSaved: savedThen, onOpenWeb: () => openWeb(webPageFor(path)) }),
-    [openWeb, path, savedThen],
+    () => ({ path: data?.webPath || path, onSaved: savedThen, onOpenWeb: () => openWeb(webPageFor(path)) }),
+    [data?.webPath, openWeb, path, savedThen],
   );
 
+  if (isWebOnly) {
+    const asked = new URLSearchParams(query).toString();
+    return <WebOnlyScreen title={label || 'This page'} webPath={asked ? `${path}?${asked}` : path} />;
+  }
   const openDialog = dialogKey ? data?.dialogs.find((dialog) => dialog.key === dialogKey) : undefined;
   const header = data?.header;
   // Export sits beside the title, as the page header's control does on a phone.

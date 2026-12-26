@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -89,7 +90,11 @@ func (r recordPages) get(who, path string) (string, error) {
 	query := map[string]string{}
 	for _, pair := range strings.Split(raw, "&") {
 		if k, v, ok := strings.Cut(pair, "="); ok {
-			query[k] = v
+			plain, err := url.QueryUnescape(v)
+			if err != nil {
+				return "", err
+			}
+			query[k] = plain
 		}
 	}
 	answer, err := screensv1connect.NewPageScreenServiceClient(http.DefaultClient, baseURL).GetPage(context.Background(),

@@ -317,7 +317,7 @@ func (s *cexSnapshot) chartBlocks() []*screensv1.PageBlock {
 			}
 			t.Rows = append(t.Rows, row)
 		}
-		out = append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: title}}, textPanel("Chart data"),
+		out = append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: title}},
 			&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}})
 	}
 	funnel := [][]string{}

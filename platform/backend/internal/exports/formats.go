@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/aboutfile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pdfdoc"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
 )
 
@@ -133,12 +134,12 @@ func BuildPDF(title, subtitle string, headers []string, rows [][]string) ([]byte
 		s.WriteString("0 0.357 0.549 rg\n")
 		fmt.Fprintf(&s, "%d %d %d 28 re f\n", marginX, pageH-58, availW)
 		s.WriteString("1 1 1 rg\n")
-		fmt.Fprintf(&s, "BT /F2 12 Tf %d %d Td (%s) Tj ET\n", marginX+10, pageH-48, pdfEscape(truncateASCII(title, 95)))
+		fmt.Fprintf(&s, "BT /F2 12 Tf %d %d Td (%s) Tj ET\n", marginX+10, pageH-48, pdfEscape(fitted(title, 95)))
 
 		// Subtitle & page number
 		s.WriteString("0.25 0.3 0.36 rg\n")
 		fmt.Fprintf(&s, "BT /F1 8 Tf %d %d Td (%s  |  Page %d of %d) Tj ET\n",
-			marginX, pageH-72, pdfEscape(truncateASCII(subtitle, 150)), p+1, totalPages)
+			marginX, pageH-72, pdfEscape(fitted(subtitle, 150)), p+1, totalPages)
 
 		// Column header strip
 		headerY := pageH - 94
@@ -147,7 +148,7 @@ func BuildPDF(title, subtitle string, headers []string, rows [][]string) ([]byte
 		s.WriteString("0.08 0.14 0.22 rg\n")
 		for ci, h := range headers {
 			x := marginX + starts[ci] + 3
-			fmt.Fprintf(&s, "BT /F2 7.5 Tf %d %d Td (%s) Tj ET\n", x, headerY, pdfEscape(truncateASCII(h, room(ci))))
+			fmt.Fprintf(&s, "BT /F2 7.5 Tf %d %d Td (%s) Tj ET\n", x, headerY, pdfEscape(fitted(h, room(ci))))
 		}
 
 		// Data rows
@@ -163,7 +164,7 @@ func BuildPDF(title, subtitle string, headers []string, rows [][]string) ([]byte
 			row := rows[ri]
 			for ci := 0; ci < colCount && ci < len(row); ci++ {
 				x := marginX + starts[ci] + 3
-				fmt.Fprintf(&s, "BT /F1 7.5 Tf %d %d Td (%s) Tj ET\n", x, y, pdfEscape(truncateASCII(row[ci], room(ci))))
+				fmt.Fprintf(&s, "BT /F1 7.5 Tf %d %d Td (%s) Tj ET\n", x, y, pdfEscape(fitted(row[ci], room(ci))))
 			}
 			y -= 13
 		}
@@ -191,8 +192,8 @@ func BuildPDF(title, subtitle string, headers []string, rows [][]string) ([]byte
 	}
 	writeObj(1, `<< /Type /Catalog /Pages 2 0 R >>`)
 	writeObj(2, fmt.Sprintf(`<< /Type /Pages /Kids [%s] /Count %d >>`, strings.Join(kids, " "), len(pageStreams)))
-	writeObj(3, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>`)
-	writeObj(4, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>`)
+	writeObj(3, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`)
+	writeObj(4, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>`)
 	for i, stream := range pageStreams {
 		pageObj := 5 + i*2
 		contentObj := pageObj + 1
@@ -210,16 +211,9 @@ func BuildPDF(title, subtitle string, headers []string, rows [][]string) ([]byte
 	return out.Bytes(), nil
 }
 
-func truncateASCII(s string, maxLen int) string {
-	var b strings.Builder
-	for _, r := range s {
-		if r >= 32 && r <= 126 {
-			b.WriteRune(r)
-		} else if r == '\n' || r == '\r' || r == '\t' {
-			b.WriteByte(' ')
-		}
-	}
-	out := strings.TrimSpace(b.String())
+// fitted is text in the letters the built-in fonts draw, cut to its column.
+func fitted(s string, maxLen int) string {
+	out := strings.TrimSpace(pdfdoc.Latin(s))
 	if len(out) > maxLen && maxLen > 3 {
 		return out[:maxLen-3] + "..."
 	}

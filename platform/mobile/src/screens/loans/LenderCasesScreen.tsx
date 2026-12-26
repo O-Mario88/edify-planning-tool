@@ -197,7 +197,7 @@ function CaseCard({ row, onOpen }: { readonly row: CaseRow; readonly onOpen: (id
       <School size={22} color={colors.link} />
       <View style={styles.caseBody}>
         <View style={styles.caseHead}>
-          <Text style={[styles.caseTitle, { color: colors.text }]} numberOfLines={1}>
+          <Text style={[styles.caseTitle, { color: colors.text }]} numberOfLines={2}>
             {row.schoolName}
           </Text>
           <StatusChip label={row.isOverdue ? 'Overdue' : row.servicingLabel || row.stageLabel} tone={row.isOverdue ? 'alert' : STAGE_TONES[row.stage] ?? 'info'} />

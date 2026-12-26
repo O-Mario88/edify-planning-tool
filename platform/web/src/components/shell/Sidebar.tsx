@@ -182,7 +182,7 @@ export function SidebarNav({ sections, path }: { sections: NavSection[]; path: s
   );
 }
 
-export function Sidebar({ sections, path }: { sections: NavSection[]; path: string }) {
+export function Sidebar({ sections, path, notices = true }: { sections: NavSection[]; path: string; notices?: boolean }) {
   return (
     <aside className="app-sidebar hidden lg:flex">
       <Brand />
@@ -190,7 +190,7 @@ export function Sidebar({ sections, path }: { sections: NavSection[]; path: stri
         <SidebarNav sections={sections} path={path} />
       </div>
       <div className="app-sidebar__footer">
-        <SidebarSettings path={path} />
+        <SidebarSettings path={path} notices={notices} />
       </div>
     </aside>
   );

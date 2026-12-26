@@ -447,10 +447,11 @@ func (v *view) detailRow(r *row, selectable bool) *screensv1.PageRow {
 		}
 	}
 	if len(r.lines) > 0 {
-		cost += " Breakdown"
+		parts := []string{}
 		for _, l := range r.lines {
-			cost += l.label + ": " + homecountry.Currency + " " + comma(l.amount)
+			parts = append(parts, l.label+": "+homecountry.Currency+" "+comma(l.amount))
 		}
+		cost += " (" + strings.Join(parts, "; ") + ")"
 	}
 	cells := []*screensv1.PageCell{
 		{Text: collapse(date)}, {Text: collapse(r.word)}, {Text: collapse(orDash(r.schoolCode))}, school,

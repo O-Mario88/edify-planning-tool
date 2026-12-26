@@ -25,12 +25,13 @@ REVOKE ALL ON SCHEMA gateway_desk FROM PUBLIC;
 
 GRANT SELECT (reason, closed_by, enrollment_source, reopened_by, reopening_reason) ON school_closure TO edify_gateway_ro;
 GRANT SELECT ON cluster_service_district TO edify_gateway_ro;
-GRANT SELECT, UPDATE (operational_status, closed_at, closure_effective_date, reopened_at, enrollment, last_enrollment_date, updated_at)
+GRANT SELECT, UPDATE (operational_status, closed_at, closure_effective_date, reopened_at, enrollment, last_enrollment_date, deleted_at, updated_at)
   ON school TO edify_action_desk_owner;
 GRANT SELECT, INSERT, UPDATE ON school_closure TO edify_action_desk_owner;
 GRANT SELECT, DELETE ON cluster_activity_attendance TO edify_action_desk_owner;
 GRANT SELECT, UPDATE (expected_participants, responsible_staff_id, updated_at) ON activity TO edify_action_desk_owner;
 GRANT SELECT, UPDATE ON core_activity_slot TO edify_action_desk_owner;
+GRANT SELECT (activity_id, status) ON advance_request TO edify_action_desk_owner;
 GRANT SELECT (actor_id, created_at, action, success, subject_kind, payload) ON audit_log TO edify_action_desk_owner;
 GRANT SELECT (id, program_lead_user_id) ON planning_oversight_follow_up TO edify_action_desk_owner;
 GRANT SELECT, UPDATE (resolved_at, action_required) ON notification TO edify_action_desk_owner;
@@ -59,6 +60,33 @@ BEGIN
   UPDATE public.school SET operational_status = CASE WHEN p_type = 'permanent' THEN 'permanently_closed' ELSE 'temporarily_closed' END,
     closed_at = p_now, closure_effective_date = p_effective, updated_at = p_now WHERE id = p_school;
   RETURN p_id;
+END
+$fn$;
+
+-- delete_school's tombstone: the school leaves every list, its history stays.
+-- Not while work is in flight or money paid out is not accounted for. 'done',
+-- or what stands in the way.
+CREATE OR REPLACE FUNCTION gateway_desk.delete_school(p_school varchar, p_now timestamptz) RETURNS text
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  v_open integer;
+BEGIN
+  PERFORM 1 FROM public.school WHERE id = p_school AND deleted_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN 'gone';
+  END IF;
+  SELECT count(*) INTO v_open FROM public.activity WHERE school_id = p_school AND deleted_at IS NULL
+    AND status NOT IN ('closed', 'completed', 'cancelled', 'rejected', 'deferred', 'not_planned');
+  IF v_open > 0 THEN
+    RETURN v_open::text;
+  END IF;
+  PERFORM 1 FROM public.advance_request r JOIN public.activity a ON a.id = r.activity_id
+   WHERE a.school_id = p_school AND r.status IN ('disbursed', 'accountability_pending', 'reimbursement_submitted', 'reimbursement_disbursed');
+  IF FOUND THEN
+    RETURN 'money';
+  END IF;
+  UPDATE public.school SET deleted_at = p_now, updated_at = p_now WHERE id = p_school;
+  RETURN 'done';
 END
 $fn$;
 

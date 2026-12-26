@@ -72,7 +72,12 @@ export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInb
               accessibilityRole="button"
               accessibilityLabel={status.label}
             >
-              <Text style={[styles.statusText, { color: status.isWarning ? '#92400e' : colors.textMuted }]} numberOfLines={1}>
+              <Text
+                style={[styles.statusText, { color: status.isWarning ? '#92400e' : colors.textMuted }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 {status.label}
               </Text>
             </Pressable>
@@ -148,7 +153,12 @@ export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInb
             >
               <View style={[styles.activeMark, isActive && { backgroundColor: colors.primary }]} />
               <SvgIcon xml={item.iconSvg} size={ICON_SIZE} color={tint} />
-              <Text style={[styles.tabLabel, { color: tint }]} numberOfLines={1}>
+              <Text
+                style={[styles.tabLabel, { color: tint }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 {item.label}
               </Text>
             </Pressable>

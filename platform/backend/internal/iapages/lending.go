@@ -75,12 +75,16 @@ const inScope = "(SELECT l.id FROM bt_mfi_loan l WHERE l.deleted_at IS NULL AND 
 
 // loanScope is scoped_impact_loans as a WHERE over bt_mfi_loan l.
 func (s *Service) loanScope(ctx context.Context, p auth.Principal, args *[]any) (string, error) {
+	return loanReach(ctx, s.db, p, s.now(), args)
+}
+
+func loanReach(ctx context.Context, db schooldirectory.Querier, p auth.Principal, now time.Time, args *[]any) (string, error) {
 	arg := func(v any) string { *args = append(*args, v); return "$" + strconv.Itoa(len(*args)) }
 	switch rules.Lending.Scope[p.ActiveRole] {
 	case "mfi":
 		return "l.mfi_id IN (SELECT mfi_id FROM bt_mfi_membership WHERE user_id = " + arg(p.UserID) + " AND active)", nil
 	case "country_bound":
-		scope, err := schooldirectory.ResolveScope(ctx, s.db, p, s.now())
+		scope, err := schooldirectory.ResolveScope(ctx, db, p, now)
 		if err != nil {
 			return "", err
 		}
@@ -92,7 +96,7 @@ func (s *Service) loanScope(ctx context.Context, p auth.Principal, args *[]any) 
 	case "country":
 		return "TRUE", nil
 	case "portfolio":
-		scope, err := schooldirectory.ResolveScope(ctx, s.db, p, s.now())
+		scope, err := schooldirectory.ResolveScope(ctx, db, p, now)
 		if err != nil {
 			return "", err
 		}

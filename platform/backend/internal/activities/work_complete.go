@@ -409,6 +409,8 @@ func startInTx(ctx context.Context, tx pgx.Tx, pl *workPlan, w *work, pair bool)
 		}
 	case !in(completableStatuses, w.status) && pair:
 		return refuse(pairNotReady)
+	case in(completionIn, w.status):
+		return refuse(sentAlready)
 	case !in(completableStatuses, w.status):
 		return refuse(startFirst)
 	}

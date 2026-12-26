@@ -116,6 +116,9 @@ func (s *Service) header(ctx context.Context, p auth.Principal, scope schooldire
 	if !closed && changes("close-drawer") {
 		h.Actions = append(h.Actions, drawer("Close School", "/schools/"+sc.SchoolID+"/close-drawer", false))
 	}
+	if d.DeleteSchool && changes("delete") {
+		h.Actions = append(h.Actions, drawer("Delete School", "/schools/"+sc.SchoolID+"/delete", false))
+	}
 	return h, nil
 }
 

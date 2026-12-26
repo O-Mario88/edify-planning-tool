@@ -364,7 +364,7 @@ func (s *Service) Routes() []desk.Route {
 		{Path: `/ia/verification/([^/]+)/verify`, Gate: workspaceGate, Drawer: s.verifyDrawer, Save: s.verify},
 		{Path: `/ia/verification/([^/]+)/return`, Gate: workspaceGate, Drawer: s.returnDrawer, Save: s.giveBack},
 		{Path: `/ia/duplicates/([^/]+)/(ignore|flag|return)`, Gate: duplicatesPath, Drawer: s.flagDrawer, Save: s.decideFlag},
-	}, s.partnerRoutes(), s.sampleRoutes())
+	}, s.partnerRoutes(), s.sampleRoutes(), s.storyRoutes(), s.lendingRoutes())
 }
 
 // reviewLink is the review page a queue row's last cell opens, and the

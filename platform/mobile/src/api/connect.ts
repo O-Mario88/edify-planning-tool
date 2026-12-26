@@ -21,7 +21,7 @@ export interface FetchResponse {
 
 export type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body: string | Uint8Array; signal?: AbortSignal },
+  init: { method: string; headers: Record<string, string>; body?: string | Uint8Array; signal?: AbortSignal },
 ) => Promise<FetchResponse>;
 
 export interface ConnectTransport {
@@ -204,6 +204,37 @@ export async function postFile(transport: ConnectTransport, path: string, file: 
   const said = typeof answer === 'object' && answer !== null ? (answer as { error?: unknown }).error : undefined;
   const code = response.status === 401 ? 'unauthenticated' : response.status >= 500 ? 'unavailable' : 'invalid_argument';
   throw new ApiError(typeof said === 'string' ? said : `The file could not be sent (HTTP ${response.status}).`, code, '', response.headers.get('X-Request-Id') ?? '');
+}
+
+/** Asks one of the gateway's plain JSON addresses, and gives its answer. */
+export async function askJson(transport: ConnectTransport, path: string, body?: unknown): Promise<unknown> {
+  const send = async () => {
+    const token = await transport.getAccessToken();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), transport.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    try {
+      return await transport.fetch(`${transport.baseUrl}${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { ...transport.headers, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        signal: controller.signal,
+      });
+    } catch {
+      const timedOut = controller.signal.aborted;
+      throw new ApiError(timedOut ? 'The server took too long to answer.' : 'Could not reach the server.', timedOut ? 'timeout' : 'network', '', '');
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  let response = await send();
+  if (response.status === 401 && transport.refresh && (await transport.refresh())) {
+    response = await send();
+  }
+  const answer: unknown = await response.json().catch(() => null);
+  if (response.ok) return answer;
+  const said = typeof answer === 'object' && answer !== null ? (answer as { error?: unknown }).error : undefined;
+  const code = { 401: 'unauthenticated', 403: 'permission_denied', 404: 'not_found' }[response.status] ?? (response.status >= 500 ? 'unavailable' : 'invalid_argument');
+  throw new ApiError(typeof said === 'string' ? said : `The request failed (HTTP ${response.status}).`, code, '', response.headers.get('X-Request-Id') ?? '');
 }
 
 /**

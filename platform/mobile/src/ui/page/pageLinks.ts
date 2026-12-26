@@ -6,10 +6,16 @@ import type { PageLinkTab } from '../../gen/edify/screens/v1/page_pb';
 
 const MY_PLAN = '/my-plan';
 
-/** The tabs a phone's rail shows: the first, and the open one (or the second). */
-export function railTabs(tabs: readonly PageLinkTab[]): { shown: PageLinkTab[]; rest: PageLinkTab[] } {
-  const open = tabs.findIndex((tab) => tab.active);
-  const keep = new Set([0, open > 0 ? open : 1]);
+/** A tab's width: its words at 12px and its sides (PageLinkTabsView). */
+const tabWidth = (label: string): number => 24 + Math.ceil(label.length * 7.2);
+
+/** The tabs a phone's rail shows: the first, and the open one (or the second).
+ * Where the two do not fit whole in `room`, the open one alone. */
+export function railTabs(tabs: readonly PageLinkTab[], room = Infinity): { shown: PageLinkTab[]; rest: PageLinkTab[] } {
+  const open = Math.max(tabs.findIndex((tab) => tab.active), 0);
+  const pair = new Set([0, open > 0 ? open : 1]);
+  const wide = [...pair].reduce((sum, index) => sum + tabWidth(tabs[index]?.label ?? ''), 0);
+  const keep = wide > room ? new Set([open]) : pair;
   return {
     shown: tabs.filter((_, index) => keep.has(index)),
     rest: tabs.filter((_, index) => !keep.has(index)),
@@ -51,10 +57,17 @@ export function drawerOf(url: string): string {
 }
 
 /** Addresses that are only ever a drawer over the page that links them (the web's DRAWER_PATH). */
-const DRAWER_ONLY = /^\/(?:my-targets\/area-drawer|my-professional-development\/request|programme-rollout\/schools|training-summary\/schools)\/?$/;
+const DRAWER_ONLY = /^\/(?:my-targets\/area-drawer|my-professional-development\/request|programme-rollout\/schools|training-summary\/schools|activities\/[^/]+\/complete)\/?$/;
 
 export function isDrawerOnly(pathname: string): boolean {
   return DRAWER_ONLY.test(pathname);
+}
+
+/** A form's address opened on its own (a notice's link): the form over the page it belongs to, as on the web (drawerParent). */
+export function overItsPage(url: string): string {
+  const path = url.split(/[?#]/)[0];
+  const over = path.startsWith('/training-summary/') ? MY_PLAN : path.replace(/\/$/, '').replace(/\/[^/]*$/, '') || '/home';
+  return `${over}#drawer=${encodeURIComponent(url)}`;
 }
 
 /** The web page an activity's drawer belongs to: its activity page. */

@@ -75,7 +75,7 @@ func pageDesk(countries importbatch.Countries, pool *pgxpool.Pool, save *activit
 	aims := &targetdesk.Service{Files: files, Save: save, Reviews: iaframework.Framework{DB: pool, Push: push, Logger: logger, Now: time.Now}}
 	aims.Draw(d)
 	d.Add((&findingdesk.Service{Reviews: aims.Reviews}).Routes()...)
-	verifying := &iadesk.Service{Scores: scores}
+	verifying := &iadesk.Service{Scores: scores, Reviews: aims.Reviews}
 	verifying.Draw(d)
 	d.Add((&bulkcompletion.Desk{Files: files, Work: save, Verifies: verifying}).Routes()...)
 	plans := &plandesk.Service{Plans: save, Joins: joins}

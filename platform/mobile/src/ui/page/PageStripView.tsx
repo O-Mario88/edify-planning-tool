@@ -135,9 +135,11 @@ export function PageStripView({ strip, isHero = false, pagePath = '' }: PageStri
   );
 }
 
-/** A value that is words ("Priorities manager review"), not a figure: it wraps
- *  in smaller type (web: components/phone/PhoneTiles.tsx). */
+/** A value that is words ("Priorities manager review") or a figure with its
+ *  noun ("12 activities"), not a figure alone: it wraps in smaller type
+ *  (web: components/phone/PhoneTiles.tsx). */
 function isWords(value: string): boolean {
+  if (value.length > 9 && /^\d[\d,.]* [a-z]/.test(value)) return true;
   return value.length > 9 && /^[A-Za-z]/.test(value) && !/^[A-Z]{3} ?-?[\d,.]+[KMB]?$/.test(value);
 }
 

@@ -222,11 +222,11 @@ function Row({
           {school.schoolType || '—'}
         </div>
 
-        <div className="max-xl:hidden min-w-0 truncate text-[12px]" data-fact="cluster" title={school.clusterName}>
+        <div className="max-xl:hidden min-w-0 break-words text-[12px] leading-[1.3]" data-fact="cluster" title={school.clusterName}>
           {clusterHref ? (
             <Link
               href={clusterHref}
-              className="inline font-medium text-[var(--edify-text)] hover:text-[var(--brand-primary-text)] hover:underline dark:hover:text-[var(--edify-accent-text)]"
+              className="!inline font-medium text-[var(--edify-text)] hover:text-[var(--brand-primary-text)] hover:underline dark:hover:text-[var(--edify-accent-text)]"
             >
               {school.clusterName}
             </Link>
@@ -242,10 +242,10 @@ function Row({
           </span>
         </div>
 
-        <div className="max-xl:hidden flex min-w-0 items-center gap-1.5 overflow-hidden" data-fact="visit">
+        <div className="max-xl:hidden flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5" data-fact="visit">
           <Badge tone={school.visitStatusTone}>{school.visitStatusLabel}</Badge>
           {school.nextVisitDate ? (
-            <span className="min-w-0 truncate text-[11.5px] font-medium tabular-nums text-[var(--edify-text-muted)]">
+            <span className="whitespace-nowrap text-[11.5px] font-medium tabular-nums text-[var(--edify-text-muted)]">
               {shortDate(school.nextVisitDate)}
             </span>
           ) : null}
