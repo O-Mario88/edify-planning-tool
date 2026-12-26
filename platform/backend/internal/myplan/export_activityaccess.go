@@ -63,7 +63,7 @@ func TitleWords(key string) string { return detailTitle(key) }
 // President none (unless the country's settings let the Director), a country
 // reader the country's, the rest their own schools' and work.
 func ActivityVisible(ctx context.Context, db schooldirectory.Querier, p auth.Principal, id string, now time.Time) (bool, error) {
-	if p.ActiveRole == "RegionalVicePresident" || (p.ActiveRole == "CountryDirector" && !schooldirectory.DirectorReadsRecords()) {
+	if readsNoRecords(p) {
 		return false, nil
 	}
 	scope, err := schooldirectory.ResolveScope(ctx, db, p, now)

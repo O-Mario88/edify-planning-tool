@@ -47,6 +47,28 @@ func MayDecide(ctx context.Context, db schooldirectory.Querier, p auth.Principal
 	return rev.authorized(rows[0]), true, nil
 }
 
+// Decidable are the leaves, of ids, the person may decide (MayDecide).
+func Decidable(ctx context.Context, db schooldirectory.Querier, p auth.Principal, now time.Time, ids []string) ([]string, error) {
+	if len(ids) == 0 || p.ActsForLeader() {
+		return nil, nil
+	}
+	rows, err := (&Service{db: db}).leaves(ctx, "l.id = ANY($1)", "l.id", ids)
+	if err != nil {
+		return nil, err
+	}
+	rev, err := loadReviewer(ctx, db, p, now)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, l := range rows {
+		if rev.authorized(l) {
+			out = append(out, l.id)
+		}
+	}
+	return out, nil
+}
+
 // Cover is who may stand in for a person of that role between two dates:
 // each profile and "name (role)".
 func Cover(ctx context.Context, db schooldirectory.Querier, staffID, role, start, end string) ([][2]string, error) {

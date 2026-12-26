@@ -28,6 +28,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/deadlock"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/doorlink"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
@@ -195,6 +196,8 @@ func openDatabase(ctx context.Context, cfg config.Config, logger *slog.Logger) (
 	// Each connection carries the country its request is made in, for the
 	// guarded tables' row-level security (docs/migration/80, §23).
 	countryctx.Configure(poolConfig)
+	// A save PostgreSQL undid to end a deadlock is made again.
+	poolConfig.ConnConfig.Tracer = deadlock.Tracer{}
 
 	ctx, cancel := context.WithTimeout(ctx, startupTimeout)
 	defer cancel()

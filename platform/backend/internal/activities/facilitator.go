@@ -199,11 +199,11 @@ func (s *Service) SetFacilitator(ctx context.Context, p auth.Principal, id, part
 	if partnerID == a.facilitator {
 		return FacilitatorSaved, nil
 	}
-	day, err := s.facilitatorDay(ctx, a)
+	money, err := s.facilitatorDay(ctx, a)
 	if err != nil {
 		return "", err
 	}
-	rowID, changed, err := s.writeFacilitator(ctx, p, a, partnerID, day, origin)
+	rowID, changed, err := s.writeFacilitator(ctx, p, a, partnerID, money, origin)
 	if err != nil || !changed {
 		return FacilitatorSaved, err
 	}
@@ -211,47 +211,68 @@ func (s *Service) SetFacilitator(ctx context.Context, p auth.Principal, id, part
 	return FacilitatorSaved, nil
 }
 
-// facilitatorDay is the day a change re-prices (_apply_schedule_cost_snapshot
-// for dated live work): its batch and owner, or nothing to price. Work
-// priced any other way is handed on, and so is a day whose money refuses a
-// re-price.
-func (s *Service) facilitatorDay(ctx context.Context, a *facilitated) (*[2]string, error) {
+// facilitatorMoney is how a change of facilitator re-prices dated live work
+// (_apply_schedule_cost_snapshot): the day it shares and that day's owner,
+// or alone for work priced on its own (a training carried by its visit, a
+// cluster session, a day of its own). Neither is set when nothing is priced.
+type facilitatorMoney struct {
+	day   *[2]string
+	alone bool
+}
+
+// facilitatorDay reads facilitatorMoney, refused in the money's own words
+// when its request has left its owner's hands.
+func (s *Service) facilitatorDay(ctx context.Context, a *facilitated) (facilitatorMoney, error) {
+	none := facilitatorMoney{}
 	if a.scheduled == nil || a.status == "cancelled" || a.status == "rejected" {
-		return nil, nil
+		return none, nil
+	}
+	np, ok := s.pricing.(*NativePricing)
+	if !ok {
+		return none, handOn("no day money check")
 	}
 	priced, err := pricing.PriceStored(ctx, s.db, a.id)
-	if err != nil {
-		return nil, handOn("a re-price Go cannot read")
+	if errors.Is(err, pricing.ErrLockedWeek) {
+		return none, facilitatorRefused(weekAlreadySent)
 	}
-	if priced.Path != pricing.PathDay || a.batchID == "" || a.planned == nil {
-		return nil, handOn("a re-price that is not the work's own day")
+	if err != nil {
+		return none, fmt.Errorf("activities: reading what the work costs: %w", err)
+	}
+	if priced.Path != pricing.PathDay {
+		refusal, err := pricing.MoneyGuard(ctx, s.db, []string{a.id})
+		if err != nil {
+			return none, err
+		}
+		if refusal != "" {
+			return none, facilitatorRefused(refusal)
+		}
+		return facilitatorMoney{alone: true}, nil
+	}
+	if a.batchID == "" || a.planned == nil {
+		return none, handOn("work that shares its day but is not on one")
 	}
 	var owner string
 	var date time.Time
 	if err := s.db.QueryRow(ctx, `SELECT COALESCE(responsible_user, ''), visit_date FROM daily_visit_batch WHERE id = $1`, a.batchID).
 		Scan(&owner, &date); err != nil {
-		return nil, fmt.Errorf("activities: reading the work's day: %w", err)
+		return none, fmt.Errorf("activities: reading the work's day: %w", err)
 	}
 	if owner == "" || !date.Equal(*a.planned) {
-		return nil, handOn("a day that is not the work's planned day")
+		return none, handOn("a day that is not the work's planned day")
 	}
-	if np, ok := s.pricing.(*NativePricing); ok {
-		refusal, err := np.dayRefusal(ctx, owner, false, false, date, "", "")
-		if err != nil {
-			return nil, err
-		}
-		if refusal != "" {
-			return nil, handOn("a day whose money refuses a re-price")
-		}
-	} else {
-		return nil, handOn("no day money check")
+	refusal, err := np.dayRefusal(ctx, owner, false, false, date, "", "")
+	if err != nil {
+		return none, err
 	}
-	return &[2]string{a.batchID, owner}, nil
+	if refusal != "" {
+		return none, facilitatorRefused(refusal)
+	}
+	return facilitatorMoney{day: &[2]string{a.batchID, owner}}, nil
 }
 
 // writeFacilitator is the transaction: the facilitator under the
-// activity's lock, the day's costs to follow and the audit row.
-func (s *Service) writeFacilitator(ctx context.Context, p auth.Principal, a *facilitated, partnerID string, day *[2]string, origin Origin) (int64, bool, error) {
+// activity's lock, its costs (now, or its day's to follow) and the audit row.
+func (s *Service) writeFacilitator(ctx context.Context, p auth.Principal, a *facilitated, partnerID string, money facilitatorMoney, origin Origin) (int64, bool, error) {
 	now := s.now()
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadWrite})
 	if err != nil {
@@ -267,8 +288,15 @@ func (s *Service) writeFacilitator(ctx context.Context, p auth.Principal, a *fac
 		return 0, false, tx.Commit(ctx)
 	}
 	var rowID int64
-	if day != nil {
+	if day := money.day; day != nil {
 		if rowID, err = keepFacilitatorDayCosts(ctx, tx, p, day[0], day[1], origin, now); err != nil {
+			return 0, false, err
+		}
+	}
+	if np, ok := s.pricing.(*NativePricing); ok && money.alone {
+		if err := np.repriceAloneIn(ctx, tx, a.id); errors.Is(err, errCostMissing) {
+			return 0, false, facilitatorRefused("The Cost Catalogue has no rate for this facilitator's fee yet. Ask the Country Director to set it, then choose the facilitator again.")
+		} else if err != nil {
 			return 0, false, err
 		}
 	}

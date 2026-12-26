@@ -3,10 +3,14 @@ package todos
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leaveapprovals"
 )
 
 // Native Go implementations replacing passOnIf guards across officer, lead,
@@ -226,7 +230,8 @@ ORDER BY l.start_date ASC LIMIT 10`
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (todo, error) {
+	var ids []string
+	asked, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (todo, error) {
 		var id, status, leaveType, who string
 		var days int
 		if err := row.Scan(&id, &status, &leaveType, &days, &who); err != nil {
@@ -250,6 +255,16 @@ ORDER BY l.start_date ASC LIMIT 10`
 			ActionURL: "/leave/approvals?id=" + id, Shape: "/leave/approvals", Actionable: true,
 		}, nil
 	})
+	if err != nil || r.role != leadRole {
+		return asked, err
+	}
+	// A Program Lead is asked only for the leave they decide: the leave
+	// policy gives some kinds (maternity) to the Country Director.
+	for _, t := range asked {
+		ids = append(ids, strings.TrimPrefix(t.ID, "leave-"))
+	}
+	may, err := leaveapprovals.Decidable(ctx, s.db, r.p, r.now, ids)
+	return slices.DeleteFunc(asked, func(t todo) bool { return !contains(may, strings.TrimPrefix(t.ID, "leave-")) }), err
 }
 
 // escalationTodos replaces escalationGuard (pl_escalation_todos & _escalation_todos).

@@ -1,8 +1,11 @@
 package iadesk
 
 import (
+	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
@@ -399,18 +402,41 @@ func reviewed(page *screensv1.GetPageResponse, path string) map[string]bool {
 	return out
 }
 
+// decidable are the activities, of ids, that wait for a check the reader may
+// give: a verifier's, or the monitor's own over partner work.
+func decidable(c *desk.Call, ids []string) ([]string, error) {
+	rows, err := c.Q.Query(c, `SELECT id, COALESCE(delivery_type, ''), COALESCE(responsible_staff_id, ''), COALESCE(monitored_by_staff_id, '')
+ FROM activity WHERE id = ANY($1) AND status = $2`, ids, awaiting)
+	if err != nil {
+		return nil, fmt.Errorf("iadesk: reading the work that waits: %w", err)
+	}
+	var out []string
+	var id, delivery, owner, monitor string
+	_, err = pgx.ForEachRow(rows, []any{&id, &delivery, &owner, &monitor}, func() error {
+		if iapages.Decides(c.Person, owner) || delivery == partnerWork && monitors(c, monitor) {
+			out = append(out, id)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("iadesk: reading the work that waits: %w", err)
+	}
+	return out, nil
+}
+
 // Draw puts the decisions on the queues' own rows, beside the page each row
 // is read on.
 func (s *Service) Draw(d *desk.Desk) {
 	onRows := func(verify, giveBack string) func(*desk.Call, *screensv1.GetPageResponse) error {
 		return func(c *desk.Call, page *screensv1.GetPageResponse) error {
 			// Only work waiting for the check can be decided: a search also
-			// finds work already decided.
+			// finds work already decided. A reader the decision is not theirs
+			// (the Admin reads the queue) opens the work and is offered none.
 			ids := []string{}
 			for id := range reviewed(page, c.Path) {
 				ids = append(ids, id)
 			}
-			waiting, err := desk.Column[string](c, `SELECT id FROM activity WHERE id = ANY($1) AND status = $2`, ids, awaiting)
+			waiting, err := decidable(c, ids)
 			if err != nil {
 				return err
 			}

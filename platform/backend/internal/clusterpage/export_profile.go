@@ -51,6 +51,13 @@ FROM cluster WHERE id = $1 AND deleted_at IS NULL`, clusterID).Scan(&c.id, &c.na
 	if !doors.Plan {
 		return access, nil
 	}
+	planned, err := plannedBy(ctx, s.db, scope, []string{c.id})
+	if err != nil {
+		return access, err
+	}
+	if !planned[c.id] { // A supervisor reads a CCEO's cluster and plans nothing on it.
+		access.Plan, access.AddSchools = false, false
+	}
 	if access.Edit, err = mayEdit(ctx, s.db, scope, c); err != nil {
 		return access, err
 	}

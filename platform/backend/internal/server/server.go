@@ -71,6 +71,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cpdlearning"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dashboard"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dataquality"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/deadlock"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/debriefs"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/decisionlog"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/detailpages"
@@ -204,9 +205,10 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	// role, and refused what it leaves with the leader, before any module.
 	capacity := &acting.Gate{DB: pool, Logger: logger, Now: time.Now, TrustProxy: cfg.Loans.TrustProxyHeaders, Accounts: authenticator}
 	// Outermost first: errors are structured, then the caller is
-	// authenticated, then the capacity they work in is settled.
+	// authenticated, then the capacity they work in is settled. Innermost, a
+	// save a deadlock undid is made again.
 	options := []connect.HandlerOption{
-		connect.WithInterceptors(apierr.Interceptor(logger), authenticator.Interceptor(), capacity.Interceptor()),
+		connect.WithInterceptors(apierr.Interceptor(logger), authenticator.Interceptor(), capacity.Interceptor(), deadlock.Interceptor(logger)),
 		connect.WithReadMaxBytes(maxRequestBytes),
 	}
 

@@ -180,7 +180,12 @@ func mayConfirmPartner(c *desk.Call, w *work) (may, verifier bool, err error) {
 	if verifier, err = mayVerify(c, w); err != nil || verifier {
 		return verifier, verifier, err
 	}
-	return c.Is("CCEO", "Program Lead", "ProjectCoordinator") && own(c, w.Monitor), false, nil
+	return monitors(c, w.Monitor), false, nil
+}
+
+// monitors is whether the reader is the staff member partner work names.
+func monitors(c *desk.Call, monitor string) bool {
+	return c.Is("CCEO", "Program Lead", "ProjectCoordinator") && own(c, monitor)
 }
 
 // ConfirmsPartner is whether the reader may confirm partner work whose

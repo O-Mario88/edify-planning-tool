@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/stafflogs"
 )
@@ -230,8 +231,10 @@ func (it *item) ownMenu() []*screensv1.PageAction {
 	}
 	out := []*screensv1.PageAction{menu("menu", "View Details", at)}
 	if it.status != "completed" && it.status != "cancelled" {
-		out = append(out, menu("menu", "Reschedule", at+"/reschedule-drawer"), menu("menu", "Complete", at+"/complete-drawer"),
-			menu("danger", "Cancel", at+"/cancel-drawer"))
+		if it.status != myplan.AwaitingOwner {
+			out = append(out, menu("menu", "Reschedule", at+"/reschedule-drawer"), menu("menu", "Complete", at+"/complete-drawer"))
+		}
+		out = append(out, menu("danger", "Cancel", at+"/cancel-drawer"))
 	}
 	return out
 }

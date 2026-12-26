@@ -230,11 +230,11 @@ func (s *Service) prepare(ctx context.Context, p auth.Principal, req Request, or
 					otherPurpose = p
 				}
 			}
-			if !in(rules.Purposes.InterventionFree, purpose) && (otherPurpose == "" || otherPurpose == purpose) {
+			if !in(rules.Purposes.InterventionFree, purpose) && (otherPurpose == "" || otherPurpose == purpose) &&
+				s.governed != nil && pinned.WorkflowKind == governedVisitKind {
 				// The pin stands, and `_create` takes the type from the item.
-				if s.governed == nil || pinned.WorkflowKind != governedVisitKind {
-					return nil, handOn("the SSA recommendation's pinned item stands")
-				}
+				// A recommended training does not: a follow-up visit is saved
+				// and costed as the visit the planner chose.
 				activityType = pinned.WorkflowKind
 			} else {
 				resolved, err := resolveForKind(ctx, s.db, activityType, today)

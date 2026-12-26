@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/policycompliance"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ssadesk"
 )
 
 // A page never offers what its reader may not open: a link to a page their
@@ -24,6 +25,8 @@ import (
 // export their role does not include, another role's list) is left out. The
 // existing pages asked can_open_url link by link and missed some, so a
 // reader was sent to a refusal.
+
+var ssaEntry = regexp.MustCompile(`^/schools/[^/]+/ssa-entry$`)
 
 // opens is can_open_url for p.
 func (s *Service) opens(ctx context.Context, p auth.Principal) (func(link string) bool, error) {
@@ -43,6 +46,9 @@ func (s *Service) opens(ctx context.Context, p auth.Principal) (func(link string
 		}
 		if path = strings.TrimSuffix(path, "/"); path+"/" == catalogue.Path && !catalogue.MayView(p.ActiveRole) {
 			return false
+		}
+		if ssaEntry.MatchString(path) && !ssadesk.MayEnter(p.ActiveRole) {
+			return false // a Country Director's own visit waits for the scores too, and another enters them
 		}
 		if form, ok := exportFormFor(path); ok && !form.allowed(p) {
 			return false // an Export options form that would only refuse them

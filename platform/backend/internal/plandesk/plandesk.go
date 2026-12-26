@@ -287,8 +287,9 @@ func (s *Service) Draw(d *desk.Desk) {
 		if len(ids) == 0 {
 			return nil
 		}
-		// A partner's work is moved and handed on, never edited.
-		own, err := desk.Column[string](c, `SELECT id FROM activity WHERE id = ANY ($1) AND COALESCE(delivery_type, '') <> 'partner'`, ids)
+		// A partner's work is moved and handed on, never edited, and work
+		// carried out or called off is no longer a plan (read).
+		own, err := desk.Column[string](c, `SELECT id FROM activity WHERE id = ANY ($1) AND COALESCE(delivery_type, '') <> 'partner' AND status = ANY ($2)`, ids, editable)
 		if err != nil {
 			return err
 		}
