@@ -332,7 +332,7 @@ func read(ctx context.Context, db schooldirectory.Querier, p auth.Principal, peo
 	}
 	progressOf, verifiedOf := map[string]*Progress{}, map[string]*string{}
 	for _, cid := range countryOrder {
-		scope, sargs := activityScope(cid, countryScope, owners, fy, start, end)
+		scope, sargs := activityScope(cid, countryScope, people != nil, owners, fy, start, end)
 		ms := []string{}
 		targets := map[string]*big.Rat{}
 		for _, i := range byCountry[cid] {
@@ -673,12 +673,18 @@ FROM hr_milestone_activity_rule WHERE active AND milestone_id = ANY($1)`, milest
 }
 
 // activityScope is scoped_activities(country_id) for the reader's own
-// contract, as a condition on activity `a` and its arguments.
-func activityScope(countryID string, countryScope bool, owners []string, fy string, start, end time.Time) (string, []any) {
+// contract, as a condition on activity `a` and its arguments. For named
+// people (recipient_ids) a Partner's work counts for the school's owner too;
+// in a person's own contract only for the one who monitored it.
+func activityScope(countryID string, countryScope, named bool, owners []string, fy string, start, end time.Time) (string, []any) {
 	args := []any{fy, start, end}
 	arg := func(v any) string { args = append(args, v); return fmt.Sprintf("$%d", len(args)) }
 	clause := `a.fy = $1 AND a.deleted_at IS NULL AND a.planned_date >= $2::date AND a.planned_date <= $3::date`
-	if !countryScope {
+	switch {
+	case countryScope:
+	case named:
+		clause += fmt.Sprintf(` AND (a.responsible_staff_id = ANY(%[1]s) OR (a.delivery_type = 'partner' AND a.monitored_by_staff_id = ANY(%[1]s)))`, arg(owners))
+	default:
 		ids := arg(owners)
 		clause += fmt.Sprintf(` AND ((a.responsible_staff_id = ANY(%[1]s) AND a.delivery_type IS DISTINCT FROM 'partner')
  OR (a.delivery_type = 'partner' AND a.monitored_by_staff_id = ANY(%[1]s)))`, ids)

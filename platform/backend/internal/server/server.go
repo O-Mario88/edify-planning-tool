@@ -278,7 +278,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	pulse := pulseanswer.NewService(pool, time.Now, pulseKey(cfg, os.Getenv))
 	delivery := deliveryhealth.NewService(pool, time.Now, kampalaLocation(), deliveryChannels(os.Getenv, os.ReadFile))
 	hrHome := rolehome.HumanResources{DB: pool, Now: time.Now, Today: hrtoday.NewService(pool, time.Now), Map: countryMapSvc}
-	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithRegion(regionPages.Overview).WithMenu(regionPages.Menu).WithRoleHomes(roleHomes(pool, hrHome, regionPages, countryMapSvc, todos.NewService(pool, time.Now).WithTechnology(technologyTodos(technology)))).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
+	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithMenu(regionPages.Menu).WithRoleHomes(roleHomes(pool, hrHome, regionPages, countryMapSvc, todos.NewService(pool, time.Now).WithTechnology(technologyTodos(technology)))).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
 		WithWorkbook("/staff-activity/export", staffActivity.Export).
 		WithFile(debriefs.WeeklyPDFPath, debriefPage.WeeklyPDF).
 		WithFile(regional.Root+"/reports/export", regionPages.Export).

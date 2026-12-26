@@ -33,8 +33,6 @@ import (
 type Service struct {
 	// menu is what a regional appointment opens; nil where there are none.
 	menu func(context.Context, auth.Principal) ([]navigation.Extra, error)
-	// region is the top of the Regional Vice President's dashboard.
-	region func(context.Context, auth.Principal, url.Values) ([]*screensv1.PageBlock, bool, error)
 	// roleHomes are the dashboards of the roles that have their own.
 	roleHomes map[string]RoleHome
 	db        schooldirectory.Querier

@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: 'Dashboard — Edify' };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
-const figuresOnly = new Set(['HumanResources', 'ProjectCoordinator']);
+const figuresOnly = new Set(['HumanResources', 'ProjectCoordinator', 'RegionalVicePresident']);
 
 function dashboardHeaderForRole(role: string): {
   title: string;
@@ -62,7 +62,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   }
 
   const session = await asReader((token) => gatewayClient(IdentityService, token).getSession({}));
-  // These readers get the map's figures as a table: the drawn map plots every school, which it does not open to them.
+  // These readers get the map's figures as a table on their own dashboard; the Regional Vice President opens the drawn map from there.
   if (figuresOnly.has(session.session?.activeRole ?? '')) {
     return <FeedPage path="/dashboard" alsoAs={['/dashboard/']} query={query} />;
   }

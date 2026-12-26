@@ -158,6 +158,19 @@
     "default_view": "outcomes",
     "district_ssa_target": 0.5,
     "duplicate_open_status": "potential",
+    "evidence_kinds": {
+      "assessment_form": "Assessment Form",
+      "attendance_form": "Attendance Form",
+      "coaching_notes": "Coaching Notes",
+      "evaluation_form": "Evaluation Form",
+      "meeting_minutes": "Meeting Minutes",
+      "pdf": "PDF",
+      "photo": "Photo",
+      "project_report": "Project Report",
+      "resolutions": "Resolutions",
+      "school_stamp": "School Stamp",
+      "visit_form": "Visit Form"
+    },
     "failed_upload_statuses": [
       "failed",
       "rejected"

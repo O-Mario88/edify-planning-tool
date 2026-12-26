@@ -1137,6 +1137,8 @@ GRANT SELECT (agreed_actions, follow_up_due) ON cce_regional_engagement TO edify
 -- to them (todo_service._rvp_todos).
 GRANT SELECT (activity_count) ON monthly_work_plan_budget TO edify_gateway_ro;
 GRANT SELECT (total_amount, created_at) ON country_annual_budget TO edify_gateway_ro;
+-- and how each annual budget splits, on their dashboard (rvp_dashboard_service._annual_row).
+GRANT SELECT (program_total, admin_total, special_project_total) ON country_annual_budget TO edify_gateway_ro;
 -- The Country Director's To-Dos from the RVP's open strategy notes
 -- (todo_service._strategy_note_todos).
 GRANT SELECT (id, priority_label, scope, instruction, responsible_cd_id, deadline, status, created_at)

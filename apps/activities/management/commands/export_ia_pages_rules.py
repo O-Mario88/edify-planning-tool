@@ -263,6 +263,7 @@ def _dashboard() -> dict:
     drill-downs, who may open a record's review (the primary action), and the
     thresholds and states its exceptions count."""
     from apps.activities.ia_todos import DUPLICATE_OPEN_STATUS, UNMATCHED_OPEN_STATUSES
+    from apps.core.enums import EvidenceKind
     from apps.core.metrics import MetricValue, render_metric
     from apps.core.rbac import EdifyRole
     from apps.frontend.views import ia_views as views
@@ -299,6 +300,8 @@ def _dashboard() -> dict:
         # The Map view's roll-ups: the plans left out, and the done-states.
         "performance_excluded_statuses": list(views.IA_PERFORMANCE_EXCLUDED_STATUSES),
         "achieved_statuses": list(ACHIEVED_STATUSES),
+        # Operations' Evidence quality: each kind in words.
+        "evidence_kinds": {str(v): str(lb) for v, lb in EvidenceKind.choices},
     }
 
 
