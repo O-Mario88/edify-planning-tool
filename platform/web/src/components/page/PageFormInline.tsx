@@ -61,8 +61,8 @@ export function PageFormInline({ form, pagePath }: PageFormInlineProps) {
       return;
     }
     setSaid({ busy: false, error: '', message: savedWords(answer.message) });
+    router.refresh(); // and drops what was loaded ahead, read before this save
     if (answer.redirect) router.push(answer.redirect);
-    else router.refresh();
   };
 
   return (

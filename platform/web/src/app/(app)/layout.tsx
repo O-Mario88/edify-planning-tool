@@ -8,6 +8,7 @@ import { Sidebar } from '@/components/shell/Sidebar';
 import { DrawerHost } from '@/components/drawer/DrawerHost';
 import { BottomNav } from '@/components/shell/BottomNav';
 import { TopBar } from '@/components/shell/TopBar';
+import { LoadAhead } from '@/components/shell/LoadAhead';
 import { OfflineSupport } from '@/components/shell/OfflineSupport';
 import { PhoneMenu } from '@/components/shell/TopBarControls';
 import { RealtimeBridge } from '@/components/shell/RealtimeBridge';
@@ -88,6 +89,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
         <BottomNav items={navigation.bottom} path={path} more={<PhoneMenu asTab />} />
         <ViewportSync served={view} />
         <RealtimeBridge />
+        <LoadAhead usual={[...navigation.bottom, ...sections.flatMap((section) => section.items)].map((item) => item.url)} />
         <OfflineSupport userId={person?.userId ?? ''} />
         <DrawerHost />
       </div>

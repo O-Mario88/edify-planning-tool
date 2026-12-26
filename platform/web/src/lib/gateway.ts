@@ -28,7 +28,7 @@ function bearer(token: string | undefined): Interceptor {
 export function gatewayClient<T extends DescService>(service: T, token?: string, userAgent?: string, forwardedFor?: string | null): Client<T> {
   const transport = createConnectTransport({
     baseUrl: environment().gatewayUrl,
-    useBinaryFormat: false,
+    useBinaryFormat: true,
     defaultTimeoutMs: TIMEOUT_MS,
     interceptors: [bearer(token)],
     fetch: (input, init) => {

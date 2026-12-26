@@ -19,6 +19,9 @@ import {
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { ChevronDown, ChevronUp, Download, Plus, Search, X } from 'lucide-react-native';
 
+import { KeptNote } from '../offline/KeptNote';
+import { useOffline } from '../offline/OfflineContext';
+import { GetSchoolDirectoryResponseSchema } from '../gen/edify/screens/v1/school_directory_pb';
 import { ApiError } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
 import type {
@@ -100,6 +103,9 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
   const [draft, setDraft] = useState('');
   const [data, setData] = useState<GetSchoolDirectoryResponse | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const { askKept } = useOffline();
+  const [keptAt, setKeptAt] = useState(0);
+  const asked = useRef(0);
   const [error, setError] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const exportMenu = useDropdown(menuHeight(EXPORT_FORMATS.length));
@@ -120,20 +126,30 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
   const [toast, setToast] = useState('');
 
   const load = useCallback(async () => {
+    const turn = ++asked.current;
+    const show = (answer: GetSchoolDirectoryResponse, at: number) => {
+      if (turn !== asked.current) return;
+      setData(answer);
+      setKeptAt(at);
+    };
     setIsBusy(true);
     setError('');
     try {
-      setData(await api.getSchoolDirectory(query));
+      await askKept(`schools:${JSON.stringify(query)}`, GetSchoolDirectoryResponseSchema, () => api.getSchoolDirectory(query), show, {
+        refused: () => {
+          if (turn === asked.current) setData(null);
+        },
+      });
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'unauthenticated') {
         await signOut();
         return;
       }
-      setError(describe(cause));
+      if (turn === asked.current) setError(describe(cause));
     } finally {
-      setIsBusy(false);
+      if (turn === asked.current) setIsBusy(false);
     }
-  }, [api, query, signOut]);
+  }, [api, askKept, query, signOut]);
 
   useEffect(() => {
     void load();
@@ -454,7 +470,9 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
               <Text style={[styles.selectText, { color: colors.text }]}>Select page</Text>
             </Pressable>
           ) : null}
-          {error ? (
+          {data && keptAt > 0 ? (
+            <KeptNote at={keptAt} isFailed={error !== ''} />
+          ) : error ? (
             <Text style={[styles.error, { color: colors.danger }]} accessibilityRole="alert">
               {error}
             </Text>

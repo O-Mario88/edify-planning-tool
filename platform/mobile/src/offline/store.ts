@@ -129,7 +129,7 @@ export interface OfflineStore {
   setMeta(key: string, value: string): Promise<void>;
   /** Replaces the user's schools and planned visits in one transaction. */
   replacePack(userId: string, schools: readonly CachedSchool[], planned: readonly PlannedVisit[]): Promise<void>;
-  /** Forgets every other account's schools, visits and kept forms (never what they have waiting). */
+  /** Forgets every other account's schools, visits, kept forms and kept answers (never what they have waiting). */
   forgetOthers(userId: string): Promise<void>;
   schools(userId: string): Promise<CachedSchool[]>;
   /** One school by its id or School ID. */
@@ -159,6 +159,12 @@ export interface OfflineStore {
   dropForm(id: string): Promise<void>;
   filesOf(formId: string): Promise<FormFile[]>;
   dropFiles(formId: string): Promise<void>;
+  /** Keeps an answer, and lets go of this account's from before `oldest` and all but its newest `most`. */
+  keepAnswer(userId: string, capacity: string, name: string, body: Uint8Array, at: number, oldest: number, most: number): Promise<void>;
+  keptAnswer(userId: string, capacity: string, name: string): Promise<{ readonly body: Uint8Array; readonly at: number } | null>;
+  dropAnswer(userId: string, capacity: string, name: string): Promise<void>;
+  /** Forgets every kept answer, whoever's. */
+  forgetAnswers(): Promise<void>;
   wasPrompted(userId: string, schoolId: string, date: string): Promise<boolean>;
   markPrompted(userId: string, schoolId: string, date: string): Promise<void>;
 }

@@ -11,6 +11,7 @@
  * else signs in; captures are never dropped, only sent with their own
  * account's sign-in.
  */
+import type { DescMessage, MessageShape } from '@bufbuild/protobuf';
 import { base64Decode } from '@bufbuild/protobuf/wire';
 import * as Crypto from 'expo-crypto';
 import * as Network from 'expo-network';
@@ -28,6 +29,8 @@ import { FORM_KEY, RECORDER, completionPath, formPaths, isUnsent, keptForm, queu
 import { DEFAULT_POLICY } from './gpsMath';
 import type { GpsPolicy } from './gpsMath';
 import { COUNTED, repeatOf } from './queueLogic';
+import { KeptAnswers, keptFirst } from './keptAnswers';
+import type { KeptOptions } from './keptAnswers';
 import { metersBetween } from './gpsMath';
 import { openSqliteStore } from './sqliteStore';
 import type { CachedSchool, CaptureKind, CaptureTarget, FormFile, OfflineStore, QueuedCapture, QueuedForm } from './store';
@@ -85,6 +88,14 @@ interface Account {
   readonly role: string;
 }
 
+type AskKept = <D extends DescMessage>(
+  name: string,
+  schema: D,
+  ask: () => Promise<MessageShape<D>>,
+  show: (answer: MessageShape<D>, at: number) => void,
+  options?: KeptOptions<MessageShape<D>>,
+) => Promise<void>;
+
 interface OfflineValue {
   /** The store is open (false on its first moments, or when it failed). */
   readonly isReady: boolean;
@@ -102,6 +113,10 @@ interface OfflineValue {
   /** Bumped whenever the store changes, so screens read it again. */
   readonly revision: number;
   readonly store: OfflineStore | null;
+  /** Asks for a page, showing what the phone kept of it until the answer comes (keptAnswers.ts). */
+  readonly askKept: AskKept;
+  /** Reads a page before it is asked for (loadAhead.ts). */
+  readonly keepAhead: KeptAnswers['ahead'];
   /** Saves a capture on the phone first, then tries to sync it. */
   saveCapture(capture: NewCapture): Promise<QueuedCapture>;
   /** Saves a filled-in form on the phone first, then tries to send it. */
@@ -169,6 +184,10 @@ function captureApi(api: EdifyApi): CaptureApi {
 export interface OfflineProviderProps {
   /** The signed-in account, or null (signed out, or offline field mode). */
   readonly signedIn: Account | null;
+  /** The role the account works in, and whether by an acting appointment. */
+  readonly capacity: string;
+  /** Nobody is signed in: what pages were kept goes. */
+  readonly isSignedOut: boolean;
   readonly api: EdifyApi;
   /** The app could not reach Edify with a saved sign-in. */
   readonly isUnreachable: boolean;
@@ -177,7 +196,7 @@ export interface OfflineProviderProps {
   readonly children: ReactNode;
 }
 
-export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, children }: OfflineProviderProps) {
+export function OfflineProvider({ signedIn, capacity, isSignedOut, api, isUnreachable, onReconnect, children }: OfflineProviderProps) {
   const [store, setStore] = useState<OfflineStore | null>(null);
   const [storeError, setStoreError] = useState('');
   const [isOnline, setIsOnline] = useState(true);
@@ -251,6 +270,17 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
       isCurrent = false;
     };
   }, [store, signedIn, isUnreachable]);
+
+  useEffect(() => {
+    if (store && isSignedOut) void store.forgetAnswers().catch(() => undefined);
+  }, [store, isSignedOut]);
+
+  // Read when a page asks, so that a page does not ask again when it changes.
+  const kept = useRef<KeptAnswers | null>(null);
+  kept.current = useMemo(() => (store && signedIn ? new KeptAnswers(store, signedIn.userId, capacity) : null), [store, signedIn, capacity]);
+  const askKept = useCallback<AskKept>((name, schema, ask, show, options) => keptFirst(kept.current, name, schema, ask, show, options), []);
+
+  const keepAhead = useCallback<KeptAnswers['ahead']>(async (...page) => kept.current?.ahead(...page), []);
 
   // The counts and pack facts, read again whenever the store changes.
   useEffect(() => {
@@ -517,6 +547,8 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
       lastSync,
       revision,
       store,
+      askKept,
+      keepAhead,
       saveCapture,
       saveForm,
       keepSchoolForms,
@@ -527,7 +559,7 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
       openCapture,
       closeCapture,
     }),
-    [captureRequest, openCapture, closeCapture, store, storeError, isOnline, isSignedIn, account, pendingCount, packAt, policy, canCapture, lastSync, revision, saveCapture, saveForm, keepSchoolForms, syncNow, refreshPack, markChanged],
+    [captureRequest, openCapture, closeCapture, store, askKept, keepAhead, storeError, isOnline, isSignedIn, account, pendingCount, packAt, policy, canCapture, lastSync, revision, saveCapture, saveForm, keepSchoolForms, syncNow, refreshPack, markChanged],
   );
   return <OfflineContext.Provider value={value}>{children}</OfflineContext.Provider>;
 }

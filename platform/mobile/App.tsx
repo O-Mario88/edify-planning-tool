@@ -39,6 +39,7 @@ import { RouteFlow } from './src/screens/route/RouteFlow';
 import { LocationReportsScreen } from './src/screens/route/LocationReportsScreen';
 import { LOCATION_REPORTS_URL, OFFLINE_QUEUE_URL, isRouteUrl, routeSection } from './src/screens/route/routeData';
 import { offlineOwner } from './src/config/homeCountry';
+import { usePagesAhead } from './src/offline/loadAhead';
 import { OfflineProvider, useOffline } from './src/offline/OfflineContext';
 import { OfflineFieldApp, SyncQueueScreen } from './src/offline/OfflineScreens';
 import { CaptureHost } from './src/offline/CaptureHost';
@@ -137,8 +138,9 @@ function Root() {
     () => (state.status === 'signedIn' ? { userId: offlineOwner(state.session.userId), name: state.session.name, role: state.session.activeRole } : null),
     [state],
   );
+  const capacity = state.status === 'signedIn' ? `${state.session.activeRole}${isWorkingAsActing(state.session) ? ':acting' : ''}` : '';
   return (
-    <OfflineProvider signedIn={signedIn} api={api} isUnreachable={state.status === 'unreachable'} onReconnect={() => void retry()}>
+    <OfflineProvider signedIn={signedIn} capacity={capacity} isSignedOut={state.status === 'signedOut'} api={api} isUnreachable={state.status === 'unreachable'} onReconnect={() => void retry()}>
       <RootScreens />
       <CaptureHost />
     </OfflineProvider>
@@ -273,6 +275,7 @@ function SignedIn({ session }: { readonly session: Session }) {
       isCurrent = false;
     };
   }, [api, session.activeRole, actingNow]);
+  usePagesAhead(api, navigation?.bottom.map((item) => item.url) ?? []);
 
   // The site's own addresses and files go to the browser; the app opens the
   // rest, and PageScreen says so when a page turns out not to be drawn.

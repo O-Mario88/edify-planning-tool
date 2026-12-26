@@ -14,6 +14,9 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, Vi
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 
+import { KeptNote } from '../offline/KeptNote';
+import { useOffline } from '../offline/OfflineContext';
+import { GetSchoolProfileResponseSchema } from '../gen/edify/screens/v1/school_profile_pb';
 import { ApiError } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
 import { SchoolLoanHistory, canSeeSchoolLoans } from './loans/SchoolLoanHistory';
@@ -93,6 +96,9 @@ export function SchoolProfileScreen({
   const [data, setData] = useState<GetSchoolProfileResponse | null>(null);
   const [error, setError] = useState('');
   const cached = useCachedSchool(schoolId);
+  const { askKept } = useOffline();
+  const [keptAt, setKeptAt] = useState(0);
+  const asked = useRef(0);
   const [isBusy, setIsBusy] = useState(false);
   const [isProjectOpen, setIsProjectOpen] = useState(false);
   const [webDrawer, setWebDrawer] = useState<string | null>(null);
@@ -104,20 +110,30 @@ export function SchoolProfileScreen({
   const offset = useRef(0);
 
   const load = useCallback(async () => {
+    const turn = ++asked.current;
+    const show = (answer: GetSchoolProfileResponse, at: number) => {
+      if (turn !== asked.current) return;
+      setData(answer);
+      setKeptAt(at);
+    };
     setIsBusy(true);
     setError('');
     try {
-      setData(await api.getSchoolProfile({ schoolId, ...query }));
+      await askKept(`school:${schoolId}:${JSON.stringify(query)}`, GetSchoolProfileResponseSchema, () => api.getSchoolProfile({ schoolId, ...query }), show, {
+        refused: () => {
+          if (turn === asked.current) setData(null);
+        },
+      });
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'unauthenticated') {
         await signOut();
         return;
       }
-      setError(describe(cause));
+      if (turn === asked.current) setError(describe(cause));
     } finally {
-      setIsBusy(false);
+      if (turn === asked.current) setIsBusy(false);
     }
-  }, [api, query, schoolId, signOut]);
+  }, [api, askKept, query, schoolId, signOut]);
 
   useEffect(() => {
     void load();
@@ -243,7 +259,8 @@ export function SchoolProfileScreen({
                 tabs={data.tabs.map((tab) => ({ key: tab.key, label: tab.label, active: tab.active }))}
                 onPick={(tab) => setQuery((current) => ({ ...current, tab }))}
               />
-              {isBusy ? <ActivityIndicator color={colors.primary} accessibilityLabel="Loading" /> : null}
+              <KeptNote at={keptAt} isFailed={error !== ''} />
+              {isBusy && keptAt === 0 ? <ActivityIndicator color={colors.primary} accessibilityLabel="Loading" /> : null}
               {error ? (
                 <Text style={[styles.error, { color: colors.danger }]} accessibilityRole="alert">
                   {error}

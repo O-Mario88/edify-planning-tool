@@ -258,8 +258,9 @@ export function DrawerHost() {
 
   /** After a save: on to the page it names, or this one drawn again. */
   const goOn = (redirect: string) => {
+    // Refreshed first either way: a page loaded ahead (LoadAhead.tsx) was read before this save.
+    router.refresh();
     if (redirect && redirect !== window.location.pathname + window.location.search) router.push(redirect);
-    else router.refresh();
   };
 
   const close = useCallback(() => {

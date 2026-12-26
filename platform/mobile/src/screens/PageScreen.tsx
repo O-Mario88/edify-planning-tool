@@ -17,6 +17,7 @@ import { ChevronLeft, Download } from 'lucide-react-native';
 
 import { ApiError } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
+import { GetPageResponseSchema } from '../gen/edify/screens/v1/page_screen_pb';
 import type { GetPageResponse } from '../gen/edify/screens/v1/page_screen_pb';
 import type { PageAction } from '../gen/edify/screens/v1/page_pb';
 import { fonts, radius, useTheme } from '../theme';
@@ -36,6 +37,8 @@ import {
 import { PageFormContext, PageLinkContext, PickContext } from '../ui/page/shared';
 import { SelectionBar } from '../ui/page/SelectionBar';
 import { Drawer } from '../ui/Drawer';
+import { KeptNote } from '../offline/KeptNote';
+import { pageName } from '../offline/keptAnswers';
 import { KeptForms } from '../offline/KeptForms';
 import { useOffline } from '../offline/OfflineContext';
 import { schoolOfPage } from '../offline/forms';
@@ -83,12 +86,16 @@ export function PageScreen({
 }: PageScreenProps) {
   const { api, environment, signOut } = useSession();
   const { colors } = useTheme();
-  const { keepSchoolForms } = useOffline();
+  const { keepSchoolForms, askKept } = useOffline();
   /** The school whose EdTech page this is, or ''. */
   const school = schoolOfPage(path);
   const [query, setQuery] = useState<Query>(initialQuery);
   const [data, setData] = useState<GetPageResponse | null>(null);
   const [error, setError] = useState('');
+  /** When what is shown was read, while it is the phone's own copy; 0 for the server's answer. */
+  const [keptAt, setKeptAt] = useState(0);
+  /** Counts what was asked, so that a slow answer never replaces a later one. */
+  const asked = useRef(0);
   const [isBusy, setIsBusy] = useState(false);
   const [isWebOnly, setIsWebOnly] = useState(false);
   /** The drawer open on this page: any drawer by its path, or a school's planning drawer. */
@@ -103,20 +110,30 @@ export function PageScreen({
   const offset = useRef(0);
 
   const load = useCallback(async () => {
+    const turn = ++asked.current;
     setIsBusy(true);
     setError('');
-    try {
-      const answer = await api.getPage(path, query);
+    const show = (answer: GetPageResponse, at: number) => {
+      if (turn !== asked.current) return;
       if (answer.redirect) {
         onOpen(answer.redirect);
         return;
       }
       setData(answer);
+      setKeptAt(at);
       setPicked([]);
-      if (school) {
+      if (school && at === 0) {
         // Kept for the visit; a failure only means they are not kept today.
         void keepSchoolForms(school, answer).catch(() => undefined);
       }
+    };
+    try {
+      await askKept(pageName(path, query), GetPageResponseSchema, () => api.getPage(path, query), show, {
+        refused: () => {
+          if (turn === asked.current) setData(null);
+        },
+        isKeepable: (answer) => !answer.redirect && !answer.error,
+      });
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'unauthenticated') {
         await signOut();
@@ -134,11 +151,11 @@ export function PageScreen({
         }
         return;
       }
-      setError(describe(cause));
+      if (turn === asked.current) setError(describe(cause));
     } finally {
-      setIsBusy(false);
+      if (turn === asked.current) setIsBusy(false);
     }
-  }, [api, keepSchoolForms, onOpen, path, query, school, signOut]);
+  }, [api, askKept, keepSchoolForms, onOpen, path, query, school, signOut]);
 
   useEffect(() => {
     void load();
@@ -324,8 +341,9 @@ export function PageScreen({
                   {error}
                 </Text>
               ) : null}
+              <KeptNote at={data ? keptAt : 0} isFailed={error !== ''} />
               {data ? (
-                <View style={{ opacity: isBusy ? 0.6 : 1 }}>
+                <View style={{ opacity: isBusy && keptAt === 0 ? 0.6 : 1 }}>
                   <PageBlocksView blocks={data.blocks} onFilter={filter} isRaised={false} pagePath={path} />
                 </View>
               ) : error ? (
