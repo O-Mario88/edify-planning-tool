@@ -16,6 +16,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolplanning"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
@@ -58,7 +59,7 @@ func (s *Service) country(ctx context.Context, p auth.Principal, role Role, per 
 		}
 		staff = []string{}
 	}
-	w := workspace{role: role, period: per, status: query.Get("status"), fyOptions: schooldirectory.FYOptions(now), query: query,
+	w := workspace{role: role, exports: rbac.Grants(p.RoleKey(), "data.export"), period: per, status: query.Get("status"), fyOptions: schooldirectory.FYOptions(now), query: query,
 		country: country, regions: regions, supervised: supervised, withTarget: true}
 	w.programLead = strings.TrimSpace(query.Get("program_lead"))
 	w.work = strings.TrimSpace(query.Get("work"))
@@ -334,6 +335,8 @@ func (s *Service) draw(ctx context.Context, p auth.Principal, w workspace, staff
 			Enabled: true, Href: "/partners/create", Drawer: true,
 		}}
 	}
+	header.Actions = append(header.Actions, exportAction(w)...)
+	header.Actions = append(header.Actions, recordAction(w.role, v.partner)...)
 	if w.role.EngagementRegister {
 		// The register follows the Partner tab in view.
 		reg, drawn, err := s.readRegister(ctx, p, w.role, w.period.fy, v.partner, today)

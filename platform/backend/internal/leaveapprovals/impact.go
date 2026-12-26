@@ -61,7 +61,10 @@ func detect(ctx context.Context, db schooldirectory.Querier, l leave, full bool)
 	s, ok1 := parseDay(l.start)
 	e, ok2 := parseDay(l.end)
 	if !ok1 || !ok2 {
-		return nil, fmt.Errorf("leaveapprovals: leave %s has unreadable dates", l.id)
+		// One request with dates nobody can read must not close the queue on
+		// every other: it is shown, and cannot be approved as it stands.
+		return []conflict{{kind: "unreadable_dates", action: "The dates cannot be read. Return the request so they are entered again.",
+			dates: l.start + " to " + l.end, critical: true}}, nil
 	}
 	from, to := window(s, e)
 	owners, err := ownerIDs(ctx, db, l.staffID)

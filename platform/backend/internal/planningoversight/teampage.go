@@ -60,7 +60,7 @@ func teamPage(w teamPlan) *screensv1.GetPageResponse {
 			kpiStrip(w.summary, w.kpiLabels(), stripTitle),
 			panel("", "", &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: w.tabLinks()}}}),
 			&screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: tabLabel(w.tabs, w.owner)}},
-			fieldPlan(w.panelName, w.panelName+" Field Plan "+w.periodLabel, w.panelSummary, w.streams),
+			fieldPlan(w.panelName, w.panelID, w.panelName+" Field Plan "+w.periodLabel, w.panelSummary, w.streams),
 		)
 		for t := range sections {
 			blocks = append(blocks, streamBlocks(t, w.streams[t], w.panelName, w.query, w.reader, panelPageParam)...)
@@ -227,7 +227,7 @@ func (w teamPlan) tabLinks() []*screensv1.PageLink {
 
 // fieldPlan is one panel's header summary (the officer's name, the Field
 // Plan heading, the counts of its four tables and its money).
-func fieldPlan(name, title string, f fold, streams [4][]*item) *screensv1.PageBlock {
+func fieldPlan(name, id, title string, f fold, streams [4][]*item) *screensv1.PageBlock {
 	budget := homecountry.Currency + " " + intcomma(f.budget)
 	items := []*screensv1.PagePanelItem{
 		text(initials(name)),
@@ -243,6 +243,10 @@ func fieldPlan(name, title string, f fold, streams [4][]*item) *screensv1.PageBl
 	}
 	if f.atRisk > 0 {
 		items = append(items, text(strconv.Itoa(f.atRisk)+" at risk"))
+	}
+	if id != "" {
+		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{
+			Links: []*screensv1.PageLink{{Text: "Open " + name + "'s profile", Href: "/staff/" + id}}}}})
 	}
 	return panel("", "", items...)
 }

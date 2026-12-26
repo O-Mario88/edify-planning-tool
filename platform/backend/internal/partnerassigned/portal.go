@@ -13,6 +13,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/stafflogs"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
@@ -328,7 +329,7 @@ func (s *Service) portalAssignments(ctx context.Context, partners []string) (*sc
 		pending = []*screensv1.PagePanelItem{text("New work assigned to your organisation appears here for you to schedule.")}
 	}
 	if planned == 0 {
-		scheduled = []*screensv1.PagePanelItem{text("Scheduled work appears on My Plan.")}
+		scheduled = []*screensv1.PagePanelItem{text("Scheduled work appears on My Plan."), pagedraw.Links("My Plan", "/partner/my-plan")}
 	}
 	h := portalHeader("Field Work", "Assigned Activities",
 		"Work assigned to your organisation. Schedule it — the budget is created from the CD Cost Catalogue automatically and the activity moves to My Plan.")

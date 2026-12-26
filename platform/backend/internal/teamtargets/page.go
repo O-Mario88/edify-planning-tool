@@ -2,6 +2,7 @@ package teamtargets
 
 import (
 	"context"
+	"net/url"
 	"slices"
 	"strconv"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/mytargets"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
@@ -60,8 +62,22 @@ func Page(ctx context.Context, db schooldirectory.Querier, p auth.Principal, raw
 		}
 		blocks = append(blocks, held...)
 	}
-	return &screensv1.GetPageResponse{Header: &screensv1.PageHeader{Title: "Planning Oversight",
-		Description: "Track validated team performance across the selected month, quarters, and full fiscal year."}, Blocks: blocks}, nil
+	header := &screensv1.PageHeader{Title: "Planning Oversight",
+		Description: "Track validated team performance across the selected month, quarters, and full fiscal year."}
+	if len(d.all) > 0 {
+		header.Actions = append(header.Actions, pageheader.Drawer("Create catch-up plan", catchUpHref(d.fy, d.month, ""), false))
+	}
+	if slices.Contains(rules.ExportRoles, p.ActiveRole) {
+		header.Actions = append(header.Actions, pageheader.Download("Export", pageheader.Href("/team-targets/export", url.Values{"fy": {d.fy},
+			"month": {strconv.Itoa(d.month)}, "category": {d.category}, "district": {d.district}, "team_member": {d.member}})))
+	}
+	return &screensv1.GetPageResponse{Header: header, Blocks: blocks}, nil
+}
+
+// catchUpHref is the catch-up plan's form for a month, about one of the team
+// when staff names them.
+func catchUpHref(fy string, month int, staff string) string {
+	return pageheader.Href("/team-targets/catchup", url.Values{"fy": {fy}, "month": {strconv.Itoa(month)}, "staff": {staff}})
 }
 
 func handOnOr(err error) error {

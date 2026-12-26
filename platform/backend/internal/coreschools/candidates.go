@@ -9,6 +9,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/coreoversight"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
@@ -81,13 +82,14 @@ func (s *Service) candidates(ctx context.Context, p auth.Principal, query url.Va
 		Blocks: candidateBlocks(shown, schools, query, schoolprofile.MayOpenSchools(p.ActiveRole)), WebPath: CandidatesPath}, nil
 }
 
-// candidatesHeader is the page's header; its link to the Graduated
-// Champions sits outside what the feed reads as the header's actions.
+// candidatesHeader is the page's header, with the way to the schools already
+// graduated.
 func candidatesHeader() *screensv1.PageHeader {
 	return &screensv1.PageHeader{Eyebrow: "Schools & Field", Title: "Champion Candidate Queue",
 		Description: "Review core schools that have completed their support packages and met the performance " +
 			"benchmarks for graduation.",
-		Badges: []*screensv1.PageBadge{}, Actions: []*screensv1.PageAction{}}
+		Badges:  []*screensv1.PageBadge{},
+		Actions: []*screensv1.PageAction{pageheader.Link("View Graduated Champions", "/core-schools/champions")}}
 }
 
 // candidateBlocks is the count, the table (fifty a page) and its pager.

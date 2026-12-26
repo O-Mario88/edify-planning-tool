@@ -41,7 +41,10 @@ func teamPlansPage(list []planRow, next map[string]todos.NextAction, people map[
 		if overdueOnly && !overdue {
 			continue
 		}
-		rows = append(rows, teamPlanRow{cells: planCells(x, next[x.ID], owner, partners, today), overdue: overdue, kind: next[x.ID].Action})
+		cells := planCells(x, next[x.ID], owner, partners, today)
+		// A problem with the plan goes to Support with its address.
+		cells = append(cells, &screensv1.PageCell{Text: "Report", Href: "/support?route=/my-plan/" + x.ID})
+		rows = append(rows, teamPlanRow{cells: cells, overdue: overdue, kind: next[x.ID].Action})
 	}
 	overdue, noNext := 0, 0
 	for _, r := range rows {
@@ -72,7 +75,7 @@ func teamPlansPage(list []planRow, next map[string]todos.NextAction, people map[
 	}
 	shown := rows[:min(len(rows), rules.TeamPlans.PageSize)]
 	t := &screensv1.PageTable{Columns: columns("User", "Role", "Activity", "School ID", "School / Cluster / Project", "Planned",
-		"Status", "Next Action", "Executor", "Budget", "IA", "Finance", "Updated", "Inspect")}
+		"Status", "Next Action", "Executor", "Budget", "IA", "Finance", "Updated", "Inspect", "Report")}
 	number, pages := closedschools.PageOf(query.Get("rows_page"), len(shown), rules.TablePageSize)
 	for _, r := range shown[(number-1)*rules.TablePageSize : min(number*rules.TablePageSize, len(shown))] {
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: r.cells})

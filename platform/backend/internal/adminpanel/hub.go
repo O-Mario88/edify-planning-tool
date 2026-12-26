@@ -103,7 +103,9 @@ func (s *Service) hub(ctx context.Context) (*screensv1.GetPageResponse, bool, er
 		alerts = append(alerts, text("No active alerts"), text("Staff matching and cost catalogue coverage are both clean."))
 	}
 	alerts = append(alerts, linkItem(&screensv1.PageLink{Text: "View System Audit Trail", Href: "/admin-panel/audit-log"}))
-	action := func(title, line string) *screensv1.PageBlock { return titled("", text(title), text(line)) }
+	action := func(title, line, page string) *screensv1.PageBlock {
+		return titled("", linkItem(&screensv1.PageLink{Text: title, Href: page}), text(line))
+	}
 	return page(h, HubPath,
 		titled("User Directory Health"),
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{Title: "Performance overview",
@@ -120,10 +122,10 @@ func (s *Service) hub(ctx context.Context) (*screensv1.GetPageResponse, bool, er
 				&screensv1.PageLink{Text: "Integrity", Href: "/system-health", Caption: "System Health"}),
 			text("System health scanners run continuously to flag broken relations and orphan records.")),
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: "Administrative Actions Center"}},
-		action("Roles & Permissions", "Manage feature gates, permission matrices, and user access levels"),
-		action("Page Access Matrix", "Verify role-specific route parameters and security groups"),
-		action("School Upload History", "Audit school and SSA file batch imports with rollback triggers"),
-		action("District & Region Setup", "Define geographical coordinates, regions, and regional bounds"),
+		action("Roles & Permissions", "Manage feature gates, permission matrices, and user access levels", "/admin-panel/roles-permissions"),
+		action("Page Access Matrix", "Verify role-specific route parameters and security groups", AccessMatrixPath),
+		action("School Upload History", "Audit school and SSA file batch imports with rollback triggers", "/admin-panel/school-upload-history"),
+		action("District & Region Setup", "Define geographical coordinates, regions, and regional bounds", "/admin-panel/region-district-setup"),
 		titled("System Alerts Live", alerts...),
 	), true, nil
 }

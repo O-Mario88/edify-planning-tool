@@ -8,6 +8,7 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
 
@@ -320,6 +321,7 @@ func page(v *view) *screensv1.GetPageResponse {
 	h := &screensv1.PageHeader{Eyebrow: "Time & availability", Title: "Personal Time Off",
 		Description: "Plan time away with confidence, protect delivery, and keep every handover accountable.",
 		Actions:     []*screensv1.PageAction{{Key: "request_leave", Label: "Request leave", Enabled: true}}}
+	h.Actions = append(h.Actions, pageheader.Link("Team calendar", "/leave/calendar"))
 	if v.alone {
 		h.Actions[0].Href, h.Actions[0].Drawer = Path+"request", true
 	}

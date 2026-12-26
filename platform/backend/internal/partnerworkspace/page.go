@@ -481,6 +481,9 @@ func (v view) cardNode(c card, number int) *feeddom.Node {
 		),
 	)
 	article := el("article", "partner-activity-card", head)
+	if link, ok := v.partnerLink("Open partner profile", p.id).(*feeddom.Node); ok {
+		article.Add(link)
+	}
 	if len(c.rows) == 0 {
 		return article.Add(el("div", "partner-activity-card__empty", noRows))
 	}

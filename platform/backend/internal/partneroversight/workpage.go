@@ -8,6 +8,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
@@ -212,13 +213,15 @@ func (v *workView) partnerPanel() *screensv1.PageBlock {
 		}
 		links = append(links, &screensv1.PageLink{Text: t.label, Href: href + v.query(), Caption: caption})
 	}
-	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
-		Badges: []*screensv1.PageBadge{},
-		Items: []*screensv1.PagePanelItem{
-			{Kind: &screensv1.PagePanelItem_Text{Text: "Partners"}},
-			{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}},
-		},
-	}}}
+	items := []*screensv1.PagePanelItem{
+		{Kind: &screensv1.PagePanelItem_Text{Text: "Partners"}},
+		{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}},
+	}
+	if v.partner != "" && v.partner != "all" && v.partnerTab != nil {
+		// The card's name leads to the Partner's own page.
+		items = append(items, pagedraw.Links("Open "+v.partnerTab.label, "/partners/"+v.partner))
+	}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Badges: []*screensv1.PageBadge{}, Items: items}}}
 }
 
 func (v *workView) memberTabs() *screensv1.PageBlock {

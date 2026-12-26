@@ -99,6 +99,9 @@ func StaffDrawer(ctx context.Context, db schooldirectory.Querier, p auth.Princip
 		{Kind: &screensv1.DrawerItem_Block{Block: &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{Columns: columns, Rows: rows}}}}},
 		text("Valid = executed, evidenced, with an Activity SF ID and the Programme Lead's verification, credited to the month the work happened. Provisional work is never counted."),
 		text(fmt.Sprintf("Districts: %s · SF ID compliance %d%%", districts, sf)),
+		{Kind: &screensv1.DrawerItem_Block{Block: &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Items: []*screensv1.PagePanelItem{
+			{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{
+				{Text: "Create catch-up plan", Href: catchUpHref(fy, month, m.UserID), Drawer: true}}}}}}}}}}},
 	}
 	return &screensv1.PageDrawer{Title: m.Name, Subtitle: label, HasRequired: true, CancelLabel: "Cancel", Items: items}, nil
 }

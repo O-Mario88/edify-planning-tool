@@ -418,7 +418,8 @@ func monthPosition(m ledger, receipts int, compact func(int64) string) *screensv
 		{Label: "Disbursed", Value: compact(m.disbursed), Tone: "success"}, {Label: "Reconciled", Value: compact(m.reconciled), Tone: "success"},
 		{Label: "Awaiting receipts (proof)", Value: plural(receipts, "request", "requests"), Tone: "warning"}}
 	return fw.Panel("All Fund Types This Month", &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Rows{Rows: &screensv1.PageDataRows{Rows: rows}}},
-		fw.Links(&screensv1.PageLink{Text: "View all activity", Href: "/accounts/audit-log"}))
+		fw.Links(&screensv1.PageLink{Text: "View all activity", Href: "/accounts/audit-log"},
+			&screensv1.PageLink{Text: "View reconciliation queue", Href: "/accounts/accountability"}))
 }
 
 func (s *Service) yearMix(ctx context.Context, fy string, countryID any, code string) (*screensv1.PageBlock, error) {

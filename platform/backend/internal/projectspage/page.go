@@ -16,6 +16,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -111,6 +112,9 @@ func response(doors Doors, blocks []*screensv1.PageBlock) *screensv1.GetPageResp
 	if doors.Create {
 		h.Actions = []*screensv1.PageAction{{Key: "new_project", Label: "New Project", Primary: true, Enabled: true,
 			Href: "/projects/create", Drawer: true}}
+	}
+	if !doors.Create && doors.Opens["/projects/planning"] {
+		h.Actions = append(h.Actions, pageheader.Link("Add Eligible Schools", "/projects/planning"))
 	}
 	return &screensv1.GetPageResponse{Header: h, Blocks: blocks, WebPath: PagePath}
 }

@@ -72,6 +72,7 @@ type teamPlan struct {
 	activity    string
 	tabs        []Tab // Whole team, My Work, one per officer
 	panelName   string
+	panelID     string // the one person's, "" for everyone together
 	ownLabel    string
 	// The reader's lens: what its role draws, and whether it reads many
 	// Programme Leads (the country and region lenses).
@@ -273,7 +274,7 @@ func (s *Service) buildLeadPlan(ctx context.Context, p auth.Principal, reader Re
 	}
 	w.panelName, w.panelSummary = tabLabel(w.tabs, w.owner), w.summary
 	if single != nil {
-		w.panelName, w.panelSummary = single.name, summarize(panelItems, today)
+		w.panelName, w.panelSummary, w.panelID = single.name, summarize(panelItems, today), single.id
 	}
 	group := person{name: w.panelName}
 	if single != nil {
