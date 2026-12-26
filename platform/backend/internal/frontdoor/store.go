@@ -258,7 +258,7 @@ func (s *Store) Act(ctx context.Context, code, action, dataRules, actor string) 
 		"open":   {Ready, `state = 'live', live_at = now(), data_rules = $2`, "opened to staff"},
 		"pause":  {Live, `state = 'paused', data_rules = CASE WHEN $2 = '' THEN data_rules ELSE $2 END`, "paused"},
 		"resume": {Paused, `state = 'live', data_rules = CASE WHEN $2 = '' THEN data_rules ELSE $2 END`, "opened again"},
-		"retry":  {Failed, `state = 'requested', step = '', problem = '', data_rules = CASE WHEN $2 = '' THEN data_rules ELSE $2 END`, "tried again"},
+		"retry":  {Failed, `state = 'requested', step = '', data_rules = CASE WHEN $2 = '' THEN data_rules ELSE $2 END`, "tried again"},
 		"invite": {Ready, `invitation_wanted = true, invitation = '', data_rules = CASE WHEN $2 = '' THEN data_rules ELSE $2 END`, "given a new administrator link"},
 	}
 	act, ok := acts[action]
@@ -272,7 +272,7 @@ func (s *Store) Act(ctx context.Context, code, action, dataRules, actor string) 
 		return ErrRefused("Use at most 1,000 characters.")
 	}
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE door.country SET `+act.sql+`, updated_at = now() WHERE code = $1 AND state = $3 AND place IS NOT NULL`, code, dataRules, act.from)
+		tag, err := tx.Exec(ctx, `UPDATE door.country SET `+act.sql+`, problem = '', updated_at = now() WHERE code = $1 AND state = $3 AND place IS NOT NULL`, code, dataRules, act.from)
 		if err != nil {
 			return fmt.Errorf("frontdoor: changing the country: %w", err)
 		}
@@ -460,7 +460,7 @@ func (s *Store) Record(ctx context.Context, place string, r Report) error {
 		}
 		making := state == Requested || state == Building
 		if r.Invitation != "" {
-			if _, err := tx.Exec(ctx, `UPDATE door.country SET invitation = $2, invitation_wanted = false WHERE code = $1`, r.Code, r.Invitation); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE door.country SET invitation = $2, invitation_wanted = false, problem = '' WHERE code = $1`, r.Code, r.Invitation); err != nil {
 				return err
 			}
 		}

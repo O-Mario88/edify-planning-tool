@@ -257,3 +257,49 @@ func TestASuperAdminOnboardsCountriesFromTheApp(t *testing.T) {
 		}
 	})
 }
+
+// A country that cannot be made says why, harms nothing, and is made when it
+// is tried again.
+func TestACountryThatStopsIsTriedAgain(t *testing.T) {
+	w := newWorld(t)
+	zed := samples[2]
+	// Something else already has the database's name.
+	w.exec("postgres", "CREATE DATABASE edify_country_zz")
+	w.exec("edify_country_zz", "CREATE TABLE somebody_elses (id int); INSERT INTO somebody_elses VALUES (1)")
+	w.add(zed)
+	w.eventually("the making stops", func() bool { return w.countries()["ZZ"].State == "failed" })
+	if c := w.countries()["ZZ"]; c.Problem == "" || c.Invitation != "" {
+		t.Errorf("a stopped country says %+v", c)
+	}
+	if w.sql("edify_country_zz", "SELECT count(*)::text FROM somebody_elses") != "1" {
+		t.Error("the other database was touched")
+	}
+
+	w.exec("postgres", "DROP DATABASE edify_country_zz")
+	w.act("ZZ", "retry", "")
+	w.eventually("it is made", func() bool { return w.countries()["ZZ"].State == "ready" })
+	if c := w.countries()["ZZ"]; c.Problem != "" {
+		t.Errorf("the old problem is still shown: %q", c.Problem)
+	}
+	w.eventually("the front door sees it", func() bool { return w.get("ZZ", "/readyz").status == 200 })
+
+	// The first link is lost, so a new one replaces it.
+	lost := w.invitationToken("ZZ")
+	w.act("ZZ", "invite", "")
+	w.eventually("a new link", func() bool { return w.countries()["ZZ"].Invitation != "" })
+	if r := w.ask("ZZ", "", http.MethodPost, "/edify.identity.v1.SignInService/AcceptInvitation",
+		map[string]string{"token": lost, "password": goodSecret, "confirm": goodSecret}); r.status == 200 {
+		t.Error("the lost link still works")
+	}
+	w.choosePassword("ZZ", w.invitationToken("ZZ"))
+	if w.signIn("ZZ", zed.admin) == "" {
+		t.Fatal("the administrator cannot sign in")
+	}
+	// Once the password is chosen there is nothing to renew.
+	w.act("ZZ", "invite", "")
+	w.eventually("it says so", func() bool { return strings.Contains(w.countries()["ZZ"].Problem, "already chosen a password") })
+	w.act("ZZ", "open", "Checked for this test: made-up data only")
+	if c := w.countries()["ZZ"]; c.State != "live" || c.Problem != "" {
+		t.Errorf("after opening: %+v", c)
+	}
+}

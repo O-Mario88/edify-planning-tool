@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -163,6 +164,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 	sep := string(filepath.Separator)
 	// Where a write may appear, and the schema it must name.
 	writers := map[string]string{
+		// The front door's own database (cmd/frontdoor), which holds nothing of
+		// a country's.
+		filepath.Join(root, "internal", "frontdoor") + sep:   "door.",
 		filepath.Join(root, "internal", "clusterlead") + sep: "cluster_leadership.",
 		filepath.Join(root, "internal", "loans") + sep:       "school_loans.",
 		// Location reports and captures: field_routes only, never the
@@ -445,6 +449,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 	// apps.budget_intelligence); and a help draft's readers and pages, which
 	// its form replaces whole (apps.help_center).
 	removable := map[string][]string{
+		// People who left a country or stopped being platform administrators,
+		// in the front door's own database.
+		filepath.Join(root, "internal", "frontdoor") + sep:   {"door.person", "door.platform_admin"},
 		filepath.Join(root, "internal", "countrydesk") + sep: {"leadership_decision_insight", "budget_intelligence_insight"},
 		filepath.Join(root, "internal", "helpdesk") + sep:    {"help_center_helparticleroleaccess", "help_center_helparticleroutecontext"},
 		filepath.Join(root, "internal", "teams") + sep:       {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
@@ -458,7 +465,14 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			"hr_strategic_priority_role_rule", "hr_priority_milestone", "hr_milestone_target_component", "hr_milestone_activity_rule",
 			"hr_milestone_allocation", "hr_milestone_period_target", "cce_team_guidance_receipt"},
 	}
+	// Making a new country's database is schema work by nature. Only
+	// cmd/countryhost can start it, on a server that holds no other system:
+	// TestOnlyACountryHostMakesDatabases.
+	builder := filepath.Join(root, "internal", "countrybuild") + sep
 	allowed := func(path string, source []byte, match []int) bool {
+		if strings.HasPrefix(path, builder) {
+			return true
+		}
 		statement := string(source[match[0]:match[1]])
 		if removes(statement) {
 			if !strings.HasPrefix(strings.ToUpper(statement), "DELETE FROM") {
@@ -524,6 +538,36 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		return nil
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The gateway checks the form that asks for a country, with the same code
+// that later makes it. It and the scheduler must have no way to start that
+// making, nor to open the front door's database.
+func TestOnlyACountryHostMakesDatabases(t *testing.T) {
+	root := filepath.Join("..", "..")
+	makers := map[*regexp.Regexp][]string{
+		regexp.MustCompile(`countrybuild\.(New\b|Builder\b)`): {"internal/countryhost/", "cmd/countryhost/"},
+		regexp.MustCompile(`frontdoor\.(NewStore\b|Store\b)`): {"cmd/frontdoor/"},
+		regexp.MustCompile(`internal/countryhost"`):           {"cmd/countryhost/"},
+	}
+	if err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		source, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		name, _ := filepath.Rel(root, path)
+		for maker, from := range makers {
+			if maker.Match(source) && !slices.ContainsFunc(from, func(dir string) bool { return strings.HasPrefix(filepath.ToSlash(name), dir) }) {
+				t.Errorf("%s uses %s", name, maker)
+			}
+		}
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 }
