@@ -10,6 +10,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // District is a district the reader may create a cluster in.
@@ -64,11 +65,11 @@ func drawerFor(districts []District, subs []SubCounty, selected string, staff []
 				Options: subOptions, GroupBy: "district_id"}),
 			field(&screensv1.DrawerField{Name: "name", Label: "Cluster name", Kind: "text", Required: true,
 				Help:        "Auto-suggested from your selection — edit if you like. Must be unique within the district.",
-				Placeholder: "e.g. Mukono Central Cluster", MaxLength: length(255)}),
+				Placeholder: homecountry.Example("e.g. Mukono Central Cluster", "e.g. Central Cluster"), MaxLength: length(255)}),
 			{Kind: &screensv1.DrawerItem_Heading{Heading: "Cluster leader"}},
 			{Kind: &screensv1.DrawerItem_Text{Text: "No school leaders on file for the selected area yet — enter the leader’s details below."}},
 			field(&screensv1.DrawerField{Name: "cluster_leader_name", Label: "Leader name", Kind: "text", Placeholder: "e.g. Esther Naluwu", MaxLength: length(255)}),
-			field(&screensv1.DrawerField{Name: "cluster_leader_phone", Label: "Leader phone", Kind: "tel", Placeholder: "e.g. +256 772 000 000", MaxLength: length(64)}),
+			field(&screensv1.DrawerField{Name: "cluster_leader_phone", Label: "Leader phone", Kind: "tel", Placeholder: "e.g. " + homecountry.DialCode + " 772 000 000", MaxLength: length(64)}),
 		}}
 }
 

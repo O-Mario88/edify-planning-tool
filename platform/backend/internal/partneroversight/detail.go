@@ -13,6 +13,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
@@ -81,9 +82,6 @@ func (s *Service) Detail(ctx context.Context, p auth.Principal, assignmentID str
 	lines, version, err := detailCostLines(ctx, s.db, it.activityID)
 	if err != nil {
 		return nil, "", err
-	}
-	if len(lines) > detailCostPage {
-		return nil, "", ErrDetailHandOn
 	}
 	canAct := role.Lens == "team"
 	escalateTo := ""
@@ -381,7 +379,7 @@ func detailDrawer(it *item, risks []partnerRisk, lines []detailLine, version str
 		}
 		for _, l := range lines {
 			row := &screensv1.PageRow{}
-			for _, t := range []string{l.label, "UGX " + intcomma(l.unit), strconv.FormatInt(l.quantity, 10), "UGX " + intcomma(l.amount)} {
+			for _, t := range []string{l.label, homecountry.Currency + " " + intcomma(l.unit), strconv.FormatInt(l.quantity, 10), homecountry.Currency + " " + intcomma(l.amount)} {
 				row.Cells = append(row.Cells, &screensv1.PageCell{Text: t})
 			}
 			table.Rows = append(table.Rows, row)

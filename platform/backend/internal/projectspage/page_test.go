@@ -49,3 +49,13 @@ func TestATabKeepsThePagesFiltersInTheFormsOrder(t *testing.T) {
 		t.Errorf("kept with only a tab: %q", got)
 	}
 }
+
+func TestAPlannedDayWithNoHourIsTheDayAlone(t *testing.T) {
+	day := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	if got := dayOrHour(day); got != "Dec. 26, 2026" {
+		t.Errorf("a day with no hour reads %q", got)
+	}
+	if got := dayOrHour(day.Add(9 * time.Hour)); got != "Dec. 26, 2026, 9 a.m." {
+		t.Errorf("a day at nine reads %q", got)
+	}
+}

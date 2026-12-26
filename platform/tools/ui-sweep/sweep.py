@@ -20,9 +20,17 @@ wrong with each in the browser's own measurements, not by eye:
   small-tap-target        on a phone, a button or link under 32px tall (a link
                           inside a sentence, a table cell or a line of facts is
                           an inline target, WCAG 2.5.8's exception)
+  control-off-screen      a button, link or field outside the screen that no
+                          sideways scroll reaches
+  tick-box-clipped        a checkbox or radio button cut by its container
+  words-overlap           two pieces of text drawn over each other
   page-error              the page answered with an error or did not load
   a11y                    with --axe: a serious or critical WCAG 2.2 AA
                           violation axe-core finds (rule and how many places)
+
+With --widths each page is also measured at the narrower and wider screens of
+its layout (320 to 430 for a phone, 1024 and 1920 for a desktop), without
+loading it again.
 
 Writes report.json (every finding) and report.md (counts by check, then the
 pages with findings) to --out. Nothing is sent anywhere else.
@@ -64,6 +72,8 @@ ACCOUNTS = {
     "ClusterLeader": "cluster-leader@edify.org",
 }
 SIZES = {"phone": (390, 844), "tablet": (768, 1024), "desktop": (1440, 900)}
+#: The other widths each layout is measured at with --widths.
+WIDTHS = {"phone": (320, 360, 375, 412, 430), "tablet": (), "desktop": (1024, 1920)}
 LOCAL = {"127.0.0.1", "localhost", "::1"}
 #: Links that are not pages to look at.
 SKIP = re.compile(
@@ -132,6 +142,56 @@ CHECKS = r"""(size) => {
     .filter((e) => vis(e) && !e.closest('p, td, li, [data-ph=panel-field], [data-ph=fact], [data-ph=details-fact]'))
     .filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.height < 32; })
     .map((e) => `${say(e)} (${Math.round(e.getBoundingClientRect().height)}px)`).slice(0, 8);
+  // What a sideways scroll reaches is not off the screen; what is cut without one is.
+  const cutBy = (e) => {
+    const r = e.getBoundingClientRect();
+    let box = e.parentElement;
+    for (; box && box !== document.body; box = box.parentElement) {
+      const cs = getComputedStyle(box);
+      if (cs.position === 'fixed') return null;
+      if (/auto|scroll/.test(cs.overflowX)) return null;
+      const b = box.getBoundingClientRect();
+      if (/hidden|clip/.test(cs.overflowX) && b.width > 1 && (r.right > b.right + 2 || r.left < b.left - 2)) return box;
+    }
+    return r.right > innerWidth + 2 || r.left < -2 ? document.body : null;
+  };
+  const drawn = (e) => vis(e) && e.checkVisibility({contentVisibilityAuto: true, opacityProperty: true}) && e.getBoundingClientRect().width > 1 && !e.closest('[inert], [aria-hidden=true], .sr-only');
+  out['control-off-screen'] = [...main.querySelectorAll('button, a[href], select, textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio])')]
+    .filter((e) => drawn(e) && cutBy(e)).map(say).slice(0, 8);
+  out['tick-box-clipped'] = [...main.querySelectorAll('input[type=checkbox], input[type=radio]')]
+    .filter((e) => drawn(e) && cutBy(e)).map((e) => say(e.closest('label, td, li') || e) || 'a tick box').slice(0, 8);
+  // A line a list has scrolled past is not on the page until it is scrolled to.
+  const scrolledPast = (r, e) => {
+    for (; e && e !== document.body; e = e.parentElement) {
+      if (!/auto|scroll|hidden|clip/.test(getComputedStyle(e).overflowY)) continue;
+      const b = e.getBoundingClientRect(), middle = (r.top + r.bottom) / 2;
+      if (middle > b.bottom || middle < b.top) return true;
+    }
+    return false;
+  };
+  const lines = [];
+  const words = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+  for (let n = words.nextNode(); n && lines.length < 1500; n = words.nextNode()) {
+    const el = n.parentElement;
+    if (!n.textContent.trim() || !el || !drawn(el) || el.closest('svg, canvas, script, style, option, select, .leaflet-container')) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    for (const r of range.getClientRects()) if (r.width > 4 && r.height > 6 && r.bottom > 0 && !scrolledPast(r, el)) lines.push([r, el, n.textContent.trim().slice(0, 40)]);
+  }
+  lines.sort((a, b) => a[0].top - b[0].top);
+  const fixed = (e) => { for (; e && e !== document.body; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position)) return true; return false; };
+  const overlaps = [];
+  for (let i = 0; i < lines.length && overlaps.length < 8; i += 1) {
+    for (let j = i + 1; j < lines.length && lines[j][0].top < lines[i][0].bottom - 4; j += 1) {
+      const [a, ea, ta] = lines[i], [b, eb, tb] = lines[j];
+      const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left), tall = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (wide < 6 || tall < Math.min(a.height, b.height) * 0.5 || ea === eb || cutBy(ea) || cutBy(eb) || fixed(ea) || fixed(eb)) continue;
+      const seen = (r, e) => { const at = document.elementFromPoint(Math.max(a.left, b.left) + 3, Math.max(a.top, b.top) + tall / 2); return !at || at.contains(e) || e.contains(at) || r.top > innerHeight; };
+      if (seen(a, ea) || seen(b, eb)) overlaps.push(`"${ta}" over "${tb}"`);
+      break;
+    }
+  }
+  out['words-overlap'] = overlaps;
   return out;
 }"""
 
@@ -174,7 +234,11 @@ def accessibility(page, axe: Path) -> list[str]:
     ]
 
 
-def check(page, base: str, path: str, size: str, axe: Path | None = None) -> dict:
+def check(
+    page, base: str, path: str, size: str, axe: Path | None = None, widths: bool = False
+) -> list[dict]:
+    """What is wrong with a page, and at each other width of its layout."""
+    more: list[dict] = []
     found: dict = {"path": path, "size": size}
     try:
         response = page.goto(base + path, wait_until="networkidle", timeout=60000)
@@ -186,10 +250,27 @@ def check(page, base: str, path: str, size: str, axe: Path | None = None) -> dic
             findings["a11y"] = accessibility(page, axe)
         if status and status >= 400:
             findings["page-error"] = [f"answered {status}"]
+        if widths:
+            width, height = SIZES[size]
+            for other in WIDTHS[size]:
+                page.set_viewport_size({"width": other, "height": height})
+                page.wait_for_timeout(250)
+                at = page.evaluate(CHECKS, size)
+                more.append(
+                    {
+                        "path": path,
+                        "size": f"{size} {other}",
+                        "landed": found["landed"],
+                        "findings": {
+                            name: items for name, items in at.items() if items
+                        },
+                    }
+                )
+            page.set_viewport_size({"width": width, "height": height})
     except Exception as exc:  # noqa: BLE001 - a page that fails is a finding, not fatal
         findings = {"page-error": [str(exc).splitlines()[0][:200]]}
     found["findings"] = {name: items for name, items in findings.items() if items}
-    return found
+    return [found, *more]
 
 
 def report(rows: list[dict]) -> str:
@@ -231,6 +312,11 @@ def main() -> int:
         "--fail",
         action="store_true",
         help="exit 1 when anything is found (the CI gate)",
+    )
+    parser.add_argument(
+        "--widths",
+        action="store_true",
+        help="also measure each page at the other widths of its layout",
     )
     args = parser.parse_args()
     axe: Path | None = None
@@ -294,12 +380,16 @@ def main() -> int:
                         p for p in destinations(page, args.pages) if p != landing
                     ]
                 for path in paths:
-                    row = check(page, args.base, path, size, axe)
-                    row["role"] = role
-                    rows.append(row)
-                    print(
-                        role, size, path, ",".join(row["findings"]) or "ok", flush=True
-                    )
+                    for row in check(page, args.base, path, size, axe, args.widths):
+                        row["role"] = role
+                        rows.append(row)
+                        print(
+                            role,
+                            row["size"],
+                            path,
+                            ",".join(row["findings"]) or "ok",
+                            flush=True,
+                        )
                 context.close()
         browser.close()
     (out / "report.json").write_text(

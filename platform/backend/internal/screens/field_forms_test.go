@@ -28,7 +28,8 @@ func TestFieldFormRefusals(t *testing.T) {
 		{"HumanResources", "/my-professional-development/allocation-history", ""},
 		{"RegionalVicePresident", "/my-professional-development/allocation-history", ""},
 		{"ProjectCoordinator", "/my-professional-development/allocation-history", ""},
-		{"RegionalProgramLead", "/my-professional-development/allocation-history", noHistory},
+		{"RegionalProgramLead", "/my-professional-development/allocation-history", ""},
+		{"BusinessTransformationOfficer", "/my-professional-development/allocation-history", ""},
 		{"PartnerFieldOfficer", "/my-professional-development/allocation-history", noHistory},
 		{"MfiLoanOfficer", "/my-professional-development/allocation-history", noHistory},
 	}
@@ -262,7 +263,7 @@ func TestExtraWorkFormAccess(t *testing.T) {
 		}
 	}
 	const noPage = "Access Denied: Your active role does not have permission to view Extra Work."
-	for _, role := range []string{"Accountant", "HumanResources", "ProjectCoordinator", "PartnerAdmin", "ClusterLeader"} {
+	for _, role := range []string{"Accountant", "ProjectCoordinator", "PartnerAdmin", "ClusterLeader"} {
 		if got := form.refusal(fieldPrincipal(role)); got != noPage {
 			t.Fatalf("%s: %q", role, got)
 		}

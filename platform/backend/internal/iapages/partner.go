@@ -169,7 +169,7 @@ func partnerPage(p auth.Principal, work []partnerWork, total int, now time.Time,
 		cells := []*screensv1.PageCell{
 			{Text: code},
 			{Text: closedschools.Collapse(where), Href: review},
-			{Text: closedschools.Collapse(partner + w.Officer)},
+			{Text: closedschools.Collapse(partner + " · " + w.Officer)},
 			{Text: kind},
 			{Text: submitted},
 			{Text: label, Tone: tone},

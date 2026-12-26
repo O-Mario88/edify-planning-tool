@@ -6,6 +6,7 @@
  * with `window.edifyRender(json)`; the page answers taps with postMessage.
  */
 
+import { home } from '../../config/homeCountry';
 import { SYSTEM_BLUE } from './routeData';
 
 export const MAPLIBRE_VERSION = '6.16.0';
@@ -42,6 +43,12 @@ export interface MapScene {
   primaryId?: string;
 }
 
+/** Where the map opens before there is a route: Kampala, or the middle of another country. */
+function centre(): [number, number] {
+  const { minLat, maxLat, minLng, maxLng } = home().bounds;
+  return home().code === 'UG' ? [32.58, 0.35] : [(minLng + maxLng) / 2, (minLat + maxLat) / 2];
+}
+
 export function mapHtml(): string {
   return `<!doctype html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -65,7 +72,6 @@ html,body,#map{margin:0;height:100%;width:100%;background:#eef2f3;font-family:-a
 .legend i{width:12px;height:12px;border-radius:50%}
 .credit{position:absolute;right:10px;bottom:66px;background:rgba(255,255,255,.85);border-radius:6px;padding:2px 6px;font:500 10px system-ui;color:#334155}
 .credit a{color:inherit;text-decoration:none}
-.msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font:500 15px system-ui;color:#334155;background:#eef2f3}
 </style></head><body><div id="map"></div>
 <div class="ctl" style="left:10px;top:10px" data-overlay><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit" aria-label="Show the whole route">◎</button></div>
 <div class="ctl" style="right:10px;bottom:12px" data-overlay><button id="layers" aria-label="Change the map style">≋</button></div>
@@ -137,7 +143,7 @@ function draw(Marker, LngLatBounds) {
   extent = bounds.isEmpty() ? null : [bounds.getSouthWest().toArray(), bounds.getNorthEast().toArray()];
   layers();
   // No pins: back to the wide view, not wherever the last scene left it.
-  if (extent) fit(); else map.easeTo({ center: [32.58, 0.35], zoom: 9, duration: 300 });
+  if (extent) fit(); else map.easeTo({ center: ${JSON.stringify(centre())}, zoom: 9, duration: 300 });
   setTimeout(place, 350);
 }
 try {
@@ -147,15 +153,19 @@ try {
   const worker = URL.createObjectURL(new Blob([await (await checked('${CDN}/maplibre-gl-worker.mjs', '${INTEGRITY.worker}')).text()], { type: 'text/javascript' }));
   const { Map, Marker, LngLatBounds, setWorkerUrl } = await import(main);
   setWorkerUrl(worker);
-  map = new Map({ container: 'map', style: STYLES.streets, center: [32.58, 0.35], zoom: 9, attributionControl: false });
+  map = new Map({ container: 'map', style: STYLES.streets, center: ${JSON.stringify(centre())}, zoom: 9, attributionControl: false });
   map.on('load', () => { layers(); window.edifyRender = (json) => { scene = JSON.parse(json); draw(Marker, LngLatBounds); }; post({ type: 'ready' }); });
+  // Pieces of the map that cannot be fetched leave the pins on an empty ground; one that comes ends it.
+  let ground = '';
+  const told = (type) => { if (ground !== type) { ground = type; post({ type }); } };
+  map.on('error', () => { if (ground !== 'drawn') told('bare'); });
+  map.on('sourcedata', (e) => { if (e.sourceId !== 'route' && e.tile && e.tile.state === 'loaded') told('drawn'); });
   map.on('moveend', () => requestAnimationFrame(place));
   document.getElementById('zin').onclick = () => map.zoomIn();
   document.getElementById('zout').onclick = () => map.zoomOut();
   document.getElementById('fit').onclick = fit;
   document.getElementById('layers').onclick = () => { style = style === 'streets' ? 'light' : 'streets'; map.setStyle(STYLES[style]); map.once('idle', () => layers()); };
 } catch (e) {
-  document.body.insertAdjacentHTML('beforeend', '<div class="msg">The map could not load. Your route is in the list, with every distance and time.</div>');
   post({ type: 'failed' });
 }
 </script></body></html>`;

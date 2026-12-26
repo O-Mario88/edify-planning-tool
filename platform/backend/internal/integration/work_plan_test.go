@@ -107,7 +107,7 @@ VALUES (now(), now(), $1, 'goparity_lunch', '[Go parity check] Lunch', 12000, 1,
 		found = true
 		cells := r.GetCells()
 		if cells[1].GetText() != "Visit" || cells[6].GetText() != "Donor Visit" ||
-			cells[11].GetText() != "UGX 12,000 Breakdown[Go parity check] Lunch: UGX 12,000" || cells[13].GetText() != "Scheduled" {
+			cells[11].GetText() != "UGX 12,000 ([Go parity check] Lunch: UGX 12,000)" || cells[13].GetText() != "Scheduled" {
 			t.Errorf("row %+v", cells)
 		}
 		actions := cells[14].GetActions()

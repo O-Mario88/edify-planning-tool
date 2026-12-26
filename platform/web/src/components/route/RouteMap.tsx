@@ -31,6 +31,7 @@ import type { ItineraryStop, SchoolPin } from '@/gen/edify/routes/v1/routes_pb';
 import { pinTone } from '@/lib/routePlanner';
 import type { AlternativeRouteData, LatLngPoint, RoadConditionReportData } from '@/lib/routePlanner';
 
+import { home, isUganda } from '@/lib/home';
 import { RouteIcon } from './RouteIcons';
 
 export const MAP_STYLE_STREETS = 'https://tiles.openfreemap.org/styles/liberty';
@@ -50,7 +51,7 @@ const SATELLITE_STYLE = {
 };
 
 const WORKER_URL = '/maplibre-worker.mjs';
-const UGANDA_CENTRE: [number, number] = [32.58, 0.35];
+const HOME_CENTRE: [number, number] = isUganda() ? [32.58, 0.35] : [(home().bounds.minLng + home().bounds.maxLng) / 2, (home().bounds.minLat + home().bounds.maxLat) / 2];
 
 export const TONES = {
   planned: '#0e5da3',
@@ -355,7 +356,7 @@ export function RouteMap({
         const created = new Map({
           container: box.current,
           style: MAP_STYLE_STREETS,
-          center: UGANDA_CENTRE,
+          center: HOME_CENTRE,
           zoom: 9,
           attributionControl: false,
         });

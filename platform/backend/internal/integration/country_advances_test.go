@@ -40,7 +40,8 @@ FROM country_registry.country WHERE code = 'KE'`)
 	}
 	now := time.Now()
 	fy := schooldirectory.OperationalFY(now)
-	month := int(now.In(mustNairobi(t)).Month())
+	// A month no other test plans in.
+	month := int(now.In(mustNairobi(t)).AddDate(0, 0, 150).Month())
 	for _, plan := range []struct {
 		id, owner string
 		amount    int64

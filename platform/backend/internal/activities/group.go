@@ -134,6 +134,9 @@ func (s *Service) rescheduleVisits(ctx context.Context, p auth.Principal, req Gr
 	if reason == "" {
 		return GroupAnswer{}, refuse("%s", groupMoveReason)
 	}
+	if err := openDays(ctx, s.db, day, day); err != nil {
+		return GroupAnswer{}, err
+	}
 	for i := range picks {
 		if sameDay(picks[i].Day, day) {
 			picks[i].Refusal = groupAlreadyOnDay

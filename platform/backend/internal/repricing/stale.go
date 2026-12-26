@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/costing"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
 )
 
@@ -32,7 +33,7 @@ func baseKey(key string) string {
 
 // rates is _rates: every rate of a catalogue by key.
 func rates(ctx context.Context, db pricing.Querier, catalogueID string) (map[string]int64, error) {
-	rows, err := db.Query(ctx, `SELECT key, unit_cost FROM cost_setting WHERE catalogue_id = $1`, catalogueID)
+	rows, err := db.Query(ctx, `SELECT key, unit_cost FROM cost_setting WHERE catalogue_id = $1`+costing.PricedOnly(), catalogueID)
 	if err != nil {
 		return nil, fmt.Errorf("repricing: reading the catalogue's rates: %w", err)
 	}

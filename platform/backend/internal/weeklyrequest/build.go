@@ -15,6 +15,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/budgetpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/disbursements"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
@@ -119,10 +120,10 @@ func (s *Service) latestScheduled(ctx context.Context, v *view, fy string, month
 	if fy != "" {
 		where += " AND a.fy = " + q.add(fy)
 	} else {
-		where += fmt.Sprintf(" AND EXTRACT(MONTH FROM a.scheduled_date AT TIME ZONE 'Africa/Kampala') = %d", month)
+		where += fmt.Sprintf(" AND EXTRACT(MONTH FROM a.scheduled_date AT TIME ZONE '"+homecountry.ZoneName+"') = %d", month)
 	}
 	var at *time.Time
-	err := s.db.QueryRow(ctx, `SELECT (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date FROM activity a WHERE `+
+	err := s.db.QueryRow(ctx, `SELECT (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date FROM activity a WHERE `+
 		where+` ORDER BY a.scheduled_date DESC LIMIT 1`, q...).Scan(&at)
 	if err != nil && err.Error() != "no rows in result set" {
 		return nil, fmt.Errorf("weeklyrequest: reading the latest work: %w", err)

@@ -6,7 +6,7 @@
  * the gateway, as the signed-in person.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { ChevronDown, ChevronRight, MessageSquare, Paperclip } from 'lucide-react-native';
 
@@ -18,6 +18,7 @@ import { DateField } from '../../ui/DateField';
 import { Select } from '../../ui/Select';
 import { LoanProgressScreen } from './LoanProgressScreen';
 import { LoanHero, LoanSheet, PrimaryButton, StatusChip } from './loanUi';
+import { FormScroll } from '../../ui/FormScroll';
 
 interface CaseScreenProps {
   readonly applicationId: string;
@@ -49,7 +50,7 @@ export function CaseScreen({ applicationId, onBack }: CaseScreenProps) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.page}>
       <LoanHero eyebrow={view?.reference} title={view?.title ?? 'Case'} subtitle={view?.subtitle} onBack={onBack} />
       <LoanSheet>
         {view ? (
@@ -100,7 +101,7 @@ export function CaseScreen({ applicationId, onBack }: CaseScreenProps) {
           <SectionCard key={section.key} section={section} applicationId={applicationId} />
         ))}
       </LoanSheet>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

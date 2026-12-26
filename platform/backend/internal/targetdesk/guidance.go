@@ -164,10 +164,10 @@ func guidanceDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 }
 
 // plans are the country priorities a lead's guidance may serve: their own
-// country's plan when it has one for the year, else every country's.
+// country's plan and what names no country, never another country's.
 func plans(c *desk.Call, fy string) (priorities, steps desk.Choices, err error) {
 	const offered = ` FROM hr_strategic_priority p %s WHERE p.fy = $1 AND p.level = 'country' AND p.cycle_id IS NOT NULL
-  AND (p.country_id = $2 OR $2 = '' OR NOT EXISTS (SELECT 1 FROM hr_strategic_priority o WHERE o.fy = $1 AND o.level = 'country' AND o.cycle_id IS NOT NULL AND o.country_id = $2))`
+  AND ($2 = '' OR COALESCE(p.country_id, '') IN ('', $2))`
 	country, err := homeOf(c)
 	if err != nil {
 		return nil, nil, err
@@ -310,8 +310,7 @@ func readForm(c *desk.Call, was *guidance) (*guidanceDraft, error) {
 	if priority != "" || step != "" {
 		var id, fy string
 		offered := false
-		const mine = `, (p.country_id = $2 OR $2 = '' OR NOT EXISTS (SELECT 1 FROM hr_strategic_priority o WHERE o.fy = p.fy AND o.level = 'country'
-  AND o.cycle_id IS NOT NULL AND o.country_id = $2)) FROM hr_strategic_priority p `
+		const mine = `, ($2 = '' OR COALESCE(p.country_id, '') IN ('', $2)) FROM hr_strategic_priority p `
 		if priority != "" {
 			found, err := c.One(`SELECT p.id, p.fy`+mine+`WHERE p.id = $1 AND p.level = 'country' AND p.cycle_id IS NOT NULL`, []any{priority, country}, &id, &fy, &offered)
 			if err != nil {

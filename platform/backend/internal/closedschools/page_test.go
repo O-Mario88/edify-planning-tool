@@ -143,32 +143,29 @@ func TestThePagersLinksCarryTheRestOfTheQuery(t *testing.T) {
 	}
 }
 
-func panelText(b *screensv1.PageBlock) string {
-	parts := []string{}
-	for _, item := range b.GetPanel().GetItems() {
-		if links := item.GetLinks(); links != nil {
-			for _, l := range links.GetLinks() {
-				parts = append(parts, fmt.Sprintf("[%s%s %s]", l.GetText(), l.GetCaption(), l.GetHref()))
-			}
-			parts = append(parts, "/")
+func pagerText(b *screensv1.PageBlock) string {
+	parts := []string{b.GetPager().GetSummary()}
+	for _, p := range b.GetPager().GetPages() {
+		if p.GetHref() == "" {
+			parts = append(parts, p.GetLabel())
 			continue
 		}
-		parts = append(parts, item.GetText())
+		parts = append(parts, fmt.Sprintf("[%s %s]", p.GetLabel(), p.GetHref()))
 	}
 	return strings.Join(parts, " ")
 }
 
-func TestThePagerIsReadAsAPanel(t *testing.T) {
-	first := panelText(pager(1, 10, 500, url.Values{}))
-	if want := "Showing 1–50 of 500 1 [2 ?closed_page=2] / … [10 ?closed_page=10] [Next› ?closed_page=2] /"; first != want {
+func TestThePagerLeadsToItsPages(t *testing.T) {
+	first := pagerText(pager(1, 10, 500, url.Values{}))
+	if want := "Showing 1–50 of 500 1 [2 ?closed_page=2] … [10 ?closed_page=10] [Next ?closed_page=2]"; first != want {
 		t.Errorf("page 1:\n %s\nwant\n %s", first, want)
 	}
-	ninth := panelText(pager(9, 10, 500, url.Values{"q": {"primary"}}))
-	if want := "Showing 401–450 of 500 [Prev‹ ?q=primary&closed_page=8] [1 ?q=primary&closed_page=1] / … [8 ?q=primary&closed_page=8] / 9 [10 ?q=primary&closed_page=10] [Next› ?q=primary&closed_page=10] /"; ninth != want {
+	ninth := pagerText(pager(9, 10, 500, url.Values{"q": {"primary"}}))
+	if want := "Showing 401–450 of 500 [Prev ?q=primary&closed_page=8] [1 ?q=primary&closed_page=1] … [8 ?q=primary&closed_page=8] 9 [10 ?q=primary&closed_page=10] [Next ?q=primary&closed_page=10]"; ninth != want {
 		t.Errorf("page 9:\n %s\nwant\n %s", ninth, want)
 	}
-	last := panelText(pager(2, 2, 51, url.Values{}))
-	if want := "Showing 51–51 of 51 [Prev‹ ?closed_page=1] [1 ?closed_page=1] / 2"; last != want {
+	last := pagerText(pager(2, 2, 51, url.Values{}))
+	if want := "Showing 51–51 of 51 [Prev ?closed_page=1] [1 ?closed_page=1] 2"; last != want {
 		t.Errorf("the last page:\n %s\nwant\n %s", last, want)
 	}
 }
@@ -263,7 +260,7 @@ func TestThePageInItsFourShapes(t *testing.T) {
 	if len(p.GetBlocks()) != 3 || len(p.GetBlocks()[1].GetTable().GetRows()) != 20 ||
 		p.GetBlocks()[1].GetTable().GetRows()[0].GetCells()[1].GetText() != "School 100 100" ||
 		p.GetBlocks()[1].GetTable().GetFootnote() != "" || p.GetBlocks()[1].GetTable().GetPager() != nil ||
-		p.GetBlocks()[2].GetPanel().GetItems()[0].GetText() != "Showing 101–120 of 120" {
+		p.GetBlocks()[2].GetPager().GetSummary() != "Showing 101–120 of 120" {
 		t.Fatalf("the third page of 120: %v", p.GetBlocks()[1:])
 	}
 	// The year's impact, for its readers: a second strip, the money shortened.

@@ -211,12 +211,12 @@ func (sp *ScopePages) clusterProfile(ctx context.Context, p auth.Principal, rawR
 			blocks = append(blocks, clusterActivitiesTable("Member School Activities", sessionsOf(activities, false),
 				"No member school has an activity recorded for "+fyLabel(fy)+"."))
 		default:
-			participation, err := s.clusterParticipation(ctx, cl.id, fy, pr, s.clusterCards.AlertAfter())
+			_, attended, err := s.clusterCards.Attendance(ctx, []string{cl.id}, fy, today.Format("2006-01-02"))
 			if err != nil {
 				return nil, true, err
 			}
 			showMissing := strings.EqualFold(show, "missing")
-			blocks = append(blocks, clusterAttendanceStrip(ex, card, base, fy), participation)
+			blocks = append(blocks, clusterAttendanceStrip(ex, card, base, fy), clusterParticipation(attended, fy))
 			blocks = append(blocks, clusterAttendanceBlocks(activities, showMissing, base, fy)...)
 		}
 	case "analytics":
@@ -261,7 +261,8 @@ FROM cluster c
 LEFT JOIN sub_county sc ON sc.id = c.sub_county_id
 LEFT JOIN district d ON d.id = c.district_id
 LEFT JOIN region r ON r.id = COALESCE(c.region_id, d.region_id)
-LEFT JOIN "user" u ON u.id = c.responsible_staff_id
+LEFT JOIN staff_profile sp ON sp.id = c.responsible_staff_id
+LEFT JOIN "user" u ON u.id = COALESCE(sp.user_id, c.responsible_staff_id)
 LEFT JOIN partner pt ON pt.id = c.facilitating_partner_id
 WHERE c.id = $1 AND c.deleted_at IS NULL`, id).Scan(
 		&cl.id, &cl.name, &cl.subCounty, &cl.clusterType, &cl.status,
@@ -291,7 +292,8 @@ SELECT a.id, COALESCE(a.activity_type, ''), COALESCE(a.status, ''),
        COALESCE((SELECT count(*) FROM cluster_activity_attendance caa WHERE caa.activity_id = a.id), 0)
 FROM activity a
 LEFT JOIN school s ON s.id = a.school_id
-LEFT JOIN "user" u ON u.id = a.responsible_staff_id
+LEFT JOIN staff_profile sp ON sp.id = a.responsible_staff_id
+LEFT JOIN "user" u ON u.id = COALESCE(sp.user_id, a.responsible_staff_id)
 WHERE a.deleted_at IS NULL
   AND a.fy = $2
   AND (a.cluster_id = $1 OR a.school_id = ANY($3::text[]))

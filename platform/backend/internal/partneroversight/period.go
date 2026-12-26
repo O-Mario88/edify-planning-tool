@@ -8,11 +8,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // zone is the day date.today() reads (the application's TIME_ZONE).
-var zone = mustZone("Africa/Kampala")
+var zone = mustZone(homecountry.ZoneName)
 
 func mustZone(name string) *time.Location {
 	loc, err := time.LoadLocation(name)

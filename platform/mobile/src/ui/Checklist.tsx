@@ -2,11 +2,13 @@
  * A list of tick boxes in a drawer, as the web draws it
  * (partials/clusters/create_cluster_drawer.html and its kin): a Select all
  * line, then a bordered list of boxes — each with its words and the line
- * under them — scrolling once it is long, and the label counting what is
- * ticked. A list tied to another field (a district's sub-counties) asks for
+ * under them — and the label counting what is ticked. A long list shows its
+ * first few and a line that shows the rest: a list scrolling inside the form
+ * caught the finger, and what came after it could not be reached. A list tied to another field (a district's sub-counties) asks for
  * that field first, as the web's list does.
  */
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Check, Minus } from 'lucide-react-native';
 
 import type { DrawerField, DrawerOption } from '../gen/edify/screens/v1/form_pb';
@@ -14,8 +16,8 @@ import { fonts, radius, useTheme } from '../theme';
 import { FieldShell } from './drawerParts';
 import { ticked, withTicked } from './drawerLogic';
 
-/** The web's list stops growing at about six lines (max-h-48) and scrolls. */
-const LIST_HEIGHT = 240;
+/** A list this long is drawn whole; a longer one shows this many first. */
+const SHOWN_FIRST = 6;
 
 interface ChecklistProps {
   readonly field: DrawerField;
@@ -29,6 +31,7 @@ interface ChecklistProps {
 
 export function Checklist({ field, choices, value, isPicked, onChange }: ChecklistProps) {
   const { colors } = useTheme();
+  const [isWhole, setIsWhole] = useState(false);
   const chosen = new Set(ticked(value));
   const open = choices.filter((choice) => !choice.disabled).map((choice) => choice.value);
   const tickedHere = open.filter((choice) => chosen.has(choice)).length;
@@ -40,9 +43,22 @@ export function Checklist({ field, choices, value, isPicked, onChange }: Checkli
   } else if (choices.length === 0) {
     body = <Empty text="There is nothing to choose here yet." />;
   } else {
+    // "Show fewer" is above the list: pressed below it, the form was left far down, past what it shortened.
+    const more =
+      choices.length > SHOWN_FIRST ? (
+        <Pressable
+          onPress={() => setIsWhole(!isWhole)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isWhole }}
+          style={[styles.more, isWhole ? { borderBottomWidth: 1, borderBottomColor: colors.raisedBorder } : { borderTopWidth: 1, borderTopColor: colors.raisedBorder }]}
+        >
+          <Text style={[styles.moreText, { color: colors.link }]}>{isWhole ? 'Show fewer' : `Show all ${choices.length}`}</Text>
+        </Pressable>
+      ) : null;
     body = (
-      <ScrollView style={styles.scroll} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-        {choices.map((choice, index) => (
+      <>
+        {isWhole ? more : null}
+        {(isWhole ? choices : choices.slice(0, SHOWN_FIRST)).map((choice, index) => (
           <Row
             key={choice.value}
             choice={choice}
@@ -51,7 +67,8 @@ export function Checklist({ field, choices, value, isPicked, onChange }: Checkli
             onPress={() => onChange(withTicked(value, choices, [choice.value], !chosen.has(choice.value)))}
           />
         ))}
-      </ScrollView>
+        {isWhole ? null : more}
+      </>
     );
   }
   return (
@@ -141,7 +158,8 @@ const styles = StyleSheet.create({
   all: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' },
   allText: { fontFamily: fonts.semibold, fontSize: 12 },
   list: { borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
-  scroll: { maxHeight: LIST_HEIGHT },
+  more: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  moreText: { fontFamily: fonts.semibold, fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 44 },
   words: { flex: 1, gap: 2 },
   label: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },

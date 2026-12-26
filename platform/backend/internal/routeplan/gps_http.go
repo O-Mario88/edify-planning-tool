@@ -15,6 +15,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
 )
 
@@ -223,7 +224,7 @@ func (s *Service) httpSaveSchoolGPS(w http.ResponseWriter, r *http.Request, p au
 	}
 	countryCode := workingCode(p)
 	if countryCode == "" {
-		countryCode = "UG"
+		countryCode = homecountry.Code
 	}
 	if _, status := CheckForCountry(countryCode, req.Latitude, req.Longitude, LocationVerified); !Placed(status) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{

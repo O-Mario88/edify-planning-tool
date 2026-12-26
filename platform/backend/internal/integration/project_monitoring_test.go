@@ -48,8 +48,8 @@ func TestProjectMonitoringOpensOneProjectATabForTheCoordinator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rows := tableOf(empty).GetRows(); len(rows) != 1 || rows[0].GetCells()[0].GetText() != "No school in this project matches these filters." {
-		t.Fatalf("a filter no school matches: %v", rows)
+	if table := tableOf(empty); len(table.GetRows()) != 0 || table.GetEmptyMessage() != "No school in this project matches these filters." {
+		t.Fatalf("a filter no school matches: %v", empty)
 	}
 }
 

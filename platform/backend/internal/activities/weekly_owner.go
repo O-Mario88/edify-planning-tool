@@ -12,6 +12,8 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneynotice"
 )
 
 // The owner's own decisions on their weekly fund request, from the Fund
@@ -84,7 +86,7 @@ func ownerRoleOf(stamped string, found bool, active string, roles []string) stri
 
 // weekSubmittedBody is _notify_weekly_approver's body.
 func weekSubmittedBody(start, end time.Time, total int64) string {
-	return fmt.Sprintf("A weekly fund request (%s – %s, UGX %s) needs your review.",
+	return fmt.Sprintf("A weekly fund request (%s – %s, "+homecountry.Currency+" %s) needs your review.",
 		start.Format("Jan 02"), end.Format("Jan 02"), groupThousands(total))
 }
 
@@ -245,6 +247,8 @@ type ownWeek struct {
 // afterOwnWeek is the audit row and the approver's notice; neither blocks
 // the decision.
 func (s *Service) afterOwnWeek(ctx context.Context, p auth.Principal, requestID, op, status string, origin Origin) {
+	s.closeMoney(ctx, map[string]string{weekSend: "weekly_fund_request_submitted", weekSelfFund: "weekly_fund_request_submitted",
+		weekSkip: moneynotice.WeekSkipped, weekReceipt: moneynotice.WeekReceived}[op], "WeeklyFundRequest", requestID)
 	if op == weekSkip || status == "already" {
 		return
 	}
@@ -267,6 +271,15 @@ func (s *Service) afterOwnWeek(ctx context.Context, p auth.Principal, requestID,
 	}
 	if err := s.tellWeekApprover(ctx, p, requestID, status, w, origin); err != nil {
 		s.logger.Warn("activities: the weekly request's approver was not told", "request", requestID, "err", err)
+	}
+}
+
+// closeMoney takes down the notices a money step has answered; the step
+// stands without it.
+func (s *Service) closeMoney(ctx context.Context, step, kind, id string) {
+	err := s.inWriteTx(ctx, func(tx pgx.Tx) error { return moneynotice.Close(ctx, tx, step, kind, id, s.now()) })
+	if err != nil {
+		s.logger.Warn("activities: the notices a money step answered stay open", "step", step, "record", id, "err", err)
 	}
 }
 
@@ -356,6 +369,7 @@ func (s *Service) ConfirmMonthReceipt(ctx context.Context, p auth.Principal, fun
 	case "not_disbursed":
 		return Answer{}, refuse("%s", "These funds are not marked as disbursed.")
 	}
+	s.closeMoney(ctx, moneynotice.PlanReceived, "FundRequest", fundRequestID)
 	var period string
 	var total int64
 	_ = s.db.QueryRow(ctx, `SELECT COALESCE(period_key, ''), COALESCE(total_amount, 0)::bigint FROM fund_request WHERE id = $1`,

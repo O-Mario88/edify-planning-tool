@@ -25,6 +25,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Money is an amount in hundredths of a Uganda shilling. Never a float.
@@ -90,9 +92,9 @@ func FormatUGX(m Money) string {
 		grouped.WriteRune(r)
 	}
 	if cents := value % 100; cents != 0 {
-		return fmt.Sprintf("UGX %s%s.%02d", sign, grouped.String(), cents)
+		return fmt.Sprintf(homecountry.Currency+" %s%s.%02d", sign, grouped.String(), cents)
 	}
-	return "UGX " + sign + grouped.String()
+	return homecountry.Currency + " " + sign + grouped.String()
 }
 
 // Date is a calendar day (midnight UTC, so comparisons are by day only).

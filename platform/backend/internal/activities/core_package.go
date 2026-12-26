@@ -188,7 +188,7 @@ func (s *Service) corePlanFor(ctx context.Context, code, fy string, now time.Tim
 func makeCorePackage(ctx context.Context, tx pgx.Tx, code, fy string, kampala *time.Location, now time.Time) (string, error) {
 	var id string
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(gateway_desk.ensure_core_package($1, $2, $3, $4), '')`, code, fy,
-		schooldirectory.OperationalFY(now.In(kampala)), now).Scan(&id); err != nil {
+		schooldirectory.FYOfDay(now.In(kampala)), now).Scan(&id); err != nil {
 		return "", fmt.Errorf("activities: making the year's Core package: %w", err)
 	}
 	return id, nil

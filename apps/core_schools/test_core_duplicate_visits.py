@@ -24,6 +24,7 @@ from django.test import TestCase
 
 from apps.activities.duplicate_visits import existing_same_day_core_visit
 from apps.activities.models import Activity
+from apps.core.tests.days import takes_no_work
 from apps.core_schools.test_core_visit_purposes import _CoreFixture, _today
 from apps.geography.models import District, Region
 from apps.schools.models import School
@@ -122,7 +123,7 @@ class WhatCountsAsADuplicateTest(TestCase):
 class TheCoreDrawerRefusesTheSecondCopyTest(_CoreFixture):
     def test_the_same_visit_twice_on_one_day_is_refused(self):
         day = _today() + timedelta(days=1)
-        while day.weekday() == 6:
+        while takes_no_work(day):
             day += timedelta(days=1)
         fields = {
             "purpose_of_visit": "donor_visit",

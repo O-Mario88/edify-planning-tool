@@ -28,15 +28,21 @@ interface MapWebViewProps {
 }
 const MapWebView = WebView as unknown as ComponentType<MapWebViewProps>;
 
+const GIVE_UP_MS = 15_000;
+
 export interface RouteMapViewProps {
   readonly scene: MapScene;
   readonly onSelect: (id: string) => void;
+  /** Where the same things are when the map cannot load, on a page that has them. */
+  readonly otherwise?: string;
 }
 
-export function RouteMapView({ scene, onSelect }: RouteMapViewProps) {
+export function RouteMapView({ scene, onSelect, otherwise = '' }: RouteMapViewProps) {
   const ref = useRef<MapWebViewHandle>(null);
   const [isReady, setIsReady] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
+  /** The pins are drawn but no map came behind them. */
+  const [isBare, setIsBare] = useState(false);
   const html = useMemo(() => mapHtml(), []);
   const latest = useRef(scene);
 
@@ -47,6 +53,13 @@ export function RouteMapView({ scene, onSelect }: RouteMapViewProps) {
     if (isReady) send(scene);
   }, [isReady, scene]);
 
+  // With no signal the map's parts can take minutes to give up.
+  useEffect(() => {
+    if (isReady) return undefined;
+    const timer = setTimeout(() => setHasFailed(true), GIVE_UP_MS);
+    return () => clearTimeout(timer);
+  }, [isReady]);
+
   function handleMessage(event: { nativeEvent: { data: string } }) {
     let message: { type?: string; id?: string } = {};
     try {
@@ -56,9 +69,12 @@ export function RouteMapView({ scene, onSelect }: RouteMapViewProps) {
     }
     if (message.type === 'ready') {
       setIsReady(true);
+      setHasFailed(false);
       send(latest.current);
     }
     if (message.type === 'failed') setHasFailed(true);
+    if (message.type === 'bare') setIsBare(true);
+    if (message.type === 'drawn') setIsBare(false);
     if (message.type === 'select' && message.id) onSelect(message.id);
   }
 
@@ -73,7 +89,18 @@ export function RouteMapView({ scene, onSelect }: RouteMapViewProps) {
         scrollEnabled={false}
         style={styles.web}
       />
-      {hasFailed ? <Text style={styles.note}>The map could not load. Your route is in List View.</Text> : null}
+      {!isReady ? (
+        <View style={styles.cover} pointerEvents="none">
+          <Text style={styles.note} accessibilityLiveRegion="polite">
+            {hasFailed ? `The map could not load. It needs a connection.${otherwise ? ` ${otherwise}` : ''}` : 'Loading the map…'}
+          </Text>
+        </View>
+      ) : null}
+      {isReady && isBare ? (
+        <Text style={styles.bare} accessibilityLiveRegion="polite">
+          The pins are right. The map behind them needs a connection.
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -81,5 +108,7 @@ export function RouteMapView({ scene, onSelect }: RouteMapViewProps) {
 const styles = StyleSheet.create({
   box: { flex: 1, overflow: 'hidden' },
   web: { flex: 1, backgroundColor: '#eef2f3' },
-  note: { position: 'absolute', bottom: 8, left: 8, right: 8, fontFamily: fonts.medium, fontSize: 13, textAlign: 'center' },
+  cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#eef2f3' },
+  bare: { position: 'absolute', left: 12, right: 12, bottom: 12, padding: 8, borderRadius: 8, overflow: 'hidden', backgroundColor: '#ffffff', fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: '#334155', textAlign: 'center' },
+  note: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: '#334155', textAlign: 'center' },
 });

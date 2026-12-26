@@ -38,6 +38,7 @@ from apps.clusters.models import Cluster
 from apps.core.enums import ExecutorType, ParticipantMode, SsaIntervention
 from apps.core.exceptions import BadRequest
 from apps.core.fy import get_operational_fy
+from apps.core.tests.days import takes_no_work
 from apps.geography.models import District, Region
 from apps.partners.models import Partner
 from apps.projects.models import Project
@@ -859,7 +860,7 @@ class ClusterDrawerDeliveryTest(TestCase):
         client = Client()
         client.force_login(self.user)
         scheduled = timezone.localdate() + datetime.timedelta(days=2)
-        while scheduled.weekday() == 6:
+        while takes_no_work(scheduled):
             scheduled += datetime.timedelta(days=1)
         response = client.post(
             "/clusters/schedule-activity",
@@ -910,7 +911,7 @@ class ClusterDrawerDeliveryTest(TestCase):
         client = Client()
         client.force_login(self.user)
         scheduled = timezone.localdate() + datetime.timedelta(days=2)
-        while scheduled.weekday() == 6:
+        while takes_no_work(scheduled):
             scheduled += datetime.timedelta(days=1)
         response = client.post(
             "/clusters/schedule-activity",
@@ -987,7 +988,7 @@ class ClusterDrawerDeliveryTest(TestCase):
         client = Client()
         client.force_login(self.user)
         scheduled = timezone.localdate() + datetime.timedelta(days=2)
-        while scheduled.weekday() == 6:
+        while takes_no_work(scheduled):
             scheduled += datetime.timedelta(days=1)
         response = client.post(
             "/planning/schedule-action",
@@ -1018,7 +1019,7 @@ class ClusterDrawerDeliveryTest(TestCase):
         client = Client()
         client.force_login(self.user)
         scheduled = timezone.localdate() + datetime.timedelta(days=2)
-        while scheduled.weekday() == 6:
+        while takes_no_work(scheduled):
             scheduled += datetime.timedelta(days=1)
         return client.post(
             "/planning/schedule-action",
@@ -1106,7 +1107,7 @@ class ClusterDrawerDeliveryTest(TestCase):
         client = Client()
         client.force_login(self.user)
         scheduled = timezone.localdate() + datetime.timedelta(days=2)
-        while scheduled.weekday() == 6:
+        while takes_no_work(scheduled):
             scheduled += datetime.timedelta(days=1)
         members = list(
             School.objects.filter(cluster_id=self.cluster.id).order_by("school_id")
@@ -1141,7 +1142,7 @@ class ClusterDrawerDeliveryTest(TestCase):
         client = Client()
         client.force_login(self.user)
         scheduled = timezone.localdate() + datetime.timedelta(days=2)
-        while scheduled.weekday() == 6:
+        while takes_no_work(scheduled):
             scheduled += datetime.timedelta(days=1)
         response = client.post(
             "/planning/schedule-action",

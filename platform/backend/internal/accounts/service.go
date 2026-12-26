@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/signin"
 )
@@ -236,7 +237,7 @@ func (s *Service) prepare(principal auth.Principal, in NewAccount) (prepared, er
 	p.password = password
 	p.country = strings.TrimSpace(in.Country)
 	if p.country == "" {
-		p.country = "Uganda"
+		p.country = homecountry.Name
 	}
 	p.districts = rolesOf(strings.TrimSpace(in.PrimaryDistrictID), in.AdditionalDistrictIDs)
 	return p, nil

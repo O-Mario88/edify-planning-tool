@@ -13,6 +13,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectspage"
@@ -42,7 +43,7 @@ var countryAssigners = []string{"ImpactAssessment", "CountryDirector", "Admin"}
 var siblings = []string{"analytics", "capacity", "create", "export", "filter", "filters-drawer", "monitoring", "my-plan", "planning"}
 
 var kampala = func() *time.Location {
-	zone, err := time.LoadLocation("Africa/Kampala")
+	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("projectprofile: " + err.Error())
 	}
@@ -188,6 +189,13 @@ func workspaceNav(pr project) *screensv1.PageBlock {
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: t}}
 }
 
+// adds is whether the reader may add schools to the project: they configure
+// projects, hold schools of their own, manage it or are on its staff.
+func adds(p auth.Principal, pr project, staff []priority, own int) bool {
+	return configures(p) || own > 0 || p.StaffProfileID != "" && (p.StaffProfileID == pr.manager ||
+		slices.ContainsFunc(staff, func(x priority) bool { return x.staffID == p.StaffProfileID }))
+}
+
 func (s *Service) deliveryTab(ctx context.Context, p auth.Principal, scope schooldirectory.Scope, pr project, work delivery,
 	query url.Values, answer *screensv1.GetPageResponse) error {
 	now := s.now()
@@ -216,9 +224,7 @@ func (s *Service) deliveryTab(ctx context.Context, p auth.Principal, scope schoo
 	if err != nil {
 		return err
 	}
-	mine := p.StaffProfileID != "" && (p.StaffProfileID == pr.manager ||
-		slices.ContainsFunc(priorities, func(x priority) bool { return x.staffID == p.StaffProfileID }))
-	canAdd := configures(p) || len(own) > 0 || mine
+	canAdd := adds(p, pr, priorities, len(own))
 	if canAdd {
 		answer.Header.Actions = append(answer.Header.Actions, &screensv1.PageAction{Key: "add_schools", Label: "Add Schools", Enabled: true,
 			Href: "/projects/" + url.PathEscape(pr.id) + "/schools/bulk-assign-drawer", Drawer: true})

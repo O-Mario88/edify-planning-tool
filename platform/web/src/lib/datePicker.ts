@@ -5,6 +5,7 @@
  * Every operation uses integer (year, month, day) tuples so UTC offsets never
  * shift a selected date by +/- 1 day.
  */
+import { home } from './home';
 
 export interface IsoParts {
   y: number;
@@ -95,10 +96,10 @@ export function compareIso(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-/** Today in Africa/Kampala (EAT, UTC+3) without local browser UTC drift. */
+/** Today on the country's own clock, without local browser UTC drift. */
 export function kampalaTodayIso(now: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Kampala',
+    timeZone: home().timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

@@ -2,16 +2,16 @@
  * The web app's drawer as it opens on a phone (base_drawer, type-center): a
  * rounded card in the middle of the screen over a dimmed page, growing in
  * from 96% as it fades up. Title and close button on top, the form in a
- * scrolling body, the buttons in a footer.
+ * scrolling body, the buttons in a footer. While the keyboard is up the card
+ * keeps to the room above it, its buttons in view and the field being typed
+ * in scrolled into the body.
  */
 import { useCallback, useEffect, useRef } from 'react';
 import type { ComponentRef, ReactNode } from 'react';
 import {
   Animated,
   Easing,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,15 +21,18 @@ import {
 } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { X } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fonts, useTheme } from '../theme';
 import { DropdownLayer, MakeRoomContext } from './Dropdown';
+import { useOverPage } from './overPage';
+import { cardHeight } from './keyboardRoom';
+import { useKeyboardCover } from './useKeyboardCover';
+import { useShowField } from './useShowField';
 
 /** Card inset from the screen's sides, and its widest size (30rem). */
 const SIDE_INSET = 20;
 const MAX_WIDTH = 480;
-/** The card is never taller than this share of the screen (84svh). */
-const MAX_HEIGHT_SHARE = 0.84;
 const BACKDROP = 'rgba(28, 44, 68, 0.58)';
 const CARD_SHADOW =
   '0px 28px 56px -16px rgba(15, 23, 42, 0.32), 0px 8px 20px -8px rgba(15, 23, 42, 0.16)';
@@ -68,6 +71,9 @@ export function Drawer({
   const grow = useRef(new Animated.Value(0)).current;
   const body = useRef<ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
+  const insets = useSafeAreaInsets();
+  const covered = useKeyboardCover();
+  useOverPage();
 
   useEffect(() => {
     Animated.parallel([
@@ -90,6 +96,8 @@ export function Drawer({
     body.current?.scrollTo({ y: offset.current + pixels, animated: false });
   }, []);
 
+  const showField = useShowField({ body, offset, covered });
+
   function trackScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     offset.current = event.nativeEvent.contentOffset.y;
   }
@@ -101,18 +109,14 @@ export function Drawer({
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: BACKDROP, opacity: fade }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       </Animated.View>
-      <KeyboardAvoidingView
-        style={styles.center}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        pointerEvents="box-none"
-      >
+      <View style={[styles.center, covered > 0 && { paddingTop: insets.top, paddingBottom: covered }]} pointerEvents="box-none">
         <Animated.View
           accessibilityViewIsModal
           style={[
             styles.card,
             {
               width,
-              maxHeight: window.height * MAX_HEIGHT_SHARE,
+              maxHeight: cardHeight(window.height, covered, insets.top),
               backgroundColor: colors.raised,
               borderColor: colors.border,
               opacity: fade,
@@ -141,6 +145,8 @@ export function Drawer({
             <ScrollView
               ref={body}
               onScroll={trackScroll}
+              onLayout={showField}
+              onFocus={showField}
               scrollEventThrottle={16}
               contentContainerStyle={styles.body}
               keyboardShouldPersistTaps="handled"
@@ -157,7 +163,7 @@ export function Drawer({
           {footer ? <View style={[styles.footer, { borderTopColor: colors.raisedBorder }]}>{footer}</View> : null}
           {overlay}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
       </DropdownLayer>
     </Modal>
   );
@@ -181,5 +187,5 @@ const styles = StyleSheet.create({
   },
   body: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 16, gap: 16 },
   required: { fontFamily: fonts.medium, fontSize: 13, textAlign: 'right' },
-  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, paddingHorizontal: 18, paddingVertical: 10, borderTopWidth: 1 },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10, paddingHorizontal: 18, paddingVertical: 10, borderTopWidth: 1 },
 });

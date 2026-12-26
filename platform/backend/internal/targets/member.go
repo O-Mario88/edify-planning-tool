@@ -246,6 +246,12 @@ func (r *Roster) Pace(p Person, start, end, today time.Time) int {
 	return calendar{holidays: r.holidays, leave: r.leave[p.StaffID]}.expectedPace(start, end, today)
 }
 
+// WorkingDaysOf is working_days for p: weekdays in [start, end) that are
+// neither a public holiday nor one of p's leave days.
+func (r *Roster) WorkingDaysOf(p Person, start, end time.Time) int {
+	return calendar{holidays: r.holidays, leave: r.leave[p.StaffID]}.workingDays(start, end)
+}
+
 // QuarterLabel is quarter_label: "Oct – Dec".
 func QuarterLabel(fy, quarter string) string {
 	start, end := QuarterRange(fy, quarter)

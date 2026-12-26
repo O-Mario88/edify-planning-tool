@@ -49,6 +49,8 @@ import (
 	edtechschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech/schema"
 	loanschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/schema"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
 
@@ -108,6 +110,11 @@ const (
 	// The pages' remaining actions through Go (internal/desk).
 	actionDeskRolesFile     = "../../../deploy/db/action_desk_roles.sql"
 	moneyDeskRolesFile      = "../../../deploy/db/money_desk_roles.sql"
+	yearRolloverRolesFile   = "../../../deploy/db/year_rollover_roles.sql"
+	learningRolesFile       = "../../../deploy/db/programme_learning_roles.sql"
+	systemHealthRolesFile   = "../../../deploy/db/system_health_roles.sql"
+	changeFeedRolesFile     = "../../../deploy/db/change_feed_roles.sql"
+	summaryRolesFile        = "../../../deploy/db/summary_roles.sql"
 	partnerProfileRolesFile = "../../../deploy/db/partner_profile_roles.sql"
 	// SSA scores keyed on a visit through Go.
 	ssaEntryRolesFile = "../../../deploy/db/ssa_entry_roles.sql"
@@ -121,6 +128,8 @@ const (
 	clusterCreateRolesFile = "../../../deploy/db/cluster_create_roles.sql"
 	// A Most Significant Change Story submitted through Go.
 	mscsRolesFile = "../../../deploy/db/mscs_roles.sql"
+	// The lending evidence checked, and loan impact conclusions decided.
+	lendingEvidenceRolesFile = "../../../deploy/db/lending_evidence_roles.sql"
 	// Native Go security/account relay side effects (Step 2).
 	relayOpsRolesFile = "../../../deploy/db/relay_ops_roles.sql"
 	// Native Go cluster leader account onboarding (Batch 10).
@@ -190,6 +199,7 @@ func run(m *testing.M) int {
 		return 1
 	}
 
+	adminConfig.ConnConfig.Tracer = heard{}
 	admin, err = pgxpool.NewWithConfig(ctx, adminConfig)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "integration: connecting as admin:", err)
@@ -209,6 +219,9 @@ func run(m *testing.M) int {
 	gatewayConfig.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
 	// As cmd/gateway: each connection carries its request's country.
 	countryctx.Configure(gatewayConfig)
+	gatewayConfig.ConnConfig.RuntimeParams["application_name"] = "edify-gateway"
+	tracer := readcache.NewTracer(poolgate.New(gatewayConfig.MaxConns))
+	gatewayConfig.ConnConfig.Tracer = tracer
 	gateway, err = pgxpool.NewWithConfig(ctx, gatewayConfig)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "integration: connecting as the gateway role:", err)
@@ -220,6 +233,10 @@ func run(m *testing.M) int {
 		return 1
 	}
 
+	if err := keepPages(ctx, gateway, tracer); err != nil {
+		fmt.Fprintln(os.Stderr, "integration: starting the page cache:", err)
+		return 1
+	}
 	logger := slog.New(slog.NewTextHandler(testLog(), nil))
 	// Private files (evidence, documents) a test keeps go here.
 	files, err := os.MkdirTemp("", "edify-private-files-")
@@ -251,7 +268,7 @@ func run(m *testing.M) int {
 			// per test rather than across the run.
 			TrustProxyHeaders: true},
 		SignIn: config.SignIn{AppBaseURL: publicBaseURL}}
-	httpServer := httptest.NewServer(server.New(cfg, gateway, nil, logger))
+	httpServer := httptest.NewServer(server.New(cfg, gateway, nil, nil, logger, server.WithKept(kept)))
 	defer httpServer.Close()
 	baseURL = httpServer.URL
 
@@ -516,6 +533,13 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(mscsRoles)).ReadAll(); err != nil {
 		return "", err
 	}
+	lendingEvidenceRoles, err := os.ReadFile(filepath.FromSlash(lendingEvidenceRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(lendingEvidenceRoles)).ReadAll(); err != nil {
+		return "", err
+	}
 	relayOpsRoles, err := os.ReadFile(filepath.FromSlash(relayOpsRolesFile))
 	if err != nil {
 		return "", err
@@ -660,7 +684,42 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	yearRolloverRoles, err := os.ReadFile(filepath.FromSlash(yearRolloverRolesFile))
+	if err != nil {
+		return "", err
+	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(moneyDeskRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(yearRolloverRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	learningRoles, err := os.ReadFile(filepath.FromSlash(learningRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(learningRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	systemHealthRoles, err := os.ReadFile(filepath.FromSlash(systemHealthRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(systemHealthRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	changeFeedRoles, err := os.ReadFile(filepath.FromSlash(changeFeedRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(changeFeedRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	summaryRoles, err := os.ReadFile(filepath.FromSlash(summaryRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(summaryRoles)).ReadAll(); err != nil {
 		return "", err
 	}
 	buffer := make([]byte, 24)

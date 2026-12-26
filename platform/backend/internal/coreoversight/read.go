@@ -84,6 +84,11 @@ SELECT c.id FROM cluster c WHERE c.deleted_at IS NULL AND c.responsible_staff_id
 	return fmt.Sprintf("(s.account_owner_id = ANY($%d) OR s.cluster_id = ANY($%d))", len(*args)-1, len(*args)), nil
 }
 
+// Reach is the same condition for another file of the reader's Core schools.
+func Reach(ctx context.Context, q schooldirectory.Querier, s schooldirectory.Scope, args *[]any) (string, error) {
+	return reach(ctx, q, s, args)
+}
+
 // fyRange is get_fy_date_range: 1 October before the year's end to the
 // next 1 October, in UTC.
 func fyRange(fy string) (time.Time, time.Time, bool) {

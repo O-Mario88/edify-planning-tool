@@ -11,6 +11,7 @@
  * else signs in; captures are never dropped, only sent with their own
  * account's sign-in.
  */
+import type { DescMessage, MessageShape } from '@bufbuild/protobuf';
 import { base64Decode } from '@bufbuild/protobuf/wire';
 import * as Crypto from 'expo-crypto';
 import * as Network from 'expo-network';
@@ -24,10 +25,12 @@ import { secureTokenStore } from '../auth/tokenStore';
 import type { PageDrawer } from '../gen/edify/screens/v1/drawer_pb';
 import type { GetPageResponse } from '../gen/edify/screens/v1/page_screen_pb';
 import { RoutePlannerService } from '../gen/edify/routes/v1/routes_pb';
-import { FORM_KEY, RECORDER, formPaths, isUnsent, keptForm, queuedForm, schoolPage, sendForms } from './forms';
+import { FORM_KEY, RECORDER, completionPath, formPaths, isUnsent, keptForm, queuedForm, schoolPage, sendForms } from './forms';
 import { DEFAULT_POLICY } from './gpsMath';
 import type { GpsPolicy } from './gpsMath';
 import { COUNTED, repeatOf } from './queueLogic';
+import { KeptAnswers, keptFirst } from './keptAnswers';
+import type { KeptOptions } from './keptAnswers';
 import { metersBetween } from './gpsMath';
 import { openSqliteStore } from './sqliteStore';
 import type { CachedSchool, CaptureKind, CaptureTarget, FormFile, OfflineStore, QueuedCapture, QueuedForm } from './store';
@@ -76,12 +79,22 @@ export interface FilledForm {
 
 /** At most this many schools' forms are fetched ahead of planned visits. */
 const FORM_SCHOOLS_MAX = 40;
+/** Visits planned up to this many days ahead can be completed without a connection. */
+const COMPLETION_DAYS = 3;
 
 interface Account {
   readonly userId: string;
   readonly name: string;
   readonly role: string;
 }
+
+type AskKept = <D extends DescMessage>(
+  name: string,
+  schema: D,
+  ask: () => Promise<MessageShape<D>>,
+  show: (answer: MessageShape<D>, at: number) => void,
+  options?: KeptOptions<MessageShape<D>>,
+) => Promise<void>;
 
 interface OfflineValue {
   /** The store is open (false on its first moments, or when it failed). */
@@ -100,6 +113,10 @@ interface OfflineValue {
   /** Bumped whenever the store changes, so screens read it again. */
   readonly revision: number;
   readonly store: OfflineStore | null;
+  /** Asks for a page, showing what the phone kept of it until the answer comes (keptAnswers.ts). */
+  readonly askKept: AskKept;
+  /** Reads a page before it is asked for (loadAhead.ts). */
+  readonly keepAhead: KeptAnswers['ahead'];
   /** Saves a capture on the phone first, then tries to sync it. */
   saveCapture(capture: NewCapture): Promise<QueuedCapture>;
   /** Saves a filled-in form on the phone first, then tries to send it. */
@@ -167,6 +184,10 @@ function captureApi(api: EdifyApi): CaptureApi {
 export interface OfflineProviderProps {
   /** The signed-in account, or null (signed out, or offline field mode). */
   readonly signedIn: Account | null;
+  /** The role the account works in, and whether by an acting appointment. */
+  readonly capacity: string;
+  /** Nobody is signed in: what pages were kept goes. */
+  readonly isSignedOut: boolean;
   readonly api: EdifyApi;
   /** The app could not reach Edify with a saved sign-in. */
   readonly isUnreachable: boolean;
@@ -175,7 +196,7 @@ export interface OfflineProviderProps {
   readonly children: ReactNode;
 }
 
-export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, children }: OfflineProviderProps) {
+export function OfflineProvider({ signedIn, capacity, isSignedOut, api, isUnreachable, onReconnect, children }: OfflineProviderProps) {
   const [store, setStore] = useState<OfflineStore | null>(null);
   const [storeError, setStoreError] = useState('');
   const [isOnline, setIsOnline] = useState(true);
@@ -250,6 +271,17 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
     };
   }, [store, signedIn, isUnreachable]);
 
+  useEffect(() => {
+    if (store && isSignedOut) void store.forgetAnswers().catch(() => undefined);
+  }, [store, isSignedOut]);
+
+  // Read when a page asks, so that a page does not ask again when it changes.
+  const kept = useRef<KeptAnswers | null>(null);
+  kept.current = useMemo(() => (store && signedIn ? new KeptAnswers(store, signedIn.userId, capacity) : null), [store, signedIn, capacity]);
+  const askKept = useCallback<AskKept>((name, schema, ask, show, options) => keptFirst(kept.current, name, schema, ask, show, options), []);
+
+  const keepAhead = useCallback<KeptAnswers['ahead']>(async (...page) => kept.current?.ahead(...page), []);
+
   // The counts and pack facts, read again whenever the store changes.
   useEffect(() => {
     if (!store || !account) return;
@@ -311,6 +343,21 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
     [store, signedIn, api, markChanged],
   );
 
+  const keepCompletions = useCallback(
+    async (schoolId: string, activityIds: readonly string[]): Promise<void> => {
+      if (!store || !signedIn) return;
+      const forms = [];
+      for (const id of activityIds) {
+        const { drawer } = await api.getDrawer(completionPath(id));
+        // A visit that cannot be completed says why instead of a form: not kept.
+        if (drawer?.canSubmit) forms.push(keptForm(completionPath(id), schoolId, drawer, todayLocal()));
+      }
+      await store.keepForms(signedIn.userId, schoolId, forms);
+      markChanged();
+    },
+    [store, signedIn, api, markChanged],
+  );
+
   const refreshPack = useCallback(async (): Promise<string> => {
     if (!store || !signedIn) return 'Connect to the internet to update your schools.';
     try {
@@ -349,6 +396,20 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
       // The pack is newer than any change feed so far.
       await store.setMeta(META.changesSince, pack.generatedAt);
       markChanged();
+      const [soon, activities] = [todayLocal(new Date(Date.now() + COMPLETION_DAYS * 86_400_000)), new Map<string, string[]>()];
+      if (signedIn.role !== RECORDER) {
+        for (const p of pack.planned) {
+          if (p.activityId && p.date <= soon) activities.set(p.schoolId, [...(activities.get(p.schoolId) ?? []), p.activityId]);
+        }
+      }
+      for (const [schoolId, ids] of [...activities].slice(0, FORM_SCHOOLS_MAX)) {
+        try {
+          await keepCompletions(schoolId, ids);
+        } catch (cause) {
+          // The signal went: the next update keeps the rest.
+          if (isUnsent(cause)) break;
+        }
+      }
       if (signedIn.role === RECORDER) {
         const visited = [...new Set(pack.planned.map((p) => p.schoolId))].slice(0, FORM_SCHOOLS_MAX);
         for (const schoolId of visited) {
@@ -364,7 +425,7 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
     } catch (cause) {
       return cause instanceof ApiError ? cause.message : 'Your schools could not be saved for offline work. Please try again.';
     }
-  }, [store, signedIn, api, markChanged, keepSchoolForms]);
+  }, [store, signedIn, api, markChanged, keepSchoolForms, keepCompletions]);
 
   // Signed in: fetch the pack when it is old, then send what waits.
   useEffect(() => {
@@ -486,6 +547,8 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
       lastSync,
       revision,
       store,
+      askKept,
+      keepAhead,
       saveCapture,
       saveForm,
       keepSchoolForms,
@@ -496,7 +559,7 @@ export function OfflineProvider({ signedIn, api, isUnreachable, onReconnect, chi
       openCapture,
       closeCapture,
     }),
-    [captureRequest, openCapture, closeCapture, store, storeError, isOnline, isSignedIn, account, pendingCount, packAt, policy, canCapture, lastSync, revision, saveCapture, saveForm, keepSchoolForms, syncNow, refreshPack, markChanged],
+    [captureRequest, openCapture, closeCapture, store, askKept, keepAhead, storeError, isOnline, isSignedIn, account, pendingCount, packAt, policy, canCapture, lastSync, revision, saveCapture, saveForm, keepSchoolForms, syncNow, refreshPack, markChanged],
   );
   return <OfflineContext.Provider value={value}>{children}</OfflineContext.Provider>;
 }

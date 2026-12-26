@@ -131,7 +131,7 @@ func TestEveryListSharesOnePageParameter(t *testing.T) {
 	if got := len(p.GetBlocks()[1].GetTable().GetRows()); got != 1 {
 		t.Errorf("the last page holds %d rows", got)
 	}
-	if got := p.GetBlocks()[2].GetPanel().GetItems()[0].GetText(); got != "Showing 51–51 of 51" {
+	if got := p.GetBlocks()[2].GetPager().GetSummary(); got != "Showing 51–51 of 51" {
 		t.Errorf("the pager: %q", got)
 	}
 	if cells := p.GetBlocks()[1].GetTable().GetRows()[0].GetCells(); cells[0].GetText() != "HIGH" || !cells[0].GetBadge() {

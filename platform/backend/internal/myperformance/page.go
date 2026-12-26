@@ -40,6 +40,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
@@ -90,7 +91,7 @@ var rules = func() (r struct {
 }()
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("myperformance: " + err.Error())
 	}
@@ -479,8 +480,8 @@ func distributed(c allocations.Contract, fy string, total int) *screensv1.PageBl
 			verified = allocations.FloatFormat(r.Actual, -2) + " · " + allocations.Repr(*r.Pct) + "%"
 		}
 		cells := []*screensv1.PageCell{
-			{Text: collapse(r.Title + r.Priority)},
-			{Text: collapse(allocations.FloatFormat(r.Target, -2) + " " + r.Unit + r.Source + " · FY" + fy)},
+			{Text: strings.Join(nonEmpty(r.Title, r.Priority), " · ")},
+			{Text: strings.Join(nonEmpty(allocations.FloatFormat(r.Target, -2)+" "+r.Unit, r.Source, "FY"+fy), " · ")},
 			{Text: collapse(allocations.Meter(r.Progress))},
 			{Text: verified},
 			{Text: "Open planning", Href: "/planning?fy=" + fy},

@@ -161,4 +161,26 @@ describe('CountryMapView', () => {
     expect(html).toContain('Core Trained');
     expect(html).toContain('Core Graduates');
   });
+
+  it('draws each district in the sub-region the database gives it, not the one in the outlines file', () => {
+    const html = renderToStaticMarkup(
+      <CountryMapView
+        data={{
+          ...SAMPLE_DATA,
+          sub_regions: SAMPLE_DATA.sub_regions.map((sr) => (sr.name === 'Central' ? { ...sr, name: 'Buganda' } : sr)),
+          districts: SAMPLE_DATA.districts.map((d) => ({ ...d, sub_region: 'Buganda' })),
+        }}
+        geo={SAMPLE_GEO}
+        eyebrow=""
+        title=""
+        description=""
+        basePath="/country-map"
+        tabs={[]}
+      />,
+    );
+
+    expect(html).toContain('Mukono (Buganda): 700 schools');
+    expect(html).toContain('BUGANDA');
+    expect(html).not.toContain('CENTRAL');
+  });
 });

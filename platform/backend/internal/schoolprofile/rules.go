@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
 )
 
@@ -211,7 +212,7 @@ var rules = mustLoad()
 
 func mustLoad() profileRules {
 	var r profileRules
-	if err := json.Unmarshal(rulesJSON, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &r); err != nil {
 		panic(fmt.Sprintf("schoolprofile: rules.json: %v", err))
 	}
 	for value := range r.SSAInterventions {

@@ -90,7 +90,7 @@ type pastDueRow struct {
 
 // pastWhere is the past-due rule over activity a: planned before today, or
 // undated and scheduled for a local day before it.
-const pastWhere = `(a.planned_date < $2 OR (a.planned_date IS NULL AND ` + localDay + ` < $2))`
+var pastWhere = `(a.planned_date < $2 OR (a.planned_date IS NULL AND ` + localDay + ` < $2))`
 
 // staffPlanWhere is staff_my_plan_q over owners $1.
 const staffPlanWhere = `a.responsible_staff_id = ANY($1) AND a.delivery_type IS DISTINCT FROM 'partner'

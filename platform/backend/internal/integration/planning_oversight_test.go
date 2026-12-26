@@ -228,7 +228,7 @@ func TestCountryOversightCoverageIsGosInTheExistingDesign(t *testing.T) {
 		if s := b.GetSection(); s != "" {
 			sections = append(sections, s)
 			if s == "Visits Planned Against Target by Program Lead" {
-				visitChart = blocks[i+2].GetTable()
+				visitChart = blocks[i+1].GetTable()
 			}
 		}
 		if p := b.GetPanel(); p != nil && p.GetTitle() != "" {
@@ -373,7 +373,7 @@ func TestCountryExecutionIsGos(t *testing.T) {
 		if s := b.GetSection(); s != "" {
 			sections = append(sections, s)
 			if strings.HasPrefix(s, "Execution Funnel") {
-				funnel = blocks[i+2].GetTable()
+				funnel = blocks[i+1].GetTable()
 			}
 		}
 	}

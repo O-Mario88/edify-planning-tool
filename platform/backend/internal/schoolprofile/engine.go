@@ -4,6 +4,8 @@ import (
 	"math"
 	"strconv"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The profile engine (apps.analytics.profile_intelligence and
@@ -167,6 +169,6 @@ func (w window) sql(args *[]any) string {
 	*args = append(*args, w.start, w.end)
 	s, e := "$"+strconv.Itoa(len(*args)-1), "$"+strconv.Itoa(len(*args))
 	return "((a.planned_date >= " + s + "::date AND a.planned_date < " + e + "::date) OR (a.planned_date IS NULL AND " +
-		"(a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date >= " + s + "::date AND " +
-		"(a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date < " + e + "::date))"
+		"(a.scheduled_date AT TIME ZONE '" + homecountry.ZoneName + "')::date >= " + s + "::date AND " +
+		"(a.scheduled_date AT TIME ZONE '" + homecountry.ZoneName + "')::date < " + e + "::date))"
 }

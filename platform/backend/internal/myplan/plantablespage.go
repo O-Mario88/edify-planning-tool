@@ -410,7 +410,7 @@ func coreBlocks(t PlanTablesResult, words string, visitColumns []string) []*scre
 	coreColumns := append([]string{}, visitColumns...)
 	coreColumns[9] = "SSA Intervention"
 	trainingsBlock := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-		Title: "Core School Trainings Planned for " + words, Subtitle: "0 0 completed",
+		Title: "Core School Trainings Planned for " + words, Subtitle: "0 planned · 0 completed",
 		EmptyMessage: "No core school trainings planned for this period.",
 		EmptyAction:  &screensv1.PageAction{Key: "empty", Label: "Open Core Schools", Enabled: true, Href: "/core-schools"},
 	}}}
@@ -434,13 +434,13 @@ func coreBlocks(t PlanTablesResult, words string, visitColumns []string) []*scre
 			cols = append(cols, &screensv1.PageColumn{Label: l})
 		}
 		trainingsBlock = &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title: "Core School Trainings Planned for " + words, Subtitle: fmt.Sprintf("%d %d completed", len(t.coreTrainings), tDone),
+			Title: "Core School Trainings Planned for " + words, Subtitle: fmt.Sprintf("%d planned · %d completed", len(t.coreTrainings), tDone),
 			Columns: cols, Rows: tRows, Footnote: trainingPager.footnote(), Pager: trainingPager.pager,
 		}}}
 	}
 	return []*screensv1.PageBlock{
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
-			Title: "Core School Visits Planned for " + words, Subtitle: fmt.Sprintf("%d %d completed", len(t.core), done),
+			Title: "Core School Visits Planned for " + words, Subtitle: fmt.Sprintf("%d planned · %d completed", len(t.core), done),
 			Columns: columns(coreColumns...), Rows: rows, Footnote: corePager.footnote(), Pager: corePager.pager,
 		}}},
 		trainingsBlock,

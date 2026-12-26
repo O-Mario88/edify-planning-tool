@@ -9,14 +9,15 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // kampala is the day a record was last updated on (TIME_ZONE).
 var kampala = func() *time.Location {
-	if loc, err := time.LoadLocation("Africa/Kampala"); err == nil {
+	if loc, err := time.LoadLocation(homecountry.ZoneName); err == nil {
 		return loc
 	}
-	return time.FixedZone("EAT", 3*60*60)
+	return homecountry.Zone()
 }()
 
 // href is a state's link as the template writes it: the state, the page,
@@ -100,11 +101,10 @@ func panelBlock(panel *screensv1.PagePanel) *screensv1.PageBlock {
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: panel}}
 }
 
-// action is the record's one action for the state (the view's `action`).
+// action is the record's one action for the state (the view's `action`). A
+// partner's own work is theirs to prove: staff open it and add nothing.
 func action(tab string, r record) *screensv1.PageLink {
 	switch {
-	case tab == "pending" && r.delivery == "partner":
-		return &screensv1.PageLink{Text: "Upload evidence", Href: "/activities/" + r.id + "/evidence", Drawer: true}
 	case tab == "sf_missing":
 		return &screensv1.PageLink{Text: "Enter SF ID", Href: "/activities/" + r.id + "/salesforce-id", Drawer: true}
 	case tab == "verified":

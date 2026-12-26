@@ -32,6 +32,7 @@ type rule struct {
 
 var rules = []rule{
 	{"untrained", "Equipment and no training", "days after delivery", 30, officeCoordinator, true},
+	{"unused", "Trained and devices not in regular use", "days after training", 30, officeCoordinator, true},
 	{"unobserved", "Trained and teachers not observed", "days after training", 90, officeCoordinator, true},
 	{"applying", "Few teachers applying what they learned", "per cent, below which it is suggested", 50, officeCoordinator, true},
 	{"unchecked", "No report on a school's devices", "days since the last report", regional.CheckDays, officeCoordinator, true},
@@ -122,6 +123,11 @@ func (s *Service) suggestions(ctx context.Context, countries []place, today time
 			case j.Type == "core" && j.ObservedOn != nil && !j.ObservedOn.Before(*j.TrainedOn) && (j.ObservedAgain == nil || j.ObservedAgain.Before(*j.TrainedOn)) && days(*j.TrainedOn) >= secondLook-30:
 				add(j, "unobserved", *j.ObservedOn, 13, fmt.Sprintf("Observed on %s. The second look is due by %s.", dayWords(*j.ObservedOn), dayWords(j.TrainedOn.AddDate(0, 0, secondLook))), "Observe teachers again")
 			}
+		}
+		if j.Units > 0 && !j.Using && j.TrainedOn != nil && j.CheckedOn != nil && days(*j.TrainedOn) >= is["unused"].Amount &&
+			!j.CheckedOn.Before(*j.TrainedOn) && days(*j.CheckedOn) < regional.CheckDays {
+			add(j, "unused", *j.CheckedOn, 11, fmt.Sprintf("Trained on %s, and the check on %s found the devices used less than %d hours a week.",
+				dayWords(*j.TrainedOn), dayWords(*j.CheckedOn), regional.InUseHours), "Plan EdTech Integration training")
 		}
 		if j.Observed > 0 && j.ObservedOn != nil && j.Applying*100 < j.Observed*is["applying"].Amount {
 			add(j, "applying", *j.ObservedOn, 11, fmt.Sprintf("%s observed teachers apply what they learned.", regional.Of(j.Applying, j.Observed)), "Plan coaching")

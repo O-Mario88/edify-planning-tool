@@ -212,7 +212,7 @@ export const partStyles = StyleSheet.create({
   lineLabel: { flex: 1, fontFamily: fonts.regular, fontSize: 13 },
   lineValue: { fontFamily: fonts.semibold, fontSize: 13 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
-  fact: { width: '50%', gap: 2 },
+  fact: { width: '50%', gap: 2, paddingRight: 12 },
   factLabel: { fontFamily: fonts.medium, fontSize: 12 },
   factValue: { fontFamily: fonts.semibold, fontSize: 13 },
   box: { width: 20, height: 20, borderWidth: 1, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },

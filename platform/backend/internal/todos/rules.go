@@ -22,6 +22,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -62,6 +64,7 @@ type Rules struct {
 	Waiting           []string                   `json:"waiting"`
 	ActionMeta        map[string][2]string       `json:"action_meta"`
 	GroupMin          int                        `json:"group_min"`
+	Handoffs          Handoffs                   `json:"handoffs"`
 
 	ActivityTypeLabels          map[string]string   `json:"activity_type_labels"`
 	ActivityFieldChoices        map[string][]string `json:"activity_field_choices"`
@@ -108,7 +111,7 @@ var rules = mustLoad(rulesJSON)
 
 func mustLoad(raw []byte) Rules {
 	var r Rules
-	if err := json.Unmarshal(raw, &r); err != nil || len(r.Roles) == 0 || len(r.Builders) == 0 ||
+	if err := json.Unmarshal(homecountry.Localize(raw), &r); err != nil || len(r.Roles) == 0 || len(r.Builders) == 0 ||
 		len(r.OpenLinks) == 0 || len(r.PriorityOrder) == 0 || len(r.ActionMeta) == 0 || r.GroupMin <= 0 ||
 		len(r.ActivityTypeLabels) == 0 || len(r.CoreKinds) == 0 || r.MissedInARowAlert <= 0 ||
 		r.AttendanceMaxRows <= 0 || r.Lead.OneToOneDueDay <= 0 || r.Lead.CoachingRowLimit <= 0 || r.Lead.SSAPendingStatus == "" || r.PlanningCountry == "" || len(r.EvidenceTables) == 0 ||

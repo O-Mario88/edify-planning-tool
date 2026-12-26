@@ -29,6 +29,7 @@ from django.test import Client
 from apps.activities.models import Activity, ClusterActivityAttendance
 from apps.core import export_kinds
 from apps.core.rbac import EdifyRole
+from apps.core.tests.days import takes_no_work
 from apps.frontend import test_export_period_and_sessions as sessions
 from apps.my_plan import table_export
 from apps.schools.models import School
@@ -123,6 +124,8 @@ class MyPlanTablesFixture(sessions.SessionFixture):
         super().setUpTestData()
         cls.ia_user, _ = cls._staff("ia@t.test", "Impact", EdifyRole.IMPACT_ASSESSMENT)
         soon = date.today() + timedelta(days=5)
+        while takes_no_work(soon):
+            soon += timedelta(days=1)
         cls.core = School.objects.create(
             school_id="core1",
             name="Core Hill",
@@ -472,6 +475,8 @@ class CoreSchoolOversightHasTheCorePlans(MyPlanTablesFixture):
         cls.members[0].school_type = "core"
         cls.members[0].save(update_fields=["school_type"])
         soon = date.today() + timedelta(days=7)
+        while takes_no_work(soon):
+            soon += timedelta(days=1)
         Activity.objects.create(
             activity_type="in_school_training",
             school=cls.core,

@@ -1,0 +1,498 @@
+[
+ {
+  "database": "edify_ug_tpl",
+  "records": {
+   "school": 700,
+   "activity": 260,
+   "advance_request": 280,
+   "weekly_fund_request": 76,
+   "partner_payment": 0,
+   "ssa_score": 8048,
+   "audit_log": 482
+  },
+  "checks": [
+   {
+    "area": "Links",
+    "check": "Every foreign key is enforced and was checked",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "Work belongs to a person who exists",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "A school's cluster is one that is open",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "Planned work is at a school that exists",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One school for each School ID",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One account for each e-mail address",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "A Salesforce ID is on one piece of work, or on the visit and training done together",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One request for one budget line",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "A partner is paid once for one instalment of one piece of work",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "An invoice line is on one live invoice",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A cost line is its price times its quantity",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A weekly request's total is the sum of its lines",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A weekly line is its price times its quantity",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Nothing is paid out above what was asked",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Money paid out has who, when and how",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "No amount is below zero",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Cleared accounts balance: paid out and paid back equal spent and returned",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "An invoice's total is the sum of its lines",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A country month is its parts together",
+    "contradictions": 0
+   },
+   {
+    "area": "Audit",
+    "check": "Each audit line has a person or says the system did it, and a time",
+    "contradictions": 0
+   },
+   {
+    "area": "Scores",
+    "check": "No score is outside 0 to 10",
+    "contradictions": 0
+   },
+   {
+    "area": "Scores",
+    "check": "One score for each question in one record",
+    "contradictions": 0
+   }
+  ]
+ },
+ {
+  "database": "edify_s1_test",
+  "records": {
+   "school": 731,
+   "activity": 289,
+   "advance_request": 308,
+   "weekly_fund_request": 79,
+   "partner_payment": 1,
+   "ssa_score": 8216,
+   "audit_log": 6084
+  },
+  "checks": [
+   {
+    "area": "Links",
+    "check": "Every foreign key is enforced and was checked",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "Work belongs to a person who exists",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "A school's cluster is one that is open",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "Planned work is at a school that exists",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One school for each School ID",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One account for each e-mail address",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "A Salesforce ID is on one piece of work, or on the visit and training done together",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One request for one budget line",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "A partner is paid once for one instalment of one piece of work",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "An invoice line is on one live invoice",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A cost line is its price times its quantity",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A weekly request's total is the sum of its lines",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A weekly line is its price times its quantity",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Nothing is paid out above what was asked",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Money paid out has who, when and how",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "No amount is below zero",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Cleared accounts balance: paid out and paid back equal spent and returned",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "An invoice's total is the sum of its lines",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A country month is its parts together",
+    "contradictions": 0
+   },
+   {
+    "area": "Audit",
+    "check": "Each audit line has a person or says the system did it, and a time",
+    "contradictions": 0
+   },
+   {
+    "area": "Scores",
+    "check": "No score is outside 0 to 10",
+    "contradictions": 0
+   },
+   {
+    "area": "Scores",
+    "check": "One score for each question in one record",
+    "contradictions": 0
+   }
+  ]
+ },
+ {
+  "database": "edify_s2_test",
+  "records": {
+   "school": 700,
+   "activity": 261,
+   "advance_request": 280,
+   "weekly_fund_request": 76,
+   "partner_payment": 0,
+   "ssa_score": 8048,
+   "audit_log": 2099
+  },
+  "checks": [
+   {
+    "area": "Links",
+    "check": "Every foreign key is enforced and was checked",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "Work belongs to a person who exists",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "A school's cluster is one that is open",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "Planned work is at a school that exists",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One school for each School ID",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One account for each e-mail address",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "A Salesforce ID is on one piece of work, or on the visit and training done together",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One request for one budget line",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "A partner is paid once for one instalment of one piece of work",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "An invoice line is on one live invoice",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A cost line is its price times its quantity",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A weekly request's total is the sum of its lines",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A weekly line is its price times its quantity",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Nothing is paid out above what was asked",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Money paid out has who, when and how",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "No amount is below zero",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Cleared accounts balance: paid out and paid back equal spent and returned",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "An invoice's total is the sum of its lines",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A country month is its parts together",
+    "contradictions": 0
+   },
+   {
+    "area": "Audit",
+    "check": "Each audit line has a person or says the system did it, and a time",
+    "contradictions": 0
+   },
+   {
+    "area": "Scores",
+    "check": "No score is outside 0 to 10",
+    "contradictions": 0
+   },
+   {
+    "area": "Scores",
+    "check": "One score for each question in one record",
+    "contradictions": 0
+   }
+  ]
+ },
+ {
+  "database": "edify_s3_test",
+  "records": {
+   "school": 701,
+   "activity": 263,
+   "advance_request": 281,
+   "weekly_fund_request": 77,
+   "partner_payment": 0,
+   "ssa_score": 8056,
+   "audit_log": 5610
+  },
+  "checks": [
+   {
+    "area": "Links",
+    "check": "Every foreign key is enforced and was checked",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "Work belongs to a person who exists",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "A school's cluster is one that is open",
+    "contradictions": 0
+   },
+   {
+    "area": "Links",
+    "check": "Planned work is at a school that exists",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One school for each School ID",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One account for each e-mail address",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "A Salesforce ID is on one piece of work, or on the visit and training done together",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "One request for one budget line",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "A partner is paid once for one instalment of one piece of work",
+    "contradictions": 0
+   },
+   {
+    "area": "Twice",
+    "check": "An invoice line is on one live invoice",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A cost line is its price times its quantity",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A weekly request's total is the sum of its lines",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A weekly line is its price times its quantity",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Nothing is paid out above what was asked",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Money paid out has who, when and how",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "No amount is below zero",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "Cleared accounts balance: paid out and paid back equal spent and returned",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "An invoice's total is the sum of its lines",
+    "contradictions": 0
+   },
+   {
+    "area": "Money",
+    "check": "A country month is its parts together",
+    "contradictions": 0
+   },
+   {
+    "area": "Audit",
+    "check": "Each audit line has a person or says the system did it, and a time",
+    "contradictions": 0
+   },
+   {
+    "area": "Scores",
+    "check": "No score is outside 0 to 10",
+    "contradictions": 0
+   },
+   {
+    "area": "Scores",
+    "check": "One score for each question in one record",
+    "contradictions": 0
+   }
+  ]
+ }
+]

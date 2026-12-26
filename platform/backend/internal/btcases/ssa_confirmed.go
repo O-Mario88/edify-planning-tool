@@ -26,6 +26,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 const (
@@ -163,7 +164,7 @@ func firstSet(a, b *string) *string {
 // its first use records with the default thresholds.
 func policyFor(ctx context.Context, tx pgx.Tx, fy string, now time.Time) (finance, government string, err error) {
 	err = tx.QueryRow(ctx, `SELECT financial_health_max_score::text, government_requirements_max_score::text FROM bt_policy
-WHERE country_code = 'UG' AND fy = $1 AND active ORDER BY id LIMIT 1`, fy).Scan(&finance, &government)
+WHERE country_code = '`+homecountry.Code+`' AND fy = $1 AND active ORDER BY id LIMIT 1`, fy).Scan(&finance, &government)
 	if err == nil {
 		return finance, government, nil
 	}
@@ -174,14 +175,14 @@ WHERE country_code = 'UG' AND fy = $1 AND active ORDER BY id LIMIT 1`, fy).Scan(
 WITH made AS (
   INSERT INTO bt_policy (id, created_at, updated_at, country_code, fy, financial_health_max_score,
     government_requirements_max_score, loan_use_verification_days, active, created_by)
-  VALUES ($1, $2, $2, 'UG', $3, $4::numeric, $4::numeric, 60, true, 'system')
+  VALUES ($1, $2, $2, '`+homecountry.Code+`', $3, $4::numeric, $4::numeric, 60, true, 'system')
   ON CONFLICT DO NOTHING
   RETURNING financial_health_max_score::text AS f, government_requirements_max_score::text AS g
 )
 SELECT f, g FROM made
 UNION ALL
 SELECT financial_health_max_score::text, government_requirements_max_score::text FROM bt_policy
-WHERE country_code = 'UG' AND fy = $3 AND NOT EXISTS (SELECT 1 FROM made)
+WHERE country_code = '`+homecountry.Code+`' AND fy = $3 AND NOT EXISTS (SELECT 1 FROM made)
 LIMIT 1`, cuid.New(), now, fy, defaultThreshold).Scan(&finance, &government)
 	if err != nil {
 		return "", "", fmt.Errorf("btcases: recording the year's policy: %w", err)
@@ -310,7 +311,7 @@ func pyISO(t time.Time) string {
 // ensureRecommendation records the trigger's recommendation of a kind once.
 func ensureRecommendation(ctx context.Context, tx pgx.Tx, triggerID, caseID, kind string, w weakness, fy string,
 	now time.Time) (bool, error) {
-	reason := fmt.Sprintf("Verified %s score %s is at or below the Uganda FY%s review threshold of %s.",
+	reason := fmt.Sprintf("Verified %s score %s is at or below the "+homecountry.Name+" FY%s review threshold of %s.",
 		interventionLabels[w.intervention], w.score, fy, w.threshold)
 	tag, err := tx.Exec(ctx, `INSERT INTO bt_case_recommendation (id, created_at, updated_at, kind, status, reason,
   source_intervention, source_score, case_id, trigger_id)
@@ -337,7 +338,7 @@ func notifyCase(ctx context.Context, tx pgx.Tx, caseID, schoolName string, now t
 			rows.Close()
 			return err
 		}
-		to = append(to, activities.NoticeTo{UserID: id, Route: "/business-transformation", Label: "Open Uganda Portfolio"})
+		to = append(to, activities.NoticeTo{UserID: id, Route: "/business-transformation", Label: "Open " + homecountry.Name + " Portfolio"})
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {

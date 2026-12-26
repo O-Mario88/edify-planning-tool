@@ -29,7 +29,7 @@ if [[ -z "$url" ]]; then
 fi
 
 lowered="$(printf '%s' "$url" | tr '[:upper:]' '[:lower:]')"
-markers="edify-production-db,edifyplanning.app,${EDIFY_DB_PRODUCTION_MARKERS:-}"
+markers="edify-production,edifyplanning.app,${EDIFY_DB_PRODUCTION_MARKERS:-}"
 IFS=',' read -r -a marker_list <<<"$markers"
 for marker in "${marker_list[@]}"; do
   marker="$(printf '%s' "$marker" | tr '[:upper:]' '[:lower:]' | xargs)"
@@ -112,6 +112,8 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/cluster_membership_rol
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/cluster_create_roles.sql"
 # A Most Significant Change Story submitted through Go: the story's columns.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/mscs_roles.sql"
+# The lending evidence checked, and loan impact conclusions prepared and verified, through Go.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/lending_evidence_roles.sql"
 # Native Go security incident & partner login release relay replacements (Step 2).
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/relay_ops_roles.sql"
 # Native Go cluster leader account onboarding (Batch 10).
@@ -153,4 +155,14 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/mypd_roles.sql"
 # The pages' remaining actions through Go (internal/desk): last, as it calls earlier files' functions.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/action_desk_roles.sql"
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/money_desk_roles.sql"
+# Starting a financial year from the scheduler: after scheduler_jobs_roles.sql and the desks.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/year_rollover_roles.sql"
+# Programme Learning: the reads the page adds and saving a finding.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/programme_learning_roles.sql"
+# System Health: what its checks count, the audit chain's check and the request notes.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/system_health_roles.sql"
+# The change feed: a trigger on each table that tells the gateways of writes made around them.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/change_feed_roles.sql"
+# Ready-made summaries, and the log of changes that says whether one still stands.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/summary_roles.sql"
 echo "done"

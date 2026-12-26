@@ -69,7 +69,10 @@ export function loadEnvironment(vars: Readonly<Record<string, string | undefined
     );
   }
   const gateway = parseBaseUrl('EDIFY_GATEWAY_URL', vars.EDIFY_GATEWAY_URL);
-  assertAllowed('EDIFY_GATEWAY_URL', name, gateway);
+  // A country's own copy runs its web and its gateway side by side on one
+  // machine (cmd/countryhost), so its web calls that gateway directly.
+  const beside = Boolean((vars.EDIFY_COUNTRY ?? '').trim()) && LOCAL_HOSTS.includes(gateway.host);
+  if (!beside) assertAllowed('EDIFY_GATEWAY_URL', name, gateway);
   // EDIFY_EXISTING_WEB_URL is optional in Django-absent cutover deployments.
   const rawExisting = (vars.EDIFY_EXISTING_WEB_URL ?? '').trim();
   let existingWebUrl = '';

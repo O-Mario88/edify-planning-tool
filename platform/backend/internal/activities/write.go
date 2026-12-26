@@ -67,6 +67,9 @@ type activityRow struct {
 	// draft: undated work that keeps the day it is meant for, and names no
 	// catalogue item until its owner schedules it (draft.go).
 	draft bool
+	// done: work entered for the day it was done, which is asked nothing
+	// about public holidays.
+	done bool
 }
 
 // partnerColumns are a partner-dated activity's own columns
@@ -483,6 +486,11 @@ func planRecommendations(ctx context.Context, tx pgx.Tx, pl *plan) ([]string, er
 }
 
 func insertActivity(ctx context.Context, tx pgx.Tx, r activityRow) error {
+	if !r.undated && !r.done {
+		if err := openDays(ctx, tx, r.plannedDate, r.plannedDate); err != nil {
+			return err
+		}
+	}
 	source, err := json.Marshal(r.source)
 	if err != nil {
 		return fmt.Errorf("activities: encoding the recommendation source: %w", err)
@@ -612,6 +620,35 @@ func markPlanned(ctx context.Context, tx pgx.Tx, pl *plan, ids []string) error {
 		IPAddress: nilIfEmpty(pl.origin.IP), UserAgent: nilIfEmpty(pl.origin.UserAgent),
 		CorrelationID: nilIfEmpty(pl.origin.CorrelationID),
 	}, pl.now)
+	return err
+}
+
+// releaseNeeds is settle_recommendations for a plan that stopped answering
+// its needs (cancelled, rejected or deferred): each goes back to the queue,
+// so the school is recommended again.
+func releaseNeeds(ctx context.Context, tx pgx.Tx, activityID, status, why string, now time.Time) error {
+	rows, err := tx.Query(ctx, `UPDATE ssa_recommendation SET state = 'accepted', planned_activity_id = NULL, decided_at = $2, updated_at = $2,
+  decision_reason = $3 WHERE planned_activity_id = $1 AND state = 'planned' RETURNING id`, activityID, now, why)
+	if err != nil {
+		return fmt.Errorf("activities: releasing the recommendations: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("activities: releasing the recommendations: %w", err)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	listed := []any{}
+	for _, id := range ids[:min(len(ids), 200)] {
+		listed = append(listed, id)
+	}
+	empty := ""
+	_, err = audit.Append(ctx, tx, audit.Entry{
+		Action: "ssa.recommendation_released", SubjectKind: audit.Text("Activity"), SubjectID: audit.Text(activityID),
+		ActorID: audit.Text("system"), ActorRole: &empty, Success: true,
+		Payload: map[string]any{"recommendationIds": listed, "status": status},
+	}, now)
 	return err
 }
 

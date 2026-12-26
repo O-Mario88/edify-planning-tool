@@ -20,6 +20,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 var _ loansv1connect.LoanReferralServiceHandler = (*Service)(nil)
@@ -767,9 +768,9 @@ func (s *Service) ExportLoanApplications(ctx context.Context, request *connect.R
 	}
 	header = append(header, "Total Enrollment")
 	if !granted.summaryOnly {
-		header = append(header, "Average Fees Collected per Term (UGX)")
+		header = append(header, "Average Fees Collected per Term ("+homecountry.Currency+")")
 	}
-	header = append(header, "Loan Purpose", "Requested Amount (UGX)", "Approved Amount (UGX)", "Disbursed Amount (UGX)",
+	header = append(header, "Loan Purpose", "Requested Amount ("+homecountry.Currency+")", "Approved Amount ("+homecountry.Currency+")", "Disbursed Amount ("+homecountry.Currency+")",
 		"Selected Lending Partner", "Date Submitted", "Application Status", "Lender Delivery Status",
 		"Last Follow-up", "Next Follow-up", "Responsible BTO")
 	var buffer bytes.Buffer

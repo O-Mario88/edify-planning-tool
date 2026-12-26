@@ -11,10 +11,11 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // tableColumns are the master table's heads.
-var tableColumns = []string{"#", "Priority group", "Milestone", "Activity", "Uganda target", "Unit", "Core", "Client",
+var tableColumns = []string{"#", "Priority group", "Milestone", "Activity", homecountry.Name + " target", "Unit", "Core", "Client",
 	"Allocation method", "Owner", "Balance", "Verified delivery", "Status", ""}
 
 // paginate is Paginator(rows, 50).get_page(page): a page that is not a

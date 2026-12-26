@@ -25,12 +25,13 @@ REVOKE ALL ON SCHEMA gateway_desk FROM PUBLIC;
 
 GRANT SELECT (reason, closed_by, enrollment_source, reopened_by, reopening_reason) ON school_closure TO edify_gateway_ro;
 GRANT SELECT ON cluster_service_district TO edify_gateway_ro;
-GRANT SELECT, UPDATE (operational_status, closed_at, closure_effective_date, reopened_at, enrollment, last_enrollment_date, updated_at)
+GRANT SELECT, UPDATE (operational_status, closed_at, closure_effective_date, reopened_at, enrollment, last_enrollment_date, deleted_at, updated_at)
   ON school TO edify_action_desk_owner;
 GRANT SELECT, INSERT, UPDATE ON school_closure TO edify_action_desk_owner;
 GRANT SELECT, DELETE ON cluster_activity_attendance TO edify_action_desk_owner;
 GRANT SELECT, UPDATE (expected_participants, responsible_staff_id, updated_at) ON activity TO edify_action_desk_owner;
 GRANT SELECT, UPDATE ON core_activity_slot TO edify_action_desk_owner;
+GRANT SELECT (activity_id, status) ON advance_request TO edify_action_desk_owner;
 GRANT SELECT (actor_id, created_at, action, success, subject_kind, payload) ON audit_log TO edify_action_desk_owner;
 GRANT SELECT (id, program_lead_user_id) ON planning_oversight_follow_up TO edify_action_desk_owner;
 GRANT SELECT, UPDATE (resolved_at, action_required) ON notification TO edify_action_desk_owner;
@@ -59,6 +60,33 @@ BEGIN
   UPDATE public.school SET operational_status = CASE WHEN p_type = 'permanent' THEN 'permanently_closed' ELSE 'temporarily_closed' END,
     closed_at = p_now, closure_effective_date = p_effective, updated_at = p_now WHERE id = p_school;
   RETURN p_id;
+END
+$fn$;
+
+-- delete_school's tombstone: the school leaves every list, its history stays.
+-- Not while work is in flight or money paid out is not accounted for. 'done',
+-- or what stands in the way.
+CREATE OR REPLACE FUNCTION gateway_desk.delete_school(p_school varchar, p_now timestamptz) RETURNS text
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE
+  v_open integer;
+BEGIN
+  PERFORM 1 FROM public.school WHERE id = p_school AND deleted_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN 'gone';
+  END IF;
+  SELECT count(*) INTO v_open FROM public.activity WHERE school_id = p_school AND deleted_at IS NULL
+    AND status NOT IN ('closed', 'completed', 'cancelled', 'rejected', 'deferred', 'not_planned');
+  IF v_open > 0 THEN
+    RETURN v_open::text;
+  END IF;
+  PERFORM 1 FROM public.advance_request r JOIN public.activity a ON a.id = r.activity_id
+   WHERE a.school_id = p_school AND r.status IN ('disbursed', 'accountability_pending', 'reimbursement_submitted', 'reimbursement_disbursed');
+  IF FOUND THEN
+    RETURN 'money';
+  END IF;
+  UPDATE public.school SET deleted_at = p_now, updated_at = p_now WHERE id = p_school;
+  RETURN 'done';
 END
 $fn$;
 
@@ -704,7 +732,7 @@ GRANT SELECT ON pd_evidence, pd_certificate, pd_fund_request, pd_disbursement, p
 GRANT SELECT, INSERT, UPDATE, DELETE ON training_ceiling, training_country_ceiling TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON country_report_target TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE ON fiscal_year_planning_policy, activity_intervention_mapping, hr_strategic_priority_cycle, hr_milestone_metric_definition,
-  hr_priority_import_batch, hr_priority_import_row TO edify_activities_rw;
+  hr_priority_import_batch, hr_priority_import_row, hr_milestone_allocation_amendment TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON hr_strategic_priority, hr_priority_milestone, hr_milestone_activity_rule, hr_milestone_allocation,
   hr_milestone_period_target TO edify_activities_rw;
 GRANT SELECT, DELETE ON hr_strategic_priority_role_rule, hr_milestone_target_component TO edify_activities_rw;
@@ -712,7 +740,8 @@ GRANT SELECT ON hr_milestone_progress_credit TO edify_activities_rw;
 GRANT SELECT (linked_milestone_id, linked_priority_id), UPDATE (linked_milestone_id, linked_priority_id) ON hr_extra_assignment TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE ON cce_team_guidance, target_catchup_plan TO edify_activities_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cce_team_guidance_receipt TO edify_activities_rw;
-GRANT SELECT ON cce_team_guidance, cce_team_guidance_receipt, target_catchup_plan, hr_priority_import_batch, hr_priority_import_row TO edify_gateway_ro;
+GRANT SELECT ON cce_team_guidance, cce_team_guidance_receipt, target_catchup_plan, hr_priority_import_batch, hr_priority_import_row,
+  hr_milestone_allocation_amendment TO edify_gateway_ro;
 GRANT SELECT ON target_area TO edify_activities_rw;
 
 -- ── Impact Assessment's decisions and partner work (internal/iadesk) ───────
@@ -1032,7 +1061,7 @@ GRANT SELECT (id) ON data_quality_issue TO edify_gateway_ro;
 -- (which freezes the figures) and closed, each person's columns, sign-off,
 -- calibration, and the agreed numbers written to My Targets.
 GRANT SELECT, INSERT (id, created_at, updated_at, fy, active_window, status, opened_by_id, reopening_reason),
-      UPDATE (active_window, window_opened_at, window_deadline, window_closed_at, updated_at) ON hr_performance_cycle TO edify_activities_rw;
+      UPDATE (active_window, window_opened_at, window_deadline, window_closed_at, reopened_by_id, reopened_at, reopening_reason, updated_at) ON hr_performance_cycle TO edify_activities_rw;
 GRANT SELECT, INSERT (id, created_at, updated_at, staff_id, fy, review_type, period, due_date, stage, status, score),
       UPDATE (stage, status, updated_at, rating, acknowledged_at, closed_at, calibration_result, calibration_note, calibrated_by_id, calibrated_at, employee_reflection_at)
   ON hr_performance_review TO edify_activities_rw;

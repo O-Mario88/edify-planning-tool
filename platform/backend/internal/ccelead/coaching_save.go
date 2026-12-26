@@ -21,6 +21,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // CoachingRefusal is a coaching rule saying no, in the existing words.
@@ -221,7 +222,7 @@ func (c Coaching) DebriefChoices(ctx context.Context, scope []Officer, named boo
   concat_ws(' · ', CASE WHEN d.date IS NULL THEN 'Undated' ELSE to_char(d.date AT TIME ZONE 'UTC', 'FMDD Mon') END,
     COALESCE(NULLIF(d.title, ''), 'Field debrief'))
 FROM daily_debrief d WHERE d.submitted_by_user_id = ANY($1) AND d.deleted_at IS NULL
-  AND (d.date AT TIME ZONE 'Africa/Kampala')::date >= $2::date
+  AND (d.date AT TIME ZONE '`+homecountry.ZoneName+`')::date >= $2::date
 ORDER BY d.date DESC, d.id LIMIT 100`, users, c.today().AddDate(0, 0, -debriefLookback).Format(time.DateOnly))
 	if err != nil {
 		return nil, fmt.Errorf("ccelead: reading the officers' debriefs: %w", err)

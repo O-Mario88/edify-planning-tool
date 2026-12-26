@@ -4,20 +4,26 @@
  * view-model, with the same rows, order, counts, filters and row actions.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ComponentRef } from 'react';
+import type { ComponentRef, RefObject } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { ChevronDown, ChevronUp, Download, Plus, Search, X } from 'lucide-react-native';
 
+import { KeptNote } from '../offline/KeptNote';
+import { useOffline } from '../offline/OfflineContext';
+import { GetSchoolDirectoryResponseSchema } from '../gen/edify/screens/v1/school_directory_pb';
 import { ApiError } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
 import type {
@@ -28,18 +34,37 @@ import type {
 import { fonts, radius, useTheme } from '../theme';
 import { Dropdown, MakeRoomContext, MenuList, menuHeight, useDropdown } from '../ui/Dropdown';
 import type { MenuEntry } from '../ui/Dropdown';
+import { IN_ROW, PAGE_GUTTERS, inRowFor } from '../ui/page/filterRow';
+import { rowAction, tickedForm } from '../ui/page/schoolActions';
+import { PlanningDrawer } from '../ui/planning/PlanningDrawer';
 import { Select } from '../ui/Select';
+import { WebDrawer } from '../ui/WebDrawer';
 import { AddToClusterDrawer, AddToProjectDrawer, BulkClusterDrawer, BulkProjectDrawer } from './SchoolActionDrawers';
 import { SchoolRow, TickBox } from './SchoolRow';
 
-/** Row actions drawn natively; the rest still open on the web. */
-const NATIVE_ACTIONS: Readonly<Record<string, 'cluster' | 'project'>> = {
-  add_to_cluster: 'cluster',
-  change_cluster: 'cluster',
-  assign_to_project: 'project',
-};
-
 const TOAST_MS = 4000;
+const KEYBOARD_TRIES = 4;
+const KEYBOARD_WAIT_MS = 250;
+
+/**
+ * Starts typing in a field once it has been drawn. While a page is still
+ * arriving Android can give the field the cursor and no keyboard, so there it
+ * is asked again until the keyboard is up.
+ */
+function openKeyboard(field: RefObject<ComponentRef<typeof TextInput> | null>, tries = KEYBOARD_TRIES) {
+  setTimeout(
+    () => {
+      if (!field.current || (tries < KEYBOARD_TRIES && (Keyboard.isVisible() || !field.current.isFocused()))) return;
+      if (tries < KEYBOARD_TRIES) field.current.blur();
+      field.current.focus();
+      if (Platform.OS === 'android' && tries > 1) openKeyboard(field, tries - 1);
+    },
+    tries === KEYBOARD_TRIES ? 0 : KEYBOARD_WAIT_MS,
+  );
+}
+
+const DIRECTORY_EXPORT = '/exports/school_directory';
+const ADD_SCHOOL = '/schools/create-drawer';
 
 const EXPORT_FORMATS = [
   { key: 'xlsx', label: 'Export to Excel (.xlsx)' },
@@ -49,7 +74,7 @@ const EXPORT_FORMATS = [
 const MAX_VIEWS = 6;
 /** The More filters panel: four labelled selects (272 x 282 on the web). */
 const MORE_FILTERS_WIDTH = 272;
-const MORE_FILTERS_HEIGHT = 282;
+const MORE_FILTERS_HEIGHT = 344;
 
 /** The page's own query parameters. */
 interface Query {
@@ -84,21 +109,35 @@ const EMPTY_STATES: Readonly<Record<string, string>> = {
   no_matches: 'No school matches these filters.',
 };
 
+/** The list's search, filters and page. */
+export interface SchoolListState {
+  readonly query: Query;
+  readonly isSearching: boolean;
+}
+
 interface SchoolsScreenProps {
+  /** The list as the person left it to open a school. */
+  readonly kept: RefObject<SchoolListState | null>;
   /** Changes each time the top bar's search button is pressed. */
   readonly searchSignal: number;
+  /** The press was answered: coming back to the list does not search again. */
+  readonly onSearching: () => void;
   /** Open a school's profile (its name is a link, as on the web). */
   readonly onOpenSchool: (schoolId: string) => void;
 }
 
-export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps) {
+export function SchoolsScreen({ kept, searchSignal, onSearching, onOpenSchool }: SchoolsScreenProps) {
   const { api, environment, signOut } = useSession();
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
   const searchField = useRef<ComponentRef<typeof TextInput>>(null);
-  const [query, setQuery] = useState<Query>(DEFAULT_QUERY);
-  const [draft, setDraft] = useState('');
+  const [query, setQuery] = useState<Query>(() => kept.current?.query ?? DEFAULT_QUERY);
+  const [draft, setDraft] = useState(query.q);
   const [data, setData] = useState<GetSchoolDirectoryResponse | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const { askKept } = useOffline();
+  const [keptAt, setKeptAt] = useState(0);
+  const asked = useRef(0);
   const [error, setError] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const exportMenu = useDropdown(menuHeight(EXPORT_FORMATS.length));
@@ -107,28 +146,45 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
   const list = useRef<FlatList<DirectorySchool>>(null);
   const scrollOffset = useRef(0);
   // The page searches from the top bar's search button, as on the web.
-  const [isSearching, setIsSearching] = useState(false);
-  const [drawer, setDrawer] = useState<{ kind: 'cluster' | 'project'; schoolId: string } | null>(null);
+  const [isSearching, setIsSearching] = useState(() => kept.current?.isSearching ?? false);
+  useEffect(() => {
+    kept.current = { query, isSearching };
+  }, [kept, query, isSearching]);
+  const [drawer, setDrawer] = useState<{ kind: 'cluster' | 'project' | 'schedule'; schoolId: string } | null>(null);
+  /** Any other form over the list, by its path. */
+  const [form, setForm] = useState('');
+  /** Whether the reader's role may take the list away as a file. */
+  const [mayExport, setMayExport] = useState(false);
   // The ticked schools (record ids), for the bulk bar. A new page or filter clears them, as on the web.
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [bulk, setBulk] = useState<'cluster' | 'project' | null>(null);
   const [toast, setToast] = useState('');
 
   const load = useCallback(async () => {
+    const turn = ++asked.current;
+    const show = (answer: GetSchoolDirectoryResponse, at: number) => {
+      if (turn !== asked.current) return;
+      setData(answer);
+      setKeptAt(at);
+    };
     setIsBusy(true);
     setError('');
     try {
-      setData(await api.getSchoolDirectory(query));
+      await askKept(`schools:${JSON.stringify(query)}`, GetSchoolDirectoryResponseSchema, () => api.getSchoolDirectory(query), show, {
+        refused: () => {
+          if (turn === asked.current) setData(null);
+        },
+      });
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'unauthenticated') {
         await signOut();
         return;
       }
-      setError(describe(cause));
+      if (turn === asked.current) setError(describe(cause));
     } finally {
-      setIsBusy(false);
+      if (turn === asked.current) setIsBusy(false);
     }
-  }, [api, query, signOut]);
+  }, [api, askKept, query, signOut]);
 
   useEffect(() => {
     void load();
@@ -139,12 +195,20 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
   }, [query]);
 
   useEffect(() => {
+    // Not drawn when it cannot be asked: the file itself asks again.
+    api.getOpenable([DIRECTORY_EXPORT]).then(
+      (open) => setMayExport(open.length > 0),
+      () => setMayExport(false),
+    );
+  }, [api]);
+
+  useEffect(() => {
     if (searchSignal > 0) {
       setIsSearching(true);
-      // Focus once the field has been drawn.
-      setTimeout(() => searchField.current?.focus(), 0);
+      openKeyboard(searchField);
+      onSearching();
     }
-  }, [searchSignal]);
+  }, [searchSignal, onSearching]);
 
   /** Change filters; every change goes back to the first page, as the page does. */
   function update(change: Partial<Query>) {
@@ -186,7 +250,7 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
     void load();
   }
 
-  /** Open a path of the web app (drawers and exports are still there). */
+  /** Open a path of the web app (a file is fetched there). */
   function openWeb(path: string) {
     void Linking.openURL(`${environment.identityUrl}${path}`);
   }
@@ -200,21 +264,20 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
     scrollOffset.current = event.nativeEvent.contentOffset.y;
   }
 
-  /** A row's Actions menu: native drawers where built, the web otherwise. */
+  /** A row's Actions menu: every form opens here, as on the web. */
   function rowActions(school: DirectorySchool): readonly MenuEntry[] {
-    return school.actions.map((action: DirectoryRowAction) => {
-      const native = NATIVE_ACTIONS[action.key];
-      return {
-        key: action.key,
-        label: native ? action.label : `${action.label} (on the web)`,
-        reason: action.enabled ? undefined : action.reason,
-        isDisabled: !action.enabled,
-        onPress: () =>
-          native
-            ? setDrawer({ kind: native, schoolId: school.id })
-            : openWeb(`/schools?q=${encodeURIComponent(school.schoolId)}`),
-      };
-    });
+    return school.actions.map((action: DirectoryRowAction) => ({
+      key: action.key,
+      label: action.label,
+      reason: action.enabled ? undefined : action.reason,
+      isDisabled: !action.enabled,
+      onPress: () => {
+        const opens = rowAction(action.key, school);
+        if (opens.kind === 'form') setForm(opens.path);
+        else if (opens.kind === 'profile') onOpenSchool(opens.schoolId);
+        else setDrawer({ kind: opens.kind, schoolId: opens.schoolId });
+      },
+    }));
   }
 
   const filters = data?.filters;
@@ -233,8 +296,16 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
     query.gap !== '';
   const schools = data?.schools ?? [];
   const isPageSelected = schools.length > 0 && schools.every((school) => selected.includes(school.id));
-  const moreCount = [query.schoolType, query.clusterStatus, query.projectStatus, query.gap].filter(Boolean)
-    .length;
+  // On a phone two filters stay in the row, so a value is read whole; the
+  // sub-county, once a district is chosen, goes under More.
+  const hasThree = inRowFor(width - PAGE_GUTTERS) === IN_ROW;
+  const moreCount = [
+    hasThree ? '' : query.subCounty,
+    query.schoolType,
+    query.clusterStatus,
+    query.projectStatus,
+    query.gap,
+  ].filter(Boolean).length;
 
   const header = (
     <View>
@@ -245,34 +316,40 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
       <View style={styles.headerButtons}>
         {data?.canAddSchool ? (
           <Pressable
-            onPress={() => openWeb('/schools/add-school')}
+            onPress={() => setForm(ADD_SCHOOL)}
             accessibilityRole="button"
-            accessibilityLabel="Add School, opens on the web"
+            accessibilityLabel="Add School"
             style={[styles.button, { backgroundColor: colors.primary }]}
           >
             <Plus size={16} color={colors.primaryInk} />
             <Text style={[styles.buttonText, { color: colors.primaryInk }]}>Add School</Text>
           </Pressable>
         ) : null}
-        <Pressable
-          ref={exportMenu.triggerRef}
-          onPress={exportMenu.toggle}
-          accessibilityRole="button"
-          accessibilityLabel="Export"
-          accessibilityState={{ expanded: exportMenu.isOpen }}
-          style={[
-            styles.button,
-            styles.buttonOutline,
-            {
-              borderColor: exportMenu.isOpen ? colors.primary : colors.border,
-              backgroundColor: exportMenu.isOpen ? colors.primarySoft : colors.surface,
-            },
-          ]}
-        >
-          <Download size={16} color={colors.text} />
-          <Text style={[styles.buttonText, { color: colors.text }]}>Export</Text>
-          {exportMenu.isOpen ? <ChevronUp size={14} color={colors.text} /> : <ChevronDown size={14} color={colors.text} />}
-        </Pressable>
+        {mayExport ? (
+          <Pressable
+            ref={exportMenu.triggerRef}
+            onPress={exportMenu.toggle}
+            accessibilityRole="button"
+            accessibilityLabel="Export"
+            accessibilityState={{ expanded: exportMenu.isOpen }}
+            style={[
+              styles.button,
+              styles.buttonOutline,
+              {
+                borderColor: exportMenu.isOpen ? colors.primary : colors.border,
+                backgroundColor: exportMenu.isOpen ? colors.primarySoft : colors.surface,
+              },
+            ]}
+          >
+            <Download size={16} color={colors.text} />
+            <Text style={[styles.buttonText, { color: colors.text }]}>Export</Text>
+            {exportMenu.isOpen ? (
+              <ChevronUp size={14} color={colors.text} />
+            ) : (
+              <ChevronDown size={14} color={colors.text} />
+            )}
+          </Pressable>
+        ) : null}
       </View>
       <Text style={[styles.description, { color: colors.textMuted }]}>
         Manage uploaded schools, ownership, clustering, SSA readiness, and planning status.
@@ -335,20 +412,22 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
               onChange={(district) => update({ district, subCounty: '' })}
             />
           </View>
-          <View style={styles.filter}>
-            <Text style={[styles.filterLabel, { color: colors.textMuted }]} numberOfLines={1}>
-              Sub-county
-            </Text>
-            <Select
-              variant="filter"
-              label="Sub-county"
-              value={filters.subCounty}
-              choices={filters.district ? filters.subCounties : []}
-              placeholder={filters.district ? 'All' : 'Choose district'}
-              isDisabled={!filters.district}
-              onChange={(subCounty) => update({ subCounty })}
-            />
-          </View>
+          {hasThree ? (
+            <View style={styles.filter}>
+              <Text style={[styles.filterLabel, { color: colors.textMuted }]} numberOfLines={1}>
+                Sub-county
+              </Text>
+              <Select
+                variant="filter"
+                label="Sub-county"
+                value={filters.subCounty}
+                choices={filters.district ? filters.subCounties : []}
+                placeholder={filters.district ? 'All' : 'Choose district'}
+                isDisabled={!filters.district}
+                onChange={(subCounty) => update({ subCounty })}
+              />
+            </View>
+          ) : null}
           <Pressable
             ref={moreFilters.triggerRef}
             onPress={moreFilters.toggle}
@@ -426,7 +505,9 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
               <Text style={[styles.selectText, { color: colors.text }]}>Select page</Text>
             </Pressable>
           ) : null}
-          {error ? (
+          {data && keptAt > 0 ? (
+            <KeptNote at={keptAt} isFailed={error !== ''} />
+          ) : error ? (
             <Text style={[styles.error, { color: colors.danger }]} accessibilityRole="alert">
               {error}
             </Text>
@@ -447,9 +528,21 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
             <View style={styles.bulkButtons}>
               <BulkButton label="Assign cluster" onPress={() => setBulk('cluster')} />
               <BulkButton label="Assign project" onPress={() => setBulk('project')} />
-              <BulkButton label="Match staff (on the web)" onPress={() => openWeb('/schools')} />
+              {data?.programForm ? (
+                <BulkButton
+                  label="Add to EdTech program"
+                  onPress={() => setForm(tickedForm(data.programForm, selected))}
+                />
+              ) : null}
+              <BulkButton
+                label="Match staff"
+                onPress={() => setForm(tickedForm('/schools/bulk-match-staff', selected))}
+              />
               {data?.mayTransferSchool ? (
-                <BulkButton label="Reassign owner (on the web)" onPress={() => openWeb('/schools')} />
+                <BulkButton
+                  label="Reassign owner"
+                  onPress={() => setForm(tickedForm('/schools/bulk-transfer-owner', selected))}
+                />
               ) : null}
               <BulkButton label="Clear" onPress={() => setSelected([])} />
             </View>
@@ -577,6 +670,30 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
       {drawer?.kind === 'project' ? (
         <AddToProjectDrawer schoolId={drawer.schoolId} onClose={() => setDrawer(null)} onSaved={handleSaved} />
       ) : null}
+      {drawer?.kind === 'schedule' ? (
+        <PlanningDrawer
+          schoolId={drawer.schoolId}
+          kind="schedule"
+          onClose={() => setDrawer(null)}
+          onSaved={handleSaved}
+          onOpenWeb={(path) => {
+            setDrawer(null);
+            openWeb(path);
+          }}
+        />
+      ) : null}
+      {form ? (
+        <WebDrawer
+          source={{ path: form }}
+          onClose={() => setForm('')}
+          onSaved={(message) => {
+            setForm('');
+            setSelected([]);
+            setToast(message);
+            void load();
+          }}
+        />
+      ) : null}
       {bulk === 'cluster' && data ? (
         <BulkClusterDrawer
           schoolIds={selected}
@@ -616,10 +733,45 @@ export function SchoolsScreen({ searchSignal, onOpenSchool }: SchoolsScreenProps
           accessibilityLabel="More filters"
         >
           {[
-            { label: 'Partner type', value: filters.schoolType, choices: filters.schoolTypes, placeholder: 'All', key: 'schoolType' },
-            { label: 'Cluster status', value: filters.clusterStatus, choices: filters.clusterStatuses, placeholder: 'All', key: 'clusterStatus' },
-            { label: 'Missing detail', value: filters.gap, choices: filters.gaps, placeholder: 'All schools', key: 'gap' },
-            { label: 'Project status', value: filters.projectStatus, choices: filters.projectStatuses, placeholder: 'All', key: 'projectStatus' },
+            ...(hasThree || !filters.district
+              ? []
+              : [
+                  {
+                    label: 'Sub-county',
+                    value: filters.subCounty,
+                    choices: filters.subCounties,
+                    placeholder: 'All',
+                    key: 'subCounty',
+                  },
+                ]),
+            {
+              label: 'Partner type',
+              value: filters.schoolType,
+              choices: filters.schoolTypes,
+              placeholder: 'All',
+              key: 'schoolType',
+            },
+            {
+              label: 'Cluster status',
+              value: filters.clusterStatus,
+              choices: filters.clusterStatuses,
+              placeholder: 'All',
+              key: 'clusterStatus',
+            },
+            {
+              label: 'Missing detail',
+              value: filters.gap,
+              choices: filters.gaps,
+              placeholder: 'All schools',
+              key: 'gap',
+            },
+            {
+              label: 'Project status',
+              value: filters.projectStatus,
+              choices: filters.projectStatuses,
+              placeholder: 'All',
+              key: 'projectStatus',
+            },
           ].map((field) => (
             <View key={field.key} style={styles.moreField}>
               <Text style={[styles.moreLabel, { color: colors.textMuted }]}>{field.label}</Text>

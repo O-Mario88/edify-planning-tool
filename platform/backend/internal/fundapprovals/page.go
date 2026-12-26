@@ -20,6 +20,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/budgetpage"
 	fw "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundworkspace"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -42,7 +43,7 @@ var (
 )
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("fundapprovals: " + err.Error())
 	}
@@ -347,7 +348,7 @@ type view struct {
 // view reads the plans the query asks for; nil for a query Go does not read.
 func (s *Service) view(ctx context.Context, p auth.Principal, query url.Values) (*view, error) {
 	for key := range query {
-		if !slices.Contains(ownQuery, key) {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(ownQuery, key) {
 			return nil, nil
 		}
 	}

@@ -19,6 +19,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -45,7 +46,7 @@ var (
 var errPassOn = errors.New("budgetpage: the existing page answers this request")
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Kampala")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("budgetpage: " + err.Error())
 	}
@@ -183,6 +184,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 
 func (s *Service) build(ctx context.Context, p auth.Principal, r role, query url.Values) (*screensv1.GetPageResponse, error) {
 	now := s.now()
+	query = pagegate.OnlyKnown(ctx, query, func(key string) bool { return slices.Contains(ownQuery, key) })
 	a, err := readAsk(p, query, now)
 	if err != nil {
 		return nil, err

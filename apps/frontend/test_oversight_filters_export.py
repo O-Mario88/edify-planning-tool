@@ -22,6 +22,7 @@ from apps.accounts.models import (
 from apps.activities.models import Activity, ActivityScheduleCostLine
 from apps.core.fy import get_operational_fy
 from apps.core.rbac import EdifyRole
+from apps.core.tests.days import takes_no_work
 from apps.geography.models import District, Region
 from apps.partners.models import Partner
 from apps.schools.models import School
@@ -78,6 +79,8 @@ class FilterExportFixture(TestCase):
     @classmethod
     def _activity(cls, kind, owner, *, cost, partner=None, monitor=None):
         planned = date.today() + timedelta(days=6)
+        while takes_no_work(planned):
+            planned += timedelta(days=1)
         activity = Activity.objects.create(
             activity_type=kind,
             school=cls.school,

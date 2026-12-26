@@ -11,6 +11,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 )
 
@@ -264,7 +265,7 @@ func editDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	items := []*desk.Item{
 		desk.Input("text", "title", "Milestone title", m.Title, true),
 		number("targetValue", "Target value", figure(m.Target), "", false),
-		number("targetUnit", "Target unit", m.Unit, "Schools, %, UGX…", false),
+		number("targetUnit", "Target unit", m.Unit, "Schools, %, "+homecountry.Currency+"…", false),
 		number("coreTarget", "Core schools share", figure(m.Core), "", false),
 		number("clientTarget", "Client schools share", figure(m.Client), "", false),
 		number("participantsPerSchool", "Participants per school", people, "", false),
@@ -364,7 +365,7 @@ func defineDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		number("metricKey", "Metric key", m.MetricKey, "stable_metric_key", true),
 		desk.Select("measurementType", "Measurement type", m.Measure, true, measures.Options("Choose how it is measured")),
 		number("targetValue", "Target value", figure(m.Target), "", true),
-		number("targetUnit", "Target unit", m.Unit, "Schools, %, UGX…", true),
+		number("targetUnit", "Target unit", m.Unit, "Schools, %, "+homecountry.Currency+"…", true),
 		desk.Select("dataSource", "Progress source", "", true, sources.Options("Choose where progress is read")),
 		number("canonicalService", "Canonical service", m.Service, "apps.domain.service.function", true),
 		number("qualityGate", "Quality gate", "", "Verified or approved state", true),

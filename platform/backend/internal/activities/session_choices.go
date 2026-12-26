@@ -23,6 +23,18 @@ WHERE `+effective+` AND i.is_training_course AND i.cluster_delivery_allowed AND 
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (x [2]string, err error) { return x, r.Scan(&x[0], &x[1]) })
 }
 
+// OpenTrainings are the trainings whose intervention the planner names
+// (plannerChooses): those the catalogue maps to any SSA intervention.
+func (s *Service) OpenTrainings(ctx context.Context) ([]string, error) {
+	rows, err := s.db.Query(ctx, `SELECT catalogue_item_id FROM (SELECT DISTINCT ON (catalogue_item_id) catalogue_item_id, mapping_mode, COALESCE(intervention, '') AS named
+  FROM activity_intervention_mapping WHERE active ORDER BY catalogue_item_id, is_primary DESC, priority, id) m
+WHERE m.mapping_mode = 'any_ssa_intervention' AND m.named = '' ORDER BY 1`)
+	if err != nil {
+		return nil, fmt.Errorf("activities: reading the trainings open to any intervention: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // MeetingKinds are the kinds of cluster meeting that deliver no training.
 func MeetingKinds() []string {
 	out := []string{}

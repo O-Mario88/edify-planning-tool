@@ -9,11 +9,12 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // kampala is the platform's day (date.today() under TIME_ZONE): East Africa
 // Time, three hours ahead of UTC all year.
-var kampala = time.FixedZone("EAT", 3*60*60)
+var kampala = homecountry.Zone()
 
 // Period is My Plan's period filters as get_frontend_context reads them: a
 // fiscal year holds quarters, a quarter holds months, and widening one (the

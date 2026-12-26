@@ -31,11 +31,12 @@ from apps.activities.models import Activity, ActivityScheduleCostLine
 from apps.activities.services import complete, start_completion
 from apps.core.exceptions import BadRequest
 from apps.core.fy import get_operational_fy
-from apps.daily_visit_batches.models import DailyVisitBatch
+from apps.core.tests.days import takes_no_work
 
 # The day-batch suite's fixture (a priced card, a CCEO and their schools),
 # borrowed rather than inherited: a subclass would run all its tests again.
 from apps.daily_visit_batches import tests as batch_tests
+from apps.daily_visit_batches.models import DailyVisitBatch
 from apps.planning.test_standard_support_scheduling import _schedulable_date
 
 
@@ -54,7 +55,7 @@ class CompletedDayFixture(TestCase):
         self.today = timezone.localdate()
         # A planned day well ahead of today, in today's financial year.
         self.plan_day = _schedulable_date(room=30) + timedelta(days=7)
-        while self.plan_day.weekday() == 6:
+        while takes_no_work(self.plan_day):
             self.plan_day += timedelta(days=1)
         if get_operational_fy(self.plan_day) != get_operational_fy(self.today):
             self.skipTest("the planned day falls in the next financial year")

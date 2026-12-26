@@ -11,6 +11,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -95,7 +96,7 @@ func ledgerFrom(ctx context.Context, db schooldirectory.Querier, sql string, arg
 // (docs/migration/80, §19).
 func CurrencyCode(w *country.Work) string {
 	if w == nil || w.Currency == "" {
-		return "UGX"
+		return homecountry.Currency
 	}
 	return w.Currency
 }
@@ -106,7 +107,7 @@ func CurrencyFrom(ctx context.Context) string {
 	if p, ok := auth.PrincipalFrom(ctx); ok {
 		return CurrencyCode(p.Country)
 	}
-	return "UGX"
+	return homecountry.Currency
 }
 
 // In is the ugx filter in the currency code: KES 24,000.

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -357,7 +358,7 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 			code, msg := "missing_gps", "No GPS coordinates recorded in School Profile. Coordinates are never invented."
 			if st.School.pin.LocationStatus == LocationInvalid {
 				code = "invalid_gps"
-				msg = "Stored coordinates are outside valid Uganda bounds and require authorized verification."
+				msg = "Stored coordinates are outside valid " + homecountry.Name + " bounds and require authorized verification."
 			}
 			res.Excluded = append(res.Excluded, ExcludedSchool{
 				SchoolID:          st.School.pin.SchoolId,

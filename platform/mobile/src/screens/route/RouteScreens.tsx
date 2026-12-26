@@ -198,7 +198,7 @@ export function RoutePlannerScreen({
       <Notice text={notice} />
       {view === 'map' ? (
         <View style={[styles.mapCard, { borderColor: colors.border }]}>
-          <RouteMapView scene={scene} onSelect={onSelectSchool} />
+          <RouteMapView scene={scene} onSelect={onSelectSchool} otherwise="Your route is in List View." />
           {stops.length && !day.focus ? (
             <Pressable onPress={onOpenDetails} style={styles.routeCard} accessibilityRole="button" accessibilityLabel="Open the recommended route">
               <CheckCircle2 size={26} color="#ffffff" fill={colors.primary} />
@@ -395,7 +395,7 @@ export function RouteDetailsScreen({
         </View>
         {tab === 'map' ? (
           <View style={[styles.mapCard, { borderColor: colors.border }]}>
-            <RouteMapView scene={scene} onSelect={onSelectSchool} />
+            <RouteMapView scene={scene} onSelect={onSelectSchool} otherwise="Your route is in List View." />
           </View>
         ) : null}
         {tab === 'itinerary' ? (

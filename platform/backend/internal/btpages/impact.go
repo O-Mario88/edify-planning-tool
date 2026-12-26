@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -68,7 +69,7 @@ func (s *Service) impact(ctx context.Context, p auth.Principal, query url.Values
 	blocks = append(blocks, panel("Disbursement cohort analysis", "", text("Recent loans are not compared unfairly with mature investments.")))
 	blocks = append(blocks, cohorts...)
 	return &screensv1.GetPageResponse{
-		Header: &screensv1.PageHeader{Eyebrow: "Uganda Business Transformation", Title: "Impact & Reports",
+		Header: &screensv1.PageHeader{Eyebrow: homecountry.Name + " Business Transformation", Title: "Impact & Reports",
 			Description: "Loan use, loan impact conclusions and disbursement cohorts. Business Transformation prepares each conclusion from verified evidence; someone else verifies it before it is published."},
 		Blocks: blocks, WebPath: ImpactPath,
 	}, true, nil
@@ -118,7 +119,7 @@ ORDER BY i.due_date, i.id LIMIT `+strconv.Itoa(btportfolio.Rules.Loans.RowLimit)
 		if x.school != "" && x.schoolPK != "" && slices.Contains(btportfolio.Rules.SchoolLinkRoles, p.ActiveRole) {
 			school.Href = "/schools/" + url.PathEscape(x.schoolPK)
 		}
-		cells := []*screensv1.PageCell{{Text: x.code}, school, {Text: closedschools.Collapse(x.mfi + x.purpose)},
+		cells := []*screensv1.PageCell{{Text: x.code}, school, {Text: closedschools.Collapse(x.mfi + " · " + x.purpose)},
 			{Text: x.due.Format("02 Jan 2006")},
 			badgeCell(btportfolio.Label(btportfolio.Rules.ImpactStatuses, x.classification), ""),
 			badgeCell(btportfolio.Label(btportfolio.Rules.IAStatuses, x.ia), "")}

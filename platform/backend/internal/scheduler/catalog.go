@@ -22,6 +22,9 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dataqualityscan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/debriefs"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iasampling"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationjobs"
@@ -112,9 +115,9 @@ var notRunByGo = map[string]string{
 // KampalaOperationalFY returns the Uganda fiscal year (Oct 1 – Sep 30) in
 // Africa/Kampala timezone for moment t.
 func KampalaOperationalFY(t time.Time) (int, error) {
-	loc, err := time.LoadLocation("Africa/Kampala")
+	loc, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		return 0, fmt.Errorf("scheduler: loading Africa/Kampala: %w", err)
+		return 0, fmt.Errorf("scheduler: loading "+homecountry.ZoneName+": %w", err)
 	}
 	local := t.In(loc)
 	if local.Month() >= time.October {
@@ -141,9 +144,9 @@ func BuildUgandaJobsWithClock(pool *pgxpool.Pool, nowFn func() time.Time, runner
 	}
 	writer := notificationcenter.NewWriter(pool, nowFn)
 	pricing := activities.NewNativePricing(pool, writer)
-	kampala, err := time.LoadLocation("Africa/Kampala")
+	kampala, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		kampala = time.FixedZone("EAT", 3*3600)
+		kampala = homecountry.Zone()
 	}
 	schedules, err := djangoSchedules(kampala)
 	if err != nil {
@@ -213,7 +216,7 @@ func executeJob(
 	m JobMeta,
 	now time.Time,
 ) (int, error) {
-	loc, err := time.LoadLocation("Africa/Kampala")
+	loc, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		loc = time.UTC
 	}
@@ -321,7 +324,7 @@ func executeJob(
 		}
 		return callIntRW(ctx, pool,
 			`SELECT gateway_scheduler.upsert_monthly_budget_draft($1, $2, $3, $4)`,
-			strconv.Itoa(fy), nextMonth.Format("2006-01"), "Uganda", now)
+			strconv.Itoa(fy), nextMonth.Format("2006-01"), homecountry.Name, now)
 
 	case "document_lifecycle":
 		push := plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy
@@ -456,7 +459,7 @@ func executeJob(
 
 	case "target_ledger_sync":
 		return inTx(ctx, pool, func(tx pgx.Tx) (int, error) {
-			return targets.SyncLedgers(ctx, tx, schooldirectory.OperationalFY(localNow), now)
+			return targets.SyncLedgers(ctx, tx, schooldirectory.FYOfDay(localNow), now)
 		})
 
 	case "planning_oversight_warm":
@@ -474,25 +477,10 @@ func executeJob(
 		return inTx(ctx, pool, func(tx pgx.Tx) (int, error) { return telemetryrollup.Rollup(ctx, tx, now, loc) })
 
 	case "fiscal_year_rollover":
-		// ensure_current_fiscal_year: once a year, from 1 October, the year's
-		// roll-over (year-end snapshots, the new cycles, the schools' SSA
-		// projection reset, every officer's draft agreement). A year whose
-		// roll-over is recorded complete has nothing to do, which is every
-		// run until the next 1 October. The roll-over itself needs the
-		// performance engine, which is not built in Go yet: a year begun
-		// without it fails here, so the watchdog tells the Admins, rather
-		// than reading as a healthy run (docs/migration/189 §4).
-		fy := schooldirectory.OperationalFY(localNow)
-		var done bool
-		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM hr_fiscal_year_rollover WHERE fy = $1 AND completed_at IS NOT NULL)`,
-			fy).Scan(&done); err != nil {
-			return 0, err
-		}
-		if !done {
-			return 0, fmt.Errorf("scheduler: FY%s has begun and its roll-over is not recorded complete; Go does not roll a year "+
-				"over yet, so run the existing roll-over (ensure_current_fiscal_year)", fy)
-		}
-		return 0, nil
+		// ensure_current_fiscal_year: once a year, from 1 October. Every other
+		// run finds the year started and does nothing.
+		return hrdesk.StartYear(ctx, &desk.Desk{Pool: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
+			Logger: slog.Default(), Now: func() time.Time { return now }, Zone: loc})
 
 	case "analytics_report_delivery":
 		// deliver_due_schedules: each due schedule's analytics snapshot sent
@@ -580,7 +568,7 @@ func lockExecutionSnapshot(ctx context.Context, pool *pgxpool.Pool, country stri
 // (a day at UTC midnight), the required slots read on the application's
 // own day of now; for proving the close against the existing one.
 func LockExecutionSnapshotsFor(ctx context.Context, pool *pgxpool.Pool, day, now time.Time) (int, error) {
-	loc, err := time.LoadLocation("Africa/Kampala")
+	loc, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		loc = time.UTC
 	}

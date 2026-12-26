@@ -117,3 +117,6 @@ func InterventionLabel(key string) string {
 	}
 	return ""
 }
+
+// TakesTraining is whether a school of this type takes trainings at all.
+func TakesTraining(schoolType string) bool { return in(rules.TrainedTypes, schoolType) }

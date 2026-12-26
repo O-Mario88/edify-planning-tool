@@ -25,6 +25,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -152,18 +154,49 @@ func Year(fy string) Window {
 // Read is allocation_priorities(user, fy) for the reader's own contract over
 // the whole year, with the plan's progress.
 func Read(ctx context.Context, db schooldirectory.Querier, p auth.Principal, fy string, now time.Time, today time.Time) (Contract, error) {
-	return read(ctx, db, p, fy, Year(fy), true, now, today)
+	return read(ctx, db, p, nil, fy, Year(fy), true, now, today)
 }
 
 // ReadWindow is allocation_priorities(user, fy, month=…|quarter=…,
 // include_plans=False): the contract over a period of the year.
 func ReadWindow(ctx context.Context, db schooldirectory.Querier, p auth.Principal, fy string, w Window, now time.Time) (Contract, error) {
-	return read(ctx, db, p, fy, w, false, now, now)
+	return read(ctx, db, p, nil, fy, w, false, now, now)
 }
 
-func read(ctx context.Context, db schooldirectory.Querier, p auth.Principal, fy string, w Window, plans bool, now time.Time, today time.Time) (Contract, error) {
+// ReadPeople is allocation_priorities(None, fy, recipient_ids=staff,
+// include_plans=False): the targets allocated to these People records
+// themselves, a team's own allocation left out, and the work they did or
+// monitored, over a period of the year.
+func ReadPeople(ctx context.Context, db schooldirectory.Querier, staff []string, fy string, w Window) (Contract, error) {
+	return read(ctx, db, auth.Principal{}, append([]string{}, staff...), fy, w, false, time.Time{}, time.Time{})
+}
+
+// Achievement is _weighted_achievement's reading of a contract: its
+// weighted share, what was achieved and the target. The figures of several
+// units do not add up, so such a contract reads its share of 100. ok is false
+// for a contract with no share to give.
+func (c Contract) Achievement() (pct, achieved, target float64, ok bool) {
+	if len(c.Rows) == 0 || c.Pct == nil {
+		return 0, 0, 0, false
+	}
+	for _, r := range c.Rows {
+		if r.Unit != c.Rows[0].Unit {
+			return *c.Pct, *c.Pct, 100, true
+		}
+		a, _ := r.Actual.Float64()
+		t, _ := r.Target.Float64()
+		achieved, target = achieved+a, target+t
+	}
+	return *c.Pct, achieved, target, true
+}
+
+// read is allocation_priorities. people, when it is not nil, are the People
+// records it is asked about in place of the reader (recipient_ids).
+func read(ctx context.Context, db schooldirectory.Querier, p auth.Principal, people []string, fy string, w Window, plans bool, now time.Time, today time.Time) (Contract, error) {
 	c := Contract{Scope: ScopeLabel(p.ActiveRole)}
-	if p.StaffProfileID == "" {
+	if people != nil {
+		c.Scope = "Selected employees and monitored partners"
+	} else if p.StaffProfileID == "" {
 		return Contract{Scope: "Assigned priorities"}, nil
 	}
 	exist, err := Exist(ctx, db, fy)
@@ -181,6 +214,11 @@ func read(ctx context.Context, db schooldirectory.Querier, p auth.Principal, fy 
 	arg := func(v any) string { args = append(args, v); return fmt.Sprintf("$%d", len(args)) }
 	var owners []string
 	switch {
+	case people != nil:
+		if owners, err = accountsOf(ctx, db, people); err != nil {
+			return c, err
+		}
+		where += " AND a.allocated_to_type = 'employee' AND a.employee_id = ANY(" + arg(people) + ")"
 	case p.ActiveRole == "Program Lead":
 		if owners, err = ownerIDs(ctx, db, p.StaffProfileID, true); err != nil {
 			return c, err
@@ -294,7 +332,7 @@ func read(ctx context.Context, db schooldirectory.Querier, p auth.Principal, fy 
 	}
 	progressOf, verifiedOf := map[string]*Progress{}, map[string]*string{}
 	for _, cid := range countryOrder {
-		scope, sargs := activityScope(cid, countryScope, owners, fy, start, end)
+		scope, sargs := activityScope(cid, countryScope, people != nil, owners, fy, start, end)
 		ms := []string{}
 		targets := map[string]*big.Rat{}
 		for _, i := range byCountry[cid] {
@@ -506,6 +544,21 @@ SELECT id FROM ids UNION SELECT sp.user_id FROM staff_profile sp WHERE sp.id IN 
 	return out, rows.Err()
 }
 
+// accountsOf are these People records with their accounts, the two ways a
+// piece of work names its owner.
+func accountsOf(ctx context.Context, db schooldirectory.Querier, staff []string) ([]string, error) {
+	rows, err := db.Query(ctx, `SELECT id FROM unnest($1::text[]) t(id)
+UNION SELECT user_id FROM staff_profile WHERE id = ANY($1) AND COALESCE(user_id, '') <> ''`, staff)
+	if err != nil {
+		return nil, fmt.Errorf("allocations: reading whose work counts: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("allocations: reading whose work counts: %w", err)
+	}
+	return out, nil
+}
+
 // decOf is a numeric's text as a Decimal; nothing (or unreadable text) as
 // Decimal(0).
 func decOf(s *string) pydecimal.Decimal {
@@ -620,12 +673,18 @@ FROM hr_milestone_activity_rule WHERE active AND milestone_id = ANY($1)`, milest
 }
 
 // activityScope is scoped_activities(country_id) for the reader's own
-// contract, as a condition on activity `a` and its arguments.
-func activityScope(countryID string, countryScope bool, owners []string, fy string, start, end time.Time) (string, []any) {
+// contract, as a condition on activity `a` and its arguments. For named
+// people (recipient_ids) a Partner's work counts for the school's owner too;
+// in a person's own contract only for the one who monitored it.
+func activityScope(countryID string, countryScope, named bool, owners []string, fy string, start, end time.Time) (string, []any) {
 	args := []any{fy, start, end}
 	arg := func(v any) string { args = append(args, v); return fmt.Sprintf("$%d", len(args)) }
 	clause := `a.fy = $1 AND a.deleted_at IS NULL AND a.planned_date >= $2::date AND a.planned_date <= $3::date`
-	if !countryScope {
+	switch {
+	case countryScope:
+	case named:
+		clause += fmt.Sprintf(` AND (a.responsible_staff_id = ANY(%[1]s) OR (a.delivery_type = 'partner' AND a.monitored_by_staff_id = ANY(%[1]s)))`, arg(owners))
+	default:
 		ids := arg(owners)
 		clause += fmt.Sprintf(` AND ((a.responsible_staff_id = ANY(%[1]s) AND a.delivery_type IS DISTINCT FROM 'partner')
  OR (a.delivery_type = 'partner' AND a.monitored_by_staff_id = ANY(%[1]s)))`, ids)

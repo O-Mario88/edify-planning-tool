@@ -10,6 +10,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // giveBackSlots is give_back_slots: the package slots a called-off plan held
@@ -115,7 +116,7 @@ func (s *Service) tellFrozenWeek(ctx context.Context, stop *cancelPlan) error {
 		if err := notices.sendTo(ctx, s.now(), w.id, stop.p.UserID, Origin{}, scheduledNotice{
 			title: "Cancelled work inside a submitted weekly request", event: "weekly_fund_request_invalidated", category: "finance",
 			contextType: "WeeklyFundRequest", priority: "high",
-			body: fmt.Sprintf("%s was cancelled, but its amount is still inside the submitted/approved week of %s (UGX %s). "+
+			body: fmt.Sprintf("%s was cancelled, but its amount is still inside the submitted/approved week of %s ("+homecountry.Currency+" %s). "+
 				"Return that request so the week rebuilds without it — it cannot be disbursed as approved.", what, w.start.Format("02 Jan"), groupThousands(w.total)),
 		}, told); err != nil {
 			return err

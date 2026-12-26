@@ -12,6 +12,7 @@ import { ChangePasswordForm, TwoStepForm } from '@/components/settings/SecurityF
 import { asReader } from '@/lib/auth';
 import { environment } from '@/lib/environment';
 import { gatewayClient, isNotFound, isUnavailable } from '@/lib/gateway';
+import { openable } from '@/lib/openable';
 import { SETTINGS_PATH, channelLines, sessionLine, settingsNotice } from '@/lib/settingsPage';
 
 export const metadata: Metadata = { title: 'Settings · Edify' };
@@ -35,6 +36,8 @@ function Muted({ children }: { children: ReactNode }) {
   return <p className="text-[var(--edify-text-muted)]">{children}</p>;
 }
 
+const ACTIVITY_CATALOGUE = '/settings/activity-catalogue/';
+
 /*
  * Settings, drawn from the gateway's answer (SettingsScreenService) and saved
  * directly through Go AccountService.SetNewPassword and POST /api/v1/settings/two-step.
@@ -53,6 +56,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     }
   });
   if (answer === null) return <NotMovedYet href={`${existingWebUrl}${SETTINGS_PATH}`} />;
+  const mayReadCatalogue = (await openable([ACTIVITY_CATALOGUE])).length > 0;
 
   const two = answer.twoStep;
   const initialChannel: 'email' | 'sms' | 'app' =
@@ -89,12 +93,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {answer.mustChangePassword ? <ChangePasswordForm mustChange={answer.mustChangePassword} /> : null}
       </Section>
 
-      <Section title="Programme master data">
-        <Muted>Review the governed Activities used by SSA-led Planning, scheduling, evidence and analytics.</Muted>
-        <Link href="/settings/activity-catalogue/" className={BUTTON}>
-          Open Activity Catalogue
-        </Link>
-      </Section>
+      {mayReadCatalogue ? (
+        <Section title="Programme master data">
+          <Muted>Review the governed Activities used by SSA-led Planning, scheduling, evidence and analytics.</Muted>
+          <Link href={ACTIVITY_CATALOGUE} className={BUTTON}>
+            Open Activity Catalogue
+          </Link>
+        </Section>
+      ) : null}
 
       {two ? (
         <TwoStepForm

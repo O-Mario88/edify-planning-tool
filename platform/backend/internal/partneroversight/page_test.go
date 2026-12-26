@@ -139,7 +139,7 @@ func lead() workspace {
 
 func TestPageForALeadWithNoPartnerWork(t *testing.T) {
 	got := page(lead())
-	if len(got.GetHeader().GetActions()) != 0 || got.GetWebPath() != Path {
+	if a := got.GetHeader().GetActions(); len(a) != 1 || a[0].GetHref() != "/partner-engagements/new" || got.GetWebPath() != Path {
 		t.Fatalf("header %+v", got.GetHeader())
 	}
 	blocks := got.GetBlocks()
@@ -196,7 +196,7 @@ func TestPageForAnOfficerAndForAReaderWhoAddsPartners(t *testing.T) {
 	}
 	w.role = rules.Roles["CountryDirector"]
 	got := page(w)
-	if a := got.GetHeader().GetActions(); len(a) != 1 || a[0].GetHref() != "/partners/create" || !a[0].GetDrawer() {
+	if a := got.GetHeader().GetActions(); len(a) != 2 || a[0].GetHref() != "/partners/create" || !a[0].GetDrawer() {
 		t.Errorf("actions %v", a)
 	}
 	w.role = rules.Roles["ImpactAssessment"]

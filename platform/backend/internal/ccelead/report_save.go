@@ -20,6 +20,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 const (
@@ -31,8 +32,10 @@ const (
 	reportAcknowledged   = "acknowledged"
 	reportReturned       = "returned"
 	// settingsZone is settings.TIME_ZONE, the day a moment falls on.
-	settingsZone = "Africa/Nairobi"
+
 )
+
+var settingsZone = homecountry.ZoneName
 
 // Report is one RegionalCceReport.
 type Report struct {

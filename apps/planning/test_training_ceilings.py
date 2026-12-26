@@ -35,6 +35,7 @@ from apps.clusters.models import Cluster
 from apps.core.enums import MeetingKind, SsaIntervention
 from apps.core.exceptions import BadRequest, Forbidden
 from apps.core.fy import get_operational_fy
+from apps.core.tests.days import takes_no_work
 from apps.planning import training_ceilings
 from apps.planning.models import TrainingCeiling, TrainingCountryCeiling
 from apps.planning.services import (
@@ -68,7 +69,7 @@ def _day(offset: int = 0) -> datetime.date:
     day = _schedulable_date(room=40)
     for _ in range(offset):
         day += datetime.timedelta(days=1)
-        while day.weekday() == 6:
+        while takes_no_work(day):
             day += datetime.timedelta(days=1)
     return day
 

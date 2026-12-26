@@ -1,6 +1,7 @@
 package admindesk
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"unicode/utf8"
@@ -11,6 +12,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/adminpanel"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Geographical Location Setup: a district added or classified for daily
@@ -31,7 +33,7 @@ func geographyRoutes() []desk.Route {
 	of := func(path string, drawer func(*desk.Call) (*screensv1.PageDrawer, error), save func(*desk.Call) (desk.Answer, error)) desk.Route {
 		return desk.Route{Path: path, Gate: at, Drawer: drawer, Save: save}
 	}
-	return []desk.Route{
+	routes := []desk.Route{
 		{Path: at, Form: adminpanel.NewDistrictForm, Gate: at, Save: addDistrict},
 		{Path: at, Form: adminpanel.NewGroupForm, Gate: at, Save: addGroup},
 		of(at+"/new-group", newGroupDrawer, addGroup),
@@ -40,6 +42,12 @@ func geographyRoutes() []desk.Route {
 		of(group+"/remove", leaveDrawer, removeMember),
 		of(group+"/approve", approveDrawer, approveGroup),
 	}
+	if !homecountry.IsUganda() {
+		for _, l := range placeLevels {
+			routes = append(routes, desk.Route{Path: at, Form: l.form, Gate: at, Save: l.add})
+		}
+	}
+	return routes
 }
 
 func unique(err error) bool {
@@ -60,6 +68,11 @@ func addDistrict(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, err
 	} else if !found {
 		return desk.Answer{}, desk.Refuse("Choose a region from the list.")
+	}
+	if !homecountry.IsUganda() {
+		if err := districtFree(c, name); err != nil {
+			return desk.Answer{}, err
+		}
 	}
 	if _, err := c.Exec(`INSERT INTO district (id, created_at, updated_at, name, region_id) VALUES ($1, $2, $2, $3, $4)`, cuid.New(), c.Now, name, id); err != nil {
 		if unique(err) {
@@ -264,8 +277,10 @@ func approveGroup(c *desk.Call) (desk.Answer, error) {
 // and every group with its own menu, in place of the lists that only read.
 func drawGeography(d *desk.Desk) {
 	d.Draw(adminpanel.GeographyPath, func(c *desk.Call, page *screensv1.GetPageResponse) error {
-		type row struct{ ID, Region, Name, Kind string }
-		districts, err := desk.Rows[row](c, `SELECT d.id, r.name, d.name, COALESCE(d.district_type, '') FROM district d JOIN region r ON r.id = d.region_id ORDER BY r.name, r.id, d.name, d.id`)
+		type row struct{ ID, Region, Name, Kind, Subs string }
+		districts, err := desk.Rows[row](c, `SELECT d.id, r.name, d.name, COALESCE(d.district_type, ''),
+  COALESCE((SELECT string_agg(s.name, ', ' ORDER BY s.name) FROM sub_county s WHERE $1 AND s.district_id = d.id), '')
+FROM district d JOIN region r ON r.id = d.region_id ORDER BY r.name, r.id, d.name, d.id`, !homecountry.IsUganda())
 		if err != nil {
 			return err
 		}
@@ -275,13 +290,22 @@ func drawGeography(d *desk.Desk) {
 		if err != nil {
 			return err
 		}
-		byRegion := &screensv1.PageTable{Title: "Active Districts by Region", Columns: columns("Region", "District", "Type", "Actions")}
+		byRegion := &screensv1.PageTable{Title: adminpanel.DistrictsTitle, Columns: columns("Region", "District", "Type", "Actions")}
 		for _, x := range districts {
 			kind := "Unclassified"
 			if i := slices.IndexFunc(districtKinds, func(k [2]string) bool { return k[0] == x.Kind }); i >= 0 {
 				kind = districtKinds[i][1]
 			}
-			byRegion.Rows = append(byRegion.Rows, tableRow([]*screensv1.PageAction{desk.Menu("Classify", adminpanel.GeographyPath+"/districts/"+x.ID+"/classify")}, x.Region, x.Name, kind))
+			cells := []string{x.Region, x.Name, kind}
+			if !homecountry.IsUganda() {
+				cells = []string{x.Region, x.Name, cmp.Or(x.Subs, "None yet"), kind}
+			}
+			byRegion.Rows = append(byRegion.Rows, tableRow([]*screensv1.PageAction{desk.Menu("Classify", adminpanel.GeographyPath+"/districts/"+x.ID+"/classify")}, cells...))
+		}
+		if !homecountry.IsUganda() {
+			if err := inCountrysWords(c, byRegion); err != nil {
+				return err
+			}
 		}
 		named := &screensv1.PageTable{Title: "Secondary District Groups", Columns: columns("Group", "Status", "Districts", "Actions")}
 		for _, g := range groups {
@@ -302,7 +326,7 @@ func drawGeography(d *desk.Desk) {
 		}
 		for i, b := range page.GetBlocks() {
 			switch title := b.GetPanel().GetTitle(); {
-			case title == byRegion.Title && len(byRegion.Rows) > 0:
+			case title == adminpanel.DistrictsTitle && len(byRegion.Rows) > 0:
 				page.Blocks[i] = &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: byRegion}}
 			case title == named.Title && len(named.Rows) > 0:
 				page.Blocks[i] = &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: named}}

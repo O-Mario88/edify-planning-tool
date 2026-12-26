@@ -22,6 +22,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -48,7 +50,7 @@ var rules = mustLoad(rulesJSON)
 
 func mustLoad(raw []byte) Rules {
 	var r Rules
-	if err := json.Unmarshal(raw, &r); err != nil || len(r.PlannedStatuses) == 0 || len(r.KindNouns) != 3 {
+	if err := json.Unmarshal(homecountry.Localize(raw), &r); err != nil || len(r.PlannedStatuses) == 0 || len(r.KindNouns) != 3 {
 		panic(fmt.Sprintf("schoolplanning: the embedded rules are unreadable: %v", err))
 	}
 	return r
@@ -186,9 +188,9 @@ type Counted struct {
 // Nairobi is the project's clock (settings.TIME_ZONE): the day a scheduled
 // instant falls on (core.clock.local_day) and Python's date.today().
 var Nairobi = func() *time.Location {
-	l, err := time.LoadLocation("Africa/Nairobi")
+	l, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		return time.FixedZone("EAT", 3*60*60)
+		return homecountry.Zone()
 	}
 	return l
 }()

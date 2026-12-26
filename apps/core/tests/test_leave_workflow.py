@@ -1,32 +1,35 @@
-from unittest.mock import patch
 from datetime import date, datetime
+from unittest.mock import patch
+
 from django.utils import timezone
 from rest_framework.test import APITestCase
+
 from apps.accounts.models import (
-    User,
+    Leave,
+    LeaveBalance,
+    LeaveTypePolicy,
+    PublicHoliday,
     StaffProfile,
     StaffSchoolAssignment,
     StaffSupervisorAssignment,
-    Leave,
-    LeaveTypePolicy,
-    LeaveBalance,
     TemporaryCoverageAssignment,
-    PublicHoliday,
+    User,
 )
-from apps.schools.models import School
-from apps.geography.models import Region, District
-from apps.core.scoping import resolve_user_scope
-from apps.core.permissions import RolePermissionService
 from apps.activities.models import Activity
 from apps.activities.services import create
 from apps.audit.models import AuditLog
 from apps.audit.services import log
+from apps.core.permissions import RolePermissionService
+from apps.core.scoping import resolve_user_scope
+from apps.core.tests.days import takes_no_work
+from apps.geography.models import District, Region
 from apps.hr.leave_services import (
-    WorkingDayCalculator,
+    LeaveApprovalService,
     LeaveBalanceService,
     LeaveRequestService,
-    LeaveApprovalService,
+    WorkingDayCalculator,
 )
+from apps.schools.models import School
 
 
 class LeaveWorkflowIntegrationTest(APITestCase):
@@ -326,7 +329,7 @@ class LeaveWorkflowIntegrationTest(APITestCase):
         from datetime import timedelta
 
         day = timezone.localdate() + timedelta(days=3)
-        if day.weekday() == 6:
+        if takes_no_work(day):
             day += timedelta(days=1)
         # Also a public holiday, as 9 October is in this fixture (see below).
         PublicHoliday.objects.get_or_create(
@@ -571,8 +574,8 @@ class LeaveWorkflowIntegrationTest(APITestCase):
 
     def test_leave_conflict_detection_holiday(self):
         """Test LeaveConflictDetectionService detects holiday overlaps."""
-        from apps.hr.leave_services import LeaveConflictDetectionService
         from apps.accounts.models import CalendarBlock
+        from apps.hr.leave_services import LeaveConflictDetectionService
 
         CalendarBlock.objects.create(
             title="Holiday",
@@ -588,8 +591,8 @@ class LeaveWorkflowIntegrationTest(APITestCase):
 
     def test_leave_conflict_detection_blackout(self):
         """Test LeaveConflictDetectionService detects blackout overlaps."""
-        from apps.hr.leave_services import LeaveConflictDetectionService
         from apps.accounts.models import CalendarBlock
+        from apps.hr.leave_services import LeaveConflictDetectionService
 
         CalendarBlock.objects.create(
             title="Locked",
@@ -605,8 +608,8 @@ class LeaveWorkflowIntegrationTest(APITestCase):
 
     def test_leave_conflict_detection_conference(self):
         """Test LeaveConflictDetectionService detects conference overlaps."""
-        from apps.hr.leave_services import LeaveConflictDetectionService
         from apps.accounts.models import CalendarBlock
+        from apps.hr.leave_services import LeaveConflictDetectionService
 
         CalendarBlock.objects.create(
             title="Week-long Conference",
@@ -695,8 +698,8 @@ class LeaveWorkflowIntegrationTest(APITestCase):
     @patch("apps.core.calendar_policy.CALENDAR_BLOCKS_REFUSE", True)
     def test_planning_availability_holiday_blackout(self):
         """Test holiday and blackout dates are blocked by PlanningAvailabilityService."""
-        from apps.hr.leave_services import PlanningAvailabilityService
         from apps.accounts.models import CalendarBlock
+        from apps.hr.leave_services import PlanningAvailabilityService
 
         CalendarBlock.objects.create(
             title="Blackout",
@@ -712,8 +715,8 @@ class LeaveWorkflowIntegrationTest(APITestCase):
     @patch("apps.core.calendar_policy.CALENDAR_BLOCKS_REFUSE", True)
     def test_planning_availability_conference_week(self):
         """Test conference weeks block scheduling in PlanningAvailabilityService."""
-        from apps.hr.leave_services import PlanningAvailabilityService
         from apps.accounts.models import CalendarBlock
+        from apps.hr.leave_services import PlanningAvailabilityService
 
         CalendarBlock.objects.create(
             title="All Staff Conference",
@@ -874,8 +877,8 @@ class LeaveWorkflowIntegrationTest(APITestCase):
         /api/hr/leave/<id>/approve|reject endpoints. It must block self-
         approval the same way the main LeaveApprovalService path does,
         instead of relying on LEAVE_PLANNER_VIEW alone."""
-        from apps.hr.services import review_leave
         from apps.core.exceptions import BadRequest
+        from apps.hr.services import review_leave
 
         hr_user = User.objects.create_user(
             email="hr_reviewer@edify.test",
@@ -909,8 +912,8 @@ class LeaveWorkflowIntegrationTest(APITestCase):
         (e.g. HR) but has no supervisory authority over the leave owner —
         previously this endpoint let ANY LEAVE_PLANNER_VIEW holder approve
         or reject ANY leave regardless of hierarchy."""
-        from apps.hr.services import review_leave
         from apps.core.exceptions import BadRequest
+        from apps.hr.services import review_leave
 
         hr_user = User.objects.create_user(
             email="hr_reviewer2@edify.test",

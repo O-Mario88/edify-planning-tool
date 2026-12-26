@@ -3,11 +3,13 @@ package coreschools
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
 
@@ -27,8 +29,9 @@ func (pg *page) planningQueue(ctx context.Context) ([]queueRow, error) {
 	if err != nil {
 		return nil, err
 	}
-	staff, err := names(ctx, db, `SELECT sp.user_id, coalesce(u.name, '') FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
-WHERE sp.user_id IS NOT NULL`)
+	// By People record and by account alike: a school's owner is either, and
+	// looking up accounts alone called every owner "Staff Owner".
+	staff, err := staffNames(ctx, db, pg.shown)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +103,10 @@ ORDER BY school_id, date_of_ssa DESC, created_at DESC`, pks, fy)
 		q := queueRow{school: sc, staff: "Unassigned", partner: "Unassigned", weakest: "—"}
 		if sc.ownerID != "" {
 			q.staff = staff[sc.ownerID]
-			if _, ok := staff[sc.ownerID]; !ok {
+			if q.staff == "" {
+				q.staff = sc.ownerRaw
+			}
+			if q.staff == "" {
 				q.staff = "Staff Owner"
 			}
 		}
@@ -179,6 +185,9 @@ func (pg *page) queue(ctx context.Context) ([]*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(rows) == 0 && len(pg.all) == 0 && pagegate.DjangoAbsent(ctx) {
+		return []*screensv1.PageBlock{textPanel("There are no core schools here to plan for.")}, nil
+	}
 	if len(rows) == 0 {
 		return []*screensv1.PageBlock{textPanel("⭐", "All core schools are fully planned.")}, nil
 	}
@@ -203,6 +212,18 @@ func (pg *page) queue(ctx context.Context) ([]*screensv1.PageBlock, error) {
 		if region == "" {
 			region = "—"
 		}
+		if pagegate.DjangoAbsent(ctx) {
+			name := q.name
+			if q.regionName != "" {
+				name += " · " + q.regionName
+			}
+			t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
+				{Text: code}, {Text: name, Href: "/schools/" + q.code},
+				{Text: ownership(q.staff, q.partner)}, weakest,
+				{Text: fmt.Sprintf("Visits %d of 4 done · Trainings %d of 4 done", q.visitsDone, q.trainingsDone)}, pg.nextStep(q),
+			}})
+			continue
+		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			{Text: code}, {Text: q.name + " " + region, Href: "/schools/" + q.code},
 			{Text: "S " + q.staff + " P " + q.partner}, weakest,
@@ -215,6 +236,35 @@ func (pg *page) queue(ctx context.Context) ([]*screensv1.PageBlock, error) {
 		blocks = append(blocks, pg.queuePager())
 	}
 	return blocks, nil
+}
+
+// ownership is who works with the school: its officer, and its partner when
+// there is one.
+func ownership(staff, partner string) string {
+	if partner == "Unassigned" {
+		return staff
+	}
+	return staff + " · with " + partner
+}
+
+// nextStep is the row's one control: the drawer that takes the school's next
+// step, or the words saying what it waits for.
+func (pg *page) nextStep(q queueRow) *screensv1.PageCell {
+	label := nextAction(q.next)
+	path := ""
+	switch {
+	case label == "Upload Assessment", label == "Review SSA":
+		path = "/core-schools/assessment"
+	case strings.HasPrefix(label, "Schedule Visit"):
+		path = "/core-schools/schedule-visit"
+	case strings.HasPrefix(label, "Schedule Training") && !SchedulesVisitsOnly(pg.p.ActiveRole):
+		path = "/core-schools/schedule-training"
+	}
+	if path == "" || q.code == "" {
+		return &screensv1.PageCell{Text: label}
+	}
+	return &screensv1.PageCell{Actions: []*screensv1.PageAction{{Key: "button", Label: label, Enabled: true, Drawer: true,
+		Href: path + "?school_id=" + url.QueryEscape(q.code)}}}
 }
 
 // progressText is a progress line: its marks run together, then the count.

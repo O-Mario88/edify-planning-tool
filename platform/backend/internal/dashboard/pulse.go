@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
@@ -33,6 +34,14 @@ type leadCtx struct {
 	teamIDs     []string
 	teamUserIDs []string
 	teamStaff   []string
+
+	// Read once a request, by whichever part asks first.
+	figures   sync.Once
+	people    []officerFigures
+	peopleErr error
+	latest    sync.Once
+	latestFY  string
+	latestErr error
 }
 
 // readLeadCtx is DashboardContext: the line-managed team (supervised, by
@@ -106,6 +115,7 @@ type pulse struct {
 	teamPct                       *float64
 	onTrack, measurable, contract int
 	waiting                       int
+	handoffs                      waiting
 	escalations                   escalations.Dashboard
 	confirmed, ssaPortfolio       int
 	trainingsPlanned, delivered   int
@@ -118,9 +128,10 @@ func (s *Service) readPulse(ctx context.Context, c *leadCtx) (pulse, error) {
 	if err = s.targetStatus(ctx, c, &out); err != nil {
 		return out, err
 	}
-	if out.waiting, out.escalations, err = s.waitingOnYou(ctx, c); err != nil {
+	if out.handoffs, out.escalations, err = s.waitingOnYou(ctx, c); err != nil {
 		return out, err
 	}
+	out.waiting = out.handoffs.total
 	if err = s.ssaRollout(ctx, c, &out); err != nil {
 		return out, err
 	}
@@ -195,68 +206,127 @@ func expectedPace(fy string, today time.Time) int {
 	return int(math.RoundToEven(gone / (end.Sub(start).Hours() / 24) * 100))
 }
 
-// waitingOnYou is waiting_on_you's total: the team's fund requests, the
-// completions to confirm, leave to decide, escalations addressed to the
-// lead, and field debriefs to review.
-func (s *Service) waitingOnYou(ctx context.Context, c *leadCtx) (int, escalations.Dashboard, error) {
-	total := 0
-	fund, err := count(ctx, s.db, `SELECT count(*) FROM weekly_fund_request WHERE status = 'submitted_to_pl'
-AND responsible_user = ANY($1)`, c.teamUserIDs)
-	if err != nil {
-		return 0, escalations.Dashboard{}, err
-	}
-	completions, err := plreview.NewService(s.db, func() time.Time { return c.now }).Waiting(ctx, c.p)
-	if err != nil {
-		return 0, escalations.Dashboard{}, err
-	}
-	leave, err := s.pendingLeave(ctx, c)
-	if err != nil {
-		return 0, escalations.Dashboard{}, err
-	}
-	esc, err := escalations.ForDashboard(ctx, s.db, c.p, c.now, rules.Lead.ListRows*2, rules.Lead.ListRows, rules.Lead.DelegatedBackDays)
-	if err != nil {
-		return 0, escalations.Dashboard{}, err
-	}
-	debriefs, err := count(ctx, s.db, `SELECT count(*) FROM daily_debrief WHERE submitted_by_user_id = ANY($1)
-AND status IN ('submitted', 'updated')`, c.teamUserIDs)
-	if err != nil {
-		return 0, escalations.Dashboard{}, err
-	}
-	total = fund + completions + leave + esc.ToDecide + debriefs
-	return total, esc, nil
+// handoff is one kind of thing the team waits on the lead to decide, and the
+// page where each is decided.
+type handoff struct {
+	title, hint, url, action string
+	count, overdue           int
 }
 
-// pendingLeave is _pending_leave: the team's pending leave whose type's
-// approval floor a Programme Lead clears.
-func (s *Service) pendingLeave(ctx context.Context, c *leadCtx) (int, error) {
-	if len(c.teamStaff) == 0 {
-		return 0, nil
+// waiting is waiting_on_you: the handoffs, and how many each officer waits
+// on.
+type waiting struct {
+	groups  []handoff
+	total   int
+	byStaff map[string]int
+}
+
+// waitingOnYou is waiting_on_you: the team's fund requests, the completions
+// to confirm, leave to decide, escalations addressed to the lead, and field
+// debriefs to review.
+func (s *Service) waitingOnYou(ctx context.Context, c *leadCtx) (waiting, escalations.Dashboard, error) {
+	out := waiting{byStaff: map[string]int{}}
+	owner := c.owners()
+	add := func(h handoff, from []string) {
+		h.count = len(from)
+		out.total += h.count
+		out.groups = append(out.groups, h)
+		for _, id := range from {
+			if staff := owner[id]; staff != "" {
+				out.byStaff[staff]++
+			}
+		}
 	}
-	rows, err := s.db.Query(ctx, `SELECT l.type, p.approver_role FROM leave l
+	fund, err := collectIDs(ctx, s.db, `SELECT responsible_user FROM weekly_fund_request WHERE status = 'submitted_to_pl'
+AND responsible_user = ANY($1)`, c.teamUserIDs)
+	if err != nil {
+		return out, escalations.Dashboard{}, err
+	}
+	add(handoff{title: "Weekly fund requests", hint: "Your officers' weeks waiting for approval", url: "/fund-approvals", action: "Open Fund Approvals"}, fund)
+	completions, err := plreview.NewService(s.db, func() time.Time { return c.now }).WaitingOwners(ctx, c.p)
+	if err != nil {
+		return out, escalations.Dashboard{}, err
+	}
+	add(handoff{title: "Completed work to confirm", hint: "Before Impact Assessment verifies it", url: "/pl/review-queue", action: "Open Completion Reviews"}, completions)
+	leave, err := s.pendingLeave(ctx, c)
+	if err != nil {
+		return out, escalations.Dashboard{}, err
+	}
+	add(handoff{title: "Leave requests", hint: "Officers' leave waiting for your decision", url: "/leave/approvals", action: "Open Team Leave"}, leave)
+	esc, err := escalations.ForDashboard(ctx, s.db, c.p, c.now, rules.Lead.ListRows*2, rules.Lead.ListRows, rules.Lead.DelegatedBackDays)
+	if err != nil {
+		return out, escalations.Dashboard{}, err
+	}
+	add(handoff{title: "Escalations", hint: "Decisions an officer escalated to you", url: "/escalations", action: "Open Escalations", overdue: esc.Overdue}, esc.ToDecideFrom)
+	debriefs, err := collectIDs(ctx, s.db, `SELECT submitted_by_user_id FROM daily_debrief WHERE submitted_by_user_id = ANY($1)
+AND status IN ('submitted', 'updated')`, c.teamUserIDs)
+	if err != nil {
+		return out, escalations.Dashboard{}, err
+	}
+	add(handoff{title: "Field debriefs to review", hint: "Submitted or updated since you last read them", url: "/debriefs", action: "Open Field Debrief"}, debriefs)
+	return out, esc, nil
+}
+
+// owners is owner_of: each officer's staff and account ids to their staff id.
+func (c *leadCtx) owners() map[string]string {
+	out := map[string]string{}
+	for _, o := range c.team {
+		for _, id := range o.ids() {
+			out[id] = o.staffID
+		}
+	}
+	return out
+}
+
+// owner is DashboardContext.owner: whose activity it is. The monitoring
+// staff member counts only when nobody is responsible (partner delivery).
+func owner(owners map[string]string, responsible, monitor *string) string {
+	if id := deref(responsible); id != "" {
+		return owners[id]
+	}
+	return owners[deref(monitor)]
+}
+
+func (c *leadCtx) nameOf(staffID string) string {
+	for _, o := range c.team {
+		if o.staffID == staffID {
+			return o.name
+		}
+	}
+	return "CCEO"
+}
+
+// pendingLeave is _pending_leave, whose each is: the team's pending leave whose type's
+// approval floor a Programme Lead clears.
+func (s *Service) pendingLeave(ctx context.Context, c *leadCtx) ([]string, error) {
+	if len(c.teamStaff) == 0 {
+		return nil, nil
+	}
+	rows, err := s.db.Query(ctx, `SELECT l.staff_id, l.type, p.approver_role FROM leave l
 LEFT JOIN staff_profile sp ON sp.id = l.staff_id
 LEFT JOIN leave_type_policy p ON p.leave_type = l.type
 WHERE l.status = 'pending' AND l.staff_id = ANY($1) AND sp.user_id IS DISTINCT FROM $2`, c.teamStaff, c.p.UserID)
 	if err != nil {
-		return 0, fmt.Errorf("dashboard: pending leave: %w", err)
+		return nil, fmt.Errorf("dashboard: pending leave: %w", err)
 	}
 	defer rows.Close()
 	lead := rules.Lead.ApproverSeniority["pl"]
-	n := 0
+	var from []string
 	for rows.Next() {
-		var kind string
+		var staff, kind string
 		var approver *string
-		if err := rows.Scan(&kind, &approver); err != nil {
-			return 0, fmt.Errorf("dashboard: pending leave: %w", err)
+		if err := rows.Scan(&staff, &kind, &approver); err != nil {
+			return nil, fmt.Errorf("dashboard: pending leave: %w", err)
 		}
 		floor := ""
 		if approver != nil {
 			floor = seniorityKey(*approver)
 		}
 		if rules.Lead.ApproverSeniority[floor] <= lead {
-			n++
+			from = append(from, staff)
 		}
 	}
-	return n, rows.Err()
+	return from, rows.Err()
 }
 
 // seniorityKey is _seniority_key: a policy's approver role in short form.
@@ -321,16 +391,22 @@ AND approval_owner_id = ANY($1)`, c.ownIDs)
 	if err != nil {
 		return 0, err
 	}
-	invoices := 0
-	if len(c.teamIDs) > 0 {
-		if invoices, err = count(ctx, s.db, `SELECT count(DISTINCT i.id) FROM partner_invoice i
-JOIN partner_invoice_item it ON it.invoice_id = i.id JOIN activity a ON a.id = it.activity_id
-WHERE i.status = 'submitted_to_pl' AND (a.responsible_staff_id = ANY($1)
-  OR (a.responsible_staff_id IS NULL AND a.monitored_by_staff_id = ANY($1)))`, c.teamIDs); err != nil {
-			return 0, err
-		}
+	invoices, err := s.invoicesToConfirm(ctx, c)
+	if err != nil {
+		return 0, err
 	}
 	return flags + regional + esc.RaisedOpen + esc.DelegatedBack + visits + invoices, nil
+}
+
+// invoicesToConfirm is the partner invoices for the team's work that wait on
+// the lead.
+func (s *Service) invoicesToConfirm(ctx context.Context, c *leadCtx) (int, error) {
+	if len(c.teamIDs) == 0 {
+		return 0, nil
+	}
+	return count(ctx, s.db, `SELECT count(DISTINCT i.id) FROM partner_invoice i
+JOIN partner_invoice_item it ON it.invoice_id = i.id JOIN activity a ON a.id = it.activity_id
+WHERE i.status = 'submitted_to_pl' AND `+ownedBy("$1"), c.teamIDs)
 }
 
 // pulseStrip is the strip as the feed reads it: each figure's line cut to a

@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	evidencestore "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/evidence"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
 )
 
@@ -28,8 +29,8 @@ const (
 	invoiceEvent       = "partner_invoice_submitted"
 	invoiceNoticeTitle = "Partner invoice awaiting your confirmation"
 	invoiceContext     = "PartnerInvoice"
-	invoiceRoute       = "/dashboard"
-	invoiceRouteLabel  = "View Dashboard"
+	invoiceRoute       = "/partner-invoices/"
+	invoiceRouteLabel  = "Open Invoice"
 	financeCategory    = "finance"
 	highPriority       = "high"
 )
@@ -80,7 +81,7 @@ func (s *Service) SubmitPartnerInvoice(ctx context.Context, p auth.Principal, pa
 			return Answer{}, refuse(invoiceBadTotal)
 		}
 		if entered != b.SystemTotal {
-			return Answer{}, refuse("The amount entered must equal the period's total planned cost of %s UGX — that is how the system links your invoice to the plan.",
+			return Answer{}, refuse("The amount entered must equal the period's total planned cost of %s "+homecountry.Currency+" — that is how the system links your invoice to the plan.",
 				thousands(int(b.SystemTotal)))
 		}
 	}
@@ -219,7 +220,7 @@ func invoiceSentMessage(b *InvoiceBasis) string {
 	} else if l := b.ByLead[0].Lead; l != nil {
 		sentTo = "is with " + l.Name + ", the Programme Lead, for confirmation"
 	}
-	return fmt.Sprintf("%s: the %s of UGX %s %s.", what, label, thousands(int(b.Payable)), sentTo)
+	return fmt.Sprintf("%s: the %s of "+homecountry.Currency+" %s %s.", what, label, thousands(int(b.Payable)), sentTo)
 }
 
 // noticeInvoice is _notify_pls_of_invoice: the invoice's Lead, or every
@@ -242,11 +243,11 @@ func (s *Service) noticeInvoice(ctx context.Context, p auth.Principal, id string
 	typeLabel := rules.PartnerInvoice.InvoiceTypeLabels[b.Instalment]
 	people := make([]noticeRecipient, 0, len(recipients))
 	for _, r := range recipients {
-		people = append(people, noticeRecipient{id: r, route: invoiceRoute, label: invoiceRouteLabel})
+		people = append(people, noticeRecipient{id: r, route: invoiceRoute + id, label: invoiceRouteLabel})
 	}
 	notice := scheduledNotice{title: invoiceNoticeTitle, event: invoiceEvent, category: financeCategory, priority: highPriority,
 		contextType: invoiceContext,
-		body: fmt.Sprintf("A partner submitted a %s for %s (payable UGX %s). Confirm it against the plan on Fund Approvals.",
+		body: fmt.Sprintf("A partner submitted a %s for %s (payable "+homecountry.Currency+" %s). Confirm it against the plan on Fund Approvals.",
 			typeLabel, b.Label, thousands(int(g.Payable)))}
 	w := workflowNotices{db: s.db, push: s.noticePush, live: s.live, logger: s.logger}
 	if err := w.sendTo(ctx, s.now(), id, p.UserID, origin, notice, people); err != nil {

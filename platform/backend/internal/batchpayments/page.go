@@ -73,10 +73,10 @@ func NewService(db schooldirectory.Querier, now func() time.Time) *Service {
 
 // payment is one piece of work waiting on a payment file.
 type payment struct {
-	id, kind, school, partner string
-	schoolCode, staff         string
-	hasSchool                 bool
-	amount                    int64
+	id, kind, school, partner      string
+	schoolCode, staff, partnerName string
+	hasSchool                      bool
+	amount                         int64
 }
 
 // Build answers /accounts/batch-payments/.
@@ -89,7 +89,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	for key := range query {
-		if !ownQuery[key] {
+		if !pagegate.DjangoAbsent(ctx) && !ownQuery[key] {
 			return nil, false, nil
 		}
 	}
@@ -102,6 +102,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	}
 	h := &screensv1.PageHeader{Eyebrow: "Finance", Title: "Batch Payments Center",
 		Description: "Export payment files for confirmed advances and verified Partner work. Staff reimbursements remain in the Disbursement Dashboard through receipt confirmation."}
+	if pagegate.DjangoAbsent(ctx) {
+		return &screensv1.GetPageResponse{Header: h, Blocks: tables(budgetpage.CurrencyCode(p.Country), advances, partners), Selection: selection(), WebPath: PagePath}, true, nil
+	}
 	return &screensv1.GetPageResponse{Header: h, Blocks: blocks(budgetpage.CurrencyCode(p.Country), advances, partners), WebPath: PagePath}, true, nil
 }
 
@@ -145,8 +148,9 @@ func (s *Service) read(ctx context.Context, country []string, where string, args
 	}
 	rows, err := s.db.Query(ctx, `
 SELECT a.id, a.activity_type, COALESCE(s.name, ''), s.id IS NOT NULL, COALESCE(a.assigned_partner_id, ''), a.est_cost_cents,
-       COALESCE(s.school_id, ''), COALESCE(a.responsible_staff_id, '')
+       COALESCE(s.school_id, ''), COALESCE(a.responsible_staff_id, ''), COALESCE(pt.name, '')
 FROM activity a
+LEFT JOIN partner pt ON pt.id = a.assigned_partner_id
 LEFT JOIN school s ON s.id = a.school_id
 LEFT JOIN cluster cl ON cl.id = a.cluster_id
 WHERE a.deleted_at IS NULL AND `+where+`
@@ -157,7 +161,7 @@ ORDER BY a.created_at DESC`, append([]any{countryArg}, args...)...)
 	}
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (payment, error) {
 		var p payment
-		err := row.Scan(&p.id, &p.kind, &p.school, &p.hasSchool, &p.partner, &p.amount, &p.schoolCode, &p.staff)
+		err := row.Scan(&p.id, &p.kind, &p.school, &p.hasSchool, &p.partner, &p.amount, &p.schoolCode, &p.staff, &p.partnerName)
 		return p, err
 	})
 	if err != nil {

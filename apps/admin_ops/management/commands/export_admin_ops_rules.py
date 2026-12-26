@@ -9,7 +9,8 @@ platform/backend/internal/adminops/rules.json: for each page, who may open it
 (the page permission, the feed's door and the views' Admin-only guard); the
 labels of a ticket's status and category, an incident's status and severity, a work
 item's status and category; the ticket statuses that are no longer open
-work; how many rows each register lists; and the Data Repair Center's catalogue. A change to any of them must be
+work; how many rows each register lists; the Data Repair Center's catalogue; and
+what the Admin's own dashboard (/dashboard) counts. A change to any of them must be
 exported again; apps/admin_ops/test_admin_ops_rules_export.py fails until it
 is.
 
@@ -142,6 +143,57 @@ def rules() -> dict:
         ),
         "table_page_size": TABLE_PAGE_SIZE,
         "team_plans": team_plans(),
+        "dashboard": dashboard(),
+    }
+
+
+def dashboard() -> dict:
+    """The Admin's dashboard (AdminOpsDashboardService and
+    DashboardMetricsService): the statuses its counts read, the interventions
+    in their order, and the Planning Progress card's periods."""
+    from apps.activities.models import ActivityType
+    from apps.admin_ops.models import Severity, WorkItemCategory, WorkItemStatus
+    from apps.command_center import planning_progress as progress
+    from apps.core.activity_types import (
+        COMPLETED_WORK_STATUSES,
+        NON_FUNDABLE_ACTIVITY_STATUSES,
+        NOT_IN_PLAN_ACTIVITY_STATUSES,
+    )
+    from apps.core.enums import SsaIntervention
+    from apps.ssa.current_year import CURRENT_SSA_STATUSES
+    from apps.ssa.recommendation_models import LIVE_STATES
+
+    return {
+        "active_work_statuses": [
+            str(s)
+            for s in (
+                WorkItemStatus.BACKLOG,
+                WorkItemStatus.SCHEDULED,
+                WorkItemStatus.IN_PROGRESS,
+                WorkItemStatus.WAITING,
+                WorkItemStatus.MONITORING,
+            )
+        ],
+        "critical": str(Severity.CRITICAL),
+        "security": str(WorkItemCategory.SECURITY),
+        "job_failure": str(WorkItemCategory.JOB_FAILURE),
+        "performance": str(WorkItemCategory.PERFORMANCE),
+        "completed_statuses": sorted(COMPLETED_WORK_STATUSES),
+        "not_in_plan_statuses": sorted(NOT_IN_PLAN_ACTIVITY_STATUSES),
+        "non_fundable_statuses": sorted(NON_FUNDABLE_ACTIVITY_STATUSES),
+        "current_ssa_statuses": sorted(CURRENT_SSA_STATUSES),
+        "live_recommendation_states": [str(s) for s in LIVE_STATES],
+        "interventions": [[v, str(label)] for v, label in SsaIntervention.choices],
+        "activity_types": {k: str(v) for k, v in ActivityType.choices},
+        "progress_periods": [
+            {
+                "key": period,
+                "label": progress.PERIOD_LABELS[period],
+                "buckets": progress.BUCKET_COUNT[period],
+                "description": progress.PERIOD_DESCRIPTION[period],
+            }
+            for period in progress.PERIODS
+        ],
     }
 
 

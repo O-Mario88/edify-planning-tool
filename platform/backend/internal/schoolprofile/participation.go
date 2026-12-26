@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -97,7 +98,7 @@ func (s *Service) execution(ctx context.Context, sc school, clusters []string, l
 	k := len(args)
 	done := fmt.Sprintf("a.status = ANY($%d)", k-3)
 	waiting := fmt.Sprintf("a.status = ANY($%d)", k-2)
-	past := fmt.Sprintf(`(a.planned_date < $%[1]d::date OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date < $%[1]d::date))`, k-1)
+	past := fmt.Sprintf(`(a.planned_date < $%[1]d::date OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date < $%[1]d::date))`, k-1)
 	here := fmt.Sprintf("a.school_id = $%d", k)
 	cols := []string{}
 	targets := []any{}
@@ -393,7 +394,7 @@ SELECT COALESCE(cl.name, ''), a.planned_date, a.scheduled_date
 FROM activity a LEFT JOIN cluster cl ON cl.id = a.cluster_id
 WHERE a.activity_type = ANY($%[1]d) AND a.status = ANY($%[2]d)
   AND NOT ((a.planned_date < $%[3]d::date AND a.planned_date IS NOT NULL)
-    OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date < $%[3]d::date AND a.scheduled_date IS NOT NULL))
+    OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date < $%[3]d::date AND a.scheduled_date IS NOT NULL))
   AND `, k-2, k-1, k)+where+`
 ORDER BY a.planned_date, a.scheduled_date, a.id LIMIT 5`, args...)
 	if err != nil {

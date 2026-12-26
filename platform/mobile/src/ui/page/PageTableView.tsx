@@ -17,12 +17,16 @@ import { Check, ChevronDown, ChevronRight, Inbox, Minus, X } from 'lucide-react-
 import type { PageAction, PageCell, PageColumn, PagePager, PageRow, PageTable } from '../../gen/edify/screens/v1/page_pb';
 import type { Palette } from '../../theme';
 import { fonts, useTheme } from '../../theme';
-import { PageBlockView } from './PageBlocksView';
-import { RowActions } from './RowActions';
+import { useOverPage } from '../overPage';
+import { NestedBlock } from './nestedBlock';
+import { NameActions, RowActions } from './RowActions';
+import { nameActions } from './rowName';
 import { asList, rowCard, summaryOf } from './rowCard';
 import { titleCase } from './titleCase';
 import type { RowCard, RowFact } from './rowCard';
 import { cardStyles, toneColor, usePageLink, usePicks } from './shared';
+import { leadRoom } from './leadRoom';
+import { rowKeysOf } from './rowKeys';
 
 /** The Actions column: the menu button, and a row's own button beside it. */
 const ACTIONS_WIDTH = 104;
@@ -117,20 +121,6 @@ export function PageTableView({ table, isBare = false }: PageTableViewProps) {
   );
 }
 
-/** Stable identifier for a row so filtering, sorting or paging cannot attach details to a different record. */
-function stableRowKey(row: PageRow, fallbackIndex: number): string {
-  if (row.pickId) return `pick:${row.pickId}`;
-  if (row.detailsHref) return `detail:${row.detailsHref}`;
-  const linked = row.cells.find((cell) => cell.href);
-  if (linked?.href) return `href:${linked.href}:${row.cells[0]?.text ?? ''}`;
-  const signature = row.cells
-    .map((cell) => cell.text.trim())
-    .filter(Boolean)
-    .slice(0, 3)
-    .join('|');
-  return signature ? `sig:${signature}` : `row:${fallbackIndex}`;
-}
-
 function Grid({ table }: { readonly table: PageTable }) {
   const { colors } = useTheme();
   const [viewWidth, setViewWidth] = useState(0);
@@ -138,7 +128,7 @@ function Grid({ table }: { readonly table: PageTable }) {
   const pickable = pick.isOn ? table.rows.map((row) => row.pickId).filter((id) => id !== '') : [];
   // The first column leads the row when no tick box comes before it.
   const isLead = pickable.length === 0;
-  const widths = table.columns.map((column, index) => {
+  const natural = table.columns.map((column, index) => {
     const edges = (index === 0 && isLead ? EDGE_SIDE - CELL_SIDE : 0) + (index === table.columns.length - 1 ? EDGE_SIDE - CELL_SIDE : 0);
     return (
       columnWidth(
@@ -147,10 +137,12 @@ function Grid({ table }: { readonly table: PageTable }) {
       ) + edges
     );
   });
+  const widths = leadRoom(natural, table.columns, viewWidth);
   const ticked = pickable.filter((id) => pick.picked.includes(id)).length;
   const contentWidth = widths.reduce((sum, width) => sum + width, 0) + (pickable.length > 0 ? PICK_WIDTH : 0);
   const isWide = viewWidth > 0 && contentWidth > viewWidth + 2;
   // As the web's table: one row open at a time, keyed by stable record ID.
+  const rowKeys = rowKeysOf(table.rows);
   const [openRowKey, setOpenRowKey] = useState<string | null>(null);
   return (
     <View onLayout={(event) => setViewWidth(event.nativeEvent.layout.width)}>
@@ -186,7 +178,7 @@ function Grid({ table }: { readonly table: PageTable }) {
             </View>
           ) : null}
           {table.rows.map((row, rowIndex) => {
-            const rowKey = stableRowKey(row, rowIndex);
+            const rowKey = rowKeys[rowIndex]!;
             return (
               <BodyRow
                 key={rowKey}
@@ -261,12 +253,14 @@ function BodyRow({ row, table, widths, isFirst, isLead, picks, isOpen, onToggle,
   const pick = usePicks();
   const isTicked = row.pickId !== '' && pick.picked.includes(row.pickId);
   const canOpen = row.details.length > 0 || row.detailBlocks.length > 0 || row.detailsHref !== '';
+  const named = nameActions(row);
   const primaryHref = row.detailsHref || row.cells.find((cell) => cell.href)?.href || '';
   return (
     <View>
       <Pressable
-        disabled={!canOpen}
-        onPress={onToggle}
+        // Not `disabled`: that would tell a screen reader the row's tick is off too.
+        focusable={canOpen}
+        onPress={canOpen ? onToggle : undefined}
         accessibilityState={canOpen ? { expanded: isOpen } : undefined}
         accessibilityHint={canOpen ? `${isOpen ? 'Hides' : 'Shows'} the details of ${rowName(row)}` : undefined}
         accessibilityActions={[
@@ -319,6 +313,13 @@ function BodyRow({ row, table, widths, isFirst, isLead, picks, isOpen, onToggle,
             toneColor(colors, cell.tone) ??
             (isEmpty ? colors.textSubtle : isLink ? colors.tableLink : cell.strong ? colors.text : colors.textMuted);
           const edge = edgePad(index, row.cells.length, isLead);
+          if (named?.index === index) {
+            return (
+              <View key={index} style={[styles.cellBox, { width: widths[index] ?? 120, alignItems: 'flex-start' }, edge]}>
+                <NameActions actions={named.actions} label={cell.text} style={[styles.cell, { color: rowInk(colors, row) ?? colors.tableLink, fontFamily: fonts.semibold }]} />
+              </View>
+            );
+          }
           return (
             <View key={index} style={[styles.cellBox, { width: widths[index] ?? 120, alignItems: table.columns[index]?.numeric ? 'flex-end' : 'flex-start' }, edge]}>
               <Text
@@ -554,6 +555,7 @@ function ListRows({ table }: { readonly table: PageTable }) {
   const ticked = pickable.filter((id) => pick.picked.includes(id)).length;
   const [open, setOpen] = useState<number | null>(null);
   const openRow = open !== null ? table.rows[open] : undefined;
+  useOverPage(openRow !== undefined);
   return (
     <View>
       {pickable.length > 0 ? (
@@ -639,7 +641,7 @@ function RowDetails({ row, width }: { readonly row: PageRow; readonly width: num
         ))}
       </View>
       {row.detailBlocks.map((block, index) => (
-        <PageBlockView key={index} block={block} />
+        <NestedBlock key={index} block={block} />
       ))}
     </View>
   );
@@ -832,7 +834,7 @@ const styles = StyleSheet.create({
   pager: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, paddingHorizontal: 16, paddingVertical: 12 },
   pagerSummary: { fontFamily: fonts.semibold, fontSize: 12 },
   pagerAlone: { borderTopWidth: 0 },
-  pagerControls: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  pagerControls: { maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   pageButton: { minWidth: 44, minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
   pageGap: { borderColor: 'transparent' },
   pageText: { fontFamily: fonts.bold, fontSize: 12 },

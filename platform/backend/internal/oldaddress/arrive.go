@@ -41,6 +41,20 @@ func opened(base, end string, steps ...string) arrival {
 	}}
 }
 
+// named is an arrival whose links name the record by key as well as by
+// ?open= (an officer's guidance notice and To-Do: ?guidance=<id>).
+func named(key string, a arrival) arrival {
+	open := a.drawer
+	a.drops = append(a.drops, key)
+	a.drawer = func(ctx context.Context, db Querier, p auth.Principal, q url.Values) (string, error) {
+		if q.Get("open") == "" && q.Get(key) != "" {
+			q = url.Values{"open": {q.Get(key)}}
+		}
+		return open(ctx, db, p, q)
+	}
+	return a
+}
+
 // plain is a record's id as an address may carry it; empty for anything else.
 func plain(id string) string {
 	id = strings.TrimSpace(id)
@@ -98,7 +112,7 @@ func notFor(role string, a arrival) arrival {
 var arrivals = map[string]arrival{
 	coachingPage:                  orNew(coachingPage, "Program Lead", []string{"kind", "debrief", "activity"}, "share", "follow-up"),
 	guidancePage:                  orNew(guidancePage, "Program Lead", nil, "edit", "issue", "review", "withdraw"),
-	"/priorities":                 opened(guidancePage+"/", "/acknowledge"),
+	"/priorities":                 named("guidance", opened(guidancePage+"/", "/acknowledge")),
 	"/my-coaching":                opened("/my-coaching/", ""),
 	"/cce-leadership/engagements": opened("/cce-leadership/engagements/", ""),
 	"/cce-leadership/feedback":    opened("/cce-leadership/feedback/", ""),

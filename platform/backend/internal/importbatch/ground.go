@@ -7,6 +7,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // spot is a district or a sub-county: Region is a district's region, or a
@@ -22,12 +23,18 @@ type ground struct {
 	districtAlso, subAlso map[string]string
 }
 
+// ours leaves out the places of a region recorded in another country.
+func ours(region string) string {
+	return `NOT EXISTS (SELECT 1 FROM region g JOIN country_registry.country_alias a ON a.alias = btrim(g.country)
+  JOIN country_registry.country k ON k.id = a.country_id WHERE g.id = ` + region + ` AND k.code <> $1)`
+}
+
 func readGround(c *desk.Call) (*ground, error) {
-	districts, err := desk.Rows[spot](c, `SELECT id, name, COALESCE(region_id, '') FROM district ORDER BY name, id`)
+	districts, err := desk.Rows[spot](c, `SELECT d.id, d.name, COALESCE(d.region_id, '') FROM district d WHERE `+ours("d.region_id")+` ORDER BY d.name, d.id`, homecountry.Code)
 	if err != nil {
 		return nil, err
 	}
-	subs, err := desk.Rows[spot](c, `SELECT id, name, district_id FROM sub_county ORDER BY name, id`)
+	subs, err := desk.Rows[spot](c, `SELECT s.id, s.name, s.district_id FROM sub_county s JOIN district d ON d.id = s.district_id WHERE `+ours("d.region_id")+` ORDER BY s.name, s.id`, homecountry.Code)
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +276,7 @@ func openAccount(c *desk.Call, name string) (string, error) {
 		return "", err
 	}
 	if _, err := c.Exec(`INSERT INTO staff_profile (id, user_id, title, country, onboarding_state, environment, source, created_at, updated_at)
- VALUES ($1, $2, 'CCEO', 'Uganda', 'pending', 'production', 'manual_upload', $3, $3)`, staff, user, c.Now); err != nil {
+ VALUES ($1, $2, 'CCEO', '`+homecountry.SQLName+`', 'pending', 'production', 'manual_upload', $3, $3)`, staff, user, c.Now); err != nil {
 		return "", err
 	}
 	_, err := c.Exec(`INSERT INTO staff_setup_candidate (id, created_at, updated_at, full_name, normalized_name, school_count, sample_school_ids, email, status, matched_user_id)

@@ -201,6 +201,28 @@ func (d *Desk) EnsurePending(ctx context.Context, p auth.Principal) error {
 	return d.run(ctx, p, activities.Origin{}, func(s *save) error { return s.ensurePending(ctx) })
 }
 
+// OweOnSignIn gives someone signing in the agreements in force that they
+// have none for, so HR's register lists what a new starter owes before they
+// open a policy (documents_policy_obligations_on_login). It never stops the
+// sign-in.
+func (d *Desk) OweOnSignIn(ctx context.Context, userID string) {
+	var p auth.Principal
+	err := d.DB.QueryRow(ctx, `SELECT u.id, COALESCE(u.active_role, ''), COALESCE((SELECT sp.id FROM staff_profile sp WHERE sp.user_id = u.id LIMIT 1), '')
+FROM "user" u WHERE u.id = $1`, userID).Scan(&p.UserID, &p.ActiveRole, &p.StaffProfileID)
+	if err == nil {
+		var r reader
+		if r, err = readerOf(ctx, d.DB, p); err == nil {
+			var owes bool
+			if owes, err = NewService(d.DB, d.Now).wouldAssign(ctx, r, localDay(d.Now())); err == nil && owes {
+				err = d.EnsurePending(ctx, p)
+			}
+		}
+	}
+	if err != nil {
+		d.Logger.WarnContext(ctx, "the policies owed at sign-in were not recorded", "user", userID, "error", err.Error())
+	}
+}
+
 func (s *save) ensurePending(ctx context.Context) error {
 	r, err := readerOf(ctx, s.tx, s.p)
 	if err != nil {

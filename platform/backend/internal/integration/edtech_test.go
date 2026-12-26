@@ -373,6 +373,16 @@ func TestWhatASchoolNeedsNextIsSuggestedAndAnswered(t *testing.T) {
 	r.shows("pl", "/extra-work", "Ask the school")
 	r.shows("pc", "/edtech/reviews?tab=tasks", "Assigned")
 	r.lacks("pc", "/edtech/workspace", keys[0][1], keys[1][1])
+	// Trained, and the devices are hardly used: more training on using them in lessons, until a check finds them in use.
+	r.taughtAt(r.core, "EDTECH_FOUNDATIONS", r.day(-35), "completed")
+	checks := func(day int, hours string) {
+		r.saves("pc", "/edtech/equipment/"+r.text(`SELECT id FROM impact_edtech_deployment WHERE school_id = $1`, r.core)+"/check", f("on", r.day(day), "working", "19", "teachers", "2", "hours", hours))
+		r.saves("ia", "/edtech/checks/"+r.text(`SELECT id FROM impact_edtech_check ORDER BY created_at DESC LIMIT 1`)+"/confirm", nil)
+	}
+	checks(-1, "1")
+	r.shows("pc", "/edtech/workspace", "Plan EdTech Integration training", "less than 2 hours a week")
+	checks(-1, "6")
+	r.lacks("pc", "/edtech/workspace", "Plan EdTech Integration training")
 	r.refuses("pc", "/edtech/settings/rules/untrained", f("on", "no", "amount", "30"), "not open to you")
 	r.saves("admin", "/edtech/settings/rules/untrained", f("on", "no", "amount", "30"))
 	r.shows("admin", "/edtech/settings", "Off")

@@ -172,7 +172,7 @@ func page(ctx context.Context, p auth.Principal, team teams.PartnerTeam, query u
 	number, pages := closedschools.PageOf(query.Get(pageParam), len(team.Members), rules.PageSize)
 	for _, m := range team.Members[(number-1)*rules.PageSize : min(number*rules.PageSize, len(team.Members))] {
 		cells := []*screensv1.PageCell{
-			{Text: collapse(m.Name + m.Title)},
+			{Text: collapse(m.Name + " · " + m.Title)},
 			{Text: collapse(role(m.Role))},
 			contact(m),
 			{Text: login(m)},

@@ -71,6 +71,10 @@ func TestEveryRoleIsSentWhereTheExistingApplicationSendsIt(t *testing.T) {
 	}
 }
 
+// drawnBefore are addresses the existing application draws a page at, so its
+// export has no redirect for them; the same reading is another page's here.
+var drawnBefore = map[string]bool{"/mfi-portal": true, "/rvp/approvals": true}
+
 // Every address of the table is one the answers cover.
 func TestEveryOldAddressIsCompared(t *testing.T) {
 	raw, err := os.ReadFile("testdata/redirects.json")
@@ -87,7 +91,7 @@ func TestEveryOldAddressIsCompared(t *testing.T) {
 		asked[strings.TrimSuffix(path, "/")] = true
 	}
 	for address := range addresses {
-		if !asked[address] {
+		if !asked[address] && !drawnBefore[address] {
 			t.Errorf("%s is not in the exported answers", address)
 		}
 	}
@@ -143,6 +147,7 @@ func TestALinkOpensTheRecordItNames(t *testing.T) {
 			"/team/coaching/new?cceo=s1&kind=one_to_one"},
 		{"a new record for a reader who writes none", admin, nil, "/team/coaching?open=new", "", ""},
 		{"the officer's own guidance", auth.Principal{ActiveRole: "CCEO"}, nil, "/priorities?open=g1", "/priorities", "/priorities/guidance/g1/acknowledge"},
+		{"the officer's guidance notice", auth.Principal{ActiveRole: "CCEO"}, nil, "/priorities?guidance=g1", "/priorities", "/priorities/guidance/g1/acknowledge"},
 		{"a filter is kept", admin, nil, "/ia/learning/?view=findings&open=f1", "/ia/learning/?view=findings", "/ia/learning/findings/f1/"},
 		{"a kind and its record", admin, nil, "/ia/school-evidence/?tab=learning&open=learning-r1", "/ia/school-evidence/?tab=learning", "/ia/school-evidence/learning/r1/"},
 		{"a rule waiting for its review", admin, inReview, "/ia/framework/?open=rule-r1", "/ia/framework/", "/priorities/ssa-mapping/rules/r1/review"},

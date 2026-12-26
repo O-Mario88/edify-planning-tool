@@ -106,14 +106,9 @@ func Openable(ctx context.Context, q Querier, p auth.Principal, s Scope, key str
 	if err != nil || id != "" || !mayTake || p.StaffProfileID == "" {
 		return id, err
 	}
-	var country *string
-	err = q.QueryRow(ctx, `SELECT country FROM staff_profile WHERE user_id = $1 AND deleted_at IS NULL LIMIT 1`, p.UserID).Scan(&country)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return "", fmt.Errorf("schooldirectory: reading the officer's country: %w", err)
-	}
-	c := ""
-	if country != nil {
-		c = *country
+	c, err := officerCountry(ctx, q, p)
+	if err != nil {
+		return "", err
 	}
 	return find(ctx, q, unheldBase(c), key)
 }
@@ -134,14 +129,9 @@ func RecordVisible(ctx context.Context, q Querier, p auth.Principal, s Scope, sc
 	case !mayTake || p.StaffProfileID == "":
 		return false, nil
 	}
-	var country *string
-	err := q.QueryRow(ctx, `SELECT country FROM staff_profile WHERE user_id = $1 AND deleted_at IS NULL LIMIT 1`, p.UserID).Scan(&country)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return false, fmt.Errorf("schooldirectory: reading the officer's country: %w", err)
-	}
-	c := ""
-	if country != nil {
-		c = *country
+	c, err := officerCountry(ctx, q, p)
+	if err != nil {
+		return false, err
 	}
 	b := unheldBase(c)
 	b.and("s.id = " + b.arg(schoolID))
@@ -260,4 +250,53 @@ func SSAGroups(scores []SSAScore) ([]SSAGroup, bool) {
 		}
 	}
 	return groups, has
+}
+
+// OpenableOf is Openable for many keys at once: those whose profile p may
+// open.
+func OpenableOf(ctx context.Context, q Querier, p auth.Principal, s Scope, keys, closedStatuses []string, mayTake bool) (map[string]bool, error) {
+	open := map[string]bool{}
+	mark := func(b *sqlb) error {
+		b.and("(s.school_id = ANY(" + b.arg(keys) + ") OR s.id = ANY(" + b.arg(keys) + "))")
+		rows, err := q.Query(ctx, "SELECT s.id, s.school_id FROM school s WHERE "+b.where(), b.args...)
+		if err != nil {
+			return fmt.Errorf("schooldirectory: finding the schools: %w", err)
+		}
+		var id, code string
+		_, err = pgx.ForEachRow(rows, []any{&id, &code}, func() error {
+			open[id], open[code] = true, true
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("schooldirectory: finding the schools: %w", err)
+		}
+		return nil
+	}
+	b := &sqlb{}
+	b.and("s.deleted_at IS NULL")
+	operatingReach := b.reach(s)
+	closed := "s.operational_status = ANY(" + b.arg(closedStatuses) + ")"
+	b.and(fmt.Sprintf(`(s.operational_status IN ('active', 'reopened') AND (%s)) OR (%s AND (%s))`,
+		operatingReach, closed, b.closedReach(s)))
+	if err := mark(b); err != nil || !mayTake || p.StaffProfileID == "" {
+		return open, err
+	}
+	country, err := officerCountry(ctx, q, p)
+	if err != nil {
+		return nil, err
+	}
+	return open, mark(unheldBase(country))
+}
+
+// officerCountry is the country on a field officer's staff profile.
+func officerCountry(ctx context.Context, q Querier, p auth.Principal) (string, error) {
+	var country *string
+	err := q.QueryRow(ctx, `SELECT country FROM staff_profile WHERE user_id = $1 AND deleted_at IS NULL LIMIT 1`, p.UserID).Scan(&country)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("schooldirectory: reading the officer's country: %w", err)
+	}
+	if country == nil {
+		return "", nil
+	}
+	return *country, nil
 }

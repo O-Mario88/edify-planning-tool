@@ -216,6 +216,9 @@ func saveEvent(c *call, f *sheet) (desk.Answer, error) {
 	if !ok {
 		return desk.Answer{}, closed()
 	}
+	if err := c.OpenDay(*c.day("on")); err != nil {
+		return desk.Answer{}, err
+	}
 	var id string
 	if _, err := c.One(`INSERT INTO edtech.event (region_id, country_id, kind, title, held_on, venue, expected, created_by, created_at) VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9) RETURNING id::text`,
 		[]any{p.Region.ID, p.ID, c.text("kind"), c.text("title"), c.day("on"), c.text("venue"), c.whole("expected"), c.Person.UserID, c.Now}, &id); err != nil {

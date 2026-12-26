@@ -17,6 +17,8 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneynotice"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
 
@@ -55,8 +57,7 @@ func (s *Service) Routes() []desk.Route {
 	return []desk.Route{
 		{Path: week + "/approve", Gate: weeklyGate, Drawer: s.approveWeekDrawer, Save: s.approveWeek},
 		{Path: week + "/(?:return|return-drawer)", Gate: weeklyGate, Drawer: s.returnWeekDrawer, Save: s.returnWeek},
-		{Path: "/fund-requests/advances/([^/]+)/pl-approve", Gate: weeklyGate, Save: s.approveAccounts,
-			Drawer: desk.Confirm("Approve Accountability", "", "You confirm the money is accounted for. It goes to the Accountant to clear.", "Approve")},
+		{Path: "/fund-requests/advances/([^/]+)/pl-approve", Gate: weeklyGate, Save: s.approveAccounts, Drawer: s.approveAccountsDrawer},
 		{Path: "/fund-requests/advances/([^/]+)/pl-return", Gate: weeklyGate, Save: s.returnAccounts, Drawer: s.returnAccountsDrawer},
 		{Path: "/fund-approvals/approve", Gate: approvalsGate, Drawer: s.approvePlanDrawer, Save: s.approvePlan},
 		{Path: "/fund-approvals/return", Gate: approvalsGate, Drawer: s.returnPlanDrawer, Save: s.returnPlan},
@@ -78,6 +79,7 @@ func (s *Service) Routes() []desk.Route {
 		{Path: "/disbursements/drawer", Gate: desksGate, Drawer: s.monthDrawer, Save: s.month},
 		{Path: "/finance/actions/drawer", Gate: desksGate, Drawer: s.actionDrawer, Save: s.action},
 		{Path: "/accounts/partner-invoices/([^/]+)/pay", Gate: partnersGate, Drawer: s.payInvoiceDrawer, Save: s.payInvoice},
+		{Path: "/accounts/partner-invoices/([^/]+)/void", Gate: partnersGate, Drawer: s.voidInvoiceDrawer, Save: s.voidInvoice},
 		{Path: amendmentsPage + "/([^/]+)/(approve|return|reject)", Gate: amendmentsPage, Drawer: s.amendmentDrawer, Save: s.reviewAmendment},
 		{Path: "/activities/([^/]+)/closure/close", Gate: closureGate, Save: s.close,
 			Drawer: desk.Confirm("Close Activity", "", "The record is locked, its figures are frozen and it moves to Completed Activities.", "Close Activity")},
@@ -125,7 +127,16 @@ func accountants(c *desk.Call) ([]string, error) {
 	return desk.Column[string](c, `SELECT id FROM "user" WHERE active_role = 'Accountant' AND is_active ORDER BY created_at DESC`)
 }
 
-// tell sends a finance notice; the decision stands without it.
+// closes takes down the notices a step has answered; the decision stands
+// without it.
+func closes(c *desk.Call, step, kind, id string) {
+	if err := c.Try(func() error { return moneynotice.Close(c, c.Tx(), step, kind, id, c.Now) }); err != nil {
+		c.Logger().WarnContext(c, "the notices a money step answered stay open", "step", step, "record", id, "error", err.Error())
+	}
+}
+
+// tell sends a finance notice and takes down the ones it answers; the
+// decision stands without it.
 func tell(c *desk.Call, kind, id, event, title, body string, to ...string) {
 	people := []string{}
 	for _, p := range to {
@@ -133,6 +144,7 @@ func tell(c *desk.Call, kind, id, event, title, body string, to ...string) {
 			people = append(people, p)
 		}
 	}
+	closes(c, event, kind, id)
 	c.Tells(desk.Notice{Event: event, Category: "finance", Priority: "high", Title: title, Body: body, Kind: kind, ID: id}, people...)
 }
 
@@ -145,7 +157,7 @@ func tellAccountants(c *desk.Call, kind, id, event, title, body string) error {
 	return nil
 }
 
-func ugx(n int64) string { return "UGX " + desk.Thousands(n) }
+func ugx(n int64) string { return homecountry.Currency + " " + desk.Thousands(n) }
 
 func pick(n *int64, other int64) int64 {
 	if n == nil {

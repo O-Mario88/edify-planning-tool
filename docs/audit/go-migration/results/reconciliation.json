@@ -1,0 +1,61 @@
+[
+ {
+  "figure": "Core and Champion schools",
+  "ways": {
+   "records": "142",
+   "tile": "142",
+   "table": "142"
+  },
+  "result": "PASS"
+ },
+ {
+  "figure": "Clusters",
+  "ways": {
+   "records": "16",
+   "table": "16",
+   "file": "16"
+  },
+  "result": "PASS"
+ },
+ {
+  "figure": "Loans on record",
+  "ways": {
+   "records": "74",
+   "lenders_added": 74,
+   "file": "74"
+  },
+  "result": "PASS"
+ },
+ {
+  "figure": "Loans paid out",
+  "ways": {
+   "records": "72",
+   "lenders_added": 72
+  },
+  "result": "PASS"
+ },
+ {
+  "figure": "Money lent out",
+  "ways": {
+   "records": "55",
+   "lenders_added": 55
+  },
+  "result": "PASS"
+ },
+ {
+  "figure": "Schools waiting to be planned (Planning)",
+  "ways": {
+   "table": "74",
+   "file": "74"
+  },
+  "result": "PASS"
+ },
+ {
+  "figure": "Visits planned in the country this year",
+  "ways": {
+   "country_row": "20",
+   "leads_added": "20"
+  },
+  "result": "PASS"
+ }
+]

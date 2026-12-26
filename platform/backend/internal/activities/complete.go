@@ -148,8 +148,16 @@ type completionPlan struct {
 // existing completion's refusals roll its one transaction back.
 func (s *Service) Complete(ctx context.Context, p auth.Principal, req CompleteRequest, origin Origin) (CompleteAnswer, error) {
 	answer, err := s.completeOwn(ctx, p, req, origin)
-	if errors.Is(err, ErrHandOn) && req.Sessions {
-		return s.completeWork(ctx, p, req, origin)
+	if !req.Sessions {
+		return answer, err
+	}
+	if errors.Is(err, ErrHandOn) {
+		answer, err = s.completeWork(ctx, p, req, origin)
+	}
+	if err != nil {
+		if made, failure := s.repeats(ctx, p, req.ActivityID, req.Form, err); failure != nil || made {
+			return CompleteAnswer{ActivityID: strings.TrimSpace(req.ActivityID), Message: sentAlready}, failure
+		}
 	}
 	return answer, err
 }

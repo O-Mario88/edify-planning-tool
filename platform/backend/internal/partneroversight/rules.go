@@ -29,6 +29,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -226,7 +228,7 @@ var rules = mustLoad(rulesJSON)
 
 func mustLoad(raw []byte) Rules {
 	var r Rules
-	if err := json.Unmarshal(raw, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(raw), &r); err != nil {
 		panic(fmt.Sprintf("partneroversight: rules.json: %v", err))
 	}
 	for _, key := range []string{"recorded", "partners_engaged", "follow_ups_due", "observations"} {

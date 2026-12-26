@@ -20,11 +20,11 @@ import (
 
 // rowActions are the milestone's button: the Director confirms its source
 // figure until the master is published, then Impact Assessment distributes
-// it.
+// it and the Director reads who holds it.
 func (sel selection) rowActions(ws *workspace, r *row) []*screensv1.PageAction {
 	base := Path + "/milestones/" + url.PathEscape(r.id) + "/"
 	switch {
-	case sel.role.Distributor && ws.published && r.method == fieldCascade && !r.needsConfirmation:
+	case sel.divides && ws.published && r.method == fieldCascade && !r.needsConfirmation:
 		label := "Distribute"
 		switch r.status {
 		case "Distributed":
@@ -35,6 +35,8 @@ func (sel selection) rowActions(ws *workspace, r *row) []*screensv1.PageAction {
 			label = "Continue"
 		}
 		return []*screensv1.PageAction{desk.Button(label, base+"distribute", r.status != "Distributed")}
+	case sel.role.Director && ws.published && r.method == fieldCascade && r.state != nil && len(r.state.rows) > 0:
+		return []*screensv1.PageAction{desk.Button("Holders", base+"holders", false)}
 	case sel.role.Director && !ws.published:
 		return []*screensv1.PageAction{desk.Button("Confirm source figure", base+"confirm", r.needsConfirmation)}
 	}
@@ -42,12 +44,12 @@ func (sel selection) rowActions(ws *workspace, r *row) []*screensv1.PageAction {
 }
 
 // headerActions are the page's: publishing the master, and staging a file.
-func headerActions(role door, ws *workspace, fy string) []*screensv1.PageAction {
+func headerActions(sel selection, ws *workspace, fy string) []*screensv1.PageAction {
 	out := []*screensv1.PageAction{}
-	if role.Director && ws != nil && !ws.published {
+	if sel.publishes && ws != nil && !ws.published {
 		out = append(out, desk.Button("Publish and lock master", Path+"/publish/"+url.PathEscape(fy), true))
 	}
-	if role.Import {
+	if sel.role.Import {
 		out = append(out, desk.Button("Import country priorities", Path+"/import?fy="+url.QueryEscape(fy), false))
 	}
 	return out
@@ -131,42 +133,4 @@ func (s *Service) stagedImport(ctx context.Context, fy, asked string) ([]*screen
 		out = append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: commit}})
 	}
 	return append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}}), nil
-}
-
-// memberSpreads are the officers' own shares still waiting for their
-// quarterly spread to be approved.
-func (s *Service) memberSpreads(ctx context.Context, lead, fy string) (*screensv1.PageBlock, error) {
-	rows, err := s.db.Query(ctx, `SELECT a.id, COALESCE(m.title, 'Milestone'), COALESCE(u.name, ''), COALESCE(trim_scale(a.allocated_target)::text, '0'), COALESCE(m.target_unit, ''),
-  COALESCE(a.quarter_status, '') FROM hr_milestone_allocation a JOIN hr_milestone_allocation t ON t.id = a.parent_id
- JOIN hr_priority_milestone m ON m.id = a.milestone_id JOIN hr_strategic_priority sp ON sp.id = m.priority_id
- LEFT JOIN staff_profile s ON s.id = a.employee_id LEFT JOIN "user" u ON u.id = s.user_id
- WHERE sp.fy = $1 AND a.allocated_to_type = 'employee' AND a.status = 'approved' AND t.team_id = $2
- ORDER BY sp.sequence, m.source_order, u.name`, fy, lead)
-	if err != nil {
-		return nil, fmt.Errorf("targetdistribution: reading the officers' shares: %w", err)
-	}
-	defer rows.Close()
-	t := &screensv1.PageTable{Title: "Officer allocations"}
-	for _, c := range []string{"Milestone", "Officer", "Annual target", "Quarterly spread"} {
-		t.Columns = append(t.Columns, &screensv1.PageColumn{Label: c})
-	}
-	for rows.Next() {
-		var id, title, name, target, unit, spread string
-		if err := rows.Scan(&id, &title, &name, &target, &unit, &spread); err != nil {
-			return nil, fmt.Errorf("targetdistribution: reading an officer's share: %w", err)
-		}
-		row := &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: title}, {Text: name, Strong: true}, {Text: strings.TrimSpace(target + " " + unit)}}}
-		if spread == "approved" {
-			row.Cells = append(row.Cells, &screensv1.PageCell{Text: "Approved", Tone: "success"})
-			desk.Act(row)
-		} else {
-			row.Cells = append(row.Cells, &screensv1.PageCell{Text: "Awaiting approval", Tone: "warning"})
-			desk.Act(row, desk.Button("Approve spread", TeamPath+"/"+url.PathEscape(id)+"/quarters", true))
-		}
-		t.Rows = append(t.Rows, row)
-	}
-	if err := rows.Err(); err != nil || len(t.Rows) == 0 {
-		return nil, err
-	}
-	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}}, nil
 }

@@ -38,6 +38,7 @@ const (
 // (internal/activities.Service).
 type ProjectAssigner interface {
 	ProjectAssignSelectionFor(ctx context.Context, p auth.Principal, raw string) (activities.ProjectAssignSelection, error)
+	PartnerTrainings(ctx context.Context, projects []string) ([]activities.Training, error)
 	AssignProjectPartner(ctx context.Context, p auth.Principal, req activities.ProjectAssignRequest, origin activities.Origin) (activities.Answer, error)
 }
 
@@ -105,7 +106,15 @@ func (s *Service) projectAssignDrawerInGo(ctx context.Context, p auth.Principal,
 	if err != nil {
 		return nil, true, fmt.Errorf("screens: reading the year's follow-up rule: %w", err)
 	}
-	return &screensv1.GetDrawerResponse{Drawer: projectAssignDrawer(sel, partners, followUpNamed)}, true, nil
+	projects := []string{}
+	for _, r := range sel.Included() {
+		projects = append(projects, r.ProjectID)
+	}
+	trainings, err := s.projectAssign.PartnerTrainings(ctx, projects)
+	if err != nil {
+		return nil, true, err
+	}
+	return &screensv1.GetDrawerResponse{Drawer: projectAssignDrawer(sel, partners, followUpNamed, trainings)}, true, nil
 }
 
 // projectAssignNothing is the view's words when no selected school may go
@@ -123,10 +132,8 @@ func drawerNotAvailable(message string) *screensv1.PageDrawer {
 		Items: []*screensv1.DrawerItem{note(message, "warning")}}
 }
 
-// projectAssignDrawer is partials/projects/bulk_partner_drawer.html as the
-// feed reads it: the training choice is drawn only once In-school Training
-// is chosen, which the feed does not see.
-func projectAssignDrawer(sel activities.ProjectAssignSelection, partners []coreforms.Partner, followUpNamed bool) *screensv1.PageDrawer {
+// projectAssignDrawer is partials/projects/bulk_partner_drawer.html.
+func projectAssignDrawer(sel activities.ProjectAssignSelection, partners []coreforms.Partner, followUpNamed bool, trainings []activities.Training) *screensv1.PageDrawer {
 	included := len(sel.Included())
 	items := []*screensv1.DrawerItem{drawerText("Selected project schools")}
 	for _, r := range sel.Rows {
@@ -164,7 +171,7 @@ func projectAssignDrawer(sel activities.ProjectAssignSelection, partners []coref
 		}
 		purpose.Options = append(purpose.Options, &screensv1.DrawerOption{Value: choice[0], Label: choice[1]})
 	}
-	items = append(items, drawerField(partner), drawerField(why), drawerField(purpose), drawerText(bulkAssignDay), drawerText(projectAssignEvery))
+	items = append(items, drawerField(partner), drawerField(why), drawerField(purpose), drawerField(trainingChoice(trainings)), drawerText(bulkAssignDay), drawerText(projectAssignEvery))
 	return &screensv1.PageDrawer{
 		Title:       fmt.Sprintf("Assign %d %s to a partner", included, pluralWord(included, "project school", "project schools")),
 		HasRequired: true, CancelLabel: "Cancel", Items: items,

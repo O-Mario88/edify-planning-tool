@@ -242,6 +242,9 @@ func (s *Service) cancelInTx(ctx context.Context, tx pgx.Tx, pl *cancelPlan) err
 		pl.a.id, pl.reason, pl.now); err != nil {
 		return fmt.Errorf("activities: cancelling the visit: %w", err)
 	}
+	if err := releaseNeeds(ctx, tx, pl.a.id, "cancelled", "The planned activity was cancelled; the need is back in the queue.", pl.now); err != nil {
+		return err
+	}
 	if !in(offPlanStatuses, pl.a.status) {
 		var day *string
 		if !pl.a.plannedDate.IsZero() {

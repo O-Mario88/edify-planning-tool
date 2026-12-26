@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 )
 
@@ -78,7 +79,7 @@ var noteTemplates = map[string]string{
 	NoteDue:          "Reminder from {lender}: Your school loan installment is due on {date}. Please check your secure statement or contact your loan officer for assistance. {secure_link}",
 	NoteOverdue:      "{lender} repayment reminder: Our records indicate a payment may be overdue. Please check your secure loan statement or contact your loan officer. {secure_link}",
 	NoteReceipt:      "{lender}: We have received your payment receipt for loan {reference} and are checking it. It counts towards your balance once verified.",
-	NoteVerified:     "{lender}: Your loan payment of UGX {amount} on {date} has been verified. View your updated statement securely: {secure_link}",
+	NoteVerified:     "{lender}: Your loan payment of " + homecountry.Currency + " {amount} on {date} has been verified. View your updated statement securely: {secure_link}",
 	NoteSettled:      "{lender}: Your school loan is fully settled according to our verified records. Please follow up on any outstanding collateral release process.",
 	NoteCollateral:   "{lender}: An update on the release of your loan security for {reference}. Please contact your loan officer to arrange it.",
 	NoteGeneral:      "Edify: Your school loan application {reference} is being processed by {lender}. For inquiries, contact the lender using the official contact details provided.",
@@ -172,7 +173,7 @@ func (c *caseData) eligibleNotes(sender Sender) map[string]noteFacts {
 				for _, a := range payment.Allocations {
 					applied += a.Amount
 				}
-				out[NoteVerified] = noteFacts{date: day(payment.ValueDate), amount: strings.TrimPrefix(ugx(applied), "UGX ")}
+				out[NoteVerified] = noteFacts{date: day(payment.ValueDate), amount: strings.TrimPrefix(ugx(applied), homecountry.Currency+" ")}
 				break
 			}
 		}

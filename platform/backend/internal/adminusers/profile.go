@@ -20,6 +20,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
@@ -209,7 +210,7 @@ func (s *Service) details(ctx context.Context, a member, partner bool) (*screens
 	items := []*screensv1.PageFormItem{
 		pagedraw.Field(&screensv1.DrawerField{Name: "name", Label: "Full Name", Kind: "text", Required: true, Value: a.name}),
 		pagedraw.Field(&screensv1.DrawerField{Name: "email", Label: "Email Address", Kind: "email", Required: true, Value: a.email}),
-		pagedraw.Field(&screensv1.DrawerField{Name: "phone", Label: "Phone Number", Kind: "text", Value: a.phone, Placeholder: "+256..."}),
+		pagedraw.Field(&screensv1.DrawerField{Name: "phone", Label: "Phone Number", Kind: "text", Value: a.phone, Placeholder: homecountry.DialCode + "..."}),
 		pagedraw.Field(&screensv1.DrawerField{Name: "role", Label: "Primary Active Role", Kind: "select", Required: true, Value: a.role, Options: roles}),
 		pagedraw.Field(&screensv1.DrawerField{Name: "additional_roles", Label: "Additional/Secondary Roles", Kind: "checklist",
 			Value: strings.Join(others, ","), Options: withDetail(roles)}),

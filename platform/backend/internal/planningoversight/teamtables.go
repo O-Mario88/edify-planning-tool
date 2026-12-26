@@ -8,6 +8,8 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/stafflogs"
 )
@@ -136,7 +138,7 @@ func kpiStrip(f fold, labels []string, title string) *screensv1.PageBlock {
 		{intcomma(int64(f.total)), strconv.Itoa(f.staff) + " staff · " + strconv.Itoa(f.partner) + " partner", "neutral"},
 		{intcomma(int64(f.undated)), z[1].Helper, tone(f.undated > 0, "warning")},
 		{intcomma(int64(f.atRisk)), strconv.Itoa(f.costMissing) + " scheduled without a cost", tone(f.atRisk > 0, "danger")},
-		{"UGX " + intcomma(f.budget), "From " + strconv.Itoa(f.staff+f.partner) + " scheduled", "neutral"},
+		{homecountry.Currency + " " + intcomma(f.budget), "From " + strconv.Itoa(f.staff+f.partner) + " scheduled", "neutral"},
 		exec,
 		{intcomma(int64(f.awaiting)), strconv.Itoa(f.unpaid) + " verified and unpaid", tone(f.awaiting > 0, "warning")},
 	}
@@ -189,7 +191,9 @@ func (it *item) interventionCell() *screensv1.PageCell {
 	return cell(orDash(stafflogs.StatusLabel(it.intervention)), "")
 }
 
-func (it *item) costCell() *screensv1.PageCell { return cell("UGX "+intcomma(it.plannedCost), "") }
+func (it *item) costCell() *screensv1.PageCell {
+	return cell(homecountry.Currency+" "+intcomma(it.plannedCost), "")
+}
 
 func (it *item) salesforceCell() *screensv1.PageCell {
 	return cell(first(it.salesforceID, rules.TeamPlan.Items.Words.NotInSF), "")
@@ -227,8 +231,10 @@ func (it *item) ownMenu() []*screensv1.PageAction {
 	}
 	out := []*screensv1.PageAction{menu("menu", "View Details", at)}
 	if it.status != "completed" && it.status != "cancelled" {
-		out = append(out, menu("menu", "Reschedule", at+"/reschedule-drawer"), menu("menu", "Complete", at+"/complete-drawer"),
-			menu("danger", "Cancel", at+"/cancel-drawer"))
+		if it.status != myplan.AwaitingOwner {
+			out = append(out, menu("menu", "Reschedule", at+"/reschedule-drawer"), menu("menu", "Complete", at+"/complete-drawer"))
+		}
+		out = append(out, menu("danger", "Cancel", at+"/cancel-drawer"))
 	}
 	return out
 }

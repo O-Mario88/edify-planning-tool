@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 
 import { accessToken, currentPath } from './auth';
 import { environment } from './environment';
+import { isUganda } from './home';
 
 export interface MapSchoolTotals {
   readonly schools: number;
@@ -137,8 +138,13 @@ export function buildCountryMapTabs(fy: string): readonly MapNavTab[] {
 
 let cachedGeo: UgandaDistrictGeoJSON | null = null;
 
-/** Reads the bundled UBOS district GeoJSON once on the server for instant SSR rendering. */
+/**
+ * Reads the bundled UBOS district GeoJSON once on the server for instant SSR
+ * rendering. Only Uganda's outlines are held: another country's map shows its
+ * schools without them.
+ */
 export function loadUgandaGeoJSON(): UgandaDistrictGeoJSON {
+  if (!isUganda()) return { type: 'FeatureCollection', features: [] };
   if (cachedGeo) return cachedGeo;
   const geoPath = path.join(process.cwd(), 'public', 'geo', 'uganda_districts.geojson');
   if (fs.existsSync(/*turbopackIgnore: true*/ geoPath)) {

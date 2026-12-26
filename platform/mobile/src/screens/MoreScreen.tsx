@@ -15,6 +15,7 @@ import type { Session } from '../gen/edify/identity/v1/identity_pb';
 import type { NavSection } from '../gen/edify/screens/v1/navigation_pb';
 import { fonts, radius, spacing, type, useTheme } from '../theme';
 import { SvgIcon } from '../ui/SvgIcon';
+import { roleLabel } from './admin/accountsData';
 import { isWorkingAsActing, offersWorkAs, workAsChoices } from './acting/actingData';
 
 interface WebOnlyScreenProps {
@@ -60,7 +61,7 @@ export function MenuScreen({ session, sections, isNative, onOpen }: MenuScreenPr
         <View style={styles.accountText}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>{session.name}</Text>
           <Text style={[styles.body, styles.accountBody, { color: colors.textMuted }]}>
-            {[session.activeRole, ...(isWorkingAsActing(session) && session.acting ? [session.acting.shortLabel, session.acting.monthLabel] : []), session.email].join(' · ')}
+            {[roleLabel(session.activeRole), ...(isWorkingAsActing(session) && session.acting ? [session.acting.shortLabel, session.acting.monthLabel] : []), session.email].join(' · ')}
           </Text>
         </View>
       </View>
@@ -79,7 +80,7 @@ export function MenuScreen({ session, sections, isNative, onOpen }: MenuScreenPr
                 style={[styles.row, index > 0 && { borderTopWidth: 1, borderTopColor: colors.raisedBorder }]}
               >
                 <SvgIcon xml={item.iconSvg} size={20} color={colors.textMuted} />
-                <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={1}>
+                <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={2}>
                   {item.label}
                 </Text>
                 {isNative(item.url) ? (
@@ -156,7 +157,7 @@ function RoleSwitcher({ session }: { readonly session: Session }) {
             accessibilityLabel={choice.isCurrent ? `${choice.label}, current` : `Work as ${choice.label}`}
             style={[styles.row, index > 0 && { borderTopWidth: 1, borderTopColor: colors.raisedBorder }]}
           >
-            <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={1}>
+            <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={2}>
               {choice.label}
             </Text>
             {pending === choice.key ? <ActivityIndicator size="small" color={colors.primary} /> : null}

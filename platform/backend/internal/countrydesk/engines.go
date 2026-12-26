@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The two rules engines (apps.leadership.services and
@@ -60,9 +61,12 @@ func scopeID(prefix, id string) string {
 	return prefix + id
 }
 
-func percent(share float64) string         { return fmt.Sprintf("%.0f%%", share*100) }
-func places(v float64, digits int) float64 { p := math.Pow10(digits); return math.RoundToEven(v*p) / p }
-func ugx(n int64) string                   { return "UGX " + desk.Thousands(n) }
+func percent(share float64) string { return fmt.Sprintf("%.0f%%", share*100) }
+func places(v float64, digits int) float64 {
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'f', digits, 64), 64)
+	return r
+}
+func ugx(n int64) string { return homecountry.Currency + " " + desk.Thousands(n) }
 
 func either(first bool, a, b string) string {
 	if first {

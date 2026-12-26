@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -59,6 +60,10 @@ func onlyDirector(c *desk.Call) error {
 }
 
 func (s *Service) defaultRatesDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
+	if !homecountry.IsUganda() {
+		return desk.Form("Add the Standard Costs", "FY"+c.Query.Get("fy"), "Add the List",
+			desk.Line("Every standard cost is added with no price. Work can be costed once you have entered "+homecountry.Name+"'s own amounts, in "+homecountry.Currency+".")), nil
+	}
 	return desk.Form("Initialize Default Catalogue", "FY"+c.Query.Get("fy"), "Initialize",
 		desk.Line("Every standard rate is added at its default cost. You can revise any of them afterwards.")), nil
 }
@@ -84,27 +89,33 @@ func (s *Service) defaultRates(c *desk.Call) (desk.Answer, error) {
 	} else {
 		id = cuid.New()
 		if _, err := c.Exec(`INSERT INTO cost_catalogue (created_at, updated_at, id, country, fy, kind, version, is_active, status, label,
-  currency, required_school_visits_per_day, is_provisional) VALUES ($1, $1, $2, $3, $4, 'operational', 1, true, 'published', $5, 'UGX', $6, false)`,
-			c.Now, id, homeCountry, fy, "Uganda FY"+fy+" Country Cost Catalogue", dailyVisits); err != nil {
+  currency, required_school_visits_per_day, is_provisional) VALUES ($1, $1, $2, $3, $4, 'operational', 1, true, 'published', $5, '`+homecountry.Currency+`', $6, false)`,
+			c.Now, id, homeCountry, fy, homecountry.Name+" FY"+fy+" Country Cost Catalogue", dailyVisits); err != nil {
 			return desk.Answer{}, err
 		}
 	}
 	if _, err := c.Exec(`INSERT INTO cost_catalogue (created_at, updated_at, id, country, fy, kind, version, is_active, status, label, notes,
   currency, required_school_visits_per_day, is_provisional)
 SELECT $1, $1, $2, $3::varchar, $4::varchar, 'reference', 0, false, 'draft', 'Regional Standard Funding Rate Card — Configuration Required',
-  'Reference rates have not been approved. Operational values were not copied into this card.', 'UGX', $5, false
+  'Reference rates have not been approved. Operational values were not copied into this card.', '`+homecountry.Currency+`', $5, false
  WHERE NOT EXISTS (SELECT 1 FROM cost_catalogue WHERE country = $3 AND fy = $4 AND kind = 'reference' AND version = 0)`,
 		c.Now, cuid.New(), country, fy, dailyVisits); err != nil {
 		return desk.Answer{}, err
 	}
 	batch := &pgx.Batch{}
 	for _, r := range canonical {
+		if !homecountry.IsUganda() {
+			r.cost = 0 // the amounts are Uganda's
+		}
 		batch.Queue(`INSERT INTO cost_setting (created_at, updated_at, id, catalogue_id, key, label, unit_cost, approved_minimum, fy, version, unit)
 SELECT $1, $1, $2, $3::varchar, $4::varchar, $5, $6::bigint, $6::bigint, $7, 1, $8 WHERE NOT EXISTS (SELECT 1 FROM cost_setting WHERE catalogue_id = $3 AND key = $4)`,
 			c.Now, cuid.New(), id, r.key, r.label, r.cost, fy, r.unit)
 	}
 	if err := c.Tx().SendBatch(c, batch).Close(); err != nil {
 		return desk.Answer{}, err
+	}
+	if !homecountry.IsUganda() {
+		return desk.Answer{Message: "The FY" + fy + " list of costs is ready. Enter each amount in " + homecountry.Currency + "."}, nil
 	}
 	return desk.Answer{Message: "The FY" + fy + " cost catalogue is ready."}, nil
 }
@@ -193,7 +204,7 @@ func carry(c *desk.Call, source card, fy, before string) (int64, error) {
 	}
 	label := strings.ReplaceAll(source.Label, "FY"+before, "FY"+fy)
 	if label == "" {
-		label = "Uganda FY" + fy + " Country Cost Catalogue"
+		label = homecountry.Name + " FY" + fy + " Country Cost Catalogue"
 	}
 	year, _ := strconv.Atoi(fy)
 	id := cuid.New()

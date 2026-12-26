@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -278,7 +279,7 @@ func workMark(r Review) (ledgerMark, bool) {
 // handed in (activities.LeadApproval): approved by the lead's Verified
 // writer, audited, nobody told, its package credit after.
 func (s *ReviewService) ApproveLeadsOwn(ctx context.Context, activityID, leadUserID string) error {
-	kampala, err := time.LoadLocation("Africa/Kampala")
+	kampala, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		return err
 	}

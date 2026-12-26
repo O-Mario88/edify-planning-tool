@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -37,9 +38,9 @@ func NewService(db schooldirectory.Querier, now func() time.Time) *Service {
 }
 
 var nairobi = func() *time.Location {
-	zone, err := time.LoadLocation("Africa/Nairobi")
+	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		return time.FixedZone("EAT", 3*60*60)
+		return homecountry.Zone()
 	}
 	return zone
 }()
@@ -54,6 +55,10 @@ func localToday(now time.Time) day {
 // page's, and for a role the page's own gate would turn away with its
 // access-denied page rather than the feed's not-found.
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	if path == under && pagegate.DjangoAbsent(ctx) {
+		// The address without its slash is the same page (APPEND_SLASH).
+		path = Path
+	}
 	if path != Path {
 		if isCountryTargets(path) && pagegate.DjangoAbsent(ctx) {
 			page, err := s.countryTargets(ctx, p, query)

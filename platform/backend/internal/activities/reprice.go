@@ -67,29 +67,34 @@ func (n *NativePricing) repriceAlone(ctx context.Context, id string) (RepriceRes
 		return RepriceResult{}, fmt.Errorf("activities: opening the re-pricing: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	inputs, err := storedCostInputs(ctx, tx, id)
-	if err != nil {
-		return RepriceResult{}, err
-	}
-	prior, err := priorBuckets(ctx, tx, id)
-	if err != nil {
-		return RepriceResult{}, err
-	}
-	if err := n.PriceAloneInTx(ctx, tx, id, "", "", inputs); err != nil {
+	if err := n.repriceAloneIn(ctx, tx, id); err != nil {
 		if errors.Is(err, errCostMissing) {
 			return RepriceResult{Outcome: Left}, nil
 		}
-		return RepriceResult{}, err
-	}
-	// The weeks and months the old lines sat in are re-filed too, so a
-	// request the plan left is not left with its old amount (prior_buckets).
-	if err := refileDayMoney(ctx, tx, prior, n.clock()); err != nil {
 		return RepriceResult{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return RepriceResult{}, fmt.Errorf("activities: committing the re-pricing: %w", err)
 	}
 	return RepriceResult{Outcome: Repriced}, nil
+}
+
+// repriceAloneIn prices a plan priced on its own again inside tx. The weeks
+// and months its old lines sat in are re-filed too, so a request the plan
+// left is not left with its old amount (prior_buckets).
+func (n *NativePricing) repriceAloneIn(ctx context.Context, tx pgx.Tx, id string) error {
+	inputs, err := storedCostInputs(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	prior, err := priorBuckets(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if err := n.PriceAloneInTx(ctx, tx, id, "", "", inputs); err != nil {
+		return err
+	}
+	return refileDayMoney(ctx, tx, prior, n.clock())
 }
 
 // repriceDay settles the plan's day again, through the costs-to-follow row

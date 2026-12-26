@@ -17,6 +17,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -39,7 +40,7 @@ var fundQuery = []string{"fy", "date", "period", "district", "groups_page", "pag
 
 func (s *Service) fundAllocation(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, error) {
 	for key := range query {
-		if !slices.Contains(fundQuery, key) {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(fundQuery, key) {
 			return nil, errPassOn
 		}
 	}
@@ -282,7 +283,7 @@ type fundView struct {
 
 func (f fundView) code() string {
 	if f.currency == "" {
-		return "UGX"
+		return homecountry.Currency
 	}
 	return f.currency
 }

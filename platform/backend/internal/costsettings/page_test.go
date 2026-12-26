@@ -4,6 +4,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
 	"net/url"
 	"reflect"
+	"strconv"
 	"testing"
 )
 
@@ -36,12 +37,12 @@ func TestCoverageListsALinkedCostAndHandsOnAnUnknownProfile(t *testing.T) {
 		{Key: "primary_transport_per_day", UnitCost: 1}, {Key: "lunch_per_day", UnitCost: 1},
 		{Key: "activity:x:snacks", Label: "Snacks", UnitCost: 5, ItemID: strp("item1")},
 	})
-	rows, ok := coverageOf([]item{{
+	rows := coverageOf([]item{{
 		id: "item1", name: "Visit", workflowKind: "school_visit", profile: "STAFF_SCHOOL_VISIT",
 		activityType: "school_visit", delivery: "school_visit", hasPrimary: true,
 	}}, card)
-	if !ok || len(rows) != 1 {
-		t.Fatalf("ok %v rows %v", ok, rows)
+	if len(rows) != 1 {
+		t.Fatalf("rows %v", rows)
 	}
 	got := rows[0]
 	if got.profile != "Staff School Visit" || got.intervention != "None" || !got.ready {
@@ -50,35 +51,32 @@ func TestCoverageListsALinkedCostAndHandsOnAnUnknownProfile(t *testing.T) {
 	if want := []string{"Transport Primary District", "Lunch", "Snacks"}; !reflect.DeepEqual(got.components, want) {
 		t.Fatalf("components %v, want %v", got.components, want)
 	}
-	unready, _ := coverageOf([]item{{id: "i2", workflowKind: "school_visit", profile: "ONETEST"}}, pricing.Resolve([]pricing.Setting{{Key: "lunch_per_day", UnitCost: 1}}))
+	unready := coverageOf([]item{{id: "i2", workflowKind: "school_visit", profile: "ONETEST"}}, pricing.Resolve([]pricing.Setting{{Key: "lunch_per_day", UnitCost: 1}}))
 	if unready[0].ready || unready[0].intervention != "Administrative / inherited" {
 		t.Fatalf("an activity missing its transport: %+v", unready[0])
 	}
 	v := view{coverage: unready, card: catalogue{kind: "operational", fy: "2027", version: 1}, rates: []rate{{key: "lunch_per_day", label: "Lunch"}}, fy: "2027"}
-	blocks, _ := v.blocks()
+	blocks := v.blocks()
 	last := blocks[len(blocks)-1].GetTable().GetRows()[0].GetCells()
 	if last[5].GetText() != "Needs rate setup" {
 		t.Fatalf("status %q", last[5].GetText())
 	}
-	if _, ok := coverageOf([]item{{id: "i", profile: "NO_SUCH_PROFILE"}}, card); ok {
-		t.Fatal("an unknown profile was costed")
+	if odd := coverageOf([]item{{id: "i", profile: "NO_SUCH_PROFILE"}}, card); len(odd) != 1 || odd[0].ready {
+		t.Fatal("an activity of an unknown profile must be listed as needing rates")
 	}
 }
 
-func TestThePagerReadsAsTheFeedReadsIt(t *testing.T) {
-	v := view{query: url.Values{"fy": {"2026"}, ratesPageParam: {"2"}}}
-	items := v.pager(ratesPageParam, 2, 2, 56, 6).GetPanel().GetItems()
-	if len(items) != 3 || items[0].GetText() != "Showing 51–56 of 56" || items[2].GetText() != "2" {
-		t.Fatalf("items %v", items)
+func TestARegisterOfManyPagesIsStillDrawn(t *testing.T) {
+	v := view{card: catalogue{kind: "operational", fy: "2027", version: 1}, fy: "2027",
+		query: url.Values{"fy": {"2027"}, coveragePageParam: {"9"}}}
+	for i := range 9*rules.TablePageSize + 3 {
+		v.coverage = append(v.coverage, covered{name: strconv.Itoa(i)})
 	}
-	links := items[1].GetLinks().GetLinks()
-	if len(links) != 2 || links[0].GetText() != "Prev" || links[0].GetCaption() != "‹" ||
-		links[0].GetHref() != "?fy=2026&cost_items_page=1" || links[1].GetText() != "1" {
-		t.Fatalf("links %v", links)
-	}
-	first := v.pager(ratesPageParam, 1, 2, 56, 50).GetPanel().GetItems()
-	if len(first) != 3 || first[1].GetText() != "1" || len(first[2].GetLinks().GetLinks()) != 2 {
-		t.Fatalf("page one %v", first)
+	blocks := v.blocks()
+	last := blocks[len(blocks)-1].GetTable()
+	if len(last.GetRows()) != rules.TablePageSize || last.GetRows()[0].GetCells()[0].GetText() != strconv.Itoa(8*rules.TablePageSize) ||
+		len(last.GetPager().GetPages()) == 0 {
+		t.Fatalf("page nine: %d rows, pager %v", len(last.GetRows()), last.GetPager())
 	}
 }
 

@@ -15,9 +15,11 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
 // PagePath is the page's path.
@@ -35,7 +37,7 @@ var tabs = [][2]string{
 }
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("uploadcenter: " + err.Error())
 	}
@@ -125,7 +127,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	for key := range query {
-		if !slices.Contains(ownQuery, key) {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(ownQuery, key) {
 			return nil, false, nil
 		}
 	}
@@ -158,17 +160,6 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		tab = "all"
 	}
 	shown := filter(all, tab, query, p.UserID, nameOf[p.UserID])
-	page := 1
-	if n, err := strconv.Atoi(strings.TrimSpace(query.Get("page"))); err == nil && n > 1 {
-		page = n
-	}
-	if len(shown) > rules.PageSize {
-		return nil, false, nil
-	}
-	window := shown
-	if page > 1 {
-		window = nil
-	}
 
 	overdue := 0
 	if doors.ManageAcknowledgements {
@@ -177,8 +168,10 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			return nil, true, fmt.Errorf("uploadcenter: counting overdue signatures: %w", err)
 		}
 	}
-	blocks := []*screensv1.PageBlock{quickActions(doors), strip(shown, doors, overdue), tabBlock(all, doors, tab),
-		table(window)}
+	// The strip counts the uploads on the page shown, as the existing page does.
+	window := tablepager.Paginate(len(shown), rules.PageSize, query, "page")
+	blocks := []*screensv1.PageBlock{quickActions(doors), strip(shown[window.Start:window.End], doors, overdue), tabBlock(all, doors, tab),
+		tablepager.CutBlock(table(shown), rules.PageSize, query, "page")}
 	if doors.AdminMenu {
 		blocks = append(blocks, drawer(doors)...)
 	}

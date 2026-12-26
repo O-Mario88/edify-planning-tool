@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Extra Assigned Work's saves (apps.hr.extra_work through
@@ -153,7 +154,7 @@ WHERE sv.user_id = $1 ORDER BY ssa.id LIMIT 1`, assigneeID).Scan(&lead)
   linked_activity_id, assigner_id, assigner_role, assignee_id, assignee_role, supervising_pl_id, country, due_date,
   expected_output, output_unit, evidence_required, reviewer_id, complexity, urgency, status, outcome, evidence_note,
   evidence_uri, return_reason, return_count, verified_by, cancel_reason)
-VALUES ($1, $2, $2, $3, $4, $5, $6, $7, NULL, $8, '', $9, $10, $11, $12, $13, 'Uganda', $14, $15, '', $16, $9, $17, $18,
+VALUES ($1, $2, $2, $3, $4, $5, $6, $7, NULL, $8, '', $9, $10, $11, $12, $13, '`+homecountry.SQLName+`', $14, $15, '', $16, $9, $17, $18,
   'assigned', '', '', '', '', 0, '', '')`,
 		id, now, operationalFY(now), title, instruction, strings.TrimSpace(v["reason"]), category,
 		nilIfEmpty(strings.TrimSpace(v["linked_milestone_id"])), p.UserID, p.ActiveRole, assigneeID, assigneeRole, lead, due,

@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Querier reads.
@@ -26,13 +28,13 @@ type Querier interface {
 var NotHeld = []string{"cancelled", "deferred", "not_planned", "rejected"}
 
 // fyOf is the fiscal year of a moment, which starts in October.
-const fyOf = `to_char((h.created_at AT TIME ZONE 'Africa/Kampala') + interval '3 months', 'YYYY')`
+var fyOf = `to_char((h.created_at AT TIME ZONE '` + homecountry.ZoneName + `') + interval '3 months', 'YYYY')`
 
 // Held are the hand-overs that take a partner's place: one line for each,
 // so a school with two counts once when its lines are put together. It takes
 // the projects ($1) and the states above ($2).
-const Held = `SELECT h.id, h.project_id, h.partner_id, h.school_id, COALESCE(x.fy, ` + fyOf + `) AS fy,
-  COALESCE(x.quarter, extract(quarter FROM (h.created_at AT TIME ZONE 'Africa/Kampala') + interval '3 months')::int) AS quarter, h.scheduled_activity_id, a.status AS activity_status
+var Held = `SELECT h.id, h.project_id, h.partner_id, h.school_id, COALESCE(x.fy, ` + fyOf + `) AS fy,
+  COALESCE(x.quarter, extract(quarter FROM (h.created_at AT TIME ZONE '` + homecountry.ZoneName + `') + interval '3 months')::int) AS quarter, h.scheduled_activity_id, a.status AS activity_status
  FROM partner_assignment h LEFT JOIN edtech.assignment x ON x.assignment_id = h.id LEFT JOIN activity a ON a.id = h.scheduled_activity_id
  WHERE h.project_id = ANY($1) AND h.school_id IS NOT NULL AND h.status NOT IN ('returned_to_staff', 'returned', 'cancelled')
   AND (a.id IS NULL OR a.deleted_at IS NULL AND NOT a.status = ANY($2::text[]))`
@@ -102,7 +104,7 @@ func Check(ctx context.Context, tx Querier, project, partner, partnerName, schoo
 
 // Year is the fiscal year of a moment, as the hand-overs' own.
 func Year(now time.Time) string {
-	return now.In(time.FixedZone("EAT", 3*60*60)).AddDate(0, 3, 0).Format("2006")
+	return now.In(homecountry.Zone()).AddDate(0, 3, 0).Format("2006")
 }
 
 // Online is whether the hand-over's training is given online, which is free.

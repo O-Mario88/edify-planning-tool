@@ -13,6 +13,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/budgetpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/stafflogs"
 )
@@ -77,7 +78,7 @@ func netsuiteForm(today time.Time) *screensv1.PageBlock {
 		Title: "Enter NetSuite Expense ID", SubmitLabel: "Save", Key: "netsuite-form",
 		Items: []*screensv1.PageFormItem{
 			field("netsuite_expense_id", "NetSuite Expense ID", "text", "", "e.g. EXP-2200115", true),
-			field("amount_entered", "Amount Entered in NetSuite (UGX)", "number", "0", "", true),
+			field("amount_entered", "Amount Entered in NetSuite ("+homecountry.Currency+")", "number", "0", "", true),
 			field("expense_date", "Expense Entry Date", "date", today.Format(time.DateOnly), "", true),
 			field("notes", "Accountability Notes", "textarea", "", "Reconciled successfully...", false),
 		},
@@ -270,7 +271,7 @@ ORDER BY m.created_at DESC, m.id LIMIT $1`, amendmentLimit)
 			cell(status), action,
 		}})
 	}
-	return page(h, table(columns([]string{"Activity", "School ID", "School", "Move", "Amount (UGX)", "Reason", "Status",
+	return page(h, table(columns([]string{"Activity", "School ID", "School", "Move", "Amount (" + homecountry.Currency + ")", "Reason", "Status",
 		"Actions"}), out, "", "amendments_page", query)...), nil
 }
 
@@ -308,7 +309,7 @@ ORDER BY a.updated_at DESC, a.id`)
 			if !snapshot {
 				return "—"
 			}
-			return whole(float64(n)) + " UGX"
+			return whole(float64(n)) + " " + homecountry.Currency
 		}
 		if netsuite == "" {
 			netsuite = "—"

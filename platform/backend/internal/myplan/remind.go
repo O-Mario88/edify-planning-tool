@@ -20,7 +20,7 @@ type Reminded struct {
 	Day   *time.Time
 }
 
-const remindColumns = `SELECT a.id, COALESCE(a.activity_type, ''), COALESCE(NULLIF(s.name, ''), NULLIF(c.name, ''), 'your assigned area'),
+var remindColumns = `SELECT a.id, COALESCE(a.activity_type, ''), COALESCE(NULLIF(s.name, ''), NULLIF(c.name, ''), 'your assigned area'),
   COALESCE(NULLIF(a.responsible_staff_id, ''), a.monitored_by_staff_id, ''), COALESCE(a.planned_date, ` + localDay + `)
 FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster c ON c.id = a.cluster_id
 WHERE a.id = $5 AND a.deleted_at IS NULL AND `

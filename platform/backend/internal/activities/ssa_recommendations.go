@@ -62,7 +62,7 @@ FROM ssa_record r JOIN school s ON s.id = r.school_id WHERE r.id = $1`, recordID
 	}
 	year := text(fy)
 	if year == "" {
-		year = schooldirectory.OperationalFY(now.In(kampala))
+		year = schooldirectory.FYOfDay(now.In(kampala))
 	}
 	reader := pgNeed{q: tx}
 	history, err := reader.confirmedHistory(ctx, schoolID)

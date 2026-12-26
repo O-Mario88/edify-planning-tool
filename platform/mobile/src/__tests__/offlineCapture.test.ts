@@ -1,4 +1,4 @@
-import { bandOf, inUganda, isSettled, metersBetween, summarize } from '../offline/gpsMath';
+import { bandOf, inCountry, isSettled, metersBetween, summarize } from '../offline/gpsMath';
 import type { GpsSample } from '../offline/gpsMath';
 import { actionForError, repeatOf, retryDelayMs, statusForOutcome } from '../offline/queueLogic';
 
@@ -40,9 +40,9 @@ describe('reading a school position from GPS', () => {
   });
 
   it('knows Uganda', () => {
-    expect(inUganda(0.3476, 32.5825)).toBe(true);
-    expect(inUganda(0, 0)).toBe(false);
-    expect(inUganda(51.5, -0.12)).toBe(false);
+    expect(inCountry(0.3476, 32.5825)).toBe(true);
+    expect(inCountry(0, 0)).toBe(false);
+    expect(inCountry(51.5, -0.12)).toBe(false);
   });
 });
 

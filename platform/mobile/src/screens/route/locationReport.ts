@@ -4,7 +4,9 @@
  * lib/locationReport). The gateway checks everything
  * again; these only spare the person a round trip.
  */
+import { home } from '../../config/homeCountry';
 import type { LocationReport } from '../../gen/edify/routes/v1/routes_pb';
+import { inCountry } from '../../offline/gpsMath';
 
 export type ReportKind = 'wrong' | 'missing';
 
@@ -18,18 +20,21 @@ export interface TypedPoint {
   readonly lng: number;
 }
 
-/** Uganda's extent with a margin, as the gateway checks it. */
-const BOUNDS = { minLat: -1.6, maxLat: 4.4, minLng: 29.4, maxLng: 35.2 };
+/** A point in the country, as somebody would type it. */
+export function examplePoint(): [string, string] {
+  const { minLat, maxLat, minLng, maxLng } = home().bounds;
+  return home().code === 'UG' ? ['0.347600', '32.582500'] : [((minLat + maxLat) / 2).toFixed(6), ((minLng + maxLng) / 2).toFixed(6)];
+}
 
 /** A typed latitude and longitude, or why they will not do. */
 export function parsePoint(latText: string, lngText: string): TypedPoint | string {
   const lat = Number(latText.trim());
   const lng = Number(lngText.trim());
   if (latText.trim() === '' || lngText.trim() === '' || Number.isNaN(lat) || Number.isNaN(lng)) {
-    return 'Type the latitude and longitude as numbers, like 0.347600 and 32.582500.';
+    return `Type the latitude and longitude as numbers, like ${examplePoint().join(' and ')}.`;
   }
-  if ((lat === 0 && lng === 0) || lat < BOUNDS.minLat || lat > BOUNDS.maxLat || lng < BOUNDS.minLng || lng > BOUNDS.maxLng) {
-    return 'That point is not in Uganda. Check the latitude and longitude.';
+  if (!inCountry(lat, lng)) {
+    return `That point is not in ${home().name}. Check the latitude and longitude.`;
   }
   return { lat, lng };
 }
@@ -54,11 +59,11 @@ export function sourceText(report: Pick<LocationReport, 'pointSource' | 'accurac
   return 'No point given';
 }
 
-const DATE = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Kampala' });
+const dateOf = (stamp: string) => new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: home().timeZone }).format(new Date(stamp));
 
 /** "Paul N. on 14 Nov 2026". */
 export function reportedText(report: Pick<LocationReport, 'reportedByName' | 'reportedAt'>): string {
-  const when = report.reportedAt ? DATE.format(new Date(report.reportedAt)) : '';
+  const when = report.reportedAt ? dateOf(report.reportedAt) : '';
   return [report.reportedByName || 'Someone', when ? `on ${when}` : ''].filter(Boolean).join(' ');
 }
 

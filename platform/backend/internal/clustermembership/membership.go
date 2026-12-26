@@ -20,6 +20,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
 
@@ -56,9 +57,9 @@ type Service struct {
 
 // New makes the service.
 func New(db *pgxpool.Pool, access ClusterAccess, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, now func() time.Time) *Service {
-	kampala, err := time.LoadLocation("Africa/Kampala")
+	kampala, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		kampala = time.FixedZone("EAT", 3*60*60)
+		kampala = homecountry.Zone()
 	}
 	return &Service{db: db, access: access, push: push, live: live, logger: logger, now: now, kampala: kampala}
 }

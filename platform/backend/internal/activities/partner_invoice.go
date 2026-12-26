@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -152,7 +153,7 @@ WITH work AS (
   LEFT JOIN cluster cl ON cl.id = a.cluster_id LEFT JOIN district cd ON cd.id = cl.district_id
   WHERE a.deleted_at IS NULL
     AND ((a.assigned_partner_id = ANY($1) AND a.delivery_type = 'partner') OR (a.facilitating_partner_id = ANY($1) AND a.delivery_type = 'staff'))
-    AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date BETWEEN $2 AND $3
+    AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $2 AND $3
     AND NOT COALESCE(a.status = ANY($4), false))
 SELECT w.id, w.scheduled_date, w.activity_type, w.status, w.delivery_type, w.assigned, w.facilitating, w.school_id,
   w.responsible, w.monitor, w.place, w.district, w.work, w.delivered_by,
@@ -380,29 +381,43 @@ func (r *leadResolver) leadOf(it InvoiceItem) *InvoiceLead {
 	return nil
 }
 
-// InvoiceLeads are the people who confirm an invoice that names no Lead:
+// InvoiceLeads are the people who confirm each invoice that names no Lead:
 // every Lead of its schools (partner_invoices._supervising_pl_user_ids).
-func (s *Service) InvoiceLeads(ctx context.Context, invoiceID string) ([]string, error) {
-	leads, err := LeadsOfInvoice(ctx, s.db, invoiceID)
+func (s *Service) InvoiceLeads(ctx context.Context, invoiceIDs ...string) (map[string][]string, error) {
+	leads, err := leadsOfInvoices(ctx, s.db, invoiceIDs)
 	if err != nil {
 		return nil, err
 	}
-	out := []string{}
-	for _, l := range leads {
-		out = append(out, l.UserID)
+	out := map[string][]string{}
+	for id, people := range leads {
+		for _, l := range people {
+			out[id] = append(out[id], l.UserID)
+		}
 	}
 	return out, nil
 }
 
-// LeadsOfInvoice are InvoiceLeads with their names, each once.
+// LeadsOfInvoice are one invoice's InvoiceLeads with their names, each once.
 func LeadsOfInvoice(ctx context.Context, db schooldirectory.Querier, invoiceID string) ([]InvoiceLead, error) {
-	rows, err := db.Query(ctx, `SELECT COALESCE(a.school_id, ''), COALESCE(a.monitored_by_staff_id, ''), COALESCE(a.responsible_staff_id, '')
-FROM partner_invoice_item i JOIN activity a ON a.id = i.activity_id WHERE i.invoice_id = $1`, invoiceID)
+	leads, err := leadsOfInvoices(ctx, db, []string{invoiceID})
+	return leads[invoiceID], err
+}
+
+func leadsOfInvoices(ctx context.Context, db schooldirectory.Querier, invoiceIDs []string) (map[string][]InvoiceLead, error) {
+	if len(invoiceIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := db.Query(ctx, `SELECT i.invoice_id, COALESCE(a.school_id, ''), COALESCE(a.monitored_by_staff_id, ''), COALESCE(a.responsible_staff_id, '')
+FROM partner_invoice_item i JOIN activity a ON a.id = i.activity_id WHERE i.invoice_id = ANY($1) ORDER BY i.id`, invoiceIDs)
 	if err != nil {
 		return nil, fmt.Errorf("activities: reading the invoice's work: %w", err)
 	}
+	var invoices []string
 	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (it InvoiceItem, err error) {
-		return it, r.Scan(&it.schoolID, &it.monitor, &it.responsible)
+		var invoice string
+		err = r.Scan(&invoice, &it.schoolID, &it.monitor, &it.responsible)
+		invoices = append(invoices, invoice)
+		return it, err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("activities: reading the invoice's work: %w", err)
@@ -411,10 +426,11 @@ FROM partner_invoice_item i JOIN activity a ON a.id = i.activity_id WHERE i.invo
 	if err != nil {
 		return nil, err
 	}
-	out := []InvoiceLead{}
-	for _, it := range items {
-		if l := resolver.leadOf(it); l != nil && !slices.ContainsFunc(out, func(have InvoiceLead) bool { return have.UserID == l.UserID }) {
-			out = append(out, *l)
+	out := map[string][]InvoiceLead{}
+	for n, it := range items {
+		id := invoices[n]
+		if l := resolver.leadOf(it); l != nil && !slices.ContainsFunc(out[id], func(have InvoiceLead) bool { return have.UserID == l.UserID }) {
+			out[id] = append(out[id], *l)
 		}
 	}
 	return out, nil

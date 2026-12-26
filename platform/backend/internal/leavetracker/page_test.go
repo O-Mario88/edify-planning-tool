@@ -9,7 +9,7 @@ func TestAHeatmapRowReadsRoleBesideTheFirstWeekAndSkipsLocks(t *testing.T) {
 	heat := []HeatRow{{StaffID: "s1", Name: "Mary A.", Role: "CCEO", Weeks: []HeatWeek{
 		{Status: "On Leave", Activities: 1}, {Status: "Available"}, {Status: "Blocked", Activities: 3}, {Status: "High Workload", Activities: 6}}}}
 	items := heatPanel(heat).GetPanel().Items
-	if len(items) != 4 {
+	if len(items) != 5 || items[4].GetLinks().GetLinks()[0].GetHref() != "/leave/team-availability" {
 		t.Fatalf("items: %v", items)
 	}
 	if l := items[0].GetLinks().Links[0]; l.Href != "/staff/s1" || l.Text != "Mary A." {

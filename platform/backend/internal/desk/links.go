@@ -3,10 +3,13 @@ package desk
 import (
 	"fmt"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -50,20 +53,53 @@ func (c *Call) Trigger(n Notice, recipients ...string) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	weekly := ""
-	if n.Event == "accountability_pl_approved" || n.Event == "accountability_pl_returned" {
-		if _, err := c.One(`SELECT l.weekly_fund_request_id FROM weekly_fund_request_line l JOIN advance_request a ON a.budget_line_id = l.activity_budget_line_id
- WHERE a.id = $1 ORDER BY l.created_at DESC LIMIT 1`, []any{n.ID}, &weekly); err != nil {
-			return err
-		}
+	week, err := c.weekOf(n)
+	if err != nil {
+		return err
 	}
 	to := make([]activities.NoticeTo, 0, len(people))
 	for _, t := range people {
-		route, label := LinkFor(n.Event, n.Kind, n.ID, t.role, weekly, c.Zone)
+		route, label := LinkFor(n.Event, n.Kind, n.ID, t.role, week.ID, c.Zone)
+		if week.ID != "" {
+			switch route {
+			case disbursements:
+				route = DisbursementsOf(week)
+			case weeklyRequests:
+				route = under(weeklyRequests, week.ID)
+			}
+		}
 		to = append(to, activities.NoticeTo{UserID: t.id, Route: route, Label: label})
 	}
 	return c.Notify(n.ID, activities.Notice{Title: n.Title, Body: n.Body, Event: n.Event, Category: n.Category, ContextType: n.Kind,
 		Priority: n.Priority, Sender: n.Sender}, to...)
+}
+
+// The money pages a notice leads to: the Accountant's desk and an officer's
+// weekly requests.
+const disbursements, weeklyRequests = "/disbursements", "/fund-requests/weekly"
+
+// Week is the weekly request a finance notice is about, and its first day.
+type Week struct {
+	ID     string
+	Starts time.Time
+}
+
+// DisbursementsOf is the disbursement desk with the week's request open.
+func DisbursementsOf(w Week) string {
+	return disbursements + "?" + url.Values{"fy": {schooldirectory.OperationalFY(w.Starts)}, "month": {strconv.Itoa(int(w.Starts.Month()))}, "item": {"wfr:" + w.ID}}.Encode()
+}
+
+// weekOf is the weekly request behind a notice about it or about an advance
+// it paid; none for any other notice.
+func (c *Call) weekOf(n Notice) (w Week, err error) {
+	switch n.Kind {
+	case "WeeklyFundRequest":
+		_, err = c.One(`SELECT id, week_start_date FROM weekly_fund_request WHERE id = $1`, []any{n.ID}, &w.ID, &w.Starts)
+	case "AdvanceRequest":
+		_, err = c.One(`SELECT w.id, w.week_start_date FROM weekly_fund_request_line l JOIN advance_request a ON a.budget_line_id = l.activity_budget_line_id
+ JOIN weekly_fund_request w ON w.id = l.weekly_fund_request_id WHERE a.id = $1 ORDER BY l.created_at DESC LIMIT 1`, []any{n.ID}, &w.ID, &w.Starts)
+	}
+	return w, err
 }
 
 // Tells is Trigger that never undoes the save: the existing calls wrapped
@@ -103,6 +139,8 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 	switch {
 	case event == "push_enabled":
 		return "/notifications", "Open Notifications"
+	case kind == "PartnerInvoice" && id != "":
+		return "/partner-invoices/" + id, "Open Invoice"
 	case event == "export.ready" && id != "":
 		return "/exports/" + id + "/download", "Download"
 	case begins("staff_activity.follow_up"):
@@ -359,7 +397,7 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 	case begins("bt.loan_application"), begins("bt.loan_repayment"):
 		return "/loans", "Open Loan Tracking"
 	case begins("bt."):
-		return "/business-transformation", "Open Uganda Portfolio"
+		return "/business-transformation", "Open " + homecountry.Name + " Portfolio"
 	case event == "team_target_staff_at_risk":
 		return "/team-targets", "Review Team Targets"
 	case event == "team_target_own_at_risk":
@@ -477,7 +515,9 @@ func linkByRole(event, kind, id, role, weekly string) (string, string) {
 		return "/planning/visit-requests", "Decide on Visit Request"
 	case "school_visit_approved", "school_visit_declined":
 		return "/planning/visit-requests", "View Visit Request"
-	case "activity_ia_verified", "accountability_cleared":
+	case "accountability_cleared":
+		return under(weeklyRequests, id), "View Accountability"
+	case "activity_ia_verified":
 		return "/my-plan/" + id, "View Activity"
 	case "activity_submitted_for_verification":
 		if id == "" {
@@ -493,6 +533,9 @@ func linkByRole(event, kind, id, role, weekly string) (string, string) {
 	case "reimbursement_due":
 		return "/my-plan/" + id + "/confirm-reimbursement-receipt", "Confirm Reimbursement"
 	case "leave_requested":
+		if kind == "leave" && id != "" {
+			return "/leave/approvals?id=" + id, "Review Leave Request"
+		}
 		return "/leave/approvals", "Review Leave Request"
 	case "leave_approved":
 		return "/personal-time-off/", "View Leave Request"

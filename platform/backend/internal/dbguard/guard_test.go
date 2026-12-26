@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,6 +44,12 @@ func TestCheckDSN(t *testing.T) {
 			name:    "the production cluster name is refused",
 			policy:  Policy{Env: config.Development},
 			dsn:     "postgresql://u:p@edify-production-db-do-user-1.b.db.ondigitalocean.com:25060/defaultdb?sslmode=require",
+			refused: "production marker",
+		},
+		{
+			name:    "any cluster named for production is refused",
+			policy:  Policy{Env: config.Development},
+			dsn:     "postgresql://u:p@edify-production-fra-do-user-1.b.db.ondigitalocean.com:25060/edify?sslmode=require",
 			refused: "production marker",
 		},
 		{
@@ -163,6 +170,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 	sep := string(filepath.Separator)
 	// Where a write may appear, and the schema it must name.
 	writers := map[string]string{
+		// The front door's own database (cmd/frontdoor), which holds nothing of
+		// a country's.
+		filepath.Join(root, "internal", "frontdoor") + sep:   "door.",
 		filepath.Join(root, "internal", "clusterlead") + sep: "cluster_leadership.",
 		filepath.Join(root, "internal", "loans") + sep:       "school_loans.",
 		// Location reports and captures: field_routes only, never the
@@ -296,10 +306,17 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "schooldesk") + sep: {"school_ownership_transfer", "district_portfolio_transfer", "cluster_score_setting"},
 		filepath.Join(root, "internal", "ssadesk") + sep:    {"ssa_record", "ssa_score", "unmatched_ssa_record"},
 		filepath.Join(root, "internal", "iadesk") + sep: {"ia_verification", "ia_verification_checklist", "ia_verification_decision",
-			"ia_verification_comment", "ia_returned_reason", "ia_verification_history", "ia_verification_sample", "ia_duplicate_activity", "ssa_record"},
+			"ia_verification_comment", "ia_returned_reason", "ia_verification_history", "ia_verification_sample", "ia_duplicate_activity", "ssa_record",
+			// Change stories judged, and the lending evidence and conclusions
+			// checked (deploy/db/mscs_roles.sql, lending_evidence_roles.sql).
+			"mscs_story", "target_ledger_dirty", "bt_loan_purpose_allocation", "bt_enrolment_snapshot", "bt_purpose_asset_output",
+			"bt_teacher_degree_beneficiary", "bt_loan_impact_assessment", "bt_mfi_loan"},
 		filepath.Join(root, "internal", "moneydesk") + sep: {"cost_catalogue", "cost_setting"},
 		filepath.Join(root, "internal", "hrdesk") + sep: {"leave", "leave_balance", "leave_type_policy", "temporary_coverage_assignment", "public_holiday", "calendar_block", "document_comment", "hr_performance_cycle", "hr_performance_review", "hr_performance_priority", "hr_value_commitment",
-			"hr_performance_snapshot", "hr_pip_plan", "monthly_personal_target"},
+			"hr_performance_snapshot", "hr_pip_plan", "monthly_personal_target",
+			// The financial-year roll-over (yearstart.go).
+			"hr_fiscal_year_rollover", "hr_strategic_priority_cycle", "hr_strategic_priority"},
+		filepath.Join(root, "internal", "findingdesk") + sep: {"impact_finding"},
 		filepath.Join(root, "internal", "programmedesk") + sep: {"hr_vacancy", "hr_application", "hr_onboarding_plan", "hr_onboarding_task", "hr_performance_review", "hr_offboarding", "staff_profile",
 			"hr_safety_incident", "hr_relations_case", "hr_pulse_survey", "hr_pip_plan", "hr_recovery_milestone", "hr_recovery_check_in"},
 		filepath.Join(root, "internal", "partnerdesk") + sep: {"partner_assignment"},
@@ -308,6 +325,8 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "helpdesk") + sep: {"help_center_helparticle", "help_center_helparticleversion",
 			"help_center_helparticleroleaccess", "help_center_helparticleroutecontext"},
 		filepath.Join(root, "internal", "admindesk") + sep: {`"user"`, "admin_ops_work_item", "admin_system_incident", "notification", "activity_catalogue_item", "activity_catalogue_version",
+			// A new country's own database only (admindesk/places.go).
+			"region", "sub_county", "parish",
 			"activity_catalogue_alias", "activity_catalogue_review_queue", "activity_intervention_mapping", "activity_eligibility_rule", "partner_assignment",
 			"district", "secondary_district_group", "secondary_district_group_member",
 			"staff_profile", "staff_geography_assignment"},
@@ -445,6 +464,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 	// apps.budget_intelligence); and a help draft's readers and pages, which
 	// its form replaces whole (apps.help_center).
 	removable := map[string][]string{
+		// People who left a country or stopped being platform administrators,
+		// in the front door's own database.
+		filepath.Join(root, "internal", "frontdoor") + sep:   {"door.person", "door.platform_admin"},
 		filepath.Join(root, "internal", "countrydesk") + sep: {"leadership_decision_insight", "budget_intelligence_insight"},
 		filepath.Join(root, "internal", "helpdesk") + sep:    {"help_center_helparticleroleaccess", "help_center_helparticleroutecontext"},
 		filepath.Join(root, "internal", "teams") + sep:       {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
@@ -458,7 +480,14 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 			"hr_strategic_priority_role_rule", "hr_priority_milestone", "hr_milestone_target_component", "hr_milestone_activity_rule",
 			"hr_milestone_allocation", "hr_milestone_period_target", "cce_team_guidance_receipt"},
 	}
+	// Making a new country's database is schema work by nature. Only
+	// cmd/countryhost can start it, on a server that holds no other system:
+	// TestOnlyACountryHostMakesDatabases.
+	builder := filepath.Join(root, "internal", "countrybuild") + sep
 	allowed := func(path string, source []byte, match []int) bool {
+		if strings.HasPrefix(path, builder) {
+			return true
+		}
 		statement := string(source[match[0]:match[1]])
 		if removes(statement) {
 			if !strings.HasPrefix(strings.ToUpper(statement), "DELETE FROM") {
@@ -524,6 +553,36 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		return nil
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The gateway checks the form that asks for a country, with the same code
+// that later makes it. It and the scheduler must have no way to start that
+// making, nor to open the front door's database.
+func TestOnlyACountryHostMakesDatabases(t *testing.T) {
+	root := filepath.Join("..", "..")
+	makers := map[*regexp.Regexp][]string{
+		regexp.MustCompile(`countrybuild\.(New\b|Builder\b)`): {"internal/countryhost/", "cmd/countryhost/"},
+		regexp.MustCompile(`frontdoor\.(NewStore\b|Store\b)`): {"cmd/frontdoor/"},
+		regexp.MustCompile(`internal/countryhost"`):           {"cmd/countryhost/"},
+	}
+	if err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		source, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		name, _ := filepath.Rel(root, path)
+		for maker, from := range makers {
+			if maker.Match(source) && !slices.ContainsFunc(from, func(dir string) bool { return strings.HasPrefix(filepath.ToSlash(name), dir) }) {
+				t.Errorf("%s uses %s", name, maker)
+			}
+		}
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 }

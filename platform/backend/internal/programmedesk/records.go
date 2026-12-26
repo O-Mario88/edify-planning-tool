@@ -8,6 +8,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrforms"
 )
 
@@ -45,7 +46,7 @@ func (s *Service) payDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		Name, Country, Title, Band, Currency, Base, Allowances, Medical, Pension, Other string
 		Effective, Review                                                               *time.Time
 		Status                                                                          string
-	}](c, `SELECT u.name, COALESCE(sp.country, ''), COALESCE(NULLIF(sp.title, ''), u.active_role, ''), COALESCE(r.salary_band, ''), COALESCE(r.currency, 'UGX'), COALESCE(r.base_salary, 0)::text,
+	}](c, `SELECT u.name, COALESCE(sp.country, ''), COALESCE(NULLIF(sp.title, ''), u.active_role, ''), COALESCE(r.salary_band, ''), COALESCE(r.currency, '`+homecountry.Currency+`'), COALESCE(r.base_salary, 0)::text,
   COALESCE(r.allowances, 0)::text, COALESCE(r.medical_cover, 'none'), COALESCE(r.pension_scheme, ''), COALESCE(r.other_benefits, ''), r.effective_date, r.next_review_date, COALESCE(r.status, 'HR Review')
 FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id LEFT JOIN hr_compensation r ON r.staff_id = sp.id WHERE sp.id = $1 AND `+where, args...)
 	if err != nil {
@@ -61,7 +62,7 @@ FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id LEFT JOIN hr_compensati
 		whole("base_salary", "Base salary (monthly)", amount(r.Base)),
 		whole("allowances", "Allowances (monthly)", amount(r.Allowances)),
 		desk.Select("medical_cover", "Medical cover", r.Medical, false, choices(hrforms.MedicalCovers).Options("")),
-		field("text", "pension_scheme", "Pension or social security scheme", r.Pension, 128, "e.g. NSSF"),
+		field("text", "pension_scheme", "Pension or social security scheme", r.Pension, 128, homecountry.Example("e.g. NSSF", "e.g. the national fund")),
 		desk.Area("other_benefits", "Other benefits", r.Other, false, 0, ""),
 		desk.Day("effective_date", "Effective from", iso(r.Effective), false, ""),
 		desk.Day("next_review_date", "Next pay review", iso(r.Review), false, ""),

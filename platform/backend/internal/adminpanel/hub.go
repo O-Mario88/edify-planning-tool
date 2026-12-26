@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // HubPath is the Admin Dashboard (extended_views.admin_panel_view,
@@ -30,6 +31,18 @@ const missingLinesWhere = `a.deleted_at IS NULL AND a.status <> ALL($1)
   AND NOT COALESCE((a.activity_type = ANY($4) AND a.programme_delivery_mode = $5), FALSE)
   AND NOT EXISTS (SELECT 1 FROM activity_schedule_cost_line l WHERE l.activity_id = a.id)
   AND (COALESCE(a.est_cost_cents, 0) > 0 OR (a.catalogue_item_id IS NOT NULL AND a.scheduled_date IS NOT NULL))`
+
+// MissingCostLines is missing_cost_lines_count: how many activities that
+// carry a cost have no budget line, as the hub counts them.
+func MissingCostLines(ctx context.Context, db schooldirectory.Querier) (n int, err error) {
+	m := rules.MissingLines
+	err = db.QueryRow(ctx, `SELECT count(*) FROM activity a LEFT JOIN activity pv ON pv.id = a.paired_school_visit_id WHERE `+missingLinesWhere,
+		m.ExemptStatuses, m.CompanionGoneStatuses, m.RepriceablePairStatuses, m.OnlineTrainingTypes, m.OnlineMode).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("adminpanel: counting the activities without budget lines: %w", err)
+	}
+	return n, nil
+}
 
 func (s *Service) hubFigures(ctx context.Context) (hubFigures, error) {
 	var f hubFigures
@@ -90,7 +103,9 @@ func (s *Service) hub(ctx context.Context) (*screensv1.GetPageResponse, bool, er
 		alerts = append(alerts, text("No active alerts"), text("Staff matching and cost catalogue coverage are both clean."))
 	}
 	alerts = append(alerts, linkItem(&screensv1.PageLink{Text: "View System Audit Trail", Href: "/admin-panel/audit-log"}))
-	action := func(title, line string) *screensv1.PageBlock { return titled("", text(title), text(line)) }
+	action := func(title, line, page string) *screensv1.PageBlock {
+		return titled("", linkItem(&screensv1.PageLink{Text: title, Href: page}), text(line))
+	}
 	return page(h, HubPath,
 		titled("User Directory Health"),
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{Title: "Performance overview",
@@ -107,10 +122,10 @@ func (s *Service) hub(ctx context.Context) (*screensv1.GetPageResponse, bool, er
 				&screensv1.PageLink{Text: "Integrity", Href: "/system-health", Caption: "System Health"}),
 			text("System health scanners run continuously to flag broken relations and orphan records.")),
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: "Administrative Actions Center"}},
-		action("Roles & Permissions", "Manage feature gates, permission matrices, and user access levels"),
-		action("Page Access Matrix", "Verify role-specific route parameters and security groups"),
-		action("School Upload History", "Audit school and SSA file batch imports with rollback triggers"),
-		action("District & Region Setup", "Define geographical coordinates, regions, and regional bounds"),
+		action("Roles & Permissions", "Manage feature gates, permission matrices, and user access levels", "/admin-panel/roles-permissions"),
+		action("Page Access Matrix", "Verify role-specific route parameters and security groups", AccessMatrixPath),
+		action("School Upload History", "Audit school and SSA file batch imports with rollback triggers", "/admin-panel/school-upload-history"),
+		action("District & Region Setup", "Define geographical coordinates, regions, and regional bounds", "/admin-panel/region-district-setup"),
 		titled("System Alerts Live", alerts...),
 	), true, nil
 }

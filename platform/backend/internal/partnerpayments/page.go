@@ -31,8 +31,10 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundworkspace"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
 // PagePath is the page's path.
@@ -71,7 +73,7 @@ var rules = func() (r struct {
 }()
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("partnerpayments: " + err.Error())
 	}
@@ -118,7 +120,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !ok || !role.Page {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	if len(query) > 0 || (len(role.Strip) > 0 && string(role.Strip) != "null") {
+	if !pagegate.DjangoAbsent(ctx) && len(query) > 0 || (len(role.Strip) > 0 && string(role.Strip) != "null") {
 		return nil, false, nil
 	}
 	// The request's country's partners and work only (docs/migration/80,
@@ -136,20 +138,17 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	if len(invoices) > rules.PageSize || len(works) > rules.PageSize {
-		return nil, false, nil
-	}
 	h := &screensv1.PageHeader{Eyebrow: "Finance", Title: "Partner Payment Queue",
 		Description: "The MOU pays partners in two instalments: 50% of the planned activity cost up front, and the balance cleared once the partner finishes the work and IA verifies it."}
 	out := []*screensv1.PageBlock{}
 	if len(invoices) > 0 {
 		out = append(out, fundworkspace.Panel("Partner Invoices — Awaiting Payment", fundworkspace.Text(
 			"Confirmed by the Programme Lead against the plan. Each invoice is written from the plan's costs; the payable instalment is derived from them.")),
-			invoiceTable(invoices, role, code))
+			tablepager.CutBlock(invoiceTable(invoices, role, in(rules.Document.FinanceRoles, p.RoleKey()), code), rules.PageSize, query, "invoice_queue_page"))
 	}
 	out = append(out, fundworkspace.Panel("Verified — Awaiting Clearance",
 		fundworkspace.Text("The partner finished and IA verified the work; the remaining balance clears here.")),
-		workTable(works, role, code))
+		tablepager.CutBlock(workTable(works, role, code), rules.PageSize, query, "payments_page"))
 	dialog := &screensv1.PageDialog{Key: "payOpen", Title: "Process Partner Payment ·", Blocks: []*screensv1.PageBlock{
 		fundworkspace.Panel("Process Partner Payment ·"),
 		fundworkspace.Panel("", fundworkspace.Text("Confirm Payment"), fundworkspace.Text("Cancel")),
@@ -225,7 +224,7 @@ func menu(items ...[2]string) *screensv1.PageCell {
 
 // amount is the ugx_amount filter: the whole figure with thousands commas,
 // its currency written in the column's label.
-func amount(n int64) string { return strings.TrimPrefix(budgetpage.UGX(n), "UGX ") }
+func amount(n int64) string { return strings.TrimPrefix(budgetpage.UGX(n), homecountry.Currency+" ") }
 
 func plural(n int) string {
 	if n == 1 {
@@ -234,7 +233,9 @@ func plural(n int) string {
 	return "ies"
 }
 
-func invoiceTable(invoices []invoice, role roleRules, code string) *screensv1.PageBlock {
+// invoiceTable is the confirmed invoices. Only the finance roles open one or
+// its document, so only they are offered the two.
+func invoiceTable(invoices []invoice, role roleRules, finance bool, code string) *screensv1.PageBlock {
 	t := &screensv1.PageTable{Columns: []*screensv1.PageColumn{
 		{Label: "Invoice"}, {Label: "Period"}, {Label: "Payable (" + code + ")", Numeric: true}, {Label: "Reference"}, {Label: "Actions", Numeric: true}}}
 	for _, v := range invoices {
@@ -247,8 +248,11 @@ func invoiceTable(invoices []invoice, role roleRules, code string) *screensv1.Pa
 			kind = l
 		}
 		who.Text = kind + " " + v.created.In(zone).Format("Jan 02, 2006") + " · " + who.Text
-		actions := [][2]string{{"Open Invoice", "/partner-invoices/" + v.id}}
-		if v.document {
+		var actions [][2]string
+		if finance {
+			actions = append(actions, [2]string{"Open Invoice", "/partner-invoices/" + v.id})
+		}
+		if finance && v.document {
 			actions = append(actions, [2]string{"Partner's Document", "/accounts/partner-invoices/" + v.id + "/download"})
 		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{

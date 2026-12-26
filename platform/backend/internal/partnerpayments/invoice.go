@@ -42,6 +42,7 @@ var invoiceStages = map[string][2]string{
 	"confirmed_by_pl": {"Confirmed · with the accountant", "info"},
 	"returned_by_pl":  {"Returned", "danger"},
 	"paid":            {"Paid", "success"},
+	"voided":          {"Voided · work cancelled", "danger"},
 }
 
 // workStage is profile_lists.stage_of: where one piece of work has got to.
@@ -209,6 +210,10 @@ func (s *Service) invoicePage(ctx context.Context, p auth.Principal, path, id st
 	if v.status == "returned_by_pl" && v.note != "" {
 		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Items: []*screensv1.PagePanelItem{
 			{Kind: &screensv1.PagePanelItem_Text{Text: "Returned by the Programme Lead: " + v.note}, Tone: "danger"}}}}})
+	}
+	if v.status == "voided" && v.note != "" {
+		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Items: []*screensv1.PagePanelItem{
+			{Kind: &screensv1.PagePanelItem_Text{Text: "Voided by the Accountant: " + v.note}, Tone: "danger"}}}}})
 	}
 	from := &screensv1.PageFact{Label: "From", Value: v.partner}
 	if role := rules.Roles[p.ActiveRole]; role.PartnerLinks {

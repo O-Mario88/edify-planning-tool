@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // accountabilityPath is my_plan_views.accountability_action's route.
@@ -61,7 +62,7 @@ func accountabilityDrawer(view activities.AccountabilityView) *screensv1.PageDra
 	text := func(t string) *screensv1.DrawerItem {
 		return &screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Text{Text: t}}
 	}
-	items := []*screensv1.DrawerItem{text("Disbursed to you: UGX " + groupedUGX(view.Total))}
+	items := []*screensv1.DrawerItem{text("Disbursed to you: " + homecountry.Currency + " " + groupedUGX(view.Total))}
 	for _, line := range view.Lines {
 		items = append(items, text(line[0]+" — "+line[1]))
 	}
@@ -70,8 +71,8 @@ func accountabilityDrawer(view activities.AccountabilityView) *screensv1.PageDra
 	}
 	zero := 0.0
 	items = append(items,
-		field(&screensv1.DrawerField{Name: "amount_spent", Label: "Amount spent (UGX)", Kind: "number", Value: strconv.FormatInt(view.Total, 10), Min: &zero}),
-		field(&screensv1.DrawerField{Name: "amount_returned", Label: "Amount returned (UGX)", Kind: "number", Value: "0", Min: &zero}),
+		field(&screensv1.DrawerField{Name: "amount_spent", Label: "Amount spent (" + homecountry.Currency + ")", Kind: "number", Value: strconv.FormatInt(view.Total, 10), Min: &zero}),
+		field(&screensv1.DrawerField{Name: "amount_returned", Label: "Amount returned (" + homecountry.Currency + ")", Kind: "number", Value: "0", Min: &zero}),
 		field(&screensv1.DrawerField{Name: "variance_note", Label: "Variance explanation", Kind: "textarea", Placeholder: "Why the amounts differ",
 			Help: "Needed when the amount spent and the amount returned do not add up to the amount given."}),
 		field(&screensv1.DrawerField{Name: "receipt_file", Label: "Receipts", Kind: "file"}),
@@ -187,8 +188,8 @@ func reimbursementDrawer(view activities.ReimbursementView) *screensv1.PageDrawe
 	zero := 0.0
 	return &screensv1.PageDrawer{Title: title, HasRequired: true, SubmitLabel: "Confirm receipt", CancelLabel: "Cancel", CanSubmit: true,
 		Items: []*screensv1.DrawerItem{
-			text("Disbursed to you: UGX " + groupedUGX(view.Amount) + " · Reference " + reference),
-			{Kind: &screensv1.DrawerItem_Field{Field: &screensv1.DrawerField{Name: "amount", Label: "Amount received (UGX)", Kind: "number",
+			text("Disbursed to you: " + homecountry.Currency + " " + groupedUGX(view.Amount) + " · Reference " + reference),
+			{Kind: &screensv1.DrawerItem_Field{Field: &screensv1.DrawerField{Name: "amount", Label: "Amount received (" + homecountry.Currency + ")", Kind: "number",
 				Required: true, Min: &zero, Value: strconv.FormatInt(view.Amount, 10),
 				Help: "If it does not match, contact the Accountant before confirming."}}},
 		}}

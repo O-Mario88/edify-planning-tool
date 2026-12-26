@@ -14,6 +14,8 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/peopledirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -213,7 +215,7 @@ func (s *Service) httpGetDay(w http.ResponseWriter, r *http.Request, p auth.Prin
 		"date":            day.Format(time.DateOnly),
 		"date_label":      day.Format("Mon, 02 Jan 2006"),
 		"owner_name":      p.Name,
-		"owner_role":      p.ActiveRole,
+		"owner_role":      peopledirectory.RoleLabel(p.ActiveRole),
 		"result":          result,
 		"saved_plan":      savedPlan,
 		"road_conditions": roadConds,
@@ -309,13 +311,13 @@ func (s *Service) httpOptimize(w http.ResponseWriter, r *http.Request, p auth.Pr
 	}
 	if req.Start != nil {
 		if _, st := Locate(nil, nil, &req.Start.Lat, &req.Start.Lng); !Placed(st) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "start location must be a valid point in Uganda"})
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "start location must be a valid point in " + homecountry.Name})
 			return
 		}
 	}
 	if req.End != nil {
 		if _, st := Locate(nil, nil, &req.End.Lat, &req.End.Lng); !Placed(st) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "end location must be a valid point in Uganda"})
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "end location must be a valid point in " + homecountry.Name})
 			return
 		}
 	}
@@ -573,7 +575,7 @@ func (s *Service) httpSaveRoute(w http.ResponseWriter, r *http.Request, p auth.P
 	}
 	country := workingCode(p)
 	if country == "" {
-		country = "UG"
+		country = homecountry.Code
 	}
 	fy := "FY" + schooldirectory.OperationalFY(day)
 	now := s.now().UTC()
@@ -833,7 +835,7 @@ func (s *Service) httpReportRoadCondition(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if _, st := Locate(nil, nil, &req.Lat, &req.Lng); !Placed(st) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "coordinates must be a valid location inside Uganda"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "coordinates must be a valid location inside " + homecountry.Name})
 		return
 	}
 	validCats := map[string]bool{
@@ -866,7 +868,7 @@ func (s *Service) httpReportRoadCondition(w http.ResponseWriter, r *http.Request
 	exp := now.Add(time.Duration(req.ExpiresHours) * time.Hour)
 	country := workingCode(p)
 	if country == "" {
-		country = "UG"
+		country = homecountry.Code
 	}
 
 	tx, err := s.verify.db.BeginTx(r.Context(), pgx.TxOptions{AccessMode: pgx.ReadWrite, IsoLevel: pgx.ReadCommitted})
@@ -1009,11 +1011,11 @@ func (s *Service) loadCalendarRules(ctx context.Context, p auth.Principal) Calen
 	}
 	country := workingCode(p)
 	if country == "" {
-		country = "UG"
+		country = homecountry.Code
 	}
 	out := CalendarRulesPayload{
 		CountryCode:        country,
-		Timezone:           "Africa/Kampala",
+		Timezone:           homecountry.ZoneName,
 		Today:              nowK.Format(time.DateOnly),
 		CurrentFY:          fmt.Sprintf("FY%d", fyYear),
 		FYStart:            fmt.Sprintf("%04d-10-01", fyYear-1),

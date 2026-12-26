@@ -41,6 +41,9 @@ export interface DirectoryListProps {
   readonly schools: readonly DirectorySchool[];
   readonly readOnly: boolean;
   readonly mayOpenProfile: boolean;
+  /** Whether a district's and a cluster's own pages open for the reader. */
+  readonly mayOpenDistrict?: boolean;
+  readonly mayOpenCluster?: boolean;
   /** Whether the ticked schools may be given to another owner. */
   readonly mayTransfer?: boolean;
   /** The form that adds the ticked schools to the EdTech programs, or ''. */
@@ -63,8 +66,8 @@ function isInteractive(target: EventTarget | null): boolean {
 /** Shared grid definition so headings and data cells stay aligned across viewports, zoom, and read-only mode. */
 function rowGridClass(readOnly: boolean): string {
   return readOnly
-    ? 'grid items-center gap-x-2.5 px-4 grid-cols-[78px_minmax(0,1fr)] xl:grid-cols-[78px_minmax(0,2.4fr)_minmax(0,0.75fr)_60px_minmax(0,1.15fr)_130px_168px]'
-    : 'grid items-center gap-x-2.5 px-4 grid-cols-[18px_78px_minmax(0,1fr)_auto] xl:grid-cols-[18px_78px_minmax(0,2.4fr)_minmax(0,0.75fr)_60px_minmax(0,1.15fr)_130px_168px_84px]';
+    ? 'grid items-center gap-x-2.5 px-4 grid-cols-[78px_minmax(0,1fr)] max-[480px]:grid-cols-[52px_minmax(0,1fr)] max-[480px]:gap-x-2 max-[480px]:px-3 xl:grid-cols-[78px_minmax(0,2.3fr)_minmax(68px,0.8fr)_60px_minmax(0,1.15fr)_130px_168px]'
+    : 'grid items-center gap-x-2.5 px-4 grid-cols-[18px_78px_minmax(0,1fr)_auto] max-[480px]:grid-cols-[18px_52px_minmax(0,1fr)_auto] max-[480px]:gap-x-2 max-[480px]:px-3 max-[400px]:[&_[data-word]]:hidden xl:grid-cols-[18px_78px_minmax(0,2.3fr)_minmax(68px,0.8fr)_60px_minmax(0,1.15fr)_130px_168px_84px]';
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
@@ -124,8 +127,8 @@ function Row({
 }) {
   const detailsId = `school-directory-details-${school.id}`;
   const schoolHref = props.mayOpenProfile && school.schoolId ? `/schools/${encodeURIComponent(school.schoolId)}` : '';
-  const districtHref = districtHrefOf(school);
-  const clusterHref = clusterHrefOf(school);
+  const districtHref = props.mayOpenDistrict === false ? '' : districtHrefOf(school);
+  const clusterHref = props.mayOpenCluster === false ? '' : clusterHrefOf(school);
   const hasAssessment = school.ssaAverage !== undefined || school.ssaGroups.some((group) => group.items.length > 0);
 
   const actions = school.actions.map((action) => ({
@@ -190,10 +193,10 @@ function Row({
           <div
             data-directory-name=""
             title={school.name}
-            className="max-w-full overflow-hidden text-ellipsis text-[12.5px] font-semibold leading-[1.3] text-[var(--edify-text)] xl:whitespace-nowrap"
+            className="max-w-full overflow-hidden text-ellipsis break-words text-[12.5px] font-semibold leading-[1.3] text-[var(--edify-text)]"
           >
             {schoolHref ? (
-              <Link href={schoolHref} className="inline text-[var(--edify-text)] hover:underline">
+              <Link href={schoolHref} className="!inline text-[var(--edify-text)] hover:underline">
                 {school.name}
               </Link>
             ) : (
@@ -219,11 +222,11 @@ function Row({
           {school.schoolType || '—'}
         </div>
 
-        <div className="max-xl:hidden min-w-0 truncate text-[12px]" data-fact="cluster" title={school.clusterName}>
+        <div className="max-xl:hidden min-w-0 break-words text-[12px] leading-[1.3]" data-fact="cluster" title={school.clusterName}>
           {clusterHref ? (
             <Link
               href={clusterHref}
-              className="inline font-medium text-[var(--edify-text)] hover:text-[var(--brand-primary-text)] hover:underline dark:hover:text-[var(--edify-accent-text)]"
+              className="!inline font-medium text-[var(--edify-text)] hover:text-[var(--brand-primary-text)] hover:underline dark:hover:text-[var(--edify-accent-text)]"
             >
               {school.clusterName}
             </Link>
@@ -239,10 +242,10 @@ function Row({
           </span>
         </div>
 
-        <div className="max-xl:hidden flex min-w-0 items-center gap-1.5 overflow-hidden" data-fact="visit">
+        <div className="max-xl:hidden flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5" data-fact="visit">
           <Badge tone={school.visitStatusTone}>{school.visitStatusLabel}</Badge>
           {school.nextVisitDate ? (
-            <span className="min-w-0 truncate text-[11.5px] font-medium tabular-nums text-[var(--edify-text-muted)]">
+            <span className="whitespace-nowrap text-[11.5px] font-medium tabular-nums text-[var(--edify-text-muted)]">
               {shortDate(school.nextVisitDate)}
             </span>
           ) : null}
@@ -482,7 +485,8 @@ export function DirectoryList(props: DirectoryListProps) {
               <div aria-hidden="true" className="flex items-center justify-center" />
             ) : null}
             <div className="min-w-0 truncate">
-              School ID
+              <span className="max-[480px]:sr-only">School ID</span>
+              <span aria-hidden="true" className="min-[481px]:hidden">ID</span>
             </div>
             <div className="min-w-0 truncate">
               School Name
@@ -503,7 +507,7 @@ export function DirectoryList(props: DirectoryListProps) {
               Visit Status
             </div>
             {!props.readOnly ? (
-              <div className="text-right">
+              <div className="text-right max-[400px]:sr-only">
                 Actions
               </div>
             ) : null}

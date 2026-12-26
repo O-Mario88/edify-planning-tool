@@ -170,14 +170,14 @@ ORDER BY a.created_at DESC LIMIT 1`).Scan(&actID, &schoolPK); err2 != nil {
 		t.Fatalf("UpdateOwnProfile failed: %v", err)
 	}
 	expMgr := exports.NewManager(gateway, time.Now)
-	job, err := expMgr.CreateAndRun(ctx, cceoP, "completed_visits")
-	if err != nil || job.Status != exports.StatusCompleted || !strings.HasPrefix(string(job.Payload), "activity_id,") {
+	job, err := expMgr.CreateAndRun(ctx, plP, "completed_visits")
+	if err != nil || job.Status != exports.StatusCompleted || !strings.HasPrefix(string(job.Payload), "Activity ID,School ID,") {
 		t.Fatalf("completed_visits export failed: job=%+v err=%v", job, err)
 	}
-	if _, err := expMgr.AuthorizeDownload(cceoP, job.ID); err != nil {
+	if _, err := expMgr.AuthorizeDownload(plP, job.ID); err != nil {
 		t.Fatalf("owner export download refused: %v", err)
 	}
-	kePrincipal := cceoP
+	kePrincipal := plP
 	kePrincipal.Country = &country.Work{ID: "ke-synthetic", Code: "KE"}
 	if job.CountryID != "" {
 		if _, err := expMgr.AuthorizeDownload(kePrincipal, job.ID); !errors.Is(err, exports.ErrForbidden) {

@@ -35,6 +35,13 @@ type roleRules struct {
 	SchoolLinks      bool            `json:"school_links"`
 }
 
+// Offers is what the role's row buttons on a project's schools may do:
+// schedule the work, and hand the school to a partner.
+func Offers(role string) (schedule, partner bool) {
+	r := rules.Roles[role]
+	return r.CanSchedule, r.CanAssignPartner
+}
+
 var rules = func() (r struct {
 	Roles                       map[string]roleRules `json:"roles"`
 	MetricLabels                []string             `json:"metric_labels"`

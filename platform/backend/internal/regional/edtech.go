@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 )
 
@@ -90,13 +91,13 @@ func (j Journey) Need() string {
 // the Online Training Coordinator's sessions it came to. A partner's training
 // is a standard one that names its course; a follow-up names it too and is not
 // a training.
-const taught = `taught AS MATERIALIZED (
+var taught = `taught AS MATERIALIZED (
  SELECT x.school, i.stable_code AS course, x.day, x.fy, x.verified, x.who, x.ref FROM activity_catalogue_item i JOIN LATERAL (
    SELECT u.school, COALESCE(a.actual_delivery_date, a.planned_date) AS day, a.fy, a.status = ANY($4::text[]) AS verified, COALESCE(a.teachers_attended, 0) AS who, a.id AS ref
     FROM activity a CROSS JOIN LATERAL (SELECT a.school_id AS school WHERE a.school_id IS NOT NULL UNION SELECT unnest(a.attended_school_ids)) u
     WHERE (a.catalogue_item_id = i.id OR a.training_course_id = i.id AND a.activity_type LIKE '%training%' AND a.activity_type NOT LIKE '%follow_up%') AND a.deleted_at IS NULL AND a.status = ANY($3::text[])
    UNION ALL
-   SELECT o.school_id, (s.starts_at AT TIME ZONE 'Africa/Kampala')::date, s.fy, true, COALESCE(o.teachers_attended, 0), s.id::text
+   SELECT o.school_id, (s.starts_at AT TIME ZONE '` + homecountry.ZoneName + `')::date, s.fy, true, COALESCE(o.teachers_attended, 0), s.id::text
     FROM org_structure.online_session s JOIN org_structure.online_session_school o ON o.session_id = s.id
     WHERE s.catalogue_item_id = i.id AND s.status = 'completed' AND COALESCE(o.teachers_attended, 0) + COALESCE(o.leaders_attended, 0) > 0) x ON true
  WHERE i.training_category = 'EdTech' OR i.stable_code = 'LEARNER_CENTERED_APPROACHES')`
@@ -106,7 +107,7 @@ const inPlaced = `school_id IN (SELECT id FROM placed)`
 
 // Journeys are every open school of some countries, by name.
 func (s *Service) Journeys(ctx context.Context, countries []string, today time.Time) ([]Journey, error) {
-	return cached(s, "journeys/"+today.Format(time.DateOnly)+"/"+strings.Join(countries, ","), func() ([]Journey, error) {
+	return cached(ctx, s, "journeys/"+today.Format(time.DateOnly)+"/"+strings.Join(countries, ","), func(ctx context.Context) ([]Journey, error) {
 		rows, err := s.db.Query(ctx, `WITH `+placed+`, `+taught+`,
 `+Gear("gear", inPlaced, "$2::date - $5::int", false)+`, `+used("gear", inPlaced, "$2::date - $5::int", "$6::int")+`,
  has AS (SELECT school_id, sum(units) AS units, max(equipped) AS day, max(last) AS checked, sum(spoken) AS checked_units, sum(working) AS working, COALESCE(sum(damaged), 0) AS damaged FROM gear WHERE kind IN `+DevicesSQL+` GROUP BY 1),
@@ -196,7 +197,7 @@ const (
 
 // Accepted are a year's confirmed results in some countries.
 func (s *Service) Accepted(ctx context.Context, countries []string, fy string, today time.Time) ([]Counted, error) {
-	return cached(s, "accepted/"+fy+"/"+today.Format(time.DateOnly)+"/"+strings.Join(countries, ","), func() ([]Counted, error) {
+	return cached(ctx, s, "accepted/"+fy+"/"+today.Format(time.DateOnly)+"/"+strings.Join(countries, ","), func(ctx context.Context) ([]Counted, error) {
 		first, last := yearDays(fy)
 		courses, codes := []string{}, []string{}
 		for _, p := range EdTechPriorities {
@@ -387,7 +388,7 @@ func (s *Service) warm(ctx context.Context, ids []string, fy string, today time.
 // environment is the change between a school's first and last confirmed
 // Learning Environment scores, where it has two and has confirmed equipment.
 func (s *Service) environment(ctx context.Context, ids []string) (change, error) {
-	return cached(s, "edtech-ssa/"+strings.Join(ids, ","), func() (change, error) {
+	return cached(ctx, s, "edtech-ssa/"+strings.Join(ids, ","), func(ctx context.Context) (change, error) {
 		var x change
 		err := s.db.QueryRow(ctx, `WITH `+placed+`, score AS (SELECT r.school_id, x.score, r.date_of_ssa, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa, r.id) AS up, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa DESC, r.id DESC) AS down
    FROM ssa_record r JOIN ssa_score x ON x.ssa_record_id = r.id AND x.intervention = 'learning_environment' JOIN placed p ON p.id = r.school_id AND NOT p.closed WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed'

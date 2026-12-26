@@ -94,7 +94,7 @@ func TestGatewaySchoolVisitFinancialCorrectnessWithoutDjango(t *testing.T) {
 		SignIn: config.SignIn{AppBaseURL: publicBaseURL},
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	gw := httptest.NewServer(server.New(cfg, gateway, nil, logger))
+	gw := httptest.NewServer(server.New(cfg, gateway, nil, nil, logger))
 	t.Cleanup(gw.Close)
 
 	cceoToken := sessionOf(t, cceoEmail, seededPassword).GetAccessToken()
@@ -143,7 +143,7 @@ SELECT s.id, s.school_id
 	}
 
 	nextWeekday := func(d time.Time) time.Time {
-		for d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+		for d.Weekday() == time.Saturday || d.Weekday() == time.Sunday || closedDay(d) {
 			d = d.AddDate(0, 0, 1)
 		}
 		return d

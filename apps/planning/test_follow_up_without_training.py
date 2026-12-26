@@ -20,6 +20,7 @@ from apps.activities.models import Activity
 from apps.audit.models import AuditLog
 from apps.core.exceptions import BadRequest, Forbidden
 from apps.core.fy import get_operational_fy
+from apps.core.tests.days import takes_no_work
 from apps.planning.fy_policy import (
     follow_up_requires_prior_training,
     set_follow_up_rule,
@@ -88,7 +89,7 @@ class FollowUpWithoutTrainingTest(StandardSupportBase):
         year = get_operational_fy(day)
         self.follow_up(scheduledDate=_at(day).isoformat())
         day += datetime.timedelta(days=1)
-        while day.weekday() == 6:
+        while takes_no_work(day):
             day += datetime.timedelta(days=1)
         self.assertEqual(get_operational_fy(day), year)
         with self.assertRaises(BadRequest) as ctx:

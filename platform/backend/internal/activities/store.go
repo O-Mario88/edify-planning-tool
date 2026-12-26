@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -358,7 +359,7 @@ func PlanningOpen(ctx context.Context, q Querier, fy string, now time.Time) (boo
 		return true, nil
 	}
 	var open bool
-	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM fiscal_year_planning_policy WHERE country = 'Uganda' AND fy = $1 AND planning_open_at <= $2)`,
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM fiscal_year_planning_policy WHERE country = '`+homecountry.SQLName+`' AND fy = $1 AND planning_open_at <= $2)`,
 		fy, now).Scan(&open)
 	return open, err
 }

@@ -201,8 +201,11 @@ func (w dailyWork) words(focus string, today time.Time) string {
 	if w.focus != "" {
 		parts = append(parts, label(rules.Interventions, w.focus))
 	}
+	// Work given a day and no hour is stored at midnight.
 	if w.scheduled != nil {
-		parts = append(parts, w.scheduled.In(zone).Format("3:04 PM"))
+		if at := w.scheduled.In(zone); at.Hour() != 0 || at.Minute() != 0 {
+			parts = append(parts, at.Format("3:04 PM"))
+		}
 	}
 	state := label(rules.ActivityStatuses, w.status)
 	if focus != "" && w.id == focus && w.planned != nil && !day(*w.planned).Equal(today) {
@@ -223,21 +226,20 @@ func formField(f *screensv1.DrawerField) *screensv1.PageFormItem {
 	return &screensv1.PageFormItem{Kind: &screensv1.PageFormItem_Field{Field: f}}
 }
 
-// workFields are the tick boxes: Select all, then one box, or the boxes
-// read as one list once there are two.
+// workFields are the tick boxes: one box, or a list of them once there are
+// two (the list has its own Select all).
 func workFields(existing *dailyDebrief, work []dailyWork, focus string, today time.Time) []*screensv1.PageFormItem {
 	if len(work) == 0 {
 		return nil
 	}
-	items := []*screensv1.PageFormItem{formField(&screensv1.DrawerField{Kind: "checkbox", Label: "Select all"})}
 	if len(work) == 1 {
 		w := work[0]
 		value := ""
 		if w.checked(existing, focus) {
 			value = w.id
 		}
-		return append(items, formField(&screensv1.DrawerField{Name: "activity_ids", Kind: "checkbox", Value: value,
-			Label: strings.Join([]string{w.title(focus), w.place, w.words(focus, today)}, " ")}))
+		return []*screensv1.PageFormItem{formField(&screensv1.DrawerField{Name: "activity_ids", Kind: "checkbox", Value: value,
+			Label: strings.Join([]string{w.title(focus), w.place, w.words(focus, today)}, " ")})}
 	}
 	options := make([]*screensv1.DrawerOption, 0, len(work))
 	ticked := []string{}
@@ -248,8 +250,8 @@ func workFields(existing *dailyDebrief, work []dailyWork, focus string, today ti
 			ticked = append(ticked, w.id)
 		}
 	}
-	return append(items, formField(&screensv1.DrawerField{Name: "activity_ids", Kind: "checklist",
-		Options: options, Value: strings.Join(ticked, ",")}))
+	return []*screensv1.PageFormItem{formField(&screensv1.DrawerField{Name: "activity_ids", Kind: "checklist",
+		Options: options, Value: strings.Join(ticked, ",")})}
 }
 
 // question is one of the four reflections.

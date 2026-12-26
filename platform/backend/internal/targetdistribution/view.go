@@ -13,6 +13,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
 
@@ -28,6 +29,9 @@ type selection struct {
 	role door
 	// acts: the rows carry the buttons their saves need.
 	acts bool
+	// divides and publishes are the acts of Impact Assessment and of the
+	// Country Director alone; an Admin reads both.
+	divides, publishes bool
 }
 
 // selectionOf reads the ask; any key the view does not read is handed on.
@@ -162,7 +166,7 @@ func (ws *workspace) masterBlocks(role door, sel selection) ([]*screensv1.PageBl
 	blocks = append(blocks, action, ws.workflow(complete), ws.insights(complete))
 	if role.Director && !ws.published {
 		items := []*screensv1.PagePanelItem{text("Publication is the control point"),
-			text("Once every source figure is confirmed, publish and lock the Uganda master so IA can distribute the approved field priorities.")}
+			text("Once every source figure is confirmed, publish and lock the " + homecountry.Name + " master so IA can distribute the approved field priorities.")}
 		if k.needsConfirmation > 0 {
 			items = append(items, text(fmt.Sprintf("%d %s remaining", k.needsConfirmation, plural(k.needsConfirmation, "confirmation", "s"))))
 		}
@@ -181,7 +185,7 @@ func (ws *workspace) command(complete bool) *screensv1.PageBlock {
 	title := "Move every field target to its next accountable owner."
 	switch {
 	case complete:
-		title = "Uganda’s annual distribution is fully approved and locked."
+		title = homecountry.Name + "’s annual distribution is fully approved and locked."
 	case !ws.published:
 		title = "The master is waiting for final confirmation and publication."
 	case k.left.Sign() == 0:
@@ -279,7 +283,7 @@ func (ws *workspace) insights(complete bool) *screensv1.PageBlock {
 	actionable := max(0, k.fieldCascade-k.locked)
 	return strip(
 		metric("Master scope", strconv.Itoa(k.milestones),
-			fmt.Sprintf("milestones across %d groups Uganda additive target %s", k.groups, figure(k.total))),
+			fmt.Sprintf("milestones across %d groups "+homecountry.Name+" additive target %s", k.groups, figure(k.total))),
 		metric("Allocation health", figure(k.allocated),
 			fmt.Sprintf("of %s distributable %d still actionable %s country/project owned", figure(k.distributable), actionable,
 				figure(k.countryProject))),

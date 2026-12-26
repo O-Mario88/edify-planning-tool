@@ -15,6 +15,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolcode"
@@ -77,7 +78,7 @@ func (s *Service) portal(ctx context.Context, p auth.Principal, path string, que
 		return nil, true, err
 	}
 	return &screensv1.GetPageResponse{
-		Header: &screensv1.PageHeader{Eyebrow: "Uganda lending partner", Title: "MFI Partner Portal",
+		Header: &screensv1.PageHeader{Eyebrow: homecountry.Name + " lending partner", Title: "MFI Partner Portal",
 			Description: "A focused workspace for governed loan submissions, monthly portfolio returns and data corrections."},
 		Blocks: append(blocks, body...), WebPath: path,
 	}, true, nil

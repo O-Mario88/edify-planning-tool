@@ -14,7 +14,10 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, Vi
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 
-import { ApiError } from '../api/connect';
+import { KeptNote } from '../offline/KeptNote';
+import { useOffline } from '../offline/OfflineContext';
+import { GetSchoolProfileResponseSchema } from '../gen/edify/screens/v1/school_profile_pb';
+import { ApiError, isUnreached } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
 import { SchoolLoanHistory, canSeeSchoolLoans } from './loans/SchoolLoanHistory';
 import { LocationCard } from './route/LocationCard';
@@ -25,6 +28,8 @@ import { SchoolVisitPrompt } from '../offline/VisitPrompt';
 import type { PageAction } from '../gen/edify/screens/v1/page_pb';
 import type { GetSchoolProfileResponse } from '../gen/edify/screens/v1/school_profile_pb';
 import { isEdTechPage } from '../nativePages';
+import { asksForFile, isDrawerOnly, planningDrawerOf } from '../ui/page/pageLinks';
+import type { PlanningDrawerLink } from '../ui/page/pageLinks';
 import { fonts, useTheme } from '../theme';
 import { MakeRoomContext } from '../ui/Dropdown';
 import { PageBlocksView } from '../ui/page/PageBlocksView';
@@ -33,6 +38,7 @@ import { PageLinkContext } from '../ui/page/shared';
 import { WebDrawer } from '../ui/WebDrawer';
 import { PlanningDrawer } from '../ui/planning/PlanningDrawer';
 import { AddToProjectDrawer } from './SchoolActionDrawers';
+import { FormScroll } from '../ui/FormScroll';
 
 interface ProfileQuery {
   readonly tab: string;
@@ -53,13 +59,6 @@ const WEB_DRAWERS: readonly (readonly [string, string])[] = [
   ['/ssa-entry', 'ssa-entry'],
 ];
 
-/** The profile's planning drawers (PlanningDrawer), by the path the page's
- * button opens. */
-const PLANNING_DRAWERS: readonly (readonly [string, 'schedule' | 'assign'])[] = [
-  ['/planning/schedule-modal', 'schedule'],
-  ['/planning/assign-partner-modal', 'assign'],
-];
-
 interface SchoolProfileScreenProps {
   /** The school's record id. */
   readonly schoolId: string;
@@ -72,9 +71,19 @@ interface SchoolProfileScreenProps {
   readonly onOpenSchool: (schoolId: string) => void;
   /** Opens a page the app draws itself. */
   readonly onOpen: (url: string) => void;
+  /** Whether the app draws a web path itself. */
+  readonly isNative: (path: string) => boolean;
 }
 
-export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, backLabel, onOpenRoute }: SchoolProfileScreenProps) {
+export function SchoolProfileScreen({
+  schoolId,
+  onBack,
+  onOpen,
+  onOpenSchool,
+  isNative,
+  backLabel,
+  onOpenRoute,
+}: SchoolProfileScreenProps) {
   const { api, environment, signOut, state } = useSession();
   const activeRole = state.status === 'signedIn' ? state.session.activeRole : '';
   const { colors } = useTheme();
@@ -82,29 +91,44 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
   const [data, setData] = useState<GetSchoolProfileResponse | null>(null);
   const [error, setError] = useState('');
   const cached = useCachedSchool(schoolId);
+  const { askKept } = useOffline();
+  const [keptAt, setKeptAt] = useState(0);
+  const asked = useRef(0);
   const [isBusy, setIsBusy] = useState(false);
   const [isProjectOpen, setIsProjectOpen] = useState(false);
   const [webDrawer, setWebDrawer] = useState<string | null>(null);
-  const [planningDrawer, setPlanningDrawer] = useState<'schedule' | 'assign' | null>(null);
+  const [planningDrawer, setPlanningDrawer] = useState<PlanningDrawerLink | null>(null);
+  /** Any other form of the page, by its path. */
+  const [form, setForm] = useState('');
   const [toast, setToast] = useState('');
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
 
   const load = useCallback(async () => {
+    const turn = ++asked.current;
+    const show = (answer: GetSchoolProfileResponse, at: number) => {
+      if (turn !== asked.current) return;
+      setData(answer);
+      setKeptAt(at);
+    };
     setIsBusy(true);
     setError('');
     try {
-      setData(await api.getSchoolProfile({ schoolId, ...query }));
+      await askKept(`school:${schoolId}:${JSON.stringify(query)}`, GetSchoolProfileResponseSchema, () => api.getSchoolProfile({ schoolId, ...query }), show, {
+        refused: () => {
+          if (turn === asked.current) setData(null);
+        },
+      });
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'unauthenticated') {
         await signOut();
         return;
       }
-      setError(describe(cause));
+      if (turn === asked.current) setError(describe(cause));
     } finally {
-      setIsBusy(false);
+      if (turn === asked.current) setIsBusy(false);
     }
-  }, [api, query, schoolId, signOut]);
+  }, [api, askKept, query, schoolId, signOut]);
 
   useEffect(() => {
     void load();
@@ -124,7 +148,7 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
   );
 
   const openLink = useCallback(
-    (href: string) => {
+    (href: string, isDrawer = false) => {
       const url = new URL(href, 'http://edify.local');
       const own = data?.webPath ?? `/schools/${schoolId}`;
       const params = url.searchParams;
@@ -143,13 +167,28 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
         onOpenSchool(decodeURIComponent(school[1]));
         return;
       }
-      if (isEdTechPage(url.pathname)) {
+      const planned = planningDrawerOf(href);
+      if (planned) {
+        // From inside a form (a core school's menu), it takes the form's place.
+        setForm('');
+        setPlanningDrawer(planned);
+        return;
+      }
+      if (isDrawer || isDrawerOnly(url.pathname)) {
+        setForm(url.pathname + url.search);
+        return;
+      }
+      if (asksForFile(url.searchParams)) {
+        openWeb(url.pathname + url.search);
+        return;
+      }
+      if (isEdTechPage(url.pathname) || isNative(url.pathname)) {
         onOpen(url.pathname + url.search);
         return;
       }
       openWeb(url.pathname + url.search);
     },
-    [data?.webPath, onOpen, onOpenSchool, openWeb, schoolId],
+    [data?.webPath, isNative, onOpen, onOpenSchool, openWeb, schoolId],
   );
 
   const makeRoom = useCallback((pixels: number) => {
@@ -166,13 +205,17 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
       setWebDrawer(drawer[1]);
       return;
     }
-    const planning = PLANNING_DRAWERS.find(([path]) => action.href.split('?')[0] === path);
-    if (planning) {
-      setPlanningDrawer(planning[1]);
+    const planned = planningDrawerOf(action.href);
+    if (planned) {
+      setPlanningDrawer(planned);
       return;
     }
-    // The page's other drawers are on the web: open the profile there.
-    openWeb(`${data?.webPath ?? `/schools/${schoolId}`}?tab=${query.tab || 'overview'}`);
+    // The page's other forms, by their own address.
+    if (action.drawer) {
+      setForm(action.href);
+      return;
+    }
+    openLink(action.href);
   }
 
   function trackScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -183,15 +226,11 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
   return (
     <PageLinkContext.Provider value={openLink}>
       <MakeRoomContext.Provider value={makeRoom}>
-        <ScrollView
+        <FormScroll
           ref={scroller}
           onScroll={trackScroll}
           scrollEventThrottle={16}
           contentContainerStyle={styles.page}
-          keyboardShouldPersistTaps="handled"
-          // The Report location form sits at the foot of the profile: a
-          // focused field scrolls above the keyboard (iOS; Android resizes).
-          automaticallyAdjustKeyboardInsets
         >
           <Pressable onPress={onBack} accessibilityRole="link" hitSlop={8} style={styles.back}>
             <ChevronLeft size={14} color={colors.link} />
@@ -218,8 +257,9 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
                 tabs={data.tabs.map((tab) => ({ key: tab.key, label: tab.label, active: tab.active }))}
                 onPick={(tab) => setQuery((current) => ({ ...current, tab }))}
               />
-              {isBusy ? <ActivityIndicator color={colors.primary} accessibilityLabel="Loading" /> : null}
-              {error ? (
+              <KeptNote at={keptAt} isFailed={error !== ''} />
+              {isBusy && keptAt === 0 ? <ActivityIndicator color={colors.primary} accessibilityLabel="Loading" /> : null}
+              {error && !(keptAt > 0 && isUnreached(error)) ? (
                 <Text style={[styles.error, { color: colors.danger }]} accessibilityRole="alert">
                   {error}
                 </Text>
@@ -253,7 +293,7 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
           ) : (
             <ActivityIndicator color={colors.primary} accessibilityLabel="Loading the school's profile" />
           )}
-        </ScrollView>
+        </FormScroll>
         {isProjectOpen ? (
           <AddToProjectDrawer
             schoolId={schoolId}
@@ -282,10 +322,22 @@ export function SchoolProfileScreen({ schoolId, onBack, onOpen, onOpenSchool, ba
             }}
           />
         ) : null}
+        {form ? (
+          <WebDrawer
+            key={form}
+            source={{ path: form }}
+            onClose={() => setForm('')}
+            onSaved={(message) => {
+              setForm('');
+              setToast(message);
+              void load();
+            }}
+          />
+        ) : null}
         {planningDrawer ? (
           <PlanningDrawer
-            schoolId={schoolId}
-            kind={planningDrawer}
+            schoolId={planningDrawer.schoolId}
+            kind={planningDrawer.kind}
             onClose={() => setPlanningDrawer(null)}
             onSaved={(message) => {
               setPlanningDrawer(null);

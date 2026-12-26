@@ -22,6 +22,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -66,7 +68,7 @@ var (
 
 func mustLoad(raw []byte) Rules {
 	var r Rules
-	if err := json.Unmarshal(raw, &r); err != nil || len(r.Tabs) == 0 || r.PageSize <= 0 || len(r.Roles) == 0 || len(r.ContextLabels) == 0 {
+	if err := json.Unmarshal(homecountry.Localize(raw), &r); err != nil || len(r.Tabs) == 0 || r.PageSize <= 0 || len(r.Roles) == 0 || len(r.ContextLabels) == 0 {
 		panic(fmt.Sprintf("messaging: the embedded rules are unreadable: %v", err))
 	}
 	return r

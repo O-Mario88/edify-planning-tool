@@ -5,6 +5,7 @@
  */
 import { create } from '@bufbuild/protobuf';
 
+import { home } from '../../config/homeCountry';
 import type { NavSection } from '../../gen/edify/screens/v1/navigation_pb';
 import { NavItemSchema, NavSectionSchema } from '../../gen/edify/screens/v1/navigation_pb';
 
@@ -61,22 +62,22 @@ export function isLoansUrl(url: string): boolean {
   return LOAN_URLS.has(url);
 }
 
-/** An amount in whole Uganda shillings, grouped: "UGX 45,000,000". */
-export function formatUGX(value: bigint | number): string {
+/** An amount in whole units of the country's money, grouped: "UGX 45,000,000". */
+export function formatMoney(value: bigint | number): string {
   const digits = BigInt(value).toString();
   const negative = digits.startsWith('-');
   const plain = negative ? digits.slice(1) : digits;
   const grouped = plain.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `UGX ${negative ? '-' : ''}${grouped}`;
+  return `${home().currency} ${negative ? '-' : ''}${grouped}`;
 }
 
 const GROUPED = /^\d{1,3}(,\d{3})+$/;
 
 /** An amount typed as "38,500,000" or "UGX 1 500 000"; null when unclear. */
-export function parseUGX(raw: string): bigint | null {
+export function parseMoney(raw: string): bigint | null {
   let value = raw
     .trim()
-    .replace(/^(ugx|ushs?\.?|shs?\.?)\s*/i, '')
+    .replace(/^([a-z]{3}(?=[\s\d])|ushs?\.?|k?shs?\.?)\s*/i, '')
     .replace(/\/=$/, '')
     .replace(/\s/g, '');
   if (value === '') {
@@ -118,10 +119,10 @@ export function shortDate(stamp: string): string {
   if (Number.isNaN(day.getTime())) {
     return '';
   }
-  return day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Kampala' });
+  return day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: home().timeZone });
 }
 
-/** Today in Kampala as an ISO date. */
+/** Today in the country as an ISO date. */
 export function todayISO(now: Date = new Date()): string {
-  return now.toLocaleDateString('en-CA', { timeZone: 'Africa/Kampala' });
+  return now.toLocaleDateString('en-CA', { timeZone: home().timeZone });
 }

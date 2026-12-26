@@ -230,7 +230,7 @@ func planForCredit(ctx context.Context, tx Querier, code, fy string, kampala *ti
 	err := tx.QueryRow(ctx, `SELECT id, COALESCE(status, '') FROM core_plan WHERE school_id = $1 AND fy = $2
 ORDER BY id LIMIT 1`, code, fy).Scan(&id, &status)
 	if errors.Is(err, pgx.ErrNoRows) {
-		if fy < schooldirectory.OperationalFY(now.In(kampala)) {
+		if fy < schooldirectory.FYOfDay(now.In(kampala)) {
 			return "", nil
 		}
 		var earlier bool

@@ -51,7 +51,7 @@ ORDER BY a.id LIMIT 1`, email).Scan(&source, &school, &schoolName); err != nil {
   AND planned_date IN ($2::date, $3::date))`, school, day.Format(time.DateOnly), day.AddDate(0, 0, 1).Format(time.DateOnly)).Scan(&busy); err != nil {
 			t.Fatal(err)
 		}
-		if !busy && fiscalYearOf(day) == fiscalYearOf(day.AddDate(0, 0, 1)) {
+		if !busy && !closedDay(day) && !closedDay(day.AddDate(0, 0, 1)) && fiscalYearOf(day) == fiscalYearOf(day.AddDate(0, 0, 1)) {
 			break
 		}
 		day = day.AddDate(0, 0, 1)
@@ -166,7 +166,7 @@ ORDER BY a.id LIMIT 1`, email).Scan(&source, &school); err != nil {
   AND planned_date IN ($2::date, $3::date))`, school, day.Format(time.DateOnly), day.AddDate(0, 0, 1).Format(time.DateOnly)).Scan(&busy); err != nil {
 			t.Fatal(err)
 		}
-		if !busy && fiscalYearOf(day) == fiscalYearOf(day.AddDate(0, 0, 1)) {
+		if !busy && !closedDay(day) && !closedDay(day.AddDate(0, 0, 1)) && fiscalYearOf(day) == fiscalYearOf(day.AddDate(0, 0, 1)) {
 			break
 		}
 		day = day.AddDate(0, 0, 1)

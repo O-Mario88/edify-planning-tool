@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The location capture policy (owner brief and decisions, 2026-11-14). A
@@ -203,7 +205,7 @@ func CheckCapture(in CaptureInput, policy Policy) (CaptureInput, string) {
 		return out, "Give the school's location: capture it or type it."
 	}
 	if _, ok := checkPoint(out.Point.Lat, out.Point.Lng); !ok {
-		return out, "That point is not in Uganda. Check the latitude and longitude."
+		return out, "That point is not in " + homecountry.Name + ". Check the latitude and longitude."
 	}
 	if out.Source == "typed" {
 		out.AccuracyM, out.SampleCount, out.SpreadM = 0, 0, 0

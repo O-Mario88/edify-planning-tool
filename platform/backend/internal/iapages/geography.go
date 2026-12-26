@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"net/url"
 	"slices"
 	"strconv"
 	"time"
@@ -14,9 +15,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/oversightportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
-
-// geographyPageSize is the districts a group's table shows before it pages.
-const geographyPageSize = 50
 
 // rollup is _ia_merge_rollups' figures.
 type rollup struct {
@@ -51,10 +49,10 @@ type districtGroup struct {
 // mapView is the dashboard's Map view: the country map card, regional
 // performance and district monitoring (_ia_map_view over
 // _ia_geography_context). A group running past a page hands on.
-func (s *Service) mapView(ctx context.Context, scope schooldirectory.Scope, where string, args []any, now time.Time) ([]*screensv1.PageBlock, bool, error) {
-	blocks, err := oversightportfolio.MapCard(ctx, s.db)
+func (s *Service) mapView(ctx context.Context, scope schooldirectory.Scope, where string, args []any, query url.Values, now time.Time) ([]*screensv1.PageBlock, error) {
+	blocks, err := oversightportfolio.MapCard(ctx, s.db, schooldirectory.OperationalFY(now))
 	if err != nil {
-		return nil, true, err
+		return nil, err
 	}
 	d := rules.Dashboard
 	n := len(args)
@@ -97,33 +95,30 @@ WHERE a.deleted_at IS NULL AND (%s) AND a.fy = $%d AND NOT COALESCE(a.status = A
 		if err := read(fmt.Sprintf("SELECT %s, %s %s GROUP BY 1", q.key, figures, plans), func(key string, r rollup) {
 			into[key] = into[key].add(r)
 		}); err != nil {
-			return nil, true, err
+			return nil, err
 		}
 	}
 	reach, err := s.schoolReach(ctx, scope, plans, pargs)
 	if err != nil {
-		return nil, true, err
+		return nil, err
 	}
 	groups, count, err := s.districtGroups(ctx, scope, byDistrict, reach)
 	if err != nil {
-		return nil, true, err
+		return nil, err
 	}
 	regions, err := s.regionLinks(ctx, scope, byRegion)
 	if err != nil {
-		return nil, true, err
+		return nil, err
 	}
 	regional := panelOf("Regional performance", linksItem(regions...))
 	regional.GetPanel().Subtitle = "Achieved share of FY activity plans"
 	monitoring := panelOf("District monitoring", textItem(strconv.Itoa(count)))
 	monitoring.GetPanel().Subtitle = "Every district, including centrally planned activities assigned to it, grouped by sub-region"
 	blocks = append(blocks, regional, monitoring)
-	for _, g := range groups {
-		if len(g.districts) > geographyPageSize {
-			return nil, false, nil
-		}
-		blocks = append(blocks, g.blocks()...)
+	for i, g := range groups {
+		blocks = append(blocks, g.blocks(fmt.Sprintf("group_districts_page-%d", i+1), query)...)
 	}
-	return blocks, true, nil
+	return blocks, nil
 }
 
 // reachSets is _ia_school_reach_sets by district: the active schools, and
@@ -262,7 +257,7 @@ func (s *Service) regionLinks(ctx context.Context, scope schooldirectory.Scope, 
 
 // blocks is one sub-region's group: its head (the schools achieved across
 // its districts) and its districts' table.
-func (g districtGroup) blocks() []*screensv1.PageBlock {
+func (g districtGroup) blocks(param string, query url.Values) []*screensv1.PageBlock {
 	schools, achieved := 0, 0
 	for _, d := range g.districts {
 		schools += d.schools
@@ -283,5 +278,5 @@ func (g districtGroup) blocks() []*screensv1.PageBlock {
 			{Text: fmt.Sprintf("%d%%", pyPercent(f.achieved, f.planned)), Strong: true},
 		}})
 	}
-	return []*screensv1.PageBlock{head, tableBlock(t)}
+	return append([]*screensv1.PageBlock{head}, pageOfTable(t, param, query)...)
 }

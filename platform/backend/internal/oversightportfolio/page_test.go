@@ -117,7 +117,7 @@ func TestLeadCoverageTones(t *testing.T) {
 			}
 			o.schools = append(o.schools, school{activities: a})
 		}
-		items := leadBlock(&leadGroup{name: "L", officers: []*officerGroup{o}}).GetPanel().GetItems()
+		items := leadBlock(&leadGroup{name: "L", officers: []*officerGroup{o}}, false).GetPanel().GetItems()
 		last := items[len(items)-1]
 		if last.GetText() != c.text || last.GetTone() != c.tone {
 			t.Errorf("%d of %d: %q %q", c.planned, c.count, last.GetText(), last.GetTone())
@@ -163,7 +163,7 @@ func TestOfficerPageParam(t *testing.T) {
 
 func TestEmptyPortfolio(t *testing.T) {
 	v := view{fy: "2027", p: build(nil, "", "")}
-	resp := page(v, []string{"2026", "2027"})
+	resp := page(v, []string{"2026", "2027"}, false)
 	blocks := resp.GetBlocks()
 	if got := blocks[len(blocks)-1].GetEmpty(); got != emptyMessage {
 		t.Fatalf("last block = %v", blocks[len(blocks)-1])

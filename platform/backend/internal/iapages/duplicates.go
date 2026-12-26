@@ -12,6 +12,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -20,7 +21,7 @@ import (
 const DuplicatesPath = "/ia/duplicates/"
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("iapages: " + err.Error())
 	}
@@ -77,10 +78,10 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		}
 		return s.reportDetail(ctx, p, role, m[1], query)
 	}
-	if path == LearningPath || path == "/ia/learning" {
-		return s.learning(ctx, p, query)
+	if path == "/ia/learning" {
+		path = LearningPath
 	}
-	if path != DuplicatesPath && path != ReturnedPath && path != HistoryPath && path != PartnerEvidencePath && path != SamplesPath && path != AnalyticsPath && path != StoriesPath && path != ComparePath && path != ReportsPath && path != LendingPath && path != VerificationPath && path != DashboardPath && path != NotificationsPath && path != UnmatchedPath && path != UploadHistoryPath && path != ManualPath && path != UploadCenterPath {
+	if path != LearningPath && path != DuplicatesPath && path != ReturnedPath && path != HistoryPath && path != PartnerEvidencePath && path != SamplesPath && path != AnalyticsPath && path != StoriesPath && path != ComparePath && path != ReportsPath && path != LendingPath && path != VerificationPath && path != DashboardPath && path != NotificationsPath && path != UnmatchedPath && path != UploadHistoryPath && path != ManualPath && path != UploadCenterPath {
 		return nil, false, nil
 	}
 	role, ok := rules.Pages[path].Roles[p.ActiveRole]
@@ -88,6 +89,8 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	switch path {
+	case LearningPath:
+		return s.learning(ctx, p, role, query)
 	case SamplesPath:
 		return s.samples(ctx, p, role, query)
 	case AnalyticsPath:

@@ -10,6 +10,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrforms"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationjobs"
 )
@@ -428,7 +429,7 @@ func submit(c *desk.Call, r *request) error {
 	}
 	if r.funded() && r.Requested > 0 {
 		if _, err := c.Exec(`INSERT INTO pd_allocation (id, created_at, updated_at, staff_id, fy, country, currency, annual_allocation, status)
- VALUES ($1, $2, $2, $3::varchar, $4, COALESCE(NULLIF((SELECT country FROM staff_profile WHERE id = $3::varchar), ''), 'Uganda'), 'USD', 0, 'active') ON CONFLICT (staff_id, fy) DO NOTHING`,
+ VALUES ($1, $2, $2, $3::varchar, $4, COALESCE(NULLIF((SELECT country FROM staff_profile WHERE id = $3::varchar), ''), '`+homecountry.SQLName+`'), 'USD', 0, 'active') ON CONFLICT (staff_id, fy) DO NOTHING`,
 			cuid.New(), c.Now, r.Staff, r.FY); err != nil {
 			return err
 		}

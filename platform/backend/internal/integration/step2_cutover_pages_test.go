@@ -124,7 +124,7 @@ func TestStep2DjangoAbsentDesktopTodosAndStrategicPriorities(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(string(raw), "Strategic Priorities") {
+			if !strings.Contains(string(raw), "Priority Setting Dashboard") {
 				t.Fatalf("%s /strategic-priorities missing title: %.400s", allowed, string(raw))
 			}
 		}

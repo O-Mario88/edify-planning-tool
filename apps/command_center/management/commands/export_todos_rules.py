@@ -594,6 +594,34 @@ def admin_rules() -> dict:
     }
 
 
+def handoff_rules() -> dict:
+    """The words and routes of work handed from one person to another
+    (todo_service: development requests, partner invoices, debriefs)."""
+    from apps.command_center import todo_service as ts
+    from apps.debriefs.field_debrief_service import RESTRICTED_ROUTING
+    from apps.debriefs.models import (
+        DebriefSupportType,
+        RecommendedActivityType,
+        RestrictedIncidentCategory,
+    )
+    from apps.fund_requests.finance_models import PartnerInvoice
+    from apps.professional_development.approval_service import FUNDED_TYPES
+
+    return {
+        "pd_own": {k: list(v) for k, v in ts._PD_OWN_TITLES.items()},
+        "pd_review": {k: list(v) for k, v in ts._PD_REVIEW_TITLES.items()},
+        "pd_funded_types": [str(v) for v in FUNDED_TYPES],
+        "restricted_routing": {
+            str(k): list(v) for k, v in RESTRICTED_ROUTING.items()
+        },
+        "restricted_labels": dict(RestrictedIncidentCategory.choices),
+        "support_labels": dict(DebriefSupportType.choices),
+        "recommended_labels": dict(RecommendedActivityType.choices),
+        "invoice_labels": dict(PartnerInvoice.TYPE_CHOICES),
+        "lead_categories": [list(v) for v in ts._PL_CATEGORY_BY_PREFIX],
+    }
+
+
 def lead_rules() -> dict:
     """What the Programme Lead's builders Go has read (todo_service,
     cce_leadership.todos, hr.review_todos, pl_review, analytics, targets)."""
@@ -625,6 +653,7 @@ def lead_rules() -> dict:
         "review_done_stages": list(perf.REVIEW_DONE_STAGES),
         "review_closed_statuses": list(perf.REVIEW_CLOSED_STATUSES),
         "conversation_windows": list(perf.CONVERSATION_WINDOWS),
+        "conversation_window_labels": dict(perf.WINDOW_LABELS),
         "coaching_category": coaching_todos.LEAD_CATEGORY,
         "coaching_row_limit": coaching_todos.ROW_LIMIT,
         "one_to_one_kind": CoachingKind.ONE_TO_ONE.value,
@@ -712,6 +741,7 @@ def rules() -> dict:
         ],
         "open_links": open_links(),
         "lead": lead_rules(),
+        "handoffs": handoff_rules(),
         "admin": admin_rules(),
         "pc_bt": pc_bt_rules(),
         "category_tones": category_tones(),

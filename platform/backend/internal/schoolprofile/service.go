@@ -45,11 +45,11 @@ type Service struct {
 	online func(ctx context.Context, schoolID string) (*screensv1.PageBlock, error)
 	// technology is where the school stands with education technology; nil
 	// leaves it out.
-	technology func(ctx context.Context, schoolID string) (*screensv1.PageBlock, error)
+	technology func(ctx context.Context, p auth.Principal, schoolID string) (*screensv1.PageBlock, error)
 }
 
 // WithTechnology adds a school's education technology to its activities.
-func (s *Service) WithTechnology(read func(ctx context.Context, schoolID string) (*screensv1.PageBlock, error)) *Service {
+func (s *Service) WithTechnology(read func(ctx context.Context, p auth.Principal, schoolID string) (*screensv1.PageBlock, error)) *Service {
 	s.technology = read
 	return s
 }
@@ -123,7 +123,7 @@ func (s *Service) section(ctx context.Context, p auth.Principal, scope schooldir
 		}
 		if err == nil && s.technology != nil {
 			var technology *screensv1.PageBlock
-			if technology, err = s.technology(ctx, sc.ID); technology != nil {
+			if technology, err = s.technology(ctx, p, sc.ID); technology != nil {
 				blocks = append(blocks, technology)
 			}
 		}
@@ -296,6 +296,12 @@ func tabs(sc school, open string) []*screensv1.PageTab {
 		out = append(out, &screensv1.PageTab{Key: k[0], Label: k[1], Active: k[0] == open})
 	}
 	return out
+}
+
+// OpenableOf are the schools among keys (School IDs or record ids) whose
+// profile p may open.
+func OpenableOf(ctx context.Context, q schooldirectory.Querier, p auth.Principal, scope schooldirectory.Scope, keys []string) (map[string]bool, error) {
+	return schooldirectory.OpenableOf(ctx, q, p, scope, keys, rules.ClosedStatuses, rules.Doors[p.ActiveRole].Take)
 }
 
 // MayTakeSchools is data_gaps.may_take's role half: a field role may open and

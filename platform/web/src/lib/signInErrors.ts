@@ -18,6 +18,7 @@ export const SIGN_IN_MESSAGES = {
 /** What the sign-in page says after a step that worked, by a fixed code. */
 const SIGN_IN_NOTICES: Readonly<Record<string, string>> = {
   'reset-sent': 'If that account exists, a password reset link has been sent.',
+  'password-set': 'Your password is set. Sign in with your email address and your new password.',
   'password-reset': 'Your password has been reset. Sign in with your new password.',
 };
 

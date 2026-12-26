@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -88,7 +89,7 @@ func AllocationExport(db schooldirectory.Querier, now func() time.Time) func(con
 		stem := "consolidated_fund_allocation_" + name + "_" + fy
 		if get("export_mode") == "admin_only" {
 			return stem, []workbook.Sheet{{Title: "Fund allocation", Rows: lines, Headers: []string{"Line Item Description", "Cost Category", "Quantity",
-				"Unit Cost (UGX)", "Total Cost (UGX)", "Status"}}}, true, nil
+				"Unit Cost (" + homecountry.Currency + ")", "Total Cost (" + homecountry.Currency + ")", "Status"}}}, true, nil
 		}
 		rows, err := allocationRows(ctx, db, p, now(), fy, month, get)
 		if err != nil {

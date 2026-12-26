@@ -101,6 +101,8 @@ var rules = func() (r struct {
 	QueryKeysNotPassed []string `json:"query_keys_not_passed"`
 	// Lending is Lending Evidence's vocabulary (lending.go).
 	Lending lendingRules `json:"lending"`
+	// Learning is Programme Learning's vocabulary (learning.go).
+	Learning learningRules `json:"learning"`
 	// Dashboard is the IA dashboard's vocabulary (dashboard.go).
 	Dashboard dashboardRules `json:"dashboard"`
 }) {

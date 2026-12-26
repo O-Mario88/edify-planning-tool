@@ -70,6 +70,10 @@ type Rules struct {
 	ReviewStages       map[string]string `json:"review_stages"`
 	ReviewTypes        map[string]string `json:"review_types"`
 	PerformanceRatings map[string]string `json:"performance_ratings"`
+	// ReviewWindows names the conversation windows; LiveStates are the
+	// onboarding states of someone who can review.
+	ReviewWindows map[string]string `json:"review_windows"`
+	LiveStates    []string          `json:"live_states"`
 	// The labels of a compensation record's status and medical cover.
 	CompensationStatuses map[string]string `json:"compensation_statuses"`
 	MedicalCovers        map[string]string `json:"medical_covers"`

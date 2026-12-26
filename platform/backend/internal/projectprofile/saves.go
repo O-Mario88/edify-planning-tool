@@ -22,6 +22,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -420,7 +421,7 @@ func changed(pr project, v formValues) (project, error) {
 	if raw := v.text("budgetCeilingUgx"); raw != "" {
 		ceiling, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			return pr, &Refused{"Budget ceiling must be a whole number of UGX."}
+			return pr, &Refused{"Budget ceiling must be a whole number of " + homecountry.Currency + "."}
 		}
 		if ceiling < 0 {
 			return pr, &Refused{"Budget ceiling cannot be negative."}

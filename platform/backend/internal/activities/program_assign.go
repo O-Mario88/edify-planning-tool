@@ -169,8 +169,8 @@ func (s *Service) programSchool(ctx context.Context, tx pgx.Tx, h *handOver, sc 
 	switch {
 	case c != nil:
 		h.courseID, h.what, h.reason = c.ID, h.what+": "+c.Name, trainingHandOverReason(nil, c.Category)
-		h.focus, _ = c.focus()
-		return "", nil
+		h.focus, err = c.focus("")
+		return "", err
 	case h.purpose == followUpPurpose:
 		if source, err = s.programSession(ctx, tx, h); err != nil {
 			return "", err

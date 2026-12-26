@@ -104,9 +104,11 @@ func TestCoreSchoolOversightIsNotThereForARoleOutsideItNorBelowIt(t *testing.T) 
 	}
 	borrowAccount(t, "admin@edify.org")
 	token = sessionOf(t, "admin@edify.org", seededPassword).GetAccessToken()
-	for _, path := range []string{"/core-schools-oversight", "/core-schools-oversight/export"} {
-		if _, err := pageOf(token, path, nil); connect.CodeOf(err) != connect.CodeNotFound {
-			t.Fatalf("%s: %v, want not found, as the existing feed answers", path, err)
-		}
+	// The existing web sends the address without its slash on to the page.
+	if _, err := pageOf(token, "/core-schools-oversight", nil); err != nil {
+		t.Fatalf("the address without its slash: %v", err)
+	}
+	if _, err := pageOf(token, "/core-schools-oversight/export", nil); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("an address below the page: %v, want not found, as the existing feed answers", err)
 	}
 }

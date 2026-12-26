@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Package feeddom writes a page as the templates write it, a tree of
@@ -769,7 +770,7 @@ func panelParts(children []*Node, skip map[*Node]bool, out []*screensv1.PagePane
 }
 
 // figure is page_blocks.FIGURE: a figure on its own.
-var figure = regexp.MustCompile(`^(?:—|[-+−]?(?:UGX\s+)?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMB])?(?:\s*/\s*\d[\d,]*(?:\.\d+)?)?)$`)
+var figure = regexp.MustCompile(`^(?:—|[-+−]?(?:` + homecountry.Currency + `\s+)?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMB])?(?:\s*/\s*\d[\d,]*(?:\.\d+)?)?)$`)
 
 var pagerCaption = regexp.MustCompile(`^Showing\s+\d`)
 

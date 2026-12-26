@@ -7,20 +7,21 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.accounts.models import StaffProfile, User
-from apps.activities.models import Activity
-from apps.activities.models import ActivityScheduleCostLine
+from apps.activities.models import Activity, ActivityScheduleCostLine
 from apps.analytics.activity_catalogue import activity_catalogue_metrics
 from apps.budget.models import CostCatalogue, CostSetting
-from apps.core.exceptions import BadRequest, Forbidden
 from apps.core.enums import SsaIntervention
+from apps.core.exceptions import BadRequest, Forbidden
 from apps.core.fy import get_operational_fy
 from apps.core.rbac import EdifyRole
+from apps.core.tests.days import takes_no_work
 from apps.geography.models import District, Region
 from apps.partners.models import Partner, PartnerAssignment
 from apps.projects.models import Project, ProjectCategory
 from apps.schools.models import School
 from apps.ssa.models import SsaRecord, SsaScore
 
+from .importer import import_catalogue
 from .models import (
     ActivityCatalogueItem,
     ActivityCatalogueReviewQueue,
@@ -29,10 +30,13 @@ from .models import (
     CatalogueStatus,
     MappingMode,
 )
-from .importer import import_catalogue
 from .seeding import seed_activity_catalogue
-from .services import apply_catalogue_snapshot, transition_item
-from .services import list_catalogue, recommend_activities
+from .services import (
+    apply_catalogue_snapshot,
+    list_catalogue,
+    recommend_activities,
+    transition_item,
+)
 
 
 class CatalogueSeedContractTests(TestCase):
@@ -585,7 +589,7 @@ class PartnerCatalogueWorkflowTests(TestCase):
     def test_partner_schedule_creates_one_snapshot_and_partner_cost(self):
         result = self._assign()
         scheduled_date = timezone.localdate() + timedelta(days=7)
-        while scheduled_date.weekday() >= 5:
+        while scheduled_date.weekday() >= 5 or takes_no_work(scheduled_date):
             scheduled_date += timedelta(days=1)
         fy = get_operational_fy(scheduled_date)
         CostCatalogue.objects.filter(fy=fy, is_active=True).update(is_active=False)

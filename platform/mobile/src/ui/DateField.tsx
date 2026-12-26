@@ -70,7 +70,12 @@ export function DateField({ value, onChange, label, min = '', max = '', isRequir
         ]}
       >
         <CalendarDays size={16} color={colors.primary} />
-        <Text style={[styles.value, { color: picked ? colors.text : colors.textSubtle }]} numberOfLines={1}>
+        <Text
+          style={[styles.value, { color: picked ? colors.text : colors.textSubtle }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+        >
           {picked ? shortLabel(picked) : placeholder || 'Select a date'}
         </Text>
       </Pressable>

@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/url"
 	"strings"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Environment names the deployment a process runs in.
@@ -106,6 +108,9 @@ type Config struct {
 	// (EDIFY_GO_PAGE_WRITES); all off by default.
 	PageWrites PageWrites
 
+	// Door links this copy to the front door.
+	Door Door
+
 	// SalesforceSync is the existing application's own switch for queueing
 	// approved work to Salesforce (SALESFORCE_SYNC_ENABLED=1).
 	SalesforceSync bool
@@ -139,6 +144,9 @@ func LoadGuard(getenv func(string) string) (Config, error) {
 // Load reads and validates configuration through getenv (os.Getenv in
 // production code, a map lookup in tests).
 func Load(getenv func(string) string) (Config, error) {
+	if err := homecountry.Err(); err != nil {
+		return Config{}, err
+	}
 	env, err := parseEnvironment(getenv(envEnvironment))
 	if err != nil {
 		return Config{}, err
@@ -198,6 +206,9 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	if cfg.RedisURL, cfg.ObjectStorage, err = loadInfra(env, getenv); err != nil {
+		return Config{}, err
+	}
+	if cfg.Door, err = loadDoor(getenv); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil

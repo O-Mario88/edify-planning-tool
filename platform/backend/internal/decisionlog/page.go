@@ -10,6 +10,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // pageParam is the table's own page ({% paginate log.rows
@@ -17,7 +18,7 @@ import (
 const pageParam = "decision_log_log_rows_page"
 
 // zone is settings.TIME_ZONE, the zone |date writes a time in.
-var zone = mustZone("Africa/Nairobi")
+var zone = mustZone(homecountry.ZoneName)
 
 func mustZone(name string) *time.Location {
 	z, err := time.LoadLocation(name)

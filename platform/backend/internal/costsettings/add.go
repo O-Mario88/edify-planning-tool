@@ -20,6 +20,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/repricing"
 )
 
@@ -90,9 +91,9 @@ ORDER BY display_name, stable_code`, rules.ActiveItemStatus, today)
 				Required: true, Help: "Every schedule of this activity carries the cost as a line.", Options: options}),
 			field(&screensv1.DrawerField{Name: "label", Label: "Cost name", Kind: "text", Required: true,
 				Placeholder: "e.g. Diagnostic kit", MaxLength: &name}),
-			field(&screensv1.DrawerField{Name: "unit_cost", Label: "Country operational (UGX)", Kind: "number", Required: true,
+			field(&screensv1.DrawerField{Name: "unit_cost", Label: "Country operational (" + homecountry.Currency + ")", Kind: "number", Required: true,
 				Min: &zero, Step: &one}),
-			field(&screensv1.DrawerField{Name: "approved_minimum", Label: "Minimum viable (UGX) (optional)", Kind: "number",
+			field(&screensv1.DrawerField{Name: "approved_minimum", Label: "Minimum viable (" + homecountry.Currency + ") (optional)", Kind: "number",
 				Placeholder: "Not set", Min: &zero, Step: &one}),
 			field(&screensv1.DrawerField{Name: "reason", Label: "Why this cost is being added", Kind: "text", Required: true,
 				Placeholder: "Kept on the cost's record", MaxLength: &why}),
@@ -131,7 +132,7 @@ func (r *Rows) AddSave(ctx context.Context, p auth.Principal, values map[string]
 	}
 	cost, ok := pyInt(strings.ReplaceAll(posted, ",", ""))
 	if !ok {
-		return "", refuse("unitCost must be a whole UGX value.")
+		return "", refuse("unitCost must be a whole " + homecountry.Currency + " value.")
 	}
 	if cost < 0 {
 		return "", refuse("unitCost cannot be negative.")
@@ -144,7 +145,7 @@ func (r *Rows) AddSave(ctx context.Context, p auth.Principal, values map[string]
 	if m := values["approved_minimum"]; m != "" {
 		minimum, ok := pyInt(strings.ReplaceAll(m, ",", ""))
 		if !ok {
-			return "", refuse("Minimum viable cost must be a whole UGX value.")
+			return "", refuse("Minimum viable cost must be a whole " + homecountry.Currency + " value.")
 		}
 		ch.minimum = &minimum
 	}

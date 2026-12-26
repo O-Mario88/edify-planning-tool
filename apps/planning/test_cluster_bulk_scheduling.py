@@ -23,6 +23,7 @@ from apps.accounts.models import StaffProfile, StaffSchoolAssignment, User
 from apps.clusters.models import Cluster
 from apps.core.exceptions import BadRequest
 from apps.core.fy import get_operational_fy
+from apps.core.tests.days import takes_no_work
 from apps.geography.models import District, Region, SubCounty
 from apps.partners.purposes import CLUSTER_BULK_MAXIMUM_SCHOOLS
 from apps.planning.cluster_bulk_scheduling import (
@@ -35,7 +36,7 @@ from apps.schools.models import School
 def _next_working_day(start: date) -> date:
     """A day the calendar policy will accept: never a Sunday."""
     when = start
-    while when.weekday() == 6:
+    while takes_no_work(when):
         when += timedelta(days=1)
     return when
 

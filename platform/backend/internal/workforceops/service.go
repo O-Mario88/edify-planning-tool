@@ -16,6 +16,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
 )
 
@@ -58,7 +59,7 @@ func countryOf(p auth.Principal) string {
 	if p.Country != nil && strings.TrimSpace(p.Country.Code) != "" {
 		return strings.ToUpper(strings.TrimSpace(p.Country.Code))
 	}
-	return "UG"
+	return homecountry.Code
 }
 
 func (s *Service) publish(ev realtime.Event) {
@@ -273,7 +274,7 @@ func (s *Service) RaiseEscalation(ctx context.Context, p auth.Principal, categor
 		}
 		due = &parsed
 	}
-	countryID := "UG"
+	countryID := homecountry.Code
 	if p.Country != nil && strings.TrimSpace(p.Country.Code) != "" {
 		countryID = p.Country.Code
 	}

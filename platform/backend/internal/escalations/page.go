@@ -12,6 +12,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
 
@@ -23,7 +24,7 @@ const pageParam = "escalation_rows_page"
 const decidedLimit = 20
 
 // zone is settings.TIME_ZONE, the zone |date writes a time in.
-var zone = mustZone("Africa/Nairobi")
+var zone = mustZone(homecountry.ZoneName)
 
 func mustZone(name string) *time.Location {
 	z, err := time.LoadLocation(name)

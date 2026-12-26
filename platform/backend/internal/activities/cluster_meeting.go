@@ -167,7 +167,10 @@ func (s *Service) prepareMeeting(ctx context.Context, p auth.Principal, req Clus
 		if ss.taught, err = s.meetingTraining(ctx, req.TrainingID, today); err != nil {
 			return nil, err
 		}
-		if ss.focus, _ = ss.taught.focus(); len(req.Invited) == 0 {
+		if ss.focus, err = ss.taught.focus(""); err != nil {
+			return nil, err
+		}
+		if len(req.Invited) == 0 {
 			return nil, refuse(noSchoolTicked)
 		}
 	}

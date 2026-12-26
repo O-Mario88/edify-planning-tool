@@ -2,7 +2,9 @@ package planningmonitor
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -12,15 +14,23 @@ import (
 // cexTargets is target_position: the selection's planned output, validated
 // actual and gap, read as CD Analytics reads them (_weighted_achievement).
 type cexTargets struct {
-	status                       string // ok, week, people_only or none
-	target, achieved, gap, share int
+	status                       string // ok, week, people_only, none or error
+	target, achieved, gap, share string
+}
+
+// cexPosition is the note's figures, each as it is read.
+func cexPosition(share, achieved, target float64) cexTargets {
+	if target == 0 {
+		return cexTargets{status: "none"}
+	}
+	figure := func(v float64) string { return allocations.FloatFormatFloat(v, -2) }
+	return cexTargets{status: "ok", target: figure(target), achieved: figure(achieved), gap: figure(max(0, target-achieved)), share: figure(share)}
 }
 
 // targetPosition reads the people's targets through the same series and
-// ledger as My Targets (targets.Prepare, which never writes). A year with
-// an approved priority contract is answered from the contract for the
-// selected people (allocation_priorities with recipient_ids), which Go does
-// not read yet, so such a year is handed on.
+// ledger as My Targets (targets.Prepare, which never writes), or, for people
+// with approved allocations this year, through those. A ledger that cannot
+// be read leaves the note out, not the page.
 func (s *cexSnapshot) targetPosition(ctx context.Context, db schooldirectory.Querier) (cexTargets, error) {
 	f, w := s.filters, s.data.window
 	if w.period == "week" {
@@ -34,17 +44,23 @@ func (s *cexSnapshot) targetPosition(ctx context.Context, db schooldirectory.Que
 	if len(staff) == 0 {
 		return none, nil
 	}
-	if contract, err := allocations.Exist(ctx, db, w.fy); err != nil || contract {
-		if err == nil {
-			err = targets.ErrHandOn
-		}
+	contract, err := allocations.ReadPeople(ctx, db, staff, w.fy,
+		allocations.Window{Start: w.start, End: w.end.AddDate(0, 0, -1), Part: w.period != "fy"})
+	if err != nil {
 		return none, err
+	}
+	if pct, achieved, target, ok := contract.Achievement(); ok {
+		return cexPosition(pct, achieved, target), nil
 	}
 	people, err := cexTargetUsers(ctx, db, staff)
 	if err != nil || len(people) == 0 {
 		return none, err
 	}
 	roster, err := targets.Prepare(ctx, db, people, w.fy, nil)
+	if errors.Is(err, targets.ErrHandOn) {
+		slog.WarnContext(ctx, "planningmonitor: the target ledger could not be read", "error", err)
+		return cexTargets{status: "error"}, nil
+	}
 	if err != nil {
 		return none, err
 	}
@@ -57,10 +73,7 @@ func (s *cexSnapshot) targetPosition(ctx context.Context, db schooldirectory.Que
 		months = []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
 	}
 	pct, achieved, target := roster.TeamWeightedPct(people, areas, months)
-	if target == 0 {
-		return none, nil
-	}
-	return cexTargets{status: "ok", target: target, achieved: achieved, gap: max(0, target-achieved), share: pct}, nil
+	return cexPosition(float64(pct), float64(achieved), float64(target)), nil
 }
 
 // cexTargetUsers is _staff_user_ids then _users_by_id: the live profiles'
@@ -87,9 +100,11 @@ func cexTargetUsers(ctx context.Context, db schooldirectory.Querier, staff []str
 func (s *cexSnapshot) targetNote(t cexTargets) *node {
 	switch t.status {
 	case "ok":
-		return el("p", "cpo-info", el("strong", "", "Targets"), fmt.Sprintf(" for the people in this selection, %s: planned output %d · validated actual %d · remaining gap %d · %d%% achieved. ",
+		return el("p", "cpo-info", el("strong", "", "Targets"), fmt.Sprintf(" for the people in this selection, %s: planned output %s · validated actual %s · remaining gap %s · %s%% achieved. ",
 			s.data.window.label(), t.target, t.achieved, t.gap, t.share),
 			"The same figures My Targets, Team Targets and CD Analytics read from the canonical target ledger; only verified work earns credit, and nothing here recalculates performance.")
+	case "error":
+		return el("div", "")
 	case "week":
 		return el("p", "cpo-info", el("strong", "", "Targets"), " are set by month: a week has none of its own. Choose the month to read planned output against validated actual.")
 	case "people_only":

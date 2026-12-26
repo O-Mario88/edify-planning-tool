@@ -6,6 +6,7 @@
  */
 import { create } from '@bufbuild/protobuf';
 
+import { home } from '../../config/homeCountry';
 import type { Itinerary, RouteLeg, RouteTotals, SavedFieldDay, SchoolPin } from '../../gen/edify/routes/v1/routes_pb';
 import { HomeShortcutSchema } from '../../gen/edify/screens/v1/home_pb';
 import type { HomeShortcut } from '../../gen/edify/screens/v1/home_pb';
@@ -164,14 +165,10 @@ export function fieldDayState(saved: SavedFieldDay | undefined, date: string, to
   return { phase: saved?.savedAt ? 'saved' : 'unsaved', running: false, canSave: true, canStart: date === todayDate };
 }
 
-/** Kampala is UTC+3 all year. */
-const KAMPALA_OFFSET_MS = 3 * 60 * 60 * 1000;
-
-/** "08:02": a recorded time on the Kampala clock; empty for none. */
+/** "08:02": a recorded time on the country's clock; empty for none. */
 export function dayClock(rfc3339: string): string {
   if (!rfc3339) return '';
   const at = new Date(rfc3339).getTime();
   if (Number.isNaN(at)) return '';
-  const local = new Date(at + KAMPALA_OFFSET_MS);
-  return `${String(local.getUTCHours()).padStart(2, '0')}:${String(local.getUTCMinutes()).padStart(2, '0')}`;
+  return new Intl.DateTimeFormat('en-GB', { timeZone: home().timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
 }

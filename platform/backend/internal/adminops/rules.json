@@ -11,6 +11,136 @@
     "invalid",
     "resolved"
   ],
+  "dashboard": {
+    "active_work_statuses": [
+      "backlog",
+      "scheduled",
+      "in_progress",
+      "waiting",
+      "monitoring"
+    ],
+    "activity_types": {
+      "baseline_ssa_visit": "SSA Visit",
+      "cluster_meeting": "Cluster Meeting",
+      "cluster_meeting_ssa_review": "Cluster Meeting + SSA Review",
+      "cluster_training": "Cluster Training",
+      "cluster_training_ssa_collection": "Cluster Training + SSA Collection",
+      "coaching_visit": "Coaching Visit",
+      "core_assessment_visit": "Core Assessment Visit",
+      "core_training": "Core Training",
+      "core_visit": "Core Visit",
+      "donor_visit": "Donor Visit",
+      "field_event": "Field Event",
+      "follow_up_visit": "Follow-up Visit",
+      "in_school_coaching_visit": "In-school Coaching Visit",
+      "in_school_support": "In-school Support",
+      "in_school_training": "In-school Training",
+      "partner_activity": "Partner Activity",
+      "partner_ssa_collection": "Partner SSA Collection",
+      "programme_event": "Programme Event",
+      "project_activity": "Project Activity",
+      "school_improvement_training": "School Improvement Training",
+      "school_invitation": "School Invitation",
+      "school_visit": "School Visit",
+      "school_visit_ssa_collection": "School Visit + SSA Collection",
+      "social_visit": "Social Visit",
+      "ssa_activity": "SSA Activity",
+      "story_gathering_visit": "Gathering Story",
+      "training": "Training",
+      "training_follow_up_visit": "Training Follow-up Visit"
+    },
+    "completed_statuses": [
+      "accountant_confirmed",
+      "closed",
+      "completed",
+      "ia_verified"
+    ],
+    "critical": "critical",
+    "current_ssa_statuses": [
+      "confirmed"
+    ],
+    "interventions": [
+      [
+        "christlike_behaviour",
+        "Christlike Behaviour"
+      ],
+      [
+        "exposure_to_word_of_god",
+        "Exposure to the Word of God"
+      ],
+      [
+        "financial_health",
+        "Financial Health"
+      ],
+      [
+        "leadership",
+        "Leadership"
+      ],
+      [
+        "government_requirement",
+        "Government Requirements"
+      ],
+      [
+        "learning_environment",
+        "Learning Environment"
+      ],
+      [
+        "teaching_environment",
+        "Teacher's Environment"
+      ],
+      [
+        "enrolment",
+        "Enrolment"
+      ]
+    ],
+    "job_failure": "job_failure",
+    "live_recommendation_states": [
+      "generated",
+      "accepted",
+      "deferred",
+      "planned"
+    ],
+    "non_fundable_statuses": [
+      "awaiting_owner_approval",
+      "cancelled",
+      "deferred",
+      "rejected"
+    ],
+    "not_in_plan_statuses": [
+      "cancelled",
+      "deferred",
+      "not_planned",
+      "rejected"
+    ],
+    "performance": "performance",
+    "progress_periods": [
+      {
+        "buckets": 5,
+        "description": "Completion rate across the five most recent planning weeks.",
+        "key": "week",
+        "label": "Week"
+      },
+      {
+        "buckets": 6,
+        "description": "Completion rate across the six most recent months.",
+        "key": "month",
+        "label": "Month"
+      },
+      {
+        "buckets": 4,
+        "description": "Completion rate across the four most recent financial quarters.",
+        "key": "quarter",
+        "label": "Quarter"
+      },
+      {
+        "buckets": 3,
+        "description": "Completion rate across the three most recent financial years.",
+        "key": "fy",
+        "label": "FY"
+      }
+    ],
+    "security": "security"
+  },
   "done_work_item_status": "done",
   "incident_statuses": {
     "acknowledged": "Acknowledged",

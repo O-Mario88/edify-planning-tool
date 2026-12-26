@@ -7,6 +7,7 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
@@ -27,13 +28,13 @@ func workRecordFilter(what string, today time.Time, args *[]any) (string, bool) 
 	waiting := func() string { return "a.status = ANY(" + arg(rules.Engine.NotStartedStatuses) + ")" }
 	past := func() string {
 		d := arg(today)
-		return `(a.planned_date < ` + d + `::date OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date < ` + d + `::date))`
+		return `(a.planned_date < ` + d + `::date OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date < ` + d + `::date))`
 	}
 	// Django's negation of the past keeps work with no day at all.
 	notPast := func() string {
 		d := arg(today)
 		return `NOT ((a.planned_date < ` + d + `::date AND a.planned_date IS NOT NULL)
-    OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date < ` + d + `::date AND a.scheduled_date IS NOT NULL))`
+    OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date < ` + d + `::date AND a.scheduled_date IS NOT NULL))`
 	}
 	const (
 		inSchool  = "a.school_id IS NOT NULL"

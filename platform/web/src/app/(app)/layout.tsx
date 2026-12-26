@@ -8,15 +8,18 @@ import { Sidebar } from '@/components/shell/Sidebar';
 import { DrawerHost } from '@/components/drawer/DrawerHost';
 import { BottomNav } from '@/components/shell/BottomNav';
 import { TopBar } from '@/components/shell/TopBar';
+import { LoadAhead } from '@/components/shell/LoadAhead';
 import { OfflineSupport } from '@/components/shell/OfflineSupport';
 import { PhoneMenu } from '@/components/shell/TopBarControls';
 import { RealtimeBridge } from '@/components/shell/RealtimeBridge';
 import { ViewportSync } from '@/components/shell/ViewportSync';
+import { appOnlyRole } from '@/lib/appOnly';
 import { asReader, currentPath } from '@/lib/auth';
 import { environment } from '@/lib/environment';
 import { gatewayClient, isUnavailable } from '@/lib/gateway';
 import { pageSearch } from '@/lib/pageSearch';
 import { requestView } from '@/lib/requestView';
+import { countriesHere, withCountries } from '@/lib/onboarding';
 import { withRoutePlanner } from '@/lib/routePlanner';
 import { initialsOf } from '@/lib/today';
 
@@ -51,7 +54,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
   );
   const person = session.session;
   // Smart Route Planner straight after My Plan, for a role that plans routes.
-  const sections = withRoutePlanner(navigation.sections, person?.activeRole ?? '');
+  const sections = withCountries(withRoutePlanner(navigation.sections, person?.activeRole ?? ''), person?.activeRole ?? '', countriesHere());
   const account = {
     name: person?.name || person?.email || '',
     email: person?.email ?? '',
@@ -73,7 +76,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
       >
         Skip to main content
       </a>
-      <Sidebar sections={sections} path={path} />
+      <Sidebar sections={sections} path={path} notices={!appOnlyRole(account.activeRole)} />
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <TopBar search={pageSearch(path)} account={account} existingWebUrl={environment().existingWebUrl} counts={{ messages, notifications }} />
         {/* The page scrolls inside main, so main takes keyboard focus (tab order),
@@ -86,6 +89,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
         <BottomNav items={navigation.bottom} path={path} more={<PhoneMenu asTab />} />
         <ViewportSync served={view} />
         <RealtimeBridge />
+        <LoadAhead usual={[...navigation.bottom, ...sections.flatMap((section) => section.items)].map((item) => item.url)} />
         <OfflineSupport userId={person?.userId ?? ''} />
         <DrawerHost />
       </div>

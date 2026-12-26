@@ -6,7 +6,7 @@
  * Success is shown only after the gateway confirms both.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CalendarDays, Check, GraduationCap, Send } from 'lucide-react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
@@ -19,6 +19,7 @@ import { fromDate, toIso } from '../../ui/calendar';
 import { LoanHero, LoanSheet, PrimaryButton } from '../loans/loanUi';
 import { INVITE_CHANNELS, isTimeText, useAllMembers } from './clusterData';
 import { ChoiceRow, Field, FieldLabel, Notice } from './opsParts';
+import { FormScroll } from '../../ui/FormScroll';
 
 const METHOD = ClusterMobilizationService.method;
 
@@ -143,7 +144,7 @@ export function MeetingForm({ kind, clusterId, clusterName, plan, invitedIds = [
       : 'Save & Invite Schools';
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.page}>
       <LoanHero eyebrow={clusterName} title={plan ? 'Edit Meeting' : heading} onBack={onBack} />
       <LoanSheet>
         <View style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.raisedBorder }]}>
@@ -219,7 +220,7 @@ export function MeetingForm({ kind, clusterId, clusterName, plan, invitedIds = [
           Your CCEO reviews it and schedules it in Edify. Invitations you record now carry over to that meeting.
         </Text>
       </LoanSheet>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

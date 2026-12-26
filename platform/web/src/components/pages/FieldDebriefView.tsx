@@ -25,6 +25,7 @@ import type { GetPageResponse } from '@/gen/edify/screens/v1/page_screen_pb';
 import type { PagePanel, PageTable } from '@/gen/edify/screens/v1/page_pb';
 
 import { Badge } from '../blocks/Badge';
+import { RailMore } from '../blocks/RailMore';
 import {
   AreaLineChart,
   DonutChart,
@@ -365,7 +366,7 @@ export function FieldDebriefView({
                         className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
                         style={{ backgroundColor: entry.color }}
                       />
-                      <span className="truncate">{entry.label}</span>
+                      <span className="min-w-0 break-words">{entry.label}</span>
                     </span>
                     <span className="shrink-0 font-bold tabular-nums text-[var(--edify-text-muted)]">
                       {entry.value} ({share}%)
@@ -468,6 +469,7 @@ export function FieldDebriefView({
                 </button>
               );
             })}
+            <RailMore inTabs watch={String(activeSegIdx)} />
           </div>
         </div>
 

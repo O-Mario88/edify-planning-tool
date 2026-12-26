@@ -1137,6 +1137,8 @@ GRANT SELECT (agreed_actions, follow_up_due) ON cce_regional_engagement TO edify
 -- to them (todo_service._rvp_todos).
 GRANT SELECT (activity_count) ON monthly_work_plan_budget TO edify_gateway_ro;
 GRANT SELECT (total_amount, created_at) ON country_annual_budget TO edify_gateway_ro;
+-- and how each annual budget splits, on their dashboard (rvp_dashboard_service._annual_row).
+GRANT SELECT (program_total, admin_total, special_project_total) ON country_annual_budget TO edify_gateway_ro;
 -- The Country Director's To-Dos from the RVP's open strategy notes
 -- (todo_service._strategy_note_todos).
 GRANT SELECT (id, priority_label, scope, instruction, responsible_cd_id, deadline, status, created_at)
@@ -1221,8 +1223,9 @@ GRANT SELECT ("window") ON hr_performance_snapshot TO edify_gateway_ro;
 
 -- Consolidated Fund Allocation (internal/budgetpage/fundallocation.go): each
 -- active line of the country admin plan, its item, category, quantity, unit
--- and total cost, and the month's budget it belongs to. Not its justification.
-GRANT SELECT (id, description, cost_category, unit_cost, total_cost, quantity, status, monthly_budget_id)
+-- and total cost, and the month's budget it belongs to; and its justification,
+-- which the Admin Budget Breakdown drawer shows (internal/budgetpage/adminbudget.go).
+GRANT SELECT (id, description, cost_category, unit_cost, total_cost, quantity, status, monthly_budget_id, justification)
   ON admin_budget_line TO edify_gateway_ro;
 
 -- Report a Problem (internal/adminops/report.go): whose ticket it is (the
@@ -1417,3 +1420,18 @@ GRANT SELECT (planned_school_count) ON activity TO edify_gateway_ro;
 -- Approvals (partner_invoices.invoice_file): its file name and the Lead it is
 -- addressed to.
 GRANT SELECT (original_name, program_lead_staff_id) ON partner_invoice TO edify_gateway_ro;
+-- The To-Do queue (todo_service.get_todos), read whole in Go: a school
+-- action's severity; a field debrief's last change and an action's dates; a
+-- restricted incident's kind (told only to the roles it is routed to) and when
+-- support was asked; a loan's validation, its days in arrears and when its use
+-- was reported; and which role prepared a lending conclusion.
+GRANT SELECT (severity) ON team_action TO edify_gateway_ro;
+GRANT SELECT (updated_at, restricted_incident_category) ON daily_debrief TO edify_gateway_ro;
+GRANT SELECT (updated_at) ON daily_debrief_support_request TO edify_gateway_ro;
+GRANT SELECT (priority, created_at, updated_at) ON daily_debrief_action TO edify_gateway_ro;
+GRANT SELECT (ia_validation_status, salesforce_confirmed_at) ON bt_mfi_loan TO edify_gateway_ro;
+GRANT SELECT (days_in_arrears) ON bt_repayment_snapshot TO edify_gateway_ro;
+GRANT SELECT (created_at) ON bt_loan_use_result TO edify_gateway_ro;
+GRANT SELECT (baseline_indicators) ON bt_loan_impact_assessment TO edify_gateway_ro;
+GRANT SELECT (proposed_code) ON bt_loan_purpose_proposal TO edify_gateway_ro;
+GRANT SELECT (updated_at) ON bt_teacher_degree_beneficiary TO edify_gateway_ro;

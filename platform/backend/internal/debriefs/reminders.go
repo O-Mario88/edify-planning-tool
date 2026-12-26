@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // submitterRoles are SUBMITTER_ROLES; partnerRoles are PARTNER_ROLES.
@@ -86,7 +87,7 @@ WHERE u.active_role = ANY($1) AND u.is_active ORDER BY u.created_at DESC`, submi
 // hadWork is activities_for being non-empty: the submitter's own work
 // planned for the day (a Partner's, its organisation's), not cancelled.
 func hadWork(ctx context.Context, tx pgx.Tx, userID, role, staffID, day string, roleBridge bool) (bool, error) {
-	dated := `(a.planned_date = $2 OR (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date = $2)
+	dated := `(a.planned_date = $2 OR (a.scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date = $2)
   AND a.deleted_at IS NULL AND a.status <> 'cancelled'`
 	var had bool
 	if contains(partnerRoles, role) {

@@ -68,7 +68,7 @@ func ReadCard(ctx context.Context, db Querier, kind string, onDate *time.Time) (
 	}
 	rows, err := db.Query(ctx, `
 		SELECT key, label, unit_cost, approved_minimum, catalogue_item_id FROM cost_setting
-		WHERE catalogue_id = $1 AND (key = ANY($2) OR key = ANY($3) OR catalogue_item_id IS NOT NULL)
+		WHERE catalogue_id = $1 AND (key = ANY($2) OR key = ANY($3) OR catalogue_item_id IS NOT NULL)`+costing.PricedOnly()+`
 		ORDER BY label, id`, c.ID, costing.CanonicalRateKeys(), renamed)
 	if err != nil {
 		return nil, fmt.Errorf("pricing: reading the %s card's rates: %w", kind, err)

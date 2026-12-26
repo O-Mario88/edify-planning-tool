@@ -4,15 +4,21 @@
  * open one — the rest under "More n", and the link beside the rail (Open
  * Calendar, a square calendar button).
  */
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { CalendarDays, ChevronDown, ChevronUp } from 'lucide-react-native';
 
 import type { PageLinkTabs } from '../../gen/edify/screens/v1/page_pb';
 import { fonts, radius, useTheme } from '../../theme';
 import { Dropdown, MenuList, menuHeight, useDropdown } from '../Dropdown';
+import { PAGE_GUTTERS } from './filterRow';
 import { railTabs } from './pageLinks';
 import { tabCount } from './presentBlocks';
 import { usePageLink } from './shared';
+
+/** More, its count and its arrow. */
+const MORE_ROOM = 104;
+/** The square button beside the rail, and the gap before it. */
+const BESIDE_ROOM = 44;
 
 export function PageLinkTabsView({ tabs }: { readonly tabs: PageLinkTabs }) {
   return tabs.scrolls ? <SectionStrip tabs={tabs} /> : <Rail tabs={tabs} />;
@@ -64,7 +70,9 @@ function SectionStrip({ tabs }: { readonly tabs: PageLinkTabs }) {
 function Rail({ tabs }: { readonly tabs: PageLinkTabs }) {
   const { colors } = useTheme();
   const openLink = usePageLink();
-  const { shown, rest } = railTabs(tabs.tabs);
+  const { width } = useWindowDimensions();
+  // The page's sides, More with its count, and the button beside the rail.
+  const { shown, rest } = railTabs(tabs.tabs, width - PAGE_GUTTERS - MORE_ROOM - (tabs.beside ? BESIDE_ROOM : 0));
   const more = useDropdown(menuHeight(rest.length, 'compact'));
   return (
     <View style={styles.row}>
@@ -77,11 +85,17 @@ function Rail({ tabs }: { readonly tabs: PageLinkTabs }) {
             accessibilityState={{ selected: tab.active }}
             style={[
               styles.tab,
+              styles.gives,
               tab.active && { backgroundColor: colors.segmentActive },
               index === 0 && styles.first,
             ]}
           >
-            <Text style={[styles.tabText, tab.active ? styles.tabOn : { color: colors.text }]} numberOfLines={1}>
+            <Text
+              style={[styles.tabText, tab.active ? styles.tabOn : { color: colors.text }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
               {tab.label}
             </Text>
           </Pressable>
@@ -142,6 +156,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   rail: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, borderWidth: 1, borderRadius: radius.sm },
   tab: { height: 36, paddingHorizontal: 16, justifyContent: 'center' },
+  // On a small phone the tabs give way, so More stays on the screen.
+  gives: { flexShrink: 1, minWidth: 0, paddingHorizontal: 12 },
   first: { borderTopLeftRadius: radius.sm - 1, borderBottomLeftRadius: radius.sm - 1 },
   tabText: { fontFamily: fonts.semibold, fontSize: 12 },
   tabOn: { fontFamily: fonts.bold, color: '#ffffff' },

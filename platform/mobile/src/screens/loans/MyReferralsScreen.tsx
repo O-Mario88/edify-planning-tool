@@ -7,16 +7,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { home } from '../../config/homeCountry';
 import { describe, useSession } from '../../auth/SessionContext';
 import type { GetMyReferralResponse, ListMyReferralsResponse } from '../../gen/edify/loans/v1/loans_pb';
 import { LoanReferralService } from '../../gen/edify/loans/v1/loans_pb';
+import { useBackStep } from '../../shell/back';
 import { useTheme } from '../../theme';
 import { DateField } from '../../ui/DateField';
 import { DrawerButton } from '../../ui/drawerParts';
 import { Select } from '../../ui/Select';
 import { Field, Muted, Notice, OpsCard, OpsTitle, SectionLabel, opsStyles } from '../cluster/opsParts';
 import { Line, StatusPill } from './loanParts';
-import { formatUGX, parseUGX, shortDate, todayISO } from './loanRoutes';
+import { formatMoney, parseMoney, shortDate, todayISO } from './loanRoutes';
+import { FormScroll } from '../../ui/FormScroll';
 
 const METHOD = LoanReferralService.method;
 
@@ -60,7 +63,7 @@ export function MyReferralsScreen({ onShare }: { readonly onShare: () => void })
               <View style={opsStyles.grow}>
                 <Text style={[opsStyles.name, { color: colors.text }]}>{row.schoolName}</Text>
                 <Text style={[opsStyles.meta, { color: colors.textMuted }]}>
-                  {row.reference} · {row.district} · {formatUGX(row.requestedUgx)} · {shortDate(row.submittedAt)}
+                  {row.reference} · {row.district} · {formatMoney(row.requestedUgx)} · {shortDate(row.submittedAt)}
                 </Text>
               </View>
               <StatusPill status={row.status} label={row.statusLabel} />
@@ -73,6 +76,7 @@ export function MyReferralsScreen({ onShare }: { readonly onShare: () => void })
 }
 
 function ReferralScreen({ applicationId, onBack }: { readonly applicationId: string; readonly onBack: () => void }) {
+  useBackStep(onBack);
   const { api } = useSession();
   const { colors } = useTheme();
   const [answer, setAnswer] = useState<GetMyReferralResponse | null>(null);
@@ -97,8 +101,8 @@ function ReferralScreen({ applicationId, onBack }: { readonly applicationId: str
   useEffect(load, [load]);
 
   const record = () => {
-    const approvedUgx = approved ? parseUGX(approved) : BigInt(0);
-    const disbursedUgx = disbursed ? parseUGX(disbursed) : BigInt(0);
+    const approvedUgx = approved ? parseMoney(approved) : BigInt(0);
+    const disbursedUgx = disbursed ? parseMoney(disbursed) : BigInt(0);
     const months = term ? Number(term) : 0;
     if (approvedUgx === null || disbursedUgx === null || !Number.isInteger(months)) {
       setError('Write amounts in whole shillings (38,500,000) and the term in whole months.');
@@ -134,7 +138,7 @@ function ReferralScreen({ applicationId, onBack }: { readonly applicationId: str
   const choices = [...(answer?.actions ?? []).map((choice) => ({ value: choice.value, label: choice.label })), { value: 'message', label: 'Send a message to Edify' }];
   const needsNote = action === 'decline' || action === 'request_information' || action === 'close' || action === 'message';
   return (
-    <ScrollView contentContainerStyle={opsStyles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={opsStyles.page}>
       <DrawerButton label="All referrals" onPress={onBack} />
       <OpsTitle eyebrow={row.reference} title={row.schoolName} copy={`Submitted ${shortDate(row.submittedAt)}`} />
       <StatusPill status={row.status} label={row.statusLabel} />
@@ -147,12 +151,12 @@ function ReferralScreen({ applicationId, onBack }: { readonly applicationId: str
         <Line label="Director's phone" value={row.directorPhone} />
         <Line label="Director's email" value={application.directorEmail} />
         <Line label="Enrollment" value={`${row.totalEnrollment} (${application.boys} boys, ${application.girls} girls)`} />
-        <Line label="Fees collected per term" value={formatUGX(row.feesCollectedUgx)} />
+        <Line label="Fees collected per term" value={formatMoney(row.feesCollectedUgx)} />
         <Line label="Purpose" value={row.purposeLabel + (application.purposeOther ? `: ${application.purposeOther}` : '')} />
-        <Line label="Requested" value={formatUGX(row.requestedUgx)} isStrong />
+        <Line label="Requested" value={formatMoney(row.requestedUgx)} isStrong />
         <Line label="Preferred repayment period" value={application.preferredTermMonths ? `${application.preferredTermMonths} months` : ''} />
-        <Line label="Approved" value={row.approvedUgx > 0 ? formatUGX(row.approvedUgx) : ''} />
-        <Line label="Disbursed" value={row.disbursedUgx > 0 ? formatUGX(row.disbursedUgx) : ''} />
+        <Line label="Approved" value={row.approvedUgx > 0 ? formatMoney(row.approvedUgx) : ''} />
+        <Line label="Disbursed" value={row.disbursedUgx > 0 ? formatMoney(row.disbursedUgx) : ''} />
         {application.purposeDetails ? <Muted>{application.purposeDetails}</Muted> : null}
       </OpsCard>
 
@@ -161,14 +165,14 @@ function ReferralScreen({ applicationId, onBack }: { readonly applicationId: str
         <Select label="What to record" value={action} choices={choices} placeholder="Choose" onChange={setAction} variant="form" />
         {action === 'approve' ? (
           <>
-            <Field label="Approved amount (UGX)" value={approved} onChange={setApproved} isNumeric />
+            <Field label={`Approved amount (${home().currency})`} value={approved} onChange={setApproved} isNumeric />
             <Field label="Term in months (optional)" value={term} onChange={setTerm} isNumeric />
             <Field label="Interest rate (optional)" value={rate} onChange={setRate} placeholder="e.g. 2% a month" />
           </>
         ) : null}
         {action === 'disburse' ? (
           <>
-            <Field label="Amount actually disbursed (UGX)" value={disbursed} onChange={setDisbursed} isNumeric />
+            <Field label={`Amount actually disbursed (${home().currency})`} value={disbursed} onChange={setDisbursed} isNumeric />
             <DateField label="Disbursement date" value={disbursedOn} onChange={setDisbursedOn} max={todayISO()} />
             <Field label="Loan or transaction reference" value={reference} onChange={setReference} />
           </>
@@ -187,6 +191,6 @@ function ReferralScreen({ applicationId, onBack }: { readonly applicationId: str
           </View>
         ))}
       </OpsCard>
-    </ScrollView>
+    </FormScroll>
   );
 }

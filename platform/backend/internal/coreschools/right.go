@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
 // attention is one school of get_recommendation_card's Attention Needed.
@@ -115,6 +116,11 @@ func (pg *page) right(ctx context.Context) ([]*screensv1.PageBlock, error) {
 	panel := func(title string, items ...*screensv1.PagePanelItem) *screensv1.PageBlock {
 		return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: title, Items: items}}}
 	}
+	// With no core school there is nothing planned to report as complete.
+	none := len(pg.all) == 0 && pagegate.DjangoAbsent(ctx)
+	if none {
+		strategy = "There are no core schools here to plan for."
+	}
 	attentionItems := []*screensv1.PagePanelItem{text(strconv.Itoa(len(list)))}
 	for i, a := range list {
 		if i == 5 {
@@ -133,7 +139,11 @@ func (pg *page) right(ctx context.Context) ([]*screensv1.PageBlock, error) {
 		attentionItems = append(attentionItems, text(a.code+" · "+a.name), text(strings.Join(append(parts, "missing"), " ")))
 	}
 	if len(list) == 0 {
-		attentionItems = append(attentionItems, text("All schools have full support planned."))
+		said := "All schools have full support planned."
+		if none {
+			said = "No core school needs attention."
+		}
+		attentionItems = append(attentionItems, text(said))
 	}
 	nextItems := []*screensv1.PagePanelItem{}
 	nextLinks := []*screensv1.PageLink{}
@@ -144,7 +154,11 @@ func (pg *page) right(ctx context.Context) ([]*screensv1.PageBlock, error) {
 		nextLinks = append(nextLinks, &screensv1.PageLink{Text: n[0], Href: n[1]})
 	}
 	if len(nextLinks) == 0 {
-		nextItems = append(nextItems, text("Every core package is fully planned — nothing waiting."))
+		said := "Every core package is fully planned — nothing waiting."
+		if none {
+			said = "Nothing is waiting."
+		}
+		nextItems = append(nextItems, text(said))
 	}
 	nextLinks = append(nextLinks, &screensv1.PageLink{Text: "Go to My Plan →", Href: "/my-plan"})
 	nextItems = append(nextItems, links(nextLinks...))

@@ -6,9 +6,13 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The lead's leadership attention (ProgramLeadDashboardService
@@ -64,7 +68,7 @@ AND staff_user_id = ANY($2)`, c.p.UserID, c.teamUserIDs)
 	if err != nil {
 		return nil, err
 	}
-	if overloaded > 0 || conflicts > 0 {
+	if len(overloaded) > 0 || len(conflicts) > 0 {
 		cards = append(cards, card{"warning", "Open team availability", u["team_availability"]})
 	}
 	late, err := s.partnerLate(ctx, c)
@@ -172,26 +176,64 @@ AND (a.responsible_staff_id = ANY($3) OR (a.delivery_type = 'partner' AND a.moni
 // officerRisk is how many line-managed officers PLAnalyticsService._cceo_risk
 // puts at High or Critical, and whether any is Critical.
 func (s *Service) officerRisk(ctx context.Context, c *leadCtx) (int, bool, error) {
+	rows, err := s.officerFigures(ctx, c)
+	if err != nil {
+		return 0, false, err
+	}
+	high, critical := 0, false
+	for _, r := range rows {
+		switch r.risk {
+		case "Critical":
+			high++
+			critical = true
+		case "High":
+			high++
+		}
+	}
+	return high, critical, nil
+}
+
+// officerFigures is what PLAnalyticsService.cceo_performance says of one
+// line-managed officer: highest risk first, then lowest achievement.
+type officerFigures struct {
+	officer
+	schools                      []string
+	completed, backlog           int
+	targetPct, target            int
+	avgSSA                       *float64
+	risk                         string
+	planned, verified, sfPending int
+	district                     string
+}
+
+// officerFigures reads them once for a request, however many of its parts
+// ask. The answer is the caller's own to add to.
+func (s *Service) officerFigures(ctx context.Context, c *leadCtx) ([]officerFigures, error) {
+	c.figures.Do(func() { c.people, c.peopleErr = s.readOfficerFigures(ctx, c) })
+	return slices.Clone(c.people), c.peopleErr
+}
+
+func (s *Service) readOfficerFigures(ctx context.Context, c *leadCtx) ([]officerFigures, error) {
 	if len(c.team) == 0 {
-		return 0, false, nil
+		return nil, nil
 	}
 	schools, err := s.officerSchools(ctx, c)
 	if err != nil {
-		return 0, false, err
+		return nil, err
 	}
 	targets := map[string]int{}
 	rows, err := s.db.Query(ctx, `SELECT staff_id, COALESCE(visits_target, 0) + COALESCE(trainings_target, 0)
   + COALESCE(cluster_meetings_target, 0) + COALESCE(ssa_target, 0) FROM staff_target_profile WHERE staff_id = ANY($1) AND fy = $2`,
 		c.teamStaff, c.fy)
 	if err != nil {
-		return 0, false, fmt.Errorf("dashboard: officers' targets: %w", err)
+		return nil, fmt.Errorf("dashboard: officers' targets: %w", err)
 	}
 	for rows.Next() {
 		var staff string
 		var total int
 		if err := rows.Scan(&staff, &total); err != nil {
 			rows.Close()
-			return 0, false, fmt.Errorf("dashboard: officers' targets: %w", err)
+			return nil, fmt.Errorf("dashboard: officers' targets: %w", err)
 		}
 		targets[staff] = total
 	}
@@ -209,7 +251,7 @@ WHERE `+teamActivityWhere+` AND a.status = ANY($5)
 AND (a.responsible_staff_id = ANY($3) OR (a.responsible_staff_id IS NULL AND a.monitored_by_staff_id = ANY($3)))`,
 		append(args, rules.Lead.CompletedStatuses)...)
 	if err != nil {
-		return 0, false, fmt.Errorf("dashboard: officers' completed work: %w", err)
+		return nil, fmt.Errorf("dashboard: officers' completed work: %w", err)
 	}
 	buckets := [][]string{rules.Lead.VisitTypes, rules.Lead.TrainingTypes, rules.Lead.ClusterMeetingTypes, rules.Lead.SSACollectionTypes}
 	for acts.Next() {
@@ -217,7 +259,7 @@ AND (a.responsible_staff_id = ANY($3) OR (a.responsible_staff_id IS NULL AND a.m
 		var kind string
 		if err := acts.Scan(&resp, &mon, &kind); err != nil {
 			acts.Close()
-			return 0, false, fmt.Errorf("dashboard: officers' completed work: %w", err)
+			return nil, fmt.Errorf("dashboard: officers' completed work: %w", err)
 		}
 		owner := ""
 		if resp == nil {
@@ -237,38 +279,45 @@ AND (a.responsible_staff_id = ANY($3) OR (a.responsible_staff_id IS NULL AND a.m
 	acts.Close()
 	latest, err := s.latestSSAYear(ctx, c)
 	if err != nil {
-		return 0, false, err
+		return nil, err
 	}
-	high, critical := 0, false
-	for _, o := range c.team {
-		backlog, err := count(ctx, s.db, `SELECT count(*) FROM activity a WHERE `+teamActivityWhere+`
-AND a.status = ANY($5) AND (a.responsible_staff_id = ANY($6) OR a.school_id = ANY($7))`,
-			c.fy, rules.Lead.NotInPlanStatuses, c.teamIDs, c.schoolRef, rules.Lead.CCEOBacklogStatuses, o.ids(), schools[o.staffID])
-		if err != nil {
-			return 0, false, err
-		}
+	works, err := s.officerWork(ctx, c, schools)
+	if err != nil {
+		return nil, err
+	}
+	averages, err := s.averageSSA(ctx, latest, c.team, schools)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]officerFigures, 0, len(c.team))
+	for n, o := range c.team {
+		completed, backlog, avg := works[n].completed, works[n].backlog, averages[n]
 		pct := 0
 		if t := targets[o.staffID]; t > 0 {
 			pct = int(math.RoundToEven(float64(achieved[o.staffID]) / float64(t) * 100))
 		}
-		avg, err := s.averageSSA(ctx, latest, schools[o.staffID])
-		if err != nil {
-			return 0, false, err
-		}
-		switch cceoRisk(pct, targets[o.staffID], backlog, avg, len(schools[o.staffID])) {
-		case "Critical":
-			high++
-			critical = true
-		case "High":
-			high++
-		}
+		out = append(out, officerFigures{officer: o, schools: schools[o.staffID], completed: completed, backlog: backlog,
+			targetPct: pct, target: targets[o.staffID], avgSSA: avg,
+			risk: cceoRisk(pct, targets[o.staffID], backlog, avg, len(schools[o.staffID]))})
 	}
-	return high, critical, nil
+	order := map[string]int{"Critical": 0, "High": 1, "Moderate": 2, "Low": 3}
+	sort.SliceStable(out, func(i, j int) bool {
+		if a, b := order[out[i].risk], order[out[j].risk]; a != b {
+			return a < b
+		}
+		return out[i].targetPct < out[j].targetPct
+	})
+	return out, nil
 }
 
 // latestSSAYear is _cycle_fys' latest: the newest year up to this one with
 // a confirmed SSA at a portfolio school.
 func (s *Service) latestSSAYear(ctx context.Context, c *leadCtx) (string, error) {
+	c.latest.Do(func() { c.latestFY, c.latestErr = s.readLatestSSAYear(ctx, c) })
+	return c.latestFY, c.latestErr
+}
+
+func (s *Service) readLatestSSAYear(ctx context.Context, c *leadCtx) (string, error) {
 	var fy *string
 	if err := s.db.QueryRow(ctx, `SELECT max(fy) FROM ssa_record WHERE deleted_at IS NULL AND school_id = ANY($1)
 AND verification_status = 'confirmed' AND fy <= $2`, c.schoolRef, c.fy).Scan(&fy); err != nil {
@@ -277,29 +326,83 @@ AND verification_status = 'confirmed' AND fy <= $2`, c.schoolRef, c.fy).Scan(&fy
 	return deref(fy), nil
 }
 
-// averageSSA is an officer's mean confirmed SSA score in the year, over
-// records (a school with two weighs twice), on the 0–10 scale to one place.
-func (s *Service) averageSSA(ctx context.Context, fy string, schools []string) (*float64, error) {
-	if fy == "" || len(schools) == 0 {
-		return nil, nil
+// officerWork is each team member's completed and waiting work of the year,
+// their own and their schools', read once for the whole team.
+func (s *Service) officerWork(ctx context.Context, c *leadCtx, schools map[string][]string) ([]workCount, error) {
+	out := make([]workCount, len(c.team))
+	school, schoolOf := bySchool(c.team, schools)
+	var ids []string
+	var idOf []int
+	for n, o := range c.team {
+		for _, id := range o.ids() {
+			ids, idOf = append(ids, id), append(idOf, n)
+		}
 	}
-	var sum *float64
+	rows, err := s.db.Query(ctx, `WITH work AS (
+  SELECT a.id, a.responsible_staff_id AS person, a.school_id AS school, a.status = ANY($5) AS completed, a.status = ANY($6) AS waiting
+  FROM activity a WHERE `+teamActivityWhere+` AND a.status = ANY($5::varchar[] || $6::varchar[]))
+SELECT mine.n, count(*) FILTER (WHERE mine.completed), count(*) FILTER (WHERE mine.waiting) FROM (
+  SELECT w.id, w.completed, w.waiting, o.n FROM work w JOIN unnest($7::varchar[], $8::int[]) o(id, n) ON o.id = w.person
+  UNION
+  SELECT w.id, w.completed, w.waiting, o.n FROM work w JOIN unnest($9::varchar[], $10::int[]) o(id, n) ON o.id = w.school) mine
+GROUP BY mine.n`, c.fy, rules.Lead.NotInPlanStatuses, c.teamIDs, c.schoolRef, rules.Lead.CompletedStatuses, rules.Lead.CCEOBacklogStatuses,
+		ids, idOf, school, schoolOf)
+	if err != nil {
+		return nil, fmt.Errorf("dashboard: officers' work: %w", err)
+	}
 	var n int
-	if err := s.db.QueryRow(ctx, `SELECT sum(average_score), count(*) FROM ssa_record WHERE deleted_at IS NULL
-AND school_id = ANY($1) AND verification_status = 'confirmed' AND fy = $2 AND average_score IS NOT NULL`, schools, fy).
-		Scan(&sum, &n); err != nil {
-		return nil, fmt.Errorf("dashboard: an officer's SSA: %w", err)
+	var one workCount
+	if _, err := pgx.ForEachRow(rows, []any{&n, &one.completed, &one.backlog}, func() error {
+		out[n] = one
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("dashboard: officers' work: %w", err)
 	}
-	if n == 0 || sum == nil {
-		return nil, nil
+	return out, nil
+}
+
+type workCount struct{ completed, backlog int }
+
+// bySchool pairs every team member's school with their place in the team.
+func bySchool(team []officer, schools map[string][]string) (ids []string, of []int) {
+	for n, o := range team {
+		for _, id := range schools[o.staffID] {
+			ids, of = append(ids, id), append(of, n)
+		}
 	}
-	v := roundTo(roundTo(*sum/float64(n), 6), 1)
-	return &v, nil
+	return ids, of
+}
+
+// averageSSA is each team member's mean confirmed SSA score in the year,
+// over records (a school with two weighs twice), on the 0–10 scale to one
+// place; nil where none is confirmed.
+func (s *Service) averageSSA(ctx context.Context, fy string, team []officer, schools map[string][]string) ([]*float64, error) {
+	out := make([]*float64, len(team))
+	ids, of := bySchool(team, schools)
+	if fy == "" || len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.Query(ctx, `SELECT o.n, sum(r.average_score), count(*) FROM unnest($1::varchar[], $2::int[]) o(school, n)
+JOIN ssa_record r ON r.school_id = o.school WHERE r.deleted_at IS NULL
+AND r.verification_status = 'confirmed' AND r.fy = $3 AND r.average_score IS NOT NULL GROUP BY o.n`, ids, of, fy)
+	if err != nil {
+		return nil, fmt.Errorf("dashboard: officers' SSA: %w", err)
+	}
+	var n, count int
+	var sum float64
+	if _, err := pgx.ForEachRow(rows, []any{&n, &sum, &count}, func() error {
+		v := roundTo(roundTo(sum/float64(count), 6), 1)
+		out[n] = &v
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("dashboard: officers' SSA: %w", err)
+	}
+	return out, nil
 }
 
 func roundTo(v float64, places int) float64 {
-	p := math.Pow(10, float64(places))
-	return math.RoundToEven(v*p) / p
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'f', places, 64), 64)
+	return r
 }
 
 // cceoRisk is _cceo_risk's band.
@@ -337,58 +440,84 @@ func cceoRisk(targetPct, targetTotal, backlog int, avgSSA *float64, schools int)
 	return "Low"
 }
 
+// overload is an officer above healthy capacity.
+type overload struct {
+	name          string
+	schools, week int
+}
+
 // overloaded is _overloaded_cceos: officers holding more schools than one
 // officer can, or more work scheduled this week than one can deliver.
-func (s *Service) overloaded(ctx context.Context, c *leadCtx) (int, error) {
+func (s *Service) overloaded(ctx context.Context, c *leadCtx) ([]overload, error) {
 	if len(c.team) == 0 {
-		return 0, nil
+		return nil, nil
 	}
 	schools, err := s.officerSchools(ctx, c)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	monday := c.today.AddDate(0, 0, -((int(c.today.Weekday()) + 6) % 7))
-	ids := append(append([]string{}, c.teamIDs...), c.ownIDs...)
-	n := 0
+	rows, err := s.db.Query(ctx, `SELECT a.responsible_staff_id, count(*) FROM activity a
+WHERE a.fy = $1 AND a.deleted_at IS NULL AND a.responsible_staff_id = ANY($2)
+AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $3 AND $4 GROUP BY a.responsible_staff_id`,
+		c.fy, c.teamIDs, monday.Format(time.DateOnly), monday.AddDate(0, 0, 6).Format(time.DateOnly))
+	if err != nil {
+		return nil, fmt.Errorf("dashboard: the team's week: %w", err)
+	}
+	week := map[string]int{}
+	var person string
+	var n int
+	if _, err := pgx.ForEachRow(rows, []any{&person, &n}, func() error {
+		week[person] = n
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("dashboard: the team's week: %w", err)
+	}
+	var out []overload
 	for _, o := range c.team {
-		load, err := count(ctx, s.db, `SELECT count(*) FROM activity a WHERE a.fy = $1 AND a.deleted_at IS NULL
-AND (a.responsible_staff_id = ANY($2) OR a.school_id = ANY($3)) AND a.responsible_staff_id = ANY($4)
-AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date BETWEEN $5 AND $6`,
-			c.fy, ids, c.schoolRef, o.ids(), monday.Format(time.DateOnly), monday.AddDate(0, 0, 6).Format(time.DateOnly))
-		if err != nil {
-			return 0, err
+		load := 0
+		for _, id := range o.ids() {
+			load += week[id]
 		}
 		if len(schools[o.staffID]) > rules.Lead.SchoolCapacity || load > rules.Lead.WeeklyCapacity {
-			n++
+			out = append(out, overload{o.name, len(schools[o.staffID]), load})
 		}
 	}
-	return n, nil
+	return out, nil
+}
+
+// conflict is leave that overlaps scheduled work.
+type conflict struct {
+	name       string
+	start, end time.Time
+	status     string
+	activities int
 }
 
 // leaveConflicts is _leave_conflicts: the team's approved or pending leave
 // in the next week that overlaps work scheduled inside it.
-func (s *Service) leaveConflicts(ctx context.Context, c *leadCtx) (int, error) {
+func (s *Service) leaveConflicts(ctx context.Context, c *leadCtx) ([]conflict, error) {
 	if len(c.teamStaff) == 0 {
-		return 0, nil
+		return nil, nil
 	}
 	horizon := c.today.AddDate(0, 0, rules.Lead.LeaveLookaheadDays)
-	rows, err := s.db.Query(ctx, `SELECT staff_id, start_date, end_date FROM leave WHERE staff_id = ANY($1)
+	rows, err := s.db.Query(ctx, `SELECT staff_id, start_date, end_date, COALESCE(status, '') FROM leave WHERE staff_id = ANY($1)
 AND status IN ('approved', 'pending') AND start_date <= $2 AND end_date >= $3`,
 		c.teamStaff, horizon.Format(time.DateOnly), c.today.Format(time.DateOnly))
 	if err != nil {
-		return 0, fmt.Errorf("dashboard: leave conflicts: %w", err)
+		return nil, fmt.Errorf("dashboard: leave conflicts: %w", err)
 	}
 	type window struct {
-		staff      string
-		start, end time.Time
+		staff, status string
+		start, end    time.Time
 	}
 	var windows []window
 	for rows.Next() {
 		var w window
 		var b, e string
-		if err := rows.Scan(&w.staff, &b, &e); err != nil {
+		if err := rows.Scan(&w.staff, &b, &e, &w.status); err != nil {
 			rows.Close()
-			return 0, fmt.Errorf("dashboard: leave conflicts: %w", err)
+			return nil, fmt.Errorf("dashboard: leave conflicts: %w", err)
 		}
 		var errB, errE error
 		w.start, errB = time.Parse(time.DateOnly, first10(b))
@@ -399,7 +528,7 @@ AND status IN ('approved', 'pending') AND start_date <= $2 AND end_date >= $3`,
 	}
 	rows.Close()
 	if len(windows) == 0 {
-		return 0, nil
+		return nil, nil
 	}
 	first, last := windows[0].start, windows[0].end
 	for _, w := range windows {
@@ -416,13 +545,13 @@ AND status IN ('approved', 'pending') AND start_date <= $2 AND end_date >= $3`,
 			ownerOf[id] = o.staffID
 		}
 	}
-	acts, err := s.db.Query(ctx, `SELECT a.responsible_staff_id, a.monitored_by_staff_id, (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date
+	acts, err := s.db.Query(ctx, `SELECT a.responsible_staff_id, a.monitored_by_staff_id, (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date
 FROM activity a WHERE a.deleted_at IS NULL
 AND (a.responsible_staff_id = ANY($1) OR (a.responsible_staff_id IS NULL AND a.monitored_by_staff_id = ANY($1)))
-AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date BETWEEN $2 AND $3 AND a.status IS DISTINCT FROM 'cancelled'`,
+AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $2 AND $3 AND a.status IS DISTINCT FROM 'cancelled'`,
 		c.teamIDs, first.Format(time.DateOnly), last.Format(time.DateOnly))
 	if err != nil {
-		return 0, fmt.Errorf("dashboard: leave conflicts: %w", err)
+		return nil, fmt.Errorf("dashboard: leave conflicts: %w", err)
 	}
 	scheduled := map[string][]time.Time{}
 	for acts.Next() {
@@ -430,7 +559,7 @@ AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date BETWEEN $2 AND $3 AND
 		var when time.Time
 		if err := acts.Scan(&resp, &mon, &when); err != nil {
 			acts.Close()
-			return 0, fmt.Errorf("dashboard: leave conflicts: %w", err)
+			return nil, fmt.Errorf("dashboard: leave conflicts: %w", err)
 		}
 		owner := ""
 		if resp != nil && *resp != "" {
@@ -443,16 +572,19 @@ AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date BETWEEN $2 AND $3 AND
 		}
 	}
 	acts.Close()
-	n := 0
+	var out []conflict
 	for _, w := range windows {
+		n := 0
 		for _, d := range scheduled[w.staff] {
 			if !d.Before(w.start) && !d.After(w.end) {
 				n++
-				break
 			}
 		}
+		if n > 0 {
+			out = append(out, conflict{c.nameOf(w.staff), w.start, w.end, w.status, n})
+		}
 	}
-	return n, nil
+	return out, nil
 }
 
 // partnerLate is partner_delivery's late: partner work the team monitors this

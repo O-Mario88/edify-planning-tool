@@ -120,7 +120,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, err
 	}
 	v.base = Path
-	return oversightfollowup.Above(query, page(v, years)), true, nil
+	return oversightfollowup.Above(query, page(v, years, pagegate.DjangoAbsent(ctx))), true, nil
 }
 
 func (s *Service) read(ctx context.Context, p auth.Principal, doors Doors, fy string, query url.Values, now time.Time) (view, []string, error) {

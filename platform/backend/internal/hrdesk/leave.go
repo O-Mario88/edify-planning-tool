@@ -49,6 +49,7 @@ const (
 func leaveRoutes(s *Service) []desk.Route {
 	return []desk.Route{
 		{Path: leavePage + "/request", Gate: leavePage, Drawer: s.requestDrawer, Save: s.request},
+		{Path: leavePage + "/([^/]+)/cancel", Gate: leavePage, Drawer: s.cancelDrawer, Save: s.cancel},
 		{Path: coveragePage + "/([^/]+)/(accept|decline)", Gate: leavePage, Drawer: s.coverDrawer, Save: s.answerCover},
 		{Path: approvalsPage + "/([^/]+)/(approve|reject|return|reassign|escalate)", Gate: approvalsPage, Drawer: s.decisionDrawer, Save: s.decide},
 		{Path: coveragePage + "/([^/]+)/revoke", Gate: coveragePage, Drawer: s.revokeDrawer, Save: s.revoke},
@@ -348,6 +349,9 @@ func (s *Service) request(c *desk.Call) (desk.Answer, error) {
 		"%s has requested %s from %s to %s (%d working days). Please review and approve or reject this request.", l.Name, l.spokenKind(), first, last, days), deciders...); err != nil {
 		return none, err
 	}
+	if err := l.propose(c); err != nil {
+		return none, err
+	}
 	said := fmt.Sprintf("Leave request for %d working days submitted successfully.", days)
 	clashes, err := leaveapprovals.Conflicts(c, c.Q, staff, first, last, cover)
 	if err != nil {
@@ -363,8 +367,62 @@ func (s *Service) request(c *desk.Call) (desk.Answer, error) {
 	return desk.Answer{Message: said, Redirect: leavePage}, nil
 }
 
+// propose asks the person named as cover to accept or decline.
+func (l *leave) propose(c *desk.Call) error {
+	if l.Cover == "" {
+		return nil
+	}
+	return l.tell(c, "leave_coverage_proposed", "normal", "Leave Coverage Assignment Proposed", fmt.Sprintf(
+		"You have been proposed by %s to cover their role during their leave from %s to %s. Please accept or decline the request.", l.Name, l.Start, l.End), l.Cover)
+}
+
+// cancellable is the reader's own request, still waiting for a decision.
+func cancellable(c *desk.Call, lock bool) (*leave, error) {
+	l, err := leaveOf(c, c.Args[0], lock)
+	if err != nil {
+		return nil, err
+	}
+	if l.User != c.Person.UserID {
+		return nil, desk.Refuse("Only the person who asked for this leave can cancel the request.")
+	}
+	return l, l.open()
+}
+
+func (s *Service) cancelDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
+	l, err := cancellable(c, false)
+	if err != nil {
+		return nil, err
+	}
+	return desk.Confirm("Cancel this leave request", l.spokenKind()+", "+l.Start+" to "+l.End,
+		"Nobody decides it any more, and the days go back to your balance. You can ask for the same dates again.", "Cancel request")(c)
+}
+
+func (s *Service) cancel(c *desk.Call) (desk.Answer, error) {
+	none := desk.Answer{}
+	l, err := cancellable(c, true)
+	if err != nil {
+		return none, err
+	}
+	l.Status = "cancelled"
+	if _, err := c.Exec(`UPDATE leave SET status = $2, coverage_status = 'Cancelled', updated_at = $3 WHERE id = $1`, l.ID, l.Status, c.Now); err != nil {
+		return none, err
+	}
+	if err := l.recount(c); err != nil {
+		return none, err
+	}
+	if err := l.audit(c, "leave.cancelled", ""); err != nil {
+		return none, err
+	}
+	for _, event := range []string{"leave_requested", "leave_coverage_proposed", "leave_escalated_to_hr"} {
+		if err := c.Settle(event, leaveKind, l.ID); err != nil {
+			return none, err
+		}
+	}
+	return desk.Answer{Message: "Leave request cancelled.", Redirect: leavePage}, nil
+}
+
 // deciders are told of a new request: the supervisor, Human Resources and,
-// for a Program Lead's, the Country Directors.
+// for a Program Lead's, their country's Directors.
 func (l *leave) deciders(c *desk.Call) ([]string, error) {
 	out := []string{}
 	if l.Supervisor != "" {
@@ -376,7 +434,9 @@ func (l *leave) deciders(c *desk.Call) ([]string, error) {
 	}
 	out = append(out, people...)
 	if l.Role == rbac.ProgramLead {
-		directors, err := desk.Column[string](c, `SELECT id FROM "user" WHERE active_role = $1 AND deleted_at IS NULL ORDER BY created_at DESC`, countryDirector)
+		directors, err := desk.Column[string](c, `SELECT u.id FROM "user" u LEFT JOIN staff_profile sp ON sp.user_id = u.id
+ WHERE u.active_role = $1 AND u.deleted_at IS NULL AND COALESCE(sp.country, '') IN ('', COALESCE((SELECT NULLIF(country, '') FROM staff_profile WHERE id = $2), COALESCE(sp.country, '')))
+ ORDER BY u.created_at DESC`, countryDirector, l.Staff)
 		if err != nil {
 			return nil, err
 		}
@@ -625,7 +685,7 @@ func (l *leave) approve(c *desk.Call) (desk.Answer, error) {
 		return none, err
 	}
 	if err := l.tell(c, "leave_approved", "normal", "Leave Coverage Activated", fmt.Sprintf(
-		"%s will be on Personal Time Off from %s to %s. %s will cover her dashboard, planning, My Plan, and cluster follow-up during this period.",
+		"%s will be on Personal Time Off from %s to %s. %s will cover their dashboard, planning, My Plan, and cluster follow-up during this period.",
 		l.Name, l.Start, l.End, name), append(to, people...)...); err != nil {
 		return none, err
 	}
@@ -723,11 +783,9 @@ func (l *leave) reassign(c *desk.Call) (desk.Answer, error) {
 	if err := c.Audit("hr.coverage_reassigned", "leave", l.ID, map[string]any{"oldCoveringStaffId": before, "newCoveringStaffId": asked}); err != nil {
 		return none, err
 	}
-	if cover != "" {
-		if err := l.tell(c, "leave_coverage_proposed", "normal", "Leave Coverage Assignment Proposed", fmt.Sprintf(
-			"You have been proposed by %s to cover their role during their leave from %s to %s. Please accept or decline the request.", l.Name, l.Start, l.End), cover); err != nil {
-			return none, err
-		}
+	l.Cover = cover
+	if err := l.propose(c); err != nil {
+		return none, err
 	}
 	return desk.Answer{Message: "Coverage reassigned to " + name + ".", Redirect: approvalsPage + "?id=" + url.QueryEscape(l.ID)}, nil
 }

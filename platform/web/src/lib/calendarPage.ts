@@ -9,6 +9,8 @@
  */
 import type { PageCalendar, PageCalendarEvent, PagePanel } from '@/gen/edify/screens/v1/page_pb';
 
+import { home } from './home';
+
 export interface CalendarEvent {
   /** "activity", "leave", "holiday" or "event". */
   readonly kind: string;
@@ -197,9 +199,9 @@ export function viewLink(query: Readonly<Record<string, string>>, view: 'month' 
   return params ? `/calendar?${params}` : '/calendar';
 }
 
-/** Today's day in this month on Kampala's calendar (timezone.localdate()), or 0. */
+/** Today's day in this month on the country's calendar (timezone.localdate()), or 0. */
 export function todayIn(now: Date, year: number, month: number): number {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Kampala', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now);
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: home().timeZone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now);
   const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
   return part('year') === year && part('month') === month ? part('day') : 0;
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
@@ -110,10 +111,10 @@ func (s *Service) loans(ctx context.Context, p auth.Principal, query url.Values)
 	if canExecute {
 		blocks = append(blocks, snapshotForm(list))
 	}
-	blocks = append(blocks, panel("Loan register", "Uganda school loans matching the current filters.", text(access)))
+	blocks = append(blocks, panel("Loan register", homecountry.Name+" school loans matching the current filters.", text(access)))
 	blocks = append(blocks, register...)
 	return &screensv1.GetPageResponse{
-		Header: &screensv1.PageHeader{Eyebrow: "Uganda lending portfolio", Title: "Loans",
+		Header: &screensv1.PageHeader{Eyebrow: homecountry.Name + " lending portfolio", Title: "Loans",
 			Description: "Track every governed school loan across lending partners, Salesforce confirmation, disbursement, repayment position, and student reach."},
 		Blocks: blocks, WebPath: LoansPath,
 	}, true, nil
@@ -148,7 +149,7 @@ func loanFilterQuery(raw btportfolio.Filters) string {
 // disbursed and the active portfolio.
 func loanScorecard(m btportfolio.Metrics) *screensv1.PageBlock {
 	l := btportfolio.Rules.MetricLabels
-	return schoolprofile.Strip("Uganda loan scorecard", []schoolprofile.StripFigure{
+	return schoolprofile.Strip(homecountry.Name+" loan scorecard", []schoolprofile.StripFigure{
 		{Label: l["bt_value_disbursed"], Value: ugx(m.ValueDisbursed), Helper: "Net confirmed in FY " + m.FY},
 		{Label: l["bt_active_portfolio"], Value: ugx(m.Outstanding), Helper: "Ledger-derived outstanding principal"},
 	})
@@ -323,8 +324,8 @@ type loanRow struct {
 	edtech                                                                   bool
 	disbursed, approved, paid, outstanding                                   *string
 	status, health, salesforce, salesforceID, ia, impact                     string
-	hasDisbursementDate                                                      bool
-	lastData                                                                 *time.Time
+	enrolment                                                                *int
+	disbursedOn, lastData                                                    *time.Time
 	updated                                                                  time.Time
 }
 
@@ -336,7 +337,7 @@ func (s *Service) loanRows(ctx context.Context, p auth.Principal, f btportfolio.
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, `SELECT l.id, l.disbursement_date IS NOT NULL, l.external_loan_reference, l.assigned_officer_reference, COALESCE(s.id, ''), COALESCE(s.school_id, ''), COALESCE(s.name, ''),
+	rows, err := s.db.Query(ctx, `SELECT l.id, l.disbursement_date, s.enrollment, l.external_loan_reference, l.assigned_officer_reference, COALESCE(s.id, ''), COALESCE(s.school_id, ''), COALESCE(s.name, ''),
   COALESCE(d.name, ''), COALESCE(g.name, ''), COALESCE(m.name, ''), COALESCE(p.label, ''), COALESCE(p.is_edtech, FALSE),
   l.disbursed_amount::text, l.approved_amount::text, r.amount_paid_during_period::text, r.outstanding_amount::text,
   l.status, COALESCE(r.status, ''), l.salesforce_status, COALESCE(l.salesforce_loan_id, ''), l.ia_validation_status, l.impact_status,
@@ -351,7 +352,7 @@ WHERE `+where+` ORDER BY l.disbursement_date DESC, l.created_at DESC LIMIT `+str
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (loanRow, error) {
 		var x loanRow
-		return x, r.Scan(&x.id, &x.hasDisbursementDate, &x.ref, &x.officer, &x.schoolPK, &x.code, &x.school, &x.district, &x.region, &x.mfi, &x.purpose, &x.edtech,
+		return x, r.Scan(&x.id, &x.disbursedOn, &x.enrolment, &x.ref, &x.officer, &x.schoolPK, &x.code, &x.school, &x.district, &x.region, &x.mfi, &x.purpose, &x.edtech,
 			&x.disbursed, &x.approved, &x.paid, &x.outstanding, &x.status, &x.health, &x.salesforce, &x.salesforceID,
 			&x.ia, &x.impact, &x.lastData, &x.updated)
 	})
@@ -365,7 +366,7 @@ WHERE `+where+` ORDER BY l.disbursement_date DESC, l.created_at DESC LIMIT `+str
 func loanRegister(p auth.Principal, list []loanRow, query url.Values) ([]*screensv1.PageBlock, error) {
 	columns := []string{"Loan Reference", "School ID", "School", "MFI", "Purpose", "Amount", "Loan Status", "Repayment", "Salesforce", "IA", "Impact", "Last Updated", "Action"}
 	if len(list) == 0 {
-		return []*screensv1.PageBlock{emptyTable(columns, "No loans found", "No Uganda loans match the current filters.")}, nil
+		return []*screensv1.PageBlock{emptyTable(columns, "No loans found", "No "+homecountry.Name+" loans match the current filters.")}, nil
 	}
 	shown, pager := paged(list, "loans_page", query)
 	canConfirm := btportfolio.Holds(p, permConfirm)

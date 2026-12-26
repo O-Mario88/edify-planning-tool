@@ -14,6 +14,7 @@ export function memoryStore(): OfflineStore {
   let kept: (SavedForm & { userId: string })[] = [];
   let forms: QueuedForm[] = [];
   const files = new Map<string, readonly FormFile[]>();
+  let answers: { userId: string; capacity: string; name: string; body: Uint8Array; at: number }[] = [];
   const prompted = new Set<string>();
   return {
     async meta(key) {
@@ -30,6 +31,7 @@ export function memoryStore(): OfflineStore {
       schools = schools.filter((s) => s.userId === userId);
       planned = planned.filter((p) => p.userId === userId);
       kept = kept.filter((f) => f.userId === userId);
+      answers = answers.filter((a) => a.userId === userId);
     },
     async schools(userId) {
       return schools.filter((s) => s.userId === userId);
@@ -97,6 +99,19 @@ export function memoryStore(): OfflineStore {
     },
     async dropFiles(id) {
       files.delete(id);
+    },
+    async keepAnswer(userId, capacity, name, body, at, oldest, most) {
+      const mine = answers.filter((a) => a.userId === userId && a.at >= oldest && !(a.capacity === capacity && a.name === name));
+      answers = [...answers.filter((a) => a.userId !== userId), { userId, capacity, name, body, at }, ...mine.sort((a, b) => b.at - a.at).slice(0, most - 1)];
+    },
+    async keptAnswer(userId, capacity, name) {
+      return answers.find((a) => a.userId === userId && a.capacity === capacity && a.name === name) ?? null;
+    },
+    async dropAnswer(userId, capacity, name) {
+      answers = answers.filter((a) => !(a.userId === userId && a.capacity === capacity && a.name === name));
+    },
+    async forgetAnswers() {
+      answers = [];
     },
     async wasPrompted(userId, schoolId, date) {
       return prompted.has(`${userId}|${schoolId}|${date}`);

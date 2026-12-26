@@ -65,7 +65,7 @@ func TestThePortfolioListsEveryOperatingSchoolForAdmin(t *testing.T) {
 	}
 	second := portfolioOf(t, "admin@edify.org", map[string]string{"view": "portfolio", pageParam: "2"})
 	for _, b := range second.GetBlocks() {
-		if items := b.GetPanel().GetItems(); len(items) > 0 && strings.HasPrefix(items[0].GetText(), "Showing 51–") {
+		if strings.HasPrefix(b.GetPager().GetSummary(), "Showing 51–") {
 			return
 		}
 	}

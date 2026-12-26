@@ -19,7 +19,9 @@ import { AlertTriangle, Compass, CornerUpRight, Navigation, RefreshCw, X } from 
 import { useSession } from '../../auth/SessionContext';
 import { RoutePlannerService } from '../../gen/edify/routes/v1/routes_pb';
 import type { SchoolPin } from '../../gen/edify/routes/v1/routes_pb';
+import { WITHOUT_ACCURACY_PROMPT } from '../../offline/gps';
 import { fonts, radius, spacing, useTheme } from '../../theme';
+import { useOverPage } from '../../ui/overPage';
 import { hrMin, km, PIN_TONES, shortName } from './routeData';
 import type { MapScene } from './routeMapHtml';
 import { RouteMapView } from './RouteMapView';
@@ -64,6 +66,7 @@ export function InAppNavigationModal({ stops, onClose }: InAppNavigationModalPro
   const { api } = useSession();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  useOverPage(stops.length > 0);
   const [data, setData] = useState<DirectionsPayload | null>(null);
   const [gpsStatus, setGpsStatus] = useState('Locating device GPS…');
   const [origin, setOrigin] = useState<{ lat: number; lng: number } | null>(null);
@@ -136,7 +139,7 @@ export function InAppNavigationModal({ stops, onClose }: InAppNavigationModalPro
           await fetchDirections(null);
           return;
         }
-        const cur = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const cur = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, ...WITHOUT_ACCURACY_PROMPT });
         if (!active) return;
         const firstPos = { lat: cur.coords.latitude, lng: cur.coords.longitude };
         setOrigin(firstPos);
@@ -145,7 +148,7 @@ export function InAppNavigationModal({ stops, onClose }: InAppNavigationModalPro
 
         // Battery-safe debounced GPS updates (min 30m movement or 15s interval).
         sub = await Location.watchPositionAsync(
-          { accuracy: Location.Accuracy.Balanced, distanceInterval: 30, timeInterval: 15_000 },
+          { accuracy: Location.Accuracy.Balanced, distanceInterval: 30, timeInterval: 15_000, ...WITHOUT_ACCURACY_PROMPT },
           (loc) => {
             if (!active) return;
             setOrigin({ lat: loc.coords.latitude, lng: loc.coords.longitude });

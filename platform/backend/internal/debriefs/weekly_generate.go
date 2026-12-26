@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -184,7 +185,7 @@ func weekDebriefs(ctx context.Context, tx pgx.Tx, users []string, start, end tim
   COALESCE(linked_school_ids, '{}'), COALESCE(linked_activity_ids, '{}'),
   challenges_faced, what_did_not_go_well, what_went_well, recommendations
 FROM daily_debrief
-WHERE submitted_by_user_id = ANY($1) AND kind = 'daily' AND (date AT TIME ZONE 'Africa/Kampala')::date BETWEEN $2 AND $3
+WHERE submitted_by_user_id = ANY($1) AND kind = 'daily' AND (date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $2 AND $3
   AND deleted_at IS NULL AND NOT is_restricted_incident AND status <> 'draft'
 ORDER BY date`, users, start.Format(time.DateOnly), end.Format(time.DateOnly))
 	if err != nil {

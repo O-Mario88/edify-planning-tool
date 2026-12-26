@@ -64,6 +64,8 @@ export interface DrawerJson {
   readonly submitLabel?: string;
   readonly cancelLabel?: string;
   readonly canSubmit?: boolean;
+  /** The other decision beside the save (Return, beside Verified). */
+  readonly otherAction?: DrawerLinkJson;
 }
 
 /** Choices a field's reload brought, by the field they belong to. */

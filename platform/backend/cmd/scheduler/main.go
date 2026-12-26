@@ -20,7 +20,11 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regionaldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/scheduler"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
@@ -31,6 +35,12 @@ const (
 	lockHealthHeartbeat = 400102
 	lockRegionalSweep   = 400103
 	lockEdTechSweep     = 400104
+
+	// A job holds its lease on one connection while it works on others. Leases
+	// have a pool of their own: sharing one, as many jobs as it has
+	// connections could each hold a lease and wait forever for a second.
+	leaseConns = 2
+	workConns  = 4
 )
 
 func main() {
@@ -46,9 +56,9 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	kampala, err := time.LoadLocation("Africa/Kampala")
+	kampala, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		return fmt.Errorf("scheduler: loading Africa/Kampala timezone: %w", err)
+		return fmt.Errorf("scheduler: loading "+homecountry.ZoneName+" timezone: %w", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -61,10 +71,13 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("scheduler: parsing database URL")
 	}
-	poolCfg.MaxConns = 4
+	poolCfg.MaxConns = workConns
 	poolCfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
-	poolCfg.ConnConfig.RuntimeParams["application_name"] = "edify-scheduler"
+	poolCfg.ConnConfig.RuntimeParams["application_name"] = readcache.SessionName("edify-scheduler", cfg, os.Getenv("EDIFY_PAGE_CACHE"))
 	countryctx.Configure(poolCfg)
+	// The gateways' kept pages learn what a job changed.
+	tracer := readcache.NewTracer(poolgate.New(workConns))
+	poolCfg.ConnConfig.Tracer = tracer
 
 	startupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -76,6 +89,25 @@ func run(logger *slog.Logger) error {
 	if _, err := dbguard.VerifyIdentity(startupCtx, policy, pool); err != nil {
 		return err
 	}
+
+	if err := installation.Verify(startupCtx, pool); err != nil {
+		return err
+	}
+
+	kept, err := readcache.Start(startupCtx, cfg, os.Getenv("EDIFY_PAGE_CACHE"), pool, tracer, logger)
+	if err != nil {
+		return err
+	}
+	go kept.Run(ctx)
+
+	leaseCfg := poolCfg.Copy()
+	leaseCfg.ConnConfig.Tracer = nil
+	leaseCfg.MaxConns = leaseConns
+	leases, err := pgxpool.NewWithConfig(startupCtx, leaseCfg)
+	if err != nil {
+		return fmt.Errorf("scheduler: opening the pool for leases: %w", err)
+	}
+	defer leases.Close()
 
 	actions, noticeSender, clusterReady := server.ClusterActionFollowUp(cfg, pool, logger)
 	region := &desk.Desk{Pool: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now, Zone: kampala}
@@ -128,7 +160,7 @@ func run(logger *slog.Logger) error {
 		},
 	}, scheduler.BuildUgandaJobs(pool)...)
 	runner := scheduler.NewRunner(
-		scheduler.NewPGLocker(pool),
+		scheduler.NewPGLocker(leases),
 		logger,
 		time.Now,
 		jobs...,

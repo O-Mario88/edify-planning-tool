@@ -14,6 +14,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	evidencestore "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/evidence"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
 
 // The officer's accountability for a disbursed activity
@@ -68,7 +70,7 @@ func allocateAccountability(spent, returned int64, shares []int64) [][2]int64 {
 // accountabilityAmounts reads the two figures: an empty spend is the whole
 // advance, an empty return none.
 func accountabilityAmounts(rawSpent, rawReturned string, total int64) (int64, int64, error) {
-	bad := refuse("%s", "Amounts must be whole UGX numbers.")
+	bad := refuse("%s", "Amounts must be whole "+homecountry.Currency+" numbers.")
 	spent := total
 	if s := strings.TrimSpace(rawSpent); s != "" {
 		v, err := strconv.ParseInt(s, 10, 64)
@@ -112,7 +114,7 @@ func accountabilityRefusal(answer string, spent int64) error {
 		return refuse("%s", "Amount returned must be zero unless actual spend is less than the disbursed amount.")
 	case strings.HasPrefix(answer, "variance:"):
 		under, _ := strconv.ParseInt(strings.TrimPrefix(answer, "variance:"), 10, 64)
-		return refuse("Actual spend (UGX %s) is UGX %s less than the disbursed amount — enter the returned amount or a variance explanation.",
+		return refuse("Actual spend ("+homecountry.Currency+" %s) is "+homecountry.Currency+" %s less than the disbursed amount — enter the returned amount or a variance explanation.",
 			groupThousands(spent), groupThousands(under))
 	}
 	return fmt.Errorf("activities: the accountability answered %q", answer)
@@ -120,7 +122,7 @@ func accountabilityRefusal(answer string, spent int64) error {
 
 // accountedBody is the Programme Lead's notice.
 func accountedBody(owner string, accounted int64, netsuite string) string {
-	return fmt.Sprintf("%s accounted for UGX %s (%s). Confirm the money is accounted for so the Accountant can settle it.",
+	return fmt.Sprintf("%s accounted for "+homecountry.Currency+" %s (%s). Confirm the money is accounted for so the Accountant can settle it.",
 		owner, groupThousands(accounted), netsuite)
 }
 
@@ -130,11 +132,24 @@ type disbursedAdvance struct {
 	accounted [2]int64
 }
 
-// SubmitAccountability is accountability_action's save for the activity's
-// own officer; anyone else's is handed on.
+// mayAccount is whose accountability a person submits: their own, and
+// anyone's for the Country Director and the Admin.
+func mayAccount(p auth.Principal, delivery, responsible string) error {
+	switch {
+	case delivery == "partner":
+		return refuse("%s", "Partner-owned activity — staff can only monitor.")
+	case responsible != "" && (responsible == p.StaffProfileID || responsible == p.UserID):
+		return nil
+	case p.RoleKey() == "CountryDirector" || p.RoleKey() == rbac.Admin:
+		return nil
+	}
+	return refuse("%s", "Only the responsible user can submit accountability.")
+}
+
+// SubmitAccountability is accountability_action's save.
 func (s *Service) SubmitAccountability(ctx context.Context, p auth.Principal, activityID string, f AccountabilityForm, origin Origin) (Answer, error) {
 	activityID = strings.TrimSpace(activityID)
-	if p.UserID == "" || p.StaffProfileID == "" || p.InActingAppointment {
+	if p.UserID == "" || p.InActingAppointment {
 		return Answer{}, handOn("not an officer accounting for their own activity")
 	}
 	var delivery, responsible string
@@ -145,10 +160,9 @@ func (s *Service) SubmitAccountability(ctx context.Context, p auth.Principal, ac
 		return Answer{}, refuse("%s", "Not found.")
 	case err != nil:
 		return Answer{}, fmt.Errorf("activities: reading the activity: %w", err)
-	case delivery == "partner":
-		return Answer{}, handOn("a partner's activity")
-	case responsible != p.StaffProfileID && responsible != p.UserID:
-		return Answer{}, handOn("someone else's activity")
+	}
+	if err := mayAccount(p, delivery, responsible); err != nil {
+		return Answer{}, err
 	}
 	advances, err := s.disbursedAdvances(ctx, activityID)
 	if err != nil {
@@ -168,9 +182,17 @@ func (s *Service) SubmitAccountability(ctx context.Context, p auth.Principal, ac
 		return Answer{}, err
 	}
 	netsuite, note := strings.TrimSpace(f.NetsuiteCode), strings.TrimSpace(f.VarianceNote)
+	for i, split := range allocateAccountability(spent, returned, shares) {
+		advances[i].accounted = split
+	}
 	if receipt := strings.TrimSpace(f.ReceiptID); receipt != "" {
 		if s.evidence == nil {
 			return Answer{}, handOn("no evidence store")
+		}
+		// A file can be kept once. The figures are tried first, so a refusal
+		// leaves the receipt waiting for the corrected form.
+		if err := s.tryAccountability(ctx, p, advances, netsuite, note); err != nil {
+			return Answer{}, err
 		}
 		if _, err := s.evidence.Keep(ctx, p, receipt, activityID, ""); err != nil {
 			var refusal *evidencestore.Refusal
@@ -179,9 +201,6 @@ func (s *Service) SubmitAccountability(ctx context.Context, p auth.Principal, ac
 			}
 			return Answer{}, err
 		}
-	}
-	for i, split := range allocateAccountability(spent, returned, shares) {
-		advances[i].accounted = split
 	}
 	if err := s.writeAccountability(ctx, p, advances, netsuite, note); err != nil {
 		return Answer{}, err
@@ -217,11 +236,29 @@ func (s *Service) writeAccountability(ctx context.Context, p auth.Principal, adv
 	return s.inWriteTx(ctx, func(tx pgx.Tx) error { return accountInTx(ctx, tx, p, advances, netsuite, note, s.now()) })
 }
 
+// errTried undoes tryAccountability's transaction.
+var errTried = errors.New("activities: tried")
+
+// tryAccountability is writeAccountability with nothing kept: the refusal
+// the figures would meet, or nil.
+func (s *Service) tryAccountability(ctx context.Context, p auth.Principal, advances []disbursedAdvance, netsuite, note string) error {
+	err := s.inWriteTx(ctx, func(tx pgx.Tx) error {
+		if err := accountInTx(ctx, tx, p, advances, netsuite, note, s.now()); err != nil {
+			return err
+		}
+		return errTried
+	})
+	if errors.Is(err, errTried) {
+		return nil
+	}
+	return err
+}
+
 func accountInTx(ctx context.Context, tx pgx.Tx, p auth.Principal, advances []disbursedAdvance, netsuite, note string, now time.Time) error {
 	for _, a := range advances {
 		var answer string
 		if err := tx.QueryRow(ctx, `SELECT gateway_day_money.account_advance($1, $2, $3, $4, $5, $6, $7, $8)`,
-			a.id, p.UserID, p.ActiveRole, netsuite, a.accounted[0], a.accounted[1], note, now).Scan(&answer); err != nil {
+			a.id, p.UserID, p.RoleKey(), netsuite, a.accounted[0], a.accounted[1], note, now).Scan(&answer); err != nil {
 			return fmt.Errorf("activities: submitting the accountability: %w", err)
 		}
 		if err := accountabilityRefusal(answer, a.accounted[0]); err != nil {
@@ -297,6 +334,14 @@ WHERE sv.user_id = $1 AND sup.user_id IS NOT NULL AND sup.user_id <> '' ORDER BY
 	if err := s.db.QueryRow(ctx, `SELECT COALESCE(name, '') FROM "user" WHERE id = $1`, a.owner).Scan(&found); err == nil && found != "" {
 		name = found
 	}
+	// The week the money was paid in, where the Lead confirms it.
+	request := "/fund-requests/weekly"
+	var week string
+	if err := s.db.QueryRow(ctx, `SELECT l.weekly_fund_request_id FROM weekly_fund_request_line l JOIN advance_request a ON a.budget_line_id = l.activity_budget_line_id
+WHERE a.id = $1 ORDER BY l.created_at DESC LIMIT 1`, a.id).Scan(&week); err == nil {
+		request += "/" + week
+	}
+	s.closeMoney(ctx, "advance_accountability_submitted", "AdvanceRequest", a.id)
 	seen := map[string]bool{}
 	recipients := make([]noticeRecipient, 0, len(leads))
 	for _, l := range leads {
@@ -304,7 +349,7 @@ WHERE sv.user_id = $1 AND sup.user_id IS NOT NULL AND sup.user_id <> '' ORDER BY
 			continue
 		}
 		seen[l.id] = true
-		r := noticeRecipient{id: l.id, route: "/fund-requests/weekly", label: "Open Fund Request"}
+		r := noticeRecipient{id: l.id, route: request, label: "Open Fund Request"}
 		if strings.EqualFold(l.role, "Accountant") {
 			r.route, r.label = "/disbursements", "Open Finance Queue"
 		}
@@ -325,8 +370,7 @@ type AccountabilityView struct {
 	Lines  [][2]string
 }
 
-// AccountabilityDrawer reads the drawer for the activity's own officer;
-// anyone else's is handed on.
+// AccountabilityDrawer reads the drawer for whoever may submit it.
 func (s *Service) AccountabilityDrawer(ctx context.Context, p auth.Principal, activityID string) (AccountabilityView, error) {
 	var delivery, responsible, school string
 	err := s.db.QueryRow(ctx, `SELECT COALESCE(a.delivery_type, ''), COALESCE(a.responsible_staff_id, ''), COALESCE(sc.name, '')
@@ -337,8 +381,11 @@ func (s *Service) AccountabilityDrawer(ctx context.Context, p auth.Principal, ac
 		return AccountabilityView{}, refuse("%s", "Not found.")
 	case err != nil:
 		return AccountabilityView{}, fmt.Errorf("activities: reading the activity: %w", err)
-	case p.StaffProfileID == "" || p.InActingAppointment || delivery == "partner" || (responsible != p.StaffProfileID && responsible != p.UserID):
+	case p.InActingAppointment:
 		return AccountabilityView{}, handOn("not the officer's own staff activity")
+	}
+	if err := mayAccount(p, delivery, responsible); err != nil {
+		return AccountabilityView{}, err
 	}
 	rows, err := s.db.Query(ctx, `SELECT COALESCE(l.label, ''), COALESCE(NULLIF(r.disbursed_amount, 0), NULLIF(r.amount, 0), 0)::bigint
   FROM advance_request r LEFT JOIN activity_schedule_cost_line l ON l.id = r.budget_line_id
@@ -355,7 +402,7 @@ func (s *Service) AccountabilityDrawer(ctx context.Context, p auth.Principal, ac
 			return AccountabilityView{}, err
 		}
 		view.Total += amount
-		view.Lines = append(view.Lines, [2]string{label, "UGX " + groupThousands(amount)})
+		view.Lines = append(view.Lines, [2]string{label, homecountry.Currency + " " + groupThousands(amount)})
 	}
 	return view, rows.Err()
 }

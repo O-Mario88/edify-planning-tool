@@ -13,10 +13,12 @@ import { Check, ChevronLeft } from 'lucide-react-native';
 import { describe, useSession } from '../../auth/SessionContext';
 import type { GetMobilizationResponse, SchoolMobilization } from '../../gen/edify/clusters/v1/mobilization_pb';
 import { ClusterMobilizationService } from '../../gen/edify/clusters/v1/mobilization_pb';
+import { useBackStep } from '../../shell/back';
 import { useTheme } from '../../theme';
 import { DrawerButton } from '../../ui/drawerParts';
 import { longDate } from './clusterRoutes';
 import { ChoiceRow, Field, Muted, Notice, OpsCard, OpsTitle, SectionLabel, StateBadge, opsStyles, stateLabel } from './opsParts';
+import { FormScroll } from '../../ui/FormScroll';
 
 const METHOD = ClusterMobilizationService.method;
 const CHANNELS = [
@@ -75,7 +77,7 @@ export function ActivityScreen({ activityId, onBack }: { readonly activityId: st
   const summary = SUMMARY_ORDER.filter((key) => board.counts[key]).map((key) => `${board.counts[key]} ${stateLabel(key).toLowerCase()}`);
 
   return (
-    <ScrollView contentContainerStyle={opsStyles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={opsStyles.page}>
       <Back onBack={onBack} />
       <OpsTitle
         eyebrow={activity?.type}
@@ -164,12 +166,13 @@ export function ActivityScreen({ activityId, onBack }: { readonly activityId: st
           run(api.call(METHOD.saveMinutes, { activityId, discussion, decisions, submit }), submit ? 'Minutes submitted.' : 'Minutes saved.')
         }
       />
-    </ScrollView>
+    </FormScroll>
   );
 }
 
 function Back({ onBack }: { readonly onBack: () => void }) {
   const { colors } = useTheme();
+  useBackStep(onBack);
   return (
     <Pressable onPress={onBack} accessibilityRole="button" hitSlop={10} style={opsStyles.row}>
       <ChevronLeft size={16} color={colors.link} />

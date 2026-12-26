@@ -8,6 +8,7 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 )
 
 // todo is one row of the queue, as far as the page draws it: the builders'
@@ -24,7 +25,8 @@ type todo struct {
 	Linked                    string
 	ActionLabel, ActionURL    string
 	// Shape is the link's shape in rules.OpenLinks, which says whether the
-	// reader's role may follow it; "" with no link.
+	// reader's role may follow it; "" with no link, or where the address
+	// itself is asked about (pageaccess).
 	Shape string
 	// Due is the row's _due_sort; nil is date.max.
 	Due *time.Time
@@ -56,7 +58,11 @@ func buildQueue(role string, rows []todo) (queue, error) {
 	for _, t := range rows {
 		// A regional or EdTech page opens by the person's position, not by
 		// their role, so no role gate knows it.
-		if t.ActionURL != "" && !strings.HasPrefix(t.Shape, "/regional/") && !strings.HasPrefix(t.Shape, "/edtech/") {
+		if t.ActionURL != "" && t.Shape == "" {
+			if !pageaccess.CanOpen(role, false, t.ActionURL) {
+				continue
+			}
+		} else if t.ActionURL != "" && !strings.HasPrefix(t.Shape, "/regional/") && !strings.HasPrefix(t.Shape, "/edtech/") {
 			gate, ok := rules.OpenLinks[t.Shape]
 			if !ok {
 				return queue{}, fmt.Errorf("todos: no gate for the link shape %q", t.Shape)
@@ -64,6 +70,9 @@ func buildQueue(role string, rows []todo) (queue, error) {
 			if !gate[role] {
 				continue
 			}
+		}
+		if role == leadRole {
+			t.Category = leadCategory(t)
 		}
 		kept = append(kept, t)
 	}

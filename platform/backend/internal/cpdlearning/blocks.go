@@ -353,7 +353,7 @@ func (d *dashboard) fundBlocks() []*screensv1.PageBlock {
 			action = d.fundActions(p, status, certificate)
 		}
 		rows = append(rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			cell(country), d.staffCell(p.name, p.staffID, "", course), cell(roleLabel(p.role)),
+			cell(country), d.staffCell(p.name, p.staffID, " · ", course), cell(roleLabel(p.role)),
 			cell(money(p.currency, p.cents)), cell(rules.FundStatusLabels[status]),
 			cell(rules.CertificateLabels[certificate]), action,
 		}})

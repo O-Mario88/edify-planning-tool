@@ -7,6 +7,8 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
@@ -211,13 +213,15 @@ func (v *workView) partnerPanel() *screensv1.PageBlock {
 		}
 		links = append(links, &screensv1.PageLink{Text: t.label, Href: href + v.query(), Caption: caption})
 	}
-	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
-		Badges: []*screensv1.PageBadge{},
-		Items: []*screensv1.PagePanelItem{
-			{Kind: &screensv1.PagePanelItem_Text{Text: "Partners"}},
-			{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}},
-		},
-	}}}
+	items := []*screensv1.PagePanelItem{
+		{Kind: &screensv1.PagePanelItem_Text{Text: "Partners"}},
+		{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}},
+	}
+	if v.partner != "" && v.partner != "all" && v.partnerTab != nil {
+		// The card's name leads to the Partner's own page.
+		items = append(items, pagedraw.Links("Open "+v.partnerTab.label, "/partners/"+v.partner))
+	}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Badges: []*screensv1.PageBadge{}, Items: items}}}
 }
 
 func (v *workView) memberTabs() *screensv1.PageBlock {
@@ -316,7 +320,7 @@ func (v *workView) tiles() *screensv1.PageBlock {
 		{Label: rules.ZeroTiles[1].Label, Value: intcomma(int64(s.awaiting)), Note: rules.ZeroTiles[1].Note},
 		{Label: rules.ZeroTiles[2].Label, Value: intcomma(int64(s.scheduled)), Helper: intcomma(int64(s.inProgress)) + " in progress", Tone: "neutral"},
 		{Label: rules.ZeroTiles[3].Label, Value: intcomma(int64(s.atRisk)), Helper: intcomma(int64(s.returned)) + " returned to staff", Tone: attention},
-		{Label: rules.ZeroTiles[4].Label, Value: "UGX " + intcomma(s.budget), Note: rules.ZeroTiles[4].Note},
+		{Label: rules.ZeroTiles[4].Label, Value: homecountry.Currency + " " + intcomma(s.budget), Note: rules.ZeroTiles[4].Note},
 		{Label: rules.ZeroTiles[5].Label, Value: intcomma(int64(s.payments)), Note: rules.ZeroTiles[5].Note},
 	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{Title: tilesTitle, Metrics: metrics}}}
@@ -686,7 +690,7 @@ func (v *workView) coreRow(i *item) *screensv1.PageRow {
 	}
 	cost := "Rate not set"
 	if c := i.displayCost(); c != nil {
-		cost = "UGX " + intcomma(*c)
+		cost = homecountry.Currency + " " + intcomma(*c)
 	} else if i.isReturned() {
 		cost = "—"
 	}

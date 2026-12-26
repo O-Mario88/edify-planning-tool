@@ -20,7 +20,9 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/navigation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
@@ -29,8 +31,8 @@ import (
 
 // Service answers entity detail and sub-pages directly from PostgreSQL.
 type Service struct {
-	// region is the top of the Regional Vice President's dashboard.
-	region func(context.Context, auth.Principal, url.Values) ([]*screensv1.PageBlock, bool, error)
+	// menu is what a regional appointment opens; nil where there are none.
+	menu func(context.Context, auth.Principal) ([]navigation.Extra, error)
 	// roleHomes are the dashboards of the roles that have their own.
 	roleHomes map[string]RoleHome
 	db        schooldirectory.Querier
@@ -152,9 +154,9 @@ func orDash(v string) string {
 
 func fmtUGX(n int64) string {
 	if n == 0 {
-		return "UGX 0"
+		return homecountry.Currency + " 0"
 	}
-	return "UGX " + commaInt(n)
+	return homecountry.Currency + " " + commaInt(n)
 }
 
 func commaInt(n int64) string {
@@ -504,79 +506,3 @@ func (s *Service) monthlyFundRequest(p auth.Principal, query url.Values) (*scree
 // Country Planning Oversight's Project Schools table is planningoversight's
 // (country_oversight.tables), handed on until it is ported; the analytics
 // page this package once drew under its address is gone (docs/migration/189).
-
-// ── 10. Executive Operations Dashboard (/dashboard fallback) ──────────────
-
-func (s *Service) executiveDashboard(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	fy := strings.TrimSpace(query.Get("fy"))
-	if fy == "" {
-		fy = schooldirectory.OperationalFY(s.now())
-	}
-	var schools, coreSchools, clusters, gpsPlaced, actsPlanned, actsDone, openIncidents int64
-	_ = s.db.QueryRow(ctx, `
-SELECT
-  (SELECT count(*) FROM school WHERE deleted_at IS NULL AND COALESCE(operational_status, 'active') NOT IN ('closed', 'inactive', 'merged')),
-  (SELECT count(*) FROM school WHERE deleted_at IS NULL AND lower(COALESCE(school_type, '')) LIKE '%core%'),
-  (SELECT count(*) FROM cluster WHERE deleted_at IS NULL),
-  (SELECT count(*) FROM school s
-   LEFT JOIN field_routes.school_location sl ON sl.school_id = s.id AND sl.target = 'school'
-   LEFT JOIN field_routes.verified_location vl ON vl.school_id = s.id
-   LEFT JOIN school_geo_point gp ON gp.school_id = s.id
-   WHERE s.deleted_at IS NULL AND COALESCE(sl.lat, vl.lat, gp.latitude, s.latitude) IS NOT NULL),
-  (SELECT count(*) FROM activity WHERE deleted_at IS NULL AND fy = $1 AND status <> 'cancelled'),
-  (SELECT count(*) FROM activity WHERE deleted_at IS NULL AND fy = $1 AND status IN ('completed', 'verified', 'approved', 'submitted')),
-  (SELECT count(*) FROM admin_system_incident WHERE status NOT IN ('resolved', 'closed'))
-`, fy).Scan(&schools, &coreSchools, &clusters, &gpsPlaced, &actsPlanned, &actsDone, &openIncidents)
-
-	compPct := "0%"
-	if actsPlanned > 0 {
-		compPct = fmt.Sprintf("%d%%", (actsDone*100)/actsPlanned)
-	}
-	gpsPct := "0%"
-	if schools > 0 {
-		gpsPct = fmt.Sprintf("%d%%", (gpsPlaced*100)/schools)
-	}
-
-	header := &screensv1.PageHeader{
-		Eyebrow:     "Operations Dashboard",
-		Title:       fmt.Sprintf("%s Dashboard", orDash(p.ActiveRole)),
-		Description: fmt.Sprintf("Live PostgreSQL operational health across Uganda · FY %s", fy),
-		Actions: []*screensv1.PageAction{
-			{Key: "map", Label: "Open Interactive Map", Enabled: true, Primary: true, Href: "/dashboard?view=map&fy=" + url.QueryEscape(fy)},
-			{Key: "route", Label: "Smart Route Planner", Enabled: true, Href: "/my-plan/smart-route"},
-			{Key: "country", Label: "Country Profile", Enabled: true, Href: "/country-profile?fy=" + url.QueryEscape(fy)},
-		},
-	}
-
-	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
-		Title: "Executive Operations Snapshot (FY " + fy + ")",
-		Metrics: []*screensv1.PageMetric{
-			{Label: "Operating Schools", Value: commaInt(schools), Note: fmt.Sprintf("%s Core · %s GPS", commaInt(coreSchools), gpsPct), Href: "/schools"},
-			{Label: "Active Clusters", Value: commaInt(clusters), Href: "/clusters"},
-			{Label: "FY Activities", Value: fmt.Sprintf("%s / %s", commaInt(actsDone), commaInt(actsPlanned)), Note: compPct + " delivered", Href: "/planning-monitor"},
-			{Label: "Open System Incidents", Value: commaInt(openIncidents), Href: "/admin-ops/incidents"},
-		},
-	}}}
-
-	quickLinks := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
-		Title: "Core Workspaces",
-		Items: []*screensv1.PagePanelItem{
-			{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{
-				{Text: "Country Map & Coverage", Href: "/country-map"},
-				{Text: "School Directory", Href: "/schools"},
-				{Text: "Clusters & Cluster Profiles", Href: "/clusters"},
-				{Text: "Projects & Analytics", Href: "/projects"},
-				{Text: "Core Schools Oversight", Href: "/core-schools-oversight"},
-				{Text: "Planning Monitor", Href: "/planning-monitor"},
-				{Text: "Upload Center", Href: "/uploads"},
-				{Text: "Reports", Href: "/reports"},
-			}}}},
-		},
-	}}}
-
-	return &screensv1.GetPageResponse{
-		Header:  header,
-		Blocks:  []*screensv1.PageBlock{strip, quickLinks},
-		WebPath: "/dashboard",
-	}, true, nil
-}

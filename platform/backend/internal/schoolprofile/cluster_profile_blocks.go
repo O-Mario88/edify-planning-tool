@@ -689,72 +689,34 @@ ORDER BY r.school_id, r.fy, r.date_of_ssa DESC, r.created_at DESC, r.id DESC`, i
 }
 
 // clusterParticipation is each member school's register for the year's
-// delivered sessions, with the sessions it has missed in a row.
-func (s *Service) clusterParticipation(ctx context.Context, clusterID, fy string, pr *scopeProfile, alertAfter int) (*screensv1.PageBlock, error) {
-	rows, err := s.db.Query(ctx, `
-SELECT caa.school_id, caa.invited, caa.attended
-FROM cluster_activity_attendance caa JOIN activity a ON a.id = caa.activity_id
-WHERE a.cluster_id = $1 AND a.fy = $2 AND a.deleted_at IS NULL AND a.status = ANY($3) AND caa.school_id = ANY($4)
-ORDER BY COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date) DESC NULLS LAST`,
-		clusterID, fy, rules.Engine.CompletedWorkStatuses, idsOf(pr.schools))
-	if err != nil {
-		return nil, fmt.Errorf("schoolprofile: reading the cluster's registers: %w", err)
-	}
-	defer rows.Close()
-	type register struct {
-		invited, attended, missed int
-		stopped                   bool
-	}
-	seen := map[string]*register{}
-	for rows.Next() {
-		var school string
-		var invited, attended bool
-		if err := rows.Scan(&school, &invited, &attended); err != nil {
-			return nil, fmt.Errorf("schoolprofile: scanning the cluster's registers: %w", err)
-		}
-		r := seen[school]
-		if r == nil {
-			r = &register{}
-			seen[school] = r
-		}
-		if invited {
-			r.invited++
-		}
-		if attended {
-			r.attended++
-			r.stopped = true
-		} else if invited && !r.stopped {
-			r.missed++
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
+// delivered sessions, as Cluster Oversight counts it: a school that came
+// without being asked counts as asked.
+func clusterParticipation(schools []SchoolAt, fy string) *screensv1.PageBlock {
 	table := &screensv1.PageTable{
 		Title: "School Participation", Subtitle: fyLabel(fy),
 		Columns: []*screensv1.PageColumn{{Label: "School ID"}, {Label: "School Name"}, {Label: "Invited", Numeric: true},
-			{Label: "Attended", Numeric: true}, {Label: "Rate", Numeric: true}, {Label: "Missed In A Row", Numeric: true}},
+			{Label: "Attended", Numeric: true}, {Label: "Attendance", Numeric: true}, {Label: "Last Attended"}, {Label: "Consecutive Misses", Numeric: true},
+			{Label: "Teachers", Numeric: true}, {Label: "School Leaders", Numeric: true}, {Label: "Standing"}},
 		EmptyMessage: "No school has a register for this year's sessions yet.",
 	}
-	for _, x := range pr.schools {
-		r := seen[x.id]
-		if r == nil {
+	for _, x := range schools {
+		if x.Invited == 0 && x.Attended == 0 {
 			continue
 		}
-		rate := "—"
-		if r.invited > 0 {
-			rate = strconv.Itoa(int(percent(r.attended, r.invited))) + "%"
+		rate, last := "—", "—"
+		if x.Rate != nil {
+			rate = strconv.Itoa(*x.Rate) + "%"
 		}
-		missed := &screensv1.PageCell{Text: intcomma(r.missed)}
-		if r.missed >= alertAfter {
-			missed = &screensv1.PageCell{Text: intcomma(r.missed), Tone: "danger", Strong: true}
+		if day, err := time.Parse(time.DateOnly, x.LastAttended); err == nil {
+			last = day.Format("02 Jan 2006")
 		}
 		table.Rows = append(table.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: orDash(x.code)}, {Text: x.name, Href: "/schools/" + x.id},
-			{Text: intcomma(r.invited)}, {Text: intcomma(r.attended)}, {Text: rate}, missed,
+			{Text: orDash(x.Code)}, {Text: x.Name, Href: "/schools/" + x.ID},
+			{Text: intcomma(x.Invited)}, {Text: intcomma(x.Attended)}, {Text: rate}, {Text: last}, {Text: intcomma(x.MissedInARow)},
+			{Text: intcomma(x.Teachers)}, {Text: intcomma(x.Leaders)}, {Text: x.Standing, Tone: x.Tone},
 		}})
 	}
-	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: table}}, nil
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: table}}
 }
 
 // ── The session and activity lists ──────────────────────────────────────

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // args collects a query's arguments.
@@ -187,7 +188,7 @@ func (s *Service) selfHealWrites(ctx context.Context, userID, staffID string, sc
 	where := sc.activities(a, &q)
 	err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM activity a WHERE `+where+
 		` AND a.responsible_staff_id = `+q.add(staffID)+
-		` AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date BETWEEN `+q.add(start)+` AND `+q.add(start.AddDate(0, 0, 6))+
+		` AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN `+q.add(start)+` AND `+q.add(start.AddDate(0, 0, 6))+
 		` AND a.status <> 'cancelled')`, q...).Scan(&has)
 	if err != nil {
 		return false, fmt.Errorf("weeklyrequest: reading the reader's week: %w", err)

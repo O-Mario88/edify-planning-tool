@@ -12,10 +12,12 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/acting"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/catalogue"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/exports"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/policycompliance"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ssadesk"
 )
 
 // A page never offers what its reader may not open: a link to a page their
@@ -23,6 +25,8 @@ import (
 // export their role does not include, another role's list) is left out. The
 // existing pages asked can_open_url link by link and missed some, so a
 // reader was sent to a refusal.
+
+var ssaEntry = regexp.MustCompile(`^/schools/[^/]+/ssa-entry$`)
 
 // opens is can_open_url for p.
 func (s *Service) opens(ctx context.Context, p auth.Principal) (func(link string) bool, error) {
@@ -40,8 +44,17 @@ func (s *Service) opens(ctx context.Context, p auth.Principal) (func(link string
 		if p.ActiveRole == "ImpactAssessment" && path == policycompliance.Path {
 			return false
 		}
+		if path = strings.TrimSuffix(path, "/"); path+"/" == catalogue.Path && !catalogue.MayView(p.ActiveRole) {
+			return false
+		}
+		if ssaEntry.MatchString(path) && !ssadesk.MayEnter(p.ActiveRole) {
+			return false // a Country Director's own visit waits for the scores too, and another enters them
+		}
 		if form, ok := exportFormFor(path); ok && !form.allowed(p) {
 			return false // an Export options form that would only refuse them
+		}
+		if kind, ok := strings.CutPrefix(path, "/exports/"); ok && exports.Known(kind) && !exports.Allowed(kind, p) {
+			return false
 		}
 		return pageaccess.CanOpen(p.RoleKey(), member, link)
 	}, nil
@@ -69,7 +82,11 @@ func (s *Service) reachable(ctx context.Context, p auth.Principal, page *screens
 		}
 		return href
 	})
-	prune(page.ProtoReflect(), func(href string) bool { return drawable(href, base, opens) })
+	records, err := s.recordsOpen(ctx, p, page)
+	if err != nil {
+		return err
+	}
+	prune(page.ProtoReflect(), func(href string) bool { return drawable(href, base, opens) && records(href) })
 	if h := page.GetHeader(); h != nil && !drawable(h.GetBackHref(), base, opens) {
 		h.BackLabel, h.BackHref = "", ""
 	}
@@ -130,7 +147,7 @@ var pageExports = map[string]string{
 // that may run them.
 func offerExports(p auth.Principal, path string, page *screensv1.GetPageResponse) {
 	kind := pageExports[strings.TrimSuffix(path, "/")]
-	if kind == "" || page.GetHeader() == nil || !exports.Allowed(kind, p.ActiveRole) {
+	if kind == "" || page.GetHeader() == nil || !exports.Allowed(kind, p) {
 		return
 	}
 	for _, f := range [][2]string{{"csv", "Export CSV"}, {"xlsx", "Excel"}, {"pdf", "PDF"}} {

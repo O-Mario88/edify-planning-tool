@@ -350,7 +350,7 @@ func (s *Service) datingRoom(ctx context.Context, h *datingHandOver, sc *school,
 	}
 	split, err := visitgate.SplitWithout(ctx, s.db, schoolprofile.GateRules(),
 		visitgate.School{ID: sc.ID, Code: sc.Code, Name: sc.Name, Type: sc.Type}, fy,
-		schooldirectory.OperationalFY(now.In(s.kampala)), h.id)
+		schooldirectory.FYOfDay(now.In(s.kampala)), h.id)
 	if err != nil {
 		return fmt.Errorf("activities: reading the package's split: %w", err)
 	}

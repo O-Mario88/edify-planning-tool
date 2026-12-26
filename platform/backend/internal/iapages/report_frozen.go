@@ -16,10 +16,11 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // figure is the feed reader's FIGURE: a value a label line pairs with.
-var figure = regexp.MustCompile(`^(?:—|[-+−]?(?:UGX\s+)?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMB])?(?:\s*/\s*\d[\d,]*(?:\.\d+)?)?)$`)
+var figure = regexp.MustCompile(`^(?:—|[-+−]?(?:` + homecountry.Currency + `\s+)?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMB])?(?:\s*/\s*\d[\d,]*(?:\.\d+)?)?)$`)
 
 var pagerCaption = regexp.MustCompile(`^Showing\s+\d`)
 
@@ -97,6 +98,10 @@ func truthy(v jsonValue) bool {
 		return false
 	case bool:
 		return x
+	case int:
+		return x != 0
+	case float64:
+		return x != 0
 	case json.Number:
 		f, _ := x.Float64()
 		return f != 0

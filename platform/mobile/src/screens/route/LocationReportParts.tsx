@@ -9,6 +9,7 @@
 import * as Location from 'expo-location';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { KeyboardTypeOptions } from 'react-native';
 import { Check, Crosshair } from 'lucide-react-native';
 
 import { ApiError } from '../../api/connect';
@@ -16,10 +17,12 @@ import { useSession } from '../../auth/SessionContext';
 import { RoutePlannerService } from '../../gen/edify/routes/v1/routes_pb';
 import type { LocationReport, SchoolPin } from '../../gen/edify/routes/v1/routes_pb';
 import { fonts, radius, spacing, useTheme } from '../../theme';
-import { DEVICE_ACCURACY_MAX_M, LOCATE_TIMEOUT_MS, kindFor, movedText, parsePoint, pointText, reportKey, reportedText, sourceText } from './locationReport';
+import { DEVICE_ACCURACY_MAX_M, LOCATE_TIMEOUT_MS, examplePoint, kindFor, movedText, parsePoint, pointText, reportKey, reportedText, sourceText } from './locationReport';
 import type { ReportKind, TypedPoint } from './locationReport';
 import { PIN_TONES } from './routeData';
+import { WITHOUT_ACCURACY_PROMPT } from '../../offline/gps';
 import { FLAG_TEXT } from '../../offline/LocationHistory';
+import { SIGNED_NUMBER } from '../../ui/signedNumber';
 
 const BLUE = PIN_TONES.planned;
 
@@ -36,7 +39,7 @@ async function locate(): Promise<DeviceFix> {
     timer = setTimeout(() => reject(new Error('Your location could not be found. Move into the open and try again, or type the point.')), LOCATE_TIMEOUT_MS);
   });
   try {
-    const fix = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest }), timeout]);
+    const fix = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest, ...WITHOUT_ACCURACY_PROMPT }), timeout]);
     return { lat: fix.coords.latitude, lng: fix.coords.longitude, accuracy: fix.coords.accuracy ?? Number.POSITIVE_INFINITY };
   } finally {
     clearTimeout(timer);
@@ -50,7 +53,7 @@ interface FieldProps {
   readonly value: string;
   readonly onChange: (next: string) => void;
   readonly placeholder?: string;
-  readonly keyboard?: 'default' | 'numbers-and-punctuation';
+  readonly keyboard?: KeyboardTypeOptions;
   readonly multiline?: boolean;
   readonly maxLength: number;
 }
@@ -184,10 +187,10 @@ export function ReportForm({ school, onFiled, onCancel }: ReportFormProps) {
       </View>
       <View style={styles.pair}>
         <View style={styles.half}>
-          <Field label="Latitude" value={lat} onChange={setLat} placeholder="0.347600" keyboard="numbers-and-punctuation" maxLength={20} />
+          <Field label="Latitude" value={lat} onChange={setLat} placeholder={examplePoint()[0]} keyboard={SIGNED_NUMBER} maxLength={20} />
         </View>
         <View style={styles.half}>
-          <Field label="Longitude" value={lng} onChange={setLng} placeholder="32.582500" keyboard="numbers-and-punctuation" maxLength={20} />
+          <Field label="Longitude" value={lng} onChange={setLng} placeholder={examplePoint()[1]} keyboard={SIGNED_NUMBER} maxLength={20} />
         </View>
       </View>
       <Pressable onPress={useDevice} disabled={isLocating} style={[styles.outline, isLocating && styles.dim]} accessibilityRole="button" accessibilityLabel="Use my location">

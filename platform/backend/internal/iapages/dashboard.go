@@ -12,6 +12,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todaypage"
@@ -41,6 +42,8 @@ type dashboardRules struct {
 	// roll-ups: the plans left out, and the done-states.
 	PerformanceExcludedStatuses []string `json:"performance_excluded_statuses"`
 	AchievedStatuses            []string `json:"achieved_statuses"`
+	// EvidenceKinds are the Operations view's evidence kinds in words.
+	EvidenceKinds map[string]string `json:"evidence_kinds"`
 }
 
 // dashboardKeys are the query keys the dashboard reads.
@@ -56,6 +59,9 @@ type queueCard struct {
 type header struct {
 	waiting, overdue, missingSF, returnedOpen, unmatched int
 	cards                                                []queueCard
+	// lastUpload is when the reader's last file came in, nil before the
+	// first.
+	lastUpload *time.Time
 }
 
 // exception is one of the operations' Needs attention lines.
@@ -67,8 +73,8 @@ type exception struct {
 // operations is the part of _ia_operations_context the feed reads: the open
 // queues' counts and the exceptions.
 type operations struct {
-	ssaPending, evidencePending, returnedOpen, duplicateRisk int
-	exceptions                                               []exception
+	ssaPending, evidencePending, returnedOpen, duplicateRisk, duplicateSchools int
+	exceptions                                                                 []exception
 }
 
 func (s *Service) dashboard(ctx context.Context, p auth.Principal, role Role, query url.Values) (*screensv1.GetPageResponse, bool, error) {
@@ -106,35 +112,31 @@ func (s *Service) dashboard(ctx context.Context, p auth.Principal, role Role, qu
 			}
 		}
 	case "outcomes":
-		blocks, served, err := s.outcomes(ctx, scope, query, now)
-		if err != nil || !served {
-			return nil, served, err
+		if viewBlocks, err = s.outcomes(ctx, scope, query, now); err != nil {
+			return nil, true, err
 		}
-		viewBlocks = blocks
 	case "map":
-		blocks, served, err := s.mapView(ctx, scope, where, args, now)
-		if err != nil || !served {
-			return nil, served, err
+		if viewBlocks, err = s.mapView(ctx, scope, where, args, query, now); err != nil {
+			return nil, true, err
 		}
-		viewBlocks = blocks
 	case "collection":
-		blocks, served, err := s.collection(ctx, p, scope, query, now)
-		if err != nil || !served {
-			return nil, served, err
+		if viewBlocks, err = s.collection(ctx, p, scope, query, now); err != nil {
+			return nil, true, err
 		}
-		viewBlocks = blocks
 	case "reports":
-		blocks, served, err := s.reportsView(ctx, p, scope, query, now)
-		if err != nil || !served {
-			return nil, served, err
+		if viewBlocks, err = s.reportsView(ctx, p, scope, query, now); err != nil {
+			return nil, true, err
 		}
-		viewBlocks = blocks
 	case "operations":
 		ops, err := s.dashboardOperations(ctx, scope, where, args, h, now)
 		if err != nil {
 			return nil, true, err
 		}
-		viewBlocks = []*screensv1.PageBlock{ops.block()}
+		detail, err := s.operationsDetail(ctx, p, scope, where, args, h, ops, query, now)
+		if err != nil {
+			return nil, true, err
+		}
+		viewBlocks = append([]*screensv1.PageBlock{detail.queue, ops.block()}, detail.rest...)
 	}
 	return dashboardResponse(p, role, h, view, viewBlocks, now), true, nil
 }
@@ -162,6 +164,13 @@ WHERE a.deleted_at IS NULL AND %s`, n+1, where), append(slices.Clone(args), revi
 	unmatched, uargs := unmatchedSSA(scope)
 	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM unmatched_ssa_record u WHERE "+unmatched, uargs...).Scan(&h.unmatched); err != nil {
 		return h, fmt.Errorf("iapages: counting the unmatched SSA rows: %w", err)
+	}
+	uploads, vargs := "TRUE", []any{}
+	if countryBound(scope) {
+		uploads, vargs = "uploaded_by IN "+countryUsers(1), []any{scope.CountryID}
+	}
+	if err := s.db.QueryRow(ctx, "SELECT max(created_at) FROM upload_batch WHERE "+uploads, vargs...).Scan(&h.lastUpload); err != nil {
+		return h, fmt.Errorf("iapages: reading the last upload: %w", err)
 	}
 	rows, err := s.db.Query(ctx, `
 SELECT a.id, s.name, d.name FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster cl ON cl.id = a.cluster_id
@@ -255,12 +264,11 @@ SELECT (SELECT count(*) FROM ia_duplicate_activity WHERE status = $%[1]d AND act
 	sargs = append(sargs, d.OperatingStatuses)
 	schools += fmt.Sprintf(" AND s.operational_status = ANY($%d)", len(sargs))
 	sargs = append(sargs, d.SchoolDuplicateStatuses)
-	var dupSchools int
 	if err := s.db.QueryRow(ctx, fmt.Sprintf(`
 SELECT count(*) FILTER (WHERE s.duplicate_status = ANY($%d)),
        (SELECT count(*) FROM ssa_record r WHERE r.deleted_at IS NULL AND r.verification_status = 'pending'
         AND r.school_id IN (SELECT s.id FROM school s WHERE %s))
-FROM school s WHERE %s`, len(sargs), schools, schools), sargs...).Scan(&dupSchools, &ops.ssaPending); err != nil {
+FROM school s WHERE %s`, len(sargs), schools, schools), sargs...).Scan(&ops.duplicateSchools, &ops.ssaPending); err != nil {
 		return ops, fmt.Errorf("iapages: counting the schools' records: %w", err)
 	}
 	below, err := s.districtsBelowTarget(ctx, scope, schools, sargs[:len(sargs)-1])
@@ -274,7 +282,7 @@ FROM school s WHERE %s`, len(sargs), schools, schools), sargs...).Scan(&dupSchoo
 	for _, e := range []exception{
 		{h.missingSF, "completed/verified activities missing Salesforce IDs", "/ia/verification/?sf_id=missing"},
 		{ops.duplicateRisk, "activities flagged as potential duplicates", "/ia/duplicates/"},
-		{dupSchools, "schools flagged as potential duplicates", "/data-quality/duplicates"},
+		{ops.duplicateSchools, "schools flagged as potential duplicates", "/data-quality/duplicates"},
 		{below, "districts below 50% SSA completion", "/country-profile?tab=ssa"},
 		{overdueReturns, "activities returned for correction over 7 days ago", "/ia/returned/"},
 		{failed, "bulk uploads failed validation", "/uploads?tab=imports"},
@@ -350,8 +358,8 @@ func panelOf(title string, items ...*screensv1.PagePanelItem) *screensv1.PageBlo
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: title, Items: items}}}
 }
 
-// block is partials/ia/operations.html as the feed reads it: the open
-// queues and the exceptions (the rest of the view is hidden on a phone).
+// block is partials/ia/operations.html's action centre: the open queues and
+// the exceptions.
 func (o operations) block() *screensv1.PageBlock {
 	queues := linksItem(
 		&screensv1.PageLink{Text: "SSA review · Confirm assessment records", Href: "/ssa/verification/", Caption: strconv.Itoa(o.ssaPending)},
@@ -386,35 +394,50 @@ func weekRange(now time.Time) string {
 	return fmt.Sprintf("%s %d – %s %d, %d", start.Format("Jan"), start.Day(), end.Format("Jan"), end.Day(), end.Year())
 }
 
+// decisionFrame is the shared decision frame
+// (components/analytics_decision_frame.html) with this dashboard's words.
+func decisionFrame(now time.Time) *screensv1.PageBlock {
+	return pagedraw.Card("Decision frame", "What changed in partner schools, how strong is the evidence, and what should we do next?",
+		pagedraw.Facts("Evidence", "Confirmed assessments, programme evidence and collection readiness",
+			"Freshness", weekRange(now), "Confidence", "Verification-controlled"))
+}
+
 // dashboardResponse is the page: the role home's header, the workspace
 // strip, the tiles, the oldest waiting records, and the view rail with the
 // chosen view under each tab (the feed reads the one panel the page holds).
 func dashboardResponse(p auth.Principal, role Role, h header, view string, viewBlocks []*screensv1.PageBlock, now time.Time) *screensv1.GetPageResponse {
 	d := rules.Dashboard
-	action := &screensv1.PageAction{Key: "primary-action", Label: "Open verification queue", Primary: true, Enabled: true, Href: VerificationPath}
-	openRoles := d.QueueOpenRoles
-	if len(h.cards) > 0 {
-		action.Label, action.Href = "Review oldest record", VerificationPath+h.cards[0].id+"/"
-		openRoles = d.ReviewOpenRoles
+	uploaded := "none yet"
+	if h.lastUpload != nil {
+		uploaded = h.lastUpload.In(zone).Format("2 Jan, 15:04")
 	}
 	hdr := &screensv1.PageHeader{
 		Eyebrow:     "School transformation",
-		Title:       "Impact Assessment",
-		Description: "Review school outcomes, coordinate assessments and turn evidence into programme decisions.",
+		Title:       "Impact Assessment Dashboard",
+		Description: "Connect training, lending and educational technology to school improvement, spiritual formation and educational outcomes.",
 		Badges: []*screensv1.PageBadge{
 			{Text: weekRange(now), Tone: "plain"},
 			{Text: fmt.Sprintf("%d waiting", h.waiting), Tone: "plain"},
+			{Text: "Last upload: " + uploaded, Tone: "plain"},
 		},
+		Actions: []*screensv1.PageAction{{Key: "collection", Label: "Coordinate assessments", Primary: true, Enabled: true, Href: DashboardPath + "?view=collection"}},
 	}
-	if slices.Contains(openRoles, p.ActiveRole) {
-		hdr.Actions = []*screensv1.PageAction{action}
+	if slices.Contains(d.QueueOpenRoles, p.ActiveRole) {
+		label := "Review verification queue"
+		if h.waiting > 0 {
+			label += fmt.Sprintf(" (%d)", h.waiting)
+		}
+		hdr.Actions = append(hdr.Actions, &screensv1.PageAction{Key: "queue", Label: label, Enabled: true, Href: VerificationPath})
+	}
+	if len(h.cards) > 0 && slices.Contains(d.ReviewOpenRoles, p.ActiveRole) {
+		hdr.Actions = append(hdr.Actions, &screensv1.PageAction{Key: "oldest", Label: "Review oldest record", Enabled: true, Href: VerificationPath + h.cards[0].id + "/"})
 	}
 	values := []int{h.waiting, h.waiting, h.missingSF, h.returnedOpen, h.unmatched, h.overdue}
 	metrics := []*screensv1.PageMetric{}
 	for i, m := range d.Metrics {
 		metrics = append(metrics, &screensv1.PageMetric{Label: m[0], Value: strconv.Itoa(values[i]), Href: m[1]})
 	}
-	blocks := workspaceStrip(role)
+	blocks := append(workspaceStrip(role), decisionFrame(now))
 	blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{Title: "Verification workload", Metrics: metrics}}})
 	if len(h.cards) == 0 {
 		blocks = append(blocks, panelOf("Oldest waiting records", linksItem(&screensv1.PageLink{Text: "Full queue", Href: VerificationPath})),

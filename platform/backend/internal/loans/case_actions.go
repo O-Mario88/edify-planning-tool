@@ -11,6 +11,7 @@ import (
 	"time"
 
 	loansv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/loans/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 )
 
@@ -390,7 +391,7 @@ var caseActions = []caseAction{
 		},
 		fields: func(ctx context.Context, l *Lending, c *caseData, v viewer) ([]*loansv1.ActionField, error) {
 			return []*loansv1.ActionField{
-				field("amount", "Amount paid (UGX)", "money", true, "", ""),
+				field("amount", "Amount paid ("+homecountry.Currency+")", "money", true, "", ""),
 				field("paid_on", "Payment date", "date", true, "", c.today.Format("2006-01-02")),
 				field("method", "Payment method", "choice", true, "", "", paymentMethods...),
 				field("reference", "Transaction reference", "text", true, "As it appears on the receipt or statement.", ""),
@@ -405,7 +406,7 @@ var caseActions = []caseAction{
 				return "", err
 			}
 			if amount <= 0 {
-				return "", need("amount", "The amount must be more than UGX 0.")
+				return "", need("amount", "The amount must be more than "+homecountry.Currency+" 0.")
 			}
 			paidOn, err := in.date("paid_on", "The payment date", true, true)
 			if err != nil {
@@ -619,7 +620,7 @@ var caseActions = []caseAction{
 			}
 			return []*loansv1.ActionField{
 				field("facility", "Funding facility", "choice", true, "", "", facilities...),
-				field("amount", "Amount (UGX)", "money", true, "", c.loan.Approved.String()),
+				field("amount", "Amount ("+homecountry.Currency+")", "money", true, "", c.loan.Approved.String()),
 			}, nil
 		},
 		run: func(ctx context.Context, l *Lending, c *caseData, v viewer, in actionInput) (string, error) {

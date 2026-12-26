@@ -11,6 +11,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -22,9 +23,6 @@ import (
 
 // TeamReadOnlyMessage is scoping.TEAM_READ_ONLY_MESSAGE.
 const TeamReadOnlyMessage = "You can see this activity but not change it: a team member's scheduled work is edited, rescheduled or cancelled by the person responsible for it."
-
-// rescheduleFYHelp is the date field's help in the reschedule mode.
-const rescheduleFYHelp = "This date's financial year has already had this visit at the school. Choose a date in another financial year, or another purpose."
 
 // changedWork is what the two drawers read of the activity.
 type changedWork struct {
@@ -111,8 +109,8 @@ func (s *Service) PartnerCancelDrawer(ctx context.Context, id string) (*screensv
 // PartnerRescheduleDrawer is the Reschedule drawer for the partner whose
 // dated work it is (the caller has asked can_view_record for the partner
 // login): the staff form, with the officer who monitors the work named
-// (reschedule_drawer_view's assigning_staff_name). Work its move does not
-// take (a first date, a pair, a training) is handed on.
+// (reschedule_drawer_view's assigning_staff_name). Work begun and not handed
+// in still moves; work with no date yet is dated from its assignment.
 func (s *Service) PartnerRescheduleDrawer(ctx context.Context, id string) (*screensv1.PageDrawer, error) {
 	a, err := readChangedWork(ctx, s.db, id)
 	if err != nil {
@@ -124,14 +122,21 @@ func (s *Service) PartnerRescheduleDrawer(ctx context.Context, id string) (*scre
 	if in(rules.Detail.ExecutedStatuses, a.status) {
 		return executedDrawer(), nil
 	}
-	if a.status != "partner_scheduled" || a.planned == nil || !a.hasSchool {
-		return nil, handOn("work the partner has not dated, or at no school")
+	if !mayTick(a.status) || a.status == "deferred" {
+		return noteDrawer("Cannot reschedule", "This activity is no longer planned, so it has no day to move. Schedule it again instead."), nil
+	}
+	if a.planned == nil || !a.hasSchool && !a.hasCluster {
+		return nil, handOn("work the partner has not dated, or at no place")
 	}
 	monitor, err := s.monitoringOfficer(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	d := rescheduleForm(a, a.schoolName)
+	place := a.schoolName
+	if !a.hasSchool {
+		place = a.clusterName
+	}
+	d := rescheduleForm(a, place)
 	if monitor != "" {
 		d.Items = append([]*screensv1.DrawerItem{drawerText("Monitored by " + monitor)}, d.Items...)
 	}
@@ -285,6 +290,10 @@ var notTickable = []string{"completed", "ia_verified", "accountant_confirmed", "
 
 func mayTick(status string) bool { return !in(notTickable, status) }
 
+// AwaitingOwner is a visit asked for at another officer's school and not yet
+// agreed: it is withdrawn, and neither moved nor completed.
+const AwaitingOwner = "awaiting_owner_approval"
+
 // Tickable is group_actions.may_tick: work still live, which its officer may
 // yet move or call off.
 func Tickable(status string) bool { return mayTick(status) }
@@ -293,7 +302,7 @@ func Tickable(status string) bool { return mayTick(status) }
 // not paid, and comes back to its owner when the plan under it changes.
 func (s *Service) sentWeeks(ctx context.Context, id string) (string, error) {
 	rows, err := s.db.Query(ctx, `
-WITH a AS (SELECT id, COALESCE(planned_date, (scheduled_date AT TIME ZONE 'Africa/Kampala')::date) AS day, responsible_staff_id
+WITH a AS (SELECT id, COALESCE(planned_date, (scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date) AS day, responsible_staff_id
              FROM activity WHERE id = $1),
 owners AS (SELECT c.responsible_user AS id FROM activity_schedule_cost_line c WHERE c.activity_id = $1
   UNION SELECT sp.user_id FROM staff_profile sp, a WHERE sp.id = a.responsible_staff_id OR sp.user_id = a.responsible_staff_id)
@@ -330,7 +339,7 @@ func rescheduleForm(a *changedWork, subject string) *screensv1.PageDrawer {
 		Items: []*screensv1.DrawerItem{
 			drawerField(&screensv1.DrawerField{
 				Name: "scheduled_date", Label: "Scheduled date", Kind: "date", Value: day,
-				Required: true, Help: rescheduleFYHelp,
+				Required: true,
 			}),
 			drawerField(&screensv1.DrawerField{
 				Name: "reason", Label: "Reason for changing the date", Kind: "textarea", Required: true,

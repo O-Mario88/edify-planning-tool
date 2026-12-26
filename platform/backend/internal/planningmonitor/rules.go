@@ -17,6 +17,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -115,7 +117,7 @@ var rules = func() (r struct {
 	CountryOversight cpoRules `json:"country_oversight"`
 	CountryExecution cexRules `json:"country_execution"`
 }) {
-	if err := json.Unmarshal(rulesJSON, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &r); err != nil {
 		panic(fmt.Sprintf("planningmonitor: reading rules.json: %v", err))
 	}
 	if r.CCEORole == "" || len(r.Requirements) == 0 || len(r.VisitShapeTypes) == 0 || len(r.PlannedStates) == 0 ||

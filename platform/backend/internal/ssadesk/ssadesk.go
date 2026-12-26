@@ -82,12 +82,15 @@ func (s *Service) Draw(d *desk.Desk) {
 	})
 }
 
+// MayEnter is whether the role enters a school's SSA scores.
+func MayEnter(role string) bool { return desk.Among(role, "CCEO", leadRole, iaRole) }
+
 // Offer registers the directory's schools the manual entry and the unmatched
 // rows look up.
 func (s *Service) Offer(d *desk.Desk) {
 	offerUnmatched(d)
 	d.Offer("/ssa/manual/schools", manualPath, func(c *desk.Call, typed string) (desk.Choices, error) {
-		if !c.Is("CCEO", leadRole, iaRole) {
+		if !MayEnter(c.Person.ActiveRole) {
 			return nil, desk.Refuse(entryOnly)
 		}
 		scope, err := schooldirectory.ResolveScope(c, c.Pool, c.Person, c.Now)
@@ -127,7 +130,7 @@ func (s *Service) mayEnter(c *desk.Call) (*school, error) {
 	if sc == nil {
 		return nil, desk.Refuse(notSchool)
 	}
-	if !c.Is("CCEO", leadRole, iaRole) {
+	if !MayEnter(c.Person.ActiveRole) {
 		return nil, desk.Refuse(entryOnly)
 	}
 	scope, err := schooldirectory.ResolveScope(c, c.Pool, c.Person, c.Now)

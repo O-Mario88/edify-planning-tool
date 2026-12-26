@@ -8,33 +8,40 @@ import (
 	"unicode"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/costing/daypool"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
-// The words of an activity's detail drawer (/my-plan/<id>): its title and
-// dates as the template renders them, and how apps.budget.breakdown says
+// The words of an activity's detail drawer (/my-plan/<id>): its states
+// as people read them, its dates as the template renders them, and how apps.budget.breakdown says
 // each cost line was worked out.
 
 // apMonths are Django's "N" month abbreviations (Associated Press style).
 var apMonths = [...]string{"Jan.", "Feb.", "March", "April", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."}
 
-// detailTitle is {{ act.activity_type|title|replace_underscore }}: Django's
-// title filter (str.title, then a letter after a digit lower-cased), then
-// the underscores read as spaces.
-func detailTitle(kind string) string {
-	var b strings.Builder
-	prevCased, prevDigit := false, false
-	for _, r := range kind {
-		switch {
-		case unicode.IsLetter(r) && (prevCased || prevDigit):
-			b.WriteRune(unicode.ToLower(r))
-		case unicode.IsLetter(r):
-			b.WriteRune(unicode.ToUpper(r))
-		default:
-			b.WriteRune(r)
-		}
-		prevCased, prevDigit = unicode.IsLetter(r), unicode.IsDigit(r)
+// stateWords is a stored state as people read it: "not_required" is "Not
+// required".
+func stateWords(state string) string {
+	words := []rune(strings.ReplaceAll(state, "_", " "))
+	if len(words) == 0 {
+		return ""
 	}
-	return strings.ReplaceAll(b.String(), "_", " ")
+	words[0] = unicode.ToUpper(words[0])
+	return string(words)
+}
+
+// titled is a stored key as a heading: the activity type's own name, or the
+// key's words each with a capital ("requires_cluster": "Requires Cluster").
+func titled(key string) string {
+	if label := typeLabel(key); label != key {
+		return label
+	}
+	words := strings.Fields(strings.ReplaceAll(key, "_", " "))
+	for i, w := range words {
+		letters := []rune(w)
+		letters[0] = unicode.ToUpper(letters[0])
+		words[i] = string(letters)
+	}
+	return strings.Join(words, " ")
 }
 
 // plannedWords is {{ act.planned_date|default:"Unscheduled" }}: a date in
@@ -57,7 +64,7 @@ func andJoined(words []string) string {
 
 // grouped is Python's f"{n:,}".
 func grouped(n int64) string {
-	return strings.TrimPrefix(money(n), "UGX ")
+	return strings.TrimPrefix(money(n), homecountry.Currency+" ")
 }
 
 // dayBasis is how the breakdown works out a share of a day's transport or

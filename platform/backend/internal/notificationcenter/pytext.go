@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // pyTitle is Python's str.title(): a letter after a cased letter is lower
@@ -80,13 +82,13 @@ func likeContains(value string) string {
 }
 
 // eastAfrica is the existing application's TIME_ZONE (Africa/Nairobi).
-var eastAfrica = loadZone("Africa/Nairobi")
+var eastAfrica = loadZone(homecountry.ZoneName)
 
 func loadZone(name string) *time.Location {
 	zone, err := time.LoadLocation(name)
 	if err != nil {
 		// Three hours east of UTC, all year, since 1960.
-		return time.FixedZone("EAT", 3*60*60)
+		return homecountry.Zone()
 	}
 	return zone
 }

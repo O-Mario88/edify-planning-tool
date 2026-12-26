@@ -6,7 +6,7 @@
  * a word suggesting the server has the change when only the phone does.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Check, Crosshair, MapPin, RefreshCw, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,7 +19,10 @@ import { BAND_TEXT, bandOf, metersBetween, summarize } from './gpsMath';
 import type { GpsFix, GpsSample } from './gpsMath';
 import { useOffline } from './OfflineContext';
 import { STATUS_TEXT } from './queueLogic';
+import { sheetTop } from './sheetTop';
 import type { CachedSchool, CaptureKind, CaptureTarget, QueuedCapture } from './store';
+import { FormScroll } from '../ui/FormScroll';
+import { useOverPage } from '../ui/overPage';
 
 const BLUE = '#1d6fe0';
 const BAND_COLOR = { good: '#15803d', confirm: '#b45309', recapture: '#b91c1c' } as const;
@@ -53,6 +56,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
   const { policy, saveCapture, isSignedIn } = useOffline();
   const kind = kindFor(school, target);
   const [step, setStep] = useState<Step>({ name: 'start' });
+  useOverPage();
   const [reason, setReason] = useState('');
   const [other, setOther] = useState('');
   const [access, setAccess] = useState(target === 'school' ? '' : school.accessNote);
@@ -131,7 +135,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
 
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={cancel}>
-      <View style={[styles.sheet, { backgroundColor: colors.bg, paddingBottom: insets.bottom + spacing.md }]}>
+      <View style={[styles.sheet, { backgroundColor: colors.bg, paddingTop: sheetTop(insets.top), paddingBottom: insets.bottom + spacing.md }]}>
         <View style={styles.header}>
           <View style={styles.flex}>
             <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
@@ -145,7 +149,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
             <X size={24} color={colors.text} />
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <FormScroll isInSheet contentContainerStyle={styles.body}>
           {step.name === 'start' ? (
             <>
               <Text style={[styles.lead, { color: colors.text }]}>
@@ -164,7 +168,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
               <ActivityIndicator size="large" color={BLUE} />
               <Text style={[styles.lead, { color: colors.text }]}>Capturing GPS…</Text>
               <Text style={[styles.hint, { color: colors.textMuted }]}>
-                {step.best === null ? 'Waiting for satellites' : `Best so far: ${Math.round(step.best)} m (${step.samples} readings)`}
+                {step.best === null ? 'Waiting for satellites' : `Best so far: ${Math.round(step.best)} m (${readings(step.samples)})`}
               </Text>
               <Pressable onPress={cancel} accessibilityRole="button" style={styles.plain}>
                 <Text style={[styles.plainText, { color: colors.textMuted }]}>Cancel</Text>
@@ -205,7 +209,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
             />
           ) : null}
           {step.name === 'saved' ? <Saved capture={step.capture} isSignedIn={isSignedIn} onDone={() => onClose(step.capture)} /> : null}
-        </ScrollView>
+        </FormScroll>
       </View>
     </Modal>
   );
@@ -295,7 +299,7 @@ function Result({
           Captured: {new Date(shown.at).toLocaleString()} · Source: Device location services
         </Text>
         <Text style={[styles.hint, { color: colors.textMuted }]}>
-          {shown.sampleCount} readings, {Math.round(shown.spread)} m spread.
+          {readings(shown.sampleCount)}, {Math.round(shown.spread)} m spread.
         </Text>
         {moved !== null ? (
           <Text style={[styles.hint, { color: largeMove ? '#b91c1c' : colors.text }]}>
@@ -405,13 +409,17 @@ function Saved({ capture, isSignedIn, onDone }: { readonly capture: QueuedCaptur
       <Text style={[styles.hint, { color: colors.textMuted, textAlign: 'center' }]}>
         {local
           ? isSignedIn
-            ? 'Not saved to PostgreSQL yet. Edify will sync automatically once internet connectivity returns.'
+            ? 'Not sent yet. It is sent by itself when there is a connection.'
             : 'You are offline. Marked Pending Sync — will upload automatically when back online.'
           : capture.note}
       </Text>
       <BigButton label="Done" onPress={onDone} />
     </View>
   );
+}
+
+function readings(count: number): string {
+  return `${count} reading${count === 1 ? '' : 's'}`;
 }
 
 function BigButton({ label, icon, onPress, isDisabled = false }: { readonly label: string; readonly icon?: React.ReactNode; onPress(): void; readonly isDisabled?: boolean }) {

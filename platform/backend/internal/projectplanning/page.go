@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundworkspace"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -29,7 +30,7 @@ var ownQuery = []string{"fy", "quarter", "region", "district", "staff", "project
 	"activity_type", "tab", "q", "selected", "page", "per_page"}
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("projectplanning: " + err.Error())
 	}
@@ -87,7 +88,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	for key := range query {
-		if !slices.Contains(ownQuery, key) {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(ownQuery, key) {
 			return nil, false, nil
 		}
 	}
@@ -415,7 +416,7 @@ func rowOf(a assignment, pair []activity, ho *handover, partnerNames map[string]
 		}
 	}
 	if a.ssaAverage != nil {
-		v := math.RoundToEven(*a.ssaAverage*100) / 100
+		v, _ := strconv.ParseFloat(strconv.FormatFloat(*a.ssaAverage, 'f', 2, 64), 64)
 		r.average = &v
 	}
 	r.partner, r.activityType = "—", "—"
@@ -810,13 +811,13 @@ func (pg *page) side() *screensv1.PageBlock {
 func fmtUGX(a int64) string {
 	switch {
 	case a >= 1_000_000_000:
-		return fmt.Sprintf("UGX %.2fB", float64(a)/1e9)
+		return fmt.Sprintf(homecountry.Currency+" %.2fB", float64(a)/1e9)
 	case a >= 1_000_000:
-		return fmt.Sprintf("UGX %.1fM", float64(a)/1e6)
+		return fmt.Sprintf(homecountry.Currency+" %.1fM", float64(a)/1e6)
 	case a >= 1_000:
-		return fmt.Sprintf("UGX %.0fK", float64(a)/1e3)
+		return fmt.Sprintf(homecountry.Currency+" %.0fK", float64(a)/1e3)
 	}
-	return fmt.Sprintf("UGX %d", a)
+	return fmt.Sprintf(homecountry.Currency+" %d", a)
 }
 
 func (pg *page) summary() []*screensv1.PageBlock {

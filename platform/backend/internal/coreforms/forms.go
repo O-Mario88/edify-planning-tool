@@ -8,6 +8,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
@@ -39,7 +40,7 @@ var (
 	projectPageRoles = []string{roleAdmin, roleCCEO, roleCD, roleIA, rolePL, rolePC}
 	// coreTrainingPlanners is can_schedule_activity with no school named.
 	coreTrainingPlanners = []string{roleCCEO, rolePL, rolePC}
-	kampala              = mustZone("Africa/Kampala")
+	kampala              = mustZone(homecountry.ZoneName)
 )
 
 func mustZone(name string) *time.Location {
