@@ -82,7 +82,7 @@ The base lists are the UN's Common Operational Datasets (`https://data.humdata.o
 
 What is known to be missing or judged:
 
-- **Kenya.** Regions are the eight former provinces, still used by the national government. Sub-counties are the 290 constituencies; the national administration draws some differently. Forty or so wards sat in the wrong constituency in the source. They were placed by the electoral commission's gazetted lists of 2013 and 2022. The ward total of every county adds up to the commission's 1,450, but the wards of about half the counties were not read against a gazette one by one.
+- **Kenya.** Regions are the eight former provinces, still used by the national government. Sub-counties are the 290 constituencies; the national administration draws some differently. Forty or so wards sat in the wrong constituency in the source. They were placed by the electoral commission's gazetted lists of 2013 and 2022. The ward total of every county adds up to the commission's 1,450, but the wards of 19 of the 47 counties were not read against those lists.
 - **Tanzania.** The list is of 2018. Districts and wards made since are missing.
 - **Rwanda.** Officially there are 2,148 cells. The source draws one twice, so one may be missing, in Ruhashya sector (Huye).
 - **South Sudan.** Abyei is listed beside the ten states. The Pibor and Ruweng administrative areas are under Jonglei and Unity, as the UN has them.
