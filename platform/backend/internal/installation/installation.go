@@ -80,3 +80,13 @@ func compare(told bool, copyOf, sealed homecountry.Settings, isSealed bool) erro
 	}
 	return nil
 }
+
+// Matches says whether the database is sealed to want, with the same
+// settings: what the country setup checks before it uses one already made.
+func Matches(ctx context.Context, q Querier, want homecountry.Settings) error {
+	sealed, ok, err := Sealed(ctx, q)
+	if err != nil {
+		return err
+	}
+	return compare(true, want, sealed, ok)
+}
