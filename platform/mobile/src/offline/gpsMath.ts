@@ -49,6 +49,16 @@ export const BAND_TEXT: Record<AccuracyBand, string> = {
   recapture: 'Poor: capture again in the open',
 };
 
+/**
+ * How good a fix is, by its accuracy and by how well its readings agree, as
+ * the server judges it: readings far apart are not Good however sure each was.
+ */
+export function gradeOf(fix: Pick<GpsFix, 'accuracy' | 'spread'>, policy: GpsPolicy = DEFAULT_POLICY): { readonly band: AccuracyBand; readonly text: string } {
+  const band = bandOf(Math.max(fix.accuracy, fix.spread), policy);
+  const isApart = band === 'recapture' && bandOf(fix.accuracy, policy) !== 'recapture';
+  return { band, text: isApart ? 'Poor: the readings are far apart, capture again' : BAND_TEXT[band] };
+}
+
 const EARTH_M = 6_371_000;
 
 /** Straight-line metres between two points (haversine). */

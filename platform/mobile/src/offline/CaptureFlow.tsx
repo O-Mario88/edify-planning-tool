@@ -15,7 +15,7 @@ import type { MapScene } from '../screens/route/routeMapHtml';
 import { fonts, radius, spacing, useTheme } from '../theme';
 import { captureGps, prepareGps, PROBLEM_TEXT } from './gps';
 import type { GpsCapture, GpsProblem } from './gps';
-import { BAND_TEXT, bandOf, metersBetween, summarize } from './gpsMath';
+import { gradeOf, metersBetween, summarize } from './gpsMath';
 import type { GpsFix, GpsSample } from './gpsMath';
 import { useOffline } from './OfflineContext';
 import { STATUS_TEXT } from './queueLogic';
@@ -293,7 +293,7 @@ function Result({
     return { pins, path: [], legend, join: false, primaryId: 'proposed-new' };
   }, [shown, previous]);
   if (!shown) return null;
-  const band = bandOf(shown.accuracy, policy);
+  const { band, text: bandText } = gradeOf(shown, policy);
   const moved = previous ? metersBetween(previous, shown) : null;
   const largeMove = moved !== null && moved > 1000;
   return (
@@ -309,7 +309,7 @@ function Result({
           </Text>
         </View>
         <Text style={[styles.band, { color: BAND_COLOR[band] }]}>
-          GPS accuracy ±{Math.round(shown.accuracy)} m · {BAND_TEXT[band]}
+          GPS accuracy ±{Math.round(shown.accuracy)} m · {bandText}
         </Text>
         <Text style={[styles.hint, { color: colors.textMuted }]}>
           School: {school.name} (ID {school.code || '—'})
