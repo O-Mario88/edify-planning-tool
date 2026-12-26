@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/deadlock"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/presence"
 )
 
@@ -36,7 +37,7 @@ func (s *Service) stampSave(ctx context.Context, path string) {
 	if !ok {
 		return
 	}
-	_, err := s.presence.Stamp(ctx, principal.UserID, presence.Request{
+	_, err := s.presence.Stamp(deadlock.Aside(ctx), principal.UserID, presence.Request{
 		Method: http.MethodPost, Path: path, Bearer: true,
 	})
 	if err != nil && s.logger != nil {

@@ -106,3 +106,30 @@ func TestABadLeaveDateDoesNotCloseTheQueue(t *testing.T) {
 		"days": 2, "status": "pending"})
 	r.shows("pl1", "/leave/approvals", "Leave Approvals", "soon")
 }
+
+// A role that plans school visits only is told so when it opens a cluster's
+// session, not after it has filled the form; it still plans its visits.
+func TestVisitOnlyRolesAreToldBeforeTheyFillASession(t *testing.T) {
+	r := asPeople(t)
+	cluster := r.one(`SELECT id FROM cluster WHERE deleted_at IS NULL AND status = 'active' ORDER BY id LIMIT 1`)
+	school := r.one(`SELECT s.school_id FROM school s WHERE s.deleted_at IS NULL AND s.operational_status = 'active' ORDER BY s.id LIMIT 1`)
+	planning := screensv1connect.NewPlanningDrawerServiceClient(http.DefaultClient, baseURL)
+	const only = "Your role schedules school visits only."
+	for _, who := range []string{"cd", "ia"} {
+		for _, path := range []string{
+			"/clusters/schedule-training-drawer?cluster_id=" + cluster, "/clusters/schedule-meeting-drawer?cluster_id=" + cluster,
+			"/planning/schedule-modal?action=meeting&cluster_id=" + cluster,
+		} {
+			if text := r.drawerText(who, path); !strings.Contains(text, only) || strings.Contains(text, "drawer:{") {
+				t.Errorf("%s opening %s: %.200s", who, path, text)
+			}
+		}
+		visit, err := planning.GetPlanningDrawer(context.Background(), authed(&screensv1.GetPlanningDrawerRequest{SchoolId: school, Kind: "schedule"}, r.tokens[who]))
+		if err != nil || visit.Msg.GetDrawer() == nil {
+			t.Errorf("%s planning a school visit: %v %v", who, visit, err)
+		}
+	}
+	if text := r.drawerText("cceo", "/clusters/schedule-training-drawer"); !strings.Contains(text, "drawer:{") {
+		t.Errorf("the officer's own training: %.200s", text)
+	}
+}

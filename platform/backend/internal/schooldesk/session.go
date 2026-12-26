@@ -46,7 +46,7 @@ func sessionKind(c *desk.Call) string {
 type invitee struct{ ID, Code, Name, Cluster, Partner string }
 
 func (s *Service) sessionDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
-	if refusal := activities.ScheduleRefusal(c.Person.ActiveRole); refusal != "" {
+	if refusal := activities.SessionRefusal(c.Person.ActiveRole); refusal != "" {
 		return nil, desk.Refuse("%s", refusal)
 	}
 	scope, err := schooldirectory.ResolveScope(c, c.Pool, c.Person, c.Now)
@@ -164,6 +164,9 @@ func invitees(c *desk.Call, clusters []string) ([]invitee, error) {
 }
 
 func (s *Service) scheduleSession(c *desk.Call) (desk.Answer, error) {
+	if refusal := activities.SessionRefusal(c.Person.ActiveRole); refusal != "" {
+		return desk.Answer{}, desk.Refuse("%s", refusal)
+	}
 	form := url.Values{}
 	for name, value := range c.Values {
 		if name != "invited_school_ids" {

@@ -77,3 +77,24 @@ func TestOnlyACommitOfWritesIsKept(t *testing.T) {
 		}
 	}
 }
+
+// The reader's presence is stamped before each save and commits by itself;
+// the save is still made again.
+func TestAWriteAsideIsNotAStepOfTheSave(t *testing.T) {
+	w := &watch{}
+	ctx := context.WithValue(t.Context(), watchKey{}, w)
+	run := func(ctx context.Context) {
+		for _, sql := range []string{"begin read write", "UPDATE x SET a = 1", "commit"} {
+			ended := (Tracer{}).TraceQueryStart(ctx, nil, pgx.TraceQueryStartData{SQL: sql})
+			(Tracer{}).TraceQueryEnd(ended, nil, pgx.TraceQueryEndData{CommandTag: pgconn.NewCommandTag("COMMIT")})
+		}
+	}
+	run(Aside(ctx))
+	if w.kept.Load() {
+		t.Error("the stamp was taken for a step of the save")
+	}
+	run(ctx)
+	if !w.kept.Load() {
+		t.Error("the save's own commit was not seen")
+	}
+}

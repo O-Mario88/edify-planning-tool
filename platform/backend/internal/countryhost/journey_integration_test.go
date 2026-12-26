@@ -63,7 +63,9 @@ func (w *world) invitationToken(code string) string {
 
 // open adds every sample at once, as an administrator would one after the
 // other, and opens each to its staff.
-func (w *world) open() map[string]string {
+func (w *world) open() map[string]string { return w.openAll(samples) }
+
+func (w *world) openAll(samples []sample) map[string]string {
 	w.t.Helper()
 	for _, s := range samples {
 		w.add(s)

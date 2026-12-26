@@ -34,6 +34,10 @@ type Builder struct {
 	// Blank is the blank database's name.
 	Blank string
 	Now   func() time.Time
+	// Shared allows a server that holds other databases: a developer's or a
+	// test's. Everywhere else a country is only made on a server that holds
+	// countries and nothing more, and never beside Uganda's own database.
+	Shared bool
 }
 
 // New checks the server's address with the production guard, as everything
@@ -45,7 +49,7 @@ func New(cfg config.Config, adminURL, blank string) (*Builder, error) {
 	if blank == "" {
 		return nil, errors.New("countrybuild: the blank database is not named")
 	}
-	return &Builder{AdminURL: adminURL, Blank: blank, Now: time.Now}, nil
+	return &Builder{AdminURL: adminURL, Blank: blank, Now: time.Now, Shared: cfg.Env == config.Development || cfg.Env == config.Test}, nil
 }
 
 // Database and Role are the names a country's database and its copy's
@@ -124,6 +128,11 @@ func (b *Builder) Build(ctx context.Context, s Spec, password string, step func(
 		return Made{}, err
 	}
 	defer func() { _ = server.Close(context.Background()) }()
+	if !b.Shared {
+		if err := b.alone(ctx, server); err != nil {
+			return Made{}, err
+		}
+	}
 	// One build of a country at a time, whichever process asks.
 	if _, err := server.Exec(ctx, `SELECT pg_advisory_lock(hashtext($1))`, database); err != nil {
 		return Made{}, fmt.Errorf("countrybuild: waiting for the country's turn: %w", err)
@@ -191,6 +200,24 @@ func (b *Builder) Build(ctx context.Context, s Spec, password string, step func(
 		return Made{}, fmt.Errorf("countrybuild: marking the database: %w", err)
 	}
 	return out, nil
+}
+
+// alone checks that the server holds only what the country setup made. Every
+// copy's sign-in belongs to the one gateway role, so any other database here
+// that is open to everyone, as a new one is, would be open to every country.
+func (b *Builder) alone(ctx context.Context, server *pgx.Conn) error {
+	var strange []string
+	if err := server.QueryRow(ctx, `SELECT COALESCE(array_agg(d.datname ORDER BY d.datname), '{}') FROM pg_database d
+WHERE d.datallowconn AND NOT d.datistemplate AND d.datname <> 'postgres' AND d.datname <> current_database() AND d.datname <> $1
+  AND COALESCE(shobj_description(d.oid, 'pg_database'), '') NOT LIKE 'edify: country%'
+  AND EXISTS (SELECT 1 FROM aclexplode(COALESCE(d.datacl, acldefault('d', d.datdba))) a WHERE a.grantee = 0 AND a.privilege_type = 'CONNECT')`,
+		b.Blank).Scan(&strange); err != nil {
+		return fmt.Errorf("countrybuild: looking for other systems on the server: %w", err)
+	}
+	if len(strange) > 0 {
+		return fmt.Errorf("countrybuild: the database server also holds %s, which every country's copy could open: countries need a server of their own", strings.Join(strange, ", "))
+	}
+	return nil
 }
 
 // openTo gives the country's copy its own sign-in to its own database, and

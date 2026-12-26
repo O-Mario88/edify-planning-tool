@@ -51,6 +51,17 @@ func watched(ctx context.Context) *watch {
 	return w
 }
 
+// Aside is ctx for a write that is no part of the request's own work, such as
+// the stamp of when its reader was last here. It commits before the save it
+// comes with, and must not be taken for a step of that save: the request
+// would never be made again.
+func Aside(ctx context.Context) context.Context {
+	if watched(ctx) == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, watchKey{}, (*watch)(nil))
+}
+
 func (w *watch) saw(err error) {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && (pg.Code == deadlockDetected || pg.Code == serializationFailure) {

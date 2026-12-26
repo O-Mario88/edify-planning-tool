@@ -17,6 +17,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/deadlock"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/presence"
 )
@@ -85,7 +86,7 @@ func (s *Service) stamp(ctx context.Context, p auth.Principal, path, page string
 	if s.presence == nil || errors.Is(outcome, ErrHandOn) {
 		return
 	}
-	_, err := s.presence.Stamp(ctx, p.UserID, presence.Request{
+	_, err := s.presence.Stamp(deadlock.Aside(ctx), p.UserID, presence.Request{
 		Method: http.MethodPost, Path: path, HTMX: true, CurrentURL: page,
 	})
 	if err != nil && s.logger != nil {

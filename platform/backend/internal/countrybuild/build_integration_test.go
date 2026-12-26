@@ -246,3 +246,25 @@ func TestADatabaseWithRecordsIsNeverCloned(t *testing.T) {
 		t.Error("a database that is not marked blank was cloned")
 	}
 }
+
+// Outside development and tests, a server that holds another system is
+// refused before anything is made on it.
+func TestACountryIsNotMadeBesideAnotherSystem(t *testing.T) {
+	b := server(t)
+	ctx := context.Background()
+	conn := open(t, b.AdminURL)
+	const beside = "edify_beside_test"
+	remove := func() { _, _ = conn.Exec(ctx, `DROP DATABASE IF EXISTS `+beside) }
+	remove()
+	t.Cleanup(remove)
+	if _, err := conn.Exec(ctx, `CREATE DATABASE `+beside); err != nil {
+		t.Fatal(err)
+	}
+	b.Shared = false
+	if _, err := b.Build(ctx, spec("ZZ", "Testland", "ZZD"), password, func(string) {}); err == nil || !strings.Contains(err.Error(), beside) {
+		t.Errorf("a country beside another system: %v", err)
+	}
+	if one[int](t, conn, `SELECT count(*)::int FROM pg_database WHERE datname = 'edify_country_zz'`) != 0 {
+		t.Error("the country was made all the same")
+	}
+}

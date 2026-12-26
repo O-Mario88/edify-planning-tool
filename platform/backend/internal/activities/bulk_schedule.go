@@ -84,6 +84,18 @@ func ScheduleRefusal(role string) string {
 	return noPermission
 }
 
+// clusterRefused is visit_requests.CLUSTER_REFUSED.
+const clusterRefused = "Cluster meetings and trainings are planned by the CCEO or Program Lead responsible for the cluster. Your role schedules school visits only."
+
+// SessionRefusal is refuse_cluster's refusal for a role that plans school
+// visits only, or "" when the role plans cluster sessions.
+func SessionRefusal(role string) string {
+	if in(rules.GroupTraining.VisitOnlyRoles, role) {
+		return clusterRefused
+	}
+	return ScheduleRefusal(role)
+}
+
 // StaffPurposes are STAFF_VISIT_PURPOSES in their order, value then label.
 func StaffPurposes() [][2]string {
 	out := make([][2]string, 0, len(rules.Purposes.Staff))
