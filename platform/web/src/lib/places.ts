@@ -22,9 +22,10 @@ export function newPlace(name = '', under: readonly PlaceNode[] = []): PlaceNode
 
 const tidy = (name: string) => name.trim().replace(/\s+/g, ' ');
 
-/** "district" → "districts", "County" → "counties". */
+/** "district" → "districts", "County" → "counties", "Territory or city" → "territories or cities". */
 export function plural(word: string): string {
   const w = word.trim().toLowerCase();
+  if (w.includes(' or ')) return w.split(' or ').map(plural).join(' or ');
   if (/[^aeiou]y$/.test(w)) return `${w.slice(0, -1)}ies`;
   return /(s|x|ch|sh)$/.test(w) ? `${w}es` : `${w}s`;
 }

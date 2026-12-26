@@ -59,6 +59,12 @@ export function PlacesEditor({ tree, levels, wrong, onChange }: PlacesEditorProp
     onChange(after);
     setUndo(node.name.trim() || node.under.length > 0 ? { name: node.name.trim() || 'the place', before: tree, after } : null);
   };
+  const clear = () => {
+    const after: readonly PlaceNode[] = [];
+    onChange(after);
+    setOpen(new Set());
+    setUndo({ name: 'every place', before: tree, after });
+  };
   const toggle = (node: PlaceNode) => {
     const next = new Set(open);
     if (!next.delete(node.id)) next.add(node.id);
@@ -122,9 +128,10 @@ export function PlacesEditor({ tree, levels, wrong, onChange }: PlacesEditorProp
   if (words.length < 2) return <p className={HINT}>Name the first two levels to type places here.</p>;
   return (
     <div ref={root} role="group" aria-label="Places">
-      <p role="status" className={HINT}>
-        {counts[0] ? `${counts.flatMap((n, i) => (n > 0 ? [`${words[i]!}: ${n.toLocaleString('en')}`] : [])).join(', ')}.` : 'Nothing added yet.'}
-      </p>
+      <div className={`${HINT} flex flex-wrap items-center gap-x-3`}>
+        <p role="status">{counts[0] ? `${counts.flatMap((n, i) => (n > 0 ? [`${words[i]!}: ${n.toLocaleString('en')}`] : [])).join(', ')}.` : 'Nothing added yet.'}</p>
+        {tree.length > 0 ? <button type="button" className="font-semibold text-[var(--brand-primary-text)] underline" onClick={clear}>Clear the list</button> : null}
+      </div>
       {rows(tree, 0, null)}
       {wrong && wrong.id === null ? <span role="alert" className={DANGER}>{wrong.problem}</span> : null}
       {undo && undo.after === tree ? (

@@ -18,7 +18,7 @@ Nothing here is in production. Every program below refuses to run against produc
 
 1. A platform super admin opens **Countries**, then **Add a country**.
 2. They choose the country. Its currency, time zone, telephone code and map limits are filled in and can be changed.
-3. They add its places with **Add province**, **Add district** and so on, in the country's own words, or from a CSV or Excel file, or both. A file adds to what is typed, and every place can be corrected or removed on the screen. At least one province with one district is needed. They also name the country's first administrator.
+3. For the ten countries under [Ready-made places](#ready-made-places) the names of the levels and every place are filled in too, with their source and year. The list can be changed, added to or cleared. Elsewhere they add the places with **Add province**, **Add district** and so on, in the country's own words, or from a CSV or Excel file, or both. A file adds to what is typed, and every place can be corrected or removed on the screen. At least one province with one district is needed. They also name the country's first administrator.
 4. The country host makes the database and starts the copy. The page shows each step.
 5. The page gives a one-time link for the first administrator to choose a password. At this point only that country's administrators can get in.
 6. The super admin records where it was checked that the country's law lets its data be kept there, then opens the country to staff.
@@ -61,6 +61,41 @@ A phone app too old to name a country goes to Uganda's copy, so nobody in Uganda
 
 The Countries pages belong to the new app. Until Uganda moves off Django, the copy that manages countries has to be another one.
 
+## Ready-made places
+
+`scripts/build_country_places.py` makes one list for each country, kept in `platform/web/src/data/places` and loaded only when that country is chosen. They go into the country's own database when it is made. Uganda's live database is not touched.
+
+| Country | Levels, with how many | Source and year |
+|---|---|---|
+| Kenya | Region 8, County 47, Sub-county 290, Ward 1,450 | IEBC, 2025; wards from geoBoundaries |
+| Rwanda | Province 5, District 30, Sector 416, Cell 2,147 | NISR, 2018; cells from geoBoundaries |
+| Tanzania | Region 31, District 170, Ward 3,643, Village (typed) | NBS, 2018 |
+| Burundi | Province 5, Commune 42, Zone 451, Colline 3,046 | BCG, 2026 |
+| South Sudan | State 11, County 79, Payam 512, Boma (typed) | NBS and partners, 2024 |
+| Ethiopia | Region 14, Zone 104, Woreda 1,129, Kebele (typed) | CSA and regional bureaus, 2026 |
+| Somalia | Region 18, District 90 | OCHA, 2026 |
+| DR Congo | Province 26, Territory or city 165, Sector or chiefdom (typed), Groupement (typed) | GRID3 and Ministry of Health, 2026 |
+| Djibouti | Region 6, Sub-prefecture 23 | DISED, 2023 |
+| Eritrea | Region 6, Sub-region 58 | OCHA, 2025 |
+
+The base lists are the UN's Common Operational Datasets (`https://data.humdata.org/dataset/cod-ab-<iso>`), licensed CC BY-IGO. The Kenyan wards and Rwandan cells are from [geoBoundaries](https://www.geoboundaries.org), CC BY 4.0, and DR Congo's from GRID3, CC BY 4.0. Keep the attribution, which the form shows.
+
+What is known to be missing or judged:
+
+- **Kenya.** Regions are the eight former provinces, still used by the national government. Sub-counties are the 290 constituencies; the national administration draws some differently. Forty or so wards sat in the wrong constituency in the source. They were placed by the electoral commission's gazetted lists of 2013 and 2022. The ward total of every county adds up to the commission's 1,450, but the wards of about half the counties were not read against a gazette one by one.
+- **Tanzania.** The list is of 2018. Districts and wards made since are missing.
+- **Rwanda.** Officially there are 2,148 cells. The source draws one twice, so one may be missing, in Ruhashya sector (Huye).
+- **South Sudan.** Abyei is listed beside the ten states. The Pibor and Ruweng administrative areas are under Jonglei and Unity, as the UN has them.
+- **Ethiopia.** Three areas in dispute (18 woredas) are left out. Zones called only "Central" or "Southern" in Sidama and Tigray carry the region's name, because a level 2 name is used once in a country.
+- **Somalia.** The 18 regions are the UN's, and Somaliland's are among them. The app takes no position on borders.
+- **DR Congo.** The source's lower levels are health zones and health areas, which are not administrative units, so they were left out.
+- Villages, and levels under the fourth, are not kept.
+- National parks, reserves and the Ilemi Triangle are left out.
+
+Uganda's app holds 4 regions and 10 sub-regions (`apps/geography/subregions.py`). The 2024 census reports use a finer grouping, with Buganda, Kigezi, Ankole, Bukedi, Busoga and others. Changing it changes the live database, so it waits for Edwin.
+
+To refresh a list, download the source files, run the script, and correct the expected counts in it. It stops when a count is not the one written there.
+
 ## Setting up a hosting place (an engineer, once for each place)
 
 The database server must hold no other system, and never Uganda's.
@@ -82,6 +117,7 @@ After an app update, run `make-blank.sh --update` and restart `countryhost`. Set
 - background jobs finish, and totals arrive;
 - a killed copy comes back, other copies do not notice, and copies run while the front door is down;
 - pause, resume, a stopped setup, try again, and a lost link;
+- each of the ten ready-made lists makes a database with every place in it, and Burundi is added in a browser from its whole list;
 - places are typed, uploaded, corrected and put back, and the country's administrator adds to every level afterwards;
 - a school file for another country is rejected in every country, and its own is kept;
 - the first administrator's pages show no Ugandan words.

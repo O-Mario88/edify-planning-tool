@@ -66,6 +66,17 @@ try {
   must((await page.getByLabel('Time Zone').inputValue()) === 'Africa/Dar_es_Salaam', 'and its time zone');
   must((await page.getByLabel('Level 3').inputValue()) === 'Ward', 'and what its places are called');
 
+  await page.getByText('Region: 31, District: 170, Ward: 3,643.').waitFor();
+  say('ok: and every region, district and ward');
+  await page.getByRole('button', { name: 'districts in Kilimanjaro' }).click();
+  await picture('places-filled-in');
+  await noSidewaysScroll('the filled-in places');
+  await page.getByRole('button', { name: 'Clear the list' }).click();
+  await page.getByRole('button', { name: 'Put it back' }).click();
+  await page.getByText('Region: 31, District: 170, Ward: 3,643.').waitFor();
+  await page.getByRole('button', { name: 'Clear the list' }).click();
+  say('ok: the list can be cleared, and put back');
+
   await page.getByRole('button', { name: 'Add Tanzania' }).click();
   await page.getByText('Add at least one region and one district.').waitFor();
   say('ok: missing places are asked for');
@@ -186,6 +197,17 @@ try {
   await page.goto(`${door}/countries`);
   await page.getByRole('heading', { name: 'Countries on Edify' }).waitFor();
   must(!(await page.evaluate(() => document.documentElement.dataset.country)), 'and the platform administrator is back in Uganda’s');
+
+  // A country with nothing typed: its whole ready-made list goes in.
+  await page.getByRole('link', { name: 'Add a country' }).click();
+  await page.getByRole('combobox', { name: 'Country', exact: true }).selectOption('BI');
+  await page.getByText('Province: 5, Commune: 42, Zone: 451, Colline: 3,046.').waitFor();
+  await page.getByLabel('Full Name').fill('Aline Niyonzima');
+  await page.getByLabel('Email Address').fill('aline@bi.test');
+  await page.getByRole('button', { name: 'Add Burundi' }).click();
+  await page.waitForURL(/\/countries(#|$)/);
+  await page.locator('[data-country-row=BI]').getByText('Ready, not open').waitFor({ timeout: 180_000 });
+  say('ok: Burundi is made from its ready-made list of 3,046 collines');
   must(problems.length === 0, `no page reported an error${problems.length ? `: ${problems.join(' | ')}` : ''}`);
 } catch (error) {
   await page.screenshot({ path: `${pictures ?? '/tmp'}/failed.png`, fullPage: true }).catch(() => {});

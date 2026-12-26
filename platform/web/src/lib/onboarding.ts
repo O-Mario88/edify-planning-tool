@@ -92,12 +92,19 @@ export interface CountryForm {
 }
 
 const LEVELS: Readonly<Record<string, readonly [string, string, string, string]>> = {
+  // The countries with a ready-made list (placeLists.ts) have its levels.
+  BI: ['Province', 'Commune', 'Zone', 'Colline'],
+  CD: ['Province', 'Territory or city', 'Sector or chiefdom', 'Groupement'],
+  DJ: ['Region', 'Sub-prefecture', '', ''],
+  ER: ['Region', 'Sub-region', '', ''],
   ET: ['Region', 'Zone', 'Woreda', 'Kebele'],
-  GH: ['Region', 'District', 'Sub-district', 'Community'],
-  KE: ['County', 'Sub-county', 'Ward', 'Village'],
-  MW: ['Region', 'District', 'Traditional Authority', 'Village'],
+  KE: ['Region', 'County', 'Sub-county', 'Ward'],
   RW: ['Province', 'District', 'Sector', 'Cell'],
+  SO: ['Region', 'District', '', ''],
+  SS: ['State', 'County', 'Payam', 'Boma'],
   TZ: ['Region', 'District', 'Ward', 'Village'],
+  GH: ['Region', 'District', 'Sub-district', 'Community'],
+  MW: ['Region', 'District', 'Traditional Authority', 'Village'],
   ZM: ['Province', 'District', 'Constituency', 'Ward'],
 };
 

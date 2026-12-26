@@ -11,7 +11,8 @@ import { useRef, useState } from 'react';
 
 import { countriesHref, formFor, placesTemplate, specOf } from '@/lib/onboarding';
 import type { CountryFact, CountryForm, HostingPlace, Levels, PlacesRead } from '@/lib/onboarding';
-
+import { linesOf, placeList } from '@/lib/placeLists';
+import type { PlaceList } from '@/lib/placeLists';
 import { levelsUsed, placesOf, withPlaces } from '@/lib/places';
 import type { PlaceNode } from '@/lib/places';
 
@@ -46,11 +47,13 @@ export function AddCountry({ facts, taken, places }: { facts: readonly CountryFa
   const up = places.filter((p) => p.up);
   const [form, setForm] = useState<CountryForm>({ ...EMPTY, place: up.length === 1 ? (up[0]?.name ?? '') : '' });
   const [tree, setTree] = useState<readonly PlaceNode[]>([]);
+  const [filled, setFilled] = useState<PlaceList | 'reading' | 'failed' | null>(null);
   const [read, setRead] = useState('');
   const [wrongPlace, setWrongPlace] = useState<{ id: number | null; problem: string } | null>(null);
   const [wrong, setWrong] = useState<{ field: string; problem: string } | null>(null);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState<'' | 'file' | 'send'>('');
+  const chosen = useRef('');
   const file = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLFormElement>(null);
 
@@ -63,7 +66,21 @@ export function AddCountry({ facts, taken, places }: { facts: readonly CountryFa
     setWrong(null);
     setWrongPlace(null);
   };
+  const fill = async (code: string) => {
+    setFilled('reading');
+    try {
+      const list = await placeList(code);
+      // Another country may have been chosen, or a place typed, meanwhile.
+      if (chosen.current !== code) return;
+      if (list) setTree((t) => withPlaces(t, linesOf(list)));
+      setFilled(list);
+    } catch {
+      if (chosen.current === code) setFilled('failed');
+    }
+  };
   const choose = (code: string) => {
+    chosen.current = code;
+    void fill(code);
     const fact = facts.find((f) => f.code === code);
     if (fact) setForm(formFor(fact, form));
     setTree([]);
@@ -213,6 +230,13 @@ export function AddCountry({ facts, taken, places }: { facts: readonly CountryFa
             </div>
             <div data-places className="mt-5">
               <h3 className="text-[14px] font-bold">{`${form.name}’s places`}</h3>
+              {filled === 'reading' ? <p role="status" className={HINT}>Filling in its places…</p> : null}
+              {filled === 'failed' ? (
+                <p role="alert" className={danger}>
+                  Its ready-made list could not be loaded. <button type="button" className="underline" onClick={() => void fill(form.code)}>Try again</button>, or add the places yourself.
+                </p>
+              ) : null}
+              {filled && typeof filled === 'object' ? <p className={HINT}>{`Filled in from the ${filled.asOf} list of the ${filled.source}. ${filled.note} Check it, and change anything that is wrong.`.replace('  ', ' ')}</p> : null}
               <PlacesEditor key={form.code} tree={tree} levels={levels} wrong={wrongPlace} onChange={(next) => { setTree(next); setWrongPlace(null); setWrong(null); }} />
             </div>
             <div className="mt-5 grid gap-4 border-t border-[var(--edify-border)] pt-4 sm:grid-cols-2">
@@ -252,7 +276,7 @@ export function AddCountry({ facts, taken, places }: { facts: readonly CountryFa
           </Section>
 
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" className={`${BUTTON_PRIMARY} disabled:opacity-60`} disabled={busy !== '' || up.length === 0}>{busy === 'send' ? 'Adding…' : `Add ${form.name || 'the country'}`}</button>
+            <button type="submit" className={`${BUTTON_PRIMARY} disabled:opacity-60`} disabled={busy !== '' || filled === 'reading' || up.length === 0}>{busy === 'send' ? 'Adding…' : `Add ${form.name || 'the country'}`}</button>
             <span className={HINT}>Setting up takes a few minutes. Nobody can sign in there until you open it.</span>
             <NoticeLine problem={problem} notice="" />
           </div>
