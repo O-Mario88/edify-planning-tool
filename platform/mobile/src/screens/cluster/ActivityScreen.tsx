@@ -13,6 +13,7 @@ import { Check, ChevronLeft } from 'lucide-react-native';
 import { describe, useSession } from '../../auth/SessionContext';
 import type { GetMobilizationResponse, SchoolMobilization } from '../../gen/edify/clusters/v1/mobilization_pb';
 import { ClusterMobilizationService } from '../../gen/edify/clusters/v1/mobilization_pb';
+import { useBackStep } from '../../shell/back';
 import { useTheme } from '../../theme';
 import { DrawerButton } from '../../ui/drawerParts';
 import { longDate } from './clusterRoutes';
@@ -170,6 +171,7 @@ export function ActivityScreen({ activityId, onBack }: { readonly activityId: st
 
 function Back({ onBack }: { readonly onBack: () => void }) {
   const { colors } = useTheme();
+  useBackStep(onBack);
   return (
     <Pressable onPress={onBack} accessibilityRole="button" hitSlop={10} style={opsStyles.row}>
       <ChevronLeft size={16} color={colors.link} />

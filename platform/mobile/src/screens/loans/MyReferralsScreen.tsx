@@ -11,6 +11,7 @@ import { home } from '../../config/homeCountry';
 import { describe, useSession } from '../../auth/SessionContext';
 import type { GetMyReferralResponse, ListMyReferralsResponse } from '../../gen/edify/loans/v1/loans_pb';
 import { LoanReferralService } from '../../gen/edify/loans/v1/loans_pb';
+import { useBackStep } from '../../shell/back';
 import { useTheme } from '../../theme';
 import { DateField } from '../../ui/DateField';
 import { DrawerButton } from '../../ui/drawerParts';
@@ -74,6 +75,7 @@ export function MyReferralsScreen({ onShare }: { readonly onShare: () => void })
 }
 
 function ReferralScreen({ applicationId, onBack }: { readonly applicationId: string; readonly onBack: () => void }) {
+  useBackStep(onBack);
   const { api } = useSession();
   const { colors } = useTheme();
   const [answer, setAnswer] = useState<GetMyReferralResponse | null>(null);

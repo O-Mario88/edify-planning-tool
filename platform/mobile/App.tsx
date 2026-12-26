@@ -16,7 +16,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { MenuScreen, WebOnlyScreen } from './src/screens/MoreScreen';
 import { SchoolProfileScreen } from './src/screens/SchoolProfileScreen';
 import { PageScreen } from './src/screens/PageScreen';
-import { drawerOf, isDrawerOnly, overItsPage, schoolOf as schoolAt } from './src/ui/page/pageLinks';
+import { anchorOf, drawerOf, isDrawerOnly, overItsPage, schoolOf as schoolAt } from './src/ui/page/pageLinks';
 import { opensOnWeb } from './src/webOnly';
 import { HOME_URL, landingUrl } from './src/landing';
 import { MessagesScreen } from './src/screens/inbox/MessagesScreen';
@@ -44,6 +44,8 @@ import { OfflineProvider, useOffline } from './src/offline/OfflineContext';
 import { OfflineFieldApp, SyncQueueScreen } from './src/offline/OfflineScreens';
 import { CaptureHost } from './src/offline/CaptureHost';
 import { AppShell, MENU_URL } from './src/shell/AppShell';
+import { backTo, currentOf, pop, push } from './src/shell/routeStack';
+import type { Route, RouteStack } from './src/shell/routeStack';
 import { ThemeProvider, signInPalette, spacing, useTheme } from './src/theme';
 import { DropdownLayer } from './src/ui/Dropdown';
 import { LaunchView } from './src/ui/LaunchView';
@@ -222,11 +224,6 @@ function initialsOf(name: string): string {
   return letters.filter(Boolean).join('').toUpperCase() || '?';
 }
 
-interface Route {
-  readonly url: string;
-  readonly label: string;
-}
-
 const HOME: Route = { url: '/home', label: 'Home' };
 
 /** The web's Users page; native for the Admin, who alone manages accounts. */
@@ -247,7 +244,9 @@ function SignedIn({ session }: { readonly session: Session }) {
       : !isOnline
         ? { label: 'Offline', url: OFFLINE_QUEUE_URL, isWarning: false }
         : null;
-  const [route, setRoute] = useState<Route>(HOME);
+  // The pages the person came through; the last is the one on screen.
+  const [stack, setStack] = useState<RouteStack>([HOME]);
+  const route = currentOf(stack);
   const [searchSignal, setSearchSignal] = useState(0);
   const [navigation, setNavigation] = useState<GetNavigationResponse | null>(null);
   // Entering or leaving an acting capacity keeps the role's name ("CCEO")
@@ -266,7 +265,7 @@ function SignedIn({ session }: { readonly session: Session }) {
         // Land where the web lands this role, unless the person has moved on.
         const landing = landingUrl(session.activeRole, answer);
         if (landing !== HOME_URL) {
-          setRoute((current) => (current === HOME ? { url: landing, label: '' } : current));
+          setStack((now) => (now.length === 1 && now[0] === HOME ? [{ url: landing, label: '' }] : now));
         }
       })
       // Without its menu the app still shows Home; Home reports its own errors.
@@ -294,26 +293,22 @@ function SignedIn({ session }: { readonly session: Session }) {
     },
     [navigation, session.activeRole],
   );
-  const open = useCallback((url: string, label: string) => setRoute({ url, label }), []);
+  const open = useCallback((url: string, label: string) => setStack((now) => push(now, { url, label })), []);
+  const goBack = useCallback(() => setStack(pop), []);
   const openPage = useCallback((url: string) => open(isDrawerOnly(pathOf(url)) ? overItsPage(url) : url, ''), [open]);
+  const replacePage = useCallback((url: string) => setStack((now) => backTo(now, { url, label: '' })), []);
   // A notice's own link: a page here, or a file or site page in the browser.
   const openLink = useCallback(
     (url: string) => (isNative(url) ? openPage(url) : void Linking.openURL(`${environment.identityUrl}${url}`)),
     [environment.identityUrl, isNative, openPage],
   );
+  const openSchool = useCallback((schoolId: string) => open(`/schools/${encodeURIComponent(schoolId)}`, 'School'), [open]);
   // A school opened from a field route (or the location reports) goes back there (same day).
-  const [schoolFrom, setSchoolFrom] = useState<Route | null>(null);
-  const openSchool = useCallback(
-    (schoolId: string) =>
-      setRoute((current) => {
-        setSchoolFrom(isRouteUrl(current.url) || current.url === LOCATION_REPORTS_URL ? current : null);
-        return { url: `/schools/${encodeURIComponent(schoolId)}`, label: 'School' };
-      }),
-    [],
-  );
+  const before = stack[stack.length - 2];
+  const schoolFrom = before && (isRouteUrl(before.url) || before.url === LOCATION_REPORTS_URL) ? before : null;
 
   function handleSearch() {
-    setRoute({ url: '/schools', label: 'Schools' });
+    open('/schools', 'Schools');
     setSearchSignal((count) => count + 1);
   }
 
@@ -354,7 +349,7 @@ function SignedIn({ session }: { readonly session: Session }) {
       <SchoolProfileScreen
         key={schoolId}
         schoolId={schoolId}
-        onBack={() => (schoolFrom ? open(schoolFrom.url, schoolFrom.label) : open('/schools', 'Schools'))}
+        onBack={() => setStack((now) => backTo(now, schoolFrom ?? { url: '/schools', label: 'Schools' }))}
         backLabel={schoolFrom ? (schoolFrom.url === LOCATION_REPORTS_URL ? 'Back to reports' : 'Back to route') : undefined}
         onOpenRoute={(url) => open(url, url === LOCATION_REPORTS_URL ? 'Location Reports' : 'Smart Route Planner')}
         isNative={isNative}
@@ -370,8 +365,10 @@ function SignedIn({ session }: { readonly session: Session }) {
         label={route.label}
         initialQuery={queryOf(route.url)}
         initialDrawer={drawerOf(route.url)}
+        initialAnchor={anchorOf(route.url)}
         isNative={isNative}
         onOpen={openPage}
+        onReplace={replacePage}
         onOpenSchool={openSchool}
       />
     );
@@ -388,6 +385,7 @@ function SignedIn({ session }: { readonly session: Session }) {
       initials={initialsOf(session.name)}
       onSearch={handleSearch}
       status={shellStatus}
+      onBack={stack.length > 1 ? goBack : null}
     >
       {screen}
       <StatusBar style={isDark ? 'light' : 'dark'} />

@@ -35,12 +35,13 @@ func plReviewForm(ctx context.Context, s *Service, p auth.Principal, req fieldFo
 	if err != nil {
 		return nil, err
 	}
-	return plReviewDrawer(review, detail, req.query.Get("from")), nil
+	return plReviewDrawer(req.id, review, detail, req.query.Get("from")), nil
 }
 
-// plReviewDrawer is pl_review_drawer.html. Nothing can be confirmed without
+// plReviewDrawer is pl_review_drawer.html, its footer's Return a link in the
+// form that opens the return form in its place. Nothing can be confirmed without
 // the ID when Salesforce records this work: the lead returns it instead.
-func plReviewDrawer(review plreview.Review, detail plreview.ReviewDetail, door string) *screensv1.PageDrawer {
+func plReviewDrawer(id string, review plreview.Review, detail plreview.ReviewDetail, door string) *screensv1.PageDrawer {
 	decision := "Verified"
 	if door == partnerTrainingsDoor {
 		decision = "Confirm Verification"
@@ -73,6 +74,7 @@ func plReviewDrawer(review plreview.Review, detail plreview.ReviewDetail, door s
 	}
 	items = append(items, reviewNote(decision+" confirms the completion against Salesforce and marks it complete. "+
 		"Return sends it back to the officer with your reason — for example, participants not entered in Salesforce.", "info"))
+	items = append(items, linksItem(&screensv1.PageLink{Text: "Return", Href: plreview.Path + "/" + id + "/return-drawer", Drawer: true}))
 
 	drawer := &screensv1.PageDrawer{
 		Title: verifyCompletionTitle, Subtitle: review.Activity, HasRequired: true, CancelLabel: "Cancel", Items: items,

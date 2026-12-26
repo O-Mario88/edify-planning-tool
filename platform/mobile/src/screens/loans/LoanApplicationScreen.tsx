@@ -10,6 +10,7 @@ import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { describe, useSession } from '../../auth/SessionContext';
 import type { GetLoanApplicationResponse } from '../../gen/edify/loans/v1/loans_pb';
 import { LoanReferralService } from '../../gen/edify/loans/v1/loans_pb';
+import { useBackStep } from '../../shell/back';
 import { useTheme } from '../../theme';
 import { DrawerButton } from '../../ui/drawerParts';
 import { Muted, Notice, OpsCard, OpsTitle, SectionLabel, opsStyles } from '../cluster/opsParts';
@@ -25,6 +26,7 @@ const MATCH_LABELS: Readonly<Record<string, string>> = {
 };
 
 export function LoanApplicationScreen({ applicationId, onBack }: { readonly applicationId: string; readonly onBack: () => void }) {
+  useBackStep(onBack);
   const { api } = useSession();
   const { colors } = useTheme();
   const [answer, setAnswer] = useState<GetLoanApplicationResponse | null>(null);

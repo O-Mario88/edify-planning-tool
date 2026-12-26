@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronLeft, type LucideIcon } from 'lucide-react-native';
 
+import { useBackStep } from '../../shell/back';
 import { fonts, radius, toneColors, useTheme } from '../../theme';
 
 interface LoanHeroProps {
@@ -21,6 +22,7 @@ interface LoanHeroProps {
 /** The blue band at the top of a loan page. */
 export function LoanHero({ eyebrow, title, subtitle, onBack }: LoanHeroProps) {
   const { colors } = useTheme();
+  useBackStep(onBack);
   return (
     <LinearGradient colors={colors.heroGradient} style={styles.hero}>
       {onBack ? (

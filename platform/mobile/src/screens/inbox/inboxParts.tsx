@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 
+import { useBackStep } from '../../shell/back';
 import { fonts, radius, toneColors, useTheme } from '../../theme';
 
 export function InboxHeader({ eyebrow, title, description, children }: { readonly eyebrow: string; readonly title: string; readonly description: string; readonly children?: ReactNode }) {
@@ -21,6 +22,7 @@ export function InboxHeader({ eyebrow, title, description, children }: { readonl
 
 export function BackLink({ label, onPress }: { readonly label: string; readonly onPress: () => void }) {
   const { colors } = useTheme();
+  useBackStep(onPress);
   return (
     <Pressable onPress={onPress} accessibilityRole="link" hitSlop={8} style={styles.back}>
       <ChevronLeft size={16} color={colors.link} />

@@ -19,6 +19,7 @@ import { fonts, radius, spacing, useTheme } from '../../theme';
 import { DEVICE_ACCURACY_MAX_M, LOCATE_TIMEOUT_MS, examplePoint, kindFor, movedText, parsePoint, pointText, reportKey, reportedText, sourceText } from './locationReport';
 import type { ReportKind, TypedPoint } from './locationReport';
 import { PIN_TONES } from './routeData';
+import { WITHOUT_ACCURACY_PROMPT } from '../../offline/gps';
 import { FLAG_TEXT } from '../../offline/LocationHistory';
 
 const BLUE = PIN_TONES.planned;
@@ -36,7 +37,7 @@ async function locate(): Promise<DeviceFix> {
     timer = setTimeout(() => reject(new Error('Your location could not be found. Move into the open and try again, or type the point.')), LOCATE_TIMEOUT_MS);
   });
   try {
-    const fix = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest }), timeout]);
+    const fix = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest, ...WITHOUT_ACCURACY_PROMPT }), timeout]);
     return { lat: fix.coords.latitude, lng: fix.coords.longitude, accuracy: fix.coords.accuracy ?? Number.POSITIVE_INFINITY };
   } finally {
     clearTimeout(timer);

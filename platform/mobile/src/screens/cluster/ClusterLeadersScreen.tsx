@@ -14,6 +14,7 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
 import type { LeaderAssignment, ListLeadersResponse, ManagedCluster } from '../../gen/edify/clusters/v1/leadership_pb';
+import { useBackStep } from '../../shell/back';
 import { fonts, radius, useTheme } from '../../theme';
 import { DateField } from '../../ui/DateField';
 import { DrawerButton } from '../../ui/drawerParts';
@@ -115,6 +116,7 @@ function ManagedClusters({ onOpen }: { readonly onOpen: (clusterId: string) => v
 }
 
 function LeadersOfCluster({ clusterId, onBack }: { readonly clusterId: string; readonly onBack: () => void }) {
+  useBackStep(onBack);
   const { api } = useSession();
   const { colors } = useTheme();
   const [answer, setAnswer] = useState<ListLeadersResponse | null>(null);

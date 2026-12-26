@@ -19,6 +19,7 @@ import { BAND_TEXT, bandOf, metersBetween, summarize } from './gpsMath';
 import type { GpsFix, GpsSample } from './gpsMath';
 import { useOffline } from './OfflineContext';
 import { STATUS_TEXT } from './queueLogic';
+import { sheetTop } from './sheetTop';
 import type { CachedSchool, CaptureKind, CaptureTarget, QueuedCapture } from './store';
 
 const BLUE = '#1d6fe0';
@@ -131,7 +132,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
 
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={cancel}>
-      <View style={[styles.sheet, { backgroundColor: colors.bg, paddingBottom: insets.bottom + spacing.md }]}>
+      <View style={[styles.sheet, { backgroundColor: colors.bg, paddingTop: sheetTop(insets.top), paddingBottom: insets.bottom + spacing.md }]}>
         <View style={styles.header}>
           <View style={styles.flex}>
             <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">

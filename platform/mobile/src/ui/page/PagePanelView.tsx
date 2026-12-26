@@ -3,13 +3,14 @@
  * its title, the line under it and its badges, then its parts in the page's
  * order — sub-headings, paragraphs, fields ("Label: value", one to a line), data rows, linked lists and a meter.
  */
+import { useContext } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 
 import type { PageFact, PageLink, PagePanel, PagePanelItem } from '../../gen/edify/screens/v1/page_pb';
 import { fonts, useTheme } from '../../theme';
 import { isStepper, stepOf } from './presentBlocks';
-import { cardStyles, toneColor, usePageLink } from './shared';
+import { InFormContext, cardStyles, toneColor, usePageLink } from './shared';
 
 /** Links that step through periods ("‹ Previous week" … "Next week ›") as one
  *  segmented control the card's width, as on the web (PeriodStepper). From
@@ -41,7 +42,12 @@ function Stepper({ links }: { readonly links: readonly PageLink[] }) {
 
 export function PagePanelView({ panel }: { readonly panel: PagePanel }) {
   const { colors } = useTheme();
+  const isInForm = useContext(InFormContext);
   const hasHead = panel.title !== '' || panel.badges.length > 0;
+  // A form's own buttons (Return, Schedule) stand on the form, not on a card of their own.
+  if (isInForm && !hasHead && panel.items.every((item) => item.kind.case === 'links')) {
+    return panel.items.map((item, index) => <Item key={index} item={item} />);
+  }
   return (
     <View style={[cardStyles.card, styles.clip, { backgroundColor: colors.raised, borderColor: colors.border }]}>
       {hasHead ? (
@@ -70,6 +76,7 @@ export function PagePanelView({ panel }: { readonly panel: PagePanel }) {
 
 function Item({ item }: { readonly item: PagePanelItem }) {
   const { colors } = useTheme();
+  const isInForm = useContext(InFormContext);
   const openLink = usePageLink();
   const kind = item.kind;
   switch (kind.case) {
@@ -118,6 +125,7 @@ function Item({ item }: { readonly item: PagePanelItem }) {
               onPress={link.href ? () => openLink(link.href, link.drawer) : undefined}
               disabled={!link.href}
               accessibilityRole={link.href ? 'link' : 'text'}
+              style={isInForm && link.href && link.drawer ? [styles.formButton, { borderColor: colors.outlineBorder, backgroundColor: colors.raised }] : null}
             >
               <Text style={[styles.linkText, { color: colors.text }]}>{link.text}</Text>
               {link.caption ? <Text style={[styles.caption, { color: colors.textMuted }]}>{link.caption}</Text> : null}
@@ -183,6 +191,7 @@ const styles = StyleSheet.create({
   dataValue: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ['tabular-nums'], textAlign: 'right' },
   dataMeta: { fontFamily: fonts.semibold, fontSize: 13 },
   links: { gap: 8 },
+  formButton: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
   stepper: { flexDirection: 'row', borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
   step: { flex: 1, height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8 },
   stepText: { fontFamily: fonts.semibold, fontSize: 13 },

@@ -45,6 +45,26 @@ export function asksForFile(params: URLSearchParams): boolean {
   return Boolean(params.get('export')?.trim()) || ['csv', 'xlsx', 'excel', 'docx'].includes((params.get('format') ?? '').trim().toLowerCase());
 }
 
+export interface PlanningDrawerLink {
+  /** The school's record id or its School ID; the drawer takes either. */
+  readonly schoolId: string;
+  readonly kind: 'schedule' | 'assign';
+}
+
+/** The planning drawers the app draws natively, by the path that opens them. */
+const PLANNING_DRAWERS: Readonly<Record<string, PlanningDrawerLink['kind']>> = {
+  '/planning/schedule-modal': 'schedule',
+  '/planning/assign-partner-modal': 'assign',
+};
+
+/** The school's own planning drawer a link opens, or null: without a school the same address is the form for a group. */
+export function planningDrawerOf(href: string): PlanningDrawerLink | null {
+  const url = new URL(href, 'http://edify.local');
+  const kind = PLANNING_DRAWERS[url.pathname.replace(/\/$/, '')];
+  const schoolId = url.searchParams.get('school_id') ?? '';
+  return kind && schoolId ? { schoolId, kind } : null;
+}
+
 /** The drawer an address opens on top of its page ("#drawer=<its path>"), or ''. */
 export function drawerOf(url: string): string {
   const named = /#drawer=(.+)$/.exec(url)?.[1] ?? '';
@@ -54,6 +74,16 @@ export function drawerOf(url: string): string {
   } catch {
     return '';
   }
+}
+
+/** The part of a page an address leads to ("#completion-reviews"), or ''. */
+export function anchorOf(url: string): string {
+  return /#([a-z][a-z0-9-]*)$/.exec(url)?.[1] ?? '';
+}
+
+/** Where an address sends its reader on to, still at the part of the page the first link named. */
+export function keepAnchor(redirect: string, anchor: string): string {
+  return anchor ? `${redirect.split('#')[0]}#${anchor}` : redirect;
 }
 
 /** Addresses that are only ever a drawer over the page that links them (the web's DRAWER_PATH). */

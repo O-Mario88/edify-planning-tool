@@ -235,7 +235,7 @@ export function ClusterLeaderApp({ session }: { readonly session: Session }) {
   }
 
   return (
-    <AppShell bottom={bottom} activeUrl={url} onOpen={(next) => open(next)} initials={initialsOf(session.name)} onSearch={() => open(CLUSTER_TABS.schools)} hasInbox={false}>
+    <AppShell bottom={bottom} activeUrl={url} onOpen={(next) => open(next)} initials={initialsOf(session.name)} onSearch={() => open(CLUSTER_TABS.schools)} hasInbox={false} onBack={url === CLUSTER_TABS.home ? null : () => open(CLUSTER_TABS.home)}>
       {screen}
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </AppShell>

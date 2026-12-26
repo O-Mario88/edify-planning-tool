@@ -17,6 +17,7 @@ import { DrawerHeading, DrawerInput, DrawerNote, DrawerText, FieldShell, partSty
 import { choicesFor, isShown } from './drawerLogic';
 import type { Reloaded, Values } from './drawerLogic';
 import { PageBlockView } from './page/PageBlocksView';
+import { InFormContext } from './page/shared';
 import { Select } from './Select';
 
 interface ItemProps {
@@ -59,7 +60,11 @@ export function DrawerItemView({ item, values, reloaded, onChange }: ItemProps) 
         </View>
       );
     case 'block':
-      return <PageBlockView block={kind.value} />;
+      return (
+        <InFormContext.Provider value>
+          <PageBlockView block={kind.value} />
+        </InFormContext.Provider>
+      );
     case 'field':
       return isShown(kind.value.showWhen, values) ? (
         <Field field={kind.value} values={values} reloaded={reloaded} onChange={onChange} />

@@ -28,7 +28,8 @@ import { SchoolVisitPrompt } from '../offline/VisitPrompt';
 import type { PageAction } from '../gen/edify/screens/v1/page_pb';
 import type { GetSchoolProfileResponse } from '../gen/edify/screens/v1/school_profile_pb';
 import { isEdTechPage } from '../nativePages';
-import { asksForFile, isDrawerOnly } from '../ui/page/pageLinks';
+import { asksForFile, isDrawerOnly, planningDrawerOf } from '../ui/page/pageLinks';
+import type { PlanningDrawerLink } from '../ui/page/pageLinks';
 import { fonts, useTheme } from '../theme';
 import { MakeRoomContext } from '../ui/Dropdown';
 import { PageBlocksView } from '../ui/page/PageBlocksView';
@@ -55,13 +56,6 @@ const WEB_DRAWERS: readonly (readonly [string, string])[] = [
   ['/edit-drawer', 'edit'],
   ['/close-drawer', 'close'],
   ['/ssa-entry', 'ssa-entry'],
-];
-
-/** The profile's planning drawers (PlanningDrawer), by the path the page's
- * button opens. */
-const PLANNING_DRAWERS: readonly (readonly [string, 'schedule' | 'assign'])[] = [
-  ['/planning/schedule-modal', 'schedule'],
-  ['/planning/assign-partner-modal', 'assign'],
 ];
 
 interface SchoolProfileScreenProps {
@@ -102,7 +96,7 @@ export function SchoolProfileScreen({
   const [isBusy, setIsBusy] = useState(false);
   const [isProjectOpen, setIsProjectOpen] = useState(false);
   const [webDrawer, setWebDrawer] = useState<string | null>(null);
-  const [planningDrawer, setPlanningDrawer] = useState<'schedule' | 'assign' | null>(null);
+  const [planningDrawer, setPlanningDrawer] = useState<PlanningDrawerLink | null>(null);
   /** Any other form of the page, by its path. */
   const [form, setForm] = useState('');
   const [toast, setToast] = useState('');
@@ -153,7 +147,7 @@ export function SchoolProfileScreen({
   );
 
   const openLink = useCallback(
-    (href: string) => {
+    (href: string, isDrawer = false) => {
       const url = new URL(href, 'http://edify.local');
       const own = data?.webPath ?? `/schools/${schoolId}`;
       const params = url.searchParams;
@@ -172,7 +166,14 @@ export function SchoolProfileScreen({
         onOpenSchool(decodeURIComponent(school[1]));
         return;
       }
-      if (isDrawerOnly(url.pathname)) {
+      const planned = planningDrawerOf(href);
+      if (planned) {
+        // From inside a form (a core school's menu), it takes the form's place.
+        setForm('');
+        setPlanningDrawer(planned);
+        return;
+      }
+      if (isDrawer || isDrawerOnly(url.pathname)) {
         setForm(url.pathname + url.search);
         return;
       }
@@ -203,9 +204,9 @@ export function SchoolProfileScreen({
       setWebDrawer(drawer[1]);
       return;
     }
-    const planning = PLANNING_DRAWERS.find(([path]) => action.href.split('?')[0] === path);
-    if (planning) {
-      setPlanningDrawer(planning[1]);
+    const planned = planningDrawerOf(action.href);
+    if (planned) {
+      setPlanningDrawer(planned);
       return;
     }
     // The page's other forms, by their own address.
@@ -326,6 +327,7 @@ export function SchoolProfileScreen({
         ) : null}
         {form ? (
           <WebDrawer
+            key={form}
             source={{ path: form }}
             onClose={() => setForm('')}
             onSaved={(message) => {
@@ -337,8 +339,8 @@ export function SchoolProfileScreen({
         ) : null}
         {planningDrawer ? (
           <PlanningDrawer
-            schoolId={schoolId}
-            kind={planningDrawer}
+            schoolId={planningDrawer.schoolId}
+            kind={planningDrawer.kind}
             onClose={() => setPlanningDrawer(null)}
             onSaved={(message) => {
               setPlanningDrawer(null);

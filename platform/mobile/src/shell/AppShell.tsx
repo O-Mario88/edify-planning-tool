@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NavItem } from '../gen/edify/screens/v1/navigation_pb';
 import { fonts, radius, sizes, spacing, type, useTheme } from '../theme';
 import { SvgIcon } from '../ui/SvgIcon';
+import { BackArea } from './back';
 
 /** The path that stands for the menu behind "More". */
 export const MENU_URL = 'app:menu';
@@ -30,6 +31,8 @@ interface AppShellProps {
   readonly hasInbox?: boolean;
   /** A short status in the top bar (offline, captures waiting to sync) and where it leads. */
   readonly status?: { readonly label: string; readonly url: string; readonly isWarning: boolean } | null;
+  /** Goes back a page (Android's Back, the iPhone's edge swipe); null on the first page. */
+  readonly onBack: (() => void) | null;
   readonly children: ReactNode;
 }
 
@@ -37,7 +40,7 @@ function pathOf(url: string): string {
   return url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
 }
 
-export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInbox = true, status = null, children }: AppShellProps) {
+export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInbox = true, status = null, onBack, children }: AppShellProps) {
   const { colors, isDark, toggle } = useTheme();
   const insets = useSafeAreaInsets();
   const active = pathOf(activeUrl);
@@ -125,7 +128,9 @@ export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInb
         </View>
       </View>
 
-      <View style={styles.content}>{children}</View>
+      <View style={styles.content}>
+        <BackArea onBack={onBack}>{children}</BackArea>
+      </View>
 
       <View
         accessibilityRole="tablist"

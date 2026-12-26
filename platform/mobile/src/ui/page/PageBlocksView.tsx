@@ -4,6 +4,7 @@
  * yet is left out, never guessed at.
  */
 import { useMemo, useState } from 'react';
+import type { ReactElement } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { PageBlock, PageFacts, PagePanel, PageSegments } from '../../gen/edify/screens/v1/page_pb';
@@ -24,6 +25,7 @@ import { EmptyState, Explanation, PageTableView, Pager } from './PageTableView';
 import { ChipContext, cardStyles, usePageLink } from './shared';
 import { liftHeroes } from './heroStrip';
 import { presentBlocks } from './presentBlocks';
+import { anchorIndex } from './pageAnchor';
 import { headingOnly, tableNote } from './tableNote';
 
 /** A table's note on a card of its own, folded under its chevron. */
@@ -45,11 +47,15 @@ interface PageBlocksViewProps {
   readonly isRaised?: boolean;
   /** The page's web path, which names its hero figures (heroStrip). */
   readonly pagePath?: string;
+  /** The part of the page its link named, and where that part turned out to be. */
+  readonly anchor?: string;
+  readonly onAnchor?: (y: number) => void;
 }
 
-export function PageBlocksView({ blocks, onFilter, isRaised = true, pagePath = '' }: PageBlocksViewProps) {
+export function PageBlocksView({ blocks, onFilter, isRaised = true, pagePath = '', anchor = '', onAnchor }: PageBlocksViewProps) {
   // Counted links read as figure tiles (presentBlocks, owner 2026-11-20).
   const lifted = useMemo(() => liftHeroes(presentBlocks(blocks), pagePath), [blocks, pagePath]);
+  const anchorAt = useMemo(() => anchorIndex(lifted.blocks, anchor), [anchor, lifted]);
   // The page's chip filters start on the values its script starts them on.
   const opening = useMemo(
     () =>
@@ -68,6 +74,15 @@ export function PageBlocksView({ blocks, onFilter, isRaised = true, pagePath = '
     () => ({ chosen: { ...opening, ...chosen }, choose: (name: string, value: string) => setChosen((now) => ({ ...now, [name]: value })) }),
     [chosen, opening],
   );
+  /** The part the page's link named says where it is drawn, so the page can open there. */
+  const named = (index: number, drawn: ReactElement) =>
+    index === anchorAt ? (
+      <View key={index} onLayout={(event) => onAnchor?.(event.nativeEvent.layout.y)}>
+        {drawn}
+      </View>
+    ) : (
+      drawn
+    );
   return (
     <ChipContext.Provider value={chips}>
       <View style={styles.stack}>
@@ -103,9 +118,9 @@ export function PageBlocksView({ blocks, onFilter, isRaised = true, pagePath = '
           // A panel that is only a title heads the block after it (2026-11-20).
           const heading = headingOnly(block);
           if (heading) {
-            return <Block key={index} block={{ ...block, kind: { case: 'section', value: heading.title } } as PageBlock} onFilter={onFilter} isRaised={isRaised} pagePath={pagePath} />;
+            return named(index, <Block key={index} block={{ ...block, kind: { case: 'section', value: heading.title } } as PageBlock} onFilter={onFilter} isRaised={isRaised} pagePath={pagePath} />);
           }
-          return <Block key={index} block={block} onFilter={onFilter} isRaised={isRaised} pagePath={pagePath} />;
+          return named(index, <Block key={index} block={block} onFilter={onFilter} isRaised={isRaised} pagePath={pagePath} />);
         })}
       </View>
     </ChipContext.Provider>

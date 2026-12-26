@@ -2,34 +2,36 @@
  * The web app's drawer as it opens on a phone (base_drawer, type-center): a
  * rounded card in the middle of the screen over a dimmed page, growing in
  * from 96% as it fades up. Title and close button on top, the form in a
- * scrolling body, the buttons in a footer.
+ * scrolling body, the buttons in a footer. While the keyboard is up the card
+ * keeps to the room above it, its buttons in view and the field being typed
+ * in scrolled into the body.
  */
 import { useCallback, useEffect, useRef } from 'react';
 import type { ComponentRef, ReactNode } from 'react';
 import {
   Animated,
   Easing,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { X } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fonts, useTheme } from '../theme';
 import { DropdownLayer, MakeRoomContext } from './Dropdown';
+import { cardHeight, scrollToShow } from './keyboardRoom';
+import { useKeyboardCover } from './useKeyboardCover';
 
 /** Card inset from the screen's sides, and its widest size (30rem). */
 const SIDE_INSET = 20;
 const MAX_WIDTH = 480;
-/** The card is never taller than this share of the screen (84svh). */
-const MAX_HEIGHT_SHARE = 0.84;
 const BACKDROP = 'rgba(28, 44, 68, 0.58)';
 const CARD_SHADOW =
   '0px 28px 56px -16px rgba(15, 23, 42, 0.32), 0px 8px 20px -8px rgba(15, 23, 42, 0.16)';
@@ -68,6 +70,8 @@ export function Drawer({
   const grow = useRef(new Animated.Value(0)).current;
   const body = useRef<ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
+  const insets = useSafeAreaInsets();
+  const covered = useKeyboardCover();
 
   useEffect(() => {
     Animated.parallel([
@@ -90,6 +94,26 @@ export function Drawer({
     body.current?.scrollTo({ y: offset.current + pixels, animated: false });
   }, []);
 
+  /** Brings the field being typed in into the body, once the card has its new height. */
+  function showField() {
+    if (covered === 0) {
+      return;
+    }
+    const field = TextInput.State.currentlyFocusedInput();
+    const list = body.current?.getNativeScrollRef();
+    if (!field || !list) {
+      return;
+    }
+    list.measureInWindow((_x, top, _width, height) =>
+      field.measureInWindow((_fieldX, fieldTop, _fieldWidth, fieldHeight) => {
+        const pixels = scrollToShow({ top: fieldTop, height: fieldHeight }, { top, height });
+        if (pixels !== 0) {
+          body.current?.scrollTo({ y: Math.max(0, offset.current + pixels), animated: true });
+        }
+      }),
+    );
+  }
+
   function trackScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     offset.current = event.nativeEvent.contentOffset.y;
   }
@@ -101,18 +125,14 @@ export function Drawer({
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: BACKDROP, opacity: fade }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       </Animated.View>
-      <KeyboardAvoidingView
-        style={styles.center}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        pointerEvents="box-none"
-      >
+      <View style={[styles.center, covered > 0 && { paddingTop: insets.top, paddingBottom: covered }]} pointerEvents="box-none">
         <Animated.View
           accessibilityViewIsModal
           style={[
             styles.card,
             {
               width,
-              maxHeight: window.height * MAX_HEIGHT_SHARE,
+              maxHeight: cardHeight(window.height, covered, insets.top),
               backgroundColor: colors.raised,
               borderColor: colors.border,
               opacity: fade,
@@ -141,6 +161,7 @@ export function Drawer({
             <ScrollView
               ref={body}
               onScroll={trackScroll}
+              onLayout={showField}
               scrollEventThrottle={16}
               contentContainerStyle={styles.body}
               keyboardShouldPersistTaps="handled"
@@ -157,7 +178,7 @@ export function Drawer({
           {footer ? <View style={[styles.footer, { borderTopColor: colors.raisedBorder }]}>{footer}</View> : null}
           {overlay}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
       </DropdownLayer>
     </Modal>
   );

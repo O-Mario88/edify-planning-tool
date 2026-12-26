@@ -18,7 +18,8 @@ import type { PageAction, PageCell, PageColumn, PagePager, PageRow, PageTable } 
 import type { Palette } from '../../theme';
 import { fonts, useTheme } from '../../theme';
 import { PageBlockView } from './PageBlocksView';
-import { RowActions } from './RowActions';
+import { NameActions, RowActions } from './RowActions';
+import { nameActions } from './rowName';
 import { asList, rowCard, summaryOf } from './rowCard';
 import { titleCase } from './titleCase';
 import type { RowCard, RowFact } from './rowCard';
@@ -261,6 +262,7 @@ function BodyRow({ row, table, widths, isFirst, isLead, picks, isOpen, onToggle,
   const pick = usePicks();
   const isTicked = row.pickId !== '' && pick.picked.includes(row.pickId);
   const canOpen = row.details.length > 0 || row.detailBlocks.length > 0 || row.detailsHref !== '';
+  const named = nameActions(row);
   const primaryHref = row.detailsHref || row.cells.find((cell) => cell.href)?.href || '';
   return (
     <View>
@@ -320,6 +322,13 @@ function BodyRow({ row, table, widths, isFirst, isLead, picks, isOpen, onToggle,
             toneColor(colors, cell.tone) ??
             (isEmpty ? colors.textSubtle : isLink ? colors.tableLink : cell.strong ? colors.text : colors.textMuted);
           const edge = edgePad(index, row.cells.length, isLead);
+          if (named?.index === index) {
+            return (
+              <View key={index} style={[styles.cellBox, { width: widths[index] ?? 120, alignItems: 'flex-start' }, edge]}>
+                <NameActions actions={named.actions} label={cell.text} style={[styles.cell, { color: rowInk(colors, row) ?? colors.tableLink, fontFamily: fonts.semibold }]} />
+              </View>
+            );
+          }
           return (
             <View key={index} style={[styles.cellBox, { width: widths[index] ?? 120, alignItems: table.columns[index]?.numeric ? 'flex-end' : 'flex-start' }, edge]}>
               <Text

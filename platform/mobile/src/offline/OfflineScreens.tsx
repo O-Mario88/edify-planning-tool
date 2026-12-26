@@ -29,7 +29,7 @@ const SAVED_SHOWN = 30;
  * The phone's saved schools, today's visits first, searchable: a school
  * opens from the phone's copy when there is no connection.
  */
-function SavedSchools({ onOpenSchool }: { readonly onOpenSchool: (schoolId: string) => void }) {
+export function SavedSchools({ onOpenSchool }: { readonly onOpenSchool: (schoolId: string) => void }) {
   const { colors } = useTheme();
   const { store, account, revision } = useOffline();
   const [schools, setSchools] = useState<CachedSchool[]>([]);
