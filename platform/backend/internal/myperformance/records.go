@@ -101,23 +101,32 @@ func inboxBlocks(list []guidanceRow, now time.Time) []*screensv1.PageBlock {
 
 func day(t time.Time) string { return t.Format("2 Jan 2006") }
 
+// viewRecord opens a window's conversation record.
+const viewRecord = "View record"
+
+func line(words string) *screensv1.PagePanelItem {
+	return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: words}}
+}
+
 // records is the Conversation records and amendments list.
-func (s *Service) records(ctx context.Context, reviewID string) ([]string, error) {
+func (s *Service) records(ctx context.Context, reviewID string) ([]*screensv1.PagePanelItem, error) {
 	rows, err := s.db.Query(ctx, `SELECT "window", taken_at FROM hr_performance_snapshot WHERE review_id = $1 ORDER BY taken_at`, reviewID)
 	if err != nil {
 		return nil, fmt.Errorf("myperformance: reading the conversation records: %w", err)
 	}
-	lines, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (string, error) {
+	lines, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*screensv1.PagePanelItem, error) {
 		var window string
 		var taken time.Time
 		err := row.Scan(&window, &taken)
-		return labelOf(rules.WindowLabels, window) + " · " + day(taken.In(zone)), err
+		item := line(labelOf(rules.WindowLabels, window) + " · " + day(taken.In(zone)) + " · " + viewRecord)
+		item.TextLinks = []*screensv1.PageLink{{Text: viewRecord, Href: "/performance-conversation/" + reviewID + "/document/" + window}}
+		return item, err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("myperformance: reading the conversation records: %w", err)
 	}
 	if len(lines) == 0 {
-		lines = []string{noRecords}
+		lines = append(lines, line(noRecords))
 	}
 	rows, err = s.db.Query(ctx, `SELECT COALESCE(pr.outcome_statement, ''), COALESCE(a.reason, ''), COALESCE(a.status, ''), a.created_at
   FROM hr_priority_amendment a JOIN hr_performance_priority pr ON pr.id = a.priority_id
@@ -125,14 +134,14 @@ func (s *Service) records(ctx context.Context, reviewID string) ([]string, error
 	if err != nil {
 		return nil, fmt.Errorf("myperformance: reading the amendments: %w", err)
 	}
-	amended, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (string, error) {
+	amended, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*screensv1.PagePanelItem, error) {
 		var outcome, reason, status string
 		var asked time.Time
 		err := row.Scan(&outcome, &reason, &status, &asked)
 		if status != "" {
 			status = strings.ToUpper(status[:1]) + status[1:]
 		}
-		return strings.Join(nonEmpty(outcome, reason, status, day(asked.In(zone))), " · "), err
+		return line(strings.Join(nonEmpty(outcome, reason, status, day(asked.In(zone))), " · ")), err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("myperformance: reading the amendments: %w", err)

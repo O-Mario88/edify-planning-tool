@@ -17,7 +17,8 @@ export const PageLinkContext = createContext<OpenLink>(() => undefined);
 export interface PageFormHost {
   /** The page's web path, which a form on it is saved with. */
   readonly path: string;
-  readonly onSaved: (message: string) => void;
+  /** ``redirect`` is the page the save sends its reader on to, or ''. */
+  readonly onSaved: (message: string, redirect: string) => void;
   /** Open the page on the web, for a form the app does not save. */
   readonly onOpenWeb: () => void;
 }

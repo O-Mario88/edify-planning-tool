@@ -18,12 +18,11 @@ import (
 const workspace = "/regional/workspace"
 
 // Where /dashboard takes a role whose day starts on another page
-// (dashboard_views.dashboard_view). HR's and the Project Coordinator's own
-// dashboards are not in Go, so they open the page their work is on.
+// (dashboard_views.dashboard_view).
 var homes = map[string]string{
 	"Accountant": "/disbursements", "ImpactAssessment": "/ia/dashboard/", "CountryDirector": "/country-planning-oversight/",
-	"PartnerAdmin": "/partner/assigned-schools", "PartnerFieldOfficer": "/partner/assigned-schools", "HumanResources": "/hr-today", "RegionalProgramLead": workspace, "AssociateCountryDirector": workspace,
-	"RegionalEducationTechnologyLead": workspace, "OnlineTrainingCoordinator": workspace, "ProjectCoordinator": "/projects",
+	"PartnerAdmin": "/partner/assigned-schools", "PartnerFieldOfficer": "/partner/assigned-schools", "AssociateCountryDirector": workspace,
+	"RegionalEducationTechnologyLead": workspace, "OnlineTrainingCoordinator": workspace,
 	"BusinessTransformationOfficer": "/business-transformation/overview", "MfiPartnerAdmin": "/mfi-portal/dashboard", "MfiLoanOfficer": "/mfi-portal/dashboard",
 }
 
@@ -38,9 +37,22 @@ func (s *Service) WithRegion(overview func(context.Context, auth.Principal, url.
 	return s
 }
 
+// RoleHome draws one role's own dashboard (internal/rolehome).
+type RoleHome = func(context.Context, auth.Principal, url.Values) (*screensv1.GetPageResponse, error)
+
+// WithRoleHomes adds the dashboards of the roles that have their own.
+func (s *Service) WithRoleHomes(homes map[string]RoleHome) *Service {
+	s.roleHomes = homes
+	return s
+}
+
 func (s *Service) home(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	if to := homes[p.ActiveRole]; to != "" {
 		return &screensv1.GetPageResponse{Redirect: to}, true, nil
+	}
+	if draw := s.roleHomes[p.ActiveRole]; draw != nil {
+		page, err := draw(ctx, p, query)
+		return page, true, err
 	}
 	switch p.ActiveRole {
 	case regionalVP:

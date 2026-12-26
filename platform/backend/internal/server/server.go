@@ -5,7 +5,12 @@ package server
 import (
 	"context"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/admindesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/bulkcompletion"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/deliveryhealth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/importbatch"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pulseanswer"
 	"log/slog"
 	"net"
 	"net/http"
@@ -154,6 +159,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/reports"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rolehome"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rolesmatrix"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
@@ -260,10 +266,16 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		staffActivity = staffActivity.WithFollowUpPage()
 	}
 	countryMapSvc := oversightportfolio.NewCountryMap(oversightportfolio.NewService(pool, time.Now))
-	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithRegion(regionPages.Overview).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
+	bulkUploads := bulkcompletion.NewService(pool, time.Now, kampalaLocation())
+	performanceDocuments := perfconversation.NewDocuments(pool, pool, logger, time.Now)
+	pulse := pulseanswer.NewService(pool, time.Now, pulseKey(cfg, os.Getenv))
+	delivery := deliveryhealth.NewService(pool, time.Now, kampalaLocation(), deliveryChannels(os.Getenv, os.ReadFile))
+	hrHome := rolehome.HumanResources{DB: pool, Now: time.Now, Today: hrtoday.NewService(pool, time.Now), Map: countryMapSvc}
+	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithRegion(regionPages.Overview).WithRoleHomes(roleHomes(pool, hrHome, regionPages, countryMapSvc, todos.NewService(pool, time.Now).WithTechnology(technologyTodos(technology)))).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
 		WithWorkbook("/staff-activity/export", staffActivity.Export).
 		WithFile(debriefs.WeeklyPDFPath, debriefPage.WeeklyPDF).
 		WithFile(regional.Root+"/reports/export", regionPages.Export).
+		WithFile(rolehome.Path, hrHome.Export).
 		WithFile("/my-targets/export", mytargets.NewService(pool, time.Now).Export).
 		WithFile("/my-professional-development/export", mypd.NewService(pool, time.Now, cfg.PageWrites.MyProfessionalDevelopment).Export).
 		WithWorkbook("/ia/analytics/export", iapages.NewService(pool, time.Now).AnalyticsExport).
@@ -297,6 +309,14 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 		WithWorkbook(workplan.ExportPath, workplan.NewService(pool, time.Now).Export).
 		WithFile("/planning", planningpage.NewService(pool, time.Now).ExportCSV).
 		WithFile(partneroversight.ExportPath, partneroversight.NewService(pool, time.Now).Export).
+		WithFileRoute(func(target string) (detailpages.FileExport, bool) {
+			route, ok := performanceDocuments.Download(target)
+			return route, ok
+		}).
+		WithFileRoute(func(target string) (detailpages.FileExport, bool) {
+			route, ok := bulkUploads.Download(target)
+			return route, ok
+		}).
 		WithFile(iapages.AnnexPath, iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.LiveAnnex).
 		WithFileRoute(func(target string) (detailpages.FileExport, bool) {
 			route, ok := partnerpayments.DocumentRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target)
@@ -319,6 +339,10 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 				return route, true
 			}
 			route, ok := pddesk.FileRoute(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target)
+			return route, ok
+		}).
+		WithFileRoute(func(target string) (detailpages.FileExport, bool) {
+			route, ok := helpcenter.NewService(pool, time.Now).Manual(target)
 			return route, ok
 		}).
 		WithViewRoute((&formdesk.Service{Forms: evidenceSvc}).File(pool, time.Now)).
@@ -454,7 +478,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			oversightportfolio.NewService(pool, time.Now),
 			countryMapSvc,
 			weeklyPage,
-			adminusers.NewService(pool),
+			adminusers.NewService(pool).WithTeams(staffService, time.Now),
 			personaltimeoff.NewService(pool, time.Now),
 			dashboard.NewService(pool, time.Now),
 			mytargets.NewService(pool, time.Now),
@@ -472,7 +496,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			visitrequests.NewService(pool, time.Now),
 			stafflogs.NewService(pool, time.Now),
 			closurepages.NewService(pool, time.Now),
-			activitypages.NewService(pool, time.Now),
+			activitypages.NewService(pool, time.Now).WithFlags(technology.Flags),
 			iapages.NewService(pool, time.Now).WithFlags(technology.Flags),
 			ccelead.NewService(pool, time.Now),
 			extraWorkPage,
@@ -481,6 +505,11 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			adminpanel.NewService(pool, time.Now),
 			profilepage.NewService(pool),
 			helpcontext.NewService(pool),
+			performanceDocuments,
+			importbatch.NewService(pool, time.Now, kampalaLocation()),
+			bulkUploads,
+			pulse,
+			delivery,
 			detailPagesSvc,
 		)
 	realtimeBroker := realtime.NewBroker(time.Now)
@@ -535,7 +564,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 					WithSaves(pool, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger))
 				screenService.WithDesk(pageDesk(pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership,
 					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), &formdesk.Service{Work: save, Forms: evidenceSvc}, screenService,
-					&programmedesk.Service{Accounts: accountService, Teams: staffService, Forms: programmeForms}, tickets, regionPages))
+					&programmedesk.Service{Accounts: accountService, Teams: staffService, Forms: programmeForms},
+					&admindesk.Service{Tickets: tickets, Accounts: accountService, Teams: staffService}, regionPages).
+					Add(pulse.Routes()...).Add(delivery.Routes()...))
 				screenService.WithStories(mscs.New(pool, time.Now))
 				screenService.WithListDrawers(programmerollout.NewService(pool, time.Now), trainingsummary.NewService(pool, time.Now))
 				screenService.WithCostRows(costsettings.NewRows(pool,
@@ -900,6 +931,25 @@ func (c clusterCards) Attendance(ctx context.Context, ids []string, fy, today st
 		members[i] = schoolprofile.SchoolAt(x)
 	}
 	return sessions, members, err
+}
+
+// pulseKey is what the pulse survey's anonymous answers are keyed with. The
+// existing application keys them with its SECRET_KEY: give the same value as
+// EDIFY_PULSE_KEY while both serve the page, or a person who answered in one
+// can answer again in the other.
+func pulseKey(cfg config.Config, getenv func(string) string) []byte {
+	if key := getenv("EDIFY_PULSE_KEY"); key != "" {
+		return []byte(key)
+	}
+	return []byte(cfg.JWTSecret)
+}
+
+// deliveryChannels is which notification channels this gateway is set up to
+// send on.
+func deliveryChannels(getenv func(string) string, readFile func(string) ([]byte, error)) deliveryhealth.Channels {
+	mail, push := notifymail.ResendFrom(getenv), plreview.PushReadinessFrom(getenv, readFile)
+	return deliveryhealth.Channels{Email: mail.Configured(), EmailKey: mail.APIKey != "", EmailEvents: getenv("RESEND_WEBHOOK_SECRET") != "",
+		EmailFrom: mail.From, Browsers: push.Web, Phones: push.FCM || push.APNS}
 }
 
 // kampalaLocation is the platform's time zone, UTC when the zone database is

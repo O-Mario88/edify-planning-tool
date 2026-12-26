@@ -13,6 +13,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ssaverify"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todos"
@@ -384,6 +385,7 @@ const (
 type visit struct {
 	ID, Name, Status, School, SchoolID, Area, District string
 	Participants                                       int
+	Kind                                               string
 }
 
 // notStarted are the statuses of work still to begin.
@@ -392,8 +394,8 @@ var notStarted = []string{"planned", "scheduled", "rescheduled", "partner_schedu
 // ownDay is the reader's route (my_plan.day_package), their proposed week
 // (autopilot.live_proposal_for) and the day's debrief.
 func (s *Service) ownDay(ctx context.Context, p auth.Principal, day time.Time) ([]*screensv1.PageBlock, error) {
-	found, err := s.db.Query(ctx, `SELECT a.id, COALESCE(NULLIF(a.activity_name_snapshot, ''), a.activity_type), a.status, COALESCE(s.name, ''), COALESCE(s.id, ''),
-  COALESCE(sc.name, ''), COALESCE(d.name, ''), COALESCE(a.expected_participants, 0)
+	found, err := s.db.Query(ctx, `SELECT a.id, COALESCE(a.activity_name_snapshot, ''), a.status, COALESCE(s.name, ''), COALESCE(s.id, ''),
+  COALESCE(sc.name, ''), COALESCE(d.name, ''), COALESCE(a.expected_participants, 0), a.activity_type
 FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN sub_county sc ON sc.id = s.sub_county_id LEFT JOIN district d ON d.id = s.district_id
 WHERE a.deleted_at IS NULL AND a.responsible_staff_id = ANY($1) AND a.delivery_type <> 'partner'
   AND a.status <> ALL('{closed,cancelled,rejected,awaiting_owner_approval,deferred,not_planned}')
@@ -405,6 +407,11 @@ ORDER BY COALESCE(sc.name, '`+unlocated+`'), a.scheduled_date, a.id`, []string{p
 	visits, err := pgx.CollectRows(found, pgx.RowToStructByPos[visit])
 	if err != nil {
 		return nil, fmt.Errorf("todaypage: reading the day: %w", err)
+	}
+	for i, v := range visits {
+		if v.Name == "" {
+			visits[i].Name = myplan.TypeLabel(v.Kind)
+		}
 	}
 	own := true
 	if p.ActiveRole == leadRole {

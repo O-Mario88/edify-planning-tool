@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/jackc/pgx/v5"
@@ -67,15 +68,23 @@ var rules = func() (r struct {
 }()
 
 // Service builds the page.
-type Service struct{ db schooldirectory.Querier }
+type Service struct {
+	db    schooldirectory.Querier
+	teams Teams
+	now   func() time.Time
+}
 
 // NewService is the page over db.
 func NewService(db schooldirectory.Querier) *Service { return &Service{db: db} }
 
 var known = map[string]bool{"q": true, "role": true, "status": true, "page": true, "partners_page": true}
 
-// Build answers /admin-panel/users; every other path is not its own.
+// Build answers /admin-panel/users and one user's page; every other path is not its own.
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	if m := profilePath.FindStringSubmatch(path); m != nil && s.teams != nil {
+		page, err := s.profile(ctx, p, m[1])
+		return page, true, err
+	}
 	if path != Path {
 		return nil, false, nil
 	}

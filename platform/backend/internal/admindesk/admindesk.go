@@ -29,6 +29,7 @@ const (
 type Service struct {
 	Tickets  Tickets
 	Accounts Accounts
+	Teams    Teams
 }
 
 // routeOf makes one of the Admin's routes.
