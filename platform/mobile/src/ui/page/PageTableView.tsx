@@ -164,11 +164,12 @@ function Grid({ table }: { readonly table: PageTable }) {
               {table.columns.map((column, index) => (
                 <Text
                   key={`${column.label}-${index}`}
-                  numberOfLines={1}
+                  numberOfLines={isClose && index === 0 ? 2 : 1}
                   style={[
                     styles.head,
                     { width: widths[index], color: colors.textMuted },
                     isClose && styles.close,
+                    isClose && index === 0 && styles.headWrapped,
                     edgePad(index, table.columns.length, isLead),
                     column.numeric && styles.numeric,
                   ]}
@@ -851,6 +852,7 @@ const styles = StyleSheet.create({
     lineHeight: 32,
     paddingHorizontal: CELL_SIDE,
   },
+  headWrapped: { lineHeight: 18, paddingVertical: 7, alignSelf: 'center' },
   close: { paddingHorizontal: CLOSE_SIDE },
   cellBox: { minHeight: 32, justifyContent: 'center', paddingHorizontal: CELL_SIDE, paddingVertical: 7 },
   cell: { fontSize: 13, lineHeight: 18 },
