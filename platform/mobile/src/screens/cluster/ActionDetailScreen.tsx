@@ -6,7 +6,7 @@
  * see the same record; the controls are what the gateway says each may do.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AlertTriangle, CalendarCheck, Check, ChevronDown, ChevronRight, Link2, MessageSquare, School, XCircle } from 'lucide-react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
@@ -17,6 +17,7 @@ import { Select } from '../../ui/Select';
 import { LoanHero, LoanSheet, PrimaryButton, StatusChip } from '../loans/loanUi';
 import { longDate } from './clusterRoutes';
 import { ChoiceRow, Field, FieldLabel, Notice } from './opsParts';
+import { FormScroll } from '../../ui/FormScroll';
 
 const METHOD = ClusterActionService.method;
 
@@ -93,7 +94,7 @@ export function ActionDetailScreen({ actionId, onBack, onEdit, notice: opening =
   const card = view?.card;
   const box = [styles.card, { backgroundColor: colors.raised, borderColor: colors.raisedBorder }];
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.page}>
       <LoanHero eyebrow={card ? `${card.ref} · ${card.clusterName}` : 'Cluster action'} title={card?.title ?? ' '} onBack={onBack} />
       <LoanSheet>
         {error ? <Notice text={error} isError /> : null}
@@ -222,7 +223,7 @@ export function ActionDetailScreen({ actionId, onBack, onEdit, notice: opening =
           </>
         ) : null}
       </LoanSheet>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

@@ -74,10 +74,10 @@ func plReviewDrawer(id string, review plreview.Review, detail plreview.ReviewDet
 	}
 	items = append(items, reviewNote(decision+" confirms the completion against Salesforce and marks it complete. "+
 		"Return sends it back to the officer with your reason — for example, participants not entered in Salesforce.", "info"))
-	items = append(items, linksItem(&screensv1.PageLink{Text: "Return", Href: plreview.Path + "/" + id + "/return-drawer", Drawer: true}))
 
 	drawer := &screensv1.PageDrawer{
 		Title: verifyCompletionTitle, Subtitle: review.Activity, HasRequired: true, CancelLabel: "Cancel", Items: items,
+		OtherAction: &screensv1.PageLink{Text: "Return", Href: plreview.Path + "/" + id + "/return-drawer", Drawer: true},
 	}
 	if detail.SalesforceID != "" || detail.SalesforceKind == "" {
 		drawer.SubmitLabel, drawer.CanSubmit = decision, true

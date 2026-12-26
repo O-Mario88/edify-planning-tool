@@ -9,7 +9,7 @@
  * screen shows what it answers and says plainly when it refuses.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
@@ -21,6 +21,7 @@ import { DrawerButton } from '../../ui/drawerParts';
 import { Select } from '../../ui/Select';
 import { longDate } from './clusterRoutes';
 import { OnboardLeaderForm } from './OnboardLeaderForm';
+import { FormScroll } from '../../ui/FormScroll';
 
 export function ClusterLeadersScreen() {
   const [openId, setOpenId] = useState('');
@@ -140,7 +141,7 @@ function LeadersOfCluster({ clusterId, onBack }: { readonly clusterId: string; r
   const live = answer?.assignments.filter((a) => a.status !== 'ended') ?? [];
   const past = answer?.assignments.filter((a) => a.status === 'ended') ?? [];
   return (
-    <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.list}>
       <Pressable onPress={onBack} accessibilityRole="button" style={styles.back} hitSlop={10}>
         <ChevronLeft size={16} color={colors.link} />
         <Text style={[styles.link, { color: colors.link }]}>All clusters</Text>
@@ -178,7 +179,7 @@ function LeadersOfCluster({ clusterId, onBack }: { readonly clusterId: string; r
           ))}
         </>
       ) : null}
-    </ScrollView>
+    </FormScroll>
   );
 }
 

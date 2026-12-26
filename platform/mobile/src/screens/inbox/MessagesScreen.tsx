@@ -17,6 +17,7 @@ import { WebDrawer } from '../../ui/WebDrawer';
 import type { ComposeChoices, InboxView, ThreadDetail } from './inboxData';
 import { MESSAGES_URL, inboxView, whenWritten, writePath } from './inboxData';
 import { BackLink, InboxButton, InboxHeader, InboxPager, Loading, Pill, Problem } from './inboxParts';
+import { FormScroll } from '../../ui/FormScroll';
 
 /** A record's or a priority's pill, by the gateway's name for its colour. */
 const PILL_TONES: Readonly<Record<string, string>> = { finance: 'warning', leave: 'success', alert: 'danger', plain: '' };
@@ -91,9 +92,8 @@ function Inbox({ said, onOpen, onCompose }: { readonly said: string; readonly on
 
   const pager = answer?.pager;
   return (
-    <ScrollView
+    <FormScroll
       contentContainerStyle={styles.page}
-      keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={isBusy && answer !== null} onRefresh={() => void load()} />}
     >
       <InboxHeader eyebrow={answer?.eyebrow ?? ''} title={answer?.title || 'Messages'} description={answer?.description ?? ''}>
@@ -151,7 +151,7 @@ function Inbox({ said, onOpen, onCompose }: { readonly said: string; readonly on
           ))}
         </View>
       ) : null}
-    </ScrollView>
+    </FormScroll>
   );
 }
 
@@ -255,7 +255,7 @@ function Conversation({ view, said, onBack, onForm }: ConversationProps) {
     });
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.page}>
       <BackLink label="All messages" onPress={onBack} />
       <Text style={[styles.subject, { color: colors.text }]} accessibilityRole="header">
         {detail.subject}
@@ -298,7 +298,7 @@ function Conversation({ view, said, onBack, onForm }: ConversationProps) {
           <Text style={[styles.text, { color: colors.textMuted }]}>This delivery is read-only. Use the linked workflow to act on the current data.</Text>
         </>
       )}
-    </ScrollView>
+    </FormScroll>
   );
 }
 
@@ -332,7 +332,7 @@ function Compose({ said, onBack, onWrite }: { readonly said: string; readonly on
   const records = choices?.records ?? [];
   const drafts = choices?.drafts ?? [];
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.page}>
       <BackLink label="All messages" onPress={onBack} />
       <Text style={[styles.subject, { color: colors.text }]} accessibilityRole="header">
         New Message
@@ -386,7 +386,7 @@ function Compose({ said, onBack, onWrite }: { readonly said: string; readonly on
           </View>
         </View>
       ))}
-    </ScrollView>
+    </FormScroll>
   );
 }
 

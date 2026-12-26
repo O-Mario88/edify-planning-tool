@@ -16,6 +16,7 @@ import { Select } from '../../ui/Select';
 import { ChoiceRow, Muted, Notice, OpsCard, OpsTitle, SectionLabel, opsStyles } from '../cluster/opsParts';
 import { Line, StatusPill, Tile, TileGrid, shareCsv } from './loanParts';
 import { formatMoney, shortDate } from './loanRoutes';
+import { FormScroll } from '../../ui/FormScroll';
 
 const METHOD = LoanReferralService.method;
 
@@ -84,7 +85,7 @@ export function LoanReferralsScreen({ onOpen, onShare }: LoanReferralsScreenProp
   const totalPages = list ? Math.max(1, Math.ceil(list.total / Math.max(1, list.pageSize))) : 1;
 
   return (
-    <ScrollView contentContainerStyle={opsStyles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={opsStyles.page}>
       <OpsTitle
         eyebrow="School loans"
         title="Loan referrals"
@@ -174,7 +175,7 @@ export function LoanReferralsScreen({ onOpen, onShare }: LoanReferralsScreenProp
           <DrawerButton label="Next" isDisabled={page >= totalPages} onPress={() => setPage((current) => current + 1)} />
         </View>
       ) : null}
-    </ScrollView>
+    </FormScroll>
   );
 }
 

@@ -6,7 +6,7 @@
  * decides the portfolio and what each person may see; this only draws it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AlertTriangle, CalendarCheck, ChevronRight, Clock, Coins, FileText, MessageSquare, School, Search, Share2 } from 'lucide-react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
@@ -14,6 +14,7 @@ import type { ListPortfolioLoansResponse, PortfolioLoanRow } from '../../gen/edi
 import { LoanFollowUpService } from '../../gen/edify/loans/v1/follow_up_pb';
 import { fonts, radius, toneColors, useTheme } from '../../theme';
 import { CounterGrid, CounterTile, IconAction, LoanHero, LoanSheet, PrimaryButton, SegmentTabs, StatusChip } from './loanUi';
+import { FormScroll } from '../../ui/FormScroll';
 
 type Tab = 'overview' | 'schools' | 'follow_ups';
 
@@ -112,7 +113,7 @@ export function StaffLoansScreen({ onOpen, onShare, returns = 0 }: StaffLoansScr
   const subtitle = answer ? `${answer.scopeLabel}${answer.portfolioSchools ? ` (${answer.portfolioSchools} schools)` : ''}` : undefined;
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.page}>
       <LoanHero eyebrow="Loans & Financing" title={title} subtitle={subtitle} />
       <LoanSheet>
         <SegmentTabs
@@ -226,7 +227,7 @@ export function StaffLoansScreen({ onOpen, onShare, returns = 0 }: StaffLoansScr
           </Pressable>
         ) : null}
       </LoanSheet>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

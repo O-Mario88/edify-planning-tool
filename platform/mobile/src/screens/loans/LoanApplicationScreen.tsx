@@ -17,6 +17,7 @@ import { Muted, Notice, OpsCard, OpsTitle, SectionLabel, opsStyles } from '../cl
 import { CorrectionForm, FollowUpForm, LinkLoanForm, OversightForm, ResendButton, SchoolMatchForm } from './LoanApplicationActions';
 import { Line, StatusPill } from './loanParts';
 import { formatMoney, shortDate } from './loanRoutes';
+import { FormScroll } from '../../ui/FormScroll';
 
 const MATCH_LABELS: Readonly<Record<string, string>> = {
   matched: 'Matched',
@@ -61,7 +62,7 @@ export function LoanApplicationScreen({ applicationId, onBack }: { readonly appl
   const delivery = answer.deliveries[0];
 
   return (
-    <ScrollView contentContainerStyle={opsStyles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={opsStyles.page}>
       <DrawerButton label="Back to referrals" onPress={onBack} />
       <OpsTitle eyebrow={row.reference} title={row.schoolName} copy={`${row.lenderName} · submitted ${shortDate(row.submittedAt)}`} />
       <View style={opsStyles.actions}>
@@ -170,7 +171,7 @@ export function LoanApplicationScreen({ applicationId, onBack }: { readonly appl
           </View>
         ))}
       </OpsCard>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

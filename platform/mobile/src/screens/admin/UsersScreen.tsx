@@ -20,6 +20,7 @@ import { AccountFormDrawer, RemoveAccountDrawer, ResetPasswordDrawer } from './A
 import { ManagedTeamDrawer, SupervisorDrawer } from './TeamDrawers';
 import { ACTION_LABELS, STATUS_FILTERS, actionsFor, lastSignIn, roleLabel, statusOf } from './accountsData';
 import type { AccountAction } from './accountsData';
+import { FormScroll } from '../../ui/FormScroll';
 
 const PAGE_SIZE = 50;
 const SEARCH_PAUSE_MS = 300;
@@ -111,7 +112,7 @@ export function UsersScreen() {
 
   return (
     <DropdownLayer>
-      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={styles.page}>
         <View style={styles.head}>
           <View style={styles.headText}>
             <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
@@ -181,7 +182,7 @@ export function UsersScreen() {
             {isLoading ? <ActivityIndicator color={colors.primary} /> : <Text style={[styles.moreText, { color: colors.link }]}>Show more</Text>}
           </Pressable>
         ) : null}
-      </ScrollView>
+      </FormScroll>
 
       {open?.kind === 'add' ? <AccountFormDrawer onClose={() => setOpen(null)} onSaved={saved} /> : null}
       {open?.kind === 'configure' ? <AccountFormDrawer account={open.account} onClose={() => setOpen(null)} onSaved={saved} /> : null}

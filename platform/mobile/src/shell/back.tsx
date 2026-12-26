@@ -8,15 +8,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import { Animated, BackHandler, PanResponder, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { isBackSwipe } from './backSwipe';
+import { isBackSwipe, startsBackSwipe } from './backSwipe';
 
 type Step = () => void;
 type Register = (step: Step) => () => void;
 
 const BackContext = createContext<Register>(() => () => undefined);
 
-/** Where the swipe starts: the page's own side margin, so no control is under it. */
-const EDGE = 16;
 const SETTLE_MS = 160;
 
 /** While this screen is shown, going back runs `step` instead of leaving the page. */
@@ -60,14 +58,24 @@ export function BackArea({ onBack, children }: { readonly onBack: Step | null; r
   );
 }
 
-/** The iPhone's swipe: the page follows the finger from the left edge, and goes back when let go far or fast enough. */
+/**
+ * The iPhone's swipe: the touch stays with the page until it moves sideways
+ * from the left edge, so taps and scrolling there work. The page then follows
+ * the finger, and goes back when let go far or fast enough.
+ */
 function SwipeArea({ goBack, children }: { readonly goBack: Step | null; readonly children: ReactNode }) {
   const { width } = useWindowDimensions();
   const slide = useRef(new Animated.Value(0)).current;
+  // Kept outside the responder: a new page brings a new one mid-touch.
+  const from = useRef(0);
   const pan = useMemo(() => {
     const settle = () => Animated.timing(slide, { toValue: 0, duration: SETTLE_MS, useNativeDriver: true }).start();
     return PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
+        from.current = nativeEvent.pageX;
+        return false;
+      },
+      onMoveShouldSetPanResponderCapture: (_, move) => goBack !== null && startsBackSwipe(from.current, move),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, { dx }) => slide.setValue(Math.max(0, dx)),
       onPanResponderRelease: (_, move) => {
@@ -84,14 +92,12 @@ function SwipeArea({ goBack, children }: { readonly goBack: Step | null; readonl
     });
   }, [goBack, slide, width]);
   return (
-    <View style={styles.area}>
+    <View {...pan.panHandlers} style={styles.area}>
       <Animated.View style={[styles.area, { transform: [{ translateX: slide }] }]}>{children}</Animated.View>
-      {goBack ? <View {...pan.panHandlers} style={styles.edge} accessible={false} importantForAccessibility="no" /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   area: { flex: 1 },
-  edge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: EDGE },
 });

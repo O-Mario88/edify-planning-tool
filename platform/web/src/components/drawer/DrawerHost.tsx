@@ -491,6 +491,9 @@ export function DrawerHost() {
           </div>
           <footer className="flex flex-wrap justify-end gap-2 border-t border-[var(--edify-border)] px-5 py-3">
             <button type="button" onClick={requestClose} className="edify-action-button secondary h-10 px-4">{drawer?.cancelLabel || 'Close'}</button>
+            {drawer?.otherAction?.href ? (
+              <a href={withDrawer('', drawer.otherAction.href)} className="edify-action-button secondary inline-flex h-10 items-center px-4">{drawer.otherAction.text}</a>
+            ) : null}
             {drawer?.canSubmit ? (
               <button type="submit" disabled={busy} aria-busy={busy} className="edify-action-button primary h-10 px-4 disabled:opacity-60">{busy ? 'Saving…' : drawer.submitLabel || 'Save'}</button>
             ) : null}

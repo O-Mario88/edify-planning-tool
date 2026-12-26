@@ -34,6 +34,11 @@ export function cardHeight(windowHeight: number, covered: number, topInset: numb
   return covered === 0 ? most : Math.max(LEAST, Math.min(most, windowHeight - covered - topInset - AIR * 2));
 }
 
+/** How much of a page ending at `bottom` the keyboard covers: the tab bar under the page is covered first. */
+export function overlapOf(covered: number, windowHeight: number, bottom: number): number {
+  return Math.max(0, bottom - (windowHeight - covered));
+}
+
 /** How far the body scrolls to show a field at `top` whole; 0 when it already shows. */
 export function scrollToShow(field: { readonly top: number; readonly height: number }, body: { readonly top: number; readonly height: number }): number {
   const above = field.top - (body.top + AIR);

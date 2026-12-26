@@ -38,6 +38,7 @@ import { PageLinkContext } from '../ui/page/shared';
 import { WebDrawer } from '../ui/WebDrawer';
 import { PlanningDrawer } from '../ui/planning/PlanningDrawer';
 import { AddToProjectDrawer } from './SchoolActionDrawers';
+import { FormScroll } from '../ui/FormScroll';
 
 interface ProfileQuery {
   readonly tab: string;
@@ -225,15 +226,11 @@ export function SchoolProfileScreen({
   return (
     <PageLinkContext.Provider value={openLink}>
       <MakeRoomContext.Provider value={makeRoom}>
-        <ScrollView
+        <FormScroll
           ref={scroller}
           onScroll={trackScroll}
           scrollEventThrottle={16}
           contentContainerStyle={styles.page}
-          keyboardShouldPersistTaps="handled"
-          // The Report location form sits at the foot of the profile: a
-          // focused field scrolls above the keyboard (iOS; Android resizes).
-          automaticallyAdjustKeyboardInsets
         >
           <Pressable onPress={onBack} accessibilityRole="link" hitSlop={8} style={styles.back}>
             <ChevronLeft size={14} color={colors.link} />
@@ -296,7 +293,7 @@ export function SchoolProfileScreen({
           ) : (
             <ActivityIndicator color={colors.primary} accessibilityLabel="Loading the school's profile" />
           )}
-        </ScrollView>
+        </FormScroll>
         {isProjectOpen ? (
           <AddToProjectDrawer
             schoolId={schoolId}

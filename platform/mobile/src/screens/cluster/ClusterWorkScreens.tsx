@@ -4,7 +4,7 @@
  * is Progress & Reports (ProgressScreen).
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
 import type { ActionItem, LeaderRequest } from '../../gen/edify/clusters/v1/mobilization_pb';
@@ -16,6 +16,7 @@ import { DrawerButton } from '../../ui/drawerParts';
 import { Select } from '../../ui/Select';
 import { longDate } from './clusterRoutes';
 import { Field, Muted, Notice, OpsCard, OpsTitle, SectionLabel, StateBadge, opsStyles } from './opsParts';
+import { FormScroll } from '../../ui/FormScroll';
 
 const METHOD = ClusterMobilizationService.method;
 
@@ -65,7 +66,7 @@ export function ActionItemsScreen({ clusterId, clusterName }: ClusterProps) {
   };
 
   return (
-    <ScrollView contentContainerStyle={opsStyles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={opsStyles.page}>
       <OpsTitle eyebrow={clusterName} title="Action items" copy="What the cluster agreed to do, who owns it and by when." />
       <Notice text={notice} />
       <Notice text={error} isError />
@@ -118,7 +119,7 @@ export function ActionItemsScreen({ clusterId, clusterName }: ClusterProps) {
           ) : null}
         </OpsCard>
       ))}
-    </ScrollView>
+    </FormScroll>
   );
 }
 
@@ -141,7 +142,7 @@ export function RequestsScreen({ clusterId, clusterName }: ClusterProps) {
   useEffect(load, [load]);
 
   return (
-    <ScrollView contentContainerStyle={opsStyles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={opsStyles.page}>
       <OpsTitle eyebrow={clusterName} title="Requests to staff" copy="Ask your CCEO for help, or raise a concern about the cluster." />
       <Notice text={notice} />
       <Notice text={error} isError />
@@ -182,6 +183,6 @@ export function RequestsScreen({ clusterId, clusterName }: ClusterProps) {
           ) : null}
         </OpsCard>
       ))}
-    </ScrollView>
+    </FormScroll>
   );
 }

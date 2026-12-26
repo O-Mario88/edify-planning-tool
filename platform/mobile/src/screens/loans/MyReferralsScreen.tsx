@@ -19,6 +19,7 @@ import { Select } from '../../ui/Select';
 import { Field, Muted, Notice, OpsCard, OpsTitle, SectionLabel, opsStyles } from '../cluster/opsParts';
 import { Line, StatusPill } from './loanParts';
 import { formatMoney, parseMoney, shortDate, todayISO } from './loanRoutes';
+import { FormScroll } from '../../ui/FormScroll';
 
 const METHOD = LoanReferralService.method;
 
@@ -137,7 +138,7 @@ function ReferralScreen({ applicationId, onBack }: { readonly applicationId: str
   const choices = [...(answer?.actions ?? []).map((choice) => ({ value: choice.value, label: choice.label })), { value: 'message', label: 'Send a message to Edify' }];
   const needsNote = action === 'decline' || action === 'request_information' || action === 'close' || action === 'message';
   return (
-    <ScrollView contentContainerStyle={opsStyles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={opsStyles.page}>
       <DrawerButton label="All referrals" onPress={onBack} />
       <OpsTitle eyebrow={row.reference} title={row.schoolName} copy={`Submitted ${shortDate(row.submittedAt)}`} />
       <StatusPill status={row.status} label={row.statusLabel} />
@@ -190,6 +191,6 @@ function ReferralScreen({ applicationId, onBack }: { readonly applicationId: str
           </View>
         ))}
       </OpsCard>
-    </ScrollView>
+    </FormScroll>
   );
 }

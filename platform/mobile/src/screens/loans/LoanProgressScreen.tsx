@@ -6,7 +6,7 @@
  * (a payment the school reports waits for the lender's verification).
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { home } from '../../config/homeCountry';
 import { CalendarCheck, Check, Circle, Clock, MessageSquare } from 'lucide-react-native';
 
@@ -19,6 +19,7 @@ import { Select } from '../../ui/Select';
 import { parseMoney } from './loanRoutes';
 import { LoanHero, LoanSheet, PrimaryButton, StatusChip } from './loanUi';
 import type { ProgressPanel } from './StaffLoansScreen';
+import { FormScroll } from '../../ui/FormScroll';
 
 interface LoanProgressScreenProps {
   readonly applicationId: string;
@@ -56,7 +57,7 @@ export function LoanProgressScreen({ applicationId, initialPanel, onBack }: Loan
   const row = progress?.row;
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.page}>
       <LoanHero eyebrow={row?.reference} title={row?.schoolName ?? 'Loan progress'} subtitle={row?.lenderName} onBack={onBack} />
       <LoanSheet>
         {error ? (
@@ -153,7 +154,7 @@ export function LoanProgressScreen({ applicationId, initialPanel, onBack }: Loan
           </View>
         ) : null}
       </LoanSheet>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

@@ -6,7 +6,7 @@
  * a word suggesting the server has the change when only the phone does.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Check, Crosshair, MapPin, RefreshCw, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,6 +21,7 @@ import { useOffline } from './OfflineContext';
 import { STATUS_TEXT } from './queueLogic';
 import { sheetTop } from './sheetTop';
 import type { CachedSchool, CaptureKind, CaptureTarget, QueuedCapture } from './store';
+import { FormScroll } from '../ui/FormScroll';
 
 const BLUE = '#1d6fe0';
 const BAND_COLOR = { good: '#15803d', confirm: '#b45309', recapture: '#b91c1c' } as const;
@@ -146,7 +147,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
             <X size={24} color={colors.text} />
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <FormScroll isInSheet contentContainerStyle={styles.body}>
           {step.name === 'start' ? (
             <>
               <Text style={[styles.lead, { color: colors.text }]}>
@@ -206,7 +207,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
             />
           ) : null}
           {step.name === 'saved' ? <Saved capture={step.capture} isSignedIn={isSignedIn} onDone={() => onClose(step.capture)} /> : null}
-        </ScrollView>
+        </FormScroll>
       </View>
     </Modal>
   );

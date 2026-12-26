@@ -6,7 +6,7 @@
  * addresses and the switch; other staff see why a lender is not offered.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Switch, Text, View } from 'react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
 import type { LenderChannel, ListLenderChannelsResponse } from '../../gen/edify/loans/v1/loans_pb';
@@ -15,6 +15,7 @@ import { useTheme } from '../../theme';
 import { DrawerButton } from '../../ui/drawerParts';
 import { Field, Muted, Notice, OpsCard, OpsTitle, opsStyles } from '../cluster/opsParts';
 import { StatusPill } from './loanParts';
+import { FormScroll } from '../../ui/FormScroll';
 
 const METHOD = LoanReferralService.method;
 
@@ -31,7 +32,7 @@ export function LenderChannelsScreen() {
   }, [api]);
   useEffect(load, [load]);
   return (
-    <ScrollView contentContainerStyle={opsStyles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={opsStyles.page}>
       <OpsTitle
         eyebrow="School loans"
         title="Lending partners"
@@ -45,7 +46,7 @@ export function LenderChannelsScreen() {
       {answer?.channels.map((channel) => (
         <ChannelCard key={channel.partnerId} channel={channel} canManage={answer.canManage} onSaved={load} />
       ))}
-    </ScrollView>
+    </FormScroll>
   );
 }
 

@@ -16,7 +16,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -26,8 +25,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fonts, useTheme } from '../theme';
 import { DropdownLayer, MakeRoomContext } from './Dropdown';
-import { cardHeight, scrollToShow } from './keyboardRoom';
+import { useKeyboardOwner } from './keyboardOwner';
+import { cardHeight } from './keyboardRoom';
 import { useKeyboardCover } from './useKeyboardCover';
+import { useShowField } from './useShowField';
 
 /** Card inset from the screen's sides, and its widest size (30rem). */
 const SIDE_INSET = 20;
@@ -72,6 +73,7 @@ export function Drawer({
   const offset = useRef(0);
   const insets = useSafeAreaInsets();
   const covered = useKeyboardCover();
+  useKeyboardOwner();
 
   useEffect(() => {
     Animated.parallel([
@@ -94,25 +96,7 @@ export function Drawer({
     body.current?.scrollTo({ y: offset.current + pixels, animated: false });
   }, []);
 
-  /** Brings the field being typed in into the body, once the card has its new height. */
-  function showField() {
-    if (covered === 0) {
-      return;
-    }
-    const field = TextInput.State.currentlyFocusedInput();
-    const list = body.current?.getNativeScrollRef();
-    if (!field || !list) {
-      return;
-    }
-    list.measureInWindow((_x, top, _width, height) =>
-      field.measureInWindow((_fieldX, fieldTop, _fieldWidth, fieldHeight) => {
-        const pixels = scrollToShow({ top: fieldTop, height: fieldHeight }, { top, height });
-        if (pixels !== 0) {
-          body.current?.scrollTo({ y: Math.max(0, offset.current + pixels), animated: true });
-        }
-      }),
-    );
-  }
+  const showField = useShowField({ body, offset, covered });
 
   function trackScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     offset.current = event.nativeEvent.contentOffset.y;
@@ -162,6 +146,7 @@ export function Drawer({
               ref={body}
               onScroll={trackScroll}
               onLayout={showField}
+              onFocus={showField}
               scrollEventThrottle={16}
               contentContainerStyle={styles.body}
               keyboardShouldPersistTaps="handled"
@@ -202,5 +187,5 @@ const styles = StyleSheet.create({
   },
   body: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 16, gap: 16 },
   required: { fontFamily: fonts.medium, fontSize: 13, textAlign: 'right' },
-  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, paddingHorizontal: 18, paddingVertical: 10, borderTopWidth: 1 },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10, paddingHorizontal: 18, paddingVertical: 10, borderTopWidth: 1 },
 });

@@ -69,7 +69,7 @@ func TestVerifyDrawerStandsOnTheSalesforceID(t *testing.T) {
 	if got := withID.GetItems()[2].GetText(); got != "TR-1" {
 		t.Fatalf("id %q", got)
 	}
-	if got := withID.GetItems()[len(withID.GetItems())-2].GetNote().GetText(); got != decisionNote {
+	if got := withID.GetItems()[len(withID.GetItems())-1].GetNote().GetText(); got != decisionNote {
 		t.Fatalf("decision note %q", got)
 	}
 	wantReturn(t, withID)
@@ -96,17 +96,16 @@ func TestVerifyDrawerStandsOnTheSalesforceID(t *testing.T) {
 	}
 }
 
-// wantReturn holds the form to its foot: the note names Return, so the way to
-// it is there whether or not the lead may verify.
+// wantReturn holds the form to its buttons: the note names Return, so the way to
+// it stands beside them whether or not the lead may verify.
 func wantReturn(t *testing.T, drawer *screensv1.PageDrawer) {
 	t.Helper()
-	items := drawer.GetItems()
-	links := items[len(items)-1].GetBlock().GetPanel().GetItems()[0].GetLinks().GetLinks()
-	if len(links) != 1 || links[0].GetText() != "Return" || !links[0].GetDrawer() || links[0].GetHref() != "/pl/review-queue/a1/return-drawer" {
-		t.Fatalf("return: %v", links)
+	link := drawer.GetOtherAction()
+	if link.GetText() != "Return" || !link.GetDrawer() || link.GetHref() != "/pl/review-queue/a1/return-drawer" {
+		t.Fatalf("return: %v", link)
 	}
-	if !plReturnPath.MatchString(links[0].GetHref()) {
-		t.Fatalf("%s is not a return this service saves", links[0].GetHref())
+	if !plReturnPath.MatchString(link.GetHref()) {
+		t.Fatalf("%s is not a return this service saves", link.GetHref())
 	}
 }
 

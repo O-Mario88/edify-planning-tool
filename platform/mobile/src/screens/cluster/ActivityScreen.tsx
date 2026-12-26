@@ -18,6 +18,7 @@ import { useTheme } from '../../theme';
 import { DrawerButton } from '../../ui/drawerParts';
 import { longDate } from './clusterRoutes';
 import { ChoiceRow, Field, Muted, Notice, OpsCard, OpsTitle, SectionLabel, StateBadge, opsStyles, stateLabel } from './opsParts';
+import { FormScroll } from '../../ui/FormScroll';
 
 const METHOD = ClusterMobilizationService.method;
 const CHANNELS = [
@@ -76,7 +77,7 @@ export function ActivityScreen({ activityId, onBack }: { readonly activityId: st
   const summary = SUMMARY_ORDER.filter((key) => board.counts[key]).map((key) => `${board.counts[key]} ${stateLabel(key).toLowerCase()}`);
 
   return (
-    <ScrollView contentContainerStyle={opsStyles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={opsStyles.page}>
       <Back onBack={onBack} />
       <OpsTitle
         eyebrow={activity?.type}
@@ -165,7 +166,7 @@ export function ActivityScreen({ activityId, onBack }: { readonly activityId: st
           run(api.call(METHOD.saveMinutes, { activityId, discussion, decisions, submit }), submit ? 'Minutes submitted.' : 'Minutes saved.')
         }
       />
-    </ScrollView>
+    </FormScroll>
   );
 }
 

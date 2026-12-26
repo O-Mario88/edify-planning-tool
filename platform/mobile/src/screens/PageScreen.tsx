@@ -50,6 +50,7 @@ import { isNotDrawn } from '../webOnly';
 import { WebOnlyScreen } from './MoreScreen';
 import { WebDrawer } from '../ui/WebDrawer';
 import { PlanningDrawer } from '../ui/planning/PlanningDrawer';
+import { FormScroll } from '../ui/FormScroll';
 
 type Query = Readonly<Record<string, string>>;
 
@@ -314,7 +315,7 @@ export function PageScreen({
       <PageFormContext.Provider value={formHost}>
         <PickContext.Provider value={picks}>
           <MakeRoomContext.Provider value={makeRoom}>
-            <ScrollView
+            <FormScroll
               ref={scroller}
               onScroll={trackScroll}
               onTouchStart={() => {
@@ -322,8 +323,6 @@ export function PageScreen({
               }}
               scrollEventThrottle={16}
               contentContainerStyle={styles.page}
-              keyboardShouldPersistTaps="handled"
-              automaticallyAdjustKeyboardInsets
               refreshControl={<RefreshControl refreshing={isBusy && data !== null} onRefresh={() => void load()} />}
             >
               {header?.backLabel ? (
@@ -376,7 +375,7 @@ export function PageScreen({
               ) : (
                 <PageSkeleton />
               )}
-            </ScrollView>
+            </FormScroll>
             {drawer ? (
               <WebDrawer
                 key={drawer}
