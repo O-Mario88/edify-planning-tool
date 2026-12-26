@@ -21,10 +21,19 @@ import (
 // new-district form. Go's own saves are internal/admindesk's.
 const GeographyPath = "/admin-panel/region-district-setup"
 
-// The keys of the page's two forms.
+// DistrictsTitle heads the list of districts, which internal/admindesk draws
+// with its controls.
+const DistrictsTitle = "Active Districts by Region"
+
+// The keys of the page's forms. Uganda's levels above and below the district
+// come from its own registry; another country's administrator adds to every
+// level, as its places are what was typed or uploaded when it was added.
 const (
 	NewDistrictForm = "/admin/region-district-setup"
 	NewGroupForm    = "create_group"
+	NewRegionForm   = "create_region"
+	NewSubForm      = "create_sub_county"
+	NewParishForm   = "create_parish"
 )
 
 type region struct {
@@ -65,7 +74,16 @@ func (s *Service) geography(ctx context.Context, p auth.Principal) (*screensv1.G
 			listed = append(listed, text("No districts registered in this region."))
 		}
 	}
-	blocks = append(blocks, titled("Active Districts by Region", listed...), groupsBlock(groups, slices.Contains(rules.DistrictProfileRoles, p.ActiveRole)))
+	links := slices.Contains(rules.DistrictProfileRoles, p.ActiveRole)
+	if !homecountry.IsUganda() {
+		added, err := s.placesBlocks(ctx, regions)
+		if err != nil {
+			return nil, true, err
+		}
+		return page(header("Administration", "Geographical Location Setup", "Add places, and say which need a night away"),
+			GeographyPath, append(append(blocks, added...), groupsBlock(groups, links))...), true, nil
+	}
+	blocks = append(blocks, titled(DistrictsTitle, listed...), groupsBlock(groups, links))
 	options := []*screensv1.DrawerOption{{Value: "", Label: "Select Region..."}}
 	for _, r := range regions {
 		options = append(options, &screensv1.DrawerOption{Value: r.id, Label: closedschools.Collapse(r.name)})

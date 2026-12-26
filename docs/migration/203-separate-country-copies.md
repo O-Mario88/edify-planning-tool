@@ -18,12 +18,14 @@ Nothing here is in production. Every program below refuses to run against produc
 
 1. A platform super admin opens **Countries**, then **Add a country**.
 2. They choose the country. Its currency, time zone, telephone code and map limits are filled in and can be changed.
-3. They upload a CSV or Excel file of its places and name the country's first administrator.
+3. They add its places with **Add province**, **Add district** and so on, in the country's own words, or from a CSV or Excel file, or both. A file adds to what is typed, and every place can be corrected or removed on the screen. At least one province with one district is needed. They also name the country's first administrator.
 4. The country host makes the database and starts the copy. The page shows each step.
 5. The page gives a one-time link for the first administrator to choose a password. At this point only that country's administrators can get in.
 6. The super admin records where it was checked that the country's law lets its data be kept there, then opens the country to staff.
 
 A country can be paused and opened again. A setup that stops says why, and **Try again** starts it cleanly. Nothing else with the same database name is ever removed.
+
+The country's own administrator can add to every level later, on **Geographical Location Setup**. That right is given in a new country's own database only (`internal/countrybuild`), so no role file changes and Uganda's page stays as it is. A place added there reaches the country registry the next time `countryhost` starts. Renaming or removing a place after the country opens is not built.
 
 A platform super admin is an Admin whose address was granted with `frontdoor grant-admin`. An ordinary Admin cannot add a country.
 
@@ -66,6 +68,7 @@ After an app update, run `make-blank.sh --update` and restart `countryhost`. Set
 - background jobs finish, and totals arrive;
 - a killed copy comes back, other copies do not notice, and copies run while the front door is down;
 - pause, resume, a stopped setup, try again, and a lost link;
+- places are typed, uploaded, corrected and put back, and the country's administrator adds to every level afterwards;
 - the first administrator's pages show no Ugandan words.
 
 The Go gateway's existing Uganda tests also pass. CI runs the countries' tests in the job "Separate countries".

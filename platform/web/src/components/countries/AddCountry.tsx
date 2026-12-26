@@ -2,7 +2,7 @@
 
 /*
  * Add a country (docs/migration/203): choose it, check what was filled in,
- * give the file of its places and the first administrator, and say where it
+ * type its places or give a file of them, name the first administrator, and say where it
  * runs. The country's own database and copy of the app are then made with no
  * change to the code (internal/countryhost).
  */
@@ -12,10 +12,14 @@ import { useRef, useState } from 'react';
 import { countriesHref, formFor, placesTemplate, specOf } from '@/lib/onboarding';
 import type { CountryFact, CountryForm, HostingPlace, Levels, PlacesRead } from '@/lib/onboarding';
 
+import { levelsUsed, placesOf, withPlaces } from '@/lib/places';
+import type { PlaceNode } from '@/lib/places';
+
 import { BUTTON_OUTLINE, BUTTON_PRIMARY } from '../blocks/buttons';
 import { Card } from '../blocks/Card';
 import { FIELD, HINT, LABEL, NoticeLine } from './fields';
 import { askOnboarding } from './onboardingClient';
+import { PlacesEditor } from './PlacesEditor';
 
 const TITLE = 'text-[length:var(--edify-text-title-size)] font-bold';
 const GRID = 'mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4';
@@ -41,7 +45,9 @@ export function AddCountry({ facts, taken, places }: { facts: readonly CountryFa
   const router = useRouter();
   const up = places.filter((p) => p.up);
   const [form, setForm] = useState<CountryForm>({ ...EMPTY, place: up.length === 1 ? (up[0]?.name ?? '') : '' });
-  const [read, setRead] = useState<(PlacesRead & { file: string }) | null>(null);
+  const [tree, setTree] = useState<readonly PlaceNode[]>([]);
+  const [read, setRead] = useState('');
+  const [wrongPlace, setWrongPlace] = useState<{ id: number | null; problem: string } | null>(null);
   const [wrong, setWrong] = useState<{ field: string; problem: string } | null>(null);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState<'' | 'file' | 'send'>('');
@@ -54,16 +60,15 @@ export function AddCountry({ facts, taken, places }: { facts: readonly CountryFa
   };
   const changeLevel = (level: keyof Levels, value: string) => {
     setForm((f) => ({ ...f, levels: { ...f.levels, [level]: value } }));
-    // The file was read by the old words.
-    setRead(null);
-    if (file.current) file.current.value = '';
     setWrong(null);
+    setWrongPlace(null);
   };
   const choose = (code: string) => {
     const fact = facts.find((f) => f.code === code);
     if (fact) setForm(formFor(fact, form));
-    setRead(null);
-    if (file.current) file.current.value = '';
+    setTree([]);
+    setRead('');
+    setWrongPlace(null);
     setWrong(null);
     setProblem('');
   };
@@ -80,17 +85,21 @@ export function AddCountry({ facts, taken, places }: { facts: readonly CountryFa
   };
 
   const readFile = async (chosen: File | undefined) => {
-    setRead(null);
+    setRead('');
     setWrong(null);
     if (!chosen) return;
     setBusy('file');
     try {
       const query = new URLSearchParams({ name: chosen.name, ...form.levels });
-      setRead({ ...(await askOnboarding<PlacesRead>(`/places?${query}`, chosen)), file: chosen.name });
+      const { places: found } = await askOnboarding<PlacesRead>(`/places?${query}`, chosen);
+      setTree((t) => withPlaces(t, found));
+      setWrongPlace(null);
+      setRead(`Added the places in ${chosen.name}. Check them below.`);
     } catch (error) {
       setWrong({ field: 'file', problem: error instanceof Error ? error.message : 'The file could not be read.' });
-      if (file.current) file.current.value = '';
     } finally {
+      // The same file can be chosen again once it is corrected.
+      if (file.current) file.current.value = '';
       setBusy('');
     }
   };
@@ -107,7 +116,15 @@ export function AddCountry({ facts, taken, places }: { facts: readonly CountryFa
   const send = async (event: React.FormEvent) => {
     event.preventDefault();
     setProblem('');
-    const request = specOf(form, read?.places ?? []);
+    const typed = placesOf(tree, form.levels);
+    const request = specOf(form, 'places' in typed ? typed.places : []);
+    // The form is read from the top: what is wrong above the places comes first.
+    if ('problem' in typed && (!('problem' in request) || request.field === 'places')) {
+      setWrong(null);
+      setWrongPlace({ ...typed });
+      if (typed.id === null) root.current?.querySelector<HTMLElement>('[data-places] button')?.focus();
+      return;
+    }
     if ('problem' in request) {
       setWrong(request);
       root.current?.querySelector<HTMLElement>(`[name="${request.field}"]`)?.focus();
@@ -126,9 +143,6 @@ export function AddCountry({ facts, taken, places }: { facts: readonly CountryFa
 
   const zones = facts.find((f) => f.code === form.code)?.zones ?? [];
   const levels = form.levels;
-  const total = read ? [
-    [read.count.regions, levels.region], [read.count.districts, levels.district], [read.count.subCounties, levels.subCounty], [read.count.parishes, levels.parish],
-  ].filter(([n]) => Number(n) > 0).map(([n, name]) => `${String(name) || 'other'}: ${Number(n).toLocaleString('en')}`).join(', ') : '';
   const danger = 'mt-1 text-[12.5px] font-semibold text-[#be123c] dark:text-[var(--edify-danger)]';
 
   return (
@@ -187,7 +201,7 @@ export function AddCountry({ facts, taken, places }: { facts: readonly CountryFa
 
       {form.code ? (
         <>
-          <Section title="Places" hint="What each level is called there, and one file that lists them all. The first two levels are needed; the others can be left empty.">
+          <Section title="Places" hint="What each level is called there, then the places themselves. The first two levels are needed; the others can be left empty.">
             <div className={GRID}>
               {(['region', 'district', 'subCounty', 'parish'] as const).map((level, i) => (
                 <label key={level} className={LABEL}>
@@ -197,13 +211,17 @@ export function AddCountry({ facts, taken, places }: { facts: readonly CountryFa
                 </label>
               ))}
             </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div data-places className="mt-5">
+              <h3 className="text-[14px] font-bold">{`${form.name}’s places`}</h3>
+              <PlacesEditor key={form.code} tree={tree} levels={levels} wrong={wrongPlace} onChange={(next) => { setTree(next); setWrongPlace(null); setWrong(null); }} />
+            </div>
+            <div className="mt-5 grid gap-4 border-t border-[var(--edify-border)] pt-4 sm:grid-cols-2">
               <div className={LABEL}>
-                <label htmlFor="places-file">File of places (.xlsx or .csv)</label>
-                <input ref={file} id="places-file" name="file" type="file" accept=".xlsx,.csv" className="mt-1 text-[14px] font-medium" disabled={busy !== ''} aria-describedby="file-note"
+                <label htmlFor="places-file">Have a long list? Add it from a file (.xlsx or .csv)</label>
+                <input ref={file} id="places-file" name="file" type="file" accept=".xlsx,.csv" className="mt-1 max-w-full text-[14px] font-medium" disabled={busy !== ''} aria-describedby="file-note"
                   onChange={(e) => void readFile(e.target.files?.[0])} />
                 <span id="file-note" role="status" className={wrong?.field === 'file' ? danger : HINT}>
-                  {wrong?.field === 'file' ? wrong.problem : busy === 'file' ? 'Reading the file…' : read ? `Read ${read.file}. ${total}.` : `One line for each place, with the columns ${[levels.region, levels.district, levels.subCounty, levels.parish].filter(Boolean).join(', ')}.`}
+                  {wrong?.field === 'file' ? wrong.problem : busy === 'file' ? 'Reading the file…' : read || `One line for each place, with the columns ${levelsUsed(levels).join(', ')}. It adds to what is typed above.`}
                 </span>
                 <button type="button" className={`${BUTTON_OUTLINE} mt-2 self-start`} onClick={downloadTemplate}>Download a file to fill in</button>
               </div>

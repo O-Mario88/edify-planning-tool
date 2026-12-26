@@ -32,7 +32,7 @@ describe('adding a country', () => {
     expect(specOf({ ...form, currency: 'KSh' + '1' }, places)).toMatchObject({ field: 'currency' });
     expect(specOf({ ...form, south: '9' }, places)).toMatchObject({ field: 'south' });
     expect(specOf({ ...form, south: '' }, places)).toMatchObject({ field: 'south' });
-    expect(specOf(form, [])).toEqual({ field: 'file', problem: 'Choose the file that lists every sub-county.' });
+    expect(specOf(form, [])).toEqual({ field: 'places', problem: 'Add at least one sub-county.' });
     expect(specOf({ ...form, headOffice: 'Nairobi' }, places)).toMatchObject({ field: 'headOffice' });
     expect(specOf({ ...form, adminEmail: 'ada' }, places)).toMatchObject({ field: 'adminEmail' });
     expect(specOf({ ...form, place: '' }, places)).toMatchObject({ field: 'place' });

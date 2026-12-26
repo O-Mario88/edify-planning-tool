@@ -144,6 +144,14 @@ func TestASuperAdminOnboardsCountriesFromTheApp(t *testing.T) {
 		}
 	})
 
+	t.Run("a country's administrator adds places to every level", func(t *testing.T) {
+		defer w.as(t)()
+		for _, s := range samples {
+			a := at{w, s.code, "edify_country_" + strings.ToLower(s.code), map[string]string{"admin": tokens[s.code]}}
+			a.addPlaces()
+		}
+	})
+
 	if web := os.Getenv("EDIFY_TEST_WEB"); web != "" {
 		t.Run("a country is added in a browser, and its administrator signs in there", func(t *testing.T) {
 			cmd := exec.Command("node", "scripts/check-add-country.mjs", w.door, bossEmail, goodSecret, os.Getenv("EDIFY_TEST_PICTURES"))
@@ -200,6 +208,13 @@ func TestASuperAdminOnboardsCountriesFromTheApp(t *testing.T) {
 			}
 			return ready == len(samples)
 		})
+		// The host started again, so places added since are in the registry.
+		for _, s := range samples {
+			if n := w.sql("edify_country_"+strings.ToLower(s.code), `SELECT count(*)::text FROM country_registry.admin_unit u JOIN country_registry.admin_unit p ON p.id = u.parent_id
+WHERE (u.official_name, p.official_name) IN (('New District', 'New Region'), ('New Sector', 'New District'), ('New Cell', 'New Sector'))`); n != "3" {
+				t.Errorf("%s's registry has %s of the 3 places added below a region", s.name, n)
+			}
+		}
 	})
 
 	t.Run("a copy that stops is started again, and the front door can go away", func(t *testing.T) {

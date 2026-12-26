@@ -250,7 +250,16 @@ func (b *Builder) Refresh(ctx context.Context, s homecountry.Settings) error {
 	if err := installation.Matches(ctx, conn, s); err != nil {
 		return err
 	}
-	return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error { return Localize(ctx, tx, s) })
+	return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		if err := Localize(ctx, tx, s); err != nil {
+			return err
+		}
+		// The setup files take back what they did not give.
+		if _, err := tx.Exec(ctx, grants); err != nil {
+			return fmt.Errorf("countrybuild: letting the country add places: %w", err)
+		}
+		return registerAdded(ctx, tx)
+	})
 }
 
 // Reinvite makes the first administrator a new one-time link.

@@ -67,20 +67,44 @@ try {
   must((await page.getByLabel('Level 3').inputValue()) === 'Ward', 'and what its places are called');
 
   await page.getByRole('button', { name: 'Add Tanzania' }).click();
-  await page.getByText('Choose the file that lists every district.').waitFor();
-  say('ok: a missing file is asked for');
+  await page.getByText('Add at least one region and one district.').waitFor();
+  say('ok: missing places are asked for');
+  await page.getByRole('button', { name: 'Add region' }).click();
+  const box = (name) => page.getByRole('textbox', { name, exact: true });
+  await box('Region 1').pressSequentially('Arusha');
+  await page.getByRole('button', { name: 'Add Tanzania' }).click();
+  await page.getByText('Add at least one district in Arusha.').waitFor();
+  await page.getByRole('button', { name: 'Add district in Arusha' }).click();
+  must(await box('District 1 in Arusha').evaluate((el) => el === document.activeElement), 'a new box is ready to type in');
+  await page.keyboard.type('Meru');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Karatuu');
+  must((await box('District 2 in Arusha').inputValue()) === 'Karatuu', 'Enter goes on to the next district');
+  await box('District 2 in Arusha').fill('Karatu');
+  await page.getByRole('button', { name: 'wards in Meru' }).click();
+  await page.getByRole('button', { name: 'Add ward in Meru' }).click();
+  await page.keyboard.type('Usa River');
+  await page.getByText('Region: 1, District: 2, Ward: 1.').waitFor();
+  await picture('typed-places');
+  await noSidewaysScroll('the places typed four levels deep');
+  await page.getByRole('button', { name: 'Remove Meru' }).click();
+  await page.getByText('Region: 1, District: 1.').waitFor();
+  await page.getByRole('button', { name: 'Put it back' }).click();
+  await page.getByText('Region: 1, District: 2, Ward: 1.').waitFor();
+  say('ok: a place removed by mistake is put back with what was in it');
   const file = page.locator('#places-file');
   await file.setInputFiles({ name: 'places.csv', mimeType: 'text/csv', buffer: Buffer.from('Town,Street\nArusha,Main\n') });
   await page.getByText(/first line must name the columns/).waitFor();
   say('ok: a file with the wrong columns is refused in plain words');
   await file.setInputFiles({ name: 'places.csv', mimeType: 'text/csv', buffer: Buffer.from('Region,District,Ward,Village\nArusha,Meru,Usa River,Magadirisho\nArusha,Karatu,Karatu,\nMwanza,Ilemela,Buswelu,\n') });
-  await page.getByText('Region: 2, District: 3, Ward: 3, Village: 1').waitFor();
+  await page.getByText('Region: 2, District: 3, Ward: 3, Village: 1.').waitFor();
+  say('ok: a file adds to what was typed and repeats nothing');
   await page.getByLabel(/near the head office/).fill('Nowhere');
   await page.getByLabel('Full Name').fill('Amina Juma');
   await page.getByLabel('Email Address').fill('amina@tz.test');
   await page.getByRole('button', { name: 'Add Tanzania' }).click();
-  await page.getByText('“Nowhere” is not in the file.').waitFor();
-  say('ok: a district that is not in the file is refused');
+  await page.getByText('“Nowhere” is not one of the places above.').waitFor();
+  say('ok: a district that was not added is refused');
   await page.getByLabel(/near the head office/).fill('meru');
   await picture('add-country');
   await noSidewaysScroll('the page that adds one');
@@ -119,13 +143,20 @@ try {
   await page.getByText('Your password is set.').waitFor();
   await signIn('amina@tz.test', password);
   must((await page.evaluate(() => document.documentElement.dataset.country)).includes('"code":"TZ"'), 'Amina is in Tanzania’s copy');
-  for (const path of ['/home', '/dashboard', '/schools', '/country-map', '/calendar', '/my-plan/smart-route', '/countries', '/cost-settings', '/admin-panel/users']) {
+  for (const path of ['/home', '/dashboard', '/schools', '/country-map', '/calendar', '/my-plan/smart-route', '/countries', '/cost-settings', '/admin-panel/users', '/admin-panel/region-district-setup']) {
     const answer = await page.goto(`${door}${path}`);
     const words = await page.locator('body').innerText();
     const found = ['Uganda', 'UGX', 'Kampala'].filter((word) => words.includes(word));
     must(answer.status() < 500 && found.length === 0, `Tanzania’s ${path} opens and says nothing of Uganda${found.length ? ` (${found})` : ''}`);
-    if (path === '/country-map' || path === '/home') await picture(`tz${path.replaceAll('/', '-')}`);
+    if (['/country-map', '/home', '/admin-panel/region-district-setup'].includes(path)) await picture(`tz${path.replaceAll('/', '-')}`);
   }
+  await page.goto(`${door}/admin-panel/region-district-setup`);
+  await page.getByLabel('Region name').fill('Dodoma');
+  await page.getByRole('button', { name: 'Add region' }).click();
+  await page.getByRole('row', { name: /Dodoma None yet/ }).waitFor();
+  must(await page.getByRole('row', { name: /Arusha Meru Usa River/ }).isVisible(), 'and sees every place with its menu');
+  await picture('places-after-opening');
+  say('ok: the country’s administrator adds a region after it opens');
   must(!(await page.getByRole('link', { name: 'Add a country' }).count()), 'a country’s own administrator is not offered to add countries');
 
   await page.goto(invitation);

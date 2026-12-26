@@ -68,6 +68,44 @@ func (a at) hire(who, name, role, district string) {
 	a.tokens[who] = a.w.signIn(a.code, email)
 }
 
+// addPlaces adds a place at each level, under the one added before it, and
+// checks that none can be there twice.
+func (a at) addPlaces() {
+	t := a.w.t
+	t.Helper()
+	const path = "/admin-panel/region-district-setup"
+	refused := func(form string, values map[string]string, words string) {
+		t.Helper()
+		r := a.w.ask(a.code, a.tokens["admin"], http.MethodPost, "/edify.screens.v1.PageDrawerService/SaveDrawer", map[string]any{"path": path, "form": form, "values": values})
+		if !strings.Contains(string(r.body), words) || strings.Contains(string(r.body), `"saved":true`) {
+			t.Errorf("%s: %s %v: %.300s, want %q", a.code, form, values, r.body, words)
+		}
+	}
+	id := func(table, name string) string { return a.sql(`SELECT id FROM `+table+` WHERE name = $1`, name) }
+	if text := a.page("admin", path); !strings.Contains(text, "Add a province") || !strings.Contains(text, "Add a sector") && a.code != "ZZ" {
+		t.Errorf("%s's page does not use its own words: %.900s", a.code, text)
+	}
+	a.save("admin", path, map[string]string{"place_name": " New  Region "}, "create_region")
+	refused("create_region", map[string]string{"place_name": "new region"}, "New Region is already in")
+	refused("create_region", map[string]string{"place_name": " "}, "Enter the name of the province.")
+	a.save("admin", path, map[string]string{"district_name": "New District", "region_id": id("region", "New Region")}, "/admin/region-district-setup")
+	refused("/admin/region-district-setup", map[string]string{"district_name": "NEW DISTRICT", "region_id": a.sql(`SELECT id FROM region WHERE name <> 'New Region' LIMIT 1`)}, "Give this one a different name.")
+	a.save("admin", path, map[string]string{"place_name": "New Sector", "district_id": id("district", "New District")}, "create_sub_county")
+	refused("create_sub_county", map[string]string{"place_name": "New sector", "district_id": id("district", "New District")}, "New Sector is already in New District.")
+	refused("create_sub_county", map[string]string{"place_name": "Lost", "district_id": "nowhere"}, "Choose a district from the list.")
+	a.save("admin", path, map[string]string{"place_name": "New Cell", "sub_county_id": id("sub_county", "New Sector")}, "create_parish")
+	added := id("district", "New District")
+	if text := a.page("admin", path); !strings.Contains(text, "New Sector") || !strings.Contains(text, path+"/districts/"+added+"/classify") {
+		t.Errorf("%s's page does not show what was added, with its menu: %.900s", a.code, text)
+	}
+	a.save("admin", path+"/districts/"+added+"/classify", map[string]string{"district_type": "secondary"})
+	r := a.w.ask(a.code, a.tokens["officer"], http.MethodPost, "/edify.screens.v1.PageDrawerService/SaveDrawer",
+		map[string]any{"path": path, "form": "create_region", "values": map[string]string{"place_name": "Officer's Region"}})
+	if strings.Contains(string(r.body), `"saved":true`) || id("region", "Officer's Region") != "" {
+		t.Errorf("%s: an officer added a region", a.code)
+	}
+}
+
 // schoolToPayment takes a country from empty to a school visit that is
 // priced in its own money, funded, done, confirmed and accounted for, each
 // step by the person whose job it is, through the pages' own saves.

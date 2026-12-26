@@ -149,6 +149,31 @@ VALUES (gen_random_uuid(), $1::uuid, 1, $2, $3, $4, $5, $6, 'j M Y', '{gregorian
 	return nil
 }
 
+// registerAdded puts places the country's administrator added since in its
+// registry, under the ones they belong to.
+func registerAdded(ctx context.Context, tx pgx.Tx) error {
+	if err := country.WriteFor(ctx, tx, true); err != nil {
+		return err
+	}
+	var id string
+	if err := tx.QueryRow(ctx, `SELECT id::text FROM country_registry.country`).Scan(&id); err != nil {
+		return fmt.Errorf("countrybuild: finding the country: %w", err)
+	}
+	if err := country.WriteFor(ctx, tx, true, id); err != nil {
+		return err
+	}
+	_, err := country.SeedGeography(ctx, tx, builtBy)
+	return err
+}
+
+// grants let a country's administrator add places to every level. They are
+// given in a country's own database only.
+const grants = `
+GRANT INSERT (id, created_at, updated_at, name, country) ON public.region TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, name, district_id, seeded) ON public.sub_county TO edify_activities_rw;
+GRANT INSERT (id, created_at, updated_at, name, sub_county_id) ON public.parish TO edify_activities_rw;
+`
+
 // guards are the database's own rules that keep it one country's, whatever
 // writes to it: every school is given the country as it is added, and a
 // second country, another country's places or people, and any change to the
@@ -251,7 +276,7 @@ func fill(ctx context.Context, tx pgx.Tx, s Spec, now time.Time) (invitation str
 		s.Settings.Code, s.Settings.Name, settings, builtBy); err != nil {
 		return "", fmt.Errorf("countrybuild: sealing the database: %w", err)
 	}
-	if _, err := tx.Exec(ctx, guards); err != nil {
+	if _, err := tx.Exec(ctx, guards+grants); err != nil {
 		return "", fmt.Errorf("countrybuild: adding the database's guards: %w", err)
 	}
 	return accounts.FirstAdministrator(ctx, tx, s.FirstAdmin.Name, s.FirstAdmin.Email, s.Settings.Name, now)

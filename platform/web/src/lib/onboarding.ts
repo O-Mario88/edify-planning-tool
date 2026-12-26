@@ -130,12 +130,12 @@ export function specOf(form: CountryForm, places: readonly Place[]): { spec: unk
     return no('south', 'The map limits must be numbers, with south below north and west below east.');
   }
   if (!form.levels.region.trim() || !form.levels.district.trim()) return no('region', 'Name the first two levels.');
-  if (places.length === 0) return no('file', `Choose the file that lists every ${form.levels.district.trim().toLowerCase()}.`);
+  if (places.length === 0) return no('places', `Add at least one ${form.levels.district.trim().toLowerCase()}.`);
   const districts = new Map(places.map((p) => [p.district.toLowerCase(), p.district]));
   const headOfficeDistricts: string[] = [];
   for (const name of list(form.headOffice)) {
     const known = districts.get(name.toLowerCase());
-    if (!known) return no('headOffice', `“${name}” is not in the file.`);
+    if (!known) return no('headOffice', `“${name}” is not one of the places above.`);
     headOfficeDistricts.push(known);
   }
   if (!form.adminName.trim()) return no('adminName', 'Enter the first administrator’s name.');

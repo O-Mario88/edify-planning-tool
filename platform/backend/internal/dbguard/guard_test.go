@@ -312,6 +312,8 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "helpdesk") + sep: {"help_center_helparticle", "help_center_helparticleversion",
 			"help_center_helparticleroleaccess", "help_center_helparticleroutecontext"},
 		filepath.Join(root, "internal", "admindesk") + sep: {`"user"`, "admin_ops_work_item", "admin_system_incident", "notification", "activity_catalogue_item", "activity_catalogue_version",
+			// A new country's own database only (admindesk/places.go).
+			"region", "sub_county", "parish",
 			"activity_catalogue_alias", "activity_catalogue_review_queue", "activity_intervention_mapping", "activity_eligibility_rule", "partner_assignment",
 			"district", "secondary_district_group", "secondary_district_group_member",
 			"staff_profile", "staff_geography_assignment"},
