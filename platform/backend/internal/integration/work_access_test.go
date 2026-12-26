@@ -20,7 +20,7 @@ import (
 func copyWork(t *testing.T, source, columns string, args ...any) string {
 	t.Helper()
 	ctx, id := context.Background(), cuid.New()
-	day := time.Now().AddDate(0, 0, 5)
+	day := openDay(time.Now().AddDate(0, 0, 5))
 	t.Cleanup(func() {
 		for _, q := range []string{
 			`DELETE FROM activity_schedule_change WHERE activity_id = $1`,

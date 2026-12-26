@@ -33,7 +33,7 @@ func (r recordPages) told(who, event, record string, want int) {
 func TestLeaveGoesFromTheRequestToThePlan(t *testing.T) {
 	r := asPeople(t)
 	ctx := context.Background()
-	school := r.newSchool("cceo", "JRN-112", "Journey Leave Primary School")
+	school := r.newSchool("cceo", "JRN-112", "Hillview Rest Primary School")
 	day := nextWorkday(40)
 	first, _ := time.Parse(time.DateOnly, day)
 	last := first.AddDate(0, 0, 2).Format(time.DateOnly)

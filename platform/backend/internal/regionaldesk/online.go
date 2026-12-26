@@ -87,6 +87,10 @@ func saveSession(c *desk.Call) (desk.Answer, error) {
 	if starts.Before(c.Now.AddDate(0, 0, -31)) {
 		return none, desk.Refuse("A session older than a month cannot be entered.")
 	}
+	day, _ := desk.ISODay(c.Values.Text("day"))
+	if err := c.OpenDay(day); err != nil {
+		return none, err
+	}
 	minutes, err := strconv.Atoi(c.Values.Text("minutes"))
 	if err != nil || minutes < 10 || minutes > 720 {
 		return none, desk.Refuse("Give a length from 10 to 720 minutes.")

@@ -404,7 +404,7 @@ func (s *Service) bulkDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	}
 	items = append(items, desk.Select("purpose_of_visit", "Purpose of visit", "", true, purposes.Options("Select purpose…")),
 		TrainingField(trainings),
-		desk.Day("scheduled_date", "Delivery date", "", true, "Sundays are blocked for scheduling."),
+		desk.Day("scheduled_date", "Delivery date", "", true, "A public holiday cannot be chosen."),
 		desk.Note("Each school gets its own costed activity under its project, on your plan. A school the scheduling rules refuse is named and left out.", "warning"))
 	return desk.Form(fmt.Sprintf("Schedule %d project %s", n, noun), "", fmt.Sprintf("Schedule %d %s", n, noun), items...), nil
 }

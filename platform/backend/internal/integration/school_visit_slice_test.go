@@ -131,7 +131,7 @@ LIMIT 1`, cceoPrincipal.StaffProfileID, cceoPrincipal.UserID).Scan(&schoolID)
 	// so we don't collide with existing seeded visits.
 	now := time.Now().UTC()
 	nextWeekday := func(d time.Time) time.Time {
-		for d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+		for d.Weekday() == time.Saturday || d.Weekday() == time.Sunday || closedDay(d) {
 			d = d.AddDate(0, 0, 1)
 		}
 		return d

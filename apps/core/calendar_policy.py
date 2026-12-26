@@ -6,7 +6,7 @@ Batches, Route feasibility, Budget Amendment reschedule, calendar views,
 APIs, HTMX endpoints, background jobs — must call before committing a date.
 One surface must never block a date another surface allows.
 
-What it works out (each a warning, not a refusal, while
+What it works out (each but the public holiday a warning, not a refusal, while
 ``CALENDAR_BLOCKS_REFUSE`` is off — see the owner's note below):
 - Sunday is always blocked.
 - Saturday is never blocked by this policy (existing org policy permits it).
@@ -25,10 +25,14 @@ resolvable staff identity yet, e.g. a route-feasibility preview before
 anyone is assigned) still get the always-on Sunday/holiday/blackout gate;
 the leave and role-scoped checks are skipped when no user is given.
 
+Owner, 2026-12-26: "but block public holidays completely". A public holiday
+refuses the date on every surface (``PUBLIC_HOLIDAYS_REFUSE``), whatever the
+switch below says; everything else here only warns.
+
 Owner, 2026-09-30: "Just lift all the scheduling restrictions" — calendar
 blocks included. While ``CALENDAR_BLOCKS_REFUSE`` is off, everything above is
 still worked out and said, but as a warning: ``status`` is never "blocked",
-so no surface refuses a date for it. The facts stay readable as
+so no surface refuses a date for it, a public holiday apart. The facts stay readable as
 ``calendarConflicts`` for pages that list work falling on a leave day or a
 holiday. Turning the constant back on restores the refusals everywhere at
 once, because every surface reads this one answer.
@@ -51,10 +55,14 @@ from apps.accounts.models import (
 from apps.core.public_holidays import public_holiday_name
 
 
-#: Whether a Sunday, a public holiday, a blackout date, a blocking calendar
-#: event or the staff member's approved leave REFUSES a date. Off since the
-#: owner lifted the calendar restrictions (2026-09-30); they are warnings.
+#: Whether a Sunday, a blackout date, a blocking calendar event or the staff
+#: member's approved leave REFUSES a date. Off since the owner lifted the
+#: calendar restrictions (2026-09-30); they are warnings.
 CALENDAR_BLOCKS_REFUSE = False
+
+#: Whether a public holiday REFUSES a date. On since the owner's decision of
+#: 2026-12-26: nothing can be planned on one.
+PUBLIC_HOLIDAYS_REFUSE = True
 
 
 def resolve_scheduling_user(staff_or_user_id: str | None):
@@ -141,6 +149,22 @@ def _coerce_date(check_date):
         return None
 
 
+def _holiday_blockers(d: date) -> list[str]:
+    """Why ``d`` is a public holiday: the national calendar and the days
+    recorded under Holidays & Blackouts, as every other page reads them."""
+    name = public_holiday_name(d)
+    said = [f"This date is a public holiday: {name}."] if name else []
+    titles = CalendarBlock.objects.filter(
+        is_active=True,
+        block_type="PUBLIC_HOLIDAY",
+        start_date__lte=d,
+        end_date__gte=d,
+    ).values_list("title", flat=True)
+    return said + [
+        f"This date is a public holiday: {title}." for title in titles if title != name
+    ]
+
+
 class SchedulingPolicyService:
     """The REG-02 gate. Call check(user, check_date) before committing any
     Activity/slot/route date. ``user`` may be None when no staff identity is
@@ -153,14 +177,18 @@ class SchedulingPolicyService:
         For the doors that only ask in order to refuse (create, reschedule,
         a partner's date, a visit joining a day). While the calendar warns
         and never refuses (`CALENDAR_BLOCKS_REFUSE` off, the owner's decision
-        of 2026-09-30) there is nothing they could be told, and the person,
-        the holidays, the blocks, the leave and the week's workload are not
-        read to find that out: seven statements a time, asked two to four
-        times by one save of an in-school training (profiled 2026-10-13).
-        With the switch on, this is `check`, as before.
+        of 2026-09-30) the only thing they could be told is that the day is a
+        public holiday, and the person, the other blocks, the leave and the
+        week's workload are not read to find that out: they were seven
+        statements a time, asked two to four times by one save of an
+        in-school training (profiled 2026-10-13). With the switch on, this is
+        `check`, as before.
         """
         if not CALENDAR_BLOCKS_REFUSE:
-            return []
+            d = _coerce_date(check_date)
+            if d is None or not PUBLIC_HOLIDAYS_REFUSE:
+                return []
+            return _holiday_blockers(d)
         verdict = SchedulingPolicyService.check(
             resolve_scheduling_user(staff_or_user_id) if staff_or_user_id else None,
             check_date,
@@ -185,22 +213,16 @@ class SchedulingPolicyService:
         if d.weekday() == 6:
             blockers.append("This date is a Sunday.")
 
-        # The national calendar and the days recorded under Holidays &
-        # Blackouts, as every other page reads them.
-        public_holiday = public_holiday_name(d)
-        if public_holiday:
-            blockers.append(f"This date is a public holiday: {public_holiday}.")
+        holidays = _holiday_blockers(d)
+        blockers += holidays
 
         sp = _live_profile(user)
 
         h_blocks = CalendarBlock.objects.filter(
             is_active=True, start_date__lte=d, end_date__gte=d
-        )
+        ).exclude(block_type="PUBLIC_HOLIDAY")
         for b in h_blocks:
-            if b.block_type == "PUBLIC_HOLIDAY":
-                if b.title != public_holiday:
-                    blockers.append(f"This date is a public holiday: {b.title}.")
-            elif b.block_type == "BLACKOUT_DATE":
+            if b.block_type == "BLACKOUT_DATE":
                 blockers.append(
                     f"This date is an organizational blackout date: {b.title}."
                 )
@@ -312,8 +334,9 @@ class SchedulingPolicyService:
 
         conflicts = list(blockers)
         if not CALENDAR_BLOCKS_REFUSE:
-            warnings = blockers + warnings
-            blockers = []
+            refusing = holidays if PUBLIC_HOLIDAYS_REFUSE else []
+            warnings = [b for b in blockers if b not in refusing] + warnings
+            blockers = list(refusing)
 
         status = "available"
         if blockers:

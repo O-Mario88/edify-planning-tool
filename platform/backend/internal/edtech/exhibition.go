@@ -226,6 +226,9 @@ func saveExhibition(c *call, f *sheet) (desk.Answer, error) {
 	if err != nil {
 		return desk.Answer{}, err
 	}
+	if err := c.OpenDay(*c.day("on")); err != nil {
+		return desk.Answer{}, err
+	}
 	var id string
 	if _, err := c.One(`INSERT INTO edtech.event (region_id, country_id, kind, title, held_on, venue, expected, created_by, created_at) VALUES ($1::uuid, $2::uuid, 'conference', $3, $4, $5, $6, $7, $8) RETURNING id::text`,
 		[]any{at.Region.ID, at.ID, c.text("title"), c.day("on"), c.text("venue"), c.coming(), c.Person.UserID, c.Now}, &id); err != nil {
@@ -279,6 +282,11 @@ func saveExhibitionChange(c *call, f *sheet) (desk.Answer, error) {
 	budget, err := c.budgeted()
 	if err != nil {
 		return desk.Answer{}, err
+	}
+	if !c.day("on").Equal(x.On) {
+		if err := c.OpenDay(*c.day("on")); err != nil {
+			return desk.Answer{}, err
+		}
 	}
 	aim := c.text("theme") != x.Theme || c.text("purpose") != x.Purpose
 	where := !c.day("on").Equal(x.On) || c.text("venue") != x.Venue

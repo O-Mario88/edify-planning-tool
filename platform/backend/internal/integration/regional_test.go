@@ -272,7 +272,7 @@ func (r *regionalRun) furnish() {
 	r.saves("acd", "/regional/recommendations/new", with("kind", "risk", "title", "Rains", "body", "Roads close in April"))
 	course := r.text(`SELECT id FROM activity_catalogue_item WHERE status = 'active' AND (is_training_course OR delivery_method = 'online') ORDER BY id LIMIT 1`)
 	r.saves("otc", "/regional/online-training/schedule", with("course", course, "title", "Reading online", "countries", r.text(`SELECT id::text FROM country_registry.country WHERE code = 'UG'`),
-		"day", time.Now().AddDate(0, 0, 3).Format(time.DateOnly), "time", "14:30", "minutes", "60"))
+		"day", openDay(time.Now().AddDate(0, 0, 3)).Format(time.DateOnly), "time", "14:30", "minutes", "60"))
 }
 
 // A task goes from the Regional Vice President to a direct report and back,

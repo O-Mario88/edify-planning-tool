@@ -201,6 +201,9 @@ func (s *Service) BulkSchedule(ctx context.Context, p auth.Principal, req BulkSc
 	if date == "" {
 		return Answer{}, refuse(bulkNoDate)
 	}
+	if err := openPosted(ctx, s.db, date); err != nil {
+		return Answer{}, err
+	}
 	plan, err := s.bulkPlanOf(ctx, p, req)
 	var refusal *Refusal
 	if errors.As(err, &refusal) {

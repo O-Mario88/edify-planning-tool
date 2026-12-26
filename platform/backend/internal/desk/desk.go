@@ -23,6 +23,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
@@ -427,6 +428,19 @@ func Among(v string, list ...string) bool {
 func (c *Call) Today() time.Time {
 	y, m, d := c.Now.In(c.Zone).Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+// OpenDay refuses a coming public holiday. A day already gone is a record of
+// what was done, which is not planning.
+func (c *Call) OpenDay(d time.Time) error {
+	if d.Before(c.Today()) {
+		return nil
+	}
+	said, err := calendarpage.HolidayRefusal(c, c.Q, d, d)
+	if err == nil && said != "" {
+		err = Refuse("%s", said)
+	}
+	return err
 }
 
 // Exec runs a write and answers how many rows it touched.

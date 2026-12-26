@@ -72,6 +72,11 @@ func (r recordPages) newSchool(who, code, name string) (id string) {
 	r.kept(r.fills(who, "/schools/create-drawer", map[string]string{"school_id": code, "salesforce_account_id": "001" + code, "name": name,
 		"district_id": r.one(`SELECT district_id FROM cluster WHERE id = '` + cluster + `'`), "sub_county_id": r.one(`SELECT COALESCE(sub_county_id, '') FROM cluster WHERE id = '` + cluster + `'`),
 		"school_type": "client", "enrollment": "320", "cluster_id": cluster}), "was added to the directory")
+	// Its work leaves the officer's weeks with the test, so that no other
+	// test's week carries it.
+	r.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `UPDATE activity SET deleted_at = now() WHERE school_id = (SELECT id FROM school WHERE school_id = $1)`, code)
+	})
 	return r.one(`SELECT id FROM school WHERE school_id = '` + code + `'`)
 }
 

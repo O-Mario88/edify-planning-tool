@@ -136,7 +136,7 @@ WHERE u.email = 'cceo@edify.org' LIMIT 1`).Scan(&userID, &schoolID); err != nil 
 	drawers := screensv1connect.NewPlanningDrawerServiceClient(http.DefaultClient, gatewayServer.URL)
 	answer, err := drawers.SavePlanningDrawer(ctx, authed(&screensv1.SavePlanningDrawerRequest{
 		SchoolId: schoolID, Kind: "schedule", Values: map[string]string{
-			"purpose_of_visit": "in_school_training", "scheduled_date": time.Now().AddDate(0, 0, 14).Format(time.DateOnly),
+			"purpose_of_visit": "in_school_training", "scheduled_date": openDay(time.Now().AddDate(0, 0, 14)).Format(time.DateOnly),
 			"catalogue_item_id": "a-course", "facilitating_partner_id": "", "executor_type": "staff", "delivery_type": "staff",
 		},
 	}, token(t, userID, "CCEO", time.Minute)))

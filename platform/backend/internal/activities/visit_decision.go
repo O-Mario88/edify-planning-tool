@@ -170,6 +170,9 @@ func (s *Service) approveInTx(ctx context.Context, tx pgx.Tx, p auth.Principal, 
 	if v.otherShape || v.delivery != "staff" || !v.scheduled || v.planned == nil {
 		return 0, handOn("a request Go does not approve (its shape, its school or its delivery)")
 	}
+	if err := openDays(ctx, tx, *v.planned, *v.planned); err != nil {
+		return 0, err
+	}
 	if err := clientPoolOpen(ctx, tx, v, now); err != nil {
 		return 0, err
 	}

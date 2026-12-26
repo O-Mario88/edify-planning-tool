@@ -71,7 +71,7 @@ func TestAClusterOperationsJourney(t *testing.T) {
 	// Plan → review → link to the official activity (its id is kept).
 	plan, err := ops.SavePlan(ctx, authed(&clustersv1.SavePlanRequest{
 		ClusterId: clusterID, Category: "only_meeting", Title: "Term planning",
-		PlannedOn: time.Now().AddDate(0, 0, 5).Format("2006-01-02"), Submit: true,
+		PlannedOn: openDay(time.Now().AddDate(0, 0, 5)).Format("2006-01-02"), Submit: true,
 	}, leaderBearer))
 	if err != nil {
 		t.Fatalf("the leader submits a plan: %v", err)

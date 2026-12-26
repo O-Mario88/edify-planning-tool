@@ -31,9 +31,14 @@ func TestAPartnersWorkGoesFromAssignmentToPayment(t *testing.T) {
 	}
 	assignment := r.one(`SELECT id FROM partner_assignment WHERE school_id = '` + school + `'`)
 	r.shows("partner", "/partner/assigned-schools", "Marigold Partner School")
+	// A public holiday is refused to the partner as to everybody else.
+	feast := openDay(time.Now().AddDate(0, 0, 11))
+	closed := holidayOn(t, feast)
+	r.refused(r.fills("partner", "/partner/assignments/"+assignment+"/schedule-drawer", map[string]string{"scheduled_date": feast.Format(time.DateOnly)}), closed)
 	r.kept(r.fills("partner", "/partner/assignments/"+assignment+"/schedule-drawer", map[string]string{"scheduled_date": nextWorkday(4)}), "scheduled")
 	work := r.one(`SELECT scheduled_activity_id FROM partner_assignment WHERE id = '` + assignment + `'`)
 	r.shows("cceo", "/my-plan/"+work, "Marigold Partner School")
+	r.refused(r.fills("partner", "/my-plan/"+work+"/reschedule-drawer", map[string]string{"scheduled_date": feast.Format(time.DateOnly), "reason": "The school asked"}), closed)
 	r.comesDue(work)
 
 	at, today := "/partner/activities/"+work, time.Now().Format(time.DateOnly)
@@ -67,7 +72,7 @@ func TestAPartnersWorkGoesFromAssignmentToPayment(t *testing.T) {
 // nextWorkday is a weekday n days from now or just after.
 func nextWorkday(n int) string {
 	day := time.Now().AddDate(0, 0, n)
-	for day.Weekday() == time.Saturday || day.Weekday() == time.Sunday {
+	for day.Weekday() == time.Saturday || day.Weekday() == time.Sunday || closedDay(day) {
 		day = day.AddDate(0, 0, 1)
 	}
 	return day.Format(time.DateOnly)

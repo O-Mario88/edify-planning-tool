@@ -119,6 +119,10 @@ func (o *OperationsService) SavePlan(
 		plan.Status, event = "submitted", "submitted"
 	}
 	if err := o.ops.SavePlan(ctx, plan, isNew, who.principal.UserID, event); err != nil {
+		var closed closedDay
+		if errors.As(err, &closed) {
+			return nil, invalid(ctx, string(closed))
+		}
 		if errors.Is(err, ErrNotLive) {
 			return nil, apierr.New(ctx, connect.CodeFailedPrecondition, apierr.ReasonInvalidArgument,
 				"Only a draft or returned plan can be changed.")

@@ -392,6 +392,9 @@ FROM activity WHERE id = $1 FOR UPDATE`, pl.a.id).Scan(&status, &batch, &schedul
 		// Changed between the read and the lock: not what was decided on.
 		return false, handOn("the visit changed before its lock")
 	}
+	if err := openDays(ctx, tx, pl.newDay, pl.newDay); err != nil {
+		return false, err
+	}
 	if err := moveDuplicate(ctx, tx, pl); err != nil {
 		return false, err
 	}

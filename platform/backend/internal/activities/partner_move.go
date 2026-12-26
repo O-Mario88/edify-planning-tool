@@ -270,6 +270,9 @@ func (s *Service) partnerMoveInTx(ctx context.Context, tx pgx.Tx, mv *partnerMov
 		count != pl.a.count {
 		return handOn("the work changed before its lock")
 	}
+	if err := openUntil(ctx, tx, pl.newDay, mv.end); err != nil {
+		return err
+	}
 	if err := reserveForMove(ctx, tx, w.id, pl.fy, pl.now); err != nil {
 		return err
 	}

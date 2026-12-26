@@ -257,7 +257,7 @@ func (s *Service) pairWithTraining(ctx context.Context, tx pgx.Tx, pl *workPlan,
 	if err != nil {
 		return nil, err
 	}
-	t.row.pairedVisitID = w.id
+	t.row.pairedVisitID, t.row.done = w.id, true
 	if err := insertActivity(ctx, tx, t.row); err != nil {
 		return nil, err
 	}

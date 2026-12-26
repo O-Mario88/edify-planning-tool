@@ -67,6 +67,9 @@ type activityRow struct {
 	// draft: undated work that keeps the day it is meant for, and names no
 	// catalogue item until its owner schedules it (draft.go).
 	draft bool
+	// done: work entered for the day it was done, which is asked nothing
+	// about public holidays.
+	done bool
 }
 
 // partnerColumns are a partner-dated activity's own columns
@@ -483,6 +486,11 @@ func planRecommendations(ctx context.Context, tx pgx.Tx, pl *plan) ([]string, er
 }
 
 func insertActivity(ctx context.Context, tx pgx.Tx, r activityRow) error {
+	if !r.undated && !r.done {
+		if err := openDays(ctx, tx, r.plannedDate, r.plannedDate); err != nil {
+			return err
+		}
+	}
 	source, err := json.Marshal(r.source)
 	if err != nil {
 		return fmt.Errorf("activities: encoding the recommendation source: %w", err)
