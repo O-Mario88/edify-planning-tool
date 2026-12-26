@@ -66,8 +66,8 @@ function isInteractive(target: EventTarget | null): boolean {
 /** Shared grid definition so headings and data cells stay aligned across viewports, zoom, and read-only mode. */
 function rowGridClass(readOnly: boolean): string {
   return readOnly
-    ? 'grid items-center gap-x-2.5 px-4 grid-cols-[78px_minmax(0,1fr)] xl:grid-cols-[78px_minmax(0,2.4fr)_minmax(0,0.75fr)_60px_minmax(0,1.15fr)_130px_168px]'
-    : 'grid items-center gap-x-2.5 px-4 grid-cols-[18px_78px_minmax(0,1fr)_auto] xl:grid-cols-[18px_78px_minmax(0,2.4fr)_minmax(0,0.75fr)_60px_minmax(0,1.15fr)_130px_168px_84px]';
+    ? 'grid items-center gap-x-2.5 px-4 grid-cols-[78px_minmax(0,1fr)] max-[480px]:grid-cols-[52px_minmax(0,1fr)] max-[480px]:gap-x-2 max-[480px]:px-3 xl:grid-cols-[78px_minmax(0,2.4fr)_minmax(0,0.75fr)_60px_minmax(0,1.15fr)_130px_168px]'
+    : 'grid items-center gap-x-2.5 px-4 grid-cols-[18px_78px_minmax(0,1fr)_auto] max-[480px]:grid-cols-[18px_52px_minmax(0,1fr)_auto] max-[480px]:gap-x-2 max-[480px]:px-3 max-[400px]:[&_[data-word]]:hidden xl:grid-cols-[18px_78px_minmax(0,2.4fr)_minmax(0,0.75fr)_60px_minmax(0,1.15fr)_130px_168px_84px]';
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
@@ -193,10 +193,10 @@ function Row({
           <div
             data-directory-name=""
             title={school.name}
-            className="max-w-full overflow-hidden text-ellipsis text-[12.5px] font-semibold leading-[1.3] text-[var(--edify-text)] xl:whitespace-nowrap"
+            className="max-w-full overflow-hidden text-ellipsis break-words text-[12.5px] font-semibold leading-[1.3] text-[var(--edify-text)] xl:whitespace-nowrap"
           >
             {schoolHref ? (
-              <Link href={schoolHref} className="inline text-[var(--edify-text)] hover:underline">
+              <Link href={schoolHref} className="!inline text-[var(--edify-text)] hover:underline">
                 {school.name}
               </Link>
             ) : (
@@ -485,7 +485,7 @@ export function DirectoryList(props: DirectoryListProps) {
               <div aria-hidden="true" className="flex items-center justify-center" />
             ) : null}
             <div className="min-w-0 truncate">
-              School ID
+              <span className="max-[480px]:sr-only">School </span>ID
             </div>
             <div className="min-w-0 truncate">
               School Name
@@ -506,7 +506,7 @@ export function DirectoryList(props: DirectoryListProps) {
               Visit Status
             </div>
             {!props.readOnly ? (
-              <div className="text-right">
+              <div className="text-right max-[400px]:sr-only">
                 Actions
               </div>
             ) : null}

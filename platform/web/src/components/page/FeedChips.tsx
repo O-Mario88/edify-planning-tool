@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
+import { RailMore } from '@/components/blocks/RailMore';
 import type { PageChips } from '@/gen/edify/screens/v1/page_pb';
 
 /** Whether a row with keys shows when name is chosen as value. */
@@ -56,6 +57,7 @@ export function FeedChips({ chips }: { chips: PageChips }) {
           ) : null}
         </button>
       ))}
+      <RailMore watch={value} />
     </div>
   );
 }

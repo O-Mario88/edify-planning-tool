@@ -54,6 +54,12 @@ const PHONE_TINT: Readonly<Record<FigureTint, string>> = {
   primary: 'var(--ph-primary)',
 };
 
+/** A value that is words ("Priorities manager review"), not a figure: it wraps
+ *  in smaller type, as a figure's one line would cut it short. */
+export function isWords(value: string): boolean {
+  return value.length > 9 && /^[A-Za-z]/.test(value) && !/^[A-Z]{3} ?-?[\d,.]+[KMB]?$/.test(value);
+}
+
 function Tile({ metric, resolve }: { metric: PageMetric; resolve: (href: string) => string }) {
   const icon = figureIcon(metric.label);
   const Icon = FIGURE_ICONS[icon];
@@ -64,7 +70,7 @@ function Tile({ metric, resolve }: { metric: PageMetric; resolve: (href: string)
         <Icon size={20} />
       </span>
       <span data-ph="tile-words">
-        <span data-ph="tile-value" data-ph-tone={tone && tone !== 'brand' ? tone : undefined}>
+        <span data-ph="tile-value" data-worded={isWords(metric.value) ? '' : undefined} data-ph-tone={tone && tone !== 'brand' ? tone : undefined}>
           {metric.value}
         </span>
         <span data-ph="tile-label">{metric.label}</span>

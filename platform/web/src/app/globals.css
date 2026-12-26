@@ -304,3 +304,8 @@ main [data-directory-name]:not(#edify-wrap) {
   #main-content :is(th, td) * { min-width: 0 !important; white-space: normal !important; font-size: 7.5pt !important; }
   #main-content :is(th, td) { padding: 3px 4px !important; }
 }
+
+/* A tab rail's folded tabs and its closed menu (components/blocks/RailMore). */
+main [data-rail-folded] { display: none !important; }
+main .edify-rail-more__menu:not(:popover-open) { display: none !important; }
+main .edify-rail-more__menu:popover-open { position: fixed; }

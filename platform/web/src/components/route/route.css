@@ -314,6 +314,11 @@
   .sr-map-chips { display: flex; }
   .sr-rec-card { display: none; }
 }
+/* A small desktop has no room for three panels abreast: the map was 100px
+   wide between the other two. The list goes under it. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .sr-workspace[data-layout='both'] { grid-template-rows: 30rem auto auto; grid-template-columns: 17rem minmax(0, 1fr); grid-template-areas: 'config map' 'config list' 'config bottom'; }
+}
 @media (min-width: 1024px) and (max-width: 1599.98px) {
   .sr-map-toggles { gap: 8px; padding: 0 8px; font-size: 11.5px; }
   .sr-map-seg button { padding: 0 9px; }

@@ -135,6 +135,12 @@ export function PageStripView({ strip, isHero = false, pagePath = '' }: PageStri
   );
 }
 
+/** A value that is words ("Priorities manager review"), not a figure: it wraps
+ *  in smaller type (web: components/phone/PhoneTiles.tsx). */
+function isWords(value: string): boolean {
+  return value.length > 9 && /^[A-Za-z]/.test(value) && !/^[A-Z]{3} ?-?[\d,.]+[KMB]?$/.test(value);
+}
+
 function Tile({ metric, compact, isHero = false }: { readonly metric: PageMetric; readonly compact: boolean; readonly isHero?: boolean }) {
   const { colors } = useTheme();
   const openLink = usePageLink();
@@ -162,8 +168,8 @@ function Tile({ metric, compact, isHero = false }: { readonly metric: PageMetric
               <Icon size={16} color={tint} />
             </View>
             <Text
-              style={[styles.value, styles.valueCompact, isHero && styles.valueHero, { color: valueColor }]}
-              numberOfLines={1}
+              style={[styles.value, styles.valueCompact, isHero && styles.valueHero, isWords(metric.value) && styles.valueWords, { color: valueColor }]}
+              numberOfLines={isWords(metric.value) ? 3 : 1}
               adjustsFontSizeToFit
               minimumFontScale={0.7}
             >
@@ -179,7 +185,7 @@ function Tile({ metric, compact, isHero = false }: { readonly metric: PageMetric
             <Icon size={20} color={tint} />
           </View>
           <View style={styles.words}>
-            <Text style={[styles.value, isHero && styles.valueHero, { color: valueColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            <Text style={[styles.value, isHero && styles.valueHero, isWords(metric.value) && styles.valueWords, { color: valueColor }]} numberOfLines={isWords(metric.value) ? 3 : 1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {metric.value}
             </Text>
             <Text style={[styles.label, { color: colors.textMuted }]}>{metric.label}</Text>
@@ -226,6 +232,7 @@ const styles = StyleSheet.create({
   valueCompact: { fontSize: 18, lineHeight: 22 },
   // A page's hero figures (heroStrip): larger.
   valueHero: { fontSize: 28, lineHeight: 32 },
+  valueWords: { fontSize: 14, lineHeight: 18 },
   folded: { gap: 6 },
   foldToggle: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 44, paddingHorizontal: 4 },
   foldOpen: { transform: [{ rotate: '180deg' }] },

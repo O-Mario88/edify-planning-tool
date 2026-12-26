@@ -480,8 +480,8 @@ func distributed(c allocations.Contract, fy string, total int) *screensv1.PageBl
 			verified = allocations.FloatFormat(r.Actual, -2) + " · " + allocations.Repr(*r.Pct) + "%"
 		}
 		cells := []*screensv1.PageCell{
-			{Text: collapse(r.Title + r.Priority)},
-			{Text: collapse(allocations.FloatFormat(r.Target, -2) + " " + r.Unit + r.Source + " · FY" + fy)},
+			{Text: strings.Join(nonEmpty(r.Title, r.Priority), " · ")},
+			{Text: strings.Join(nonEmpty(allocations.FloatFormat(r.Target, -2)+" "+r.Unit, r.Source, "FY"+fy), " · ")},
 			{Text: collapse(allocations.Meter(r.Progress))},
 			{Text: verified},
 			{Text: "Open planning", Href: "/planning?fy=" + fy},

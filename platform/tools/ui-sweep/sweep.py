@@ -155,7 +155,7 @@ CHECKS = r"""(size) => {
     }
     return r.right > innerWidth + 2 || r.left < -2 ? document.body : null;
   };
-  const drawn = (e) => vis(e) && e.getBoundingClientRect().width > 1 && !e.closest('[inert], [aria-hidden=true], .sr-only');
+  const drawn = (e) => vis(e) && e.checkVisibility({contentVisibilityAuto: true, opacityProperty: true}) && e.getBoundingClientRect().width > 1 && !e.closest('[inert], [aria-hidden=true], .sr-only');
   out['control-off-screen'] = [...main.querySelectorAll('button, a[href], select, textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio])')]
     .filter((e) => drawn(e) && cutBy(e)).map(say).slice(0, 8);
   out['tick-box-clipped'] = [...main.querySelectorAll('input[type=checkbox], input[type=radio]')]
