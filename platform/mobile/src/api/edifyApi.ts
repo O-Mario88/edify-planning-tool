@@ -14,6 +14,8 @@ import type {
 import { HomeScreenService } from '../gen/edify/screens/v1/home_pb';
 import type { GetNavigationResponse } from '../gen/edify/screens/v1/navigation_pb';
 import { NavigationService } from '../gen/edify/screens/v1/navigation_pb';
+import type { GetUnreadNotificationCountResponse } from '../gen/edify/screens/v1/notification_center_pb';
+import { NotificationCenterService } from '../gen/edify/screens/v1/notification_center_pb';
 import type {
   GetSchoolDirectoryRequest,
   GetSchoolDirectoryResponse,
@@ -79,6 +81,8 @@ export interface EdifyApi {
   getHomeQueue(): Promise<GetHomeQueueResponse>;
   getHomeTodoFigures(): Promise<GetHomeTodoFiguresResponse>;
   getNavigation(): Promise<GetNavigationResponse>;
+  /** Unread notifications, for the bottom bar's dot. */
+  getUnreadNotificationCount(): Promise<GetUnreadNotificationCountResponse>;
   getSchoolDirectory(
     query: Partial<Omit<GetSchoolDirectoryRequest, '$typeName' | '$unknown'>>,
   ): Promise<GetSchoolDirectoryResponse>;
@@ -164,6 +168,9 @@ export function createEdifyApi(transport: ConnectTransport): EdifyApi {
     },
     getNavigation() {
       return callUnary(transport, NavigationService.method.getNavigation, {});
+    },
+    getUnreadNotificationCount() {
+      return callUnary(transport, NotificationCenterService.method.getUnreadNotificationCount, {});
     },
     getSchoolDirectory(query) {
       return callUnary(transport, SchoolDirectoryScreenService.method.getSchoolDirectory, query);

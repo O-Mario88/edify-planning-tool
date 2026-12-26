@@ -280,6 +280,25 @@ function SignedIn({ session }: { readonly session: Session }) {
     };
   }, [api, session.activeRole, actingNow]);
 
+  // The bottom bar's dot on More: read again as the person moves about, so it
+  // clears once they have read their notifications.
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    let isCurrent = true;
+    api
+      .getUnreadNotificationCount()
+      .then((answer) => {
+        if (isCurrent) {
+          setUnread(answer.unread);
+        }
+      })
+      // A count that cannot be read draws no dot, as on the web.
+      .catch(() => undefined);
+    return () => {
+      isCurrent = false;
+    };
+  }, [api, session.activeRole, route.url]);
+
   const pages = useMemo(() => pagesOf(navigation), [navigation]);
   // Every other path opens on the web.
   const isNative = useCallback(
@@ -395,6 +414,7 @@ function SignedIn({ session }: { readonly session: Session }) {
       initials={initialsOf(session.name)}
       onSearch={handleSearch}
       status={shellStatus}
+      unread={unread}
     >
       {screen}
       <StatusBar style={isDark ? 'light' : 'dark'} />

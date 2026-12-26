@@ -23,7 +23,7 @@ export function BottomNav({ items, path, more }: { items: NavItem[]; path: strin
     here,
   );
   return (
-    <nav aria-label="Primary navigation" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[var(--edify-border)] bg-[var(--edify-topbar-bg)] pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+    <nav data-bottom-nav="" aria-label="Primary navigation" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[var(--edify-border)] bg-[var(--edify-topbar-bg)] pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
       {visible.map((item, index) => {
         const active = `${index}:${item.url}` === activeKey;
         return (
