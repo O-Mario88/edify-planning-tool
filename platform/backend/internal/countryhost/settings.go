@@ -57,7 +57,7 @@ type Settings struct {
 const sharedPrefix = "EDIFY_COPY_"
 
 // Kept are what the place decides for each copy itself.
-var kept = []string{"EDIFY_COUNTRY", "EDIFY_ENV", "EDIFY_DATABASE_URL", "EDIFY_HTTP_ADDR", "EDIFY_JWT_SECRET", "EDIFY_FIELD_ENCRYPTION_KEY", "EDIFY_DOOR_URL",
+var kept = []string{"EDIFY_COUNTRY", "EDIFY_COUNTRIES", "EDIFY_ENV", "EDIFY_DATABASE_URL", "EDIFY_HTTP_ADDR", "EDIFY_JWT_SECRET", "EDIFY_FIELD_ENCRYPTION_KEY", "EDIFY_DOOR_URL",
 	"EDIFY_DOOR_KEY", "EDIFY_DOOR_MANAGER_KEY", "EDIFY_APP_BASE_URL", "EDIFY_PUBLIC_BASE_URL", "EDIFY_GATEWAY_URL", "EDIFY_EXISTING_APP_URL",
 	"EDIFY_EXISTING_WEB_URL", "EDIFY_DB_ALLOWED_HOSTS", "EDIFY_DB_PRODUCTION_MARKERS", "EDIFY_TRUST_PROXY_HEADERS", "EDIFY_REDIS_URL"}
 
@@ -165,7 +165,7 @@ func (s Settings) environment(c homecountry.Settings, databaseURL string) ([]str
 	gateway, _ := s.ports(c.Code)
 	env := map[string]string{
 		"PATH": os.Getenv("PATH"), "HOME": os.Getenv("HOME"), "NODE_ENV": "production", "NEXT_TELEMETRY_DISABLED": "1",
-		"EDIFY_COUNTRY": string(country), "EDIFY_ENV": s.Env, "EDIFY_DATABASE_URL": databaseURL,
+		"EDIFY_COUNTRY": string(country), "EDIFY_COUNTRIES": "totals", "EDIFY_ENV": s.Env, "EDIFY_DATABASE_URL": databaseURL,
 		"EDIFY_HTTP_ADDR":            fmt.Sprintf("%s:%d", s.Listen, gateway),
 		"EDIFY_JWT_SECRET":           text(s.secret(c.Code, "sessions")),
 		"EDIFY_FIELD_ENCRYPTION_KEY": hex.EncodeToString(s.secret(c.Code, "fields")),

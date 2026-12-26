@@ -30,6 +30,7 @@ import {
   Zap,
 } from 'lucide-react';
 
+import { home, isUganda } from '@/lib/home';
 import type {
   CountryMapData,
   MapDistrictRow,
@@ -85,13 +86,14 @@ const SCHOOL_PIN_COLORS: Readonly<Record<string, string>> = {
   core_graduate: '#7c3aed',
 };
 
-// Uganda geographic bounding box (matches UBOS uganda_districts.geojson)
+// The country's extent: Uganda's matches its outlines (UBOS uganda_districts.geojson).
+const EXTENT = isUganda() ? { minLng: 29.45, maxLng: 35.15, minLat: -1.58, maxLat: 4.35 } : home().bounds;
 const MAP_W = 650;
 const MAP_H = 490;
-const LON_MIN = 29.45;
-const LON_MAX = 35.15;
-const LAT_MIN = -1.58;
-const LAT_MAX = 4.35;
+const LON_MIN = EXTENT.minLng;
+const LON_MAX = EXTENT.maxLng;
+const LAT_MIN = EXTENT.minLat;
+const LAT_MAX = EXTENT.maxLat;
 const PAD_L = 28;
 const PAD_R = 200; // leaves clean room on right for floating Legend / Map Layers card
 const PAD_T = 20;
@@ -760,7 +762,7 @@ export function CountryMapView({
                 viewBox={`0 0 ${MAP_W} ${MAP_H}`}
                 className="h-[340px] w-full select-none sm:h-[488px]"
                 role="img"
-                aria-label="Interactive Uganda sub-region performance map"
+                aria-label={`Interactive ${home().name} sub-region performance map`}
               >
                 <g
                   style={{
@@ -884,7 +886,7 @@ export function CountryMapView({
                     {hoveredDistrict}
                   </div>
                   <div className="text-[11px] text-[var(--edify-text-muted)]">
-                    {hoveredInfo ? `${hoveredInfo.sub_region} Sub-Region` : 'Uganda UBOS District'} ·{' '}
+                    {hoveredInfo ? `${hoveredInfo.sub_region} Sub-Region` : `${home().name} ${isUganda() ? 'UBOS ' : ''}District`} ·{' '}
                     <strong className="font-semibold text-[var(--edify-text)]">
                       {formatNumber(hoveredInfo?.schools ?? 0)} schools
                     </strong>

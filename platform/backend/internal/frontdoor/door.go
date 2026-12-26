@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"html/template"
 	"io"
 	"log/slog"
@@ -139,15 +140,25 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// choice is a country as the phone app needs it before anybody signs in:
+// where to go, and the money, clock and map it works with there.
 type choice struct {
-	Code string `json:"code"`
-	Name string `json:"name"`
+	Code     string             `json:"code"`
+	Name     string             `json:"name"`
+	Currency string             `json:"currency"`
+	TimeZone string             `json:"timeZone"`
+	DialCode string             `json:"dialCode"`
+	Bounds   homecountry.Bounds `json:"bounds"`
+}
+
+func choiceOf(c Country) choice {
+	return choice{c.Code, c.Name, c.Settings.Currency, c.Settings.TimeZone, c.Settings.DialCode, c.Settings.Bounds}
 }
 
 func (d *Door) listed(w http.ResponseWriter, r *http.Request) {
 	out := []choice{}
 	for _, c := range d.live(r.Context()) {
-		out = append(out, choice{c.Code, c.Name})
+		out = append(out, choiceOf(c))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"countries": out})
 }
@@ -218,7 +229,7 @@ func (d *Door) find(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Edify cannot be reached just now. Try again in a moment."})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"country": choice{c.Code, c.Name}})
+	writeJSON(w, http.StatusOK, map[string]any{"country": choiceOf(c)})
 }
 
 // byEmail reads the address off a sign-in or a forgotten-password form and

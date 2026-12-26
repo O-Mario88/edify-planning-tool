@@ -17,6 +17,7 @@ import { environment } from '@/lib/environment';
 import { gatewayClient, isUnavailable } from '@/lib/gateway';
 import { pageSearch } from '@/lib/pageSearch';
 import { requestView } from '@/lib/requestView';
+import { countriesHere, withCountries } from '@/lib/onboarding';
 import { withRoutePlanner } from '@/lib/routePlanner';
 import { initialsOf } from '@/lib/today';
 
@@ -51,7 +52,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
   );
   const person = session.session;
   // Smart Route Planner straight after My Plan, for a role that plans routes.
-  const sections = withRoutePlanner(navigation.sections, person?.activeRole ?? '');
+  const sections = withCountries(withRoutePlanner(navigation.sections, person?.activeRole ?? ''), person?.activeRole ?? '', countriesHere());
   const account = {
     name: person?.name || person?.email || '',
     email: person?.email ?? '',

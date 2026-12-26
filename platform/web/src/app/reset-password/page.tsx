@@ -10,7 +10,10 @@ import { PASSWORD_RULES } from '@/lib/passwordForm';
 
 import { resetPasswordAction } from './actions';
 
-export const metadata: Metadata = { title: 'Reset password · Edify', referrer: 'no-referrer' };
+// The link's own secret goes to no other site. It is not "no-referrer": the
+// sign-in page that follows would then post its form without saying where it
+// came from, and be refused (lib/routes.ts, isSameOrigin).
+export const metadata: Metadata = { title: 'Reset password · Edify', referrer: 'same-origin' };
 
 /*
  * The page an emailed reset link opens (auth_views.reset_password_view,

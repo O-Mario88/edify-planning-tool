@@ -144,6 +144,16 @@ func TestASuperAdminOnboardsCountriesFromTheApp(t *testing.T) {
 		}
 	})
 
+	if web := os.Getenv("EDIFY_TEST_WEB"); web != "" {
+		t.Run("a country is added in a browser, and its administrator signs in there", func(t *testing.T) {
+			cmd := exec.Command("node", "scripts/check-add-country.mjs", w.door, bossEmail, goodSecret, os.Getenv("EDIFY_TEST_PICTURES"))
+			cmd.Dir = web
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Errorf("%v\n%s", err, out)
+			}
+		})
+	}
+
 	t.Run("each country's background jobs finish", func(t *testing.T) {
 		defer w.as(t)()
 		for _, job := range []string{"cluster_action_followup", "scheduler_heartbeat", "regional_structure", "edtech_reminders"} {

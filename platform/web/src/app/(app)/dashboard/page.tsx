@@ -9,6 +9,7 @@ import { buildDashboardMapTabs, fetchCountryMapData, loadUgandaGeoJSON } from '@
 import { environment } from '@/lib/environment';
 import { drawerPageHref, pageQuery } from '@/lib/feedPage';
 import { gatewayClient } from '@/lib/gateway';
+import { home } from '@/lib/home';
 
 export const metadata: Metadata = { title: 'Dashboard — Edify' };
 
@@ -32,7 +33,7 @@ function dashboardHeaderForRole(role: string): { title: string; description: str
     case 'CountryDirector':
       return {
         title: 'Country Director Dashboard',
-        description: 'Monitor national school reach, sub-region performance, and delivery health across Uganda.',
+        description: `Monitor national school reach, sub-region performance, and delivery health across ${home().name}.`,
       };
     case 'ImpactAssessment':
       return {
@@ -42,7 +43,7 @@ function dashboardHeaderForRole(role: string): { title: string; description: str
     default:
       return {
         title: 'Country Map Dashboard',
-        description: 'Explore school reach, cohorts, and sub-region coverage across Uganda.',
+        description: `Explore school reach, cohorts, and sub-region coverage across ${home().name}.`,
       };
   }
 }

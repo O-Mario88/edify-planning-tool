@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
 import './globals.css';
+import { homeAttribute } from '../lib/home';
 import LEGACY_STYLESHEETS from '../styles/generated/legacy-stylesheets.json';
 
 export const metadata: Metadata = {
@@ -26,9 +28,12 @@ var d=p==='dark'||(p==='system'&&matchMedia('(prefers-color-scheme: dark)').matc
 var h=document.documentElement;h.classList.remove('light','theme-dark','dark');
 h.classList.add(d?'theme-dark':'light');if(d)h.classList.add('dark');h.dataset.theme=d?'dark':'light';}catch(e){}})();`;
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // One build serves every country, so no page is drawn before the copy that
+  // serves it knows which country it is.
+  await connection();
   return (
-    <html lang="en" className="light h-full" suppressHydrationWarning>
+    <html lang="en" className="light h-full" data-country={homeAttribute()} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* The existing web's own stylesheets, in its order (templates/base.html;

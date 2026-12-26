@@ -68,6 +68,7 @@ import {
   km,
   legFigures,
 } from '@/lib/routePlanner';
+import { isUganda } from '@/lib/home';
 import { optionOf, hasNoRoadLeg, routeNote } from '@/lib/routeView';
 import type { RouteOption } from '@/lib/routeView';
 import type {
@@ -101,7 +102,8 @@ const MODES: ReadonlyArray<{ id: SmartOptimizationMode; label: string; short: st
 
 const START_PRESETS: Record<string, { label: string; point: LatLngPoint | null }> = {
   first_school: { label: 'Start at First School', point: null },
-  kampala_office: { label: 'Edify Uganda Office (Kampala)', point: { lat: 0.3136, lng: 32.5811 } },
+  // Only Uganda's office has its place recorded.
+  ...(isUganda() ? { kampala_office: { label: 'Edify Uganda Office (Kampala)', point: { lat: 0.3136, lng: 32.5811 } } } : {}),
   current_gps: { label: 'My Current GPS Location', point: null },
 };
 
@@ -668,7 +670,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
         setUserGps(pt);
         setMessage(`Starting point set to your current GPS (${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)}).`);
       },
-      () => setMessage('Could not read device GPS. Choose Kampala Office or First School instead.'),
+      () => setMessage(`Could not read device GPS. Choose ${isUganda() ? 'Kampala Office or ' : ''}First School instead.`),
       { enableHighAccuracy: true, timeout: 10_000 },
     );
   };
@@ -937,7 +939,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
                   }}
                 >
                   <option value="first_school">Start at First School</option>
-                  <option value="kampala_office">Edify Uganda Office (Kampala)</option>
+                  {isUganda() ? <option value="kampala_office">Edify Uganda Office (Kampala)</option> : null}
                   <option value="current_gps">Use My Current GPS</option>
                 </select>
               </span>

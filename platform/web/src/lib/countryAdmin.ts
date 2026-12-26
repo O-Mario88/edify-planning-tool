@@ -13,6 +13,8 @@ import type { ManagedAccount } from '@/gen/edify/identity/v1/accounts_pb';
 import { PageLinkTabsSchema, PageTableSchema } from '@/gen/edify/screens/v1/page_pb';
 import type { PageLinkTabs, PageRowSchema, PageTable } from '@/gen/edify/screens/v1/page_pb';
 
+import { home } from './home';
+
 type RowInit = MessageInitShape<typeof PageRowSchema>;
 
 export const COUNTRIES_PATH = '/countries';
@@ -94,10 +96,10 @@ const STAMP = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
   minute: '2-digit',
   hour12: false,
-  timeZone: 'Africa/Kampala',
+  timeZone: home().timeZone,
 });
 
-/** An RFC 3339 time as "18 Nov 2026, 14:05" (Kampala time, as the platform). */
+/** An RFC 3339 time as "18 Nov 2026, 14:05" (the country's own time). */
 export function stampText(stamp: string): string {
   if (!stamp) return '—';
   const when = new Date(stamp);
@@ -392,7 +394,7 @@ export function settingsRequest(countryCode: string, form: SettingsForm, today: 
   };
 }
 
-/** Today in Kampala as YYYY-MM-DD (the platform's local day). */
+/** Today in the country as YYYY-MM-DD (the platform's local day). */
 export function kampalaToday(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: home().timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }

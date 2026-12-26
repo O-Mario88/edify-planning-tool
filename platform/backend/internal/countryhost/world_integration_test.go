@@ -32,7 +32,9 @@ import (
 //	EDIFY_TEST_ADMIN_DATABASE_URL=… EDIFY_TEST_BLANK_DATABASE=… \
 //	  go test -tags integration ./internal/countryhost
 //
-// EDIFY_TEST_WEB names a built platform/web to run each country's web too.
+// EDIFY_TEST_WEB names a built platform/web: each country's web then runs too,
+// and an administrator adds one more country in a real browser
+// (EDIFY_TEST_CHROMIUM names the browser, EDIFY_TEST_PICTURES a folder).
 // EDIFY_TEST_KEEP=1 leaves everything running and prints where it is.
 
 const (
@@ -215,7 +217,7 @@ CREATE ROLE edify_uganda_test LOGIN; END IF; END $$; GRANT edify_gateway TO edif
 		ugandaWeb = fmt.Sprintf("http://127.0.0.1:%d", port)
 		cmd := exec.Command("node", "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", fmt.Sprint(port))
 		cmd.Dir, cmd.Stdout, cmd.Stderr = web, w.log, w.log
-		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "NODE_ENV=production", "EDIFY_ENV=development",
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "NODE_ENV=production", "EDIFY_ENV=development", "EDIFY_COUNTRIES=manage",
 			fmt.Sprintf("EDIFY_GATEWAY_URL=http://127.0.0.1:%d", ugPort)}
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
@@ -270,7 +272,7 @@ func (w *world) exec(database, statement string) {
 // clearCountries removes the countries these tests make, and only those the
 // country setup itself marked.
 func (w *world) clearCountries() {
-	for _, code := range []string{"rw", "ke", "zz"} {
+	for _, code := range []string{"rw", "ke", "zz", "tz"} {
 		if w.sql("postgres", `SELECT COALESCE(shobj_description(oid, 'pg_database'), 'unmarked') FROM pg_database WHERE datname = $1`, "edify_country_"+code) != "" {
 			w.exec("postgres", "DROP DATABASE edify_country_"+code+" WITH (FORCE)")
 		}

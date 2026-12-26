@@ -12,6 +12,8 @@ import { HomeShortcutSchema } from '@/gen/edify/screens/v1/home_pb';
 import type { HomeShortcut } from '@/gen/edify/screens/v1/home_pb';
 import type { Itinerary, RouteLeg, RouteTotals, SavedFieldDay, SchoolPin } from '@/gen/edify/routes/v1/routes_pb';
 
+import { home } from './home';
+
 export type Measure = 'road' | 'straight_line';
 
 export interface Figures {
@@ -341,19 +343,19 @@ export function fieldDayState(saved: SavedFieldDay | undefined, date: string, to
   return { phase: saved?.savedAt ? 'saved' : 'unsaved', running: false, canSave: true, canStart: date === today };
 }
 
-const KAMPALA_CLOCK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Kampala', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const KAMPALA_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit' });
+const HOME_CLOCK = new Intl.DateTimeFormat('en-GB', { timeZone: home().timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const HOME_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: home().timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
 
-/** "08:02": a recorded time on the Kampala clock; empty for none. */
+/** "08:02": a recorded time on the country's clock; empty for none. */
 export function dayClock(rfc3339: string): string {
   if (!rfc3339) return '';
   const at = new Date(rfc3339);
-  return Number.isNaN(at.getTime()) ? '' : KAMPALA_CLOCK.format(at);
+  return Number.isNaN(at.getTime()) ? '' : HOME_CLOCK.format(at);
 }
 
-/** Today's date in Kampala ("2026-11-18"), as the gateway's days are. */
+/** Today's date in the country ("2026-11-18"), as the gateway's days are. */
 export function kampalaToday(now: Date = new Date()): string {
-  return KAMPALA_DAY.format(now);
+  return HOME_DAY.format(now);
 }
 
 /** The planner's page in this web app. */
