@@ -67,9 +67,9 @@ func Read(name string, content []byte) (Sheet, error) {
 	var err error
 	switch strings.ToLower(path.Ext(strings.TrimSpace(name))) {
 	case ".csv":
-		records, err = readCSV(content)
+		records, err = readCSV(content, MostRows)
 	case ".xlsx":
-		records, err = readXLSX(content)
+		records, err = readXLSX(content, MostRows)
 	default:
 		return Sheet{}, ErrFile("Upload a .csv or .xlsx file.")
 	}
@@ -95,13 +95,18 @@ func Read(name string, content []byte) (Sheet, error) {
 // Records reads any .csv, .xlsx or .xlsm file as rows of cells, its header
 // first: for an import with limits of its own.
 func Records(name string, content []byte) ([][]string, error) {
-	if strings.EqualFold(path.Ext(strings.TrimSpace(name)), ".csv") {
-		return readCSV(content)
-	}
-	return readXLSX(content)
+	return RecordsUpTo(name, content, MostRows)
 }
 
-func readCSV(content []byte) ([][]string, error) {
+// RecordsUpTo is Records for a list that may be longer than an import's.
+func RecordsUpTo(name string, content []byte, most int) ([][]string, error) {
+	if strings.EqualFold(path.Ext(strings.TrimSpace(name)), ".csv") {
+		return readCSV(content, most)
+	}
+	return readXLSX(content, most)
+}
+
+func readCSV(content []byte, most int) ([][]string, error) {
 	r := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(content, []byte("\uFEFF"))))
 	r.FieldsPerRecord = -1
 	r.LazyQuotes = true
@@ -114,8 +119,8 @@ func readCSV(content []byte) ([][]string, error) {
 		if err != nil {
 			return nil, ErrFile("The CSV file could not be read: " + err.Error())
 		}
-		if len(out) > MostRows+1 {
-			return nil, ErrFile(fmt.Sprintf("The file has more than %d rows.", MostRows))
+		if len(out) > most+1 {
+			return nil, ErrFile(fmt.Sprintf("The file has more than %d rows.", most))
 		}
 		out = append(out, record)
 	}
@@ -167,7 +172,7 @@ func (t xlsxText) text() string {
 	return b.String()
 }
 
-func readXLSX(content []byte) ([][]string, error) {
+func readXLSX(content []byte, most int) ([][]string, error) {
 	archive, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))
 	if err != nil {
 		return nil, ErrFile("The XLSX file could not be opened.")
@@ -231,15 +236,15 @@ func readXLSX(content []byte) ([][]string, error) {
 	}
 	out := [][]string{}
 	for i, row := range sheet.Rows {
-		if len(out) > MostRows+1 {
-			return nil, ErrFile(fmt.Sprintf("The file has more than %d rows.", MostRows))
+		if len(out) > most+1 {
+			return nil, ErrFile(fmt.Sprintf("The file has more than %d rows.", most))
 		}
 		// Rows left empty in the file are not written in it: keep the lines.
 		line := row.R
 		if line == 0 {
 			line = i + 1
 		}
-		for len(out) < line-1 && len(out) <= MostRows+1 {
+		for len(out) < line-1 && len(out) <= most+1 {
 			out = append(out, []string{})
 		}
 		cells := []string{}

@@ -56,7 +56,8 @@ type Spec struct {
 	FirstAdmin Person               `json:"firstAdmin"`
 }
 
-const maxPlaces = 100_000
+// MaxPlaces is the longest list of places a country may have.
+const MaxPlaces = 100_000
 
 var (
 	languageShape = regexp.MustCompile(`^[a-z]{2,3}$`)
@@ -137,8 +138,8 @@ func CleanPlaces(in []Place, levels Levels) ([]Place, error) {
 	if len(in) == 0 {
 		return nil, ErrSpec("Upload the country's list of places.")
 	}
-	if len(in) > maxPlaces {
-		return nil, ErrSpec(fmt.Sprintf("The list has more than %d places.", maxPlaces))
+	if len(in) > MaxPlaces {
+		return nil, ErrSpec(fmt.Sprintf("The list has more than %d places.", MaxPlaces))
 	}
 	seen, regionOf := map[string]bool{}, map[string]string{}
 	spelt := map[string]string{}

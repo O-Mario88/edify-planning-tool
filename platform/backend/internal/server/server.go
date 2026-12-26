@@ -75,6 +75,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/decisionlog"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/detailpages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/disbursements"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/doorlink"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
 	edtechschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/escalations"
@@ -651,6 +652,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	settingspage.RegisterHTTP(mux, authenticator, pool, settingsSvc, settingsFieldKey, time.Now)
 	// Edify Global's countries and their versioned settings
 	// (docs/migration/80 §8), from the Go-owned country_registry.
+	doorlink.Register(mux, authenticator, doorlink.New(cfg.Door, pool, logger), logger)
 	mux.Handle(countriesv1connect.NewCountryServiceHandler(countryconfig.NewService(pool,
 		func(ctx context.Context) error { return countryschema.Spec.Ready(ctx, pool) }, logger), options...))
 	routePlanSvc := routeplan.NewService(pool,

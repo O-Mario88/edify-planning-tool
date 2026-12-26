@@ -28,6 +28,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/doorlink"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans"
@@ -103,6 +104,9 @@ func run(logger *slog.Logger) error {
 		logger.Warn("cluster actions: no EDIFY_INTERNAL_KEY or existing application; notices stay queued")
 	}
 	startWorker(func() { actions.RunFollowUp(ctx, noticeSender, 30*time.Minute, clusterReady, logger) })
+
+	// The front door learns whom this copy can sign in, and its totals.
+	startWorker(func() { doorlink.New(cfg.Door, pool, logger).Run(ctx) })
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
