@@ -25,6 +25,7 @@ export default async function CoreSchoolOversightPage({ searchParams }: { search
   const pagePath = '/core-schools-oversight';
   const drawerHref = drawerPageHref(existingWebUrl, answer.webPath || '/core-schools-oversight/', query);
   if (phone) return <PhonePage answer={answer} pagePath={pagePath} drawerHref={drawerHref} />;
-  const open = await openable(['/core-schools']);
-  return <CoreSchoolOversightView answer={answer} pagePath={pagePath} drawerHref={drawerHref} mayOpenCoreSchools={open.length > 0} />;
+  const open = await openable(['/core-schools', '/exports/core_schools']);
+  return <CoreSchoolOversightView answer={answer} pagePath={pagePath} drawerHref={drawerHref} mayOpenCoreSchools={open.includes('/core-schools')}
+    mayExport={open.includes('/exports/core_schools')} />;
 }

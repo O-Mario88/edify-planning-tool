@@ -202,11 +202,15 @@ INSERT INTO country_registry.country_membership (
 
 	// Verify exports.Manager CSV export for UG excludes synthetic KE/RW/ET schools!
 	expMgr := exports.NewManager(gateway, time.Now)
-	job, err := expMgr.CreateAndRun(ctx, ugPrincipal, "school_directory")
+	exporter, err := auther.Authenticate(ctx, "Bearer "+token(t, userIDOf(t, "pl1@edify.org"), "Program Lead", time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := expMgr.CreateAndRun(ctx, exporter, "school_directory")
 	if err != nil {
 		t.Fatalf("UG school directory export failed: %v", err)
 	}
-	dl, err := expMgr.AuthorizeDownload(ugPrincipal, job.ID)
+	dl, err := expMgr.AuthorizeDownload(exporter, job.ID)
 	if err != nil {
 		t.Fatalf("UG school directory export download failed: %v", err)
 	}

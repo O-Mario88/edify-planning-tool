@@ -53,7 +53,7 @@ func (s *Service) opens(ctx context.Context, p auth.Principal) (func(link string
 		if form, ok := exportFormFor(path); ok && !form.allowed(p) {
 			return false // an Export options form that would only refuse them
 		}
-		if kind, ok := strings.CutPrefix(path, "/exports/"); ok && exports.Known(kind) && !exports.Allowed(kind, p.ActiveRole) {
+		if kind, ok := strings.CutPrefix(path, "/exports/"); ok && exports.Known(kind) && !exports.Allowed(kind, p) {
 			return false
 		}
 		return pageaccess.CanOpen(p.RoleKey(), member, link)
@@ -147,7 +147,7 @@ var pageExports = map[string]string{
 // that may run them.
 func offerExports(p auth.Principal, path string, page *screensv1.GetPageResponse) {
 	kind := pageExports[strings.TrimSuffix(path, "/")]
-	if kind == "" || page.GetHeader() == nil || !exports.Allowed(kind, p.ActiveRole) {
+	if kind == "" || page.GetHeader() == nil || !exports.Allowed(kind, p) {
 		return
 	}
 	for _, f := range [][2]string{{"csv", "Export CSV"}, {"xlsx", "Excel"}, {"pdf", "PDF"}} {

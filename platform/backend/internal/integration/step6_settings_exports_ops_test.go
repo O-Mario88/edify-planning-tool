@@ -138,8 +138,8 @@ SELECT COUNT(*) FROM audit_log
 
 	// ── 2. Batch 19: Native Exports HTTP + Connect GetExport ────────────────
 	t.Run("native_exports_http_and_connect", func(t *testing.T) {
-		createRes := doAuthJSON(t, srv.URL+"/api/v1/exports", cceoToken, map[string]any{
-			"kind": "school_directory",
+		createRes := doAuthJSON(t, srv.URL+"/api/v1/exports", pl1Token, map[string]any{
+			"kind": "country_map_schools",
 		})
 		if createRes.StatusCode != http.StatusCreated {
 			t.Fatalf("POST /api/v1/exports expected 201, got %d: %s", createRes.StatusCode, createRes.Body)
@@ -157,7 +157,7 @@ SELECT COUNT(*) FROM audit_log
 		// Connect RPC ExportService.GetExport returns ready status natively.
 		expClient := screensv1connect.NewExportServiceClient(http.DefaultClient, srv.URL)
 		getReq := connect.NewRequest(&screensv1.GetExportRequest{JobId: created.ID})
-		getReq.Header().Set("Authorization", "Bearer "+cceoToken)
+		getReq.Header().Set("Authorization", "Bearer "+pl1Token)
 		getResp, err := expClient.GetExport(ctx, getReq)
 		if err != nil {
 			t.Fatalf("ExportService.GetExport failed: %v", err)
@@ -168,20 +168,20 @@ SELECT COUNT(*) FROM audit_log
 
 		// Owner download succeeds with CSV content.
 		dlReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+created.DownloadURL, nil)
-		dlReq.Header.Set("Authorization", "Bearer "+cceoToken)
+		dlReq.Header.Set("Authorization", "Bearer "+pl1Token)
 		dlRes, err := http.DefaultClient.Do(dlReq)
 		if err != nil {
 			t.Fatalf("GET export download failed: %v", err)
 		}
 		csvBytes, _ := io.ReadAll(dlRes.Body)
 		dlRes.Body.Close()
-		if dlRes.StatusCode != http.StatusOK || !strings.HasPrefix(string(csvBytes), "edify_school_id,record_id,school_name,district,sub_region,cluster,school_type,operational_status,enrollment") {
+		if dlRes.StatusCode != http.StatusOK || !strings.HasPrefix(string(csvBytes), "School ID,Name,Type,District,Sub-county,Region,Enrollment,") {
 			t.Fatalf("unexpected download status=%d body=%q", dlRes.StatusCode, string(csvBytes[:min(len(csvBytes), 80)]))
 		}
 
 		// Another non-Admin user is refused (403).
 		otherReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+created.DownloadURL, nil)
-		otherReq.Header.Set("Authorization", "Bearer "+pl1Token)
+		otherReq.Header.Set("Authorization", "Bearer "+cceoToken)
 		otherRes, err := http.DefaultClient.Do(otherReq)
 		if err != nil {
 			t.Fatalf("other user download check failed: %v", err)

@@ -7,13 +7,12 @@
 package exports
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/csv"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -21,8 +20,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/aboutfile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
 
 const (
@@ -68,33 +68,42 @@ type Manager struct {
 	now  func() time.Time
 	mu   sync.RWMutex
 	jobs map[string]*Job
+	// lists are the kinds, read from the database; a test gives its own.
+	lists map[string]kind
 }
 
 func NewManager(pool *pgxpool.Pool, now func() time.Time) *Manager {
 	if now == nil {
 		now = time.Now
 	}
-	return &Manager{pool: pool, now: now, jobs: map[string]*Job{}}
+	return &Manager{pool: pool, now: now, jobs: map[string]*Job{}, lists: kinds}
 }
 
-// Allowed is whether a role may run an export of this kind.
-func Allowed(kind, role string) bool { return allowedRoles[kind][role] }
+// Allowed is whether a person may run an export of this kind.
+//
+// A list leaves the platform only with a role whose rights include data
+// export, as every page's own Export does; a person's own leave is theirs to
+// keep whatever their role.
+func Allowed(kind string, p auth.Principal) bool {
+	return allowedRoles[kind][p.ActiveRole] && (kind == "leave_requests" || rbac.Grants(p.RoleKey(), "data.export"))
+}
 
 // Known is whether there is an export of this kind.
 func Known(kind string) bool { return allowedRoles[kind] != nil }
 
 var allowedRoles = map[string]map[string]bool{
-	"completed_visits": {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
-	"finance_weekly":   {"Admin": true, "CountryDirector": true, "Program Lead": true, "Accountant": true},
-	"ssa_records":      {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
-	"school_directory": {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "ProjectCoordinator": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
-	"core_schools":     {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
-	"clusters":         {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
-	"cluster_schools":  {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
-	"escalations":      {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true, "HumanResources": true},
-	"leave_requests":   {"Admin": true, "CountryDirector": true, "Program Lead": true, "HumanResources": true, "CCEO": true, "ImpactAssessment": true, "Accountant": true},
-	"debriefs":         {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true},
-	"decision_log":     {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
+	"country_map_schools": {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "ProjectCoordinator": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
+	"completed_visits":    {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
+	"finance_weekly":      {"Admin": true, "CountryDirector": true, "Program Lead": true, "Accountant": true},
+	"ssa_records":         {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
+	"school_directory":    {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "ProjectCoordinator": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
+	"core_schools":        {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
+	"clusters":            {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
+	"cluster_schools":     {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
+	"escalations":         {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true, "HumanResources": true},
+	"leave_requests":      {"Admin": true, "CountryDirector": true, "Program Lead": true, "HumanResources": true, "CCEO": true, "ImpactAssessment": true, "Accountant": true},
+	"debriefs":            {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true},
+	"decision_log":        {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
 }
 
 // CreateAndRun validates authorization at creation time, generates the CSV
@@ -112,11 +121,10 @@ func (m *Manager) CreateAndRunFiltered(ctx context.Context, p auth.Principal, ki
 // CreateAndRunFormatted generates a filtered export authorized for p in the
 // requested format (csv, xlsx, or pdf).
 func (m *Manager) CreateAndRunFormatted(ctx context.Context, p auth.Principal, kind string, format Format, filters map[string]string) (*Job, error) {
-	roles, ok := allowedRoles[kind]
-	if !ok {
+	if !Known(kind) {
 		return nil, fmt.Errorf("%w: %s", ErrUnknownKind, kind)
 	}
-	if !roles[p.ActiveRole] {
+	if !Allowed(kind, p) {
 		return nil, ErrForbidden
 	}
 	parsedFormat, ferr := ParseFormat(string(format))
@@ -153,11 +161,7 @@ func (m *Manager) CreateAndRunFormatted(ctx context.Context, p auth.Principal, k
 	m.jobs[job.ID] = job
 	m.mu.Unlock()
 
-	csvPayload, count, err := m.generate(ctx, p, kind, countryID, cleanFilters)
-	var payload []byte
-	if err == nil {
-		payload, err = convertCSVPayload(kind, parsedFormat, ts, csvPayload)
-	}
+	payload, count, err := m.generate(ctx, p, kind, parsedFormat, cleanFilters, ts)
 	doneAt := m.now().UTC()
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -165,6 +169,9 @@ func (m *Manager) CreateAndRunFormatted(ctx context.Context, p auth.Principal, k
 		job.Status = StatusFailed
 		job.Error = err.Error()
 		job.CompletedAt = &doneAt
+		if refused(err) {
+			err = ErrForbidden
+		}
 		return job, err
 	}
 	digest := sha256.Sum256(payload)
@@ -226,216 +233,20 @@ func (m *Manager) AuthorizeDownload(p auth.Principal, jobID string) (*Job, error
 	return job, nil
 }
 
-func (m *Manager) generate(ctx context.Context, p auth.Principal, kind, countryID string, filters map[string]string) ([]byte, int, error) {
-	if m.pool == nil {
-		return []byte("edify_school_id,id\n"), 0, nil
-	}
-	var buf bytes.Buffer
-	w := csv.NewWriter(&buf)
-	switch kind {
-	case "school_directory":
-		_ = w.Write([]string{"edify_school_id", "record_id", "school_name", "district", "sub_region", "cluster", "school_type", "operational_status", "enrollment"})
-		q := `SELECT COALESCE(s.school_id, ''), s.id, s.name, COALESCE(d.name, ''), COALESCE(sr.name, ''), COALESCE(c.name, ''), COALESCE(s.school_type, ''), COALESCE(s.operational_status, ''), COALESCE(s.enrollment::text, '')
-FROM school s
-LEFT JOIN district d ON d.id = s.district_id
-LEFT JOIN sub_region sr ON sr.id = COALESCE(s.sub_region_id, d.sub_region_id)
-LEFT JOIN cluster c ON c.id = s.cluster_id AND c.deleted_at IS NULL
-WHERE s.deleted_at IS NULL`
-		var args []any
-		addArg := func(v any) string {
-			args = append(args, v)
-			return fmt.Sprintf("$%d", len(args))
-		}
-		if strings.TrimSpace(countryID) != "" {
-			q += ` AND ` + country.SchoolIn("s", addArg([]string{strings.TrimSpace(countryID)}))
-		}
-		if v := filters["district"]; v != "" {
-			q += ` AND lower(COALESCE(d.name, '')) = lower(` + addArg(v) + `)`
-		}
-		if v := filters["school_type"]; v != "" {
-			q += ` AND lower(COALESCE(s.school_type, '')) = lower(` + addArg(v) + `)`
-		}
-		if v := filters["q"]; v != "" {
-			pat := "%" + v + "%"
-			ph := addArg(pat)
-			q += ` AND (s.name ILIKE ` + ph + ` OR COALESCE(s.school_id, '') ILIKE ` + ph + ` OR COALESCE(d.name, '') ILIKE ` + ph + `)`
-		}
-		q += fmt.Sprintf(` ORDER BY s.name ASC LIMIT %d`, maxExportRows)
-		return scanCSV(ctx, m.pool, w, &buf, q, args, 9)
-
-	case "core_schools":
-		_ = w.Write([]string{"edify_school_id", "record_id", "school_name", "district", "sub_region", "cluster", "school_type", "latest_ssa_score", "fy"})
-		fy := filters["fy"]
-		var args []any
-		addArg := func(v any) string {
-			args = append(args, v)
-			return fmt.Sprintf("$%d", len(args))
-		}
-		ssaJoin := `LEFT JOIN LATERAL (
-  SELECT r.average_score, r.fy FROM ssa_record r
-  WHERE r.school_id = s.id AND r.deleted_at IS NULL AND r.verification_status = 'confirmed'`
-		if fy != "" {
-			ssaJoin += ` AND r.fy = ` + addArg(fy)
-		}
-		ssaJoin += ` ORDER BY r.date_of_ssa DESC LIMIT 1) ssa ON true`
-		q := `SELECT COALESCE(s.school_id, ''), s.id, s.name, COALESCE(d.name, ''), COALESCE(sr.name, ''), COALESCE(c.name, ''), COALESCE(s.school_type, ''), COALESCE(round(ssa.average_score::numeric, 2)::text, ''), COALESCE(ssa.fy, '')
-FROM school s
-LEFT JOIN district d ON d.id = s.district_id
-LEFT JOIN sub_region sr ON sr.id = COALESCE(s.sub_region_id, d.sub_region_id)
-LEFT JOIN cluster c ON c.id = s.cluster_id AND c.deleted_at IS NULL
-` + ssaJoin + `
-WHERE s.deleted_at IS NULL AND s.operational_status IN ('active','reopened')
-  AND lower(COALESCE(s.school_type, '')) IN ('core','core_trained','core_graduate','champion')`
-		if strings.TrimSpace(countryID) != "" {
-			q += ` AND ` + country.SchoolIn("s", addArg([]string{strings.TrimSpace(countryID)}))
-		}
-		if v := filters["district"]; v != "" {
-			q += ` AND lower(COALESCE(d.name, '')) = lower(` + addArg(v) + `)`
-		}
-		q += fmt.Sprintf(` ORDER BY s.name ASC LIMIT %d`, maxExportRows)
-		return scanCSV(ctx, m.pool, w, &buf, q, args, 9)
-
-	case "clusters":
-		_ = w.Write([]string{"cluster_id", "cluster_name", "district", "sub_region", "school_count"})
-		q := `SELECT c.id, COALESCE(c.name, ''), COALESCE(d.name, ''), COALESCE(sr.name, ''), count(s.id)::text
-FROM cluster c
-LEFT JOIN district d ON d.id = c.district_id
-LEFT JOIN sub_region sr ON sr.id = d.sub_region_id
-LEFT JOIN school s ON s.cluster_id = c.id AND s.deleted_at IS NULL AND s.operational_status IN ('active','reopened')
-WHERE c.deleted_at IS NULL
-GROUP BY c.id, c.name, d.name, sr.name
-ORDER BY c.name ASC LIMIT ` + fmt.Sprint(maxExportRows)
-		return scanCSV(ctx, m.pool, w, &buf, q, nil, 5)
-
-	case "cluster_schools":
-		_ = w.Write([]string{"cluster_id", "cluster_name", "edify_school_id", "school_name", "district", "school_type"})
-		var args []any
-		q := `SELECT c.id, COALESCE(c.name, ''), COALESCE(s.school_id, ''), s.name, COALESCE(d.name, ''), COALESCE(s.school_type, '')
-FROM school s
-JOIN cluster c ON c.id = s.cluster_id AND c.deleted_at IS NULL
-LEFT JOIN district d ON d.id = s.district_id
-WHERE s.deleted_at IS NULL AND s.operational_status IN ('active','reopened')`
-		if cid := filters["cluster_id"]; cid != "" {
-			args = append(args, cid)
-			q += fmt.Sprintf(` AND c.id = $%d`, len(args))
-		}
-		q += fmt.Sprintf(` ORDER BY c.name ASC, s.name ASC LIMIT %d`, maxExportRows)
-		return scanCSV(ctx, m.pool, w, &buf, q, args, 6)
-
-	case "completed_visits":
-		_ = w.Write([]string{"activity_id", "edify_school_id", "school_name", "district", "activity_type", "status", "fy", "planned_date"})
-		q := `SELECT a.id, COALESCE(s.school_id, ''), COALESCE(s.name, ''), COALESCE(d.name, ''), COALESCE(a.activity_type, ''), a.status, COALESCE(a.fy, ''), COALESCE(a.planned_date::text, '')
-FROM activity a
-LEFT JOIN school s ON s.id = a.school_id
-LEFT JOIN district d ON d.id = s.district_id
-WHERE a.deleted_at IS NULL AND a.status IN ('completed','submitted','pl_approved','ia_verified','confirmed','closed')`
-		var args []any
-		addArg := func(v any) string {
-			args = append(args, v)
-			return fmt.Sprintf("$%d", len(args))
-		}
-		if countryID != "" {
-			q += ` AND ` + country.SchoolIn("s", addArg([]string{countryID}))
-		}
-		if fy := filters["fy"]; fy != "" {
-			q += ` AND a.fy = ` + addArg(fy)
-		}
-		q += fmt.Sprintf(` ORDER BY a.updated_at DESC LIMIT %d`, maxExportRows)
-		return scanCSV(ctx, m.pool, w, &buf, q, args, 8)
-
-	case "ssa_records":
-		_ = w.Write([]string{"ssa_id", "edify_school_id", "school_name", "district", "fy", "average_score", "verification_status"})
-		q := `SELECT r.id, COALESCE(s.school_id, ''), COALESCE(s.name, ''), COALESCE(d.name, ''), r.fy, COALESCE(r.average_score::text, ''), r.verification_status
-FROM ssa_record r
-JOIN school s ON s.id = r.school_id
-LEFT JOIN district d ON d.id = s.district_id
-WHERE r.deleted_at IS NULL`
-		var args []any
-		addArg := func(v any) string {
-			args = append(args, v)
-			return fmt.Sprintf("$%d", len(args))
-		}
-		if countryID != "" {
-			q += ` AND ` + country.SchoolIn("s", addArg([]string{countryID}))
-		}
-		if fy := filters["fy"]; fy != "" {
-			q += ` AND r.fy = ` + addArg(fy)
-		}
-		q += fmt.Sprintf(` ORDER BY r.date_of_ssa DESC LIMIT %d`, maxExportRows)
-		return scanCSV(ctx, m.pool, w, &buf, q, args, 7)
-
-	case "finance_weekly":
-		_ = w.Write([]string{"advance_id", "fy", "planned_date", "requested_amount_ugx", "disbursed_amount_ugx", "accounted_amount_ugx", "returned_amount_ugx", "status"})
-		var args []any
-		q := `SELECT id, COALESCE(fy, ''), COALESCE(planned_date::text, ''), COALESCE(amount::text, '0'), COALESCE(disbursed_amount::text, '0'), COALESCE(accounted_amount::text, '0'), COALESCE(returned_amount::text, '0'), COALESCE(status, '')
-FROM advance_request WHERE 1=1`
-		if fy := filters["fy"]; fy != "" {
-			args = append(args, fy)
-			q += fmt.Sprintf(` AND fy = $%d`, len(args))
-		}
-		q += fmt.Sprintf(` ORDER BY planned_date DESC NULLS LAST LIMIT %d`, maxExportRows)
-		return scanCSV(ctx, m.pool, w, &buf, q, args, 8)
-
-	case "escalations":
-		_ = w.Write([]string{"escalation_id", "category", "severity", "subject", "addressed_role", "status", "created_at"})
-		var args []any
-		q := `SELECT id, COALESCE(category, ''), COALESCE(severity, ''), COALESCE(subject, ''), COALESCE(addressed_role, ''), COALESCE(status, ''), created_at::text
-FROM leadership_escalation WHERE 1=1`
-		if p.ActiveRole == "CCEO" {
-			args = append(args, p.UserID)
-			q += fmt.Sprintf(` AND raised_by_user_id = $%d`, len(args))
-		}
-		q += fmt.Sprintf(` ORDER BY created_at DESC LIMIT %d`, maxExportRows)
-		return scanCSV(ctx, m.pool, w, &buf, q, args, 7)
-
-	case "leave_requests":
-		_ = w.Write([]string{"leave_id", "leave_type", "start_date", "end_date", "days", "status"})
-		var args []any
-		q := `SELECT id, COALESCE(type, ''), COALESCE(start_date::text, ''), COALESCE(end_date::text, ''), COALESCE(days::text, '0'), COALESCE(status, '')
-FROM leave WHERE 1=1`
-		if p.ActiveRole == "CCEO" || p.ActiveRole == "ImpactAssessment" || p.ActiveRole == "Accountant" {
-			args = append(args, p.StaffProfileID)
-			q += fmt.Sprintf(` AND staff_id = $%d`, len(args))
-		}
-		q += fmt.Sprintf(` ORDER BY start_date DESC LIMIT %d`, maxExportRows)
-		return scanCSV(ctx, m.pool, w, &buf, q, args, 6)
-
-	case "debriefs":
-		_ = w.Write([]string{"debrief_id", "debrief_date", "status", "risk_level", "title", "summary"})
-		q := fmt.Sprintf(`SELECT id, COALESCE(date::text, ''), COALESCE(status, ''), COALESCE(risk_level, ''), COALESCE(title, ''), COALESCE(summary, '')
-FROM daily_debrief WHERE deleted_at IS NULL ORDER BY date DESC NULLS LAST LIMIT %d`, maxExportRows)
-		return scanCSV(ctx, m.pool, w, &buf, q, nil, 6)
-
-	case "decision_log":
-		_ = w.Write([]string{"decision_id", "created_at", "action", "actor_role", "subject_kind", "subject_id"})
-		q := fmt.Sprintf(`SELECT id, created_at::text, COALESCE(action, ''), COALESCE(actor_role, ''), COALESCE(subject_kind, ''), COALESCE(subject_id, '')
-FROM audit_log ORDER BY created_at DESC LIMIT %d`, maxExportRows)
-		return scanCSV(ctx, m.pool, w, &buf, q, nil, 6)
-
-	default:
+// generate reads the list and writes it in the format asked for.
+func (m *Manager) generate(ctx context.Context, p auth.Principal, name string, format Format, filters map[string]string, at time.Time) ([]byte, int, error) {
+	k, ok := m.lists[name]
+	if !ok {
 		return nil, 0, ErrUnknownKind
 	}
-}
-
-func scanCSV(ctx context.Context, pool *pgxpool.Pool, w *csv.Writer, buf *bytes.Buffer, q string, args []any, cols int) ([]byte, int, error) {
-	rows, err := pool.Query(ctx, q, args...)
+	t, err := k.rows(ctx, reading{m: m, p: p, filters: filters})
 	if err != nil {
 		return nil, 0, err
 	}
-	defer rows.Close()
-	count := 0
-	vals := make([]string, cols)
-	ptrs := make([]any, cols)
-	for i := range vals {
-		ptrs[i] = &vals[i]
+	query := url.Values{}
+	for key, v := range filters {
+		query.Set(key, v)
 	}
-	for rows.Next() {
-		if err := rows.Scan(ptrs...); err != nil {
-			return nil, 0, err
-		}
-		_ = w.Write(vals)
-		count++
-	}
-	w.Flush()
-	return buf.Bytes(), count, rows.Err()
+	payload, err := write(k.title, format, aboutfile.About{Title: k.title, Query: query, By: p, At: at}, t)
+	return payload, len(t.rows), err
 }

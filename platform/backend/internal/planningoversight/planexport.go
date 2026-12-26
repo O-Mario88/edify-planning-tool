@@ -61,7 +61,7 @@ func (s *Service) PlanExportFile(page string) func(ctx context.Context, p auth.P
 			return stem + ".csv", body, true, err
 		}
 		var buf bytes.Buffer
-		if err := workbook.Write(&buf, sheets); err != nil {
+		if err := workbook.WriteIn(ctx, &buf, sheets); err != nil {
 			return "", nil, true, err
 		}
 		return stem + ".xlsx", buf.Bytes(), true, nil

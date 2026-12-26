@@ -94,7 +94,7 @@ func (s *Service) ExportFile(ctx context.Context, p auth.Principal, query url.Va
 		return "", nil, ok, err
 	}
 	var buf bytes.Buffer
-	if err := workbook.Write(&buf, sheets); err != nil {
+	if err := workbook.WriteIn(ctx, &buf, sheets); err != nil {
 		return "", nil, true, err
 	}
 	stem := "weekly-advance-requests-" + fy + "-" + start.Format(time.DateOnly) + "-to-" + end.Format(time.DateOnly)

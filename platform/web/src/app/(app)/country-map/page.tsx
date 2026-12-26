@@ -4,7 +4,7 @@ import { askFirst } from '@/components/page/FeedPage';
 import { NotMovedYet } from '@/components/page/NotMovedYet';
 import { CountryMapView } from '@/components/pages/CountryMapView';
 import { buildCountryMapTabs, fetchCountryMapData, loadUgandaGeoJSON } from '@/lib/countryMapData';
-import { DIRECTORY_EXPORT } from '@/lib/schoolDirectory';
+import { MAP_EXPORT } from '@/lib/schoolDirectory';
 import { environment } from '@/lib/environment';
 import { drawerPageHref, pageQuery } from '@/lib/feedPage';
 import { openable } from '@/lib/openable';
@@ -29,7 +29,7 @@ export default async function CountryMapPage({ searchParams }: { searchParams: S
 
   const geo = loadUgandaGeoJSON();
   const tabs = buildCountryMapTabs(data.fy);
-  const open = await openable([...tabs.map((tab) => tab.href), DIRECTORY_EXPORT]);
+  const open = await openable([...tabs.map((tab) => tab.href), MAP_EXPORT]);
   return (
     <CountryMapView
       data={data}
@@ -41,7 +41,7 @@ export default async function CountryMapPage({ searchParams }: { searchParams: S
       basePath="/country-map"
       tabs={tabs.filter((tab) => open.includes(tab.href))}
       mayOpenDirectory={open.includes('/schools')}
-      mayExportDirectory={open.includes(DIRECTORY_EXPORT)}
+      mayExportDirectory={open.includes(MAP_EXPORT)}
     />
   );
 }

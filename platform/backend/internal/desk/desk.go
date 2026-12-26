@@ -200,7 +200,7 @@ func (d *Desk) Options(ctx context.Context, p auth.Principal, path, value string
 // Add registers routes; the first that matches answers.
 func (d *Desk) Add(routes ...Route) *Desk {
 	for _, r := range routes {
-		d.routes = append(d.routes, route{Route: r, match: regexp.MustCompile(`^` + r.Path + `/?$`)})
+		d.routes = append(d.routes, route{Route: r, match: regexp.MustCompile(`^` + strings.TrimSuffix(r.Path, "/") + `/?$`)})
 	}
 	return d
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/aboutfile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/budgetpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
@@ -39,9 +40,9 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 	if kind == "voucher" {
 		return s.voucher(ctx, v)
 	}
-	rows := [][]workbook.Cell{workbook.Texts("Requester", "Fund type", "Reference", "Amount ("+homecountry.Currency+")", "Status")}
+	rows := [][]workbook.Cell{workbook.Texts("Requester", "Fund type", "Reference", "School ID", "Amount ("+homecountry.Currency+")", "Status")}
 	for _, it := range v.visible {
-		rows = append(rows, append(workbook.Texts(it.name, it.kindLabel, it.subtitle), workbook.Int(it.amount), workbook.Text(it.status)))
+		rows = append(rows, append(workbook.Texts(it.name, it.kindLabel, it.subtitle, it.schoolCode), workbook.Int(it.amount), workbook.Text(it.status)))
 	}
 	body, err := workbook.CSV(rows...)
 	return fmt.Sprintf("disbursements-%s-%02d.csv", v.ask.fy, v.ask.month), body, true, err
@@ -80,7 +81,7 @@ func (s *Service) voucher(ctx context.Context, v *view) (string, []byte, bool, e
 	}
 	rows := [][]workbook.Cell{
 		workbook.Texts("Payment voucher", it.name), workbook.Texts("Fund type", it.kindLabel), workbook.Texts("Reference", it.subtitle),
-		workbook.Texts("Period", fmt.Sprintf("%s %s", rules.Months[v.ask.month], v.ask.fy)), workbook.Texts("Status", it.status), {},
+		workbook.Texts("Period", fmt.Sprintf("%s (FY %s)", aboutfile.MonthName(v.ask.fy, v.ask.month), v.ask.fy)), workbook.Texts("Status", it.status), {},
 		workbook.Texts("Approval chain", "State"),
 	}
 	for _, stage := range chain {

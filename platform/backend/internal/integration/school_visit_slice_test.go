@@ -197,6 +197,7 @@ LIMIT 1`, cceoPrincipal.StaffProfileID, cceoPrincipal.UserID).Scan(&schoolID)
 
 	// 4b. Reschedule visit to day2 in Go.
 	moved, err := actSvc.Reschedule(ctx, cceoPrincipal, activities.MoveRequest{
+		Sessions:   true,
 		ActivityID: scheduled.ActivityID,
 		Date:       day2,
 		Reason:     "Headteacher requested new day",
@@ -230,6 +231,7 @@ LIMIT 1`, cceoPrincipal.StaffProfileID, cceoPrincipal.UserID).Scan(&schoolID)
 
 	// 5b. Validation failure: malformed Salesforce ID is refused cleanly.
 	_, err = actSvc.Complete(ctx, cceoPrincipal, activities.CompleteRequest{
+		Sessions:   true,
 		ActivityID: scheduled.ActivityID,
 		Form: url.Values{
 			"actual_delivery_date": {today},
@@ -257,6 +259,7 @@ LIMIT 1`, cceoPrincipal.StaffProfileID, cceoPrincipal.UserID).Scan(&schoolID)
 		"follow_up_note":       {"Share summary next week"},
 	}
 	completed, err := actSvc.Complete(ctx, cceoPrincipal, activities.CompleteRequest{
+		Sessions:   true,
 		ActivityID: scheduled.ActivityID,
 		Form:       completeForm,
 	}, origin)
@@ -267,11 +270,12 @@ LIMIT 1`, cceoPrincipal.StaffProfileID, cceoPrincipal.UserID).Scan(&schoolID)
 
 	// 6b. Double-tap / retry idempotency: re-submitting the same completion
 	// must NOT duplicate reference or verification rows.
-	if _, err := actSvc.Complete(ctx, cceoPrincipal, activities.CompleteRequest{
+	if again, err := actSvc.Complete(ctx, cceoPrincipal, activities.CompleteRequest{
+		Sessions:   true,
 		ActivityID: scheduled.ActivityID,
 		Form:       completeForm,
-	}, origin); err == nil {
-		t.Fatalf("step 6b: expected second completion attempt to be rejected/handed-on, got nil")
+	}, origin); err != nil || again.Message != "This was saved already." {
+		t.Fatalf("step 6b: the second try should say it was saved already, got %q, %v", again.Message, err)
 	}
 	var refCount, verCount int
 	var persistedStatus, persistedSF string
@@ -373,6 +377,7 @@ LIMIT 1`, cceoPrincipal.StaffProfileID, cceoPrincipal.UserID).Scan(&schoolID)
 	}
 	createdIDs = append(createdIDs, second.ActivityID)
 	if _, err := actSvc.Cancel(ctx, cceoPrincipal, activities.CancelRequest{
+		Sessions:   true,
 		ActivityID: second.ActivityID,
 		Reason:     "School closed for event",
 	}, origin); err != nil {

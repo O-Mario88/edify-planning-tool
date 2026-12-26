@@ -3,36 +3,15 @@ package exports
 import (
 	"archive/zip"
 	"bytes"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
-)
 
-func TestBuildXLSXProducesValidOOXMLArchive(t *testing.T) {
-	data, err := BuildXLSX("school_directory",
-		[]string{"edify_school_id", "school_name", "district"},
-		[][]string{
-			{"UG-0001", "Grace & Hope Academy", "Kampala"},
-			{"UG-0002", "St. Paul's <Primary>", "Mukono"},
-		},
-	)
-	if err != nil {
-		t.Fatalf("BuildXLSX failed: %v", err)
-	}
-	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		t.Fatalf("XLSX is not a valid ZIP archive: %v", err)
-	}
-	seen := map[string]bool{}
-	for _, f := range zr.File {
-		seen[f.Name] = true
-	}
-	for _, want := range []string{"[Content_Types].xml", "_rels/.rels", "xl/workbook.xml", "xl/styles.xml", "xl/worksheets/sheet1.xml"} {
-		if !seen[want] {
-			t.Fatalf("missing OOXML entry %s (got %v)", want, seen)
-		}
-	}
-}
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/aboutfile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
+)
 
 func TestBuildPDFProducesValidMultiPagePDF14(t *testing.T) {
 	rows := make([][]string, 45)
@@ -56,16 +35,41 @@ func TestBuildPDFProducesValidMultiPagePDF14(t *testing.T) {
 	}
 }
 
-func TestConvertCSVPayloadFormats(t *testing.T) {
-	sample := []byte("edify_school_id,school_name\nUG-100,Hope Primary\n")
-	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+func TestEachFormatSaysWhatItIs(t *testing.T) {
+	at := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+	about := aboutfile.About{Title: "School Directory", Query: url.Values{"fy": {"2027"}, "district": {"Mukono"}},
+		By: auth.Principal{Account: auth.Account{Name: "Grace A.", ActiveRole: "CountryDirector"}}, At: at}
+	list := table{headers: []string{"School ID", "School"}, rows: [][]workbook.Cell{workbook.Texts("UG-100", "Hope & Joy <Primary>")}}
 
-	xlsx, err := convertCSVPayload("school_directory", FormatXLSX, now, sample)
-	if err != nil || len(xlsx) < 200 {
-		t.Fatalf("xlsx convert failed: err=%v len=%d", err, len(xlsx))
+	csv, err := write("School Directory", FormatCSV, about, list)
+	if err != nil || !strings.HasPrefix(string(csv), "School ID,School\r\nUG-100,") {
+		t.Fatalf("the CSV must open on its headings: %v\n%s", err, csv)
 	}
-	pdf, err := convertCSVPayload("school_directory", FormatPDF, now, sample)
-	if err != nil || !bytes.HasPrefix(pdf, []byte("%PDF-1.4")) {
-		t.Fatalf("pdf convert failed: err=%v len=%d", err, len(pdf))
+	for _, want := range []string{"Report,School Directory", "Period,October 2026 to September 2027", "Financial year,FY 2027",
+		"Covers,What Grace A. may read as Country Director", "Filter: District,Mukono", "Records in this file,1"} {
+		if !strings.Contains(string(csv), want) {
+			t.Errorf("the CSV does not say %q:\n%s", want, csv)
+		}
+	}
+	xlsx, err := write("School Directory", FormatXLSX, about, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(xlsx), int64(len(xlsx)))
+	if err != nil {
+		t.Fatalf("the workbook is not a valid archive: %v", err)
+	}
+	seen := map[string]bool{}
+	for _, f := range zr.File {
+		seen[f.Name] = true
+	}
+	for _, want := range []string{"[Content_Types].xml", "_rels/.rels", "xl/workbook.xml", "xl/styles.xml", "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"} {
+		if !seen[want] {
+			t.Errorf("the workbook has no %s", want)
+		}
+	}
+	pdf, err := write("School Directory", FormatPDF, about, list)
+	if err != nil || !bytes.HasPrefix(pdf, []byte("%PDF-1.4")) || !strings.Contains(string(pdf), "FY 2027") {
+		t.Fatalf("the PDF does not name its year: %v", err)
 	}
 }

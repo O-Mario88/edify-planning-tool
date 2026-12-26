@@ -151,26 +151,7 @@ func inInbox(r reader, e escalation) bool {
 // and, for the Country Director, the country's Programme Lead items and
 // what it sent up; everything for Admin. The newest first.
 func (s *Service) visible(ctx context.Context, r reader) ([]escalation, error) {
-	args := []any{}
-	where := "TRUE"
-	if !r.role.DecidesAll {
-		args = append(args, r.id)
-		where = "raised_by_user_id = $1"
-		if q := inbox(r, &args); q != "" {
-			where += " OR " + q
-		}
-		if r.role.ReadsCountryBoard {
-			for _, level := range []string{rules.ProgrammeLeadLevel, rules.RegionalLevel} {
-				args = append(args, level)
-				part := fmt.Sprintf("addressed_role = $%d", len(args))
-				if r.country != "" {
-					args = append(args, r.country)
-					part += fmt.Sprintf(" AND country_id = $%d", len(args))
-				}
-				where += " OR (" + part + ")"
-			}
-		}
-	}
+	where, args := visibleTo(r)
 	rows, err := s.db.Query(ctx, `
 SELECT id, raised_by_user_id, raised_by_name, addressed_role, assigned_to_user_id, country_id, category, subject,
   detail, requested_decision, severity, due_date, status, decision, decision_note, resolved_at, created_at
@@ -247,4 +228,44 @@ func (s *Service) AddresseeLabel(ctx context.Context, userID, activeRole string)
 		return label, err
 	}
 	return name + " (" + label + ")", nil
+}
+
+// visibleTo is the condition on leadership_escalation that keeps what the
+// reader sees, and its arguments.
+func visibleTo(r reader) (string, []any) {
+	args := []any{}
+	where := "TRUE"
+	if !r.role.DecidesAll {
+		args = append(args, r.id)
+		where = "raised_by_user_id = $1"
+		if q := inbox(r, &args); q != "" {
+			where += " OR " + q
+		}
+		if r.role.ReadsCountryBoard {
+			for _, level := range []string{rules.ProgrammeLeadLevel, rules.RegionalLevel} {
+				args = append(args, level)
+				part := fmt.Sprintf("addressed_role = $%d", len(args))
+				if r.country != "" {
+					args = append(args, r.country)
+					part += fmt.Sprintf(" AND country_id = $%d", len(args))
+				}
+				where += " OR (" + part + ")"
+			}
+		}
+	}
+	return where, args
+}
+
+// Listed is that condition for a file of the Escalations page.
+func Listed(ctx context.Context, db schooldirectory.Querier, p auth.Principal) (string, []any, error) {
+	role, ok := rules.Roles[p.ActiveRole]
+	if !ok {
+		return "FALSE", nil, nil
+	}
+	country, err := (&Service{db: db}).countryOf(ctx, p.UserID)
+	if err != nil {
+		return "", nil, err
+	}
+	where, args := visibleTo(reader{id: p.UserID, role: role, country: country})
+	return where, args, nil
 }

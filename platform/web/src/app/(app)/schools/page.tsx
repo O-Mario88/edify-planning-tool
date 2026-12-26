@@ -55,9 +55,9 @@ export default async function SchoolDirectoryPage({ searchParams }: { searchPara
   const pager = directoryPager(answer, query);
 
   const exportParams = new URLSearchParams();
-  if (query.district) exportParams.set('district', query.district);
-  if (query.school_type) exportParams.set('school_type', query.school_type);
-  if (query.q) exportParams.set('q', query.q);
+  for (const [key, value] of Object.entries(query)) {
+    if (key !== 'page' && value) exportParams.set(key, value);
+  }
   const exportHref = exportParams.toString() ? `/exports/school_directory?${exportParams.toString()}` : '/exports/school_directory';
   const xlsxParams = new URLSearchParams(exportParams);
   xlsxParams.set('format', 'xlsx');

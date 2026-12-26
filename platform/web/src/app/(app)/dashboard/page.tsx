@@ -11,7 +11,7 @@ import { drawerPageHref, pageQuery } from '@/lib/feedPage';
 import { gatewayClient } from '@/lib/gateway';
 import { home } from '@/lib/home';
 import { openable } from '@/lib/openable';
-import { DIRECTORY_EXPORT } from '@/lib/schoolDirectory';
+import { MAP_EXPORT } from '@/lib/schoolDirectory';
 
 export const metadata: Metadata = { title: 'Dashboard — Edify' };
 
@@ -74,7 +74,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const role = session.session?.activeRole || 'Program Lead';
   const hdr = dashboardHeaderForRole(role);
   const geo = loadUgandaGeoJSON();
-  const open = await openable(['/schools', DIRECTORY_EXPORT]);
+  const open = await openable(['/schools', MAP_EXPORT]);
 
   return (
     <CountryMapView
@@ -87,7 +87,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       basePath="/dashboard"
       tabs={buildDashboardMapTabs(role, data.fy)}
       mayOpenDirectory={open.includes('/schools')}
-      mayExportDirectory={open.includes(DIRECTORY_EXPORT)}
+      mayExportDirectory={open.includes(MAP_EXPORT)}
     />
   );
 }

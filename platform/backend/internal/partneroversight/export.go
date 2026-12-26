@@ -119,14 +119,14 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 			body, err := workbook.FirstSheetCSV(sheets)
 			return stem + ".csv", body, true, err
 		}
-		return workbookFile(stem, sheets)
+		return workbookFile(ctx, stem, sheets)
 	}
 	rows, err := s.exportRows(ctx, items, trainings, dateOf(now.In(zone)))
 	if err != nil {
 		return "", nil, true, err
 	}
 	if excel {
-		return workbookFile(stem, []workbook.Sheet{{Title: "Partner monitoring", Headers: exportHeader, Rows: rows}})
+		return workbookFile(ctx, stem, []workbook.Sheet{{Title: "Partner monitoring", Headers: exportHeader, Rows: rows}})
 	}
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
@@ -147,9 +147,9 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 	return stem + ".csv", buf.Bytes(), true, w.Error()
 }
 
-func workbookFile(stem string, sheets []workbook.Sheet) (string, []byte, bool, error) {
+func workbookFile(ctx context.Context, stem string, sheets []workbook.Sheet) (string, []byte, bool, error) {
 	var buf bytes.Buffer
-	if err := workbook.Write(&buf, sheets); err != nil {
+	if err := workbook.WriteIn(ctx, &buf, sheets); err != nil {
 		return "", nil, true, err
 	}
 	return stem + ".xlsx", buf.Bytes(), true, nil

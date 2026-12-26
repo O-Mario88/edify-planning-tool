@@ -1,14 +1,12 @@
 package exports
 
 import (
-	"archive/zip"
 	"bytes"
-	"encoding/csv"
-	"encoding/xml"
 	"fmt"
-	"io"
 	"strings"
-	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/aboutfile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
 )
 
 // Format identifies the output file format of an export job.
@@ -58,167 +56,47 @@ func (f Format) Extension() string {
 	}
 }
 
-// convertCSVPayload transforms a canonical CSV byte payload into the requested
-// output format (CSV passthrough, genuine OOXML .xlsx workbook, or valid
-// multi-page tabular PDF 1.4 report) using zero external dependencies.
-func convertCSVPayload(kind string, format Format, generatedAt time.Time, csvBytes []byte) ([]byte, error) {
-	if format == FormatCSV || format == "" {
-		return csvBytes, nil
-	}
-	records, err := csv.NewReader(bytes.NewReader(csvBytes)).ReadAll()
-	if err != nil {
-		return nil, fmt.Errorf("exports: decode csv for %s: %w", format, err)
-	}
-	var headers []string
-	var rows [][]string
-	if len(records) > 0 {
-		headers = records[0]
-		rows = records[1:]
-	}
-	title := strings.ReplaceAll(strings.ToUpper(kind), "_", " ")
+// write is the list in one format, each saying what it is: a CSV and a
+// workbook through aboutfile, a PDF in the line under its title.
+func write(title string, format Format, about aboutfile.About, t table) ([]byte, error) {
+	sheets := []workbook.Sheet{{Title: title, Headers: t.headers, Rows: t.rows}}
 	switch format {
 	case FormatXLSX:
-		return BuildXLSX(title, headers, rows)
+		var buf bytes.Buffer
+		err := workbook.Write(&buf, about.Sheets(sheets))
+		return buf.Bytes(), err
 	case FormatPDF:
-		subtitle := fmt.Sprintf("Generated %s UTC  |  %d row(s)", generatedAt.UTC().Format("2006-01-02 15:04"), len(rows))
-		return BuildPDF("Edify Planning & Monitoring — "+title, subtitle, headers, rows)
+		return BuildPDF(title, about.Line(len(t.rows)), t.headers, t.texts())
 	default:
-		return csvBytes, nil
+		return about.SheetCSV(sheets)
 	}
 }
 
-// BuildXLSX produces a standards-compliant OpenXML (.xlsx) workbook readable
-// by Microsoft Excel, Google Sheets, LibreOffice, and openpyxl.
-func BuildXLSX(sheetName string, headers []string, rows [][]string) ([]byte, error) {
-	sheetName = sanitizeSheetName(sheetName)
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-
-	addFile := func(name, content string) error {
-		w, err := zw.Create(name)
-		if err != nil {
-			return err
+// columnStarts shares the page's width between the columns by the longest
+// text each holds, so a name is not cut to make room for a number.
+func columnStarts(headers []string, rows [][]string, columns, width int) []int {
+	const least, most = 6, 44
+	want, sum := make([]int, columns), 0
+	for c := range want {
+		want[c] = least
+		if c < len(headers) {
+			want[c] = max(want[c], len(headers[c]))
 		}
-		_, err = io.WriteString(w, content)
-		return err
-	}
-
-	if err := addFile("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-</Types>`); err != nil {
-		return nil, err
-	}
-
-	if err := addFile("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-</Relationships>`); err != nil {
-		return nil, err
-	}
-
-	if err := addFile("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-</Relationships>`); err != nil {
-		return nil, err
-	}
-
-	if err := addFile("xl/workbook.xml", fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheets><sheet name="%s" sheetId="1" r:id="rId1"/></sheets>
-</workbook>`, xmlEscape(sheetName))); err != nil {
-		return nil, err
-	}
-
-	if err := addFile("xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <fonts count="2">
-    <font><sz val="11"/><name val="Calibri"/></font>
-    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
-  </fonts>
-  <fills count="3">
-    <fill><patternFill patternType="none"/></fill>
-    <fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF005B8C"/><bgColor indexed="64"/></patternFill></fill>
-  </fills>
-  <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
-  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="2">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
-  </cellXfs>
-</styleSheet>`); err != nil {
-		return nil, err
-	}
-
-	var ws strings.Builder
-	ws.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`)
-	ws.WriteString(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
-	writeRow := func(rowNum int, cells []string, style int) {
-		fmt.Fprintf(&ws, `<row r="%d">`, rowNum)
-		for idx, val := range cells {
-			ref := fmt.Sprintf("%s%d", xlsxColRef(idx), rowNum)
-			if style > 0 {
-				fmt.Fprintf(&ws, `<c r="%s" t="inlineStr" s="%d"><is><t>%s</t></is></c>`, ref, style, xmlEscape(val))
-			} else {
-				fmt.Fprintf(&ws, `<c r="%s" t="inlineStr"><is><t>%s</t></is></c>`, ref, xmlEscape(val))
+		for _, row := range rows {
+			if c < len(row) {
+				want[c] = max(want[c], min(len(row[c]), most))
 			}
 		}
-		ws.WriteString(`</row>`)
+		want[c] += 2
+		sum += want[c]
 	}
-	rowIdx := 1
-	if len(headers) > 0 {
-		writeRow(rowIdx, headers, 1)
-		rowIdx++
+	starts, at := make([]int, columns+1), 0
+	for c := range want {
+		starts[c] = width * at / sum
+		at += want[c]
 	}
-	for _, r := range rows {
-		writeRow(rowIdx, r, 0)
-		rowIdx++
-	}
-	ws.WriteString(`</sheetData></worksheet>`)
-	if err := addFile("xl/worksheets/sheet1.xml", ws.String()); err != nil {
-		return nil, err
-	}
-	if err := zw.Close(); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
-}
-
-func sanitizeSheetName(name string) string {
-	repl := strings.NewReplacer(":", " ", "\\", " ", "/", " ", "?", " ", "*", " ", "[", "(", "]", ")")
-	out := strings.TrimSpace(repl.Replace(name))
-	if out == "" {
-		return "Edify Export"
-	}
-	if len(out) > 31 {
-		return out[:31]
-	}
-	return out
-}
-
-func xlsxColRef(idx int) string {
-	var chars []byte
-	for {
-		chars = append([]byte{byte('A' + (idx % 26))}, chars...)
-		idx = idx/26 - 1
-		if idx < 0 {
-			break
-		}
-	}
-	return string(chars)
-}
-
-func xmlEscape(s string) string {
-	var b bytes.Buffer
-	_ = xml.EscapeText(&b, []byte(s))
-	return b.String()
+	starts[columns] = width
+	return starts
 }
 
 // BuildPDF produces a standards-compliant multi-page landscape PDF 1.4 tabular
@@ -239,8 +117,9 @@ func BuildPDF(title, subtitle string, headers []string, rows [][]string) ([]byte
 		colCount = 1
 	}
 	availW := pageW - 2*marginX
-	colW := availW / colCount
-	maxChars := max(8, (colW/5)-1)
+	starts := columnStarts(headers, rows, colCount, availW)
+	// room is how many letters of 7.5 point Helvetica a column holds.
+	room := func(c int) int { return max(3, (starts[c+1]-starts[c]-6)*10/41) }
 
 	totalPages := 1
 	if len(rows) > 0 {
@@ -259,7 +138,7 @@ func BuildPDF(title, subtitle string, headers []string, rows [][]string) ([]byte
 		// Subtitle & page number
 		s.WriteString("0.25 0.3 0.36 rg\n")
 		fmt.Fprintf(&s, "BT /F1 8 Tf %d %d Td (%s  |  Page %d of %d) Tj ET\n",
-			marginX, pageH-72, pdfEscape(truncateASCII(subtitle, 90)), p+1, totalPages)
+			marginX, pageH-72, pdfEscape(truncateASCII(subtitle, 150)), p+1, totalPages)
 
 		// Column header strip
 		headerY := pageH - 94
@@ -267,8 +146,8 @@ func BuildPDF(title, subtitle string, headers []string, rows [][]string) ([]byte
 		fmt.Fprintf(&s, "%d %d %d 16 re f\n", marginX, headerY-4, availW)
 		s.WriteString("0.08 0.14 0.22 rg\n")
 		for ci, h := range headers {
-			x := marginX + ci*colW + 3
-			fmt.Fprintf(&s, "BT /F2 7.5 Tf %d %d Td (%s) Tj ET\n", x, headerY, pdfEscape(truncateASCII(h, maxChars)))
+			x := marginX + starts[ci] + 3
+			fmt.Fprintf(&s, "BT /F2 7.5 Tf %d %d Td (%s) Tj ET\n", x, headerY, pdfEscape(truncateASCII(h, room(ci))))
 		}
 
 		// Data rows
@@ -283,8 +162,8 @@ func BuildPDF(title, subtitle string, headers []string, rows [][]string) ([]byte
 			s.WriteString("0.1 0.14 0.2 rg\n")
 			row := rows[ri]
 			for ci := 0; ci < colCount && ci < len(row); ci++ {
-				x := marginX + ci*colW + 3
-				fmt.Fprintf(&s, "BT /F1 7.5 Tf %d %d Td (%s) Tj ET\n", x, y, pdfEscape(truncateASCII(row[ci], maxChars)))
+				x := marginX + starts[ci] + 3
+				fmt.Fprintf(&s, "BT /F1 7.5 Tf %d %d Td (%s) Tj ET\n", x, y, pdfEscape(truncateASCII(row[ci], room(ci))))
 			}
 			y -= 13
 		}

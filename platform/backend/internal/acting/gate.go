@@ -255,7 +255,7 @@ const apiPrefix = "/api/v1/"
 // exported is the page each export's rows are the list of.
 var exported = map[string]string{
 	"completed_visits": "/pl/review-queue", "finance_weekly": "/fund-requests/weekly", "ssa_records": "/ssa",
-	"school_directory": "/schools", "core_schools": "/core-schools", "clusters": "/clusters", "cluster_schools": "/clusters",
+	"school_directory": "/schools", "country_map_schools": "/country-map", "core_schools": "/core-schools", "clusters": "/clusters", "cluster_schools": "/clusters",
 	"escalations": "/escalations", "leave_requests": "/personal-time-off", "debriefs": "/debriefs", "decision_log": "/decision-log",
 }
 
