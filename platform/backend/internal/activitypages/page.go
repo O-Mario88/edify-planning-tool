@@ -8,6 +8,9 @@
 // phone or browser asks for either spelling, so the reader decides here: who
 // may open Impact Assessment's, for work in its reach, reads that one;
 // everyone else reads My Plan's.
+//
+// It is also where Impact Assessment reads one activity to decide it
+// (review.go).
 package activitypages
 
 import (
@@ -45,6 +48,14 @@ const (
 type Service struct {
 	db  schooldirectory.Querier
 	now func() time.Time
+	// flags is what looks wrong in each of a partner's activities.
+	flags func(context.Context, []string) (map[string][]string, error)
+}
+
+// WithFlags puts what looks wrong on a partner's evidence review.
+func (s *Service) WithFlags(read func(context.Context, []string) (map[string][]string, error)) *Service {
+	s.flags = read
+	return s
 }
 
 // NewService is the pages over db.
@@ -60,6 +71,14 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, _ ur
 	}
 	if m := timelinePath.FindStringSubmatch(path); m != nil {
 		page, err := s.timeline(ctx, p, m[1])
+		return page, true, err
+	}
+	if m := workspacePath.FindStringSubmatch(path); m != nil {
+		page, err := s.workspace(ctx, p, m[1])
+		return page, true, err
+	}
+	if m := partnerPath.FindStringSubmatch(path); m != nil {
+		page, err := s.partnerReview(ctx, p, m[1])
 		return page, true, err
 	}
 	return nil, false, nil

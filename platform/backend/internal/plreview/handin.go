@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -21,7 +22,10 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
-const autoApproveReason = "A Programme Lead's own work is approved when it is handed in."
+const (
+	autoApproveReason     = "A Programme Lead's own work is approved when it is handed in."
+	uploadedApproveReason = "Completed by a bulk upload of the Salesforce export: approved without Programme Lead verification."
+)
 
 // notHandedInStatuses are NOT_HANDED_IN_STATUSES.
 var notHandedInStatuses = []string{"scheduled", "rescheduled", "in_progress", "completion_started",
@@ -165,9 +169,30 @@ func afterWorkSaved(ctx context.Context, tx pgx.Tx, activityID string, marks []l
 	return nil
 }
 
+// approval is who approves work as it is handed in, and what its audit row says.
+type approval struct {
+	by             auth.Principal
+	action, reason string
+	more           map[string]any
+}
+
 // approveOnHandIn is approve_on_hand_in: the lead's own work approved by the
 // writer the lead's Verified uses, audited, nobody told.
 func (s *ReviewService) approveOnHandIn(ctx context.Context, activityID, lead string, kampala *time.Location) error {
+	_, err := s.approveAs(ctx, activityID, approval{by: auth.Principal{UserID: lead, ActiveRole: rules.LeadRole},
+		action: "pl_review_auto_approve", reason: autoApproveReason}, kampala)
+	return err
+}
+
+// ApproveUploaded is approve_uploaded_completion: staff work a bulk upload of
+// the Salesforce export completed is approved by the uploader as it lands.
+// It says whether the work was approved.
+func (s *ReviewService) ApproveUploaded(ctx context.Context, activityID, batchID, salesforceID string, by auth.Principal, kampala *time.Location) (bool, error) {
+	return s.approveAs(ctx, activityID, approval{by: by, action: "bulk_completion_auto_approve", reason: uploadedApproveReason,
+		more: map[string]any{"batchId": batchID, "salesforceId": orNil(salesforceID)}}, kampala)
+}
+
+func (s *ReviewService) approveAs(ctx context.Context, activityID string, a approval, kampala *time.Location) (bool, error) {
 	now := s.now().UTC().Truncate(time.Microsecond)
 	var progress progressPlan
 	approved := false
@@ -180,7 +205,7 @@ func (s *ReviewService) approveOnHandIn(ctx context.Context, activityID, lead st
 			return err
 		}
 		var verdict string
-		if err := tx.QueryRow(ctx, `SELECT gateway_pl_review.approve_completion($1, $2, $3)`, activityID, lead, now).
+		if err := tx.QueryRow(ctx, `SELECT gateway_pl_review.approve_completion($1, $2, $3)`, activityID, a.by.UserID, now).
 			Scan(&verdict); err != nil {
 			return fmt.Errorf("plreview: approve_completion: %w", err)
 		}
@@ -200,7 +225,7 @@ func (s *ReviewService) approveOnHandIn(ctx context.Context, activityID, lead st
 		if err := linkLoanVisit(ctx, tx, activityID, now); err != nil {
 			return err
 		}
-		ssaMarks, err := confirmVisitSSA(ctx, tx, target, lead, now)
+		ssaMarks, err := confirmVisitSSA(ctx, tx, target, a.by.UserID, now)
 		if err != nil {
 			return err
 		}
@@ -218,19 +243,22 @@ func (s *ReviewService) approveOnHandIn(ctx context.Context, activityID, lead st
 		if err := raiseEvents(ctx, tx, reviewEvents(target, statusVerified, now, s.salesforceSync), now); err != nil {
 			return err
 		}
-		by := auth.Principal{UserID: lead, ActiveRole: rules.LeadRole}
-		return appendAudit(ctx, tx, decisionAudit(ctx, by, "pl_review_auto_approve", target, statusVerified, autoApproveReason), now)
+		row := decisionAudit(ctx, a.by, a.action, target, statusVerified, a.reason)
+		if payload, ok := row.Payload.(map[string]any); ok {
+			maps.Copy(payload, a.more)
+		}
+		return appendAudit(ctx, tx, row, now)
 	})
 	if err != nil || !approved {
-		return err
+		return false, err
 	}
 	if err := s.creditPackage(ctx, activityID, kampala); err != nil {
-		return err
+		return true, err
 	}
 	if err := s.recordProgress(ctx, activityID, progress, now); err != nil {
 		s.logger.ErrorContext(ctx, "plreview: the milestone credit was not recorded", "activity", activityID, "err", err)
 	}
-	return nil
+	return true, nil
 }
 
 // workMark is ledger_sync's mark for a save of this work: its owner and its

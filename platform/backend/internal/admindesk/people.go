@@ -2,7 +2,6 @@ package admindesk
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -18,20 +17,25 @@ import (
 // partners.services.purge_partner). A partner is activated and deactivated
 // by its own page's save (internal/partnerprofile).
 
-// Accounts opens and closes accounts (internal/accounts).
+// Accounts opens, changes and closes accounts (internal/accounts).
 type Accounts interface {
 	SetStatusInTx(ctx context.Context, tx pgx.Tx, principal auth.Principal, id, status string) error
+	UpdateInTx(ctx context.Context, tx pgx.Tx, principal auth.Principal, id string, in accounts.Changes) (settle func(), err error)
+	ResendInvitation(ctx context.Context, principal auth.Principal, id string) (link string, err error)
+	Unlock(ctx context.Context, principal auth.Principal, id string) error
+	Delete(ctx context.Context, principal auth.Principal, id string) error
+	StaffChanged()
 }
 
 const noAccount = "User not found."
 
 func (s *Service) peopleRoutes(of routeOf) []desk.Route {
 	const user = adminusers.Path + "/([^/]+)"
-	return []desk.Route{
+	return append(s.accountRoutes(of), []desk.Route{
 		of(user+"/activate", adminusers.Path, s.activateDrawer, s.activate),
 		of(user+"/deactivate", adminusers.Path, s.deactivateDrawer, s.deactivate),
 		of(adminusers.PartnersPath+"/([^/]+)/delete", adminusers.Path, s.purgeDrawer, s.purge),
-	}
+	}...)
 }
 
 type login struct {
@@ -89,11 +93,7 @@ func (s *Service) stand(c *desk.Call, status, did string) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	if err := s.Accounts.SetStatusInTx(c, c.Tx(), c.Person, c.Args[0], status); err != nil {
-		var refused *accounts.Refused
-		if errors.As(err, &refused) {
-			return desk.Answer{}, desk.Refuse("%s", refused.Message)
-		}
-		return desk.Answer{}, err
+		return desk.Answer{}, refusal(err)
 	}
 	return desk.Answer{Message: "User '" + u.Name + "' " + did + "."}, nil
 }

@@ -303,9 +303,24 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		filepath.Join(root, "internal", "programmedesk") + sep: {"hr_vacancy", "hr_application", "hr_onboarding_plan", "hr_onboarding_task", "hr_performance_review", "hr_offboarding", "staff_profile",
 			"hr_safety_incident", "hr_relations_case", "hr_pulse_survey", "hr_pip_plan", "hr_recovery_milestone", "hr_recovery_check_in"},
 		filepath.Join(root, "internal", "partnerdesk") + sep: {"partner_assignment"},
+		// The help manager (apps.help_center): a draft, who reads it, the
+		// pages it explains and the version each step of its review keeps.
+		filepath.Join(root, "internal", "helpdesk") + sep: {"help_center_helparticle", "help_center_helparticleversion",
+			"help_center_helparticleroleaccess", "help_center_helparticleroutecontext"},
 		filepath.Join(root, "internal", "admindesk") + sep: {`"user"`, "admin_ops_work_item", "admin_system_incident", "notification", "activity_catalogue_item", "activity_catalogue_version",
 			"activity_catalogue_alias", "activity_catalogue_review_queue", "activity_intervention_mapping", "activity_eligibility_rule", "partner_assignment",
-			"district", "secondary_district_group", "secondary_district_group_member"},
+			"district", "secondary_district_group", "secondary_district_group_member",
+			"staff_profile", "staff_geography_assignment"},
+		// The upload pages (apps.schools.upload_service, apps.ssa.upload_service, apps.staff_setup,
+		// apps.bulk_completion): a file and its rows as staged, what each came
+		// to, and what a confirmed row saves. A file's unknown staff names
+		// become accounts still to be set up, or wait in staff set-up.
+		filepath.Join(root, "internal", "importbatch") + sep: {"school_import_batch", "school_import_row", "ssa_import_batch", "ssa_import_row",
+			"upload_batch", "upload_batch_row_result", "school_change_log", "ssa_record", "ssa_score", "unmatched_ssa_record",
+			`"user"`, "staff_profile", "staff_setup_candidate"},
+		filepath.Join(root, "internal", "bulkcompletion") + sep: {"bulk_completion_batch", "bulk_completion_row"},
+		// A pulse survey's answer, added once and with no name (apps.hr).
+		filepath.Join(root, "internal", "pulseanswer") + sep: {"hr_pulse_response"},
 		filepath.Join(root, "internal", "qualitydesk") + sep: {"cd_flag", "data_quality_issue"},
 		filepath.Join(root, "internal", "pddesk") + sep: {"pd_request", "pd_evidence", "pd_certificate", "pd_fund_request",
 			"pd_disbursement", "pd_allocation", "pd_role_allocation", "calendar_block", "hr_cpd_assignment", "hr_skill",
@@ -423,14 +438,17 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 	// (apps.targets.training_ceilings); a country target
 	// left blank (apps.team_performance.country_targets); a draft priority, milestone or
 	// distribution replaced or removed (apps.hr); and an officer taken off
-	// guidance not issued yet (apps.cce_leadership.guidance); and a monthly
+	// guidance not issued yet (apps.cce_leadership.guidance); a user's own
+	// district assignments, replaced by a profile save (apps.accounts); and a monthly
 	// target an agreement no longer carries (apps.hr.performance_engine); and
 	// the unreviewed recommendations a rescan replaces (apps.leadership,
-	// apps.budget_intelligence).
+	// apps.budget_intelligence); and a help draft's readers and pages, which
+	// its form replaces whole (apps.help_center).
 	removable := map[string][]string{
 		filepath.Join(root, "internal", "countrydesk") + sep: {"leadership_decision_insight", "budget_intelligence_insight"},
+		filepath.Join(root, "internal", "helpdesk") + sep:    {"help_center_helparticleroleaccess", "help_center_helparticleroutecontext"},
 		filepath.Join(root, "internal", "teams") + sep:       {"staff_supervisor_assignment", "partner_member", "partner_school_member"},
-		filepath.Join(root, "internal", "admindesk") + sep:   {"secondary_district_group_member"},
+		filepath.Join(root, "internal", "admindesk") + sep:   {"secondary_district_group_member", "staff_geography_assignment"},
 		// An appointment replaces the person's supervisor, as Teams does.
 		filepath.Join(root, "internal", "regionaldesk") + sep: {"staff_supervisor_assignment"},
 		filepath.Join(root, "internal", "ssadesk") + sep:      {"ssa_score"},

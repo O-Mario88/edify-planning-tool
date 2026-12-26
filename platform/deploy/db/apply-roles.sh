@@ -144,6 +144,10 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/todo_unsnooze_roles.sq
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/presence_roles.sql"
 # The pages about one record: reads only, and one view of the activities' own history.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/record_pages_roles.sql"
+# The uploads (schools, SSA scores, bulk completion) and four pages about people: column grants only.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/upload_people_roles.sql"
+# The Impact Assessment reviews, a partner's assignment, the help manager and the last role dashboards: grants only.
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/review_help_roles.sql"
 # My Professional Development's read writes the same rows the existing read does.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/mypd_roles.sql"
 # The pages' remaining actions through Go (internal/desk): last, as it calls earlier files' functions.

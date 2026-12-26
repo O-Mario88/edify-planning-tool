@@ -156,12 +156,17 @@ type assignment struct {
 	CreatedAt                                  time.Time
 }
 
-// Build answers the two queues; every other path is not theirs.
+// Build answers the two queues and a hand-over's own page; every other path
+// is not theirs.
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	if path == MyPlanPath {
 		// Reached once internal/myplan has handed a partner login on (its
 		// own door is asked there first).
 		return s.partnerPlan(ctx, p, query)
+	}
+	if m := detailPath.FindStringSubmatch(path); m != nil {
+		page, err := s.detail(ctx, p, m[1])
+		return page, true, err
 	}
 	roles, ok := rules.PageRoles[path]
 	if !ok {
@@ -195,8 +200,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	kept := []assignment{}
 	for _, a := range rows {
 		if isSchoolScoped(a) == schoolScoped {
-			if !a.HasItem {
-				// _ensure_assignment_item saves the item on this read.
+			if !a.HasItem && !pagegate.DjangoAbsent(ctx) {
+				// _ensure_assignment_item saves the item on this read. With
+				// nothing behind this application, Schedule finds it.
 				return nil, false, nil
 			}
 			kept = append(kept, a)

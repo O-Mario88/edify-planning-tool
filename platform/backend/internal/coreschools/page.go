@@ -64,6 +64,10 @@ type page struct {
 
 // Build answers /core-schools; every other path is not its own.
 func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	if id := planOf(path); id != "" {
+		resp, err := s.planPage(ctx, p, id)
+		return resp, true, err
+	}
 	if path != Path && path != ChampionsPath && path != CandidatesPath {
 		return nil, false, nil
 	}

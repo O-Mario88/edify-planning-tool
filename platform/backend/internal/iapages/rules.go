@@ -12,7 +12,9 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/decisionlog"
 )
 
@@ -107,3 +109,27 @@ var rules = func() (r struct {
 	}
 	return r
 }()
+
+// SSAUploadRoles are the roles that may upload official SSA.
+func SSAUploadRoles() []string { return slices.Clone(rules.SSAUploadRoles) }
+
+// MayUploadSSA says whether a role may upload official SSA.
+func MayUploadSSA(role string) bool { return slices.Contains(rules.SSAUploadRoles, role) }
+
+// InterventionLabel is a focus intervention in words.
+func InterventionLabel(value string) string {
+	if l, ok := rules.InterventionLabels[value]; ok {
+		return l
+	}
+	return value
+}
+
+// Decides is can_verify_ia on work the page already found in the reader's
+// reach: never over one's own; and the Country Director, whose reach is the
+// work an Impact Assessment officer ran, by the seat and not by acting in it.
+func Decides(p auth.Principal, owner string) bool {
+	if owner != "" && (owner == p.UserID || owner == p.StaffProfileID) {
+		return false
+	}
+	return slices.Contains(rules.IAVerifyRoles, p.ActiveRole) || p.ActiveRole == "CountryDirector" && !p.InActingAppointment
+}

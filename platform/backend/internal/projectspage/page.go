@@ -597,7 +597,7 @@ func (s *Service) selectedBlocks(ctx context.Context, d *dashboard, sel project)
 	return []*screensv1.PageBlock{attention, card}, nil
 }
 
-type queued struct{ school, district, state, action, href string }
+type queued struct{ project, school, district, state, action, href string }
 
 // queue is the Project Planning Queue, schools needing action first.
 func (d *dashboard) queue() []queued {
@@ -607,7 +607,7 @@ func (d *dashboard) queue() []queued {
 	}
 	out := []queued{}
 	for _, a := range d.assignments {
-		q := queued{school: a.name, district: "—"}
+		q := queued{project: a.projectID, school: a.name, district: "—"}
 		if a.district != nil {
 			q.district = *a.district
 		}

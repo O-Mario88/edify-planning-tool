@@ -90,24 +90,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !ok || !role.Page {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	now := s.now()
-	local := now.In(zone)
-	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
-	reach, args, _, err := hrregister.PeopleReachProfiles(ctx, s.db, p, nil)
-	if err != nil {
-		return nil, true, fmt.Errorf("hrtoday: resolving the reader's reach: %w", err)
-	}
-	scoped := "sp.deleted_at IS NULL AND u.deleted_at IS NULL AND " + reach
-	rows, err := s.db.Query(ctx, `SELECT sp.id FROM staff_profile sp INNER JOIN "user" u ON (sp.user_id = u.id) WHERE `+scoped, args...)
-	if err != nil {
-		return nil, true, fmt.Errorf("hrtoday: reading the scope: %w", err)
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, true, fmt.Errorf("hrtoday: reading the scope: %w", err)
-	}
-	fy := schooldirectory.OperationalFY(now)
-	items, err := s.exceptions(ctx, p, builder{db: s.db, ids: ids, scoped: scoped, args: args, today: today, fy: fy}, now)
+	items, people, err := s.open(ctx, p)
 	if err != nil {
 		return nil, true, err
 	}
@@ -119,10 +102,60 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	switch {
 	case none:
 		warning = "Your account has no People record, so there is no country or team to report on. Ask an administrator to create your staff profile."
-	case len(ids) == 0:
+	case people == 0:
 		warning = "No staff records match " + label + "."
 	}
 	return page(role.Opens, items, warning, query), true, nil
+}
+
+// Queue is one of HR Today's queues and how much is open in it.
+type Queue struct {
+	Key, Label string
+	Open       int
+}
+
+// Queues counts HR Today for p, queue by queue, in the page's order.
+func (s *Service) Queues(ctx context.Context, p auth.Principal) ([]Queue, error) {
+	items, _, err := s.open(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	in := map[string]int{}
+	for _, x := range items {
+		in[x.group]++
+	}
+	out := []Queue{}
+	for _, g := range rules.Groups {
+		out = append(out, Queue{Key: g.Key, Label: g.Label, Open: in[g.Key]})
+	}
+	return out, nil
+}
+
+// open is everything open for p, worst first, and how many people their
+// reach holds.
+func (s *Service) open(ctx context.Context, p auth.Principal) (items []exception, people int, err error) {
+	now := s.now()
+	local := now.In(zone)
+	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+	reach, args, _, err := hrregister.PeopleReachProfiles(ctx, s.db, p, nil)
+	if err != nil {
+		return nil, 0, fmt.Errorf("hrtoday: resolving the reader's reach: %w", err)
+	}
+	scoped := "sp.deleted_at IS NULL AND u.deleted_at IS NULL AND " + reach
+	rows, err := s.db.Query(ctx, `SELECT sp.id FROM staff_profile sp INNER JOIN "user" u ON (sp.user_id = u.id) WHERE `+scoped, args...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("hrtoday: reading the scope: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, 0, fmt.Errorf("hrtoday: reading the scope: %w", err)
+	}
+	fy := schooldirectory.OperationalFY(now)
+	items, err = s.exceptions(ctx, p, builder{db: s.db, ids: ids, scoped: scoped, args: args, today: today, fy: fy}, now)
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, len(ids), nil
 }
 
 // exceptions is build_hr_exceptions: every builder in its order, the closed

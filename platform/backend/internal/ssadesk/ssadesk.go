@@ -671,3 +671,9 @@ func round1(x float64) float64 {
 	n, _ := strconv.ParseFloat(strconv.FormatFloat(x, 'f', 1, 64), 64)
 	return n
 }
+
+// QuarterOf is the financial year's quarter a day falls in.
+func QuarterOf(t time.Time) string { return quarterOf(t) }
+
+// YearFree refuses when the school already holds an SSA for the year.
+func YearFree(c *desk.Call, schoolID, fy string) error { return yearFree(c, schoolID, fy, "") }
