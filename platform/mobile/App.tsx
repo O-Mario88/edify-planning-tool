@@ -35,6 +35,8 @@ import { isLoansUrl, loansSection } from './src/screens/loans/loanRoutes';
 import { RouteFlow } from './src/screens/route/RouteFlow';
 import { LocationReportsScreen } from './src/screens/route/LocationReportsScreen';
 import { LOCATION_REPORTS_URL, OFFLINE_QUEUE_URL, isRouteUrl, routeSection } from './src/screens/route/routeData';
+import { PhoneNotificationsOffer } from './src/push/PhoneNotifications';
+import { useNotificationPress } from './src/push/useNotificationPress';
 import { OfflineProvider, useOffline } from './src/offline/OfflineContext';
 import { OfflineFieldApp, SyncQueueScreen } from './src/offline/OfflineScreens';
 import { CaptureHost } from './src/offline/CaptureHost';
@@ -313,6 +315,8 @@ function SignedIn({ session }: { readonly session: Session }) {
   );
   const open = useCallback((url: string, label: string) => setRoute({ url, label }), []);
   const openPage = useCallback((url: string) => open(url, ''), [open]);
+  const openPressed = useCallback((url: string) => open(url, pathOf(url) === '/notifications' ? 'Notification centre' : 'This page'), [open]);
+  useNotificationPress(api, session.userId, openPressed);
   // A school opened from a field route (or the location reports) goes back there (same day).
   const [schoolFrom, setSchoolFrom] = useState<Route | null>(null);
   const openSchool = useCallback(
@@ -395,6 +399,7 @@ function SignedIn({ session }: { readonly session: Session }) {
       status={shellStatus}
     >
       {screen}
+      <PhoneNotificationsOffer api={api} userId={session.userId} />
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </AppShell>
   );

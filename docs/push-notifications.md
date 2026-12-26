@@ -1,5 +1,9 @@
 # Push notifications: browsers and the Edify app
 
+This is the existing (Django) service and how its keys are made. The Go backend
+uses the same keys and device records; what it does, and its settings page, are
+in [migration/202-phone-notifications.md](migration/202-phone-notifications.md).
+
 Every Edify notification is one record, the bell's. Push gives a copy of it to
 the person's devices so they can act the moment it arrives, even with Edify
 closed:

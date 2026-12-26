@@ -17,6 +17,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/noticesettings"
 )
 
 const (
@@ -132,10 +134,11 @@ func readNotification(ctx context.Context, q *pgxpool.Pool, id string) (notice, 
 	var n notice
 	var body *string
 	var category *string
+	var event string
 	err := q.QueryRow(ctx, `SELECT id, title, body, category, status, priority, action_label, sender_id, action_required,
-  resolved_at IS NOT NULL, COALESCE(last_reminded_at, created_at)
+  resolved_at IS NOT NULL, COALESCE(last_reminded_at, created_at), COALESCE(source_event_type, '')
 FROM notification WHERE id = $1`, id).Scan(&n.id, &n.title, &body, &category, &n.status, &n.priority, &n.actionLabel,
-		&n.senderID, &n.actionRequired, &n.resolved, &n.sentAt)
+		&n.senderID, &n.actionRequired, &n.resolved, &n.sentAt, &event)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return n, false, nil
 	}
@@ -147,6 +150,11 @@ FROM notification WHERE id = $1`, id).Scan(&n.id, &n.title, &body, &category, &n
 	}
 	if category != nil {
 		n.category = *category
+	}
+	// A mail app shows the first words on the lock screen too: what is
+	// private about a person is read in Edify.
+	if noticesettings.Private(n.category, event) {
+		n.title, n.body = noticesettings.Shown(noticesettings.Notice{Title: n.title, Body: n.body, Category: n.category, Event: event}, false)
 	}
 	return n, true, nil
 }

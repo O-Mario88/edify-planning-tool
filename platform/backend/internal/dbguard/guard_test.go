@@ -172,6 +172,8 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// the country settings API, under the registry's row-level security.
 		filepath.Join(root, "internal", "country") + sep:       "country_registry.",
 		filepath.Join(root, "internal", "countryconfig") + sep: "country_registry.",
+		// What a person chose about their notifications.
+		filepath.Join(root, "internal", "noticesettings") + sep: "notice_settings.",
 	}
 	// Signing in and account administration, which Go owns (owner brief,
 	// 2026-11-11), write the existing account tables, and the audit chain

@@ -115,6 +115,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/mytargets"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myteam"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/navigation"
+	noticeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/noticesettings/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notifymail"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
@@ -152,6 +153,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectplanning"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectspage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pushdelivery"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pushdevices"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/qualityflags"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
@@ -440,6 +443,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 			}, platformhealth.Probe{Pool: poolStat(pool), Reach: reach}, map[string]ownedschema.Spec{
 				schema.Name: schema.Spec, loanschema.Name: loanschema.Spec, routeschema.Name: routeschema.Spec,
 				countryschema.Name: countryschema.Spec, orgschema.Name: orgschema.Spec, edtechschema.Name: edtechschema.Spec,
+				noticeschema.Name: noticeschema.Spec,
 			}, time.Now),
 			myactions.NewService(pool, time.Now),
 			coreoversight.NewService(pool, time.Now),
@@ -632,6 +636,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	realtimeBroker.RegisterHTTP(mux, authenticator)
 	mux.Handle(screensv1connect.NewNotificationCenterServiceHandler(notificationcenter.NewHandler(notificationcenter.NewService(pool, notificationcenter.EmailConfigured(nil)), logger), options...))
 	notificationcenter.RegisterPreferencesHTTP(mux, authenticator, pool, time.Now)
+	(&pushdevices.Service{DB: pool, Senders: pushdelivery.SendersFromEnv(), Notices: notificationcenter.NewWriter(pool, time.Now), Now: time.Now}).
+		RegisterHTTP(mux, authenticator, logger)
 	tickets.Register(mux, authenticator)
 	messaging.NewNativeStore(pool, time.Now).RegisterHTTP(mux, authenticator)
 	bulkActivities := activities.NewBulkHTTPHandler(visitSave(cfg, pool, logger, realtimeBroker))
@@ -682,7 +688,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, l
 	))
 	// The School Loan Application Portal's public pages: no sign-in, no
 	// cookie, served as plain HTML for any phone browser.
-	loanStore := loans.NewStore(pool)
+	loanStore := loans.NewStore(pool).WhenDisbursed(loanrecords.Desk{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
+		Logger: logger, Now: time.Now}.TellDisbursed)
 	loanKeys := loans.DeriveKeys(cfg.JWTSecret)
 	public, err := loans.NewPublic(loanStore, loanKeys, cfg.Loans, loans.NewLimiter(time.Now), logger, time.Now)
 	if err != nil {

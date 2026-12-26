@@ -167,6 +167,16 @@ select.edify-select {
   }
 }
 
+/* The notification settings' table is all ticks, so on a phone it fits the
+   screen and folds its first column instead of scrolling Email out of sight.
+   The id outranks the existing web's table rules. */
+@media (max-width: 39.999rem) {
+  main table[data-fits-phone]:not(#edify-fits) { table-layout: fixed !important; inline-size: 100% !important; }
+  main table[data-fits-phone]:not(#edify-fits) :is(th, td) { padding-inline: 2px !important; }
+  main table[data-fits-phone]:not(#edify-fits) thead th:first-child { inline-size: 30% !important; }
+  main table[data-fits-phone]:not(#edify-fits) tbody th { text-wrap: wrap !important; }
+}
+
 /* A table's column names arrive in Title Case (lib/titleCase: "Part of the
    Plan", "School ID"); the existing web's capitalize (consistency.css,
    COLUMN HEADINGS) would undo the small words and the initialisms, so a

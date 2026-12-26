@@ -31,6 +31,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
 	edtechschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech/schema"
 	loanschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/schema"
+	noticeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/noticesettings/schema"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ownedschema"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
@@ -45,6 +46,7 @@ var schemas = map[string]ownedschema.Spec{
 	clusterschema.Name: clusterschema.Spec,
 	countryschema.Name: countryschema.Spec,
 	edtechschema.Name:  edtechschema.Spec,
+	noticeschema.Name:  noticeschema.Spec,
 	loanschema.Name:    loanschema.Spec,
 	orgschema.Name:     orgschema.Spec,
 	routeschema.Name:   routeschema.Spec,

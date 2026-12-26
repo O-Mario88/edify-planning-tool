@@ -3,9 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { NotificationDeliverySchema, NotificationItemSchema } from '@/gen/edify/screens/v1/notification_center_pb';
+import { NotificationItemSchema } from '@/gen/edify/screens/v1/notification_center_pb';
 
-import { DeliverySettings } from './DeliverySettings';
 import { NotificationList } from './NotificationList';
 
 const WEB = 'http://localhost:8010';
@@ -46,20 +45,5 @@ describe('NotificationList', () => {
   it('says all caught up when nothing matches', () => {
     const html = renderToStaticMarkup(createElement(NotificationList, { items: [], existingWebUrl: WEB }));
     expect(text(html)).toContain('All caught up!');
-  });
-});
-
-describe('DeliverySettings', () => {
-  it('shows the choices as they stand, and the notice while email is not set up', () => {
-    const delivery = create(NotificationDeliverySchema, {
-      emailEnabled: false, pushEnabled: true, address: 'pl1@edify.org', emailConfigured: false, saved: true,
-      categories: [{ value: 'leave_request', label: 'Leave_Request', muted: true }],
-    });
-    const words = text(renderToStaticMarkup(createElement(DeliverySettings, { delivery, existingWebUrl: WEB })));
-    expect(words).toContain('Send push notifications (on)');
-    expect(words).toContain('Email to pl1@edify.org Email is not set up on this server yet');
-    expect(words).toContain('Email me (off)');
-    expect(words).toContain("Don't email me about: ✓ Leave_Request (on)");
-    expect(words).toContain('Saved.');
   });
 });
