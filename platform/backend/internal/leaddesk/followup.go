@@ -107,8 +107,12 @@ func (s *Service) answerDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		if err := f.askable(); err != nil {
 			return nil, err
 		}
+		asks := "Sends " + f.OfficerName + " a school action for each school still in the gap (up to 25, worst first), through the usual school action workflow. Each closes by itself when its school is planned."
+		if f.SchoolName != "" {
+			asks = "Sends " + f.OfficerName + " a school action for " + f.SchoolName + ", through the usual school action workflow. It closes by itself when the school is planned."
+		}
 		return desk.Form("Ask "+f.OfficerName, title, "Send school actions",
-			desk.Line("Sends "+f.OfficerName+" a school action for each school still in the gap (up to 25, worst first), through the usual school action workflow. Each closes by itself when its school is planned."),
+			desk.Line(asks),
 			desk.Area("note", "Note to "+f.OfficerName, "", false, 2000, "Optional — the Director's instruction is used if left blank")), nil
 	case "waiting":
 		items := []*desk.Item{}
