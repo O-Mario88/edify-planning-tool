@@ -61,6 +61,12 @@ select.edify-select {
   height: 18px;
   stroke-width: 2;
 }
+/* The phone's bottom bar draws them larger, as the existing one does. */
+[data-bottom-nav] .edify-nav-icon svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.75;
+}
 
 /* Smart Route Planner map pins (components/route/RouteMap.tsx): a numbered
    drop with the school's name on a card beside it, as the design draws them.
@@ -177,58 +183,77 @@ select.edify-select {
   text-transform: none !important;
 }
 
-/* HERO FIGURES (owner, 2026-11-20, doc 181 §6.1: a CCEO's are Overdue and
-   Waiting on you). The overview keeps its card and its four figures; the
-   heroes come first, two to the row and larger, and the others follow as a
-   compact row under them. lib/homeScreen heroFirst marks them. */
-/* Four columns whatever the count: the two heroes side by side, the rest
-   sharing the row under them; one left over takes the row (a desk role's
-   Critical and To-Do, then Due today). Its three-figure grid would have put
-   each hero on a row of its own, two-thirds wide. */
-.edify-home__figures[data-heroes][data-count] {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+/* HOME ON A PHONE (owner, 2026-12-26: "this is the mobile homepage I want",
+   the existing Home). The greeting band meets the overview card, which rises
+   over its foot (home.css), so the desktop's 12px under a page header does
+   not apply; and the four figures are equal tiles in the order they came in,
+   not the desktop's heroes first. */
+@media (max-width: 63.999rem) {
+  .edify-home[data-page] > header + * {
+    margin-top: 0 !important;
+  }
+  /* The band runs edge to edge on the narrowest phones too, where the
+     existing stylesheets inset every page by 12px. */
+  .edify-home[data-page]:not(#edify-home-page) {
+    gap: 0.5rem;
+    padding-inline: 0 !important;
+  }
+  .edify-home__figures[data-heroes] > li {
+    order: var(--home-figure-place);
+  }
+  /* The band's words as the existing shell sets them: bold, 8px apart. */
+  .edify-home__hero {
+    gap: 0.5rem;
+  }
+  /* `:not(#edify-home-band)` outranks the existing web's body weight. */
+  .edify-home__hero :is(.edify-home__wordmark-product, .edify-home__subtitle, .edify-home__role):not(#edify-home-band) {
+    font-weight: 700 !important;
+  }
+  .edify-home__hero :is(.edify-home__subtitle, .edify-home__role) {
+    margin: 0;
+  }
 }
-.edify-home__figures[data-heroes] > li {
-  grid-column: span 2;
-}
-.edify-home__figures[data-heroes][data-count="3"] > li:not([data-home-hero]) {
-  grid-column: span 4;
-}
-.edify-home__figures[data-heroes] > li[data-home-hero] > .edify-home__figure {
-  min-height: 6.25rem;
-  padding: 0.875rem 1rem;
-}
-.edify-home__figures[data-heroes] > li[data-home-hero] .edify-home__figure-value {
-  font-size: 2rem;
-  line-height: 1.1;
-}
-.edify-home__figures[data-heroes] > li[data-home-hero] .edify-home__figure-label {
-  font-size: var(--edify-text-label-size);
-  font-weight: 600;
-}
-.edify-home__figures[data-heroes] > li:not([data-home-hero]) > .edify-home__figure {
-  flex-direction: row;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-}
-/* On a desktop the overview's figures read across (icon, value, label in a
-   row), so a hero needs size, not height: a larger figure in a row of
-   normal height. */
+
+/* HERO FIGURES, from a laptop up (owner, 2026-11-20, doc 181 §6.1: a CCEO's
+   are Overdue and Waiting on you). The overview keeps its card and its four
+   figures; the heroes come first, two to the row and larger, and the others
+   follow as a compact row under them. lib/homeScreen heroFirst marks them.
+   A desktop's figures read across (icon, value, label in a row), so a hero
+   needs size, not height: a larger figure in a row of normal height. */
 @media (min-width: 64rem) {
+  /* Four columns whatever the count: the two heroes side by side, the rest
+     sharing the row under them; one left over takes the row (a desk role's
+     Critical and To-Do, then Due today). Its three-figure grid would have put
+     each hero on a row of its own, two-thirds wide. */
+  .edify-home__figures[data-heroes][data-count] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .edify-home__figures[data-heroes] > li {
+    grid-column: span 2;
+  }
+  .edify-home__figures[data-heroes][data-count="3"] > li:not([data-home-hero]) {
+    grid-column: span 4;
+  }
   .edify-home__figures[data-heroes] > li[data-home-hero] > .edify-home__figure {
     min-height: 4.5rem;
     padding: 0.75rem 1.25rem;
   }
   .edify-home__figures[data-heroes] > li[data-home-hero] .edify-home__figure-value {
     font-size: 1.75rem;
+    line-height: 1.1;
+  }
+  .edify-home__figures[data-heroes] > li[data-home-hero] .edify-home__figure-label {
+    font-size: var(--edify-text-label-size);
+    font-weight: 600;
   }
   /* The smaller figures read from the left as the heroes do, not centred
      across a wide row. */
   .edify-home__figures[data-heroes] > li:not([data-home-hero]) > .edify-home__figure {
+    flex-direction: row;
     justify-content: flex-start;
-    padding-inline: 1.25rem;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.25rem;
   }
 }
 

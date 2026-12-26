@@ -1,11 +1,11 @@
 /**
  * Home: the web app's phone Home (templates/pages/home/index.html), drawn
- * natively from the same view-model, without the greeting band (owner,
- * 2026-11-19). Sizes and colours are that page's own
+ * natively from the same view-model. Sizes and colours are that page's own
  * (static/css/pages/home.css).
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { ApiError } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
@@ -16,12 +16,16 @@ import type {
   HomeUpcoming,
 } from '../gen/edify/screens/v1/home_pb';
 import { figureWashed, fonts, radius, toneColors, useTheme } from '../theme';
-import { routeShortcuts } from './route/routeData';
+import { EdifyLogo } from '../ui/EdifyLogo';
 import { SvgIcon } from '../ui/SvgIcon';
 import { TodayScreen } from './TodayScreen';
 import { redesignedToday } from '../ds/todayView';
-import { splitHeroes } from './homeHeroes';
 
+/** The narrowest phones (home.css, 22.5rem): two figures and two shortcuts a row. */
+const SMALL_PHONE = 360;
+/** How far Today's overview rises over the band's foot. */
+const HERO_OVERLAP = 24;
+const HERO_STOPS_LIGHT = [0, 0.56, 1] as const;
 const MORNING_ENDS = 12;
 const AFTERNOON_ENDS = 17;
 
@@ -43,12 +47,14 @@ interface QueueState {
   readonly rows: readonly HomePriorityRow[];
   readonly total: number | null;
   readonly hasPlan: boolean;
+  /** The rows are the role's own list, not the first To-Dos. */
+  readonly hasOwnRows: boolean;
 }
 
 export function HomeScreen({ onOpen }: HomeScreenProps) {
   const { api, signOut, state } = useSession();
   const role = state.status === 'signedIn' ? state.session.activeRole : '';
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [home, setHome] = useState<GetHomeResponse | null>(null);
   const [figures, setFigures] = useState<readonly HomeFigure[]>([]);
   const [queue, setQueue] = useState<QueueState | null>(null);
@@ -76,7 +82,7 @@ export function HomeScreen({ onOpen }: HomeScreenProps) {
     try {
       const answer = await api.getHomeQueue();
       mergeFigures(answer.queueFigures);
-      setQueue({ rows: answer.priorityRows, total: answer.priorityTotal ?? null, hasPlan: answer.hasPlan });
+      setQueue({ rows: answer.priorityRows, total: answer.priorityTotal ?? null, hasPlan: answer.hasPlan, hasOwnRows: answer.todoFiguresLater });
       if (answer.todoFiguresLater) {
         const later = await api.getHomeTodoFigures();
         mergeFigures(later.queueFigures);
@@ -119,6 +125,9 @@ export function HomeScreen({ onOpen }: HomeScreenProps) {
     setRefreshing(false);
   }, [load]);
 
+  const { width } = useWindowDimensions();
+  const isSmall = width <= SMALL_PHONE;
+  const gridStyle = [styles.grid, isSmall && styles.gridSmall];
   const glyph = (name: string) => home?.glyphs[name] ?? '';
   const cardStyle = [styles.card, { backgroundColor: colors.raised, borderColor: colors.raisedBorder }];
 
@@ -137,23 +146,30 @@ export function HomeScreen({ onOpen }: HomeScreenProps) {
     );
   }
 
-  const { heroes, rest } = splitHeroes(figures, home?.roleTitle ?? '');
   return (
     <ScrollView
       contentContainerStyle={styles.page}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.primary} />}
     >
-      {/* The work first (owner, 2026-11-19: drop the greeting band on
-          phones): the role and the greeting on two quiet lines. */}
-      <View style={styles.head}>
-        <Text style={[styles.headRole, { color: colors.textSubtle }]}>
-          {home?.roleTitle ? `Home · ${home.roleTitle}` : 'Home'}
-        </Text>
-        <Text style={[styles.headGreeting, { color: colors.text }]} accessibilityRole="header">
+      {/* The web's phone band (owner, 2026-12-26: "this is the mobile homepage
+          I want"; it had been dropped on 2026-11-19). */}
+      <LinearGradient colors={colors.heroGradient} locations={isDark ? undefined : HERO_STOPS_LIGHT} style={styles.hero}>
+        <View style={styles.wordmark}>
+          <EdifyLogo height={30} color="white" />
+          <View style={[styles.wordmarkRule, { backgroundColor: colors.heroRule }]} />
+          <Text style={styles.wordmarkProduct}>Planning &{'\n'}Monitoring</Text>
+        </View>
+        <Text style={styles.greeting} accessibilityRole="header">
           {greetingNow()}
           {home?.firstName ? `, ${home.firstName}` : ''}
         </Text>
-      </View>
+        <Text style={styles.subtitle}>Here’s what needs you today</Text>
+        {home?.roleTitle ? (
+          <View style={styles.role}>
+            <Text style={styles.roleText}>{home.roleTitle}</Text>
+          </View>
+        ) : null}
+      </LinearGradient>
 
       {error ? (
         <View style={cardStyle}>
@@ -170,43 +186,28 @@ export function HomeScreen({ onOpen }: HomeScreenProps) {
                 {home.todayLabel} · FY{home.fy}
               </Text>
             </View>
-            {heroes.length > 0 ? (
-              <>
-                <View style={styles.grid}>
-                  {heroes.map((figure) => (
-                    <FigureTile key={figure.key} figure={figure} onOpen={onOpen} isHero />
-                  ))}
-                </View>
-                <View style={[styles.grid, styles.restRow]}>
-                  {rest.map((figure) => (
-                    <FigureTile key={figure.key} figure={figure} onOpen={onOpen} isCompact />
-                  ))}
-                </View>
-              </>
-            ) : (
-              <View style={styles.grid}>
-                {figures.map((figure) => (
-                  <FigureTile key={figure.key} figure={figure} onOpen={onOpen} />
-                ))}
-              </View>
-            )}
+            <View style={gridStyle}>
+              {figures.map((figure) => (
+                <FigureTile key={figure.key} figure={figure} onOpen={onOpen} isHalf={isSmall} />
+              ))}
+            </View>
           </View>
 
           <View style={cardStyle}>
-            <View style={styles.cardHead}>
+            <View style={[styles.cardHead, styles.linkHead]}>
               <View style={styles.cardTitleRow}>
                 <SvgIcon xml={glyph('bolt')} size={18} color={colors.primary} />
                 <Text style={[styles.cardTitle, { color: colors.text }]}>Priority actions</Text>
               </View>
-              {queue && queue.total !== null ? (
+              {queue && queue.total ? (
                 <Pressable
                   onPress={() => onOpen('/todos', 'To-Do')}
                   accessibilityRole="link"
-                  accessibilityLabel={`View all ${queue.total} To-Dos`}
+                  accessibilityLabel={queue.hasOwnRows ? `To-Dos ${queue.total}` : `View all ${queue.total} To-Dos`}
                   style={styles.seeAll}
                   hitSlop={12}
                 >
-                  <Text style={[styles.seeAllText, { color: colors.link }]}>View all {queue.total}</Text>
+                  <Text style={[styles.seeAllText, { color: colors.link }]}>{queue.hasOwnRows ? 'To-Dos' : 'View all'} {queue.total}</Text>
                   <SvgIcon xml={glyph('arrow')} size={16} color={colors.link} />
                 </Pressable>
               ) : null}
@@ -237,7 +238,7 @@ export function HomeScreen({ onOpen }: HomeScreenProps) {
             ) : null}
           </View>
 
-          {routeShortcuts(home.shortcuts, role).length > 0 ? (
+          {home.shortcuts.length > 0 ? (
             <View style={cardStyle}>
               <View style={styles.cardHead}>
                 <View style={styles.cardTitleRow}>
@@ -245,16 +246,16 @@ export function HomeScreen({ onOpen }: HomeScreenProps) {
                   <Text style={[styles.cardTitle, { color: colors.text }]}>Quick access</Text>
                 </View>
               </View>
-              <View style={styles.grid}>
-                {routeShortcuts(home.shortcuts, role).map((shortcut) => (
+              <View style={gridStyle}>
+                {home.shortcuts.map((shortcut) => (
                   <Pressable
                     key={shortcut.url}
                     onPress={() => onOpen(shortcut.url, shortcut.label)}
                     accessibilityRole="link"
                     accessibilityLabel={shortcut.label}
-                    style={[styles.shortcut, { borderColor: colors.raisedBorder }]}
+                    style={[styles.shortcut, isSmall && styles.half, { borderColor: colors.raisedBorder }]}
                   >
-                    <SvgIcon xml={shortcut.iconSvg} size={24} color={colors.primary} />
+                    <SvgIcon xml={shortcut.iconSvg} size={24} color={colors.primary} stroke={1} />
                     <Text style={[styles.shortcutLabel, { color: colors.text }]} numberOfLines={2}>
                       {shortcut.label}
                     </Text>
@@ -266,7 +267,7 @@ export function HomeScreen({ onOpen }: HomeScreenProps) {
 
           {home.hasPlan ? (
             <View style={cardStyle}>
-              <View style={styles.cardHead}>
+              <View style={[styles.cardHead, home.upcoming.length > 0 && styles.linkHead]}>
                 <View style={styles.cardTitleRow}>
                   <SvgIcon xml={glyph('calendar')} size={18} color={colors.primary} />
                   <Text style={[styles.cardTitle, { color: colors.text }]}>Upcoming activities</Text>
@@ -310,13 +311,11 @@ type Open = (url: string, label: string) => void;
 interface FigureTileProps {
   readonly figure: HomeFigure;
   readonly onOpen: Open;
-  /** One of the role's hero figures: larger (homeHeroes). */
-  readonly isHero?: boolean;
-  /** A figure under the heroes: a compact row of icon, value and label. */
-  readonly isCompact?: boolean;
+  /** Two to a row (the narrowest phones). */
+  readonly isHalf: boolean;
 }
 
-function FigureTile({ figure, onOpen, isHero = false, isCompact = false }: FigureTileProps) {
+function FigureTile({ figure, onOpen, isHalf }: FigureTileProps) {
   const { colors } = useTheme();
   const tone = toneColors(colors, figure.tone);
   const isTinted = figureWashed(figure.tone);
@@ -327,8 +326,7 @@ function FigureTile({ figure, onOpen, isHero = false, isCompact = false }: Figur
       accessibilityLabel={`${figure.label}: ${figure.loading ? 'loading' : figure.value}. ${figure.description}`}
       style={[
         styles.figure,
-        isHero && styles.heroFigure,
-        isCompact && styles.compactFigure,
+        isHalf && styles.half,
         { borderColor: colors.raisedBorder, backgroundColor: isTinted ? tone.soft : colors.surface },
       ]}
     >
@@ -336,11 +334,11 @@ function FigureTile({ figure, onOpen, isHero = false, isCompact = false }: Figur
       {figure.loading ? (
         <View style={[styles.skeleton, styles.skeletonValue, { backgroundColor: colors.border }]} />
       ) : (
-        <Text style={[styles.figureValue, isHero && styles.heroValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={[styles.figureValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
           {figure.value}
         </Text>
       )}
-      <Text style={[styles.figureLabel, isHero && styles.heroLabel, { color: colors.textMuted }]} numberOfLines={2}>
+      <Text style={[styles.figureLabel, { color: colors.textMuted }]} numberOfLines={2}>
         {figure.label}
       </Text>
     </Pressable>
@@ -394,7 +392,7 @@ function PriorityRow({ row, chevron, clock, onOpen }: PriorityRowProps) {
       </View>
       <View style={styles.go}>
         <Text style={[styles.goText, { color: colors.link }]}>{row.actionLabel}</Text>
-        <SvgIcon xml={chevron} size={16} color={colors.link} />
+        <SvgIcon xml={chevron} size={18} color={colors.link} />
       </View>
     </Pressable>
   );
@@ -420,7 +418,7 @@ function UpcomingRow({ activity, chevron, onOpen }: UpcomingRowProps) {
       <View
         style={[
           styles.datebox,
-          { backgroundColor: activity.isToday ? colors.primary : colors.primarySoft },
+          { backgroundColor: activity.isToday ? colors.primary : colors.surface },
         ]}
       >
         <Text style={[styles.dateMonth, { color: activity.isToday ? colors.primaryInk : colors.accentText }]}>
@@ -438,7 +436,7 @@ function UpcomingRow({ activity, chevron, onOpen }: UpcomingRowProps) {
           {sub}
         </Text>
       </View>
-      <SvgIcon xml={chevron} size={16} color={colors.textSubtle} />
+      <SvgIcon xml={chevron} size={18} color={colors.textSubtle} />
     </Pressable>
   );
 }
@@ -486,9 +484,28 @@ function Skeleton() {
 
 const styles = StyleSheet.create({
   page: { paddingBottom: 20, gap: 8 },
-  head: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 2 },
-  headRole: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
-  headGreeting: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 28, marginTop: 2 },
+  hero: {
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 20,
+    paddingHorizontal: 16,
+    paddingBottom: 40,
+    marginBottom: -HERO_OVERLAP,
+  },
+  wordmark: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  wordmarkRule: { width: 1, height: 28 },
+  wordmarkProduct: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 15, color: 'rgba(215, 230, 239, 0.88)' },
+  greeting: { fontFamily: fonts.bold, fontSize: 29, lineHeight: 33.5, color: '#ffffff', marginTop: 18, textAlign: 'center' },
+  subtitle: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 19.5, color: '#ffffff', opacity: 0.92, textAlign: 'center' },
+  role: {
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: radius.pill,
+    paddingVertical: 3,
+    paddingHorizontal: 10,
+  },
+  roleText: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 19.5, color: '#ffffff' },
   card: { marginHorizontal: 12, padding: 14, borderWidth: 1, borderRadius: radius.lg },
   cardHead: {
     flexDirection: 'row',
@@ -498,12 +515,16 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     minHeight: 20,
   },
+  // A head with a link is a finger high, as the web's.
+  linkHead: { minHeight: 44 },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 19.5 },
   date: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 18 },
   seeAll: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   seeAllText: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 19.5 },
   grid: { flexDirection: 'row', gap: 8 },
+  gridSmall: { flexWrap: 'wrap' },
+  half: { flexGrow: 0, flexShrink: 1, flexBasis: '48%' },
   figure: {
     flex: 1,
     alignItems: 'center',
@@ -513,15 +534,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingVertical: 10,
     paddingHorizontal: 4,
-    minHeight: 94,
+    minHeight: 79,
   },
   figureValue: { fontFamily: fonts.medium, fontSize: 18, lineHeight: 20.8 },
-  // The role's hero figures (homeHeroes): larger; the rest a compact row.
-  heroFigure: { minHeight: 112, paddingVertical: 14 },
-  heroValue: { fontFamily: fonts.bold, fontSize: 30, lineHeight: 34 },
-  heroLabel: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 16 },
-  compactFigure: { flexDirection: 'row', gap: 6, minHeight: 44, paddingVertical: 8 },
-  restRow: { marginTop: 8 },
   figureLabel: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 14.4, textAlign: 'center' },
   list: { gap: 8 },
   item: {
@@ -556,9 +571,9 @@ const styles = StyleSheet.create({
     minHeight: 62,
   },
   shortcutLabel: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 14.4, textAlign: 'center' },
-  datebox: { width: 44, height: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  dateMonth: { fontFamily: fonts.bold, fontSize: 9, lineHeight: 11 },
-  dateDay: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 18 },
+  datebox: { width: 48, height: 42, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  dateMonth: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 13.2 },
+  dateDay: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 16.5 },
   empty: { alignItems: 'center', paddingVertical: 12, gap: 4 },
   emptyTitle: { fontFamily: fonts.semibold, fontSize: 13, textAlign: 'center' },
   emptyCopy: { fontFamily: fonts.regular, fontSize: 12, textAlign: 'center' },

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GetHomeResponseSchema, HomeFigureSchema } from '@/gen/edify/screens/v1/home_pb';
 
-import { heroFirst, homeDate, homeFigures, homeHeader, homeTone } from './homeScreen';
+import { heroFirst, homeDate, homeFigures, homeHeader, homeTone, todosLink } from './homeScreen';
 
 const figure = (key: string, over: Partial<{ value: string; tone: string; loading: boolean }> = {}) =>
   create(HomeFigureSchema, { key, label: key.toUpperCase(), url: '/todos', description: `${key} described`, ...over });
@@ -63,6 +63,21 @@ describe('heroFirst', () => {
       ['due_today', false],
       ['upcoming', false],
     ]);
+  });
+});
+
+describe('a phone’s Home', () => {
+  it('keeps each figure’s own place, whichever are heroes on a desktop (owner, 2026-12-26)', () => {
+    const cards = homeFigures([figure('upcoming'), figure('under_way'), figure('overdue'), figure('waiting_me')], []);
+    const phone = [...heroFirst(cards, 'Programme Lead')].sort((a, b) => a.place - b.place);
+    expect(phone.map((c) => c.key)).toEqual(['upcoming', 'under_way', 'overdue', 'waiting_me']);
+  });
+
+  it('names the To-Do link by what the rows are', () => {
+    expect(todosLink(129, true)).toBe('To-Dos 129');
+    expect(todosLink(12, false)).toBe('View all 12');
+    expect(todosLink(0, true)).toBe('');
+    expect(todosLink(undefined, false)).toBe('');
   });
 });
 

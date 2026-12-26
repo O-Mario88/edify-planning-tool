@@ -73,6 +73,23 @@ decided too ("Own role home"): both apps land every reader on Home. All
 three of 179's decisions are made; the preview shows the proposed
 answers so they can be judged side by side with today's screens.
 
+**Reversed 2026-12-26** (owner, with two screenshots of the existing phone
+Home: "this is the mobile homepage I want"). On phones both apps draw the
+existing Home again:
+
+- the greeting band is back, with the lockup, the greeting and the role;
+- the four figures are equal tiles in their own order (the hero figures of
+  181 §6.1 stay from 64rem up, on the web only);
+- Quick access opens My Plan, not Smart Route, which stays in the menu, and
+  in Quick access on a desktop;
+- the To-Do link reads "To-Dos N" for a CCEO and a Programme Lead, whose rows
+  are their own list, and "View all N" for everyone else;
+- More carries a dot while there are unread notifications.
+
+The figures are the gateway's, unchanged. "To-Do" counts what waits on the
+reader; "To-Dos N" counts the whole list. "Overdue" and "My Overdue Plans"
+are one number here (owner, 2026-11-20), where the live site still shows two.
+
 ## The CCEO's Today, built and kept as a preview
 
 The CCEO's Today was built in both apps on the design system: web

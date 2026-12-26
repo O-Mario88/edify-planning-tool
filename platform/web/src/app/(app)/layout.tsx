@@ -83,7 +83,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
         <main id="main-content" tabIndex={0} className="edify-workspace flex-1 overflow-y-auto focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--edify-accent)] relative bg-[var(--edify-bg)]" data-density="compact">
           {children}
         </main>
-        <BottomNav items={navigation.bottom} path={path} more={<PhoneMenu asTab />} />
+        <BottomNav items={navigation.bottom} path={path} more={<PhoneMenu asTab unread={notifications} />} />
         <ViewportSync served={view} />
         <RealtimeBridge />
         <OfflineSupport userId={person?.userId ?? ''} />
