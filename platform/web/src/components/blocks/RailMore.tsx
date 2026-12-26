@@ -33,7 +33,8 @@ export function fitting(widths: readonly number[], chosen: number, available: nu
 
 const useBrowserLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-export function RailMore({ watch }: { watch?: string }) {
+/** `inTabs`: the rail is a tablist, which may hold tabs alone, so More is one of them. */
+export function RailMore({ watch, inTabs = false }: { watch?: string; inTabs?: boolean }) {
   const more = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -85,7 +86,7 @@ export function RailMore({ watch }: { watch?: string }) {
 
   return (
     <div ref={more} className="edify-rail-more" hidden={folded.length === 0} data-rail-more="">
-      <button ref={button} type="button" className="edify-rail-more__toggle" popoverTarget={id} aria-haspopup="menu">
+      <button ref={button} type="button" className="edify-rail-more__toggle" popoverTarget={id} aria-haspopup="menu" {...(inTabs ? { role: 'tab', 'aria-selected': false } : {})}>
         More <span className="edify-rail-more__count">{folded.length || ''}</span>
       </button>
       <div

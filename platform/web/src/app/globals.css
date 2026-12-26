@@ -309,6 +309,8 @@ main [data-directory-name]:not(#edify-wrap) {
 main [data-rail-folded] { display: none !important; }
 main .edify-rail-more__menu:not(:popover-open) { display: none !important; }
 main .edify-rail-more__menu:popover-open { position: fixed; }
+/* As tall as the 32px tabs beside it, not the stylesheet's own 40px tabs. */
+main [role='tablist'] .edify-rail-more__toggle[role='tab'] { min-block-size: 2rem !important; }
 
 /* On a narrow phone a filter's name takes a second line instead of being cut. */
 @media (max-width: 24.4rem) {

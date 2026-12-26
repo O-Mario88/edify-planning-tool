@@ -469,7 +469,7 @@ export function FieldDebriefView({
                 </button>
               );
             })}
-            <RailMore watch={String(activeSegIdx)} />
+            <RailMore inTabs watch={String(activeSegIdx)} />
           </div>
         </div>
 

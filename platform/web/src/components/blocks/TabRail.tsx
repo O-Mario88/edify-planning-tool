@@ -39,7 +39,7 @@ export function TabRail({ rail, counts }: { rail: PageLinkTabs; counts?: readonl
             ) : null}
           </Link>
         ))}
-        <RailMore watch={rail.tabs.find((tab) => tab.active)?.href} />
+        <RailMore inTabs watch={rail.tabs.find((tab) => tab.active)?.href} />
       </div>
     </div>
   );
