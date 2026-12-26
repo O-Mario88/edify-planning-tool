@@ -13,6 +13,7 @@ import { describe, useSession } from '../auth/SessionContext';
 import { RoutePlannerService } from '../gen/edify/routes/v1/routes_pb';
 import type { LocationReport } from '../gen/edify/routes/v1/routes_pb';
 import { fonts, radius, spacing, useTheme } from '../theme';
+import { useOverPage } from '../ui/overPage';
 import { dayOf } from './LocationPanel';
 import { sheetTop } from './sheetTop';
 
@@ -47,6 +48,7 @@ export function LocationHistory({ schoolId, onClose }: { readonly schoolId: stri
   const insets = useSafeAreaInsets();
   const [entries, setEntries] = useState<readonly LocationReport[] | null>(null);
   const [error, setError] = useState('');
+  useOverPage();
 
   useEffect(() => {
     let isCurrent = true;

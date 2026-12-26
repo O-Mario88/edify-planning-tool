@@ -3,7 +3,7 @@ import { Dimensions, Keyboard, LayoutAnimation, Platform } from 'react-native';
 import type { KeyboardEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isKeyboardOwned } from './keyboardOwner';
+import { isPageCovered } from './overPage';
 import { coveredBy } from './keyboardRoom';
 
 const isIos = Platform.OS === 'ios';
@@ -19,7 +19,7 @@ export function useKeyboardCover(asker: 'page' | 'sheet' = 'sheet'): number {
   const [covered, setCovered] = useState(0);
   useEffect(() => {
     const show = ({ endCoordinates, duration }: KeyboardEvent) => {
-      if (asker === 'page' && isKeyboardOwned()) {
+      if (asker === 'page' && isPageCovered()) {
         return;
       }
       if (isIos && duration > 0) {

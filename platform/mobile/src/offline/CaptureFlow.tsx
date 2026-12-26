@@ -22,6 +22,7 @@ import { STATUS_TEXT } from './queueLogic';
 import { sheetTop } from './sheetTop';
 import type { CachedSchool, CaptureKind, CaptureTarget, QueuedCapture } from './store';
 import { FormScroll } from '../ui/FormScroll';
+import { useOverPage } from '../ui/overPage';
 
 const BLUE = '#1d6fe0';
 const BAND_COLOR = { good: '#15803d', confirm: '#b45309', recapture: '#b91c1c' } as const;
@@ -55,6 +56,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
   const { policy, saveCapture, isSignedIn } = useOffline();
   const kind = kindFor(school, target);
   const [step, setStep] = useState<Step>({ name: 'start' });
+  useOverPage();
   const [reason, setReason] = useState('');
   const [other, setOther] = useState('');
   const [access, setAccess] = useState(target === 'school' ? '' : school.accessNote);

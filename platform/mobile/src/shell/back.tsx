@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import { Animated, BackHandler, PanResponder, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
+import { isPageCovered } from '../ui/overPage';
 import { isBackSwipe, startsBackSwipe } from './backSwipe';
 
 type Step = () => void;
@@ -62,6 +63,8 @@ export function BackArea({ onBack, children }: { readonly onBack: Step | null; r
  * The iPhone's swipe: the touch stays with the page until it moves sideways
  * from the left edge, so taps and scrolling there work. The page then follows
  * the finger, and goes back when let go far or fast enough.
+ * With a form or sheet open it does nothing: that has its own way to close,
+ * which asks before typed work is lost.
  */
 function SwipeArea({ goBack, children }: { readonly goBack: Step | null; readonly children: ReactNode }) {
   const { width } = useWindowDimensions();
@@ -75,7 +78,7 @@ function SwipeArea({ goBack, children }: { readonly goBack: Step | null; readonl
         from.current = nativeEvent.pageX;
         return false;
       },
-      onMoveShouldSetPanResponderCapture: (_, move) => goBack !== null && startsBackSwipe(from.current, move),
+      onMoveShouldSetPanResponderCapture: (_, move) => goBack !== null && !isPageCovered() && startsBackSwipe(from.current, move),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, { dx }) => slide.setValue(Math.max(0, dx)),
       onPanResponderRelease: (_, move) => {

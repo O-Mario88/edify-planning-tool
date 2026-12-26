@@ -21,6 +21,7 @@ import { RoutePlannerService } from '../../gen/edify/routes/v1/routes_pb';
 import type { SchoolPin } from '../../gen/edify/routes/v1/routes_pb';
 import { WITHOUT_ACCURACY_PROMPT } from '../../offline/gps';
 import { fonts, radius, spacing, useTheme } from '../../theme';
+import { useOverPage } from '../../ui/overPage';
 import { hrMin, km, PIN_TONES, shortName } from './routeData';
 import type { MapScene } from './routeMapHtml';
 import { RouteMapView } from './RouteMapView';
@@ -65,6 +66,7 @@ export function InAppNavigationModal({ stops, onClose }: InAppNavigationModalPro
   const { api } = useSession();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  useOverPage(stops.length > 0);
   const [data, setData] = useState<DirectionsPayload | null>(null);
   const [gpsStatus, setGpsStatus] = useState('Locating device GPS…');
   const [origin, setOrigin] = useState<{ lat: number; lng: number } | null>(null);

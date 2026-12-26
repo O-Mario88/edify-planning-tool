@@ -17,6 +17,7 @@ import { Check, ChevronDown, ChevronRight, Inbox, Minus, X } from 'lucide-react-
 import type { PageAction, PageCell, PageColumn, PagePager, PageRow, PageTable } from '../../gen/edify/screens/v1/page_pb';
 import type { Palette } from '../../theme';
 import { fonts, useTheme } from '../../theme';
+import { useOverPage } from '../overPage';
 import { PageBlockView } from './PageBlocksView';
 import { NameActions, RowActions } from './RowActions';
 import { nameActions } from './rowName';
@@ -564,6 +565,7 @@ function ListRows({ table }: { readonly table: PageTable }) {
   const ticked = pickable.filter((id) => pick.picked.includes(id)).length;
   const [open, setOpen] = useState<number | null>(null);
   const openRow = open !== null ? table.rows[open] : undefined;
+  useOverPage(openRow !== undefined);
   return (
     <View>
       {pickable.length > 0 ? (

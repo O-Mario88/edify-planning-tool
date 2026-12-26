@@ -25,7 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fonts, useTheme } from '../theme';
 import { DropdownLayer, MakeRoomContext } from './Dropdown';
-import { useKeyboardOwner } from './keyboardOwner';
+import { useOverPage } from './overPage';
 import { cardHeight } from './keyboardRoom';
 import { useKeyboardCover } from './useKeyboardCover';
 import { useShowField } from './useShowField';
@@ -73,7 +73,7 @@ export function Drawer({
   const offset = useRef(0);
   const insets = useSafeAreaInsets();
   const covered = useKeyboardCover();
-  useKeyboardOwner();
+  useOverPage();
 
   useEffect(() => {
     Animated.parallel([

@@ -2,7 +2,7 @@ import { act } from 'react';
 import { Keyboard, Text } from 'react-native';
 import { createRoot } from 'test-renderer';
 
-import { useKeyboardOwner } from '../ui/keyboardOwner';
+import { useOverPage } from '../ui/overPage';
 import { useKeyboardCover } from '../ui/useKeyboardCover';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
@@ -27,7 +27,7 @@ function Page() {
   return null;
 }
 function Form() {
-  useKeyboardOwner();
+  useOverPage();
   seen.form = useKeyboardCover();
   return <Text>A form over the page</Text>;
 }
