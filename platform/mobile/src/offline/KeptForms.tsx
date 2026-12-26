@@ -1,6 +1,6 @@
 /**
- * The EdTech forms a Project Coordinator's phone keeps for a school, and the
- * ones filled in and waiting. Each opens and saves with no signal.
+ * The forms a phone keeps for a school (a planned visit's completion, a
+ * Project Coordinator's EdTech records), and the ones filled in and waiting. Each opens and saves with no signal.
  */
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -32,14 +32,15 @@ export function KeptForms({ schoolId }: { readonly schoolId: string }) {
       isCurrent = false;
     };
   }, [store, account, revision, schoolId]);
-  if (account?.role !== RECORDER) return null;
+  const isRecorder = account?.role === RECORDER;
+  if (!isRecorder && forms.length === 0 && !said) return null;
   return (
     <View style={styles.gap}>
       <Text style={[styles.strong, { color: colors.text }]} accessibilityRole="header">
-        Record education technology
+        {isRecorder ? 'Record education technology' : 'Complete a planned visit'}
       </Text>
       {said ? <Text style={[styles.text, { color: colors.success }]} accessibilityRole="alert">{said}</Text> : null}
-      {forms.length === 0 ? (
+      {isRecorder && forms.length === 0 ? (
         <Text style={[styles.text, { color: colors.textMuted }]}>
           No forms are kept for this school. Forms are kept for schools you plan to visit in the next two weeks, and for any school whose EdTech page you open while you have signal.
         </Text>

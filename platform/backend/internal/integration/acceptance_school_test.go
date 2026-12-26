@@ -180,8 +180,17 @@ func TestANewSchoolGoesFromTheRegisterToClearedAccounts(t *testing.T) {
 	// The day comes: the pair is handed in together.
 	r.comesDue(training, visit)
 	complete := "/my-plan/" + visit + "/complete-drawer"
-	r.kept(r.fills("cceo", complete, map[string]string{"ssa_collected": "no", "salesforce_id": "TS-700001", "visit_salesforce_id": "SV-700001",
-		"teachers_attended": "6", "leaders_attended": "2", "actual_outcome": "A term budget was drafted"}), "")
+	done := map[string]string{"ssa_collected": "no", "salesforce_id": "TS-700001", "visit_salesforce_id": "SV-700001",
+		"teachers_attended": "6", "leaders_attended": "2", "actual_outcome": "A term budget was drafted", "actual_delivery_date": time.Now().Format(time.DateOnly)}
+	r.kept(r.fills("cceo", complete, done), "")
+	// A phone whose first answer was lost sends the same form again
+	// (journey 17): it is one completion, and nobody else's.
+	rows := r.one(`SELECT count(*) FROM audit_log WHERE subject_id IN ('` + training + `', '` + visit + `')`)
+	r.kept(r.press("cceo", complete, "", done), "saved already")
+	r.is(`SELECT count(*) FROM audit_log WHERE subject_id IN ('`+training+`', '`+visit+`')`, rows)
+	if again := r.press("cceo1", complete, "", done); again.GetSaved() {
+		t.Errorf("another officer's repeat was taken: %s", again)
+	}
 	r.leads("pl1", "/dashboard?view=execution", "/pl/review-queue/"+visit+"/drawer")
 
 	// The lead returns only the visit; the officer sends it again by itself.

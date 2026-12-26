@@ -1,10 +1,12 @@
 /**
- * The records a Project Coordinator makes at a school with no signal:
- * readiness, equipment, checks, lesson observations and faults. The phone
+ * The records made at a school with no signal: a planned visit's completion,
+ * and a Project Coordinator's readiness, equipment, checks, lesson
+ * observations and faults. The phone
  * keeps each school's forms as the server draws them, and a form filled in
  * without a connection waits in a queue and is saved by the same call the
  * open form uses. Its form key goes with it every time, so a repeat after a
- * lost answer makes one record. Pure but for the store and the calls given
+ * lost answer makes one record; a completion has none, and the server knows a
+ * repeat by the visit and its Salesforce ID. Pure but for the store and the calls given
  * to it, so it is tested without a device.
  */
 import { create, fromJsonString, toJsonString } from '@bufbuild/protobuf';
@@ -26,9 +28,14 @@ export const RECORDER = 'ProjectCoordinator';
 
 const FORM_PATH = /\/edtech\/(?:schools\/[\w-]+\/(?:assess|equip|observe|fault)|equipment\/[\w-]+\/check)(?=["?#]|$)/g;
 
+const COMPLETION_PATH = /^\/my-plan\/[\w-]+\/complete-drawer$/;
+
+/** The form that completes a planned visit. */
+export const completionPath = (activityId: string) => `/my-plan/${activityId}/complete-drawer`;
+
 /** Whether a form may wait on the phone for a connection. */
 export function canWait(path: string): boolean {
-  return new RegExp(`^${FORM_PATH.source}`).test(path);
+  return new RegExp(`^${FORM_PATH.source}`).test(path) || COMPLETION_PATH.test(path);
 }
 
 /** The forms a school's EdTech page offers its reader. */
@@ -47,12 +54,13 @@ export function keptForm(path: string, schoolId: string, drawer: PageDrawer, tod
   return { path, schoolId, title: drawer.title, about: drawer.subtitle, drawer: toJsonString(PageDrawerSchema, drawer), keptOn: today };
 }
 
-/** A kept form as it opens now: a new key, and today where it was dated the day it was kept. */
+/** A kept form as it opens now: a new key, and today where it was dated (or ended) the day it was kept. */
 export function openKept(form: SavedForm, key: string, today: string): PageDrawer {
   const drawer = create(PageDrawerSchema, fromJsonString(PageDrawerSchema, form.drawer, { ignoreUnknownFields: true }));
   for (const field of fieldsOf(drawer)) {
     if (field.name === FORM_KEY) field.value = key;
     else if (field.kind === 'date' && field.value === form.keptOn) field.value = today;
+    if (field.maxDate === form.keptOn) field.maxDate = today;
   }
   return drawer;
 }
