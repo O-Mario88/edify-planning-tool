@@ -22,7 +22,7 @@ import (
 // cluster, the work done there. Their names stay and the link goes.
 
 // recordPage is a page of one record by its address.
-var recordPage = regexp.MustCompile(`^/(schools|clusters|activities|my-plan)/([0-9A-Za-z_-]{3,40})(?:/profile)?/?$`)
+var recordPage = regexp.MustCompile(`^/(schools|clusters|activities|my-plan|staff)/([0-9A-Za-z_-]{3,40})(?:/profile)?/?$`)
 
 // recordsOpen is which records' pages p may open, of those page links to.
 func (s *Service) recordsOpen(ctx context.Context, p auth.Principal, page *screensv1.GetPageResponse) (func(link string) bool, error) {
@@ -61,6 +61,17 @@ func (s *Service) recordsOpen(ctx context.Context, p auth.Principal, page *scree
 	if ids := named["activities"]; len(ids) > 0 && !partners[p.ActiveRole] {
 		if open["activities"], err = myplan.VisibleOf(ctx, s.db, p, scope, ids, now); err != nil {
 			return nil, err
+		}
+	}
+	if ids := named["staff"]; len(ids) > 0 {
+		for _, pages := range s.pages {
+			if people, ok := pages.(interface {
+				StaffOpenableOf(context.Context, auth.Principal, []string) (map[string]bool, error)
+			}); ok {
+				if open["staff"], err = people.StaffOpenableOf(ctx, p, ids); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
 	return func(link string) bool {

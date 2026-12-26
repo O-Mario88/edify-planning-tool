@@ -1221,8 +1221,9 @@ GRANT SELECT ("window") ON hr_performance_snapshot TO edify_gateway_ro;
 
 -- Consolidated Fund Allocation (internal/budgetpage/fundallocation.go): each
 -- active line of the country admin plan, its item, category, quantity, unit
--- and total cost, and the month's budget it belongs to. Not its justification.
-GRANT SELECT (id, description, cost_category, unit_cost, total_cost, quantity, status, monthly_budget_id)
+-- and total cost, and the month's budget it belongs to; and its justification,
+-- which the Admin Budget Breakdown drawer shows (internal/budgetpage/adminbudget.go).
+GRANT SELECT (id, description, cost_category, unit_cost, total_cost, quantity, status, monthly_budget_id, justification)
   ON admin_budget_line TO edify_gateway_ro;
 
 -- Report a Problem (internal/adminops/report.go): whose ticket it is (the

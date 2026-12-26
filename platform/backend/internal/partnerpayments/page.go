@@ -146,7 +146,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if len(invoices) > 0 {
 		out = append(out, fundworkspace.Panel("Partner Invoices — Awaiting Payment", fundworkspace.Text(
 			"Confirmed by the Programme Lead against the plan. Each invoice is written from the plan's costs; the payable instalment is derived from them.")),
-			invoiceTable(invoices, role, code))
+			invoiceTable(invoices, role, in(rules.Document.FinanceRoles, p.RoleKey()), code))
 	}
 	out = append(out, fundworkspace.Panel("Verified — Awaiting Clearance",
 		fundworkspace.Text("The partner finished and IA verified the work; the remaining balance clears here.")),
@@ -235,7 +235,9 @@ func plural(n int) string {
 	return "ies"
 }
 
-func invoiceTable(invoices []invoice, role roleRules, code string) *screensv1.PageBlock {
+// invoiceTable is the confirmed invoices. Only the finance roles open one or
+// its document, so only they are offered the two.
+func invoiceTable(invoices []invoice, role roleRules, finance bool, code string) *screensv1.PageBlock {
 	t := &screensv1.PageTable{Columns: []*screensv1.PageColumn{
 		{Label: "Invoice"}, {Label: "Period"}, {Label: "Payable (" + code + ")", Numeric: true}, {Label: "Reference"}, {Label: "Actions", Numeric: true}}}
 	for _, v := range invoices {
@@ -248,8 +250,11 @@ func invoiceTable(invoices []invoice, role roleRules, code string) *screensv1.Pa
 			kind = l
 		}
 		who.Text = kind + " " + v.created.In(zone).Format("Jan 02, 2006") + " · " + who.Text
-		actions := [][2]string{{"Open Invoice", "/partner-invoices/" + v.id}}
-		if v.document {
+		var actions [][2]string
+		if finance {
+			actions = append(actions, [2]string{"Open Invoice", "/partner-invoices/" + v.id})
+		}
+		if finance && v.document {
 			actions = append(actions, [2]string{"Partner's Document", "/accounts/partner-invoices/" + v.id + "/download"})
 		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
