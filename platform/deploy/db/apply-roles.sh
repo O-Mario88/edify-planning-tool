@@ -51,6 +51,14 @@ if [[ "$env_name" != "staging" ]]; then
   esac
 fi
 
+# On a managed server (DigitalOcean's doadmin) the administrator may create roles
+# but is no superuser. From PostgreSQL 16 it then can't act as a role it just
+# created, which making that role's schema needs, unless it asks for it here.
+# Only roles this run creates are affected; a superuser is not.
+if [[ "$(psql "$url" -XAtc "SELECT current_setting('server_version_num')::int >= 160000")" == t ]]; then
+  export PGOPTIONS="${PGOPTIONS:-} -c createrole_self_grant=set,inherit"
+fi
+
 echo "applying gateway roles: environment=${env_name} host=${host:-local socket}"
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/roles.sql"
 # The Cluster Leader Portal's Go-owned schema and its owner and writer roles.

@@ -106,6 +106,8 @@ platform/deploy/country/make-blank.sh                               # the blank 
 countryhost run
 ```
 
+The server's administrator needs the right to make roles and databases, not to be a superuser: tried on PostgreSQL 16 on 27 December 2026 with those rights only, as DigitalOcean gives, but not on DigitalOcean itself.
+
 After an app update, run `make-blank.sh --update` and restart `countryhost`. Settings are documented in `cmd/countryhost`, `cmd/frontdoor` and `internal/countryhost/settings.go`. A copy that already runs joins with `frontdoor register`.
 
 ## How it was checked

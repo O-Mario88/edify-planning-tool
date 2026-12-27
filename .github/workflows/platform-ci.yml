@@ -297,10 +297,12 @@ jobs:
           cache: "npm"
           cache-dependency-path: platform/web/package-lock.json
 
+      # As an administrator of a managed server: it makes roles and databases
+      # and is no superuser, which is what the real servers give.
       - name: Make the blank database
         env:
           EDIFY_ENV: test
-          EDIFY_HOST_DATABASE_URL: ${{ env.ADMIN_URL }}
+          EDIFY_HOST_DATABASE_URL: postgresql://managed_admin:managed_admin@localhost:5432/postgres
           EDIFY_HOST_BLANK_DATABASE: edify_blank_src
           JWT_SECRET: ${{ env.CI_SIGNING_SECRET }}
           SECRET_KEY: ${{ env.CI_SIGNING_SECRET }}
@@ -308,6 +310,8 @@ jobs:
           ENABLE_BACKGROUND_JOBS: "false"
         run: |
           python -m pip install -r requirements/dev.txt
+          psql "$ADMIN_URL" --set ON_ERROR_STOP=1 \
+            --command "CREATE ROLE managed_admin LOGIN CREATEROLE CREATEDB NOSUPERUSER PASSWORD 'managed_admin'"
           platform/deploy/country/make-blank.sh
 
       - name: Build the web app and install its browser
