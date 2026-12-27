@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -90,6 +91,14 @@ type SavedRouteSummary struct {
 	SchoolIDs        []string `json:"school_ids"`
 	CalculatedAt     string   `json:"calculated_at"`
 	UpdatedAt        string   `json:"updated_at"`
+	Start            *LatLng  `json:"start,omitempty"`
+	StartLabel       string   `json:"start_label"`
+	End              *LatLng  `json:"end,omitempty"`
+	EndLabel         string   `json:"end_label"`
+	// Settings is nil for a route saved before they were kept.
+	Settings *routeSettings `json:"settings,omitempty"`
+	// visits is each stop's planned visit when it was saved, "" for none.
+	visits map[string]string
 }
 
 func (s *Service) loadSavedRoutePlan(ctx context.Context, userID string, day time.Time) (*SavedRouteSummary, error) {
@@ -98,14 +107,18 @@ func (s *Service) loadSavedRoutePlan(ctx context.Context, userID string, day tim
 	}
 	var out SavedRouteSummary
 	var calcAt, updAt time.Time
+	var startLat, startLng, endLat, endLng *float64
+	var metadata []byte
 	err := s.db.QueryRow(ctx, `
 SELECT route_id::text, day::text, optimization_mode, transport_mode, route_status, route_version,
-       estimated_meters, estimated_seconds, visit_minutes, field_minutes, provider, calculated_at, updated_at
+       estimated_meters, estimated_seconds, visit_minutes, field_minutes, provider, calculated_at, updated_at,
+       start_lat, start_lng, start_label, end_lat, end_lng, end_label, routing_metadata
 FROM field_routes.route_plan
 WHERE user_id = $1 AND day = $2`, userID, day.Format(time.DateOnly)).Scan(
 		&out.RouteID, &out.Day, &out.Mode, &out.TransportMode, &out.Status, &out.Version,
 		&out.EstimatedMeters, &out.EstimatedSeconds, &out.VisitMinutes, &out.FieldMinutes,
 		&out.Provider, &calcAt, &updAt,
+		&startLat, &startLng, &out.StartLabel, &endLat, &endLng, &out.EndLabel, &metadata,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -116,13 +129,22 @@ WHERE user_id = $1 AND day = $2`, userID, day.Format(time.DateOnly)).Scan(
 	}
 	out.CalculatedAt = calcAt.UTC().Format(time.RFC3339)
 	out.UpdatedAt = updAt.UTC().Format(time.RFC3339)
-	rows, err := s.db.Query(ctx, `SELECT school_id FROM field_routes.route_stop WHERE route_id = $1::uuid AND route_version = $2 ORDER BY stop_sequence`, out.RouteID, out.Version)
+	if startLat != nil && startLng != nil {
+		out.Start = &LatLng{Lat: *startLat, Lng: *startLng}
+	}
+	if endLat != nil && endLng != nil {
+		out.End = &LatLng{Lat: *endLat, Lng: *endLng}
+	}
+	out.Settings = readSettings(metadata)
+	out.visits = map[string]string{}
+	rows, err := s.db.Query(ctx, `SELECT school_id, planned_activity_id FROM field_routes.route_stop WHERE route_id = $1::uuid AND route_version = $2 ORDER BY stop_sequence`, out.RouteID, out.Version)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
-			var sid string
-			if rows.Scan(&sid) == nil {
+			var sid, visit string
+			if rows.Scan(&sid, &visit) == nil {
 				out.SchoolIDs = append(out.SchoolIDs, sid)
+				out.visits[sid] = visit
 			}
 		}
 	}
@@ -167,7 +189,7 @@ func (s *Service) httpGetDay(w http.ResponseWriter, r *http.Request, p auth.Prin
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "date must be YYYY-MM-DD"})
 		return
 	}
-	mode := normalizeSmartMode(r.URL.Query().Get("mode"))
+	asked := r.URL.Query().Get("mode")
 	planned, err := plannedDay(r.Context(), s.db, owners(p), day)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load planned schools"})
@@ -175,40 +197,67 @@ func (s *Service) httpGetDay(w http.ResponseWriter, r *http.Request, p auth.Prin
 	}
 	s.mark(p, planned)
 	savedPlan, _ := s.loadSavedRoutePlan(r.Context(), p.UserID, day)
-	savedFD, _ := s.savedDay(r.Context(), p, day)
+	savedFD, err := s.savedDay(r.Context(), p, day)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load the saved field day"})
+		return
+	}
+	saved, isSaved, err := s.reopen(r.Context(), p, day, planned, savedFD, savedPlan)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load the saved route"})
+		return
+	}
 	roadConds := s.loadActiveRoadConditions(r.Context())
 
-	orderedSchools := planned
-	if savedPlan != nil && len(savedPlan.SchoolIDs) > 0 {
-		if t, err := s.savedTrip(r.Context(), p, s.now(), planned, savedPlan.SchoolIDs); err == nil && len(t.schools) > 0 {
-			orderedSchools = t.schools
-		}
-	} else if len(savedFD.order) > 0 {
-		if t, err := s.savedTrip(r.Context(), p, s.now(), planned, savedFD.order); err == nil && len(t.schools) > 0 {
-			orderedSchools = t.schools
-		}
-	}
-
-	prios := loadSchoolPriorities(r.Context(), s.db, s.now(), orderedSchools)
-	inputs := make([]SmartStopInput, 0, len(orderedSchools))
-	for _, sc := range orderedSchools {
-		inputs = append(inputs, SmartStopInput{
-			School:            sc,
-			PlannedActivityID: sc.pin.ActivityId,
-			VisitMinutes:      Rules.Day.VisitMinutes,
-			AppointmentMin:    -1,
-			Priority:          prios[sc.pin.SchoolId],
-		})
-	}
-	result := s.OptimizeSmart(r.Context(), SmartOptimizeInput{
+	in := SmartOptimizeInput{
 		Date:           day.Format(time.DateOnly),
-		Mode:           mode,
+		Mode:           normalizeSmartMode(asked),
 		WorkStart:      Rules.Day.Start,
 		WorkEnd:        clock(startMinutes() + Rules.Day.AvailableMinutes),
 		BreakMinutes:   Rules.Day.BufferMinutes,
-		Stops:          inputs,
 		RoadConditions: roadConds,
-	})
+	}
+	visitMin, locked := Rules.Day.VisitMinutes, []string{}
+	orderedSchools := planned
+	if isSaved {
+		orderedSchools = saved.stops
+		if savedPlan != nil {
+			in.TransportMode = savedPlan.TransportMode
+			in.Start, in.StartLabel, in.End, in.EndLabel = savedPlan.Start, savedPlan.StartLabel, savedPlan.End, savedPlan.EndLabel
+			if st := savedPlan.Settings; st != nil {
+				in.WorkStart, in.WorkEnd, visitMin, locked = st.WorkStart, st.WorkEnd, st.VisitMinutes, st.Locked
+			}
+		}
+		if asked == "" {
+			in.KeepOrder, in.Mode = true, SmartModeAsGiven
+			// The order is still the one its mode chose.
+			if savedPlan != nil && slices.EqualFunc(saved.stops, savedPlan.SchoolIDs, func(sc school, id string) bool { return sc.pin.SchoolId == id }) {
+				in.Mode = savedPlan.Mode
+			}
+		}
+		// The optimizer lists a school with no usable point as left out.
+		for _, sc := range planned {
+			if !sc.placed() && !slices.ContainsFunc(saved.stops, func(x school) bool { return x.pin.SchoolId == sc.pin.SchoolId }) {
+				orderedSchools = append(orderedSchools, sc)
+			}
+		}
+	}
+
+	prios := loadSchoolPriorities(r.Context(), s.db, s.now(), append(slices.Clone(orderedSchools), planned...))
+	for _, sc := range orderedSchools {
+		in.Stops = append(in.Stops, SmartStopInput{
+			School:            sc,
+			PlannedActivityID: sc.pin.ActivityId,
+			VisitMinutes:      visitMin,
+			AppointmentMin:    -1,
+			Locked:            slices.Contains(locked, sc.pin.SchoolId),
+			Priority:          prios[sc.pin.SchoolId],
+		})
+	}
+	result := s.OptimizeSmart(r.Context(), in)
+	if isSaved {
+		result.addLeft(saved.left, planned, prios, savedFD.started != nil)
+	}
 	calRules := s.loadCalendarRules(r.Context(), p)
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -218,6 +267,7 @@ func (s *Service) httpGetDay(w http.ResponseWriter, r *http.Request, p auth.Prin
 		"owner_role":      peopledirectory.RoleLabel(p.ActiveRole),
 		"result":          result,
 		"saved_plan":      savedPlan,
+		"reopened":        isSaved && in.KeepOrder,
 		"road_conditions": roadConds,
 		"calendar_rules":  calRules,
 		"quota":           s.quotaSnapshot(),
@@ -531,6 +581,14 @@ type saveRouteHTTPRequest struct {
 	InputHash        string            `json:"input_hash"`
 	AlternativesCnt  int               `json:"alternatives_count"`
 	Stops            []SmartStopOutput `json:"stops"`
+	// The settings the route opens with again. VisitMinutes above is the
+	// day's total; VisitLength is one visit's.
+	WorkStart   string   `json:"work_start"`
+	WorkEnd     string   `json:"work_end"`
+	VisitLength int      `json:"visit_length_minutes"`
+	LockedIDs   []string `json:"locked_school_ids"`
+	// LeftOut is the planned schools the page knew of and did not route.
+	LeftOut []leftOut `json:"left_out"`
 }
 
 // httpSaveRoute persists Route Plan, Route Stops (with planned_activity_id),
@@ -568,6 +626,20 @@ func (s *Service) httpSaveRoute(w http.ResponseWriter, r *http.Request, p auth.P
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "one or more schools are outside your scope"})
 		return
 	}
+	planned, err := plannedDay(r.Context(), s.db, owners(p), day)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not inspect planned activities"})
+		return
+	}
+	if err := s.setVisits(r.Context(), p, planned, req.Stops); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not inspect planned activities"})
+		return
+	}
+	settings, err := json.Marshal(settingsOf(req, planned))
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not keep the route's settings"})
+		return
+	}
 	mode := normalizeSmartMode(req.Mode)
 	transport := strings.ToUpper(strings.TrimSpace(req.TransportMode))
 	if transport != "TWO_WHEELER" && transport != "WALK" {
@@ -603,16 +675,15 @@ func (s *Service) httpSaveRoute(w http.ResponseWriter, r *http.Request, p auth.P
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load field day"})
 		return
 	}
-	if d.started == nil {
-		next, refused := d.apply(dayEvent{kind: "save", order: schoolIDs}, now)
-		if refused != "" {
-			writeJSON(w, http.StatusConflict, map[string]string{"error": refused})
-			return
-		}
-		if err := storeDay(r.Context(), tx, p.UserID, country, day, next); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not save field day"})
-			return
-		}
+	// A day that has started keeps its order, so its saved route is kept too.
+	next, refused := d.apply(dayEvent{kind: "save", order: schoolIDs}, now)
+	if refused != "" {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": refused})
+		return
+	}
+	if err := storeDay(r.Context(), tx, p.UserID, country, day, next); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not save field day"})
+		return
 	}
 
 	var startLat, startLng, endLat, endLng *float64
@@ -630,13 +701,13 @@ INSERT INTO field_routes.route_plan (
   start_lat, start_lng, start_label, end_lat, end_lng, end_label,
   transport_mode, optimization_mode, route_status,
   estimated_meters, estimated_seconds, visit_minutes, field_minutes,
-  provider, route_version, calculated_at, updated_at
+  provider, route_version, calculated_at, updated_at, routing_metadata
 ) VALUES (
   $1::uuid, $2, $3, COALESCE(NULLIF($4, ''), `+registry.HeldCode+`), $5,
   $6, $7, $8, $9, $10, $11,
   $12, $13, 'saved',
   $14, $15, $16, $17,
-  $18, 1, $19, $19
+  $18, 1, $19, $19, $20::jsonb
 )
 ON CONFLICT (user_id, day) DO UPDATE SET
   start_lat = EXCLUDED.start_lat,
@@ -655,13 +726,14 @@ ON CONFLICT (user_id, day) DO UPDATE SET
   provider = EXCLUDED.provider,
   route_version = field_routes.route_plan.route_version + 1,
   calculated_at = EXCLUDED.calculated_at,
-  updated_at = EXCLUDED.updated_at
+  updated_at = EXCLUDED.updated_at,
+  routing_metadata = EXCLUDED.routing_metadata
 RETURNING route_id::text, route_version`,
 		routeUUID, p.UserID, day.Format(time.DateOnly), country, fy,
 		startLat, startLng, req.StartLabel, endLat, endLng, req.EndLabel,
 		transport, mode,
 		req.EstimatedMeters, req.EstimatedSeconds, req.VisitMinutes, req.FieldMinutes,
-		s.name, now,
+		s.name, now, string(settings),
 	).Scan(&savedID, &version)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("could not persist route plan: %v", err)})
@@ -750,24 +822,21 @@ func (s *Service) httpValidateRoute(w http.ResponseWriter, r *http.Request, p au
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not inspect planned activities"})
 		return
 	}
-	reasons := []string{}
-	plannedSet := map[string]school{}
-	for _, sc := range planned {
-		plannedSet[sc.pin.SchoolId] = sc
+	savedFD, err := s.savedDay(r.Context(), p, day)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load the saved field day"})
+		return
 	}
-	if savedPlan != nil {
-		savedSet := map[string]bool{}
-		for _, sid := range savedPlan.SchoolIDs {
-			savedSet[sid] = true
-			if _, stillPlanned := plannedSet[sid]; !stillPlanned {
-				reasons = append(reasons, fmt.Sprintf("School %s was rescheduled or cancelled in My Plan.", sid))
-			}
-		}
-		for sid, sc := range plannedSet {
-			if !savedSet[sid] {
-				reasons = append(reasons, fmt.Sprintf("New planned visit added in My Plan: %s.", sc.pin.Name))
-			}
-		}
+	saved, _, err := s.reopen(r.Context(), p, day, planned, savedFD, savedPlan)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load the saved route"})
+		return
+	}
+	changes := saved.planChanges()
+	reasons := slices.Clone(changes)
+	addedIDs, goneIDs := []string{}, append([]string{}, saved.goneIDs...)
+	for _, sc := range saved.since {
+		addedIDs = append(addedIDs, sc.pin.SchoolId)
 	}
 	// Check if date falls on Sunday, public holiday, or approved leave.
 	calRules := s.loadCalendarRules(r.Context(), p)
@@ -787,12 +856,16 @@ func (s *Service) httpValidateRoute(w http.ResponseWriter, r *http.Request, p au
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"date":          iso,
-		"stale":         len(reasons) > 0,
-		"reasons":       reasons,
-		"planned_count": len(planned),
-		"saved_plan":    savedPlan,
-		"checked_at":    s.now().UTC().Format(time.RFC3339),
+		"date":    iso,
+		"stale":   len(reasons) > 0,
+		"reasons": reasons,
+		// The reasons that re-optimizing answers, and the schools they are about.
+		"plan_changes":     changes,
+		"added_school_ids": addedIDs,
+		"gone_school_ids":  goneIDs,
+		"planned_count":    len(planned),
+		"saved_plan":       savedPlan,
+		"checked_at":       s.now().UTC().Format(time.RFC3339),
 	})
 }
 

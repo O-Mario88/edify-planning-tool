@@ -16,11 +16,15 @@ import {
   hoursMinutes,
   hrMin,
   km,
+  leftOutOf,
   legFigures,
   measureLabel,
   pinTone,
+  schoolsToRoute,
   totalFigures,
+  withPlanChanges,
 } from './routePlanner';
+import type { SmartRouteResultData } from './routePlanner';
 
 describe('route figures say what they are', () => {
   it('formats distance and time as the web and mobile designs write them', () => {
@@ -105,5 +109,31 @@ describe('Smart Route Planner menu and home links', () => {
     const shortcuts = [create(HomeShortcutSchema, { label: 'My Plan', url: '/my-plan' })];
     expect(withRouteShortcut(shortcuts, 'CCEO')[0]).toMatchObject({ label: 'Smart Route', url: ROUTE_PLANNER_PATH });
     expect(withRouteShortcut(shortcuts, 'HR')[0]).toMatchObject({ label: 'My Plan', url: '/my-plan' });
+  });
+});
+
+describe('a saved route and what it goes without', () => {
+  const result = {
+    stops: [{ school_id: 'a' }, { school_id: 'b' }],
+    excluded: [
+      { school_id: 'late', reason_code: 'exceeds_working_hours' },
+      { school_id: 'off', reason_code: 'left_out' },
+    ],
+  } as unknown as SmartRouteResultData;
+
+  it('routes the day again without the schools the person took off it', () => {
+    expect(schoolsToRoute(result)).toEqual(['a', 'b', 'late']);
+  });
+
+  it('says why each planned school it knows of is not on the route', () => {
+    expect(leftOutOf(result, ['a', 'removed'])).toEqual([
+      { school_id: 'removed', reason_code: 'left_out' },
+      { school_id: 'late', reason_code: 'exceeds_working_hours' },
+      { school_id: 'off', reason_code: 'left_out' },
+    ]);
+  });
+
+  it("takes My Plan's changes in: cancelled visits off, new ones on, once each", () => {
+    expect(withPlanChanges(['a', 'b'], { gone_school_ids: ['a'], added_school_ids: ['b', 'c'] })).toEqual(['b', 'c']);
   });
 });

@@ -80,6 +80,9 @@ type SmartOptimizeInput struct {
 	EndLabel       string
 	Stops          []SmartStopInput
 	RoadConditions []RoadConditionAlert
+	// KeepOrder visits the stops as given; Mode then only says how that order
+	// was chosen (a saved route reopened).
+	KeepOrder bool
 }
 
 // SmartStopOutput is one ordered stop in the optimized itinerary.
@@ -532,7 +535,11 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 	res.Baseline = baseline
 
 	// Stage 1B: Choose feasible stop subset & order per the selected optimization mode.
-	chosenOrder, droppedIndices := optimizeByMode(mode, givenOrder, placed, stopSecCost, stopMeterCost, workStartMin, effectiveEndMin, endIdx, func(i int) int64 {
+	orderMode := mode
+	if in.KeepOrder {
+		orderMode = SmartModeAsGiven
+	}
+	chosenOrder, droppedIndices := optimizeByMode(orderMode, givenOrder, placed, stopSecCost, stopMeterCost, workStartMin, effectiveEndMin, endIdx, func(i int) int64 {
 		if endIdx < 0 {
 			return 0
 		}

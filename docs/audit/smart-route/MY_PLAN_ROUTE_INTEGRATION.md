@@ -20,6 +20,13 @@ Smart Route Planner reads planned school visits directly from PostgreSQL `public
 - **Route Validation (`POST /api/v1/smart-route/validate`):**
   - Compares saved stops against live `public.activity` rows for the day, flagging rescheduled/cancelled visits or newly added visits, AND checks whether the date falls on a Sunday, `public_holiday`, or approved `leave` date.
   - When stale, displays an actionable **My Plan synchronization notice** with one-click **Re-optimize now** in `RoutePlanner.tsx`.
+- **Reopening a saved route (`GET /api/v1/smart-route/day`, 2026-12-28, `routeplan/saved_route.go`):**
+  - The order is `field_routes.field_day.school_ids`, which every save writes (web or phone) and starting the day fixes. It is not optimized again unless `mode` is asked for.
+  - The start, end and vehicle come from `route_plan`; the hours, visit length, locked stops and the planned schools left out, each with its reason, from `route_plan.routing_metadata`. No migration was needed.
+  - A visit cancelled or moved since the save comes off the route (unless the school was already reached) and is named in the notice. For an order saved on the phone, `activity_schedule_change` says which visits left the day. A school the person added themselves is never reported as cancelled.
+  - A visit planned since the save is listed as excluded until the person optimizes, and is the only kind reported as new.
+  - `validate` returns `plan_changes`, `added_school_ids` and `gone_school_ids` beside `reasons`; **Re-optimize now** takes them in, and saving settles them.
+  - Once the field day has started, a save is refused (409) and nothing is written.
 - **Location Correction Sync:**
   - Approved GPS corrections increment `field_routes.school_location.version` and log `field_routes.location_change`, which refreshes Smart Route Planner automatically.
 

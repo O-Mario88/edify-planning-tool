@@ -323,9 +323,10 @@ func (s *Service) RecordFieldDay(ctx context.Context, req *connect.Request[route
 }
 
 // savedTrip is the day in the order the reader saved: their saved schools
-// they may still see (one they added from the suggestions is marked so),
-// then any planned since, in the planner's order. Kept as given.
-func (s *Service) savedTrip(ctx context.Context, p auth.Principal, now time.Time, planned []school, order []string) (trip, error) {
+// they may still see (one they added from the suggestions is marked so)
+// but not those whose visit left the day (gone), then any planned since, in
+// the planner's order. Kept as given.
+func (s *Service) savedTrip(ctx context.Context, p auth.Principal, now time.Time, planned []school, order []string, gone map[string]bool) (trip, error) {
 	t := trip{kinds: map[string]string{}, mode: ModeAsGiven}
 	found, err := schoolsByID(ctx, s.db, p, now, order)
 	if err != nil {
@@ -337,6 +338,9 @@ func (s *Service) savedTrip(ctx context.Context, p auth.Principal, now time.Time
 	}
 	kept := map[string]bool{}
 	for _, id := range order {
+		if gone[id] {
+			continue
+		}
 		sc, ok := onPlan[id]
 		if !ok {
 			if sc, ok = found[id]; !ok {
