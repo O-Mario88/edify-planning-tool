@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/apply/static/portal.css?v={{.Version}}">
 <link rel="icon" href="/apply/static/edify-logo-navy.png">
 </head>
-<body>
+<body class="learn">
 <header class="hero">
   <div class="hero__inner">
     <img class="hero__logo" src="/apply/static/edify-logo-white.png" alt="Edify" width="92" height="38">
@@ -93,7 +93,7 @@
     <div class="field"><label for="needs">Anything that would help you learn <span class="optional">(optional)</span></label><textarea id="needs" name="needs" rows="3" maxlength="1000">{{.Get "needs"}}</textarea></div>
   </section>
 
-  <section class="card consent">
+  <section class="card">
     <label class="check"><input type="checkbox" name="consent" value="on" required{{if .Get "consent"}} checked{{end}}> <span>I agree that Edify keeps these details to run this course, as the <a href="/learn/privacy" target="_blank" rel="noopener">privacy notice</a> says.</span></label>
     <label class="check"><input type="checkbox" name="write" value="on"{{if .Get "write"}} checked{{end}}> <span>Edify may write to me about my course and its meetings.</span></label>
     <p class="actions"><button class="button" id="submit-button" type="submit">Register</button></p>

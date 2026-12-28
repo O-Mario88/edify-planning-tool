@@ -90,10 +90,14 @@ func TestTheRegionalPlannersKeepTheirWorkApart(t *testing.T) {
 			t.Errorf("the manager's menu lacks %q: %v", x, own)
 		}
 	}
-	for _, x := range []string{"My Workspace", "Online Training", "Regional Reports", "Tasks and Follow-ups", "Teacher Learning Dashboard"} {
+	for _, x := range []string{"My Workspace", "Online Training", "Regional Reports", "Tasks and Follow-ups", "Teacher Learning Dashboard", "Teacher Online Learning"} {
 		if slices.Contains(own, x) {
 			t.Errorf("the manager's menu still has %q", x)
 		}
+	}
+	// The Vice President has it once, under one name.
+	if over := labels("rvp"); !slices.Contains(over, "Teacher Online Learning") || slices.Contains(over, "Online Training") {
+		t.Errorf("the Vice President's menu: %v", over)
 	}
 	if i := slices.IndexFunc(theirs, func(x string) bool { return strings.Contains(x, "Teacher") || strings.Contains(x, "Courses") }); i >= 0 {
 		t.Errorf("the Program Lead's menu has %q", theirs[i])
