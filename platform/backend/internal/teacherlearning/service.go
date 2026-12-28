@@ -218,6 +218,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			out.Tabs = append(out.Tabs, &screensv1.PageTab{Key: t[0], Label: t[1], Active: t[0] == v.tab})
 		}
 	}
+	if a := v.download(out, parts); a != nil {
+		out.Header.Actions = append(out.Header.Actions, a)
+	}
 	return out, true, nil
 }
 

@@ -210,6 +210,11 @@ func (s *Service) Download(target string) (detailpages.FileExport, bool) {
 			return s.export(ctx, p, q, kind)
 		}, true
 	}
+	if m := pageFile.FindStringSubmatch(target); m != nil {
+		return func(ctx context.Context, p auth.Principal, q url.Values) (string, []byte, bool, error) {
+			return s.pageExport(ctx, p, m[1], m[2], q)
+		}, true
+	}
 	if target == Root+"/uploads/template" {
 		return s.template, true
 	}

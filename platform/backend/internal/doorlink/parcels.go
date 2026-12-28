@@ -59,11 +59,11 @@ func (l *Link) Receipts(ctx context.Context, kind string) ([]parcels.Receipt, er
 	return out.Receipts, l.get(ctx, "/internal/door/parcels/"+kind+"/sent", &out)
 }
 
-// Open are the countries that have Edify now, by code and name.
-func (l *Link) Open(ctx context.Context) []country.Country {
-	out := []country.Country{}
+// Open are the countries that have Edify now, as the door lists them.
+func (l *Link) Open(ctx context.Context) []country.Neighbour {
+	out := []country.Neighbour{}
 	for _, c := range l.Countries(ctx) {
-		out = append(out, country.Country{Code: c.Code, Name: c.Name})
+		out = append(out, country.Neighbour{Code: c.Code, Name: c.Name, TimeZone: c.TimeZone, Currency: c.Currency})
 	}
 	return out
 }

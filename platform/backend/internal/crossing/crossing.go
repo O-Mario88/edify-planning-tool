@@ -32,7 +32,7 @@ const (
 // Post is the line to the other copies (internal/doorlink).
 type Post interface {
 	// Open are the countries that have Edify now, by code and name.
-	Open(ctx context.Context) []country.Country
+	Open(ctx context.Context) []country.Neighbour
 	Send(ctx context.Context, list []parcels.Parcel) ([]parcels.Receipt, error)
 	Waiting(ctx context.Context) ([]parcels.Parcel, error)
 	Taken(ctx context.Context, list []parcels.Receipt) error

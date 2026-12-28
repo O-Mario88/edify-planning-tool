@@ -142,7 +142,7 @@ func (v *view) coursesPage(rest []string) (*screensv1.GetPageResponse, error) {
 
 // unopened are the Project Coordinator's projects with no course here yet.
 func (v *view) unopened() (desk.Choices, error) {
-	rows, err := pairsOf(v.ctx, v.s.DB, "reading the projects", `SELECT ARRAY['project:' || j.id, j.name]::text[] FROM project j WHERE j.deleted_at IS NULL AND j.status = 'active' AND NOT EXISTS (SELECT 1 FROM teacher_learning.course k WHERE k.project_id = j.id) ORDER BY j.name, j.id`)
+	rows, err := pairsOf(v.ctx, v.s.DB, "reading the projects", `SELECT ARRAY['project:' || j.id, j.name]::text[] FROM project j WHERE j.deleted_at IS NULL AND j.status IN ('proposed', 'active', 'under_review', 'scaling') AND NOT EXISTS (SELECT 1 FROM teacher_learning.course k WHERE k.project_id = j.id) ORDER BY j.name, j.id`)
 	return rows, err
 }
 
@@ -484,7 +484,7 @@ func (s *Service) openForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 
 // sources are what can become a course here: the Project Coordinator's
 // projects, and the training catalogue's education courses.
-const sources = `SELECT x.id, x.name FROM (SELECT 'project:' || j.id AS id, j.name || ' (project)' AS name, 1 AS n FROM project j WHERE j.deleted_at IS NULL AND j.status = 'active' AND NOT EXISTS (SELECT 1 FROM teacher_learning.course k WHERE k.project_id = j.id)
+const sources = `SELECT x.id, x.name FROM (SELECT 'project:' || j.id AS id, j.name || ' (project)' AS name, 1 AS n FROM project j WHERE j.deleted_at IS NULL AND j.status IN ('proposed', 'active', 'under_review', 'scaling') AND NOT EXISTS (SELECT 1 FROM teacher_learning.course k WHERE k.project_id = j.id)
  UNION ALL SELECT 'item:' || i.id, i.display_name || ' (training catalogue)', 2 FROM activity_catalogue_item i WHERE i.status = 'active' AND i.is_training_course AND NOT EXISTS (SELECT 1 FROM teacher_learning.course k WHERE k.catalogue_item_id = i.id)) x ORDER BY x.n, x.name, x.id`
 
 func numberField(name, label, value string, least, most float64) *desk.Item {
@@ -521,7 +521,7 @@ func (s *Service) saveOpen(c *desk.Call) (desk.Answer, error) {
 	kind, from, _ := strings.Cut(c.Values.Text("from"), ":")
 	var name, code string
 	var areas []string
-	sql := `SELECT j.name, COALESCE(NULLIF(j.code, ''), j.name), ARRAY(SELECT DISTINCT x FROM (SELECT jsonb_array_elements_text(CASE WHEN jsonb_typeof(j.target_interventions) = 'array' THEN j.target_interventions ELSE '[]' END) AS x UNION SELECT NULLIF(j.intervention, '')) y WHERE x IS NOT NULL ORDER BY x) FROM project j WHERE j.id = $1 AND j.deleted_at IS NULL AND j.status = 'active'`
+	sql := `SELECT j.name, COALESCE(NULLIF(j.code, ''), j.name), ARRAY(SELECT DISTINCT x FROM (SELECT jsonb_array_elements_text(CASE WHEN jsonb_typeof(j.target_interventions) = 'array' THEN j.target_interventions ELSE '[]' END) AS x UNION SELECT NULLIF(j.intervention, '')) y WHERE x IS NOT NULL ORDER BY x) FROM project j WHERE j.id = $1 AND j.deleted_at IS NULL AND j.status IN ('proposed', 'active', 'under_review', 'scaling')`
 	if kind == "item" {
 		sql = `SELECT i.display_name, i.stable_code, ARRAY(SELECT x FROM (SELECT NULLIF(i.ssa_indicator_label, '') AS x) y WHERE x IS NOT NULL) FROM activity_catalogue_item i WHERE i.id = $1 AND i.status = 'active' AND i.is_training_course`
 	} else if kind != "project" {

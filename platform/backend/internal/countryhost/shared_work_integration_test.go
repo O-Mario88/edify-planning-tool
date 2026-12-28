@@ -226,6 +226,8 @@ func TestCountriesShareACohortAndItsOrientation(t *testing.T) {
 	page := meetingsPage + "/" + meeting
 	rw.soon("the orientation arrives", "1", `SELECT count(*)::text FROM org_structure.online_session WHERE id::text = $1 AND origin = 'UG'`, meeting)
 	ug.save("tolm", page+"/move", map[string]string{"day": when.Format(time.DateOnly), "time": "11:00", "minutes": "45", "reason": "A clash"})
+	// 11:00 in Kampala is an hour earlier on Rwanda's clocks.
+	ug.shows("tolm", page, when.Format("2 Jan")+" 11:00", when.Format("2 Jan")+" 10:00")
 	ug.save("tolm", page+"/send", nil)
 	rw.soon("the new time arrives", "45", `SELECT minutes::text FROM org_structure.online_session WHERE id::text = $1`, meeting)
 	const delivery = `SELECT x.delivery FROM org_structure.online_session_country x JOIN country_registry.country k ON k.id = x.country_id WHERE x.session_id::text = $1 AND k.code = $2`
