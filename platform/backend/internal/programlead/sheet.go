@@ -103,8 +103,7 @@ func (s *Service) route(a act) desk.Route {
 			if err := x.read(f); err != nil {
 				return desk.Answer{}, err
 			}
-			// The figures are kept for a minute: a save shows at once.
-			c.AfterCommit(func(context.Context) { s.forget() })
+			c.AfterCommit(func(context.Context) { s.region.Forget() })
 			return a.save(x, f)
 		}}
 }

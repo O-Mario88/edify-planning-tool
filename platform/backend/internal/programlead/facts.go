@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
@@ -45,7 +46,24 @@ type school struct {
 	answers                    map[string]int
 	// learned is the last training it had, seen the last visit.
 	learned, seen *time.Time
+	// Worked out once, when everything is read: how far the SSA moved, why
+	// the school needs attention, and whether its package is on pace.
+	moved  *float64
+	flaws  []string
+	inPace bool
 }
+
+func (s *school) settle(today time.Time, fy string) {
+	s.moved = s.movement()
+	s.flaws = s.gapsNow(today, fy)
+	s.inPace = s.onPace(today, fy)
+}
+
+// change is how far the SSA moved, for a school whose two years compare.
+func (s *school) change() *float64 { return s.moved }
+
+// gaps are why a school needs attention, in words; none when it does not.
+func (s *school) gaps() []string { return s.flaws }
 
 // weak are the interventions its confirmed SSA scored low, lowest first.
 func (s *school) weak() []string {
@@ -65,8 +83,7 @@ func (s *school) compares() bool {
 		!slices.ContainsFunc(slices.Collect(maps.Keys(s.Scores)), func(k string) bool { _, ok := s.Scored[k]; return !ok })
 }
 
-// change is how far the SSA moved, for a school whose two years compare.
-func (s *school) change() *float64 {
+func (s *school) movement() *float64 {
 	if !s.compares() {
 		return nil
 	}
@@ -94,8 +111,7 @@ func (s *school) onPace(today time.Time, fy string) bool {
 	return *s.VisitsDone+*s.TrainingsDone >= int(gone*float64(*s.Visits+*s.Trainings))
 }
 
-// gaps are why a school needs attention, in words; none when it does not.
-func (s *school) gaps(today time.Time, fy string) []string {
+func (s *school) gapsNow(today time.Time, fy string) []string {
 	out := []string{}
 	if c := s.change(); c != nil && *c < 0 {
 		out = append(out, "SSA declined")
@@ -169,6 +185,16 @@ type tables struct {
 	// each activity is costed at and what was accounted for.
 	holidays       map[string]string
 	planned, spent map[string]int64
+	// What the pages already counted from this reading, for the next reader.
+	counting sync.Mutex
+	counted  map[string]counted
+	gapsSeen map[string]int
+	choices  map[string]desk.Choices
+}
+
+type counted struct {
+	all  tally
+	rows []*tally
 }
 
 // group is a cluster.
@@ -197,14 +223,15 @@ type memo struct {
 type slot struct {
 	sync.Mutex
 	value *tables
+	// renewing is whether a newer reading is on its way.
+	renewing bool
 }
 
-// forget drops the readings, so that whoever just saved reads what is new.
+// forget drops the readings, after a save that changes what they count.
 func (s *Service) forget() {
 	s.memo.Lock()
 	s.memo.list = nil
 	s.memo.Unlock()
-	s.region.Forget()
 }
 
 // facts reads the countries' schools and a year's work, once for everyone
@@ -225,8 +252,17 @@ func (s *Service) facts(ctx context.Context, countries []string, fy string) (*ta
 	s.memo.Unlock()
 	x.Lock()
 	defer x.Unlock()
-	if x.value != nil && s.now().Sub(x.value.at) < kept && x.value.today.Equal(s.region.Today()) {
-		return x.value, nil
+	if x.value != nil && x.value.today.Equal(s.region.Today()) {
+		age := s.now().Sub(x.value.at)
+		if age < kept && age > kept/2 && !x.renewing {
+			// Someone is reading: the next reading is made before this one
+			// is too old, so that nobody waits for it.
+			x.renewing = true
+			go s.renew(context.WithoutCancel(ctx), x, countries, fy)
+		}
+		if age < kept {
+			return x.value, nil
+		}
 	}
 	v, err := s.read(ctx, countries, fy)
 	if err != nil {
@@ -236,20 +272,35 @@ func (s *Service) facts(ctx context.Context, countries []string, fy string) (*ta
 	return v, nil
 }
 
+func (s *Service) renew(ctx context.Context, x *slot, countries []string, fy string) {
+	ctx, stop := context.WithTimeout(ctx, kept)
+	defer stop()
+	v, err := s.read(ctx, countries, fy)
+	x.Lock()
+	defer x.Unlock()
+	x.renewing = false
+	if err == nil && x.value != nil && x.value.at.Before(v.at) {
+		x.value = v // Else the next reader reads, and is told what is wrong.
+	}
+}
+
 const schoolSQL = `WITH ` + regional.PlacedSchools + `,
- scored AS MATERIALIZED (SELECT DISTINCT ON (r.school_id, r.fy) r.id, r.school_id, r.fy, r.average_score FROM ssa_record r JOIN placed p ON p.id = r.school_id
-   WHERE r.fy = ANY(ARRAY[$2::text, $3::text]) AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' ORDER BY r.school_id, r.fy, r.date_of_ssa DESC, r.id),
- parts AS (SELECT x.ssa_record_id, jsonb_object_agg(x.intervention, x.score) AS scores FROM ssa_score x JOIN scored r ON r.id = x.ssa_record_id WHERE x.score IS NOT NULL GROUP BY 1),
  leads AS (SELECT DISTINCT ON (a.supervisee_id) a.supervisee_id, sp.id, u.name FROM staff_supervisor_assignment a JOIN staff_profile sp ON sp.id = a.supervisor_id AND sp.deleted_at IS NULL
    JOIN "user" u ON u.id = sp.user_id AND u.active_role = '` + roleLead + `' ORDER BY a.supervisee_id, a.id)
  SELECT p.id, COALESCE(s.school_id, ''), s.name, COALESCE(p.school_type, ''), p.country, COALESCE(sr.name, ''), COALESCE(sr.id, ''), COALESCE(d.name, ''), COALESCE(d.id, ''), COALESCE(c.id, ''), COALESCE(c.name, ''),
   COALESCE(o.id, ''), COALESCE(ou.name, ''), COALESCE(CASE WHEN ou.active_role = '` + roleLead + `' THEN o.id ELSE l.id END, ''), COALESCE(CASE WHEN ou.active_role = '` + roleLead + `' THEN ou.name ELSE l.name END, ''),
-  p.enrollment, n.average_score, b.average_score, ns.scores, bs.scores, k.visits_target, k.visits_completed, k.trainings_target, k.trainings_completed, s.longitude, s.latitude
+  p.enrollment, k.visits_target, k.visits_completed, k.trainings_target, k.trainings_completed, s.longitude, s.latitude
  FROM placed p JOIN school s ON s.id = p.id LEFT JOIN district d ON d.id = s.district_id LEFT JOIN sub_region sr ON sr.id = COALESCE(s.sub_region_id, d.sub_region_id)
  LEFT JOIN cluster c ON c.id = s.cluster_id AND c.deleted_at IS NULL LEFT JOIN staff_profile o ON o.id = s.account_owner_id AND o.deleted_at IS NULL LEFT JOIN "user" ou ON ou.id = o.user_id
- LEFT JOIN leads l ON l.supervisee_id = o.id LEFT JOIN scored n ON n.school_id = p.id AND n.fy = $2 LEFT JOIN parts ns ON ns.ssa_record_id = n.id
- LEFT JOIN scored b ON b.school_id = p.id AND b.fy = $3 LEFT JOIN parts bs ON bs.ssa_record_id = b.id LEFT JOIN core_plan k ON k.school_id = p.id AND k.fy = $2
+ LEFT JOIN leads l ON l.supervisee_id = o.id LEFT JOIN core_plan k ON k.school_id = p.id AND k.fy = $2
  WHERE NOT p.closed ORDER BY s.name, p.id`
+
+// scoreSQL is the last confirmed SSA of each school in two years, with its
+// scores. It is read by itself: joined to the schools, PostgreSQL takes a
+// country for a handful of schools and looks each one up in turn.
+const scoreSQL = `SELECT r.school_id, r.fy, r.average_score, jsonb_object_agg(x.intervention, x.score) FILTER (WHERE x.score IS NOT NULL)
+ FROM (SELECT DISTINCT ON (school_id, fy) id, school_id, fy, average_score FROM ssa_record WHERE fy = ANY($1) AND deleted_at IS NULL AND verification_status = 'confirmed' ORDER BY school_id, fy, date_of_ssa DESC, id) r
+ LEFT JOIN ssa_score x ON x.ssa_record_id = r.id GROUP BY r.id, r.school_id, r.fy, r.average_score`
 
 // holders lists each member of staff under both ids their work is recorded
 // by: a staff profile's, and an account's from older entries
@@ -283,21 +334,37 @@ const clusterSQL = `WITH ` + holders + ` SELECT c.id, c.name, ca.country_id::tex
 func (s *Service) read(ctx context.Context, countries []string, fy string) (*tables, error) {
 	n, _ := strconv.Atoi(fy)
 	t := &tables{fy: fy, today: s.region.Today(), at: s.now(), byID: map[string]*school{}, clusters: map[string]*group{}, came: map[string][]string{}, rules: map[string]rule{}}
-	rows, err := s.db.Query(ctx, schoolSQL, countries, fy, strconv.Itoa(n-1))
+	rows, err := s.db.Query(ctx, schoolSQL, countries, fy)
 	if err != nil {
 		return nil, fail("reading the schools", err)
 	}
 	var x school
 	into := []any{&x.ID, &x.Code, &x.Name, &x.Kind, &x.Country, &x.SubRegion, &x.SubRegionID, &x.District, &x.DistrictID, &x.Cluster, &x.Group, &x.Owner, &x.OwnerName, &x.Lead, &x.LeadName,
-		&x.Enrollment, &x.Now, &x.Before, &x.Scores, &x.Scored, &x.Visits, &x.VisitsDone, &x.Trainings, &x.TrainingsDone, &x.Longitude, &x.Latitude}
+		&x.Enrollment, &x.Visits, &x.VisitsDone, &x.Trainings, &x.TrainingsDone, &x.Longitude, &x.Latitude}
 	if _, err := pgx.ForEachRow(rows, into, func() error {
 		c := x
 		t.schools = append(t.schools, &c)
 		t.byID[c.ID] = &c
-		x.Scores, x.Scored = nil, nil
 		return nil
 	}); err != nil {
 		return nil, fail("reading the schools", err)
+	}
+	if rows, err = s.db.Query(ctx, scoreSQL, []string{fy, strconv.Itoa(n - 1)}); err != nil {
+		return nil, fail("reading the schools' SSA", err)
+	}
+	var of, year string
+	var average *float64
+	var scores map[string]float64
+	if _, err := pgx.ForEachRow(rows, []any{&of, &year, &average, &scores}, func() error {
+		if c := t.byID[of]; c != nil && year == fy {
+			c.Now, c.Scores = average, scores
+		} else if c != nil {
+			c.Before, c.Scored = average, scores
+		}
+		average, scores = nil, nil
+		return nil
+	}); err != nil {
+		return nil, fail("reading the schools' SSA", err)
 	}
 	if rows, err = s.db.Query(ctx, clusterSQL, countries); err != nil {
 		return nil, fail("reading the clusters", err)
@@ -323,6 +390,9 @@ func (s *Service) read(ctx context.Context, countries []string, fy string) (*tab
 	}
 	if err := s.readWork(ctx, t, countries); err != nil {
 		return nil, err
+	}
+	for _, x := range t.schools {
+		x.settle(t.today, fy)
 	}
 	return t, nil
 }
@@ -498,6 +568,17 @@ type sieve struct {
 	linked, staff map[string]bool
 }
 
+// key names the choices, the same for the same choices.
+func (f *sieve) key() string {
+	day := func(d *time.Time) string {
+		if d == nil {
+			return ""
+		}
+		return d.Format(time.DateOnly)
+	}
+	return strings.Join([]string{f.Quarter, f.Country, f.SubRegion, f.District, f.Lead, f.Owner, f.Cluster, f.Kind, f.Department, f.Intervention, f.Priority, f.Course, f.Project, f.Partner, strconv.Itoa(f.Month), day(f.From), day(f.To)}, "\x00")
+}
+
 // ofWork is whether a choice narrows the activities to some of a school's.
 func (f *sieve) ofWork() bool {
 	return f.Quarter+f.Department+f.Priority+f.Course+f.Project+f.Partner != "" || f.Month > 0 || f.From != nil || f.To != nil
@@ -581,7 +662,6 @@ func (t *tally) verification() *float64 { return regional.ShareOf(t.Verified, t.
 func (t *tally) coverage() *float64 { return regional.ShareOf(t.Covered, t.Demand) }
 
 func (t *tally) add(s *school, in *tables) {
-	today, fy := in.today, in.fy
 	t.Schools++
 	if r, ok := in.rules[s.Country]; ok {
 		n := r.due(s.Kind)
@@ -590,7 +670,7 @@ func (t *tally) add(s *school, in *tables) {
 	} else {
 		t.Unruled++
 	}
-	if s.onPace(today, fy) {
+	if s.inPace {
 		t.OnPace++
 	}
 	switch s.Kind {
@@ -605,7 +685,7 @@ func (t *tally) add(s *school, in *tables) {
 	for _, x := range []struct {
 		n  *int
 		on bool
-	}{{&t.WithVisit, s.visits > 0}, {&t.Visited, s.done > 0}, {&t.Trained, s.trained > 0}, {&t.Clustered, s.Cluster != ""}, {&t.CoreSet, set}, {&t.CoreComplete, complete}, {&t.Attention, len(s.gaps(today, fy)) > 0}} {
+	}{{&t.WithVisit, s.visits > 0}, {&t.Visited, s.done > 0}, {&t.Trained, s.trained > 0}, {&t.Clustered, s.Cluster != ""}, {&t.CoreSet, set}, {&t.CoreComplete, complete}, {&t.Attention, len(s.gaps()) > 0}} {
 		if x.on {
 			*x.n++
 		}
@@ -706,9 +786,32 @@ func groupingOf(key string) keyed {
 	return groupings[0]
 }
 
+// most is how many different countings of one reading are kept.
+const most = 300
+
 // tallies counts what the sieve lets through, by the grouping: the whole
-// first, then each group by name.
+// first, then each group by name. The rows are shared: they are not to be
+// changed.
 func (t *tables) tallies(f *sieve, by keyed) (tally, []*tally) {
+	key := f.key() + "/" + by.key
+	t.counting.Lock()
+	x, ok := t.counted[key]
+	t.counting.Unlock()
+	if !ok {
+		x.all, x.rows = t.tally(f, by)
+		t.counting.Lock()
+		if t.counted == nil {
+			t.counted = map[string]counted{}
+		}
+		if len(t.counted) < most {
+			t.counted[key] = x
+		}
+		t.counting.Unlock()
+	}
+	return x.all, slices.Clone(x.rows)
+}
+
+func (t *tables) tally(f *sieve, by keyed) (tally, []*tally) {
 	all, at, out := tally{}, map[string]*tally{}, []*tally{}
 	of := func(id, name string) *tally {
 		x := at[id]

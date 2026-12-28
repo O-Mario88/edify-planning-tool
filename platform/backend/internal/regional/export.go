@@ -54,6 +54,11 @@ func Paged(title, none string, columns []*screensv1.PageColumn, rows []*screensv
 	return paged(title, none, columns, rows, query, param)
 }
 
+// PagedBy is a table a page at a time whose rows are made as they are shown.
+func PagedBy(title, none string, columns []*screensv1.PageColumn, n int, row func(int) *screensv1.PageRow, query url.Values, param string) *screensv1.PageBlock {
+	return pagedBy(title, none, columns, n, row, query, param)
+}
+
 // WholeTables marks a query whose tables are not cut into pages.
 func WholeTables(q url.Values) { q.Set(wholeTables, "1") }
 

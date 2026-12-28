@@ -70,7 +70,7 @@ func (v *view) record(args []string) (*screensv1.GetPageResponse, error) {
 		if s == nil {
 			break
 		}
-		why := s.gaps(t.today, t.fy)
+		why := s.gaps()
 		if len(why) > 0 {
 			out = append(out, regional.Note("Needs attention: "+lower1(strings.Join(why, ", "))+"."))
 		}
@@ -144,11 +144,14 @@ func sortedScores(s *school) []string {
 
 // workTable is the year's activities a test admits, soonest first.
 func (v *view) workTable(t *tables, admits func(*activity) bool) *screensv1.PageBlock {
-	rows := []*screensv1.PageRow{}
+	list := []*activity{}
 	for _, a := range t.work {
-		if !admits(a) {
-			continue
+		if admits(a) {
+			list = append(list, a)
 		}
+	}
+	row := func(i int) *screensv1.PageRow {
+		a := list[i]
 		who, where := a.StaffName, ""
 		if a.Partner != "" {
 			who = a.PartnerName
@@ -164,7 +167,7 @@ func (v *view) workTable(t *tables, admits func(*activity) bool) *screensv1.Page
 		} else if a.delivered {
 			state.Tone = "success"
 		}
-		rows = append(rows, regional.RowOf(regional.Link(a.called(), a.page()), regional.Cell(regional.OrNone(where)), regional.Cell(regional.OrNone(who)), regional.Cell(regional.When(a.First)), regional.Cell(regional.When(a.Day)), regional.Cell(regional.When(a.On)), state))
+		return regional.RowOf(regional.Link(a.called(), a.page()), regional.Cell(regional.OrNone(where)), regional.Cell(regional.OrNone(who)), regional.Cell(regional.When(a.First)), regional.Cell(regional.When(a.Day)), regional.Cell(regional.When(a.On)), state)
 	}
-	return regional.Paged("Activities", "Nothing planned this year.", []*screensv1.PageColumn{regional.Col("Activity"), regional.Col("Where"), regional.Col("Responsible"), regional.Col("First planned"), regional.Col("Planned"), regional.Col("Done"), regional.Col("State")}, rows, v.query, "work_page")
+	return regional.PagedBy("Activities", "Nothing planned this year.", []*screensv1.PageColumn{regional.Col("Activity"), regional.Col("Where"), regional.Col("Responsible"), regional.Col("First planned"), regional.Col("Planned"), regional.Col("Done"), regional.Col("State")}, len(list), row, v.query, "work_page")
 }

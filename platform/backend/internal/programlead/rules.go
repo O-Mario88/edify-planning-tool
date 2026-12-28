@@ -103,5 +103,6 @@ func saveRule(c *call, _ *sheet) (desk.Answer, error) {
 		id, fy, c.whole("cceo"), c.whole("lead"), c.whole("core_staff"), c.whole("core_partner"), c.whole("client"), c.text("why"), c.Person.UserID, c.Now); err != nil {
 		return desk.Answer{}, err
 	}
+	c.AfterCommit(func(context.Context) { c.s.forget() })
 	return done("Rule saved."), c.Audit("program_lead.planning_rule_set", "Country", id, map[string]any{"fy": fy, "cceo": c.whole("cceo"), "lead": c.whole("lead"), "core_staff": c.whole("core_staff"), "core_partner": c.whole("core_partner"), "client": c.whole("client"), "why": c.text("why")})
 }

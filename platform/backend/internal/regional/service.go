@@ -326,13 +326,27 @@ const pageSize = 25
 
 // paged is a table a page at a time.
 func paged(title, none string, columns []*screensv1.PageColumn, rows []*screensv1.PageRow, query url.Values, param string) *screensv1.PageBlock {
-	if query.Has(wholeTables) {
-		return table(title, none, columns, rows)
+	return pagedBy(title, none, columns, len(rows), func(i int) *screensv1.PageRow { return rows[i] }, query, param)
+}
+
+// pagedBy makes only the rows of the page shown: a country's activities are
+// too many to draw for the sake of twenty-five.
+func pagedBy(title, none string, columns []*screensv1.PageColumn, n int, row func(int) *screensv1.PageRow, query url.Values, param string) *screensv1.PageBlock {
+	start, end := 0, n
+	var pager *screensv1.PagePager
+	whole := query.Has(wholeTables)
+	if !whole {
+		shown := tablepager.Paginate(n, pageSize, query, param)
+		start, end, pager = shown.Start, shown.End, shown.Pager
 	}
-	shown := tablepager.Paginate(len(rows), pageSize, query, param)
-	b := table(title, none, columns, rows[shown.Start:shown.End])
-	b.GetTable().Pager = shown.Pager
-	b.GetTable().Count = strconv.Itoa(len(rows))
+	rows := make([]*screensv1.PageRow, 0, end-start)
+	for i := start; i < end; i++ {
+		rows = append(rows, row(i))
+	}
+	b := table(title, none, columns, rows)
+	if !whole {
+		b.GetTable().Pager, b.GetTable().Count = pager, strconv.Itoa(n)
+	}
 	return b
 }
 

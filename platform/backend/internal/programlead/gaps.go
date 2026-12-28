@@ -317,6 +317,27 @@ func thinDistricts(v *view, t *tables) []found {
 	return out
 }
 
+// gapCount is how many a gap has now, counted once for a reading.
+func (v *view) gapCount(t *tables, g gap) int {
+	key := g.key + "/" + v.sieve.key() + "/" + strings.Join(idsOf(v.countries), ",")
+	t.counting.Lock()
+	n, ok := t.gapsSeen[key]
+	t.counting.Unlock()
+	if ok {
+		return n
+	}
+	n = len(g.find(v, t))
+	t.counting.Lock()
+	defer t.counting.Unlock()
+	if t.gapsSeen == nil {
+		t.gapsSeen = map[string]int{}
+	}
+	if len(t.gapsSeen) < 10*most {
+		t.gapsSeen[key] = n
+	}
+	return n
+}
+
 // gapBlock is the gaps of one page with how many each has now.
 func (v *view) gapBlock(t *tables, page string, more ...*screensv1.PageRow) *screensv1.PageBlock {
 	rows := []*screensv1.PageRow{}
@@ -324,7 +345,7 @@ func (v *view) gapBlock(t *tables, page string, more ...*screensv1.PageRow) *scr
 		if g.page != page {
 			continue
 		}
-		n := len(g.find(v, t))
+		n := v.gapCount(t, g)
 		if n == 0 {
 			continue
 		}

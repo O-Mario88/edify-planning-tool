@@ -20,7 +20,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countrydesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/debriefdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/doorlink"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/findingdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/formdesk"
@@ -56,7 +55,7 @@ import (
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
-func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service, advice programlead.Engine, door *doorlink.Link) *desk.Desk {
+func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service, advice programlead.Engine, pages *programlead.Service) *desk.Desk {
 	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		zone = homecountry.Zone()
@@ -109,12 +108,7 @@ func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.
 	technology := edtech.NewService(pool, time.Now, region)
 	technology.Files, technology.Plans, technology.Partners, technology.Notices = files, save, partners.Work, partners.Notices
 	d.Add(technology.Routes()...)
-	program := programlead.NewService(pool, time.Now, region)
-	program.Files, program.Work, program.Engine = files, extrawork.NewService(pool, time.Now), advice
-	if door != nil {
-		program.Others = door
-	}
-	d.Add(program.Routes()...)
+	d.Add(pages.Saving(files, extrawork.NewService(pool, time.Now), advice).Routes()...)
 	gatherings := meetingService(cfg, save, files)
 	gatherings.Offer(d)
 	gatherings.Draw(d)

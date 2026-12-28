@@ -31,7 +31,7 @@ type Service struct {
 	Work *extrawork.Service
 	// region is the region's own pages, whose figures these share.
 	region *regional.Service
-	memo   memo
+	memo   *memo
 	// Engine recommends what to do; without one nothing new is recommended
 	// and every page still opens.
 	Engine Engine
@@ -42,7 +42,15 @@ type Service struct {
 
 // NewService is the pages over db.
 func NewService(db schooldirectory.Querier, now func() time.Time, region *regional.Service) *Service {
-	return &Service{db: db, now: now, region: region}
+	return &Service{db: db, now: now, region: region, memo: &memo{}}
+}
+
+// Saving is the same service with what a save needs, sharing its readings:
+// a save that changes the figures shows on the next page opened.
+func (s *Service) Saving(files desk.Files, work *extrawork.Service, engine Engine) *Service {
+	x := *s
+	x.Files, x.Work, x.Engine = files, work, engine
+	return &x
 }
 
 // Routes are the saves.

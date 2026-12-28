@@ -422,7 +422,11 @@ func (v *view) figureTable(t *tables, key string, by keyed, rows []*tally, all t
 	}
 	out := []*screensv1.PageRow{}
 	issue := map[string]string{"planning": "planning", "execution": "execution", "core": "package", "ssa": "ssa", "attention": "attention"}[key]
-	for _, x := range rows {
+	draw := func(i int) *screensv1.PageRow {
+		if i >= len(rows) {
+			return out[i-len(rows)]
+		}
+		x := rows[i]
 		s := t.byID[x.Key]
 		name := regional.Cell(regional.OrNone(v.nameIn(by, x)))
 		if by.key == "school" && s != nil {
@@ -438,13 +442,13 @@ func (v *view) figureTable(t *tables, key string, by keyed, rows []*tally, all t
 			row.Cells = append(row.Cells, c.of(x))
 		}
 		if by.key == "school" && key == "attention" {
-			row.Cells = append(row.Cells, regional.Cell(strings.Join(s.gaps(t.today, t.fy), ", ")))
+			row.Cells = append(row.Cells, regional.Cell(strings.Join(s.gaps(), ", ")))
 		}
 		country := v.countryOf(t, by, x)
 		if about, ok := aboutOf(by.key, x.Key, country); ok && v.leads(country) {
 			desk.Act(row, v.raise("Follow up", about, issue))
 		}
-		out = append(out, row)
+		return row
 	}
 	if by.key == "country" {
 		for _, x := range v.away {
@@ -453,7 +457,7 @@ func (v *view) figureTable(t *tables, key string, by keyed, rows []*tally, all t
 			}
 		}
 	}
-	b := regional.Paged("By "+by.one, "Nothing here for these choices.", columns, out, v.query, "figures_page")
+	b := regional.PagedBy("By "+by.one, "Nothing here for these choices.", columns, len(rows)+len(out), draw, v.query, "figures_page")
 	total := []string{}
 	for _, c := range list {
 		total = append(total, c.head+" "+c.of(&all).Text)
@@ -556,10 +560,17 @@ func (v *view) allFilters(t *tables) (*screensv1.PageBlock, error) {
 	add(false, "quarter", "Quarter", "Whole year", quarters)
 	add(false, "month", "Month", "Every month", months)
 	// The rest are what the records hold under what is already chosen.
-	seen := func(of func(*school) (string, string), without func(*sieve)) desk.Choices {
+	seen := func(name string, of func(*school) (string, string), without func(*sieve)) desk.Choices {
 		g := *v.sieve
 		without(&g)
-		at, out := map[string]bool{}, desk.Choices{}
+		key := name + "/" + g.key()
+		t.counting.Lock()
+		out, ok := t.choices[key]
+		t.counting.Unlock()
+		if ok {
+			return out
+		}
+		at := map[string]bool{}
 		for _, s := range t.schools {
 			if id, name := of(s); id != "" && !at[id] && g.admits(s) {
 				at[id] = true
@@ -567,14 +578,22 @@ func (v *view) allFilters(t *tables) (*screensv1.PageBlock, error) {
 			}
 		}
 		slices.SortFunc(out, func(a, b [2]string) int { return strings.Compare(a[1], b[1]) })
+		t.counting.Lock()
+		defer t.counting.Unlock()
+		if t.choices == nil {
+			t.choices = map[string]desk.Choices{}
+		}
+		if len(t.choices) < most {
+			t.choices[key] = out
+		}
 		return out
 	}
-	add(true, "sub_region", "Sub-region", "Every sub-region", seen(func(s *school) (string, string) { return s.SubRegionID, s.SubRegion }, func(g *sieve) { g.SubRegion, g.District, g.Cluster = "", "", "" }))
-	add(true, "district", "District", "Every district", seen(func(s *school) (string, string) { return s.DistrictID, s.District }, func(g *sieve) { g.District, g.Cluster = "", "" }))
-	add(true, "lead", "Program Lead", "Every Program Lead", seen(func(s *school) (string, string) { return s.Lead, s.LeadName }, func(g *sieve) { g.Lead, g.Owner = "", "" }))
-	add(true, "owner", "CCEO", "Every CCEO", seen(func(s *school) (string, string) { return s.Owner, s.OwnerName }, func(g *sieve) { g.Owner = "" }))
-	add(true, "cluster", "Cluster", "Every cluster", seen(func(s *school) (string, string) { return s.Cluster, s.Group }, func(g *sieve) { g.Cluster = "" }))
-	add(true, "kind", "School category", "Every category", seen(func(s *school) (string, string) { return s.Kind, desk.Upper1(s.Kind) }, func(g *sieve) { g.Kind = "" }))
+	add(true, "sub_region", "Sub-region", "Every sub-region", seen("sub_region", func(s *school) (string, string) { return s.SubRegionID, s.SubRegion }, func(g *sieve) { g.SubRegion, g.District, g.Cluster = "", "", "" }))
+	add(true, "district", "District", "Every district", seen("district", func(s *school) (string, string) { return s.DistrictID, s.District }, func(g *sieve) { g.District, g.Cluster = "", "" }))
+	add(true, "lead", "Program Lead", "Every Program Lead", seen("lead", func(s *school) (string, string) { return s.Lead, s.LeadName }, func(g *sieve) { g.Lead, g.Owner = "", "" }))
+	add(true, "owner", "CCEO", "Every CCEO", seen("owner", func(s *school) (string, string) { return s.Owner, s.OwnerName }, func(g *sieve) { g.Owner = "" }))
+	add(true, "cluster", "Cluster", "Every cluster", seen("cluster", func(s *school) (string, string) { return s.Cluster, s.Group }, func(g *sieve) { g.Cluster = "" }))
+	add(true, "kind", "School category", "Every category", seen("kind", func(s *school) (string, string) { return s.Kind, desk.Upper1(s.Kind) }, func(g *sieve) { g.Kind = "" }))
 	add(true, "week", "Week", "Every week", weeks)
 	add(true, "from", "From", "From the start", weeks)
 	add(true, "to", "To", "To the end", ends)
