@@ -2360,7 +2360,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": true,
-   "RegionalProgramLead": true,
+   "RegionalProgramLead": false,
    "RegionalVicePresident": false
   },
   "/schools/{code}#school-bt-title": {

@@ -418,7 +418,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 		WithDirectory(schooldirectory.NewService(figures("school_summary"), time.Now), logger).
 		WithProfile(schoolprofile.NewService(pool, time.Now).WithOnlineTraining(regionPages.SchoolSessions).WithTechnology(technology.Panel), logger).
 		WithHome(home.NewService(figures("staff_planning_summary"), time.Now), logger).
-		WithNavigation(navigation.NewService(pool).WithRegion(shortMenu(pool, regionMenu(regionPages.Menu, program.Menu, teacherLearning.Menu, meetingPages.Menu, technology.Menu)), logger)).
+		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, program.Menu, teacherLearning.Menu, meetingPages.Menu, technology.Menu), logger).WithPlan(programLeadMenu(pool))).
 		WithActingDrawers(actingService).
 		WithCoachingDrawers(ccelead.Coaching{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger, Now: time.Now, Kampala: kampalaLocation()}).

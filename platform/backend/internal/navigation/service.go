@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
@@ -19,6 +20,8 @@ type Service struct {
 	rules Rules
 	// region is what a reader's regional position adds to their menu.
 	region func(context.Context, auth.Principal) ([]Extra, error)
+	// plan is how a reader's position orders their menu, nil for the usual one.
+	plan   func(context.Context, auth.Principal) (*Plan, error)
 	logger *slog.Logger
 }
 
@@ -31,6 +34,66 @@ type Extra struct{ Label, URL, Icon, Key, Section string }
 func (s *Service) WithRegion(region func(context.Context, auth.Principal) ([]Extra, error), logger *slog.Logger) *Service {
 	s.region, s.logger = region, logger
 	return s
+}
+
+// Group is one heading of a menu a position orders its own way, and the pages
+// under it.
+type Group struct {
+	Label string
+	URLs  []string
+}
+
+// Plan is how a position orders its menu: its groups, and the pages it leaves
+// out because another of its pages opens them.
+type Plan struct {
+	Groups []Group
+	Folded []string
+}
+
+// WithPlan orders the menu of the readers plan answers for.
+func (s *Service) WithPlan(plan func(context.Context, auth.Principal) (*Plan, error)) *Service {
+	s.plan = plan
+	return s
+}
+
+// arrange puts a menu in its reader's own order. A page the plan does not
+// name keeps a place in a last group, so that a new one is never lost.
+func (s *Service) arrange(ctx context.Context, p auth.Principal, out *screensv1.GetNavigationResponse) {
+	if s.plan == nil {
+		return
+	}
+	plan, err := s.plan(ctx, p)
+	if err != nil {
+		s.logger.WarnContext(ctx, "a menu was left in its usual order", slog.String("error", err.Error()))
+		return
+	}
+	if plan == nil {
+		return
+	}
+	trim := func(url string) string { return strings.TrimSuffix(url, "/") }
+	left := []*screensv1.NavItem{}
+	for _, section := range out.Sections {
+		for _, item := range section.Items {
+			if !slices.Contains(plan.Folded, trim(item.Url)) {
+				left = append(left, item)
+			}
+		}
+	}
+	out.Sections = nil
+	for _, g := range plan.Groups {
+		section := &screensv1.NavSection{Label: g.Label}
+		for _, url := range g.URLs {
+			if i := slices.IndexFunc(left, func(x *screensv1.NavItem) bool { return trim(x.Url) == url }); i >= 0 {
+				section.Items, left = append(section.Items, left[i]), slices.Delete(left, i, i+1)
+			}
+		}
+		if len(section.Items) > 0 {
+			out.Sections = append(out.Sections, section)
+		}
+	}
+	if len(left) > 0 {
+		out.Sections = append(out.Sections, &screensv1.NavSection{Label: "MORE", Items: left})
+	}
 }
 
 // addRegion puts the regional pages after the menu's first group. A menu
@@ -112,6 +175,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal) (*screensv1.GetNa
 	}
 	out := s.response(menu)
 	s.addRegion(ctx, p, out)
+	s.arrange(ctx, p, out)
 	return out, true, nil
 }
 

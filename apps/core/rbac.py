@@ -602,7 +602,6 @@ ROLE_PERMISSIONS: dict[EdifyRole, list[Permission]] = {
     # follow up on the Leads' priorities rather than setting them.
     EdifyRole.REGIONAL_PROGRAM_LEAD: [
         P.SCHOOL_VIEW,
-        P.SCHOOL_DIRECTORY_VIEW,
         P.CLUSTER_VIEW,
         P.SSA_VIEW,
         P.SSA_ACTIVITY_MAPPING_VIEW,

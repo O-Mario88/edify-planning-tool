@@ -173,7 +173,7 @@
       "search_staff": false
     },
     "RegionalProgramLead": {
-      "map": true,
+      "map": false,
       "schedule": true,
       "search": true,
       "search_staff": false

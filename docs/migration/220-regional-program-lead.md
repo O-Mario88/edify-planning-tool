@@ -38,6 +38,13 @@ and see no confidential HR record.
 - **Their Planning page lists that oversight and no school** (28 December
   2026). Schools are read under Program Oversight.
   `internal/meetings/oversight.go`.
+- **No School Directory** (28 December 2026). The Regional Program Lead reaches
+  schools through planning oversight. The directory's page, its download and
+  the links to it are closed to the role.
+- **The menu follows the job** (28 December 2026): Overview, My Work, Coaching
+  and Quality, Oversight, Priorities and Reports, Personal (`programlead/menu.go`).
+  The 14 other pages it used to name open from "Related pages" on the page they
+  belong to. A new page that the menu does not place goes under "More".
 - **Coaching follows the reporting line** (28 December 2026). The Regional
   Vice President coaches Country Directors and Associate Country Directors,
   the Regional Program Lead coaches Program Leads, and Program Leads coach

@@ -231,11 +231,9 @@ func TestTheProgramLeadsMenuIsShortAndLosesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	labels, urls := map[string]bool{}, []string{"/dashboard"}
+	labels, urls, groups := map[string]bool{}, []string{}, []string{}
 	for _, section := range menu.GetSections() {
-		if section.GetLabel() != "REGION" {
-			continue
-		}
+		groups = append(groups, section.GetLabel())
 		for _, item := range section.GetItems() {
 			if labels[item.GetLabel()] {
 				t.Errorf("%s is in the menu twice", item.GetLabel())
@@ -246,18 +244,33 @@ func TestTheProgramLeadsMenuIsShortAndLosesNothing(t *testing.T) {
 			urls = append(urls, item.GetUrl())
 		}
 	}
-	if len(labels) > 12 {
-		t.Errorf("the menu names %d regional pages: %v", len(labels), urls)
+	if got := strings.Join(groups, ", "); got != "OVERVIEW, MY WORK, COACHING AND QUALITY, OVERSIGHT, PRIORITIES AND REPORTS, PERSONAL" {
+		t.Errorf("the menu's groups are %s", got)
+	}
+	if len(labels) > 23 {
+		t.Errorf("the menu names %d pages: %v", len(labels), urls)
+	}
+	if labels["School Directory"] || labels["Schools"] {
+		t.Error("the menu still names the School Directory")
 	}
 	linked := ""
-	for _, at := range append(urls, "/regional/program/oversight?tab=departments", "/regional/program/oversight?tab=finance") {
+	own := []string{"/dashboard"}
+	for _, at := range urls {
+		if strings.HasPrefix(at, "/regional/") {
+			own = append(own, at)
+		}
+	}
+	for _, tab := range []string{"planning", "execution", "core", "clusters", "partners", "departments", "finance"} {
+		own = append(own, "/regional/program/oversight?tab="+tab)
+	}
+	for _, at := range own {
 		linked += r.page("rpl", at)
 	}
 	for _, folded := range programlead.Folded {
 		if slices.Contains(urls, folded) {
 			t.Errorf("%s is still in the menu", folded)
 		}
-		if !regexp.MustCompile(`"` + folded + `["?]`).MatchString(linked) {
+		if !regexp.MustCompile(`"` + folded + `/?["?]`).MatchString(linked) {
 			t.Errorf("nothing opens %s", folded)
 		}
 	}

@@ -209,7 +209,6 @@ ROLE_RANK: dict[str, dict[str, tuple[int, int]]] = {
     "RPL": {
         "team_planning_oversight": (DAILY, 12),
         "cce_engagements": (WEEKLY, 5),
-        "schools": (WEEKLY, 10),
     },
     "ACCOUNTANT": {
         "disbursements": (DAILY, 5),

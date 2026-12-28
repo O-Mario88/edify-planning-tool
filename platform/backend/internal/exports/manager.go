@@ -96,7 +96,7 @@ var allowedRoles = map[string]map[string]bool{
 	"completed_visits":    {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
 	"finance_weekly":      {"Admin": true, "CountryDirector": true, "Program Lead": true, "Accountant": true},
 	"ssa_records":         {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
-	"school_directory":    {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "ProjectCoordinator": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
+	"school_directory":    {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "ProjectCoordinator": true, "RegionalVicePresident": true},
 	"core_schools":        {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
 	"clusters":            {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},
 	"cluster_schools":     {"Admin": true, "CountryDirector": true, "Program Lead": true, "ImpactAssessment": true, "CCEO": true, "RegionalProgramLead": true, "RegionalVicePresident": true},

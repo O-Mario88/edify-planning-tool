@@ -217,18 +217,13 @@ test.describe('List interactions, navigation, My Actions, and Cluster Oversight 
       firstSchoolLink.click(),
     ]);
 
-    // Read-only reader (Regional Program Lead) sees aligned headers with no selection checkbox column.
+    // The Regional Program Lead reaches schools through planning oversight, so
+    // the directory is closed to them.
     if (!isPhone) {
       await signIn(page, 'regional-lead@edify.org');
       await page.goto(`${WEB}/schools`, { waitUntil: 'networkidle' });
-      const rplHeaders = page.locator('[data-directory-header]');
-      await expect(rplHeaders).toBeVisible();
-      await expect(rplHeaders.locator('input[type="checkbox"]')).toHaveCount(0);
-      const rplRow = page.locator('ul[aria-label="Schools"] > li[data-row]').first();
-      const rplSummary = rplRow.locator('[data-directory-summary]');
-      await expect(rplSummary.locator('input[type="checkbox"]')).toHaveCount(0);
-      await rplSummary.locator('span[title^="School ID"]').click();
-      await expect(rplSummary.locator('button[aria-controls]')).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator('[data-directory-header]')).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'School Directory' })).toHaveCount(0);
     }
   });
 

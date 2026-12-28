@@ -17,10 +17,10 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | Program Lead | 707 |
 | CountryDirector | 860 |
 | RegionalVicePresident | 441 |
-| RegionalProgramLead | 415 |
+| RegionalProgramLead | 522 |
 | AssociateCountryDirector | 259 |
 | RegionalEducationTechnologyLead | 277 |
-| OnlineTrainingCoordinator | 277 |
+| OnlineTrainingCoordinator | 414 |
 | ImpactAssessment | 1115 |
 | Accountant | 472 |
 | HumanResources | 343 |
@@ -88,38 +88,38 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/actions/<str:action_id>/<str:transition>` | my_actions | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |
 | `/actions/mine` | my_actions | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |
 | `/actions/sent` | actions_sent |  | Y | Y | Y | Y |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/activities/<str:activity_id>` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/attendance` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/attendance/action` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/closure` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/activities/<str:activity_id>/closure/` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/activities/<str:activity_id>/closure/close` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/activities/<str:activity_id>/complete` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/complete/action` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/evidence` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/evidence/action` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/evidence/detail` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/facilitator` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/partner-ssa-complete` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/partner-ssa-complete/action` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/reopen` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/activities/<str:activity_id>/salesforce-id` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/salesforce-id/action` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/ssa-upload` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/ssa-upload/action` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/start` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/start/action` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/submit` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/submit/action` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activities/<str:activity_id>/timeline` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/activities/<str:activity_id>/timeline` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/attendance` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/attendance/action` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/closure` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/activities/<str:activity_id>/closure/` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/activities/<str:activity_id>/closure/close` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/activities/<str:activity_id>/complete` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/complete/action` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/evidence` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/evidence/action` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/evidence/detail` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/facilitator` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/partner-ssa-complete` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/partner-ssa-complete/action` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/reopen` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/activities/<str:activity_id>/salesforce-id` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/salesforce-id/action` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/ssa-upload` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/ssa-upload/action` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/start` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/start/action` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/submit` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/submit/action` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/<str:activity_id>/timeline` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/activities/<str:activity_id>/timeline` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
 | `/activities/<str:activity_id>/timeline/` | activity_timeline |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/activities/closure` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/activities/closure/` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/activities/closure/blocked` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/activities/closure/blocked/` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/activity-selection/cancel` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/activity-selection/reschedule` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activities/closure` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/activities/closure/` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/activities/closure/blocked` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/activities/closure/blocked/` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/activity-selection/cancel` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/activity-selection/reschedule` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
 | `/admin-ops/incidents` | admin_incidents |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Y |  |
 | `/admin-ops/incidents/<str:incident_id>` | admin_incidents |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Y |  |
 | `/admin-ops/incidents/<str:incident_id>/acknowledge` | admin_incidents |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Y |  |
@@ -168,12 +168,12 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/analytics/visit-effectiveness` | visit_effectiveness | Y | Y | Y | Y |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/api/activities(?:/|)<str:activity_id>/cancel` | activity.assign | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/api/activities(?:/|)<str:activity_id>/clear-payment` | payment.act |  |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  |  |
-| `/api/activities(?:/|)<str:activity_id>/complete` | activity.complete | Y | Y |  |  |  |  |  |  | Y |  |  |  | Y | Y |  |  |  | Y |  |
+| `/api/activities(?:/|)<str:activity_id>/complete` | activity.complete | Y | Y |  |  | Y |  |  | Y | Y |  |  |  | Y | Y |  |  |  | Y |  |
 | `/api/activities(?:/|)<str:activity_id>/defer` | activity.assign | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/api/activities(?:/|)<str:activity_id>/ia-confirm` | ia.verify |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  |  |  |
 | `/api/activities(?:/|)<str:activity_id>/reassign` | activity.assign | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/api/activities(?:/|)<str:activity_id>/reschedule` | activity.assign | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/api/activities(?:/|)<str:activity_id>/start-completion` | activity.complete | Y | Y |  |  |  |  |  |  | Y |  |  |  | Y | Y |  |  |  | Y |  |
+| `/api/activities(?:/|)<str:activity_id>/start-completion` | activity.complete | Y | Y |  |  | Y |  |  | Y | Y |  |  |  | Y | Y |  |  |  | Y |  |
 | `/api/activities(?:/|)payment-queue` | payment.act |  |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  |  |
 | `/api/activities(?:/|)schedule-cluster-activity` | activity.assign | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/api/activities(?:/|)schedule-partner-visit` | activity.assign | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
@@ -224,7 +224,7 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/api/budget(?:/|)costing/management-preview` | activityCost.reference.view |  |  | Y | Y | Y |  |  |  |  | Y |  |  |  |  |  |  |  |  |  |
 | `/api/budget(?:/|)costing/preview` | planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |  | Y |  |
 | `/api/budget(?:/|)from-schedule` | planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |  | Y |  |
-| `/api/budget(?:/|)rate-cards` | rateCard.operational.view | Y | Y | Y | Y |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/api/budget(?:/|)rate-cards` | rateCard.operational.view | Y | Y | Y | Y | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/api/budget(?:/|)rate-cards/<str:card_id>/lines` | rateCard.operational.manage, rateCard.reference.manage |  |  | Y |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `/api/budget(?:/|)rate-cards/<str:card_id>/publish` | rateCard.operational.manage, rateCard.reference.manage |  |  | Y |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `/api/budget(?:/|)strategic-reserve/<str:reserve_id>/activations` | strategicReserve.manage |  |  | Y |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -290,7 +290,7 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/api/business-transformation(?:/|)teacher-beneficiaries/<str:beneficiary_id>/progress` | businessTransformation.loan.write |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Y | Y |  |  |
 | `/api/business-transformation(?:/|)teacher-beneficiaries/<str:beneficiary_id>/verify` | businessTransformation.ia.validate |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  |  |  |
 | `/api/business-transformation(?:/|)verification-requirements/<str:requirement_id>/activity` | businessTransformation.schoolSupport.manage | Y | Y | Y |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `/api/business-transformation(?:/|)verification-requirements/<str:requirement_id>/result` | activity.complete | Y | Y |  |  |  |  |  |  | Y |  |  |  | Y | Y |  |  |  | Y |  |
+| `/api/business-transformation(?:/|)verification-requirements/<str:requirement_id>/result` | activity.complete | Y | Y |  |  | Y |  |  | Y | Y |  |  |  | Y | Y |  |  |  | Y |  |
 | `/api/clusters(?:/|)<str:cluster_id>` | cluster.view | Y | Y | Y |  | Y | Y |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/api/clusters(?:/|)<str:cluster_id>/activity-impact` | cluster.view | Y | Y | Y |  | Y | Y |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/api/clusters(?:/|)<str:cluster_id>/impact` | cluster.view | Y | Y | Y |  | Y | Y |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
@@ -305,15 +305,15 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/api/clusters(?:/|)recommendations/<str:school_id>` | cluster.view | Y | Y | Y |  | Y | Y |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/api/clusters(?:/|)sub-counties-without-clusters` | cluster.view | Y | Y | Y |  | Y | Y |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/api/core(?:/|)candidates` | planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |  | Y |  |
-| `/api/core(?:/|)candidates/<str:school_id>/onboard` | planning.create | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/api/core(?:/|)candidates/<str:school_id>/reject` | planning.create | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/api/core(?:/|)candidates/<str:school_id>/onboard` | planning.create | Y | Y |  |  | Y |  |  | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/api/core(?:/|)candidates/<str:school_id>/reject` | planning.create | Y | Y |  |  | Y |  |  | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/api/core(?:/|)candidates/<str:school_id>/verify` | ssa.upload |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/api/core(?:/|)plans` | planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |  | Y |  |
 | `/api/core(?:/|)plans/<str:plan_id>/follow-up/schedule` | planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |  | Y |  |
 | `/api/core(?:/|)plans/<str:plan_id>/follow-up/ssa` | ssa.upload |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/api/core(?:/|)schools/<str:school_id>` | planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |  | Y |  |
 | `/api/core(?:/|)schools/<str:school_id>/champion/advance` | planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |  | Y |  |
-| `/api/core(?:/|)slots/<str:slot_id>/<str:action>` | planning.create | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/api/core(?:/|)slots/<str:slot_id>/<str:action>` | planning.create | Y | Y |  |  | Y |  |  | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/api/costing(?:/|)preview` | planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |  | Y |  |
 | `/api/debriefs(?:/|)` | dailyDebrief.view, staffPerformance.view |  | Y | Y | Y | Y |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/api/debriefs(?:/|)<str:debrief_id>` | dailyDebrief.view, staffPerformance.view |  | Y | Y | Y | Y |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
@@ -325,7 +325,7 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/api/evidence(?:/|)<str:evidence_id>/review` | evidence.review | Y | Y | Y |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/api/evidence(?:/|)activity/<str:activity_id>` | evidence.review, payment.act, planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y | Y |  | Y | Y | Y | Y |  |  | Y |  |
 | `/api/evidence(?:/|)activity/<str:activity_id>/form` | evidence.review, payment.act, planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y | Y |  | Y | Y | Y | Y |  |  | Y |  |
-| `/api/evidence(?:/|)upload` | activity.complete | Y | Y |  |  |  |  |  |  | Y |  |  |  | Y | Y |  |  |  | Y |  |
+| `/api/evidence(?:/|)upload` | activity.complete | Y | Y |  |  | Y |  |  | Y | Y |  |  |  | Y | Y |  |  |  | Y |  |
 | `/api/flags(?:/|)` | analytics.view | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
 | `/api/flags(?:/|)<str:flag_id>` | analytics.view | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
 | `/api/flags(?:/|)program-leads` | analytics.view | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
@@ -401,10 +401,10 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/api/planning(?:/|)core` | planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |  | Y |  |
 | `/api/planning(?:/|)plan-builder` | planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |  | Y |  |
 | `/api/planning(?:/|)plans/<str:plan_id>` | planning.view | Y | Y | Y |  | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |  | Y |  |
-| `/api/planning(?:/|)plans/<str:plan_id>/activities` | planning.create | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/api/planning(?:/|)plans/<str:plan_id>/activities` | planning.create | Y | Y |  |  | Y |  |  | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/api/planning(?:/|)plans/<str:plan_id>/approve` | budget.approve | Y | Y |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `/api/planning(?:/|)plans/<str:plan_id>/return` | budget.approve | Y | Y |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `/api/planning(?:/|)plans/<str:plan_id>/submit` | planning.create | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/api/planning(?:/|)plans/<str:plan_id>/submit` | planning.create | Y | Y |  |  | Y |  |  | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/api/planning(?:/|)recompute/<str:school_id>` | planning.recalc |  |  | Y |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Y |  |
 | `/api/planning(?:/|)schedule-cluster-activity` | activity.assign | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/api/planning(?:/|)schedule-cluster-training` | activity.assign | Y | Y |  |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
@@ -423,13 +423,13 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/api/reports(?:/|)` | analytics.view | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
 | `/api/reports(?:/|)<str:report_id>` | analytics.view | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
 | `/api/reports(?:/|)generate` | analytics.view | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
-| `/api/schools(?:/|)<str:school_id>` | schoolDirectory.view | Y | Y |  |  | Y |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
+| `/api/schools(?:/|)<str:school_id>` | schoolDirectory.view | Y | Y |  |  |  |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
 | `/api/schools(?:/|)<str:school_id>/cluster` | cluster.assign | Y | Y | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/api/schools(?:/|)<str:school_id>/impact` | schoolDirectory.view | Y | Y |  |  | Y |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
-| `/api/schools(?:/|)<str:school_id>/next-actions` | schoolDirectory.view | Y | Y |  |  | Y |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
+| `/api/schools(?:/|)<str:school_id>/impact` | schoolDirectory.view | Y | Y |  |  |  |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
+| `/api/schools(?:/|)<str:school_id>/next-actions` | schoolDirectory.view | Y | Y |  |  |  |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
 | `/api/schools(?:/|)<str:school_id>/resolve-duplicate` | school.resolveDuplicate |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/api/schools(?:/|)<str:school_id>/type` | school.view | Y | Y | Y | Y | Y |  | Y | Y | Y | Y |  | Y |  |  | Y |  |  | Y |  |
-| `/api/schools(?:/|)<str:school_id>/workflow` | schoolDirectory.view | Y | Y |  |  | Y |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
+| `/api/schools(?:/|)<str:school_id>/workflow` | schoolDirectory.view | Y | Y |  |  |  |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
 | `/api/schools(?:/|)bulk` | school.upload |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/api/schools(?:/|)proposals` | school.view | Y | Y | Y | Y | Y |  | Y | Y | Y | Y |  | Y |  |  | Y |  |  | Y |  |
 | `/api/schools(?:/|)upload` | school.upload |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
@@ -463,11 +463,11 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/api/uploads(?:/|)<str:batch_id>` | school.upload |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/api/uploads(?:/|)<str:batch_id>/<str:action>` | school.upload |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/api/uploads(?:/|)<str:batch_id>/rows` | school.upload |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/budget` | monthly_budget | Y | Y | Y | Y |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/budget/` | monthly_budget | Y | Y | Y | Y |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/budget/export` | monthly_budget | Y | Y | Y | Y |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/budget/export-drawer` | monthly_budget | Y | Y | Y | Y |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/budgets/monthly` | monthly_budget | Y | Y | Y | Y |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/budget` | monthly_budget | Y | Y | Y | Y | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/budget/` | monthly_budget | Y | Y | Y | Y | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/budget/export` | monthly_budget | Y | Y | Y | Y | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/budget/export-drawer` | monthly_budget | Y | Y | Y | Y | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/budgets/monthly` | monthly_budget | Y | Y | Y | Y | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/budgets/overview` | consolidated_fund_allocation |  |  | Y | Y |  |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
 | `/business-transformation` | business_transformation | Y |  | Y | Y |  |  |  |  | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |
 | `/business-transformation/business-accounting-finance` | business_transformation_finance |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Y |  |  |  |  |
@@ -509,36 +509,36 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/cluster-oversight/scoring` | cluster_scoring |  |  | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/clusters` | clusters | Y | Y | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/clusters/<str:cluster_id>` | cluster_detail | Y | Y | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/clusters/<str:cluster_id>/bulk-assign-drawer` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/<str:cluster_id>/bulk-assign-drawer` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/clusters/<str:cluster_id>/bulk-schedule-drawer` | cluster_detail | Y | Y | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/clusters/<str:cluster_id>/catchment-drawer` | cluster_detail | Y | Y | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/clusters/<str:cluster_id>/catchment/<str:catchment_id>/end` | cluster_detail | Y | Y | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/clusters/<str:cluster_id>/delete` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/<str:cluster_id>/edit` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/<str:cluster_id>/edit-drawer` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/<str:cluster_id>/facilitator` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/<str:cluster_id>/facilitator-drawer` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/<str:cluster_id>/delete` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/<str:cluster_id>/edit` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/<str:cluster_id>/edit-drawer` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/<str:cluster_id>/facilitator` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/<str:cluster_id>/facilitator-drawer` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/clusters/<str:cluster_id>/profile` | cluster_detail | Y | Y | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/clusters/<str:cluster_id>/schools/<str:school_id>/remove` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/<str:cluster_id>/schools/<str:school_id>/remove` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/clusters/<str:cluster_id>/schools/export` | cluster_detail | Y | Y | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/clusters/cost-preview` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/create` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/create-drawer` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/detail-drawer/<str:cluster_id>` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/eligible-staff` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/impact-drawer/<str:cluster_id>` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/impact/<str:cluster_id>` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/planner-drawer` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/schedule-activity` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/schedule-meeting-drawer` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/clusters/schedule-training-drawer` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/cost-preview` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/create` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/create-drawer` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/detail-drawer/<str:cluster_id>` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/eligible-staff` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/impact-drawer/<str:cluster_id>` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/impact/<str:cluster_id>` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/planner-drawer` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/schedule-activity` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/schedule-meeting-drawer` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/clusters/schedule-training-drawer` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/compensation-benefits` | compensation_benefits |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/compensation-benefits/<str:staff_id>` | compensation_benefits |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/compensation-benefits/new` | compensation_benefits |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/compensation-benefits/save` | compensation_benefits |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
-| `/completed-activities` | completed_activities | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/completed-activities/<str:activity_id>` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/completed-activities/<str:activity_id>/` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/completed-activities` | completed_activities | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/completed-activities/<str:activity_id>` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/completed-activities/<str:activity_id>/` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/compliance-register` | compliance_register |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/compliance-register/<str:record_id>` | compliance_register |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/compliance-register/new` | compliance_register |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
@@ -548,7 +548,7 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/core-school-health` | core_school_health |  | Y | Y | Y |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/core-schools` | core_schools | Y | Y | Y |  |  |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
 | `/core-schools-oversight/` | core_schools_oversight | Y | Y | Y | Y | Y |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/core-schools/<str:plan_id>` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/core-schools/<str:plan_id>` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/core-schools/<str:school_id>/champion-approve` | core_schools | Y | Y | Y |  |  |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
 | `/core-schools/<str:school_id>/champion-reject` | core_schools | Y | Y | Y |  |  |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
 | `/core-schools/<str:school_id>/champion-review` | core_schools | Y | Y | Y |  |  |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
@@ -643,18 +643,18 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/disbursements/action` | disbursements |  |  |  |  |  |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
 | `/disbursements/detail` | disbursements |  |  |  |  |  |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
 | `/disbursements/drawer` | disbursements |  |  |  |  |  |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
-| `/districts` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/districts/<str:district_id>` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/documents/<slug:slug>/<str:action>` | uploads |  |  | Y | Y |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
-| `/documents/<slug:slug>/manage` | uploads |  |  | Y | Y |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
-| `/documents/<slug:slug>/versions/new` | uploads |  |  | Y | Y |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
+| `/districts` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/districts/<str:district_id>` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/documents/<slug:slug>/<str:action>` | uploads |  |  | Y | Y |  |  |  | Y | Y |  | Y |  |  |  |  |  |  | Y |  |
+| `/documents/<slug:slug>/manage` | uploads |  |  | Y | Y |  |  |  | Y | Y |  | Y |  |  |  |  |  |  | Y |  |
+| `/documents/<slug:slug>/versions/new` | uploads |  |  | Y | Y |  |  |  | Y | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/employee-relations` | employee_relations |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/employee-relations/<str:case_id>` | employee_relations |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/employee-relations/<str:case_id>/advance` | employee_relations |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/employee-relations/new` | employee_relations |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/employee-relations/open` | employee_relations |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/escalations` | escalations | Y | Y | Y | Y |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/evidence` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/evidence` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/evidence/` | evidence_center | Y | Y | Y |  |  |  |  |  | Y |  |  | Y | Y | Y |  |  |  | Y |  |
 | `/evidence/returned` | evidence_center | Y | Y | Y |  |  |  |  |  | Y |  |  | Y | Y | Y |  |  |  | Y |  |
 | `/extra-work` | extra_work | Y | Y | Y | Y | Y | Y | Y | Y | Y |  | Y |  |  |  | Y |  |  | Y |  |
@@ -679,23 +679,23 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/fund-approvals/invoices/<str:invoice_id>/action` | fund_approvals |  | Y | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/fund-approvals/invoices/<str:invoice_id>/download` | fund_approvals |  | Y | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/fund-approvals/return` | fund_approvals |  | Y | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/fund-requests` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/advances/<str:advance_id>/pl-approve` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/advances/<str:advance_id>/pl-return` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/generate-request` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/receipt-confirm` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/weekly` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/weekly/<str:request_id>` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/weekly/<str:request_id>/approve` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/weekly/<str:request_id>/confirm` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/weekly/<str:request_id>/confirm-receipt` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/advances/<str:advance_id>/pl-approve` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/advances/<str:advance_id>/pl-return` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/generate-request` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/receipt-confirm` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/weekly` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/weekly/<str:request_id>` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/weekly/<str:request_id>/approve` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/weekly/<str:request_id>/confirm` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/weekly/<str:request_id>/confirm-receipt` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/fund-requests/weekly/<str:request_id>/disburse` | weekly_fund_request_disburse |  |  |  |  |  |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
-| `/fund-requests/weekly/<str:request_id>/not-requested` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/weekly/<str:request_id>/return` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/weekly/<str:request_id>/return-drawer` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/weekly/<str:request_id>/self-funded` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fund-requests/weekly/export-drawer` | fund_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/fy` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/weekly/<str:request_id>/not-requested` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/weekly/<str:request_id>/return` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/weekly/<str:request_id>/return-drawer` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/weekly/<str:request_id>/self-funded` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fund-requests/weekly/export-drawer` | fund_requests | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/fy` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/health-safety` | health_safety |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/health-safety/<str:incident_id>` | health_safety |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/health-safety/<str:incident_id>/advance` | health_safety |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
@@ -831,8 +831,8 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/ia/verification/<str:activity_id>/return` | ia_review_workspace |  |  | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/ia/verification/<str:activity_id>/verify` | ia_review_workspace |  |  | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/impact` | impact_analytics | Y | Y | Y | Y | Y |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/impact-briefs/<str:release_id>/` | schools | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/impact-briefs/<str:release_id>/shared` | schools | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/impact-briefs/<str:release_id>/` | schools | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/impact-briefs/<str:release_id>/shared` | schools | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/leave-requests` | personal_time_off | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |
 | `/leave/<str:leave_id>/attachment` | personal_time_off | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y |  |
 | `/leave/approvals` | leave_approvals |  | Y | Y | Y |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
@@ -870,7 +870,7 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/loans/export.xlsx` | loans | Y |  | Y | Y |  |  |  |  | Y |  |  |  |  |  | Y | Y | Y |  |  |
 | `/loans/repayment-snapshots` | loans | Y |  | Y | Y |  |  |  |  | Y |  |  |  |  |  | Y | Y | Y |  |  |
 | `/loans/save` | loans | Y |  | Y | Y |  |  |  |  | Y |  |  |  |  |  | Y | Y | Y |  |  |
-| `/map` | schools | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/map` | schools | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/messages` | messages | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |
 | `/messages/` | messages | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |
 | `/messages/<str:message_id>` | messages | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |
@@ -894,28 +894,28 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/my-performance/development` | my_performance | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
 | `/my-performance/documents` | my_performance | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
 | `/my-performance/values` | my_performance | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
-| `/my-plan` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/accountability` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/cancel` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/cancel-drawer` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/complete` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/complete-drawer` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/confirm-reimbursement-receipt` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/edit` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/edit-drawer` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/invite-school` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/invite-school-search` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/learning-results` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/learning-results/save` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/register-school-search` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/request-amendment` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/reschedule` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/<str:activity_id>/reschedule-drawer` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/day-package` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/export-drawer` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/my-plan/readiness` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/accountability` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/cancel` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/cancel-drawer` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/complete` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/complete-drawer` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/confirm-reimbursement-receipt` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/edit` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/edit-drawer` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/invite-school` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/invite-school-search` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/learning-results` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/learning-results/save` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/register-school-search` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/request-amendment` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/reschedule` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/<str:activity_id>/reschedule-drawer` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/day-package` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/export-drawer` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/my-plan/readiness` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
 | `/my-professional-development` | my_professional_development | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
 | `/my-professional-development/` | my_professional_development | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
 | `/my-professional-development/allocation-history` | my_professional_development | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |  | Y |  |  | Y |  |
@@ -951,8 +951,8 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/onboarding/<str:plan_id>/record` | onboarding |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/org-structure` | org_structure |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/ownership-transfers/` | ownership_transfers |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/partials/clusters/<str:cluster_id>/schools` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/partials/costing/preview` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/partials/clusters/<str:cluster_id>/schools` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/partials/costing/preview` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/partials/projects/<str:project_id>/schools` | projects | Y | Y | Y |  |  |  |  |  | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/partner-engagements/<str:engagement_id>` | partner_detail | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |
 | `/partner-engagements/<str:engagement_id>/follow-up` | partner_detail | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |
@@ -1030,26 +1030,26 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/pl/review-queue/<str:activity_id>/drawer` | pl_review_queue |  | Y |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/pl/review-queue/<str:activity_id>/return` | pl_review_queue |  | Y |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/pl/review-queue/<str:activity_id>/return-drawer` | pl_review_queue |  | Y |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/planning` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/planning-follow-ups/<str:followup_id>` | team_planning_oversight |  | Y | Y | Y | Y |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
 | `/planning-follow-ups/<str:followup_id>/<str:action>` | team_planning_oversight |  | Y | Y | Y | Y |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
 | `/planning-monitor/` | planning_monitor |  | Y | Y | Y | Y |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/planning-monitor/send` | planning_monitor |  | Y | Y | Y | Y |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/planning/assign-partner-action` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/assign-partner-modal` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/bulk-action` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/bulk-assign-partner-drawer` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/bulk-schedule` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/bulk-schedule-drawer` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/assign-partner-action` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/assign-partner-modal` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/bulk-action` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/bulk-assign-partner-drawer` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/bulk-schedule` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/bulk-schedule-drawer` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/planning/fiscal-years` | fy_planning_policy |  |  | Y |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/planning/recent-changes` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/route-preview` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/schedule` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/schedule-action` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/schedule-modal` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/schedule/schools` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/training-capacity` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
-| `/planning/undo` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/recent-changes` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/route-preview` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/schedule` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/schedule-action` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/schedule-modal` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/schedule/schools` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/training-capacity` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/planning/undo` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/planning/visit-requests` | visit_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/planning/visit-requests/<str:activity_id>/<str:decision>` | visit_requests | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/policies` | policies |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
@@ -1141,31 +1141,31 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/rvp/approvals` | rvp_approvals |  |  |  | Y |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/rvp/project/<str:project_id>/decision` | rvp_project_decision |  |  |  | Y |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/rvp/strategy-note` | rvp_strategy_note |  |  |  | Y |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/schools` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/schools/<str:school_id>` | school_profile | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
-| `/schools/<str:school_id>/add-to-cluster` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/<str:school_id>/assign-to-project` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/<str:school_id>/change-type` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/<str:school_id>/add-to-cluster` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/<str:school_id>/assign-to-project` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/<str:school_id>/change-type` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/schools/<str:school_id>/close` | school_profile | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
 | `/schools/<str:school_id>/close-drawer` | school_profile | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
 | `/schools/<str:school_id>/delete` | school_profile | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
-| `/schools/<str:school_id>/edit-drawer` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/<str:school_id>/edit-drawer` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/schools/<str:school_id>/reopen` | school_profile | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
 | `/schools/<str:school_id>/ssa-entry` | school_profile | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  | Y |  |  | Y |  |
-| `/schools/<str:school_id>/take` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/<str:school_id>/transfer-owner` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/add-school` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/bulk-assign-cluster` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/bulk-assign-project` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/bulk-assign-project-drawer` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/bulk-match-staff` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/bulk-transfer-owner` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/<str:school_id>/take` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/<str:school_id>/transfer-owner` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/add-school` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/bulk-assign-cluster` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/bulk-assign-project` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/bulk-assign-project-drawer` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/bulk-match-staff` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/bulk-transfer-owner` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/schools/closed` | closed_schools | Y | Y | Y | Y |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/schools/cluster-options` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/create-drawer` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/parishes` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/partial-intelligence/<str:school_id>` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
-| `/schools/sub-counties` | school_directory | Y | Y | Y |  | Y |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/cluster-options` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/create-drawer` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/parishes` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/partial-intelligence/<str:school_id>` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
+| `/schools/sub-counties` | school_directory | Y | Y | Y |  |  |  | Y | Y | Y |  |  | Y |  |  |  |  |  | Y |  |
 | `/schools/upload` | school_upload |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/schools/upload/<str:batch_id>/preview` | school_upload |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/schools/upload/template` | school_upload |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
@@ -1197,7 +1197,7 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/staff/<str:user_id>` | staff |  | Y | Y | Y |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/strategic-priorities` | strategic_priorities |  | Y | Y | Y | Y |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/strategic-priorities/action` | strategic_priorities |  | Y | Y | Y | Y |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
-| `/sub-regions/<str:sub_region_id>` | planning | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y |  |  |  |  |  | Y |  |
+| `/sub-regions/<str:sub_region_id>` | planning | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y |  |  |  |  |  | Y |  |
 | `/succession-planning` | succession_planning |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/support` | report_problem | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |
 | `/support/client-defect` | report_problem | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |  |
@@ -1255,20 +1255,20 @@ hand-maintained copy of an authority is how SEC-01 happened.
 | `/training-ceilings/country/<str:ceiling_id>/remove` | team_planning_oversight |  | Y | Y | Y | Y |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
 | `/training-ceilings/country/set` | team_planning_oversight |  | Y | Y | Y | Y |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
 | `/training-ceilings/set` | team_planning_oversight |  | Y | Y | Y | Y |  |  |  | Y | Y |  |  |  |  |  |  |  | Y |  |
-| `/training-summary/schools` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/trainings` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
-| `/uploads` | uploads |  |  | Y | Y |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
+| `/training-summary/schools` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/trainings` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/uploads` | uploads |  |  | Y | Y |  |  |  | Y | Y |  | Y |  |  |  |  |  |  | Y |  |
 | `/uploads/bulk-completion/<str:kind>` | bulk_completion |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/uploads/bulk-completion/<str:kind>/template` | bulk_completion |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/uploads/bulk-completion/batch/<str:batch_id>` | bulk_completion |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/uploads/bulk-completion/batch/<str:batch_id>/cancel` | bulk_completion |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/uploads/bulk-completion/batch/<str:batch_id>/confirm` | bulk_completion |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
 | `/uploads/bulk-completion/batch/<str:batch_id>/report` | bulk_completion |  |  |  |  |  |  |  |  | Y |  |  |  |  |  |  |  |  | Y |  |
-| `/uploads/new` | uploads |  |  | Y | Y |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
-| `/visits` | my_plan | Y | Y | Y |  |  |  |  |  | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
+| `/uploads/new` | uploads |  |  | Y | Y |  |  |  | Y | Y |  | Y |  |  |  |  |  |  | Y |  |
+| `/visits` | my_plan | Y | Y | Y |  | Y |  |  | Y | Y | Y |  | Y | Y | Y |  |  |  | Y |  |
 | `/wellness` | wellness |  |  |  |  |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
-| `/work-plan` | work_plan | Y | Y | Y | Y |  |  |  |  | Y | Y | Y | Y |  |  |  |  |  | Y |  |
-| `/work-plan/` | work_plan | Y | Y | Y | Y |  |  |  |  | Y | Y | Y | Y |  |  |  |  |  | Y |  |
+| `/work-plan` | work_plan | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y | Y |  |  |  |  |  | Y |  |
+| `/work-plan/` | work_plan | Y | Y | Y | Y | Y |  |  | Y | Y | Y | Y | Y |  |  |  |  |  | Y |  |
 | `/workforce-planning` | workforce_planning |  |  | Y | Y |  |  |  |  | Y |  | Y |  |  |  |  |  |  | Y |  |
 
 ## Surfaces declaring no authority

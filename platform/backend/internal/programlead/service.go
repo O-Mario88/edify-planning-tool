@@ -317,24 +317,16 @@ var menu = []struct{ page, label, icon string }{
 	{"oversight", "Program Oversight", "team_planning_oversight"},
 	{"reviews", "Country Reviews", "performance_reviews"},
 	{"quality", "Quality Assurance", "quality_checks"},
-	{"people", "Coaching and Development", "team_coaching"},
+	{"people", "Coaching", "team_coaching"},
 	{"practices", "Good Practices", "recognition"},
 	{"reports", "Program Reports", "reports"},
 	{"follow-ups", "Follow-ups", "my_actions"},
 }
 
-// Folded are the pages the Regional Program Lead's menu leaves out because
-// one of these pages, or a tab of the dashboard, opens them: the menu stays
-// short and nothing is out of reach.
-var Folded = []string{
-	regional.Root + "/workspace", regional.Root + "/programs", regional.Root + "/business-transformation", regional.Root + "/budget",
-	regional.Root + "/reports", regional.Root + "/tasks", "/edtech/workspace", "/edtech/strategy", "/edtech/programs", "/edtech/partners", "/edtech/reviews",
-}
-
 // related are the pages kept elsewhere that belong with this one, shown to
 // the Regional Program Lead, whose menu does not name them.
 func (v *view) related(links ...*screensv1.PageLink) []*screensv1.PageBlock {
-	if !v.may(v.leads) {
+	if len(links) == 0 || !v.may(v.leads) {
 		return nil
 	}
 	list := &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}}

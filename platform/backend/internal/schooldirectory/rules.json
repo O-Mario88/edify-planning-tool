@@ -203,7 +203,7 @@
     },
     "RegionalProgramLead": {
       "data_export": true,
-      "directory": true,
+      "directory": false,
       "profile": false
     },
     "RegionalVicePresident": {

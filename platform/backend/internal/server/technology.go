@@ -31,13 +31,12 @@ func regionMenu(parts ...menu) menu {
 	}
 }
 
-// shortMenu leaves out of the Regional Program Lead's menu what the Regional
-// Program Lead's own pages open.
-func shortMenu(q orgstructure.Querier, whole menu) menu {
-	return func(ctx context.Context, p auth.Principal) ([]navigation.Extra, error) {
-		list, err := whole(ctx, p)
-		if err != nil || len(list) == 0 {
-			return list, err
+// programLeadMenu orders the menu of somebody whose one regional position is
+// Regional Program Lead, by that position's own pages.
+func programLeadMenu(q orgstructure.Querier) func(context.Context, auth.Principal) (*navigation.Plan, error) {
+	return func(ctx context.Context, p auth.Principal) (*navigation.Plan, error) {
+		if p.InActingAppointment || !slices.Contains(orgstructure.Planners, p.ActiveRole) {
+			return nil, nil
 		}
 		y, m, d := time.Now().In(homecountry.Zone()).Date()
 		access, err := orgstructure.Resolve(ctx, q, p, time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
@@ -45,9 +44,9 @@ func shortMenu(q orgstructure.Querier, whole menu) menu {
 			return nil, err
 		}
 		if len(access.Held) == 0 || slices.ContainsFunc(access.Held, func(a orgstructure.Appointment) bool { return a.Position.Key != orgstructure.RPL }) {
-			return list, nil
+			return nil, nil
 		}
-		return slices.DeleteFunc(list, func(x navigation.Extra) bool { return slices.Contains(programlead.Folded, x.URL) }), nil
+		return &navigation.Plan{Groups: programlead.Layout, Folded: programlead.Folded}, nil
 	}
 }
 

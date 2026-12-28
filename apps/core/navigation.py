@@ -437,9 +437,9 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     "leave_policies": {HR, ADMIN},
     "public_holidays": ALL_ROLES,
     "team_availability": {PL, CD, RVP, HR, ADMIN},
-    # The Regional Programme Lead reads the directory — grouped by Programme
-    # Lead, like every other country-or-wider role — and edits nothing.
-    "schools": {CCEO, PL, PROJECT_COORDINATOR, IA, CD, RPL, RETL, OTC, ADMIN},
+    # Not the Regional Program Lead, who reaches schools through planning
+    # oversight alone (owner, 2026-12-28).
+    "schools": {CCEO, PL, PROJECT_COORDINATOR, IA, CD, RETL, OTC, ADMIN},
     # CD and the Accountant since 2026-09-02, for the same reason as
     # `planning`: a core visit they schedule is filed as a request the school's
     # owner approves (apps.planning.visit_requests). Core trainings stay the
@@ -451,7 +451,6 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
         PROJECT_COORDINATOR,
         IA,
         CD,
-        RPL,
         RETL,
         OTC,
         ADMIN,
@@ -906,6 +905,7 @@ ICONS = {
     "personal_time_off": '<svg class="app-sidebar__item-icon-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>',
     # Calendar reuses the shared calendar glyph (same drawing as
     # personal_time_off / monthly_request).
+    "completed_activities": '<svg class="app-sidebar__item-icon-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>',
     "calendar": '<svg class="app-sidebar__item-icon-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>',
     "work_plan": '<svg class="app-sidebar__item-icon-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>',
     "schools": '<svg class="app-sidebar__item-icon-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>',
@@ -1943,7 +1943,6 @@ SIDEBAR_ITEMS = [
                     PL,
                     IA,
                     CD,
-                    RPL,
                     RETL,
                     OTC,
                     RVP,
@@ -2787,21 +2786,6 @@ SIDEBAR_ITEMS = [
                 "page_key": "ia_learning",
                 "icon_key": "impact_analytics",
                 "visible_to": PAGE_PERMISSIONS["ia_learning"] - {IA},
-            },
-        ],
-    },
-    {
-        # The Regional Programme Lead reads schools and does not work them, so
-        # they get the directory alone, without the field section's planning,
-        # cluster and coverage doors (owner, 2026-09-12).
-        "group_label": "SCHOOLS",
-        "visible_to": {RPL},
-        "items": [
-            {
-                "label": "Schools",
-                "url": "/schools",
-                "page_key": "schools",
-                "visible_to": {RPL},
             },
         ],
     },

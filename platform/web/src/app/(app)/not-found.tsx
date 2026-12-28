@@ -7,8 +7,10 @@ import { Compass } from 'lucide-react';
 import Link from 'next/link';
 
 import { BUTTON_OUTLINE, BUTTON_PRIMARY } from '@/components/blocks/buttons';
+import { openable } from '@/lib/openable';
 
-export default function NotFound() {
+export default async function NotFound() {
+  const mayFindSchools = (await openable(['/schools'])).includes('/schools');
   return (
     <div className="mx-auto max-w-[1500px] px-4 pt-5 sm:px-6" data-block="not-found">
       <section className="card mx-auto flex max-w-xl flex-col items-center gap-3 px-6 py-10 text-center">
@@ -23,9 +25,11 @@ export default function NotFound() {
           <Link href="/home" className={BUTTON_PRIMARY}>
             Go to Home
           </Link>
-          <Link href="/schools" className={BUTTON_OUTLINE}>
-            Find a school
-          </Link>
+          {mayFindSchools && (
+            <Link href="/schools" className={BUTTON_OUTLINE}>
+              Find a school
+            </Link>
+          )}
         </div>
       </section>
     </div>

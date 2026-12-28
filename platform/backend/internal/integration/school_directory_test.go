@@ -117,6 +117,10 @@ func TestOnlyTheRolesThePageAdmitsReadTheDirectory(t *testing.T) {
 	token := sessionOf(t, "partner-admin@edify.org", seededPassword).GetAccessToken()
 	_, err := directoryClient().GetSchoolDirectory(context.Background(), authed(&screensv1.GetSchoolDirectoryRequest{}, token))
 	requireCode(t, err, connect.CodePermissionDenied, "")
+	// The Regional Program Lead reaches schools through planning oversight.
+	token = sessionOf(t, "regional-lead@edify.org", seededPassword).GetAccessToken()
+	_, err = directoryClient().GetSchoolDirectory(context.Background(), authed(&screensv1.GetSchoolDirectoryRequest{}, token))
+	requireCode(t, err, connect.CodePermissionDenied, "")
 }
 
 // The directory lists the schools a person holds themselves, a Programme

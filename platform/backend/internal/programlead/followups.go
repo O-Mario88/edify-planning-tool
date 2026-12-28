@@ -964,7 +964,7 @@ func (v *view) followUps(args []string) (*screensv1.GetPageResponse, error) {
 		shown := slices.DeleteFunc(list, func(f *follow) bool { return !f.in(state) })
 		blocks = append(blocks, v.followTable("Follow-ups", "No follow-up here.", shown))
 	}
-	blocks = append(blocks, v.related(&screensv1.PageLink{Text: "Regional tasks", Href: regional.Root + "/tasks"})...)
+	blocks = append(blocks, v.related(&screensv1.PageLink{Text: "Regional tasks", Href: regional.Root + "/tasks"}, &screensv1.PageLink{Text: "Actions sent", Href: "/actions/sent"}, &screensv1.PageLink{Text: "My actions", Href: "/actions/mine"}, &screensv1.PageLink{Text: "Extra work", Href: "/extra-work"})...)
 	return answer(h, blocks...), nil
 }
 

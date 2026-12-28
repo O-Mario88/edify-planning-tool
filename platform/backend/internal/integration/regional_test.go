@@ -245,6 +245,15 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 			queue = []string{"/dashboard"}
 		}
 		for _, section := range menu.GetSections() {
+			if p.position == "rpl" {
+				// This menu is in groups of its own.
+				for _, item := range section.GetItems() {
+					if strings.HasPrefix(item.GetUrl(), "/regional/") {
+						queue = append(queue, item.GetUrl())
+					}
+				}
+				continue
+			}
 			if section.GetLabel() == "REGION" || p.position == "otc" && slices.Contains([]string{"ONLINE LEARNING", "PARTICIPANTS", "LEARNING RESULTS"}, section.GetLabel()) {
 				for _, item := range section.GetItems() {
 					queue = append(queue, item.GetUrl())
