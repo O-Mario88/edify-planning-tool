@@ -14,9 +14,9 @@ import (
 var lenderMenu = navigation.Plan{
 	Entries: []navigation.Entry{
 		{Label: "Home", URL: PartnerHome, Icon: "home", Bottom: true, Also: []string{"/home", PartnersPath}},
-		{Label: "My Loans", URL: LoansPath, Icon: "mfi_loans", Bottom: true},
+		{Label: "My Loans", URL: LoansPath, Icon: "loans", Bottom: true},
 		{Label: "To-Do", URL: "/todos", Icon: "todos", Bottom: true, Pages: []navigation.Page{{URL: "/todos", Label: "To-Do"}, {URL: "/actions/mine"}, {URL: "/calendar"}, {URL: "/mfi-portal/data-issues"}, {URL: "/decision-log"}}},
-		{Label: "Reports", URL: ReportsPath, Icon: "mfi_reports", Bottom: true, Also: []string{"/mfi-portal/monthly-return"}},
+		{Label: "Reports", URL: ReportsPath, Icon: "business_transformation_reports", Bottom: true, Also: []string{"/mfi-portal/monthly-return"}},
 	},
 	Account: []navigation.Page{{URL: "/personal-time-off"}},
 	// The figures come from the payments: no monthly form is asked for. Its
@@ -27,12 +27,12 @@ var lenderMenu = navigation.Plan{
 // officerMenu is the Business Transformation Officer's.
 var officerMenu = navigation.Plan{
 	Entries: []navigation.Entry{
-		{Label: "Home", URL: OfficerHome, Icon: "business_transformation", Bottom: true, Also: []string{"/home"}},
+		{Label: "Home", URL: OfficerHome, Icon: "home", Bottom: true, Also: []string{"/home"}},
 		{Label: "Loans", URL: LoansPath, Icon: "loans", Bottom: true},
 		{Label: "Partners", URL: PartnersPath, Icon: "partners", Bottom: true},
-		{Label: "My Work", URL: "/todos", Icon: "todos", Bottom: true, Pages: []navigation.Page{{URL: "/todos", Label: "To-Do"}, {URL: "/calendar"}, {URL: meetings.Root, Label: "Meetings"}, {URL: "/actions/mine"}, {URL: "/extra-work"}, {URL: "/decision-log"}}},
-		{Label: "School Support", URL: btpages.WorkspacePath, Icon: "business_transformation", Pages: []navigation.Page{{URL: btpages.WorkspacePath, Label: "Support Cases", Always: true}, {URL: btpages.FinancePath}, {URL: btpages.GovernmentPath}}},
-		{Label: "Reports", URL: btpages.ImpactPath, Icon: "impact_reports", Pages: []navigation.Page{{URL: btpages.ImpactPath, Label: "Impact"}, {URL: "/regional/business-transformation", Label: "All Countries"}, {URL: "/regional/reports", Label: "Downloads"}}},
+		{Label: "My Work", URL: "/todos", Icon: "todos", Bottom: true, Pages: []navigation.Page{{URL: "/todos", Label: "To-Do"}, {URL: "/calendar"}, {URL: meetings.Root, Label: "Meetings"}, {URL: "/actions/mine"}, {URL: "/regional/tasks"}, {URL: "/extra-work"}, {URL: "/decision-log"}, {URL: "/regional/workspace"}}},
+		{Label: "School Support", URL: btpages.WorkspacePath, Icon: "schools", Pages: []navigation.Page{{URL: btpages.WorkspacePath, Label: "Support Cases", Always: true}, {URL: btpages.FinancePath}, {URL: btpages.GovernmentPath}, {URL: "/edtech/workspace"}, {URL: "/edtech/partners"}}},
+		{Label: "Reports", URL: btpages.ImpactPath, Icon: "business_transformation_reports", Pages: []navigation.Page{{URL: btpages.ImpactPath, Label: "Impact"}, {URL: "/regional/business-transformation", Label: "All Countries"}, {URL: "/regional/reports", Label: "Downloads"}}},
 	},
 	Account: []navigation.Page{{URL: "/my-performance"}, {URL: "/my-professional-development"}, {URL: "/personal-time-off"}},
 	Folded:  []string{"/home"},

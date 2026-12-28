@@ -34,6 +34,17 @@ func text(words string) *cell         { return &cell{Text: words} }
 func number(words string) *cell       { return &cell{Text: words} }
 func linked(words, href string) *cell { return &cell{Text: words, Href: href, Strong: true} }
 func pill(words, tone string) *cell   { return &cell{Text: words, Tone: tone, Badge: true} }
+
+// chips are the tones of a table's chips, by those of a heading's badges.
+var chips = map[string]string{"danger": "none", "warning": "replan", "info": "awaiting", "success": "verified", "neutral": "open"}
+
+func pills(list ...*screensv1.PageBadge) *cell {
+	for _, b := range list {
+		b.Tone = chips[b.Tone]
+	}
+	return &cell{Pills: list}
+}
+
 func acts(a ...*screensv1.PageAction) *cell {
 	for i, x := range a {
 		x.Key = "button"
@@ -89,6 +100,20 @@ func state(l Loan, on time.Time, role string) []*screensv1.PageBadge {
 		}
 	}
 	return out
+}
+
+// chip is the one badge of a loan in a table: what asks for something first,
+// and how the loan stands when nothing does.
+func chip(l Loan, on time.Time, role string) *screensv1.PageBadge {
+	all := state(l, on, role)
+	for _, tone := range []string{"danger", "warning"} {
+		for _, b := range all {
+			if b.Tone == tone {
+				return b
+			}
+		}
+	}
+	return all[0]
 }
 
 // next is the one thing a reader does about a loan now.
@@ -264,7 +289,11 @@ func (s *Service) register(ctx context.Context, p auth.Principal, query url.Valu
 	if show != "" {
 		filters.Hidden["show"] = show
 	}
-	filters.Filters = append(filters.Filters, &screensv1.PageFilter{Name: "q", Label: "School, loan number or lender", Value: query.Get("q")})
+	find := "Find school, loan or lender"
+	if lender(role) {
+		find = "Find school or loan"
+	}
+	filters.Filters = append(filters.Filters, &screensv1.PageFilter{Name: "q", Label: find, Value: query.Get("q")})
 	if lenders := distinct(all, func(l Loan) [2]string { return [2]string{l.MfiID, l.Mfi} }); len(lenders) > 1 {
 		filters.Filters = append(filters.Filters, pick("mfi", "Lender", "Every lender", query.Get("mfi"), lenders))
 	}
@@ -284,35 +313,67 @@ func loanTable(title, empty string, list []Loan, on time.Time, role string) *scr
 	if !seesMoney(role) {
 		t := table(title, empty, nil, "School", "What the loan is for", "Paid out", "State", "")
 		for _, l := range list {
-			t.Rows = append(t.Rows, row(linked(l.School, LoansPath+"/"+l.ID), text(l.Use), text(day(l.PaidOutOn)), &cell{Pills: state(l, on, role)}, acts(next(l, on, role))))
+			t.Rows = append(t.Rows, row(linked(l.School, LoansPath+"/"+l.ID), text(l.Use), text(day(l.PaidOutOn)), pills(state(l, on, role)...), acts(next(l, on, role))))
 		}
 		return t
 	}
-	t := table(title, empty, []string{"Loan", "Paid back", "Principal left"}, "School", "For", "Loan", "Paid back", "Principal left", "Next payment", "State", "")
-	for _, l := range list {
-		under := l.Ref
-		if !lender(role) {
-			under += ", " + l.Mfi
+	worth, left := "Loan ("+homecountry.Currency+")", "Principal left"
+	columns, sizes := []string{"School", "Lender", worth, left}, []string{worth, left}
+	if lender(role) {
+		// A lender knows its loans by their numbers; what each was is on its page.
+		columns, sizes = []string{"School", "Number", left}, []string{left}
+	}
+	// The school's name opens the loan: a button is for something to do.
+	todo := make([]*screensv1.PageAction, len(list))
+	asks := false
+	for i, l := range list {
+		if do := next(l, on, role); do.Label != "Open" {
+			todo[i], asks = do, true
 		}
-		size, back, left := l.Disbursed, amount(l.PrincipalPaid), amount(l.Outstanding)
+	}
+	columns = append(columns, "Next payment", "State")
+	if asks {
+		columns = append(columns, "")
+	}
+	t := table(title, empty, sizes, columns...)
+	for i, l := range list {
+		size, owed := l.Disbursed, desk.Thousands(l.Outstanding.Whole())
 		if !l.PaidOut() {
-			size, back, left = l.Approved, "—", "—"
-		} else if !l.Ledger {
-			back = "As reported"
+			size, owed = l.Approved, "—"
 		}
 		due := "—"
 		if l.Late() {
-			due = amount(l.Overdue) + " since " + day(l.LateSince)
+			due = desk.Thousands(l.Overdue.Whole()) + " now"
 		} else if l.NextDue != nil {
-			due = amount(l.NextAmount) + " on " + day(l.NextDue)
+			due = desk.Thousands(l.NextAmount.Whole()) + " on " + near(*l.NextDue, on)
 		}
-		x := row(linked(l.School+"\n"+under, LoansPath+"/"+l.ID), text(l.Use), number(amount(size)), number(back), number(left), text(due), &cell{Pills: state(l, on, role)}, acts(next(l, on, role)))
+		cells := []*cell{linked(l.School, LoansPath+"/"+l.ID)}
+		if lender(role) {
+			cells = append(cells, text(l.Ref))
+		} else {
+			cells = append(cells, text(l.Mfi), number(desk.Thousands(size.Whole())))
+		}
+		cells = append(cells, number(owed), text(due), pills(chip(l, on, role)))
+		if todo[i] != nil {
+			cells = append(cells, acts(todo[i]))
+		} else if asks {
+			cells = append(cells, &cell{})
+		}
+		x := row(cells...)
 		if l.Late() {
 			x.Tone = "overdue"
 		}
 		t.Rows = append(t.Rows, x)
 	}
 	return t
+}
+
+// near is a day without its year when it is less than ten months away.
+func near(d, on time.Time) string {
+	if d.Before(on.AddDate(0, 10, 0)) {
+		return d.Format("2 Jan")
+	}
+	return d.Format("2 Jan 2006")
 }
 
 // reportedOnly says which figures leave some loans out.
@@ -488,7 +549,7 @@ func (s *Service) loan(ctx context.Context, p auth.Principal, id string, query u
 		page.Blocks = append(page.Blocks, seen...)
 		return page, nil
 	}
-	left := metric("Principal left", short(l.Outstanding), "", "", "")
+	left := metric("Principal left", short(l.Outstanding), amount(l.PrincipalPaid)+" paid back", "", "")
 	if !l.PaidOut() {
 		left = metric("Approved", short(l.Approved), "not paid out yet", "", "")
 	}
@@ -500,7 +561,7 @@ func (s *Service) loan(ctx context.Context, p auth.Principal, id string, query u
 	if l.Late() {
 		late = metric("Overdue", short(l.Overdue), plural(l.DaysLate, "day", "days"), "", "danger")
 	}
-	page.Blocks = append(page.Blocks, pagedraw.Strip("", metric("Paid out", short(l.Disbursed), day(l.PaidOutOn), "", ""), metric("Principal paid back", short(l.PrincipalPaid), "", "", ""), left, late, ahead))
+	page.Blocks = append(page.Blocks, pagedraw.Strip("", metric("Paid out", short(l.Disbursed), day(l.PaidOutOn), "", ""), left, late, ahead))
 	page.Blocks = append(page.Blocks, reportedOnly(Totals{Reported: map[bool]int{true: 1}[l.PaidOut() && !l.Ledger]})...)
 	plan, err := s.plan(c, l, on)
 	if err != nil {
@@ -554,7 +615,7 @@ FROM bt_loan_repayment_installment i WHERE i.loan_id = $1 AND i.schedule_version
 		case !x.Due.After(on.AddDate(0, 0, 30)):
 			words, tone = "Due soon", "warning"
 		}
-		t.Rows = append(t.Rows, row(text(day(&x.Due)), number(amount(m[0])), number(amount(m[1])), number(amount(m[2])), &cell{Pills: []*screensv1.PageBadge{{Text: words, Tone: tone}}}))
+		t.Rows = append(t.Rows, row(text(day(&x.Due)), number(amount(m[0])), number(amount(m[1])), number(amount(m[2])), pills(&screensv1.PageBadge{Text: words, Tone: tone})))
 	}
 	return pagedraw.Block(t), nil
 }

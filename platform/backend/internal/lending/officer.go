@@ -42,9 +42,9 @@ func (s *Service) officerHome(ctx context.Context, p auth.Principal) (*screensv1
 	seg := &screensv1.PageSegments{Segments: []*screensv1.PageSegment{{Label: "By partner", Active: true, Blocks: []*screensv1.PageBlock{pagedraw.Block(lenders)}},
 		{Label: "By district", Blocks: []*screensv1.PageBlock{pagedraw.Block(byDistrict(list, on))}}}}
 	page := &screensv1.GetPageResponse{WebPath: OfficerHome, Header: &screensv1.PageHeader{Title: "Business Transformation"}, Blocks: []*screensv1.PageBlock{pagedraw.Block(what),
-		pagedraw.Strip("", metric("Schools financed", desk.Thousands(int64(t.Schools)), plural(t.Loans, "loan", "loans"), LoansPath, ""), metric("Paid out", short(t.Disbursed), "", LoansPath, ""),
+		pagedraw.Strip("", metric("Schools financed", desk.Thousands(int64(t.Schools)), plural(t.Loans, "loan", "loans"), LoansPath, ""),
 			metric("Principal left", short(t.Outstanding), "", LoansPath+"?show=active", ""), metric("Collected of what was due", percent(t.Collected()), "to date", "", ""),
-			metric("Overdue", short(t.Overdue), plural(t.Late, "loan", "loans"), LoansPath+"?show=overdue", map[bool]string{true: "danger"}[t.Late > 0]), metric("Use checked at the school", verified, "of those due", LoansPath+"?show=verify", ""))}}
+			metric("Overdue", short(t.Overdue), plural(t.Late, "loan", "loans"), LoansPath+"?show=overdue", map[bool]string{true: "danger"}[t.Late > 0]), metric("Paid out", short(t.Disbursed), "", LoansPath, ""), metric("Use checked at the school", verified, "of those due", LoansPath+"?show=verify", ""))}}
 	page.Blocks = append(page.Blocks, reportedOnly(t)...)
 	page.Blocks = append(page.Blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Segments{Segments: seg}})
 	return page, nil

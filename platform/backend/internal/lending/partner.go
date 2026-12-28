@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/meetings"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
@@ -89,16 +90,15 @@ func (s *Service) byLender(ctx context.Context, title string, list []Loan, on ti
 	if err != nil {
 		return nil, err
 	}
-	t := table(title, "No lending partner is on record.", []string{"Active loans", "Paid out", "Principal left", "Collected of what was due", "Overdue", "Left to lend"},
-		"Partner", "Active loans", "Paid out", "Principal left", "Collected of what was due", "Overdue", "Left to lend")
+	t := table(title, "No lending partner is on record.", []string{"Active loans", "Paid out", "Principal left", "Collected of what was due", "Late loans", "Overdue", "Left to lend"},
+		"Partner", "Active loans", "Paid out", "Principal left", "Collected of what was due", "Late loans", "Overdue", "Left to lend")
 	for _, x := range lenders {
 		sum := Sum(of(list, x.ID), on)
 		late := number(short(sum.Overdue))
 		if sum.Late > 0 {
-			late.Text += "\n" + plural(sum.Late, "loan", "loans")
 			late.Href, late.Tone = LoansPath+"?show=overdue&mfi="+x.ID, "danger"
 		}
-		t.Rows = append(t.Rows, row(linked(x.Name, PartnersPath+"/"+x.ID), number(desk.Thousands(int64(sum.Active))), number(short(sum.Disbursed)), number(short(sum.Outstanding)), number(percent(sum.Collected())), late, number(short(x.left))))
+		t.Rows = append(t.Rows, row(linked(x.Name, PartnersPath+"/"+x.ID), number(desk.Thousands(int64(sum.Active))), number(short(sum.Disbursed)), number(short(sum.Outstanding)), number(percent(sum.Collected())), number(desk.Thousands(int64(sum.Late))), late, number(short(x.left))))
 	}
 	return t, nil
 }
@@ -145,11 +145,9 @@ func (s *Service) partner(ctx context.Context, p auth.Principal, id string) (*sc
 		page.Header.Actions = []*screensv1.PageAction{button("meet", "Plan meeting", meet, true), button("remind", "Send reminder", at+"/remind", false), button("money", "Record money sent", at+"/money", false)}
 	}
 	loans := LoansPath + "?mfi=" + id
-	page.Blocks = append(page.Blocks, pagedraw.Strip("Loans", metric("Active loans", desk.Thousands(int64(t.Active)), "", loans+"&show=active", ""), metric("Principal left", short(t.Outstanding), "", loans+"&show=active", ""),
+	page.Blocks = append(page.Blocks, pagedraw.Strip("", metric("Active loans", desk.Thousands(int64(t.Active)), "", loans+"&show=active", ""), metric("Principal left", short(t.Outstanding), "", loans+"&show=active", ""),
 		metric("Collected of what was due", percent(t.Collected()), "", "", ""), metric("Overdue", short(t.Overdue), plural(t.Late, "loan", "loans"), loans+"&show=overdue", map[bool]string{true: "danger"}[t.Late > 0])))
 	page.Blocks = append(page.Blocks, reportedOnly(t)...)
-	page.Blocks = append(page.Blocks, pagedraw.Strip("Money from Edify", metric("Received", short(x.received), "", "", ""), metric("Lent to schools", short(x.lent), "", "", ""), metric("Left to lend", short(x.left), "with what schools paid back", "", ""),
-		metric("Lent from its own money", short(x.own), "", "", "")))
 	sent, err := s.sent(ctx, id, p.ActiveRole)
 	if err != nil {
 		return nil, err
@@ -161,7 +159,10 @@ func (s *Service) partner(ctx context.Context, p auth.Principal, id string) (*sc
 		}
 		page.Blocks = append(page.Blocks, pagedraw.Block(talk))
 	}
-	page.Blocks = append(page.Blocks, pagedraw.Block(sent))
+	money := []string{"Received from Edify", "Lent from it", "Lent from its own money", "Left to lend"}
+	sums := table("Money to lend", "", money, append([]string{"Currency"}, money...)...)
+	sums.Rows = append(sums.Rows, row(text(homecountry.Currency), number(desk.Thousands(x.received.Whole())), number(desk.Thousands(x.lent.Whole())), number(desk.Thousands(x.own.Whole())), number(desk.Thousands(x.left.Whole()))))
+	page.Blocks = append(page.Blocks, pagedraw.Block(sums), pagedraw.Block(sent))
 	return page, nil
 }
 
