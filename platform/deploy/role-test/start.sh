@@ -5,6 +5,7 @@
 #   ./start.sh stop     stop what this script started
 #   ./start.sh reset    put the made-up data back as it was
 set -euo pipefail
+export LC_ALL="${LC_ALL:-en_US.UTF-8}" # PostgreSQL does not start on a Mac without it.
 cd "$(dirname "$0")"; HERE="$PWD"; RUN="$HERE/run"; DB="$HOME/.edify-role-test/pg"
 PGBIN="${PGBIN:-$(for v in 16 17 18; do for d in "$(brew --prefix 2>/dev/null)/opt/postgresql@$v/bin" "/Applications/Postgres.app/Contents/Versions/$v/bin" "/usr/lib/postgresql/$v/bin"; do [ -x "$d/initdb" ] && echo "$d" && break 2; done; done)}"
 [ -n "$PGBIN" ] || { echo "PostgreSQL 16 or newer was not found. Set PGBIN to its bin folder."; exit 1; }

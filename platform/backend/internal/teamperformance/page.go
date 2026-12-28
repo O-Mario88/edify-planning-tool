@@ -250,11 +250,11 @@ func (v *pageView) summaryTab() []*node {
 	regions := el("section", "tp-card", cardHead("Performance Against Target · By "+bd.label(),
 		"Year to the end of "+v.per.label()+" · change since the end of "+v.per.previousLabel()))
 	if len(bd.levels) > 1 {
-		nav := el("nav", "tp-subnav")
+		by := &screensv1.PageLinkTabs{Label: "Break down"}
 		for _, level := range bd.levels {
-			nav.Add(link2("?"+link([][2]string{{"by", level}}), "By "+rules.BreakdownLabels[level]))
+			by.Tabs = append(by.Tabs, &screensv1.PageLinkTab{Label: "By " + rules.BreakdownLabels[level], Href: "?" + link([][2]string{{"by", level}}), Active: level == bd.level})
 		}
-		by := el("div", "tp-by", nav)
+		out = append(out, preBlock(&screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: by}}))
 		if bd.narrowedTo() != "" {
 			var what *node
 			if bd.inLead != "" {
@@ -266,15 +266,14 @@ func (v *pageView) summaryTab() []*node {
 				}
 				what = span("", bd.inRegion+" · "+noun)
 			}
-			by.Add(para("tp-trail", link2("?"+link([][2]string{{"by", bd.levels[0]}}), "All regions"), span("", "›"), what))
+			regions.Add(para("tp-trail", link2("?"+link([][2]string{{"by", bd.levels[0]}}), "All regions"), span("", "›"), what))
 		} else if bd.below() != "" {
 			noun := "CCEOs"
 			if bd.level == levelRegion {
 				noun = "Programme Leads"
 			}
-			by.Add(para("tp-note", "Open a "+pyLower(bd.label())+" to see its "+noun+"."))
+			regions.Add(para("tp-note", "Open a "+pyLower(bd.label())+" to see its "+noun+"."))
 		}
-		regions.Add(by)
 	}
 	if len(bd.columns) == 0 {
 		var msg string
