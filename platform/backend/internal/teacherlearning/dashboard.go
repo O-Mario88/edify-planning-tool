@@ -7,8 +7,10 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/learnerstate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/meetings"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
@@ -105,7 +107,11 @@ func (v *view) dashboard(rest []string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	return answer(v.header("Teacher Learning Dashboard", "Who learns online, how far they are, and what waits for somebody."), append(blocks, soon, v.others())...), nil
+	h := v.header("Teacher Learning Dashboard", "Who learns online, how far they are, and what waits for somebody.")
+	if len(v.managed()) > 0 {
+		h.Actions = append(h.Actions, desk.Button("Add recommendation", regional.Root+"/recommendations/new", false))
+	}
+	return answer(h, append(blocks, soon, v.others())...), nil
 }
 
 // owed is what waits for somebody, with where to do it.
@@ -199,7 +205,7 @@ func (v *view) funnelBy(by string, w where) (map[string]funnel, error) {
 // held are the region's meetings of the chosen year, each once however many
 // countries it was for.
 func (v *view) held() ([]meetings.Brief, error) {
-	return meetings.Briefs(v.ctx, v.s.DB, ids(v.places), `s.fy = $2 AND s.status <> 'cancelled' AND EXISTS (SELECT 1 FROM org_structure.online_session_country kc WHERE kc.session_id = s.id AND kc.country_id::text = ANY($1)) ORDER BY s.starts_at, s.id`, v.fy)
+	return meetings.Briefs(v.ctx, v.s.DB, ids(v.places), orgstructure.LearningMeetings+` AND s.fy = $2 AND s.status <> 'cancelled' AND EXISTS (SELECT 1 FROM org_structure.online_session_country kc WHERE kc.session_id = s.id AND kc.country_id::text = ANY($1)) ORDER BY s.starts_at, s.id`, v.fy)
 }
 
 func (v *view) meetingPerformance() (*screensv1.PageBlock, error) {
@@ -248,7 +254,7 @@ func (v *view) countryPerformance() (*screensv1.PageBlock, error) {
 			f.add(funnel(y.Learning))
 			n[p.ID] = f
 		}
-		rows = append(rows, regional.RowOf(append([]*screensv1.PageCell{regional.Link(p.Name, Root+"/dashboard?country="+p.Code+"&fy="+v.fy)}, n[p.ID].cells()...)...))
+		rows = append(rows, regional.RowOf(append([]*screensv1.PageCell{regional.Link(p.Name, v.dashboardAt()+"?country="+p.Code+"&fy="+v.fy)}, n[p.ID].cells()...)...))
 	}
 	return regional.Table("Country performance, FY"+v.fy, "", cols("Country", "#Registered", "#Approved", "#Onboarded", "#Started", "#Completed", "#Certified"), rows), nil
 }
@@ -294,7 +300,7 @@ func (v *view) soon() (*screensv1.PageBlock, error) {
 	if len(v.region) == 0 {
 		return nil, nil
 	}
-	list, err := meetings.Briefs(v.ctx, v.s.DB, ids(v.places), `s.status = 'planned' AND s.starts_at > $2 AND s.starts_at < $3 AND EXISTS (SELECT 1 FROM org_structure.online_session_country kc WHERE kc.session_id = s.id AND kc.country_id::text = ANY($1)) ORDER BY s.starts_at, s.id LIMIT 8`, v.now, v.now.AddDate(0, 0, 30))
+	list, err := meetings.Briefs(v.ctx, v.s.DB, ids(v.places), orgstructure.LearningMeetings+` AND s.status = 'planned' AND s.starts_at > $2 AND s.starts_at < $3 AND EXISTS (SELECT 1 FROM org_structure.online_session_country kc WHERE kc.session_id = s.id AND kc.country_id::text = ANY($1)) ORDER BY s.starts_at, s.id LIMIT 8`, v.now, v.now.AddDate(0, 0, 30))
 	if err != nil {
 		return nil, err
 	}

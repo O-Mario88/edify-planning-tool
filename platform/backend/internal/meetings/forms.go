@@ -178,10 +178,10 @@ func whole(c *desk.Call, name string, none int) (int, error) {
 	return n, nil
 }
 
-// items are the catalogue's activities of a kind.
-func items(c *desk.Call, kind string) (desk.Choices, error) {
+// items are the catalogue's activities of a kind that a position plans.
+func items(c *desk.Call, position, kind string) (desk.Choices, error) {
 	type line struct{ ID, Name, Code, Category string }
-	list, err := desk.Rows[line](c, `SELECT i.id, i.display_name, i.stable_code, i.programme_category FROM activity_catalogue_item i WHERE i.status = 'active' AND i.workflow_kind = 'field_event' AND i.non_school_allowed AND i.stable_code LIKE 'REGIONAL%' ORDER BY i.display_name, i.id`)
+	list, err := desk.Rows[line](c, `SELECT i.id, i.display_name, i.stable_code, i.programme_category FROM activity_catalogue_item i WHERE i.status = 'active' AND i.workflow_kind = 'field_event' AND i.non_school_allowed AND i.stable_code LIKE 'REGIONAL%' AND i.stable_code <> ALL($1) ORDER BY i.display_name, i.id`, orgstructure.OthersActivities(position))
 	out := desk.Choices{}
 	for _, x := range list {
 		if kind == "" || KindOf(x.Code, x.Category) == kind {
@@ -216,7 +216,8 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if !Kinds.Has(kind) {
 		kind = ""
 	}
-	list, err := items(c, kind)
+	at, _ := a.Position(r.ID)
+	list, err := items(c, at.Position.Key, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -248,11 +249,13 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if len(aims) > 0 {
 		out = append(out, desk.Select("goal", "Priority it serves", c.Query.Get("goal"), false, aims.Options("None")))
 	}
-	learning, err := s.learning(c, c.Query.Get("course"), c.Query.Get("cohort"), "What it is about")
-	if err != nil {
-		return nil, err
+	if learns(a) {
+		learning, err := s.learning(c, c.Query.Get("course"), c.Query.Get("cohort"), "What it is about")
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, learning...)
 	}
-	out = append(out, learning...)
 	out = append(out, desk.Heading("When"), day, last, clock("time", "Start time", "", true, "24 hours."), number("minutes", "Length in minutes", "60", 10, 720, true, "Each day, when it takes several."), desk.Select("zone", "Time zone", homecountry.ZoneName, true, zones.Options("")),
 		desk.Select("repeats", "Repeats", "", false, Repeats.Options("Does not repeat")), when(number("every", "Days between two", "", 1, 366, false, ""), "repeats", "custom"), when(number("times", "How many in all", "4", 2, mostTimes, false, "Each one can be moved or cancelled on its own."), "repeats", codes(Repeats)...),
 		desk.Heading("How"), desk.Select("mode", "Taking part", mode, true, Modes.Options("")), when(help(desk.Input("text", "platform", "Platform", "", false), "Google Meet, Zoom or another."), "mode", Online, Hybrid),
@@ -260,7 +263,7 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 		when(desk.Input("text", "venue", "Venue", "", false), "mode", Physical, Hybrid), when(desk.Area("travel", "Travel arrangements", "", false, 1000, ""), "mode", Physical, Hybrid),
 		number("expect", "People expected", "", 0, 100000, false, "Used to work out the cost of meeting in person."), desk.Checks("required", "Staff who must be there", nil, facilitators.Options("")), help(desk.Input("text", "facilitator", "Facilitator, as invitations name them", c.Person.Name, false), ""),
 		desk.Area("agenda", "Agenda", "", false, 4000, ""), desk.Area("materials", "Materials and digital resources", "", false, 2000, ""), desk.Input("text", "contact", "Contact for questions", c.Person.Email, false))
-	who, err := s.audience(c, in, c.Query.Get("group"))
+	who, err := s.audience(c, a, in, c.Query.Get("group"))
 	if err != nil {
 		return nil, err
 	}
@@ -272,9 +275,12 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 		}
 		out = append(out, hidden("missed", missed), desk.Note("Everybody marked absent from “"+m.Title+"” is invited.", "info"))
 	}
-	picked := teachersIn(c.Query.Get("teachers"))
+	picked := []string{}
+	if learns(a) {
+		picked = teachersIn(c.Query.Get("teachers"))
+	}
 	// The teachers can also be named by their registrations.
-	if list := teachersIn(c.Query.Get("registrations")); len(list) > 0 {
+	if list := teachersIn(c.Query.Get("registrations")); learns(a) && len(list) > 0 {
 		if picked, err = desk.Column[string](c, `SELECT DISTINCT teacher_id::text FROM teacher_learning.application WHERE id::text = ANY($1) AND country_id::text = ANY($2) ORDER BY 1`, list, orgstructure.IDs(in)); err != nil {
 			return nil, err
 		}
@@ -285,7 +291,7 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	out = append(out, desk.Heading("Reminders"), desk.Checks("reminders", "Remind people", []string{"10080", "4320", "1440", "60", "15"}, Reminders.Options("")), desk.Note("Nobody is written to when you save. Check the list of people first, then send the invitations.", "info"))
 	title := "Schedule an activity"
 	if kind != "" {
-		title = "Schedule " + map[string]string{"meeting": "a meeting", "orientation": "an orientation", "training": "online training", "workshop": "a workshop", "visit": "a school visit", "followup": "a follow-up", "other": "another activity"}[kind]
+		title = "Schedule " + map[string]string{"meeting": "a meeting", "orientation": "an orientation", "training": trainings(a), "workshop": "a workshop", "visit": "a school visit", "followup": "a follow-up", "other": "another activity"}[kind]
 	}
 	return desk.Form(title, r.Name, "Schedule", out...), nil
 }
@@ -327,7 +333,7 @@ func (s *Service) learning(c *desk.Call, course, cohort, title string) ([]*desk.
 }
 
 // audience are the fields that say whom a meeting is for.
-func (s *Service) audience(c *desk.Call, in []orgstructure.Country, group string) ([]*desk.Item, error) {
+func (s *Service) audience(c *desk.Call, a *orgstructure.Access, in []orgstructure.Country, group string) ([]*desk.Item, error) {
 	ids, ticked := orgstructure.IDs(in), []string{}
 	if len(in) == 1 {
 		ticked = ids
@@ -344,23 +350,28 @@ func (s *Service) audience(c *desk.Call, in []orgstructure.Country, group string
 	if err != nil {
 		return nil, err
 	}
-	groups := []string{}
-	if Groups().Has(group) {
+	groups, offered := []string{}, groupsFor(a)
+	if offered.Has(group) {
 		groups = append(groups, group)
 	}
-	return []*desk.Item{desk.Heading("Who it is for"), reloads(desk.Checks("countries", "Countries", ticked, countryChoices(in).Options("")), Root+"/sub-regions", "sub_regions"),
-		help(desk.Checks("groups", "People", groups, Groups().Options("")), "Somebody in several groups is invited once."),
+	out := []*desk.Item{desk.Heading("Who it is for"), reloads(desk.Checks("countries", "Countries", ticked, countryChoices(in).Options("")), Root+"/sub-regions", "sub_regions"),
+		help(desk.Checks("groups", "People", groups, offered.Options("")), "Somebody in several groups is invited once."),
 		help(reloads(desk.Checks("sub_regions", "Only these sub-regions", nil, areas.Options("")), Root+"/districts", "districts"), "Leave every place empty for the whole of each country. A country with no place chosen is taken whole."),
 		reloads(desk.Checks("districts", "Only these districts", nil, places.Options("")), Root+"/clusters", "clusters"), help(desk.Checks("clusters", "Only these clusters", nil, nil), "Tick a district to see its clusters."), desk.Area("schools", "Only these schools", "", false, 8000, "School codes, one on each line"),
-		desk.Select("school_type", "School type", "", false, desk.Choices{{"core", "Core"}, {"client", "Client"}, {"champion", "Champion"}}.Options("Every type")), desk.Checks("staff", "Only schools of these CCEOs and Program Leads", nil, staff.Options("")),
-		desk.Input("text", "subject", "Teaches the subject", "", false), desk.Input("text", "grade", "Teaches the class", "", false), desk.Select("ready", "Device and internet", "", false, desk.Choices(learnerstate.Ready).Options("Any")),
-		desk.Area("guests", "Guests and outside facilitators", "", false, 4000, "One on each line: name, email or phone")}, nil
+		desk.Select("school_type", "School type", "", false, desk.Choices{{"core", "Core"}, {"client", "Client"}, {"champion", "Champion"}}.Options("Every type")), desk.Checks("staff", "Only schools of these CCEOs and Program Leads", nil, staff.Options(""))}
+	if learns(a) {
+		out = append(out, desk.Input("text", "subject", "Teaches the subject", "", false), desk.Input("text", "grade", "Teaches the class", "", false), desk.Select("ready", "Device and internet", "", false, desk.Choices(learnerstate.Ready).Options("Any")))
+	}
+	return append(out, desk.Area("guests", "Guests and outside facilitators", "", false, 4000, "One on each line: name, email or phone")), nil
 }
 
 // readAudience is what audience's fields say.
-func (s *Service) readAudience(c *desk.Call, in []string) (Rule, []Guest, error) {
+func (s *Service) readAudience(c *desk.Call, a *orgstructure.Access, in []string) (Rule, []Guest, error) {
 	v := c.Values
 	r := Rule{Groups: v.List("groups"), SubRegions: v.List("sub_regions"), Districts: v.List("districts"), Clusters: v.List("clusters"), SchoolType: v.Text("school_type"), Subject: v.Text("subject"), Grade: v.Text("grade"), Ready: v.Text("ready"), Missed: v.Text("missed")}
+	if offered := groupsFor(a); slices.ContainsFunc(r.Groups, func(g string) bool { return !offered.Has(g) }) {
+		return r, nil, desk.Refuse("Choose groups from the list.")
+	}
 	// The district already says more than its sub-region.
 	if len(r.Districts) > 0 {
 		r.SubRegions = nil
@@ -429,6 +440,9 @@ func (s *Service) savePlan(c *desk.Call) (desk.Answer, error) {
 	if err != nil {
 		return none, err
 	}
+	if err := staffOnly(a, c.Values); err != nil {
+		return none, err
+	}
 	v := c.Values
 	in, err := chosen(v.List("countries"), a.Countries(r.ID, orgstructure.Meetings))
 	if err != nil {
@@ -492,7 +506,7 @@ func (s *Service) savePlan(c *desk.Call) (desk.Answer, error) {
 			p.Reminders = append(p.Reminders, n)
 		}
 	}
-	rule, guests, err := s.readAudience(c, orgstructure.IDs(in))
+	rule, guests, err := s.readAudience(c, a, orgstructure.IDs(in))
 	if err != nil {
 		return none, err
 	}
@@ -770,16 +784,22 @@ func (s *Service) peopleForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if err != nil {
 		return nil, err
 	}
-	who, err := s.audience(c, in, "")
+	a, err := orgstructure.Resolve(c, c.Q, c.Person, c.Today())
 	if err != nil {
 		return nil, err
 	}
-	about, err := s.learning(c, m.Course, m.Cohort, "Teachers of")
+	out, err := s.audience(c, a, in, "")
 	if err != nil {
 		return nil, err
 	}
-	out := append([]*desk.Item{desk.Area("find", "Teachers by email, phone or teacher number", "", false, 8000, "One on each line")}, who...)
-	out = append(out, about...)
+	if learns(a) {
+		about, err := s.learning(c, m.Course, m.Cohort, "Teachers of")
+		if err != nil {
+			return nil, err
+		}
+		out = append([]*desk.Item{desk.Area("find", "Teachers by email, phone or teacher number", "", false, 8000, "One on each line")}, out...)
+		out = append(out, about...)
+	}
 	if m.Sent != nil {
 		out = append(out, desk.Note("The invitations were sent, so people added now are invited at once.", "info"))
 	}
@@ -817,6 +837,13 @@ func (s *Service) savePeople(c *desk.Call) (desk.Answer, error) {
 	if err := m.planned(); err != nil {
 		return none, err
 	}
+	a, err := orgstructure.Resolve(c, c.Q, c.Person, c.Today())
+	if err != nil {
+		return none, err
+	}
+	if err := staffOnly(a, c.Values); err != nil {
+		return none, err
+	}
 	before, err := s.invitedNow(c, m.ID)
 	if err != nil {
 		return none, err
@@ -834,7 +861,7 @@ func (s *Service) savePeople(c *desk.Call) (desk.Answer, error) {
 			return none, err
 		}
 	}
-	rule, guests, err := s.readAudience(c, orgstructure.IDs(picked))
+	rule, guests, err := s.readAudience(c, a, orgstructure.IDs(picked))
 	if err != nil {
 		return none, err
 	}
@@ -887,6 +914,13 @@ func (s *Service) cameForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if err != nil {
 		return nil, err
 	}
+	a, err := orgstructure.Resolve(c, c.Q, c.Person, c.Today())
+	if err != nil {
+		return nil, err
+	}
+	if !learns(a) {
+		return desk.Form("Add people who came", m.Title, "Mark as present", desk.Area("guests", "Who came", "", true, 4000, "One on each line: name, email or phone"), desk.Select("country", "Their country", in[0].ID, true, countryChoices(in).Options(""))), nil
+	}
 	return desk.Form("Add people who came", m.Title, "Mark as present", desk.Area("find", "Teachers by email, phone or teacher number", "", false, 8000, "One on each line"), desk.Area("guests", "Others", "", false, 4000, "One on each line: name, email or phone"),
 		desk.Select("country", "Country of the others", in[0].ID, true, countryChoices(in).Options("")), desk.Link("Upload an attendance report", "/teacher-learning/uploads/new?kind=attendance&meeting="+m.ID), desk.Link("Register a teacher who is not in the directory", "/teacher-learning/teachers/add?meeting="+m.ID),
 		desk.Note("Coming to a meeting enrols nobody on a course.", "info")), nil
@@ -900,6 +934,13 @@ func (s *Service) saveCame(c *desk.Call) (desk.Answer, error) {
 	}
 	if m.Status == Cancelled || m.Started == nil && m.Starts.After(c.Now) {
 		return none, desk.Refuse("This meeting has not started yet, or was cancelled.")
+	}
+	a, err := orgstructure.Resolve(c, c.Q, c.Person, c.Today())
+	if err != nil {
+		return none, err
+	}
+	if err := staffOnly(a, c.Values); err != nil {
+		return none, err
 	}
 	teachers, unknown, err := s.known(c, in, c.Values.Text("find"))
 	if err != nil {
@@ -1283,7 +1324,7 @@ func (s *Pages) Download(store Store) func(string) (func(context.Context, auth.P
 			if err != nil {
 				return "", nil, true, err
 			}
-			list, err := read(ctx, s.DB, `s.id::text = $1 AND s.evidence_stored <> ''`, m[1])
+			list, err := read(ctx, s.DB, `s.id::text = $1 AND s.evidence_stored <> '' AND `+mineOf(access, access.Regions(orgstructure.Meetings)), m[1])
 			if err != nil {
 				return "", nil, true, err
 			}

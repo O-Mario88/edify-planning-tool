@@ -20,15 +20,15 @@ func (v *view) monitoringPage(rest []string) (*screensv1.GetPageResponse, error)
 	if len(rest) > 0 {
 		return nil, gone()
 	}
-	switch v.tab {
-	case "classroom":
-		return v.classroom()
-	case "feedback":
-		return v.feedback()
-	case "recommendations":
-		return v.recommendations()
+	build := map[string]func() (*screensv1.GetPageResponse, error){"classroom": v.classroom, "feedback": v.feedback, "recommendations": v.recommendations}[v.tab]
+	if build == nil {
+		build = v.implementation
 	}
-	return v.implementation()
+	out, err := build()
+	if err == nil && !v.opens("dashboard") {
+		out.Blocks = append(out.Blocks, v.others())
+	}
+	return out, err
 }
 
 // implementation is where each cohort stands beside its own calendar.

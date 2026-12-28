@@ -63,7 +63,7 @@ func (s *Service) Host(c *desk.Call, id string, lock bool) (Meeting, []orgstruct
 	if resolved != nil {
 		return m, nil, resolved
 	}
-	in = hosted(m, a.Countries(m.Region, orgstructure.Meetings))
+	in = hostsAt(a, m)
 	if len(in) == 0 {
 		own, is, failed := hostOf(c, c.Q, c.Person)
 		if failed != nil {
@@ -77,6 +77,16 @@ func (s *Service) Host(c *desk.Call, id string, lock bool) (Meeting, []orgstruct
 		return Meeting{}, nil, err
 	}
 	return m, in, nil
+}
+
+// hostsAt are the countries of a meeting whose people a regional position
+// looks after here: its organizer's own position, or the region's lead.
+func hostsAt(a *orgstructure.Access, m Meeting) []orgstructure.Country {
+	posts := a.Posts(m.Region, orgstructure.Meetings)
+	if !slices.Contains(posts, m.OwnerPosition) && !slices.Contains(posts, orgstructure.RVP) {
+		return nil
+	}
+	return hosted(m, a.Countries(m.Region, orgstructure.Meetings))
 }
 
 func hosted(m Meeting, list []orgstructure.Country) []orgstructure.Country {
@@ -227,7 +237,7 @@ func (s *Service) Outgoing(c *desk.Call) ([]parcels.Parcel, error) {
 			return nil, fmt.Errorf("meetings: reading whom a meeting is for: %w", err)
 		}
 		x := parcels.Meeting{ID: m.ID, Revision: m.Revision, Status: m.Status, Kind: m.Kind, Mode: m.Mode, Title: m.Title, Item: item, Starts: m.Starts.UTC(), Minutes: m.Minutes, LastDay: day(m.Ends), Zone: m.Zone, Purpose: m.Purpose, Description: m.Description, Expected: m.Expected,
-			Course: m.Course, Cohort: m.Cohort, Intervention: m.Intervention, Platform: m.Platform, Link: m.Link, AccessNotes: m.AccessNotes, Venue: m.Venue, TravelNotes: m.TravelNotes, Agenda: m.Agenda, Materials: m.Materials, Facilitator: m.Facilitator, Organizer: m.OwnerName, Contact: m.OwnerContact,
+			Course: m.Course, Cohort: m.Cohort, Intervention: m.Intervention, Platform: m.Platform, Link: m.Link, AccessNotes: m.AccessNotes, Venue: m.Venue, TravelNotes: m.TravelNotes, Agenda: m.Agenda, Materials: m.Materials, Facilitator: m.Facilitator, Organizer: m.OwnerName, Position: m.OwnerPosition, Contact: m.OwnerContact,
 			Reminders: m.Reminders, Series: m.Series, Place: m.Place, Repeats: m.Repeats, Sent: utc(m.Sent), Started: utc(m.Started), HeldFrom: utc(m.HeldFrom), HeldTo: utc(m.HeldTo)}
 		if m.Status == Cancelled {
 			x.Outcome = m.Outcome
@@ -370,18 +380,22 @@ func (s *Service) Receive(c *desk.Call, from string, x parcels.Meeting) error {
 		_, err := c.Exec(`UPDATE org_structure.online_session SET revision = $2 WHERE id = $1::uuid`, x.ID, x.Revision)
 		return err
 	}
+	post := x.Position
+	if _, known := orgstructure.PositionOf(post); !known {
+		post = orgstructure.OTC // The only role that planned with other countries at first.
+	}
 	var item string
 	if _, err := c.One(`SELECT id FROM activity_catalogue_item WHERE stable_code = $1`, []any{x.Item}, &item); err != nil {
 		return err
 	}
 	if _, err := c.Exec(`INSERT INTO org_structure.online_session (id, region_id, origin, catalogue_item_id, fy, title, starts_at, minutes, ends_on, facilitator, join_link, ssa_intervention, created_by, created_at, kind, mode, owner_name, owner_contact, time_zone, purpose, description, expected, course_code, cohort_code, platform, access_notes,
-  venue, travel_notes, materials, agenda, audience, reminders, series_id, series_place, repeats, revision, started_at, updated_at)
- VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, '', $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, NULLIF($32, '')::uuid, $33, $34, $35, $36, $13)
+  venue, travel_notes, materials, agenda, audience, reminders, series_id, series_place, repeats, revision, started_at, owner_position, updated_at)
+ VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, '', $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, NULLIF($32, '')::uuid, $33, $34, $35, $36, $37, $13)
  ON CONFLICT (id) DO UPDATE SET fy = EXCLUDED.fy, title = EXCLUDED.title, starts_at = EXCLUDED.starts_at, minutes = EXCLUDED.minutes, ends_on = EXCLUDED.ends_on, facilitator = EXCLUDED.facilitator, join_link = EXCLUDED.join_link, owner_name = EXCLUDED.owner_name, owner_contact = EXCLUDED.owner_contact, purpose = EXCLUDED.purpose,
   description = EXCLUDED.description, expected = EXCLUDED.expected, platform = EXCLUDED.platform, access_notes = EXCLUDED.access_notes, venue = EXCLUDED.venue, travel_notes = EXCLUDED.travel_notes, materials = EXCLUDED.materials, agenda = EXCLUDED.agenda, audience = EXCLUDED.audience, reminders = EXCLUDED.reminders,
   revision = EXCLUDED.revision, started_at = EXCLUDED.started_at, updated_at = EXCLUDED.updated_at`,
 		x.ID, region, from, item, schooldirectory.FYOfDay(dayOf(x.Starts, homecountry.ZoneName)), cut(x.Title, 200), x.Starts, x.Minutes, last, cut(x.Facilitator, 160), x.Link, cut(x.Intervention, 60), c.Now, x.Kind, x.Mode, cut(x.Organizer, 160), cut(x.Contact, 254), x.Zone, x.Purpose, x.Description, x.Expected,
-		x.Course, x.Cohort, cut(x.Platform, 48), x.AccessNotes, cut(x.Venue, 255), x.TravelNotes, x.Materials, x.Agenda, raw, reminders(x.Reminders), x.Series, max(x.Place, 1), x.Repeats, x.Revision, x.Started); err != nil {
+		x.Course, x.Cohort, cut(x.Platform, 48), x.AccessNotes, cut(x.Venue, 255), x.TravelNotes, x.Materials, x.Agenda, raw, reminders(x.Reminders), x.Series, max(x.Place, 1), x.Repeats, x.Revision, x.Started, post); err != nil {
 		return err
 	}
 	if _, err := c.Exec(`INSERT INTO org_structure.online_session_country (session_id, country_id) VALUES ($1::uuid, $2::uuid) ON CONFLICT DO NOTHING`, x.ID, home); err != nil {

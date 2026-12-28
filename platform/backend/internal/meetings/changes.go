@@ -47,7 +47,7 @@ type Meeting struct {
 	Sent, Started, HeldFrom, HeldTo                    *time.Time
 	Notes, Audience                                    []byte
 	Covered, Countries                                 []string
-	ActivityStatus                                     string
+	ActivityStatus, OwnerPosition                      string
 	ActivityDay                                        *time.Time
 }
 
@@ -55,7 +55,7 @@ const columns = `SELECT s.id::text, s.region_id::text, s.kind, s.mode, s.title, 
  s.starts_at, s.ends_on, s.minutes, s.time_zone, s.purpose, s.description, s.expected, s.priority_id, s.milestone_id, s.project_id, s.course_code, s.cohort_code, s.platform, s.join_link, s.access_notes, s.venue, s.district_id,
  s.travel_notes, s.materials, s.agenda, s.facilitator, s.ssa_intervention, s.outcome, s.recording, s.repeats, s.evidence_stored, s.evidence_name, COALESCE(s.series_id::text, ''), s.series_place, s.revision, s.reminders,
  s.sent_at, s.started_at, s.held_from, s.held_to, s.notes, s.audience, s.covered, ARRAY(SELECT k.country_id::text FROM org_structure.online_session_country k JOIN country_registry.country c ON c.id = k.country_id WHERE k.session_id = s.id ORDER BY c.name)::text[],
- COALESCE(act.status, ''), COALESCE(act.planned_date, (act.scheduled_date AT TIME ZONE '%s')::date)
+ COALESCE(act.status, ''), s.owner_position, COALESCE(act.planned_date, (act.scheduled_date AT TIME ZONE '%s')::date)
  FROM org_structure.online_session s LEFT JOIN activity_catalogue_item i ON i.id = s.catalogue_item_id LEFT JOIN activity act ON act.id = s.activity_id WHERE `
 
 // querier reads for a page or a save.

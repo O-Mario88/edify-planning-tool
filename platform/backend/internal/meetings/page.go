@@ -108,7 +108,10 @@ func (s *Pages) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extra,
 	}
 	entry := []navigation.Extra{{Label: "Meetings and Orientations", URL: Root, Icon: "calendar", Key: "regional_meetings"}}
 	for _, r := range access.Regions(orgstructure.Meetings) {
-		if _, held := access.Position(r.ID); held {
+		if at, held := access.Position(r.ID); held {
+			if at.Position.Key == orgstructure.OTC {
+				entry[0].Section = "ONLINE LEARNING" // Beside the courses it is about.
+			}
 			return entry, nil
 		}
 	}
@@ -145,7 +148,7 @@ func (v *view) seen() string {
 	if v.host != nil {
 		return "s.origin <> ''"
 	}
-	return "true"
+	return mineOf(v.access, v.regions)
 }
 
 func (v *view) allowed() []string {
@@ -165,8 +168,8 @@ func (v *view) plans() bool {
 
 // PlanActions are the buttons that plan each kind of work, for this page and
 // the Planning page.
-func PlanActions() []*screensv1.PageAction {
-	return []*screensv1.PageAction{desk.Button("Schedule meeting", Root+"/plan?kind=meeting", true), desk.Button("Schedule orientation", Root+"/plan?kind=orientation", false), desk.Button("Schedule online training", Root+"/plan?kind=training", false),
+func PlanActions(a *orgstructure.Access) []*screensv1.PageAction {
+	return []*screensv1.PageAction{desk.Button("Schedule meeting", Root+"/plan?kind=meeting", true), desk.Button("Schedule orientation", Root+"/plan?kind=orientation", false), desk.Button("Schedule "+trainings(a), Root+"/plan?kind=training", false),
 		desk.Button("Schedule workshop", Root+"/plan?kind=workshop", false), desk.Button("Schedule school visit", Root+"/plan?kind=visit", false), desk.Button("Schedule follow-up", Root+"/plan?kind=followup", false), desk.Button("Schedule other activity", Root+"/plan?kind=other", false)}
 }
 
@@ -214,7 +217,7 @@ func (v *view) list() (*screensv1.GetPageResponse, error) {
 	}
 	h := &screensv1.PageHeader{Eyebrow: v.regions[0].Name, Title: "Meetings and Orientations", Description: "Plan once for one country or several, invite people, record who came and follow up."}
 	if v.plans() {
-		h.Actions = PlanActions()
+		h.Actions = PlanActions(v.access)
 	}
 	out := &screensv1.GetPageResponse{Header: h}
 	for _, x := range tabs {
@@ -385,7 +388,7 @@ var outcomes = desk.Choices{{"done", "Orientation completed"}, {"again", "Needs 
 var sent = map[string][2]string{"waiting": {"Waiting to go", "info"}, "accepted": {"Sent", "info"}, "delivered": {"Delivered", "success"}, "failed": {"Failed", "danger"}, "dropped": {"Not sent", "neutral"}}
 
 func (v *view) one(id string) (*screensv1.GetPageResponse, error) {
-	list, err := read(v.ctx, v.s.DB, `s.id::text = $1`, id)
+	list, err := read(v.ctx, v.s.DB, `s.id::text = $1 AND `+v.seen(), id)
 	if err != nil {
 		return nil, err
 	}
@@ -405,7 +408,7 @@ func (v *view) one(id string) (*screensv1.GetPageResponse, error) {
 	ids := orgstructure.IDs(in)
 	runs := m.Owner == v.p.UserID && m.Origin == ""
 	// Another country's meeting is this one's to look after, not to change.
-	hosts := m.Origin != "" && v.s.Service.Joined && len(hosted(m, in)) > 0 && (v.host != nil || len(v.access.Countries(m.Region, orgstructure.Meetings)) > 0)
+	hosts := m.Origin != "" && v.s.Service.Joined && len(hosted(m, in)) > 0 && (v.host != nil || len(hostsAt(v.access, m)) > 0)
 	base := Root + "/" + m.ID
 	text, tone := state(m.Status, m.Started, m.Sent, m.Starts, v.now)
 	h := &screensv1.PageHeader{Eyebrow: Kinds.Label(m.Kind), Title: m.Title, Description: m.ItemName, BackLabel: "Meetings and Orientations", BackHref: Root, Badges: []*screensv1.PageBadge{{Text: text, Tone: tone}}}
@@ -676,7 +679,7 @@ func (v *view) register(m Meeting, countries []string, runs, begun bool) (*scree
 	out := []*screensv1.PageRow{}
 	if _, err := pgx.ForEachRow(rows, []any{&id, &kind, &teacher, &name, &school, &schoolName, &in, &district, &answer, &note, &came, &trouble, &support, &outcome, &required, &late, &email, &phone, &rating, &comment, &message, &problem}, func() error {
 		who, at := &screensv1.PageCell{Text: name, Strong: true}, regional.Cell(regional.OrNone(schoolName))
-		if teacher != "" {
+		if teacher != "" && learns(v.access) {
 			who = regional.Link(name, "/teacher-learning/teachers/"+teacher)
 		}
 		if school != "" {

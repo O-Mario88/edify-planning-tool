@@ -3,6 +3,7 @@ package regional
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,6 +27,17 @@ var menu = []struct{ page, label, icon string }{
 	{"reports", "Regional Reports", "reports"}, {"tasks", "Tasks and Follow-ups", "my_actions"}, {"structure", "Regional Structure", "org_structure"},
 }
 
+// folded are the pages that the Teacher Online Learning Manager's own pages
+// took over: their dashboard, meetings and reports. The two still theirs,
+// the region's reports and tasks, open from that dashboard.
+var folded = []string{"workspace", "online-training", "reports", "tasks"}
+
+// manages is whether somebody's only regional work is teacher online
+// learning.
+func manages(a *orgstructure.Access) bool {
+	return len(a.Held) > 0 && !slices.ContainsFunc(a.Held, func(x orgstructure.Appointment) bool { return x.Position.Key != orgstructure.OTC })
+}
+
 // Menu is what a reader's position opens, decided as the pages decide it.
 func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extra, error) {
 	if p.InActingAppointment || p.UserID == "" {
@@ -44,6 +56,9 @@ func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extr
 		}
 		if m.page == "workspace" && len(access.Held) > 0 && access.Held[0].Position.Key == orgstructure.RVP {
 			open = false // the RVP's own page is their dashboard
+		}
+		if slices.Contains(folded, m.page) && manages(access) {
+			open = false
 		}
 		if m.page == "structure" && access.Admin {
 			open = true

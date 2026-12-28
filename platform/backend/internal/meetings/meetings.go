@@ -264,6 +264,9 @@ func (s *Service) Create(c *desk.Call, a *orgstructure.Access, region orgstructu
 	} else if !found {
 		return out, desk.Refuse("Choose an activity from the catalogue.")
 	}
+	if slices.Contains(orgstructure.OthersActivities(at.Position.Key), code) {
+		return out, desk.Refuse("%s is another role's activity. Choose one from the list.", item)
+	}
 	if p.Kind == "" {
 		p.Kind = KindOf(code, category)
 	} else if !Kinds.Has(p.Kind) {

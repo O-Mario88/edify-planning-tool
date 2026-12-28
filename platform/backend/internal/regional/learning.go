@@ -25,7 +25,7 @@ type Learners struct {
 }
 
 const learnersSQL = `WITH a AS (SELECT * FROM teacher_learning.application WHERE country_id::text = ANY($1::text[])),
- held AS (SELECT s.id, s.kind FROM org_structure.online_session s WHERE s.status = 'completed' AND s.starts_at >= $4 AND s.starts_at < $5
+ held AS (SELECT s.id, s.kind FROM org_structure.online_session s WHERE ` + orgstructure.LearningMeetings + ` AND s.status = 'completed' AND s.starts_at >= $4 AND s.starts_at < $5
    AND EXISTS (SELECT 1 FROM org_structure.online_session_country k WHERE k.session_id = s.id AND k.country_id::text = ANY($1::text[]))),
  came AS (SELECT count(*) FILTER (WHERE p.attendance IN ('present', 'partial')) AS came, count(*) AS invited
    FROM org_structure.meeting_person p JOIN held h ON h.id = p.session_id WHERE p.teacher_id IS NOT NULL AND p.removed_at IS NULL AND p.country_id::text = ANY($1::text[])),

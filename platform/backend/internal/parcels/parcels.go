@@ -59,6 +59,7 @@ type Meeting struct {
 	Materials    string    `json:"materials"`
 	Facilitator  string    `json:"facilitator"`
 	Organizer    string    `json:"organizer"`
+	Position     string    `json:"position,omitempty"`
 	Contact      string    `json:"contact"`
 	Countries    []string  `json:"countries"`
 	// Audience is whom it is for: first the plan's, then groups added since.

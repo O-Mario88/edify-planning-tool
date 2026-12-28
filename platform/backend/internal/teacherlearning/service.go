@@ -491,11 +491,19 @@ func day(t *time.Time) string {
 	return t.Format("2 Jan 2006")
 }
 
-// sections are the pages of teacher online learning, in the menu's order.
-var sections = []struct{ page, label, icon string }{
-	{"dashboard", "Teacher Learning Dashboard", "dashboard"}, {"courses", "Courses and Cohorts", "projects"}, {"registrations", "Teacher Registrations", "my_actions"}, {"teachers", "Teachers", "team"}, {"schools", "Participating Schools", "schools"},
-	{"monitoring", "Teacher Learning Monitoring", "projects"}, {"resources", "Learning Resources", "help"}, {"analytics", "Teacher Learning Analytics", "analytics"}, {"reports", "Teacher Learning Reports", "reports"},
+// sections are the pages of teacher online learning, in the menu's order,
+// each in the group its manager's menu has it in.
+var sections = []struct{ page, label, icon, group string }{
+	{"dashboard", "Teacher Learning Dashboard", "dashboard", ""}, {"courses", "Courses and Cohorts", "projects", learningGroup}, {"registrations", "Teacher Registrations", "my_actions", learningGroup},
+	{"teachers", "Teachers", "team", peopleGroup}, {"schools", "Participating Schools", "schools", peopleGroup}, {"monitoring", "Teacher Learning Monitoring", "projects", resultsGroup}, {"resources", "Learning Resources", "help", resultsGroup},
+	{"analytics", "Teacher Learning Analytics", "analytics", resultsGroup}, {"reports", "Teacher Learning Reports", "reports", resultsGroup},
 }
+
+const (
+	learningGroup = "ONLINE LEARNING"
+	peopleGroup   = "PARTICIPANTS"
+	resultsGroup  = "LEARNING RESULTS"
+)
 
 // opens is whether the reader may open a page.
 func (r *reader) opens(name string) bool {
@@ -503,8 +511,9 @@ func (r *reader) opens(name string) bool {
 	return there && (len(r.region) > 0 || len(r.home) > 0 && slices.Contains(pg.roles, r.role))
 }
 
-// Menu is what teacher online learning adds to a reader's menu, grouped as
-// tabs so that the menu stays short.
+// Menu is what teacher online learning adds to a reader's menu. The pages
+// are its manager's work, so only the manager's menu lists them; whoever
+// else has a part in it finds one entry, and the rest from there.
 func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extra, error) {
 	if p.InActingAppointment || p.UserID == "" {
 		return nil, nil
@@ -513,25 +522,55 @@ func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extr
 	if err != nil {
 		return nil, err
 	}
+	manages := len(r.managed()) > 0
 	out := []navigation.Extra{}
 	for _, m := range sections {
-		if r.opens(m.page) {
-			out = append(out, navigation.Extra{Label: m.label, URL: Root + "/" + m.page, Icon: m.icon, Key: "teacher_learning_" + m.page})
+		// The manager's own Dashboard is this one.
+		if !r.opens(m.page) || manages && m.page == "dashboard" {
+			continue
+		}
+		x := navigation.Extra{Label: m.label, URL: Root + "/" + m.page, Icon: m.icon, Key: "teacher_learning_" + m.page, Section: m.group}
+		if manages {
+			out = append(out, x)
+		} else if m.page == "dashboard" || m.page == "monitoring" && !r.opens("dashboard") {
+			x.Section = ""
+			return []navigation.Extra{x}, nil
 		}
 	}
 	return out, nil
 }
 
-// others links the dashboard to every other page the reader may open, for
-// whoever's menu holds the dashboard alone.
+// Home is the manager's dashboard, at the address everybody's is.
+func (s *Service) Home(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, error) {
+	out, _, err := s.Build(ctx, p, Root+"/dashboard", query)
+	if err == nil {
+		out.WebPath = "/dashboard"
+	}
+	return out, err
+}
+
+// dashboardAt is the dashboard's address for this reader.
+func (v *view) dashboardAt() string {
+	if len(v.managed()) > 0 {
+		return "/dashboard"
+	}
+	return Root + "/dashboard"
+}
+
+// others links to the pages that the reader's menu leaves out.
 func (v *view) others() *screensv1.PageBlock {
-	links := &screensv1.PageLinks{}
-	for _, m := range sections[1:] {
-		if v.opens(m.page) {
-			links.Links = append(links.Links, &screensv1.PageLink{Text: m.label, Href: Root + "/" + m.page})
+	title, links := "Teacher learning pages", &screensv1.PageLinks{}
+	if len(v.managed()) > 0 {
+		title = "With the region"
+		links.Links = []*screensv1.PageLink{{Text: "Tasks and Follow-ups", Href: regional.Root + "/tasks"}, {Text: "Regional Priorities", Href: regional.Root + "/priorities"}, {Text: "Regional Reports", Href: regional.Root + "/reports"}}
+	} else {
+		for _, m := range sections {
+			if at := Root + "/" + m.page; v.opens(m.page) && at != v.path {
+				links.Links = append(links.Links, &screensv1.PageLink{Text: m.label, Href: at})
+			}
 		}
 	}
-	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Teacher learning pages", Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Links{Links: links}}}}}}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: title, Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Links{Links: links}}}}}}
 }
 
 // call is a save's reader, and refuses whoever runs none of it.

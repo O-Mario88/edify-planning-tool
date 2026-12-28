@@ -29,6 +29,9 @@ func (v *view) workspace([]string) (*screensv1.GetPageResponse, error) {
 	if !held {
 		return nil, pagegate.ErrNotAvailable
 	}
+	if manages(v.Access) {
+		return &screensv1.GetPageResponse{Redirect: "/dashboard"}, nil
+	}
 	blocks, _, err := v.person(a)
 	if err != nil {
 		return nil, err

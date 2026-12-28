@@ -31,7 +31,7 @@ func (s *Service) online(ctx context.Context, countries []string, fy string) (ma
 	return cached(ctx, s, "online/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) (map[string]Online, error) {
 		out := map[string]Online{}
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
- held AS (SELECT x.*, s.status FROM org_structure.online_session_school x JOIN org_structure.online_session s ON s.id = x.session_id WHERE s.fy = $2 AND s.status <> 'cancelled'),
+ held AS (SELECT x.*, s.status FROM org_structure.online_session_school x JOIN org_structure.online_session s ON s.id = x.session_id WHERE `+orgstructure.LearningMeetings+` AND s.fy = $2 AND s.status <> 'cancelled'),
  came AS (SELECT country_id::text AS country, count(DISTINCT school_id) AS invited,
    count(DISTINCT school_id) FILTER (WHERE status = 'completed' AND COALESCE(teachers_attended, 0) + COALESCE(leaders_attended, 0) > 0) AS schools,
    COALESCE(sum(teachers_attended) FILTER (WHERE status = 'completed'), 0) AS teachers, COALESCE(sum(leaders_attended) FILTER (WHERE status = 'completed'), 0) AS leaders,
@@ -39,7 +39,7 @@ func (s *Service) online(ctx context.Context, countries []string, fy string) (ma
    count(*) FILTER (WHERE follow_up <> '' AND follow_up_done_at IS NULL) AS follow_ups,
    count(*) FILTER (WHERE follow_up <> '' AND follow_up_done_at IS NULL AND follow_up_due < current_date) AS late FROM held GROUP BY 1),
  ran AS (SELECT c.country_id::text AS country, count(*) FILTER (WHERE s.status = 'planned') AS planned, count(*) FILTER (WHERE s.status = 'completed') AS held,
-   count(*) FILTER (WHERE s.status = 'cancelled') AS cancelled FROM org_structure.online_session s JOIN org_structure.online_session_country c ON c.session_id = s.id WHERE s.fy = $2 GROUP BY 1),
+   count(*) FILTER (WHERE s.status = 'cancelled') AS cancelled FROM org_structure.online_session s JOIN org_structure.online_session_country c ON c.session_id = s.id WHERE `+orgstructure.LearningMeetings+` AND s.fy = $2 GROUP BY 1),
  recorded AS (SELECT w.country, count(*) AS n, COALESCE(sum(w.teachers_attended), 0) AS teachers FROM work w LEFT JOIN activity_catalogue_item i ON i.id = w.catalogue_item_id
    WHERE w.status = ANY($3::text[]) AND COALESCE(NULLIF(w.delivery_method_snapshot, ''), i.delivery_method) = 'online' GROUP BY w.country)
  SELECT c.id::text, COALESCE(r.planned, 0), COALESCE(r.held, 0), COALESCE(r.cancelled, 0), COALESCE(k.invited, 0), COALESCE(k.schools, 0), COALESCE(k.teachers, 0)::int,
@@ -106,7 +106,7 @@ func (v *view) onlineTraining(args []string) (*screensv1.GetPageResponse, error)
 	}
 	var held, planned, late int
 	if err := v.s.db.QueryRow(v.ctx, `SELECT count(*) FILTER (WHERE s.status = 'completed'), count(*) FILTER (WHERE s.status = 'planned') FROM org_structure.online_session s
- WHERE s.region_id = $1::uuid AND s.fy = $2 AND EXISTS (SELECT 1 FROM org_structure.online_session_country c WHERE c.session_id = s.id AND c.country_id::text = ANY($3))`,
+ WHERE `+orgstructure.LearningMeetings+` AND s.region_id = $1::uuid AND s.fy = $2 AND EXISTS (SELECT 1 FROM org_structure.online_session_country c WHERE c.session_id = s.id AND c.country_id::text = ANY($3))`,
 		v.region.ID, v.fy, v.ids()).Scan(&held, &planned); err != nil {
 		return nil, fmt.Errorf("regional: counting the online sessions: %w", err)
 	}
@@ -125,7 +125,7 @@ func (v *view) onlineTraining(args []string) (*screensv1.GetPageResponse, error)
 		rows = append(rows, row(link(c.Name, v.at(v.path, "country", c.Code)), cell(count(o.Held)), cell(of(o.Schools, o.Invited)), cell(count(o.Teachers)), cell(count(o.Leaders)),
 			cell(percent(share(o.Completed, o.Teachers+o.Leaders))), cell(decimal(o.Evaluation)), cell(count(o.FollowUps)), cell(count(o.Recorded))))
 	}
-	sessions, err := v.sessions(`s.region_id = $1::uuid AND s.fy = $2 AND EXISTS (SELECT 1 FROM org_structure.online_session_country c WHERE c.session_id = s.id
+	sessions, err := v.sessions(orgstructure.LearningMeetings+` AND s.region_id = $1::uuid AND s.fy = $2 AND EXISTS (SELECT 1 FROM org_structure.online_session_country c WHERE c.session_id = s.id
   AND c.country_id::text = ANY($3)) ORDER BY s.status <> 'planned', CASE WHEN s.status = 'planned' THEN s.starts_at END, s.starts_at DESC, s.id`, v.region.ID, v.fy, v.ids())
 	if err != nil {
 		return nil, err
@@ -138,7 +138,7 @@ func (v *view) onlineTraining(args []string) (*screensv1.GetPageResponse, error)
 	}
 	h := v.header("Online Training", "Sessions, who attended and completed, and what is still owed to each school.")
 	if v.may(orgstructure.OnlineManage) {
-		h.Actions = append(h.Actions, desk.Button("Schedule session", v.at(Root+"/online-training/schedule"), true))
+		h.Actions = append(h.Actions, desk.Button("Schedule session", Root+"/meetings/plan?kind=training", true))
 	}
 	courses, err := v.courses()
 	if err != nil {

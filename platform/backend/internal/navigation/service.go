@@ -1,6 +1,7 @@
 package navigation
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"maps"
@@ -23,7 +24,8 @@ type Service struct {
 
 // Extra is a page a reader's position opens beyond their role's menu. Icon
 // is the page key of the existing item whose drawing it uses.
-type Extra struct{ Label, URL, Icon, Key string }
+// Section is the group it goes in, REGION where it names none.
+type Extra struct{ Label, URL, Icon, Key, Section string }
 
 // WithRegion adds the regional organization's pages to a reader's menu.
 func (s *Service) WithRegion(region func(context.Context, auth.Principal) ([]Extra, error), logger *slog.Logger) *Service {
@@ -45,12 +47,18 @@ func (s *Service) addRegion(ctx context.Context, p auth.Principal, out *screensv
 	if len(list) == 0 {
 		return
 	}
-	section := &screensv1.NavSection{Label: "REGION"}
+	groups := []*screensv1.NavSection{}
 	for _, x := range list {
+		label := cmp.Or(x.Section, "REGION")
+		i := slices.IndexFunc(groups, func(g *screensv1.NavSection) bool { return g.Label == label })
+		if i < 0 {
+			i, groups = len(groups), append(groups, &screensv1.NavSection{Label: label})
+		}
+		section := groups[i]
 		section.Items = append(section.Items, &screensv1.NavItem{Label: x.Label, Url: x.URL, IconSvg: s.rules.Icons[s.icon(x.Icon)], PageKey: x.Key})
 	}
 	at := min(1, len(out.Sections))
-	out.Sections = slices.Insert(out.Sections, at, section)
+	out.Sections = slices.Insert(out.Sections, at, groups...)
 }
 
 // icon is the drawing the existing item with a page key uses.
