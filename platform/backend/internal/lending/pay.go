@@ -72,7 +72,7 @@ func (s *Service) payDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 			expects = desk.Thousands(l.NextAmount.Whole())
 		}
 	}
-	paid := desk.Input("text", "amount", "Amount received ("+homecountry.Currency+")", "", true)
+	paid := desk.Input("money", "amount", "Amount received ("+homecountry.Currency+")", "", true)
 	if expects != "" {
 		paid.GetField().Placeholder = "Expected: " + expects
 	}

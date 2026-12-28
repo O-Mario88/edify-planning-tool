@@ -138,11 +138,7 @@ func (s *Service) partner(ctx context.Context, p auth.Principal, id string) (*sc
 	}
 	points := agenda(x, list, t, on)
 	if p.ActiveRole == roleBTO {
-		meet, err := s.meetingLink(ctx, x, points)
-		if err != nil {
-			return nil, err
-		}
-		page.Header.Actions = []*screensv1.PageAction{button("meet", "Plan meeting", meet, true), button("remind", "Send reminder", at+"/remind", false), button("money", "Record money sent", at+"/money", false)}
+		page.Header.Actions = []*screensv1.PageAction{button("meet", "Plan meeting", meetings.Root+"/plan?lender="+id, true), button("remind", "Send reminder", at+"/remind", false), button("money", "Record money sent", at+"/money", false)}
 	}
 	loans := LoansPath + "?mfi=" + id
 	page.Blocks = append(page.Blocks, pagedraw.Strip("", metric("Active loans", desk.Thousands(int64(t.Active)), "", loans+"&show=active", ""), metric("Principal left", short(t.Outstanding), "", loans+"&show=active", ""),
@@ -242,27 +238,45 @@ func agenda(x lenderSums, list []Loan, t Totals, on time.Time) []matter {
 // partnerMeeting is the activity of the catalogue a meeting with a lender is.
 const partnerMeeting = "REGIONAL_PARTNER_REVIEW"
 
-// meetingLink is the meeting form, filled in with the lender and what there
-// is to settle.
-func (s *Service) meetingLink(ctx context.Context, x lenderSums, points []matter) (string, error) {
-	var item string
-	err := s.pool.QueryRow(ctx, `SELECT COALESCE((SELECT id FROM activity_catalogue_item WHERE stable_code = $1 AND status = 'active' LIMIT 1), '')`, partnerMeeting).Scan(&item)
+// Meeting fills in the form of a meeting with a lender: what there is to
+// settle becomes its agenda. The address of a form only carries the lender,
+// because an address cannot be long.
+func (s *Service) Meeting(c *desk.Call, id string) (url.Values, error) {
+	ctx := c.Context
+	if c.Person.ActiveRole != roleBTO {
+		return nil, desk.Refuse("Only Business Transformation plans a meeting with a lender here.")
+	}
+	found, err := s.lenders(ctx, []string{id})
 	if err != nil {
-		return "", fmt.Errorf("lending: reading the meeting's activity: %w", err)
+		return nil, err
+	}
+	if len(found) == 0 {
+		return nil, desk.Refuse("This lender was not found.")
+	}
+	x := found[0]
+	list, err := Read(ctx, s.pool, c.Person, s.now(), func(a *btportfolio.Args) string { return " AND l.mfi_id = " + a.Add(id) })
+	if err != nil {
+		return nil, err
+	}
+	on := today(s.now())
+	points := agenda(x, list, Sum(list, on), on)
+	var item string
+	err = s.pool.QueryRow(ctx, `SELECT COALESCE((SELECT id FROM activity_catalogue_item WHERE stable_code = $1 AND status = 'active' LIMIT 1), '')`, partnerMeeting).Scan(&item)
+	if err != nil {
+		return nil, fmt.Errorf("lending: reading the meeting's activity: %w", err)
 	}
 	rows, err := s.pool.Query(ctx, `SELECT u.name, u.email FROM bt_mfi_membership b JOIN "user" u ON u.id = b.user_id WHERE b.mfi_id = $1 AND b.active AND b.role = 'admin' AND u.is_active AND u.deleted_at IS NULL ORDER BY u.name LIMIT 5`, x.ID)
 	if err != nil {
-		return "", fmt.Errorf("lending: reading who works for the lender: %w", err)
+		return nil, fmt.Errorf("lending: reading who works for the lender: %w", err)
 	}
 	guests := []string{}
 	var name, email string
 	if _, err := pgx.ForEachRow(rows, []any{&name, &email}, func() error { guests = append(guests, name+", "+email); return nil }); err != nil {
-		return "", fmt.Errorf("lending: reading who works for the lender: %w", err)
+		return nil, fmt.Errorf("lending: reading who works for the lender: %w", err)
 	}
 	lines := []string{}
 	for i, m := range points {
 		lines = append(lines, fmt.Sprintf("%d. %s", i+1, m.words))
 	}
-	q := url.Values{"item": {item}, "title": {"Loan review with " + x.Name}, "purpose": {"Review school loans with " + x.Name}, "agenda": {strings.Join(lines, "\n")}, "guests": {strings.Join(guests, "\n")}}
-	return meetings.Root + "/plan?" + q.Encode(), nil
+	return url.Values{"item": {item}, "title": {"Loan review with " + x.Name}, "purpose": {"Review school loans with " + x.Name}, "agenda": {strings.Join(lines, "\n")}, "guests": {strings.Join(guests, "\n")}}, nil
 }

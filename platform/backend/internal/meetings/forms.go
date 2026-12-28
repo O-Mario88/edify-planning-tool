@@ -208,6 +208,16 @@ func (s *Service) zones(c *desk.Call, in []orgstructure.Country) (desk.Choices, 
 }
 
 func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
+	if lender := c.Query.Get("lender"); lender != "" && s.Prepared != nil {
+		filled, err := s.Prepared(c, lender)
+		if err != nil {
+			return nil, err
+		}
+		for name, value := range filled {
+			c.Query[name] = value
+		}
+		return s.lenderForm(c)
+	}
 	a, r, err := regionOf(c)
 	if err != nil {
 		return nil, err

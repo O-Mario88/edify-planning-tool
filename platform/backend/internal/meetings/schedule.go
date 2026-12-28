@@ -188,3 +188,32 @@ func fillShort(c *desk.Call, in []orgstructure.Country) error {
 	}
 	return nil
 }
+
+// lenderForm plans a meeting with a lender. What it is about and who comes is
+// known from their loans, so it asks for the day and how to meet.
+func (s *Service) lenderForm(c *desk.Call) (*screensv1.PageDrawer, error) {
+	a, r, err := regionOf(c)
+	if err != nil {
+		return nil, err
+	}
+	in, q := a.Countries(r.ID, orgstructure.Meetings), c.Query
+	ticked := []string{}
+	if len(in) == 1 {
+		ticked = orgstructure.IDs(in)
+	}
+	day := desk.Day("day", "Day", "", true, "")
+	day.GetField().MinDate = c.Today().Format(time.DateOnly)
+	out := []*desk.Item{hidden(shortForm, "1"), hidden("kind", "meeting"), hidden("item", q.Get("item")), hidden("title", q.Get("title")), hidden("purpose", q.Get("purpose"))}
+	countries := desk.Checks("countries", "Countries", ticked, countryChoices(in).Options(""))
+	if len(in) == 1 {
+		countries = hidden("countries", ticked[0])
+	}
+	out = append(out, countries, day, clock("time", "Start time", "", true, "24 hours."), number("minutes", "Length in minutes", "60", 10, 720, true, ""),
+		desk.Select("mode", "How", Online, true, Modes.Options("")),
+		when(desk.Field(&desk.F{Kind: "text", Name: "link", Label: "Meeting link", Placeholder: "https://", Help: "It can be added later, before the invitations go."}), "mode", Online, Hybrid),
+		when(desk.Input("text", "venue", "Where", "", false), "mode", Physical, Hybrid),
+		desk.Area("agenda", "Agenda", q.Get("agenda"), false, 4000, "Made from their loans as they stand today. Change it as you like."),
+		desk.Area("guests", "People from the lender", q.Get("guests"), false, 4000, "One on each line: name, email or phone"),
+		desk.Note("Nobody is written to when you save. Send the invitations from the meeting's page.", "info"))
+	return desk.Form(q.Get("title"), "", "Schedule", out...), nil
+}

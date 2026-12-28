@@ -153,7 +153,7 @@ function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
       const list = suggests(field) ? `${id}-suggestions` : undefined;
       return (
         <>
-          <input {...common} list={list} autoComplete={list ? 'off' : undefined} type={field.kind === 'number' || field.kind === 'tel' || field.kind === 'email' ? field.kind : 'text'} step={field.kind === 'number' ? 'any' : undefined} className={CONTROL} value={value} placeholder={field.placeholder} onChange={(event) => onChange(field, event.target.value)} />
+          <input {...common} list={list} autoComplete={list ? 'off' : undefined} type={field.kind === 'number' || field.kind === 'tel' || field.kind === 'email' ? field.kind : 'text'} step={field.kind === 'number' ? 'any' : undefined} inputMode={field.kind === 'number' || field.kind === 'money' ? 'decimal' : undefined} className={CONTROL} value={value} placeholder={field.placeholder} onChange={(event) => onChange(field, event.target.value)} />
           {list ? <datalist id={list}>{choices.map((choice) => <option key={choice.value} value={choice.value ?? ''}>{choice.label}</option>)}</datalist> : null}
         </>
       );

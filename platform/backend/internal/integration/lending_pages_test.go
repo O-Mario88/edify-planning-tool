@@ -210,5 +210,14 @@ FROM activity a, school s WHERE s.account_owner_id = '`+r.staffOf("cceo")+`' AND
 	// What there is to settle becomes a meeting's agenda.
 	r.shows("business-transformation", at, "Plan meeting")
 	startRegion(t)
-	r.opensDrawer("business-transformation", "/regional/meetings/plan?title=Loan+review&agenda=1.+Late+loans&guests=Jo,+jo@lender.example", "1. Late loans")
+	r.opensDrawer("business-transformation", "/regional/meetings/plan?lender="+lender, "Loan review with", "1. ")
+	// The first day that is not a public holiday.
+	planned := false
+	for ahead := 3; ahead < 13 && !planned; ahead++ {
+		planned = r.fills("business-transformation", "/regional/meetings/plan?lender="+lender, map[string]string{"day": day(ahead), "time": "10:00"}).GetSaved()
+	}
+	if !planned {
+		t.Error("a meeting with the lender could not be planned in ten days")
+	}
+	r.is(`SELECT count(*)::text FROM org_structure.online_session WHERE title LIKE 'Loan review with%' AND agenda LIKE '1. %' AND status = 'planned'`, "1")
 }

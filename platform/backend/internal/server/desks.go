@@ -112,6 +112,7 @@ func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.
 	d.Add(pages.Saving(files, extrawork.NewService(pool, time.Now), advice).Routes()...)
 	pages.Draw(d)
 	gatherings := meetingService(cfg, save, files)
+	gatherings.Prepared = loanPages.Meeting
 	gatherings.Offer(d)
 	gatherings.Draw(d)
 	d.Add(gatherings.Routes()...)

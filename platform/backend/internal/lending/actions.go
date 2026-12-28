@@ -385,7 +385,7 @@ func (s *Service) moneyDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		return nil, err
 	}
 	return desk.Form("Money sent to "+name, "The lender is asked to say that it arrived. It can be lent after that.", "Save",
-		desk.Input("text", "amount", "Amount ("+homecountry.Currency+")", "", true), capped(desk.Day("sent", "Sent on", "", true, ""), today(c.Now)),
+		desk.Input("money", "amount", "Amount ("+homecountry.Currency+")", "", true), capped(desk.Day("sent", "Sent on", "", true, ""), today(c.Now)),
 		desk.Input("text", "reference", "Bank or transfer number", "", true), desk.Input("text", "source", "Where the money comes from", "Edify", false)), nil
 }
 

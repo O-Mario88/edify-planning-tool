@@ -213,20 +213,20 @@ func (s *Service) addDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	}
 	items = append(items, desk.Heading("Loan"),
 		desk.Input("text", "reference", "Your loan number", reference, true),
-		desk.Input("text", "amount", "Amount paid out ("+homecountry.Currency+")", granted, true),
+		desk.Input("money", "amount", "Amount paid out ("+homecountry.Currency+")", granted, true),
 		capped(desk.Day("paid_on", "Paid out on", "", true, ""), now),
 		desk.Heading("What it is for"),
 		desk.Select("purpose", "Purpose", wanted, true, for_.Options("Choose")),
 		hint(desk.Input("number", "count", "How many", "", true), purposeUnits),
 		desk.Select("purpose2", "Second purpose, if there is one", "", false, for_.Options("None")),
 		desk.Input("number", "count2", "How many of the second", "", false),
-		desk.Input("text", "amount2", "Amount for the second ("+homecountry.Currency+")", "", false),
+		desk.Input("money", "amount2", "Amount for the second ("+homecountry.Currency+")", "", false),
 		desk.Heading("How it is paid back"),
 		desk.Input("number", "payments", "Number of payments", "", true),
 		desk.Select("frequency", "How often", "termly", true, frequencies.Options("")),
 		desk.Day("first_payment", "First payment on", "", true, ""),
 		desk.Select("method", "Interest", "declining_balance", true, methods.Options("")),
-		&desk.Item{Kind: &screensv1.DrawerItem_Field{Field: &desk.F{Name: "rate", Label: "Interest for each payment period (%)", Kind: "text", Placeholder: "For example 3",
+		&desk.Item{Kind: &screensv1.DrawerItem_Field{Field: &desk.F{Name: "rate", Label: "Interest for each payment period (%)", Kind: "money", Placeholder: "For example 3",
 			Help: "The rate for one term, or for one month when payments are monthly.", ShowWhen: []*screensv1.DrawerCondition{{Field: "method", Values: []string{"declining_balance", "flat"}}}}}})
 	from, err := facilities(c, work[0].ID)
 	if err != nil {
