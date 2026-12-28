@@ -41,6 +41,15 @@ func queueOf(t *testing.T, email string) []todos.Row {
 	return q.Rows
 }
 
+// weekOfItsOwn starts a made-up weekly request today, or tomorrow on a Monday:
+// real requests start on Mondays and a person has one for each start.
+func weekOfItsOwn(now time.Time) time.Time {
+	if now.Weekday() == time.Monday {
+		return now.AddDate(0, 0, 1)
+	}
+	return now
+}
+
 func holds(rows []todos.Row, text string) (n int) {
 	for _, r := range rows {
 		if strings.Contains(r.Title+" "+r.Description+" "+r.Linked, text) {
@@ -71,7 +80,8 @@ func TestTodosAreTheReadersOwnWork(t *testing.T) {
 	officer, lead := "cceo@edify.org", "pl1@edify.org"
 	stage(t, "team_action", map[string]any{"condition_key": "own-work", "issue_type": "no_visit", "sender_id": user(lead), "recipient_id": user(officer),
 		"requested_action": "Ownwork visit asked", "workflow_route": "/schools", "state": "open", "severity": "high", "priority": "high", "fy": fy})
-	stage(t, "weekly_fund_request", map[string]any{"fy": fy, "week_start_date": now, "week_end_date": now.AddDate(0, 0, 6), "responsible_user": user(officer),
+	week := weekOfItsOwn(now)
+	stage(t, "weekly_fund_request", map[string]any{"fy": fy, "week_start_date": week, "week_end_date": week.AddDate(0, 0, 6), "responsible_user": user(officer),
 		"total_amount": 123457, "status": "submitted_to_pl"})
 	debrief := stage(t, "daily_debrief", map[string]any{"fy": fy, "date": now, "submitted_by_user_id": user(officer), "submitted_by_role": "CCEO",
 		"staff_id": staff(officer), "status": "clarification_requested", "title": "Ownwork debrief"})
