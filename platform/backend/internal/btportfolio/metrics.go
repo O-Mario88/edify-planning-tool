@@ -169,10 +169,6 @@ FROM ids LEFT JOIN disbursed d ON d.loan_id = ids.id LEFT JOIN repaid r ON r.loa
 		r.outstanding += outstanding[id]
 	}
 	rows.Close()
-	dueLimit := asOf
-	if periodEnd.After(dueLimit) {
-		dueLimit = periodEnd
-	}
 	rows, err = db.Query(ctx, `SELECT i.id, i.loan_id, i.due_date, (i.principal_due + i.interest_due + i.fee_due)::text,
   COALESCE((SELECT sum(a.amount) FILTER (WHERE t.kind = 'payment') - COALESCE(sum(a.amount) FILTER (WHERE t.kind = 'reversal'), 0)
      FROM bt_repayment_allocation a JOIN bt_repayment_transaction t ON t.id = a.transaction_id
@@ -181,9 +177,9 @@ FROM ids LEFT JOIN disbursed d ON d.loan_id = ids.id LEFT JOIN repaid r ON r.loa
      FROM bt_repayment_allocation a JOIN bt_repayment_transaction t ON t.id = a.transaction_id
      WHERE a.installment_id = i.id AND t.value_date <= i.due_date), 0)::text
 FROM bt_loan_repayment_installment i
-WHERE i.loan_id = ANY($1) AND i.due_date <= $3::date
+WHERE i.loan_id = ANY($1) AND i.due_date <= $2::date
   AND i.schedule_version = (SELECT max(schedule_version) FROM bt_loan_repayment_installment x WHERE x.loan_id = i.loan_id)`,
-		ids, asOfText, dueLimit.Format(time.DateOnly))
+		ids, asOfText)
 	if err != nil {
 		return r, fmt.Errorf("btportfolio: reading the installments: %w", err)
 	}
@@ -198,12 +194,14 @@ WHERE i.loan_id = ANY($1) AND i.due_date <= $3::date
 		s, _ := ledger.ParseMoney(scheduled)
 		al, _ := ledger.ParseMoney(allocated)
 		ot, _ := ledger.ParseMoney(onTime)
-		if !due.After(asOf) && al < s {
+		if al < s {
 			if e, ok := earliest[loan]; !ok || due.Before(e) {
 				earliest[loan] = due
 			}
 		}
-		if !due.Before(periodStart) && !due.After(periodEnd) {
+		// Only what has fallen due so far: an installment of next month is
+		// neither owed nor late today.
+		if !due.Before(periodStart) {
 			r.installmentsDue++
 			r.due += s
 			if ot >= s {

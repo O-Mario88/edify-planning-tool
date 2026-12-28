@@ -481,8 +481,9 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     "clusters": {CCEO, PL, IA, CD, ADMIN},
     "cluster_planning": {CCEO, PL, IA, CD, ADMIN},
     "cluster_detail": {CCEO, PL, IA, CD, ADMIN},
-    "partners": ALL_ROLES,
-    "partner_detail": ALL_ROLES,
+    # A lender reads its own organization only, never the partner directory.
+    "partners": ALL_ROLES - {MFI_ADMIN, MFI_OFFICER},
+    "partner_detail": ALL_ROLES - {MFI_ADMIN, MFI_OFFICER},
     # The Programme Lead reads training and SSA reach per officer on
     # Programme Rollout instead (2026-09-13).
     "coverage": {CD, RVP, HR, PROJECT_COORDINATOR, ADMIN, IA},

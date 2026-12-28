@@ -468,7 +468,7 @@ func (v *view) business([]string) (*screensv1.GetPageResponse, error) {
 	for _, c := range v.countries {
 		l, cur := list[c.ID], purse[c.ID].Currency
 		here := v.at(v.path, "country", c.Code)
-		rows = append(rows, row(link(c.Name, here), cell(count(l.Loans)), cell(count(l.LoansDisbursed)), cell(money(cur, int64(l.ValueDisbursed))), cell(money(cur, int64(l.Outstanding))),
+		rows = append(rows, row(link(c.Name, here), cell(count(l.Loans)), cell(count(l.LoansDisbursed)), cell(money(cur, l.ValueDisbursed.Whole())), cell(money(cur, l.Outstanding.Whole())),
 			cell(percent(ratio(int64(l.PAR30), int64(l.Outstanding)))), cell(percent(ratio(int64(l.AmountCollected), int64(l.AmountDue)))), cell(count(l.Defaulted))))
 		second = append(second, row(link(c.Name, here), cell(count(l.SchoolsImpacted)), cell(count(l.StudentsReached)), cell(count(l.EdtechLoans)), cell(of(l.VerificationDone, l.VerificationDue)), cell(count(l.UnverifiedUse)), cell(count(l.PositiveImpact))))
 	}
