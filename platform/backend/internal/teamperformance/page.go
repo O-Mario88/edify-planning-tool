@@ -47,6 +47,11 @@ func para(class string, children ...any) *node { return el("p", class, children.
 
 func tr(cells ...*node) *node { return el("tr", "", cells) }
 
+// over is a heading over n columns.
+func over(n int, children ...any) *node {
+	return el("th", "", children...).Attr("colspan", strconv.Itoa(n))
+}
+
 func headCells(labels ...string) []*node {
 	out := []*node{}
 	for _, l := range labels {
@@ -59,7 +64,7 @@ func headCells(labels ...string) []*node {
 func groupHead(label, count string) *node {
 	inner := span("tp-freeze", span("edify-group-head__label", label))
 	if count != "" {
-		inner.Add(span("edify-group-head__count", count))
+		inner.Add(" · ", span("edify-group-head__count", count))
 	}
 	return tr(th(inner))
 }
@@ -287,9 +292,9 @@ func (v *pageView) summaryTab() []*node {
 		}
 		regions.Add(para("tp-note", msg))
 	}
-	band := []*node{th(""), th(r.roster.homeLabel())}
+	band := []*node{th(""), over(4, r.roster.homeLabel())}
 	for _, c := range bd.columns {
-		h := th()
+		h := over(3)
 		if len(c.drill) > 0 {
 			h.Add(link2("?"+link(c.drill), c.label))
 		} else {
@@ -417,11 +422,11 @@ func (v *pageView) weeklyTab(opt scopeOption) []*node {
 	r := v.r
 	per := v.per
 	card := el("section", "tp-card", cardHead("Detailed Country Report – "+opt.label, "FY "+per.fy+" · monthly performance for "+per.monthLabel()))
-	band := []*node{th(""), th("Monthly Performance · " + per.monthLabel())}
+	band := []*node{th(""), over(5, "Monthly Performance · "+per.monthLabel())}
 	for q := 1; q <= 4; q++ {
-		band = append(band, th("Q"+strconv.Itoa(q)+" Cumulative Performance"))
+		band = append(band, over(5, "Q"+strconv.Itoa(q)+" Cumulative Performance"))
 	}
-	band = append(band, th("Annual Performance against Annual Target"), th(""))
+	band = append(band, over(5, "Annual Performance against Annual Target"), th(""))
 	labels := []string{"Category", "Target", "Planned", "Achieved", "Variance", "%"}
 	for q := 1; q <= 4; q++ {
 		labels = append(labels, "Target", "Planned", "Achieved", "Variance", "%")
@@ -498,7 +503,7 @@ func (v *pageView) milestonesPart(embedded bool) []*node {
 		))
 	}
 	card := el("section", "tp-card", cardHead("Strategic Milestones & Operational Trackers", per.label()+" · cumulative to its end · the year"))
-	band := []*node{th(""), th(per.label()), th("Cumulative"), th("Country Target"), th("")}
+	band := []*node{th(""), over(3, per.label()), over(3, "Cumulative"), over(3, "Country Target"), over(3, "")}
 	labels := headCells("Strategic Milestone & Mode", "Target", "Achieved", "%", "Target", "Achieved", "%", "Target", "Achieved", "% Goal", "Status", "Responsible Lead", "Tracker")
 	body := []*node{}
 	kinds := rules.StrategicKinds
@@ -784,7 +789,7 @@ func (v *pageView) monthTab() []*node {
 	band := []*node{th("")}
 	labels := []*node{th("CCEO")}
 	for _, g := range rules.SummaryGroups {
-		band = append(band, th(g.Heading))
+		band = append(band, over(len(g.Columns), g.Heading))
 		for _, c := range g.Columns {
 			labels = append(labels, th(c[1]))
 		}
@@ -834,12 +839,10 @@ func (v *pageView) coreTab() []*node {
 	lines, total := r.corePackage()
 	kinds := [][2]string{{"visit", "Visits"}, {"training", "Trainings"}}
 	card := el("section", "tp-card", cardHead("Core School Visits & Trainings", "FY "+v.per.fy+" to date · each Core school's package visits and trainings done, as on Core School Oversight"))
-	row1 := []*node{th(""), th(""), th(""), th("")}
-	row2 := []*node{th(""), th(""), th(""), th("")}
+	band := []*node{over(4, "")}
 	row3 := headCells("CCEO", "Region", "Programme Lead", "Core Schools")
 	for _, k := range kinds {
-		row1 = append(row1, th("Core School "+k[1]))
-		row2 = append(row2, th("Schools by "+k[1]+" Done"), th("All Four"), th("Three or More"))
+		band = append(band, over(4, "Schools by "+k[1]+" Done"), over(3, "All Four "+k[1]), over(2, "Three or More "+k[1]))
 		row3 = append(row3, headCells("1", "2", "3", "4", "Expected", "Achieved", "Achieved %", "Schools", "% of Core")...)
 	}
 	kindCells := func(f figures, wrapped bool) []*node {
@@ -865,6 +868,6 @@ func (v *pageView) coreTab() []*node {
 		grand.Add(kindCells(total.kinds[k[0]], false))
 	}
 	body = append(body, grand)
-	card.Add(table([]*node{tr(row1...), tr(row2...), tr(row3...)}, body))
+	card.Add(table([]*node{tr(band...), tr(row3...)}, body))
 	return []*node{el("div", "tp-stack", card, para("tp-muted", coreNote))}
 }

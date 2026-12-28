@@ -276,13 +276,13 @@ func (v *view) planningTab(t *tables) ([]*screensv1.PageBlock, error) {
 			v.follow(row, subject{Kind: "country", ID: p.ID}, p.ID, "planning")
 		}
 		rows = append(rows, row)
-		demand = append(demand, v.countryRow(p, figuresPage+"/planning", "lead", num(x.Schools), regional.Cell(regional.Of(trained, x.Schools)), regional.Cell(regional.Of(x.Clustered, x.Schools)), regional.Cell(regional.Of(len(meeting), clusters)), regional.Cell(regional.Of(coresDone, cores)), num(x.Schools-x.WithVisit)))
+		demand = append(demand, v.countryRow(p, figuresPage+"/planning", "lead", num(x.Schools), regional.Cell(regional.Of(trained, x.Schools)), regional.Cell(regional.Of(x.Clustered, x.Schools)), regional.Cell(regional.Of(len(meeting), clusters)), regional.Cell(regional.Of(coresDone, cores)), num(x.NoVisit)))
 	}
 	visits := regional.Table("Visits planned", "No country here yet.", []*screensv1.PageColumn{regional.Col("Country"), regional.Num("Staff can make"), regional.Num("Staff planned"), regional.Num("Used"), regional.Num("Partners owe"), regional.Num("Partners planned"), regional.Num("Schools are due"), regional.Num("Covered"), regional.Num("Coverage")}, rows)
 	visits.GetTable().Footnote = "What staff can make and what the schools are due are two separate figures. Each country has its own rule; a country without one is not measured by another's."
 	return []*screensv1.PageBlock{regional.Strip("",
 		regional.MetricOf("Coverage of visits due", regional.Percent(all.coverage()), regional.Of(all.Covered, all.Demand)+" visits", v.at(figuresPage+"/planning")),
-		regional.MetricOf("Schools with a visit planned", regional.Of(all.WithVisit, all.Schools), "", v.at(Root+"/gaps/no-visit")),
+		regional.MetricOf("Schools with a visit planned", regional.Of(all.WithVisit, all.WithVisit+all.NoVisit), "", v.at(Root+"/gaps/no-visit")),
 		regional.MetricOf("Partner activities", regional.Count(all.ByPartner), "Handed to partners this year", v.at(oversightPage, "tab", "partners")),
 		regional.MetricOf("Without a day", regional.Count(all.Undated), "Planned activities with no day yet", "")),
 		visits, regional.Table("Training, clusters and core schools", "", []*screensv1.PageColumn{regional.Col("Country"), regional.Num("Schools"), regional.Num("With training"), regional.Num("In a cluster"), regional.Num("Clusters with a meeting"), regional.Num("Core visits planned"), regional.Num("No visit planned")}, demand),

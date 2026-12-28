@@ -136,7 +136,7 @@ const fewCame = 60.0
 const quiet = 90 * 24 * time.Hour
 
 var gaps = []gap{
-	{"no-visit", "planning", "Schools with no visit planned", "Open schools without a visit in the year's plan.", "planning", "school", "schools", ofSchools(func(_ *tables, s *school) (string, bool) { return "No visit planned", s.visits == 0 })},
+	{"no-visit", "planning", "Schools with no visit planned", "Schools the year asks a visit of, with none in the plan.", "planning", "school", "schools", ofSchools(func(_ *tables, s *school) (string, bool) { return "No visit planned", s.unplanned() })},
 	{"core-missing", "planning", "Core schools missing required visits", "Core schools with fewer staff or partner visits planned than their country asks for.", "package", "school", "schools", ofSchools(func(t *tables, s *school) (string, bool) {
 		r, ok := t.rules[s.Country]
 		if s.Kind != "core" || !ok {
@@ -311,10 +311,10 @@ func thinDistricts(v *view, t *tables) []found {
 	_, rows := t.tallies(v.sieve, by)
 	out := []found{}
 	for _, x := range rows {
-		if x.Key == "" || x.Schools == 0 || *regional.ShareOf(x.WithVisit, x.Schools) >= fair {
+		if x.Key == "" || x.Schools == 0 || x.WithVisit+x.NoVisit == 0 || *regional.ShareOf(x.WithVisit, x.WithVisit+x.NoVisit) >= fair {
 			continue
 		}
-		out = append(out, found{subject{Kind: "district", ID: x.Key}, v.countryOf(t, by, x), x.Name, v.down(figuresPage+"/planning", by, x), "", "", regional.Of(x.WithVisit, x.Schools) + " schools have a visit planned", ""})
+		out = append(out, found{subject{Kind: "district", ID: x.Key}, v.countryOf(t, by, x), x.Name, v.down(figuresPage+"/planning", by, x), "", "", regional.Of(x.WithVisit, x.WithVisit+x.NoVisit) + " schools have a visit planned", ""})
 	}
 	return out
 }

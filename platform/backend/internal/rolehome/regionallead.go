@@ -137,10 +137,13 @@ func (r RegionalLead) Page(ctx context.Context, p auth.Principal, query url.Valu
 			return nil, err
 		}
 		if ok {
-			header := leadHeader(fy)
-			header.Eyebrow = "Regional programs"
-			header.Actions = []*screensv1.PageAction{open("Open Program Oversight", "/regional/program/oversight?fy="+url.QueryEscape(fy), true)}
-			return &screensv1.GetPageResponse{WebPath: Path, Blocks: append([]*screensv1.PageBlock{viewTabs(view, views, url.Values{"fy": {fy}, "country": query["country"]}, pages...)}, blocks...), Header: header}, nil
+			header := &screensv1.PageHeader{Eyebrow: "Regional programs", Title: "Home", Description: "What needs you, how each country stands, and your day.",
+				Actions: []*screensv1.PageAction{{Key: "button", Label: "Schedule", Primary: true, Enabled: true, Drawer: true, Href: "/regional/meetings/plan"}}}
+			if view == "analysis" {
+				// One of the older views, opened from Countries.
+				header = &screensv1.PageHeader{Eyebrow: "Regional programs", Title: "The year compared", Description: "Each country side by side, and the region month by month.", BackLabel: "Countries", BackHref: "/regional/program/countries"}
+			}
+			return &screensv1.GetPageResponse{WebPath: Path, Blocks: blocks, Header: header}, nil
 		}
 	}
 	if view == "analysis" {
@@ -647,12 +650,12 @@ func (d *leadPage) needs(ctx context.Context, query url.Values) ([]*screensv1.Pa
 	rows, err := d.DB.Query(ctx, `WITH reach AS (SELECT s.id, r.country FROM school s JOIN region r ON r.id = s.region_id
    WHERE r.country = ANY($1) AND s.deleted_at IS NULL AND s.operational_status = ANY($2)),
  latest AS (SELECT DISTINCT ON (x.school_id) x.id, reach.country FROM ssa_record x JOIN reach ON reach.id = x.school_id
-   WHERE x.deleted_at IS NULL AND x.verification_status = 'confirmed' ORDER BY x.school_id, x.date_of_ssa DESC, x.created_at DESC, x.id),
+   WHERE x.deleted_at IS NULL AND x.verification_status = 'confirmed' AND x.fy = $4 ORDER BY x.school_id, x.date_of_ssa DESC, x.created_at DESC, x.id),
  weakest AS (SELECT latest.id, latest.country, s.intervention,
    row_number() OVER (PARTITION BY latest.id ORDER BY s.score, s.intervention) n FROM latest JOIN ssa_score s ON s.ssa_record_id = latest.id)
  SELECT country, '', count(*) FROM reach GROUP BY country
  UNION ALL SELECT country, 'assessed', count(DISTINCT id) FROM weakest GROUP BY country
- UNION ALL SELECT country, intervention, count(*) FROM weakest WHERE n <= $3 GROUP BY country, intervention`, d.countries, operatingStatuses, needsShown)
+ UNION ALL SELECT country, intervention, count(*) FROM weakest WHERE n <= $3 GROUP BY country, intervention`, d.countries, operatingStatuses, needsShown, d.fy)
 	if err != nil {
 		return nil, fmt.Errorf("rolehome: reading the region's SSA needs: %w", err)
 	}
@@ -708,11 +711,11 @@ func (d *leadPage) needs(ctx context.Context, query url.Values) ([]*screensv1.Pa
 			region.offPriority)
 	}
 	card := pagedraw.Card("SSA needs and training priorities", "What schools most need, and whether plans answer it · FY "+d.fy,
-		pagedraw.Facts("Schools with a confirmed SSA", count(region.assessed)+" of "+count(region.schools), "Plans informed by the SSA", answered,
+		pagedraw.Facts("Schools with a confirmed SSA this year", count(region.assessed)+" of "+count(region.schools), "Plans informed by the SSA", answered,
 			"Top regional need", top), pagedraw.Links("Cluster Oversight", "/cluster-oversight/ssa?fy="+url.QueryEscape(d.fy)))
 	t := pagedraw.Table("SSA needs by country", "No country is in your region yet.", "Country", "Assessed", "Most common needs",
 		"Plans informed", "Off-priority", "Needs not yet planned")
-	t.Footnote = "Needs are the three weakest interventions on each school's latest confirmed SSA. \"Needs not yet planned\" are SSA recommendations " +
+	t.Footnote = "Needs are the three weakest interventions on each school's latest confirmed SSA of the year. \"Needs not yet planned\" are SSA recommendations " +
 		"no plan answers yet."
 	for _, name := range d.countries {
 		c := at[name]

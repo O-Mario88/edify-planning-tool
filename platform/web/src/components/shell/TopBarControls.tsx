@@ -135,11 +135,13 @@ export interface AccountMenuProps {
   readonly activeRole: string;
   readonly roles: readonly { value: string; label: string }[];
   readonly path: string;
+  /** The reader's own pages, where their menu keeps them here. */
+  readonly pages?: readonly { label: string; url: string }[];
 }
 
 const MENU_ITEM = 'w-full text-left px-4 py-1.5 hover:bg-[var(--edify-surface-muted)] font-semibold';
 
-export function AccountMenu({ name, initials, email = '', activeRole, roles, path }: AccountMenuProps) {
+export function AccountMenu({ name, initials, email = '', activeRole, roles, path, pages = [] }: AccountMenuProps) {
   const { open, setOpen, ref } = useDisclosure();
   const route = encodeURIComponent(path.split('?')[0] || '/');
   return (
@@ -196,6 +198,11 @@ export function AccountMenu({ name, initials, email = '', activeRole, roles, pat
           <Link href="/profile" className="block px-4 py-1.5 hover:bg-[var(--edify-surface-muted)] font-semibold edify-text">
             My Profile
           </Link>
+          {pages.map((page) => (
+            <Link key={page.url} href={page.url} onClick={() => setOpen(false)} className="block px-4 py-1.5 hover:bg-[var(--edify-surface-muted)] font-semibold edify-text">
+              {page.label}
+            </Link>
+          ))}
           <form method="post" action="/auth/sign-out" className="m-0 mt-1 border-t edify-border-top">
             <button type="submit" role="menuitem" className="account-menu__signout w-full text-left px-4 py-2 font-semibold">
               Log out

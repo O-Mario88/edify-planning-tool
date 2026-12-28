@@ -41,7 +41,12 @@ func reviewForms() []act {
 // way it is going.
 type area struct {
 	Key, Label, Target, Actual, Variance, Trend, Tone, Issue string
+	// Year is whether it is of the year so far, not of the period.
+	Year bool
 }
+
+// empty is a line with nothing to say: none was due and none was done.
+func (a area) empty() bool { return a.Target == "0" && a.Actual == "0" }
 
 type pack struct {
 	At    time.Time
@@ -338,6 +343,8 @@ func (s *Service) pack(ctx ctxt, r *reader, at place, fy string, from, to time.T
 		p.Areas = append(p.Areas, a)
 	}
 	line := func(a area) { p.Areas = append(p.Areas, a) }
+	// year marks the line just added as the year's.
+	year := func() { p.Areas[len(p.Areas)-1].Year = true }
 	for _, cd := range r.holdersOf(at.Region.ID, at.ID, orgstructure.CD) {
 		c, err := s.region.ContractOf(ctx, cd, fy)
 		if err != nil {
@@ -345,17 +352,20 @@ func (s *Service) pack(ctx ctxt, r *reader, at place, fy string, from, to time.T
 		}
 		if c.Pct != nil {
 			d := *c.Pct - 100
-			line(area{Key: "priorities", Label: areaNames.Label("priorities"), Target: "100%", Actual: regional.Percent(c.Pct), Variance: signed(&d), Trend: regional.None, Tone: toneOf(c.Pct), Issue: "priority"})
+			line(area{Key: "priorities", Label: areaNames.Label("priorities"), Target: "100%", Actual: regional.Percent(c.Pct), Variance: signed(&d), Trend: regional.None, Tone: toneOf(c.Pct), Issue: "priority", Year: true})
 		}
 		break
 	}
 	if now.Demand > 0 {
 		add("planning", "planning", now.Demand, now.Covered, nil)
+		year()
 	}
 	add("visits", "execution", now.Visits, now.VisitsDone, regional.ShareOf(before.VisitsDone, before.Visits))
 	add("training", "training", now.Trainings, now.TrainingsDone, regional.ShareOf(before.TrainingsDone, before.Trainings))
 	add("core", "package", now.Core, now.OnPace, nil)
+	year()
 	add("ssa", "ssa", now.Compared, now.Improved, nil)
+	year()
 	if n := len(p.Areas) - 1; now.Compared > 0 {
 		p.Areas[n].Trend = "Average " + signed(now.change())
 	}
@@ -385,10 +395,12 @@ func (s *Service) pack(ctx ctxt, r *reader, at place, fy string, from, to time.T
 	}
 	g, x, o, l, m := program[at.ID], tech[at.ID], online[at.ID], loans[at.ID], money[at.ID]
 	add("edtech", "edtech", g.Schools, x.Schools, nil)
+	year()
 	add("projects", "execution", g.ProjectActivities, g.ProjectDelivered, nil)
+	year()
 	if m.Envelope > 0 {
 		used := float64(m.Accounted) / float64(m.Envelope) * 100
-		line(area{Key: "money", Label: areaNames.Label("money"), Target: regional.MoneyOf(m.Currency, m.Envelope), Actual: regional.MoneyOf(m.Currency, m.Accounted), Variance: regional.MoneyOf(m.Currency, m.Accounted-m.Envelope), Trend: regional.Percent(&used) + " used", Tone: "neutral", Issue: "execution"})
+		line(area{Key: "money", Label: areaNames.Label("money"), Target: regional.MoneyOf(m.Currency, m.Envelope), Actual: regional.MoneyOf(m.Currency, m.Accounted), Variance: regional.MoneyOf(m.Currency, m.Accounted-m.Envelope), Trend: regional.Percent(&used) + " used", Tone: "neutral", Issue: "execution", Year: true})
 	}
 	p.Notes = [][2]string{{"Schools", regional.Count(now.Schools)}, {"Schools needing attention", regional.Count(now.Attention)}, {"Activities overdue", regional.Count(now.Overdue)}, {"Teachers who attended trainings", regional.Count(now.Teachers)}, {"School leaders who attended", regional.Count(now.Leaders)},
 		{"Loans paid out this year", regional.Count(l.LoansDisbursed)}, {"Schools financed", regional.Count(l.SchoolsImpacted)}, {"Online sessions held", regional.Count(o.Held)}, {"Online training completed", regional.Count(o.Completed)}}

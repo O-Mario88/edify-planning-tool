@@ -291,7 +291,8 @@ function AdminTable({ table, resolve }: { table: PageTable; resolve: (href: stri
   );
 }
 
-export function FeedTable({ table, pagePath, drawerHref, selectable, footer, headGroups, compactMenus = false }: FeedTableProps) {
+export function FeedTable({ table, pagePath, drawerHref, selectable, footer, headGroups: givenGroups, compactMenus = false }: FeedTableProps) {
+  const headGroups = givenGroups ?? table.groups;
   const resolve = (href: string) => resolveHref(pagePath, href);
   const hrefOf = (action: PageAction) => actionHref(action, pagePath, drawerHref);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -327,7 +328,7 @@ export function FeedTable({ table, pagePath, drawerHref, selectable, footer, hea
                     {ticks ? <td /> : null}
                     {headGroups.map((group, index) =>
                       group.label ? (
-                        <th key={group.label} scope="colgroup" colSpan={group.span} className="text-center">{group.label}</th>
+                        <th key={`${index}:${group.label}`} scope="colgroup" colSpan={group.span} className="text-center">{group.label}</th>
                       ) : (
                         <td key={index} colSpan={group.span} />
                       ),

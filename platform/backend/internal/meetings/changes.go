@@ -535,6 +535,9 @@ func (h Held) times(zone *time.Location) (from, to time.Time, err error) {
 	if err != nil {
 		return from, to, desk.Refuse("Give when it began and ended, such as 14:30.")
 	}
+	if to.Before(from) && from.Sub(to) >= 12*time.Hour {
+		to = to.AddDate(0, 0, 1) // It ran past midnight.
+	}
 	if !to.After(from) {
 		return from, to, desk.Refuse("It ended before it began. Check the times.")
 	}

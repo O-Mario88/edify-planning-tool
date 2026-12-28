@@ -7,13 +7,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
-func value(v *float64) float64 {
-	if v == nil {
-		return 0
-	}
-	return *v
-}
-
 // analysis is the dashboard's second view: the comparisons behind the six
 // figures.
 func (v *view) analysis(t *tables, goals map[string]achieved) ([]*screensv1.PageBlock, error) {
@@ -22,7 +15,9 @@ func (v *view) analysis(t *tables, goals map[string]achieved) ([]*screensv1.Page
 	for _, x := range rows {
 		of[x.Key] = x
 	}
-	names, planned, done, achieved, staff, partner := []string{}, []float64{}, []float64{}, []float64{}, []float64{}, []float64{}
+	names, planned, done, staff, partner := []string{}, []float64{}, []float64{}, []float64{}, []float64{}
+	// A country with no approved targets has no bar: none is not zero.
+	measured, achieved := []string{}, []float64{}
 	for _, p := range v.countries {
 		x := of[p.ID]
 		if x == nil {
@@ -33,12 +28,14 @@ func (v *view) analysis(t *tables, goals map[string]achieved) ([]*screensv1.Page
 		}
 		names = append(names, p.Name)
 		planned, done = append(planned, float64(x.Expected)), append(done, float64(x.Done))
-		achieved = append(achieved, value(goals[p.ID].Pct))
+		if g := goals[p.ID]; g.Pct != nil {
+			measured, achieved = append(measured, p.Name), append(achieved, *g.Pct)
+		}
 		staff, partner = append(staff, float64(x.Done-x.PartnerDone)), append(partner, float64(x.PartnerDone))
 	}
 	out := []*screensv1.PageBlock{v.trend(t), regional.Bars("Planned and completed by country", "Activities in the plan, and those done", names, regional.Series("Planned", planned), regional.Series("Completed", done))}
-	if len(goals) > 0 {
-		out = append(out, regional.Bars("Priority achievement by country", "Percent of approved targets, verified", names, regional.Series("Achieved", achieved)))
+	if len(measured) > 0 {
+		out = append(out, regional.Bars("Priority achievement by country", "Percent of approved targets, verified. A country with none approved is left out.", measured, regional.Series("Achieved", achieved)))
 	}
 	out = append(out, regional.Bars("Completed by staff and by partners", "", names, regional.Series("Staff", staff), regional.Series("Partners", partner)),
 		v.interventions(t), v.areas(t))
@@ -148,7 +145,7 @@ func (v *view) areas(t *tables) *screensv1.PageBlock {
 		if x.Key != "" {
 			name = regional.Link(x.Name, v.down(figuresPage+"/execution", by, x))
 		}
-		rows = append(rows, regional.RowOf(name, regional.Cell(regional.Count(x.Schools)), shareCell(regional.ShareOf(x.WithVisit, x.Schools)), shareCell(x.completion()), regional.Cell(regional.Of(x.Trained, x.Schools)), regional.Cell(regional.Count(x.Teachers)), regional.Cell(regional.Decimal(x.average())), regional.Cell(regional.Count(x.Attention))))
+		rows = append(rows, regional.RowOf(name, regional.Cell(regional.Count(x.Schools)), shareCell(regional.ShareOf(x.WithVisit, x.WithVisit+x.NoVisit)), shareCell(x.completion()), regional.Cell(regional.Of(x.Trained, x.Schools)), regional.Cell(regional.Count(x.Teachers)), regional.Cell(regional.Decimal(x.average())), regional.Cell(regional.Count(x.Attention))))
 	}
 	return regional.Paged("Where the work is", "No school here yet.", []*screensv1.PageColumn{regional.Col("Sub-region"), regional.Num("Schools"), regional.Num("With a visit planned"), regional.Num("Execution"), regional.Num("Schools trained"), regional.Num("Teachers attended"), regional.Num("SSA"), regional.Num("Need attention")}, rows, v.query, "areas_page")
 }

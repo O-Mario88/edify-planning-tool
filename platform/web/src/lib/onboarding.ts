@@ -6,6 +6,7 @@
 import { create } from '@bufbuild/protobuf';
 import type { MessageInitShape } from '@bufbuild/protobuf';
 
+import { besidePage } from './menu';
 import { NavItemSchema } from '@/gen/edify/screens/v1/navigation_pb';
 import type { NavItem, NavSection } from '@/gen/edify/screens/v1/navigation_pb';
 import type { PageRowSchema } from '@/gen/edify/screens/v1/page_pb';
@@ -216,6 +217,10 @@ export function withCountries(sections: NavSection[], role: string, here: Countr
   };
   if (here === 'manage' && role === 'Admin') add('Countries', '/countries', 'countries');
   if (here && readsTotals(role)) add('Country Totals', COUNTRY_TOTALS_PATH, 'country_totals');
+  // A menu of a few entries keeps the totals among its countries' pages.
+  const totals = items.length === 1 ? items[0] : undefined;
+  const beside = totals ? besidePage(sections, '/country-map', totals) : null;
+  if (beside) return beside;
   const last = sections.at(-1);
   return last && items.length > 0 ? [...sections.slice(0, -1), { ...last, items: [...last.items, ...items] }] : sections;
 }

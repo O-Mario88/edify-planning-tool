@@ -85,17 +85,19 @@ func (v *view) link() error {
 // kpi is one of the six figures the dashboard leads with.
 type kpi struct {
 	key, label, about string
-	value             func(*tally) *float64
-	parts             func(*tally) (int, int)
+	// short is its name on Home.
+	short string
+	value func(*tally) *float64
+	parts func(*tally) (int, int)
 }
 
 var kpis = []kpi{
-	{"priorities", "Priority achievement", "Verified achievement against approved targets", nil, nil},
-	{"planning", "Planning coverage", "School visits planned against those the schools are due this year", (*tally).coverage, func(t *tally) (int, int) { return t.Covered, t.Demand }},
-	{"execution", "Execution completion", "Activities done of those due by today", (*tally).completion, func(t *tally) (int, int) { return t.DueDone, t.Due }},
-	{"core", "Core school coverage", "Core schools whose package is as far along as the year", func(t *tally) *float64 { return regional.ShareOf(t.OnPace, t.Core) }, func(t *tally) (int, int) { return t.OnPace, t.Core }},
-	{"ssa", "SSA improvement", "Schools that improved, of those whose two years compare", func(t *tally) *float64 { return regional.ShareOf(t.Improved, t.Compared) }, func(t *tally) (int, int) { return t.Improved, t.Compared }},
-	{"attention", "Schools requiring attention", "Schools with a declining or low SSA, no visit planned, late work or an incomplete package", nil, func(t *tally) (int, int) { return t.Attention, t.Schools }},
+	{"priorities", "Priority achievement", "Verified achievement against approved targets", "Priorities", nil, nil},
+	{"planning", "Planning coverage", "School visits planned against those the schools are due this year", "Visits planned", (*tally).coverage, func(t *tally) (int, int) { return t.Covered, t.Demand }},
+	{"execution", "Execution completion", "Activities done of those due by today", "Due work done", (*tally).completion, func(t *tally) (int, int) { return t.DueDone, t.Due }},
+	{"core", "Core school coverage", "Core schools whose package is as far along as the year", "Core on pace", func(t *tally) *float64 { return regional.ShareOf(t.OnPace, t.Core) }, func(t *tally) (int, int) { return t.OnPace, t.Core }},
+	{"ssa", "SSA improvement", "Schools that improved, of those whose two years compare", "SSA improved", func(t *tally) *float64 { return regional.ShareOf(t.Improved, t.Compared) }, func(t *tally) (int, int) { return t.Improved, t.Compared }},
+	{"attention", "Schools requiring attention", "Schools with a declining or low SSA, no visit planned, late work or an incomplete package", "Need attention", nil, func(t *tally) (int, int) { return t.Attention, t.Schools }},
 }
 
 const figuresPage = Root + "/figures"
@@ -133,7 +135,10 @@ func (v *view) priorities() (map[string]achieved, error) {
 func (v *view) strip(all tally, goals map[string]achieved) *screensv1.PageBlock {
 	list := []*regional.Metric{}
 	for _, k := range kpis {
-		m := regional.MetricOf(k.label, "", "", v.at(figuresPage+"/"+k.key))
+		if k.key == "attention" {
+			continue // Said school by school in the issues, not as one sum.
+		}
+		m := regional.MetricOf(k.short, "", "", v.at(figuresPage+"/"+k.key))
 		m.Note = k.about
 		switch k.key {
 		case "priorities":
@@ -151,11 +156,6 @@ func (v *view) strip(all tally, goals map[string]achieved) *screensv1.PageBlock 
 					}
 				}
 				m.Value, m.Helper = regional.Of(n, len(goals)), "countries at 80% or more of their targets"
-			}
-		case "attention":
-			m.Value, m.Helper = regional.Count(all.Attention), "of "+regional.Plural(all.Schools, "school", "schools")
-			if all.Attention > 0 {
-				m.Tone = "warning"
 			}
 		default:
 			share := k.value(&all)
@@ -228,7 +228,7 @@ func (v *view) countryTable(t *tables, goals map[string]achieved) *screensv1.Pag
 		x := of[p.ID]
 		kept, apart := v.awayAt(p.ID)
 		if apart && x == nil {
-			out = append(out, v.gone(kept, 8))
+			out = append(out, v.gone(kept, 6))
 			continue
 		}
 		if x == nil {
@@ -239,10 +239,17 @@ func (v *view) countryTable(t *tables, goals map[string]achieved) *screensv1.Pag
 			pct = g.Pct
 		}
 		state, tone, why := status(x, pct)
-		row := regional.RowOf(regional.Link(p.Name, regional.Root+"/countries/"+strings.ToLower(p.Code)), regional.Cell(regional.Count(x.Schools)), shareCell(x.coverage()), shareCell(x.completion()), shareCell(pct),
-			shareCell(regional.ShareOf(x.CoreComplete, x.CoreSet)), changeCell(x.change()), regional.Badge(state, tone))
+		flagged := regional.Cell(state)
+		if len(why) > 0 {
+			flagged = &screensv1.PageCell{Text: state + ": " + strings.Join(why, ", "), Tone: tone}
+		}
+		goal := shareCell(pct)
+		if pct == nil {
+			goal = regional.Cell("No targets")
+		}
+		row := regional.RowOf(regional.Link(p.Name, v.at(countriesPage+"/"+strings.ToLower(p.Code), "country", "")), shareCell(x.coverage()), shareCell(x.completion()), goal, changeCell(x.change()), flagged)
 		// A country's own row opens both ways down.
-		row.Details = factsOf("Why", strings.Join(why, ", "), "Visits planned of those due", regional.Of(x.Covered, x.Demand), "Done of what fell due", regional.Of(x.DueDone, x.Due), "Core packages complete", regional.Of(x.CoreComplete, x.CoreSet), "Schools needing attention", regional.Count(x.Attention)).Facts
+		row.Details = factsOf("Schools", regional.Count(x.Schools), "Visits planned of those due", regional.Of(x.Covered, x.Demand), "Done of what fell due", regional.Of(x.DueDone, x.Due), "Core schools on pace", regional.Of(x.OnPace, x.Core), "Core packages complete", regional.Of(x.CoreComplete, x.CoreSet), "Schools needing attention", regional.Count(x.Attention)).Facts
 		if apart {
 			// Its lists are in its own copy: here it has its totals.
 			row.Details = append(row.Details, factsOf("Figures", kept.state(v.now)).Facts...)
@@ -260,7 +267,7 @@ func (v *view) countryTable(t *tables, goals map[string]achieved) *screensv1.Pag
 		}
 		out = append(out, row)
 	}
-	b := regional.Table("Countries", "No country is in your region yet.", []*screensv1.PageColumn{regional.Col("Country"), regional.Num("Schools"), regional.Num("Planning"), regional.Num("Execution"), regional.Num("Priorities"), regional.Num("Core package"), regional.Num("SSA change"), regional.Col("Status")}, out)
+	b := regional.Table("Countries", "No country is in your region yet.", []*screensv1.PageColumn{regional.Col("Country"), regional.Num("Planning"), regional.Num("Done"), regional.Num("Priorities"), regional.Num("SSA change"), regional.Col("Why flagged")}, out)
 	b.GetTable().Footnote = "At risk: a share under 50%. Attention: one under 80%, or a falling SSA. Figures as of " + t.at.In(zone).Format("15:04") + "."
 	return b
 }
@@ -321,7 +328,7 @@ func (v *view) figures(args []string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	h := v.header(k.label, k.about+".")
-	h.BackLabel, h.BackHref = "Dashboard", v.at("/dashboard")
+	h.BackLabel, h.BackHref = "Home", "/dashboard"
 	h.Actions = append(h.Actions, v.export("by", v.query.Get("by")))
 	if k.key == "priorities" {
 		goals, err := v.priorities()
@@ -405,7 +412,7 @@ func (v *view) figureTable(t *tables, key string, by keyed, rows []*tally, all t
 	}
 	schools := n("Schools", func(x *tally) int { return x.Schools })
 	lists := map[string][]column{
-		"planning": {schools, n("Visits due", func(x *tally) int { return x.Demand }), n("Planned", func(x *tally) int { return x.Covered }), n("Without a visit", func(x *tally) int { return x.Schools - x.WithVisit }), p("Coverage", (*tally).coverage)},
+		"planning": {schools, n("Visits due", func(x *tally) int { return x.Demand }), n("Planned", func(x *tally) int { return x.Covered }), n("Without a visit", func(x *tally) int { return x.NoVisit }), p("Coverage", (*tally).coverage)},
 		"execution": {n("Expected", func(x *tally) int { return x.Expected }), n("Scheduled", func(x *tally) int { return x.Scheduled }), n("Due", func(x *tally) int { return x.Due }), n("Completed", func(x *tally) int { return x.DueDone }), n("Verified", func(x *tally) int { return x.Verified }),
 			n("Overdue", func(x *tally) int { return x.Overdue }), p("On time", (*tally).punctual), p("Completion", (*tally).completion)},
 		"core": {n("Core schools", func(x *tally) int { return x.Core }), n("Package set", func(x *tally) int { return x.CoreSet }), n("On pace", func(x *tally) int { return x.OnPace }), n("Complete", func(x *tally) int { return x.CoreComplete }), p("Coverage", func(x *tally) *float64 { return regional.ShareOf(x.OnPace, x.Core) })},
@@ -634,76 +641,24 @@ func (s *Service) Overview(ctx context.Context, p auth.Principal, query url.Valu
 	if err != nil {
 		return nil, false, err
 	}
-	filters, err := v.allFilters(t)
-	if err != nil {
-		return nil, false, err
-	}
 	goals, err := v.priorities()
 	if err != nil {
 		return nil, false, err
 	}
-	if view := query.Get("view"); view != "" {
+	if view := query.Get("view"); view == "analysis" {
+		filters, err := v.allFilters(t)
+		if err != nil {
+			return nil, false, err
+		}
 		if filters.GetFilters().Hidden == nil {
 			filters.GetFilters().Hidden = map[string]string{}
 		}
 		filters.GetFilters().Hidden["view"] = view
-	}
-	if query.Get("view") == "analysis" {
 		blocks, err = v.analysis(t, goals)
 		return append([]*screensv1.PageBlock{filters}, blocks...), true, err
 	}
-	all, _ := v.nations(t)
-	today, err := v.waiting(t)
-	if err != nil {
-		return nil, false, err
-	}
-	advice, err := v.adviceNow()
-	if err != nil {
-		return nil, false, err
-	}
-	return []*screensv1.PageBlock{filters, v.strip(all, goals), today, v.countryTable(t, goals), v.apart(true), advice}, true, nil
-}
-
-// waiting is what stands before the reader for the reader now, worst first.
-func (v *view) waiting(t *tables) (*screensv1.PageBlock, error) {
-	list, err := v.follows(v.ctx, `f.root_id IS NULL AND f.country_id::text = ANY($1) AND x.status NOT IN ('verified', 'cancelled') ORDER BY x.status = 'submitted' DESC, x.due_date, x.id LIMIT 200`, idsOf(v.countries))
-	if err != nil {
-		return nil, err
-	}
-	out := &screensv1.PageList{Title: "Needs your attention today"}
-	add := func(tone, title, line, action, href string) {
-		out.Items = append(out.Items, &screensv1.PageListItem{Title: title, Lines: []string{line}, Tone: tone, Actions: []*screensv1.PageAction{{Key: "button", Label: action, Enabled: true, Href: href}}})
-	}
-	var answered, late int
-	for _, f := range list {
-		if f.Status == "submitted" {
-			answered++
-		} else if f.late() {
-			late++
-		}
-	}
-	if answered > 0 {
-		add("alert", regional.Plural(answered, "response waits", "responses wait")+" for your decision", "Close it, return it or escalate it.", "Open", v.at(followPage, "state", "submitted"))
-	}
-	if late > 0 {
-		add("alert", regional.Plural(late, "follow-up is", "follow-ups are")+" overdue", "The country has not answered by the due date.", "Open", v.at(followPage, "state", "overdue"))
-	}
-	_, rows := v.nations(t)
-	for _, x := range rows {
-		if n := x.Schools - x.WithVisit; n > 0 && x.Key != "" {
-			at, _ := v.placeOf(x.Key)
-			if _, apart := v.awayAt(x.Key); apart {
-				add("caution", regional.Plural(n, "school has", "schools have")+" no visit planned in "+at.Name, "Of "+regional.Count(x.Schools)+" schools.", "See the totals", v.at(figuresPage+"/planning", "country", at.Code, "by", "country"))
-				continue
-			}
-			add("caution", regional.Plural(n, "school has", "schools have")+" no visit planned in "+at.Name, "Of "+regional.Count(x.Schools)+" schools.", "See the schools", v.at(figuresPage+"/planning", "country", at.Code, "by", "lead"))
-		}
-	}
-	out.Count = whole(len(out.Items))
-	if len(out.Items) == 0 {
-		return nil, nil
-	}
-	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_List{List: out}}, nil
+	blocks, err = v.home(t, goals)
+	return blocks, true, err
 }
 
 // export is the button that saves the page's tables as a workbook.

@@ -3,6 +3,7 @@ package programlead
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"maps"
 	"net/url"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
@@ -39,7 +41,10 @@ type school struct {
 	DistrictActive, ClusterActive  bool
 	Longitude, Latitude            *float64
 	visits, done, trained, overdue int
-	planned, dated                 int
+	planned                        int
+	// expects is whether the year asks a visit of the school: by its
+	// country's rule or, while there is none, of all but a Champion School.
+	expects bool
 	// What is planned for the school: visits by staff and by partners,
 	// trainings, and how much of it answers each intervention.
 	byStaff, byPartner, taught int
@@ -53,7 +58,8 @@ type school struct {
 	inPace bool
 }
 
-func (s *school) settle(today time.Time, fy string) {
+func (s *school) settle(today time.Time, fy string, r rule, ruled bool) {
+	s.expects = ruled && r.due(s.Kind) > 0 || !ruled && s.Kind != "champion"
 	s.moved = s.movement()
 	s.flaws = s.gapsNow(today, fy)
 	s.inPace = s.onPace(today, fy)
@@ -64,6 +70,10 @@ func (s *school) change() *float64 { return s.moved }
 
 // gaps are why a school needs attention, in words; none when it does not.
 func (s *school) gaps() []string { return s.flaws }
+
+// unplanned is whether the year asks a visit of the school and none is
+// planned.
+func (s *school) unplanned() bool { return s.expects && s.visits == 0 }
 
 // weak are the interventions its confirmed SSA scored low, lowest first.
 func (s *school) weak() []string {
@@ -119,7 +129,7 @@ func (s *school) gapsNow(today time.Time, fy string) []string {
 	if s.Now != nil && *s.Now < lowScore {
 		out = append(out, "SSA under 5")
 	}
-	if s.visits == 0 {
+	if s.unplanned() {
 		out = append(out, "No visit planned")
 	}
 	if s.overdue > 0 {
@@ -146,12 +156,15 @@ type activity struct {
 	Project, Course, Intervention, Title, Program string
 	// Day is the day it is planned for, First the day first planned, On the
 	// day it was done.
-	Day, First, On                 *time.Time
-	Month                          int
-	Quarter                        string
-	Teachers, Leaders              int
-	Requires, Costed, Linked       bool
-	trains, visits, delivered      bool
+	Day, First, On            *time.Time
+	Month                     int
+	Quarter                   string
+	Teachers, Leaders         int
+	Requires, Costed, Linked  bool
+	trains, visits, delivered bool
+	// counts is a dated visit that the school's plan counts, as Country
+	// Planning Oversight counts it.
+	counts                         bool
 	inPlan, verified, waits, asked bool
 }
 
@@ -319,7 +332,7 @@ const workSQL = `WITH ` + regional.PlacedSchools + `, ` + holders + `,
   COALESCE(a.assigned_partner_id, ''), COALESCE(pt.name, ''), COALESCE(a.project_id, ''), COALESCE(a.catalogue_item_id, ''), COALESCE(NULLIF(a.focus_intervention, ''), a.purpose_intervention, ''), COALESCE(a.activity_name_snapshot, ''),
   COALESCE(i.programme_category, ''), COALESCE(a.planned_date_before_completion, a.planned_date), COALESCE(mv.from_day, a.planned_date_before_completion, a.planned_date), a.actual_delivery_date,
   COALESCE(EXTRACT(month FROM COALESCE(a.planned_date_before_completion, a.planned_date))::int, a.month, 0), COALESCE(a.quarter, ''), COALESCE(a.teachers_attended, 0), COALESCE(a.leaders_attended, 0),
-  COALESCE(i.ia_verification_required, true), NOT COALESCE(a.cost_missing, false), EXISTS (SELECT 1 FROM hr_activity_priority_link x WHERE x.activity_id = a.id)
+  COALESCE(i.ia_verification_required, true), NOT COALESCE(a.cost_missing, false), EXISTS (SELECT 1 FROM hr_activity_priority_link x WHERE x.activity_id = a.id), %s
  FROM activity a LEFT JOIN placed p ON p.id = a.school_id
  LEFT JOIN cluster cl ON cl.id = a.cluster_id LEFT JOIN district d ON d.id = cl.district_id
  LEFT JOIN region r ON r.id = COALESCE(cl.region_id, d.region_id) LEFT JOIN country_registry.country_alias ca ON ca.alias = btrim(r.country)
@@ -393,19 +406,24 @@ func (s *Service) read(ctx context.Context, countries []string, fy string) (*tab
 		return nil, err
 	}
 	for _, x := range t.schools {
-		x.settle(t.today, fy)
+		r, ruled := t.rules[x.Country]
+		x.settle(t.today, fy, r, ruled)
 	}
 	return t, nil
 }
 
 func (s *Service) readWork(ctx context.Context, t *tables, countries []string) error {
-	rows, err := s.db.Query(ctx, workSQL, countries, t.fy)
+	counted, args, err := planningmonitor.PlannedVisit(ctx, s.db, countries, t.fy)
+	if err != nil {
+		return fail("reading the activities", err)
+	}
+	rows, err := s.db.Query(ctx, fmt.Sprintf(workSQL, counted), args...)
 	if err != nil {
 		return fail("reading the activities", err)
 	}
 	var a activity
 	into := []any{&a.ID, &a.Kind, &a.Status, &a.Country, &a.School, &a.Cluster, &a.Staff, &a.StaffName, &a.Lead, &a.LeadName, &a.Partner, &a.PartnerName, &a.Project, &a.Course, &a.Intervention, &a.Title, &a.Program,
-		&a.Day, &a.First, &a.On, &a.Month, &a.Quarter, &a.Teachers, &a.Leaders, &a.Requires, &a.Costed, &a.Linked}
+		&a.Day, &a.First, &a.On, &a.Month, &a.Quarter, &a.Teachers, &a.Leaders, &a.Requires, &a.Costed, &a.Linked, &a.counts}
 	has := func(list []string, v string) bool { return slices.Contains(list, v) }
 	meetings := []string{}
 	if _, err := pgx.ForEachRow(rows, into, func() error {
@@ -515,11 +533,8 @@ func (s *Service) readMoney(ctx context.Context, t *tables) error {
 func (s *school) take(a *activity, today time.Time) {
 	if a.inPlan {
 		s.planned++
-		if a.visits {
+		if a.counts {
 			s.visits++
-			if a.Day != nil {
-				s.dated++
-			}
 			if a.Partner != "" {
 				s.byPartner++
 			} else {
@@ -621,7 +636,7 @@ func (f *sieve) takes(t *tables, a *activity) bool {
 type tally struct {
 	Key, Name                                               string
 	Schools, Core, Client, Champion                         int
-	Visited, WithVisit, Trained, Clustered                  int
+	Visited, WithVisit, NoVisit, Trained, Clustered         int
 	Assessed, Compared, Improved, Declined                  int
 	CoreSet, CoreComplete, CoreSchools                      int
 	Attention                                               int
@@ -667,7 +682,7 @@ func (t *tally) add(s *school, in *tables) {
 	if r, ok := in.rules[s.Country]; ok {
 		n := r.due(s.Kind)
 		t.Demand += n
-		t.Covered += min(n, s.dated)
+		t.Covered += r.covers(s)
 	} else {
 		t.Unruled++
 	}
@@ -686,7 +701,7 @@ func (t *tally) add(s *school, in *tables) {
 	for _, x := range []struct {
 		n  *int
 		on bool
-	}{{&t.WithVisit, s.visits > 0}, {&t.Visited, s.done > 0}, {&t.Trained, s.trained > 0}, {&t.Clustered, s.Cluster != ""}, {&t.CoreSet, set}, {&t.CoreComplete, complete}, {&t.Attention, len(s.gaps()) > 0}} {
+	}{{&t.WithVisit, s.expects && s.visits > 0}, {&t.NoVisit, s.unplanned()}, {&t.Visited, s.done > 0}, {&t.Trained, s.trained > 0}, {&t.Clustered, s.Cluster != ""}, {&t.CoreSet, set}, {&t.CoreComplete, complete}, {&t.Attention, len(s.gaps()) > 0}} {
 		if x.on {
 			*x.n++
 		}

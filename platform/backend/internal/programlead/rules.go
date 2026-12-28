@@ -32,6 +32,15 @@ func (r rule) due(kind string) int {
 	return 0
 }
 
+// covers is how many of the visits a school is due are planned: a core
+// school's staff visits and partner visits each against their own number.
+func (r rule) covers(s *school) int {
+	if s.Kind == "core" {
+		return min(r.CoreStaff, s.byStaff) + min(r.CorePartner, s.byPartner)
+	}
+	return min(r.due(s.Kind), s.visits)
+}
+
 // readRules are the countries' rules. Uganda's own approved rule is its
 // alone: every other country is measured only once its rule is set.
 func readRules(ctx context.Context, q orgstructure.Querier, countries []string, fy string) (map[string]rule, error) {

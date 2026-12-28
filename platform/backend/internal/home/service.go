@@ -49,6 +49,9 @@ type Service struct {
 	db    schooldirectory.Querier
 	now   func() time.Time
 	todos *todos.Service
+	// Dashboard says whether a reader's dashboard is their Home: they are sent
+	// there, so that one page answers what needs them. Nil sends nobody.
+	Dashboard func(context.Context, auth.Principal) (bool, error)
 }
 
 // NewService returns a Service reading db at the time now gives.
@@ -129,6 +132,13 @@ func (s *Service) Build(ctx context.Context, p auth.Principal) (*screensv1.GetHo
 	}
 	if member, err := s.teamMember(ctx, p, role); err != nil || member {
 		return nil, false, err
+	}
+	if s.Dashboard != nil {
+		if whole, err := s.Dashboard(ctx, p); err != nil {
+			return nil, false, err
+		} else if whole {
+			return &screensv1.GetHomeResponse{RedirectUrl: "/dashboard"}, true, nil
+		}
 	}
 	now := s.now()
 	local := now.In(kampala)

@@ -104,7 +104,7 @@ func fields(t *tally, p *frontdoor.Program) []struct {
 		{&t.Assessed, &p.Assessed}, {&t.Compared, &p.Compared}, {&t.Improved, &p.Improved}, {&t.Declined, &p.Declined}, {&t.CoreSet, &p.CoreSet}, {&t.CoreComplete, &p.CoreComplete}, {&t.OnPace, &p.CoreOnPace}, {&t.Attention, &p.Attention},
 		{&t.Expected, &p.Expected}, {&t.Scheduled, &p.Scheduled}, {&t.Due, &p.Due}, {&t.Done, &p.Done}, {&t.DueDone, &p.DueDone}, {&t.OnTime, &p.OnTime}, {&t.Verified, &p.Verified}, {&t.Owed, &p.Owed}, {&t.Overdue, &p.Overdue},
 		{&t.Visits, &p.Visits}, {&t.VisitsDone, &p.VisitsDone}, {&t.Trainings, &p.Trainings}, {&t.TrainingsDone, &p.TrainingsDone}, {&t.PartnerDone, &p.PartnerDone},
-		{&t.Demand, &p.VisitsRequired}, {&t.Covered, &p.VisitsCovered}, {&t.Unruled, &p.SchoolsWithoutRule}}
+		{&t.Demand, &p.VisitsRequired}, {&t.Covered, &p.VisitsCovered}, {&t.Unruled, &p.SchoolsWithoutRule}, {&t.NoVisit, &p.SchoolsUnplanned}}
 }
 
 func hundredths(v float64) int64 { return int64(math.Round(v * 100)) }

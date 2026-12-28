@@ -100,6 +100,8 @@ func init() {
 	signedIn := func(r *reader) bool { return r.p.UserID != "" && !r.p.InActingAppointment } // The page itself decides.
 	pages = map[string]page{
 		"figures":     {reads: (*reader).watches, totals: true, build: (*view).figures},
+		"issues":      {reads: (*reader).leads, totals: true, build: (*view).issueList},
+		"countries":   {reads: (*reader).watches, totals: true, build: (*view).countryPages},
 		"gaps":        {reads: (*reader).watches, build: (*view).gapPage},
 		"records":     {reads: (*reader).watches, build: (*view).record},
 		"oversight":   {reads: (*reader).watches, tabs: oversightTabs, build: (*view).oversight},
@@ -314,6 +316,7 @@ func (v *view) filters(more ...*screensv1.PageFilter) *screensv1.PageBlock {
 // pages already hold (Direct Reports, Budget Oversight, To-Do) is not
 // repeated here.
 var menu = []struct{ page, label, icon string }{
+	{"countries", "Countries", "country_map"},
 	{"oversight", "Program Oversight", "team_planning_oversight"},
 	{"reviews", "Country Reviews", "performance_reviews"},
 	{"quality", "Quality Assurance", "quality_checks"},

@@ -204,7 +204,7 @@ func (x *subject) describe(r *reader, t *tables, at place) {
 	}
 	all, _ := t.tallies(f, groupings[0])
 	if x.Kind != "partner" {
-		add("Schools with a visit planned", regional.Of(all.WithVisit, all.Schools))
+		add("Schools with a visit planned", regional.Of(all.WithVisit, all.WithVisit+all.NoVisit))
 		add("Schools needing attention", regional.Count(all.Attention))
 		if all.CoreSet > 0 {
 			add("Core packages complete", regional.Of(all.CoreComplete, all.CoreSet))

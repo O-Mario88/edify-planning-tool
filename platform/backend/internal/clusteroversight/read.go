@@ -104,6 +104,10 @@ func (b *sqlb) inScope(s schooldirectory.Scope, r reach) string {
 		}
 		// Read through the registry (docs/migration/80, §16).
 		return registry.ClusterIn("c", b.arg(s.CountryIDs()))
+	case s.RegionScope:
+		// A regional reader's own regions, as their schools are read.
+		regions := b.arg(nonNil(s.RegionIDs))
+		return fmt.Sprintf(`(c.region_id = ANY(%[1]s) OR c.region_id IS NULL AND c.district_id IN (SELECT id FROM district WHERE region_id = ANY(%[1]s)))`, regions)
 	case s.SummaryOnly:
 		return "TRUE"
 	}

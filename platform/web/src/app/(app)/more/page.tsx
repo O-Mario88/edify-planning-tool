@@ -6,6 +6,7 @@ import { IdentityService } from '@/gen/edify/identity/v1/identity_pb';
 import { NavigationService } from '@/gen/edify/screens/v1/navigation_pb';
 import { asReader } from '@/lib/auth';
 import { gatewayClient, isUnavailable } from '@/lib/gateway';
+import { listed } from '@/lib/menu';
 import { requestView } from '@/lib/requestView';
 import { withRoutePlanner } from '@/lib/routePlanner';
 
@@ -24,7 +25,7 @@ export default async function MorePage() {
       gatewayClient(NavigationService, token)
         .getNavigation({})
         .catch((error: unknown) => {
-          if (isUnavailable(error)) return { sections: [], bottom: [] };
+          if (isUnavailable(error)) return { sections: [], bottom: [], account: [] };
           throw error;
         }),
     ]),
@@ -37,7 +38,7 @@ export default async function MorePage() {
       email={person?.email ?? ''}
       activeRole={activeRole}
       roles={person?.roles ?? []}
-      sections={withRoutePlanner(navigation.sections, activeRole)}
+      sections={listed(withRoutePlanner(navigation.sections, activeRole), navigation.account)}
     />
   );
 }

@@ -36,18 +36,31 @@ func (s *Service) WithRegion(region func(context.Context, auth.Principal) ([]Ext
 	return s
 }
 
-// Group is one heading of a menu a position orders its own way, and the pages
-// under it.
-type Group struct {
-	Label string
-	URLs  []string
+// Entry is one line of a menu a position orders its own way: a kind of work,
+// and the pages kept under it, which are drawn as tabs over each other.
+type Entry struct {
+	Label, URL string
+	// Icon is the page key of the existing item whose drawing it uses.
+	Icon string
+	// Pages are the pages under it, URL among them when it has a tab. Also
+	// are further addresses it is the open one on.
+	Pages []Page
+	Also  []string
+	// Bottom is whether the phone's bottom bar holds it.
+	Bottom bool
 }
 
-// Plan is how a position orders its menu: its groups, and the pages it leaves
-// out because another of its pages opens them.
+// Page is a tab of an entry. Label is its own name there; empty keeps the
+// menu's.
+type Page struct{ URL, Label string }
+
+// Plan is how a position orders its menu: its entries, the pages about the
+// reader themself, which the account menu opens, and the pages it leaves out
+// because another of its pages opens them.
 type Plan struct {
-	Groups []Group
-	Folded []string
+	Entries []Entry
+	Account []Page
+	Folded  []string
 }
 
 // WithPlan orders the menu of the readers plan answers for.
@@ -79,16 +92,34 @@ func (s *Service) arrange(ctx context.Context, p auth.Principal, out *screensv1.
 			}
 		}
 	}
-	out.Sections = nil
-	for _, g := range plan.Groups {
-		section := &screensv1.NavSection{Label: g.Label}
-		for _, url := range g.URLs {
-			if i := slices.IndexFunc(left, func(x *screensv1.NavItem) bool { return trim(x.Url) == url }); i >= 0 {
-				section.Items, left = append(section.Items, left[i]), slices.Delete(left, i, i+1)
+	take := func(p Page) *screensv1.NavItem {
+		i := slices.IndexFunc(left, func(x *screensv1.NavItem) bool { return trim(x.Url) == p.URL })
+		if i < 0 {
+			return nil
+		}
+		x := left[i]
+		left = slices.Delete(left, i, i+1)
+		x.Label = cmp.Or(p.Label, x.Label)
+		return x
+	}
+	main := &screensv1.NavSection{}
+	out.Bottom = nil
+	for _, e := range plan.Entries {
+		item := &screensv1.NavItem{Label: e.Label, Url: e.URL, IconSvg: s.rules.Icons[s.icon(e.Icon)], PageKey: "entry_" + strings.ToLower(strings.ReplaceAll(e.Label, " ", "_")), Also: e.Also}
+		for _, p := range e.Pages {
+			if x := take(p); x != nil {
+				item.Pages = append(item.Pages, x)
 			}
 		}
-		if len(section.Items) > 0 {
-			out.Sections = append(out.Sections, section)
+		main.Items = append(main.Items, item)
+		if e.Bottom {
+			out.Bottom = append(out.Bottom, item)
+		}
+	}
+	out.Sections = []*screensv1.NavSection{main}
+	for _, p := range plan.Account {
+		if x := take(p); x != nil {
+			out.Account = append(out.Account, x)
 		}
 	}
 	if len(left) > 0 {

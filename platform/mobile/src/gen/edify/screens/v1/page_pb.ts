@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file edify/screens/v1/page.proto.
  */
 export const file_edify_screens_v1_page: GenFile = /*@__PURE__*/
-  fileDesc("ChtlZGlmeS9zY3JlZW5zL3YxL3BhZ2UucHJvdG8SEGVkaWZ5LnNjcmVlbnMudjEiRAoJUGFnZUJhZGdlEgwKBHRleHQYASABKAkSDAoEdG9uZRgCIAEoCRINCgV0aXRsZRgDIAEoCRIMCgRpY29uGAQgASgJIooBCgpQYWdlQWN0aW9uEgsKA2tleRgBIAEoCRINCgVsYWJlbBgCIAEoCRIPCgdwcmltYXJ5GAMgASgIEg8KB2VuYWJsZWQYBCABKAgSDgoGcmVhc29uGAUgASgJEgwKBGhyZWYYBiABKAkSDgoGZHJhd2VyGAcgASgIEhAKCGRvd25sb2FkGAggASgIIsQBCgpQYWdlSGVhZGVyEhIKCmJhY2tfbGFiZWwYASABKAkSEQoJYmFja19ocmVmGAIgASgJEg0KBXRpdGxlGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEisKBmJhZGdlcxgFIAMoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUJhZGdlEi0KB2FjdGlvbnMYBiADKAsyHC5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VBY3Rpb24SDwoHZXllYnJvdxgHIAEoCSI1CgdQYWdlVGFiEgsKA2tleRgBIAEoCRINCgVsYWJlbBgCIAEoCRIOCgZhY3RpdmUYAyABKAgiRAoIUGFnZUZhY3QSDQoFbGFiZWwYASABKAkSDQoFdmFsdWUYAiABKAkSDAoEaHJlZhgDIAEoCRIMCgR0b25lGAQgASgJIjYKCVBhZ2VGYWN0cxIpCgVmYWN0cxgBIAMoCzIaLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUZhY3QiMAoQUGFnZUZpbHRlck9wdGlvbhINCgV2YWx1ZRgBIAEoCRINCgVsYWJlbBgCIAEoCSKMAQoKUGFnZUZpbHRlchIMCgRuYW1lGAEgASgJEg0KBWxhYmVsGAIgASgJEg0KBXZhbHVlGAMgASgJEjMKB29wdGlvbnMYBCADKAsyIi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VGaWx0ZXJPcHRpb24SDwoHY2FwdGlvbhgFIAEoCRIMCgRtb3JlGAYgASgIIqYBCgtQYWdlRmlsdGVycxItCgdmaWx0ZXJzGAEgAygLMhwuZWRpZnkuc2NyZWVucy52MS5QYWdlRmlsdGVyEjkKBmhpZGRlbhgCIAMoCzIpLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUZpbHRlcnMuSGlkZGVuRW50cnkaLQoLSGlkZGVuRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJkCgpQYWdlTWV0cmljEg0KBWxhYmVsGAEgASgJEg0KBXZhbHVlGAIgASgJEg4KBmhlbHBlchgDIAEoCRIMCgRub3RlGAQgASgJEgwKBGhyZWYYBSABKAkSDAoEdG9uZRgGIAEoCSJbCglQYWdlU3RyaXASDQoFdGl0bGUYASABKAkSLQoHbWV0cmljcxgCIAMoCzIcLmVkaWZ5LnNjcmVlbnMudjEuUGFnZU1ldHJpYxIQCghzdWJ0aXRsZRgDIAEoCSIsCgpQYWdlQ29sdW1uEg0KBWxhYmVsGAEgASgJEg8KB251bWVyaWMYAiABKAgirgEKCFBhZ2VDZWxsEgwKBHRleHQYASABKAkSDAoEaHJlZhgCIAEoCRIMCgR0b25lGAMgASgJEg4KBnN0cm9uZxgEIAEoCBINCgViYWRnZRgFIAEoCBItCgdhY3Rpb25zGAYgAygLMhwuZWRpZnkuc2NyZWVucy52MS5QYWdlQWN0aW9uEioKBXBpbGxzGAcgAygLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlQmFkZ2Ui3gEKB1BhZ2VSb3cSKQoFY2VsbHMYASADKAsyGi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VDZWxsEgwKBHRvbmUYAiABKAkSDwoHcGlja19pZBgDIAEoCRISCgpwaWNrX2xhYmVsGAQgASgJEisKB2RldGFpbHMYBSADKAsyGi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VGYWN0EhQKDGRldGFpbHNfaHJlZhgGIAEoCRIyCg1kZXRhaWxfYmxvY2tzGAcgAygLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlQmxvY2siPQoNUGFnZVBhZ2VyUGFnZRINCgVsYWJlbBgBIAEoCRIMCgRocmVmGAIgASgJEg8KB2N1cnJlbnQYAyABKAgieAoJUGFnZVBhZ2VyEg8KB3N1bW1hcnkYASABKAkSLgoFcGFnZXMYAiADKAsyHy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VQYWdlclBhZ2USKgoEc2l6ZRgDIAEoCzIcLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUZpbHRlciK3AwoJUGFnZVRhYmxlEg0KBXRpdGxlGAEgASgJEhAKCHN1YnRpdGxlGAIgASgJEi0KB2NvbHVtbnMYAyADKAsyHC5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VDb2x1bW4SJwoEcm93cxgEIAMoCzIZLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVJvdxIQCghmb290bm90ZRgFIAEoCRIVCg1lbXB0eV9tZXNzYWdlGAYgASgJEg0KBWNvdW50GAcgASgJEjIKDGVtcHR5X2FjdGlvbhgIIAEoCzIcLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUFjdGlvbhIqCgVwYWdlchgJIAEoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVBhZ2VyEg4KBmZhbWlseRgKIAEoCRISCgpjYXJkX2NsYXNzGAsgASgJEhMKC3RhYmxlX2NsYXNzGAwgASgJEi8KC2hlYWRlcl9saW5rGA0gASgLMhouZWRpZnkuc2NyZWVucy52MS5QYWdlTGluaxIvCgtmb290ZXJfbGluaxgOIAEoCzIaLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUxpbmsiOgoLUGFnZUxpbmtUYWISDQoFbGFiZWwYASABKAkSDAoEaHJlZhgCIAEoCRIOCgZhY3RpdmUYAyABKAgiiQEKDFBhZ2VMaW5rVGFicxIrCgR0YWJzGAEgAygLMh0uZWRpZnkuc2NyZWVucy52MS5QYWdlTGlua1RhYhIsCgZiZXNpZGUYAiABKAsyHC5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VBY3Rpb24SDQoFbGFiZWwYAyABKAkSDwoHc2Nyb2xscxgEIAEoCCJJCglQYWdlTWV0ZXISDQoFbGFiZWwYASABKAkSDQoFdmFsdWUYAiABKAkSEAoIZnJhY3Rpb24YAyABKAESDAoEaHJlZhgEIAEoCSJHCghQYWdlTGluaxIMCgR0ZXh0GAEgASgJEgwKBGhyZWYYAiABKAkSDwoHY2FwdGlvbhgDIAEoCRIOCgZkcmF3ZXIYBCABKAgiygEKDFBhZ2VSYWlsUGFydBILCgNrZXkYASABKAkSDQoFdGl0bGUYAiABKAkSDgoGZmlndXJlGAMgASgJEhMKC2ZpZ3VyZV9ocmVmGAQgASgJEhMKC2ZpZ3VyZV9ub3RlGAUgASgJEisKBm1ldGVycxgGIAMoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZU1ldGVyEgwKBG5vdGUYByABKAkSKQoFbGlua3MYCCADKAsyGi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VMaW5rIloKCFBhZ2VSYWlsEg0KBXRpdGxlGAEgASgJEhAKCHN1YnRpdGxlGAIgASgJEi0KBXBhcnRzGAMgAygLMh4uZWRpZnkuc2NyZWVucy52MS5QYWdlUmFpbFBhcnQiKgoKUGFnZVNlcmllcxIMCgRuYW1lGAEgASgJEg4KBnZhbHVlcxgCIAMoASKwAQoJUGFnZUNoYXJ0Eg0KBXRpdGxlGAEgASgJEhAKCHN1YnRpdGxlGAIgASgJEhIKCmhvcml6b250YWwYAyABKAgSEgoKY2F0ZWdvcmllcxgEIAMoCRIsCgZzZXJpZXMYBSADKAsyHC5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VTZXJpZXMSCwoDbWluGAYgASgBEgsKA21heBgHIAEoARISCgpheGlzX3RpdGxlGAggASgJIkcKC1BhZ2VEYXRhUm93Eg0KBWxhYmVsGAEgASgJEgwKBG1ldGEYAiABKAkSDQoFdmFsdWUYAyABKAkSDAoEdG9uZRgEIAEoCSI7CgxQYWdlRGF0YVJvd3MSKwoEcm93cxgBIAMoCzIdLmVkaWZ5LnNjcmVlbnMudjEuUGFnZURhdGFSb3ciNgoJUGFnZUxpbmtzEikKBWxpbmtzGAEgAygLMhouZWRpZnkuc2NyZWVucy52MS5QYWdlTGluayLBAgoNUGFnZVBhbmVsSXRlbRIRCgdoZWFkaW5nGAEgASgJSAASDgoEdGV4dBgCIAEoCUgAEi0KBmZpZWxkcxgDIAEoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUZhY3RzSAASLgoEcm93cxgEIAEoCzIeLmVkaWZ5LnNjcmVlbnMudjEuUGFnZURhdGFSb3dzSAASLAoFbGlua3MYBSABKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VMaW5rc0gAEiwKBW1ldGVyGAYgASgLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlTWV0ZXJIABIMCgR0b25lGAcgASgJEgwKBGxlYWQYCCABKAkSLgoKdGV4dF9saW5rcxgJIAMoCzIaLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUxpbmtCBgoEa2luZCKJAQoJUGFnZVBhbmVsEg0KBXRpdGxlGAEgASgJEhAKCHN1YnRpdGxlGAIgASgJEisKBmJhZGdlcxgDIAMoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUJhZGdlEi4KBWl0ZW1zGAQgAygLMh8uZWRpZnkuc2NyZWVucy52MS5QYWdlUGFuZWxJdGVtImgKC1BhZ2VTZWdtZW50Eg0KBWxhYmVsGAEgASgJEg4KBmFjdGl2ZRgCIAEoCBIrCgZibG9ja3MYAyADKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VCbG9jaxINCgVjb3VudBgEIAEoCSJxCgxQYWdlU2VnbWVudHMSLwoIc2VnbWVudHMYASADKAsyHS5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VTZWdtZW50Eg0KBXRpdGxlGAIgASgJEhAKCHN1YnRpdGxlGAMgASgJEg8KB2NhcHRpb24YBCABKAki9gIKDFBhZ2VMaXN0SXRlbRINCgV0aXRsZRgBIAEoCRINCgVsaW5lcxgCIAMoCRIrCgZiYWRnZXMYAyADKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VCYWRnZRItCgdhY3Rpb25zGAQgAygLMhwuZWRpZnkuc2NyZWVucy52MS5QYWdlQWN0aW9uEgwKBGhyZWYYBSABKAkSDAoEdG9uZRgGIAEoCRIwCghjaGlsZHJlbhgHIAMoCzIeLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUxpc3RJdGVtEg0KBWNvdW50GAggASgJEjYKBGtleXMYCSADKAsyKC5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VMaXN0SXRlbS5LZXlzRW50cnkSKgoFbWV0ZXIYCiABKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VNZXRlchorCglLZXlzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASI3CghQYWdlQ2hpcBINCgV2YWx1ZRgBIAEoCRINCgVsYWJlbBgCIAEoCRINCgVjb3VudBgDIAEoCSJiCglQYWdlQ2hpcHMSDAoEbmFtZRgBIAEoCRINCgVsYWJlbBgCIAEoCRINCgV2YWx1ZRgDIAEoCRIpCgVjaGlwcxgEIAMoCzIaLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUNoaXAiiAEKCFBhZ2VMaXN0Eg0KBXRpdGxlGAEgASgJEg0KBWNvdW50GAIgASgJEhAKCHN1YnRpdGxlGAMgASgJEi0KBWl0ZW1zGAQgAygLMh4uZWRpZnkuc2NyZWVucy52MS5QYWdlTGlzdEl0ZW0SDgoGZmFtaWx5GAUgASgJEg0KBWVtcHR5GAYgASgJIscCCg5QYWdlTWFya3VwTm9kZRILCgN0YWcYASABKAkSEgoKY2xhc3NfbmFtZRgCIAEoCRI6CgVhdHRycxgDIAMoCzIrLmVkaWZ5LnNjcmVlbnMudjEuUGFnZU1hcmt1cE5vZGUuQXR0cnNFbnRyeRI6CgVzdHlsZRgEIAMoCzIrLmVkaWZ5LnNjcmVlbnMudjEuUGFnZU1hcmt1cE5vZGUuU3R5bGVFbnRyeRIMCgR0ZXh0GAUgASgJEjIKCGNoaWxkcmVuGAYgAygLMiAuZWRpZnkuc2NyZWVucy52MS5QYWdlTWFya3VwTm9kZRosCgpBdHRyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaLAoKU3R5bGVFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIjwKClBhZ2VNYXJrdXASLgoEcm9vdBgBIAEoCzIgLmVkaWZ5LnNjcmVlbnMudjEuUGFnZU1hcmt1cE5vZGUigQcKCVBhZ2VCbG9jaxIUCgpzY29wZV9saW5lGAEgASgJSAASLAoFZmFjdHMYAiABKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VGYWN0c0gAEjAKB2ZpbHRlcnMYAyABKAsyHS5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VGaWx0ZXJzSAASLAoFc3RyaXAYBCABKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VTdHJpcEgAEiwKBXRhYmxlGAUgASgLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlVGFibGVIABIqCgRyYWlsGAYgASgLMhouZWRpZnkuc2NyZWVucy52MS5QYWdlUmFpbEgAEiwKBWNoYXJ0GAcgASgLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlQ2hhcnRIABIsCgVwYW5lbBgIIAEoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVBhbmVsSAASMgoIc2VnbWVudHMYCSABKAsyHi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VTZWdtZW50c0gAEg8KBWVtcHR5GAogASgJSAASMwoJbGlua190YWJzGAsgASgLMh4uZWRpZnkuc2NyZWVucy52MS5QYWdlTGlua1RhYnNIABIqCgRsaXN0GAwgASgLMhouZWRpZnkuc2NyZWVucy52MS5QYWdlTGlzdEgAEiwKBWNoaXBzGA0gASgLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlQ2hpcHNIABIuCgZyZWNvcmQYDiABKAsyHC5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VSZWNvcmRIABIsCgVwYWdlchgPIAEoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVBhZ2VySAASKgoEZm9ybRgQIAEoCzIaLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUZvcm1IABIRCgdzZWN0aW9uGBEgASgJSAASMgoIY2FsZW5kYXIYEiABKAsyHi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VDYWxlbmRhckgAEi4KBm1hcmt1cBgUIAEoCzIcLmVkaWZ5LnNjcmVlbnMudjEuUGFnZU1hcmt1cEgAEi4KBnJlYWRlchgVIAEoCzIcLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVJlYWRlckgAEg0KBWdyb3VwGBMgASgJQgYKBGtpbmQiiwIKClBhZ2VSZWFkZXISDQoFdGl0bGUYASABKAkSEgoKdmVyc2lvbl9pZBgCIAEoCRISCgpwYWdlX2NvdW50GAMgASgFEhQKDHByZXZpZXdfaHJlZhgEIAEoCRITCgt1bmF2YWlsYWJsZRgFIAEoCRIVCg1kb3dubG9hZF9ocmVmGAYgASgJEhIKCnByaW50X2hyZWYYByABKAkSEAoIcmVxdWlyZWQYCCABKAgSDgoGcmVhc29uGAkgASgJEhYKDmFjdGl2ZV9zZWNvbmRzGAogASgFEhgKEHJlcXVpcmVkX3NlY29uZHMYCyABKAUSDAoEbm90ZRgMIAEoCRIOCgZpbmxpbmUYDSABKAgikQEKEVBhZ2VDYWxlbmRhckV2ZW50EgwKBGtpbmQYASABKAkSDgoGZmFtaWx5GAIgASgJEg0KBXRpdGxlGAMgASgJEgwKBG1ldGEYBCABKAkSDAoEaHJlZhgFIAEoCRIPCgdwaWNrX2lkGAYgASgJEhEKCWNvbnRpbnVlZBgHIAEoCBIPCgdkYXlfb2ZmGAggASgIInQKD1BhZ2VDYWxlbmRhckRheRIMCgRkYXRlGAEgASgJEg0KBXRvZGF5GAIgASgIEg8KB2RheV9vZmYYAyABKAgSMwoGZXZlbnRzGAQgAygLMiMuZWRpZnkuc2NyZWVucy52MS5QYWdlQ2FsZW5kYXJFdmVudCKkAQoMUGFnZUNhbGVuZGFyEgwKBHllYXIYASABKAUSDQoFbW9udGgYAiABKAUSDQoFdG9kYXkYAyABKAkSKQoFa2luZHMYBCADKAsyGi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VDaGlwEgwKBGtpbmQYBSABKAkSLwoEZGF5cxgGIAMoCzIhLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUNhbGVuZGFyRGF5Is0BCgxQYWdlRm9ybUl0ZW0SLAoEbm90ZRgBIAEoCzIcLmVkaWZ5LnNjcmVlbnMudjEuRHJhd2VyTm90ZUgAEhEKB2hlYWRpbmcYAiABKAlIABIOCgR0ZXh0GAMgASgJSAASLgoFZmllbGQYBCABKAsyHS5lZGlmeS5zY3JlZW5zLnYxLkRyYXdlckZpZWxkSAASNAoJc2hvd193aGVuGAUgAygLMiEuZWRpZnkuc2NyZWVucy52MS5EcmF3ZXJDb25kaXRpb25CBgoEa2luZCKdAQoIUGFnZUZvcm0SDQoFdGl0bGUYASABKAkSDAoEdGV4dBgCIAEoCRItCgVpdGVtcxgDIAMoCzIeLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUZvcm1JdGVtEhQKDHN1Ym1pdF9sYWJlbBgEIAEoCRILCgNrZXkYBSABKAkSEAoIY2FuX3NhdmUYBiABKAgSEAoIZG93bmxvYWQYByABKAgiqwIKClBhZ2VSZWNvcmQSDQoFdGl0bGUYASABKAkSDAoEaHJlZhgCIAEoCRIQCghzdWJ0aXRsZRgDIAEoCRIrCgZiYWRnZXMYBCADKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VCYWRnZRItCgdhY3Rpb25zGAUgAygLMhwuZWRpZnkuc2NyZWVucy52MS5QYWdlQWN0aW9uEikKBWZhY3RzGAYgAygLMhouZWRpZnkuc2NyZWVucy52MS5QYWdlRmFjdBIsCgdkZXRhaWxzGAcgAygLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlQmxvY2sSFAoMZGV0YWlsc19wYXRoGAggASgJEg8KB3BpY2tfaWQYCSABKAkSEgoKcGlja19sYWJlbBgKIAEoCSJVCgpQYWdlRGlhbG9nEgsKA2tleRgBIAEoCRINCgV0aXRsZRgCIAEoCRIrCgZibG9ja3MYAyADKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VCbG9jayJRChNQYWdlU2VsZWN0aW9uQWN0aW9uEg0KBWxhYmVsGAEgASgJEgwKBGhyZWYYAiABKAkSDQoFcGFyYW0YAyABKAkSDgoGam9pbmVkGAQgASgIIlUKDVBhZ2VTZWxlY3Rpb24SDAoEbm91bhgBIAEoCRI2CgdhY3Rpb25zGAIgAygLMiUuZWRpZnkuc2NyZWVucy52MS5QYWdlU2VsZWN0aW9uQWN0aW9uQt0BChRjb20uZWRpZnkuc2NyZWVucy52MUIJUGFnZVByb3RvUAFaWGdpdGh1Yi5jb20vTy1NYXJpbzg4L2VkaWZ5LXBsYW5uaW5nLXRvb2wvcGxhdGZvcm0vYmFja2VuZC9nZW4vZWRpZnkvc2NyZWVucy92MTtzY3JlZW5zdjGiAgNFU1iqAhBFZGlmeS5TY3JlZW5zLlYxygIQRWRpZnlcU2NyZWVuc1xWMeICHEVkaWZ5XFNjcmVlbnNcVjFcR1BCTWV0YWRhdGHqAhJFZGlmeTo6U2NyZWVuczo6VjFiBnByb3RvMw", [file_edify_screens_v1_form]);
+  fileDesc("ChtlZGlmeS9zY3JlZW5zL3YxL3BhZ2UucHJvdG8SEGVkaWZ5LnNjcmVlbnMudjEiRAoJUGFnZUJhZGdlEgwKBHRleHQYASABKAkSDAoEdG9uZRgCIAEoCRINCgV0aXRsZRgDIAEoCRIMCgRpY29uGAQgASgJIooBCgpQYWdlQWN0aW9uEgsKA2tleRgBIAEoCRINCgVsYWJlbBgCIAEoCRIPCgdwcmltYXJ5GAMgASgIEg8KB2VuYWJsZWQYBCABKAgSDgoGcmVhc29uGAUgASgJEgwKBGhyZWYYBiABKAkSDgoGZHJhd2VyGAcgASgIEhAKCGRvd25sb2FkGAggASgIIsQBCgpQYWdlSGVhZGVyEhIKCmJhY2tfbGFiZWwYASABKAkSEQoJYmFja19ocmVmGAIgASgJEg0KBXRpdGxlGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEisKBmJhZGdlcxgFIAMoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUJhZGdlEi0KB2FjdGlvbnMYBiADKAsyHC5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VBY3Rpb24SDwoHZXllYnJvdxgHIAEoCSI1CgdQYWdlVGFiEgsKA2tleRgBIAEoCRINCgVsYWJlbBgCIAEoCRIOCgZhY3RpdmUYAyABKAgiRAoIUGFnZUZhY3QSDQoFbGFiZWwYASABKAkSDQoFdmFsdWUYAiABKAkSDAoEaHJlZhgDIAEoCRIMCgR0b25lGAQgASgJIjYKCVBhZ2VGYWN0cxIpCgVmYWN0cxgBIAMoCzIaLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUZhY3QiMAoQUGFnZUZpbHRlck9wdGlvbhINCgV2YWx1ZRgBIAEoCRINCgVsYWJlbBgCIAEoCSKMAQoKUGFnZUZpbHRlchIMCgRuYW1lGAEgASgJEg0KBWxhYmVsGAIgASgJEg0KBXZhbHVlGAMgASgJEjMKB29wdGlvbnMYBCADKAsyIi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VGaWx0ZXJPcHRpb24SDwoHY2FwdGlvbhgFIAEoCRIMCgRtb3JlGAYgASgIIqYBCgtQYWdlRmlsdGVycxItCgdmaWx0ZXJzGAEgAygLMhwuZWRpZnkuc2NyZWVucy52MS5QYWdlRmlsdGVyEjkKBmhpZGRlbhgCIAMoCzIpLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUZpbHRlcnMuSGlkZGVuRW50cnkaLQoLSGlkZGVuRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJkCgpQYWdlTWV0cmljEg0KBWxhYmVsGAEgASgJEg0KBXZhbHVlGAIgASgJEg4KBmhlbHBlchgDIAEoCRIMCgRub3RlGAQgASgJEgwKBGhyZWYYBSABKAkSDAoEdG9uZRgGIAEoCSJbCglQYWdlU3RyaXASDQoFdGl0bGUYASABKAkSLQoHbWV0cmljcxgCIAMoCzIcLmVkaWZ5LnNjcmVlbnMudjEuUGFnZU1ldHJpYxIQCghzdWJ0aXRsZRgDIAEoCSIsCgpQYWdlQ29sdW1uEg0KBWxhYmVsGAEgASgJEg8KB251bWVyaWMYAiABKAgirgEKCFBhZ2VDZWxsEgwKBHRleHQYASABKAkSDAoEaHJlZhgCIAEoCRIMCgR0b25lGAMgASgJEg4KBnN0cm9uZxgEIAEoCBINCgViYWRnZRgFIAEoCBItCgdhY3Rpb25zGAYgAygLMhwuZWRpZnkuc2NyZWVucy52MS5QYWdlQWN0aW9uEioKBXBpbGxzGAcgAygLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlQmFkZ2Ui3gEKB1BhZ2VSb3cSKQoFY2VsbHMYASADKAsyGi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VDZWxsEgwKBHRvbmUYAiABKAkSDwoHcGlja19pZBgDIAEoCRISCgpwaWNrX2xhYmVsGAQgASgJEisKB2RldGFpbHMYBSADKAsyGi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VGYWN0EhQKDGRldGFpbHNfaHJlZhgGIAEoCRIyCg1kZXRhaWxfYmxvY2tzGAcgAygLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlQmxvY2siPQoNUGFnZVBhZ2VyUGFnZRINCgVsYWJlbBgBIAEoCRIMCgRocmVmGAIgASgJEg8KB2N1cnJlbnQYAyABKAgieAoJUGFnZVBhZ2VyEg8KB3N1bW1hcnkYASABKAkSLgoFcGFnZXMYAiADKAsyHy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VQYWdlclBhZ2USKgoEc2l6ZRgDIAEoCzIcLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUZpbHRlciLqAwoJUGFnZVRhYmxlEg0KBXRpdGxlGAEgASgJEhAKCHN1YnRpdGxlGAIgASgJEi0KB2NvbHVtbnMYAyADKAsyHC5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VDb2x1bW4SJwoEcm93cxgEIAMoCzIZLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVJvdxIQCghmb290bm90ZRgFIAEoCRIVCg1lbXB0eV9tZXNzYWdlGAYgASgJEg0KBWNvdW50GAcgASgJEjIKDGVtcHR5X2FjdGlvbhgIIAEoCzIcLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUFjdGlvbhIqCgVwYWdlchgJIAEoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVBhZ2VyEg4KBmZhbWlseRgKIAEoCRISCgpjYXJkX2NsYXNzGAsgASgJEhMKC3RhYmxlX2NsYXNzGAwgASgJEi8KC2hlYWRlcl9saW5rGA0gASgLMhouZWRpZnkuc2NyZWVucy52MS5QYWdlTGluaxIvCgtmb290ZXJfbGluaxgOIAEoCzIaLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUxpbmsSMQoGZ3JvdXBzGA8gAygLMiEuZWRpZnkuc2NyZWVucy52MS5QYWdlQ29sdW1uR3JvdXAiPAoPUGFnZUNvbHVtbkdyb3VwEg0KBWxhYmVsGAEgASgJEgwKBHNwYW4YAiABKAUSDAoEaHJlZhgDIAEoCSI6CgtQYWdlTGlua1RhYhINCgVsYWJlbBgBIAEoCRIMCgRocmVmGAIgASgJEg4KBmFjdGl2ZRgDIAEoCCKJAQoMUGFnZUxpbmtUYWJzEisKBHRhYnMYASADKAsyHS5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VMaW5rVGFiEiwKBmJlc2lkZRgCIAEoCzIcLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUFjdGlvbhINCgVsYWJlbBgDIAEoCRIPCgdzY3JvbGxzGAQgASgIIkkKCVBhZ2VNZXRlchINCgVsYWJlbBgBIAEoCRINCgV2YWx1ZRgCIAEoCRIQCghmcmFjdGlvbhgDIAEoARIMCgRocmVmGAQgASgJIkcKCFBhZ2VMaW5rEgwKBHRleHQYASABKAkSDAoEaHJlZhgCIAEoCRIPCgdjYXB0aW9uGAMgASgJEg4KBmRyYXdlchgEIAEoCCLKAQoMUGFnZVJhaWxQYXJ0EgsKA2tleRgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZmaWd1cmUYAyABKAkSEwoLZmlndXJlX2hyZWYYBCABKAkSEwoLZmlndXJlX25vdGUYBSABKAkSKwoGbWV0ZXJzGAYgAygLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlTWV0ZXISDAoEbm90ZRgHIAEoCRIpCgVsaW5rcxgIIAMoCzIaLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUxpbmsiWgoIUGFnZVJhaWwSDQoFdGl0bGUYASABKAkSEAoIc3VidGl0bGUYAiABKAkSLQoFcGFydHMYAyADKAsyHi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VSYWlsUGFydCIqCgpQYWdlU2VyaWVzEgwKBG5hbWUYASABKAkSDgoGdmFsdWVzGAIgAygBIrABCglQYWdlQ2hhcnQSDQoFdGl0bGUYASABKAkSEAoIc3VidGl0bGUYAiABKAkSEgoKaG9yaXpvbnRhbBgDIAEoCBISCgpjYXRlZ29yaWVzGAQgAygJEiwKBnNlcmllcxgFIAMoCzIcLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVNlcmllcxILCgNtaW4YBiABKAESCwoDbWF4GAcgASgBEhIKCmF4aXNfdGl0bGUYCCABKAkiRwoLUGFnZURhdGFSb3cSDQoFbGFiZWwYASABKAkSDAoEbWV0YRgCIAEoCRINCgV2YWx1ZRgDIAEoCRIMCgR0b25lGAQgASgJIjsKDFBhZ2VEYXRhUm93cxIrCgRyb3dzGAEgAygLMh0uZWRpZnkuc2NyZWVucy52MS5QYWdlRGF0YVJvdyI2CglQYWdlTGlua3MSKQoFbGlua3MYASADKAsyGi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VMaW5rIsECCg1QYWdlUGFuZWxJdGVtEhEKB2hlYWRpbmcYASABKAlIABIOCgR0ZXh0GAIgASgJSAASLQoGZmllbGRzGAMgASgLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlRmFjdHNIABIuCgRyb3dzGAQgASgLMh4uZWRpZnkuc2NyZWVucy52MS5QYWdlRGF0YVJvd3NIABIsCgVsaW5rcxgFIAEoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUxpbmtzSAASLAoFbWV0ZXIYBiABKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VNZXRlckgAEgwKBHRvbmUYByABKAkSDAoEbGVhZBgIIAEoCRIuCgp0ZXh0X2xpbmtzGAkgAygLMhouZWRpZnkuc2NyZWVucy52MS5QYWdlTGlua0IGCgRraW5kIokBCglQYWdlUGFuZWwSDQoFdGl0bGUYASABKAkSEAoIc3VidGl0bGUYAiABKAkSKwoGYmFkZ2VzGAMgAygLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlQmFkZ2USLgoFaXRlbXMYBCADKAsyHy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VQYW5lbEl0ZW0iaAoLUGFnZVNlZ21lbnQSDQoFbGFiZWwYASABKAkSDgoGYWN0aXZlGAIgASgIEisKBmJsb2NrcxgDIAMoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUJsb2NrEg0KBWNvdW50GAQgASgJInEKDFBhZ2VTZWdtZW50cxIvCghzZWdtZW50cxgBIAMoCzIdLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVNlZ21lbnQSDQoFdGl0bGUYAiABKAkSEAoIc3VidGl0bGUYAyABKAkSDwoHY2FwdGlvbhgEIAEoCSL2AgoMUGFnZUxpc3RJdGVtEg0KBXRpdGxlGAEgASgJEg0KBWxpbmVzGAIgAygJEisKBmJhZGdlcxgDIAMoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUJhZGdlEi0KB2FjdGlvbnMYBCADKAsyHC5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VBY3Rpb24SDAoEaHJlZhgFIAEoCRIMCgR0b25lGAYgASgJEjAKCGNoaWxkcmVuGAcgAygLMh4uZWRpZnkuc2NyZWVucy52MS5QYWdlTGlzdEl0ZW0SDQoFY291bnQYCCABKAkSNgoEa2V5cxgJIAMoCzIoLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUxpc3RJdGVtLktleXNFbnRyeRIqCgVtZXRlchgKIAEoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZU1ldGVyGisKCUtleXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIjcKCFBhZ2VDaGlwEg0KBXZhbHVlGAEgASgJEg0KBWxhYmVsGAIgASgJEg0KBWNvdW50GAMgASgJImIKCVBhZ2VDaGlwcxIMCgRuYW1lGAEgASgJEg0KBWxhYmVsGAIgASgJEg0KBXZhbHVlGAMgASgJEikKBWNoaXBzGAQgAygLMhouZWRpZnkuc2NyZWVucy52MS5QYWdlQ2hpcCKIAQoIUGFnZUxpc3QSDQoFdGl0bGUYASABKAkSDQoFY291bnQYAiABKAkSEAoIc3VidGl0bGUYAyABKAkSLQoFaXRlbXMYBCADKAsyHi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VMaXN0SXRlbRIOCgZmYW1pbHkYBSABKAkSDQoFZW1wdHkYBiABKAkixwIKDlBhZ2VNYXJrdXBOb2RlEgsKA3RhZxgBIAEoCRISCgpjbGFzc19uYW1lGAIgASgJEjoKBWF0dHJzGAMgAygLMisuZWRpZnkuc2NyZWVucy52MS5QYWdlTWFya3VwTm9kZS5BdHRyc0VudHJ5EjoKBXN0eWxlGAQgAygLMisuZWRpZnkuc2NyZWVucy52MS5QYWdlTWFya3VwTm9kZS5TdHlsZUVudHJ5EgwKBHRleHQYBSABKAkSMgoIY2hpbGRyZW4YBiADKAsyIC5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VNYXJrdXBOb2RlGiwKCkF0dHJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARosCgpTdHlsZUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiPAoKUGFnZU1hcmt1cBIuCgRyb290GAEgASgLMiAuZWRpZnkuc2NyZWVucy52MS5QYWdlTWFya3VwTm9kZSKBBwoJUGFnZUJsb2NrEhQKCnNjb3BlX2xpbmUYASABKAlIABIsCgVmYWN0cxgCIAEoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUZhY3RzSAASMAoHZmlsdGVycxgDIAEoCzIdLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUZpbHRlcnNIABIsCgVzdHJpcBgEIAEoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVN0cmlwSAASLAoFdGFibGUYBSABKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VUYWJsZUgAEioKBHJhaWwYBiABKAsyGi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VSYWlsSAASLAoFY2hhcnQYByABKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VDaGFydEgAEiwKBXBhbmVsGAggASgLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlUGFuZWxIABIyCghzZWdtZW50cxgJIAEoCzIeLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVNlZ21lbnRzSAASDwoFZW1wdHkYCiABKAlIABIzCglsaW5rX3RhYnMYCyABKAsyHi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VMaW5rVGFic0gAEioKBGxpc3QYDCABKAsyGi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VMaXN0SAASLAoFY2hpcHMYDSABKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VDaGlwc0gAEi4KBnJlY29yZBgOIAEoCzIcLmVkaWZ5LnNjcmVlbnMudjEuUGFnZVJlY29yZEgAEiwKBXBhZ2VyGA8gASgLMhsuZWRpZnkuc2NyZWVucy52MS5QYWdlUGFnZXJIABIqCgRmb3JtGBAgASgLMhouZWRpZnkuc2NyZWVucy52MS5QYWdlRm9ybUgAEhEKB3NlY3Rpb24YESABKAlIABIyCghjYWxlbmRhchgSIAEoCzIeLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUNhbGVuZGFySAASLgoGbWFya3VwGBQgASgLMhwuZWRpZnkuc2NyZWVucy52MS5QYWdlTWFya3VwSAASLgoGcmVhZGVyGBUgASgLMhwuZWRpZnkuc2NyZWVucy52MS5QYWdlUmVhZGVySAASDQoFZ3JvdXAYEyABKAlCBgoEa2luZCKLAgoKUGFnZVJlYWRlchINCgV0aXRsZRgBIAEoCRISCgp2ZXJzaW9uX2lkGAIgASgJEhIKCnBhZ2VfY291bnQYAyABKAUSFAoMcHJldmlld19ocmVmGAQgASgJEhMKC3VuYXZhaWxhYmxlGAUgASgJEhUKDWRvd25sb2FkX2hyZWYYBiABKAkSEgoKcHJpbnRfaHJlZhgHIAEoCRIQCghyZXF1aXJlZBgIIAEoCBIOCgZyZWFzb24YCSABKAkSFgoOYWN0aXZlX3NlY29uZHMYCiABKAUSGAoQcmVxdWlyZWRfc2Vjb25kcxgLIAEoBRIMCgRub3RlGAwgASgJEg4KBmlubGluZRgNIAEoCCKRAQoRUGFnZUNhbGVuZGFyRXZlbnQSDAoEa2luZBgBIAEoCRIOCgZmYW1pbHkYAiABKAkSDQoFdGl0bGUYAyABKAkSDAoEbWV0YRgEIAEoCRIMCgRocmVmGAUgASgJEg8KB3BpY2tfaWQYBiABKAkSEQoJY29udGludWVkGAcgASgIEg8KB2RheV9vZmYYCCABKAgidAoPUGFnZUNhbGVuZGFyRGF5EgwKBGRhdGUYASABKAkSDQoFdG9kYXkYAiABKAgSDwoHZGF5X29mZhgDIAEoCBIzCgZldmVudHMYBCADKAsyIy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VDYWxlbmRhckV2ZW50IqQBCgxQYWdlQ2FsZW5kYXISDAoEeWVhchgBIAEoBRINCgVtb250aBgCIAEoBRINCgV0b2RheRgDIAEoCRIpCgVraW5kcxgEIAMoCzIaLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUNoaXASDAoEa2luZBgFIAEoCRIvCgRkYXlzGAYgAygLMiEuZWRpZnkuc2NyZWVucy52MS5QYWdlQ2FsZW5kYXJEYXkizQEKDFBhZ2VGb3JtSXRlbRIsCgRub3RlGAEgASgLMhwuZWRpZnkuc2NyZWVucy52MS5EcmF3ZXJOb3RlSAASEQoHaGVhZGluZxgCIAEoCUgAEg4KBHRleHQYAyABKAlIABIuCgVmaWVsZBgEIAEoCzIdLmVkaWZ5LnNjcmVlbnMudjEuRHJhd2VyRmllbGRIABI0CglzaG93X3doZW4YBSADKAsyIS5lZGlmeS5zY3JlZW5zLnYxLkRyYXdlckNvbmRpdGlvbkIGCgRraW5kIp0BCghQYWdlRm9ybRINCgV0aXRsZRgBIAEoCRIMCgR0ZXh0GAIgASgJEi0KBWl0ZW1zGAMgAygLMh4uZWRpZnkuc2NyZWVucy52MS5QYWdlRm9ybUl0ZW0SFAoMc3VibWl0X2xhYmVsGAQgASgJEgsKA2tleRgFIAEoCRIQCghjYW5fc2F2ZRgGIAEoCBIQCghkb3dubG9hZBgHIAEoCCKrAgoKUGFnZVJlY29yZBINCgV0aXRsZRgBIAEoCRIMCgRocmVmGAIgASgJEhAKCHN1YnRpdGxlGAMgASgJEisKBmJhZGdlcxgEIAMoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUJhZGdlEi0KB2FjdGlvbnMYBSADKAsyHC5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VBY3Rpb24SKQoFZmFjdHMYBiADKAsyGi5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VGYWN0EiwKB2RldGFpbHMYByADKAsyGy5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VCbG9jaxIUCgxkZXRhaWxzX3BhdGgYCCABKAkSDwoHcGlja19pZBgJIAEoCRISCgpwaWNrX2xhYmVsGAogASgJIlUKClBhZ2VEaWFsb2cSCwoDa2V5GAEgASgJEg0KBXRpdGxlGAIgASgJEisKBmJsb2NrcxgDIAMoCzIbLmVkaWZ5LnNjcmVlbnMudjEuUGFnZUJsb2NrIlEKE1BhZ2VTZWxlY3Rpb25BY3Rpb24SDQoFbGFiZWwYASABKAkSDAoEaHJlZhgCIAEoCRINCgVwYXJhbRgDIAEoCRIOCgZqb2luZWQYBCABKAgiVQoNUGFnZVNlbGVjdGlvbhIMCgRub3VuGAEgASgJEjYKB2FjdGlvbnMYAiADKAsyJS5lZGlmeS5zY3JlZW5zLnYxLlBhZ2VTZWxlY3Rpb25BY3Rpb25C3QEKFGNvbS5lZGlmeS5zY3JlZW5zLnYxQglQYWdlUHJvdG9QAVpYZ2l0aHViLmNvbS9PLU1hcmlvODgvZWRpZnktcGxhbm5pbmctdG9vbC9wbGF0Zm9ybS9iYWNrZW5kL2dlbi9lZGlmeS9zY3JlZW5zL3YxO3NjcmVlbnN2MaICA0VTWKoCEEVkaWZ5LlNjcmVlbnMuVjHKAhBFZGlmeVxTY3JlZW5zXFYx4gIcRWRpZnlcU2NyZWVuc1xWMVxHUEJNZXRhZGF0YeoCEkVkaWZ5OjpTY3JlZW5zOjpWMWIGcHJvdG8z", [file_edify_screens_v1_form]);
 
 /**
  * @generated from message edify.screens.v1.PageBadge
@@ -723,6 +723,14 @@ export type PageTable = Message<"edify.screens.v1.PageTable"> & {
    * @generated from field: edify.screens.v1.PageLink footer_link = 14;
    */
   footerLink?: PageLink | undefined;
+
+  /**
+   * Headings over several columns each, in order; together they span every
+   * column.
+   *
+   * @generated from field: repeated edify.screens.v1.PageColumnGroup groups = 15;
+   */
+  groups: PageColumnGroup[];
 };
 
 /**
@@ -731,6 +739,37 @@ export type PageTable = Message<"edify.screens.v1.PageTable"> & {
  */
 export const PageTableSchema: GenMessage<PageTable> = /*@__PURE__*/
   messageDesc(file_edify_screens_v1_page, 16);
+
+/**
+ * @generated from message edify.screens.v1.PageColumnGroup
+ */
+export type PageColumnGroup = Message<"edify.screens.v1.PageColumnGroup"> & {
+  /**
+   * Empty over columns that belong to no group.
+   *
+   * @generated from field: string label = 1;
+   */
+  label: string;
+
+  /**
+   * @generated from field: int32 span = 2;
+   */
+  span: number;
+
+  /**
+   * Where the heading leads ("Central" opens the region).
+   *
+   * @generated from field: string href = 3;
+   */
+  href: string;
+};
+
+/**
+ * Describes the message edify.screens.v1.PageColumnGroup.
+ * Use `create(PageColumnGroupSchema)` to create a new message.
+ */
+export const PageColumnGroupSchema: GenMessage<PageColumnGroup> = /*@__PURE__*/
+  messageDesc(file_edify_screens_v1_page, 17);
 
 /**
  * @generated from message edify.screens.v1.PageLinkTab
@@ -759,7 +798,7 @@ export type PageLinkTab = Message<"edify.screens.v1.PageLinkTab"> & {
  * Use `create(PageLinkTabSchema)` to create a new message.
  */
 export const PageLinkTabSchema: GenMessage<PageLinkTab> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 17);
+  messageDesc(file_edify_screens_v1_page, 18);
 
 /**
  * Tabs that are links (My Plan's This Week … This FY), with the link drawn
@@ -799,7 +838,7 @@ export type PageLinkTabs = Message<"edify.screens.v1.PageLinkTabs"> & {
  * Use `create(PageLinkTabsSchema)` to create a new message.
  */
 export const PageLinkTabsSchema: GenMessage<PageLinkTabs> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 18);
+  messageDesc(file_edify_screens_v1_page, 19);
 
 /**
  * @generated from message edify.screens.v1.PageMeter
@@ -833,7 +872,7 @@ export type PageMeter = Message<"edify.screens.v1.PageMeter"> & {
  * Use `create(PageMeterSchema)` to create a new message.
  */
 export const PageMeterSchema: GenMessage<PageMeter> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 19);
+  messageDesc(file_edify_screens_v1_page, 20);
 
 /**
  * @generated from message edify.screens.v1.PageLink
@@ -869,7 +908,7 @@ export type PageLink = Message<"edify.screens.v1.PageLink"> & {
  * Use `create(PageLinkSchema)` to create a new message.
  */
 export const PageLinkSchema: GenMessage<PageLink> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 20);
+  messageDesc(file_edify_screens_v1_page, 21);
 
 /**
  * @generated from message edify.screens.v1.PageRailPart
@@ -921,7 +960,7 @@ export type PageRailPart = Message<"edify.screens.v1.PageRailPart"> & {
  * Use `create(PageRailPartSchema)` to create a new message.
  */
 export const PageRailPartSchema: GenMessage<PageRailPart> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 21);
+  messageDesc(file_edify_screens_v1_page, 22);
 
 /**
  * @generated from message edify.screens.v1.PageRail
@@ -948,7 +987,7 @@ export type PageRail = Message<"edify.screens.v1.PageRail"> & {
  * Use `create(PageRailSchema)` to create a new message.
  */
 export const PageRailSchema: GenMessage<PageRail> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 22);
+  messageDesc(file_edify_screens_v1_page, 23);
 
 /**
  * @generated from message edify.screens.v1.PageSeries
@@ -970,7 +1009,7 @@ export type PageSeries = Message<"edify.screens.v1.PageSeries"> & {
  * Use `create(PageSeriesSchema)` to create a new message.
  */
 export const PageSeriesSchema: GenMessage<PageSeries> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 23);
+  messageDesc(file_edify_screens_v1_page, 24);
 
 /**
  * A bar chart (components/data_chart.html), from the data the page charts.
@@ -1024,7 +1063,7 @@ export type PageChart = Message<"edify.screens.v1.PageChart"> & {
  * Use `create(PageChartSchema)` to create a new message.
  */
 export const PageChartSchema: GenMessage<PageChart> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 24);
+  messageDesc(file_edify_screens_v1_page, 25);
 
 /**
  * @generated from message edify.screens.v1.PageDataRow
@@ -1058,7 +1097,7 @@ export type PageDataRow = Message<"edify.screens.v1.PageDataRow"> & {
  * Use `create(PageDataRowSchema)` to create a new message.
  */
 export const PageDataRowSchema: GenMessage<PageDataRow> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 25);
+  messageDesc(file_edify_screens_v1_page, 26);
 
 /**
  * @generated from message edify.screens.v1.PageDataRows
@@ -1075,7 +1114,7 @@ export type PageDataRows = Message<"edify.screens.v1.PageDataRows"> & {
  * Use `create(PageDataRowsSchema)` to create a new message.
  */
 export const PageDataRowsSchema: GenMessage<PageDataRows> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 26);
+  messageDesc(file_edify_screens_v1_page, 27);
 
 /**
  * @generated from message edify.screens.v1.PageLinks
@@ -1092,7 +1131,7 @@ export type PageLinks = Message<"edify.screens.v1.PageLinks"> & {
  * Use `create(PageLinksSchema)` to create a new message.
  */
 export const PageLinksSchema: GenMessage<PageLinks> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 27);
+  messageDesc(file_edify_screens_v1_page, 28);
 
 /**
  * One part of a panel, in the order the panel draws them.
@@ -1174,7 +1213,7 @@ export type PagePanelItem = Message<"edify.screens.v1.PagePanelItem"> & {
  * Use `create(PagePanelItemSchema)` to create a new message.
  */
 export const PagePanelItemSchema: GenMessage<PagePanelItem> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 28);
+  messageDesc(file_edify_screens_v1_page, 29);
 
 /**
  * A titled card of record details (the Details tab's panels, SSA history).
@@ -1208,7 +1247,7 @@ export type PagePanel = Message<"edify.screens.v1.PagePanel"> & {
  * Use `create(PagePanelSchema)` to create a new message.
  */
 export const PagePanelSchema: GenMessage<PagePanel> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 29);
+  messageDesc(file_edify_screens_v1_page, 30);
 
 /**
  * A switch between parts drawn on the page itself (Participation's Planned
@@ -1245,7 +1284,7 @@ export type PageSegment = Message<"edify.screens.v1.PageSegment"> & {
  * Use `create(PageSegmentSchema)` to create a new message.
  */
 export const PageSegmentSchema: GenMessage<PageSegment> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 30);
+  messageDesc(file_edify_screens_v1_page, 31);
 
 /**
  * @generated from message edify.screens.v1.PageSegments
@@ -1281,7 +1320,7 @@ export type PageSegments = Message<"edify.screens.v1.PageSegments"> & {
  * Use `create(PageSegmentsSchema)` to create a new message.
  */
 export const PageSegmentsSchema: GenMessage<PageSegments> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 31);
+  messageDesc(file_edify_screens_v1_page, 32);
 
 /**
  * One record in a card of rows: a task, an activity, a request.
@@ -1359,7 +1398,7 @@ export type PageListItem = Message<"edify.screens.v1.PageListItem"> & {
  * Use `create(PageListItemSchema)` to create a new message.
  */
 export const PageListItemSchema: GenMessage<PageListItem> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 32);
+  messageDesc(file_edify_screens_v1_page, 33);
 
 /**
  * @generated from message edify.screens.v1.PageChip
@@ -1386,7 +1425,7 @@ export type PageChip = Message<"edify.screens.v1.PageChip"> & {
  * Use `create(PageChipSchema)` to create a new message.
  */
 export const PageChipSchema: GenMessage<PageChip> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 33);
+  messageDesc(file_edify_screens_v1_page, 34);
 
 /**
  * Buttons that filter the page's rows on the device (To-Do's categories).
@@ -1424,7 +1463,7 @@ export type PageChips = Message<"edify.screens.v1.PageChips"> & {
  * Use `create(PageChipsSchema)` to create a new message.
  */
 export const PageChipsSchema: GenMessage<PageChips> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 34);
+  messageDesc(file_edify_screens_v1_page, 35);
 
 /**
  * A card of rows, optionally titled with a count ("Do next  45 open").
@@ -1473,7 +1512,7 @@ export type PageList = Message<"edify.screens.v1.PageList"> & {
  * Use `create(PageListSchema)` to create a new message.
  */
 export const PageListSchema: GenMessage<PageList> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 35);
+  messageDesc(file_edify_screens_v1_page, 36);
 
 /**
  * One element of a PageMarkup: its tag, class names, the few attributes the
@@ -1521,7 +1560,7 @@ export type PageMarkupNode = Message<"edify.screens.v1.PageMarkupNode"> & {
  * Use `create(PageMarkupNodeSchema)` to create a new message.
  */
 export const PageMarkupNodeSchema: GenMessage<PageMarkupNode> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 36);
+  messageDesc(file_edify_screens_v1_page, 37);
 
 /**
  * @generated from message edify.screens.v1.PageMarkup
@@ -1538,7 +1577,7 @@ export type PageMarkup = Message<"edify.screens.v1.PageMarkup"> & {
  * Use `create(PageMarkupSchema)` to create a new message.
  */
 export const PageMarkupSchema: GenMessage<PageMarkup> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 37);
+  messageDesc(file_edify_screens_v1_page, 38);
 
 /**
  * @generated from message edify.screens.v1.PageBlock
@@ -1703,7 +1742,7 @@ export type PageBlock = Message<"edify.screens.v1.PageBlock"> & {
  * Use `create(PageBlockSchema)` to create a new message.
  */
 export const PageBlockSchema: GenMessage<PageBlock> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 38);
+  messageDesc(file_edify_screens_v1_page, 39);
 
 /**
  * A document read on its own page (documents.views.document_viewer_view): its
@@ -1804,7 +1843,7 @@ export type PageReader = Message<"edify.screens.v1.PageReader"> & {
  * Use `create(PageReaderSchema)` to create a new message.
  */
 export const PageReaderSchema: GenMessage<PageReader> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 39);
+  messageDesc(file_edify_screens_v1_page, 40);
 
 /**
  * One entry of a calendar day: a piece of work, a leave day, a holiday or an
@@ -1879,7 +1918,7 @@ export type PageCalendarEvent = Message<"edify.screens.v1.PageCalendarEvent"> & 
  * Use `create(PageCalendarEventSchema)` to create a new message.
  */
 export const PageCalendarEventSchema: GenMessage<PageCalendarEvent> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 40);
+  messageDesc(file_edify_screens_v1_page, 41);
 
 /**
  * One day of the month that has entries.
@@ -1919,7 +1958,7 @@ export type PageCalendarDay = Message<"edify.screens.v1.PageCalendarDay"> & {
  * Use `create(PageCalendarDaySchema)` to create a new message.
  */
 export const PageCalendarDaySchema: GenMessage<PageCalendarDay> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 41);
+  messageDesc(file_edify_screens_v1_page, 42);
 
 /**
  * @generated from message edify.screens.v1.PageCalendar
@@ -1970,7 +2009,7 @@ export type PageCalendar = Message<"edify.screens.v1.PageCalendar"> & {
  * Use `create(PageCalendarSchema)` to create a new message.
  */
 export const PageCalendarSchema: GenMessage<PageCalendar> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 42);
+  messageDesc(file_edify_screens_v1_page, 43);
 
 /**
  * One part of a form on a page, in the order the form draws them.
@@ -2020,7 +2059,7 @@ export type PageFormItem = Message<"edify.screens.v1.PageFormItem"> & {
  * Use `create(PageFormItemSchema)` to create a new message.
  */
 export const PageFormItemSchema: GenMessage<PageFormItem> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 43);
+  messageDesc(file_edify_screens_v1_page, 44);
 
 /**
  * A form the page shows itself (Escalations' "Escalate to …"), saved through
@@ -2079,7 +2118,7 @@ export type PageForm = Message<"edify.screens.v1.PageForm"> & {
  * Use `create(PageFormSchema)` to create a new message.
  */
 export const PageFormSchema: GenMessage<PageForm> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 44);
+  messageDesc(file_edify_screens_v1_page, 45);
 
 /**
  * A record card that opens in place (a cluster, a school, a project): its
@@ -2153,7 +2192,7 @@ export type PageRecord = Message<"edify.screens.v1.PageRecord"> & {
  * Use `create(PageRecordSchema)` to create a new message.
  */
 export const PageRecordSchema: GenMessage<PageRecord> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 45);
+  messageDesc(file_edify_screens_v1_page, 46);
 
 /**
  * A dialog a page opens itself (My Targets' Submit MSCS), opened by a link
@@ -2183,7 +2222,7 @@ export type PageDialog = Message<"edify.screens.v1.PageDialog"> & {
  * Use `create(PageDialogSchema)` to create a new message.
  */
 export const PageDialogSchema: GenMessage<PageDialog> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 46);
+  messageDesc(file_edify_screens_v1_page, 47);
 
 /**
  * What the page's bar for ticked rows does: each of its buttons opens a
@@ -2224,7 +2263,7 @@ export type PageSelectionAction = Message<"edify.screens.v1.PageSelectionAction"
  * Use `create(PageSelectionActionSchema)` to create a new message.
  */
 export const PageSelectionActionSchema: GenMessage<PageSelectionAction> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 47);
+  messageDesc(file_edify_screens_v1_page, 48);
 
 /**
  * @generated from message edify.screens.v1.PageSelection
@@ -2248,5 +2287,5 @@ export type PageSelection = Message<"edify.screens.v1.PageSelection"> & {
  * Use `create(PageSelectionSchema)` to create a new message.
  */
 export const PageSelectionSchema: GenMessage<PageSelection> = /*@__PURE__*/
-  messageDesc(file_edify_screens_v1_page, 48);
+  messageDesc(file_edify_screens_v1_page, 49);
 

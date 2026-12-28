@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file edify/screens/v1/navigation.proto.
  */
 export const file_edify_screens_v1_navigation: GenFile = /*@__PURE__*/
-  fileDesc("CiFlZGlmeS9zY3JlZW5zL3YxL25hdmlnYXRpb24ucHJvdG8SEGVkaWZ5LnNjcmVlbnMudjEiIwoSR2V0T3BlbmFibGVSZXF1ZXN0Eg0KBWxpbmtzGAEgAygJIiMKE0dldE9wZW5hYmxlUmVzcG9uc2USDAoEb3BlbhgBIAMoCSIWChRHZXROYXZpZ2F0aW9uUmVxdWVzdCJyChVHZXROYXZpZ2F0aW9uUmVzcG9uc2USKQoGYm90dG9tGAEgAygLMhkuZWRpZnkuc2NyZWVucy52MS5OYXZJdGVtEi4KCHNlY3Rpb25zGAIgAygLMhwuZWRpZnkuc2NyZWVucy52MS5OYXZTZWN0aW9uIkUKCk5hdlNlY3Rpb24SDQoFbGFiZWwYASABKAkSKAoFaXRlbXMYAiADKAsyGS5lZGlmeS5zY3JlZW5zLnYxLk5hdkl0ZW0iWQoHTmF2SXRlbRINCgVsYWJlbBgBIAEoCRILCgN1cmwYAiABKAkSEAoIaWNvbl9zdmcYAyABKAkSEAoIcGFnZV9rZXkYBCABKAkSDgoGbmF0aXZlGAUgASgIMtEBChFOYXZpZ2F0aW9uU2VydmljZRJgCg1HZXROYXZpZ2F0aW9uEiYuZWRpZnkuc2NyZWVucy52MS5HZXROYXZpZ2F0aW9uUmVxdWVzdBonLmVkaWZ5LnNjcmVlbnMudjEuR2V0TmF2aWdhdGlvblJlc3BvbnNlEloKC0dldE9wZW5hYmxlEiQuZWRpZnkuc2NyZWVucy52MS5HZXRPcGVuYWJsZVJlcXVlc3QaJS5lZGlmeS5zY3JlZW5zLnYxLkdldE9wZW5hYmxlUmVzcG9uc2VC4wEKFGNvbS5lZGlmeS5zY3JlZW5zLnYxQg9OYXZpZ2F0aW9uUHJvdG9QAVpYZ2l0aHViLmNvbS9PLU1hcmlvODgvZWRpZnktcGxhbm5pbmctdG9vbC9wbGF0Zm9ybS9iYWNrZW5kL2dlbi9lZGlmeS9zY3JlZW5zL3YxO3NjcmVlbnN2MaICA0VTWKoCEEVkaWZ5LlNjcmVlbnMuVjHKAhBFZGlmeVxTY3JlZW5zXFYx4gIcRWRpZnlcU2NyZWVuc1xWMVxHUEJNZXRhZGF0YeoCEkVkaWZ5OjpTY3JlZW5zOjpWMWIGcHJvdG8z");
+  fileDesc("CiFlZGlmeS9zY3JlZW5zL3YxL25hdmlnYXRpb24ucHJvdG8SEGVkaWZ5LnNjcmVlbnMudjEiIwoSR2V0T3BlbmFibGVSZXF1ZXN0Eg0KBWxpbmtzGAEgAygJIiMKE0dldE9wZW5hYmxlUmVzcG9uc2USDAoEb3BlbhgBIAMoCSIWChRHZXROYXZpZ2F0aW9uUmVxdWVzdCKeAQoVR2V0TmF2aWdhdGlvblJlc3BvbnNlEikKBmJvdHRvbRgBIAMoCzIZLmVkaWZ5LnNjcmVlbnMudjEuTmF2SXRlbRIuCghzZWN0aW9ucxgCIAMoCzIcLmVkaWZ5LnNjcmVlbnMudjEuTmF2U2VjdGlvbhIqCgdhY2NvdW50GAMgAygLMhkuZWRpZnkuc2NyZWVucy52MS5OYXZJdGVtIkUKCk5hdlNlY3Rpb24SDQoFbGFiZWwYASABKAkSKAoFaXRlbXMYAiADKAsyGS5lZGlmeS5zY3JlZW5zLnYxLk5hdkl0ZW0ikQEKB05hdkl0ZW0SDQoFbGFiZWwYASABKAkSCwoDdXJsGAIgASgJEhAKCGljb25fc3ZnGAMgASgJEhAKCHBhZ2Vfa2V5GAQgASgJEg4KBm5hdGl2ZRgFIAEoCBIoCgVwYWdlcxgGIAMoCzIZLmVkaWZ5LnNjcmVlbnMudjEuTmF2SXRlbRIMCgRhbHNvGAcgAygJMtEBChFOYXZpZ2F0aW9uU2VydmljZRJgCg1HZXROYXZpZ2F0aW9uEiYuZWRpZnkuc2NyZWVucy52MS5HZXROYXZpZ2F0aW9uUmVxdWVzdBonLmVkaWZ5LnNjcmVlbnMudjEuR2V0TmF2aWdhdGlvblJlc3BvbnNlEloKC0dldE9wZW5hYmxlEiQuZWRpZnkuc2NyZWVucy52MS5HZXRPcGVuYWJsZVJlcXVlc3QaJS5lZGlmeS5zY3JlZW5zLnYxLkdldE9wZW5hYmxlUmVzcG9uc2VC4wEKFGNvbS5lZGlmeS5zY3JlZW5zLnYxQg9OYXZpZ2F0aW9uUHJvdG9QAVpYZ2l0aHViLmNvbS9PLU1hcmlvODgvZWRpZnktcGxhbm5pbmctdG9vbC9wbGF0Zm9ybS9iYWNrZW5kL2dlbi9lZGlmeS9zY3JlZW5zL3YxO3NjcmVlbnN2MaICA0VTWKoCEEVkaWZ5LlNjcmVlbnMuVjHKAhBFZGlmeVxTY3JlZW5zXFYx4gIcRWRpZnlcU2NyZWVuc1xWMVxHUEJNZXRhZGF0YeoCEkVkaWZ5OjpTY3JlZW5zOjpWMWIGcHJvdG8z");
 
 /**
  * @generated from message edify.screens.v1.GetOpenableRequest
@@ -80,6 +80,14 @@ export type GetNavigationResponse = Message<"edify.screens.v1.GetNavigationRespo
    * @generated from field: repeated edify.screens.v1.NavSection sections = 2;
    */
   sections: NavSection[];
+
+  /**
+   * The pages about the caller themself, when the menu leaves them to the
+   * account menu ("My Performance").
+   *
+   * @generated from field: repeated edify.screens.v1.NavItem account = 3;
+   */
+  account: NavItem[];
 };
 
 /**
@@ -148,6 +156,22 @@ export type NavItem = Message<"edify.screens.v1.NavItem"> & {
    * @generated from field: bool native = 5;
    */
   native: boolean;
+
+  /**
+   * The pages kept under this one, itself first, for a menu that names a kind
+   * of work rather than each page. They are drawn as tabs over every one of
+   * them, and this item is the open one on all of them.
+   *
+   * @generated from field: repeated edify.screens.v1.NavItem pages = 6;
+   */
+  pages: NavItem[];
+
+  /**
+   * Further addresses this item is the open one on, without a tab of theirs.
+   *
+   * @generated from field: repeated string also = 7;
+   */
+  also: string[];
 };
 
 /**

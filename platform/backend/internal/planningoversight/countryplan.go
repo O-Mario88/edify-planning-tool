@@ -57,6 +57,10 @@ func (s *Service) buildCountryPlan(ctx context.Context, p auth.Principal, reader
 			return nil, true, err
 		}
 		w.unassigned = regions == nil
+		// The region is read a year at a time, like every other figure of it.
+		if len(w.years) > 1 {
+			w.years, w.periodLabel = []string{per.FY}, "FY "+per.FY
+		}
 	}
 	items, err := s.buildItems(ctx, nil, regions, w.years, w.read, w.today)
 	if err != nil {
@@ -94,6 +98,16 @@ func (s *Service) buildCountryPlan(ctx context.Context, p auth.Principal, reader
 	}
 	visible := inFamily(w.tabItems[w.owner], w.activity)
 	w.summary = summarize(visible, w.today)
+	if w.region {
+		// The tiles over the page are all of the region's work, the partners'
+		// among it; the chosen Program Lead's own are in their panel.
+		every, err := s.countryItems(ctx, regions, w, "")
+		if err != nil {
+			return nil, true, err
+		}
+		every = inFamily(w.filters.apply(every, w.today), w.activity)
+		w.panelSummary, w.summary = w.summary, summarize(every, w.today)
+	}
 
 	served, err = s.openTeam(ctx, p, &w, visible, query.Get("officer"))
 	if !served || err != nil {

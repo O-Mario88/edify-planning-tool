@@ -403,9 +403,12 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	for target, file := range uploadtemplates.Files(time.Now) {
 		detailPagesSvc = detailPagesSvc.WithFile(target, detailpages.FileExport(file))
 	}
+	homePage := home.NewService(figures("staff_planning_summary"), time.Now)
+	homePage.Dashboard = programLeadOnly(pool)
 	door := doorlink.New(cfg.Door, pool, logger)
 	if door != nil {
 		program.Others = door
+		regionPages.Elsewhere = func(code string) bool { return !strings.EqualFold(code, homecountry.Code) }
 	}
 	openCountries := func(ctx context.Context) (out []importbatch.Country) {
 		for _, c := range door.Countries(ctx) {
@@ -417,7 +420,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 		WithStrictReads(cfg.StrictReads).
 		WithDirectory(schooldirectory.NewService(figures("school_summary"), time.Now), logger).
 		WithProfile(schoolprofile.NewService(pool, time.Now).WithOnlineTraining(regionPages.SchoolSessions).WithTechnology(technology.Panel), logger).
-		WithHome(home.NewService(figures("staff_planning_summary"), time.Now), logger).
+		WithHome(homePage, logger).
 		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, program.Menu, teacherLearning.Menu, meetingPages.Menu, technology.Menu), logger).WithPlan(programLeadMenu(pool))).
 		WithActingDrawers(actingService).
 		WithCoachingDrawers(ccelead.Coaching{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,

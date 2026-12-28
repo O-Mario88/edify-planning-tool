@@ -1217,8 +1217,11 @@ type PageTable struct {
 	TableClass string `protobuf:"bytes,12,opt,name=table_class,json=tableClass,proto3" json:"table_class,omitempty"`
 	// The link at the card's head ("View Calendar") and at its foot ("View all
 	// priorities (6)").
-	HeaderLink    *PageLink `protobuf:"bytes,13,opt,name=header_link,json=headerLink,proto3" json:"header_link,omitempty"`
-	FooterLink    *PageLink `protobuf:"bytes,14,opt,name=footer_link,json=footerLink,proto3" json:"footer_link,omitempty"`
+	HeaderLink *PageLink `protobuf:"bytes,13,opt,name=header_link,json=headerLink,proto3" json:"header_link,omitempty"`
+	FooterLink *PageLink `protobuf:"bytes,14,opt,name=footer_link,json=footerLink,proto3" json:"footer_link,omitempty"`
+	// Headings over several columns each, in order; together they span every
+	// column.
+	Groups        []*PageColumnGroup `protobuf:"bytes,15,rep,name=groups,proto3" json:"groups,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1351,6 +1354,75 @@ func (x *PageTable) GetFooterLink() *PageLink {
 	return nil
 }
 
+func (x *PageTable) GetGroups() []*PageColumnGroup {
+	if x != nil {
+		return x.Groups
+	}
+	return nil
+}
+
+type PageColumnGroup struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty over columns that belong to no group.
+	Label string `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
+	Span  int32  `protobuf:"varint,2,opt,name=span,proto3" json:"span,omitempty"`
+	// Where the heading leads ("Central" opens the region).
+	Href          string `protobuf:"bytes,3,opt,name=href,proto3" json:"href,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PageColumnGroup) Reset() {
+	*x = PageColumnGroup{}
+	mi := &file_edify_screens_v1_page_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PageColumnGroup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PageColumnGroup) ProtoMessage() {}
+
+func (x *PageColumnGroup) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_screens_v1_page_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PageColumnGroup.ProtoReflect.Descriptor instead.
+func (*PageColumnGroup) Descriptor() ([]byte, []int) {
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *PageColumnGroup) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *PageColumnGroup) GetSpan() int32 {
+	if x != nil {
+		return x.Span
+	}
+	return 0
+}
+
+func (x *PageColumnGroup) GetHref() string {
+	if x != nil {
+		return x.Href
+	}
+	return ""
+}
+
 type PageLinkTab struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Label string                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
@@ -1363,7 +1435,7 @@ type PageLinkTab struct {
 
 func (x *PageLinkTab) Reset() {
 	*x = PageLinkTab{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[17]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1375,7 +1447,7 @@ func (x *PageLinkTab) String() string {
 func (*PageLinkTab) ProtoMessage() {}
 
 func (x *PageLinkTab) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[17]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1388,7 +1460,7 @@ func (x *PageLinkTab) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageLinkTab.ProtoReflect.Descriptor instead.
 func (*PageLinkTab) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{17}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *PageLinkTab) GetLabel() string {
@@ -1429,7 +1501,7 @@ type PageLinkTabs struct {
 
 func (x *PageLinkTabs) Reset() {
 	*x = PageLinkTabs{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[18]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1441,7 +1513,7 @@ func (x *PageLinkTabs) String() string {
 func (*PageLinkTabs) ProtoMessage() {}
 
 func (x *PageLinkTabs) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[18]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1454,7 +1526,7 @@ func (x *PageLinkTabs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageLinkTabs.ProtoReflect.Descriptor instead.
 func (*PageLinkTabs) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{18}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *PageLinkTabs) GetTabs() []*PageLinkTab {
@@ -1498,7 +1570,7 @@ type PageMeter struct {
 
 func (x *PageMeter) Reset() {
 	*x = PageMeter{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[19]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1510,7 +1582,7 @@ func (x *PageMeter) String() string {
 func (*PageMeter) ProtoMessage() {}
 
 func (x *PageMeter) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[19]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1523,7 +1595,7 @@ func (x *PageMeter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageMeter.ProtoReflect.Descriptor instead.
 func (*PageMeter) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{19}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PageMeter) GetLabel() string {
@@ -1568,7 +1640,7 @@ type PageLink struct {
 
 func (x *PageLink) Reset() {
 	*x = PageLink{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[20]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1580,7 +1652,7 @@ func (x *PageLink) String() string {
 func (*PageLink) ProtoMessage() {}
 
 func (x *PageLink) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[20]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1593,7 +1665,7 @@ func (x *PageLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageLink.ProtoReflect.Descriptor instead.
 func (*PageLink) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{20}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PageLink) GetText() string {
@@ -1640,7 +1712,7 @@ type PageRailPart struct {
 
 func (x *PageRailPart) Reset() {
 	*x = PageRailPart{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[21]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1652,7 +1724,7 @@ func (x *PageRailPart) String() string {
 func (*PageRailPart) ProtoMessage() {}
 
 func (x *PageRailPart) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[21]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1665,7 +1737,7 @@ func (x *PageRailPart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageRailPart.ProtoReflect.Descriptor instead.
 func (*PageRailPart) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{21}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PageRailPart) GetKey() string {
@@ -1735,7 +1807,7 @@ type PageRail struct {
 
 func (x *PageRail) Reset() {
 	*x = PageRail{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[22]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1747,7 +1819,7 @@ func (x *PageRail) String() string {
 func (*PageRail) ProtoMessage() {}
 
 func (x *PageRail) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[22]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1760,7 +1832,7 @@ func (x *PageRail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageRail.ProtoReflect.Descriptor instead.
 func (*PageRail) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{22}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PageRail) GetTitle() string {
@@ -1794,7 +1866,7 @@ type PageSeries struct {
 
 func (x *PageSeries) Reset() {
 	*x = PageSeries{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[23]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1806,7 +1878,7 @@ func (x *PageSeries) String() string {
 func (*PageSeries) ProtoMessage() {}
 
 func (x *PageSeries) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[23]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1819,7 +1891,7 @@ func (x *PageSeries) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSeries.ProtoReflect.Descriptor instead.
 func (*PageSeries) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{23}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *PageSeries) GetName() string {
@@ -1853,7 +1925,7 @@ type PageChart struct {
 
 func (x *PageChart) Reset() {
 	*x = PageChart{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[24]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1865,7 +1937,7 @@ func (x *PageChart) String() string {
 func (*PageChart) ProtoMessage() {}
 
 func (x *PageChart) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[24]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1878,7 +1950,7 @@ func (x *PageChart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageChart.ProtoReflect.Descriptor instead.
 func (*PageChart) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{24}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *PageChart) GetTitle() string {
@@ -1950,7 +2022,7 @@ type PageDataRow struct {
 
 func (x *PageDataRow) Reset() {
 	*x = PageDataRow{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[25]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1962,7 +2034,7 @@ func (x *PageDataRow) String() string {
 func (*PageDataRow) ProtoMessage() {}
 
 func (x *PageDataRow) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[25]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1975,7 +2047,7 @@ func (x *PageDataRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageDataRow.ProtoReflect.Descriptor instead.
 func (*PageDataRow) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{25}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *PageDataRow) GetLabel() string {
@@ -2015,7 +2087,7 @@ type PageDataRows struct {
 
 func (x *PageDataRows) Reset() {
 	*x = PageDataRows{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[26]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2027,7 +2099,7 @@ func (x *PageDataRows) String() string {
 func (*PageDataRows) ProtoMessage() {}
 
 func (x *PageDataRows) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[26]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2040,7 +2112,7 @@ func (x *PageDataRows) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageDataRows.ProtoReflect.Descriptor instead.
 func (*PageDataRows) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{26}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *PageDataRows) GetRows() []*PageDataRow {
@@ -2059,7 +2131,7 @@ type PageLinks struct {
 
 func (x *PageLinks) Reset() {
 	*x = PageLinks{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[27]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2071,7 +2143,7 @@ func (x *PageLinks) String() string {
 func (*PageLinks) ProtoMessage() {}
 
 func (x *PageLinks) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[27]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2084,7 +2156,7 @@ func (x *PageLinks) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageLinks.ProtoReflect.Descriptor instead.
 func (*PageLinks) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{27}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *PageLinks) GetLinks() []*PageLink {
@@ -2120,7 +2192,7 @@ type PagePanelItem struct {
 
 func (x *PagePanelItem) Reset() {
 	*x = PagePanelItem{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[28]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2132,7 +2204,7 @@ func (x *PagePanelItem) String() string {
 func (*PagePanelItem) ProtoMessage() {}
 
 func (x *PagePanelItem) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[28]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2145,7 +2217,7 @@ func (x *PagePanelItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PagePanelItem.ProtoReflect.Descriptor instead.
 func (*PagePanelItem) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{28}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *PagePanelItem) GetKind() isPagePanelItem_Kind {
@@ -2285,7 +2357,7 @@ type PagePanel struct {
 
 func (x *PagePanel) Reset() {
 	*x = PagePanel{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[29]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2297,7 +2369,7 @@ func (x *PagePanel) String() string {
 func (*PagePanel) ProtoMessage() {}
 
 func (x *PagePanel) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[29]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2310,7 +2382,7 @@ func (x *PagePanel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PagePanel.ProtoReflect.Descriptor instead.
 func (*PagePanel) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{29}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *PagePanel) GetTitle() string {
@@ -2356,7 +2428,7 @@ type PageSegment struct {
 
 func (x *PageSegment) Reset() {
 	*x = PageSegment{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[30]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2368,7 +2440,7 @@ func (x *PageSegment) String() string {
 func (*PageSegment) ProtoMessage() {}
 
 func (x *PageSegment) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[30]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2381,7 +2453,7 @@ func (x *PageSegment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSegment.ProtoReflect.Descriptor instead.
 func (*PageSegment) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{30}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *PageSegment) GetLabel() string {
@@ -2426,7 +2498,7 @@ type PageSegments struct {
 
 func (x *PageSegments) Reset() {
 	*x = PageSegments{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[31]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2438,7 +2510,7 @@ func (x *PageSegments) String() string {
 func (*PageSegments) ProtoMessage() {}
 
 func (x *PageSegments) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[31]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2451,7 +2523,7 @@ func (x *PageSegments) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSegments.ProtoReflect.Descriptor instead.
 func (*PageSegments) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{31}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *PageSegments) GetSegments() []*PageSegment {
@@ -2508,7 +2580,7 @@ type PageListItem struct {
 
 func (x *PageListItem) Reset() {
 	*x = PageListItem{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[32]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2520,7 +2592,7 @@ func (x *PageListItem) String() string {
 func (*PageListItem) ProtoMessage() {}
 
 func (x *PageListItem) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[32]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2533,7 +2605,7 @@ func (x *PageListItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageListItem.ProtoReflect.Descriptor instead.
 func (*PageListItem) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{32}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *PageListItem) GetTitle() string {
@@ -2617,7 +2689,7 @@ type PageChip struct {
 
 func (x *PageChip) Reset() {
 	*x = PageChip{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[33]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2629,7 +2701,7 @@ func (x *PageChip) String() string {
 func (*PageChip) ProtoMessage() {}
 
 func (x *PageChip) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[33]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2642,7 +2714,7 @@ func (x *PageChip) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageChip.ProtoReflect.Descriptor instead.
 func (*PageChip) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{33}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *PageChip) GetValue() string {
@@ -2681,7 +2753,7 @@ type PageChips struct {
 
 func (x *PageChips) Reset() {
 	*x = PageChips{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[34]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2693,7 +2765,7 @@ func (x *PageChips) String() string {
 func (*PageChips) ProtoMessage() {}
 
 func (x *PageChips) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[34]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2706,7 +2778,7 @@ func (x *PageChips) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageChips.ProtoReflect.Descriptor instead.
 func (*PageChips) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{34}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *PageChips) GetName() string {
@@ -2755,7 +2827,7 @@ type PageList struct {
 
 func (x *PageList) Reset() {
 	*x = PageList{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[35]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2767,7 +2839,7 @@ func (x *PageList) String() string {
 func (*PageList) ProtoMessage() {}
 
 func (x *PageList) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[35]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2780,7 +2852,7 @@ func (x *PageList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageList.ProtoReflect.Descriptor instead.
 func (*PageList) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{35}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *PageList) GetTitle() string {
@@ -2843,7 +2915,7 @@ type PageMarkupNode struct {
 
 func (x *PageMarkupNode) Reset() {
 	*x = PageMarkupNode{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[36]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2855,7 +2927,7 @@ func (x *PageMarkupNode) String() string {
 func (*PageMarkupNode) ProtoMessage() {}
 
 func (x *PageMarkupNode) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[36]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2868,7 +2940,7 @@ func (x *PageMarkupNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageMarkupNode.ProtoReflect.Descriptor instead.
 func (*PageMarkupNode) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{36}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *PageMarkupNode) GetTag() string {
@@ -2922,7 +2994,7 @@ type PageMarkup struct {
 
 func (x *PageMarkup) Reset() {
 	*x = PageMarkup{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[37]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2934,7 +3006,7 @@ func (x *PageMarkup) String() string {
 func (*PageMarkup) ProtoMessage() {}
 
 func (x *PageMarkup) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[37]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2947,7 +3019,7 @@ func (x *PageMarkup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageMarkup.ProtoReflect.Descriptor instead.
 func (*PageMarkup) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{37}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *PageMarkup) GetRoot() *PageMarkupNode {
@@ -2992,7 +3064,7 @@ type PageBlock struct {
 
 func (x *PageBlock) Reset() {
 	*x = PageBlock{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[38]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3004,7 +3076,7 @@ func (x *PageBlock) String() string {
 func (*PageBlock) ProtoMessage() {}
 
 func (x *PageBlock) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[38]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3017,7 +3089,7 @@ func (x *PageBlock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageBlock.ProtoReflect.Descriptor instead.
 func (*PageBlock) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{38}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *PageBlock) GetKind() isPageBlock_Kind {
@@ -3385,7 +3457,7 @@ type PageReader struct {
 
 func (x *PageReader) Reset() {
 	*x = PageReader{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[39]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3397,7 +3469,7 @@ func (x *PageReader) String() string {
 func (*PageReader) ProtoMessage() {}
 
 func (x *PageReader) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[39]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3410,7 +3482,7 @@ func (x *PageReader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageReader.ProtoReflect.Descriptor instead.
 func (*PageReader) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{39}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *PageReader) GetTitle() string {
@@ -3535,7 +3607,7 @@ type PageCalendarEvent struct {
 
 func (x *PageCalendarEvent) Reset() {
 	*x = PageCalendarEvent{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[40]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3547,7 +3619,7 @@ func (x *PageCalendarEvent) String() string {
 func (*PageCalendarEvent) ProtoMessage() {}
 
 func (x *PageCalendarEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[40]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3560,7 +3632,7 @@ func (x *PageCalendarEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageCalendarEvent.ProtoReflect.Descriptor instead.
 func (*PageCalendarEvent) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{40}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *PageCalendarEvent) GetKind() string {
@@ -3635,7 +3707,7 @@ type PageCalendarDay struct {
 
 func (x *PageCalendarDay) Reset() {
 	*x = PageCalendarDay{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[41]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3647,7 +3719,7 @@ func (x *PageCalendarDay) String() string {
 func (*PageCalendarDay) ProtoMessage() {}
 
 func (x *PageCalendarDay) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[41]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3660,7 +3732,7 @@ func (x *PageCalendarDay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageCalendarDay.ProtoReflect.Descriptor instead.
 func (*PageCalendarDay) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{41}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *PageCalendarDay) GetDate() string {
@@ -3710,7 +3782,7 @@ type PageCalendar struct {
 
 func (x *PageCalendar) Reset() {
 	*x = PageCalendar{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[42]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3722,7 +3794,7 @@ func (x *PageCalendar) String() string {
 func (*PageCalendar) ProtoMessage() {}
 
 func (x *PageCalendar) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[42]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3735,7 +3807,7 @@ func (x *PageCalendar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageCalendar.ProtoReflect.Descriptor instead.
 func (*PageCalendar) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{42}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *PageCalendar) GetYear() int32 {
@@ -3798,7 +3870,7 @@ type PageFormItem struct {
 
 func (x *PageFormItem) Reset() {
 	*x = PageFormItem{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[43]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3810,7 +3882,7 @@ func (x *PageFormItem) String() string {
 func (*PageFormItem) ProtoMessage() {}
 
 func (x *PageFormItem) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[43]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3823,7 +3895,7 @@ func (x *PageFormItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageFormItem.ProtoReflect.Descriptor instead.
 func (*PageFormItem) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{43}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *PageFormItem) GetKind() isPageFormItem_Kind {
@@ -3926,7 +3998,7 @@ type PageForm struct {
 
 func (x *PageForm) Reset() {
 	*x = PageForm{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[44]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3938,7 +4010,7 @@ func (x *PageForm) String() string {
 func (*PageForm) ProtoMessage() {}
 
 func (x *PageForm) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[44]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3951,7 +4023,7 @@ func (x *PageForm) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageForm.ProtoReflect.Descriptor instead.
 func (*PageForm) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{44}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *PageForm) GetTitle() string {
@@ -4028,7 +4100,7 @@ type PageRecord struct {
 
 func (x *PageRecord) Reset() {
 	*x = PageRecord{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[45]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4040,7 +4112,7 @@ func (x *PageRecord) String() string {
 func (*PageRecord) ProtoMessage() {}
 
 func (x *PageRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[45]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4053,7 +4125,7 @@ func (x *PageRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageRecord.ProtoReflect.Descriptor instead.
 func (*PageRecord) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{45}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *PageRecord) GetTitle() string {
@@ -4139,7 +4211,7 @@ type PageDialog struct {
 
 func (x *PageDialog) Reset() {
 	*x = PageDialog{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[46]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4151,7 +4223,7 @@ func (x *PageDialog) String() string {
 func (*PageDialog) ProtoMessage() {}
 
 func (x *PageDialog) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[46]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4164,7 +4236,7 @@ func (x *PageDialog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageDialog.ProtoReflect.Descriptor instead.
 func (*PageDialog) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{46}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *PageDialog) GetKey() string {
@@ -4205,7 +4277,7 @@ type PageSelectionAction struct {
 
 func (x *PageSelectionAction) Reset() {
 	*x = PageSelectionAction{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[47]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4217,7 +4289,7 @@ func (x *PageSelectionAction) String() string {
 func (*PageSelectionAction) ProtoMessage() {}
 
 func (x *PageSelectionAction) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[47]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4230,7 +4302,7 @@ func (x *PageSelectionAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSelectionAction.ProtoReflect.Descriptor instead.
 func (*PageSelectionAction) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{47}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *PageSelectionAction) GetLabel() string {
@@ -4272,7 +4344,7 @@ type PageSelection struct {
 
 func (x *PageSelection) Reset() {
 	*x = PageSelection{}
-	mi := &file_edify_screens_v1_page_proto_msgTypes[48]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4284,7 +4356,7 @@ func (x *PageSelection) String() string {
 func (*PageSelection) ProtoMessage() {}
 
 func (x *PageSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_page_proto_msgTypes[48]
+	mi := &file_edify_screens_v1_page_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4297,7 +4369,7 @@ func (x *PageSelection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSelection.ProtoReflect.Descriptor instead.
 func (*PageSelection) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{48}
+	return file_edify_screens_v1_page_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *PageSelection) GetNoun() string {
@@ -4412,7 +4484,7 @@ const file_edify_screens_v1_page_proto_rawDesc = "" +
 	"\tPagePager\x12\x18\n" +
 	"\asummary\x18\x01 \x01(\tR\asummary\x125\n" +
 	"\x05pages\x18\x02 \x03(\v2\x1f.edify.screens.v1.PagePagerPageR\x05pages\x120\n" +
-	"\x04size\x18\x03 \x01(\v2\x1c.edify.screens.v1.PageFilterR\x04size\"\xc1\x04\n" +
+	"\x04size\x18\x03 \x01(\v2\x1c.edify.screens.v1.PageFilterR\x04size\"\xfc\x04\n" +
 	"\tPageTable\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +
 	"\bsubtitle\x18\x02 \x01(\tR\bsubtitle\x126\n" +
@@ -4432,7 +4504,12 @@ const file_edify_screens_v1_page_proto_rawDesc = "" +
 	"\vheader_link\x18\r \x01(\v2\x1a.edify.screens.v1.PageLinkR\n" +
 	"headerLink\x12;\n" +
 	"\vfooter_link\x18\x0e \x01(\v2\x1a.edify.screens.v1.PageLinkR\n" +
-	"footerLink\"O\n" +
+	"footerLink\x129\n" +
+	"\x06groups\x18\x0f \x03(\v2!.edify.screens.v1.PageColumnGroupR\x06groups\"O\n" +
+	"\x0fPageColumnGroup\x12\x14\n" +
+	"\x05label\x18\x01 \x01(\tR\x05label\x12\x12\n" +
+	"\x04span\x18\x02 \x01(\x05R\x04span\x12\x12\n" +
+	"\x04href\x18\x03 \x01(\tR\x04href\"O\n" +
 	"\vPageLinkTab\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x12\n" +
 	"\x04href\x18\x02 \x01(\tR\x04href\x12\x16\n" +
@@ -4692,7 +4769,7 @@ func file_edify_screens_v1_page_proto_rawDescGZIP() []byte {
 	return file_edify_screens_v1_page_proto_rawDescData
 }
 
-var file_edify_screens_v1_page_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_edify_screens_v1_page_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_edify_screens_v1_page_proto_goTypes = []any{
 	(*PageBadge)(nil),           // 0: edify.screens.v1.PageBadge
 	(*PageAction)(nil),          // 1: edify.screens.v1.PageAction
@@ -4711,45 +4788,46 @@ var file_edify_screens_v1_page_proto_goTypes = []any{
 	(*PagePagerPage)(nil),       // 14: edify.screens.v1.PagePagerPage
 	(*PagePager)(nil),           // 15: edify.screens.v1.PagePager
 	(*PageTable)(nil),           // 16: edify.screens.v1.PageTable
-	(*PageLinkTab)(nil),         // 17: edify.screens.v1.PageLinkTab
-	(*PageLinkTabs)(nil),        // 18: edify.screens.v1.PageLinkTabs
-	(*PageMeter)(nil),           // 19: edify.screens.v1.PageMeter
-	(*PageLink)(nil),            // 20: edify.screens.v1.PageLink
-	(*PageRailPart)(nil),        // 21: edify.screens.v1.PageRailPart
-	(*PageRail)(nil),            // 22: edify.screens.v1.PageRail
-	(*PageSeries)(nil),          // 23: edify.screens.v1.PageSeries
-	(*PageChart)(nil),           // 24: edify.screens.v1.PageChart
-	(*PageDataRow)(nil),         // 25: edify.screens.v1.PageDataRow
-	(*PageDataRows)(nil),        // 26: edify.screens.v1.PageDataRows
-	(*PageLinks)(nil),           // 27: edify.screens.v1.PageLinks
-	(*PagePanelItem)(nil),       // 28: edify.screens.v1.PagePanelItem
-	(*PagePanel)(nil),           // 29: edify.screens.v1.PagePanel
-	(*PageSegment)(nil),         // 30: edify.screens.v1.PageSegment
-	(*PageSegments)(nil),        // 31: edify.screens.v1.PageSegments
-	(*PageListItem)(nil),        // 32: edify.screens.v1.PageListItem
-	(*PageChip)(nil),            // 33: edify.screens.v1.PageChip
-	(*PageChips)(nil),           // 34: edify.screens.v1.PageChips
-	(*PageList)(nil),            // 35: edify.screens.v1.PageList
-	(*PageMarkupNode)(nil),      // 36: edify.screens.v1.PageMarkupNode
-	(*PageMarkup)(nil),          // 37: edify.screens.v1.PageMarkup
-	(*PageBlock)(nil),           // 38: edify.screens.v1.PageBlock
-	(*PageReader)(nil),          // 39: edify.screens.v1.PageReader
-	(*PageCalendarEvent)(nil),   // 40: edify.screens.v1.PageCalendarEvent
-	(*PageCalendarDay)(nil),     // 41: edify.screens.v1.PageCalendarDay
-	(*PageCalendar)(nil),        // 42: edify.screens.v1.PageCalendar
-	(*PageFormItem)(nil),        // 43: edify.screens.v1.PageFormItem
-	(*PageForm)(nil),            // 44: edify.screens.v1.PageForm
-	(*PageRecord)(nil),          // 45: edify.screens.v1.PageRecord
-	(*PageDialog)(nil),          // 46: edify.screens.v1.PageDialog
-	(*PageSelectionAction)(nil), // 47: edify.screens.v1.PageSelectionAction
-	(*PageSelection)(nil),       // 48: edify.screens.v1.PageSelection
-	nil,                         // 49: edify.screens.v1.PageFilters.HiddenEntry
-	nil,                         // 50: edify.screens.v1.PageListItem.KeysEntry
-	nil,                         // 51: edify.screens.v1.PageMarkupNode.AttrsEntry
-	nil,                         // 52: edify.screens.v1.PageMarkupNode.StyleEntry
-	(*DrawerNote)(nil),          // 53: edify.screens.v1.DrawerNote
-	(*DrawerField)(nil),         // 54: edify.screens.v1.DrawerField
-	(*DrawerCondition)(nil),     // 55: edify.screens.v1.DrawerCondition
+	(*PageColumnGroup)(nil),     // 17: edify.screens.v1.PageColumnGroup
+	(*PageLinkTab)(nil),         // 18: edify.screens.v1.PageLinkTab
+	(*PageLinkTabs)(nil),        // 19: edify.screens.v1.PageLinkTabs
+	(*PageMeter)(nil),           // 20: edify.screens.v1.PageMeter
+	(*PageLink)(nil),            // 21: edify.screens.v1.PageLink
+	(*PageRailPart)(nil),        // 22: edify.screens.v1.PageRailPart
+	(*PageRail)(nil),            // 23: edify.screens.v1.PageRail
+	(*PageSeries)(nil),          // 24: edify.screens.v1.PageSeries
+	(*PageChart)(nil),           // 25: edify.screens.v1.PageChart
+	(*PageDataRow)(nil),         // 26: edify.screens.v1.PageDataRow
+	(*PageDataRows)(nil),        // 27: edify.screens.v1.PageDataRows
+	(*PageLinks)(nil),           // 28: edify.screens.v1.PageLinks
+	(*PagePanelItem)(nil),       // 29: edify.screens.v1.PagePanelItem
+	(*PagePanel)(nil),           // 30: edify.screens.v1.PagePanel
+	(*PageSegment)(nil),         // 31: edify.screens.v1.PageSegment
+	(*PageSegments)(nil),        // 32: edify.screens.v1.PageSegments
+	(*PageListItem)(nil),        // 33: edify.screens.v1.PageListItem
+	(*PageChip)(nil),            // 34: edify.screens.v1.PageChip
+	(*PageChips)(nil),           // 35: edify.screens.v1.PageChips
+	(*PageList)(nil),            // 36: edify.screens.v1.PageList
+	(*PageMarkupNode)(nil),      // 37: edify.screens.v1.PageMarkupNode
+	(*PageMarkup)(nil),          // 38: edify.screens.v1.PageMarkup
+	(*PageBlock)(nil),           // 39: edify.screens.v1.PageBlock
+	(*PageReader)(nil),          // 40: edify.screens.v1.PageReader
+	(*PageCalendarEvent)(nil),   // 41: edify.screens.v1.PageCalendarEvent
+	(*PageCalendarDay)(nil),     // 42: edify.screens.v1.PageCalendarDay
+	(*PageCalendar)(nil),        // 43: edify.screens.v1.PageCalendar
+	(*PageFormItem)(nil),        // 44: edify.screens.v1.PageFormItem
+	(*PageForm)(nil),            // 45: edify.screens.v1.PageForm
+	(*PageRecord)(nil),          // 46: edify.screens.v1.PageRecord
+	(*PageDialog)(nil),          // 47: edify.screens.v1.PageDialog
+	(*PageSelectionAction)(nil), // 48: edify.screens.v1.PageSelectionAction
+	(*PageSelection)(nil),       // 49: edify.screens.v1.PageSelection
+	nil,                         // 50: edify.screens.v1.PageFilters.HiddenEntry
+	nil,                         // 51: edify.screens.v1.PageListItem.KeysEntry
+	nil,                         // 52: edify.screens.v1.PageMarkupNode.AttrsEntry
+	nil,                         // 53: edify.screens.v1.PageMarkupNode.StyleEntry
+	(*DrawerNote)(nil),          // 54: edify.screens.v1.DrawerNote
+	(*DrawerField)(nil),         // 55: edify.screens.v1.DrawerField
+	(*DrawerCondition)(nil),     // 56: edify.screens.v1.DrawerCondition
 }
 var file_edify_screens_v1_page_proto_depIdxs = []int32{
 	0,  // 0: edify.screens.v1.PageHeader.badges:type_name -> edify.screens.v1.PageBadge
@@ -4757,84 +4835,85 @@ var file_edify_screens_v1_page_proto_depIdxs = []int32{
 	4,  // 2: edify.screens.v1.PageFacts.facts:type_name -> edify.screens.v1.PageFact
 	6,  // 3: edify.screens.v1.PageFilter.options:type_name -> edify.screens.v1.PageFilterOption
 	7,  // 4: edify.screens.v1.PageFilters.filters:type_name -> edify.screens.v1.PageFilter
-	49, // 5: edify.screens.v1.PageFilters.hidden:type_name -> edify.screens.v1.PageFilters.HiddenEntry
+	50, // 5: edify.screens.v1.PageFilters.hidden:type_name -> edify.screens.v1.PageFilters.HiddenEntry
 	9,  // 6: edify.screens.v1.PageStrip.metrics:type_name -> edify.screens.v1.PageMetric
 	1,  // 7: edify.screens.v1.PageCell.actions:type_name -> edify.screens.v1.PageAction
 	0,  // 8: edify.screens.v1.PageCell.pills:type_name -> edify.screens.v1.PageBadge
 	12, // 9: edify.screens.v1.PageRow.cells:type_name -> edify.screens.v1.PageCell
 	4,  // 10: edify.screens.v1.PageRow.details:type_name -> edify.screens.v1.PageFact
-	38, // 11: edify.screens.v1.PageRow.detail_blocks:type_name -> edify.screens.v1.PageBlock
+	39, // 11: edify.screens.v1.PageRow.detail_blocks:type_name -> edify.screens.v1.PageBlock
 	14, // 12: edify.screens.v1.PagePager.pages:type_name -> edify.screens.v1.PagePagerPage
 	7,  // 13: edify.screens.v1.PagePager.size:type_name -> edify.screens.v1.PageFilter
 	11, // 14: edify.screens.v1.PageTable.columns:type_name -> edify.screens.v1.PageColumn
 	13, // 15: edify.screens.v1.PageTable.rows:type_name -> edify.screens.v1.PageRow
 	1,  // 16: edify.screens.v1.PageTable.empty_action:type_name -> edify.screens.v1.PageAction
 	15, // 17: edify.screens.v1.PageTable.pager:type_name -> edify.screens.v1.PagePager
-	20, // 18: edify.screens.v1.PageTable.header_link:type_name -> edify.screens.v1.PageLink
-	20, // 19: edify.screens.v1.PageTable.footer_link:type_name -> edify.screens.v1.PageLink
-	17, // 20: edify.screens.v1.PageLinkTabs.tabs:type_name -> edify.screens.v1.PageLinkTab
-	1,  // 21: edify.screens.v1.PageLinkTabs.beside:type_name -> edify.screens.v1.PageAction
-	19, // 22: edify.screens.v1.PageRailPart.meters:type_name -> edify.screens.v1.PageMeter
-	20, // 23: edify.screens.v1.PageRailPart.links:type_name -> edify.screens.v1.PageLink
-	21, // 24: edify.screens.v1.PageRail.parts:type_name -> edify.screens.v1.PageRailPart
-	23, // 25: edify.screens.v1.PageChart.series:type_name -> edify.screens.v1.PageSeries
-	25, // 26: edify.screens.v1.PageDataRows.rows:type_name -> edify.screens.v1.PageDataRow
-	20, // 27: edify.screens.v1.PageLinks.links:type_name -> edify.screens.v1.PageLink
-	5,  // 28: edify.screens.v1.PagePanelItem.fields:type_name -> edify.screens.v1.PageFacts
-	26, // 29: edify.screens.v1.PagePanelItem.rows:type_name -> edify.screens.v1.PageDataRows
-	27, // 30: edify.screens.v1.PagePanelItem.links:type_name -> edify.screens.v1.PageLinks
-	19, // 31: edify.screens.v1.PagePanelItem.meter:type_name -> edify.screens.v1.PageMeter
-	20, // 32: edify.screens.v1.PagePanelItem.text_links:type_name -> edify.screens.v1.PageLink
-	0,  // 33: edify.screens.v1.PagePanel.badges:type_name -> edify.screens.v1.PageBadge
-	28, // 34: edify.screens.v1.PagePanel.items:type_name -> edify.screens.v1.PagePanelItem
-	38, // 35: edify.screens.v1.PageSegment.blocks:type_name -> edify.screens.v1.PageBlock
-	30, // 36: edify.screens.v1.PageSegments.segments:type_name -> edify.screens.v1.PageSegment
-	0,  // 37: edify.screens.v1.PageListItem.badges:type_name -> edify.screens.v1.PageBadge
-	1,  // 38: edify.screens.v1.PageListItem.actions:type_name -> edify.screens.v1.PageAction
-	32, // 39: edify.screens.v1.PageListItem.children:type_name -> edify.screens.v1.PageListItem
-	50, // 40: edify.screens.v1.PageListItem.keys:type_name -> edify.screens.v1.PageListItem.KeysEntry
-	19, // 41: edify.screens.v1.PageListItem.meter:type_name -> edify.screens.v1.PageMeter
-	33, // 42: edify.screens.v1.PageChips.chips:type_name -> edify.screens.v1.PageChip
-	32, // 43: edify.screens.v1.PageList.items:type_name -> edify.screens.v1.PageListItem
-	51, // 44: edify.screens.v1.PageMarkupNode.attrs:type_name -> edify.screens.v1.PageMarkupNode.AttrsEntry
-	52, // 45: edify.screens.v1.PageMarkupNode.style:type_name -> edify.screens.v1.PageMarkupNode.StyleEntry
-	36, // 46: edify.screens.v1.PageMarkupNode.children:type_name -> edify.screens.v1.PageMarkupNode
-	36, // 47: edify.screens.v1.PageMarkup.root:type_name -> edify.screens.v1.PageMarkupNode
-	5,  // 48: edify.screens.v1.PageBlock.facts:type_name -> edify.screens.v1.PageFacts
-	8,  // 49: edify.screens.v1.PageBlock.filters:type_name -> edify.screens.v1.PageFilters
-	10, // 50: edify.screens.v1.PageBlock.strip:type_name -> edify.screens.v1.PageStrip
-	16, // 51: edify.screens.v1.PageBlock.table:type_name -> edify.screens.v1.PageTable
-	22, // 52: edify.screens.v1.PageBlock.rail:type_name -> edify.screens.v1.PageRail
-	24, // 53: edify.screens.v1.PageBlock.chart:type_name -> edify.screens.v1.PageChart
-	29, // 54: edify.screens.v1.PageBlock.panel:type_name -> edify.screens.v1.PagePanel
-	31, // 55: edify.screens.v1.PageBlock.segments:type_name -> edify.screens.v1.PageSegments
-	18, // 56: edify.screens.v1.PageBlock.link_tabs:type_name -> edify.screens.v1.PageLinkTabs
-	35, // 57: edify.screens.v1.PageBlock.list:type_name -> edify.screens.v1.PageList
-	34, // 58: edify.screens.v1.PageBlock.chips:type_name -> edify.screens.v1.PageChips
-	45, // 59: edify.screens.v1.PageBlock.record:type_name -> edify.screens.v1.PageRecord
-	15, // 60: edify.screens.v1.PageBlock.pager:type_name -> edify.screens.v1.PagePager
-	44, // 61: edify.screens.v1.PageBlock.form:type_name -> edify.screens.v1.PageForm
-	42, // 62: edify.screens.v1.PageBlock.calendar:type_name -> edify.screens.v1.PageCalendar
-	37, // 63: edify.screens.v1.PageBlock.markup:type_name -> edify.screens.v1.PageMarkup
-	39, // 64: edify.screens.v1.PageBlock.reader:type_name -> edify.screens.v1.PageReader
-	40, // 65: edify.screens.v1.PageCalendarDay.events:type_name -> edify.screens.v1.PageCalendarEvent
-	33, // 66: edify.screens.v1.PageCalendar.kinds:type_name -> edify.screens.v1.PageChip
-	41, // 67: edify.screens.v1.PageCalendar.days:type_name -> edify.screens.v1.PageCalendarDay
-	53, // 68: edify.screens.v1.PageFormItem.note:type_name -> edify.screens.v1.DrawerNote
-	54, // 69: edify.screens.v1.PageFormItem.field:type_name -> edify.screens.v1.DrawerField
-	55, // 70: edify.screens.v1.PageFormItem.show_when:type_name -> edify.screens.v1.DrawerCondition
-	43, // 71: edify.screens.v1.PageForm.items:type_name -> edify.screens.v1.PageFormItem
-	0,  // 72: edify.screens.v1.PageRecord.badges:type_name -> edify.screens.v1.PageBadge
-	1,  // 73: edify.screens.v1.PageRecord.actions:type_name -> edify.screens.v1.PageAction
-	4,  // 74: edify.screens.v1.PageRecord.facts:type_name -> edify.screens.v1.PageFact
-	38, // 75: edify.screens.v1.PageRecord.details:type_name -> edify.screens.v1.PageBlock
-	38, // 76: edify.screens.v1.PageDialog.blocks:type_name -> edify.screens.v1.PageBlock
-	47, // 77: edify.screens.v1.PageSelection.actions:type_name -> edify.screens.v1.PageSelectionAction
-	78, // [78:78] is the sub-list for method output_type
-	78, // [78:78] is the sub-list for method input_type
-	78, // [78:78] is the sub-list for extension type_name
-	78, // [78:78] is the sub-list for extension extendee
-	0,  // [0:78] is the sub-list for field type_name
+	21, // 18: edify.screens.v1.PageTable.header_link:type_name -> edify.screens.v1.PageLink
+	21, // 19: edify.screens.v1.PageTable.footer_link:type_name -> edify.screens.v1.PageLink
+	17, // 20: edify.screens.v1.PageTable.groups:type_name -> edify.screens.v1.PageColumnGroup
+	18, // 21: edify.screens.v1.PageLinkTabs.tabs:type_name -> edify.screens.v1.PageLinkTab
+	1,  // 22: edify.screens.v1.PageLinkTabs.beside:type_name -> edify.screens.v1.PageAction
+	20, // 23: edify.screens.v1.PageRailPart.meters:type_name -> edify.screens.v1.PageMeter
+	21, // 24: edify.screens.v1.PageRailPart.links:type_name -> edify.screens.v1.PageLink
+	22, // 25: edify.screens.v1.PageRail.parts:type_name -> edify.screens.v1.PageRailPart
+	24, // 26: edify.screens.v1.PageChart.series:type_name -> edify.screens.v1.PageSeries
+	26, // 27: edify.screens.v1.PageDataRows.rows:type_name -> edify.screens.v1.PageDataRow
+	21, // 28: edify.screens.v1.PageLinks.links:type_name -> edify.screens.v1.PageLink
+	5,  // 29: edify.screens.v1.PagePanelItem.fields:type_name -> edify.screens.v1.PageFacts
+	27, // 30: edify.screens.v1.PagePanelItem.rows:type_name -> edify.screens.v1.PageDataRows
+	28, // 31: edify.screens.v1.PagePanelItem.links:type_name -> edify.screens.v1.PageLinks
+	20, // 32: edify.screens.v1.PagePanelItem.meter:type_name -> edify.screens.v1.PageMeter
+	21, // 33: edify.screens.v1.PagePanelItem.text_links:type_name -> edify.screens.v1.PageLink
+	0,  // 34: edify.screens.v1.PagePanel.badges:type_name -> edify.screens.v1.PageBadge
+	29, // 35: edify.screens.v1.PagePanel.items:type_name -> edify.screens.v1.PagePanelItem
+	39, // 36: edify.screens.v1.PageSegment.blocks:type_name -> edify.screens.v1.PageBlock
+	31, // 37: edify.screens.v1.PageSegments.segments:type_name -> edify.screens.v1.PageSegment
+	0,  // 38: edify.screens.v1.PageListItem.badges:type_name -> edify.screens.v1.PageBadge
+	1,  // 39: edify.screens.v1.PageListItem.actions:type_name -> edify.screens.v1.PageAction
+	33, // 40: edify.screens.v1.PageListItem.children:type_name -> edify.screens.v1.PageListItem
+	51, // 41: edify.screens.v1.PageListItem.keys:type_name -> edify.screens.v1.PageListItem.KeysEntry
+	20, // 42: edify.screens.v1.PageListItem.meter:type_name -> edify.screens.v1.PageMeter
+	34, // 43: edify.screens.v1.PageChips.chips:type_name -> edify.screens.v1.PageChip
+	33, // 44: edify.screens.v1.PageList.items:type_name -> edify.screens.v1.PageListItem
+	52, // 45: edify.screens.v1.PageMarkupNode.attrs:type_name -> edify.screens.v1.PageMarkupNode.AttrsEntry
+	53, // 46: edify.screens.v1.PageMarkupNode.style:type_name -> edify.screens.v1.PageMarkupNode.StyleEntry
+	37, // 47: edify.screens.v1.PageMarkupNode.children:type_name -> edify.screens.v1.PageMarkupNode
+	37, // 48: edify.screens.v1.PageMarkup.root:type_name -> edify.screens.v1.PageMarkupNode
+	5,  // 49: edify.screens.v1.PageBlock.facts:type_name -> edify.screens.v1.PageFacts
+	8,  // 50: edify.screens.v1.PageBlock.filters:type_name -> edify.screens.v1.PageFilters
+	10, // 51: edify.screens.v1.PageBlock.strip:type_name -> edify.screens.v1.PageStrip
+	16, // 52: edify.screens.v1.PageBlock.table:type_name -> edify.screens.v1.PageTable
+	23, // 53: edify.screens.v1.PageBlock.rail:type_name -> edify.screens.v1.PageRail
+	25, // 54: edify.screens.v1.PageBlock.chart:type_name -> edify.screens.v1.PageChart
+	30, // 55: edify.screens.v1.PageBlock.panel:type_name -> edify.screens.v1.PagePanel
+	32, // 56: edify.screens.v1.PageBlock.segments:type_name -> edify.screens.v1.PageSegments
+	19, // 57: edify.screens.v1.PageBlock.link_tabs:type_name -> edify.screens.v1.PageLinkTabs
+	36, // 58: edify.screens.v1.PageBlock.list:type_name -> edify.screens.v1.PageList
+	35, // 59: edify.screens.v1.PageBlock.chips:type_name -> edify.screens.v1.PageChips
+	46, // 60: edify.screens.v1.PageBlock.record:type_name -> edify.screens.v1.PageRecord
+	15, // 61: edify.screens.v1.PageBlock.pager:type_name -> edify.screens.v1.PagePager
+	45, // 62: edify.screens.v1.PageBlock.form:type_name -> edify.screens.v1.PageForm
+	43, // 63: edify.screens.v1.PageBlock.calendar:type_name -> edify.screens.v1.PageCalendar
+	38, // 64: edify.screens.v1.PageBlock.markup:type_name -> edify.screens.v1.PageMarkup
+	40, // 65: edify.screens.v1.PageBlock.reader:type_name -> edify.screens.v1.PageReader
+	41, // 66: edify.screens.v1.PageCalendarDay.events:type_name -> edify.screens.v1.PageCalendarEvent
+	34, // 67: edify.screens.v1.PageCalendar.kinds:type_name -> edify.screens.v1.PageChip
+	42, // 68: edify.screens.v1.PageCalendar.days:type_name -> edify.screens.v1.PageCalendarDay
+	54, // 69: edify.screens.v1.PageFormItem.note:type_name -> edify.screens.v1.DrawerNote
+	55, // 70: edify.screens.v1.PageFormItem.field:type_name -> edify.screens.v1.DrawerField
+	56, // 71: edify.screens.v1.PageFormItem.show_when:type_name -> edify.screens.v1.DrawerCondition
+	44, // 72: edify.screens.v1.PageForm.items:type_name -> edify.screens.v1.PageFormItem
+	0,  // 73: edify.screens.v1.PageRecord.badges:type_name -> edify.screens.v1.PageBadge
+	1,  // 74: edify.screens.v1.PageRecord.actions:type_name -> edify.screens.v1.PageAction
+	4,  // 75: edify.screens.v1.PageRecord.facts:type_name -> edify.screens.v1.PageFact
+	39, // 76: edify.screens.v1.PageRecord.details:type_name -> edify.screens.v1.PageBlock
+	39, // 77: edify.screens.v1.PageDialog.blocks:type_name -> edify.screens.v1.PageBlock
+	48, // 78: edify.screens.v1.PageSelection.actions:type_name -> edify.screens.v1.PageSelectionAction
+	79, // [79:79] is the sub-list for method output_type
+	79, // [79:79] is the sub-list for method input_type
+	79, // [79:79] is the sub-list for extension type_name
+	79, // [79:79] is the sub-list for extension extendee
+	0,  // [0:79] is the sub-list for field type_name
 }
 
 func init() { file_edify_screens_v1_page_proto_init() }
@@ -4843,7 +4922,7 @@ func file_edify_screens_v1_page_proto_init() {
 		return
 	}
 	file_edify_screens_v1_form_proto_init()
-	file_edify_screens_v1_page_proto_msgTypes[28].OneofWrappers = []any{
+	file_edify_screens_v1_page_proto_msgTypes[29].OneofWrappers = []any{
 		(*PagePanelItem_Heading)(nil),
 		(*PagePanelItem_Text)(nil),
 		(*PagePanelItem_Fields)(nil),
@@ -4851,7 +4930,7 @@ func file_edify_screens_v1_page_proto_init() {
 		(*PagePanelItem_Links)(nil),
 		(*PagePanelItem_Meter)(nil),
 	}
-	file_edify_screens_v1_page_proto_msgTypes[38].OneofWrappers = []any{
+	file_edify_screens_v1_page_proto_msgTypes[39].OneofWrappers = []any{
 		(*PageBlock_ScopeLine)(nil),
 		(*PageBlock_Facts)(nil),
 		(*PageBlock_Filters)(nil),
@@ -4873,7 +4952,7 @@ func file_edify_screens_v1_page_proto_init() {
 		(*PageBlock_Markup)(nil),
 		(*PageBlock_Reader)(nil),
 	}
-	file_edify_screens_v1_page_proto_msgTypes[43].OneofWrappers = []any{
+	file_edify_screens_v1_page_proto_msgTypes[44].OneofWrappers = []any{
 		(*PageFormItem_Note)(nil),
 		(*PageFormItem_Heading)(nil),
 		(*PageFormItem_Text)(nil),
@@ -4885,7 +4964,7 @@ func file_edify_screens_v1_page_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_edify_screens_v1_page_proto_rawDesc), len(file_edify_screens_v1_page_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   53,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

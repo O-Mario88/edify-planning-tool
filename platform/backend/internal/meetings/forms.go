@@ -218,6 +218,9 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 		kind = ""
 	}
 	at, _ := a.Position(r.ID)
+	if at.Position.Key == orgstructure.RPL {
+		return s.scheduleForm(c, in)
+	}
 	list, err := items(c, at.Position.Key, kind, c.Query.Get("activity"))
 	if err != nil {
 		return nil, err
@@ -237,12 +240,6 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	facilitators, err := s.Assignees(c, in)
 	if err != nil {
 		return nil, err
-	}
-	coaching := len(list) == 1 && c.Query.Get("activity") == orgstructure.LeadershipCoaching
-	if coaching {
-		if facilitators, err = programLeads(c, in); err != nil {
-			return nil, err
-		}
 	}
 	facilitators = slices.DeleteFunc(facilitators, func(x [2]string) bool { return x[0] == c.Person.UserID })
 	online := kind == "" || kind == "orientation" || kind == "training" || kind == "meeting"
@@ -274,7 +271,7 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 		when(desk.Input("text", "venue", "Venue", "", false), "mode", Physical, Hybrid), when(desk.Area("travel", "Travel arrangements", "", false, 1000, ""), "mode", Physical, Hybrid),
 		number("expect", "People expected", "", 0, 100000, false, "Used to work out the cost of meeting in person."), desk.Checks("required", "Staff who must be there", nil, facilitators.Options("")), help(desk.Input("text", "facilitator", "Facilitator, as invitations name them", c.Person.Name, false), ""),
 		desk.Area("agenda", "Agenda", "", false, 4000, ""), desk.Area("materials", "Materials and digital resources", "", false, 2000, ""), desk.Input("text", "contact", "Contact for questions", c.Person.Email, false))
-	who, err := s.audience(c, a, in, c.Query.Get("group"), coaching)
+	who, err := s.audience(c, a, in, c.Query.Get("group"), false)
 	if err != nil {
 		return nil, err
 	}
@@ -303,9 +300,6 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	title := "Schedule an activity"
 	if kind != "" {
 		title = "Schedule " + map[string]string{"meeting": "a meeting", "orientation": "an orientation", "training": trainings(a), "workshop": "a workshop", "visit": "a school visit", "followup": "a follow-up", "other": "another activity"}[kind]
-		if kind == "visit" && at.Position.Key == orgstructure.RPL {
-			title = "Schedule an oversight visit"
-		}
 	}
 	if c.Query.Get("activity") != "" && len(list) == 1 {
 		title = "Schedule " + list[0][1]
@@ -473,6 +467,9 @@ func (s *Service) savePlan(c *desk.Call) (desk.Answer, error) {
 	}
 	if len(in) == 0 {
 		return none, desk.Refuse("Tick at least one country.")
+	}
+	if err := fillShort(c, in); err != nil {
+		return none, err
 	}
 	at, err := starts(c, v.Text("zone"))
 	if err != nil {
@@ -1188,7 +1185,10 @@ func (s *Service) completeForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := []*desk.Item{desk.Facts("Invited", strconv.Itoa(n.Invited), "Came", strconv.Itoa(n.Came()), "Schools", strconv.Itoa(n.Schools), "Districts", strconv.Itoa(n.Districts), "Countries", strconv.Itoa(len(m.Countries)))}
+	out := []*desk.Item{}
+	if m.Kind != "visit" || n.Invited > 0 {
+		out = append(out, desk.Facts("Invited", strconv.Itoa(n.Invited), "Came", strconv.Itoa(n.Came()), "Schools", strconv.Itoa(n.Schools), "Districts", strconv.Itoa(n.Districts), "Countries", strconv.Itoa(len(m.Countries))))
+	}
 	if n.Waiting > 0 {
 		out = append(out, desk.Note(regional.Plural(n.Waiting, "person is", "people are")+" not marked yet, and will be recorded as absent.", "warning"))
 	}
@@ -1196,7 +1196,7 @@ func (s *Service) completeForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if m.Kind == "orientation" {
 		out = append(out, desk.Checks("covered", "What was covered", nil, Components.Options("")))
 	}
-	for i, k := range Notes {
+	for i, k := range noted(m.Kind) {
 		out = append(out, desk.Area(k[0], k[1], "", i < 2, 4000, ""))
 	}
 	out = append(out, desk.Field(&desk.F{Kind: "file", Name: "file", Label: "Supporting evidence", FilePurpose: "document"}), desk.Field(&desk.F{Kind: "text", Name: "recording", Label: "Recording, when people agreed to it", Placeholder: "https://"}),
@@ -1236,7 +1236,14 @@ func (s *Service) saveComplete(c *desk.Call) (desk.Answer, error) {
 	}
 	h := Held{Day: day, From: v.Text("from"), To: v.Text("to"), Topics: cut(v.Text("topics"), 4000), Achieved: cut(v.Text("achieved"), 4000), Challenges: cut(v.Text("challenges"), 4000), Technical: cut(v.Text("technical"), 4000), Questions: cut(v.Text("questions"), 4000), Actions: cut(v.Text("actions"), 4000),
 		Gaps: cut(v.Text("gaps"), 4000), GoodPractices: cut(v.Text("practices"), 4000), Covered: v.List("covered"), Recording: v.Text("recording")}
-	if h.Topics == "" || h.Achieved == "" {
+	kind := ""
+	if _, err := c.One(`SELECT kind FROM org_structure.online_session WHERE id = $1::uuid`, []any{c.Args[0]}, &kind); err != nil {
+		return none, err
+	}
+	switch {
+	case kind == "visit" && (h.Topics == "" || h.Actions == ""):
+		return none, desk.Refuse("Say what you saw and what was agreed.")
+	case kind != "visit" && (h.Topics == "" || h.Achieved == ""):
 		return none, desk.Refuse("Say what was covered and what was achieved.")
 	}
 	for _, k := range h.Covered {

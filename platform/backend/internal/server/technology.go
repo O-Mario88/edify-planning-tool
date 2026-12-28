@@ -31,22 +31,30 @@ func regionMenu(parts ...menu) menu {
 	}
 }
 
+// programLeadOnly is whether somebody's one regional position is Regional
+// Program Lead.
+func programLeadOnly(q orgstructure.Querier) func(context.Context, auth.Principal) (bool, error) {
+	return func(ctx context.Context, p auth.Principal) (bool, error) {
+		if p.InActingAppointment || !slices.Contains(orgstructure.Planners, p.ActiveRole) {
+			return false, nil
+		}
+		y, m, d := time.Now().In(homecountry.Zone()).Date()
+		access, err := orgstructure.Resolve(ctx, q, p, time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
+		if err != nil || len(access.Held) == 0 {
+			return false, err
+		}
+		return !slices.ContainsFunc(access.Held, func(a orgstructure.Appointment) bool { return a.Position.Key != orgstructure.RPL }), nil
+	}
+}
+
 // programLeadMenu orders the menu of somebody whose one regional position is
 // Regional Program Lead, by that position's own pages.
 func programLeadMenu(q orgstructure.Querier) func(context.Context, auth.Principal) (*navigation.Plan, error) {
 	return func(ctx context.Context, p auth.Principal) (*navigation.Plan, error) {
-		if p.InActingAppointment || !slices.Contains(orgstructure.Planners, p.ActiveRole) {
-			return nil, nil
-		}
-		y, m, d := time.Now().In(homecountry.Zone()).Date()
-		access, err := orgstructure.Resolve(ctx, q, p, time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
-		if err != nil {
+		if only, err := programLeadOnly(q)(ctx, p); err != nil || !only {
 			return nil, err
 		}
-		if len(access.Held) == 0 || slices.ContainsFunc(access.Held, func(a orgstructure.Appointment) bool { return a.Position.Key != orgstructure.RPL }) {
-			return nil, nil
-		}
-		return &navigation.Plan{Groups: programlead.Layout, Folded: programlead.Folded}, nil
+		return &navigation.Plan{Entries: programlead.Layout, Account: programlead.Personal, Folded: programlead.Folded}, nil
 	}
 }
 

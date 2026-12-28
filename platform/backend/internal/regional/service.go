@@ -48,6 +48,30 @@ type Service struct {
 	db   schooldirectory.Querier
 	now  func() time.Time
 	memo *memo
+	// Elsewhere says whether a country, by its code, keeps its records in a
+	// copy of its own: its figures are not in this database, so they are
+	// left blank and never drawn as zero. Nil where one database holds every
+	// country.
+	Elsewhere func(code string) bool
+}
+
+func (s *Service) elsewhere(c orgstructure.Country) bool {
+	return s.Elsewhere != nil && s.Elsewhere(c.Code)
+}
+
+const (
+	ownCopy  = "Kept in its own copy"
+	ownWords = " keeps its records in its own copy of the app, so they are not held here. A blank here is not a zero."
+)
+
+// blank is a country's line with nothing held here: its name, why, and a dash
+// under every other heading.
+func blank(first *screensv1.PageCell, columns int) *screensv1.PageRow {
+	r := row(first, cell(ownCopy))
+	for len(r.Cells) < columns {
+		r.Cells = append(r.Cells, cell("—"))
+	}
+	return r
 }
 
 // NewService is the pages over db.

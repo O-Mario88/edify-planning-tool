@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 
 import type { NavItem } from '@/gen/edify/screens/v1/navigation_pb';
 import { safeIcon } from '@/lib/icon';
+import { placesOf } from '@/lib/menu';
 
 import { resolveActiveNavKey } from './Sidebar';
 
@@ -19,7 +20,7 @@ export function BottomNav({ items, path, more }: { items: NavItem[]; path: strin
   const here = usePathname() ?? path;
   const visible = items.slice(0, 4);
   const activeKey = resolveActiveNavKey(
-    visible.map((item, index) => ({ key: `${index}:${item.url}`, url: item.url, pageKey: item.pageKey })),
+    visible.flatMap((item, index) => placesOf(item).map((place) => ({ key: `${index}:${item.url}`, ...place }))),
     here,
   );
   return (

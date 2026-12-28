@@ -6,6 +6,7 @@ import { NotificationCenterService } from '@/gen/edify/screens/v1/notification_c
 import { NavigationService } from '@/gen/edify/screens/v1/navigation_pb';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { DrawerHost } from '@/components/drawer/DrawerHost';
+import { EntryTabs } from '@/components/shell/EntryTabs';
 import { BottomNav } from '@/components/shell/BottomNav';
 import { TopBar } from '@/components/shell/TopBar';
 import { LoadAhead } from '@/components/shell/LoadAhead';
@@ -39,7 +40,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
         .catch((error: unknown) => {
           // The navigation is still the existing application's: a gateway with
           // nothing behind it has none, and the shell is drawn without links.
-          if (isUnavailable(error)) return { sections: [], bottom: [] };
+          if (isUnavailable(error)) return { sections: [], bottom: [], account: [] };
           throw error;
         }),
       // The top bar's badges, as the existing shell's: a count it cannot
@@ -62,6 +63,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
     activeRole: person?.activeRole ?? '',
     roles: (person?.roles ?? []).map((role) => ({ value: role, label: role })),
     path,
+    pages: navigation.account.map(({ label, url }) => ({ label, url })),
   };
   // The existing shell's frame (templates/layouts/shell.html): the sidebar
   // beside one column of the top bar over the scrolling workspace.
@@ -84,6 +86,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
             (axe scrollable-region-focusable, 2026-11-20); the ring shows only
             when it is reached by keyboard. */}
         <main id="main-content" tabIndex={0} className="edify-workspace flex-1 overflow-y-auto focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--edify-accent)] relative bg-[var(--edify-bg)]" data-density="compact">
+          <EntryTabs sections={sections} path={path} />
           {children}
         </main>
         <BottomNav items={navigation.bottom} path={path} more={<PhoneMenu asTab />} />

@@ -430,7 +430,22 @@ func readTable(table *Node) *screensv1.PageTable {
 	out := &screensv1.PageTable{}
 	head := table.find(func(x *Node) bool { return x.tag == "thead" })
 	if head != nil {
-		for _, th := range head.findAll(func(x *Node) bool { return x.tag == "th" }) {
+		cells := head.findAll(func(x *Node) bool { return x.tag == "th" })
+		if rows := head.findAll(func(x *Node) bool { return x.tag == "tr" }); len(rows) == 2 && rows[0].find(func(x *Node) bool { return x.Get("colspan") != "" }) != nil {
+			// A row of headings over several columns each, then the columns.
+			for _, th := range rows[0].findAll(func(x *Node) bool { return x.tag == "th" }) {
+				g := &screensv1.PageColumnGroup{Label: th.text(), Span: 1}
+				if n, err := strconv.Atoi(th.Get("colspan")); err == nil {
+					g.Span = int32(n)
+				}
+				if link := th.find(func(x *Node) bool { return x.tag == "a" }); link != nil {
+					g.Href = link.Get("href")
+				}
+				out.Groups = append(out.Groups, g)
+			}
+			cells = rows[1].findAll(func(x *Node) bool { return x.tag == "th" })
+		}
+		for _, th := range cells {
 			out.Columns = append(out.Columns, &screensv1.PageColumn{Label: th.text(), Numeric: th.has("text-right")})
 		}
 	}

@@ -14,6 +14,7 @@ import { usePathname } from 'next/navigation';
 
 import type { NavSection } from '@/gen/edify/screens/v1/navigation_pb';
 import { safeIcon } from '@/lib/icon';
+import { placesOf } from '@/lib/menu';
 
 import { SidebarSettings } from './SidebarSettings';
 
@@ -139,11 +140,7 @@ export function SidebarNav({ sections, path }: { sections: NavSection[]; path: s
   const candidates: NavMatchCandidate[] = [];
   sections.forEach((section, sectionIndex) => {
     section.items.forEach((item, itemIndex) => {
-      candidates.push({
-        key: `${sectionIndex}:${itemIndex}:${item.url}`,
-        url: item.url,
-        pageKey: item.pageKey,
-      });
+      for (const place of placesOf(item)) candidates.push({ key: `${sectionIndex}:${itemIndex}:${item.url}`, ...place });
     });
   });
   const activeKey = resolveActiveNavKey(candidates, here);

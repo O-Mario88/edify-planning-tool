@@ -418,16 +418,31 @@ func (s *Service) sections(ctx ctxt, r *reader, w report) ([]section, error) {
 		if err != nil {
 			return nil, err
 		}
-		x := section{Title: p.Name + ": targets and results", Columns: []string{"Area", "Target", "Actual", "Variance", "Trend"}}
+		// The period and the year so far are two tables, so that a month is
+		// never read against a whole year's target.
+		columns, idle := []string{"Area", "Target", "Actual", "Variance", "Trend"}, []string{}
+		period := section{Title: p.Name + ": this period", Columns: columns, Note: "Planned for " + spanWords(w) + " against done."}
+		x := section{Title: p.Name + ": the year so far", Columns: columns}
 		for _, a := range k.Areas {
-			x.Rows = append(x.Rows, []string{a.Label, a.Target, a.Actual, a.Variance, a.Trend})
+			into := &period
+			if a.Year {
+				into = &x
+			}
+			if a.empty() {
+				idle = append(idle, lower1(a.Label))
+				continue
+			}
+			into.Rows = append(into.Rows, []string{a.Label, a.Target, a.Actual, a.Variance, a.Trend})
+		}
+		if len(idle) > 0 {
+			period.Note += " Nothing was planned or recorded for " + strings.Join(idle, ", ") + "."
 		}
 		more := []string{}
 		for _, n := range k.Notes {
 			more = append(more, n[0]+": "+n[1])
 		}
 		x.Note = strings.Join(more, ". ") + "."
-		out = append(out, x)
+		out = append(out, period, x)
 	}
 	add := func(title, none, sql string, columns []string, args ...any) error {
 		rows, err := s.db.Query(ctx, sql, args...)

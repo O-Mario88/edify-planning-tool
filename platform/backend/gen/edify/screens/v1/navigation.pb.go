@@ -152,7 +152,10 @@ type GetNavigationResponse struct {
 	// The bottom bar's destinations, in order. The app adds "More" itself.
 	Bottom []*NavItem `protobuf:"bytes,1,rep,name=bottom,proto3" json:"bottom,omitempty"`
 	// The full menu, grouped as the sidebar groups it.
-	Sections      []*NavSection `protobuf:"bytes,2,rep,name=sections,proto3" json:"sections,omitempty"`
+	Sections []*NavSection `protobuf:"bytes,2,rep,name=sections,proto3" json:"sections,omitempty"`
+	// The pages about the caller themself, when the menu leaves them to the
+	// account menu ("My Performance").
+	Account       []*NavItem `protobuf:"bytes,3,rep,name=account,proto3" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -197,6 +200,13 @@ func (x *GetNavigationResponse) GetBottom() []*NavItem {
 func (x *GetNavigationResponse) GetSections() []*NavSection {
 	if x != nil {
 		return x.Sections
+	}
+	return nil
+}
+
+func (x *GetNavigationResponse) GetAccount() []*NavItem {
+	if x != nil {
+		return x.Account
 	}
 	return nil
 }
@@ -264,7 +274,13 @@ type NavItem struct {
 	PageKey string `protobuf:"bytes,4,opt,name=page_key,json=pageKey,proto3" json:"page_key,omitempty"`
 	// The app draws this page from its components (PageScreen); otherwise it
 	// opens on the web.
-	Native        bool `protobuf:"varint,5,opt,name=native,proto3" json:"native,omitempty"`
+	Native bool `protobuf:"varint,5,opt,name=native,proto3" json:"native,omitempty"`
+	// The pages kept under this one, itself first, for a menu that names a kind
+	// of work rather than each page. They are drawn as tabs over every one of
+	// them, and this item is the open one on all of them.
+	Pages []*NavItem `protobuf:"bytes,6,rep,name=pages,proto3" json:"pages,omitempty"`
+	// Further addresses this item is the open one on, without a tab of theirs.
+	Also          []string `protobuf:"bytes,7,rep,name=also,proto3" json:"also,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -334,6 +350,20 @@ func (x *NavItem) GetNative() bool {
 	return false
 }
 
+func (x *NavItem) GetPages() []*NavItem {
+	if x != nil {
+		return x.Pages
+	}
+	return nil
+}
+
+func (x *NavItem) GetAlso() []string {
+	if x != nil {
+		return x.Also
+	}
+	return nil
+}
+
 var File_edify_screens_v1_navigation_proto protoreflect.FileDescriptor
 
 const file_edify_screens_v1_navigation_proto_rawDesc = "" +
@@ -343,20 +373,23 @@ const file_edify_screens_v1_navigation_proto_rawDesc = "" +
 	"\x05links\x18\x01 \x03(\tR\x05links\")\n" +
 	"\x13GetOpenableResponse\x12\x12\n" +
 	"\x04open\x18\x01 \x03(\tR\x04open\"\x16\n" +
-	"\x14GetNavigationRequest\"\x84\x01\n" +
+	"\x14GetNavigationRequest\"\xb9\x01\n" +
 	"\x15GetNavigationResponse\x121\n" +
 	"\x06bottom\x18\x01 \x03(\v2\x19.edify.screens.v1.NavItemR\x06bottom\x128\n" +
-	"\bsections\x18\x02 \x03(\v2\x1c.edify.screens.v1.NavSectionR\bsections\"S\n" +
+	"\bsections\x18\x02 \x03(\v2\x1c.edify.screens.v1.NavSectionR\bsections\x123\n" +
+	"\aaccount\x18\x03 \x03(\v2\x19.edify.screens.v1.NavItemR\aaccount\"S\n" +
 	"\n" +
 	"NavSection\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12/\n" +
-	"\x05items\x18\x02 \x03(\v2\x19.edify.screens.v1.NavItemR\x05items\"\x7f\n" +
+	"\x05items\x18\x02 \x03(\v2\x19.edify.screens.v1.NavItemR\x05items\"\xc4\x01\n" +
 	"\aNavItem\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x19\n" +
 	"\bicon_svg\x18\x03 \x01(\tR\aiconSvg\x12\x19\n" +
 	"\bpage_key\x18\x04 \x01(\tR\apageKey\x12\x16\n" +
-	"\x06native\x18\x05 \x01(\bR\x06native2\xd1\x01\n" +
+	"\x06native\x18\x05 \x01(\bR\x06native\x12/\n" +
+	"\x05pages\x18\x06 \x03(\v2\x19.edify.screens.v1.NavItemR\x05pages\x12\x12\n" +
+	"\x04also\x18\a \x03(\tR\x04also2\xd1\x01\n" +
 	"\x11NavigationService\x12`\n" +
 	"\rGetNavigation\x12&.edify.screens.v1.GetNavigationRequest\x1a'.edify.screens.v1.GetNavigationResponse\x12Z\n" +
 	"\vGetOpenable\x12$.edify.screens.v1.GetOpenableRequest\x1a%.edify.screens.v1.GetOpenableResponseB\xe3\x01\n" +
@@ -386,16 +419,18 @@ var file_edify_screens_v1_navigation_proto_goTypes = []any{
 var file_edify_screens_v1_navigation_proto_depIdxs = []int32{
 	5, // 0: edify.screens.v1.GetNavigationResponse.bottom:type_name -> edify.screens.v1.NavItem
 	4, // 1: edify.screens.v1.GetNavigationResponse.sections:type_name -> edify.screens.v1.NavSection
-	5, // 2: edify.screens.v1.NavSection.items:type_name -> edify.screens.v1.NavItem
-	2, // 3: edify.screens.v1.NavigationService.GetNavigation:input_type -> edify.screens.v1.GetNavigationRequest
-	0, // 4: edify.screens.v1.NavigationService.GetOpenable:input_type -> edify.screens.v1.GetOpenableRequest
-	3, // 5: edify.screens.v1.NavigationService.GetNavigation:output_type -> edify.screens.v1.GetNavigationResponse
-	1, // 6: edify.screens.v1.NavigationService.GetOpenable:output_type -> edify.screens.v1.GetOpenableResponse
-	5, // [5:7] is the sub-list for method output_type
-	3, // [3:5] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	5, // 2: edify.screens.v1.GetNavigationResponse.account:type_name -> edify.screens.v1.NavItem
+	5, // 3: edify.screens.v1.NavSection.items:type_name -> edify.screens.v1.NavItem
+	5, // 4: edify.screens.v1.NavItem.pages:type_name -> edify.screens.v1.NavItem
+	2, // 5: edify.screens.v1.NavigationService.GetNavigation:input_type -> edify.screens.v1.GetNavigationRequest
+	0, // 6: edify.screens.v1.NavigationService.GetOpenable:input_type -> edify.screens.v1.GetOpenableRequest
+	3, // 7: edify.screens.v1.NavigationService.GetNavigation:output_type -> edify.screens.v1.GetNavigationResponse
+	1, // 8: edify.screens.v1.NavigationService.GetOpenable:output_type -> edify.screens.v1.GetOpenableResponse
+	7, // [7:9] is the sub-list for method output_type
+	5, // [5:7] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_edify_screens_v1_navigation_proto_init() }

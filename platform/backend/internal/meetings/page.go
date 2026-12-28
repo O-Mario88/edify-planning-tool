@@ -174,9 +174,8 @@ func (v *view) plans() bool {
 // the Planning page.
 func PlanActions(a *orgstructure.Access) []*screensv1.PageAction {
 	if slices.ContainsFunc(a.Held, func(x orgstructure.Appointment) bool { return x.Position.Key == orgstructure.RPL }) {
-		return []*screensv1.PageAction{desk.Button("Schedule coaching", Root+"/plan?group=leads&activity="+orgstructure.LeadershipCoaching, true), desk.Button("Schedule Program Lead training", Root+"/plan?group=leads&activity=REGIONAL_PL_TRAINING", false),
-			desk.Button("Schedule CCEO training", Root+"/plan?group=officers&activity=REGIONAL_CCEO_TRAINING", false), desk.Button("Schedule oversight visit", Root+"/plan?kind=visit", false), desk.Button("Schedule review or meeting", Root+"/plan?kind=meeting", false),
-			desk.Button("Schedule other oversight", Root+"/plan", false)}
+		// One form plans every kind of oversight (the owner, 2026-12-28).
+		return []*screensv1.PageAction{desk.Button("Schedule", Root+"/plan", true)}
 	}
 	return []*screensv1.PageAction{desk.Button("Schedule meeting", Root+"/plan?kind=meeting", true), desk.Button("Schedule orientation", Root+"/plan?kind=orientation", false), desk.Button("Schedule "+trainings(a), Root+"/plan?kind=training", false),
 		desk.Button("Schedule workshop", Root+"/plan?kind=workshop", false), desk.Button("Schedule school visit", Root+"/plan?kind=visit", false), desk.Button("Schedule follow-up", Root+"/plan?kind=followup", false), desk.Button("Schedule other activity", Root+"/plan?kind=other", false)}
@@ -479,7 +478,17 @@ func (v *view) one(id string) (*screensv1.GetPageResponse, error) {
 	if begun || m.Status == Completed {
 		strip = append(strip, regional.MetricOf("Came", regional.Count(n.Came()), regional.Percent(regional.ShareOf(n.Came(), n.Invited))+" of those invited", ""), regional.MetricOf("Not marked yet", regional.Count(n.Waiting), "", ""))
 	}
-	out.Blocks = append(out.Blocks, regional.Strip("", strip...))
+	// A visit goes to a school, not to people invited one by one.
+	schools, err := v.visited(m, in, v.host == nil && len(hostsAt(v.access, m)) == 0)
+	if err != nil {
+		return nil, err
+	}
+	if schools != nil {
+		out.Blocks = append(out.Blocks, schools)
+	}
+	if schools == nil || n.Invited > 0 {
+		out.Blocks = append(out.Blocks, regional.Strip("", strip...))
+	}
 	if m.Status == Completed {
 		if b := v.record(m); b != nil {
 			out.Blocks = append(out.Blocks, b)
@@ -493,7 +502,12 @@ func (v *view) one(id string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	out.Blocks = append(out.Blocks, where, register)
+	if schools == nil || len(in) > 1 {
+		out.Blocks = append(out.Blocks, where)
+	}
+	if schools == nil || n.Invited > 0 {
+		out.Blocks = append(out.Blocks, register)
+	}
 	if (runs || hosts) && m.Status != Cancelled {
 		out.Selection = &screensv1.PageSelection{Noun: "people selected"}
 		add := func(label, path string) {
@@ -585,7 +599,7 @@ func (v *view) record(m Meeting) *screensv1.PageBlock {
 		}
 		f.Facts = append(f.Facts, &screensv1.PageFact{Label: "Covered", Value: strings.Join(words, ", ")})
 	}
-	for _, k := range Notes {
+	for _, k := range noted(m.Kind) {
 		if notes[k[0]] != "" {
 			f.Facts = append(f.Facts, &screensv1.PageFact{Label: k[1], Value: notes[k[0]]})
 		}
