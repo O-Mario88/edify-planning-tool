@@ -177,14 +177,32 @@ func (s *Service) addDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	now := today(c.Now)
 	items := []*desk.Item{desk.Heading("School")}
 	schools := desk.Choices{}
-	if id := c.Query.Get("school"); id != "" {
+	school, reference, granted, wanted := c.Query.Get("school"), "", "", ""
+	waiting := Loan{}
+	if id := c.Query.Get("loan"); id != "" {
+		found := false
+		if waiting, found, err = s.within(c, id); err != nil {
+			return nil, err
+		} else if !found || waiting.Status != processing {
+			return nil, desk.Refuse("This loan is not waiting to be paid out.")
+		}
+		school, reference = waiting.SchoolPK, waiting.Ref
+		if waiting.Approved > 0 {
+			granted = desk.Thousands(waiting.Approved.Whole())
+		}
+		if _, err := c.One(`SELECT purpose_id FROM bt_mfi_loan WHERE id = $1`, []any{id}, &wanted); err != nil {
+			return nil, err
+		}
+	}
+	if id := school; id != "" {
 		if schools, err = c.Pairs(`SELECT id, name || ' (' || COALESCE(school_id, '') || ')' FROM school WHERE id = $1 AND deleted_at IS NULL`, id); err != nil {
 			return nil, err
 		}
 	}
-	items = append(items,
-		desk.Field(&desk.F{Name: "q", Label: "Find the school", Kind: "search", Placeholder: "School name or ID", ReloadsPath: findPath, ReloadsTarget: schoolPick}),
-		desk.Select(schoolPick, "School", c.Query.Get("school"), true, schools.Options("Type a name above, then choose")),
+	if waiting.ID == "" {
+		items = append(items, desk.Field(&desk.F{Name: "q", Label: "Find the school", Kind: "search", Placeholder: "School name or ID", ReloadsPath: findPath, ReloadsTarget: schoolPick}))
+	}
+	items = append(items, desk.Select(schoolPick, "School", school, true, schools.Options("Type a name above, then choose")),
 		desk.Input("number", "learners", "Learners at the school now", "", true))
 	if len(work) > 1 {
 		names := desk.Choices{}
@@ -194,11 +212,11 @@ func (s *Service) addDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		items = append(items, desk.Select("lender", "Lender", work[0].ID, true, names.Options("")))
 	}
 	items = append(items, desk.Heading("Loan"),
-		desk.Input("text", "reference", "Your loan number", "", true),
-		desk.Input("text", "amount", "Amount paid out ("+homecountry.Currency+")", "", true),
+		desk.Input("text", "reference", "Your loan number", reference, true),
+		desk.Input("text", "amount", "Amount paid out ("+homecountry.Currency+")", granted, true),
 		capped(desk.Day("paid_on", "Paid out on", "", true, ""), now),
 		desk.Heading("What it is for"),
-		desk.Select("purpose", "Purpose", "", true, for_.Options("Choose")),
+		desk.Select("purpose", "Purpose", wanted, true, for_.Options("Choose")),
 		hint(desk.Input("number", "count", "How many", "", true), purposeUnits),
 		desk.Select("purpose2", "Second purpose, if there is one", "", false, for_.Options("None")),
 		desk.Input("number", "count2", "How many of the second", "", false),
@@ -216,6 +234,9 @@ func (s *Service) addDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	}
 	if len(from) > 0 && len(work) == 1 {
 		items = append(items, desk.Select("money", "Whose money it is", from[0][0], false, append(desk.Choices{}, append(from, [2]string{"own", "Our own money"})...).Options("")))
+	}
+	if waiting.ID != "" {
+		return desk.Form("Record payout", waiting.School+", "+waiting.Ref, "Save payout", items...), nil
 	}
 	return desk.Form("Add loan", "For a loan you have already paid out. The payment dates and balances are worked out for you.", "Save loan", items...), nil
 }
@@ -367,7 +388,7 @@ func (s *Service) add(c *desk.Call) (desk.Answer, error) {
 	} else if !found {
 		return desk.Answer{}, desk.Refuse("Find the school by name, then choose it from the list.")
 	}
-	body, err := json.Marshal(map[string]any{"mfi_id": lender.ID, "school_id": v.Text(schoolPick), "reference": reference, "officer": lender.Officer, "facility_id": facility,
+	body, err := json.Marshal(map[string]any{"loan_id": c.Query.Get("loan"), "mfi_id": lender.ID, "school_id": v.Text(schoolPick), "reference": reference, "officer": lender.Officer, "facility_id": facility,
 		"amount": total.String(), "approved_on": paid.Format(time.DateOnly), "paid_on": paid.Format(time.DateOnly), "term_months": count * months, "frequency": v.Text("frequency"),
 		"installment": schedule[0].Total().String(), "currency": homecountry.Currency, "zone": homecountry.ZoneName, "learners": learners, "purposes": what, "schedule": rows(schedule)})
 	if err != nil {

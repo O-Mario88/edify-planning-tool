@@ -38,7 +38,7 @@ type lenderSums struct {
 
 func (s *Service) lenders(ctx context.Context, ids []string) ([]lenderSums, error) {
 	rows, err := s.pool.Query(ctx, `SELECT m.id, m.name, m.contact_name, m.contact_email, m.contact_phone,
-  COALESCE((SELECT sum(t.amount) FROM bt_funding_facility_tranche t JOIN bt_funding_facility f ON f.id = t.facility_id WHERE f.mfi_id = m.id AND t.reconciliation_status = 'confirmed'
+  COALESCE((SELECT sum(t.amount) FROM bt_funding_facility_tranche t JOIN bt_funding_facility f ON f.id = t.facility_id WHERE f.mfi_id = m.id AND t.reconciliation_status <> 'awaiting_lender'
     AND NOT EXISTS (SELECT 1 FROM bt_funding_facility_tranche_reversal r WHERE r.tranche_id = t.id)), 0)::text,
   COALESCE((SELECT sum(d.amount) FROM bt_loan_disbursement d JOIN bt_mfi_loan l ON l.id = d.loan_id WHERE l.mfi_id = m.id AND d.allocation_id IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM bt_loan_disbursement_reversal r WHERE r.disbursement_id = d.id)), 0)::text,

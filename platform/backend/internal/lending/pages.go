@@ -97,6 +97,8 @@ func next(l Loan, on time.Time, role string) *screensv1.PageAction {
 	switch {
 	case lender(role) && l.Salesforce == "returned":
 		return button("", "Correct", at+"/correct", true)
+	case lender(role) && l.Status == processing:
+		return button("", "Record payout", addPath+"?loan="+l.ID, false)
 	case lender(role) && l.Ledger && (l.Status == active || l.Status == defaulted):
 		return button("", "Record payment", LoansPath+"/pay?loan="+l.ID, l.Late())
 	case role == roleBTO && l.ForSalesforce():

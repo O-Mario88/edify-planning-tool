@@ -84,7 +84,7 @@ CREATE OR REPLACE FUNCTION gateway_loans_ledger.facility_available(p_facility_id
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT CASE p_source
       WHEN 'original' THEN COALESCE((SELECT sum(t.amount) FROM public.bt_funding_facility_tranche t WHERE t.facility_id = p_facility_id
-          AND t.reconciliation_status = 'confirmed' AND NOT EXISTS (SELECT 1 FROM public.bt_funding_facility_tranche_reversal r WHERE r.tranche_id = t.id)), 0)
+          AND t.reconciliation_status <> 'awaiting_lender' AND NOT EXISTS (SELECT 1 FROM public.bt_funding_facility_tranche_reversal r WHERE r.tranche_id = t.id)), 0)
       WHEN 'recovered' THEN CASE WHEN (SELECT f.revolving FROM public.bt_funding_facility f WHERE f.id = p_facility_id)
           THEN COALESCE((SELECT sum(gateway_loans_ledger.net_principal(l.id)) FROM public.bt_mfi_loan l WHERE l.facility_id = p_facility_id), 0)
           ELSE 0 END
@@ -569,6 +569,9 @@ DECLARE
     v_paid     date := (p->>'paid_on')::date;
     v_case     text;
     v_new_case boolean := false;
+    -- A loan of the lender's that was being processed is now paid out.
+    v_waiting  text := NULLIF(p->>'loan_id', '');
+    v_referral text;
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM public.bt_mfi_organization WHERE id = v_mfi AND active AND deleted_at IS NULL) THEN
         RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'Your organization is not active. Ask Edify to open it.';
@@ -580,8 +583,23 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'The amount must be above zero.';
     ELSIF v_paid > CURRENT_DATE + 1 OR v_approved > v_paid THEN
         RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'A loan is approved before it is paid out, and neither can be in the future.';
-    ELSIF EXISTS (SELECT 1 FROM public.bt_mfi_loan WHERE mfi_id = v_mfi AND external_loan_reference = v_ref) THEN
+    ELSIF EXISTS (SELECT 1 FROM public.bt_mfi_loan WHERE mfi_id = v_mfi AND external_loan_reference = v_ref AND id IS DISTINCT FROM v_waiting) THEN
         RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'You already have a loan with this number.';
+    END IF;
+    IF v_waiting IS NOT NULL THEN
+        PERFORM 1 FROM public.bt_mfi_loan WHERE id = v_waiting AND mfi_id = v_mfi AND school_id = v_school AND status = 'processing' AND deleted_at IS NULL FOR UPDATE;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'This loan is not waiting to be paid out.';
+        ELSIF EXISTS (SELECT 1 FROM public.bt_loan_disbursement WHERE loan_id = v_waiting)
+            OR EXISTS (SELECT 1 FROM public.bt_funding_facility_allocation WHERE loan_id = v_waiting)
+            OR EXISTS (SELECT 1 FROM public.bt_loan_repayment_installment WHERE loan_id = v_waiting) THEN
+            RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'This loan already has its own plan. Pay it out from its application.';
+        END IF;
+        IF EXISTS (SELECT 1 FROM public.bt_loan_purpose_allocation a WHERE a.loan_id = v_waiting
+            AND a.purpose_id NOT IN (SELECT x->>'purpose_id' FROM jsonb_array_elements(p->'purposes') x)) THEN
+            RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'This loan was agreed for something else. Keep what it is for as it was agreed.';
+        END IF;
+        v_id := v_waiting;
     END IF;
     -- A school has one open support record; two loans at once share it.
     PERFORM pg_advisory_xact_lock(hashtext('bt-case:' || v_school));
@@ -594,15 +612,24 @@ BEGIN
         VALUES (v_case, v_school, 'monitoring', (EXTRACT(YEAR FROM v_paid)::int + CASE WHEN EXTRACT(MONTH FROM v_paid) >= 10 THEN 1 ELSE 0 END)::text,
             '', '', '', 'gateway', 'production', NOW(), NOW());
     END IF;
+    -- The school Edify sent the lender for this loan, when it accepted it.
+    SELECT r.id INTO v_referral FROM public.bt_finance_referral r WHERE r.case_id = v_case AND r.mfi_id = v_mfi AND r.status = 'accepted' AND r.deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM public.bt_mfi_loan l WHERE l.referral_id = r.id) ORDER BY r.created_at LIMIT 1;
+    IF v_waiting IS NOT NULL THEN
+        UPDATE public.bt_mfi_loan SET purpose_id = p#>>'{purposes,0,purpose_id}', external_loan_reference = v_ref, approved_amount = v_amount,
+            approved_at = (v_approved + time '09:00') AT TIME ZONE (p->>'zone'), term_months = (p->>'term_months')::int,
+            installment_amount = NULLIF((p->>'installment')::numeric, 0), repayment_frequency = p->>'frequency', submitted_by = p_actor, submitted_at = NOW(), updated_at = NOW()
+        WHERE id = v_id;
+    ELSE
     INSERT INTO public.bt_mfi_loan (
-        id, school_id, mfi_id, case_id, purpose_id, external_loan_reference, assigned_officer_reference,
+        id, school_id, mfi_id, case_id, referral_id, purpose_id, external_loan_reference, assigned_officer_reference,
         requested_amount, approved_amount, approved_at, processing_date, term_months, installment_amount,
         currency, repayment_frequency, status, registered_by, submitted_by, submitted_at,
         salesforce_status, salesforce_confirmation_note, salesforce_return_note, salesforce_return_reason,
         ia_validation_status, ia_return_reason, impact_status, default_reason,
         source, environment, created_at, updated_at
     ) VALUES (
-        v_id, v_school, v_mfi, v_case, p#>>'{purposes,0,purpose_id}', v_ref, COALESCE(p->>'officer', ''),
+        v_id, v_school, v_mfi, v_case, v_referral, p#>>'{purposes,0,purpose_id}', v_ref, COALESCE(p->>'officer', ''),
         v_amount, v_amount, (v_approved + time '09:00') AT TIME ZONE (p->>'zone'), v_approved, (p->>'term_months')::int, NULLIF((p->>'installment')::numeric, 0),
         p->>'currency', p->>'frequency', 'processing', p_actor, p_actor, NOW(),
         'pending', '', '', '',
@@ -615,6 +642,7 @@ BEGIN
     END IF;
     PERFORM gateway_loans_ledger.note_status(v_id, 'lifecycle', '', 'processing', 'The lender recorded a loan it had given', p_actor);
     PERFORM gateway_loans_ledger.note_status(v_id, 'salesforce', '', 'pending', 'Salesforce confirmation required', p_actor);
+    END IF;
     PERFORM gateway_loans_ledger.set_purpose_plan(v_id, p->'purposes', p_actor);
     PERFORM gateway_loans_ledger.record_enrolment_baseline(v_id, (p->>'learners')::int, v_paid, 'All enrolled learners when the loan was paid out', '', p_actor);
     IF v_facility IS NOT NULL THEN

@@ -252,11 +252,13 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 			queue = []string{"/dashboard"}
 		}
 		for _, section := range menu.GetSections() {
-			if p.position == "rpl" {
+			if p.position == "rpl" || p.position == "bto" {
 				// This menu is in groups of its own.
 				for _, item := range section.GetItems() {
-					if strings.HasPrefix(item.GetUrl(), "/regional/") {
-						queue = append(queue, item.GetUrl())
+					for _, x := range append([]*screensv1.NavItem{item}, item.GetPages()...) {
+						if strings.HasPrefix(x.GetUrl(), "/regional/") {
+							queue = append(queue, x.GetUrl())
+						}
 					}
 				}
 				continue

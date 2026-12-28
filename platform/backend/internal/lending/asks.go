@@ -80,6 +80,11 @@ func (s *Service) asks(ctx context.Context, p auth.Principal, list []Loan) ([]as
 			out = append(out, ask{ID: "reply-" + l.ID, About: l.School, What: "Edify asked: " + q, By: "Today", Tone: "amber", Link: link, Due: &on, Act: button("", "Reply", link+"/note", true)})
 		}
 	}
+	sent, err := s.referred(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, sent...)
 	due := slices.DeleteFunc(slices.Clone(list), func(l Loan) bool {
 		return !l.Ledger || l.Status == defaulted || !l.Late() && (l.NextDue == nil || l.NextDue.After(on.AddDate(0, 0, dueSoonIn)))
 	})
@@ -93,6 +98,30 @@ func (s *Service) asks(ctx context.Context, p auth.Principal, list []Loan) ([]as
 		}
 		x.By, x.Tone = dueIn(*x.Due, on)
 		out = append(out, x)
+	}
+	return out, nil
+}
+
+// referred are the schools Edify sent a lender that it accepted and has not
+// paid out yet.
+func (s *Service) referred(ctx context.Context, p auth.Principal) ([]ask, error) {
+	a := &btportfolio.Args{}
+	where, err := btportfolio.ReferralsWhere(ctx, s.pool, p, s.now(), a)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT r.id, k.school_id, s.name, COALESCE(q.label, '') FROM bt_finance_referral r JOIN bt_case k ON k.id = r.case_id JOIN school s ON s.id = k.school_id LEFT JOIN bt_loan_purpose q ON q.id = r.purpose_id
+WHERE `+where+` AND r.status = 'accepted' AND NOT EXISTS (SELECT 1 FROM bt_mfi_loan l WHERE l.referral_id = r.id) ORDER BY r.created_at, r.id LIMIT 50`, *a...)
+	if err != nil {
+		return nil, fmt.Errorf("lending: reading the schools sent: %w", err)
+	}
+	out := []ask{}
+	var id, school, name, purpose string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &school, &name, &purpose}, func() error {
+		out = append(out, ask{ID: "referred-" + id, About: name, What: "Add the loan once it is paid out: " + purpose, By: "When paid", Tone: "slate", Link: LoansPath, Act: button("", addLoan, addPath+"?school="+school, false)})
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("lending: reading the schools sent: %w", err)
 	}
 	return out, nil
 }

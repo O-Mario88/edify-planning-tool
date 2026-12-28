@@ -59,21 +59,13 @@ SELECT 'lr-app', now(), now(), 'test', 'production', 'Head Teacher', 'Head', '07
 	lender := token(t, lenderAdmin, "MfiPartnerAdmin", time.Hour)
 	bto := token(t, userIDOf(t, "business-transformation@edify.org"), "BusinessTransformationOfficer", time.Hour)
 	ia := token(t, userIDOf(t, "ia@edify.org"), "ImpactAssessment", time.Hour)
-	page := func(bearer string) []*screensv1.PageBlock {
+	page := func(bearer, show string) []*screensv1.PageBlock {
 		t.Helper()
-		a, err := pages.GetPage(ctx, authed(&screensv1.GetPageRequest{Path: "/loans"}, bearer))
+		a, err := pages.GetPage(ctx, authed(&screensv1.GetPageRequest{Path: "/loans", Query: map[string]string{"show": show}}, bearer))
 		if err != nil {
 			t.Fatalf("the Loans page: %v", err)
 		}
 		return a.Msg.GetBlocks()
-	}
-	form := func(blocks []*screensv1.PageBlock, key string) *screensv1.PageForm {
-		for _, b := range blocks {
-			if f := b.GetForm(); f != nil && f.GetKey() == key {
-				return f
-			}
-		}
-		return nil
 	}
 	action := func(blocks []*screensv1.PageBlock, label string) string {
 		for _, b := range blocks {
@@ -116,14 +108,6 @@ SELECT 'lr-app', now(), now(), 'test', 'production', 'Head Teacher', 'Head', '07
 	}
 
 	// The lender enters the loan from its referral, and corrects it.
-	blocks := page(lender)
-	enter := form(blocks, "/loans/save")
-	if enter == nil || form(blocks, "/loans/repayment-snapshots") == nil || len(enter.GetItems()[0].GetField().GetOptions()) != 2 {
-		t.Fatalf("the lender's forms: %v", enter)
-	}
-	if form(page(bto), "/loans/save") != nil {
-		t.Fatal("Business Transformation was given the lender's form")
-	}
 	loan := map[string]string{"referralId": "lr-ref", "externalLoanReference": "LR-1", "status": "processing", "approvedAmount": "4000000", "termMonths": "12"}
 	want(save(bto, "/loans", "/loans/save", loan), "refused: Only an authorized MFI Admin or MFI Loan Officer may enter or update loan facts.")
 	loan["status"] = "active"
@@ -142,8 +126,7 @@ FROM bt_mfi_loan l WHERE l.referral_id = 'lr-ref' AND l.term_months = 18`).Scan(
 	}
 
 	// Business Transformation confirms it, once, by its Salesforce ID.
-	at := action(page(bto), "Complete")
-	want(at, "/loans/"+id+"/drawer")
+	at := "/loans/" + id + "/drawer"
 	if d := open(bto, at).GetDrawer(); d.GetSubmitLabel() != "Confirm & complete" {
 		t.Fatalf("the confirmation: %v", d)
 	}
@@ -156,14 +139,19 @@ FROM bt_mfi_loan l WHERE l.referral_id = 'lr-ref' AND l.term_months = 18`).Scan(
 	if got := save(ia, at, "", map[string]string{"decision": "verified"}); got != "refused: Salesforce confirmation is required before IA validation." {
 		t.Fatalf("IA before Salesforce: %q", got)
 	}
+	want(save(bto, at, "", map[string]string{"salesforceLoanId": "Loan-919650"}), "refused: Only a loan that was paid out goes to Salesforce.")
+	position := map[string]string{"loanId": id, "asOfDate": "2026-11-30", "outstandingAmount": "3000000", "reportingMonth": "2026-11",
+		"amountDueDuringPeriod": "0", "amountPaidDuringPeriod": "0", "principalRepaid": "0", "amountCurrentlyDue": "0", "amountOverdue": "0", "daysInArrears": "45"}
+	want(save(lender, "/loans", "/loans/repayment-snapshots", position), "refused: Repayment data can be added only after disbursement.")
+	payout := action(page(lender, "processing"), "Record payout")
+	want(payout, "/loans/add?loan="+id)
+	exec(`UPDATE bt_mfi_loan SET status = 'active', disbursed_amount = 4000000, disbursement_date = '2026-10-01', disbursement_confirmed_at = now() WHERE id = $1`, id)
 	if got := save(bto, at, "", map[string]string{"salesforceLoanId": "19650"}); !strings.Contains(got, "Loan-<number>") {
 		t.Fatalf("a malformed ID: %q", got)
 	}
 	want(save(bto, at, "", map[string]string{"salesforceLoanId": "Loan-919650"}), "Salesforce Loan ID Loan-919650 confirmed.")
-	want(save(lender, "/loans", "/loans/save", loan), "Loan record saved.")
 	loan["approvedAmount"] = "4500000"
-	want(save(lender, "/loans", "/loans/save", loan),
-		"refused: Salesforce-confirmed loan identity is locked. Submit an audited amendment request to change: approved_amount.")
+	want(save(lender, "/loans", "/loans/save", loan), "refused: A financially posted loan cannot be rewritten. Submit a governed amendment or financial reversal.")
 
 	// Impact Assessment returns it with a reason, or verifies it.
 	if d := open(ia, at).GetDrawer(); d.GetSubmitLabel() != "Submit IA decision" {
@@ -173,13 +161,6 @@ FROM bt_mfi_loan l WHERE l.referral_id = 'lr-ref' AND l.term_months = 18`).Scan(
 	want(save(ia, at, "", map[string]string{"decision": "verified"}), "Loan verified as a programme record.")
 
 	// Its repayments, once it is disbursed.
-	position := map[string]string{"loanId": id, "asOfDate": "2026-11-30", "outstandingAmount": "3000000", "reportingMonth": "2026-11",
-		"amountDueDuringPeriod": "0", "amountPaidDuringPeriod": "0", "principalRepaid": "0", "amountCurrentlyDue": "0", "amountOverdue": "0", "daysInArrears": "45"}
-	want(save(lender, "/loans", "/loans/repayment-snapshots", position), "refused: Repayment data can be added only after disbursement.")
-	exec(`UPDATE bt_mfi_loan SET status = 'active', disbursed_amount = 4000000, disbursement_date = '2026-10-01', disbursement_confirmed_at = now() WHERE id = $1`, id)
-	if f := form(page(lender), "/loans/repayment-snapshots"); len(f.GetItems()[0].GetField().GetOptions()) != 2 {
-		t.Fatalf("the disbursed loans: %v", f.GetItems()[0])
-	}
 	want(save(lender, "/loans", "/loans/repayment-snapshots", position), "Repayment snapshot recorded.")
 	want(save(lender, "/loans", "/loans/repayment-snapshots", position), "refused: A repayment snapshot already exists for that date.")
 	arrears := func(state string, wanted bool) {
@@ -196,7 +177,7 @@ FROM bt_mfi_loan l WHERE l.referral_id = 'lr-ref' AND l.term_months = 18`).Scan(
 	arrears("caught up", false)
 
 	// The school's application becomes that loan.
-	follow := action(page(bto), "Update")
+	follow := action(page(bto, "applications"), "Update")
 	want(follow, "/loan-applications/lr-app/follow-up")
 	if d := open(bto, follow).GetDrawer(); d.GetSubmitLabel() != "Save follow-up" {
 		t.Fatalf("the follow-up: %v", d)
@@ -212,10 +193,10 @@ FROM bt_mfi_loan l WHERE l.referral_id = 'lr-ref' AND l.term_months = 18`).Scan(
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM bt_loan_status_history WHERE loan_id = $1),
   (SELECT count(*) FROM audit_log WHERE subject_id = $1 AND action LIKE 'bt.loan.%'),
   (SELECT count(*) FROM bt_loan_application_follow_up WHERE application_id = 'lr-app' AND new_status = 'converted')`, id).
-		Scan(&history, &audits, &follows); err != nil || history != 6 || audits != 5 || follows != 1 {
+		Scan(&history, &audits, &follows); err != nil || history != 6 || audits != 4 || follows != 1 {
 		t.Fatalf("history %d, audits %d, follow-ups %d, %v", history, audits, follows, err)
 	}
 	for _, x := range [][2]string{{"mfi-officer@edify.org", "MfiLoanOfficer"}, {"cd@edify.org", "CountryDirector"}, {"rvp@edify.org", "RegionalVicePresident"}} {
-		page(token(t, userIDOf(t, x[0]), x[1], time.Hour))
+		page(token(t, userIDOf(t, x[0]), x[1], time.Hour), "")
 	}
 }

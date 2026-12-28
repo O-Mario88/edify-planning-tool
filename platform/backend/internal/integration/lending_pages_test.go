@@ -32,9 +32,13 @@ func clearWebLoans(t *testing.T) {
 		`DELETE FROM bt_loan_verification_requirement WHERE loan_id IN `+webLoans,
 		`DELETE FROM bt_loan_impact_assessment WHERE loan_id IN `+webLoans,
 		`DELETE FROM bt_salesforce_confirmation WHERE loan_id IN `+webLoans,
+		`CREATE TABLE it_web_cases AS SELECT DISTINCT case_id AS id FROM bt_mfi_loan WHERE id IN `+webLoans,
 		`UPDATE bt_mfi_loan SET facility_id = NULL WHERE id IN `+webLoans,
 		`DELETE FROM bt_funding_facility_allocation WHERE loan_id IN `+webLoans,
 		`DELETE FROM bt_mfi_loan WHERE id IN `+webLoans,
+		`DELETE FROM bt_case_trigger WHERE case_id IN (SELECT id FROM it_web_cases)`,
+		`DELETE FROM bt_case WHERE id IN (SELECT id FROM it_web_cases)`,
+		`DROP TABLE it_web_cases`,
 		`DELETE FROM bt_funding_facility_tranche_reversal WHERE tranche_id IN (SELECT id FROM bt_funding_facility_tranche WHERE external_reference LIKE 'WEB-%')`,
 		`DELETE FROM bt_funding_facility_tranche WHERE external_reference LIKE 'WEB-%'`,
 		`DELETE FROM bt_funding_facility WHERE name = 'Money from Edify'`)
@@ -191,6 +195,17 @@ FROM activity a, school s WHERE s.account_owner_id = '`+r.staffOf("cceo")+`' AND
 	if _, err := r.get("mfi-admin", "/loans/lenders"); err == nil {
 		t.Error("a lender reads every lender")
 	}
+
+	// A loan that was being processed is paid out with the same form.
+	r.put(`INSERT INTO bt_mfi_loan SELECT (jsonb_populate_record(l, jsonb_build_object('id', 'it-web-wait', 'external_loan_reference', 'WEB-3', 'status', 'processing', 'salesforce_status', 'pending', 'salesforce_loan_id', NULL,
+  'disbursed_amount', NULL, 'disbursement_date', NULL, 'facility_id', NULL, 'approved_amount', 3000000))).* FROM bt_mfi_loan l WHERE l.id = '` + id + `'`)
+	if r.press("business-transformation", "/loans/salesforce/confirm?loan=it-web-wait", "", map[string]string{"sf_it-web-wait": "777003"}).GetSaved() {
+		t.Error("a loan that is not paid out got a Salesforce number")
+	}
+	r.kept(r.fills("mfi-admin", "/loans/add?loan=it-web-wait", map[string]string{"learners": "240", "paid_on": day(-2), "count": "1", "payments": "2", "first_payment": day(30), "method": "none", "money": ""}), "2 payments, the first of UGX 1,500,000")
+	r.is(`SELECT status || '/' || external_loan_reference FROM bt_mfi_loan WHERE id = 'it-web-wait'`, "disbursed/WEB-3")
+	r.shows("mfi-admin", "/loans/it-web-wait", "UGX 3M")
+	r.declined(r.press("mfi-admin", "/loans/add?loan=it-web-wait", "", with("reference", "WEB-3")))
 
 	// What there is to settle becomes a meeting's agenda.
 	r.shows("business-transformation", at, "Plan meeting")
