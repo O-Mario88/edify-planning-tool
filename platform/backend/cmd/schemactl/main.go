@@ -33,6 +33,7 @@ import (
 	loanschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/schema"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ownedschema"
+	programschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead/schema"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
 )
 
@@ -45,6 +46,7 @@ var schemas = map[string]ownedschema.Spec{
 	clusterschema.Name: clusterschema.Spec,
 	countryschema.Name: countryschema.Spec,
 	edtechschema.Name:  edtechschema.Spec,
+	programschema.Name: programschema.Spec,
 	loanschema.Name:    loanschema.Spec,
 	orgschema.Name:     orgschema.Spec,
 	routeschema.Name:   routeschema.Spec,

@@ -1,0 +1,321 @@
+package programlead
+
+import (
+	"context"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/extrawork"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/navigation"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+)
+
+// Service answers the Regional Program Lead's pages and makes their saves.
+type Service struct {
+	db    schooldirectory.Querier
+	now   func() time.Time
+	Files desk.Files
+	// Work moves a follow-up through the one task engine; a reader of the
+	// pages has none.
+	Work *extrawork.Service
+	// region is the region's own pages, whose figures these share.
+	region *regional.Service
+	memo   memo
+}
+
+// NewService is the pages over db.
+func NewService(db schooldirectory.Querier, now func() time.Time, region *regional.Service) *Service {
+	return &Service{db: db, now: now, region: region}
+}
+
+// Routes are the saves.
+func (s *Service) Routes() []desk.Route {
+	out := []desk.Route{}
+	for _, a := range slices.Concat(followForms()) {
+		out = append(out, s.route(a))
+	}
+	return out
+}
+
+// view is one reading of a page.
+type view struct {
+	*reader
+	ctx   context.Context
+	s     *Service
+	path  string
+	query url.Values
+	now   time.Time
+	// allowed are the countries the page may cover, countries those chosen.
+	allowed, countries []place
+	country, tab, fy   string
+	sieve              *sieve
+}
+
+type page struct {
+	// reads admits a country to the page; opens is a page that opens
+	// without one.
+	reads func(*reader, string) bool
+	opens func(*reader) bool
+	tabs  [][2]string
+	build func(*view, []string) (*screensv1.GetPageResponse, error)
+}
+
+var pages map[string]page
+
+func init() {
+	signedIn := func(r *reader) bool { return r.p.UserID != "" && !r.p.InActingAppointment } // The page itself decides.
+	pages = map[string]page{
+		"follow-ups": {opens: signedIn, reads: (*reader).watches, build: (*view).followUps},
+	}
+}
+
+// Build answers /regional/program/…; every other path is another page's.
+func (s *Service) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
+	rest, ours := strings.CutPrefix(strings.TrimSuffix(path, "/"), Root+"/")
+	if !ours {
+		return nil, false, nil
+	}
+	parts := strings.Split(rest, "/")
+	pg, known := pages[parts[0]]
+	if !known {
+		return nil, true, pagegate.ErrNotAvailable
+	}
+	v, err := s.view(ctx, p, pg, path, query)
+	if err != nil {
+		return nil, true, err
+	}
+	out, err := pg.build(v, parts[1:])
+	if err != nil {
+		return nil, true, err
+	}
+	if out.WebPath == "" {
+		out.WebPath = v.path
+	}
+	if len(parts) == 1 {
+		for _, t := range pg.tabs {
+			out.Tabs = append(out.Tabs, &screensv1.PageTab{Key: t[0], Label: t[1], Active: t[0] == v.tab})
+		}
+	}
+	return out, true, nil
+}
+
+func (s *Service) view(ctx context.Context, p auth.Principal, pg page, path string, query url.Values) (*view, error) {
+	r, err := open(ctx, s.db, p, s.region.Today())
+	if err != nil {
+		return nil, err
+	}
+	v := &view{reader: r, ctx: ctx, s: s, path: strings.TrimSuffix(path, "/"), query: query, now: s.now(), sieve: chosen(query)}
+	if p.InActingAppointment {
+		return nil, pagegate.ErrNotAvailable
+	}
+	if pg.reads != nil {
+		v.allowed = r.places(func(c string) bool { return pg.reads(r, c) })
+	}
+	if len(v.allowed) == 0 && (pg.opens == nil || !pg.opens(r)) {
+		return nil, pagegate.ErrNotAvailable
+	}
+	v.countries = v.allowed
+	if code := strings.ToUpper(query.Get("country")); code != "" && len(v.allowed) > 0 {
+		i := slices.IndexFunc(v.allowed, func(x place) bool { return x.Code == code })
+		if i < 0 {
+			return nil, pagegate.ErrNotAvailable
+		}
+		v.country, v.countries = code, v.allowed[i:i+1]
+	}
+	v.fy = strings.TrimSpace(query.Get("fy"))
+	if !slices.Contains(schooldirectory.FYOptions(v.now), v.fy) {
+		v.fy = schooldirectory.OperationalFY(v.now)
+	}
+	if len(pg.tabs) > 0 {
+		v.tab = pg.tabs[0][0]
+		for _, t := range pg.tabs {
+			if t[0] == query.Get("tab") {
+				v.tab = t[0]
+			}
+		}
+	}
+	return v, nil
+}
+
+// may is whether the reader passes a test in any country chosen.
+func (v *view) may(test func(string) bool) bool {
+	return slices.ContainsFunc(v.countries, func(p place) bool { return test(p.ID) })
+}
+
+// carried are the choices a link keeps, so that a figure and the page behind
+// it are of the same records.
+var carried = []string{"fy", "country", "quarter", "month", "week", "from", "to", "sub_region", "district", "lead", "owner", "cluster", "kind", "department", "intervention", "priority", "course", "project", "partner"}
+
+// at is an address of these pages with every choice kept.
+func (v *view) at(path string, more ...string) string {
+	q := url.Values{}
+	for _, k := range carried {
+		if x := v.query.Get(k); x != "" {
+			q.Set(k, x)
+		}
+	}
+	for i := 0; i+1 < len(more); i += 2 {
+		if more[i+1] == "" {
+			q.Del(more[i])
+			continue
+		}
+		q.Set(more[i], more[i+1])
+	}
+	if len(q) == 0 {
+		return path
+	}
+	return path + "?" + q.Encode()
+}
+
+func (v *view) header(title, description string, actions ...*screensv1.PageAction) *screensv1.PageHeader {
+	where := []string{}
+	for _, p := range v.countries {
+		if !slices.Contains(where, p.Region.Name) {
+			where = append(where, p.Region.Name)
+		}
+	}
+	return &screensv1.PageHeader{Eyebrow: strings.Join(where, ", "), Title: title, Description: description, Actions: actions}
+}
+
+func answer(h *screensv1.PageHeader, blocks ...*screensv1.PageBlock) *screensv1.GetPageResponse {
+	return &screensv1.GetPageResponse{Header: h, Blocks: slices.DeleteFunc(blocks, func(b *screensv1.PageBlock) bool { return b == nil })}
+}
+
+func panel(title, subtitle string, items ...*screensv1.PagePanelItem) *screensv1.PageBlock {
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: title, Subtitle: subtitle, Items: items}}}
+}
+
+func words(text string) *screensv1.PagePanelItem {
+	return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: text}}
+}
+
+func heading(text string) *screensv1.PagePanelItem {
+	return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Heading{Heading: text}}
+}
+
+// said is a heading and its words; nothing when there are none.
+func said(title, text string) []*screensv1.PagePanelItem {
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	return []*screensv1.PagePanelItem{heading(title), words(text)}
+}
+
+func factsOf(list ...string) *screensv1.PageFacts {
+	f := &screensv1.PageFacts{}
+	for i := 0; i+1 < len(list); i += 2 {
+		f.Facts = append(f.Facts, &screensv1.PageFact{Label: list[i], Value: regional.OrNone(list[i+1])})
+	}
+	return f
+}
+
+func factBlock(list ...string) *screensv1.PageBlock {
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Facts{Facts: factsOf(list...)}}
+}
+
+func factItem(list ...string) *screensv1.PagePanelItem {
+	return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Fields{Fields: factsOf(list...)}}
+}
+
+func pick(name, label, all, value string, options desk.Choices) *screensv1.PageFilter {
+	f := &screensv1.PageFilter{Name: name, Label: label, Options: []*screensv1.PageFilterOption{{Label: all}}}
+	for _, x := range options {
+		f.Options = append(f.Options, &screensv1.PageFilterOption{Value: x[0], Label: x[1]})
+	}
+	if options.Has(value) {
+		f.Value = value
+	}
+	return f
+}
+
+// filters is a page's own short row: the year, the country and more.
+func (v *view) filters(more ...*screensv1.PageFilter) *screensv1.PageBlock {
+	f := &screensv1.PageFilters{}
+	if v.tab != "" {
+		f.Hidden = map[string]string{"tab": v.tab}
+	}
+	year := &screensv1.PageFilter{Name: "fy", Label: "Fiscal year", Value: v.fy}
+	for _, y := range schooldirectory.FYOptions(v.now) {
+		year.Options = append(year.Options, &screensv1.PageFilterOption{Value: y, Label: "FY" + y})
+	}
+	f.Filters = append(f.Filters, year)
+	if len(v.allowed) > 1 {
+		list := desk.Choices{}
+		for _, x := range v.allowed {
+			list = append(list, [2]string{x.Code, x.Name})
+		}
+		f.Filters = append(f.Filters, pick("country", "Country", "Every country", v.country, list))
+	}
+	f.Filters = append(f.Filters, more...)
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Filters{Filters: f}}
+}
+
+// menu is the pages in the Regional Program Lead's menu. What the shared
+// pages already hold (Direct Reports, Budget Oversight, To-Do) is not
+// repeated here.
+var menu = []struct{ page, label, icon string }{
+	{"follow-ups", "Follow-ups", "my_actions"},
+}
+
+// Menu is what a reader's part in these pages opens, decided as the pages
+// decide it.
+func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extra, error) {
+	if p.InActingAppointment || p.UserID == "" {
+		return nil, nil
+	}
+	r, err := open(ctx, s.db, p, s.region.Today())
+	if err != nil {
+		return nil, err
+	}
+	out := []navigation.Extra{}
+	for _, m := range menu {
+		pg := pages[m.page]
+		shown := pg.reads != nil && r.anywhere(func(c string) bool { return pg.reads(r, c) })
+		if m.page == "follow-ups" && !shown {
+			if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM program_lead.follow_up f JOIN hr_extra_assignment x ON x.id = f.task_id WHERE x.assignee_id = $1 OR x.assigner_id = $1)`, p.UserID).Scan(&shown); err != nil {
+				return nil, fail("reading whether they hold a follow-up", err)
+			}
+		}
+		if shown {
+			out = append(out, navigation.Extra{Label: m.label, URL: Root + "/" + m.page, Icon: m.icon, Key: "program_" + m.page})
+		}
+	}
+	return out, nil
+}
+
+// collect reads rows into structs, field by field in order.
+func collect[T any](ctx context.Context, q orgstructure.Querier, what, sql string, args ...any) ([]T, error) {
+	rows, err := q.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fail(what, err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[T])
+	if err != nil {
+		return nil, fail(what, err)
+	}
+	return out, nil
+}
+
+// pairs reads a list of choices.
+func pairs(ctx context.Context, q orgstructure.Querier, what, sql string, args ...any) (desk.Choices, error) {
+	type two struct{ ID, Name string }
+	list, err := collect[two](ctx, q, what, sql, args...)
+	out := desk.Choices{}
+	for _, x := range list {
+		out = append(out, [2]string{x.ID, x.Name})
+	}
+	return out, err
+}
+
+func whole(n int) string { return strconv.Itoa(n) }

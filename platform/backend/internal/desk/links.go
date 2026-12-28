@@ -185,6 +185,10 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return "/edtech/oversight?tab=training", "Open Training"
 	case begins("edtech."):
 		return "/edtech/workspace", "Open EdTech Workspace"
+	case event == "program_lead.follow_up" && id != "":
+		return under("/regional/program/follow-ups", id), "Open Follow-up"
+	case begins("program_lead."):
+		return programLeadLink(strings.TrimPrefix(event, "program_lead."), id)
 	case begins("regional_task."):
 		return under("/regional/tasks", id), "Open Task"
 	case begins("regional_goal."):
@@ -593,4 +597,14 @@ func linkByRecord(kind, id, role string) (string, string) {
 		return "/country-budget", "Open General Budget"
 	}
 	return "/dashboard", "View Dashboard"
+}
+
+// programLeadLink is a record of the Regional Program Lead's pages.
+func programLeadLink(kind, id string) (string, string) {
+	page, ok := map[string][2]string{"observation": {"quality", "Open Observation"}, "review": {"reviews", "Open Review"}, "coaching": {"people/coaching", "Open Coaching"}, "need": {"people/needs", "Open Development Need"},
+		"practice": {"practices", "Open Good Practice"}, "report": {"reports", "Open Report"}, "rubric": {"quality/rubrics", "Open Rubric"}}[kind]
+	if !ok || id == "" {
+		return "/regional/program/follow-ups", "Open Follow-ups"
+	}
+	return "/regional/program/" + page[0] + "/" + orgstructure.LongID(id), page[1]
 }

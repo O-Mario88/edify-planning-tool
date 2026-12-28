@@ -74,6 +74,7 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/country_roles.sql"
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/org_roles.sql"
 # The EdTech records: plans, strategy, school readiness, vendors, stories.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/edtech_roles.sql"
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/program_lead_roles.sql"
 # Signing in, which Go owns: exactly the existing sign-in's columns.
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/identity_roles.sql"
 # The Decision Log's narrow view of the audit chain: decision rows, subject keys only.

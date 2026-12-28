@@ -147,6 +147,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/prioritiesmaster"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/profilepage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
+	programschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmedesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmerollout"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmeschools"
@@ -267,6 +269,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	extraWorkPage := extrawork.NewService(pool, time.Now)
 	regionPages := regional.NewService(pool, time.Now)
 	technology := edtech.NewService(pool, time.Now, regionPages)
+	program := programlead.NewService(pool, time.Now, regionPages)
 	// Files people upload as evidence, kept where the existing application
 	// keeps them (local disk in development, private Spaces in production).
 	evidenceSvc := evidence.NewService(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)),
@@ -354,6 +357,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			if route, ok := technology.Downloads(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target); ok {
 				return route, true
 			}
+			if route, ok := program.Downloads(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target); ok {
+				return route, true
+			}
 			if route, ok := regionPages.Files(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target); ok {
 				return route, true
 			}
@@ -393,7 +399,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 		WithDirectory(schooldirectory.NewService(figures("school_summary"), time.Now), logger).
 		WithProfile(schoolprofile.NewService(pool, time.Now).WithOnlineTraining(regionPages.SchoolSessions).WithTechnology(technology.Panel), logger).
 		WithHome(home.NewService(figures("staff_planning_summary"), time.Now), logger).
-		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, technology.Menu), logger)).
+		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, program.Menu, technology.Menu), logger)).
 		WithActingDrawers(actingService).
 		WithCoachingDrawers(ccelead.Coaching{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger, Now: time.Now, Kampala: kampalaLocation()}).
@@ -459,6 +465,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			partnerworkspace.NewService(pool, time.Now),
 			myteam.NewService(pool, time.Now),
 			myperformance.NewService(pool, time.Now),
+			program, // Its pages are under the region's: it is asked first.
 			regionPages,
 			technology,
 			costsettings.NewService(pool, time.Now),
@@ -470,6 +477,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			}, platformhealth.Probe{Pool: poolStat(pool), Reach: reach}, map[string]ownedschema.Spec{
 				schema.Name: schema.Spec, loanschema.Name: loanschema.Spec, routeschema.Name: routeschema.Spec,
 				countryschema.Name: countryschema.Spec, orgschema.Name: orgschema.Spec, edtechschema.Name: edtechschema.Spec,
+				programschema.Name: programschema.Spec,
 			}, time.Now),
 			systemhealth.NewService(pool, systemhealth.Facts{Production: cfg.Env == config.Production, Telemetry: requests != nil,
 				Salesforce: cfg.SalesforceSync}, func(ctx context.Context) (int, error) { return adminpanel.MissingCostLines(ctx, pool) }, time.Now),

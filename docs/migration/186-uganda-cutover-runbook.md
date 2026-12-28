@@ -34,6 +34,8 @@ EDIFY_MIGRATE_DATABASE_URL="postgresql://<admin>@<staging-host>:25060/<db>?sslmo
   go run ./cmd/schemactl migrate --schema=org_structure --confirm-database=<db>
 EDIFY_MIGRATE_DATABASE_URL="postgresql://<admin>@<staging-host>:25060/<db>?sslmode=require" \
   go run ./cmd/schemactl migrate --schema=edtech --confirm-database=<db>
+EDIFY_MIGRATE_DATABASE_URL="postgresql://<admin>@<staging-host>:25060/<db>?sslmode=require" \
+  go run ./cmd/schemactl migrate --schema=program_lead --confirm-database=<db>
 
 # 3. Uganda's census sub-regions (docs/migration/206; Edwin chose this for the launch).
 #    Before step 4: once the registry holds the sub-regions, this refuses.

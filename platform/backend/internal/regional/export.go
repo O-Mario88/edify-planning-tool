@@ -40,6 +40,9 @@ var (
 	SheetOf  = sheetOf
 )
 
+// Zone is the time the pages speak in.
+var Zone = zone
+
 // None is what a page shows for nothing.
 const None = none
 

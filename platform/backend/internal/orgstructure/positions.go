@@ -25,6 +25,7 @@ const (
 	WorkPlan        = "regional.work_plan"
 	Performance     = "regional.performance"
 	Programs        = "regional.programs"
+	ProgramsLead    = "regional.programs_lead"
 	HumanResources  = "regional.hr"
 	HRSensitive     = "regional.hr_sensitive"
 	Business        = "regional.business"
@@ -61,6 +62,7 @@ var Permissions = []Permission{
 	{WorkPlan, "Regional work plan", "Planned and delivered work by country"},
 	{Performance, "Regional performance", "The weighted regional performance"},
 	{Programs, "Program oversight", "Schools, SSA, training, visits and impact"},
+	{ProgramsLead, "Lead program implementation", "Send follow-ups to Country Directors, observe quality, review countries, coach and write the program reports"},
 	{HumanResources, "HR oversight", "HR indicators by country, without individual records"},
 	{HRSensitive, "Sensitive HR records", "Named improvement plans and staff cases"},
 	{Business, "Business Transformation", "Loans, lenders and repayment. Never approves a payment"},
@@ -129,7 +131,7 @@ var Positions = []Position{
 	{Key: ACD, Title: "Associate Country Director", Short: "ACD", Role: "AssociateCountryDirector", Department: "Country Operations", Scope: ScopeCountries,
 		Grants: []string{Countries, Priorities, WorkPlan, Budget, Reports, Recommend}, Page: "/regional/countries"},
 	{Key: RPL, Title: "Regional Program Lead", Short: "RPL", Role: "RegionalProgramLead", Department: "Program Implementation", Scope: ScopeRegion, Seats: 1,
-		Oversees: []string{"Program Lead"}, Grants: []string{Programs, Priorities, Reports, Recommend}, Page: "/regional/programs"},
+		Oversees: []string{"Program Lead"}, Grants: []string{Programs, ProgramsLead, Countries, WorkPlan, Budget, Business, EdTech, OnlineTraining, Priorities, Reports, Recommend}, Page: "/regional/programs"},
 	{Key: BTO, Title: "Business Transformation Officer", Short: "BTO", Role: "BusinessTransformationOfficer", Department: "Business Transformation",
 		Scope: ScopeRegion, Seats: 1, Grants: []string{Business, Reports, Recommend}, Page: "/regional/business-transformation"},
 	{Key: CD, Title: "Country Director", Short: "CD", Role: "CountryDirector", Department: "Country Leadership", Scope: ScopeCountry,

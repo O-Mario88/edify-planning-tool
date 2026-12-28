@@ -24,6 +24,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regionaldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/scheduler"
@@ -35,6 +36,7 @@ const (
 	lockHealthHeartbeat = 400102
 	lockRegionalSweep   = 400103
 	lockEdTechSweep     = 400104
+	lockProgramSweep    = 400105
 
 	// A job holds its lease on one connection while it works on others. Leases
 	// have a pool of their own: sharing one, as many jobs as it has
@@ -156,6 +158,15 @@ func run(logger *slog.Logger) error {
 			Interval: time.Hour,
 			Run: func(jctx context.Context) error {
 				return edtech.Sweep(jctx, region)
+			},
+		},
+		{
+			// A follow-up or a review past its day is said once.
+			Name:     "program_lead_reminders",
+			LockKey:  lockProgramSweep,
+			Interval: time.Hour,
+			Run: func(jctx context.Context) error {
+				return programlead.Sweep(jctx, region)
 			},
 		},
 	}, scheduler.BuildUgandaJobs(pool)...)

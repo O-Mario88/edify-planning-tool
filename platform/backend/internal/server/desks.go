@@ -36,6 +36,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pddesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plandesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmedesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectdesk"
@@ -106,6 +107,9 @@ func pageDesk(countries importbatch.Countries, pool *pgxpool.Pool, save *activit
 	technology := edtech.NewService(pool, time.Now, region)
 	technology.Files, technology.Plans, technology.Partners, technology.Notices = files, save, partners.Work, partners.Notices
 	d.Add(technology.Routes()...)
+	program := programlead.NewService(pool, time.Now, region)
+	program.Files, program.Work = files, extrawork.NewService(pool, time.Now)
+	d.Add(program.Routes()...)
 	d.Add(helpdesk.Service{}.Routes()...)
 	forms.Programs, verifying.Programs = technology, technology
 	return d.Add(actiondesk.Routes()...).Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(programmes.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(country.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)

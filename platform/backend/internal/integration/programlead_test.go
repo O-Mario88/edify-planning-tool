@@ -1,0 +1,124 @@
+//go:build integration
+
+package integration
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+// startProgram is a region with its people, a school of a Program Lead's
+// team and that Program Lead and CCEO signed in.
+func startProgram(t *testing.T) (r *regionalRun, school string) {
+	r = startRegion(t)
+	school = r.text(`SELECT s.id FROM school s JOIN staff_supervisor_assignment a ON a.supervisee_id = s.account_owner_id JOIN staff_profile sp ON sp.id = a.supervisor_id JOIN "user" u ON u.id = sp.user_id AND u.active_role = 'Program Lead'
+ JOIN staff_profile op ON op.id = s.account_owner_id JOIN "user" o ON o.id = op.user_id AND o.active_role = 'CCEO' WHERE s.deleted_at IS NULL AND s.school_type = 'core' ORDER BY s.id LIMIT 1`)
+	for who, sql := range map[string]string{
+		"owner": `SELECT sp.user_id FROM school s JOIN staff_profile sp ON sp.id = s.account_owner_id WHERE s.id = $1`,
+		"lead":  `SELECT sp.user_id FROM school s JOIN staff_supervisor_assignment a ON a.supervisee_id = s.account_owner_id JOIN staff_profile sp ON sp.id = a.supervisor_id WHERE s.id = $1 ORDER BY a.id LIMIT 1`,
+	} {
+		r.ids[who] = r.text(sql, school)
+		r.tokens[who] = token(t, r.ids[who], r.text(`SELECT active_role FROM "user" WHERE id = $1`, r.ids[who]), time.Hour)
+	}
+	return r, school
+}
+
+func (r *regionalRun) day(n int) string {
+	return time.Now().In(mustNairobi(r.t)).AddDate(0, 0, n).Format(time.DateOnly)
+}
+
+// A gap goes to the Country Director, on to the Program Lead and to a CCEO,
+// and each answers whoever asked, until the Regional Program Lead closes it
+// (RPL-13 to RPL-17).
+func TestAFollowUpGoesDownTheLineAndComesBack(t *testing.T) {
+	r, school := startProgram(t)
+	const at = "/regional/program/follow-ups"
+	name := r.text(`SELECT name FROM school WHERE id = $1`, school)
+	about := at + "/new?about=school:" + school + "&issue=package&from=/regional/program/oversight"
+	send := func(more map[string]string) map[string]string {
+		v := map[string]string{"ask": "correct", "to": r.ids["cd"], "title": "Core package of " + name, "gap": "No package visit has been made.", "action": "Plan the visits.", "expected": "Visits planned", "urgency": "high", "due_date": r.day(10), "evidence": "on"}
+		for k, x := range more {
+			v[k] = x
+		}
+		return v
+	}
+	for _, who := range []string{"cd", "cceo", "lead", "hrd", "rvp"} {
+		r.refuses(who, about, send(nil), "")
+	}
+	r.refuses("rpl", about, send(map[string]string{"to": r.ids["lead"]}), "Choose from the list")
+	r.refuses("rpl", about, send(map[string]string{"due_date": r.day(-1)}), "from today")
+	r.refuses("rpl", at+"/new?about=school:nothere", send(nil), "not open to you")
+
+	// A draft is the author's alone.
+	r.saves("rpl", about, send(map[string]string{"draft": "on", "gap": "Half written"}))
+	draft := r.text(`SELECT id::text FROM program_lead.follow_up_draft WHERE user_id = $1 AND sent_as IS NULL`, r.ids["rpl"])
+	r.shows("rpl", at+"?state=draft", "Core package of")
+	if strings.Contains(r.page("rvp", at), draft) {
+		t.Error("a draft is shown to someone else")
+	}
+	r.refuses("rvp", at+"/drafts/"+draft, send(nil), "not open to you")
+	r.saves("rpl", at+"/drafts/"+draft, send(nil))
+	root := r.text(`SELECT task_id FROM program_lead.follow_up WHERE region_id = $1::uuid AND root_id IS NULL`, r.region)
+	if got := r.text(`SELECT about_id || '|' || about_name || '|' || source_page FROM program_lead.follow_up WHERE task_id = $1`, root); got != school+"|"+name+"|/regional/program/oversight" {
+		t.Errorf("the follow-up says it is about %s", got)
+	}
+	r.refuses("rpl", at+"/drafts/"+draft, send(nil), "not open to you")
+	for _, who := range []string{"rpl", "rvp", "cd"} {
+		r.shows(who, at+"/"+root, name, "No package visit has been made.", "School ID")
+	}
+	for _, who := range []string{"cceo", "lead", "owner", "hrd", "bto"} {
+		r.hides(who, at+"/"+root)
+	}
+	r.shows("cd", "/todos", at+"/"+root)
+	r.hides("cd", "/regional/tasks/"+root)
+	if strings.Contains(r.page("rvp", "/regional/tasks"), root) {
+		t.Error("a follow-up is listed among the Regional Vice President's tasks")
+	}
+
+	// The Country Director passes it on; the Regional Program Lead cannot.
+	r.refuses("rpl", at+"/"+root+"/pass-on", map[string]string{"to": r.ids["lead"], "action": "x", "expected": "x", "due_date": r.day(5)}, "not open to you")
+	r.saves("cd", at+"/"+root+"/acknowledge", nil)
+	r.refuses("cd", at+"/"+root+"/pass-on", map[string]string{"to": r.ids["lead"], "action": "Plan them", "expected": "Planned", "due_date": r.day(20)}, "Your own answer is due")
+	r.saves("cd", at+"/"+root+"/pass-on", map[string]string{"to": r.ids["lead"], "action": "Plan them", "expected": "Planned", "due_date": r.day(8), "evidence": "on"})
+	r.refuses("cd", at+"/"+root+"/respond", map[string]string{"outcome": "Done", "evidence_note": "x"}, "passed on and not answered")
+	toLead := r.text(`SELECT f.task_id FROM program_lead.follow_up f WHERE f.parent_id = $1`, root)
+	r.shows("lead", at+"/"+toLead, "Plan them")
+	r.shows("lead", at, "Core package of")
+	r.saves("lead", at+"/"+toLead+"/pass-on", map[string]string{"to": r.ids["owner"], "action": "Agree dates with the school", "expected": "Dates", "due_date": r.day(6)})
+	toOwner := r.text(`SELECT f.task_id FROM program_lead.follow_up f WHERE f.parent_id = $1`, toLead)
+	r.hides("owner", at+"/"+toLead)
+	r.shows("owner", "/todos", at+"/"+toOwner)
+	r.refuses("owner", at+"/"+toOwner+"/pass-on", map[string]string{"to": r.ids["cceo"], "action": "x", "expected": "x", "due_date": r.day(5)}, "not open to you")
+	r.saves("owner", at+"/"+toOwner+"/respond", map[string]string{"outcome": "The school agreed 12 March."})
+	r.refuses("cd", at+"/"+toOwner+"/close", nil, "not open to you")
+	r.saves("lead", at+"/"+toOwner+"/close", nil)
+	r.refuses("lead", at+"/"+toLead+"/respond", map[string]string{"outcome": "Planned"}, "requires evidence")
+	r.saves("lead", at+"/"+toLead+"/respond", map[string]string{"outcome": "Two visits planned", "evidence_note": "See the plan"})
+	r.saves("cd", at+"/"+toLead+"/return", map[string]string{"reason": "Name the dates"})
+	r.saves("lead", at+"/"+toLead+"/respond", map[string]string{"outcome": "Planned for 12 and 26 March", "evidence_note": "See the plan"})
+	r.saves("cd", at+"/"+toLead+"/close", nil)
+	r.saves("cd", at+"/"+root+"/respond", map[string]string{"outcome": "Both visits are planned", "evidence_note": "The plan"})
+	r.refuses("cd", at+"/"+root+"/close", nil, "not open to you")
+
+	// Not settled: it goes to the Regional Vice President, who gives
+	// direction, and back.
+	r.refuses("cd", at+"/"+root+"/escalate", map[string]string{"reason": "x"}, "not open to you")
+	r.saves("rpl", at+"/"+root+"/escalate", map[string]string{"reason": "The dates are after the term ends."})
+	r.shows("rvp", at+"?state=escalated", "Core package of")
+	r.shows("rvp", at+"/"+root, "Escalated", "The dates are after the term ends.")
+	r.saves("rvp", at+"/"+root+"/direct", map[string]string{"reason": "Bring them forward."})
+	r.shows("cd", at+"/"+root, "Bring them forward.", "Returned")
+	r.saves("cd", at+"/"+root+"/respond", map[string]string{"outcome": "Moved to 3 and 10 February", "evidence_note": "The new plan"})
+	r.saves("rpl", at+"/"+root+"/close", map[string]string{"note": "Thank you"})
+	r.shows("rpl", at+"?state=closed", "Closed")
+	r.shows("rpl", at+"/"+root, "Moved to 3 and 10 February", "Plan them", "Agree dates with the school")
+	if n := r.text(`SELECT count(*)::text FROM notification WHERE target_route LIKE '/regional/program/follow-ups/%' AND recipient_id = $1`, r.ids["cd"]); n == "0" {
+		t.Error("the Country Director was not told")
+	}
+
+	// A gap put to the Regional Vice President at once is among what they
+	// answer already.
+	r.saves("rpl", about, send(map[string]string{"ask": "escalate", "to": ""}))
+	r.text(`SELECT id::text FROM org_structure.recommendation WHERE region_id = $1::uuid AND kind = 'risk'`, r.region)
+}
