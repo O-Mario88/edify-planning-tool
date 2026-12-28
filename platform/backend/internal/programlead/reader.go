@@ -110,6 +110,14 @@ func (r *reader) watches(country string) bool { return r.holds(country, orgstruc
 // leads is whether they are the Regional Program Lead over the country.
 func (r *reader) leads(country string) bool { return r.holds(country, orgstructure.ProgramsLead) }
 
+// covers is whether they are the Regional Program Lead over the country,
+// one that keeps its own copy included: its records are not here, but it is
+// still theirs to follow and to call.
+func (r *reader) covers(country string) bool {
+	at, ok := r.placeOf(country)
+	return ok && slices.ContainsFunc(r.Countries(at.Region.ID, orgstructure.ProgramsLead), func(c orgstructure.Country) bool { return c.ID == country })
+}
+
 // leadsRegion is the same, for what belongs to a whole region.
 func (r *reader) leadsRegion(region string) bool { return r.May(region, orgstructure.ProgramsLead) }
 

@@ -30,7 +30,7 @@ export function EntryTabs({ sections, path }: { sections: readonly NavSection[];
     here,
   );
   return (
-    <nav aria-label={`${entry.label} pages`} className="edify-entry-tabs">
+    <nav aria-label={`In ${entry.label}`} className="edify-entry-tabs">
       <div className="edify-entry-tabs__rail">
         {entry.pages.map((page) => (
           <Link key={page.url} href={page.url} aria-current={page.url === open ? 'page' : undefined} className="edify-entry-tabs__tab">

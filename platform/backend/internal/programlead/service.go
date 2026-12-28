@@ -326,16 +326,6 @@ var menu = []struct{ page, label, icon string }{
 	{"follow-ups", "Follow-ups", "my_actions"},
 }
 
-// related are the pages kept elsewhere that belong with this one, shown to
-// the Regional Program Lead, whose menu does not name them.
-func (v *view) related(links ...*screensv1.PageLink) []*screensv1.PageBlock {
-	if len(links) == 0 || !v.may(v.leads) {
-		return nil
-	}
-	list := &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}}
-	return []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Related pages", Items: []*screensv1.PagePanelItem{list}}}}}
-}
-
 // touched is whether a page holds something of a person who oversees no
 // country: what they were asked, how they are coached, what was shared.
 var touched = map[string]string{

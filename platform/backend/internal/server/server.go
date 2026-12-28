@@ -709,6 +709,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	realtimeBroker.RegisterHTTP(mux, capacity)
 	mux.Handle(screensv1connect.NewNotificationCenterServiceHandler(notificationcenter.NewHandler(notificationcenter.NewService(pool, notificationcenter.EmailConfigured(nil)), logger), options...))
 	notificationcenter.RegisterPreferencesHTTP(mux, capacity, pool, time.Now)
+	(&meetings.Pages{DB: pool, Now: time.Now}).RegisterHTTP(mux, capacity)
 	tickets.Register(mux, capacity)
 	messaging.NewNativeStore(pool, time.Now).RegisterHTTP(mux, capacity)
 	bulkActivities := activities.NewBulkHTTPHandler(visitSave(cfg, pool, logger, realtimeBroker))

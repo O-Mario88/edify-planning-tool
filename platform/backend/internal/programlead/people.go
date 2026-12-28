@@ -735,7 +735,7 @@ func (v *view) peoples(args []string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	blocks := []*screensv1.PageBlock{v.filters(), strip, regional.Paged("Coaching", "Nobody is being coached yet.", []*screensv1.PageColumn{regional.Col("Staff"), regional.Col("Country"), regional.Col("Role"), regional.Col("Development area"), regional.Col("Last session"), regional.Col("Next session"), regional.Col("Status")}, rows, v.query, "coaching_page")}
-	blocks = append(append(blocks, teams...), v.related(&screensv1.PageLink{Text: "Engagement Log", Href: "/cce-leadership/engagements"})...)
+	blocks = append(blocks, teams...)
 	return answer(h, blocks...), nil
 }
 

@@ -54,27 +54,27 @@ func (v *view) oneCountry(p place) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	director := "No Country Director is in post"
+	kept, apart := v.awayAt(p.ID)
+	director := map[bool]string{true: "Its Country Director is in its own copy of Edify", false: "No Country Director is in post"}[apart]
 	for _, a := range v.holdersOf(p.Region.ID, p.ID, orgstructure.CD) {
 		director = "Country Director: " + a.Name
 		break
 	}
 	h := v.header(p.Name, director+".")
 	h.BackLabel, h.BackHref = "Countries", v.at(countriesPage, "country", "")
-	kept, apart := v.awayAt(p.ID)
-	if v.leads(p.ID) {
-		if !apart {
-			issue := "attention"
-			for _, x := range v.tallyOf(t, p.ID) {
-				issue = worstOf(x)
-			}
-			h.Actions = append(h.Actions, v.raise("Follow up", subject{Kind: "country", ID: p.ID}, issue))
-		}
-		h.Actions = append(h.Actions, desk.Button("Schedule", schedulePage+"?kind=meeting&country="+p.ID, apart))
-	}
 	var x *tally
 	for _, one := range v.tallyOf(t, p.ID) {
 		x = one
+	}
+	if v.leads(p.ID) {
+		issue := "attention"
+		if x != nil {
+			issue = worstOf(x)
+		}
+		h.Actions = append(h.Actions, v.raise("Follow up", subject{Kind: "country", ID: p.ID}, issue))
+	}
+	if v.covers(p.ID) {
+		h.Actions = append(h.Actions, v.callWith(p, x, goals[p.ID].Pct))
 	}
 	if apart && x == nil {
 		return answer(h, panel(kept.missed, "", words(p.Name+" keeps its records in its own copy of Edify. "+kept.state(v.now)+", so nothing can be said about it yet. It is not zero."))), nil

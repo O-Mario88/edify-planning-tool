@@ -19,17 +19,6 @@ const oversightPage = Root + "/oversight"
 var oversightTabs = [][2]string{{"priorities", "Priorities"}, {"planning", "Planning"}, {"execution", "Execution"}, {"ssa", "SSA"}, {"core", "Core schools"}, {"clusters", "Clusters"}, {"training", "Training"},
 	{"partners", "Partners"}, {"departments", "Departments"}, {"finance", "Finance"}, {"impact", "Impact"}}
 
-// alongside are the fuller pages about a tab's subject.
-var alongside = map[string][]*screensv1.PageLink{
-	"priorities": {{Text: "Strategic priorities", Href: "/priorities/master"}},
-	"planning":   {{Text: "Country Oversight", Href: "/country-planning-oversight/"}, {Text: "Country Map", Href: "/country-map/"}},
-	"execution":  {{Text: "Decision Log", Href: "/decision-log"}},
-	"core":       {{Text: "Core School Oversight", Href: "/core-schools-oversight/"}},
-	"clusters":   {{Text: "Cluster Oversight", Href: "/cluster-oversight/"}},
-	"partners":   {{Text: "Partner Oversight", Href: "/partner-oversight/"}},
-	"finance":    {{Text: "Budget", Href: "/budget"}, {Text: "Work Plan", Href: "/work-plan"}},
-}
-
 func (v *view) oversight(args []string) (*screensv1.GetPageResponse, error) {
 	if len(args) > 0 {
 		return nil, pagegate.ErrNotAvailable
@@ -48,7 +37,6 @@ func (v *view) oversight(args []string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	blocks = append(blocks, v.related(alongside[v.tab]...)...)
 	h := v.header("Program Oversight", "How the countries plan, deliver and improve, down to each school.")
 	if v.may(v.leads) {
 		h.Actions = append(h.Actions, desk.Button("Recommendations", v.at(advicePage), false))
@@ -686,11 +674,9 @@ func (v *view) departmentsTab(*tables) ([]*screensv1.PageBlock, error) {
 		return b
 	}
 	n := regional.Num
-	return append([]*screensv1.PageBlock{table("Business Transformation", regional.Root+"/business-transformation?fy="+v.fy, bt, n("Loans paid out"), n("Schools financed"), n("EdTech loans"), n("Use verified"), n("Students in those schools")),
+	return []*screensv1.PageBlock{table("Business Transformation", regional.Root+"/business-transformation?fy="+v.fy, bt, n("Loans paid out"), n("Schools financed"), n("EdTech loans"), n("Use verified"), n("Students in those schools")),
 		table("Education Technology", regional.Root+"/edtech?fy="+v.fy, et, n("Schools with technology"), n("Devices"), n("Working of those checked"), n("Teacher attendances"), n("Projects")),
-		table("Special Projects", "/special-projects", sp, n("Projects"), n("Activities planned"), n("Delivered"), n("Share"))},
-		v.related(&screensv1.PageLink{Text: "EdTech Oversight", Href: "/edtech/oversight"}, &screensv1.PageLink{Text: "EdTech Workspace", Href: "/edtech/workspace"}, &screensv1.PageLink{Text: "EdTech Strategy and Plans", Href: "/edtech/strategy"}, &screensv1.PageLink{Text: "EdTech Programs", Href: "/edtech/programs"},
-			&screensv1.PageLink{Text: "EdTech Partners", Href: "/edtech/partners"}, &screensv1.PageLink{Text: "EdTech Reviews and Tasks", Href: "/edtech/reviews"}, &screensv1.PageLink{Text: "Program implementation", Href: regional.Root + "/programs"})...), nil
+		table("Special Projects", "/special-projects", sp, n("Projects"), n("Activities planned"), n("Delivered"), n("Share"))}, nil
 }
 
 // Finance.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -226,6 +227,30 @@ func suggested(issue string, x subject) (ask, title, action, expected string) {
 	return ask, short(name+": "+x.Name, 200), action, expected
 }
 
+// gapWords is how a follow-up says what was found: the figures it is about, as
+// they stand. The Regional Program Lead adds to them.
+func gapWords(issue string, x subject) string {
+	about := map[string][]string{
+		"planning": {"Visits planned of those due", "Schools with a visit planned"}, "execution": {"Done of what fell due", "Activities overdue"}, "package": {"Core schools on pace", "Core package"},
+		"ssa": {"SSA change", "SSA", "SSA before"}, "attention": {"Schools needing attention"}, "partner": {"Done of what fell due", "Activities overdue"}, "attendance": {"Came to the last meeting"},
+	}[issue]
+	list := []string{}
+	for _, f := range x.Figures {
+		if slices.Contains(about, f[0]) && f[1] != regional.None {
+			list = append(list, f[0]+": "+f[1]+".")
+		}
+	}
+	return strings.Join(list, " ")
+}
+
+// again are the open follow-ups already sent about the same thing.
+func (r *reader) again(ctx ctxt, x subject, issue string) ([]*follow, error) {
+	if x.Kind == "" || issue == "" {
+		return nil, nil
+	}
+	return r.follows(ctx, `f.root_id IS NULL AND f.about_kind = $1 AND f.about_id = $2 AND f.issue = $3 AND f.country_id::text = $4 AND x.status NOT IN ('verified', 'cancelled') ORDER BY x.due_date, x.id LIMIT 5`, x.Kind, x.ID, issue, x.Country)
+}
+
 func newFollow(c *call) (*sheet, error) {
 	d, draft, err := c.draft()
 	if err != nil {
@@ -262,12 +287,29 @@ func newFollow(c *call) (*sheet, error) {
 		}
 		at, _ := r.placeOf(x.Country)
 		places = []place{at}
-		f.sub = x.Name + ", " + at.Name
-		list := []string{"About", x.Name, "Country", at.Name, "Responsible", regional.OrNone(x.Responsible)}
+		f.sub = x.Name
+		list := []string{"About", x.Name}
+		if x.Kind != "country" {
+			f.sub += ", " + at.Name
+			list = append(list, "Country", at.Name)
+		}
+		list = append(list, "Responsible", regional.OrNone(x.Responsible))
 		for _, p := range x.Figures {
 			list = append(list, p[0], p[1])
 		}
-		f.above = []*desk.Item{desk.Facts(list...)}
+		same, err := r.again(c, x, d.Issue)
+		if err != nil {
+			return nil, err
+		}
+		if len(same) > 0 {
+			state, _ := same[0].state()
+			words := "This is already being followed up with " + same[0].AssigneeName + " (" + lower1(state) + ", due " + dayWords(same[0].Due) + ")."
+			if n := len(same); n > 1 {
+				words = regional.Count(n) + " follow-ups about this are already open, the first with " + same[0].AssigneeName + ", due " + dayWords(same[0].Due) + "."
+			}
+			f.above = append(f.above, desk.Note(words+" Another one asks the same people again.", "warning"), desk.Link("Open that follow-up", followPage+"/"+same[0].ID))
+		}
+		f.above = append(f.above, desk.Facts(list...))
 	}
 	to, err := r.recipients(c, places)
 	if err != nil {
@@ -292,7 +334,7 @@ func newFollow(c *call) (*sheet, error) {
 		in{name: "ask", label: "What you ask", kind: "select", must: true, pick: choices, value: or("ask", ask)},
 		in{name: "to", label: "Send to", kind: "select", pick: to, value: or("to", first0), blank: "Choose who answers", help: "The Country Director passes it on inside the country. An escalation goes to the Regional Vice President."},
 		in{name: "title", label: "Subject", must: true, long: 200, value: or("title", title)},
-		in{name: "gap", label: "What you found", kind: "textarea", must: true, value: or("gap", ""), place: "The gap, in your own words"},
+		in{name: "gap", label: "What you found", kind: "textarea", must: true, value: or("gap", gapWords(d.Issue, x)), place: "The gap, in your own words"},
 		in{name: "action", label: "Action needed", kind: "textarea", must: true, value: or("action", action)},
 		in{name: "expected", label: "Expected outcome", must: true, value: or("expected", expected)},
 		in{name: "urgency", label: "Priority", kind: "select", must: true, pick: urgencies, value: or("urgency", "normal")},
@@ -964,7 +1006,6 @@ func (v *view) followUps(args []string) (*screensv1.GetPageResponse, error) {
 		shown := slices.DeleteFunc(list, func(f *follow) bool { return !f.in(state) })
 		blocks = append(blocks, v.followTable("Follow-ups", "No follow-up here.", shown))
 	}
-	blocks = append(blocks, v.related(&screensv1.PageLink{Text: "Regional tasks", Href: regional.Root + "/tasks"}, &screensv1.PageLink{Text: "Actions sent", Href: "/actions/sent"}, &screensv1.PageLink{Text: "My actions", Href: "/actions/mine"}, &screensv1.PageLink{Text: "Extra work", Href: "/extra-work"})...)
 	return answer(h, blocks...), nil
 }
 
@@ -1043,11 +1084,11 @@ func (v *view) followUp(id string) (*screensv1.GetPageResponse, error) {
 	}
 	blocks := []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Facts{Facts: about}}, panel("What is asked", "", items...)}
 	if len(f.Figures) > 0 {
-		list := []string{}
-		for _, p := range f.Figures {
-			list = append(list, p[0], p[1])
+		b, err := v.since(f)
+		if err != nil {
+			return nil, err
 		}
-		blocks = append(blocks, panel("Figures when it was sent", "", factItem(list...)))
+		blocks = append(blocks, b)
 	}
 	more, err := v.chain(f)
 	if err != nil {
@@ -1062,6 +1103,68 @@ func (v *view) followUp(id string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	return answer(h, append(blocks, more, files, history)...), nil
+}
+
+// since are the figures a follow-up was sent with beside the same ones now:
+// whether it made a difference. Who may not read the country's figures has
+// only those they were sent.
+func (v *view) since(f *follow) (*screensv1.PageBlock, error) {
+	now := map[string]string{}
+	if v.oversees(f.Country) {
+		x, err := v.s.subject(v.ctx, v.reader, f.AboutKind, f.AboutID+map[bool]string{true: "@" + f.Country}[f.AboutKind == "partner"], f.FY)
+		if err != nil && !errors.Is(err, pagegate.ErrNotAvailable) {
+			if _, refused := desk.Said(err); !refused {
+				return nil, err
+			}
+		}
+		for _, p := range x.Figures {
+			now[p[0]] = p[1]
+		}
+	}
+	columns := []*screensv1.PageColumn{regional.Col("Figure"), regional.Num("When sent")}
+	if len(now) > 0 {
+		columns = append(columns, regional.Num("Now"), regional.Num("Change"))
+	}
+	rows := []*screensv1.PageRow{}
+	for _, p := range f.Figures {
+		if p[0] == "School ID" {
+			continue // It names the school; it is no figure.
+		}
+		row := regional.RowOf(regional.Cell(p[0]), regional.Cell(p[1]))
+		if len(now) > 0 {
+			row.Cells = append(row.Cells, regional.Cell(firstWords(now[p[0]], regional.None)), regional.Cell(moved(p[1], now[p[0]])))
+		}
+		rows = append(rows, row)
+	}
+	b := regional.Table(map[bool]string{true: "Before and now", false: "Figures when it was sent"}[len(now) > 0], "", columns, rows)
+	if len(now) > 0 {
+		b.GetTable().Footnote = "Sent " + dayWords(f.Created.In(zone)) + ". Other work can also have moved these figures."
+	}
+	return b, nil
+}
+
+// moved is how far a figure went between two readings of it, by its first
+// number. A figure that is not one, or is of something else now, says so
+// with nothing.
+func moved(before, now string) string {
+	if before == now {
+		return "No change"
+	}
+	number := func(s string) (float64, bool) {
+		first, _, _ := strings.Cut(s, " ")
+		n, err := strconv.ParseFloat(strings.NewReplacer(",", "", "%", "", "+", "", "−", "-").Replace(first), 64)
+		return n, err == nil
+	}
+	a, was := number(before)
+	b, is := number(now)
+	if !was || !is {
+		return regional.None
+	}
+	d := b - a
+	if d == 0 {
+		return "No change"
+	}
+	return signed(&d)
 }
 
 // chain is what was passed on from a follow-up: all of it for the region and

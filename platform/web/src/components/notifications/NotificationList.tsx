@@ -11,7 +11,7 @@ import { NotificationStatusAction } from '@/gen/edify/screens/v1/notification_ce
 import type { NotificationItem } from '@/gen/edify/screens/v1/notification_center_pb';
 import { Icon } from '@/components/shell/icons';
 import { badgeClasses } from '@/components/blocks/tones';
-import { priorityPillTone, priorityTone } from '@/lib/notificationCenter';
+import { alike, priorityPillTone, priorityTone, recordName } from '@/lib/notificationCenter';
 
 const PILL = 'inline-flex items-center rounded-full border px-2 py-0.5 text-[length:var(--edify-text-micro-size)]';
 const ICON_TONE: Readonly<Record<string, string>> = {
@@ -58,11 +58,7 @@ function Row({ item, existingWebUrl }: { item: NotificationItem; existingWebUrl:
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[length:var(--edify-text-micro-size)] font-semibold text-[var(--edify-text-subtle)]">
           <span className="whitespace-nowrap">{item.createdLabel}</span>
           {item.senderName ? <span className="whitespace-nowrap text-[var(--edify-text-muted)]">From {item.senderName}</span> : null}
-          {item.contextType ? (
-            <span className="flex min-w-0 items-center gap-1">
-              Link: <strong className="min-w-0 break-all font-bold uppercase text-[var(--edify-text-muted)]">{item.contextType} ({item.contextId})</strong>
-            </span>
-          ) : null}
+          {item.contextType ? <span className="min-w-0 text-[var(--edify-text-muted)]">About: {recordName(item.contextType)}</span> : null}
         </div>
       </div>
       <div className="flex w-full shrink-0 flex-row-reverse flex-wrap items-center justify-between gap-2.5 pl-[3.25rem] sm:w-auto sm:flex-col sm:flex-nowrap sm:items-end sm:justify-start sm:pl-0">
@@ -104,9 +100,27 @@ export function NotificationList({ items, existingWebUrl }: { items: readonly No
   }
   return (
     <ul className="divide-y divide-[var(--edify-border)]" aria-label="Notifications">
-      {items.map((item) => (
-        <Row key={item.id} item={item} existingWebUrl={existingWebUrl} />
-      ))}
+      {alike(items).map(([first, ...more]) =>
+        more.length === 0 ? (
+          <Row key={first.id} item={first} existingWebUrl={existingWebUrl} />
+        ) : (
+          <li key={first.id} className="p-0">
+            <ul>
+              <Row item={first} existingWebUrl={existingWebUrl} />
+            </ul>
+            <details className="border-t border-[var(--edify-border)]">
+              <summary className="flex min-h-11 cursor-pointer items-center px-4 text-[13px] font-semibold text-[var(--brand-primary-text)] sm:px-5">
+                {more.length} more like this
+              </summary>
+              <ul className="divide-y divide-[var(--edify-border)] border-t border-[var(--edify-border)]" aria-label={`More: ${first.title}`}>
+                {more.map((item) => (
+                  <Row key={item.id} item={item} existingWebUrl={existingWebUrl} />
+                ))}
+              </ul>
+            </details>
+          </li>
+        ),
+      )}
     </ul>
   );
 }

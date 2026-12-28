@@ -74,6 +74,12 @@ func (v *view) planning() (*screensv1.GetPageResponse, error) {
 		metrics = append(metrics, regional.MetricOf(a[1], regional.Count(planned), regional.Count(held)+" held this year", planningPath+"?fy="+v.fy+"&area="+a[0]))
 	}
 	find := strings.ToLower(strings.TrimSpace(v.query.Get("q")))
+	// The next days carry what is needed on the way, so the page read here
+	// still says it where there is no signal.
+	ahead, err := v.s.Ahead(v.ctx, v.p)
+	if err != nil {
+		return nil, err
+	}
 	next, past := []*screensv1.PageRow{}, []*screensv1.PageRow{}
 	for _, x := range list {
 		if area != "" && x.area() != area || in != "" && !slices.Contains(x.Countries, in) || find != "" && !strings.Contains(strings.ToLower(x.Title+" "+x.Item), find) {
@@ -82,6 +88,13 @@ func (v *view) planning() (*screensv1.GetPageResponse, error) {
 		text, tone := x.State(v.now)
 		r := regional.RowOf(regional.Cell(x.Starts.In(homecountry.Zone()).Format("2 Jan 2006 15:04")), regional.Link(x.Title, Root+"/"+x.ID), regional.Cell(x.Item), regional.Cell(strings.Join(x.Countries, ", ")), regional.Cell(people(x)), regional.Cell(Modes.Label(x.Mode)), regional.Badge(text, tone))
 		x.offer(r, v.now)
+		if i := slices.IndexFunc(ahead, func(c Carried) bool { return c.ID == x.ID }); i >= 0 {
+			r.Details = append(r.Details, &screensv1.PageFact{Label: "Where", Value: ahead[i].Place})
+			for _, line := range ahead[i].Lines {
+				label, words, _ := strings.Cut(line, ": ")
+				r.Details = append(r.Details, &screensv1.PageFact{Label: label, Value: words})
+			}
+		}
 		if x.Status == Planned {
 			next = append(next, r)
 		} else {
@@ -96,7 +109,7 @@ func (v *view) planning() (*screensv1.GetPageResponse, error) {
 		Actions: []*screensv1.PageAction{desk.Button("Open planning oversight", schoolsPath, false)}}}
 	out.Header.Actions[0].Drawer = false
 	out.Blocks = []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Filters{Filters: &screensv1.PageFilters{Filters: []*screensv1.PageFilter{year, kinds, where}}}}, regional.Strip("", metrics...),
-		regional.Paged("Planned oversight", "Nothing is planned for this year and these filters. Use the buttons above to schedule coaching, a training or a visit.", columns(), next, v.query, "planned_page")}
+		regional.Paged("Planned oversight", "Nothing is planned for this year and these filters. Schedule coaching, a training or a visit to start.", columns(), next, v.query, "planned_page")}
 	if len(past) > 0 {
 		out.Blocks = append(out.Blocks, regional.Paged("Held or cancelled", "", columns(), past, v.query, "past_page"))
 	}

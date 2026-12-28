@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { AUTH_BUTTON, AuthAlert } from '@/components/auth/AuthCard';
+import { ForgetDay } from '@/components/auth/ForgetDay';
 import { SignInService } from '@/gen/edify/identity/v1/sign_in_pb';
 import { gatewayClient } from '@/lib/gateway';
 import { countriesHere } from '@/lib/onboarding';
@@ -65,6 +66,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
 
   return (
     <div className="light grid min-h-full bg-[#e7f4fc] lg:grid-cols-[770fr_670fr]">
+      <ForgetDay />
       {/* Nobody is signed in: what a person kept on this phone is not listed until they are (public/field-outbox.js). */}
       <script dangerouslySetInnerHTML={{ __html: "try{localStorage.removeItem('edify_outbox_owner')}catch(e){}" }} />
       <section

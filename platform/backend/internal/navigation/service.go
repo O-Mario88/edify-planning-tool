@@ -111,6 +111,9 @@ func (s *Service) arrange(ctx context.Context, p auth.Principal, out *screensv1.
 				item.Pages = append(item.Pages, x)
 			}
 		}
+		if len(item.Pages) == 0 {
+			take(Page{URL: e.URL}) // Its own page is the entry itself.
+		}
 		main.Items = append(main.Items, item)
 		if e.Bottom {
 			out.Bottom = append(out.Bottom, item)

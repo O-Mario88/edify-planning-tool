@@ -64,7 +64,7 @@ func (v *view) matters(t *tables, goals map[string]achieved) ([]matter, error) {
 	}
 	out := []matter{}
 	for _, p := range v.countries {
-		if !v.leads(p.ID) {
+		if !v.covers(p.ID) {
 			continue
 		}
 		out = append(out, v.mattersOf(p, of[p.ID], goals[p.ID].Pct, sent)...)
@@ -100,8 +100,8 @@ func (v *view) mattersOf(p place, x *tally, goal *float64, sent []*follow) []mat
 		director, holder = a.Name+", Country Director", a.UserID
 		break
 	}
-	director = firstWords(director, "No Country Director is in post")
 	kept, apart := v.awayAt(p.ID)
+	director = firstWords(director, map[bool]string{true: "the Country Director of " + p.Name, false: "no Country Director is in post"}[apart])
 	add := func(m matter) {
 		m.country, m.who = p.ID, firstWords(m.who, director)
 		m.by = v.today.AddDate(0, 0, map[bool]int{true: 7, false: 14}[m.grave])
@@ -194,6 +194,17 @@ func firstWords(list ...string) string {
 
 func opens(label, href string) *screensv1.PageAction {
 	return &screensv1.PageAction{Key: "button", Label: label, Enabled: true, Href: href}
+}
+
+// callWith is the call from a country's row, about the first of its figures
+// that is behind.
+func (v *view) callWith(p place, x *tally, goal *float64) *screensv1.PageAction {
+	list := v.mattersOf(p, x, goal, nil)
+	if len(list) == 0 {
+		return desk.Button("Schedule a call", schedulePage+"?kind=meeting&country="+p.ID, false)
+	}
+	m := slices.MinFunc(list, func(a, b matter) int { return matterRank[a.key] - matterRank[b.key] })
+	return desk.Button("Schedule a call", callAbout(p, m), false)
 }
 
 // callAbout schedules a meeting with a country, its agenda filled from the

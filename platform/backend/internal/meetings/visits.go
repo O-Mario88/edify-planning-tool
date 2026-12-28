@@ -1,6 +1,7 @@
 package meetings
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -39,11 +40,17 @@ func (m Meeting) named() []string {
 // schoolPage is where an overseer reads one school.
 const schoolPage = regional.Root + "/program/records/school-"
 
-// visited are the schools a visit is to, each with its SSA this year and the
-// year before and the support it has had this year, so that whoever goes
-// knows the school before arriving. Only schools of the reader's countries
-// are drawn.
-func (v *view) visited(m Meeting, in []orgstructure.Country, link bool) (*screensv1.PageBlock, error) {
+// visitedSchool is one school of a visit, with its SSA this year and the year
+// before and the support it has had this year.
+type visitedSchool struct {
+	ID, Code, Name, Type, Owner string
+	Now, Before                 *float64
+	Visits, Trainings           int
+	Last                        *time.Time
+}
+
+// schoolsOf are the schools a visit is to, those of the countries given.
+func schoolsOf(ctx context.Context, q querier, m Meeting, in []orgstructure.Country) ([]visitedSchool, error) {
 	ids := m.named()
 	if m.Kind != "visit" || len(ids) == 0 {
 		return nil, nil
@@ -52,13 +59,7 @@ func (v *view) visited(m Meeting, in []orgstructure.Country, link bool) (*screen
 	if y, err := strconv.Atoi(m.FY); err == nil {
 		before = strconv.Itoa(y - 1)
 	}
-	type school struct {
-		ID, Code, Name, Type, Owner string
-		Now, Before                 *float64
-		Visits, Trainings           int
-		Last                        *time.Time
-	}
-	rows, err := v.s.DB.Query(v.ctx, `SELECT s.id, s.school_id, s.name, COALESCE(s.school_type::text, ''), COALESCE(u.name, ''),
+	rows, err := q.Query(ctx, `SELECT s.id, s.school_id, s.name, COALESCE(s.school_type::text, ''), COALESCE(u.name, ''),
  (SELECT r.average_score::float8 FROM ssa_record r WHERE r.school_id = s.id AND r.fy = $3 AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' ORDER BY r.date_of_ssa DESC, r.id LIMIT 1),
  (SELECT r.average_score::float8 FROM ssa_record r WHERE r.school_id = s.id AND r.fy = $4 AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' ORDER BY r.date_of_ssa DESC, r.id LIMIT 1),
  COALESCE(w.visits, 0)::int, COALESCE(w.trainings, 0)::int, w.last
@@ -69,9 +70,21 @@ func (v *view) visited(m Meeting, in []orgstructure.Country, link bool) (*screen
 	if err != nil {
 		return nil, fmt.Errorf("meetings: reading the schools of a visit: %w", err)
 	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[school])
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[visitedSchool])
 	if err != nil {
 		return nil, fmt.Errorf("meetings: reading the schools of a visit: %w", err)
+	}
+	return list, nil
+}
+
+// visited draws them, so that whoever goes knows the school before arriving.
+func (v *view) visited(m Meeting, in []orgstructure.Country, link bool) (*screensv1.PageBlock, error) {
+	if m.Kind != "visit" || len(m.named()) == 0 {
+		return nil, nil
+	}
+	list, err := schoolsOf(v.ctx, v.s.DB, m, in)
+	if err != nil {
+		return nil, err
 	}
 	out := []*screensv1.PageRow{}
 	for _, x := range list {

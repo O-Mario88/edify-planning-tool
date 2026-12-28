@@ -228,7 +228,11 @@ func (v *view) countryTable(t *tables, goals map[string]achieved) *screensv1.Pag
 		x := of[p.ID]
 		kept, apart := v.awayAt(p.ID)
 		if apart && x == nil {
-			out = append(out, v.gone(kept, 6))
+			row := v.gone(kept, 6)
+			if v.covers(p.ID) {
+				desk.Act(row, v.callWith(p, nil, nil))
+			}
+			out = append(out, row)
 			continue
 		}
 		if x == nil {
@@ -253,6 +257,9 @@ func (v *view) countryTable(t *tables, goals map[string]achieved) *screensv1.Pag
 		if apart {
 			// Its lists are in its own copy: here it has its totals.
 			row.Details = append(row.Details, factsOf("Figures", kept.state(v.now)).Facts...)
+			if v.covers(p.ID) && tone != "success" && tone != "neutral" {
+				desk.Act(row, v.callWith(p, x, pct))
+			}
 			out = append(out, row)
 			continue
 		}

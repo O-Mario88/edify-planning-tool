@@ -93,7 +93,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
         <ViewportSync served={view} />
         <RealtimeBridge />
         <LoadAhead usual={[...navigation.bottom, ...sections.flatMap((section) => section.items)].map((item) => item.url)} />
-        <OfflineSupport userId={person?.userId ?? ''} />
+        <OfflineSupport userId={person?.userId ?? ''} role={account.activeRole} />
         <DrawerHost />
       </div>
     </div>
