@@ -231,7 +231,7 @@ func (s *Service) activityDetail(ctx context.Context, p auth.Principal, id, webP
 	var ownerID, ownerName, partnerID, partnerName string
 	var plannedDate, actualDate *time.Time
 	var teachers, leaders, other int
-	var estCents int64
+	var estCents int64 // whole shillings, despite the column's name
 
 	err = s.db.QueryRow(ctx, `
 SELECT COALESCE(NULLIF(a.activity_name_snapshot, ''), NULLIF(a.purpose_intervention, ''), a.activity_type, 'Activity'),
@@ -315,7 +315,7 @@ WHERE a.id = $1 AND a.deleted_at IS NULL`, id).Scan(
 	}
 	// A partner's own money is on its My Plan and payments pages.
 	if !partner {
-		facts = append(facts, &screensv1.PageFact{Label: "Estimated Cost", Value: fmtUGX(estCents / 100)})
+		facts = append(facts, &screensv1.PageFact{Label: "Estimated Cost", Value: fmtUGX(estCents)})
 	}
 
 	strip := &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
