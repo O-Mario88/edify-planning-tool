@@ -33,7 +33,7 @@ func (s subject) ref() string { return s.Kind + ":" + s.ID }
 var issues = desk.Choices{
 	{"planning", "Planning is behind"}, {"execution", "Planned work is not being done"}, {"package", "Core package is incomplete"}, {"ssa", "SSA is low or declining"},
 	{"support", "A Program Lead needs support"}, {"training", "Schools have had no training"}, {"attendance", "Cluster attendance is low"}, {"partner", "Partner work is behind"},
-	{"application", "Training is not being applied"}, {"edtech", "Technology is not being used"}, {"online", "Online courses are not completed"}, {"finance", "Financial health is low"},
+	{"application", "Training is not being applied"}, {"edtech", "Technology is not being used"}, {"finance", "Financial health is low"},
 	{"peer", "A strong cluster others can learn from"}, {"champion", "A school ready for Champion review"}, {"data", "Data is missing"}, {"priority", "A priority is off track"},
 	{"targets", "Targets are not shared out"}, {"quality", "Quality needs work"}, {"attention", "Needs attention"},
 }

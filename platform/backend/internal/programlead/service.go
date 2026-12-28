@@ -327,7 +327,7 @@ var menu = []struct{ page, label, icon string }{
 // one of these pages, or a tab of the dashboard, opens them: the menu stays
 // short and nothing is out of reach.
 var Folded = []string{
-	regional.Root + "/workspace", regional.Root + "/programs", regional.Root + "/business-transformation", regional.Root + "/online-training", regional.Root + "/budget",
+	regional.Root + "/workspace", regional.Root + "/programs", regional.Root + "/business-transformation", regional.Root + "/budget",
 	regional.Root + "/reports", regional.Root + "/tasks", "/edtech/workspace", "/edtech/strategy", "/edtech/programs", "/edtech/partners", "/edtech/reviews",
 }
 

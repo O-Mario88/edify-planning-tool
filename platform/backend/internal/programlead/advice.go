@@ -49,7 +49,6 @@ var conditions = []struct{ key, label, issue, also, path string }{
 	{"partner_completion", "Partner work is behind", "partner", "Observe the partner", qualityPage + "/observe"},
 	{"not_applied", "Training not seen in use", "application", "Observe a classroom", qualityPage + "/observe"},
 	{"edtech_use", "Technology is not working", "edtech", "", ""},
-	{"online_completion", "Online courses are not completed", "online", "", ""},
 	{"financial_health", "Financial health is low", "finance", "", ""},
 	{"strong_cluster", "A strong cluster to learn from", "peer", "Record a good practice", practicePage + "/new"},
 	{"champion_review", "Ready for Champion review", "champion", "", ""},
@@ -126,12 +125,7 @@ func (s *Service) implementation(ctx ctxt, at place, t *tables) ([]*analyticsv1.
 	if err != nil {
 		return nil, err
 	}
-	online, err := s.region.OnlineByCountry(ctx, ids, t.fy)
-	if err != nil {
-		return nil, err
-	}
 	country.DevicesChecked, country.DevicesWorking = n(tech[at.ID].UnitsChecked), n(tech[at.ID].Working)
-	country.OnlineTeachers, country.OnlineCompleted = n(online[at.ID].Teachers), n(online[at.ID].Completed)
 	for _, x := range leads {
 		if x.Key != "" {
 			out = append(out, &analyticsv1.ImplementationFacts{Kind: "staff", Id: x.Key, FellDue: n(x.Due), DoneOfDue: n(x.DueDone)})

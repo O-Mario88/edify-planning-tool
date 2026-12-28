@@ -642,7 +642,9 @@ func (v *view) partnerQuality() (map[string]*float64, error) {
 	return out, err
 }
 
-// Departments: what the departments' own pages hold, side by side.
+// Departments: what the departments' own pages hold, side by side. Teacher
+// online learning is not among them: it is the Teacher Online Learning
+// Manager's alone (the owner's decision, 2026-12-28).
 
 func (v *view) departmentsTab(*tables) ([]*screensv1.PageBlock, error) {
 	ids := idsOf(v.countries)
@@ -658,17 +660,12 @@ func (v *view) departmentsTab(*tables) ([]*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
-	online, err := v.s.region.OnlineByCountry(v.ctx, ids, v.fy)
-	if err != nil {
-		return nil, err
-	}
-	bt, et, ol, sp := []*screensv1.PageRow{}, []*screensv1.PageRow{}, []*screensv1.PageRow{}, []*screensv1.PageRow{}
+	bt, et, sp := []*screensv1.PageRow{}, []*screensv1.PageRow{}, []*screensv1.PageRow{}
 	for _, p := range v.countries {
-		l, x, o, g := loans[p.ID], tech[p.ID], online[p.ID], program[p.ID]
+		l, x, g := loans[p.ID], tech[p.ID], program[p.ID]
 		about := subject{Kind: "country", ID: p.ID}
 		bt = append(bt, v.follow(regional.RowOf(regional.Cell(p.Name), num(l.LoansDisbursed), num(l.SchoolsImpacted), num(l.EdtechLoans), regional.Cell(regional.Of(l.VerificationDone, l.VerificationDue)), num(l.StudentsReached)), about, p.ID, "finance"))
 		et = append(et, v.follow(regional.RowOf(regional.Cell(p.Name), regional.Cell(regional.Of(x.Schools, g.Schools)), num(x.Units), regional.Cell(regional.Of(x.Working, x.UnitsChecked)), num(x.Attendances), num(x.Projects)), about, p.ID, "edtech"))
-		ol = append(ol, v.follow(regional.RowOf(regional.Cell(p.Name), num(o.Held), num(o.Schools), num(o.Teachers), num(o.Leaders), num(o.Completed)), about, p.ID, "online"))
 		sp = append(sp, v.follow(regional.RowOf(regional.Cell(p.Name), num(g.Projects), num(g.ProjectActivities), num(g.ProjectDelivered), shareCell(regional.ShareOf(g.ProjectDelivered, g.ProjectActivities))), about, p.ID, "execution"))
 	}
 	table := func(title, page string, rows []*screensv1.PageRow, columns ...*screensv1.PageColumn) *screensv1.PageBlock {
@@ -679,7 +676,6 @@ func (v *view) departmentsTab(*tables) ([]*screensv1.PageBlock, error) {
 	n := regional.Num
 	return append([]*screensv1.PageBlock{table("Business Transformation", regional.Root+"/business-transformation?fy="+v.fy, bt, n("Loans paid out"), n("Schools financed"), n("EdTech loans"), n("Use verified"), n("Students in those schools")),
 		table("Education Technology", regional.Root+"/edtech?fy="+v.fy, et, n("Schools with technology"), n("Devices"), n("Working of those checked"), n("Teacher attendances"), n("Projects")),
-		table("Teacher Online Learning", regional.Root+"/online-training?fy="+v.fy, ol, n("Sessions held"), n("Schools"), n("Teachers"), n("Leaders"), n("Completed")),
 		table("Special Projects", "/special-projects", sp, n("Projects"), n("Activities planned"), n("Delivered"), n("Share"))},
 		v.related(&screensv1.PageLink{Text: "EdTech Workspace", Href: "/edtech/workspace"}, &screensv1.PageLink{Text: "EdTech Strategy and Plans", Href: "/edtech/strategy"}, &screensv1.PageLink{Text: "EdTech Programs", Href: "/edtech/programs"},
 			&screensv1.PageLink{Text: "EdTech Partners", Href: "/edtech/partners"}, &screensv1.PageLink{Text: "EdTech Reviews and Tasks", Href: "/edtech/reviews"}, &screensv1.PageLink{Text: "Program implementation", Href: regional.Root + "/programs"})...), nil

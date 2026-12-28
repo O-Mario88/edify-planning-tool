@@ -18,7 +18,7 @@ import (
 const practicePage = Root + "/practices"
 
 var categories = desk.Choices{{"school", "School improvement"}, {"teacher", "Teacher development"}, {"cluster", "Cluster management"}, {"core", "Core school transformation"}, {"leadership", "Leadership development"}, {"christ_centered", "Christ-centered education"},
-	{"technology", "Education technology"}, {"finance", "Financial sustainability"}, {"partner", "Partner implementation"}, {"online", "Online learning"}, {"innovation", "Innovation"}, {"efficiency", "Program efficiency"}}
+	{"technology", "Education technology"}, {"finance", "Financial sustainability"}, {"partner", "Partner implementation"}, {"innovation", "Innovation"}, {"efficiency", "Program efficiency"}}
 
 var audiences = desk.Choices{{"region", "Program leaders of the region"}, {"countries", "Every country of the region"}}
 

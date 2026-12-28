@@ -220,7 +220,7 @@ func suggested(issue string, x subject) (ask, title, action, expected string) {
 		ask, action, expected = "develop", "Agree coaching for the person and its dates.", "A coaching plan with dates."
 	case "peer", "champion":
 		ask, action, expected = "intervene", "Confirm the evidence, and propose who could learn from it.", "A confirmed example and a plan to share it."
-	case "ssa", "application", "training", "attendance", "finance", "edtech", "online":
+	case "ssa", "application", "training", "attendance", "finance", "edtech":
 		ask, action, expected = "intervene", "Agree the support this needs and plan it.", "Support planned with dates, and its result."
 	}
 	return ask, short(name+": "+x.Name, 200), action, expected

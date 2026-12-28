@@ -246,7 +246,7 @@ func saveReschedule(c *call, f *sheet) (desk.Answer, error) {
 }
 
 var areaNames = desk.Choices{{"priorities", "Priorities"}, {"planning", "School visits planned"}, {"visits", "School visits"}, {"training", "Training"}, {"core", "Core package"}, {"ssa", "SSA improvement"}, {"clusters", "Cluster meetings"}, {"partners", "Partner delivery"}, {"verified", "Verification"},
-	{"edtech", "Education Technology"}, {"business", "Business Transformation"}, {"online", "Teacher Online Learning"}, {"projects", "Special Projects"}, {"money", "Budget used"}, {"general", "The country as a whole"}}
+	{"edtech", "Education Technology"}, {"business", "Business Transformation"}, {"projects", "Special Projects"}, {"money", "Budget used"}, {"general", "The country as a whole"}}
 
 // reviewer is whether they take part in a country's reviews: they comment.
 func (r *reader) reviewer(country string) bool { return r.leads(country) || r.directs(country) }

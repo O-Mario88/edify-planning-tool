@@ -386,12 +386,12 @@ func TestRegionalPagesRefuseEveryoneElse(t *testing.T) {
 		"rvp":  {"direct-reports", "countries", "priorities", "work-plan", "performance", "programs", "hr", "business-transformation", "edtech", "online-training", "budget", "reports", "structure"},
 		"hrd":  {"hr", "structure"},
 		"bto":  {"business-transformation"},
-		"rpl":  {"programs", "business-transformation", "edtech", "online-training", "budget"},
+		"rpl":  {"programs", "business-transformation", "edtech", "budget"},
 		"retl": {"edtech"},
 		"otc":  {"online-training"},
 	}
 	never := map[string][]string{
-		"hrd": {"direct-reports", "budget", "business-transformation"}, "bto": {"direct-reports", "hr"}, "rpl": {"direct-reports", "hr", "structure"},
+		"hrd": {"direct-reports", "budget", "business-transformation"}, "bto": {"direct-reports", "hr"}, "rpl": {"direct-reports", "hr", "structure", "online-training"},
 		"retl": {"direct-reports", "hr", "budget"}, "otc": {"direct-reports", "hr", "budget", "business-transformation"}, "acd": {"direct-reports", "hr"}, "cd": {"direct-reports", "hr"},
 		"cceo": {"workspace", "direct-reports", "countries", "work-plan", "performance", "programs", "hr", "business-transformation", "edtech", "online-training", "budget", "reports", "structure", "priorities", "tasks"},
 	}
