@@ -810,11 +810,11 @@ BEGIN
   IF p_spent < 0 OR p_returned < 0 THEN
     RETURN 'negative';
   END IF;
-  -- uniq_advance_accountability_netsuite_id: a NetSuite Code clears at most
-  -- one advance. The existing view stamped one code on every advance and met
-  -- the constraint as an error after the first; here it is a refusal.
+  -- A NetSuite Code clears one activity, and all of its advances share it
+  -- (the owner's decision, 2026-12-28). The table's trigger keeps the rule;
+  -- here it is a refusal.
   IF EXISTS (SELECT 1 FROM public.advance_request o
-              WHERE o.accountability_netsuite_id = btrim(p_netsuite) AND o.id <> p_advance) THEN
+              WHERE o.accountability_netsuite_id = btrim(p_netsuite) AND o.activity_id IS DISTINCT FROM r.activity_id) THEN
     RETURN 'netsuite_used';
   END IF;
   -- _effective_disbursed.

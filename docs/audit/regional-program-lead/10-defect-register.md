@@ -6,14 +6,14 @@ fault confirmed by hand only.
 
 | No. | Severity | Defect | State | Evidence |
 |---|---|---|---|---|
-| RPL-D01 | High | The fund requests of the two regional roles went to any Country Director, and the Regional Vice President was refused | Fixed on the owner's decision | Tested: `TestTheRegionalLeadsMoneyGoesToTheVicePresident` |
-| RPL-D02 | High | An activity with several cost lines cannot be accounted for by any role: one NetSuite code clears one advance | Open, the owner decides | Seen; also doc 189 |
+| RPL-D01 | High | The fund requests of the two regional roles went to any Country Director, and the Regional Vice President was refused | Fixed on the owner's decision | Tested: `TestTheRegionalRolesMoneyGoesToTheVicePresident` |
+| RPL-D02 | High | An activity with several cost lines cannot be accounted for by any role: one NetSuite code clears one advance | Fixed on the owner's decision: one code per activity | Tested: `TestTheRegionalRolesMoneyGoesToTheVicePresident`, `AdvanceNetSuiteIdUniquenessTest` |
 | RPL-D03 | High | The gateway's database role could not read how far the `program_lead`, `edtech`, `org_structure` and `teacher_learning` schemas were, so their workers never ran | Fixed; the last two on the Teacher Online Learning Manager's branch | Tested: `TestTheGatewayReadsHowFarItsSchemasAre` |
 | RPL-D04 | High | A country that did not answer was shown as zero | Fixed | Tested: `TestCountriesKeptInTheirOwnDatabasesAreReadTogether` |
 | RPL-D05 | High | The Regional Program Lead was given the Teacher Online Learning Manager's pages | Fixed on the owner's decision | Tested: `TestRegionalPagesRefuseEveryoneElse` |
-| RPL-D06 | Medium | An activity's own page showed its estimated cost at a hundredth, for every role | Fixed | Tested: `TestTheRegionalLeadsMoneyGoesToTheVicePresident` |
+| RPL-D06 | Medium | An activity's own page showed its estimated cost at a hundredth, for every role | Fixed | Tested: `TestTheRegionalRolesMoneyGoesToTheVicePresident` |
 | RPL-D07 | Medium | The dashboard took 23 seconds over 15,466 schools | Fixed: 1.1 seconds the first time, 35 ms after | Measured |
 | RPL-D08 | Medium | The menu named Program Oversight twice, and its main button opened the wrong page | Fixed | Tested: `TestTheProgramLeadsMenuIsShortAndLosesNothing` |
-| RPL-D09 | Medium | Both regional roles were offered each other's activities to plan, and saw each other's meetings | Being fixed on the Teacher Online Learning Manager's branch | Read in the code |
-| RPL-D10 | Medium | Planning, My Plan and Completed Activities opened for both roles but were in neither menu | Being fixed on the Teacher Online Learning Manager's branch | Seen |
+| RPL-D09 | Medium | Both regional roles were offered each other's activities to plan, and saw each other's meetings | Fixed on the Teacher Online Learning Manager's branch | Tested there: `regional_roles_test.go` |
+| RPL-D10 | Medium | Planning, My Plan and Completed Activities opened for both roles but were in neither menu | Fixed on the Teacher Online Learning Manager's branch | Seen |
 | RPL-D11 | Low | A count of zero overdue coaching sessions is shown in red | Open | Seen |

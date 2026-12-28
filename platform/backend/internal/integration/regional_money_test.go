@@ -9,18 +9,24 @@ import (
 	"time"
 )
 
-// What the Regional Program Lead spends is asked for once, approved by the
-// Regional Vice President alone, paid and received, and accounted for up the
-// same line. A Country Director decides on none of it (RPL-22 to RPL-26).
-func TestTheRegionalLeadsMoneyGoesToTheVicePresident(t *testing.T) {
+// What a regional role spends is asked for once, approved by the Regional
+// Vice President alone, paid and received, and accounted for up the same
+// line. A Country Director decides on none of it (RPL-22 to RPL-26).
+func TestTheRegionalRolesMoneyGoesToTheVicePresident(t *testing.T) {
+	for who, colleague := range map[string]string{"rpl": "otc", "otc": "rpl"} {
+		t.Run(who, func(t *testing.T) { regionalMoney(t, who, colleague) })
+	}
+}
+
+func regionalMoney(t *testing.T, who, colleague string) {
 	r, _ := startProgram(t)
 	r.dropsMeetingWork()
 	r.tokens["accountant"] = sessionOf(t, "accountant@edify.org", seededPassword).GetAccessToken()
 	day := openDay(time.Now().UTC().Truncate(24 * time.Hour))
-	r.saves("rpl", meetingRoot+"/plan", r.plan(day, "time", "23:00", "minutes", "30", "mode", "physical", "venue", "Kampala office", "expect", "12"))
+	r.saves(who, meetingRoot+"/plan", r.plan(day, "time", "23:00", "minutes", "30", "mode", "physical", "venue", "Kampala office", "expect", "12"))
 	meeting := meetingRoot + "/" + r.newest()
 	activity := r.text(`SELECT activity_id FROM org_structure.online_session WHERE id::text = $1`, r.newest())
-	owner := r.ids["rpl"]
+	owner := r.ids[who]
 	t.Cleanup(func() {
 		for _, table := range []string{"ia_verification_checklist", "ia_verification_decision"} {
 			r.exec(`DELETE FROM `+table+` WHERE verification_id IN (SELECT id FROM ia_verification WHERE activity_id = $1)`, activity)
@@ -41,20 +47,10 @@ func TestTheRegionalLeadsMoneyGoesToTheVicePresident(t *testing.T) {
 	if err != nil || n < 1000 {
 		t.Fatalf("the meeting costs %q", cost)
 	}
-	r.shows("rpl", "/my-plan/"+activity, cost[:len(cost)-3]+","+cost[len(cost)-3:])
-	// One NetSuite code clears one advance, so accounts for an activity with
-	// several cost lines are refused for every role (the owner is to decide,
-	// docs/migration/189): this meeting keeps one.
-	kept := r.text(`SELECT min(id) FROM activity_schedule_cost_line WHERE activity_id = $1`, activity)
-	for _, sql := range []string{`DELETE FROM weekly_fund_request_line WHERE activity_budget_line_id IN (SELECT id FROM activity_schedule_cost_line WHERE activity_id = $1 AND id <> $2)`,
-		`DELETE FROM advance_request WHERE activity_id = $1 AND budget_line_id <> $2`, `DELETE FROM activity_schedule_cost_line WHERE activity_id = $1 AND id <> $2`} {
-		r.exec(sql, activity, kept)
-	}
-	cost = r.text(`SELECT total_cost::bigint::text FROM activity_schedule_cost_line WHERE activity_id = $1`, activity)
+	r.shows(who, "/my-plan/"+activity, cost[:len(cost)-3]+","+cost[len(cost)-3:])
 	monday := day.AddDate(0, 0, -(int(day.Weekday())+6)%7).Format(time.DateOnly)
-	r.page("rpl", "/fund-requests/weekly?week="+monday)
+	r.page(who, "/fund-requests/weekly?week="+monday)
 	week := r.text(`SELECT weekly_fund_request_id FROM weekly_fund_request_line l JOIN activity_schedule_cost_line c ON c.id = l.activity_budget_line_id WHERE c.activity_id = $1 LIMIT 1`, activity)
-	r.exec(`UPDATE weekly_fund_request SET total_amount = $2::bigint WHERE id = $1`, week, cost)
 	stands := func(want string) {
 		t.Helper()
 		r.is(want, `SELECT status FROM weekly_fund_request WHERE id = $1`, week)
@@ -65,24 +61,24 @@ func TestTheRegionalLeadsMoneyGoesToTheVicePresident(t *testing.T) {
 		requests = budget + "/requests/"
 	)
 	send := "/fund-requests/weekly/" + week
-	r.saves("rpl", send+"/confirm", nil)
+	r.saves(who, send+"/confirm", nil)
 	stands("submitted_to_rvp")
 	r.is("1", `SELECT count(DISTINCT recipient_id)::text FROM notification WHERE recipient_id <> $2 AND (context_id = $1 OR target_route LIKE '%' || $1 || '%')`, week, owner)
 
 	r.shows("rvp", budget, waiting, "Fund request")
 	r.shows("rvp", "/todos", "Approve a Fund Request")
-	for _, who := range []string{"rpl", "cd", "accountant", "otc"} {
-		r.refuses(who, send+"/approve", nil, "")
-		r.refuses(who, requests+week+"/approve", nil, "")
-		r.refuses(who, requests+week+"/return", map[string]string{"reason": "Not needed."}, "")
+	for _, x := range []string{who, "cd", "accountant", colleague} {
+		r.refuses(x, send+"/approve", nil, "")
+		r.refuses(x, requests+week+"/approve", nil, "")
+		r.refuses(x, requests+week+"/return", map[string]string{"reason": "Not needed."}, "")
 	}
 	stands("submitted_to_rvp")
 
 	// Sent back with a reason, corrected, and sent again.
 	r.saves("rvp", requests+week+"/return", map[string]string{"reason": "Hold it online instead."})
 	stands("returned_by_cd")
-	r.shows("rpl", "/fund-requests/weekly?week="+monday, "Hold it online instead.")
-	r.saves("rpl", send+"/confirm", nil)
+	r.shows(who, "/fund-requests/weekly?week="+monday, "Hold it online instead.")
+	r.saves(who, send+"/confirm", nil)
 	stands("submitted_to_rvp")
 	r.saves("rvp", requests+week+"/approve", nil)
 	stands("confirmed_for_advance")
@@ -92,20 +88,20 @@ func TestTheRegionalLeadsMoneyGoesToTheVicePresident(t *testing.T) {
 
 	r.saves("accountant", "/finance/actions/drawer?action=disburse_advance&request_id="+week, map[string]string{"amount": cost, "method": "cash", "reference": "R-1"})
 	stands("disbursed")
-	r.saves("rpl", send+"/confirm-receipt", map[string]string{"bank_message_received": "yes"})
-	r.saves("rpl", meeting+"/start", nil)
-	r.saves("rpl", meeting+"/attendance", map[string]string{"ids": r.text(`SELECT id::text FROM org_structure.meeting_person WHERE session_id::text = $1 AND name = 'Ada Guest'`, r.newest()), "state": "present"})
-	minutes := stageFile(t, r.tokens["rpl"], "minutes.pdf", "application/pdf", []byte("%PDF-1.4\n%%EOF\n"))
-	r.saves("rpl", meeting+"/complete", map[string]string{"day": time.Now().Format(time.DateOnly), "from": "06:00", "to": "07:00", "topics": "The term", "achieved": "Agreed", "files": minutes, "file": minutes})
+	r.saves(who, send+"/confirm-receipt", map[string]string{"bank_message_received": "yes"})
+	r.saves(who, meeting+"/start", nil)
+	r.saves(who, meeting+"/attendance", map[string]string{"ids": r.text(`SELECT id::text FROM org_structure.meeting_person WHERE session_id::text = $1 AND name = 'Ada Guest'`, r.newest()), "state": "present"})
+	minutes := stageFile(t, r.tokens[who], "minutes.pdf", "application/pdf", []byte("%PDF-1.4\n%%EOF\n"))
+	r.saves(who, meeting+"/complete", map[string]string{"day": time.Now().Format(time.DateOnly), "from": "06:00", "to": "07:00", "topics": "The term", "achieved": "Agreed", "files": minutes, "file": minutes})
 
-	receipt := stageFile(t, r.tokens["rpl"], "receipt.pdf", "application/pdf", []byte("%PDF-1.4\n%%EOF\n"))
-	r.saves("rpl", "/my-plan/"+activity+"/accountability", map[string]string{"amount_spent": cost, "amount_returned": "0", "netsuite_code": "EXP-" + week, "receipt_file": receipt})
+	receipt := stageFile(t, r.tokens[who], "receipt.pdf", "application/pdf", []byte("%PDF-1.4\n%%EOF\n"))
+	r.saves(who, "/my-plan/"+activity+"/accountability", map[string]string{"amount_spent": cost, "amount_returned": "0", "netsuite_code": "EXP-" + week, "receipt_file": receipt})
 	r.shows("rvp", budget, waiting, "Accounts")
 	r.shows("rvp", "/todos", "Approve Fund Accountability")
 	for _, id := range strings.Fields(r.text(`SELECT string_agg(id, ' ') FROM advance_request WHERE activity_id = $1 AND status = 'accountability_pl_pending'`, activity)) {
-		for _, who := range []string{"rpl", "cd", "otc"} {
-			r.refuses(who, "/fund-requests/advances/"+id+"/pl-approve", nil, "")
-			r.refuses(who, budget+"/accounts/"+id+"/approve", nil, "")
+		for _, x := range []string{who, "cd", colleague} {
+			r.refuses(x, "/fund-requests/advances/"+id+"/pl-approve", nil, "")
+			r.refuses(x, budget+"/accounts/"+id+"/approve", nil, "")
 		}
 		r.saves("rvp", budget+"/accounts/"+id+"/approve", nil)
 	}
@@ -114,5 +110,7 @@ func TestTheRegionalLeadsMoneyGoesToTheVicePresident(t *testing.T) {
 	r.tokens["ia"] = sessionOf(t, "ia@edify.org", seededPassword).GetAccessToken()
 	r.saves("ia", "/ia/verification/"+activity+"/verify", nil)
 	r.saves("accountant", settle, nil)
-	r.is("accounted "+cost, `SELECT status || ' ' || accounted_amount FROM advance_request WHERE activity_id = $1`, activity)
+	// Every cost line is settled under the activity's one NetSuite code.
+	r.is("accounted 1 "+cost, `SELECT string_agg(DISTINCT status, ' ') || ' ' || count(DISTINCT accountability_netsuite_id) || ' ' || sum(accounted_amount) FROM advance_request WHERE activity_id = $1`, activity)
+	r.is("true", `SELECT (count(*) > 1)::text FROM advance_request WHERE activity_id = $1`, activity)
 }

@@ -294,20 +294,40 @@ class AdvanceRequestMoneyFloorsTest(AdvanceRequestFixture):
 class AdvanceNetSuiteIdUniquenessTest(AdvanceRequestFixture):
     """INTG-07. approve_accountability() clears an advance on this field
     merely being non-empty, so without uniqueness one NetSuite expense
-    reference satisfied that gate on unlimited advances."""
+    reference satisfied that gate on unlimited activities."""
 
-    def test_one_netsuite_code_cannot_clear_two_advances(self):
-        self.advance(
-            accountability_netsuite_id="NS-4471",
-            status=AdvanceRequestStatus.ACCOUNTABILITY_PENDING,
+    def other_activity(self):
+        return Activity.objects.create(
+            school=self.school,
+            delivery_type="staff",
+            activity_type=ActivityType.SCHOOL_VISIT,
+            status="scheduled",
+            fy="2026",
+            quarter="Q2",
+            responsible_staff_id="con-staff-1",
         )
+
+    def test_one_netsuite_code_cannot_clear_two_activities(self):
+        self.advance(accountability_netsuite_id="NS-4471")
+        other = self.other_activity()
         self.assert_refused(
             lambda: self.advance(
+                activity=other,
                 accountability_netsuite_id="NS-4471",
                 status=AdvanceRequestStatus.ACCOUNTABILITY_PENDING,
             ),
             why="the finance gate would treat both as accounted for",
         )
+        # Nor may a later correction bring the two together.
+        second = self.advance(activity=other, accountability_netsuite_id="NS-4472")
+        second.accountability_netsuite_id = "NS-4471"
+        self.assert_refused(second.save, why="an update is held to the same rule")
+
+    def test_the_advances_of_one_activity_share_its_code(self):
+        """Staff file one expense report for a visit's transport and lunch."""
+        self.advance(accountability_netsuite_id="NS-4471")
+        second = self.advance(accountability_netsuite_id="NS-4471")
+        self.assertEqual(second.accountability_netsuite_id, "NS-4471")
 
     def test_distinct_netsuite_codes_are_accepted(self):
         self.advance(accountability_netsuite_id="NS-0001")
@@ -396,13 +416,6 @@ class MigrationPreCheckTest(AdvanceRequestFixture):
         with connection.cursor() as cursor:
             cursor.execute(f"ALTER TABLE {table} DROP CONSTRAINT {constraint}")
 
-    @staticmethod
-    def _drop_index(name):
-        from django.db import connection
-
-        with connection.cursor() as cursor:
-            cursor.execute(f"DROP INDEX {name}")
-
     def test_a_negative_amount_names_the_table_column_count_and_row(self):
         self._drop("fund_request", "fund_request_total_amount_non_negative")
         bad = self.fund_request(total_amount=-9_000)
@@ -425,7 +438,6 @@ class MigrationPreCheckTest(AdvanceRequestFixture):
         self.migration.check_netsuite_ids_unique(self.registry, None)
 
     def test_a_shared_netsuite_code_names_the_code_and_an_advance(self):
-        self._drop_index("uniq_advance_accountability_netsuite_id")
         first = self.advance(accountability_netsuite_id="NS-SHARED")
         self.advance(accountability_netsuite_id="NS-SHARED")
 
@@ -441,7 +453,6 @@ class MigrationPreCheckTest(AdvanceRequestFixture):
     def test_blank_codes_are_not_reported_as_duplicates(self):
         """The guard must match the index predicate exactly, or it would
         abort a deploy over rows the index would happily accept."""
-        self._drop_index("uniq_advance_accountability_netsuite_id")
         self.advance(accountability_netsuite_id="")
         self.advance(accountability_netsuite_id="")
         self.advance(accountability_netsuite_id=None)

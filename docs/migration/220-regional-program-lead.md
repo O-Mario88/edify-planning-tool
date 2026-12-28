@@ -33,12 +33,18 @@ and see no confidential HR record.
   decide them. A request waiting there has the status `submitted_to_rvp`.
   Whoever stands in for the Regional Vice President decides in their place;
   with neither, the request waits.
+- **One NetSuite code clears one activity** (28 December 2026). It used to
+  clear one advance, so an activity with several cost lines, such as transport
+  and lunch, could not be accounted for by anyone. All of an activity's
+  advances now share its code, and a code still never clears two activities.
+  `apps/fund_requests/migrations/0021_netsuite_code_per_activity.py` keeps the
+  rule in the database, and `day_money_roles.sql` refuses it in plain words.
 
 ## Setting it up
 
 1. Where countries have their own databases, update the front door before the
    country copies. An older front door refuses the new totals.
-2. Apply the `program_lead` migrations, then `program_lead_roles.sql`,
+2. Apply `fund_requests.0021` and the `program_lead` migrations, then `program_lead_roles.sql`,
    `money_desk_roles.sql` and `day_money_roles.sql`.
 3. Appoint the person on Regional Structure. The appointment, not the account
    role alone, opens a region.
@@ -48,7 +54,8 @@ and see no confidential HR record.
 - The `program_lead` schema and `program_lead_roles.sql`.
 - The new status in `money_desk_roles.sql` and `day_money_roles.sql`.
 - `internal/edtech/schema/migrations/0010_ledger_read.sql`.
-- One NetSuite code for an activity with several cost lines (doc 189).
+- Applying `fund_requests.0021` to the live database. The rule itself is
+  decided.
 
 Inside the application, the quality rubrics and the performance weights are
 approved by HR and the Regional Vice President, and count for nothing before.
