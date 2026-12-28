@@ -51,8 +51,17 @@ func TestTheTwoRegionalRolesStayApart(t *testing.T) {
 	r.refuses("rpl", coach, coaching, "coached by their own Program Lead")
 	coaching["groups"] = "leads,directors"
 	r.refuses("rpl", coach, coaching, "Country Directors by the Regional Vice President")
-	coaching["groups"] = "leads"
+	coaching["groups"], coaching["required"] = "leads", r.ids["cceo"]
+	r.refuses("rpl", coach, coaching, "coached by their own Program Lead")
+	coaching["required"] = r.ids["lead"]
 	r.saves("rpl", coach, coaching)
+	people := meetingRoot + "/" + r.newest() + "/people"
+	for _, form := range []string{r.drawer("rpl", coach), r.drawer("rpl", people)} {
+		if !strings.Contains(form, "Every Program Lead of the countries ticked") || strings.Contains(form, "Only these schools") || strings.Contains(form, r.ids["cceo"]) {
+			t.Errorf("the coaching form offers more than Program Leads: %s", shorten(form))
+		}
+	}
+	r.refuses("rpl", people, map[string]string{"groups": "officers"}, "coached by their own Program Lead")
 	// Planning lists that oversight and no school; schools are read under
 	// planning oversight.
 	r.shows("rpl", "/planning", "Planned oversight", "Coaching the leads", "Uganda program review", "Open planning oversight", "Schedule coaching", "Schedule Program Lead training", "Schedule CCEO training", "Schedule oversight visit")

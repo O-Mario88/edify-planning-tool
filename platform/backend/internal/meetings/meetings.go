@@ -267,8 +267,10 @@ func (s *Service) Create(c *desk.Call, a *orgstructure.Access, region orgstructu
 	if slices.Contains(orgstructure.ClosedActivities(at.Position.Key), code) {
 		return out, desk.Refuse("%s is not an activity your role plans. Choose one from the list.", item)
 	}
-	if code == orgstructure.LeadershipCoaching && slices.ContainsFunc(p.Audience.Groups, func(g string) bool { return g != "leads" }) {
-		return out, desk.Refuse("This coaching is for Program Leads. CCEOs are coached by their own Program Lead, and Country Directors by the Regional Vice President.")
+	if code == orgstructure.LeadershipCoaching {
+		if err := coachesLeads(c, p.Audience.Groups, p.Required, p.Countries); err != nil {
+			return out, err
+		}
 	}
 	if p.Kind == "" {
 		p.Kind = KindOf(code, category)

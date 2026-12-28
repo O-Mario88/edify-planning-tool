@@ -238,6 +238,12 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if err != nil {
 		return nil, err
 	}
+	coaching := len(list) == 1 && c.Query.Get("activity") == orgstructure.LeadershipCoaching
+	if coaching {
+		if facilitators, err = programLeads(c, in); err != nil {
+			return nil, err
+		}
+	}
 	facilitators = slices.DeleteFunc(facilitators, func(x [2]string) bool { return x[0] == c.Person.UserID })
 	online := kind == "" || kind == "orientation" || kind == "training" || kind == "meeting"
 	mode := Physical
@@ -268,7 +274,7 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 		when(desk.Input("text", "venue", "Venue", "", false), "mode", Physical, Hybrid), when(desk.Area("travel", "Travel arrangements", "", false, 1000, ""), "mode", Physical, Hybrid),
 		number("expect", "People expected", "", 0, 100000, false, "Used to work out the cost of meeting in person."), desk.Checks("required", "Staff who must be there", nil, facilitators.Options("")), help(desk.Input("text", "facilitator", "Facilitator, as invitations name them", c.Person.Name, false), ""),
 		desk.Area("agenda", "Agenda", "", false, 4000, ""), desk.Area("materials", "Materials and digital resources", "", false, 2000, ""), desk.Input("text", "contact", "Contact for questions", c.Person.Email, false))
-	who, err := s.audience(c, a, in, c.Query.Get("group"))
+	who, err := s.audience(c, a, in, c.Query.Get("group"), coaching)
 	if err != nil {
 		return nil, err
 	}
@@ -343,11 +349,17 @@ func (s *Service) learning(c *desk.Call, course, cohort, title string) ([]*desk.
 	return []*desk.Item{desk.Heading(title), desk.Select("course", "Course", course, false, courses.Options("Any or none")), desk.Field(f)}, nil
 }
 
-// audience are the fields that say whom a meeting is for.
-func (s *Service) audience(c *desk.Call, a *orgstructure.Access, in []orgstructure.Country, group string) ([]*desk.Item, error) {
+// audience are the fields that say whom a meeting is for. Coaching is for
+// Program Leads, so it asks for no place or school.
+func (s *Service) audience(c *desk.Call, a *orgstructure.Access, in []orgstructure.Country, group string, coaching bool) ([]*desk.Item, error) {
 	ids, ticked := orgstructure.IDs(in), []string{}
 	if len(in) == 1 {
 		ticked = ids
+	}
+	if coaching {
+		return []*desk.Item{desk.Heading("Who it is for"), desk.Checks("countries", "Countries", ticked, countryChoices(in).Options("")),
+			help(desk.Checks("groups", "People", []string{"leads"}, desk.Choices{{"leads", "Program Leads"}}.Options("")), "Every Program Lead of the countries ticked. Untick it to name them yourself."),
+			desk.Area("guests", "Guests and outside facilitators", "", false, 4000, "One on each line: name, email or phone")}, nil
 	}
 	areas, err := subRegions(c, ids)
 	if err != nil {
@@ -799,7 +811,11 @@ func (s *Service) peopleForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.audience(c, a, in, "")
+	coaching, err := coaches(c, m)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.audience(c, a, in, "", coaching)
 	if err != nil {
 		return nil, err
 	}
@@ -875,6 +891,13 @@ func (s *Service) savePeople(c *desk.Call) (desk.Answer, error) {
 	rule, guests, err := s.readAudience(c, a, orgstructure.IDs(picked))
 	if err != nil {
 		return none, err
+	}
+	if coaching, err := coaches(c, m); err != nil {
+		return none, err
+	} else if coaching {
+		if err := coachesLeads(c, rule.Groups, nil, picked); err != nil {
+			return none, err
+		}
 	}
 	if rule.Empty() && len(teachers) == 0 && len(guests) == 0 {
 		return none, desk.Refuse("Say whom to add.")

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 )
@@ -48,6 +49,29 @@ func staffOnly(a *orgstructure.Access, v desk.Values) error {
 		}
 	}
 	return nil
+}
+
+// programLeads are the Program Leads of some countries.
+func programLeads(c *desk.Call, in []orgstructure.Country) (desk.Choices, error) {
+	return c.Pairs(`SELECT u.id, u.name FROM "user" u WHERE u.is_active AND u.deleted_at IS NULL AND u.active_role = 'Program Lead' AND EXISTS (SELECT 1 FROM country_registry.country c WHERE c.id::text = ANY($1) AND `+country.AccountIn("u.id", "c.id::text")+`) ORDER BY u.name, u.id`, orgstructure.IDs(in))
+}
+
+// coachesLeads refuses anybody but Program Leads to a coaching meeting.
+// Coaching follows the reporting line, and this one is for them.
+func coachesLeads(c *desk.Call, groups, staff []string, in []orgstructure.Country) error {
+	leads, err := programLeads(c, in)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(groups, func(g string) bool { return g != "leads" }) || slices.ContainsFunc(staff, func(id string) bool { return !leads.Has(id) }) {
+		return desk.Refuse("This coaching is for Program Leads. CCEOs are coached by their own Program Lead, and Country Directors by the Regional Vice President.")
+	}
+	return nil
+}
+
+// coaches is whether a meeting is coaching of Program Leads.
+func coaches(c *desk.Call, m Meeting) (bool, error) {
+	return c.One(`SELECT true FROM activity_catalogue_item WHERE id = $1 AND stable_code = $2`, []any{m.Item, orgstructure.LeadershipCoaching}, new(bool))
 }
 
 // mineOf is the SQL of the meetings s of the regions that somebody may see:
