@@ -122,3 +122,22 @@ func TestAFollowUpGoesDownTheLineAndComesBack(t *testing.T) {
 	r.saves("rpl", about, send(map[string]string{"ask": "escalate", "to": ""}))
 	r.text(`SELECT id::text FROM org_structure.recommendation WHERE region_id = $1::uuid AND kind = 'risk'`, r.region)
 }
+
+// The dashboard's six figures open the table behind each, with the choices
+// kept, and every way down adds up to the same whole (RPL-04 to RPL-12).
+func TestTheProgramDashboardOpensWhatIsBehindEachFigure(t *testing.T) {
+	r, _ := startProgram(t)
+	r.shows("rpl", "/dashboard?fy=2026", "Priority achievement", "Planning coverage", "Execution completion", "Core school coverage", "SSA improvement", "Schools requiring attention", "Uganda", "At risk", "/regional/program/figures/planning?fy=2026")
+	r.shows("rpl", "/dashboard?fy=2026&view=analysis", "The year by month", "SSA by intervention", "Corrective actions still open", "Where the work is")
+	r.shows("rpl", "/dashboard?view=coaching", "Programme Lead coaching")
+	for _, by := range []string{"country", "sub_region", "district", "cluster", "lead", "owner", "partner", "school"} {
+		for _, k := range []string{"planning", "execution", "core", "ssa", "attention"} {
+			r.shows("rpl", "/regional/program/figures/"+k+"?fy=2026&by="+by, "In all: ")
+		}
+	}
+	r.shows("rpl", "/regional/program/figures/priorities", "Uganda")
+	r.hides("cceo", "/regional/program/figures/planning")
+	r.hides("rpl", "/regional/program/figures/nothing")
+	r.hides("rpl", "/regional/program/figures/planning?country=XX")
+	r.shows("rvp", "/regional/program/figures/execution?fy=2026", "Uganda")
+}

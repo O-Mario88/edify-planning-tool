@@ -37,7 +37,7 @@ type school struct {
 	DistrictActive, ClusterActive  bool
 	Longitude, Latitude            *float64
 	visits, done, trained, overdue int
-	planned                        int
+	planned, dated                 int
 }
 
 // compares is whether the two years' SSA scored the same interventions.
@@ -61,6 +61,18 @@ func (s *school) packaged() (set, complete bool) {
 		return false, false
 	}
 	return true, *s.VisitsDone >= *s.Visits && *s.TrainingsDone >= *s.Trainings
+}
+
+// onPace is whether a core school's package is as far along as the year is:
+// support due by now, of the visits and trainings agreed, has been given.
+func (s *school) onPace(today time.Time, fy string) bool {
+	set, _ := s.packaged()
+	if !set {
+		return false
+	}
+	starts, ends := regional.YearDays(fy)
+	gone := min(1, max(0, today.Sub(starts).Hours()/ends.Sub(starts).Hours()))
+	return *s.VisitsDone+*s.TrainingsDone >= int(gone*float64(*s.Visits+*s.Trainings))
 }
 
 // gaps are why a school needs attention, in words; none when it does not.
@@ -131,6 +143,9 @@ type tables struct {
 	work     []*activity
 	clusters map[string]*group
 	came     map[string][]string
+	// rules are what each country expects of a year; a country with none is
+	// not measured against another's.
+	rules map[string]rule
 }
 
 // group is a cluster.
@@ -239,7 +254,7 @@ const clusterSQL = `SELECT c.id, c.name, ca.country_id::text, COALESCE(sr.name, 
 
 func (s *Service) read(ctx context.Context, countries []string, fy string) (*tables, error) {
 	n, _ := strconv.Atoi(fy)
-	t := &tables{fy: fy, today: s.region.Today(), at: s.now(), byID: map[string]*school{}, clusters: map[string]*group{}, came: map[string][]string{}}
+	t := &tables{fy: fy, today: s.region.Today(), at: s.now(), byID: map[string]*school{}, clusters: map[string]*group{}, came: map[string][]string{}, rules: map[string]rule{}}
 	rows, err := s.db.Query(ctx, schoolSQL, countries, fy, strconv.Itoa(n-1))
 	if err != nil {
 		return nil, fail("reading the schools", err)
@@ -274,6 +289,9 @@ func (s *Service) read(ctx context.Context, countries []string, fy string) (*tab
 				c.Lead = x.Lead
 			}
 		}
+	}
+	if t.rules, err = readRules(ctx, s.db, countries, fy); err != nil {
+		return nil, err
 	}
 	if err := s.readWork(ctx, t, countries); err != nil {
 		return nil, err
@@ -358,6 +376,9 @@ func (s *school) take(a *activity, today time.Time) {
 		s.planned++
 		if a.visits {
 			s.visits++
+			if a.Day != nil {
+				s.dated++
+			}
 		}
 	}
 	if a.delivered && a.visits {
@@ -433,7 +454,13 @@ type tally struct {
 	Meetings, MeetingsDone, ByStaff, ByPartner, PartnerDone int
 	Teachers, Leaders                                       int
 	sum, before, now                                        float64
-	StaffVisits, PartnerVisits                              int
+	// Demand is the visits the schools are due in the year by their
+	// country's rule, Covered those planned toward it (no school counts for
+	// more than it is due), Unruled the schools whose country has no rule.
+	Demand, Covered, Unruled int
+	// OnPace are core schools whose package is as far along as the year.
+	OnPace                     int
+	StaffVisits, PartnerVisits int
 }
 
 // average is the mean SSA of the schools assessed this year; earlier and
@@ -456,8 +483,21 @@ func (t *tally) completion() *float64   { return regional.ShareOf(t.DueDone, t.D
 func (t *tally) punctual() *float64     { return regional.ShareOf(t.OnTime, t.Due) }
 func (t *tally) verification() *float64 { return regional.ShareOf(t.Verified, t.Owed) }
 
-func (t *tally) add(s *school, today time.Time, fy string) {
+func (t *tally) coverage() *float64 { return regional.ShareOf(t.Covered, t.Demand) }
+
+func (t *tally) add(s *school, in *tables) {
+	today, fy := in.today, in.fy
 	t.Schools++
+	if r, ok := in.rules[s.Country]; ok {
+		n := r.due(s.Kind)
+		t.Demand += n
+		t.Covered += min(n, s.dated)
+	} else {
+		t.Unruled++
+	}
+	if s.onPace(today, fy) {
+		t.OnPace++
+	}
 	switch s.Kind {
 	case "core":
 		t.Core++
@@ -594,9 +634,9 @@ func (t *tables) tallies(f *sieve, by keyed) (tally, []*tally) {
 		if !f.admits(s) {
 			continue
 		}
-		all.add(s, t.today, t.fy)
+		all.add(s, t)
 		if by.ofSchool != nil {
-			of(by.ofSchool(t, s)).add(s, t.today, t.fy)
+			of(by.ofSchool(t, s)).add(s, t)
 		}
 	}
 	for _, a := range t.work {

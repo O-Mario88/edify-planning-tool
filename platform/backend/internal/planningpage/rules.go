@@ -114,3 +114,14 @@ func mustLoad(raw []byte) Rules {
 }
 
 func in(list []string, value string) bool { return slices.Contains(list, value) }
+
+// VisitRule is what a year asks: visits of a CCEO and of a Program Lead, and
+// visits to a core school (by staff and by partners) and to a client school.
+type VisitRule struct{ CCEO, Lead, CoreStaff, CorePartner, Client int }
+
+// ApprovedVisitRule is the rule approved for the country it was written for.
+// It is no other country's.
+func ApprovedVisitRule() VisitRule {
+	c := rules.CountedVisits
+	return VisitRule{CCEO: c.VisitTargets[c.CCEORole], Lead: c.VisitTargets[c.ProgramLeadRole], CoreStaff: c.CoreStaffVisits, CorePartner: c.CorePartnerVisits, Client: 1}
+}

@@ -86,7 +86,13 @@ type RegionalLead struct {
 	// Menu is what the reader's regional appointment opens; the workspace is
 	// linked only for someone who holds one.
 	Menu func(context.Context, auth.Principal) ([]navigation.Extra, error)
+	// Program is the first two views for someone appointed to the position
+	// (programlead.Overview); ok is false for everyone else.
+	Program func(context.Context, auth.Principal, url.Values) (blocks []*screensv1.PageBlock, ok bool, err error)
 }
+
+// appointedViews are the views of an appointed lead.
+var appointedViews = slices.Insert(slices.Clone(leadViews), 1, [2]string{"analysis", "Analysis"})
 
 const workspace = "/regional/workspace"
 
@@ -113,7 +119,30 @@ type leadPage struct {
 func (r RegionalLead) Page(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, error) {
 	now := r.Now()
 	fy, options := yearOf(query, now)
-	view := viewOf(query, leadViews)
+	held := []navigation.Extra{}
+	if r.Menu != nil {
+		var err error
+		if held, err = r.Menu(ctx, p); err != nil {
+			return nil, err
+		}
+	}
+	pages, views := [][2]string{}, leadViews
+	if slices.ContainsFunc(held, func(e navigation.Extra) bool { return e.URL == workspace }) {
+		pages, views = append(pages, [2]string{workspace, "My workspace"}), appointedViews
+	}
+	view := viewOf(query, views)
+	if r.Program != nil && (view == "overview" || view == "analysis") {
+		blocks, ok, err := r.Program(ctx, p, query)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			return &screensv1.GetPageResponse{WebPath: Path, Blocks: append([]*screensv1.PageBlock{viewTabs(view, views, url.Values{"fy": {fy}, "country": query["country"]}, pages...)}, blocks...), Header: leadHeader(fy)}, nil
+		}
+	}
+	if view == "analysis" {
+		view = "overview" // The appointment ended: the view went with it.
+	}
 	d := &leadPage{RegionalLead: r, p: p, fy: fy, now: now, today: dayOf(now), oversight: planningoversight.NewService(r.DB, r.Now)}
 	var err error
 	if d.countries, d.assigned, err = schooldirectory.RegionCountries(ctx, r.DB, p.StaffProfileID); err != nil {
@@ -139,7 +168,6 @@ func (r RegionalLead) Page(ctx context.Context, p auth.Principal, query url.Valu
 	if err != nil {
 		return nil, err
 	}
-	oversight := "/team-planning-oversight/?fy=" + url.QueryEscape(fy)
 	blocks := []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_ScopeLine{ScopeLine: reach}}, filterBar(view, yearFilter(fy, options))}
 	if !d.assigned {
 		blocks = append(blocks, pagedraw.Card("", "", pagedraw.Text("No countries are assigned to your account yet, so this dashboard reads every "+
@@ -149,25 +177,18 @@ func (r RegionalLead) Page(ctx context.Context, p auth.Principal, query url.Valu
 	if list := d.attention(); len(list) > 0 {
 		blocks = append(blocks, concerns("Needs your attention", list))
 	}
-	pages := [][2]string{}
-	if r.Menu != nil {
-		held, err := r.Menu(ctx, p)
-		if err != nil {
-			return nil, err
-		}
-		if slices.ContainsFunc(held, func(e navigation.Extra) bool { return e.URL == workspace }) {
-			pages = append(pages, [2]string{workspace, "My workspace"})
-		}
-	}
-	blocks = append(blocks, viewTabs(view, leadViews, url.Values{"fy": {fy}}, pages...))
+	blocks = append(blocks, viewTabs(view, views, url.Values{"fy": {fy}}, pages...))
 	body, err := d.body(ctx, view, query)
 	if err != nil {
 		return nil, err
 	}
-	return &screensv1.GetPageResponse{WebPath: Path, Blocks: append(blocks, body...), Header: &screensv1.PageHeader{
-		Eyebrow: "Regional CCE leadership", Title: "Regional Programme Lead Dashboard",
-		Description: "Strategic direction, coaching and delivery for Christ-Centered Education across your region's country programmes.",
-		Actions:     []*screensv1.PageAction{open("Open Planning Oversight", oversight, true)}}}, nil
+	return &screensv1.GetPageResponse{WebPath: Path, Blocks: append(blocks, body...), Header: leadHeader(fy)}, nil
+}
+
+func leadHeader(fy string) *screensv1.PageHeader {
+	return &screensv1.PageHeader{Eyebrow: "Regional CCE leadership", Title: "Regional Program Lead Dashboard",
+		Description: "Strategic direction, coaching and delivery for Christ-Centered Education across your region's country programs.",
+		Actions:     []*screensv1.PageAction{open("Open Planning Oversight", "/team-planning-oversight/?fy="+url.QueryEscape(fy), true)}}
 }
 
 func (d *leadPage) body(ctx context.Context, view string, query url.Values) ([]*screensv1.PageBlock, error) {

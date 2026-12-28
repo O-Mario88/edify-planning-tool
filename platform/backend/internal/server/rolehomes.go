@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/detailpages"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rolehome"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todaypage"
@@ -14,9 +15,9 @@ import (
 )
 
 // roleHomes are the dashboards of the roles that have their own page there.
-func roleHomes(pool *pgxpool.Pool, hr rolehome.HumanResources, region *regional.Service, country rolehome.CountryMap, tasks *todos.Service) map[string]detailpages.RoleHome {
+func roleHomes(pool *pgxpool.Pool, hr rolehome.HumanResources, region *regional.Service, program *programlead.Service, country rolehome.CountryMap, tasks *todos.Service) map[string]detailpages.RoleHome {
 	return map[string]detailpages.RoleHome{
-		"RegionalProgramLead":   rolehome.RegionalLead{DB: pool, Now: time.Now, Menu: region.Menu}.Page,
+		"RegionalProgramLead":   rolehome.RegionalLead{DB: pool, Now: time.Now, Menu: region.Menu, Program: program.Overview}.Page,
 		"Admin":                 adminops.NewService(pool).Dashboard,
 		"RegionalVicePresident": rolehome.VicePresident{DB: pool, Now: time.Now, Measures: tasks, Region: region.Overview}.Page,
 		"HumanResources":        hr.Page,

@@ -42,7 +42,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(followForms()) {
+	for _, a := range slices.Concat(followForms(), ruleForms()) {
 		out = append(out, s.route(a))
 	}
 	return out
@@ -76,6 +76,7 @@ var pages map[string]page
 func init() {
 	signedIn := func(r *reader) bool { return r.p.UserID != "" && !r.p.InActingAppointment } // The page itself decides.
 	pages = map[string]page{
+		"figures":    {reads: (*reader).watches, build: (*view).figures},
 		"follow-ups": {opens: signedIn, reads: (*reader).watches, build: (*view).followUps},
 	}
 }

@@ -1,10 +1,13 @@
 package regional
 
 import (
+	"context"
 	"net/url"
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 )
 
 // The drawings and wordings the EdTech pages (internal/edtech) share with
@@ -83,4 +86,23 @@ func (s *Service) Forget() {
 	s.memo.Lock()
 	s.memo.list = nil
 	s.memo.Unlock()
+}
+
+// ContractOf is a person's existing approved contract for a year.
+func (s *Service) ContractOf(ctx context.Context, a orgstructure.Appointment, fy string) (allocations.Contract, error) {
+	return s.contract(ctx, a, fy, s.today())
+}
+
+// MoneyByCountry is each country's budget in a year, in its own currency.
+func (s *Service) MoneyByCountry(ctx context.Context, countries []string, fy string) (map[string]Money, error) {
+	return s.money(ctx, countries, fy)
+}
+
+// Use is what was paid out of the approved envelope, or of what was asked
+// for while none is approved.
+func (m Money) Use() *float64 { return m.use() }
+
+// LendingByCountry is each country's loans in a year.
+func (s *Service) LendingByCountry(ctx context.Context, countries []string, fy string) (map[string]Lending, error) {
+	return s.lending(ctx, countries, fy, s.now())
 }
