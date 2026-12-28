@@ -139,6 +139,34 @@ func (a at) registers(link, name, email string) {
 	}
 }
 
+func (a at) appointsManager(region string) {
+	a.w.t.Helper()
+	a.hire("tolm", "Tolm Regional", "OnlineTrainingCoordinator", "ugdistrict")
+	a.save("admin", structurePage+"/appoint", map[string]string{"region_id": region, "position": "online_training_coordinator", "person": a.sql(`SELECT id FROM "user" WHERE name = 'Tolm Regional'`), "kind": "substantive", "starts_on": time.Now().In(kampala(a.w.t)).Format(time.DateOnly)})
+}
+
+// readied gives Uganda's own database what it has at cutover: its places, and
+// itself in the registry of countries.
+func (a at) readied() {
+	a.w.t.Helper()
+	a.w.exec(a.database, `INSERT INTO region (id, name, country, created_at, updated_at) VALUES ('ugregion', 'Central', 'Uganda', now(), now())`)
+	a.w.exec(a.database, `INSERT INTO district SELECT (jsonb_populate_record(NULL::district, (SELECT jsonb_object_agg(column_name,
+  CASE WHEN data_type = 'boolean' THEN 'false'::jsonb WHEN data_type IN ('integer', 'bigint', 'double precision', 'numeric') THEN '0'::jsonb WHEN data_type LIKE 'timestamp%' THEN to_jsonb(now())
+    WHEN data_type IN ('jsonb', 'ARRAY') THEN '[]'::jsonb ELSE '""'::jsonb END) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'district' AND is_nullable = 'NO')
+  || jsonb_build_object('id', 'ugdistrict', 'name', 'Mukono', 'region_id', 'ugregion'))).*`)
+	conn, err := pgx.Connect(a.w.ctx, a.w.at(a.database))
+	if err != nil {
+		a.w.t.Fatal(err)
+	}
+	if err := pgx.BeginFunc(a.w.ctx, conn, func(tx pgx.Tx) error {
+		_, err := country.SeedLegacy(a.w.ctx, tx, "test")
+		return err
+	}); err != nil {
+		a.w.t.Fatal(err)
+	}
+	_ = conn.Close(a.w.ctx)
+}
+
 // Three countries, each with its own copy, share a cohort and its
 // orientation. It is planned once and counted once, each country's people
 // stay in its own copy, and one that was away catches up without repeats.
@@ -151,23 +179,7 @@ func TestCountriesShareACohortAndItsOrientation(t *testing.T) {
 	}
 	ug, rw, zed := copies["UG"], copies["RW"], copies["ZZ"]
 
-	// Uganda's own database, as it is registered at cutover.
-	w.exec(ug.database, `INSERT INTO region (id, name, country, created_at, updated_at) VALUES ('ugregion', 'Central', 'Uganda', now(), now())`)
-	w.exec(ug.database, `INSERT INTO district SELECT (jsonb_populate_record(NULL::district, (SELECT jsonb_object_agg(column_name,
-  CASE WHEN data_type = 'boolean' THEN 'false'::jsonb WHEN data_type IN ('integer', 'bigint', 'double precision', 'numeric') THEN '0'::jsonb WHEN data_type LIKE 'timestamp%' THEN to_jsonb(now())
-    WHEN data_type IN ('jsonb', 'ARRAY') THEN '[]'::jsonb ELSE '""'::jsonb END) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'district' AND is_nullable = 'NO')
-  || jsonb_build_object('id', 'ugdistrict', 'name', 'Mukono', 'region_id', 'ugregion'))).*`)
-	conn, err := pgx.Connect(w.ctx, w.at(ug.database))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := pgx.BeginFunc(w.ctx, conn, func(tx pgx.Tx) error {
-		_, err := country.SeedLegacy(w.ctx, tx, "test")
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	_ = conn.Close(w.ctx)
+	ug.readied()
 	id := func(code string) string {
 		return ug.sql(`SELECT id::text FROM country_registry.country WHERE code = $1`, code)
 	}
@@ -175,8 +187,7 @@ func TestCountriesShareACohortAndItsOrientation(t *testing.T) {
 	ug.soon("Zedland is known", "draft", `SELECT state FROM country_registry.country WHERE code = 'ZZ'`)
 	all := strings.Join([]string{id("UG"), id("RW"), id("ZZ")}, ",")
 	region := ug.region(id("UG"), id("RW"), id("ZZ"))
-	ug.hire("tolm", "Tolm Regional", "OnlineTrainingCoordinator", "ugdistrict")
-	ug.save("admin", structurePage+"/appoint", map[string]string{"region_id": region, "position": "online_training_coordinator", "person": ug.sql(`SELECT id FROM "user" WHERE name = 'Tolm Regional'`), "kind": "substantive", "starts_on": time.Now().In(kampala(t)).Format(time.DateOnly)})
+	ug.appointsManager(region)
 	for _, a := range []at{rw, zed} {
 		a.hire("director", a.code+" Director", "CountryDirector", a.sql(`SELECT id FROM district ORDER BY id LIMIT 1`))
 	}
