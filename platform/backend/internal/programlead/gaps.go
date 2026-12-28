@@ -368,5 +368,5 @@ func (v *view) gapPage(args []string) (*screensv1.GetPageResponse, error) {
 	h.BackLabel, h.BackHref = "Program oversight", v.at(oversightPage, "tab", g.page)
 	h.Actions = append(h.Actions, v.export())
 	b := regional.Paged(regional.Plural(len(list), g.one, g.many), "None for these choices.", []*screensv1.PageColumn{regional.Col(desk.Upper1(g.one)), regional.Col("Country"), regional.Col("Where"), regional.Col("Responsible"), regional.Col("What was found")}, rows, v.query, "gap_page")
-	return answer(h, filters, b), nil
+	return answer(h, filters, b, v.apart(false)), nil
 }

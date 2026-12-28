@@ -12,7 +12,7 @@ import (
 
 // Sweep is what the clock says rather than a person: a follow-up past its
 // day is said once, to whoever holds it and to whoever asked.
-func Sweep(ctx context.Context, d *desk.Desk) error {
+func Sweep(ctx context.Context, d *desk.Desk, joined *Joined) error {
 	c := d.System(ctx)
 	return c.InTx(func() error {
 		structure, err := orgstructure.Load(c, c.Q, c.Today())
@@ -37,7 +37,7 @@ func Sweep(ctx context.Context, d *desk.Desk) error {
 		if err := x.duePeople(); err != nil {
 			return err
 		}
-		return x.dueReports()
+		return x.dueReports(joined)
 	})
 }
 
@@ -70,7 +70,7 @@ func (c *call) dueReviews() error {
 
 // dueReports starts the reports of the periods just ended, and says once a
 // day that they wait for the Regional Program Lead's words.
-func (c *call) dueReports() error {
+func (c *call) dueReports(joined *Joined) error {
 	today := c.Today()
 	for _, r := range c.who.Structure.Regions {
 		author := usersOf(c.who.holdersOf(r.ID, "", orgstructure.RPL))
@@ -78,7 +78,11 @@ func (c *call) dueReports() error {
 			continue
 		}
 		ready, first := []string{}, ""
-		start := func(kind, country string) error {
+		start := func(kind string, k orgstructure.Country) error {
+			if !joined.starts(k.Code) {
+				return nil
+			}
+			country := k.ID
 			from, to := spanOf(kind, today)
 			if to.After(today) {
 				from, to = spanOf(kind, from.AddDate(0, 0, -1))
@@ -94,12 +98,12 @@ func (c *call) dueReports() error {
 			return nil
 		}
 		for _, kind := range []string{"weekly", "monthly", "quarterly", "mid_year", "annual"} {
-			if err := start(kind, ""); err != nil {
+			if err := start(kind, orgstructure.Country{}); err != nil {
 				return err
 			}
 		}
 		for _, k := range r.Countries {
-			if err := start("country", k.ID); err != nil {
+			if err := start("country", k); err != nil {
 				return err
 			}
 		}
@@ -134,4 +138,18 @@ func (c *call) duePeople() error {
 		}
 	}
 	return nil
+}
+
+// Joined is a copy of Edify beside others: which country it holds, and
+// whether the region's own reports are written in it. One copy starts them,
+// or the Regional Program Lead would find the same report in every country.
+type Joined struct {
+	Country string
+	Region  bool
+}
+
+// starts is whether a report is begun here: a country's own where its
+// records are, the region's (no country) in the copy that keeps them.
+func (j *Joined) starts(country string) bool {
+	return j == nil || country == "" && j.Region || country != "" && strings.EqualFold(country, j.Country)
 }

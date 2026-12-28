@@ -49,6 +49,18 @@ type reader struct {
 	today time.Time
 	// home is the country of a country's own staff; empty outside a region.
 	home place
+	// elsewhere is whether a country keeps its records in another copy; nil
+	// where this copy holds every country.
+	elsewhere func(place) bool
+}
+
+// open is the person as these pages know them, in this copy.
+func (s *Service) open(ctx context.Context, q orgstructure.Querier, p auth.Principal) (*reader, error) {
+	r, err := open(ctx, q, p, s.region.Today())
+	if err == nil {
+		r.elsewhere = s.elsewhere
+	}
+	return r, err
 }
 
 func open(ctx context.Context, q orgstructure.Querier, p auth.Principal, today time.Time) (*reader, error) {
@@ -89,7 +101,7 @@ func (r *reader) nameOf(countryID string) string {
 // holds is whether they hold a regional permission over the country.
 func (r *reader) holds(country, permission string) bool {
 	at, ok := r.placeOf(country)
-	return ok && slices.ContainsFunc(r.Countries(at.Region.ID, permission), func(c orgstructure.Country) bool { return c.ID == country })
+	return ok && !r.far(at) && slices.ContainsFunc(r.Countries(at.Region.ID, permission), func(c orgstructure.Country) bool { return c.ID == country })
 }
 
 // watches is whether they read the country's program work here.
@@ -120,14 +132,18 @@ func (r *reader) works(country string, roles ...string) bool {
 	return !r.p.InActingAppointment && country != "" && r.home.ID == country && slices.Contains(roles, r.p.ActiveRole)
 }
 
+// far is whether a country's records are in another copy of Edify, where
+// nothing can be saved or listed from here.
+func (r *reader) far(p place) bool { return r.elsewhere != nil && r.elsewhere(p) }
+
 // places are the countries a test admits, those of the person's own region
 // first.
 func (r *reader) places(admits func(string) bool) []place {
 	out := []place{}
 	for _, x := range r.Structure.Regions {
 		for _, c := range x.Countries {
-			if admits(c.ID) {
-				out = append(out, place{c, x})
+			if at := (place{c, x}); !r.far(at) && admits(c.ID) {
+				out = append(out, at)
 			}
 		}
 	}

@@ -42,7 +42,7 @@ func (v *view) oversight(args []string) (*screensv1.GetPageResponse, error) {
 		h.Actions = append(h.Actions, desk.Button("Recommendations", v.at(advicePage), false))
 	}
 	h.Actions = append(h.Actions, v.export("tab", v.tab))
-	return answer(h, append([]*screensv1.PageBlock{filters}, blocks...)...), nil
+	return answer(h, append(append([]*screensv1.PageBlock{filters}, blocks...), v.apart(false))...), nil
 }
 
 // byCountry are the tallies of the countries chosen, those with no record

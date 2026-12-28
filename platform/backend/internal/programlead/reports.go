@@ -379,7 +379,12 @@ func (s *Service) sections(ctx ctxt, r *reader, w report) ([]section, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(places) > 1 {
+	afar, err := s.others(ctx, places, w.FY)
+	if err != nil {
+		return nil, err
+	}
+	places = s.here(places)
+	if len(places)+len(afar) > 1 {
 		x := section{Title: "Countries compared", Note: "Visits and trainings are of the period; the others are of the year so far.", Columns: []string{"Country", "Schools", "Visits due covered", "Visits made", "Trainings held", "Core schools on pace", "SSA improved", "Need attention"}}
 		_, by := t.tallies(&sieve{From: &from, To: &to}, groupings[0])
 		for _, p := range places {
@@ -390,6 +395,21 @@ func (s *Service) sections(ctx ctxt, r *reader, w report) ([]section, error) {
 			}
 			k := by[i]
 			x.Rows = append(x.Rows, []string{p.Name, regional.Count(k.Schools), regional.Percent(k.coverage()), regional.Of(k.VisitsDone, k.Visits), regional.Of(k.TrainingsDone, k.Trainings), regional.Of(k.OnPace, k.Core), regional.Of(k.Improved, k.Compared), regional.Count(k.Attention)})
+		}
+		for _, k := range afar {
+			if k.tally == nil {
+				x.Rows = append(x.Rows, []string{k.at.Name, k.missed, "", "", "", "", "", ""})
+				continue
+			}
+			n := k.tally
+			x.Rows = append(x.Rows, []string{k.at.Name, regional.Count(n.Schools), regional.Percent(n.coverage()), regional.Of(n.VisitsDone, n.Visits) + " this year", regional.Of(n.TrainingsDone, n.Trainings) + " this year", regional.Of(n.OnPace, n.Core), regional.Of(n.Improved, n.Compared), regional.Count(n.Attention)})
+		}
+		if len(afar) > 0 {
+			said := []string{}
+			for _, k := range afar {
+				said = append(said, k.at.Name+": "+lower1(k.state(s.now())))
+			}
+			x.Note += " Countries with their own copy of Edify send their year's totals. " + strings.Join(said, ". ") + "."
 		}
 		out = append(out, x)
 	}

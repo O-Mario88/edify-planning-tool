@@ -51,6 +51,11 @@ func (v *view) read() (*tables, error) {
 	if err != nil {
 		return nil, err
 	}
+	if v.away == nil { // Else the page only names them.
+		if v.away, err = v.s.others(v.ctx, v.countries, v.fy); err != nil {
+			return nil, err
+		}
+	}
 	return t, v.link()
 }
 
@@ -115,6 +120,11 @@ func (v *view) priorities() (map[string]achieved, error) {
 				out[p.ID] = achieved{c, a.Name}
 			}
 			break
+		}
+	}
+	for _, x := range v.away {
+		if x.tally != nil && x.goals != nil {
+			out[x.at.ID] = achieved{Contract: allocations.Contract{Pct: x.goals}}
 		}
 	}
 	return out, nil
@@ -208,7 +218,7 @@ func status(t *tally, goals *float64) (text, tone string, why []string) {
 var lines = map[string]string{"country": "lead", "lead": "owner", "owner": "partner", "partner": "school", "sub_region": "district", "district": "cluster", "cluster": "school"}
 
 func (v *view) countryTable(t *tables, goals map[string]achieved) *screensv1.PageBlock {
-	_, rows := t.tallies(v.sieve, groupings[0])
+	_, rows := v.nations(t)
 	of := map[string]*tally{}
 	for _, x := range rows {
 		of[x.Key] = x
@@ -216,6 +226,11 @@ func (v *view) countryTable(t *tables, goals map[string]achieved) *screensv1.Pag
 	out := []*screensv1.PageRow{}
 	for _, p := range v.countries {
 		x := of[p.ID]
+		kept, apart := v.awayAt(p.ID)
+		if apart && x == nil {
+			out = append(out, v.gone(kept, 8))
+			continue
+		}
 		if x == nil {
 			x = &tally{Key: p.ID}
 		}
@@ -228,6 +243,12 @@ func (v *view) countryTable(t *tables, goals map[string]achieved) *screensv1.Pag
 			shareCell(regional.ShareOf(x.CoreComplete, x.CoreSet)), changeCell(x.change()), regional.Badge(state, tone))
 		// A country's own row opens both ways down.
 		row.Details = factsOf("Why", strings.Join(why, ", "), "Visits planned of those due", regional.Of(x.Covered, x.Demand), "Done of what fell due", regional.Of(x.DueDone, x.Due), "Core packages complete", regional.Of(x.CoreComplete, x.CoreSet), "Schools needing attention", regional.Count(x.Attention)).Facts
+		if apart {
+			// Its lists are in its own copy: here it has its totals.
+			row.Details = append(row.Details, factsOf("Figures", kept.state(v.now)).Facts...)
+			out = append(out, row)
+			continue
+		}
 		link := func(text, by string) *screensv1.PagePanelItem {
 			return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{{Text: text, Href: v.at(figuresPage+"/execution", "country", p.Code, "by", by)}}}}}
 		}
@@ -307,7 +328,7 @@ func (v *view) figures(args []string) (*screensv1.GetPageResponse, error) {
 		if err != nil {
 			return nil, err
 		}
-		return answer(h, append([]*screensv1.PageBlock{v.filters()}, v.goalTables(goals)...)...), nil
+		return answer(h, append([]*screensv1.PageBlock{v.filters()}, append(v.goalTables(goals), v.goalsAway())...)...), nil
 	}
 	filters, err := v.allFilters(t)
 	if err != nil {
@@ -320,7 +341,12 @@ func (v *view) figures(args []string) (*screensv1.GetPageResponse, error) {
 	if k.key == "attention" && v.query.Get("by") == "" {
 		by = groupingOf("school")
 	}
-	all, rows := t.tallies(v.sieve, by)
+	all, rows := v.nations(t)
+	if by.key != "country" {
+		if all, rows = t.tallies(v.sieve, by); len(v.s.here(v.countries)) == 0 {
+			return v.keptAway(), nil
+		}
+	}
 	tabs := &screensv1.PageLinkTabs{Label: "Read by", Scrolls: true}
 	for _, g := range groupings {
 		if g.key == "partner" && k.key != "execution" {
@@ -328,7 +354,7 @@ func (v *view) figures(args []string) (*screensv1.GetPageResponse, error) {
 		}
 		tabs.Tabs = append(tabs.Tabs, &screensv1.PageLinkTab{Label: g.label, Href: v.at(v.path, "by", g.key), Active: g.key == by.key})
 	}
-	return answer(h, filters, &screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: tabs}}, v.figureTable(t, k.key, by, rows, all)), nil
+	return answer(h, filters, &screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: tabs}}, v.figureTable(t, k.key, by, rows, all), v.apart(by.key == "country")), nil
 }
 
 func (v *view) nameIn(by keyed, x *tally) string {
@@ -342,6 +368,9 @@ func (v *view) nameIn(by keyed, x *tally) string {
 func (v *view) down(path string, by keyed, x *tally) string {
 	next, ok := lines[by.key]
 	if !ok || x.Key == "" {
+		return ""
+	}
+	if _, apart := v.awayAt(x.Key); apart {
 		return ""
 	}
 	more := []string{by.key, x.Key, "by", next}
@@ -417,6 +446,13 @@ func (v *view) figureTable(t *tables, key string, by keyed, rows []*tally, all t
 		}
 		out = append(out, row)
 	}
+	if by.key == "country" {
+		for _, x := range v.away {
+			if x.tally == nil || !v.sieve.whole() {
+				out = append(out, v.gone(x, len(columns)))
+			}
+		}
+	}
 	b := regional.Paged("By "+by.one, "Nothing here for these choices.", columns, out, v.query, "figures_page")
 	total := []string{}
 	for _, c := range list {
@@ -468,6 +504,9 @@ func ratText(r *big.Rat) string {
 func (v *view) goalTables(goals map[string]achieved) []*screensv1.PageBlock {
 	out := []*screensv1.PageBlock{}
 	for _, p := range v.countries {
+		if _, apart := v.awayAt(p.ID); apart {
+			continue
+		}
 		g := goals[p.ID]
 		rows := []*screensv1.PageRow{}
 		for _, x := range g.Rows {
@@ -565,7 +604,7 @@ func (v *view) allFilters(t *tables) (*screensv1.PageBlock, error) {
 // false for a reader who holds no such position, whose dashboard stays as it
 // is.
 func (s *Service) Overview(ctx context.Context, p auth.Principal, query url.Values) (blocks []*screensv1.PageBlock, ok bool, err error) {
-	v, err := s.view(ctx, p, page{reads: (*reader).leads}, "/dashboard", query)
+	v, err := s.view(ctx, p, page{reads: (*reader).leads, totals: true}, "/dashboard", query)
 	if err == pagegate.ErrNotAvailable {
 		return nil, false, nil
 	}
@@ -594,7 +633,7 @@ func (s *Service) Overview(ctx context.Context, p auth.Principal, query url.Valu
 		blocks, err = v.analysis(t, goals)
 		return append([]*screensv1.PageBlock{filters}, blocks...), true, err
 	}
-	all, _ := t.tallies(v.sieve, groupings[0])
+	all, _ := v.nations(t)
 	today, err := v.waiting(t)
 	if err != nil {
 		return nil, false, err
@@ -603,7 +642,7 @@ func (s *Service) Overview(ctx context.Context, p auth.Principal, query url.Valu
 	if err != nil {
 		return nil, false, err
 	}
-	return []*screensv1.PageBlock{filters, v.strip(all, goals), today, v.countryTable(t, goals), advice}, true, nil
+	return []*screensv1.PageBlock{filters, v.strip(all, goals), today, v.countryTable(t, goals), v.apart(true), advice}, true, nil
 }
 
 // waiting is what stands before the reader for the reader now, worst first.
@@ -630,10 +669,14 @@ func (v *view) waiting(t *tables) (*screensv1.PageBlock, error) {
 	if late > 0 {
 		add("alert", regional.Plural(late, "follow-up is", "follow-ups are")+" overdue", "The country has not answered by the due date.", "Open", v.at(followPage, "state", "overdue"))
 	}
-	_, rows := t.tallies(v.sieve, groupings[0])
+	_, rows := v.nations(t)
 	for _, x := range rows {
 		if n := x.Schools - x.WithVisit; n > 0 && x.Key != "" {
 			at, _ := v.placeOf(x.Key)
+			if _, apart := v.awayAt(x.Key); apart {
+				add("caution", regional.Plural(n, "school has", "schools have")+" no visit planned in "+at.Name, "Of "+regional.Count(x.Schools)+" schools.", "See the totals", v.at(figuresPage+"/planning", "country", at.Code, "by", "country"))
+				continue
+			}
 			add("caution", regional.Plural(n, "school has", "schools have")+" no visit planned in "+at.Name, "Of "+regional.Count(x.Schools)+" schools.", "See the schools", v.at(figuresPage+"/planning", "country", at.Code, "by", "lead"))
 		}
 	}

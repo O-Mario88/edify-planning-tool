@@ -35,6 +35,9 @@ type Service struct {
 	// Engine recommends what to do; without one nothing new is recommended
 	// and every page still opens.
 	Engine Engine
+	// Others gives the totals of the countries kept in copies of their own;
+	// nil where this copy holds every country.
+	Others Others
 }
 
 // NewService is the pages over db.
@@ -61,8 +64,10 @@ type view struct {
 	now   time.Time
 	// allowed are the countries the page may cover, countries those chosen.
 	allowed, countries []place
-	country, tab, fy   string
-	sieve              *sieve
+	// away are the chosen countries whose records are in another copy.
+	away             []away
+	country, tab, fy string
+	sieve            *sieve
 }
 
 type page struct {
@@ -71,7 +76,10 @@ type page struct {
 	reads func(*reader, string) bool
 	opens func(*reader) bool
 	tabs  [][2]string
-	build func(*view, []string) (*screensv1.GetPageResponse, error)
+	// totals is a page that also shows the totals of countries kept
+	// elsewhere; the others list records, which are only here.
+	totals bool
+	build  func(*view, []string) (*screensv1.GetPageResponse, error)
 }
 
 var pages map[string]page
@@ -83,7 +91,7 @@ func init() {
 	}
 	signedIn := func(r *reader) bool { return r.p.UserID != "" && !r.p.InActingAppointment } // The page itself decides.
 	pages = map[string]page{
-		"figures":     {reads: (*reader).watches, build: (*view).figures},
+		"figures":     {reads: (*reader).watches, totals: true, build: (*view).figures},
 		"gaps":        {reads: (*reader).watches, build: (*view).gapPage},
 		"records":     {reads: (*reader).watches, build: (*view).record},
 		"oversight":   {reads: (*reader).watches, tabs: oversightTabs, build: (*view).oversight},
@@ -113,6 +121,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
+	if len(v.countries) == 0 && len(v.away) > 0 {
+		return v.keptAway(), true, nil
+	}
 	out, err := pg.build(v, parts[1:])
 	if err != nil {
 		return nil, true, err
@@ -129,7 +140,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 }
 
 func (s *Service) view(ctx context.Context, p auth.Principal, pg page, path string, query url.Values) (*view, error) {
-	r, err := open(ctx, s.db, p, s.region.Today())
+	r, err := s.open(ctx, s.db, p)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +149,9 @@ func (s *Service) view(ctx context.Context, p auth.Principal, pg page, path stri
 		return nil, pagegate.ErrNotAvailable
 	}
 	if pg.reads != nil {
-		v.allowed = r.places(func(c string) bool { return pg.reads(r, c) })
+		wide := *r
+		wide.elsewhere = nil
+		v.allowed = wide.places(func(c string) bool { return pg.reads(&wide, c) })
 	}
 	if len(v.allowed) == 0 && (pg.opens == nil || !pg.opens(r)) {
 		return nil, pagegate.ErrNotAvailable
@@ -150,6 +163,16 @@ func (s *Service) view(ctx context.Context, p auth.Principal, pg page, path stri
 			return nil, pagegate.ErrNotAvailable
 		}
 		v.country, v.countries = code, v.allowed[i:i+1]
+	}
+	if !pg.totals {
+		for _, x := range v.countries {
+			if s.elsewhere(x) {
+				v.away = append(v.away, away{at: x})
+			}
+		}
+		if v.countries = s.here(v.countries); len(v.countries) > 0 || v.country == "" {
+			v.allowed = s.here(v.allowed)
+		}
 	}
 	v.fy = strings.TrimSpace(query.Get("fy"))
 	if !slices.Contains(schooldirectory.FYOptions(v.now), v.fy) {
@@ -305,7 +328,7 @@ func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extr
 	if p.InActingAppointment || p.UserID == "" {
 		return nil, nil
 	}
-	r, err := open(ctx, s.db, p, s.region.Today())
+	r, err := s.open(ctx, s.db, p)
 	if err != nil {
 		return nil, err
 	}

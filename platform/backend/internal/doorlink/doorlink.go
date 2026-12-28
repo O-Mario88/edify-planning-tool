@@ -33,8 +33,11 @@ const (
 	peopleEvery = 10 * time.Second
 	// A list that has not changed is sent again this often, in case the
 	// door lost it.
-	peopleAgain    = 10 * time.Minute
+	peopleAgain = 10 * time.Minute
+	// The totals go again this often when nothing changed, so that the
+	// region knows the copy is there.
 	totalsEvery    = 15 * time.Minute
+	totalsKept     = 5 * time.Second
 	countriesEvery = 30 * time.Second
 	answerLimit    = 32 << 20
 )
@@ -50,6 +53,49 @@ type Link struct {
 	mu     sync.Mutex
 	open   []Country
 	openAt time.Time
+
+	program func(context.Context) (*frontdoor.Program, error)
+
+	region   sync.Mutex
+	totals   []frontdoor.Total
+	totalsAt time.Time
+}
+
+// WithProgram adds what the Regional Program Lead reads to the totals sent.
+func (l *Link) WithProgram(program func(context.Context) (*frontdoor.Program, error)) *Link {
+	if l != nil {
+		l.program = program
+	}
+	return l
+}
+
+// Totals are what every country's copy sent last, asked of the door at most
+// every few seconds. While the door is away the last answer stands beside
+// the error: each total says when it was received.
+func (l *Link) Totals(ctx context.Context) ([]frontdoor.Total, error) {
+	l.region.Lock()
+	defer l.region.Unlock()
+	if !l.totalsAt.IsZero() && l.now().Sub(l.totalsAt) < totalsKept {
+		return l.totals, nil
+	}
+	soon, stop := context.WithTimeout(ctx, 2*time.Second)
+	defer stop()
+	a, err := l.call(soon, http.MethodGet, "/internal/door/totals", l.cfg.Key, nil, nil)
+	if err == nil && a.status != http.StatusOK {
+		err = fmt.Errorf("doorlink: the front door answered %d", a.status)
+	}
+	var out struct {
+		Countries []frontdoor.Total `json:"countries"`
+	}
+	if err == nil {
+		err = json.Unmarshal(a.body, &out)
+	}
+	if err != nil {
+		l.warn(ctx, "totals read", err)
+		return l.totals, err
+	}
+	l.totals, l.totalsAt = out.Countries, l.now()
+	return l.totals, nil
 }
 
 // New is nil where the copy stands alone.
@@ -151,6 +197,7 @@ func (l *Link) Run(ctx context.Context) {
 		return
 	}
 	var sent [sha256.Size]byte
+	var told string
 	var peopleAt, totalsAt time.Time
 	tick := time.NewTicker(peopleEvery)
 	defer tick.Stop()
@@ -164,11 +211,13 @@ func (l *Link) Run(ctx context.Context) {
 				sent, peopleAt = sum, time.Now()
 			}
 		}
-		if time.Since(totalsAt) > totalsEvery {
+		if written, err := l.written(ctx); err != nil {
+			l.warn(ctx, "totals", err)
+		} else if written != told || time.Since(totalsAt) > totalsEvery {
 			if err := l.SendTotals(ctx); err != nil {
 				l.warn(ctx, "totals", err)
 			} else {
-				totalsAt = time.Now()
+				told, totalsAt = written, time.Now()
 			}
 		}
 		select {
@@ -204,12 +253,30 @@ func (l *Link) people(ctx context.Context) ([]frontdoor.PersonDigest, [sha256.Si
 	return people, sha256.Sum256(raw), err
 }
 
+// written changes when a table the totals are counted from was written to,
+// or the day did: PostgreSQL's own count of the rows written, so that a
+// quiet copy works nothing out.
+func (l *Link) written(ctx context.Context) (string, error) {
+	var n int64
+	err := l.db.QueryRow(ctx, `SELECT COALESCE(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::bigint FROM pg_stat_user_tables
+WHERE relname IN ('school', 'cluster', 'activity', 'ssa_record', 'ssa_score', 'core_plan', 'planning_rule', 'hr_milestone_allocation', 'hr_milestone_progress_credit', 'advance_request', 'user', 'staff_supervisor_assignment')`).Scan(&n)
+	if err != nil {
+		return "", fmt.Errorf("doorlink: reading what was written: %w", err)
+	}
+	return fmt.Sprintf("%s/%d", l.now().In(homecountry.Zone()).Format(time.DateOnly), n), nil
+}
+
 // SendTotals works out the copy's figures and sends them.
 func (l *Link) SendTotals(ctx context.Context) error {
 	now := l.now().In(homecountry.Zone())
 	f, err := Totals(ctx, l.db, now)
 	if err != nil {
 		return err
+	}
+	if l.program != nil {
+		if f.Program, err = l.program(ctx); err != nil {
+			return err
+		}
 	}
 	return l.put(ctx, "/internal/door/totals", map[string]any{"day": now.Format(time.DateOnly), "figures": f})
 }

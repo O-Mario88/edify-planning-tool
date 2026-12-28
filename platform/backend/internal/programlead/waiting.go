@@ -23,7 +23,7 @@ func (s *Service) Waiting(ctx context.Context, p auth.Principal) ([]Ask, error) 
 	if p.UserID == "" || p.InActingAppointment {
 		return nil, nil
 	}
-	r, err := open(ctx, s.db, p, s.region.Today())
+	r, err := s.open(ctx, s.db, p)
 	if err != nil {
 		return nil, err
 	}

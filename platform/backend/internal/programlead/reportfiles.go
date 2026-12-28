@@ -27,7 +27,7 @@ func (s *Service) reportFile(id, format string) func(context.Context, auth.Princ
 		if p.InActingAppointment || p.UserID == "" {
 			return "", nil, true, pagegate.ErrNotAvailable
 		}
-		r, err := open(ctx, s.db, p, s.region.Today())
+		r, err := s.open(ctx, s.db, p)
 		if err != nil {
 			return "", nil, true, err
 		}

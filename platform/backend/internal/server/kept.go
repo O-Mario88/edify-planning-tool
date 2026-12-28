@@ -11,9 +11,11 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/identity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
 // setup is what a gateway may be given beside its database.
@@ -60,4 +62,9 @@ func metrics(mux *http.ServeMux, token string, kept *readcache.Cache, pool *pgxp
 			st.AcquiredConns(), st.IdleConns(), st.MaxConns(), st.AcquireDuration().Seconds())
 		_ = kept.WriteMetrics(w)
 	})
+}
+
+// ProgramFigures are what this copy tells the region of its program work.
+func ProgramFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.Program, error) {
+	return programlead.NewService(pool, time.Now, regional.NewService(pool, time.Now)).Figures
 }

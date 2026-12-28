@@ -50,7 +50,7 @@ func (s *Service) fileOf(ctx context.Context, p auth.Principal, kind, id string)
 	if p.InActingAppointment || p.UserID == "" {
 		return "", "", pagegate.ErrNotAvailable
 	}
-	r, err := open(ctx, s.db, p, s.region.Today())
+	r, err := s.open(ctx, s.db, p)
 	if err != nil {
 		return "", "", err
 	}

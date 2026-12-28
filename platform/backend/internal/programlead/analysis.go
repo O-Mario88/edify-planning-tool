@@ -17,7 +17,7 @@ func value(v *float64) float64 {
 // analysis is the dashboard's second view: the comparisons behind the six
 // figures.
 func (v *view) analysis(t *tables, goals map[string]achieved) ([]*screensv1.PageBlock, error) {
-	_, rows := t.tallies(v.sieve, groupings[0])
+	_, rows := v.nations(t)
 	of := map[string]*tally{}
 	for _, x := range rows {
 		of[x.Key] = x
@@ -26,6 +26,9 @@ func (v *view) analysis(t *tables, goals map[string]achieved) ([]*screensv1.Page
 	for _, p := range v.countries {
 		x := of[p.ID]
 		if x == nil {
+			if _, apart := v.awayAt(p.ID); apart {
+				continue // Named below as missing, not drawn as nothing.
+			}
 			x = &tally{}
 		}
 		names = append(names, p.Name)
@@ -45,6 +48,9 @@ func (v *view) analysis(t *tables, goals map[string]achieved) ([]*screensv1.Page
 	}
 	b := v.followTable("Corrective actions still open", "No follow-up is open.", follow)
 	b.GetTable().HeaderLink = &screensv1.PageLink{Text: "All follow-ups", Href: followPage}
+	if x := v.apart(true); x != nil {
+		out = append(out, x)
+	}
 	return append(out, b), nil
 }
 

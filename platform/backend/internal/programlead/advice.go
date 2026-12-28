@@ -290,8 +290,8 @@ func Advise(ctx context.Context, d *desk.Desk, s *Service) error {
 		list := []*proposal{}
 		for _, k := range r.Countries {
 			at, ok := c.who.placeOf(k.ID)
-			if !ok {
-				continue
+			if !ok || s.elsewhere(at) {
+				continue // Its own copy asks about it.
 			}
 			p, err := s.propose(ctx, at, fy)
 			if err != nil {

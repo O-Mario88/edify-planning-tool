@@ -65,7 +65,7 @@ func closed() error { return desk.Refuse("This is not open to you, or it is no l
 
 func (s *Service) route(a act) desk.Route {
 	begin := func(c *desk.Call, saving bool) (*call, error) {
-		who, err := open(c, c.Q, c.Person, c.Today())
+		who, err := s.open(c, c.Q, c.Person)
 		return &call{Call: c, who: who, s: s, saving: saving, sent: map[string]string{}}, err
 	}
 	return desk.Route{Path: Root + a.path, Open: true,

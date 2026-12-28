@@ -208,7 +208,7 @@ func (v *view) deeds(user string, countries []place) ([]deed, error) {
 	if err != nil {
 		return nil, err
 	}
-	t, err := v.s.facts(v.ctx, idsOf(countries), v.fy)
+	t, err := v.s.facts(v.ctx, idsOf(v.s.here(countries)), v.fy)
 	if err != nil {
 		return nil, err
 	}

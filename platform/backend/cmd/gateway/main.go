@@ -121,7 +121,7 @@ func run(logger *slog.Logger) error {
 	startWorker(func() { actions.RunFollowUp(ctx, noticeSender, 30*time.Minute, clusterReady, logger) })
 
 	// The front door learns whom this copy can sign in, and its totals.
-	startWorker(func() { doorlink.New(cfg.Door, pool, logger).Run(ctx) })
+	startWorker(func() { doorlink.New(cfg.Door, pool, logger).WithProgram(server.ProgramFigures(pool)).Run(ctx) })
 
 	// Each signed-in request is noted for the Staff Time Standard and the slow
 	// pages System Health lists, unless switched off as in the existing app.

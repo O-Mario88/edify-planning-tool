@@ -20,6 +20,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/doorlink"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
@@ -117,6 +118,11 @@ func run(logger *slog.Logger) error {
 	actions, noticeSender, clusterReady := server.ClusterActionFollowUp(cfg, pool, logger)
 	region := &desk.Desk{Pool: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now, Zone: kampala}
 	program := programlead.NewService(pool, time.Now, regional.NewService(pool, time.Now))
+	var joined *programlead.Joined
+	if door := doorlink.New(cfg.Door, pool, logger); door != nil {
+		program.Others = door
+		joined = &programlead.Joined{Country: homecountry.Code, Region: cfg.Door.ManagerKey != ""}
+	}
 	if cfg.AnalyticsAddr != "" {
 		worker, err := analytics.Dial(cfg.AnalyticsAddr)
 		if err != nil {
@@ -178,7 +184,7 @@ func run(logger *slog.Logger) error {
 			LockKey:  lockProgramSweep,
 			Interval: time.Hour,
 			Run: func(jctx context.Context) error {
-				return programlead.Sweep(jctx, region)
+				return programlead.Sweep(jctx, region, joined)
 			},
 		},
 		{
