@@ -195,6 +195,10 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return "/regional/workspace", "Open My Workspace"
 	case event == "regional.authority_lent":
 		return "/notifications", "Open Notifications"
+	case event == "meeting.action":
+		return "/todos", "Open To-Do"
+	case begins("meeting."):
+		return under("/regional/meetings", orgstructure.LongID(id)), "Open Meeting"
 	case event == "online_training.scheduled":
 		return "/calendar", "Open Calendar"
 	case event == "daily_plan_today":

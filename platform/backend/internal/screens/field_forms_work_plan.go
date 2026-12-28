@@ -56,7 +56,7 @@ func (s *Service) programmeChoices(ctx context.Context, today string) ([]program
 	rows, err := s.db.Query(ctx, `
 SELECT stable_code, display_name, activity_type = 'field_event'
   FROM activity_catalogue_item
- WHERE status = 'active' AND non_school_allowed
+ WHERE status = 'active' AND non_school_allowed AND support_objective <> 'REGIONAL_ACTIVITY'
    AND (effective_from IS NULL OR effective_from <= $1::date)
    AND (effective_to IS NULL OR effective_to >= $1::date)
  ORDER BY programme_category, display_name`, today)

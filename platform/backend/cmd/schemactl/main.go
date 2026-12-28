@@ -34,6 +34,7 @@ import (
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ownedschema"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
+	teacherschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teacherlearning/schema"
 )
 
 const (
@@ -48,6 +49,7 @@ var schemas = map[string]ownedschema.Spec{
 	loanschema.Name:    loanschema.Spec,
 	orgschema.Name:     orgschema.Spec,
 	routeschema.Name:   routeschema.Spec,
+	teacherschema.Name: teacherschema.Spec,
 }
 
 func main() {

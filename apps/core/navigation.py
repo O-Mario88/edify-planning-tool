@@ -45,6 +45,11 @@ ALL_ROLES = {
     MFI_OFFICER,
 }
 
+# Regional roles that plan, carry out and cost work of their own, as country
+# staff do (2026-12-28). One list for every such role; their rights are
+# rbac.REGIONAL_PLANNER_PERMISSIONS, and Go's list is orgstructure.Planners.
+REGIONAL_PLANNERS = {OTC}
+
 # These pages contain the Business Transformation Officer's specialist school
 # portfolio. Unlike general support pages, even the technical Admin role does
 # not inherit them: the product owner explicitly keeps this operating context
@@ -409,7 +414,8 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     # CD, IA and the Accountant hold My Plan since 2026-09-03: an owner-approved
     # visit (apps.planning.visit_requests) lands on the requester's plan and
     # runs the ordinary lifecycle from there through to closure.
-    "my_plan": {CCEO, PL, PARTNER, PROJECT_COORDINATOR, ADMIN, CD, IA, ACCOUNTANT},
+    "my_plan": {CCEO, PL, PARTNER, PROJECT_COORDINATOR, ADMIN, CD, IA, ACCOUNTANT}
+    | REGIONAL_PLANNERS,
     # Field Debrief (§4/§20): CCEO/PL/Partner/ProjectCoordinator submit; CD/HR/
     # IA/RVP are read-only leadership-intelligence audiences — their actual
     # data is narrowed further by FieldDebriefService.scoped_queryset(), not
@@ -494,7 +500,8 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     # approve before it takes effect (apps.planning.visit_requests). Nothing
     # else on the page is theirs to act on — every write behind it keeps its
     # own gate (owner, 2026-09-02).
-    "planning": {CCEO, PL, PROJECT_COORDINATOR, CD, IA, ACCOUNTANT, ADMIN},
+    "planning": {CCEO, PL, PROJECT_COORDINATOR, CD, IA, ACCOUNTANT, ADMIN}
+    | REGIONAL_PLANNERS,
     # The owner's approval queue and the requester's follow-up
     # (apps.planning.visit_requests). Not in the sidebar: owners reach it
     # from the To-Do and the notification, requesters from the notification.
@@ -504,20 +511,24 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     # (CD, IA, HR) read it without being able to plan. The RVP gets aggregate
     # month bands only (the view hides operational rows) and the Accountant a
     # read-only finance lens — §18 of the Work Plan rebuild.
-    "work_plan": {CCEO, PL, PROJECT_COORDINATOR, CD, RVP, IA, HR, ACCOUNTANT, ADMIN},
+    "work_plan": {CCEO, PL, PROJECT_COORDINATOR, CD, RVP, IA, HR, ACCOUNTANT, ADMIN}
+    | REGIONAL_PLANNERS,
     # The Project Coordinator owns weekly requests too — weekly_service's
     # _ROUTE_TO_CD names them explicitly — so locking them out of the page meant
     # they generated requests they could never see or confirm.
-    "weekly_fund_request": {CCEO, PL, CD, IA, ACCOUNTANT, PROJECT_COORDINATOR, ADMIN},
+    "weekly_fund_request": {CCEO, PL, CD, IA, ACCOUNTANT, PROJECT_COORDINATOR, ADMIN}
+    | REGIONAL_PLANNERS,
     # The CD since 2026-09-03: PL, Project Coordinator, IA and Accountant
     # weekly requests route to the Country Director, who had no queue page.
     "fund_approvals": {PL, CD, ADMIN},
-    "fund_requests": {CCEO, PL, CD, IA, ACCOUNTANT, PROJECT_COORDINATOR, ADMIN},
+    "fund_requests": {CCEO, PL, CD, IA, ACCOUNTANT, PROJECT_COORDINATOR, ADMIN}
+    | REGIONAL_PLANNERS,
     # The Programme Lead's monthly submission to the CD is retired — the
     # country budget no longer reads it and the page only redirects to /budget.
     "monthly_request": {CD, RVP, ACCOUNTANT, IA, PROJECT_COORDINATOR, ADMIN},
-    "my_budget": {CCEO, PL, CD, IA, ACCOUNTANT, ADMIN},
-    "monthly_budget": {CCEO, PL, CD, IA, ACCOUNTANT, ADMIN, RVP, PROJECT_COORDINATOR},
+    "my_budget": {CCEO, PL, CD, IA, ACCOUNTANT, ADMIN} | REGIONAL_PLANNERS,
+    "monthly_budget": {CCEO, PL, CD, IA, ACCOUNTANT, ADMIN, RVP, PROJECT_COORDINATOR}
+    | REGIONAL_PLANNERS,
     "country_budget": {CD, ACCOUNTANT, IA, RVP, ADMIN},
     "consolidated_fund_allocation": {CD, ACCOUNTANT, IA, RVP, ADMIN},
     "analytics": {
@@ -541,7 +552,8 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     # Oversight > Target Performance (Programme Lead alignment, 2026-09-13).
     "reports": {CD, IA, RVP, PROJECT_COORDINATOR, ADMIN},
     "completed_archive": {IA, ADMIN},
-    "completed_activities": {CCEO, PL, PROJECT_COORDINATOR, IA, ADMIN, CD, ACCOUNTANT},
+    "completed_activities": {CCEO, PL, PROJECT_COORDINATOR, IA, ADMIN, CD, ACCOUNTANT}
+    | REGIONAL_PLANNERS,
     # The Admin's alone (owner, 2026-10-09: "Remove users from CD role and
     # restrict it to admin"), as USER_MANAGE is in apps/core/rbac.py: a role
     # must not hold a page whose every action the service refuses.
@@ -588,7 +600,7 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     # Upload Center is the governed organisational-ingestion surface. Evidence
     # and PD proof stay on their owning workflow pages and do not grant access
     # here.
-    "uploads": {ADMIN, IA, HR, CD, RVP},
+    "uploads": {ADMIN, IA, HR, CD, RVP} | {OTC},
     # Bulk completion of visits and trainings from a spreadsheet (owner,
     # 2026-11-02; apps.bulk_completion). The drawers stay every officer's way
     # to complete their own work the moment it is done.

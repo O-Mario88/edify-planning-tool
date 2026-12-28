@@ -41,7 +41,7 @@ ROLE_LABELS = {
     "RegionalProgramLead": "Regional Programme Leads",
     "AssociateCountryDirector": "Associate Country Directors",
     "RegionalEducationTechnologyLead": "Regional EdTech Leads",
-    "OnlineTrainingCoordinator": "Online Training Coordinators",
+    "OnlineTrainingCoordinator": "Teacher Online Learning Managers",
     "CountryDirector": "Country Directors",
     "RegionalVicePresident": "RVPs",
     "ImpactAssessment": "Impact Assessment",

@@ -57,7 +57,7 @@ ROLE_TITLES = {
     "RPL": "Regional Programme Lead",
     "ACD": "Associate Country Director",
     "RETL": "Regional Education Technology Lead",
-    "OTC": "Online Training Coordinator",
+    "OTC": "Teacher Online Learning Manager",
     "HR": "Human Resources",
     "ACCOUNTANT": "Accountant",
     "PARTNER": "Partner",

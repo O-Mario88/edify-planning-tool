@@ -33,6 +33,7 @@ pg_dump --format=custom --no-owner --no-privileges \
   --schema=country_registry \
   --schema=org_structure \
   --schema=edtech \
+  --schema=teacher_learning \
   --file="$dump_file" "$source_url"
 t_dump="$(date +%s)"
 

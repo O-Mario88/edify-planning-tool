@@ -108,6 +108,9 @@ func technologyTodos(ctx context.Context, s *Service, r *reader) ([]todo, error)
 	for _, x := range list {
 		t := todo{ID: x.ID, Title: x.Title, Category: "EdTech", Priority: "medium", StatusKey: "open", Actionable: true, StatusLabel: "Waiting for you", StatusTone: "warning",
 			Linked: x.Linked, ActionLabel: x.Label, ActionURL: x.URL, Shape: "/edtech/"}
+		if x.Category != "" {
+			t.Category, t.Shape = x.Category, x.Shape
+		}
 		if x.Due != nil {
 			t = withDue(t, r.today)
 			t.Due = x.Due

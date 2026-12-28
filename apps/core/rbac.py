@@ -418,6 +418,18 @@ ADMIN_EXCLUDED_PERMISSIONS: frozenset[Permission] = frozenset(
 )
 
 
+# What every regional role that plans for itself may do (2026-12-28;
+# navigation.REGIONAL_PLANNERS opens the pages): plan, carry out and cost
+# their own work. It approves nothing.
+REGIONAL_PLANNER_PERMISSIONS: list[Permission] = [
+    Permission.PLANNING_CREATE,
+    Permission.MANUAL_ACTIVITY_CREATE,
+    Permission.ACTIVITY_COMPLETE,
+    Permission.RATE_CARD_OPERATIONAL_VIEW,
+    Permission.ACTIVITY_OPERATIONAL_COST_VIEW,
+]
+
+
 # Role → permissions matrix. Single source of truth seeded into RolePermission.
 ROLE_PERMISSIONS: dict[EdifyRole, list[Permission]] = {
     EdifyRole.ADMIN: [p for p in Permission if p not in ADMIN_EXCLUDED_PERMISSIONS],
@@ -639,7 +651,11 @@ ROLE_PERMISSIONS: dict[EdifyRole, list[Permission]] = {
         P.STRATEGIC_PRIORITIES_VIEW,
         P.MILESTONES_VIEW_PROGRESS,
     ],
+    # The Teacher Online Learning Manager (the Online Training Coordinator until
+    # 2026-12-28; the stored role keeps its name). Plans, carries out and costs
+    # their own meetings and trainings; approves nothing and edits no school.
     EdifyRole.ONLINE_TRAINING_COORDINATOR: [
+        *REGIONAL_PLANNER_PERMISSIONS,
         P.SCHOOL_VIEW,
         P.SCHOOL_DIRECTORY_VIEW,
         P.SSA_VIEW,

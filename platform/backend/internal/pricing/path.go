@@ -66,6 +66,15 @@ func PriceStored(ctx context.Context, db Querier, activityID string) (Priced, er
 	if err != nil {
 		return Priced{}, err
 	}
+	if a.activityType == fieldEvent && a.mode == rules.OnlineMode {
+		// An online meeting: nobody travels, so it joins no day.
+		input.Activity.Online = true
+		dual, err := Price(ctx, db, input)
+		if err != nil {
+			return Priced{}, err
+		}
+		return Priced{Path: PathAlone, Cost: dual.Operational}, nil
+	}
 	if pair {
 		if a.facilitator == "" {
 			return Priced{Path: PathPair, Cost: emptyCost()}, nil
@@ -98,6 +107,8 @@ func PriceStored(ctx context.Context, db Querier, activityID string) (Priced, er
 	}
 	return Priced{Path: PathAlone, Cost: dual.Operational}, nil
 }
+
+const fieldEvent = "field_event"
 
 func emptyCost() costing.Cost { return costing.Cost{MissingItems: []string{}} }
 

@@ -1,0 +1,86 @@
+package server
+
+import (
+	"context"
+	"log/slog"
+	"os"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/meetings"
+	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todos"
+)
+
+// publicBase is where links sent to people outside Edify lead.
+func publicBase(cfg config.Config) string {
+	if cfg.Loans.PublicBaseURL != "" {
+		return cfg.Loans.PublicBaseURL
+	}
+	return cfg.SignIn.AppBaseURL
+}
+
+func meetingService(cfg config.Config, work *activities.Service, files desk.Files) *meetings.Service {
+	return &meetings.Service{Work: work, BaseURL: publicBase(cfg), Key: []byte(cfg.JWTSecret), Email: loans.NewMailer(cfg.Loans) != nil, SMS: loans.NewSMSProvider(cfg.Loans) != nil, Files: files}
+}
+
+// MeetingMessages sends the meetings' invitations and reminders, by the
+// providers the server has.
+func MeetingMessages(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) *meetings.Worker {
+	w := &meetings.Worker{Pool: pool, Service: meetingService(cfg, nil, nil), Logger: logger, Now: time.Now,
+		Desk: &desk.Desk{Pool: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now, Zone: homecountry.Zone()}}
+	if mail := loans.NewMailer(cfg.Loans); mail != nil {
+		w.Mail = func(ctx context.Context, to, subject, body string) (string, error) {
+			return mail.Send(ctx, loans.Message{To: to, Subject: subject, Text: body})
+		}
+	}
+	if sms := loans.NewSMSProvider(cfg.Loans); sms != nil {
+		w.Text = sms.Send
+	}
+	return w
+}
+
+// RegionSchemaReady is whether the regional organization's tables are there.
+func RegionSchemaReady(pool *pgxpool.Pool) func(context.Context) error {
+	return func(ctx context.Context) error { return orgschema.Spec.Ready(ctx, pool) }
+}
+
+// asks puts what each of these asks of a person on their To-Do list.
+func asks(parts ...todos.Outside) todos.Outside {
+	return func(ctx context.Context, p auth.Principal) ([]todos.Ask, error) {
+		out := []todos.Ask{}
+		for _, part := range parts {
+			more, err := part(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, more...)
+		}
+		return out, nil
+	}
+}
+
+func meetingTodos(s *meetings.Pages) todos.Outside {
+	return func(ctx context.Context, p auth.Principal) ([]todos.Ask, error) {
+		actions, late, err := s.Waiting(ctx, p.UserID)
+		if err != nil {
+			return nil, err
+		}
+		out := []todos.Ask{}
+		for _, x := range actions {
+			out = append(out, todos.Ask{ID: "mact-" + x.ID, Title: x.What, Linked: x.Meeting, Label: "Mark done", URL: meetings.Root + "/actions/" + x.ID + "/done", Due: &x.Due, Category: "Meetings", Shape: meetings.Root + "/actions/{id}/done"})
+		}
+		for _, x := range late {
+			out = append(out, todos.Ask{ID: "mhold-" + x.ID, Title: "Complete a Meeting", Linked: x.Meeting, Label: "Open", URL: meetings.Root + "/" + x.MeetingID, Due: &x.Due, Category: "Meetings", Shape: meetings.Root + "/{id}"})
+		}
+		return out, nil
+	}
+}

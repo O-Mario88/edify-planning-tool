@@ -88,7 +88,7 @@ func (j Journey) Need() string {
 }
 
 // taught is every EdTech course a school had: the plan's activities, and
-// the Online Training Coordinator's sessions it came to. A partner's training
+// the Teacher Online Learning Manager's sessions it came to. A partner's training
 // is a standard one that names its course; a follow-up names it too and is not
 // a training.
 var taught = `taught AS MATERIALIZED (
