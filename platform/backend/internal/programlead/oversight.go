@@ -369,10 +369,10 @@ func (v *view) coreTab(t *tables) ([]*screensv1.PageBlock, error) {
 			grew = signedWhole(*m.Now - *m.Before)
 		}
 		advice, issue := s.advice(t)
-		row := regional.RowOf(regional.Link(s.Name, recordPage("school", s.ID)), regional.Cell(v.nameOf(s.Country)), regional.Cell(regional.OrNone(s.OwnerName)), changeCell(s.change()), regional.Cell(visits), regional.Cell(trainings), pack, regional.Cell(regional.OrNone(exams[s.ID])), regional.Cell(grew), regional.Cell(advice))
+		row := regional.RowOf(regional.Link(s.Name, recordPage("school", s.ID)), regional.Cell(regional.OrNone(s.Code)), regional.Cell(v.nameOf(s.Country)), regional.Cell(regional.OrNone(s.OwnerName)), changeCell(s.change()), regional.Cell(visits), regional.Cell(trainings), pack, regional.Cell(regional.OrNone(exams[s.ID])), regional.Cell(grew), regional.Cell(advice))
 		rows = append(rows, v.follow(row, subject{Kind: "school", ID: s.ID}, s.Country, issue))
 	}
-	list := regional.Paged("Core schools", "No core school for these choices.", []*screensv1.PageColumn{regional.Col("School"), regional.Col("Country"), regional.Col("CCEO"), regional.Num("SSA change"), regional.Num("Visits"), regional.Num("Training"), regional.Col("Package"), regional.Col("Exam trend"), regional.Num("Enrollment"), regional.Col("Recommendation")}, rows, v.query, "core_page")
+	list := regional.Paged("Core schools", "No core school for these choices.", []*screensv1.PageColumn{regional.Col("School"), regional.Col("School ID"), regional.Col("Country"), regional.Col("CCEO"), regional.Num("SSA change"), regional.Num("Visits"), regional.Num("Training"), regional.Col("Package"), regional.Col("Exam trend"), regional.Num("Enrollment"), regional.Col("Recommendation")}, rows, v.query, "core_page")
 	list.GetTable().Footnote = "A recommendation asks for a review. It never changes a school's category: the existing verification and approval do."
 	return []*screensv1.PageBlock{regional.Strip("", regional.MetricOf("Core schools", regional.Count(all.Core), "", v.at(figuresPage+"/core")), regional.MetricOf("Packages complete", regional.Of(all.CoreComplete, all.CoreSet), "Of the packages set", ""), regional.MetricOf("On pace", regional.Of(all.OnPace, all.Core), "As far along as the year", ""),
 		regional.MetricOf("Champion schools", regional.Count(all.Champion), "", "/champion-schools")), v.gapBlock(t, "core"), list}, nil

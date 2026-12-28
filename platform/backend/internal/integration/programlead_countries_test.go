@@ -147,7 +147,7 @@ func TestCountriesKeptInTheirOwnDatabasesAreReadTogether(t *testing.T) {
 		}
 	}
 
-	here := r.text(`SELECT count(*)::text FROM school s WHERE s.deleted_at IS NULL AND s.operational_status = 'active'`)
+	here := r.text(`SELECT count(*)::text FROM school s WHERE s.deleted_at IS NULL AND s.closed_at IS NULL AND s.operational_status <> 'closed'`)
 	whole := dashboard("")
 	has("the dashboard", whole, "Uganda", "Kenya", "Rwanda", "Ethiopia", "Tanzania", "1,200", "700", "Its own figures, as of", "Not sent yet", "not in the totals")
 	never("the dashboard", whole, "Malawi", "98765", "98,765")

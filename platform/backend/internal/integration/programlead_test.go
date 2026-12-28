@@ -139,6 +139,18 @@ func TestTheProgramDashboardOpensWhatIsBehindEachFigure(t *testing.T) {
 			r.shows("rpl", "/regional/program/figures/"+k+"?fy=2026&by="+by, "In all: ")
 		}
 	}
+	// Work at no school, such as a cluster meeting, still names its lead.
+	page, err := pageOf(r.tokens["rpl"], "/regional/program/figures/execution", map[string]string{"fy": "2026", "by": "lead"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range page.GetBlocks() {
+		for _, row := range b.GetTable().GetRows() {
+			if c := row.GetCells()[0]; c.GetText() == "" {
+				t.Errorf("a line by Program Lead has no name: %v", c)
+			}
+		}
+	}
 	r.shows("rpl", "/regional/program/figures/priorities", "Uganda")
 	r.hides("cceo", "/regional/program/figures/planning")
 	r.hides("rpl", "/regional/program/figures/nothing")

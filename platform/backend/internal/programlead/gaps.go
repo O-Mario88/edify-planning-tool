@@ -24,6 +24,8 @@ type found struct {
 	href    string
 	// where, who and why are the line's other words.
 	where, who, why string
+	// code is the School ID, of a school or of the school an activity is at.
+	code string
 }
 
 type gap struct {
@@ -43,7 +45,7 @@ func ofSchools(test func(*tables, *school) (string, bool)) func(*view, *tables) 
 				continue
 			}
 			if why, yes := test(t, s); yes {
-				out = append(out, found{subject{Kind: "school", ID: s.ID}, s.Country, s.Name, recordPage("school", s.ID), s.District, s.OwnerName, why})
+				out = append(out, found{subject{Kind: "school", ID: s.ID}, s.Country, s.Name, recordPage("school", s.ID), s.District, s.OwnerName, why, s.Code})
 			}
 		}
 		return out
@@ -61,12 +63,12 @@ func ofWork(test func(*tables, *activity) (string, bool)) func(*view, *tables) [
 			if !yes {
 				continue
 			}
-			f := found{subject{Kind: "activity", ID: a.ID}, a.Country, a.called(), a.page(), "", a.StaffName, why}
+			f := found{subject{Kind: "activity", ID: a.ID}, a.Country, a.called(), a.page(), "", a.StaffName, why, ""}
 			if a.Partner != "" {
 				f.who = a.PartnerName
 			}
 			if s := t.byID[a.School]; s != nil {
-				f.where = s.Name
+				f.where, f.code = s.Name, s.Code
 			} else if g := t.clusters[a.Cluster]; g != nil {
 				f.where = g.Name
 			}
@@ -85,7 +87,7 @@ func ofClusters(test func(*tables, *group) (string, bool)) func(*view, *tables) 
 				continue
 			}
 			if why, yes := test(t, g); yes {
-				out = append(out, found{subject{Kind: "cluster", ID: g.ID}, g.Country, g.Name, recordPage("cluster", g.ID), g.District, g.Leader, why})
+				out = append(out, found{subject{Kind: "cluster", ID: g.ID}, g.Country, g.Name, recordPage("cluster", g.ID), g.District, g.Leader, why, ""})
 			}
 		}
 		slices.SortFunc(out, func(a, b found) int {
@@ -295,7 +297,7 @@ func idleStaff(v *view, t *tables) []found {
 	out := []found{}
 	for id, x := range at {
 		if x.planned == 0 {
-			out = append(out, found{subject{Kind: "staff", ID: id}, x.country, x.name, recordPage("staff", id), x.role, x.name, regional.Plural(x.schools, "school", "schools")})
+			out = append(out, found{subject{Kind: "staff", ID: id}, x.country, x.name, recordPage("staff", id), x.role, x.name, regional.Plural(x.schools, "school", "schools"), ""})
 		}
 	}
 	slices.SortFunc(out, func(a, b found) int {
@@ -312,7 +314,7 @@ func thinDistricts(v *view, t *tables) []found {
 		if x.Key == "" || x.Schools == 0 || *regional.ShareOf(x.WithVisit, x.Schools) >= fair {
 			continue
 		}
-		out = append(out, found{subject{Kind: "district", ID: x.Key}, v.countryOf(t, by, x), x.Name, v.down(figuresPage+"/planning", by, x), "", "", regional.Of(x.WithVisit, x.Schools) + " schools have a visit planned"})
+		out = append(out, found{subject{Kind: "district", ID: x.Key}, v.countryOf(t, by, x), x.Name, v.down(figuresPage+"/planning", by, x), "", "", regional.Of(x.WithVisit, x.Schools) + " schools have a visit planned", ""})
 	}
 	return out
 }
@@ -373,13 +375,23 @@ func (v *view) gapPage(args []string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	list := g.find(v, t)
-	rows := []*screensv1.PageRow{}
+	rows, columns := []*screensv1.PageRow{}, []*screensv1.PageColumn{regional.Col(desk.Upper1(g.one))}
+	// A list of schools, or of work at schools, names each by its School ID.
+	coded := g.one == "school" || g.one == "activity"
+	if coded {
+		columns = append(columns, regional.Col("School ID"))
+	}
+	columns = append(columns, regional.Col("Country"), regional.Col("Where"), regional.Col("Responsible"), regional.Col("What was found"))
 	for _, f := range list {
 		name := regional.Cell(f.name)
 		if f.href != "" {
 			name = regional.Link(f.name, f.href)
 		}
-		row := regional.RowOf(name, regional.Cell(v.nameOf(f.country)), regional.Cell(regional.OrNone(f.where)), regional.Cell(regional.OrNone(f.who)), regional.Cell(regional.OrNone(f.why)))
+		row := regional.RowOf(name)
+		if coded {
+			row.Cells = append(row.Cells, regional.Cell(regional.OrNone(f.code)))
+		}
+		row.Cells = append(row.Cells, regional.Cell(v.nameOf(f.country)), regional.Cell(regional.OrNone(f.where)), regional.Cell(regional.OrNone(f.who)), regional.Cell(regional.OrNone(f.why)))
 		if v.leads(f.country) {
 			desk.Act(row, v.raise("Follow up", f.about, g.issue))
 		}
@@ -388,6 +400,6 @@ func (v *view) gapPage(args []string) (*screensv1.GetPageResponse, error) {
 	h := v.header(g.label, g.about)
 	h.BackLabel, h.BackHref = "Program oversight", v.at(oversightPage, "tab", g.page)
 	h.Actions = append(h.Actions, v.export())
-	b := regional.Paged(regional.Plural(len(list), g.one, g.many), "None for these choices.", []*screensv1.PageColumn{regional.Col(desk.Upper1(g.one)), regional.Col("Country"), regional.Col("Where"), regional.Col("Responsible"), regional.Col("What was found")}, rows, v.query, "gap_page")
+	b := regional.Paged(regional.Plural(len(list), g.one, g.many), "None for these choices.", columns, rows, v.query, "gap_page")
 	return answer(h, filters, b, v.apart(false)), nil
 }

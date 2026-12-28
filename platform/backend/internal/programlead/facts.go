@@ -141,7 +141,8 @@ const lowScore = 5.0
 // activity is one activity of the year.
 type activity struct {
 	ID, Kind, Status, Country, School, Cluster    string
-	Staff, StaffName, Lead, Partner, PartnerName  string
+	Staff, StaffName, Lead, LeadName              string
+	Partner, PartnerName                          string
 	Project, Course, Intervention, Title, Program string
 	// Day is the day it is planned for, First the day first planned, On the
 	// day it was done.
@@ -310,11 +311,11 @@ const holders = `holders AS MATERIALIZED (SELECT id AS key, id FROM staff_profil
 // An activity belongs to its school's country, else to its cluster's
 // region's, else to the country of whoever is responsible.
 const workSQL = `WITH ` + regional.PlacedSchools + `, ` + holders + `,
- leads AS (SELECT DISTINCT ON (a.supervisee_id) a.supervisee_id, sp.id FROM staff_supervisor_assignment a JOIN staff_profile sp ON sp.id = a.supervisor_id AND sp.deleted_at IS NULL
+ leads AS (SELECT DISTINCT ON (a.supervisee_id) a.supervisee_id, sp.id, u.name FROM staff_supervisor_assignment a JOIN staff_profile sp ON sp.id = a.supervisor_id AND sp.deleted_at IS NULL
    JOIN "user" u ON u.id = sp.user_id AND u.active_role = '` + roleLead + `' ORDER BY a.supervisee_id, a.id),
  moved AS (SELECT DISTINCT ON (m.activity_id) m.activity_id, m.from_day FROM activity_schedule_change m WHERE m.from_day IS NOT NULL ORDER BY m.activity_id, m.changed_at)
  SELECT * FROM (SELECT a.id, a.activity_type, a.status, COALESCE(p.country, CASE WHEN a.school_id IS NULL THEN CASE WHEN a.cluster_id IS NULL THEN ha.country_id ELSE ca.country_id END::text END, '') AS country,
-  COALESCE(a.school_id, ''), COALESCE(a.cluster_id, ''), COALESCE(h.id, ''), COALESCE(hu.name, ''), COALESCE(CASE WHEN hu.active_role = '` + roleLead + `' THEN h.id ELSE l.id END, ''),
+  COALESCE(a.school_id, ''), COALESCE(a.cluster_id, ''), COALESCE(h.id, ''), COALESCE(hu.name, ''), COALESCE(CASE WHEN hu.active_role = '` + roleLead + `' THEN h.id ELSE l.id END, ''), COALESCE(CASE WHEN hu.active_role = '` + roleLead + `' THEN hu.name ELSE l.name END, ''),
   COALESCE(a.assigned_partner_id, ''), COALESCE(pt.name, ''), COALESCE(a.project_id, ''), COALESCE(a.catalogue_item_id, ''), COALESCE(NULLIF(a.focus_intervention, ''), a.purpose_intervention, ''), COALESCE(a.activity_name_snapshot, ''),
   COALESCE(i.programme_category, ''), COALESCE(a.planned_date_before_completion, a.planned_date), COALESCE(mv.from_day, a.planned_date_before_completion, a.planned_date), a.actual_delivery_date,
   COALESCE(EXTRACT(month FROM COALESCE(a.planned_date_before_completion, a.planned_date))::int, a.month, 0), COALESCE(a.quarter, ''), COALESCE(a.teachers_attended, 0), COALESCE(a.leaders_attended, 0),
@@ -325,7 +326,7 @@ const workSQL = `WITH ` + regional.PlacedSchools + `, ` + holders + `,
  LEFT JOIN holders hk ON hk.key = COALESCE(a.responsible_staff_id, a.monitored_by_staff_id) LEFT JOIN staff_profile h ON h.id = hk.id LEFT JOIN "user" hu ON hu.id = h.user_id LEFT JOIN leads l ON l.supervisee_id = h.id
  LEFT JOIN country_registry.country_alias ha ON ha.alias = h.country LEFT JOIN partner pt ON pt.id = a.assigned_partner_id LEFT JOIN activity_catalogue_item i ON i.id = a.catalogue_item_id
  LEFT JOIN moved mv ON mv.activity_id = a.id
- WHERE a.fy = $2 AND a.deleted_at IS NULL) w WHERE w.country = ANY($1::text[]) ORDER BY 17 NULLS LAST, 1`
+ WHERE a.fy = $2 AND a.deleted_at IS NULL) w WHERE w.country = ANY($1::text[]) ORDER BY 18 NULLS LAST, 1`
 
 const clusterSQL = `WITH ` + holders + ` SELECT c.id, c.name, ca.country_id::text, COALESCE(sr.name, ''), COALESCE(sr.id, ''), COALESCE(d.name, ''), COALESCE(d.id, ''), COALESCE(hk.id, ''), COALESCE(c.cluster_leader_name, '')
  FROM cluster c LEFT JOIN holders hk ON hk.key = c.responsible_staff_id LEFT JOIN district d ON d.id = c.district_id LEFT JOIN sub_region sr ON sr.id = d.sub_region_id JOIN region r ON r.id = COALESCE(c.region_id, d.region_id)
@@ -403,7 +404,7 @@ func (s *Service) readWork(ctx context.Context, t *tables, countries []string) e
 		return fail("reading the activities", err)
 	}
 	var a activity
-	into := []any{&a.ID, &a.Kind, &a.Status, &a.Country, &a.School, &a.Cluster, &a.Staff, &a.StaffName, &a.Lead, &a.Partner, &a.PartnerName, &a.Project, &a.Course, &a.Intervention, &a.Title, &a.Program,
+	into := []any{&a.ID, &a.Kind, &a.Status, &a.Country, &a.School, &a.Cluster, &a.Staff, &a.StaffName, &a.Lead, &a.LeadName, &a.Partner, &a.PartnerName, &a.Project, &a.Course, &a.Intervention, &a.Title, &a.Program,
 		&a.Day, &a.First, &a.On, &a.Month, &a.Quarter, &a.Teachers, &a.Leaders, &a.Requires, &a.Costed, &a.Linked}
 	has := func(list []string, v string) bool { return slices.Contains(list, v) }
 	meetings := []string{}
@@ -748,7 +749,7 @@ var groupings = []keyed{
 		if s := t.byID[a.School]; s != nil {
 			return s.Lead, s.LeadName
 		}
-		return a.Lead, ""
+		return a.Lead, a.LeadName
 	}},
 	{"owner", "CCEO", "CCEO", func(_ *tables, s *school) (string, string) { return s.Owner, s.OwnerName }, func(t *tables, a *activity) (string, string) {
 		if s := t.byID[a.School]; s != nil {

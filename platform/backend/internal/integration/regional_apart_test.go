@@ -13,7 +13,9 @@ func TestTheTwoRegionalRolesStayApart(t *testing.T) {
 	r := startRegion(t)
 	r.dropsMeetingWork()
 	day := openDay(time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 21))
-	item := func(c string) string { return r.text(`SELECT id FROM activity_catalogue_item WHERE stable_code = $1`, c) }
+	item := func(c string) string {
+		return r.text(`SELECT id FROM activity_catalogue_item WHERE stable_code = $1`, c)
+	}
 	r.saves("rpl", meetingRoot+"/plan", r.plan(day, "item", item("REGIONAL_COUNTRY_REVIEW"), "title", "Uganda program review"))
 	at := meetingRoot + "/" + r.newest()
 	r.shows("rpl", meetingRoot, "Uganda program review")
