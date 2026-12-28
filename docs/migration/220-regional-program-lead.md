@@ -38,9 +38,11 @@ and see no confidential HR record.
 - **Their Planning page lists that oversight and no school** (28 December
   2026). Schools are read under Program Oversight.
   `internal/meetings/oversight.go`.
-- **The Regional Program Lead coaches Program Leads, and Program Leads coach
-  their CCEOs** (28 December 2026). A country's leaders can be coached too; a
-  CCEO cannot. A CCEO's development need agreed by their Program Lead is
+- **Coaching follows the reporting line** (28 December 2026). The Regional
+  Vice President coaches Country Directors and Associate Country Directors,
+  the Regional Program Lead coaches Program Leads, and Program Leads coach
+  their CCEOs. The first two start it on Coaching and Development. A country
+  leader's coaching is seen only by them and the Regional Vice President. A CCEO's development need agreed by their Program Lead is
   coached on the existing Team Coaching page. The region sees how many CCEOs
   each Program Lead coached in the last 90 days, never what was said.
 - **The Regional Vice President approves the regional roles' spending**

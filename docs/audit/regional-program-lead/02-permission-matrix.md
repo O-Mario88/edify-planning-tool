@@ -15,7 +15,8 @@ R reads, W writes, A approves or decides, - refused.
 | Rubric | W | A | - | - | - | - |
 | Quality observation, recommendation | W | R | R, own country | - | - | - |
 | Development recommendation | W | R | R, own country | A for own team | Own, once agreed | R, without what was seen |
-| Coaching of a Program Lead or country leader | W | Progress only | Progress only | Own, in full | - | - |
+| Coaching of a Program Lead | W | Progress only | Progress only | Own, in full | - | - |
+| Coaching of a Country Director or Associate Country Director | - | W | Own, in full | - | - | - |
 | Coaching of a CCEO (Team Coaching) | How many and when | How many and when | As before | W for own team | Own, once shared | - |
 | Planning page | Own oversight activities, no school | As before | As before | As before | As before | - |
 | Good practice | W | R | Decides whether to try it | R once shared | R once shared | - |

@@ -152,7 +152,29 @@ func TestDevelopmentIsAgreedAndCoachingStaysPrivate(t *testing.T) {
 		t.Error("the Regional Program Lead is offered to coach a CCEO")
 	}
 	r.shows("rpl", at, "How Program Leads coach their CCEOs", "Coach this Program Lead")
+	// The Regional Vice President coaches the country's leaders, and what
+	// comes of it is not the Regional Program Lead's to read.
+	r.shows("rvp", at, "Start coaching")
+	for _, who := range []string{"cd", "acd"} {
+		coach["people"] = r.ids[who]
+		r.refuses("rpl", at+"/coaching/new", coach, "")
+		r.refuses("rpl", at+"/coaching/new?staff="+r.ids[who], coach, "coached by the Regional Vice President")
+		r.saves("rvp", at+"/coaching/new", map[string]string{"kind": "individual", "people": r.ids[who], "objective": "Lead a review", "next_on": r.day(1)})
+		id := r.text(`SELECT id::text FROM program_lead.coaching WHERE region_id = $1::uuid`, r.region)
+		r.saves("rvp", at+"/coaching/"+id+"/session", map[string]string{"held_on": r.day(0), "approach": "one_to_one", "actions": "Prepare the agenda"})
+		r.shows(who, at, "Coaching", id)
+		r.shows(who, at+"/"+id, "Prepare the agenda")
+		r.hides("rpl", at+"/"+id)
+		if strings.Contains(r.page("rpl", at), id) {
+			t.Errorf("the Regional Program Lead sees that the %s is coached", who)
+		}
+		r.refuses("rpl", at+"/coaching/"+id+"/finish", map[string]string{"result": "stopped", "outcome": "x"}, "not open to you")
+		r.exec(`DELETE FROM program_lead.coaching_session WHERE coaching_id = $1::uuid`, id)
+		r.exec(`DELETE FROM program_lead.coaching_person WHERE coaching_id = $1::uuid`, id)
+		r.exec(`DELETE FROM program_lead.coaching WHERE id = $1::uuid`, id)
+	}
 	coach["people"] = r.ids["lead"]
+	r.refuses("rvp", at+"/coaching/new?staff="+r.ids["lead"], coach, "coached by the Regional Program Lead")
 	r.refuses("lead", at+"/coaching/new", coach, "not open to you")
 	r.saves("rpl", at+"/coaching/new?staff="+r.ids["lead"], coach)
 	coaching := r.text(`SELECT id::text FROM program_lead.coaching WHERE region_id = $1::uuid`, r.region)

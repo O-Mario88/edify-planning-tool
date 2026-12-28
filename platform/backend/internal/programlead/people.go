@@ -120,8 +120,10 @@ func saveRetire(c *call, _ *sheet) (desk.Answer, error) {
 	return done("Competency retired."), err
 }
 
+const activeCompetencies = `SELECT id::text, label FROM program_lead.competency WHERE region_id = $1::uuid AND retired_at IS NULL ORDER BY place, label`
+
 func (c *call) competencyChoices(region string) (desk.Choices, error) {
-	list, err := pairs(c, c.Q, "reading the competencies", `SELECT id::text, label FROM program_lead.competency WHERE region_id = $1::uuid AND retired_at IS NULL ORDER BY place, label`, region)
+	list, err := pairs(c, c.Q, "reading the competencies", activeCompetencies, region)
 	if err == nil && len(list) == 0 {
 		err = desk.Refuse("Set up the competencies first, under Coaching and Development.")
 	}
@@ -219,11 +221,11 @@ func needForm(c *call) (*sheet, error) {
 }
 
 // supervisorOf is who a person reports to in their own country: a CCEO to
-// their Program Lead, everyone else to the Country Director, and a Country
-// Director to the Regional Vice President.
+// their Program Lead, a Program Lead to the Country Director, and a Country
+// Director or Associate Country Director to the Regional Vice President.
 func (c *call) supervisorOf(x person, at place) (string, error) {
 	switch x.Role {
-	case roleCD:
+	case roleCD, roleACD:
 		vp, _ := c.who.Structure.VicePresident(at.Region.ID)
 		return vp.UserID, nil
 	case roleCCEO:
@@ -378,35 +380,72 @@ func moveNeed(to string) func(*call, *sheet) (desk.Answer, error) {
 var coachingKinds = desk.Choices{{"individual", "One person"}, {"group", "A group"}, {"country", "A country's team"}, {"region", "Across countries"}, {"peer", "Peers learning from each other"}}
 var approaches = desk.Choices{{"one_to_one", "One to one"}, {"joint_visit", "Joint school visit"}, {"demonstration", "Demonstration"}, {"observation", "Observation and feedback"}, {"online", "Online"}, {"workshop", "Workshop"}}
 
-// coachable are the people a region coaches: its Program Leads first, then
-// the leaders of its countries. A CCEO is coached by their own Program Lead,
-// on Team Coaching (the owner, 2026-12-28).
-func (r *reader) coachable(ctx ctxt) (desk.Choices, map[string]person, error) {
-	staff, who, err := r.staffOf(ctx, r.places(r.leads))
-	leads, leaders := desk.Choices{}, desk.Choices{}
-	for _, x := range staff {
-		switch who[x[0]].Role {
-		case roleLead:
-			leads = append(leads, x)
-		case roleCD, roleACD:
-			leaders = append(leaders, x)
-		}
-	}
-	return append(leads, leaders...), who, err
+// Coaching follows the reporting line (the owner, 2026-12-28): the Regional
+// Vice President coaches Country Directors and Associate Country Directors,
+// the Regional Program Lead coaches Program Leads, and a Program Lead coaches
+// their CCEOs on Team Coaching.
+
+// heads is whether they are the region's Regional Vice President, or stand in
+// for them.
+func (r *reader) heads(region string) bool {
+	v, ok := r.Structure.VicePresident(region)
+	return ok && !r.p.InActingAppointment && r.p.UserID != "" && v.UserID == r.p.UserID
 }
 
-const coachedByLead = "%s is coached by their own Program Lead. Coach the Program Lead instead."
+// coaches is whether they coach somebody of a role in a region.
+func (r *reader) coaches(region, role string) bool {
+	switch role {
+	case roleCD, roleACD:
+		return r.heads(region)
+	case roleLead:
+		return r.leadsRegion(region)
+	}
+	return false
+}
+
+// coachable are the people of a region that the reader coaches.
+func (r *reader) coachable(ctx ctxt, region string) (desk.Choices, map[string]person, error) {
+	staff, who, err := r.staffOf(ctx, r.places(func(country string) bool { at, _ := r.placeOf(country); return at.Region.ID == region }))
+	return slices.DeleteFunc(staff, func(x [2]string) bool { return !r.coaches(region, who[x[0]].Role) }), who, err
+}
+
+// coachingRegion is the region somebody starts coaching in.
+func (c *call) coachingRegion() (orgstructure.Region, error) {
+	for _, r := range c.who.regionList() {
+		if c.who.leadsRegion(r.ID) || c.who.heads(r.ID) {
+			return r, nil
+		}
+	}
+	return orgstructure.Region{}, closed()
+}
+
+// coachOf is who coaches a role, in words.
+func coachOf(role string) string {
+	switch role {
+	case roleCCEO:
+		return "their own Program Lead"
+	case roleLead:
+		return "the Regional Program Lead"
+	}
+	return "the Regional Vice President"
+}
 
 func coachingForm(c *call) (*sheet, error) {
-	r, err := c.region()
+	r, err := c.coachingRegion()
 	if err != nil {
 		return nil, err
 	}
-	staff, who, err := c.who.coachable(c)
+	staff, who, err := c.who.coachable(c, r.ID)
 	if err != nil {
 		return nil, err
 	}
-	list, err := c.competencyChoices(r.ID)
+	// The competencies are those of program staff: a Country Director's
+	// coaching may name one, and does not wait for them to be set up.
+	programs := c.who.leadsRegion(r.ID)
+	list, err := pairs(c, c.Q, "reading the competencies", activeCompetencies, r.ID)
+	if programs {
+		list, err = c.competencyChoices(r.ID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -422,16 +461,20 @@ func coachingForm(c *call) (*sheet, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(x) == 0 || !c.who.leads(x[0].Country) {
+		if len(x) == 0 || x[0].Region != r.ID {
 			return nil, closed()
 		}
 		n.observation, gap, ticked = x[0].ID, x[0].Gap, x[0].Staff
 	}
-	if x := who[ticked]; x.Role == roleCCEO {
-		return nil, desk.Refuse(coachedByLead, x.Name)
+	if x := who[ticked]; x.Role != "" && !c.who.coaches(r.ID, x.Role) {
+		return nil, desk.Refuse("%s is coached by %s.", x.Name, coachOf(x.Role))
 	}
-	return &sheet{title: "Start coaching", submit: "Start coaching", about: &n, in: []in{{name: "kind", label: "Kind", kind: "select", must: true, pick: coachingKinds, value: "individual"}, {name: "people", label: "Who is coached", kind: "checklist", must: true, pick: staff, value: ticked, help: "Program Leads come first. CCEOs are coached by their own Program Lead."},
-		{name: "competency", label: "Development area", kind: "select", must: true, pick: list, blank: "Choose a competency"}, {name: "objective", label: "What they will be able to do", kind: "textarea", must: true}, {name: "gap", label: "Where they are now", kind: "textarea", value: gap},
+	note := "CCEOs are coached by their own Program Lead, and Country Directors by the Regional Vice President."
+	if !programs {
+		note = "Program Leads are coached by the Regional Program Lead."
+	}
+	return &sheet{title: "Start coaching", submit: "Start coaching", about: &n, in: []in{{name: "kind", label: "Kind", kind: "select", must: true, pick: coachingKinds, value: "individual"}, {name: "people", label: "Who is coached", kind: "checklist", must: true, pick: staff, value: ticked, help: note},
+		{name: "competency", label: "Development area", kind: "select", must: programs, pick: list, blank: "Choose a competency"}, {name: "objective", label: "What they will be able to do", kind: "textarea", must: true}, {name: "gap", label: "Where they are now", kind: "textarea", value: gap},
 		{name: "next_on", label: "First session", kind: "date", must: true, ahead: true, value: inDays(7, c.Today())}, {name: "review_on", label: "Review progress on", kind: "date", ahead: true, value: inDays(90, c.Today())}}}, nil
 }
 
@@ -446,7 +489,7 @@ func saveCoaching(c *call, f *sheet) (desk.Answer, error) {
 		return none, desk.Refuse("Choose at least two people, or coaching of one person.")
 	}
 	var id string
-	if _, err := c.One(`INSERT INTO program_lead.coaching (region_id, kind, title, objective, gap, competency_id, need_id, next_on, review_on, coach_id, created_at) VALUES ($1::uuid, $2, $3, $4, $5, $6::uuid, NULLIF($7, '')::uuid, $8, $9, $10, $11) RETURNING id::text`,
+	if _, err := c.One(`INSERT INTO program_lead.coaching (region_id, kind, title, objective, gap, competency_id, need_id, next_on, review_on, coach_id, created_at) VALUES ($1::uuid, $2, $3, $4, $5, NULLIF($6, '')::uuid, NULLIF($7, '')::uuid, $8, $9, $10, $11) RETURNING id::text`,
 		[]any{n.region.ID, kind, "", c.text("objective"), c.text("gap"), c.text("competency"), n.observation, c.day("next_on"), c.day("review_on"), c.Person.UserID, c.Now}, &id); err != nil {
 		return none, err
 	}
@@ -502,12 +545,31 @@ func (g coaching) inside(user string) bool {
 	return g.Coach == user || slices.ContainsFunc(g.People, func(p coached) bool { return p.User == user })
 }
 
+// ofLeaders is whether a Country Director or Associate Country Director is
+// among those coached. It stays between them and whoever they report to.
+func (r *reader) ofLeaders(g coaching) bool {
+	return slices.ContainsFunc(g.People, func(p coached) bool {
+		return p.Role == roleCD || p.Role == roleACD || slices.ContainsFunc(r.Structure.Appointments, func(a orgstructure.Appointment) bool {
+			return a.UserID == p.User && (a.Position.Key == orgstructure.CD || a.Position.Key == orgstructure.ACD)
+		})
+	})
+}
+
+// steers is whether somebody may set the next session of a coaching that is
+// not theirs, or finish it, as when its coach has left.
+func (r *reader) steers(g coaching) bool {
+	if r.ofLeaders(g) {
+		return r.heads(g.Region)
+	}
+	return r.leadsRegion(g.Region)
+}
+
 func (c *call) coaching() (coaching, error) {
 	list, err := readCoaching(c, c.Q, `g.id::text = $1 AND g.status = 'active'`+c.lock("g"), c.Args[0])
 	if err != nil {
 		return coaching{}, err
 	}
-	if len(list) == 0 || list[0].Coach != c.Person.UserID && !c.who.leadsRegion(list[0].Region) {
+	if len(list) == 0 || list[0].Coach != c.Person.UserID && !c.who.steers(list[0]) {
 		return coaching{}, closed()
 	}
 	return list[0], nil
@@ -629,6 +691,11 @@ func (v *view) peoples(args []string) (*screensv1.GetPageResponse, error) {
 			h.Actions = append(h.Actions, desk.Button("Set up competencies", peoplePage+"?tab=competencies", true))
 		}
 	}
+	if slices.ContainsFunc(v.regionList(), func(r orgstructure.Region) bool { return v.heads(r.ID) }) {
+		h.Actions = append(h.Actions, desk.Button("Start coaching", peoplePage+"/coaching/new", true))
+	}
+	// A leader's coaching is no news to the rest of the region.
+	list = slices.DeleteFunc(list, func(g coaching) bool { return !v.hearsOf(g) })
 	rows, active, late := []*screensv1.PageRow{}, 0, 0
 	for _, g := range list {
 		state := regional.Badge("Active", "success")
@@ -707,6 +774,11 @@ func (v *view) teamCoaching(ready bool) ([]*screensv1.PageBlock, error) {
 	return []*screensv1.PageBlock{t}, nil
 }
 
+// hearsOf is whether somebody may see that a coaching exists and how it goes.
+func (r *reader) hearsOf(g coaching) bool {
+	return g.inside(r.p.UserID) || r.steers(g) || !r.ofLeaders(g) && slices.ContainsFunc(g.People, func(p coached) bool { return r.reviewsWork(p.Country) })
+}
+
 func (v *view) needs(h *screensv1.PageHeader) (*screensv1.GetPageResponse, error) {
 	// The region, the Country Director and Human Resources see a country's;
 	// others their own and those they supervise.
@@ -743,7 +815,7 @@ func (v *view) needs(h *screensv1.PageHeader) (*screensv1.GetPageResponse, error
 		do(lead && n.Status == "applied", "More coaching", "more")
 		if n.Status == "agreed" || n.Status == "more_coaching" {
 			switch {
-			case n.Role != roleCCEO && lead:
+			case v.coaches(n.Region, n.Role):
 				desk.Act(row, desk.Menu("Start coaching", peoplePage+"/coaching/new?need="+n.ID))
 			case n.Role == roleCCEO && boss && v.p.ActiveRole == roleLead:
 				desk.Act(row, desk.Menu("Log coaching", "/team/coaching/new?cceo="+url.QueryEscape(n.Staff)))
@@ -792,11 +864,11 @@ func (v *view) coached(id string) (*screensv1.GetPageResponse, error) {
 	}
 	g := list[0]
 	inside := g.inside(v.p.UserID)
-	if !inside && !slices.ContainsFunc(g.People, func(p coached) bool { return v.reviewsWork(p.Country) }) {
+	if !v.hearsOf(g) {
 		return nil, pagegate.ErrNotAvailable
 	}
 	h := &screensv1.PageHeader{Eyebrow: "Coaching", Title: g.names(), Description: g.Area + ", with " + g.CoachName, BackLabel: "Coaching and Development", BackHref: peoplePage}
-	if g.Status == "active" && (g.Coach == v.p.UserID || v.leadsRegion(g.Region)) {
+	if g.Status == "active" && (g.Coach == v.p.UserID || v.steers(g)) {
 		if g.Coach == v.p.UserID {
 			h.Actions = append(h.Actions, desk.Button("Record session", peoplePage+"/coaching/"+g.ID+"/session", true))
 		}

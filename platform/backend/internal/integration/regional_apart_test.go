@@ -49,6 +49,8 @@ func TestTheTwoRegionalRolesStayApart(t *testing.T) {
 	}
 	coaching := r.plan(day, "item", item("REGIONAL_LEADERSHIP_COACHING"), "kind", "", "title", "Coaching the leads", "time", "16:00", "groups", "officers")
 	r.refuses("rpl", coach, coaching, "coached by their own Program Lead")
+	coaching["groups"] = "leads,directors"
+	r.refuses("rpl", coach, coaching, "Country Directors by the Regional Vice President")
 	coaching["groups"] = "leads"
 	r.saves("rpl", coach, coaching)
 	// Planning lists that oversight and no school; schools are read under
