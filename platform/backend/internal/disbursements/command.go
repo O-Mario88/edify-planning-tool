@@ -46,7 +46,7 @@ var (
 // weeklyLabels is pl_approval_service.WEEKLY_STATUS_LABELS.
 var weeklyLabels = map[string]string{
 	"not_requested": "Not Requested", "pending_responsible_confirmation": "Awaiting CCEO Send",
-	"submitted_to_pl": "Awaiting Approval", "submitted_to_cd": "Awaiting CD", "confirmed_for_advance": "At Accountant",
+	"submitted_to_pl": "Awaiting Approval", "submitted_to_cd": "Awaiting CD", "submitted_to_rvp": "Awaiting RVP", "confirmed_for_advance": "At Accountant",
 	"disbursed": "Disbursed", "self_funded": "Self-funded",
 	"returned_by_pl": "Returned", "returned_by_cd": "Returned", "returned_by_accountant": "Returned",
 }

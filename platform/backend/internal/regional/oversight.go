@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolevidence"
@@ -673,9 +674,37 @@ func (v *view) budget([]string) (*screensv1.GetPageResponse, error) {
 	if v.leads() {
 		h.Actions = append(h.Actions, &screensv1.PageAction{Key: "budget", Label: "Approve budgets", Enabled: true, Primary: waiting > 0, Href: "/dashboard"})
 	}
-	return v.answer(h, v.filters(true), strip("", metric("Approved budget", envelope, "FY"+v.fy, ""), metric("Paid out", paid, "Advances disbursed", ""), metric("Budget used", percent(used), "Mean of the countries' own shares when currencies differ", ""),
+	own, err := v.spending()
+	if err != nil {
+		return nil, err
+	}
+	blocks := append([]*screensv1.PageBlock{v.filters(true)}, own...)
+	return v.answer(h, append(blocks, strip("", metric("Approved budget", envelope, "FY"+v.fy, ""), metric("Paid out", paid, "Advances disbursed", ""), metric("Budget used", percent(used), "Mean of the countries' own shares when currencies differ", ""),
 		metric("Waiting for approval", count(waiting), "Monthly budgets with the RVP", "")),
-		table("Budgets by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Approved"), num("Waiting"), num("Requested"), num("Paid out"), num("Accounted for"), num("Used")}, rows)), nil
+		table("Budgets by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Approved"), num("Waiting"), num("Requested"), num("Paid out"), num("Accounted for"), num("Used")}, rows))...), nil
+}
+
+// spending is what waits for the Regional Vice President of the regional
+// positions' own money; nothing for anyone else.
+func (v *view) spending() ([]*screensv1.PageBlock, error) {
+	if !v.leads() {
+		return nil, nil
+	}
+	list, err := orgstructure.SpendingWaiting(v.ctx, v.s.db, v.Access)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	rows := []*screensv1.PageRow{}
+	for _, x := range list {
+		kind := "Fund request"
+		if x.Accounts {
+			kind = "Accounts"
+		}
+		r := row(cell(x.Name), cell(kind), cell(orNone(x.What)), cell(x.Day.In(zone).Format("2 Jan 2006")), cell(money(homecountry.Currency, x.Amount)))
+		desk.Act(r, desk.Button("Approve", x.Path()+"/approve", true), desk.Button("Return", x.Path()+"/return", false))
+		rows = append(rows, r)
+	}
+	return []*screensv1.PageBlock{table("Regional staff's money, waiting for you", "", []*screensv1.PageColumn{col("From"), col("What"), col("For"), col("Week or day sent"), num("Amount")}, rows)}, nil
 }
 
 // sums adds budgets up only where every country keeps the same currency;

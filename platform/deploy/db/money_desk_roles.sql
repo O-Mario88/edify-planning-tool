@@ -111,7 +111,7 @@ CREATE OR REPLACE FUNCTION gateway_money_desk.approve_week(p_id varchar, p_now t
 DECLARE n bigint;
 BEGIN
   UPDATE public.weekly_fund_request SET status = 'confirmed_for_advance', updated_at = p_now
-   WHERE id = p_id AND status IN ('submitted_to_pl', 'submitted_to_cd');
+   WHERE id = p_id AND status IN ('submitted_to_pl', 'submitted_to_cd', 'submitted_to_rvp');
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM gateway_money_desk.moved(n, 'the weekly request');
   PERFORM gateway_day_money.sync_week_advances(p_id, 'confirmed_for_advance', 'advance', p_now);
@@ -129,7 +129,7 @@ BEGIN
   END IF;
   UPDATE public.weekly_fund_request
      SET status = p_status, return_reason = p_reason, returned_at = p_now, returned_by_user_id = p_user, updated_at = p_now
-   WHERE id = p_id AND status IN ('submitted_to_pl', 'submitted_to_cd');
+   WHERE id = p_id AND status IN ('submitted_to_pl', 'submitted_to_cd', 'submitted_to_rvp');
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM gateway_money_desk.moved(n, 'the weekly request');
   PERFORM gateway_day_money.sync_week_advances(p_id, 'pending_responsible_confirmation', 'advance', p_now);

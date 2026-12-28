@@ -164,6 +164,7 @@ var weeklyWords = map[string]string{
 	"pending_responsible_confirmation": "Included in Weekly Request",
 	"submitted_to_pl":                  "Submitted for Approval",
 	"submitted_to_cd":                  "Submitted for Approval",
+	"submitted_to_rvp":                 "Submitted for Approval",
 	"confirmed_for_advance":            "Ready for Disbursement",
 	"disbursed":                        "Disbursed",
 	"returned_by_pl":                   "Returned",

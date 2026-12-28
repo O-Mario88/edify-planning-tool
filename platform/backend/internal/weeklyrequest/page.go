@@ -191,6 +191,8 @@ func chip(w *weekRequest) string {
 		return "Awaiting PL Approval"
 	case "submitted_to_cd":
 		return "Awaiting CD Approval"
+	case "submitted_to_rvp":
+		return "Awaiting RVP Approval"
 	case "returned_by_pl", "returned_by_cd", "returned_by_accountant":
 		return "Returned — Fix & Re-submit"
 	case "confirmed_for_advance":
@@ -299,6 +301,8 @@ func (v *view) card() []*screensv1.PageBlock {
 		work = append(work, text("Submitted — awaiting Program Lead approval."), links(source))
 	case w.status == "submitted_to_cd":
 		work = append(work, text("Submitted — awaiting Country Director approval."), links(source))
+	case w.status == "submitted_to_rvp":
+		work = append(work, text("Submitted — awaiting Regional Vice President approval."), links(source))
 	default:
 		label := v.statusLabel
 		if label == "" {

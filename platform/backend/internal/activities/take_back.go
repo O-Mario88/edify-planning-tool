@@ -10,6 +10,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 )
 
 // A plan that changes takes its unpaid weekly fund request back
@@ -18,7 +19,7 @@ import (
 // owner, rebuilt from the changed plan, instead of refusing the move.
 
 // weekSentUnpaid is plan_changes.SENT_UNPAID_STATUSES.
-var weekSentUnpaid = []string{"submitted_to_pl", "submitted_to_cd", "confirmed_for_advance", "not_requested"}
+var weekSentUnpaid = []string{"submitted_to_pl", "submitted_to_cd", orgstructure.WithVicePresident, "confirmed_for_advance", "not_requested"}
 
 const takenBackEvent = "weekly_fund_request_taken_back"
 
@@ -57,7 +58,7 @@ func takenBackOwnerBody(what, week, was string, stillThere bool) string {
 // nobody had it on their list.
 func takenBackWaiting(was string) string {
 	switch was {
-	case "submitted_to_pl", "submitted_to_cd":
+	case "submitted_to_pl", "submitted_to_cd", orgstructure.WithVicePresident:
 		return "approve"
 	case "confirmed_for_advance":
 		return "disburse"
@@ -203,14 +204,11 @@ WHERE sv.user_id = $1 AND sup.user_id IS NOT NULL ORDER BY ssa.id`
 		query = `SELECT id FROM "user" WHERE active_role = 'CountryDirector' AND is_active AND $1 <> '' ORDER BY id`
 	case "confirmed_for_advance":
 		query = `SELECT id FROM "user" WHERE active_role = 'Accountant' AND is_active AND $1 <> '' ORDER BY id`
+	case orgstructure.WithVicePresident:
 	default:
 		return nil, nil
 	}
-	rows, err := s.db.Query(ctx, query, w.owner)
-	if err != nil {
-		return nil, fmt.Errorf("activities: reading who had the request: %w", err)
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := s.approversOf(ctx, query, w.owner)
 	if err != nil {
 		return nil, err
 	}

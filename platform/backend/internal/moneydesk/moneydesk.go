@@ -15,10 +15,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneynotice"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
 
@@ -59,6 +61,10 @@ func (s *Service) Routes() []desk.Route {
 		{Path: week + "/(?:return|return-drawer)", Gate: weeklyGate, Drawer: s.returnWeekDrawer, Save: s.returnWeek},
 		{Path: "/fund-requests/advances/([^/]+)/pl-approve", Gate: weeklyGate, Save: s.approveAccounts, Drawer: s.approveAccountsDrawer},
 		{Path: "/fund-requests/advances/([^/]+)/pl-return", Gate: weeklyGate, Save: s.returnAccounts, Drawer: s.returnAccountsDrawer},
+		forVicePresident(weekOwner, desk.Route{Path: "/regional/budget/requests/([^/]+)/approve", Drawer: s.approveWeekDrawer, Save: s.approveWeek}),
+		forVicePresident(weekOwner, desk.Route{Path: "/regional/budget/requests/([^/]+)/return", Drawer: s.returnWeekDrawer, Save: s.returnWeek}),
+		forVicePresident(accountsOwner, desk.Route{Path: "/regional/budget/accounts/([^/]+)/approve", Drawer: s.approveAccountsDrawer, Save: s.approveAccounts}),
+		forVicePresident(accountsOwner, desk.Route{Path: "/regional/budget/accounts/([^/]+)/return", Drawer: s.returnAccountsDrawer, Save: s.returnAccounts}),
 		{Path: "/fund-approvals/approve", Gate: approvalsGate, Drawer: s.approvePlanDrawer, Save: s.approvePlan},
 		{Path: "/fund-approvals/return", Gate: approvalsGate, Drawer: s.returnPlanDrawer, Save: s.returnPlan},
 		{Path: "/fund-approvals/approve-all", Gate: approvalsGate, Save: s.approveAll,
@@ -116,6 +122,55 @@ func supervises(c *desk.Call, owner string) (yes bool, err error) {
 	_, err = c.One(`SELECT EXISTS (SELECT 1 FROM staff_supervisor_assignment a JOIN staff_profile boss ON boss.id = a.supervisor_id
   JOIN staff_profile own ON own.id = a.supervisee_id WHERE boss.user_id = $1 AND own.user_id = $2)`, []any{c.Person.UserID, owner}, &yes)
 	return yes, err
+}
+
+// Whose money a decision on the regional budget page is about.
+const (
+	weekOwner     = `SELECT responsible_user FROM weekly_fund_request WHERE id = $1`
+	accountsOwner = `SELECT COALESCE(responsible_user_id, '') FROM advance_request WHERE id = $1`
+)
+
+// vicePresident refuses everyone but the Regional Vice President of the
+// region the owner of the money works in, or whoever stands in for them.
+func vicePresident(c *desk.Call, owner string) error {
+	leader, err := orgstructure.SpendingApprover(c, c.Q, owner, c.Now)
+	if err == nil && (leader == "" || leader != c.Person.UserID) {
+		err = desk.Refuse("Only the Regional Vice President can act on this request.")
+	}
+	return err
+}
+
+// forVicePresident keeps a decision on the regional budget page to whoever may take it:
+// anyone else is told nothing of the request.
+func forVicePresident(owner string, v desk.Route) desk.Route {
+	check := func(c *desk.Call) error {
+		var of string
+		if found, err := c.One(owner, []any{c.Args[0]}, &of); err != nil {
+			return err
+		} else if !found {
+			return desk.Refuse(desk.NoPage)
+		}
+		err := vicePresident(c, of)
+		if _, said := desk.Said(err); said {
+			return desk.Refuse(desk.NoPage)
+		}
+		return err
+	}
+	drawer, save := v.Drawer, v.Save
+	v.Open = true
+	v.Drawer = func(c *desk.Call) (*screensv1.PageDrawer, error) {
+		if err := check(c); err != nil {
+			return nil, err
+		}
+		return drawer(c)
+	}
+	v.Save = func(c *desk.Call) (desk.Answer, error) {
+		if err := check(c); err != nil {
+			return desk.Answer{}, err
+		}
+		return save(c)
+	}
+	return v
 }
 
 func countryAuthority(c *desk.Call) bool {

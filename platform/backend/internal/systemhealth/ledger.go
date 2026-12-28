@@ -142,7 +142,7 @@ var ledger = []exception{
 	{"Terminal-status activities still in the My Plan feed", "Terminal-status activities still returned by the My Plan feed.", "Item", "",
 		activitiesWhere(`a.fy = @fy AND a.status = ANY(@in_feed)`)},
 	{"Confirmed weekly requests drifted from their activities", "Weekly fund requests past the draft stage whose activity budget lines no longer sum to the confirmed total. A schedule change after approval needs reconciliation, not a silent rewrite.", "Item", "",
-		`SELECT count(*) FROM weekly_fund_request w WHERE w.status IN ('submitted_to_pl', 'submitted_to_cd', 'confirmed_for_advance') AND ` + liveWeek + ` <> w.total_amount`},
+		`SELECT count(*) FROM weekly_fund_request w WHERE w.status IN ('submitted_to_pl', 'submitted_to_cd', 'submitted_to_rvp', 'confirmed_for_advance') AND ` + liveWeek + ` <> w.total_amount`},
 	{"School visits missing a Daily Visit Batch", "Staff-conducted school visits should always be priced through a shared day's Daily Visit Batch, never in isolation.", "Item", "",
 		activitiesWhere(`a.activity_type = ANY(@day_types) AND a.daily_visit_batch_id IS NULL AND a.delivery_type = 'staff' AND a.planned_date IS NOT NULL
         AND a.school_id IS NOT NULL AND a.status IN ('planned', 'scheduled', 'rescheduled', 'in_progress')`)},

@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/fundapprovals"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerpayments"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -361,7 +362,7 @@ func drawDesk(c *desk.Call, page *screensv1.GetPageResponse) error {
 			add("Disburse Advance", "/finance/actions/drawer?action=disburse_advance&request_id="+id, true)
 			add("Return", "/finance/actions/drawer?action=return_correction&request_id="+id, false)
 		}
-		if desk.Among(status, "pending_responsible_confirmation", "submitted_to_pl", "submitted_to_cd") {
+		if desk.Among(status, "pending_responsible_confirmation", "submitted_to_pl", "submitted_to_cd", orgstructure.WithVicePresident) {
 			note = "Disbursement unlocks once the approval chain is complete."
 		}
 	case "act":

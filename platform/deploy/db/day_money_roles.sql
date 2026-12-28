@@ -538,7 +538,7 @@ $fn$;
 -- for the accountant, or set aside by its owner ("No Advance This Week").
 CREATE OR REPLACE FUNCTION gateway_day_money.week_sent_unpaid() RETURNS varchar[]
   LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $fn$
-  SELECT ARRAY['submitted_to_pl', 'submitted_to_cd', 'confirmed_for_advance', 'not_requested']::varchar[]
+  SELECT ARRAY['submitted_to_pl', 'submitted_to_cd', 'submitted_to_rvp', 'confirmed_for_advance', 'not_requested']::varchar[]
 $fn$;
 
 -- plan_changes.take_back_for_plan_change, inside the move's transaction: the
