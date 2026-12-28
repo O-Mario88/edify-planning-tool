@@ -117,7 +117,7 @@ function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
         <div role="radiogroup" aria-labelledby={`${id}-label`} className="space-y-1">
           {choices.map((choice) => (
             <label key={choice.value} className="flex items-start gap-2 text-[length:var(--edify-text-body-size)]">
-              <input type="radio" name={name} value={choice.value ?? ''} checked={value === choice.value} disabled={choice.disabled || field.readOnly} onChange={() => onChange(field, choice.value ?? '')} className="mt-1" />
+              <input type="radio" name={name} value={choice.value ?? ''} checked={value === choice.value} disabled={choice.disabled || field.readOnly} onChange={() => onChange(field, choice.value ?? '')} className="mt-1 shrink-0 max-md:mt-0 max-md:h-6 max-md:w-6" />
               <span>{choice.label}{choice.detail ? <span className="block text-[length:var(--edify-text-micro-size)] text-[var(--edify-text-muted)]">{choice.detail}</span> : null}</span>
             </label>
           ))}
@@ -136,7 +136,7 @@ function FieldControl({ field, values, reloaded, onChange }: FieldProps) {
         <div className="max-h-56 space-y-1 overflow-y-auto rounded-[var(--radius-control)] border border-[var(--edify-border)] p-2" tabIndex={0} role="group" aria-labelledby={`${id}-label`}>
           {choices.map((choice) => (
             <label key={choice.value} className="flex items-start gap-2 text-[length:var(--edify-text-label-size)]">
-              <input type="checkbox" checked={on.includes(choice.value ?? '')} disabled={choice.disabled || field.readOnly} onChange={(event) => onChange(field, withTicked(value, choices, choice.value ?? '', event.target.checked))} className="mt-0.5" />
+              <input type="checkbox" checked={on.includes(choice.value ?? '')} disabled={choice.disabled || field.readOnly} onChange={(event) => onChange(field, withTicked(value, choices, choice.value ?? '', event.target.checked))} className="mt-0.5 shrink-0 max-md:mt-0 max-md:h-6 max-md:w-6" />
               <span>{choice.label}{choice.detail ? <span className="block text-[length:var(--edify-text-micro-size)] text-[var(--edify-text-muted)]">{choice.detail}</span> : null}</span>
             </label>
           ))}
