@@ -357,6 +357,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			if route, ok := technology.Downloads(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target); ok {
 				return route, true
 			}
+			if route, ok := program.Export(target); ok {
+				return route, true
+			}
 			if route, ok := program.Downloads(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target); ok {
 				return route, true
 			}

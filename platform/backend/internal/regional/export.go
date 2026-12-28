@@ -106,3 +106,18 @@ func (m Money) Use() *float64 { return m.use() }
 func (s *Service) LendingByCountry(ctx context.Context, countries []string, fy string) (map[string]Lending, error) {
 	return s.lending(ctx, countries, fy, s.now())
 }
+
+// ProgrammeByCountry is each country's programme in a year.
+func (s *Service) ProgrammeByCountry(ctx context.Context, countries []string, fy string) (map[string]Programme, error) {
+	return s.programme(ctx, countries, fy, s.today())
+}
+
+// TechnologyByCountry is each country's confirmed school technology.
+func (s *Service) TechnologyByCountry(ctx context.Context, countries []string, fy string) (map[string]Technology, error) {
+	return s.technology(ctx, countries, fy)
+}
+
+// OnlineByCountry is each country's online training.
+func (s *Service) OnlineByCountry(ctx context.Context, countries []string, fy string) (map[string]Online, error) {
+	return s.online(ctx, countries, fy)
+}

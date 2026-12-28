@@ -141,3 +141,38 @@ func TestTheProgramDashboardOpensWhatIsBehindEachFigure(t *testing.T) {
 	r.hides("rpl", "/regional/program/figures/planning?country=XX")
 	r.shows("rvp", "/regional/program/figures/execution?fy=2026", "Uganda")
 }
+
+// Every area of the oversight page opens for whoever watches the country's
+// programs, saves as a workbook, and each gap opens its list (RPL-27 on).
+func TestTheProgramOversightOpensEveryAreaAndEveryGap(t *testing.T) {
+	r, _ := startProgram(t)
+	for _, tab := range []string{"priorities", "planning", "execution", "ssa", "core", "clusters", "training", "partners", "departments", "finance", "impact"} {
+		r.shows("rpl", "/regional/program/oversight?fy=2026&tab="+tab, "Program Oversight", "Uganda", "Export to Excel")
+		r.hides("cceo", "/regional/program/oversight?tab="+tab)
+	}
+	for _, gap := range []string{"no-visit", "core-missing", "client-twice", "no-training", "no-cluster", "no-match", "idle-staff", "thin-districts", "partner-waiting", "blocked-day", "unlinked", "overdue", "moved", "evidence", "returned", "salesforce", "unverified",
+		"no-ssa", "declining", "low-ssa", "unrelated", "little-change", "no-package", "behind-package", "champions", "quiet-clusters", "few-came", "falling-clusters", "no-leader", "not-applied"} {
+		r.shows("rpl", "/regional/program/gaps/"+gap+"?fy=2026", "What was found")
+	}
+	r.hides("rpl", "/regional/program/gaps/none")
+}
+
+// A page's file holds the page's tables, and is refused to whoever may not
+// open the page; a record opens as a summary.
+func TestTheProgramPagesSaveAsWorkbooksAndOpenTheirRecords(t *testing.T) {
+	r, _ := startProgram(t)
+	for _, at := range []string{"/regional/program/oversight/export?tab=ssa&fy=2026", "/regional/program/gaps/no-visit/export?fy=2026", "/regional/program/figures/execution/export?fy=2026&by=lead"} {
+		if code, body := r.download("rpl", at); code != 200 || !strings.HasPrefix(body, "PK") {
+			t.Errorf("%s: %d, %d bytes", at, code, len(body))
+		}
+		if code, _ := r.download("cceo", at); code == 200 {
+			t.Errorf("%s was given to a CCEO", at)
+		}
+	}
+	for kind, sql := range map[string]string{"school": `SELECT id FROM school WHERE deleted_at IS NULL ORDER BY id LIMIT 1`, "cluster": `SELECT id FROM cluster WHERE deleted_at IS NULL ORDER BY id LIMIT 1`, "staff": `SELECT sp.id FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id WHERE u.active_role = 'CCEO' AND sp.deleted_at IS NULL ORDER BY sp.id LIMIT 1`,
+		"activity": `SELECT id FROM activity WHERE fy = '2026' AND deleted_at IS NULL ORDER BY id LIMIT 1`, "partner": `SELECT a.assigned_partner_id || '@' || (SELECT id::text FROM country_registry.country WHERE code = 'UG') FROM activity a WHERE a.assigned_partner_id IS NOT NULL ORDER BY a.id LIMIT 1`} {
+		at := "/regional/program/records/" + kind + "/" + r.text(sql) + "?fy=2026"
+		r.shows("rpl", at, "Responsible", "Follow up")
+		r.hides("cceo", at)
+	}
+}

@@ -301,6 +301,7 @@ func (v *view) figures(args []string) (*screensv1.GetPageResponse, error) {
 	}
 	h := v.header(k.label, k.about+".")
 	h.BackLabel, h.BackHref = "Dashboard", v.at("/dashboard")
+	h.Actions = append(h.Actions, v.export("by", v.query.Get("by")))
 	if k.key == "priorities" {
 		goals, err := v.priorities()
 		if err != nil {
@@ -396,7 +397,7 @@ func (v *view) figureTable(t *tables, key string, by keyed, rows []*tally, all t
 		s := t.byID[x.Key]
 		name := regional.Cell(regional.OrNone(v.nameIn(by, x)))
 		if by.key == "school" && s != nil {
-			name = regional.Link(s.Name, "/schools/"+s.ID)
+			name = regional.Link(s.Name, recordPage("school", s.ID))
 		} else if to := v.down(v.path, by, x); to != "" {
 			name = regional.Link(v.nameIn(by, x), to)
 		}
@@ -637,4 +638,9 @@ func (v *view) waiting(t *tables) (*screensv1.PageBlock, error) {
 		return nil, nil
 	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_List{List: out}}, nil
+}
+
+// export is the button that saves the page's tables as a workbook.
+func (v *view) export(more ...string) *screensv1.PageAction {
+	return &screensv1.PageAction{Key: "button", Label: "Export to Excel", Enabled: true, Href: v.at(v.path+"/export", more...)}
 }

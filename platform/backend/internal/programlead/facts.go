@@ -1,6 +1,7 @@
 package programlead
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"net/url"
@@ -38,6 +39,24 @@ type school struct {
 	Longitude, Latitude            *float64
 	visits, done, trained, overdue int
 	planned, dated                 int
+	// What is planned for the school: visits by staff and by partners,
+	// trainings, and how much of it answers each intervention.
+	byStaff, byPartner, taught int
+	answers                    map[string]int
+	// learned is the last training it had, seen the last visit.
+	learned, seen *time.Time
+}
+
+// weak are the interventions its confirmed SSA scored low, lowest first.
+func (s *school) weak() []string {
+	out := slices.DeleteFunc(slices.Collect(maps.Keys(s.Scores)), func(k string) bool { return s.Scores[k] >= lowScore })
+	slices.SortFunc(out, func(a, b string) int {
+		if s.Scores[a] != s.Scores[b] {
+			return cmp.Compare(s.Scores[a], s.Scores[b])
+		}
+		return strings.Compare(a, b)
+	})
+	return out
 }
 
 // compares is whether the two years' SSA scored the same interventions.
@@ -107,7 +126,7 @@ const lowScore = 5.0
 type activity struct {
 	ID, Kind, Status, Country, School, Cluster    string
 	Staff, StaffName, Lead, Partner, PartnerName  string
-	Project, Course, Intervention, Focus, Program string
+	Project, Course, Intervention, Title, Program string
 	// Day is the day it is planned for, First the day first planned, On the
 	// day it was done.
 	Day, First, On                 *time.Time
@@ -146,6 +165,10 @@ type tables struct {
 	// rules are what each country expects of a year; a country with none is
 	// not measured against another's.
 	rules map[string]rule
+	// holidays are the public holidays, by day. planned and spent are what
+	// each activity is costed at and what was accounted for.
+	holidays       map[string]string
+	planned, spent map[string]int64
 }
 
 // group is a cluster.
@@ -305,7 +328,7 @@ func (s *Service) readWork(ctx context.Context, t *tables, countries []string) e
 		return fail("reading the activities", err)
 	}
 	var a activity
-	into := []any{&a.ID, &a.Kind, &a.Status, &a.Country, &a.School, &a.Cluster, &a.Staff, &a.StaffName, &a.Lead, &a.Partner, &a.PartnerName, &a.Project, &a.Course, &a.Intervention, &a.Focus, &a.Program,
+	into := []any{&a.ID, &a.Kind, &a.Status, &a.Country, &a.School, &a.Cluster, &a.Staff, &a.StaffName, &a.Lead, &a.Partner, &a.PartnerName, &a.Project, &a.Course, &a.Intervention, &a.Title, &a.Program,
 		&a.Day, &a.First, &a.On, &a.Month, &a.Quarter, &a.Teachers, &a.Leaders, &a.Requires, &a.Costed, &a.Linked}
 	has := func(list []string, v string) bool { return slices.Contains(list, v) }
 	meetings := []string{}
@@ -324,6 +347,9 @@ func (s *Service) readWork(ctx context.Context, t *tables, countries []string) e
 		return nil
 	}); err != nil {
 		return fail("reading the activities", err)
+	}
+	if err := s.readMoney(ctx, t); err != nil {
+		return err
 	}
 	invited, seen := map[string]int{}, map[string]int{}
 	if len(meetings) > 0 {
@@ -346,9 +372,19 @@ func (s *Service) readWork(ctx context.Context, t *tables, countries []string) e
 			return fail("reading who came", err)
 		}
 	}
+	of := map[string][]*school{}
+	for _, x := range t.schools {
+		if x.Cluster != "" {
+			of[x.Cluster] = append(of[x.Cluster], x)
+		}
+	}
 	for _, a := range t.work {
 		if x := t.byID[a.School]; x != nil {
 			x.take(a, t.today)
+		} else if a.inPlan && a.trains {
+			for _, x := range of[a.Cluster] { // A cluster's training is planned for its schools.
+				x.taught++
+			}
 		}
 		if a.delivered && a.trains {
 			for _, id := range t.came[a.ID] {
@@ -371,6 +407,35 @@ func (s *Service) readWork(ctx context.Context, t *tables, countries []string) e
 	return nil
 }
 
+// readMoney reads the holidays and what each activity costs.
+func (s *Service) readMoney(ctx context.Context, t *tables) error {
+	t.holidays, t.planned, t.spent = map[string]string{}, map[string]int64{}, map[string]int64{}
+	starts, ends := regional.YearDays(t.fy)
+	rows, err := s.db.Query(ctx, `SELECT date, name FROM public_holiday WHERE date BETWEEN $1 AND $2`, starts, ends)
+	if err != nil {
+		return fail("reading the public holidays", err)
+	}
+	var on time.Time
+	var id string
+	var n int64
+	if _, err := pgx.ForEachRow(rows, []any{&on, &id}, func() error { t.holidays[on.Format(time.DateOnly)] = id; return nil }); err != nil {
+		return fail("reading the public holidays", err)
+	}
+	for _, x := range []struct {
+		sql string
+		in  map[string]int64
+	}{{`SELECT c.activity_id, sum(c.amount)::bigint FROM activity_schedule_cost_line c JOIN activity a ON a.id = c.activity_id WHERE a.fy = $1 AND a.deleted_at IS NULL GROUP BY 1`, t.planned},
+		{`SELECT r.activity_id, sum(r.accounted_amount)::bigint FROM advance_request r JOIN activity a ON a.id = r.activity_id WHERE a.fy = $1 AND a.deleted_at IS NULL AND r.accounted_amount IS NOT NULL GROUP BY 1`, t.spent}} {
+		if rows, err = s.db.Query(ctx, x.sql, t.fy); err != nil {
+			return fail("reading what the work costs", err)
+		}
+		if _, err := pgx.ForEachRow(rows, []any{&id, &n}, func() error { x.in[id] = n; return nil }); err != nil {
+			return fail("reading what the work costs", err)
+		}
+	}
+	return nil
+}
+
 func (s *school) take(a *activity, today time.Time) {
 	if a.inPlan {
 		s.planned++
@@ -379,13 +444,38 @@ func (s *school) take(a *activity, today time.Time) {
 			if a.Day != nil {
 				s.dated++
 			}
+			if a.Partner != "" {
+				s.byPartner++
+			} else {
+				s.byStaff++
+			}
+		}
+		if a.trains {
+			s.taught++
+		}
+		if a.Intervention != "" {
+			if s.answers == nil {
+				s.answers = map[string]int{}
+			}
+			s.answers[a.Intervention]++
+		}
+	}
+	on := a.On
+	if on == nil {
+		on = a.Day
+	}
+	later := func(at **time.Time) {
+		if on != nil && (*at == nil || (*at).Before(*on)) {
+			*at = on
 		}
 	}
 	if a.delivered && a.visits {
 		s.done++
+		later(&s.seen)
 	}
 	if a.delivered && a.trains {
 		s.trained++
+		later(&s.learned)
 	}
 	if a.late(today) {
 		s.overdue++
