@@ -73,13 +73,14 @@ CREATE TABLE teacher_learning.cohort (
 );
 CREATE INDEX cohort_course ON teacher_learning.cohort (course_id);
 
--- The countries of a cohort, and each one's places of its capacity. taken is
--- the places given: it is raised under this row's lock, so two approvals at
--- once can never give one place twice.
+-- The countries of a cohort, and each one's places of its capacity: 0 shares
+-- them. A place is given under the cohort row's lock, so two approvals at
+-- once can never give one place twice. A country taken off again is dropped.
 CREATE TABLE teacher_learning.cohort_country (
   cohort_id uuid NOT NULL REFERENCES teacher_learning.cohort (id),
   country_id uuid NOT NULL,
   seats integer NOT NULL DEFAULT 0 CHECK (seats >= 0),
+  dropped boolean NOT NULL DEFAULT false,
   delivery varchar(8) NOT NULL DEFAULT 'here',
   sent_revision integer NOT NULL DEFAULT 0,
   problem varchar(300) NOT NULL DEFAULT '',
@@ -171,6 +172,9 @@ CREATE TABLE teacher_learning.teacher (
   account_ref varchar(120) NOT NULL DEFAULT '',
   -- Another record this one may repeat, until somebody looks.
   same_as uuid,
+  -- The record that took this one's place, when both were one person. It
+  -- stays, so that nothing it was named in is lost.
+  merged_into uuid REFERENCES teacher_learning.teacher (id),
   source varchar(12) NOT NULL,
   created_by varchar(30),
   created_at timestamptz NOT NULL,
@@ -178,11 +182,11 @@ CREATE TABLE teacher_learning.teacher (
   CONSTRAINT teacher_reachable CHECK (email <> '' OR phone <> ''),
   CONSTRAINT teacher_account CHECK (account IN ('', 'stated', 'created', 'existing', 'active'))
 );
-CREATE UNIQUE INDEX teacher_email ON teacher_learning.teacher (country_id, email) WHERE email <> '';
-CREATE UNIQUE INDEX teacher_phone_alone ON teacher_learning.teacher (country_id, phone) WHERE email = '';
+CREATE UNIQUE INDEX teacher_email ON teacher_learning.teacher (country_id, email) WHERE email <> '' AND merged_into IS NULL;
+CREATE UNIQUE INDEX teacher_phone_alone ON teacher_learning.teacher (country_id, phone) WHERE email = '' AND merged_into IS NULL;
 CREATE INDEX teacher_phone ON teacher_learning.teacher (country_id, phone) WHERE phone <> '';
 CREATE INDEX teacher_name ON teacher_learning.teacher (country_id, lower(name));
-CREATE UNIQUE INDEX teacher_account_ref ON teacher_learning.teacher (country_id, account_ref) WHERE account_ref <> '';
+CREATE UNIQUE INDEX teacher_account_ref ON teacher_learning.teacher (country_id, account_ref) WHERE account_ref <> '' AND merged_into IS NULL;
 
 -- Where they teach, over time: ended, never removed.
 CREATE TABLE teacher_learning.teacher_school (
@@ -390,7 +394,7 @@ CREATE INDEX message_due ON teacher_learning.message (due_at) WHERE state = 'wai
 -- A suggestion somebody dealt with, so it is not made again.
 CREATE TABLE teacher_learning.advice_done (
   kind varchar(24) NOT NULL,
-  subject varchar(64) NOT NULL,
+  subject varchar(80) NOT NULL,
   note text NOT NULL DEFAULT '',
   by_user_id varchar(30) NOT NULL,
   at timestamptz NOT NULL,
@@ -419,5 +423,5 @@ CREATE TABLE teacher_learning.report (
 GRANT SELECT, INSERT, UPDATE ON teacher_learning.course, teacher_learning.course_target, teacher_learning.cohort, teacher_learning.cohort_country,
   teacher_learning.link, teacher_learning.prospect, teacher_learning.teacher, teacher_learning.teacher_school, teacher_learning.application,
   teacher_learning.upload, teacher_learning.upload_row, teacher_learning.observation, teacher_learning.feedback, teacher_learning.resource,
-  teacher_learning.message, teacher_learning.report TO edify_teacher_rw;
-GRANT SELECT, INSERT ON teacher_learning.prospect_event, teacher_learning.application_event, teacher_learning.progress, teacher_learning.advice_done TO edify_teacher_rw;
+  teacher_learning.message, teacher_learning.report, teacher_learning.advice_done TO edify_teacher_rw;
+GRANT SELECT, INSERT ON teacher_learning.prospect_event, teacher_learning.application_event, teacher_learning.progress TO edify_teacher_rw;

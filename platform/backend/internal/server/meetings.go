@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"log/slog"
-	"os"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -12,11 +11,9 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/meetings"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todos"
 )
 
@@ -36,15 +33,8 @@ func meetingService(cfg config.Config, work *activities.Service, files desk.File
 // providers the server has.
 func MeetingMessages(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) *meetings.Worker {
 	w := &meetings.Worker{Pool: pool, Service: meetingService(cfg, nil, nil), Logger: logger, Now: time.Now,
-		Desk: &desk.Desk{Pool: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now, Zone: homecountry.Zone()}}
-	if mail := loans.NewMailer(cfg.Loans); mail != nil {
-		w.Mail = func(ctx context.Context, to, subject, body string) (string, error) {
-			return mail.Send(ctx, loans.Message{To: to, Subject: subject, Text: body})
-		}
-	}
-	if sms := loans.NewSMSProvider(cfg.Loans); sms != nil {
-		w.Text = sms.Send
-	}
+		Desk: outsideDesk(pool, logger)}
+	w.Mail, w.Text = messengers(cfg)
 	return w
 }
 

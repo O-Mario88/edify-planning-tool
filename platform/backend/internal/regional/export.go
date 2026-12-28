@@ -51,6 +51,9 @@ func Paged(title, none string, columns []*screensv1.PageColumn, rows []*screensv
 // WholeTables marks a query whose tables are not cut into pages.
 func WholeTables(q url.Values) { q.Set(wholeTables, "1") }
 
+// Whole is whether WholeTables asked for every row.
+func Whole(q url.Values) bool { return q.Has(wholeTables) }
+
 // Today is the day in Kampala.
 func (s *Service) Today() time.Time { return s.today() }
 

@@ -110,6 +110,9 @@ func run(logger *slog.Logger) error {
 	// Regional meetings: invitations, reminders, and the plan they follow.
 	gatherings := server.MeetingMessages(cfg, pool, logger)
 	startWorker(func() { gatherings.Run(ctx, server.RegionSchemaReady(pool)) })
+	// Teacher online learning: what teachers are told about their courses.
+	teachers := server.TeacherMessages(cfg, pool, logger)
+	startWorker(func() { teachers.Run(ctx, server.TeacherSchemaReady(pool)) })
 	// Cluster Actions: reminders, overdue notices and policy escalation every
 	// thirty minutes; notices relayed into Edify's notifications every minute.
 	actions, noticeSender, clusterReady := server.ClusterActionFollowUp(cfg, pool, logger)

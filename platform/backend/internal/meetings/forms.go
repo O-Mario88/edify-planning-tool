@@ -271,7 +271,14 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 		}
 		out = append(out, hidden("missed", missed), desk.Note("Everybody marked absent from “"+m.Title+"” is invited.", "info"))
 	}
-	if picked := teachersIn(c.Query.Get("teachers")); len(picked) > 0 {
+	picked := teachersIn(c.Query.Get("teachers"))
+	// The teachers can also be named by their registrations.
+	if list := teachersIn(c.Query.Get("registrations")); len(list) > 0 {
+		if picked, err = desk.Column[string](c, `SELECT DISTINCT teacher_id::text FROM teacher_learning.application WHERE id::text = ANY($1) AND country_id::text = ANY($2) ORDER BY 1`, list, orgstructure.IDs(in)); err != nil {
+			return nil, err
+		}
+	}
+	if len(picked) > 0 {
 		out = append(out, hidden("teachers", strings.Join(picked, ",")), desk.Note(regional.Plural(len(picked), "teacher you ticked is invited.", "teachers you ticked are invited."), "info"))
 	}
 	out = append(out, desk.Heading("Reminders"), desk.Checks("reminders", "Remind people", []string{"10080", "4320", "1440", "60", "15"}, Reminders.Options("")), desk.Note("Nobody is written to when you save. Check the list of people first, then send the invitations.", "info"))
@@ -787,7 +794,7 @@ func (s *Service) known(c *desk.Call, in []orgstructure.Country, text string) (i
 			continue
 		}
 		phone, _ := Phone(line, homecountry.Current().DialCode)
-		list, err := desk.Rows[found](c, `SELECT id::text, number, email, phone FROM teacher_learning.teacher WHERE country_id::text = ANY($1) AND (upper(number) = upper($2) OR email = lower($2) OR phone <> '' AND phone = $3) LIMIT 2`, orgstructure.IDs(in), line, phone)
+		list, err := desk.Rows[found](c, `SELECT id::text, number, email, phone FROM teacher_learning.teacher WHERE country_id::text = ANY($1) AND merged_into IS NULL AND (upper(number) = upper($2) OR email = lower($2) OR phone <> '' AND phone = $3) LIMIT 2`, orgstructure.IDs(in), line, phone)
 		if err != nil {
 			return nil, nil, err
 		}

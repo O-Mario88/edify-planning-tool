@@ -18,7 +18,7 @@ const PUBLIC = [/^\/login$/, /^\/(reset|set)-password\/?$/, /^\/offline\/?$/, /^
  * need no account: the gateway draws them, keeps their own cookies and rate
  * limits, and answers their forms.
  */
-const LOAN_PORTAL = /^\/(loans\/(apply|track)|apply\/(school-loan|static)|lender|loan\/(statement|agreement|track))(\/|$)/;
+const LOAN_PORTAL = /^\/(loans\/(apply|track)|apply\/(school-loan|static)|lender|learn|loan\/(statement|agreement|track))(\/|$)/;
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

@@ -183,6 +183,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/systemhealth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targetdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targetdistribution"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teacherlearning"
 	teacherschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teacherlearning/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teamperformance"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teams"
@@ -270,7 +271,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	regionPages := regional.NewService(pool, time.Now)
 	technology := edtech.NewService(pool, time.Now, regionPages)
 	meetingPages := &meetings.Pages{DB: pool, Now: time.Now, Service: meetingService(cfg, nil, nil)}
-	outside := asks(technologyTodos(technology), meetingTodos(meetingPages))
+	teacherLearning := learningService(cfg, pool, meetingPages.Service, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))
+	outside := asks(technologyTodos(technology), meetingTodos(meetingPages), learningTodos(teacherLearning))
 	// Files people upload as evidence, kept where the existing application
 	// keeps them (local disk in development, private Spaces in production).
 	evidenceSvc := evidence.NewService(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)),
@@ -361,6 +363,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			if route, ok := meetingPages.Download(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target); ok {
 				return route, true
 			}
+			if route, ok := teacherLearning.Download(target); ok {
+				return route, true
+			}
 			if route, ok := regionPages.Files(privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))(target); ok {
 				return route, true
 			}
@@ -400,7 +405,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 		WithDirectory(schooldirectory.NewService(figures("school_summary"), time.Now), logger).
 		WithProfile(schoolprofile.NewService(pool, time.Now).WithOnlineTraining(regionPages.SchoolSessions).WithTechnology(technology.Panel), logger).
 		WithHome(home.NewService(figures("staff_planning_summary"), time.Now), logger).
-		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, meetingPages.Menu, technology.Menu), logger)).
+		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, meetingPages.Menu, teacherLearning.Menu, technology.Menu), logger)).
 		WithActingDrawers(actingService).
 		WithCoachingDrawers(ccelead.Coaching{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger, Now: time.Now, Kampala: kampalaLocation()}).
@@ -467,6 +472,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			myteam.NewService(pool, time.Now),
 			myperformance.NewService(pool, time.Now),
 			meetingPages,
+			teacherLearning,
 			regionPages,
 			technology,
 			costsettings.NewService(pool, time.Now),
@@ -746,6 +752,12 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	}
 	public.Register(mux)
 	public.RegisterLender(mux, mailer)
+	// The public pages of teacher online learning look and are guarded alike.
+	learning, err := teacherlearning.NewPublic(teacherLearning, outsideDesk(pool, logger), loanKeys, loans.NewLimiter(time.Now), cfg.Loans.TrustProxyHeaders, logger)
+	if err != nil {
+		panic(err)
+	}
+	learning.Register(mux)
 	mux.Handle(loansv1connect.NewLoanReferralServiceHandler(
 		loans.NewService(loanStore, cfg.Loans, mailer, LoansSchemaReady(pool), logger, time.Now), options...,
 	))
@@ -764,7 +776,10 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	mux.Handle(loansv1connect.NewLendingServiceHandler(loans.NewLendingService(lending), options...))
 	mux.Handle(loansv1connect.NewLoanFollowUpServiceHandler(loans.NewFollowUpService(lending), options...))
 	mux.Handle("POST /sms/delivery-report/{secret}", loanStore.DeliveryReports(cfg.Loans.SMSCallbackSecret, logger, func(ctx context.Context, ref string, delivered bool, problem string) error {
-		return meetings.Delivered(ctx, pool, ref, delivered, problem)
+		if err := meetings.Delivered(ctx, pool, ref, delivered, problem); err != nil {
+			return err
+		}
+		return teacherlearning.Delivered(ctx, pool, ref, delivered, problem)
 	}))
 	return poolgate.Handler(httpmw.Chain(logger, httpmw.CORS(cfg.CORSAllowedOrigins, capacity.HTTP(set.kept.HTTP(mux)))))
 }
