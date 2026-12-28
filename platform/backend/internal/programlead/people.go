@@ -254,7 +254,12 @@ func saveNeed(c *call, f *sheet) (desk.Answer, error) {
 		[]any{at.Region.ID, at.ID, x.User, c.text("competency"), c.text("gap"), c.text("proposed"), n.observation, boss, c.Person.UserID, c.Now}, &id); err != nil {
 		return none, err
 	}
-	c.says("need", id, "Development recommended for "+x.Name, c.text("proposed"), "normal", boss)
+	// Human Resources is told what is proposed, not what was seen.
+	tell, err := c.who.personnel(c, at)
+	if err != nil {
+		return none, err
+	}
+	c.says("need", id, "Development recommended for "+x.Name, c.text("proposed"), "normal", append(tell, boss)...)
 	return done("Sent to the supervisor.", peoplePage+"?tab=needs"), c.Audit("program_lead.development_recommended", "ProgramNeed", id, map[string]any{"staff": x.User, "country": at.Name})
 }
 
@@ -351,15 +356,12 @@ func moveNeed(to string) func(*call, *sheet) (desk.Answer, error) {
 			tell = append(tell, n.Staff)
 		}
 		if to == "agreed" {
-			// HR is told what was agreed, not what was seen.
-			hr, err := c.who.people(c, n.Country, roleHR)
+			at, _ := c.who.placeOf(n.Country)
+			hr, err := c.who.personnel(c, at)
 			if err != nil {
 				return none, err
 			}
-			for _, x := range hr {
-				tell = append(tell, x.User)
-			}
-			tell = append(tell, usersOf(c.who.holdersOf(n.Region, "", orgstructure.HRD))...)
+			tell = append(tell, hr...)
 		}
 		if to == "applied" || to == "attended" {
 			tell = append(tell, n.Supervisor)
@@ -634,9 +636,9 @@ func (v *view) peoples(args []string) (*screensv1.GetPageResponse, error) {
 }
 
 func (v *view) needs(h *screensv1.PageHeader) (*screensv1.GetPageResponse, error) {
-	// The region and the Country Director see a country's; others their own
-	// and those they supervise.
-	watching := idsOf(slices.DeleteFunc(slices.Clone(v.countries), func(p place) bool { return !v.leads(p.ID) && !v.directs(p.ID) }))
+	// The region, the Country Director and Human Resources see a country's;
+	// others their own and those they supervise.
+	watching := idsOf(slices.DeleteFunc(slices.Clone(v.countries), func(p place) bool { return !v.leads(p.ID) && !v.directs(p.ID) && !v.employs(p.ID) }))
 	list, err := readNeeds(v.ctx, v.s.db, `(n.staff_user_id = $1 AND n.status <> 'recommended') OR n.supervisor_id = $1 OR n.country_id::text = ANY($2) ORDER BY n.closed_at IS NOT NULL, n.created_at DESC, n.id`, v.p.UserID, watching)
 	if err != nil {
 		return nil, err
@@ -648,7 +650,11 @@ func (v *view) needs(h *screensv1.PageHeader) (*screensv1.GetPageResponse, error
 	rows := []*screensv1.PageRow{}
 	for _, n := range list {
 		row := regional.RowOf(regional.Cell(n.StaffName), regional.Cell(v.nameOf(n.Country)), regional.Cell(roleWords(n.Role)), regional.Cell(n.Competency), regional.Cell(n.Proposed), regional.Cell(n.SupervisorName), regional.Badge(needStates.Label(n.Status), needTone(n.Status)))
-		row.Details = factsOf("What was seen", n.Gap, "Recommended by", n.Author+", "+dayWords(n.Created.In(zone)), "Supervisor's answer", n.Answer, "Day", regional.When(n.Scheduled), "Attended", regional.When(n.Attended), "How it is used", n.Applied, "Outcome", n.Outcome).Facts
+		seen := n.Gap
+		if n.Staff != v.p.UserID && n.Supervisor != v.p.UserID && !v.leads(n.Country) && !v.directs(n.Country) {
+			seen = "Read by the supervisor only"
+		}
+		row.Details = factsOf("What was seen", seen, "Recommended by", n.Author+", "+dayWords(n.Created.In(zone)), "Supervisor's answer", n.Answer, "Day", regional.When(n.Scheduled), "Attended", regional.When(n.Attended), "How it is used", n.Applied, "Outcome", n.Outcome).Facts
 		boss, lead := n.Supervisor == v.p.UserID, v.leads(n.Country)
 		at := peoplePage + "/needs/" + n.ID
 		do := func(on bool, label, action string) {

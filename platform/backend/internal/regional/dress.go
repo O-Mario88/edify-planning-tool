@@ -117,6 +117,9 @@ func (s *Service) addTargets(ctx context.Context, user, staff, fy string, page *
 		b := v.heldTable(r, false)
 		b.GetTable().Title = "Regional priorities (" + a.Position.Title + ")"
 		b.GetTable().Footnote = "Given by the Regional Vice President. With the approved contract they come to " + percent(r.Pct) + "."
+		if a.Position.Key == orgstructure.RPL {
+			b.GetTable().HeaderLink = areasLink(fy)
+		}
 		page.Blocks = append(page.Blocks, b)
 	}
 	return nil

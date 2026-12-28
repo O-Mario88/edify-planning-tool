@@ -273,7 +273,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	technology := edtech.NewService(pool, time.Now, regionPages)
 	program := programlead.NewService(pool, time.Now, regionPages)
 	meetingPages := &meetings.Pages{DB: pool, Now: time.Now, Service: meetingService(cfg, nil, nil)}
-	outside := asks(technologyTodos(technology), meetingTodos(meetingPages))
+	outside := asks(technologyTodos(technology), meetingTodos(meetingPages), programTodos(program))
 	// Files people upload as evidence, kept where the existing application
 	// keeps them (local disk in development, private Spaces in production).
 	evidenceSvc := evidence.NewService(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)),

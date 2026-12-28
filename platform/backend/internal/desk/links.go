@@ -608,6 +608,8 @@ func programLeadLink(kind, id string) (string, string) {
 	page, ok := map[string][2]string{"observation": {"quality", "Open Observation"}, "review": {"reviews", "Open Review"}, "coaching": {"people", "Open Coaching"},
 		"practice": {"practices", "Open Good Practice"}, "report": {"reports", "Open Report"}}[kind]
 	switch kind {
+	case "weights":
+		return "/regional/program/performance", "Open Performance Areas"
 	case "advice":
 		return "/regional/program/advice", "Open Recommendations"
 	case "need":

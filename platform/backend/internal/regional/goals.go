@@ -337,11 +337,22 @@ func (s *Service) result(ctx context.Context, st *orgstructure.Structure, a orgs
 		if h.Standing, err = s.stand(ctx, h.Measured, Credited(st, a.RegionID, h.Goal.Measure, shares, x), x.Reported, x.Target, fy, today); err != nil {
 			return r, err
 		}
-		if h.Pct != nil {
-			sum += math.Min(*h.Pct, 100) * x.Weight
-			weights += x.Weight
-		}
 		r.Goals = append(r.Goals, h)
+	}
+	if a.Position.Key == orgstructure.RPL && len(r.Goals) > 0 {
+		approved, err := Weights(ctx, s.db, a.RegionID, fy)
+		if err != nil {
+			return r, err
+		}
+		if approved != nil {
+			byArea(r.Goals, approved)
+		}
+	}
+	for _, h := range r.Goals {
+		if h.Pct != nil {
+			sum += math.Min(*h.Pct, 100) * h.Weight
+			weights += h.Weight
+		}
 	}
 	if a.StaffID != "" {
 		contract, err := s.contract(ctx, a, fy, today)

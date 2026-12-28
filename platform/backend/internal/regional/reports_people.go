@@ -324,9 +324,13 @@ func (v *view) person(a orgstructure.Appointment) ([]*screensv1.PageBlock, Resul
 		achieved.Helper = r.Why
 	}
 	own := v.Person.UserID == a.UserID
+	held := v.heldTable(r, own)
+	if a.Position.Key == orgstructure.RPL {
+		held.GetTable().HeaderLink = areasLink(v.fy)
+	}
 	return []*screensv1.PageBlock{strip("", achieved, metric("Target achievement", percent(achievement(r)), plural(len(r.Goals), "priority", "priorities"), ""),
 		metric("Work plan execution", percent(share(p.Done, p.All)), of(p.Done, p.All)+" done", ""), metric("Pending tasks", count(open), plural(late, "overdue", "overdue"), "")),
-		v.heldTable(r, own), milestones, v.taskTable("Tasks", "No task this year.", tasks, false), v.adviceTable("Achievements, challenges and recommendations", advice, false),
+		held, milestones, v.taskTable("Tasks", "No task this year.", tasks, false), v.adviceTable("Achievements, challenges and recommendations", advice, false),
 		{Kind: &screensv1.PageBlock_Facts{Facts: facts}}}, r, nil
 }
 

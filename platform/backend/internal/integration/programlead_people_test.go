@@ -5,8 +5,10 @@ package integration
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // The Regional Vice President approves what is rated; an observation has a
@@ -116,6 +118,15 @@ func TestDevelopmentIsAgreedAndCoachingStaysPrivate(t *testing.T) {
 		t.Errorf("the supervisor asked is %s, not the Program Lead %s", got, r.ids["lead"])
 	}
 	r.shows("lead", at+"?tab=needs", "Joint planning day", "Agree")
+	r.shows("lead", "/todos", "Answer a Development Recommendation")
+	// Human Resources reads what is proposed, not what was seen.
+	r.shows("hrd", at+"?tab=needs", "Joint planning day")
+	if strings.Contains(r.page("hrd", at+"?tab=needs"), "Plans miss the package") {
+		t.Error("Human Resources reads what was seen of a person")
+	}
+	if n := r.text(`SELECT count(*)::text FROM notification WHERE recipient_id = $1 AND title LIKE 'Development recommended for%' AND created_at > now() - interval '1 minute'`, r.ids["hrd"]); n == "0" {
+		t.Error("Human Resources was not told of the recommendation")
+	}
 	if strings.Contains(r.page("owner", at+"?tab=needs"), "Joint planning day") {
 		t.Error("the person sees it before their supervisor agreed")
 	}
@@ -185,6 +196,7 @@ func TestAReportKeepsWhatWasSubmitted(t *testing.T) {
 	r.refuses("rpl", at+"/"+id+"/submit", nil, "Write the summary first")
 	r.saves("rpl", at+"/"+id+"/write", map[string]string{"summary": "On track & steady", "decisions": "Visit the north"})
 	r.saves("rpl", at+"/"+id+"/submit", nil)
+	r.shows("rvp", "/todos", "Read a Program Report")
 	r.shows("rvp", at+"/"+id, "On track", "Figures as they were on", "Ask for clarification")
 	r.hides("cd", at+"/"+id)
 	for ext, starts := range map[string]string{"pdf": "%PDF", "xlsx": "PK", "docx": "PK"} {
@@ -213,4 +225,40 @@ func TestAReportKeepsWhatWasSubmitted(t *testing.T) {
 	r.saves("rpl", at+"/"+country+"/submit", nil)
 	r.refuses("rvp", at+"/"+country+"/approve", nil, "not open to you")
 	r.saves("cd", at+"/"+country+"/approve", map[string]string{"note": "Seen"})
+}
+
+// The weights of the performance areas count once Human Resources and the
+// Regional Vice President both approved them, and the result everywhere is
+// then read by area (RPL-49 to RPL-51).
+func TestThePerformanceAreasNeedBothApprovals(t *testing.T) {
+	r, _ := startProgram(t)
+	const at = "/regional/program/performance"
+	weights := map[string]string{"strategy": "10", "countries": "20", "planning": "15", "quality": "15", "ssa": "15", "capacity": "10", "follow_up": "5", "learning": "5", "reporting": "5"}
+	for _, who := range []string{"rpl", "cd", "cceo"} {
+		r.refuses(who, at+"/weights/new", weights, "not open to you")
+	}
+	r.hides("cd", at)
+	r.shows("rpl", at, "No weights are approved yet", "Whose work")
+	wrong := map[string]string{}
+	for k, v := range weights {
+		wrong[k] = v
+	}
+	wrong["quality"] = "20"
+	r.refuses("rvp", at+"/weights/new", wrong, "add up to 105")
+	r.saves("rvp", at+"/weights/new", weights)
+	id := r.text(`SELECT id::text FROM program_lead.weighting WHERE region_id = $1::uuid`, r.region)
+	r.refuses("rvp", at+"/weights/"+id+"/approve", nil, "not open to you")
+	r.shows("hrd", "/todos", "Approve Performance Weights")
+	r.shows("rpl", at, "wait for the HR Director", "No weights are approved yet")
+	r.saves("hrd", at+"/weights/"+id+"/approve", nil)
+	r.shows("rpl", at, "Weights approved by", "20%")
+	if n := r.text(`SELECT count(*)::text FROM program_lead.weighting WHERE region_id = $1::uuid AND status = 'approved' AND hr_at IS NOT NULL AND rvp_at IS NOT NULL`, r.region); n != "1" {
+		t.Error("the weights are not in force")
+	}
+
+	// A target on the person's own records is counted from them.
+	r.exec(`INSERT INTO org_structure.goal (region_id, fy, title, measure, unit, target, due_on, created_by, created_at, updated_at) VALUES ($1::uuid, $2, 'Reviews', 'reviews_held', 'reviews', 4, current_date + 30, $3, now(), now()), ($1::uuid, $2, 'SSA', 'ssa_improved', '%', 50, current_date + 30, $3, now(), now())`, r.region, schooldirectory.OperationalFY(time.Now()), r.ids["rvp"])
+	r.exec(`INSERT INTO org_structure.goal_share (goal_id, user_id, position_key, target, q1, q2, q3, q4, assigned_by, assigned_at, updated_at) SELECT id, $2, 'regional_program_lead', target, target, 0, 0, 0, $3, now(), now() FROM org_structure.goal WHERE region_id = $1::uuid AND measure IN ('reviews_held', 'ssa_improved')`, r.region, r.ids["rpl"], r.ids["rvp"])
+	r.shows("rpl", at, "1 priority")
+	r.shows("rvp", "/regional/direct-reports/"+r.ids["rpl"], "Performance areas", "Country reviews completed")
 }

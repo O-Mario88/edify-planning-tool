@@ -45,7 +45,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(followForms(), ruleForms(), qualityForms(), reviewForms(), peopleForms(), practiceForms(), reportForms(), adviceForms()) {
+	for _, a := range slices.Concat(followForms(), ruleForms(), qualityForms(), reviewForms(), peopleForms(), practiceForms(), reportForms(), adviceForms(), performanceForms()) {
 		out = append(out, s.route(a))
 	}
 	return out
@@ -83,17 +83,18 @@ func init() {
 	}
 	signedIn := func(r *reader) bool { return r.p.UserID != "" && !r.p.InActingAppointment } // The page itself decides.
 	pages = map[string]page{
-		"figures":    {reads: (*reader).watches, build: (*view).figures},
-		"gaps":       {reads: (*reader).watches, build: (*view).gapPage},
-		"records":    {reads: (*reader).watches, build: (*view).record},
-		"oversight":  {reads: (*reader).watches, tabs: oversightTabs, build: (*view).oversight},
-		"quality":    {reads: (*reader).reviewsWork, tabs: qualityTabs, build: (*view).quality},
-		"reviews":    {reads: (*reader).reviewsWork, build: (*view).reviews},
-		"people":     {opens: signedIn, reads: shared, tabs: peopleTabs, build: (*view).peoples},
-		"practices":  {reads: shared, build: (*view).practices},
-		"reports":    {reads: (*reader).reviewsWork, build: (*view).reports},
-		"advice":     {reads: (*reader).reviewsWork, build: (*view).advices},
-		"follow-ups": {opens: signedIn, reads: (*reader).watches, build: (*view).followUps},
+		"figures":     {reads: (*reader).watches, build: (*view).figures},
+		"gaps":        {reads: (*reader).watches, build: (*view).gapPage},
+		"records":     {reads: (*reader).watches, build: (*view).record},
+		"oversight":   {reads: (*reader).watches, tabs: oversightTabs, build: (*view).oversight},
+		"quality":     {reads: (*reader).reviewsWork, tabs: qualityTabs, build: (*view).quality},
+		"reviews":     {reads: (*reader).reviewsWork, build: (*view).reviews},
+		"people":      {opens: signedIn, reads: func(r *reader, c string) bool { return shared(r, c) || r.employs(c) }, tabs: peopleTabs, build: (*view).peoples},
+		"practices":   {reads: shared, build: (*view).practices},
+		"reports":     {reads: (*reader).reviewsWork, build: (*view).reports},
+		"advice":      {reads: (*reader).reviewsWork, build: (*view).advices},
+		"performance": {reads: (*reader).judges, build: (*view).performance},
+		"follow-ups":  {opens: signedIn, reads: (*reader).watches, build: (*view).followUps},
 	}
 }
 

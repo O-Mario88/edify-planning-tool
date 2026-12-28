@@ -25,6 +25,7 @@ func TestWhatTheFiguresSuggestIsActedOnOrSetAside(t *testing.T) {
 	r.refuses("rpl", at+"/refresh", nil, "not switched on")
 	r.refuses("cd", at+"/refresh", nil, "not open to you")
 
+	r.exec(`DELETE FROM notification WHERE recipient_id = $1 AND target_route = '/regional/program/advice'`, r.ids["rpl"])
 	client, err := analytics.Dial(analyticsWorker(t))
 	if err != nil {
 		t.Fatal(err)

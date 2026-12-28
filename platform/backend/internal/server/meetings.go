@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/meetings"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todos"
 )
 
@@ -80,6 +81,26 @@ func meetingTodos(s *meetings.Pages) todos.Outside {
 		}
 		for _, x := range late {
 			out = append(out, todos.Ask{ID: "mhold-" + x.ID, Title: "Complete a Meeting", Linked: x.Meeting, Label: "Open", URL: meetings.Root + "/" + x.MeetingID, Due: &x.Due, Category: "Meetings", Shape: meetings.Root + "/{id}"})
+		}
+		return out, nil
+	}
+}
+
+// programTodos are the reviews, reports and answers the Regional Program
+// Lead's pages wait for.
+func programTodos(s *programlead.Service) todos.Outside {
+	return func(ctx context.Context, p auth.Principal) ([]todos.Ask, error) {
+		list, err := s.Waiting(ctx, p)
+		if err != nil {
+			return nil, err
+		}
+		out := []todos.Ask{}
+		for _, x := range list {
+			id := "prog-" + x.Key
+			if x.ID != "" {
+				id += "-" + x.ID
+			}
+			out = append(out, todos.Ask{ID: id, Title: x.Title, Linked: x.About, Label: x.Label, URL: x.Page, Due: x.Due, Category: "Regional Program", Shape: x.Shape})
 		}
 		return out, nil
 	}
