@@ -263,6 +263,49 @@ export interface SmartRouteResultData {
   calculated_at: string;
 }
 
+/** A saved route as the day answers it: what it was worked out with. */
+export interface SavedRoutePlanData {
+  transport_mode: string;
+  start?: LatLngPoint;
+  start_label: string;
+  end?: LatLngPoint;
+  end_label: string;
+  /** Missing on a route saved before these were kept. */
+  settings?: { work_start: string; work_end: string; visit_minutes: number; locked_school_ids: string[] | null };
+}
+
+/** Whether a saved route is still what My Plan says. plan_changes is the part of reasons that re-optimizing answers. */
+export interface RouteValidation {
+  stale: boolean;
+  reasons: string[];
+  plan_changes: string[];
+  added_school_ids: string[];
+  gone_school_ids: string[];
+}
+
+/** Why a school is listed as excluded when the person took it off the route themselves. */
+export const LEFT_BY_CHOICE = 'left_out';
+
+/** The schools a new route is worked out over: all of the day's, but those the person took off it. */
+export function schoolsToRoute(result: Pick<SmartRouteResultData, 'stops' | 'excluded'>): string[] {
+  return [...result.stops.map((s) => s.school_id), ...result.excluded.filter((e) => e.reason_code !== LEFT_BY_CHOICE).map((e) => e.school_id)];
+}
+
+/** The planned schools the page knows of that the route goes without, and why: a save keeps them as left out. */
+export function leftOutOf(result: Pick<SmartRouteResultData, 'stops' | 'excluded'>, plannedIds: readonly string[]): { school_id: string; reason_code: string }[] {
+  const onRoute = new Set(result.stops.map((s) => s.school_id));
+  const why = new Map(result.excluded.map((e) => [e.school_id, e.reason_code]));
+  return [...new Set([...plannedIds, ...why.keys()])]
+    .filter((id) => !onRoute.has(id))
+    .map((id) => ({ school_id: id, reason_code: why.get(id) ?? LEFT_BY_CHOICE }));
+}
+
+/** The schools to route once My Plan's changes are taken in: without those gone from the day, with those added. */
+export function withPlanChanges(ids: readonly string[], changes: Pick<RouteValidation, 'added_school_ids' | 'gone_school_ids'>): string[] {
+  const gone = new Set(changes.gone_school_ids);
+  return [...new Set([...ids.filter((id) => !gone.has(id)), ...changes.added_school_ids])];
+}
+
 export interface InAppDirectionsData {
   in_app: boolean;
   road_available: boolean;

@@ -128,7 +128,12 @@ func (s *Service) GetFieldDay(ctx context.Context, req *connect.Request[routesv1
 	}
 	t := trip{schools: planned, kinds: map[string]string{}, mode: ModeFastest}
 	if len(saved.order) > 0 {
-		if t, err = s.savedTrip(ctx, p, now, planned, saved.order); err != nil {
+		plan, _ := s.loadSavedRoutePlan(ctx, p.UserID, day)
+		gone, err := s.dropped(ctx, p, day, planned, saved, plan)
+		if err != nil {
+			return nil, s.fail(ctx, err)
+		}
+		if t, err = s.savedTrip(ctx, p, now, planned, saved.order, gone); err != nil {
 			return nil, s.fail(ctx, err)
 		}
 	}

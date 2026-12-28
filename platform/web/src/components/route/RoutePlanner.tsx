@@ -66,7 +66,11 @@ import {
   hoursMinutes,
   kampalaToday,
   km,
+  leftOutOf,
+  LEFT_BY_CHOICE,
   legFigures,
+  schoolsToRoute,
+  withPlanChanges,
 } from '@/lib/routePlanner';
 import { isUganda } from '@/lib/home';
 import { optionOf, hasNoRoadLeg, routeNote } from '@/lib/routeView';
@@ -76,6 +80,8 @@ import type {
   InAppDirectionsData,
   LatLngPoint,
   RoadConditionReportData,
+  RouteValidation,
+  SavedRoutePlanData,
   SmartOptimizationMode,
   SmartRouteResultData,
   SmartStopData,
@@ -106,6 +112,8 @@ const START_PRESETS: Record<string, { label: string; point: LatLngPoint | null }
   ...(isUganda() ? { kampala_office: { label: 'Edify Uganda Office (Kampala)', point: { lat: 0.3136, lng: 32.5811 } } } : {}),
   current_gps: { label: 'My Current GPS Location', point: null },
 };
+
+type StartChoice = 'first_school' | 'kampala_office' | 'current_gps' | 'saved_start';
 
 const postLegacy = (op: string, request: JsonValue) =>
   fetch('/route-planner', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, request }) });
@@ -215,7 +223,9 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
   const [workStart, setWorkStart] = useState('08:00');
   const [workEnd, setWorkEnd] = useState('17:00');
   const [visitMinutes, setVisitMinutes] = useState(60);
-  const [startChoice, setStartChoice] = useState<'first_school' | 'kampala_office' | 'current_gps'>('first_school');
+  const [startChoice, setStartChoice] = useState<StartChoice>('first_school');
+  // Where a reopened route starts, when that is not one of the presets.
+  const [savedStart, setSavedStart] = useState<{ label: string; point: LatLngPoint } | null>(null);
   const [returnToStart, setReturnToStart] = useState(false);
   const [gpsStart, setGpsStart] = useState<LatLngPoint | null>(null);
   const [lockedIds, setLockedIds] = useState<Set<string>>(() => new Set());
@@ -234,7 +244,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
   const [ownerMeta, setOwnerMeta] = useState<{ name: string; role: string }>({ name: '', role: '' });
   const [calendarRules, setCalendarRules] = useState<CalendarRulesData | null>(null);
   const [roadConditions, setRoadConditions] = useState<RoadConditionReportData[]>([]);
-  const [syncWarnings, setSyncWarnings] = useState<string[]>([]);
+  const [validation, setValidation] = useState<RouteValidation | null>(null);
 
   // In-app Navigation state (100% inside Edify — zero external map launches)
   const [directions, setDirections] = useState<InAppDirectionsData | null>(null);
@@ -267,6 +277,35 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
   const viewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focus = day.focus;
 
+  // Whether the saved route still matches My Plan: asked on opening and after each save.
+  const checkPlan = useCallback(
+    () =>
+      smartApi<RouteValidation>('smart-route/validate', { method: 'POST', body: JSON.stringify({ date: day.date }) })
+        .then(setValidation)
+        .catch(() => undefined),
+    [day.date],
+  );
+
+  // A saved route opens with what it was saved with.
+  const restoreSettings = (plan: SavedRoutePlanData) => {
+    if (plan.start) {
+      const office = START_PRESETS.kampala_office?.point;
+      if (office && office.lat === plan.start.lat && office.lng === plan.start.lng) setStartChoice('kampala_office');
+      else {
+        setSavedStart({ label: plan.start_label || 'Saved starting point', point: plan.start });
+        setStartChoice('saved_start');
+      }
+      setReturnToStart(Boolean(plan.end));
+    }
+    setTransportMode(plan.transport_mode === 'TWO_WHEELER' ? 'TWO_WHEELER' : 'DRIVE');
+    if (plan.settings) {
+      setWorkStart(plan.settings.work_start);
+      setWorkEnd(plan.settings.work_end);
+      setVisitMinutes(plan.settings.visit_minutes);
+      setLockedIds(new Set(plan.settings.locked_school_ids ?? []));
+    }
+  };
+
   // Hydrate Smart Route day state, calendar rules (holidays/leave/FY2027), and My Plan sync status from Go API.
   useEffect(() => {
     let active = true;
@@ -276,32 +315,29 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
       result: SmartRouteResultData;
       road_conditions: RoadConditionReportData[];
       calendar_rules: CalendarRulesData;
-    }>(`smart-route/day?date=${encodeURIComponent(day.date)}&mode=${encodeURIComponent(mode)}`)
+      saved_plan: SavedRoutePlanData | null;
+      reopened: boolean;
+    }>(`smart-route/day?date=${encodeURIComponent(day.date)}`)
       .then((payload) => {
         if (!active) return;
         setOwnerMeta({ name: payload.owner_name, role: payload.owner_role });
         setSmartResult(payload.result);
         setRoadConditions(payload.road_conditions ?? []);
         setCalendarRules(payload.calendar_rules ?? null);
-        const ids = [
-          ...payload.result.stops.map((s) => s.school_id),
-          ...payload.result.excluded.map((e) => e.school_id),
-        ];
+        const ids = schoolsToRoute(payload.result);
         if (ids.length > 0) {
           setSelectedSchoolIds(ids);
           setOriginalOrder((prev) => (prev.length === 0 ? ids : prev));
         }
+        if (payload.reopened) {
+          if (payload.saved_plan) restoreSettings(payload.saved_plan);
+          if (payload.result.mode !== 'as_given') setMode(payload.result.mode);
+          setOriginalOrder(payload.result.stops.map((s) => s.school_id));
+        }
       })
       .catch(() => undefined);
 
-    void smartApi<{ stale: boolean; reasons: string[] }>('smart-route/validate', {
-      method: 'POST',
-      body: JSON.stringify({ date: day.date }),
-    })
-      .then((val) => {
-        if (active && val.stale) setSyncWarnings(val.reasons ?? []);
-      })
-      .catch(() => undefined);
+    void checkPlan();
 
     return () => {
       active = false;
@@ -344,9 +380,10 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
 
   const resolveStart = useCallback((): { point: LatLngPoint | null; label: string } => {
     if (startChoice === 'kampala_office') return START_PRESETS.kampala_office!;
+    if (startChoice === 'saved_start' && savedStart) return savedStart;
     if (startChoice === 'current_gps' && gpsStart) return { point: gpsStart, label: 'Current GPS Location' };
     return { point: null, label: '' };
-  }, [startChoice, gpsStart]);
+  }, [startChoice, gpsStart, savedStart]);
 
   const runOptimize = useCallback(
     async (
@@ -355,7 +392,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
       locksOverride?: ReadonlySet<string>,
     ) => {
       const idsToPlan = idsOverride ?? selectedSchoolIds;
-      if (idsToPlan.length === 0) return;
+      if (idsToPlan.length === 0) return false;
       const chosenMode = modeOverride ?? mode;
       const locks = locksOverride ?? lockedIds;
       const startCfg = resolveStart();
@@ -390,14 +427,30 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
         if (res.result.warnings.length > 0 && !res.result.path_is_road) {
           setMessage(res.result.warnings[0] ?? null);
         }
+        return true;
       } catch (err) {
         setMessage(err instanceof Error ? err.message : 'Route optimization failed.');
+        return false;
       } finally {
         setBusy(false);
       }
     },
     [day.date, lockedIds, mode, resolveStart, returnToStart, selectedSchoolIds, transportMode, visitMinutes, workEnd, workStart],
   );
+
+  // Take My Plan's changes into the route on screen. The saved route stays as it was until it is saved again.
+  const takePlanChanges = async () => {
+    if (!validation) return;
+    if (!(await runOptimize(withPlanChanges(selectedSchoolIds, validation)))) return;
+    setValidation({
+      ...validation,
+      reasons: validation.reasons.filter((reason) => !validation.plan_changes.includes(reason)),
+      plan_changes: [],
+      added_school_ids: [],
+      gone_school_ids: [],
+    });
+    setMessage((current) => current ?? 'The route now follows My Plan. Press Save Route to keep it.');
+  };
 
   // Route Options: the same day's schools ordered each way, from real road figures. Each call is an
   // audited calculation, so this runs when asked for, never on its own.
@@ -481,31 +534,41 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate]);
 
+  // Keeps the route on screen, with what it was worked out with, as the day's saved route.
+  const keepRoute = async (stopsToSave: SmartStopData[]) => {
+    const startCfg = resolveStart();
+    return smartApi<{ route_id: string; route_version: number; saved_at: string }>('smart-route/save', {
+      method: 'POST',
+      body: JSON.stringify({
+        date: day.date,
+        optimization_mode: smartResult?.mode ?? mode,
+        transport_mode: transportMode,
+        start: startCfg.point,
+        start_label: startCfg.label,
+        end: returnToStart ? startCfg.point : null,
+        end_label: returnToStart ? startCfg.label : '',
+        estimated_meters: smartResult?.totals.road_meters ?? 0,
+        estimated_seconds: smartResult?.totals.road_seconds ?? 0,
+        visit_minutes: smartResult?.totals.visit_minutes ?? 0,
+        field_minutes: smartResult?.totals.field_minutes ?? 0,
+        input_hash: smartResult?.input_hash ?? '',
+        alternatives_count: smartResult?.alternatives.length ?? 0,
+        stops: stopsToSave,
+        work_start: workStart,
+        work_end: workEnd,
+        visit_length_minutes: visitMinutes,
+        locked_school_ids: [...lockedIds],
+        left_out: smartResult ? leftOutOf(smartResult, day.planned.map((p) => p.schoolId)) : [],
+      }),
+    });
+  };
+
   const saveRoute = async () => {
     const stopsToSave = smartResult?.stops ?? [];
     if (stopsToSave.length === 0) return;
     setBusy(true);
     try {
-      const startCfg = resolveStart();
-      const ans = await smartApi<{ route_id: string; route_version: number; saved_at: string }>('smart-route/save', {
-        method: 'POST',
-        body: JSON.stringify({
-          date: day.date,
-          optimization_mode: smartResult?.mode ?? mode,
-          transport_mode: transportMode,
-          start: startCfg.point,
-          start_label: startCfg.label,
-          end: returnToStart ? startCfg.point : null,
-          end_label: returnToStart ? startCfg.label : '',
-          estimated_meters: smartResult?.totals.road_meters ?? 0,
-          estimated_seconds: smartResult?.totals.road_seconds ?? 0,
-          visit_minutes: smartResult?.totals.visit_minutes ?? 0,
-          field_minutes: smartResult?.totals.field_minutes ?? 0,
-          input_hash: smartResult?.input_hash ?? '',
-          alternatives_count: smartResult?.alternatives.length ?? 0,
-          stops: stopsToSave,
-        }),
-      });
+      const ans = await keepRoute(stopsToSave);
       const legacySaved = fromJson(
         SaveFieldDayResponseSchema,
         await askLegacy('save', { date: day.date, schoolIds: stopsToSave.map((s) => s.school_id) }),
@@ -514,6 +577,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
       setMessage(
         `Route v${ans.route_version} saved at ${dayClock(ans.saved_at)}. Stops remain linked to their My Plan activity IDs; official schedules are unchanged.`,
       );
+      void checkPlan();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'The route could not be saved.');
     } finally {
@@ -525,6 +589,8 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
     setBusy(true);
     try {
       const stopIds = (smartResult?.stops ?? []).map((s) => s.school_id);
+      // The day starts on the route on screen, so that is the route it reopens with.
+      if (event === 'start') await keepRoute(smartResult?.stops ?? []);
       const answer = fromJson(
         RecordFieldDayResponseSchema,
         await askLegacy('record', { date: day.date, event, schoolId, schoolIds: event === 'start' ? stopIds : [] }),
@@ -784,7 +850,8 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
           </button>
           <button
             type="button"
-            disabled={busy || !(smartResult?.stops.length)}
+            disabled={busy || !fieldDay.canSave || !(smartResult?.stops.length)}
+            title={fieldDay.canSave ? undefined : 'The field day has started, so its saved route is kept.'}
             onClick={() => void saveRoute()}
             className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-[var(--brand-primary)] bg-[var(--edify-surface)] px-4 text-[13px] font-semibold text-[var(--brand-primary)] disabled:opacity-45"
           >
@@ -855,20 +922,23 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
         </div>
       ) : null}
 
-      {syncWarnings.length > 0 ? (
+      {validation && validation.reasons.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-amber-300 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-950" role="status">
           <div>
             <p className="font-bold">My Plan synchronization notice</p>
-            <p>{syncWarnings.join(' ')}</p>
+            <p>{validation.reasons.join(' ')}</p>
           </div>
           {/* Not an amber class: the shared styles put dark words on every amber fill in a page. */}
-          <button
-            type="button"
-            onClick={() => void runOptimize()}
-            className="rounded-[8px] bg-[#b45309] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#92400e]"
-          >
-            Re-optimize now
-          </button>
+          {validation.plan_changes.length > 0 && fieldDay.canSave ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void takePlanChanges()}
+              className="rounded-[8px] bg-[#b45309] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#92400e] disabled:opacity-45"
+            >
+              Re-optimize now
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -934,7 +1004,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
                 <select
                   value={startChoice}
                   onChange={(e) => {
-                    const v = e.target.value as 'first_school' | 'kampala_office' | 'current_gps';
+                    const v = e.target.value as StartChoice;
                     if (v === 'current_gps') requestCurrentGpsAsStart();
                     else setStartChoice(v);
                   }}
@@ -942,6 +1012,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
                   <option value="first_school">Start at First School</option>
                   {isUganda() ? <option value="kampala_office">Edify Uganda Office (Kampala)</option> : null}
                   <option value="current_gps">Use My Current GPS</option>
+                  {savedStart ? <option value="saved_start">Saved start: {savedStart.label}</option> : null}
                 </select>
               </span>
             </label>
@@ -1317,6 +1388,17 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
                             className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[7px] bg-[var(--brand-primary)] px-2.5 text-[11px] font-bold text-white hover:bg-[var(--brand-primary-hover)]"
                           >
                             <LocateFixed className="h-3 w-3" aria-hidden="true" /> Add School GPS
+                          </button>
+                        ) : null}
+                        {ex.reason_code === LEFT_BY_CHOICE && fieldDay.canSave ? (
+                          <button
+                            type="button"
+                            data-action="add-back"
+                            disabled={busy}
+                            onClick={() => void runOptimize([...selectedSchoolIds, ex.school_id])}
+                            className="inline-flex h-7 shrink-0 items-center rounded-[7px] border border-[var(--brand-primary)] px-2.5 text-[11px] font-bold text-[var(--brand-primary)] disabled:opacity-45"
+                          >
+                            Add back
                           </button>
                         ) : null}
                       </div>
