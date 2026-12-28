@@ -596,7 +596,15 @@ func (v *view) peoples(args []string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	if v.may(v.leads) {
-		h.Actions = append(h.Actions, desk.Button("Start coaching", peoplePage+"/coaching/new", true))
+		var ready bool
+		if err := v.s.db.QueryRow(v.ctx, `SELECT EXISTS (SELECT 1 FROM program_lead.competency WHERE region_id::text = ANY($1) AND retired_at IS NULL)`, regionIDs(v.regionsOf())).Scan(&ready); err != nil {
+			return nil, fail("reading the competencies", err)
+		}
+		if ready {
+			h.Actions = append(h.Actions, desk.Button("Start coaching", peoplePage+"/coaching/new", true))
+		} else {
+			h.Actions = append(h.Actions, desk.Button("Set up competencies", peoplePage+"?tab=competencies", true))
+		}
 	}
 	rows, active, late := []*screensv1.PageRow{}, 0, 0
 	for _, g := range list {

@@ -252,6 +252,12 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 				continue
 			}
 			seen[at] = true
+			if strings.Contains(at, "/export") {
+				if status, body := r.download(p.position, at); status != http.StatusOK || body == "" {
+					t.Errorf("%s: the file %s answers %d", p.position, at, status)
+				}
+				continue
+			}
 			got := r.page(p.position, at)
 			if strings.HasPrefix(got, "refused") || strings.HasPrefix(got, "redirect") {
 				if form, err := r.drawers.GetDrawer(r.ctx, authed(&screensv1.GetDrawerRequest{Path: at}, r.tokens[p.position])); err != nil || form.Msg.GetRefusal() != "" {
@@ -380,12 +386,12 @@ func TestRegionalPagesRefuseEveryoneElse(t *testing.T) {
 		"rvp":  {"direct-reports", "countries", "priorities", "work-plan", "performance", "programs", "hr", "business-transformation", "edtech", "online-training", "budget", "reports", "structure"},
 		"hrd":  {"hr", "structure"},
 		"bto":  {"business-transformation"},
-		"rpl":  {"programs"},
+		"rpl":  {"programs", "business-transformation", "edtech", "online-training", "budget"},
 		"retl": {"edtech"},
 		"otc":  {"online-training"},
 	}
 	never := map[string][]string{
-		"hrd": {"direct-reports", "budget", "business-transformation"}, "bto": {"direct-reports", "hr"}, "rpl": {"direct-reports", "hr", "business-transformation"},
+		"hrd": {"direct-reports", "budget", "business-transformation"}, "bto": {"direct-reports", "hr"}, "rpl": {"direct-reports", "hr", "structure"},
 		"retl": {"direct-reports", "hr", "budget"}, "otc": {"direct-reports", "hr", "budget", "business-transformation"}, "acd": {"direct-reports", "hr"}, "cd": {"direct-reports", "hr"},
 		"cceo": {"workspace", "direct-reports", "countries", "work-plan", "performance", "programs", "hr", "business-transformation", "edtech", "online-training", "budget", "reports", "structure", "priorities", "tasks"},
 	}
