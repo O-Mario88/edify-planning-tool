@@ -605,7 +605,8 @@ func (v *view) partnersTab(t *tables) ([]*screensv1.PageBlock, error) {
 	for _, k := range keys {
 		x := at[k]
 		// Work planned without a hand-over on record is still the partner's.
-		row := regional.RowOf(regional.Link(x.name, recordPage("partner", k.partner+"@"+k.country)), regional.Cell(v.nameOf(k.country)), num(max(x.assigned, x.n)), num(x.scheduled), num(x.done), num(x.verified), num(x.late), dec(quality[k.partner+"@"+k.country]))
+		at, _ := v.placeOf(k.country)
+		row := regional.RowOf(regional.Link(x.name, partnerPage(k.partner, at)), regional.Cell(v.nameOf(k.country)), num(max(x.assigned, x.n)), num(x.scheduled), num(x.done), num(x.verified), num(x.late), dec(quality[k.partner+"@"+k.country]))
 		row.Details = factsOf("Schools handed over", whole(len(x.schools)), "Waiting for the partner's day", whole(x.waiting), "Handed back by the partner", whole(returned[k]), "Sent back for correction", whole(x.sent)).Facts
 		rows = append(rows, v.follow(row, subject{Kind: "partner", ID: k.partner + "@" + k.country}, k.country, "partner"))
 	}

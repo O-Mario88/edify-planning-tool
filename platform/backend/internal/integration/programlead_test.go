@@ -170,8 +170,8 @@ func TestTheProgramPagesSaveAsWorkbooksAndOpenTheirRecords(t *testing.T) {
 		}
 	}
 	for kind, sql := range map[string]string{"school": `SELECT id FROM school WHERE deleted_at IS NULL ORDER BY id LIMIT 1`, "cluster": `SELECT id FROM cluster WHERE deleted_at IS NULL ORDER BY id LIMIT 1`, "staff": `SELECT sp.id FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id WHERE u.active_role = 'CCEO' AND sp.deleted_at IS NULL ORDER BY sp.id LIMIT 1`,
-		"activity": `SELECT id FROM activity WHERE fy = '2026' AND deleted_at IS NULL ORDER BY id LIMIT 1`, "partner": `SELECT a.assigned_partner_id || '@' || (SELECT id::text FROM country_registry.country WHERE code = 'UG') FROM activity a WHERE a.assigned_partner_id IS NOT NULL ORDER BY a.id LIMIT 1`} {
-		at := "/regional/program/records/" + kind + "/" + r.text(sql) + "?fy=2026"
+		"activity": `SELECT id FROM activity WHERE fy = '2026' AND deleted_at IS NULL ORDER BY id LIMIT 1`, "partner": `SELECT a.assigned_partner_id || '-ug' FROM activity a WHERE a.assigned_partner_id IS NOT NULL ORDER BY a.id LIMIT 1`} {
+		at := "/regional/program/records/" + kind + "-" + r.text(sql) + "?fy=2026"
 		r.shows("rpl", at, "Responsible", "Follow up")
 		r.hides("cceo", at)
 	}

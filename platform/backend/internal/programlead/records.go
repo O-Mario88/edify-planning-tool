@@ -11,15 +11,32 @@ import (
 
 // recordPage is one school, cluster, staff member, partner or activity as
 // the region reads it: a summary, not the country's own working page.
-func recordPage(kind, id string) string { return Root + "/records/" + kind + "/" + id }
+func recordPage(kind, id string) string { return Root + "/records/" + kind + "-" + id }
+
+// partnerPage is a partner's work in one country.
+func partnerPage(id string, in place) string {
+	return recordPage("partner", id+"-"+strings.ToLower(in.Code))
+}
 
 func (a *activity) page() string { return recordPage("activity", a.ID) }
 
 func (v *view) record(args []string) (*screensv1.GetPageResponse, error) {
-	if len(args) != 2 || !slices.Contains([]string{"school", "cluster", "staff", "partner", "activity"}, args[0]) {
+	if len(args) != 1 {
 		return nil, pagegate.ErrNotAvailable
 	}
-	x, err := v.s.subject(v.ctx, v.reader, args[0], args[1], v.fy)
+	kind, id, _ := strings.Cut(args[0], "-")
+	if !slices.Contains([]string{"school", "cluster", "staff", "partner", "activity"}, kind) {
+		return nil, pagegate.ErrNotAvailable
+	}
+	if kind == "partner" {
+		i := strings.LastIndexByte(id, '-')
+		at := slices.IndexFunc(v.allowed, func(p place) bool { return i > 0 && strings.EqualFold(p.Code, id[i+1:]) })
+		if at < 0 {
+			return nil, pagegate.ErrNotAvailable
+		}
+		id = id[:i] + "@" + v.allowed[at].ID
+	}
+	x, err := v.s.subject(v.ctx, v.reader, kind, id, v.fy)
 	if err != nil || !v.watches(x.Country) {
 		return nil, pagegate.ErrNotAvailable
 	}
@@ -83,7 +100,7 @@ func (v *view) record(args []string) (*screensv1.GetPageResponse, error) {
 			f.Lead = ""
 		}
 	case "partner":
-		f.Partner = args[1][:strings.IndexByte(args[1], '@')]
+		f.Partner = strings.TrimSuffix(x.ID, "@"+x.Country)
 	}
 	if x.Kind == "cluster" || x.Kind == "staff" {
 		old := v.sieve
