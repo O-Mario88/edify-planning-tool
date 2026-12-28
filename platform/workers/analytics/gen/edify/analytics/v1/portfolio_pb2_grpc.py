@@ -68,6 +68,11 @@ class PortfolioAnalyticsServiceStub:
                 request_serializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.GenerateGlobalReportRequest.SerializeToString,
                 response_deserializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.GenerateGlobalReportResponse.FromString,
                 _registered_method=True)
+        self.RecommendActions = channel.unary_unary(
+                '/edify.analytics.v1.PortfolioAnalyticsService/RecommendActions',
+                request_serializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsRequest.SerializeToString,
+                response_deserializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsResponse.FromString,
+                _registered_method=True)
 
 
 class PortfolioAnalyticsServiceServicer:
@@ -113,6 +118,12 @@ class PortfolioAnalyticsServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def RecommendActions(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_PortfolioAnalyticsServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -145,6 +156,11 @@ def add_PortfolioAnalyticsServiceServicer_to_server(servicer, server):
                     servicer.GenerateGlobalReport,
                     request_deserializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.GenerateGlobalReportRequest.FromString,
                     response_serializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.GenerateGlobalReportResponse.SerializeToString,
+            ),
+            'RecommendActions': grpc.unary_unary_rpc_method_handler(
+                    servicer.RecommendActions,
+                    request_deserializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsRequest.FromString,
+                    response_serializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -313,6 +329,33 @@ class PortfolioAnalyticsService:
             '/edify.analytics.v1.PortfolioAnalyticsService/GenerateGlobalReport',
             edify_dot_analytics_dot_v1_dot_portfolio__pb2.GenerateGlobalReportRequest.SerializeToString,
             edify_dot_analytics_dot_v1_dot_portfolio__pb2.GenerateGlobalReportResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def RecommendActions(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/edify.analytics.v1.PortfolioAnalyticsService/RecommendActions',
+            edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsRequest.SerializeToString,
+            edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsResponse.FromString,
             options,
             channel_credentials,
             insecure,

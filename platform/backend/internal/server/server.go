@@ -620,7 +620,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 				screenService.WithDesk(pageDesk(cfg, openCountries, pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership,
 					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), &formdesk.Service{Work: save, Forms: evidenceSvc}, screenService,
 					&programmedesk.Service{Accounts: accountService, Teams: staffService, Forms: programmeForms},
-					&admindesk.Service{Tickets: tickets, Accounts: accountService, Teams: staffService}, regionPages).
+					&admindesk.Service{Tickets: tickets, Accounts: accountService, Teams: staffService}, regionPages, set.advice).
 					Add(pulse.Routes()...).Add(delivery.Routes()...).Add(batchpayments.NewService(pool, time.Now).Routes()...))
 				screenService.WithStories(mscs.New(pool, time.Now))
 				screenService.WithListDrawers(programmerollout.NewService(pool, time.Now), trainingsummary.NewService(pool, time.Now),

@@ -136,6 +136,9 @@ workers:
     instance_count: 1
     instance_size_slug: apps-s-1vcpu-0.5gb
     envs:
+      - key: EDIFY_ANALYTICS_ADDR
+        scope: RUN_TIME
+        value: ${analytics.PRIVATE_DOMAIN}:50061
       - key: EDIFY_ENV
         value: staging
       - key: EDIFY_RELEASE

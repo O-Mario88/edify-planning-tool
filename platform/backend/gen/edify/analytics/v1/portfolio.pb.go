@@ -1645,6 +1645,537 @@ func (x *GenerateGlobalReportResponse) GetCountries() []*CountryGlobalRow {
 	return nil
 }
 
+// What is known of one country, person, cluster, partner or school. A figure
+// left out is unknown: nothing is concluded from it, and it is never read as
+// zero. Names are not sent.
+type ImplementationFacts struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// country, staff, cluster, partner or school.
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Id   string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// Visits due in the year by the country's own rule, and those planned.
+	VisitsDue     *int32 `protobuf:"varint,3,opt,name=visits_due,json=visitsDue,proto3,oneof" json:"visits_due,omitempty"`
+	VisitsPlanned *int32 `protobuf:"varint,4,opt,name=visits_planned,json=visitsPlanned,proto3,oneof" json:"visits_planned,omitempty"`
+	// Activities whose day has come, and those of them done.
+	FellDue                *int32 `protobuf:"varint,5,opt,name=fell_due,json=fellDue,proto3,oneof" json:"fell_due,omitempty"`
+	DoneOfDue              *int32 `protobuf:"varint,6,opt,name=done_of_due,json=doneOfDue,proto3,oneof" json:"done_of_due,omitempty"`
+	Schools                *int32 `protobuf:"varint,7,opt,name=schools,proto3,oneof" json:"schools,omitempty"`
+	SchoolsWithoutTraining *int32 `protobuf:"varint,8,opt,name=schools_without_training,json=schoolsWithoutTraining,proto3,oneof" json:"schools_without_training,omitempty"`
+	// A core school's agreed visits and trainings: all, due by now, given.
+	Package     *int32 `protobuf:"varint,9,opt,name=package,proto3,oneof" json:"package,omitempty"`
+	PackageDue  *int32 `protobuf:"varint,10,opt,name=package_due,json=packageDue,proto3,oneof" json:"package_due,omitempty"`
+	PackageDone *int32 `protobuf:"varint,11,opt,name=package_done,json=packageDone,proto3,oneof" json:"package_done,omitempty"`
+	// Schools whose confirmed SSA of two years scored the same interventions.
+	Compared  *int32   `protobuf:"varint,12,opt,name=compared,proto3,oneof" json:"compared,omitempty"`
+	Declined  *int32   `protobuf:"varint,13,opt,name=declined,proto3,oneof" json:"declined,omitempty"`
+	Ssa       *float64 `protobuf:"fixed64,14,opt,name=ssa,proto3,oneof" json:"ssa,omitempty"`
+	SsaChange *float64 `protobuf:"fixed64,15,opt,name=ssa_change,json=ssaChange,proto3,oneof" json:"ssa_change,omitempty"`
+	Meetings  *int32   `protobuf:"varint,16,opt,name=meetings,proto3,oneof" json:"meetings,omitempty"`
+	Invited   *int32   `protobuf:"varint,17,opt,name=invited,proto3,oneof" json:"invited,omitempty"`
+	Came      *int32   `protobuf:"varint,18,opt,name=came,proto3,oneof" json:"came,omitempty"`
+	// Days since a school was trained, while nobody has visited it after.
+	DaysUnseen      *int32 `protobuf:"varint,19,opt,name=days_unseen,json=daysUnseen,proto3,oneof" json:"days_unseen,omitempty"`
+	DevicesChecked  *int32 `protobuf:"varint,20,opt,name=devices_checked,json=devicesChecked,proto3,oneof" json:"devices_checked,omitempty"`
+	DevicesWorking  *int32 `protobuf:"varint,21,opt,name=devices_working,json=devicesWorking,proto3,oneof" json:"devices_working,omitempty"`
+	OnlineTeachers  *int32 `protobuf:"varint,22,opt,name=online_teachers,json=onlineTeachers,proto3,oneof" json:"online_teachers,omitempty"`
+	OnlineCompleted *int32 `protobuf:"varint,23,opt,name=online_completed,json=onlineCompleted,proto3,oneof" json:"online_completed,omitempty"`
+	// The schools whose confirmed SSA scored financial health.
+	FinanceSchools *int32   `protobuf:"varint,24,opt,name=finance_schools,json=financeSchools,proto3,oneof" json:"finance_schools,omitempty"`
+	FinanceAverage *float64 `protobuf:"fixed64,25,opt,name=finance_average,json=financeAverage,proto3,oneof" json:"finance_average,omitempty"`
+	// Records every open school should have, and those missing.
+	RecordsExpected *int32 `protobuf:"varint,26,opt,name=records_expected,json=recordsExpected,proto3,oneof" json:"records_expected,omitempty"`
+	RecordsMissing  *int32 `protobuf:"varint,27,opt,name=records_missing,json=recordsMissing,proto3,oneof" json:"records_missing,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ImplementationFacts) Reset() {
+	*x = ImplementationFacts{}
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImplementationFacts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImplementationFacts) ProtoMessage() {}
+
+func (x *ImplementationFacts) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImplementationFacts.ProtoReflect.Descriptor instead.
+func (*ImplementationFacts) Descriptor() ([]byte, []int) {
+	return file_edify_analytics_v1_portfolio_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ImplementationFacts) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ImplementationFacts) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ImplementationFacts) GetVisitsDue() int32 {
+	if x != nil && x.VisitsDue != nil {
+		return *x.VisitsDue
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetVisitsPlanned() int32 {
+	if x != nil && x.VisitsPlanned != nil {
+		return *x.VisitsPlanned
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetFellDue() int32 {
+	if x != nil && x.FellDue != nil {
+		return *x.FellDue
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetDoneOfDue() int32 {
+	if x != nil && x.DoneOfDue != nil {
+		return *x.DoneOfDue
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetSchools() int32 {
+	if x != nil && x.Schools != nil {
+		return *x.Schools
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetSchoolsWithoutTraining() int32 {
+	if x != nil && x.SchoolsWithoutTraining != nil {
+		return *x.SchoolsWithoutTraining
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetPackage() int32 {
+	if x != nil && x.Package != nil {
+		return *x.Package
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetPackageDue() int32 {
+	if x != nil && x.PackageDue != nil {
+		return *x.PackageDue
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetPackageDone() int32 {
+	if x != nil && x.PackageDone != nil {
+		return *x.PackageDone
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetCompared() int32 {
+	if x != nil && x.Compared != nil {
+		return *x.Compared
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetDeclined() int32 {
+	if x != nil && x.Declined != nil {
+		return *x.Declined
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetSsa() float64 {
+	if x != nil && x.Ssa != nil {
+		return *x.Ssa
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetSsaChange() float64 {
+	if x != nil && x.SsaChange != nil {
+		return *x.SsaChange
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetMeetings() int32 {
+	if x != nil && x.Meetings != nil {
+		return *x.Meetings
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetInvited() int32 {
+	if x != nil && x.Invited != nil {
+		return *x.Invited
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetCame() int32 {
+	if x != nil && x.Came != nil {
+		return *x.Came
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetDaysUnseen() int32 {
+	if x != nil && x.DaysUnseen != nil {
+		return *x.DaysUnseen
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetDevicesChecked() int32 {
+	if x != nil && x.DevicesChecked != nil {
+		return *x.DevicesChecked
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetDevicesWorking() int32 {
+	if x != nil && x.DevicesWorking != nil {
+		return *x.DevicesWorking
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetOnlineTeachers() int32 {
+	if x != nil && x.OnlineTeachers != nil {
+		return *x.OnlineTeachers
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetOnlineCompleted() int32 {
+	if x != nil && x.OnlineCompleted != nil {
+		return *x.OnlineCompleted
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetFinanceSchools() int32 {
+	if x != nil && x.FinanceSchools != nil {
+		return *x.FinanceSchools
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetFinanceAverage() float64 {
+	if x != nil && x.FinanceAverage != nil {
+		return *x.FinanceAverage
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetRecordsExpected() int32 {
+	if x != nil && x.RecordsExpected != nil {
+		return *x.RecordsExpected
+	}
+	return 0
+}
+
+func (x *ImplementationFacts) GetRecordsMissing() int32 {
+	if x != nil && x.RecordsMissing != nil {
+		return *x.RecordsMissing
+	}
+	return 0
+}
+
+type RecommendActionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Facts []*ImplementationFacts `protobuf:"bytes,1,rep,name=facts,proto3" json:"facts,omitempty"`
+	// The most recommendations of one condition for schools, clusters, staff
+	// and partners each. The most serious come first.
+	LimitPerCondition int32 `protobuf:"varint,2,opt,name=limit_per_condition,json=limitPerCondition,proto3" json:"limit_per_condition,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *RecommendActionsRequest) Reset() {
+	*x = RecommendActionsRequest{}
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecommendActionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecommendActionsRequest) ProtoMessage() {}
+
+func (x *RecommendActionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecommendActionsRequest.ProtoReflect.Descriptor instead.
+func (*RecommendActionsRequest) Descriptor() ([]byte, []int) {
+	return file_edify_analytics_v1_portfolio_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *RecommendActionsRequest) GetFacts() []*ImplementationFacts {
+	if x != nil {
+		return x.Facts
+	}
+	return nil
+}
+
+func (x *RecommendActionsRequest) GetLimitPerCondition() int32 {
+	if x != nil {
+		return x.LimitPerCondition
+	}
+	return 0
+}
+
+type Evidence struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Label         string                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
+	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Evidence) Reset() {
+	*x = Evidence{}
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Evidence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Evidence) ProtoMessage() {}
+
+func (x *Evidence) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Evidence.ProtoReflect.Descriptor instead.
+func (*Evidence) Descriptor() ([]byte, []int) {
+	return file_edify_analytics_v1_portfolio_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *Evidence) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *Evidence) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+type RecommendedAction struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Condition string                 `protobuf:"bytes,1,opt,name=condition,proto3" json:"condition,omitempty"`
+	Kind      string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Id        string                 `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
+	// high, medium or low.
+	Priority        string      `protobuf:"bytes,4,opt,name=priority,proto3" json:"priority,omitempty"`
+	Problem         string      `protobuf:"bytes,5,opt,name=problem,proto3" json:"problem,omitempty"`
+	Action          string      `protobuf:"bytes,6,opt,name=action,proto3" json:"action,omitempty"`
+	Outcome         string      `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	ResponsibleRole string      `protobuf:"bytes,8,opt,name=responsible_role,json=responsibleRole,proto3" json:"responsible_role,omitempty"`
+	Evidence        []*Evidence `protobuf:"bytes,9,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RecommendedAction) Reset() {
+	*x = RecommendedAction{}
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecommendedAction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecommendedAction) ProtoMessage() {}
+
+func (x *RecommendedAction) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecommendedAction.ProtoReflect.Descriptor instead.
+func (*RecommendedAction) Descriptor() ([]byte, []int) {
+	return file_edify_analytics_v1_portfolio_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *RecommendedAction) GetCondition() string {
+	if x != nil {
+		return x.Condition
+	}
+	return ""
+}
+
+func (x *RecommendedAction) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *RecommendedAction) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RecommendedAction) GetPriority() string {
+	if x != nil {
+		return x.Priority
+	}
+	return ""
+}
+
+func (x *RecommendedAction) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *RecommendedAction) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *RecommendedAction) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *RecommendedAction) GetResponsibleRole() string {
+	if x != nil {
+		return x.ResponsibleRole
+	}
+	return ""
+}
+
+func (x *RecommendedAction) GetEvidence() []*Evidence {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+type RecommendActionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The version of the conditions that were applied.
+	Engine        string               `protobuf:"bytes,1,opt,name=engine,proto3" json:"engine,omitempty"`
+	Actions       []*RecommendedAction `protobuf:"bytes,2,rep,name=actions,proto3" json:"actions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecommendActionsResponse) Reset() {
+	*x = RecommendActionsResponse{}
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecommendActionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecommendActionsResponse) ProtoMessage() {}
+
+func (x *RecommendActionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecommendActionsResponse.ProtoReflect.Descriptor instead.
+func (*RecommendActionsResponse) Descriptor() ([]byte, []int) {
+	return file_edify_analytics_v1_portfolio_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *RecommendActionsResponse) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
+func (x *RecommendActionsResponse) GetActions() []*RecommendedAction {
+	if x != nil {
+		return x.Actions
+	}
+	return nil
+}
+
 var File_edify_analytics_v1_portfolio_proto protoreflect.FileDescriptor
 
 const file_edify_analytics_v1_portfolio_proto_rawDesc = "" +
@@ -1804,7 +2335,88 @@ const file_edify_analytics_v1_portfolio_proto_rawDesc = "" +
 	"\x14weighted_average_ssa\x18\x04 \x01(\x01R\x12weightedAverageSsa\x127\n" +
 	"\x18overall_ssa_coverage_pct\x18\x05 \x01(\x01R\x15overallSsaCoveragePct\x12;\n" +
 	"\x1aoverall_visit_coverage_pct\x18\x06 \x01(\x01R\x17overallVisitCoveragePct\x12B\n" +
-	"\tcountries\x18\a \x03(\v2$.edify.analytics.v1.CountryGlobalRowR\tcountries2\xec\x05\n" +
+	"\tcountries\x18\a \x03(\v2$.edify.analytics.v1.CountryGlobalRowR\tcountries\"\xa3\v\n" +
+	"\x13ImplementationFacts\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\"\n" +
+	"\n" +
+	"visits_due\x18\x03 \x01(\x05H\x00R\tvisitsDue\x88\x01\x01\x12*\n" +
+	"\x0evisits_planned\x18\x04 \x01(\x05H\x01R\rvisitsPlanned\x88\x01\x01\x12\x1e\n" +
+	"\bfell_due\x18\x05 \x01(\x05H\x02R\afellDue\x88\x01\x01\x12#\n" +
+	"\vdone_of_due\x18\x06 \x01(\x05H\x03R\tdoneOfDue\x88\x01\x01\x12\x1d\n" +
+	"\aschools\x18\a \x01(\x05H\x04R\aschools\x88\x01\x01\x12=\n" +
+	"\x18schools_without_training\x18\b \x01(\x05H\x05R\x16schoolsWithoutTraining\x88\x01\x01\x12\x1d\n" +
+	"\apackage\x18\t \x01(\x05H\x06R\apackage\x88\x01\x01\x12$\n" +
+	"\vpackage_due\x18\n" +
+	" \x01(\x05H\aR\n" +
+	"packageDue\x88\x01\x01\x12&\n" +
+	"\fpackage_done\x18\v \x01(\x05H\bR\vpackageDone\x88\x01\x01\x12\x1f\n" +
+	"\bcompared\x18\f \x01(\x05H\tR\bcompared\x88\x01\x01\x12\x1f\n" +
+	"\bdeclined\x18\r \x01(\x05H\n" +
+	"R\bdeclined\x88\x01\x01\x12\x15\n" +
+	"\x03ssa\x18\x0e \x01(\x01H\vR\x03ssa\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"ssa_change\x18\x0f \x01(\x01H\fR\tssaChange\x88\x01\x01\x12\x1f\n" +
+	"\bmeetings\x18\x10 \x01(\x05H\rR\bmeetings\x88\x01\x01\x12\x1d\n" +
+	"\ainvited\x18\x11 \x01(\x05H\x0eR\ainvited\x88\x01\x01\x12\x17\n" +
+	"\x04came\x18\x12 \x01(\x05H\x0fR\x04came\x88\x01\x01\x12$\n" +
+	"\vdays_unseen\x18\x13 \x01(\x05H\x10R\n" +
+	"daysUnseen\x88\x01\x01\x12,\n" +
+	"\x0fdevices_checked\x18\x14 \x01(\x05H\x11R\x0edevicesChecked\x88\x01\x01\x12,\n" +
+	"\x0fdevices_working\x18\x15 \x01(\x05H\x12R\x0edevicesWorking\x88\x01\x01\x12,\n" +
+	"\x0fonline_teachers\x18\x16 \x01(\x05H\x13R\x0eonlineTeachers\x88\x01\x01\x12.\n" +
+	"\x10online_completed\x18\x17 \x01(\x05H\x14R\x0fonlineCompleted\x88\x01\x01\x12,\n" +
+	"\x0ffinance_schools\x18\x18 \x01(\x05H\x15R\x0efinanceSchools\x88\x01\x01\x12,\n" +
+	"\x0ffinance_average\x18\x19 \x01(\x01H\x16R\x0efinanceAverage\x88\x01\x01\x12.\n" +
+	"\x10records_expected\x18\x1a \x01(\x05H\x17R\x0frecordsExpected\x88\x01\x01\x12,\n" +
+	"\x0frecords_missing\x18\x1b \x01(\x05H\x18R\x0erecordsMissing\x88\x01\x01B\r\n" +
+	"\v_visits_dueB\x11\n" +
+	"\x0f_visits_plannedB\v\n" +
+	"\t_fell_dueB\x0e\n" +
+	"\f_done_of_dueB\n" +
+	"\n" +
+	"\b_schoolsB\x1b\n" +
+	"\x19_schools_without_trainingB\n" +
+	"\n" +
+	"\b_packageB\x0e\n" +
+	"\f_package_dueB\x0f\n" +
+	"\r_package_doneB\v\n" +
+	"\t_comparedB\v\n" +
+	"\t_declinedB\x06\n" +
+	"\x04_ssaB\r\n" +
+	"\v_ssa_changeB\v\n" +
+	"\t_meetingsB\n" +
+	"\n" +
+	"\b_invitedB\a\n" +
+	"\x05_cameB\x0e\n" +
+	"\f_days_unseenB\x12\n" +
+	"\x10_devices_checkedB\x12\n" +
+	"\x10_devices_workingB\x12\n" +
+	"\x10_online_teachersB\x13\n" +
+	"\x11_online_completedB\x12\n" +
+	"\x10_finance_schoolsB\x12\n" +
+	"\x10_finance_averageB\x13\n" +
+	"\x11_records_expectedB\x12\n" +
+	"\x10_records_missing\"\x88\x01\n" +
+	"\x17RecommendActionsRequest\x12=\n" +
+	"\x05facts\x18\x01 \x03(\v2'.edify.analytics.v1.ImplementationFactsR\x05facts\x12.\n" +
+	"\x13limit_per_condition\x18\x02 \x01(\x05R\x11limitPerCondition\"6\n" +
+	"\bEvidence\x12\x14\n" +
+	"\x05label\x18\x01 \x01(\tR\x05label\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"\xa2\x02\n" +
+	"\x11RecommendedAction\x12\x1c\n" +
+	"\tcondition\x18\x01 \x01(\tR\tcondition\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x0e\n" +
+	"\x02id\x18\x03 \x01(\tR\x02id\x12\x1a\n" +
+	"\bpriority\x18\x04 \x01(\tR\bpriority\x12\x18\n" +
+	"\aproblem\x18\x05 \x01(\tR\aproblem\x12\x16\n" +
+	"\x06action\x18\x06 \x01(\tR\x06action\x12\x18\n" +
+	"\aoutcome\x18\a \x01(\tR\aoutcome\x12)\n" +
+	"\x10responsible_role\x18\b \x01(\tR\x0fresponsibleRole\x128\n" +
+	"\bevidence\x18\t \x03(\v2\x1c.edify.analytics.v1.EvidenceR\bevidence\"s\n" +
+	"\x18RecommendActionsResponse\x12\x16\n" +
+	"\x06engine\x18\x01 \x01(\tR\x06engine\x12?\n" +
+	"\aactions\x18\x02 \x03(\v2%.edify.analytics.v1.RecommendedActionR\aactions2\xdb\x06\n" +
 	"\x19PortfolioAnalyticsService\x12s\n" +
 	"\x12SummarizePortfolio\x12-.edify.analytics.v1.SummarizePortfolioRequest\x1a..edify.analytics.v1.SummarizePortfolioResponse\x12[\n" +
 	"\n" +
@@ -1812,7 +2424,8 @@ const file_edify_analytics_v1_portfolio_proto_rawDesc = "" +
 	"\x13AnalyzeCoverageGaps\x12..edify.analytics.v1.AnalyzeCoverageGapsRequest\x1a/.edify.analytics.v1.AnalyzeCoverageGapsResponse\x12\x7f\n" +
 	"\x16AnalyzeRouteEfficiency\x121.edify.analytics.v1.AnalyzeRouteEfficiencyRequest\x1a2.edify.analytics.v1.AnalyzeRouteEfficiencyResponse\x12\x88\x01\n" +
 	"\x19ComputePredictiveInsights\x124.edify.analytics.v1.ComputePredictiveInsightsRequest\x1a5.edify.analytics.v1.ComputePredictiveInsightsResponse\x12y\n" +
-	"\x14GenerateGlobalReport\x12/.edify.analytics.v1.GenerateGlobalReportRequest\x1a0.edify.analytics.v1.GenerateGlobalReportResponseB\xf0\x01\n" +
+	"\x14GenerateGlobalReport\x12/.edify.analytics.v1.GenerateGlobalReportRequest\x1a0.edify.analytics.v1.GenerateGlobalReportResponse\x12m\n" +
+	"\x10RecommendActions\x12+.edify.analytics.v1.RecommendActionsRequest\x1a,.edify.analytics.v1.RecommendActionsResponseB\xf0\x01\n" +
 	"\x16com.edify.analytics.v1B\x0ePortfolioProtoP\x01Z\\github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/analytics/v1;analyticsv1\xa2\x02\x03EAX\xaa\x02\x12Edify.Analytics.V1\xca\x02\x12Edify\\Analytics\\V1\xe2\x02\x1eEdify\\Analytics\\V1\\GPBMetadata\xea\x02\x14Edify::Analytics::V1b\x06proto3"
 
 var (
@@ -1827,7 +2440,7 @@ func file_edify_analytics_v1_portfolio_proto_rawDescGZIP() []byte {
 	return file_edify_analytics_v1_portfolio_proto_rawDescData
 }
 
-var file_edify_analytics_v1_portfolio_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_edify_analytics_v1_portfolio_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_edify_analytics_v1_portfolio_proto_goTypes = []any{
 	(*PortfolioSchool)(nil),                   // 0: edify.analytics.v1.PortfolioSchool
 	(*SummarizePortfolioRequest)(nil),         // 1: edify.analytics.v1.SummarizePortfolioRequest
@@ -1851,13 +2464,18 @@ var file_edify_analytics_v1_portfolio_proto_goTypes = []any{
 	(*CountryGlobalRow)(nil),                  // 19: edify.analytics.v1.CountryGlobalRow
 	(*GenerateGlobalReportRequest)(nil),       // 20: edify.analytics.v1.GenerateGlobalReportRequest
 	(*GenerateGlobalReportResponse)(nil),      // 21: edify.analytics.v1.GenerateGlobalReportResponse
-	nil,                                       // 22: edify.analytics.v1.SummarizePortfolioResponse.SchoolsByTypeEntry
-	nil,                                       // 23: edify.analytics.v1.SsaSchoolRecord.InterventionScoresEntry
+	(*ImplementationFacts)(nil),               // 22: edify.analytics.v1.ImplementationFacts
+	(*RecommendActionsRequest)(nil),           // 23: edify.analytics.v1.RecommendActionsRequest
+	(*Evidence)(nil),                          // 24: edify.analytics.v1.Evidence
+	(*RecommendedAction)(nil),                 // 25: edify.analytics.v1.RecommendedAction
+	(*RecommendActionsResponse)(nil),          // 26: edify.analytics.v1.RecommendActionsResponse
+	nil,                                       // 27: edify.analytics.v1.SummarizePortfolioResponse.SchoolsByTypeEntry
+	nil,                                       // 28: edify.analytics.v1.SsaSchoolRecord.InterventionScoresEntry
 }
 var file_edify_analytics_v1_portfolio_proto_depIdxs = []int32{
 	0,  // 0: edify.analytics.v1.SummarizePortfolioRequest.schools:type_name -> edify.analytics.v1.PortfolioSchool
-	22, // 1: edify.analytics.v1.SummarizePortfolioResponse.schools_by_type:type_name -> edify.analytics.v1.SummarizePortfolioResponse.SchoolsByTypeEntry
-	23, // 2: edify.analytics.v1.SsaSchoolRecord.intervention_scores:type_name -> edify.analytics.v1.SsaSchoolRecord.InterventionScoresEntry
+	27, // 1: edify.analytics.v1.SummarizePortfolioResponse.schools_by_type:type_name -> edify.analytics.v1.SummarizePortfolioResponse.SchoolsByTypeEntry
+	28, // 2: edify.analytics.v1.SsaSchoolRecord.intervention_scores:type_name -> edify.analytics.v1.SsaSchoolRecord.InterventionScoresEntry
 	3,  // 3: edify.analytics.v1.AnalyzeSsaRequest.records:type_name -> edify.analytics.v1.SsaSchoolRecord
 	4,  // 4: edify.analytics.v1.AnalyzeSsaResponse.interventions:type_name -> edify.analytics.v1.InterventionSummary
 	7,  // 5: edify.analytics.v1.AnalyzeCoverageGapsRequest.records:type_name -> edify.analytics.v1.CoverageSchoolRecord
@@ -1867,23 +2485,28 @@ var file_edify_analytics_v1_portfolio_proto_depIdxs = []int32{
 	15, // 9: edify.analytics.v1.ComputePredictiveInsightsResponse.predictions:type_name -> edify.analytics.v1.SchoolRiskPrediction
 	18, // 10: edify.analytics.v1.GenerateGlobalReportRequest.countries:type_name -> edify.analytics.v1.CountryMetricInput
 	19, // 11: edify.analytics.v1.GenerateGlobalReportResponse.countries:type_name -> edify.analytics.v1.CountryGlobalRow
-	1,  // 12: edify.analytics.v1.PortfolioAnalyticsService.SummarizePortfolio:input_type -> edify.analytics.v1.SummarizePortfolioRequest
-	5,  // 13: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeSsa:input_type -> edify.analytics.v1.AnalyzeSsaRequest
-	9,  // 14: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeCoverageGaps:input_type -> edify.analytics.v1.AnalyzeCoverageGapsRequest
-	12, // 15: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeRouteEfficiency:input_type -> edify.analytics.v1.AnalyzeRouteEfficiencyRequest
-	16, // 16: edify.analytics.v1.PortfolioAnalyticsService.ComputePredictiveInsights:input_type -> edify.analytics.v1.ComputePredictiveInsightsRequest
-	20, // 17: edify.analytics.v1.PortfolioAnalyticsService.GenerateGlobalReport:input_type -> edify.analytics.v1.GenerateGlobalReportRequest
-	2,  // 18: edify.analytics.v1.PortfolioAnalyticsService.SummarizePortfolio:output_type -> edify.analytics.v1.SummarizePortfolioResponse
-	6,  // 19: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeSsa:output_type -> edify.analytics.v1.AnalyzeSsaResponse
-	10, // 20: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeCoverageGaps:output_type -> edify.analytics.v1.AnalyzeCoverageGapsResponse
-	13, // 21: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeRouteEfficiency:output_type -> edify.analytics.v1.AnalyzeRouteEfficiencyResponse
-	17, // 22: edify.analytics.v1.PortfolioAnalyticsService.ComputePredictiveInsights:output_type -> edify.analytics.v1.ComputePredictiveInsightsResponse
-	21, // 23: edify.analytics.v1.PortfolioAnalyticsService.GenerateGlobalReport:output_type -> edify.analytics.v1.GenerateGlobalReportResponse
-	18, // [18:24] is the sub-list for method output_type
-	12, // [12:18] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	22, // 12: edify.analytics.v1.RecommendActionsRequest.facts:type_name -> edify.analytics.v1.ImplementationFacts
+	24, // 13: edify.analytics.v1.RecommendedAction.evidence:type_name -> edify.analytics.v1.Evidence
+	25, // 14: edify.analytics.v1.RecommendActionsResponse.actions:type_name -> edify.analytics.v1.RecommendedAction
+	1,  // 15: edify.analytics.v1.PortfolioAnalyticsService.SummarizePortfolio:input_type -> edify.analytics.v1.SummarizePortfolioRequest
+	5,  // 16: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeSsa:input_type -> edify.analytics.v1.AnalyzeSsaRequest
+	9,  // 17: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeCoverageGaps:input_type -> edify.analytics.v1.AnalyzeCoverageGapsRequest
+	12, // 18: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeRouteEfficiency:input_type -> edify.analytics.v1.AnalyzeRouteEfficiencyRequest
+	16, // 19: edify.analytics.v1.PortfolioAnalyticsService.ComputePredictiveInsights:input_type -> edify.analytics.v1.ComputePredictiveInsightsRequest
+	20, // 20: edify.analytics.v1.PortfolioAnalyticsService.GenerateGlobalReport:input_type -> edify.analytics.v1.GenerateGlobalReportRequest
+	23, // 21: edify.analytics.v1.PortfolioAnalyticsService.RecommendActions:input_type -> edify.analytics.v1.RecommendActionsRequest
+	2,  // 22: edify.analytics.v1.PortfolioAnalyticsService.SummarizePortfolio:output_type -> edify.analytics.v1.SummarizePortfolioResponse
+	6,  // 23: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeSsa:output_type -> edify.analytics.v1.AnalyzeSsaResponse
+	10, // 24: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeCoverageGaps:output_type -> edify.analytics.v1.AnalyzeCoverageGapsResponse
+	13, // 25: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeRouteEfficiency:output_type -> edify.analytics.v1.AnalyzeRouteEfficiencyResponse
+	17, // 26: edify.analytics.v1.PortfolioAnalyticsService.ComputePredictiveInsights:output_type -> edify.analytics.v1.ComputePredictiveInsightsResponse
+	21, // 27: edify.analytics.v1.PortfolioAnalyticsService.GenerateGlobalReport:output_type -> edify.analytics.v1.GenerateGlobalReportResponse
+	26, // 28: edify.analytics.v1.PortfolioAnalyticsService.RecommendActions:output_type -> edify.analytics.v1.RecommendActionsResponse
+	22, // [22:29] is the sub-list for method output_type
+	15, // [15:22] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_edify_analytics_v1_portfolio_proto_init() }
@@ -1894,13 +2517,14 @@ func file_edify_analytics_v1_portfolio_proto_init() {
 	file_edify_analytics_v1_portfolio_proto_msgTypes[0].OneofWrappers = []any{}
 	file_edify_analytics_v1_portfolio_proto_msgTypes[3].OneofWrappers = []any{}
 	file_edify_analytics_v1_portfolio_proto_msgTypes[14].OneofWrappers = []any{}
+	file_edify_analytics_v1_portfolio_proto_msgTypes[22].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_edify_analytics_v1_portfolio_proto_rawDesc), len(file_edify_analytics_v1_portfolio_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

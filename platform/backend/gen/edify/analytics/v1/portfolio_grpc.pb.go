@@ -25,6 +25,7 @@ const (
 	PortfolioAnalyticsService_AnalyzeRouteEfficiency_FullMethodName    = "/edify.analytics.v1.PortfolioAnalyticsService/AnalyzeRouteEfficiency"
 	PortfolioAnalyticsService_ComputePredictiveInsights_FullMethodName = "/edify.analytics.v1.PortfolioAnalyticsService/ComputePredictiveInsights"
 	PortfolioAnalyticsService_GenerateGlobalReport_FullMethodName      = "/edify.analytics.v1.PortfolioAnalyticsService/GenerateGlobalReport"
+	PortfolioAnalyticsService_RecommendActions_FullMethodName          = "/edify.analytics.v1.PortfolioAnalyticsService/RecommendActions"
 )
 
 // PortfolioAnalyticsServiceClient is the client API for PortfolioAnalyticsService service.
@@ -42,6 +43,7 @@ type PortfolioAnalyticsServiceClient interface {
 	AnalyzeRouteEfficiency(ctx context.Context, in *AnalyzeRouteEfficiencyRequest, opts ...grpc.CallOption) (*AnalyzeRouteEfficiencyResponse, error)
 	ComputePredictiveInsights(ctx context.Context, in *ComputePredictiveInsightsRequest, opts ...grpc.CallOption) (*ComputePredictiveInsightsResponse, error)
 	GenerateGlobalReport(ctx context.Context, in *GenerateGlobalReportRequest, opts ...grpc.CallOption) (*GenerateGlobalReportResponse, error)
+	RecommendActions(ctx context.Context, in *RecommendActionsRequest, opts ...grpc.CallOption) (*RecommendActionsResponse, error)
 }
 
 type portfolioAnalyticsServiceClient struct {
@@ -112,6 +114,16 @@ func (c *portfolioAnalyticsServiceClient) GenerateGlobalReport(ctx context.Conte
 	return out, nil
 }
 
+func (c *portfolioAnalyticsServiceClient) RecommendActions(ctx context.Context, in *RecommendActionsRequest, opts ...grpc.CallOption) (*RecommendActionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecommendActionsResponse)
+	err := c.cc.Invoke(ctx, PortfolioAnalyticsService_RecommendActions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PortfolioAnalyticsServiceServer is the server API for PortfolioAnalyticsService service.
 // All implementations must embed UnimplementedPortfolioAnalyticsServiceServer
 // for forward compatibility.
@@ -127,6 +139,7 @@ type PortfolioAnalyticsServiceServer interface {
 	AnalyzeRouteEfficiency(context.Context, *AnalyzeRouteEfficiencyRequest) (*AnalyzeRouteEfficiencyResponse, error)
 	ComputePredictiveInsights(context.Context, *ComputePredictiveInsightsRequest) (*ComputePredictiveInsightsResponse, error)
 	GenerateGlobalReport(context.Context, *GenerateGlobalReportRequest) (*GenerateGlobalReportResponse, error)
+	RecommendActions(context.Context, *RecommendActionsRequest) (*RecommendActionsResponse, error)
 	mustEmbedUnimplementedPortfolioAnalyticsServiceServer()
 }
 
@@ -154,6 +167,9 @@ func (UnimplementedPortfolioAnalyticsServiceServer) ComputePredictiveInsights(co
 }
 func (UnimplementedPortfolioAnalyticsServiceServer) GenerateGlobalReport(context.Context, *GenerateGlobalReportRequest) (*GenerateGlobalReportResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GenerateGlobalReport not implemented")
+}
+func (UnimplementedPortfolioAnalyticsServiceServer) RecommendActions(context.Context, *RecommendActionsRequest) (*RecommendActionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecommendActions not implemented")
 }
 func (UnimplementedPortfolioAnalyticsServiceServer) mustEmbedUnimplementedPortfolioAnalyticsServiceServer() {
 }
@@ -285,6 +301,24 @@ func _PortfolioAnalyticsService_GenerateGlobalReport_Handler(srv interface{}, ct
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PortfolioAnalyticsService_RecommendActions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecommendActionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PortfolioAnalyticsServiceServer).RecommendActions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PortfolioAnalyticsService_RecommendActions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PortfolioAnalyticsServiceServer).RecommendActions(ctx, req.(*RecommendActionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PortfolioAnalyticsService_ServiceDesc is the grpc.ServiceDesc for PortfolioAnalyticsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -315,6 +349,10 @@ var PortfolioAnalyticsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GenerateGlobalReport",
 			Handler:    _PortfolioAnalyticsService_GenerateGlobalReport_Handler,
+		},
+		{
+			MethodName: "RecommendActions",
+			Handler:    _PortfolioAnalyticsService_RecommendActions_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

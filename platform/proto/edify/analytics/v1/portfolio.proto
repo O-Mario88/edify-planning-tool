@@ -13,6 +13,7 @@ service PortfolioAnalyticsService {
   rpc AnalyzeRouteEfficiency(AnalyzeRouteEfficiencyRequest) returns (AnalyzeRouteEfficiencyResponse);
   rpc ComputePredictiveInsights(ComputePredictiveInsightsRequest) returns (ComputePredictiveInsightsResponse);
   rpc GenerateGlobalReport(GenerateGlobalReportRequest) returns (GenerateGlobalReportResponse);
+  rpc RecommendActions(RecommendActionsRequest) returns (RecommendActionsResponse);
 }
 
 message PortfolioSchool {
@@ -193,4 +194,87 @@ message GenerateGlobalReportResponse {
   double overall_ssa_coverage_pct = 5;
   double overall_visit_coverage_pct = 6;
   repeated CountryGlobalRow countries = 7;
+}
+
+// ── 6. Recommended actions over a region's program work ──────────────────
+
+// What is known of one country, person, cluster, partner or school. A figure
+// left out is unknown: nothing is concluded from it, and it is never read as
+// zero. Names are not sent.
+message ImplementationFacts {
+  // country, staff, cluster, partner or school.
+  string kind = 1;
+  string id = 2;
+
+  // Visits due in the year by the country's own rule, and those planned.
+  optional int32 visits_due = 3;
+  optional int32 visits_planned = 4;
+  // Activities whose day has come, and those of them done.
+  optional int32 fell_due = 5;
+  optional int32 done_of_due = 6;
+
+  optional int32 schools = 7;
+  optional int32 schools_without_training = 8;
+
+  // A core school's agreed visits and trainings: all, due by now, given.
+  optional int32 package = 9;
+  optional int32 package_due = 10;
+  optional int32 package_done = 11;
+
+  // Schools whose confirmed SSA of two years scored the same interventions.
+  optional int32 compared = 12;
+  optional int32 declined = 13;
+  optional double ssa = 14;
+  optional double ssa_change = 15;
+
+  optional int32 meetings = 16;
+  optional int32 invited = 17;
+  optional int32 came = 18;
+
+  // Days since a school was trained, while nobody has visited it after.
+  optional int32 days_unseen = 19;
+
+  optional int32 devices_checked = 20;
+  optional int32 devices_working = 21;
+  optional int32 online_teachers = 22;
+  optional int32 online_completed = 23;
+
+  // The schools whose confirmed SSA scored financial health.
+  optional int32 finance_schools = 24;
+  optional double finance_average = 25;
+
+  // Records every open school should have, and those missing.
+  optional int32 records_expected = 26;
+  optional int32 records_missing = 27;
+}
+
+message RecommendActionsRequest {
+  repeated ImplementationFacts facts = 1;
+  // The most recommendations of one condition for schools, clusters, staff
+  // and partners each. The most serious come first.
+  int32 limit_per_condition = 2;
+}
+
+message Evidence {
+  string label = 1;
+  string value = 2;
+}
+
+message RecommendedAction {
+  string condition = 1;
+  string kind = 2;
+  string id = 3;
+  // high, medium or low.
+  string priority = 4;
+  string problem = 5;
+  string action = 6;
+  string outcome = 7;
+  string responsible_role = 8;
+  repeated Evidence evidence = 9;
+}
+
+message RecommendActionsResponse {
+  // The version of the conditions that were applied.
+  string engine = 1;
+  repeated RecommendedAction actions = 2;
 }

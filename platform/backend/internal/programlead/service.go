@@ -32,6 +32,9 @@ type Service struct {
 	// region is the region's own pages, whose figures these share.
 	region *regional.Service
 	memo   memo
+	// Engine recommends what to do; without one nothing new is recommended
+	// and every page still opens.
+	Engine Engine
 }
 
 // NewService is the pages over db.
@@ -42,7 +45,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(followForms(), ruleForms(), qualityForms(), reviewForms(), peopleForms(), practiceForms(), reportForms()) {
+	for _, a := range slices.Concat(followForms(), ruleForms(), qualityForms(), reviewForms(), peopleForms(), practiceForms(), reportForms(), adviceForms()) {
 		out = append(out, s.route(a))
 	}
 	return out
@@ -89,6 +92,7 @@ func init() {
 		"people":     {opens: signedIn, reads: shared, tabs: peopleTabs, build: (*view).peoples},
 		"practices":  {reads: shared, build: (*view).practices},
 		"reports":    {reads: (*reader).reviewsWork, build: (*view).reports},
+		"advice":     {reads: (*reader).reviewsWork, build: (*view).advices},
 		"follow-ups": {opens: signedIn, reads: (*reader).watches, build: (*view).followUps},
 	}
 }

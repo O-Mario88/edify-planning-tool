@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/analytics"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dbguard"
@@ -26,6 +27,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regionaldesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/scheduler"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
@@ -37,6 +39,7 @@ const (
 	lockRegionalSweep   = 400103
 	lockEdTechSweep     = 400104
 	lockProgramSweep    = 400105
+	lockProgramAdvice   = 400106
 
 	// A job holds its lease on one connection while it works on others. Leases
 	// have a pool of their own: sharing one, as many jobs as it has
@@ -113,6 +116,15 @@ func run(logger *slog.Logger) error {
 
 	actions, noticeSender, clusterReady := server.ClusterActionFollowUp(cfg, pool, logger)
 	region := &desk.Desk{Pool: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now, Zone: kampala}
+	program := programlead.NewService(pool, time.Now, regional.NewService(pool, time.Now))
+	if cfg.AnalyticsAddr != "" {
+		worker, err := analytics.Dial(cfg.AnalyticsAddr)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = worker.Close() }()
+		program.Engine = worker
+	}
 	jobs := append([]scheduler.Job{
 		{
 			Name:     "cluster_action_followup",
@@ -167,6 +179,15 @@ func run(logger *slog.Logger) error {
 			Interval: time.Hour,
 			Run: func(jctx context.Context) error {
 				return programlead.Sweep(jctx, region)
+			},
+		},
+		{
+			// The analytics are asked once a day what the figures suggest.
+			Name:     "program_lead_advice",
+			LockKey:  lockProgramAdvice,
+			Interval: time.Hour,
+			Run: func(jctx context.Context) error {
+				return programlead.Advise(jctx, region, program)
 			},
 		},
 	}, scheduler.BuildUgandaJobs(pool)...)

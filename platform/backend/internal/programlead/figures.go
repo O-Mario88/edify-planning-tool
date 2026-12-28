@@ -599,7 +599,11 @@ func (s *Service) Overview(ctx context.Context, p auth.Principal, query url.Valu
 	if err != nil {
 		return nil, false, err
 	}
-	return []*screensv1.PageBlock{filters, v.strip(all, goals), today, v.countryTable(t, goals)}, true, nil
+	advice, err := v.adviceNow()
+	if err != nil {
+		return nil, false, err
+	}
+	return []*screensv1.PageBlock{filters, v.strip(all, goals), today, v.countryTable(t, goals), advice}, true, nil
 }
 
 // waiting is what stands before the reader for the reader now, worst first.

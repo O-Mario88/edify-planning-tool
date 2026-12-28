@@ -81,6 +81,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	var summarizer schools.Summarizer
+	settings := []server.Setting{server.WithKept(kept)}
 	if cfg.AnalyticsAddr != "" {
 		client, dialErr := analytics.Dial(cfg.AnalyticsAddr)
 		if dialErr != nil {
@@ -88,6 +89,7 @@ func run(logger *slog.Logger) error {
 		}
 		defer func() { _ = client.Close() }()
 		summarizer = client
+		settings = append(settings, server.WithAdvice(client))
 	}
 
 	// The School Loan Application Portal's delivery worker: it sends each
@@ -132,7 +134,7 @@ func run(logger *slog.Logger) error {
 	// Pages already worked out are kept in step with what is saved, and the
 	// day's first ones are made before the day begins.
 	startWorker(func() { kept.Run(ctx) })
-	handler := server.New(cfg, pool, summarizer, requests, logger, server.WithKept(kept))
+	handler := server.New(cfg, pool, summarizer, requests, logger, settings...)
 	startWorker(func() {
 		at := os.Getenv("EDIFY_PREPARE_PAGES_AT")
 		if at == "" {

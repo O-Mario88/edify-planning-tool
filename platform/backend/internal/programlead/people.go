@@ -389,6 +389,12 @@ func coachingForm(c *call) (*sheet, error) {
 		return nil, err
 	}
 	n, gap, ticked := needing{region: r, who: who}, "", c.Query.Get("staff")
+	if _, account := who[ticked]; ticked != "" && !account {
+		// The regional pages know staff by their staff record.
+		if _, err := c.One(`SELECT COALESCE(user_id, '') FROM staff_profile WHERE id = $1 AND deleted_at IS NULL`, []any{ticked}, &ticked); err != nil {
+			return nil, err
+		}
+	}
 	if id := c.Query.Get("need"); id != "" {
 		x, err := readNeeds(c, c.Q, `n.id::text = $1`, id)
 		if err != nil {

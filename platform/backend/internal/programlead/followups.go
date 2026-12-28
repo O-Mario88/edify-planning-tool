@@ -419,6 +419,11 @@ func saveFollow(c *call, f *sheet) (desk.Answer, error) {
 		}
 		where += "/" + id
 	}
+	if m.d.OriginKind == "advice" {
+		if err := c.acted(m.d.OriginID, x, "Follow-up sent: "+c.text("title")); err != nil {
+			return none, err
+		}
+	}
 	if m.draft != "" {
 		if _, err := c.Exec(`UPDATE program_lead.follow_up_draft SET sent_as = $2, updated_at = $3 WHERE id::text = $1`, m.draft, id, c.Now); err != nil {
 			return none, err

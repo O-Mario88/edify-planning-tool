@@ -55,7 +55,7 @@ import (
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
-func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service) *desk.Desk {
+func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service, advice programlead.Engine) *desk.Desk {
 	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		zone = homecountry.Zone()
@@ -109,7 +109,7 @@ func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.
 	technology.Files, technology.Plans, technology.Partners, technology.Notices = files, save, partners.Work, partners.Notices
 	d.Add(technology.Routes()...)
 	program := programlead.NewService(pool, time.Now, region)
-	program.Files, program.Work = files, extrawork.NewService(pool, time.Now)
+	program.Files, program.Work, program.Engine = files, extrawork.NewService(pool, time.Now), advice
 	d.Add(program.Routes()...)
 	gatherings := meetingService(cfg, save, files)
 	gatherings.Offer(d)

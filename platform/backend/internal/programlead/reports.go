@@ -435,7 +435,15 @@ func (s *Service) sections(ctx ctxt, r *reader, w report) ([]section, error) {
 	}
 	name := `(SELECT k.name FROM country_registry.country k WHERE k.id = %s)`
 	of := func(column string) string { return strings.Replace(name, "%s", column, 1) }
-	if err := add("Quality seen", "Nothing was observed in this period.", `SELECT `+of("o.country_id")+`, o.about_name, o.category, to_char(o.observed_on, 'FMDD Mon YYYY'), COALESCE(to_char(o.score, 'FM0.0'), 'Unassessed'), o.gaps FROM program_lead.observation o WHERE o.country_id::text = ANY($1) AND o.observed_on BETWEEN $2 AND $3 ORDER BY 1, o.observed_on, o.id LIMIT 200`,
+	// A report on several countries may be read in each of them, so what is
+	// about one member of staff stays out of it.
+	quiet := func(column string) string {
+		if w.Country != "" {
+			return ""
+		}
+		return ` AND ` + column + ` <> 'staff'`
+	}
+	if err := add("Quality seen", "Nothing was observed in this period.", `SELECT `+of("o.country_id")+`, o.about_name, o.category, to_char(o.observed_on, 'FMDD Mon YYYY'), COALESCE(to_char(o.score, 'FM0.0'), 'Unassessed'), o.gaps FROM program_lead.observation o WHERE o.country_id::text = ANY($1) AND o.observed_on BETWEEN $2 AND $3`+quiet("o.about_kind")+` ORDER BY 1, o.observed_on, o.id LIMIT 200`,
 		[]string{"Country", "What was observed", "Kind", "Day", "Score", "What needs work"}, ids, from, to); err != nil {
 		return nil, err
 	}
@@ -443,7 +451,7 @@ func (s *Service) sections(ctx ctxt, r *reader, w report) ([]section, error) {
 		row[2] = qualities.Label(row[2])
 	}
 	if err := add("Corrective actions still open", "None is open.", `SELECT `+of("f.country_id")+`, x.title, f.about_name, COALESCE(u.name, ''), to_char(x.due_date, 'FMDD Mon YYYY'), CASE WHEN x.status = 'submitted' THEN 'Answered' WHEN x.due_date < $2 THEN 'Overdue' ELSE 'Open' END
- FROM program_lead.follow_up f JOIN hr_extra_assignment x ON x.id = f.task_id LEFT JOIN "user" u ON u.id = x.assignee_id WHERE f.root_id IS NULL AND f.country_id::text = ANY($1) AND x.status NOT IN ('verified', 'cancelled') ORDER BY 1, x.due_date, x.id LIMIT 200`, []string{"Country", "Action", "About", "Who answers", "Due", "State"}, ids, s.region.Today()); err != nil {
+ FROM program_lead.follow_up f JOIN hr_extra_assignment x ON x.id = f.task_id LEFT JOIN "user" u ON u.id = x.assignee_id WHERE f.root_id IS NULL AND f.country_id::text = ANY($1) AND x.status NOT IN ('verified', 'cancelled')`+quiet("f.about_kind")+` ORDER BY 1, x.due_date, x.id LIMIT 200`, []string{"Country", "Action", "About", "Who answers", "Due", "State"}, ids, s.region.Today()); err != nil {
 		return nil, err
 	}
 	if err := add("Country reviews held", "No review was held in this period.", `SELECT `+of("w.country_id")+`, initcap(replace(w.rhythm, '_', '-')), to_char(w.held_on, 'FMDD Mon YYYY'), w.decisions FROM program_lead.review w WHERE w.status IN ('completed', 'closed') AND w.country_id::text = ANY($1) AND w.held_on BETWEEN $2 AND $3 ORDER BY w.held_on, w.id`,
@@ -457,7 +465,7 @@ func (s *Service) sections(ctx ctxt, r *reader, w report) ([]section, error) {
 	for _, row := range out[len(out)-1].Rows {
 		row[2] = words1(row[2])
 	}
-	return out, add("Risks and recommendations", "The platform recommends nothing at present.", `SELECT `+of("a.country_id")+`, a.about_name, a.problem, a.action, initcap(a.priority) FROM program_lead.recommendation a WHERE a.status = 'open' AND a.country_id::text = ANY($1) ORDER BY 1, array_position(ARRAY['high', 'medium', 'low'], a.priority::text), a.id LIMIT 60`,
+	return out, add("Risks and recommendations", "The platform recommends nothing at present.", `SELECT `+of("a.country_id")+`, a.about_name, a.problem, a.action, initcap(a.priority) FROM program_lead.recommendation a WHERE a.status = 'open' AND a.country_id::text = ANY($1)`+quiet("a.about_kind")+` ORDER BY 1, array_position(ARRAY['high', 'medium', 'low'], a.priority::text), a.id LIMIT 60`,
 		[]string{"Country", "About", "Problem", "Recommended", "Priority"}, ids)
 }
 

@@ -114,6 +114,13 @@ func (c *Client) ComputePredictiveInsights(ctx context.Context, req *analyticsv1
 	return c.client.ComputePredictiveInsights(ctx, req)
 }
 
+// RecommendActions calls the Python worker's recommendations over a region's program work.
+func (c *Client) RecommendActions(ctx context.Context, req *analyticsv1.RecommendActionsRequest) (*analyticsv1.RecommendActionsResponse, error) {
+	ctx, cancel := c.callContext(ctx)
+	defer cancel()
+	return c.client.RecommendActions(ctx, req)
+}
+
 // GenerateGlobalReport calls the Python worker's k-anonymized cross-country report RPC.
 func (c *Client) GenerateGlobalReport(ctx context.Context, req *analyticsv1.GenerateGlobalReportRequest) (*analyticsv1.GenerateGlobalReportResponse, error) {
 	ctx, cancel := c.callContext(ctx)

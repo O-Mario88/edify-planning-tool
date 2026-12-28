@@ -38,6 +38,9 @@ func (v *view) oversight(args []string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	h := v.header("Program Oversight", "How the countries plan, deliver and improve, down to each school.")
+	if v.may(v.leads) {
+		h.Actions = append(h.Actions, desk.Button("Recommendations", v.at(advicePage), false))
+	}
 	h.Actions = append(h.Actions, v.export("tab", v.tab))
 	return answer(h, append([]*screensv1.PageBlock{filters}, blocks...)...), nil
 }
