@@ -137,10 +137,24 @@ func TestTheRegionFollowsACountrysWorkAndKeepsItsYears(t *testing.T) {
 	t.Cleanup(func() {
 		r.exec(`UPDATE activity SET status = 'completed', planned_date = $2::date, fy = $3 WHERE id = $1`, activity, day, year)
 	})
-	r.exec(`UPDATE activity SET status = 'scheduled', planned_date = current_date - 3, fy = $2 WHERE id = $1`, activity, fy)
+	// What this copy sends the region is never from before the last save.
+	sender := programlead.NewService(gateway, time.Now, regional.NewService(gateway, time.Now))
+	sent := func() int64 {
+		f, err := sender.Figures(r.ctx)
+		if err != nil || f == nil {
+			t.Fatalf("the figures sent: %v %v", f, err)
+		}
+		return f.DueDone
+	}
+	r.exec(`UPDATE activity SET planned_date = current_date - 3, fy = $2 WHERE id = $1`, activity, fy)
+	done := sent()
+	r.exec(`UPDATE activity SET status = 'scheduled' WHERE id = $1`, activity)
+	if got := sent(); got != done-1 {
+		t.Errorf("the figures sent count %d activities done, want %d", got, done-1)
+	}
 	late := dashboard(time.Now(), fy)
 	r.exec(`UPDATE activity SET status = 'completed' WHERE id = $1`, activity)
-	if done := dashboard(time.Now(), fy); before == late || late == done {
+	if again := dashboard(time.Now(), fy); before == late || late == again {
 		t.Error("the region's figures did not follow the country's work")
 	}
 	r.exec(`UPDATE activity SET planned_date = $2::date, fy = $3 WHERE id = $1`, activity, day, year)

@@ -159,7 +159,8 @@ func TestTheProgramDashboardOpensWhatIsBehindEachFigure(t *testing.T) {
 }
 
 // Every area of the oversight page opens for whoever watches the country's
-// programs, saves as a workbook, and each gap opens its list (RPL-27 on).
+// programs, saves as a workbook, and each gap opens its list (RPL-09 and RPL-31
+// to RPL-38).
 func TestTheProgramOversightOpensEveryAreaAndEveryGap(t *testing.T) {
 	r, _ := startProgram(t)
 	for _, tab := range []string{"priorities", "planning", "execution", "ssa", "core", "clusters", "training", "partners", "departments", "finance", "impact"} {

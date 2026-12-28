@@ -15,8 +15,7 @@ import (
 )
 
 // The figures of the countries go to the analytics worker without a name in
-// them, and what comes back is acted on, set aside or passes (RPL-43 to
-// RPL-45).
+// them, and what comes back is acted on, set aside or passes (RPL-39).
 func TestWhatTheFiguresSuggestIsActedOnOrSetAside(t *testing.T) {
 	r, _ := startProgram(t)
 	const at = "/regional/program/advice"

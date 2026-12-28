@@ -23,6 +23,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
@@ -72,7 +73,7 @@ func copyKey(code string) string { return strings.Repeat(strings.ToLower(code)+"
 
 // The Regional Program Lead reads six countries kept in six databases: each
 // with its own figures and their time, a silent one said to be silent, and
-// one outside the region not at all (RPL-54 to RPL-56).
+// one outside the region not at all (RPL-53).
 func TestCountriesKeptInTheirOwnDatabasesAreReadTogether(t *testing.T) {
 	r, _ := startProgram(t)
 	address, store, shut := aFrontDoor(t)
@@ -177,6 +178,23 @@ func TestCountriesKeptInTheirOwnDatabasesAreReadTogether(t *testing.T) {
 	}
 	if got, want := attention(whole), strings.TrimSuffix(regional.Plural(n+1200+700, "school", "schools"), ""); !strings.HasSuffix(got, "of "+want) {
 		t.Errorf("the region's schools read %q, want of %s", got, want)
+	}
+	// With pages kept, the dashboard is still made anew each time: nothing
+	// here hears of what another copy sends next.
+	if kept != nil {
+		made := 0
+		for range 2 {
+			if _, err := readcache.Do(readcache.With(r.ctx, kept), "countries-test:"+r.region, func(ctx context.Context) (bool, error) {
+				made++
+				_, ok, err := program.Overview(ctx, p, url.Values{})
+				return ok, err
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if made != 2 {
+			t.Errorf("a dashboard with other copies' figures was kept: made %d times", made)
+		}
 	}
 	// A choice that would divide a country's year leaves it out and says so.
 	has("a month's dashboard", dashboard("month=1"), "Left out: it sends its whole year")

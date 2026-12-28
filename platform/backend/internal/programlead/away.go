@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -59,6 +60,7 @@ func (s *Service) others(ctx context.Context, list []place, fy string) ([]away, 
 	if len(out) == 0 {
 		return nil, nil
 	}
+	readcache.Unkept(ctx) // Their next figures would not be noticed here.
 	totals, err := s.Others.Totals(ctx)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
@@ -143,7 +145,9 @@ func (s *Service) Figures(ctx context.Context) (*frontdoor.Program, error) {
 			if !strings.EqualFold(k.Code, homecountry.Code) {
 				continue
 			}
-			t, err := s.facts(ctx, []string{k.ID}, fy)
+			// Read anew: it is asked for because something was written, and a
+			// kept reading may be from before that.
+			t, err := s.read(ctx, []string{k.ID}, fy)
 			if err != nil {
 				return nil, err
 			}

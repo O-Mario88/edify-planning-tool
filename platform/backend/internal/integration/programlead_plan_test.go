@@ -9,7 +9,7 @@ import (
 
 // The Regional Program Lead plans and holds their own regional work, which
 // reaches their plan, budget and calendar, and can change nobody else's
-// (RPL-18 to RPL-26).
+// (RPL-18 to RPL-21).
 func TestTheRegionalProgramLeadPlansTheirOwnWorkOnly(t *testing.T) {
 	r, school := startProgram(t)
 	r.dropsMeetingWork()

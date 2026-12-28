@@ -48,7 +48,11 @@ func TestQualityIsRatedOnAnApprovedRubric(t *testing.T) {
 	full["action"] = "Add a practice part"
 	r.refuses("rpl", observe, full, "needs the action, who answers")
 	full["to"], full["due_date"] = r.ids["cd"], r.day(9)
+	full["form_key"] = "sent-twice-" + r.region
 	r.saves("rpl", observe, full)
+	// A phone that lost the answer sends the same form again: one record.
+	r.saves("rpl", observe, full)
+	r.is("2", `SELECT count(*)::text FROM program_lead.observation WHERE region_id = $1::uuid`, r.region)
 	seen := r.text(latest, r.region)
 	r.shows("cd", at+"/"+seen, "4.0", "Well prepared", "Follow-ups")
 	r.text(`SELECT task_id FROM program_lead.follow_up WHERE origin_kind = 'observation' AND origin_id = $1::uuid`, seen)
@@ -229,7 +233,7 @@ func TestAReportKeepsWhatWasSubmitted(t *testing.T) {
 
 // The weights of the performance areas count once Human Resources and the
 // Regional Vice President both approved them, and the result everywhere is
-// then read by area (RPL-49 to RPL-51).
+// then read by area (RPL-43).
 func TestThePerformanceAreasNeedBothApprovals(t *testing.T) {
 	r, _ := startProgram(t)
 	const at = "/regional/program/performance"
