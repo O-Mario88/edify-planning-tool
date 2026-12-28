@@ -112,6 +112,9 @@ func run(logger *slog.Logger) error {
 	// Regional meetings: invitations, reminders, and the plan they follow.
 	gatherings := server.MeetingMessages(cfg, pool, logger)
 	startWorker(func() { gatherings.Run(ctx, server.RegionSchemaReady(pool)) })
+	// Teacher online learning: what teachers are told about their courses.
+	teachers := server.TeacherMessages(cfg, pool, logger)
+	startWorker(func() { teachers.Run(ctx, server.TeacherSchemaReady(pool)) })
 	// Cluster Actions: reminders, overdue notices and policy escalation every
 	// thirty minutes; notices relayed into Edify's notifications every minute.
 	actions, noticeSender, clusterReady := server.ClusterActionFollowUp(cfg, pool, logger)
@@ -121,7 +124,16 @@ func run(logger *slog.Logger) error {
 	startWorker(func() { actions.RunFollowUp(ctx, noticeSender, 30*time.Minute, clusterReady, logger) })
 
 	// The front door learns whom this copy can sign in, and its totals.
-	startWorker(func() { doorlink.New(cfg.Door, pool, logger).WithProgram(server.ProgramFigures(pool)).Run(ctx) })
+	door := doorlink.New(cfg.Door, pool, logger).WithProgram(server.ProgramFigures(pool))
+	startWorker(func() { door.Run(ctx) })
+	// Meetings and cohorts planned for several countries reach each one's copy.
+	if shared := server.SharedWork(cfg, pool, door, logger); shared != nil {
+		startWorker(func() {
+			shared.Run(ctx, func(ctx context.Context) error {
+				return errors.Join(server.RegionSchemaReady(pool)(ctx), server.TeacherSchemaReady(pool)(ctx))
+			})
+		})
+	}
 
 	// Each signed-in request is noted for the Staff Time Standard and the slow
 	// pages System Health lists, unless switched off as in the existing app.

@@ -1,0 +1,62 @@
+package orgstructure
+
+import "slices"
+
+// planned are the regional activities only one position plans, by their
+// catalogue codes. One that is not here, such as a refresher training or an
+// activity an administrator adds, is any planning position's.
+var planned = map[string][]string{
+	OTC: {
+		"REGIONAL_TEACHER_MEETING", "REGIONAL_TEACHER_CONSULTATION", "REGIONAL_TEACHER_FOLLOW_UP", "REGIONAL_ONLINE_ORIENTATION", "REGIONAL_COURSE_INDUCTION", "REGIONAL_LMS_ONBOARDING", "REGIONAL_VIRTUAL_WORKSHOP", "REGIONAL_WEBINAR",
+		"REGIONAL_TEACHER_COACHING", "REGIONAL_TEACHER_MENTORING", "REGIONAL_TECHNICAL_SUPPORT", "REGIONAL_CURRICULUM_REVIEW", "REGIONAL_COURSE_DEVELOPMENT", "REGIONAL_FACILITATOR_MEETING", "REGIONAL_TECHNICAL_PARTNER_MEETING",
+		"REGIONAL_CLUB_MENTOR_TRAINING", "REGIONAL_CLUB_SUPPORT", "REGIONAL_INNOVATION_SESSION", "REGIONAL_PROGRESS_REVIEW", "REGIONAL_TEACHER_FEEDBACK", "REGIONAL_LEARNING_EVALUATION",
+	},
+	RPL: {
+		"REGIONAL_STRATEGY_MEETING", "REGIONAL_PLANNING_MEETING", "REGIONAL_LEARNING_EXCHANGE", "REGIONAL_COUNTRY_REVIEW", "REGIONAL_COUNTRY_SUPPORT", "REGIONAL_DEPARTMENT_REVIEW", "REGIONAL_PARTNER_REVIEW", "REGIONAL_STAKEHOLDER_MEETING",
+		"REGIONAL_PL_TRAINING", "REGIONAL_CCEO_TRAINING", "REGIONAL_TRAINING_OF_TRAINERS", "REGIONAL_STAFF_ORIENTATION", "REGIONAL_STAFF_COACHING", "REGIONAL_LEADERSHIP_COACHING", "REGIONAL_CORE_SCHOOL_VISIT", "REGIONAL_CHAMPION_SCHOOL_VISIT",
+		"REGIONAL_JOINT_FIELD_VISIT", "REGIONAL_CLUSTER_SUPPORT", "REGIONAL_SSA_VERIFICATION", "REGIONAL_PARTNER_OBSERVATION", "REGIONAL_QUALITY_ASSESSMENT", "REGIONAL_RESEARCH", "REGIONAL_PROGRAM_DOCUMENTATION", "REGIONAL_DONOR_VISIT", "REGIONAL_CONFERENCE",
+	},
+}
+
+// OthersActivities are the catalogue codes a position does not plan because
+// they are another's.
+func OthersActivities(position string) []string {
+	out := []string{}
+	for key, codes := range planned {
+		if key != position {
+			out = append(out, codes...)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// LearningMeetings is the SQL of the meetings s that are teacher online
+// learning's: its manager's, and the online sessions kept before a meeting
+// named its organizer's position.
+const LearningMeetings = `s.owner_position IN ('', '` + OTC + `')`
+
+// Posts are the positions a person works in within a region: their own, and
+// those whose holder lent them the permission.
+func (a *Access) Posts(regionID, permission string) []string {
+	out := []string{}
+	add := func(x Appointment) {
+		if x.RegionID == regionID && !slices.Contains(out, x.Position.Key) {
+			out = append(out, x.Position.Key)
+		}
+	}
+	for _, x := range a.Held {
+		add(x)
+	}
+	for _, d := range a.lent {
+		if d.RegionID != regionID || !slices.Contains(d.Permissions, permission) {
+			continue
+		}
+		for _, x := range a.Structure.Appointments {
+			if x.UserID == d.From && a.Structure.May(x, permission) {
+				add(x)
+			}
+		}
+	}
+	return out
+}

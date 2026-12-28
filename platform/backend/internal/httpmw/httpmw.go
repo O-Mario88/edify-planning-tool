@@ -61,6 +61,12 @@ func redactLogPath(path string) string {
 	if strings.HasPrefix(path, smsPrefix) && len(path) > len(smsPrefix) {
 		return smsPrefix + "[redacted]"
 	}
+	// A teacher's own page: whoever holds its address can answer for them.
+	for _, prefix := range []string{"/learn/invitation/", "/learn/feedback/", "/learn/registered/"} {
+		if strings.HasPrefix(path, prefix) {
+			return prefix + "[redacted]"
+		}
+	}
 	return path
 }
 

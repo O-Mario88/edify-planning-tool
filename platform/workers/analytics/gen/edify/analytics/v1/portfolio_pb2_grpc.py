@@ -73,6 +73,11 @@ class PortfolioAnalyticsServiceStub:
                 request_serializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsRequest.SerializeToString,
                 response_deserializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsResponse.FromString,
                 _registered_method=True)
+        self.AnalyzeTeacherLearning = channel.unary_unary(
+                '/edify.analytics.v1.PortfolioAnalyticsService/AnalyzeTeacherLearning',
+                request_serializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.AnalyzeTeacherLearningRequest.SerializeToString,
+                response_deserializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.AnalyzeTeacherLearningResponse.FromString,
+                _registered_method=True)
 
 
 class PortfolioAnalyticsServiceServicer:
@@ -124,6 +129,12 @@ class PortfolioAnalyticsServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def AnalyzeTeacherLearning(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_PortfolioAnalyticsServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -161,6 +172,11 @@ def add_PortfolioAnalyticsServiceServicer_to_server(servicer, server):
                     servicer.RecommendActions,
                     request_deserializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsRequest.FromString,
                     response_serializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsResponse.SerializeToString,
+            ),
+            'AnalyzeTeacherLearning': grpc.unary_unary_rpc_method_handler(
+                    servicer.AnalyzeTeacherLearning,
+                    request_deserializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.AnalyzeTeacherLearningRequest.FromString,
+                    response_serializer=edify_dot_analytics_dot_v1_dot_portfolio__pb2.AnalyzeTeacherLearningResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -356,6 +372,33 @@ class PortfolioAnalyticsService:
             '/edify.analytics.v1.PortfolioAnalyticsService/RecommendActions',
             edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsRequest.SerializeToString,
             edify_dot_analytics_dot_v1_dot_portfolio__pb2.RecommendActionsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def AnalyzeTeacherLearning(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/edify.analytics.v1.PortfolioAnalyticsService/AnalyzeTeacherLearning',
+            edify_dot_analytics_dot_v1_dot_portfolio__pb2.AnalyzeTeacherLearningRequest.SerializeToString,
+            edify_dot_analytics_dot_v1_dot_portfolio__pb2.AnalyzeTeacherLearningResponse.FromString,
             options,
             channel_credentials,
             insecure,

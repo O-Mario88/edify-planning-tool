@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countrybuild"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/parcels"
 )
 
 // What the copies and the places say to the door, each with its own key.
@@ -115,6 +116,58 @@ func (d *Door) internal() http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"countries": totals})
+	}))
+	// What one country's copy has for another's goes through the door, as
+	// neither can reach the other.
+	mux.HandleFunc("PUT /internal/door/parcels", byCopy(func(w http.ResponseWriter, r *http.Request, code string) {
+		var in struct {
+			Parcels []parcels.Parcel `json:"parcels"`
+		}
+		if !readJSON(w, r, &in) {
+			return
+		}
+		refused := []parcels.Receipt{}
+		for _, p := range in.Parcels {
+			err := d.Store.Post(r.Context(), code, p)
+			var words ErrRefused
+			switch {
+			case errors.As(err, &words):
+				refused = append(refused, parcels.Receipt{Kind: p.Kind, ID: p.ID, To: p.To, Problem: words.Error()})
+			case err != nil:
+				d.fail(w, err)
+				return
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"refused": refused})
+	}))
+	mux.HandleFunc("GET /internal/door/parcels", byCopy(func(w http.ResponseWriter, r *http.Request, code string) {
+		list, err := d.Store.Waiting(r.Context(), code)
+		if err != nil {
+			d.fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"parcels": list})
+	}))
+	mux.HandleFunc("PUT /internal/door/parcels/taken", byCopy(func(w http.ResponseWriter, r *http.Request, code string) {
+		var in struct {
+			Receipts []parcels.Receipt `json:"receipts"`
+		}
+		if !readJSON(w, r, &in) {
+			return
+		}
+		if err := d.Store.Take(r.Context(), code, in.Receipts); err != nil {
+			d.fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	}))
+	mux.HandleFunc("GET /internal/door/parcels/{kind}/sent", byCopy(func(w http.ResponseWriter, r *http.Request, code string) {
+		list, err := d.Store.Receipts(r.Context(), code, r.PathValue("kind"))
+		if err != nil {
+			d.fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"receipts": list})
 	}))
 
 	byPlace := func(do func(w http.ResponseWriter, r *http.Request, place string)) http.HandlerFunc {

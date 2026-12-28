@@ -1912,17 +1912,27 @@ SIDEBAR_ITEMS = [
                 "label": "Planning",
                 "url": "/planning",
                 "page_key": "planning",
-                "visible_to": {CCEO, PL, IA, CD, ACCOUNTANT, PROJECT_COORDINATOR},
+                "visible_to": {CCEO, PL, IA, CD, ACCOUNTANT, PROJECT_COORDINATOR}
+                | REGIONAL_PLANNERS,
                 "role_urls": {PROJECT_COORDINATOR: "/projects/planning"},
             },
             {
                 "label": "My Plan",
                 "url": "/my-plan",
                 "page_key": "my_plan",
-                "visible_to": {CCEO, PL, PARTNER, PROJECT_COORDINATOR},
+                "visible_to": {CCEO, PL, PARTNER, PROJECT_COORDINATOR}
+                | REGIONAL_PLANNERS,
                 "role_urls": {
                     PROJECT_COORDINATOR: "/projects/my-plan",
                 },
+            },
+            {
+                # The owner's regional briefs of 2026-12-28 name it in the
+                # menu; the country roles open theirs from My Plan.
+                "label": "Completed Activities",
+                "url": "/completed-activities",
+                "page_key": "completed_activities",
+                "visible_to": REGIONAL_PLANNERS,
             },
             {
                 "label": "School Directory",

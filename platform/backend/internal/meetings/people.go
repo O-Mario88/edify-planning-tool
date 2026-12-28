@@ -39,6 +39,15 @@ type Rule struct {
 	Ready      string   `json:"ready,omitempty"`
 	// Missed is a meeting whose absent people this one is for.
 	Missed string `json:"missed,omitempty"`
+	// Also are people added later in countries that keep their own copy, by
+	// those countries' codes.
+	Also []Added `json:"also,omitempty"`
+}
+
+// Added is a group added to a meeting after it was planned.
+type Added struct {
+	Countries []string `json:"countries"`
+	Rule      Rule     `json:"rule"`
 }
 
 // The groups that are not states of a teacher's learning.
@@ -78,6 +87,13 @@ const led = `($8::text[] = '{}' OR EXISTS (SELECT 1 FROM staff_profile o WHERE o
 // fill invites everybody the rule names in these countries, once each, and
 // leaves whoever is already there (or was taken off) as they are.
 func (s *Service) fill(c *desk.Call, id string, r Rule, countries []string, late bool) error {
+	for _, x := range r.Also {
+		if slices.Contains(x.Countries, homecountry.Code) {
+			if err := s.fill(c, id, x.Rule, countries, late); err != nil {
+				return err
+			}
+		}
+	}
 	if r.Empty() {
 		return nil
 	}
@@ -125,7 +141,7 @@ func (s *Service) fill(c *desk.Call, id string, r Rule, countries []string, late
  SELECT $1::uuid, t.country_id, 'teacher', t.id, t.name, t.email, t.phone, s.id, COALESCE(s.name, p.name, ''), COALESCE(s.district_id, NULLIF(p.district_id, ''), t.district_id), $11, $12, $19
  FROM teacher_learning.teacher t LEFT JOIN teacher_learning.teacher_school w ON w.teacher_id = t.id AND w.ends_on IS NULL LEFT JOIN school s ON s.id = w.school_id LEFT JOIN teacher_learning.prospect p ON p.id = w.prospect_id
   LEFT JOIN district d ON d.id = COALESCE(s.district_id, NULLIF(p.district_id, ''), t.district_id)
- WHERE t.country_id::text = ANY($2::text[]) AND (`+strings.Join(who, " OR ")+`)
+ WHERE t.country_id::text = ANY($2::text[]) AND t.merged_into IS NULL AND (`+strings.Join(who, " OR ")+`)
   AND `+fmt.Sprintf(located, "t.country_id::text", "d", "d.id")+` AND `+led+`
   AND ($13::text[] IS NOT NULL AND $14::text[] IS NOT NULL AND $15::text IS NOT NULL)
   AND ($16 = '' OR $16 = ANY(t.subjects)) AND ($17 = '' OR $17 = ANY(t.grades)) AND ($18 = '' OR t.post = $18) AND `+learnerstate.ReadySQL(r.Ready)+`
@@ -145,7 +161,7 @@ func (s *Service) fill(c *desk.Call, id string, r Rule, countries []string, late
 		}
 		if _, err := c.Exec(`WITH listed AS (INSERT INTO org_structure.meeting_person (session_id, country_id, kind, teacher_id, name, email, phone, school_id, school_name, district_id, added_by, added_at, added_late)
    SELECT $1::uuid, t.country_id, 'leader', t.id, t.name, t.email, t.phone, s.id, s.name, s.district_id, $11, $12, $13 FROM teacher_learning.teacher t JOIN teacher_learning.teacher_school w ON w.teacher_id = t.id AND w.ends_on IS NULL JOIN school s ON s.id = w.school_id LEFT JOIN district d ON d.id = s.district_id
-   WHERE t.post = '`+post+`' AND t.country_id::text = ANY($2::text[]) AND `+fmt.Sprintf(located, "t.country_id::text", "d", "d.id")+` AND `+led+` ON CONFLICT DO NOTHING)
+   WHERE t.post = '`+post+`' AND t.country_id::text = ANY($2::text[]) AND t.merged_into IS NULL AND `+fmt.Sprintf(located, "t.country_id::text", "d", "d.id")+` AND `+led+` ON CONFLICT DO NOTHING)
  INSERT INTO org_structure.meeting_person (session_id, country_id, kind, guest_key, name, phone, school_id, school_name, district_id, added_by, added_at, added_late)
  SELECT $1::uuid, k.id, 'leader', '`+key+`' || s.id, left(`+name+`, 200), left(`+phone+`, 32), s.id, left(s.name, 300), COALESCE(s.district_id, ''), $11, $12, $13
  FROM school s JOIN country_registry.country k ON k.id::text = ANY($2::text[]) AND `+country.SchoolIn("s", "ARRAY[k.id::text]")+` LEFT JOIN district d ON d.id = s.district_id
@@ -258,7 +274,7 @@ func (s *Service) AddTeachers(c *desk.Call, id string, countries, teachers []str
 	return c.Exec(`INSERT INTO org_structure.meeting_person (session_id, country_id, kind, teacher_id, name, email, phone, school_id, school_name, district_id, added_by, added_at, added_late)
  SELECT $1::uuid, t.country_id, 'teacher', t.id, t.name, t.email, t.phone, s.id, COALESCE(s.name, p.name, ''), COALESCE(s.district_id, NULLIF(p.district_id, ''), t.district_id), $4, $5, $6
  FROM teacher_learning.teacher t LEFT JOIN teacher_learning.teacher_school w ON w.teacher_id = t.id AND w.ends_on IS NULL LEFT JOIN school s ON s.id = w.school_id LEFT JOIN teacher_learning.prospect p ON p.id = w.prospect_id
- WHERE t.id::text = ANY($3) AND t.country_id::text = ANY($2) ON CONFLICT (session_id, teacher_id) WHERE teacher_id IS NOT NULL DO UPDATE SET removed_at = NULL, added_late = meeting_person.added_late OR EXCLUDED.added_late`, id, countries, teachers, c.Person.UserID, c.Now, late)
+ WHERE t.id::text = ANY($3) AND t.country_id::text = ANY($2) AND t.merged_into IS NULL ON CONFLICT (session_id, teacher_id) WHERE teacher_id IS NOT NULL DO UPDATE SET removed_at = NULL, added_late = meeting_person.added_late OR EXCLUDED.added_late`, id, countries, teachers, c.Person.UserID, c.Now, late)
 }
 
 // Refill invites whoever the meeting's rule names now, for people who joined
@@ -274,6 +290,26 @@ func (s *Service) Refill(c *desk.Call, id string) error {
 		return fmt.Errorf("meetings: reading whom a meeting is for: %w", err)
 	}
 	return s.fill(c, id, r, countries, false)
+}
+
+// Welcome invites whoever has just been approved on some cohorts to those
+// cohorts' coming meetings; one already sent goes to them at once.
+func (s *Service) Welcome(c *desk.Call, cohorts []string) error {
+	list, err := read(c, c.Q, `s.cohort_code = ANY($1) AND s.status = 'planned' AND s.starts_at > $2 ORDER BY s.starts_at, s.id FOR UPDATE OF s`, cohorts, c.Now)
+	if err != nil {
+		return err
+	}
+	for _, m := range list {
+		if err := s.Refill(c, m.ID); err != nil {
+			return err
+		}
+		if m.Sent != nil {
+			if _, err := s.invite(c, m, "invite"); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // ends is when a meeting's last day is over.

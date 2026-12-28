@@ -55,6 +55,9 @@ const (
 	// PortfolioAnalyticsServiceRecommendActionsProcedure is the fully-qualified name of the
 	// PortfolioAnalyticsService's RecommendActions RPC.
 	PortfolioAnalyticsServiceRecommendActionsProcedure = "/edify.analytics.v1.PortfolioAnalyticsService/RecommendActions"
+	// PortfolioAnalyticsServiceAnalyzeTeacherLearningProcedure is the fully-qualified name of the
+	// PortfolioAnalyticsService's AnalyzeTeacherLearning RPC.
+	PortfolioAnalyticsServiceAnalyzeTeacherLearningProcedure = "/edify.analytics.v1.PortfolioAnalyticsService/AnalyzeTeacherLearning"
 )
 
 // PortfolioAnalyticsServiceClient is a client for the edify.analytics.v1.PortfolioAnalyticsService
@@ -67,6 +70,7 @@ type PortfolioAnalyticsServiceClient interface {
 	ComputePredictiveInsights(context.Context, *connect.Request[v1.ComputePredictiveInsightsRequest]) (*connect.Response[v1.ComputePredictiveInsightsResponse], error)
 	GenerateGlobalReport(context.Context, *connect.Request[v1.GenerateGlobalReportRequest]) (*connect.Response[v1.GenerateGlobalReportResponse], error)
 	RecommendActions(context.Context, *connect.Request[v1.RecommendActionsRequest]) (*connect.Response[v1.RecommendActionsResponse], error)
+	AnalyzeTeacherLearning(context.Context, *connect.Request[v1.AnalyzeTeacherLearningRequest]) (*connect.Response[v1.AnalyzeTeacherLearningResponse], error)
 }
 
 // NewPortfolioAnalyticsServiceClient constructs a client for the
@@ -123,6 +127,12 @@ func NewPortfolioAnalyticsServiceClient(httpClient connect.HTTPClient, baseURL s
 			connect.WithSchema(portfolioAnalyticsServiceMethods.ByName("RecommendActions")),
 			connect.WithClientOptions(opts...),
 		),
+		analyzeTeacherLearning: connect.NewClient[v1.AnalyzeTeacherLearningRequest, v1.AnalyzeTeacherLearningResponse](
+			httpClient,
+			baseURL+PortfolioAnalyticsServiceAnalyzeTeacherLearningProcedure,
+			connect.WithSchema(portfolioAnalyticsServiceMethods.ByName("AnalyzeTeacherLearning")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -135,6 +145,7 @@ type portfolioAnalyticsServiceClient struct {
 	computePredictiveInsights *connect.Client[v1.ComputePredictiveInsightsRequest, v1.ComputePredictiveInsightsResponse]
 	generateGlobalReport      *connect.Client[v1.GenerateGlobalReportRequest, v1.GenerateGlobalReportResponse]
 	recommendActions          *connect.Client[v1.RecommendActionsRequest, v1.RecommendActionsResponse]
+	analyzeTeacherLearning    *connect.Client[v1.AnalyzeTeacherLearningRequest, v1.AnalyzeTeacherLearningResponse]
 }
 
 // SummarizePortfolio calls edify.analytics.v1.PortfolioAnalyticsService.SummarizePortfolio.
@@ -173,6 +184,11 @@ func (c *portfolioAnalyticsServiceClient) RecommendActions(ctx context.Context, 
 	return c.recommendActions.CallUnary(ctx, req)
 }
 
+// AnalyzeTeacherLearning calls edify.analytics.v1.PortfolioAnalyticsService.AnalyzeTeacherLearning.
+func (c *portfolioAnalyticsServiceClient) AnalyzeTeacherLearning(ctx context.Context, req *connect.Request[v1.AnalyzeTeacherLearningRequest]) (*connect.Response[v1.AnalyzeTeacherLearningResponse], error) {
+	return c.analyzeTeacherLearning.CallUnary(ctx, req)
+}
+
 // PortfolioAnalyticsServiceHandler is an implementation of the
 // edify.analytics.v1.PortfolioAnalyticsService service.
 type PortfolioAnalyticsServiceHandler interface {
@@ -183,6 +199,7 @@ type PortfolioAnalyticsServiceHandler interface {
 	ComputePredictiveInsights(context.Context, *connect.Request[v1.ComputePredictiveInsightsRequest]) (*connect.Response[v1.ComputePredictiveInsightsResponse], error)
 	GenerateGlobalReport(context.Context, *connect.Request[v1.GenerateGlobalReportRequest]) (*connect.Response[v1.GenerateGlobalReportResponse], error)
 	RecommendActions(context.Context, *connect.Request[v1.RecommendActionsRequest]) (*connect.Response[v1.RecommendActionsResponse], error)
+	AnalyzeTeacherLearning(context.Context, *connect.Request[v1.AnalyzeTeacherLearningRequest]) (*connect.Response[v1.AnalyzeTeacherLearningResponse], error)
 }
 
 // NewPortfolioAnalyticsServiceHandler builds an HTTP handler from the service implementation. It
@@ -234,6 +251,12 @@ func NewPortfolioAnalyticsServiceHandler(svc PortfolioAnalyticsServiceHandler, o
 		connect.WithSchema(portfolioAnalyticsServiceMethods.ByName("RecommendActions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	portfolioAnalyticsServiceAnalyzeTeacherLearningHandler := connect.NewUnaryHandler(
+		PortfolioAnalyticsServiceAnalyzeTeacherLearningProcedure,
+		svc.AnalyzeTeacherLearning,
+		connect.WithSchema(portfolioAnalyticsServiceMethods.ByName("AnalyzeTeacherLearning")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/edify.analytics.v1.PortfolioAnalyticsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PortfolioAnalyticsServiceSummarizePortfolioProcedure:
@@ -250,6 +273,8 @@ func NewPortfolioAnalyticsServiceHandler(svc PortfolioAnalyticsServiceHandler, o
 			portfolioAnalyticsServiceGenerateGlobalReportHandler.ServeHTTP(w, r)
 		case PortfolioAnalyticsServiceRecommendActionsProcedure:
 			portfolioAnalyticsServiceRecommendActionsHandler.ServeHTTP(w, r)
+		case PortfolioAnalyticsServiceAnalyzeTeacherLearningProcedure:
+			portfolioAnalyticsServiceAnalyzeTeacherLearningHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -285,4 +310,8 @@ func (UnimplementedPortfolioAnalyticsServiceHandler) GenerateGlobalReport(contex
 
 func (UnimplementedPortfolioAnalyticsServiceHandler) RecommendActions(context.Context, *connect.Request[v1.RecommendActionsRequest]) (*connect.Response[v1.RecommendActionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("edify.analytics.v1.PortfolioAnalyticsService.RecommendActions is not implemented"))
+}
+
+func (UnimplementedPortfolioAnalyticsServiceHandler) AnalyzeTeacherLearning(context.Context, *connect.Request[v1.AnalyzeTeacherLearningRequest]) (*connect.Response[v1.AnalyzeTeacherLearningResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("edify.analytics.v1.PortfolioAnalyticsService.AnalyzeTeacherLearning is not implemented"))
 }

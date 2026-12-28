@@ -20,13 +20,14 @@ func (s *Service) Draw(d *desk.Desk) {
 		if !slices.Contains(orgstructure.Planners, c.Person.RoleKey()) || page.GetHeader() == nil {
 			return nil
 		}
-		if _, _, err := regionOf(c); err != nil {
+		a, _, err := regionOf(c)
+		if err != nil {
 			if _, said := desk.Said(err); said {
 				return nil
 			}
 			return err
 		}
-		page.Header.Actions = append(PlanActions(), slices.DeleteFunc(page.Header.Actions, func(a *screensv1.PageAction) bool { a.Primary = false; return false })...)
+		page.Header.Actions = append(PlanActions(a), slices.DeleteFunc(page.Header.Actions, func(a *screensv1.PageAction) bool { a.Primary = false; return false })...)
 		return nil
 	})
 	d.Draw("/my-plan", s.drawPlan)

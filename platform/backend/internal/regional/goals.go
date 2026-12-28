@@ -130,7 +130,9 @@ func programmeShare(of func(Programme) int) func(facts) (*float64, error) {
 	}
 }
 
-var measures = []measure{
+var measures = append(append(platformMeasures, learnerMeasures...), measure{Manual, "Reported progress, accepted by the RVP", "", false, nil})
+
+var platformMeasures = []measure{
 	{"schools_visited", "Schools visited", "schools", false, programmeCount(func(p Programme) int { return p.Visited })},
 	{"schools_trained", "Schools trained", "schools", false, programmeCount(func(p Programme) int { return p.Trained })},
 	{"schools_assessed", "Schools with a confirmed SSA", "schools", false, programmeCount(func(p Programme) int { return p.Assessed })},
@@ -155,7 +157,6 @@ var measures = []measure{
 	{"online_completed", "Online training completions", "people", false, func(f facts) (*float64, error) { o, err := f.online(); return whole(o.Completed, err) }},
 	{"conversations_held", "Staff with a performance conversation held", "%", true, func(f facts) (*float64, error) { p, err := f.people(); return share(p.ReviewsClosed, p.Staff), err }},
 	{"learning_completed", "Professional development completed", "courses", false, func(f facts) (*float64, error) { p, err := f.people(); return whole(p.LearningDone, err) }},
-	{Manual, "Reported progress, accepted by the RVP", "", false, nil},
 }
 
 func measureOf(key string) (measure, bool) {

@@ -42,6 +42,9 @@ type view struct {
 	query   url.Values
 	now     time.Time
 	fy      string
+	// host is this copy's country, for its own staff who look after the
+	// meetings that other countries planned for it; they see no other.
+	host *orgstructure.Country
 }
 
 var tabs = [][2]string{{"upcoming", "Upcoming"}, {"held", "Held"}, {"followups", "Follow-ups"}, {"cancelled", "Cancelled"}}
@@ -64,6 +67,16 @@ func (s *Pages) Build(ctx context.Context, p auth.Principal, path string, query 
 		return nil, true, err
 	}
 	v := &view{ctx: ctx, s: s, p: p, access: access, regions: access.Regions(orgstructure.Meetings, orgstructure.OnlineTraining), query: query, now: now, fy: query.Get("fy")}
+	if len(v.regions) == 0 && s.Service.Joined {
+		own, is, err := hostOf(ctx, s.DB, p)
+		if err != nil {
+			return nil, true, err
+		}
+		if is {
+			v.host, v.regions = &own, access.Structure.Regions
+			v.regions = slices.DeleteFunc(slices.Clone(v.regions), func(r orgstructure.Region) bool { return !slices.Contains(r.Countries, own) })
+		}
+	}
 	if len(v.regions) == 0 {
 		return nil, true, pagegate.ErrNotAvailable
 	}
@@ -93,16 +106,34 @@ func (s *Pages) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extra,
 	if err != nil {
 		return nil, err
 	}
+	entry := []navigation.Extra{{Label: "Meetings and Orientations", URL: Root, Icon: "calendar", Key: "regional_meetings"}}
 	for _, r := range access.Regions(orgstructure.Meetings) {
-		if _, held := access.Position(r.ID); held {
-			return []navigation.Extra{{Label: "Meetings and Orientations", URL: Root, Icon: "calendar", Key: "regional_meetings"}}, nil
+		if at, held := access.Position(r.ID); held {
+			if at.Position.Key == orgstructure.OTC {
+				entry[0].Section = "ONLINE LEARNING" // Beside the courses it is about.
+			}
+			return entry, nil
 		}
+	}
+	if s.Service.Joined {
+		// Country staff find it once another country plans one for theirs.
+		if _, is, err := hostOf(ctx, s.DB, p); err != nil || !is {
+			return nil, err
+		}
+		var any bool
+		if err := s.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM org_structure.online_session WHERE origin <> '')`).Scan(&any); err != nil || !any {
+			return nil, err
+		}
+		return entry, nil
 	}
 	return nil, nil
 }
 
 // countries are where the reader may see a region's meetings.
 func (v *view) countries(region string) []orgstructure.Country {
+	if v.host != nil {
+		return []orgstructure.Country{*v.host}
+	}
 	out := v.access.Countries(region, orgstructure.Meetings)
 	for _, c := range v.access.Countries(region, orgstructure.OnlineTraining) {
 		if !slices.Contains(out, c) {
@@ -110,6 +141,14 @@ func (v *view) countries(region string) []orgstructure.Country {
 		}
 	}
 	return out
+}
+
+// seen is the SQL of the meetings s that the reader may see at all.
+func (v *view) seen() string {
+	if v.host != nil {
+		return "s.origin <> ''"
+	}
+	return mineOf(v.access, v.regions)
 }
 
 func (v *view) allowed() []string {
@@ -129,8 +168,8 @@ func (v *view) plans() bool {
 
 // PlanActions are the buttons that plan each kind of work, for this page and
 // the Planning page.
-func PlanActions() []*screensv1.PageAction {
-	return []*screensv1.PageAction{desk.Button("Schedule meeting", Root+"/plan?kind=meeting", true), desk.Button("Schedule orientation", Root+"/plan?kind=orientation", false), desk.Button("Schedule online training", Root+"/plan?kind=training", false),
+func PlanActions(a *orgstructure.Access) []*screensv1.PageAction {
+	return []*screensv1.PageAction{desk.Button("Schedule meeting", Root+"/plan?kind=meeting", true), desk.Button("Schedule orientation", Root+"/plan?kind=orientation", false), desk.Button("Schedule "+trainings(a), Root+"/plan?kind=training", false),
 		desk.Button("Schedule workshop", Root+"/plan?kind=workshop", false), desk.Button("Schedule school visit", Root+"/plan?kind=visit", false), desk.Button("Schedule follow-up", Root+"/plan?kind=followup", false), desk.Button("Schedule other activity", Root+"/plan?kind=other", false)}
 }
 
@@ -167,10 +206,10 @@ func (v *view) list() (*screensv1.GetPageResponse, error) {
 	f.Filters = []*screensv1.PageFilter{year, kinds, where}
 	type total struct{ Planned, Held, Late, Invited, Came, Actions, Overdue int }
 	var t total
-	if err := v.s.DB.QueryRow(v.ctx, `WITH mine AS (SELECT s.* FROM org_structure.online_session s WHERE s.fy = $1 AND ($2 = '' OR s.kind = $2) AND s.region_id::text = ANY($4) AND EXISTS (SELECT 1 FROM org_structure.online_session_country k WHERE k.session_id = s.id AND k.country_id::text = ANY($3)))
+	if err := v.s.DB.QueryRow(v.ctx, `WITH mine AS (SELECT s.* FROM org_structure.online_session s WHERE s.fy = $1 AND ($2 = '' OR s.kind = $2) AND s.region_id::text = ANY($4) AND `+v.seen()+` AND EXISTS (SELECT 1 FROM org_structure.online_session_country k WHERE k.session_id = s.id AND k.country_id::text = ANY($3)))
  SELECT count(*) FILTER (WHERE status = 'planned'), count(*) FILTER (WHERE status = 'completed'), count(*) FILTER (WHERE status = 'planned' AND starts_at < $5),
-  (SELECT count(*) FROM org_structure.meeting_person p JOIN mine m ON m.id = p.session_id WHERE m.status = 'completed' AND p.removed_at IS NULL AND p.country_id::text = ANY($3)),
-  (SELECT count(*) FROM org_structure.meeting_person p JOIN mine m ON m.id = p.session_id WHERE m.status = 'completed' AND p.removed_at IS NULL AND p.country_id::text = ANY($3) AND p.attendance IN ('present', 'partial')),
+  (SELECT count(*) FROM org_structure.meeting_person p JOIN mine m ON m.id = p.session_id WHERE m.status = 'completed' AND p.removed_at IS NULL AND p.country_id::text = ANY($3)) + (SELECT COALESCE(sum(`+elsewhere("invited", "$3")+`), 0) FROM mine s WHERE s.status = 'completed'),
+  (SELECT count(*) FROM org_structure.meeting_person p JOIN mine m ON m.id = p.session_id WHERE m.status = 'completed' AND p.removed_at IS NULL AND p.country_id::text = ANY($3) AND p.attendance IN ('present', 'partial')) + (SELECT COALESCE(sum(`+elsewhere("came", "$3")+`), 0) FROM mine s WHERE s.status = 'completed'),
   (SELECT count(*) FROM org_structure.meeting_action x JOIN mine m ON m.id = x.session_id WHERE x.done_at IS NULL),
   (SELECT count(*) FROM org_structure.meeting_action x JOIN mine m ON m.id = x.session_id WHERE x.done_at IS NULL AND x.due_on < current_date) FROM mine`, v.fy, kind, allowed, v.regionIDs(), v.now).
 		Scan(&t.Planned, &t.Held, &t.Late, &t.Invited, &t.Came, &t.Actions, &t.Overdue); err != nil {
@@ -178,7 +217,7 @@ func (v *view) list() (*screensv1.GetPageResponse, error) {
 	}
 	h := &screensv1.PageHeader{Eyebrow: v.regions[0].Name, Title: "Meetings and Orientations", Description: "Plan once for one country or several, invite people, record who came and follow up."}
 	if v.plans() {
-		h.Actions = PlanActions()
+		h.Actions = PlanActions(v.access)
 	}
 	out := &screensv1.GetPageResponse{Header: h}
 	for _, x := range tabs {
@@ -191,7 +230,7 @@ func (v *view) list() (*screensv1.GetPageResponse, error) {
 		regional.MetricOf("People who came", regional.Count(t.Came), regional.Percent(regional.ShareOf(t.Came, t.Invited))+" of those invited", ""),
 		regional.MetricOf("Follow-ups open", regional.Count(t.Actions), regional.Plural(t.Overdue, "overdue", "overdue"), Root+"?tab=followups"))}
 	if tab == "followups" {
-		b, err := v.actions(`s.fy = $1 AND s.region_id::text = ANY($2) AND EXISTS (SELECT 1 FROM org_structure.online_session_country k WHERE k.session_id = s.id AND k.country_id::text = ANY($3))`, true, v.fy, v.regionIDs(), allowed)
+		b, err := v.actions(v.seen()+` AND s.fy = $1 AND s.region_id::text = ANY($2) AND EXISTS (SELECT 1 FROM org_structure.online_session_country k WHERE k.session_id = s.id AND k.country_id::text = ANY($3))`, true, v.fy, v.regionIDs(), allowed)
 		if err != nil {
 			return nil, err
 		}
@@ -271,7 +310,7 @@ func (v *view) table(title, status, kind string, allowed []string) (*screensv1.P
 	if status == Planned {
 		order = "s.starts_at, s.id"
 	}
-	list, err := Briefs(v.ctx, v.s.DB, allowed, `s.fy = $2 AND ($3 = '' OR s.kind = $3) AND s.status = $4 AND s.region_id::text = ANY($5) AND EXISTS (SELECT 1 FROM org_structure.online_session_country k WHERE k.session_id = s.id AND k.country_id::text = ANY($1)) ORDER BY `+order, v.fy, kind, status, v.regionIDs())
+	list, err := Briefs(v.ctx, v.s.DB, allowed, v.seen()+` AND s.fy = $2 AND ($3 = '' OR s.kind = $3) AND s.status = $4 AND s.region_id::text = ANY($5) AND EXISTS (SELECT 1 FROM org_structure.online_session_country k WHERE k.session_id = s.id AND k.country_id::text = ANY($1)) ORDER BY `+order, v.fy, kind, status, v.regionIDs())
 	if err != nil {
 		return nil, err
 	}
@@ -349,11 +388,11 @@ var outcomes = desk.Choices{{"done", "Orientation completed"}, {"again", "Needs 
 var sent = map[string][2]string{"waiting": {"Waiting to go", "info"}, "accepted": {"Sent", "info"}, "delivered": {"Delivered", "success"}, "failed": {"Failed", "danger"}, "dropped": {"Not sent", "neutral"}}
 
 func (v *view) one(id string) (*screensv1.GetPageResponse, error) {
-	list, err := read(v.ctx, v.s.DB, `s.id::text = $1`, id)
+	list, err := read(v.ctx, v.s.DB, `s.id::text = $1 AND `+v.seen(), id)
 	if err != nil {
 		return nil, err
 	}
-	if len(list) == 0 || !slices.ContainsFunc(v.regions, func(r orgstructure.Region) bool { return r.ID == list[0].Region }) {
+	if len(list) == 0 || v.host != nil && list[0].Origin == "" || !slices.ContainsFunc(v.regions, func(r orgstructure.Region) bool { return r.ID == list[0].Region }) {
 		return nil, pagegate.ErrNotAvailable
 	}
 	m := list[0]
@@ -368,12 +407,16 @@ func (v *view) one(id string) (*screensv1.GetPageResponse, error) {
 	}
 	ids := orgstructure.IDs(in)
 	runs := m.Owner == v.p.UserID && m.Origin == ""
+	// Another country's meeting is this one's to look after, not to change.
+	hosts := m.Origin != "" && v.s.Service.Joined && len(hosted(m, in)) > 0 && (v.host != nil || len(hostsAt(v.access, m)) > 0)
 	base := Root + "/" + m.ID
 	text, tone := state(m.Status, m.Started, m.Sent, m.Starts, v.now)
 	h := &screensv1.PageHeader{Eyebrow: Kinds.Label(m.Kind), Title: m.Title, Description: m.ItemName, BackLabel: "Meetings and Orientations", BackHref: Root, Badges: []*screensv1.PageBadge{{Text: text, Tone: tone}}}
 	begun := m.Started != nil || m.Starts.Before(v.now)
 	if runs {
 		h.Actions = m.controls(base, begun)
+	} else if hosts {
+		h.Actions = m.hosting(base, begun)
 	}
 	zones, err := Zones(v.ctx, v.s.DB, ids)
 	if err != nil {
@@ -393,6 +436,9 @@ func (v *view) one(id string) (*screensv1.GetPageResponse, error) {
 	fact("When", whenWords(m, own)+" ("+m.Zone+")")
 	fact("Mode", Modes.Label(m.Mode))
 	fact("Organizer", m.OwnerName)
+	if m.Origin != "" {
+		fact("Planned in", "Another country's copy of Edify ("+m.Origin+"), where it is changed")
+	}
 	fact("Facilitator", m.Facilitator)
 	fact("Course and cohort", strings.Trim(m.Course+" "+m.Cohort, " "))
 	fact("SSA intervention", m.Intervention)
@@ -415,9 +461,9 @@ func (v *view) one(id string) (*screensv1.GetPageResponse, error) {
 		fact("Why cancelled", m.Outcome)
 	}
 	out.Blocks = append(out.Blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Facts{Facts: facts}})
-	var n Count
-	if err := v.s.DB.QueryRow(v.ctx, `SELECT `+counts+` FROM org_structure.meeting_person p WHERE p.session_id = $1::uuid AND p.removed_at IS NULL AND p.country_id::text = ANY($2)`, m.ID, ids).Scan(n.into()...); err != nil {
-		return nil, fmt.Errorf("meetings: counting the people: %w", err)
+	n, err := counted(v.ctx, v.s.DB, m.ID, ids)
+	if err != nil {
+		return nil, err
 	}
 	strip := []*screensv1.PageMetric{regional.MetricOf("Invited", regional.Count(n.Invited), "", ""), regional.MetricOf("Will attend", regional.Count(n.Yes), regional.Count(n.No)+" cannot, "+regional.Count(n.Invited-n.Yes-n.No-n.Help)+" no answer", ""), regional.MetricOf("Need help", regional.Count(n.Help), "", "")}
 	if begun || m.Status == Completed {
@@ -433,12 +479,12 @@ func (v *view) one(id string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	register, err := v.register(m, ids, runs, begun)
+	register, err := v.register(m, ids, runs || hosts, begun)
 	if err != nil {
 		return nil, err
 	}
 	out.Blocks = append(out.Blocks, where, register)
-	if runs && m.Status != Cancelled {
+	if (runs || hosts) && m.Status != Cancelled {
 		out.Selection = &screensv1.PageSelection{Noun: "people selected"}
 		add := func(label, path string) {
 			out.Selection.Actions = append(out.Selection.Actions, &screensv1.PageSelectionAction{Label: label, Href: base + path, Param: "ids", Joined: true})
@@ -495,6 +541,19 @@ func (m Meeting) controls(base string, begun bool) []*screensv1.PageAction {
 		out = append(out, desk.Button("Reschedule", base+"/move", false), desk.Button("Cancel meeting", base+"/cancel", false))
 	}
 	return append(out, desk.Button("Assign a follow-up", base+"/follow-up", false))
+}
+
+// hosting is what a country does with its own people at a meeting that
+// another country's copy planned.
+func (m Meeting) hosting(base string, begun bool) []*screensv1.PageAction {
+	follow := desk.Button("Assign a follow-up", base+"/follow-up", false)
+	switch {
+	case m.Status == Cancelled:
+		return nil
+	case begun || m.Status == Completed:
+		return []*screensv1.PageAction{desk.Button("Add someone who came", base+"/came", true), desk.Button("Mark everyone present", base+"/attendance?state=present", false), follow}
+	}
+	return []*screensv1.PageAction{desk.Button("Add people", base+"/people", true), follow}
 }
 
 // record is what the organizer wrote of a meeting held.
@@ -600,10 +659,10 @@ func (v *view) where(m Meeting, in []orgstructure.Country, zones map[string]*tim
 	return b, nil
 }
 
-// either is a count of this copy's people, or what another country's copy
-// sent back.
+// either is a count of this copy's people, with what another country's copy
+// sent back: a guest or a facilitator may be invited from here.
 func either(key, count string) string {
-	return `(CASE WHEN max(k.delivery) = 'here' THEN ` + count + ` ELSE COALESCE((max(k.counts::text)::jsonb->>'` + key + `')::int, 0) END)::int`
+	return `(CASE WHEN max(k.delivery) = 'here' THEN ` + count + ` ELSE COALESCE((max(k.counts::text)::jsonb->>'` + key + `')::int, 0) + ` + count + ` END)::int`
 }
 
 func (v *view) register(m Meeting, countries []string, runs, begun bool) (*screensv1.PageBlock, error) {
@@ -620,7 +679,7 @@ func (v *view) register(m Meeting, countries []string, runs, begun bool) (*scree
 	out := []*screensv1.PageRow{}
 	if _, err := pgx.ForEachRow(rows, []any{&id, &kind, &teacher, &name, &school, &schoolName, &in, &district, &answer, &note, &came, &trouble, &support, &outcome, &required, &late, &email, &phone, &rating, &comment, &message, &problem}, func() error {
 		who, at := &screensv1.PageCell{Text: name, Strong: true}, regional.Cell(regional.OrNone(schoolName))
-		if teacher != "" {
+		if teacher != "" && learns(v.access) {
 			who = regional.Link(name, "/teacher-learning/teachers/"+teacher)
 		}
 		if school != "" {
@@ -650,6 +709,9 @@ func (v *view) register(m Meeting, countries []string, runs, begun bool) (*scree
 			}
 			if m.Status != Cancelled && (begun || m.Status == Completed) {
 				desk.Act(r, desk.Menu("Record", Root+"/"+m.ID+"/person/"+id))
+			}
+			if support && m.Status != Cancelled {
+				desk.Act(r, desk.Menu("Arrange support", Root+"/"+m.ID+"/support/"+id))
 			}
 			if m.Status != Cancelled {
 				r.PickId, r.PickLabel = id, "Select "+name

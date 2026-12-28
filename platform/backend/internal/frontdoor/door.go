@@ -330,7 +330,7 @@ func (d *Door) leave(w http.ResponseWriter, r *http.Request) {
 
 // public are the pages somebody without an account opens. Without a country
 // they ask for one; a request is never guessed into a country.
-var public = regexp.MustCompile(`^/(loans/(apply|track)|loan-applications|apply/school-loan|lender|loan/(statement|agreement|track))(/|$)`)
+var public = regexp.MustCompile(`^/(loans/(apply|track)|loan-applications|apply/school-loan|learn|lender|loan/(statement|agreement|track))(/|$)`)
 
 // program are the gateway's own addresses, which only the phone app asks for
 // without a cookie.

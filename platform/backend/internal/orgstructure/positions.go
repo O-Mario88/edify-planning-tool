@@ -141,7 +141,7 @@ var Positions = []Position{
 	{Key: RETL, Title: "Regional Education Technology Lead", Short: "RETL", Role: "RegionalEducationTechnologyLead", Department: "Education Technology",
 		Scope: ScopeRegion, Seats: 1, Grants: []string{EdTech, EdTechManage, Reports, Recommend}, Page: "/regional/edtech"},
 	{Key: OTC, Title: "Teacher Online Learning Manager", Short: "TOLM", Role: "OnlineTrainingCoordinator", Department: "Teacher Online Learning",
-		Scope: ScopeRegion, Seats: 1, Grants: []string{OnlineTraining, OnlineManage, Meetings, Reports, Recommend}, Page: "/teacher-learning/dashboard"},
+		Scope: ScopeRegion, Seats: 1, Grants: []string{OnlineTraining, OnlineManage, Meetings, Reports, Recommend}, Page: "/dashboard"},
 }
 
 // Planners are the regional account roles that plan, cost and account for

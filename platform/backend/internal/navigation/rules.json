@@ -942,6 +942,13 @@
               "url": "/calendar"
             },
             {
+              "icon": 4,
+              "label": "Completed Activities",
+              "native": false,
+              "page_key": "completed_activities",
+              "url": "/completed-activities"
+            },
+            {
               "icon": 49,
               "label": "System Incidents",
               "native": true,
@@ -3611,6 +3618,13 @@
           "url": "/home"
         },
         {
+          "icon": 1,
+          "label": "My Plan",
+          "native": true,
+          "page_key": "my_plan",
+          "url": "/my-plan"
+        },
+        {
           "icon": 5,
           "label": "To-Do",
           "native": true,
@@ -3623,13 +3637,6 @@
           "native": false,
           "page_key": "messages",
           "url": "/messages"
-        },
-        {
-          "icon": 4,
-          "label": "Dashboard",
-          "native": true,
-          "page_key": "dashboard",
-          "url": "/dashboard"
         }
       ],
       "sections": [
@@ -3641,6 +3648,20 @@
               "native": true,
               "page_key": "dashboard",
               "url": "/dashboard"
+            },
+            {
+              "icon": 5,
+              "label": "Planning",
+              "native": true,
+              "page_key": "planning",
+              "url": "/planning"
+            },
+            {
+              "icon": 1,
+              "label": "My Plan",
+              "native": true,
+              "page_key": "my_plan",
+              "url": "/my-plan"
             },
             {
               "icon": 2,
@@ -3655,6 +3676,13 @@
               "native": true,
               "page_key": "calendar",
               "url": "/calendar"
+            },
+            {
+              "icon": 4,
+              "label": "Completed Activities",
+              "native": false,
+              "page_key": "completed_activities",
+              "url": "/completed-activities"
             },
             {
               "icon": 5,
@@ -4676,6 +4704,13 @@
           "url": "/home"
         },
         {
+          "icon": 1,
+          "label": "My Plan",
+          "native": true,
+          "page_key": "my_plan",
+          "url": "/my-plan"
+        },
+        {
           "icon": 5,
           "label": "To-Do",
           "native": true,
@@ -4688,13 +4723,6 @@
           "native": false,
           "page_key": "messages",
           "url": "/messages"
-        },
-        {
-          "icon": 4,
-          "label": "Dashboard",
-          "native": true,
-          "page_key": "dashboard",
-          "url": "/dashboard"
         }
       ],
       "sections": [
@@ -4708,11 +4736,32 @@
               "url": "/dashboard"
             },
             {
+              "icon": 5,
+              "label": "Planning",
+              "native": true,
+              "page_key": "planning",
+              "url": "/planning"
+            },
+            {
+              "icon": 1,
+              "label": "My Plan",
+              "native": true,
+              "page_key": "my_plan",
+              "url": "/my-plan"
+            },
+            {
               "icon": 7,
               "label": "Calendar",
               "native": true,
               "page_key": "calendar",
               "url": "/calendar"
+            },
+            {
+              "icon": 4,
+              "label": "Completed Activities",
+              "native": false,
+              "page_key": "completed_activities",
+              "url": "/completed-activities"
             },
             {
               "icon": 5,

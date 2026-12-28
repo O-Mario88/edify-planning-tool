@@ -14,6 +14,7 @@ service PortfolioAnalyticsService {
   rpc ComputePredictiveInsights(ComputePredictiveInsightsRequest) returns (ComputePredictiveInsightsResponse);
   rpc GenerateGlobalReport(GenerateGlobalReportRequest) returns (GenerateGlobalReportResponse);
   rpc RecommendActions(RecommendActionsRequest) returns (RecommendActionsResponse);
+  rpc AnalyzeTeacherLearning(AnalyzeTeacherLearningRequest) returns (AnalyzeTeacherLearningResponse);
 }
 
 message PortfolioSchool {
@@ -277,4 +278,38 @@ message RecommendActionsResponse {
   // The version of the conditions that were applied.
   string engine = 1;
   repeated RecommendedAction actions = 2;
+}
+
+// ── 6. Teacher Online Learning ───────────────────────────────────────────
+
+// How far one course's teachers are: counts, and never a name.
+message CourseProgress {
+  string course = 1;
+  int32 onboarded = 2;
+  int32 completed = 3;
+  // Onboarded teachers a current report shows to have stopped.
+  int32 quiet = 4;
+  // How much of its cohorts' time is over, from 0 to 1.
+  double elapsed = 5;
+  // Registrations by month, oldest first; the last month is still going on.
+  repeated int32 monthly_registrations = 6;
+}
+
+message CourseOutlook {
+  string course = 1;
+  // rising, falling, steady or unknown.
+  string trend = 2;
+  // The share, from 0 to 100, that will complete at this pace; absent while
+  // it is too early to say.
+  optional double expected_completion_pct = 3;
+  bool at_risk = 4;
+  string reason = 5;
+}
+
+message AnalyzeTeacherLearningRequest {
+  repeated CourseProgress courses = 1;
+}
+
+message AnalyzeTeacherLearningResponse {
+  repeated CourseOutlook courses = 1;
 }

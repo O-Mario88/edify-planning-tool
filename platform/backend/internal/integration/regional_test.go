@@ -231,11 +231,11 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 			t.Fatal(err)
 		}
 		queue, seen := []string{"/regional/workspace"}, map[string]bool{}
-		if p.position == "rvp" {
+		if p.position == "rvp" || p.position == "otc" {
 			queue = []string{"/dashboard"}
 		}
 		for _, section := range menu.GetSections() {
-			if section.GetLabel() == "REGION" {
+			if section.GetLabel() == "REGION" || p.position == "otc" && slices.Contains([]string{"ONLINE LEARNING", "PARTICIPANTS", "LEARNING RESULTS"}, section.GetLabel()) {
 				for _, item := range section.GetItems() {
 					queue = append(queue, item.GetUrl())
 				}
@@ -388,7 +388,7 @@ func TestRegionalPagesRefuseEveryoneElse(t *testing.T) {
 		"bto":  {"business-transformation"},
 		"rpl":  {"programs", "business-transformation", "edtech", "budget"},
 		"retl": {"edtech"},
-		"otc":  {"online-training"},
+		"otc":  {"online-training", "reports", "tasks"},
 	}
 	never := map[string][]string{
 		"hrd": {"direct-reports", "budget", "business-transformation"}, "bto": {"direct-reports", "hr"}, "rpl": {"direct-reports", "hr", "structure", "online-training"},

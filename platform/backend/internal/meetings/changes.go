@@ -47,7 +47,7 @@ type Meeting struct {
 	Sent, Started, HeldFrom, HeldTo                    *time.Time
 	Notes, Audience                                    []byte
 	Covered, Countries                                 []string
-	ActivityStatus                                     string
+	ActivityStatus, OwnerPosition                      string
 	ActivityDay                                        *time.Time
 }
 
@@ -55,7 +55,7 @@ const columns = `SELECT s.id::text, s.region_id::text, s.kind, s.mode, s.title, 
  s.starts_at, s.ends_on, s.minutes, s.time_zone, s.purpose, s.description, s.expected, s.priority_id, s.milestone_id, s.project_id, s.course_code, s.cohort_code, s.platform, s.join_link, s.access_notes, s.venue, s.district_id,
  s.travel_notes, s.materials, s.agenda, s.facilitator, s.ssa_intervention, s.outcome, s.recording, s.repeats, s.evidence_stored, s.evidence_name, COALESCE(s.series_id::text, ''), s.series_place, s.revision, s.reminders,
  s.sent_at, s.started_at, s.held_from, s.held_to, s.notes, s.audience, s.covered, ARRAY(SELECT k.country_id::text FROM org_structure.online_session_country k JOIN country_registry.country c ON c.id = k.country_id WHERE k.session_id = s.id ORDER BY c.name)::text[],
- COALESCE(act.status, ''), COALESCE(act.planned_date, (act.scheduled_date AT TIME ZONE '%s')::date)
+ COALESCE(act.status, ''), s.owner_position, COALESCE(act.planned_date, (act.scheduled_date AT TIME ZONE '%s')::date)
  FROM org_structure.online_session s LEFT JOIN activity_catalogue_item i ON i.id = s.catalogue_item_id LEFT JOIN activity act ON act.id = s.activity_id WHERE `
 
 // querier reads for a page or a save.
@@ -104,7 +104,12 @@ func (s *Service) Open(c *desk.Call, id string, lock bool) (Meeting, []orgstruct
 			return list[0], in, nil
 		}
 	}
-	return Meeting{}, nil, desk.Refuse("This meeting is not open to you.")
+	refused := desk.Refuse("This meeting is not open to you.")
+	if len(list) == 1 && list[0].Origin != "" {
+		// Host opens it to whoever looks after this country's people.
+		return list[0], nil, refused
+	}
+	return Meeting{}, nil, refused
 }
 
 func (m Meeting) planned() error {
@@ -376,7 +381,7 @@ func (s *Service) Attend(c *desk.Call, id string, people []string, state string)
 	if !slices.Contains([]string{"present", "partial", "absent"}, state) {
 		return 0, desk.Refuse("Choose present, part of it, or absent.")
 	}
-	m, in, err := s.Open(c, id, true)
+	m, in, err := s.Host(c, id, true)
 	if err != nil {
 		return 0, err
 	}
@@ -467,8 +472,8 @@ func (s *Service) Complete(c *desk.Call, id string, h Held) error {
 	if h.Recording != "" && (!strings.HasPrefix(h.Recording, "https://") || len(h.Recording) > 500) {
 		return desk.Refuse("Give the recording as an address that starts with https://.")
 	}
-	var n Count
-	if _, err := c.One(`SELECT `+counts+` FROM org_structure.meeting_person p WHERE p.session_id = $1::uuid AND p.removed_at IS NULL`, []any{id}, n.into()...); err != nil {
+	n, err := s.count(c, id)
+	if err != nil {
 		return err
 	}
 	if n.Invited > 0 && n.Came() == 0 {
@@ -538,7 +543,7 @@ func (h Held) times(zone *time.Location) (from, to time.Time, err error) {
 
 // Assign gives somebody something to do, as the meeting decided.
 func (s *Service) Assign(c *desk.Call, id string, x Action) (string, error) {
-	m, in, err := s.Open(c, id, true)
+	m, in, err := s.Host(c, id, true)
 	if err != nil {
 		return "", err
 	}
@@ -593,6 +598,11 @@ func (s *Service) Done(c *desk.Call, action, note string) error {
 	}
 	if !found {
 		return desk.Refuse("This follow-up is done already, or is not yours.")
+	}
+	// Somebody who was helped needs it no more, once all that was asked for
+	// them is done.
+	if _, err := c.Exec(`UPDATE org_structure.meeting_person p SET needs_support = false FROM org_structure.meeting_action x WHERE x.id::text = $1 AND p.id = x.person_id AND NOT EXISTS (SELECT 1 FROM org_structure.meeting_action y WHERE y.person_id = p.id AND y.done_at IS NULL)`, action); err != nil {
+		return err
 	}
 	if owner != c.Person.UserID {
 		c.Tells(desk.Notice{Event: "meeting.done", Category: "schedule", Priority: "low", Title: "Follow-up done", Body: cut(what, 300), Kind: "meeting", ID: orgstructure.ShortID(meeting), Sender: c.Person.UserID}, owner)

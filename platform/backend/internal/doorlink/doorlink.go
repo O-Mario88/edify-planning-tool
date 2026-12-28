@@ -157,6 +157,9 @@ func (l *Link) put(ctx context.Context, path string, body any) error {
 type Country struct {
 	Code string `json:"code"`
 	Name string `json:"name"`
+	// Its clock and its money, for work planned with it.
+	TimeZone string `json:"timeZone"`
+	Currency string `json:"currency"`
 }
 
 // Countries are the ones open now, as the door lists them to anybody. It

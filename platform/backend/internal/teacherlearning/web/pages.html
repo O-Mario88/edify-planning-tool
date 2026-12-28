@@ -1,0 +1,151 @@
+{{define "top"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>{{.Title}} · Edify</title>
+<meta property="og:site_name" content="Edify">
+<meta property="og:title" content="{{.Title}} · Edify">
+<meta property="og:description" content="Online learning for teachers with Edify. No account or password needed.">
+<link rel="stylesheet" href="/apply/static/portal.css?v={{.Version}}">
+<link rel="icon" href="/apply/static/edify-logo-navy.png">
+</head>
+<body>
+<header class="hero">
+  <div class="hero__inner">
+    <img class="hero__logo" src="/apply/static/edify-logo-white.png" alt="Edify" width="92" height="38">
+    <p class="hero__eyebrow">{{.Eyebrow}}</p>
+    <h1>{{.Title}}</h1>
+    {{if .Lede}}<p class="hero__lede">{{.Lede}}</p>{{end}}
+    {{if .Facts}}<ul class="hero__facts">{{range .Facts}}<li>{{.}}</li>{{end}}</ul>{{end}}
+  </div>
+</header>
+<main class="page" id="main">
+{{end}}
+
+{{define "bottom"}}
+<p class="footer">Edify · Teacher online learning · <a href="/learn/privacy">How we use your details</a></p>
+</main>
+{{if .Script}}<script src="/learn/static/register.js?v={{.Version}}" defer></script>{{end}}
+</body>
+</html>
+{{end}}
+
+{{define "problem"}}{{if .}}<span class="error" role="alert">{{.}}</span>{{end}}{{end}}
+
+{{define "message"}}{{template "top" .}}
+<section class="card"><p class="section__copy">{{.Message}}</p></section>
+{{template "bottom" .}}{{end}}
+
+{{define "register"}}{{template "top" .}}
+{{if .Problem}}<div class="notice notice--danger" role="alert" tabindex="-1" id="problems"><p><strong>{{.Problem}}</strong></p></div>{{end}}
+<form id="register-form" method="post" action="{{.Action}}" data-schools="{{.Action}}/schools" autocomplete="on">
+  <input type="hidden" name="key" value="{{.Key}}">
+  <input type="hidden" name="stamp" value="{{.Stamp}}">
+  <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+  <section class="card" aria-labelledby="s-you">
+    <div class="section__head"><span class="section__step" aria-hidden="true">1</span><div><h2 class="section__title" id="s-you">About you</h2><p class="section__copy">Give an email address or a telephone number, or both.</p></div></div>
+    <div class="field"><label for="name">Your full name</label><input type="text" id="name" name="name" value="{{.Get "name"}}" required maxlength="200" autocomplete="name"></div>
+    <div class="grid grid--two">
+      <div class="field"><label for="email">Email</label><input type="email" id="email" name="email" value="{{.Get "email"}}" maxlength="254" inputmode="email" autocomplete="email"></div>
+      <div class="field"><label for="phone">Telephone</label><input type="tel" id="phone" name="phone" value="{{.Get "phone"}}" maxlength="32" inputmode="tel" autocomplete="tel"></div>
+    </div>
+    <div class="grid grid--two">
+      <div class="field"><label for="whatsapp">WhatsApp number <span class="optional">(if different)</span></label><input type="tel" id="whatsapp" name="whatsapp" value="{{.Get "whatsapp"}}" maxlength="32" inputmode="tel"></div>
+      <div class="field"><label for="post">What you do</label><select id="post" name="post">{{range .Posts}}<option value="{{index . 0}}"{{if $.Is "post" (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="s-school">
+    <div class="section__head"><span class="section__step" aria-hidden="true">2</span><div><h2 class="section__title" id="s-school">Your school</h2><p class="section__copy">Your school does not need to work with Edify already.</p></div></div>
+    <div class="field"><label for="district">District</label><select id="district" name="district" required><option value="">Choose your district</option>{{range .Districts}}<option value="{{index . 0}}"{{if $.Is "district" (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
+    <div class="field"><label for="school">School name</label><span class="help" id="school-help">Type a few letters and choose your school. If it is not in the list, type its full name.</span><input type="text" id="school" name="school" value="{{.Get "school"}}" list="schools" required maxlength="300" autocomplete="off" aria-describedby="school-help"><datalist id="schools"></datalist></div>
+    {{if .Unlisted}}<p class="help" id="new-help">Only if your school was not in the list:</p>
+    <div class="grid grid--two">
+      <div class="field"><label for="level">Level <span class="optional">(optional)</span></label><select id="level" name="level"><option value="">Choose</option>{{range .Levels}}<option value="{{index . 0}}"{{if $.Is "level" (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
+      <div class="field"><label for="area">Village or area <span class="optional">(optional)</span></label><input type="text" id="area" name="area" value="{{.Get "area"}}" maxlength="200"></div>
+      <div class="field"><label for="contact_name">Head teacher's name <span class="optional">(optional)</span></label><input type="text" id="contact_name" name="contact_name" value="{{.Get "contact_name"}}" maxlength="200"></div>
+      <div class="field"><label for="contact_phone">School's telephone <span class="optional">(optional)</span></label><input type="tel" id="contact_phone" name="contact_phone" value="{{.Get "contact_phone"}}" maxlength="32"></div>
+    </div>{{else}}<p class="help">This cohort is for teachers of schools that work with Edify, so choose your school from the list.</p>{{end}}
+  </section>
+
+  <section class="card" aria-labelledby="s-teach">
+    <div class="section__head"><span class="section__step" aria-hidden="true">3</span><div><h2 class="section__title" id="s-teach">Your teaching</h2><p class="section__copy">All of this is optional.</p></div></div>
+    <fieldset class="field"><legend>Classes you teach</legend>{{range .Grades}}<label class="check"><input type="checkbox" name="grades" value="{{index . 0}}"{{if $.Has "grades" (index . 0)}} checked{{end}}> <span>{{index . 1}}</span></label>{{end}}</fieldset>
+    <div class="grid grid--two">
+      <div class="field"><label for="subjects">Subjects</label><input type="text" id="subjects" name="subjects" value="{{.Get "subjects"}}" maxlength="400" placeholder="English, Mathematics"></div>
+      <div class="field"><label for="qualification">Qualification</label><select id="qualification" name="qualification"><option value="">Choose</option>{{range .Qualifications}}<option value="{{index . 0}}"{{if $.Is "qualification" (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
+      <div class="field"><label for="experience">Years of teaching</label><input type="number" id="experience" name="experience" value="{{.Get "experience"}}" min="0" max="70" inputmode="numeric"></div>
+      <div class="field"><label for="language">Language you prefer to learn in</label><input type="text" id="language" name="language" value="{{.Get "language"}}" maxlength="40"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="s-tech">
+    <div class="section__head"><span class="section__step" aria-hidden="true">4</span><div><h2 class="section__title" id="s-tech">Learning online</h2><p class="section__copy">So that we can help you begin.</p></div></div>
+    <label class="check"><input type="checkbox" name="smartphone" value="on"{{if .Get "smartphone"}} checked{{end}}> <span>I have a smartphone</span></label>
+    <label class="check"><input type="checkbox" name="computer" value="on"{{if .Get "computer"}} checked{{end}}> <span>I have, or can use, a computer</span></label>
+    <label class="check"><input type="checkbox" name="before" value="on"{{if .Get "before"}} checked{{end}}> <span>I have learned online before</span></label>
+    <label class="check"><input type="checkbox" name="account" value="on"{{if .Get "account"}} checked{{end}}> <span>I already have a TalentLMS account with Edify</span></label>
+    <div class="field"><label for="internet">Internet where you learn</label><select id="internet" name="internet"><option value="">Choose</option>{{range .Internets}}<option value="{{index . 0}}"{{if $.Is "internet" (index . 0)}} selected{{end}}>{{index . 1}}</option>{{end}}</select></div>
+    <div class="field"><label for="needs">Anything that would help you learn <span class="optional">(optional)</span></label><textarea id="needs" name="needs" rows="3" maxlength="1000">{{.Get "needs"}}</textarea></div>
+  </section>
+
+  <section class="card consent">
+    <label class="check"><input type="checkbox" name="consent" value="on" required{{if .Get "consent"}} checked{{end}}> <span>I agree that Edify keeps these details to run this course, as the <a href="/learn/privacy" target="_blank" rel="noopener">privacy notice</a> says.</span></label>
+    <label class="check"><input type="checkbox" name="write" value="on"{{if .Get "write"}} checked{{end}}> <span>Edify may write to me about my course and its meetings.</span></label>
+    <p class="actions"><button class="button" id="submit-button" type="submit">Register</button></p>
+  </section>
+</form>
+{{template "bottom" .}}{{end}}
+
+{{define "done"}}{{template "top" .}}
+<section class="card receipt">
+  <p class="reference">{{.Reference}}</p>
+  <p class="section__copy">{{.Message}}</p>
+  <p class="fine">Keep this reference. You need no Edify account: your course is on TalentLMS, and its invitation comes once you are approved.</p>
+</section>
+{{template "bottom" .}}{{end}}
+
+{{define "invitation"}}{{template "top" .}}
+{{if .Said}}<div class="notice notice--success" role="status"><p><strong>{{.Said}}</strong></p></div>{{end}}
+{{if .Problem}}<div class="notice notice--danger" role="alert"><p><strong>{{.Problem}}</strong></p></div>{{end}}
+{{if .Gone}}<div class="notice notice--warning" role="status"><p><strong>{{.Gone}}</strong></p></div>{{end}}
+<section class="card">
+  <dl class="facts">{{range .Details}}<div><dt>{{index . 0}}</dt><dd>{{index . 1}}</dd></div>{{end}}</dl>
+  {{if .Open}}<p class="actions">{{if .Join}}<a class="button" href="{{.Join}}" rel="noopener">Join the meeting</a> {{end}}<a class="button button--quiet" href="{{.Action}}/calendar.ics">Add to my calendar</a></p>{{end}}
+</section>
+{{if .Open}}<form class="card" method="post" action="{{.Action}}">
+  <h2 class="section__title">Will you come?</h2>
+  {{range .Answers}}<label class="check"><input type="radio" name="answer" value="{{index . 0}}" required{{if $.Is "answer" (index . 0)}} checked{{end}}> <span>{{index . 1}}</span></label>{{end}}
+  <div class="field"><label for="note">Anything we should know <span class="optional">(optional)</span></label><textarea id="note" name="note" rows="3" maxlength="1000"></textarea></div>
+  <p class="actions"><button class="button" type="submit">Send my answer</button></p>
+</form>{{end}}
+{{if .Rate}}<form class="card" method="post" action="{{.Action}}">
+  <h2 class="section__title">How useful was it?</h2>
+  {{range .Scores}}<label class="check"><input type="radio" name="rating" value="{{index . 0}}" required{{if $.Is "rating" (index . 0)}} checked{{end}}> <span>{{index . 1}}</span></label>{{end}}
+  <div class="field"><label for="comment">What should be better next time? <span class="optional">(optional)</span></label><textarea id="comment" name="comment" rows="3" maxlength="2000"></textarea></div>
+  <p class="actions"><button class="button" type="submit">Send</button></p>
+</form>{{end}}
+{{template "bottom" .}}{{end}}
+
+{{define "feedback"}}{{template "top" .}}
+{{if .Problem}}<div class="notice notice--danger" role="alert"><p><strong>{{.Problem}}</strong></p></div>{{end}}
+<form class="card" method="post" action="{{.Action}}">
+  <fieldset class="field"><legend>How useful was the course for your teaching?</legend>{{range .Scores}}<label class="check"><input type="radio" name="useful" value="{{index . 0}}" required{{if $.Is "useful" (index . 0)}} checked{{end}}> <span>{{index . 1}}</span></label>{{end}}</fieldset>
+  <fieldset class="field"><legend>How sure are you that you can use it in class?</legend>{{range .Scores}}<label class="check"><input type="radio" name="confident" value="{{index . 0}}" required{{if $.Is "confident" (index . 0)}} checked{{end}}> <span>{{index . 1}}</span></label>{{end}}</fieldset>
+  <div class="field"><label for="comment">What changed in your classroom, or what would help? <span class="optional">(optional)</span></label><textarea id="comment" name="comment" rows="4" maxlength="2000">{{.Get "comment"}}</textarea></div>
+  <p class="actions"><button class="button" type="submit">Send</button></p>
+</form>
+{{template "bottom" .}}{{end}}
+
+{{define "privacy"}}{{template "top" .}}
+<section class="card prose">
+  <h2>What we keep</h2><p>Your name, how to reach you, your school, what you teach, what you learn with, and how far you are in your course.</p>
+  <h2>Why</h2><p>To give you a place on the course, open your TalentLMS account, invite you to its meetings, help you when something does not work, and see whether the course helps teachers and learners.</p>
+  <h2>Who sees it</h2><p>Edify's staff who run online learning, and those who work with your school in your country. We do not publish it or sell it. TalentLMS, which runs the courses, gets your name and address when your account is opened.</p>
+  <h2>Your choices</h2><p>Messages about your course come only if you agreed to them. You can ask to see your details, correct them, or have them taken away: write to the person who gave you the registration link, or to the Edify office in your country.</p>
+</section>
+{{template "bottom" .}}{{end}}
