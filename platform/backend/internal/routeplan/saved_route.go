@@ -56,7 +56,7 @@ func readSettings(raw []byte) *routeSettings {
 // has no usable point; any other was planned meanwhile, and stays news.
 func settingsOf(req saveRouteHTTPRequest, planned []school) routeSettings {
 	start := parseHHMM(req.WorkStart, startMinutes())
-	end := parseHHMM(req.WorkEnd, start+Rules.Day.AvailableMinutes)
+	end := parseHHMM(req.WorkEnd, workEndMinutes(start))
 	st := routeSettings{WorkStart: clock(start), WorkEnd: clock(end), VisitMinutes: req.VisitLength, Locked: []string{}, LeftOut: []leftOut{}}
 	if st.VisitMinutes <= 0 {
 		st.VisitMinutes = Rules.Day.VisitMinutes
@@ -263,12 +263,32 @@ func (r *SmartRouteResult) addLeft(left []leftOut, planned []school, prios map[s
 			if sc.pin.SchoolId != x.SchoolID || !sc.placed() {
 				continue
 			}
-			r.Excluded = append(r.Excluded, ExcludedSchool{SchoolID: x.SchoolID, SchoolCode: sc.pin.Code, SchoolName: sc.pin.Name,
-				District: sc.pin.District, PlannedActivityID: sc.pin.ActivityId, LocationStatus: sc.pin.LocationStatus,
-				ReasonCode: x.ReasonCode, Reason: leftReason(x.ReasonCode, started), Priority: prios[x.SchoolID]})
+			r.exclude(sc, x.ReasonCode, leftReason(x.ReasonCode, started), prios[x.SchoolID])
 		}
 	}
+}
+
+func (r *SmartRouteResult) exclude(sc school, code, reason string, priority SchoolPriority) {
+	r.Excluded = append(r.Excluded, ExcludedSchool{SchoolID: sc.pin.SchoolId, SchoolCode: sc.pin.Code, SchoolName: sc.pin.Name,
+		District: sc.pin.District, PlannedActivityID: sc.pin.ActivityId, LocationStatus: sc.pin.LocationStatus,
+		ReasonCode: code, Reason: reason, Priority: priority})
 	r.Totals.SchoolsExcluded = len(r.Excluded)
+}
+
+// stillLeftReason is the words for a planned school the route on screen was
+// already without when the person changed it: changing the order brings none
+// of them back, and hides none.
+func stillLeftReason(code string) string {
+	switch code {
+	case leftForHours:
+		return "It did not fit the working day. Press Optimize to try it again."
+	case leftNoRoad:
+		return "No drivable road to it was found."
+	case leftByChoice:
+		return "You took this school off the route."
+	default:
+		return leftReason(code, false)
+	}
 }
 
 // planChanges is what My Plan changed since the route was saved, in words.

@@ -438,3 +438,6 @@ html:not(.theme-dark) [data-page='smart-route'] { background: linear-gradient(18
 @media (max-width: 22.4rem) {
   .sr-quick [data-edify-date-picker] > button > svg { display: none; }
 }
+/* The one figure that is a word ("Unavailable"): it keeps inside its card. */
+[data-page='smart-route'] .sr-kpi[data-kpi='traffic'] p.sr-kpi__value { font-size: clamp(12px, 1.05vw, 17px) !important; white-space: normal; overflow-wrap: anywhere; }
+[data-page='smart-route'] .sr-kpi > div { min-width: 0; }

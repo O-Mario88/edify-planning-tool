@@ -62,6 +62,8 @@ import {
 import type { GetSchoolDistanceResponse, ItineraryStop, SavedFieldDay, SchoolPin, Suggestion } from '@/gen/edify/routes/v1/routes_pb';
 import {
   dayClock,
+  dayProblem,
+  directionsOver,
   fieldDayState,
   hoursMinutes,
   kampalaToday,
@@ -70,6 +72,8 @@ import {
   LEFT_BY_CHOICE,
   legFigures,
   schoolsToRoute,
+  stillLeftOut,
+  VISIT_MINUTES,
   withPlanChanges,
 } from '@/lib/routePlanner';
 import { isUganda } from '@/lib/home';
@@ -87,6 +91,8 @@ import type {
   SmartStopData,
 } from '@/lib/routePlanner';
 
+import { smartApi } from '@/lib/smartRouteApi';
+
 import { GpsCaptureModal } from './GpsCaptureModal';
 import { InAppNavigationPanel } from './InAppNavigationPanel';
 import { RouteIcon } from './RouteIcons';
@@ -94,6 +100,7 @@ import { QuickSelect } from './QuickSelect';
 import { RouteBottomRow, RouteKpiStrip, RouteSsaTab } from './RouteInsights';
 import { RouteMap } from './RouteMap';
 import { NearbyCard } from './RouteParts';
+import { RoadConditionModal, RoadReportsModal } from './RoadReports';
 import './route.css';
 
 const card = 'rounded-[16px] border border-[var(--edify-border)] bg-[var(--edify-card-surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]';
@@ -125,18 +132,6 @@ async function askLegacy(op: 'pins' | 'distance' | 'changes' | 'save' | 'record'
   return body;
 }
 
-async function smartApi<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(typeof data?.error === 'string' ? data.error : 'Smart Route request failed.');
-  }
-  return data as T;
-}
-
 const LOCATION_CHANGES_EVERY_MS = 60_000;
 
 /** The phone's itinerary sheet: how far it rests when peeking, half open and open, in rem. */
@@ -155,6 +150,8 @@ export interface RoutePlannerProps {
   near?: string;
   /** Optional comma-separated school IDs to launch In-App Navigation immediately (from School Profile Get Directions). */
   navigate?: string;
+  /** Said on opening, when the address could not be opened as asked. */
+  notice?: string;
 }
 
 function smartStopToItineraryStop(st: SmartStopData): ItineraryStop {
@@ -199,7 +196,7 @@ function priorityBadgeStyle(band: string): { label: string; cls: string } {
   }
 }
 
-export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, district, cluster, near = '', navigate = '' }: RoutePlannerProps) {
+export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, district, cluster, near = '', navigate = '', notice = '' }: RoutePlannerProps) {
   void _existingWebUrl;
   const router = useRouter();
   const day = useMemo(() => fromJson(GetFieldDayResponseSchema, dayJson), [dayJson]);
@@ -261,9 +258,11 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
   const [selectedPin, setSelectedPin] = useState<SchoolPin | null>(null);
   const [pair, setPair] = useState<GetSchoolDistanceResponse | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(day.provider?.message || null);
+  const [message, setMessage] = useState<string | null>(notice || day.provider?.message || null);
   const [allNearby, setAllNearby] = useState(Boolean(day.focus));
   const [showReportModal, setShowReportModal] = useState(false);
+  const [showRoadReports, setShowRoadReports] = useState(false);
+  const [mayReviewRoads, setMayReviewRoads] = useState(false);
   const [openStop, setOpenStop] = useState('');
   const [gpsModalTarget, setGpsModalTarget] = useState<{
     schoolId: string;
@@ -314,6 +313,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
       owner_role: string;
       result: SmartRouteResultData;
       road_conditions: RoadConditionReportData[];
+      may_review_roads: boolean;
       calendar_rules: CalendarRulesData;
       saved_plan: SavedRoutePlanData | null;
       reopened: boolean;
@@ -323,6 +323,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
         setOwnerMeta({ name: payload.owner_name, role: payload.owner_role });
         setSmartResult(payload.result);
         setRoadConditions(payload.road_conditions ?? []);
+        setMayReviewRoads(payload.may_review_roads);
         setCalendarRules(payload.calendar_rules ?? null);
         const ids = schoolsToRoute(payload.result);
         if (ids.length > 0) {
@@ -389,12 +390,11 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
     async (
       idsOverride?: string[],
       modeOverride?: SmartOptimizationMode,
-      locksOverride?: ReadonlySet<string>,
+      { takenOff = '', keepOrder = false }: { takenOff?: string; keepOrder?: boolean } = {},
     ) => {
       const idsToPlan = idsOverride ?? selectedSchoolIds;
       if (idsToPlan.length === 0) return false;
       const chosenMode = modeOverride ?? mode;
-      const locks = locksOverride ?? lockedIds;
       const startCfg = resolveStart();
       setBusy(true);
       setMessage(null);
@@ -415,15 +415,14 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
             end: returnToStart ? startCfg.point : null,
             end_label: returnToStart ? startCfg.label : '',
             school_ids: idsToPlan,
-            locked_school_ids: [...locks],
+            locked_school_ids: [...lockedIds],
+            left_out: stillLeftOut(smartResult, idsToPlan, takenOff).filter((x) => !validation?.gone_school_ids.includes(x.school_id)),
+            keep_order: keepOrder,
           }),
         });
         setSmartResult(res.result);
         setMode(chosenMode === 'as_given' ? mode : chosenMode);
-        setSelectedSchoolIds([
-          ...res.result.stops.map((s) => s.school_id),
-          ...res.result.excluded.map((e) => e.school_id),
-        ]);
+        setSelectedSchoolIds(schoolsToRoute(res.result));
         if (res.result.warnings.length > 0 && !res.result.path_is_road) {
           setMessage(res.result.warnings[0] ?? null);
         }
@@ -435,8 +434,15 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
         setBusy(false);
       }
     },
-    [day.date, lockedIds, mode, resolveStart, returnToStart, selectedSchoolIds, transportMode, visitMinutes, workEnd, workStart],
+    [day.date, lockedIds, mode, resolveStart, returnToStart, selectedSchoolIds, smartResult, transportMode, validation, visitMinutes, workEnd, workStart],
   );
+
+  // A road report was filed, confirmed or cleared: the same route, judged again.
+  const roadsChanged = async (reports: RoadConditionReportData[], said: string) => {
+    setRoadConditions(reports);
+    if (smartResult && smartResult.stops.length > 0) await runOptimize(smartResult.stops.map((s) => s.school_id), smartResult.mode, { keepOrder: true });
+    setMessage(said);
+  };
 
   // Take My Plan's changes into the route on screen. The saved route stays as it was until it is saved again.
   const takePlanChanges = async () => {
@@ -494,8 +500,11 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
 
   // Launch 100% In-App Turn-by-Turn Navigation inside Edify (Section 6).
   const openInAppDirections = useCallback(
-    async (schoolIds: string[], explicitOrigin?: LatLngPoint) => {
-      if (schoolIds.length === 0) return;
+    async (schoolIds: string[], explicitOrigin?: LatLngPoint, from?: { point: LatLngPoint; label: string } | null) => {
+      if (schoolIds.length === 0) {
+        setMessage('Every school on this route has been reached.');
+        return;
+      }
       setRightOpen(true);
       setRightTab('directions');
       setDirLoading(true);
@@ -503,8 +512,11 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
       setActiveAltId(null);
       try {
         const startCfg = resolveStart();
-        const origin = explicitOrigin ?? userGps ?? startCfg.point ?? undefined;
-        const originLabel = explicitOrigin ? 'Current GPS Location' : userGps ? 'Current GPS Location' : startCfg.label;
+        // Where the person is now is only where today's travel starts.
+        const isToday = day.date === kampalaToday();
+        const here = explicitOrigin ?? (isToday ? userGps : null);
+        const origin = here ?? from?.point ?? startCfg.point ?? undefined;
+        const originLabel = here ? 'Current GPS Location' : from?.label ?? startCfg.label;
         const data = await smartApi<InAppDirectionsData>('smart-route/directions', {
           method: 'POST',
           body: JSON.stringify({
@@ -512,6 +524,10 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
             origin_label: originLabel,
             school_ids: schoolIds,
             transport_mode: transportMode,
+            date: day.date,
+            work_start: workStart,
+            visit_minutes: visitMinutes,
+            leaving_now: isToday && (fieldDay.running || Boolean(explicitOrigin)),
           }),
         });
         setDirections(data);
@@ -521,8 +537,14 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
         setDirLoading(false);
       }
     },
-    [resolveStart, transportMode, userGps],
+    [day.date, fieldDay.running, resolveStart, transportMode, userGps, visitMinutes, workStart],
   );
+
+  // The way through the route: on a running day, only what is still ahead.
+  const routeDirections = (explicitOrigin?: LatLngPoint) => {
+    const { ids, from } = directionsOver(smartResult?.stops ?? [], saved?.stops ?? [], fieldDay.running);
+    void openInAppDirections(ids, explicitOrigin, from);
+  };
 
   // If navigated directly from a School Profile's "Get Directions" button (?navigate=schoolId)
   useEffect(() => {
@@ -708,7 +730,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
   const removeStop = (schoolId: string) => {
     const next = selectedSchoolIds.filter((id) => id !== schoolId);
     setSelectedSchoolIds(next);
-    if (next.length > 0) void runOptimize(next, mode);
+    if (next.length > 0) void runOptimize(next, mode, { takenOff: schoolId });
   };
 
   const toggleLock = (schoolId: string) => {
@@ -724,23 +746,26 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
   };
 
   const requestCurrentGpsAsStart = () => {
-    setStartChoice('current_gps');
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setMessage('Device GPS is unavailable in this browser.');
       return;
     }
+    setMessage('Finding your location…');
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         const pt = { lat: coords.latitude, lng: coords.longitude };
+        // Only now is it where the route starts: until then, and if it is refused, the start stays as it was.
+        setStartChoice('current_gps');
         setGpsStart(pt);
         setUserGps(pt);
         setMessage(`Starting point set to your current GPS (${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)}).`);
       },
-      () => setMessage(`Could not read device GPS. Choose ${isUganda() ? 'Kampala Office or ' : ''}First School instead.`),
+      () => setMessage('Your location could not be read, so the start location has not changed. Allow location access and choose it again.'),
       { enableHighAccuracy: true, timeout: 10_000 },
     );
   };
 
+  const settingsProblem = dayProblem(workStart, workEnd, visitMinutes);
   const totals = smartResult?.totals;
   const chip =
     totals && totals.schools_included > 0
@@ -1039,8 +1064,9 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
 
             <label className="sr-field">
               <span className="sr-field__title">Visit Duration <small>(minutes per school)</small></span>
-              <input type="number" min={15} max={240} step={15} value={visitMinutes} onChange={(e) => setVisitMinutes(Number(e.target.value) || 60)} />
+              <input type="number" min={VISIT_MINUTES.min} max={VISIT_MINUTES.max} step={15} value={visitMinutes || ''} onChange={(e) => setVisitMinutes(Number(e.target.value))} />
             </label>
+            {settingsProblem ? <p className="text-[12px] font-semibold text-[var(--edify-danger-text)]" role="alert">{settingsProblem}</p> : null}
 
             <div className="sr-field">
               <span className="sr-field__title"><Car className="h-4 w-4" aria-hidden="true" /> Vehicle Type</span>
@@ -1056,6 +1082,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
                   </button>
                 ))}
               </div>
+              {smartResult?.transport_note ? <p className="mt-1 text-[12px] text-[var(--edify-text-muted)]">{smartResult.transport_note}</p> : null}
             </div>
 
             <label className="sr-field">
@@ -1081,7 +1108,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
 
             <button
               type="button"
-              disabled={busy || selectedSchoolIds.length === 0}
+              disabled={busy || selectedSchoolIds.length === 0 || Boolean(settingsProblem)}
               onClick={() => {
                 setConfigOpen(false);
                 void runOptimize();
@@ -1219,7 +1246,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
                 onClick={() => {
                   setRightTab('directions');
                   if (!directions && (smartResult?.stops.length ?? 0) > 0) {
-                    void openInAppDirections(smartResult!.stops.map((s) => s.school_id));
+                    routeDirections();
                   }
                 }}
               >
@@ -1245,8 +1272,11 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
                 activeAlternativeId={activeAltId}
                 onSelectAlternative={setActiveAltId}
                 onRecalculateFromGps={(origin) => {
-                  const targetIds = directions?.stops.map((s) => s.school_id) ?? (smartResult?.stops ?? []).map((s) => s.school_id);
-                  if (targetIds.length > 0) void openInAppDirections(targetIds, origin);
+                  // A school reached since the directions were asked for is no longer ahead.
+                  const reached = new Set((saved?.stops ?? []).filter((c) => c.arrivedAt).map((c) => c.schoolId));
+                  const ahead = directions?.stops.map((s) => s.school_id).filter((id) => !reached.has(id));
+                  if (ahead) void openInAppDirections(ahead, origin);
+                  else routeDirections(origin);
                 }}
                 onUserLocationChange={setUserGps}
                 onClose={() => setRightTab('itinerary')}
@@ -1292,7 +1322,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
                   <ol className="sr-stops" aria-label="Optimized school stop sequence">
                     {smartResult.start_label ? (
                       <li className="sr-stop" data-kind="start">
-                        <span className="sr-stop__num">1</span>
+                        <span className="sr-stop__num"><MapPin className="h-3.5 w-3.5" aria-hidden="true" /></span>
                         <div className="sr-stop__text"><p className="sr-stop__name">{smartResult.start_label} (Start)</p></div>
                         <span className="sr-stop__time">{smartResult.work_start}</span>
                       </li>
@@ -1307,7 +1337,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
                         : 'First stop';
                       return (
                         <li key={st.school_id} className="sr-stop" data-kind={idx === 0 && !smartResult.start_label ? 'start' : undefined} data-priority={(st.priority?.band ?? 'routine') !== 'routine' || undefined}>
-                          <span className="sr-stop__num">{smartResult.start_label ? st.order + 1 : st.order}</span>
+                          <span className="sr-stop__num">{st.order}</span>
                           <div className="sr-stop__text">
                             <p className="sr-stop__name" title={`${st.school_name} (${badge.label})`}>{st.school_name}<span className="sr-only"> ({badge.label})</span></p>
                             <p className="sr-stop__meta">{leg}</p>
@@ -1349,8 +1379,12 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
                         <span className="sr-stop__num"><Flag className="h-3.5 w-3.5" aria-hidden="true" /></span>
                         <div className="sr-stop__text">
                           <p className="sr-stop__name">Return to {smartResult.end_label}</p>
+                          {smartResult.return_conflict ? (
+                            <p className="sr-stop__conflict"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> {smartResult.return_conflict}</p>
+                          ) : null}
                           {smartResult.return_leg_meters ? <p className="sr-stop__meta">{km(smartResult.return_leg_meters)} • {hoursMinutes(smartResult.return_leg_seconds ?? 0)}</p> : null}
                         </div>
+                        {smartResult.return_arrival ? <span className="sr-stop__time">{smartResult.return_arrival}</span> : null}
                       </li>
                     ) : null}
                   </ol>
@@ -1408,10 +1442,10 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
 
                 {/* Primary Right-Panel Action Bar: 100% In-App Get Directions + Re-optimize / Revert */}
                 <div className="sr-list-actions">
-                  <button type="button" disabled={busy || !(smartResult?.stops.length)} data-action="get-directions-in-app" onClick={() => void openInAppDirections((smartResult?.stops ?? []).map((s) => s.school_id))} data-lead="">
+                  <button type="button" disabled={busy || !(smartResult?.stops.length)} data-action="get-directions-in-app" onClick={() => routeDirections()} data-lead="">
                     <Navigation className="h-3.5 w-3.5" aria-hidden="true" /> Get Directions
                   </button>
-                  <button type="button" disabled={busy || selectedSchoolIds.length === 0} onClick={() => void runOptimize()}>
+                  <button type="button" disabled={busy || selectedSchoolIds.length === 0 || Boolean(settingsProblem)} onClick={() => void runOptimize()}>
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Re-optimize
                   </button>
                   <button type="button" disabled={busy || originalOrder.length === 0} onClick={() => void runOptimize(originalOrder, 'as_given')}>
@@ -1423,7 +1457,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
             </div>
             {/* The phone's two main actions stay within reach. */}
             <div className="sr-sheet-actions">
-              <button type="button" disabled={busy || selectedSchoolIds.length === 0} onClick={() => void runOptimize()} className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--brand-primary)] text-[13px] font-bold text-[var(--brand-primary)] disabled:opacity-45">
+              <button type="button" disabled={busy || selectedSchoolIds.length === 0 || Boolean(settingsProblem)} onClick={() => void runOptimize()} className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--brand-primary)] text-[13px] font-bold text-[var(--brand-primary)] disabled:opacity-45">
                 <Sparkles className="h-4 w-4" aria-hidden="true" /> Optimize Route
               </button>
               {fieldDay.running ? (
@@ -1452,6 +1486,7 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
         }}
                 reportCount={roadConditions.length}
           onReport={() => setShowReportModal(true)}
+          onViewReports={() => setShowRoadReports(true)}
         />
       </div>
 
@@ -1474,10 +1509,22 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
           defaultPoint={smartResult?.stops[0]?.point ?? { lat: 0.3476, lng: 32.5825 }}
           onClose={() => setShowReportModal(false)}
           onCreated={(rep) => {
-            setRoadConditions((prev) => [rep, ...prev]);
             setShowReportModal(false);
-            setMessage(`Road condition report recorded for "${rep.road_name}" (status: unverified staff report).`);
+            void roadsChanged([rep, ...roadConditions], `Road condition report recorded for "${rep.road_name}" (status: unverified staff report).`);
           }}
+        />
+      ) : null}
+      {showRoadReports ? (
+        <RoadReportsModal
+          reports={roadConditions}
+          mayReview={mayReviewRoads}
+          onClose={() => setShowRoadReports(false)}
+          onReviewed={(id, status, roadName) =>
+            void roadsChanged(
+              status === 'verified' ? roadConditions.map((rep) => (rep.id === id ? { ...rep, verification_status: status } : rep)) : roadConditions.filter((rep) => rep.id !== id),
+              status === 'verified' ? `The report on "${roadName}" is confirmed.` : `The report on "${roadName}" is cleared.`,
+            )
+          }
         />
       ) : null}
 
@@ -1495,7 +1542,8 @@ export function RoutePlanner({ day: dayJson, existingWebUrl: _existingWebUrl, di
             setGpsModalTarget(null);
             setMessage(res.message);
             if (res.outcome === 'saved') {
-              void runOptimize();
+              // Working the route out again clears the page's message, so it is said after.
+              void runOptimize().then((done) => done && setMessage(res.message));
               router.refresh();
             }
           }}
@@ -1582,129 +1630,6 @@ function SchoolPopupCard({
           </button>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-function RoadConditionModal({
-  defaultPoint,
-  onClose,
-  onCreated,
-}: {
-  defaultPoint: LatLngPoint;
-  onClose: () => void;
-  onCreated: (report: RoadConditionReportData) => void;
-}) {
-  const [roadName, setRoadName] = useState('');
-  const [category, setCategory] = useState('road_closed');
-  const [impact, setImpact] = useState('impassable');
-  const [notes, setNotes] = useState('');
-  const [lat, setLat] = useState(defaultPoint.lat.toFixed(5));
-  const [lng, setLng] = useState(defaultPoint.lng.toFixed(5));
-  const [submitting, setSubmitting] = useState(false);
-  const [err, setErr] = useState('');
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setErr('');
-    try {
-      const res = await smartApi<{ report: RoadConditionReportData }>('smart-route/road-conditions', {
-        method: 'POST',
-        body: JSON.stringify({
-          road_name: roadName,
-          category,
-          impact_level: impact,
-          notes,
-          lat: Number(lat),
-          lng: Number(lng),
-          radius_meters: 1500,
-          expires_hours: 72,
-        }),
-      });
-      onCreated(res.report);
-    } catch (error) {
-      setErr(error instanceof Error ? error.message : 'Could not save road condition report.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-label="Report road condition">
-      <form onSubmit={submit} className="w-full max-w-md space-y-3.5 rounded-[16px] bg-white p-5 shadow-2xl">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[17px] font-bold text-[#0f172a]">Report Road Condition</h2>
-          <button type="button" onClick={onClose} className="text-slate-500 hover:text-slate-800" aria-label="Close modal">
-            ✕
-          </button>
-        </div>
-        <p className="text-[12px] text-slate-600">
-          Staff reports are recorded as <strong>Unverified</strong> until reviewed by an authorized supervisor and warn field staff near this road segment.
-        </p>
-        <label className="block text-[12px] font-semibold text-slate-700">
-          Road / Bridge / Segment Name *
-          <input
-            type="text"
-            required
-            value={roadName}
-            onChange={(e) => setRoadName(e.target.value)}
-            placeholder="e.g., Sezibwa Bridge, Mukono–Kayunga Rd"
-            className="mt-1 h-9 w-full rounded-[8px] border border-[var(--edify-border)] px-3 text-[13px]"
-          />
-        </label>
-        <div className="grid grid-cols-2 gap-2.5">
-          <label className="block text-[12px] font-semibold text-slate-700">
-            Condition Category
-            <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 h-9 w-full rounded-[8px] border border-[var(--edify-border)] px-2 text-[13px]">
-              <option value="road_closed">Road closed</option>
-              <option value="road_flooded">Road flooded</option>
-              <option value="bridge_damaged">Bridge damaged</option>
-              <option value="under_construction">Under construction</option>
-              <option value="poor_condition">Poor road condition</option>
-              <option value="severe_congestion">Severe congestion</option>
-              <option value="road_reopened">Road reopened</option>
-            </select>
-          </label>
-          <label className="block text-[12px] font-semibold text-slate-700">
-            Travel Impact
-            <select value={impact} onChange={(e) => setImpact(e.target.value)} className="mt-1 h-9 w-full rounded-[8px] border border-[var(--edify-border)] px-2 text-[13px]">
-              <option value="impassable">Impassable</option>
-              <option value="delay">Major delay</option>
-              <option value="advisory">Advisory</option>
-            </select>
-          </label>
-        </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <label className="block text-[12px] font-semibold text-slate-700">
-            Latitude
-            <input type="text" value={lat} onChange={(e) => setLat(e.target.value)} className="mt-1 h-9 w-full rounded-[8px] border border-[var(--edify-border)] px-3 text-[13px]" />
-          </label>
-          <label className="block text-[12px] font-semibold text-slate-700">
-            Longitude
-            <input type="text" value={lng} onChange={(e) => setLng(e.target.value)} className="mt-1 h-9 w-full rounded-[8px] border border-[var(--edify-border)] px-3 text-[13px]" />
-          </label>
-        </div>
-        <label className="block text-[12px] font-semibold text-slate-700">
-          Field Notes
-          <textarea
-            rows={2}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Describe detour or safety guidance…"
-            className="mt-1 w-full rounded-[8px] border border-[var(--edify-border)] p-2.5 text-[13px]"
-          />
-        </label>
-        {err ? <p className="text-[12px] font-semibold text-red-700">{err}</p> : null}
-        <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="h-9 rounded-[8px] border border-[var(--edify-border)] px-4 text-[13px] font-semibold text-slate-700">
-            Cancel
-          </button>
-          <button type="submit" disabled={submitting} className="h-9 rounded-[8px] bg-[var(--brand-primary)] px-4 text-[13px] font-semibold text-white">
-            {submitting ? 'Submitting…' : 'Submit Report'}
-          </button>
-        </div>
-      </form>
     </div>
   );
 }

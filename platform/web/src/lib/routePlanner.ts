@@ -247,6 +247,11 @@ export interface SmartRouteResultData {
   path_is_road: boolean;
   return_leg_meters?: number;
   return_leg_seconds?: number;
+  /** When the day is back where it ends, and why that is too late. */
+  return_arrival?: string;
+  return_conflict?: string;
+  /** Said when the times are not this vehicle's own. */
+  transport_note?: string;
   totals: SmartRouteMetrics;
   baseline: SmartRouteMetrics;
   distance_saved_meters: number;
@@ -291,6 +296,68 @@ export function schoolsToRoute(result: Pick<SmartRouteResultData, 'stops' | 'exc
   return [...result.stops.map((s) => s.school_id), ...result.excluded.filter((e) => e.reason_code !== LEFT_BY_CHOICE).map((e) => e.school_id)];
 }
 
+/**
+ * The schools a changed route still goes without: those it already did, and
+ * the planned one just taken off. Moving a stop hides none of them.
+ */
+export function stillLeftOut(result: Pick<SmartRouteResultData, 'stops' | 'excluded'> | null, ids: readonly string[], takenOff = ''): { school_id: string; reason_code: string }[] {
+  if (!result) return [];
+  const onRoute = new Set(ids);
+  const removed = result.stops.filter((s) => s.school_id === takenOff && s.planned_activity_id).map((s) => ({ school_id: s.school_id, reason_code: LEFT_BY_CHOICE }));
+  return [...result.excluded.map((e) => ({ school_id: e.school_id, reason_code: e.reason_code })), ...removed].filter((x) => !onRoute.has(x.school_id));
+}
+
+/** The shortest and longest visit, and the shortest day, a route is planned with (routeplan's checkDay). */
+export const VISIT_MINUTES = { min: 15, max: 240 } as const;
+const MIN_WORK_MINUTES = 60;
+
+const minutesOf = (time: string): number => {
+  const [h = '', m = ''] = time.split(':');
+  return /^\d{1,2}:\d{2}$/.test(time) ? Number(h) * 60 + Number(m) : Number.NaN;
+};
+
+/** Why the day cannot be planned with these settings, or ''. */
+export function dayProblem(workStart: string, workEnd: string, visitMinutes: number): string {
+  const start = minutesOf(workStart);
+  const end = minutesOf(workEnd);
+  if (Number.isNaN(start) || Number.isNaN(end)) return 'Set the work start and the work end.';
+  if (end < start + MIN_WORK_MINUTES) return 'The work end must be at least an hour after the work start.';
+  if (!(visitMinutes >= VISIT_MINUTES.min && visitMinutes <= VISIT_MINUTES.max)) return `A visit must be between ${VISIT_MINUTES.min} and ${VISIT_MINUTES.max} minutes.`;
+  return '';
+}
+
+/** The date a page address asks for, or null when it is not a real day. */
+export function askedDate(raw: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const at = new Date(`${raw}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === raw ? raw : null;
+}
+
+/** The travel impact a kind of road report starts on; the person can change it. */
+export function usualImpact(category: string): 'impassable' | 'delay' | 'advisory' {
+  if (category === 'road_closed' || category === 'road_flooded' || category === 'bridge_damaged') return 'impassable';
+  return category === 'road_reopened' ? 'advisory' : 'delay';
+}
+
+/**
+ * What directions for the route cover. On a running day the schools already
+ * reached are done with, and the way starts from the last of them.
+ */
+export function directionsOver(
+  stops: readonly Pick<SmartStopData, 'school_id' | 'school_name' | 'status' | 'point' | 'entrance'>[],
+  checkIns: readonly { schoolId: string; arrivedAt: string }[],
+  running: boolean,
+): { ids: string[]; from: { point: LatLngPoint; label: string } | null } {
+  if (!running) return { ids: stops.map((s) => s.school_id), from: null };
+  const reached = new Map(checkIns.filter((c) => c.arrivedAt).map((c) => [c.schoolId, c.arrivedAt]));
+  const last = stops.filter((s) => reached.has(s.school_id)).sort((a, b) => Date.parse(reached.get(b.school_id)!) - Date.parse(reached.get(a.school_id)!))[0];
+  const point = last?.entrance ?? last?.point;
+  return {
+    ids: stops.filter((s) => !reached.has(s.school_id) && s.status !== 'completed').map((s) => s.school_id),
+    from: last && point ? { point, label: last.school_name } : null,
+  };
+}
+
 /** The planned schools the page knows of that the route goes without, and why: a save keeps them as left out. */
 export function leftOutOf(result: Pick<SmartRouteResultData, 'stops' | 'excluded'>, plannedIds: readonly string[]): { school_id: string; reason_code: string }[] {
   const onRoute = new Set(result.stops.map((s) => s.school_id));
@@ -321,6 +388,11 @@ export interface InAppDirectionsData {
   traffic_state: string;
   traffic_delay_seconds?: number;
   eta_final?: string;
+  /** When the travel starts, and the visit counted at each school on the way. */
+  leaving_at?: string;
+  leaving_day?: string;
+  visit_minutes?: number;
+  transport_note?: string;
   path: LatLngPoint[];
   stops: Array<{
     school_id: string;

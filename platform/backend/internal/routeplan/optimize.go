@@ -16,8 +16,10 @@ type Stop struct {
 }
 
 // Cost is the travel seconds from stop i to stop j; i is -1 for the day's
-// start.
+// start, and j is dayEnd for where the day ends, where it has an end.
 type Cost func(i, j int) int64
+
+const dayEnd = -1
 
 // Schedule is an order and its times.
 type Schedule struct {
@@ -48,17 +50,42 @@ const appointmentGrace = 10
 // order is built nearest-first and improved by 2-opt.
 const exhaustiveMax = 8
 
-func clock(m int) string { return fmt.Sprintf("%02d:%02d", m/60, m%60) }
+// clock is minutes after the day's midnight as a time; past the next
+// midnight it says so.
+func clock(m int) string {
+	at := fmt.Sprintf("%02d:%02d", m/60%24, m%60)
+	if m >= 24*60 {
+		at += " next day"
+	}
+	return at
+}
+
+// window is the working day an order is laid out in.
+type window struct {
+	start int // minutes after midnight
+	last  int // the latest the last visit may end; noLast when nothing is late
+	// back is the travel seconds from a stop to where the day ends, nil when
+	// it ends at the last stop.
+	back func(i int) int64
+}
+
+const noLast = math.MaxInt
+
+// standardWindow is the working day from start, less the engine's buffer.
+func standardWindow(start int) window {
+	return window{start: start, last: workEndMinutes(start) - Rules.Day.BufferMinutes}
+}
 
 // Timed lays the stops out in order from the start time: travel, a wait for
 // an appointment that is not due yet, the visit; and says which stops run
-// late or past the working day (the day's available field time less the
-// engine's buffer).
+// late or past the standard working day.
 func Timed(order []int, stops []Stop, cost Cost, start int) Schedule {
-	d := Rules.Day
-	last := start + d.AvailableMinutes - d.BufferMinutes
+	return timedIn(order, stops, cost, standardWindow(start))
+}
+
+func timedIn(order []int, stops []Stop, cost Cost, w window) Schedule {
 	s := Schedule{Order: order}
-	t, prev := start, -1
+	t, prev := w.start, -1
 	for _, i := range order {
 		sec := cost(prev, i)
 		s.TravelSeconds += sec
@@ -76,12 +103,15 @@ func Timed(order []int, stops []Stop, cost Cost, start int) Schedule {
 		s.Arrive = append(s.Arrive, t)
 		t += stops[i].Visit
 		s.Depart = append(s.Depart, t)
-		if conflict == "" && t > last {
+		if conflict == "" && t > w.last {
 			conflict = fmt.Sprintf("Finishes %s, past the working day", clock(t))
-			s.Late += t - last
+			s.Late += t - w.last
 		}
 		s.Conflicts = append(s.Conflicts, conflict)
 		prev = i
+	}
+	if w.back != nil && prev >= 0 {
+		s.TravelSeconds += w.back(prev)
 	}
 	return s
 }
@@ -98,6 +128,10 @@ func better(a, b Schedule) bool {
 // travel. given is the reader's order; locked stops keep their positions in
 // it.
 func Optimize(given []int, stops []Stop, cost Cost, start int) Schedule {
+	return optimizeIn(given, stops, cost, standardWindow(start))
+}
+
+func optimizeIn(given []int, stops []Stop, cost Cost, w window) Schedule {
 	slots, free := []int{}, []int{}
 	for pos, i := range given {
 		if !stops[i].Locked {
@@ -112,17 +146,17 @@ func Optimize(given []int, stops []Stop, cost Cost, start int) Schedule {
 		}
 		return order
 	}
-	best := Timed(given, stops, cost, start)
+	best := timedIn(given, stops, cost, w)
 	if len(free) <= exhaustiveMax {
 		permute(free, func(perm []int) {
-			if s := Timed(place(perm), stops, cost, start); better(s, best) {
+			if s := timedIn(place(perm), stops, cost, w); better(s, best) {
 				best = s
 			}
 		})
 		return best
 	}
 	perm := nearestFirst(free, cost)
-	cur := Timed(place(perm), stops, cost, start)
+	cur := timedIn(place(perm), stops, cost, w)
 	for improved := true; improved; {
 		improved = false
 		for a := 0; a < len(perm)-1; a++ {
@@ -131,7 +165,7 @@ func Optimize(given []int, stops []Stop, cost Cost, start int) Schedule {
 				for x, y := a, b; x < y; x, y = x+1, y-1 {
 					next[x], next[y] = next[y], next[x]
 				}
-				if s := Timed(place(next), stops, cost, start); better(s, cur) {
+				if s := timedIn(place(next), stops, cost, w); better(s, cur) {
 					perm, cur, improved = next, s, true
 				}
 			}

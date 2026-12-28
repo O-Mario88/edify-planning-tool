@@ -148,18 +148,20 @@ type RouteMetrics struct {
 
 // SmartRouteResult is the full explainable output required by Section 5.3.
 type SmartRouteResult struct {
-	Date                string               `json:"date"`
-	Mode                string               `json:"mode"`
-	ObjectiveLabel      string               `json:"objective_label"`
-	IsRecommended       bool                 `json:"is_recommended"`
-	RecommendationNote  string               `json:"recommendation_note"`
-	TransportMode       string               `json:"transport_mode"`
-	Start               *LatLng              `json:"start,omitempty"`
-	StartLabel          string               `json:"start_label,omitempty"`
-	End                 *LatLng              `json:"end,omitempty"`
-	EndLabel            string               `json:"end_label,omitempty"`
-	WorkStart           string               `json:"work_start"`
-	WorkEnd             string               `json:"work_end"`
+	Date               string  `json:"date"`
+	Mode               string  `json:"mode"`
+	ObjectiveLabel     string  `json:"objective_label"`
+	IsRecommended      bool    `json:"is_recommended"`
+	RecommendationNote string  `json:"recommendation_note"`
+	TransportMode      string  `json:"transport_mode"`
+	Start              *LatLng `json:"start,omitempty"`
+	StartLabel         string  `json:"start_label,omitempty"`
+	End                *LatLng `json:"end,omitempty"`
+	EndLabel           string  `json:"end_label,omitempty"`
+	WorkStart          string  `json:"work_start"`
+	WorkEnd            string  `json:"work_end"`
+	// TransportNote says when the times are not this vehicle's own.
+	TransportNote       string               `json:"transport_note,omitempty"`
 	Stops               []SmartStopOutput    `json:"stops"`
 	Excluded            []ExcludedSchool     `json:"excluded"`
 	Path                []LatLng             `json:"path"`
@@ -167,6 +169,8 @@ type SmartRouteResult struct {
 	ReturnLegMeters     int64                `json:"return_leg_meters,omitempty"`
 	ReturnLegSeconds    int64                `json:"return_leg_seconds,omitempty"`
 	ReturnLegSteps      []Step               `json:"return_leg_steps,omitempty"`
+	ReturnArrival       string               `json:"return_arrival,omitempty"`
+	ReturnConflict      string               `json:"return_conflict,omitempty"`
 	Totals              RouteMetrics         `json:"totals"`
 	Baseline            RouteMetrics         `json:"baseline"`
 	DistanceSavedMeters int64                `json:"distance_saved_meters"`
@@ -220,7 +224,7 @@ func modeLabel(mode string) string {
 	case SmartModeAsGiven:
 		return "Custom Order (Manual Sequence)"
 	default:
-		return "Balanced Route — Recommended (Travel Time, Coverage & SSA Priority)"
+		return "Balanced Route (Travel Time, Coverage & SSA Priority)"
 	}
 }
 
@@ -322,9 +326,9 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 		transport = "DRIVE"
 	}
 	workStartMin := parseHHMM(in.WorkStart, startMinutes())
-	workEndMin := parseHHMM(in.WorkEnd, workStartMin+Rules.Day.AvailableMinutes)
-	if workEndMin <= workStartMin+60 {
-		workEndMin = workStartMin + Rules.Day.AvailableMinutes
+	workEndMin := parseHHMM(in.WorkEnd, workEndMinutes(workStartMin))
+	if workEndMin < workStartMin+minWorkMinutes {
+		workEndMin = workEndMinutes(workStartMin)
 	}
 	breakMin := in.BreakMinutes
 	if breakMin < 0 {
@@ -343,6 +347,7 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 		EndLabel:           in.EndLabel,
 		WorkStart:          clock(workStartMin),
 		WorkEnd:            clock(workEndMin),
+		TransportNote:      transportNote(transport, s.name),
 		Stops:              []SmartStopOutput{},
 		Excluded:           []ExcludedSchool{},
 		Path:               []LatLng{},
@@ -358,11 +363,7 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 	placed := make([]SmartStopInput, 0, len(in.Stops))
 	for _, st := range in.Stops {
 		if !st.School.placed() {
-			code, msg := "missing_gps", "No GPS coordinates recorded in School Profile. Coordinates are never invented."
-			if st.School.pin.LocationStatus == LocationInvalid {
-				code = "invalid_gps"
-				msg = "Stored coordinates are outside valid " + homecountry.Name + " bounds and require authorized verification."
-			}
+			code, msg := unplaced(st.School)
 			res.Excluded = append(res.Excluded, ExcludedSchool{
 				SchoolID:          st.School.pin.SchoolId,
 				SchoolCode:        st.School.pin.Code,
@@ -503,6 +504,12 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 		return sm, EstimateSeconds(sm), false
 	}
 
+	point := func(j int) int {
+		if j == dayEnd {
+			return endIdx
+		}
+		return schoolOffset + j
+	}
 	stopSecCost := func(i, j int) int64 {
 		a := startIdx
 		if i >= 0 {
@@ -511,7 +518,7 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 		if a < 0 {
 			return 0
 		}
-		_, sec, _ := legBetween(a, schoolOffset+j)
+		_, sec, _ := legBetween(a, point(j))
 		return sec
 	}
 	stopMeterCost := func(i, j int) int64 {
@@ -522,7 +529,7 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 		if a < 0 {
 			return 0
 		}
-		m, _, _ := legBetween(a, schoolOffset+j)
+		m, _, _ := legBetween(a, point(j))
 		return m
 	}
 
@@ -539,13 +546,7 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 	if in.KeepOrder {
 		orderMode = SmartModeAsGiven
 	}
-	chosenOrder, droppedIndices := optimizeByMode(orderMode, givenOrder, placed, stopSecCost, stopMeterCost, workStartMin, effectiveEndMin, endIdx, func(i int) int64 {
-		if endIdx < 0 {
-			return 0
-		}
-		_, sec, _ := legBetween(schoolOffset+i, endIdx)
-		return sec
-	})
+	chosenOrder, droppedIndices := optimizeByMode(orderMode, givenOrder, placed, stopSecCost, stopMeterCost, workStartMin, effectiveEndMin, endIdx >= 0)
 
 	for _, di := range droppedIndices {
 		st := placed[di]
@@ -557,7 +558,7 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 			PlannedActivityID: st.PlannedActivityID,
 			LocationStatus:    st.School.pin.LocationStatus,
 			ReasonCode:        "exceeds_working_hours",
-			Reason:            fmt.Sprintf("Excluded by %s mode: adding this %d-minute visit exceeds the %s–%s working day.", mode, st.VisitMinutes, clock(workStartMin), clock(workEndMin)),
+			Reason:            fmt.Sprintf("Does not fit the %s–%s working day: a %d-minute visit here would run past it%s.", clock(workStartMin), clock(workEndMin), st.VisitMinutes, keepingBreak(breakMin)),
 			Priority:          st.Priority,
 		})
 	}
@@ -688,7 +689,7 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 		totalVisitMin += st.VisitMinutes
 		outStop.Departure = clock(tClock)
 		if outStop.Conflict == "" && tClock > effectiveEndMin {
-			outStop.Conflict = fmt.Sprintf("Finishes %s, past %s working day", clock(tClock), clock(workEndMin))
+			outStop.Conflict = "Finishes " + pastDay(tClock, workEndMin, breakMin)
 		}
 		if outStop.Conflict != "" {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %s", st.School.pin.Name, outStop.Conflict))
@@ -719,6 +720,16 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 			tClock += int(math.Round(float64(res.ReturnLegSeconds) / 60))
 		} else {
 			roadComplete = false
+			tClock += int(math.Round(float64(EstimateSeconds(StraightMeters(pts[prevPtIdx], *in.End))) / 60))
+		}
+		res.ReturnArrival = clock(tClock)
+		if tClock > effectiveEndMin {
+			label := in.EndLabel
+			if label == "" {
+				label = "the start"
+			}
+			res.ReturnConflict = fmt.Sprintf("Back at %s at %s", label, pastDay(tClock, workEndMin, breakMin))
+			res.Warnings = append(res.Warnings, res.ReturnConflict+".")
 		}
 	}
 
@@ -795,24 +806,81 @@ func (s *Service) OptimizeSmart(ctx context.Context, in SmartOptimizeInput) Smar
 		res.ConfidenceNote = "Road routing unavailable or incomplete; road access requires verification before navigation."
 	}
 
-	hasConflict := false
+	hasConflict := res.ReturnConflict != ""
 	for _, st := range res.Stops {
 		if st.Conflict != "" {
 			hasConflict = true
 			break
 		}
 	}
-	res.IsRecommended = res.PathIsRoad && res.Totals.RoadComplete && !hasConflict && len(res.Stops) > 0 && mode == SmartModeBalanced
-	if res.IsRecommended {
+	blocked := blockedRoad(res.RoadAlerts)
+	res.IsRecommended = res.PathIsRoad && res.Totals.RoadComplete && !hasConflict && blocked == "" && len(res.Stops) > 0 && mode == SmartModeBalanced
+	if blocked != "" {
+		res.RecommendationNote = "Check the road first: " + blocked
+	} else if res.IsRecommended {
 		res.RecommendationNote = "Recommended: balances verified SSA priorities, feasible working-day coverage, and road driving time."
 	} else if hasConflict {
-		res.RecommendationNote = "Review required: one or more stops run past the configured working day."
+		res.RecommendationNote = "Review required: the day runs past its work end."
 	} else if !res.PathIsRoad {
 		res.RecommendationNote = "Road geometry unavailable: configure Google Routes API or OSRM for road-following navigation."
 	} else {
 		res.RecommendationNote = fmt.Sprintf("Optimized using %s.", modeLabel(mode))
 	}
 	return res
+}
+
+// unplaced is why a school with no usable point is left out.
+func unplaced(sc school) (code, reason string) {
+	if sc.pin.LocationStatus == LocationInvalid {
+		return "invalid_gps", "Stored coordinates are outside valid " + homecountry.Name + " bounds and require authorized verification."
+	}
+	return "missing_gps", "No GPS coordinates recorded in School Profile. Coordinates are never invented."
+}
+
+// minWorkMinutes is the shortest working day a route is planned in.
+const minWorkMinutes = 60
+
+// pastDay is the words for a time at which the day's work ends too late.
+// The break is kept out of the stops' times, so a day can end before
+// workEnd and still have no room for it.
+func pastDay(at, workEnd, breakMin int) string {
+	if at > workEnd {
+		return fmt.Sprintf("%s, past the %s work end", clock(at), clock(workEnd))
+	}
+	return fmt.Sprintf("%s, which leaves no room for the %d-minute break before the %s work end", clock(at), breakMin, clock(workEnd))
+}
+
+func keepingBreak(minutes int) string {
+	if minutes == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" with its %d-minute break", minutes)
+}
+
+// transportNote is what to say when the provider has no times of its own for
+// the vehicle: only Google routes a motorcycle or a walk as such.
+func transportNote(transport, provider string) string {
+	who := map[string]string{"TWO_WHEELER": "Motorcycle", "WALK": "Walking"}[transport]
+	if who == "" || provider == "google" || provider == "none" {
+		return ""
+	}
+	return who + " times are shown as a car's: the road service has none of its own."
+}
+
+// blockedRoad is the words for a road on the route reported impassable, ""
+// when none is.
+func blockedRoad(alerts []RoadConditionAlert) string {
+	for _, al := range alerts {
+		if al.ImpactLevel != "impassable" {
+			continue
+		}
+		by := "a staff report nobody has confirmed yet"
+		if al.VerificationStatus == "verified" {
+			by = "a confirmed report"
+		}
+		return fmt.Sprintf("%s is reported impassable (%s).", al.RoadName, by)
+	}
+	return ""
 }
 
 func stopKind(activityID string) string {
@@ -879,8 +947,8 @@ func optimizeByMode(
 	given []int,
 	placed []SmartStopInput,
 	secCost, meterCost Cost,
-	workStartMin, effectiveEndMin, endIdx int,
-	endReturnSec func(int) int64,
+	workStartMin, effectiveEndMin int,
+	returns bool,
 ) (chosen []int, dropped []int) {
 	if mode == SmartModeAsGiven || len(given) <= 1 {
 		return given, nil
@@ -896,9 +964,13 @@ func optimizeByMode(
 
 	runOrder := func(subset []int, cost Cost) Schedule {
 		stops := toStops(subset)
-		// Adapt Optimize to the custom working window via score comparison.
-		best := Optimize(subset, stops, cost, workStartMin)
-		return best
+		// Least travel, the way back included, is also the earliest finish;
+		// whether that is within the working day is fitsWindow's to say.
+		w := window{start: workStartMin, last: noLast}
+		if returns {
+			w.back = func(i int) int64 { return cost(i, dayEnd) }
+		}
+		return optimizeIn(subset, stops, cost, w)
 	}
 
 	fitsWindow := func(order []int) bool {
@@ -913,8 +985,8 @@ func optimizeByMode(
 			t += placed[i].VisitMinutes
 			prev = i
 		}
-		if endIdx >= 0 && prev >= 0 {
-			t += int(math.Round(float64(endReturnSec(prev)) / 60))
+		if returns && prev >= 0 {
+			t += int(math.Round(float64(secCost(prev, dayEnd)) / 60))
 		}
 		return t <= effectiveEndMin
 	}
@@ -996,10 +1068,10 @@ func optimizeByMode(
 		if fitsWindow(full.Order) {
 			// When all stops fit, pick order minimizing weighted travel + early visit of critical SSA stops.
 			bestOrder := full.Order
-			bestScore := balancedScore(bestOrder, placed, secCost)
+			bestScore := balancedScore(bestOrder, placed, secCost, returns)
 			// Also compare against priority-seeded order and shortest-distance order.
 			if shortest := runOrder(given, meterCost); fitsWindow(shortest.Order) {
-				if sc := balancedScore(shortest.Order, placed, secCost); sc < bestScore {
+				if sc := balancedScore(shortest.Order, placed, secCost, returns); sc < bestScore {
 					bestOrder, bestScore = shortest.Order, sc
 				}
 			}
@@ -1030,7 +1102,7 @@ func optimizeByMode(
 }
 
 // balancedScore is lower-is-better: total travel minutes + slight penalty for delaying critical SSA stops.
-func balancedScore(order []int, placed []SmartStopInput, secCost Cost) float64 {
+func balancedScore(order []int, placed []SmartStopInput, secCost Cost, returns bool) float64 {
 	var totalSec int64
 	var delayPenalty float64
 	prev := -1
@@ -1040,6 +1112,9 @@ func balancedScore(order []int, placed []SmartStopInput, secCost Cost) float64 {
 			delayPenalty += float64(pos) * 4.0 // 4-minute equivalent preference to visit critical schools earlier
 		}
 		prev = i
+	}
+	if returns && prev >= 0 {
+		totalSec += secCost(prev, dayEnd)
 	}
 	return float64(totalSec)/60.0 + delayPenalty
 }
