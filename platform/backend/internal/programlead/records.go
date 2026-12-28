@@ -52,6 +52,11 @@ func (v *view) record(args []string) (*screensv1.GetPageResponse, error) {
 	}
 	if v.leads(x.Country) {
 		h.Actions = append(h.Actions, v.raise("Follow up", x, "attention"))
+		more, err := v.observing(x)
+		if err != nil {
+			return nil, err
+		}
+		h.Actions = append(h.Actions, more...)
 	}
 	list := []string{"Responsible", x.Responsible}
 	for _, f := range x.Figures {

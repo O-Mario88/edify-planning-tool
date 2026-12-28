@@ -70,6 +70,25 @@ func (s *Service) fileOf(ctx context.Context, p auth.Principal, kind, id string)
 		for _, f := range list {
 			may = may || f.readable()
 		}
+	case "kept":
+		var of, record string
+		if err = s.db.QueryRow(ctx, `SELECT file_name, stored_name, of_kind, of_id::text FROM program_lead.kept_file WHERE id = $1::uuid`, id).Scan(&name, &stored, &of, &record); err != nil {
+			break
+		}
+		if of == "coaching" {
+			list, err := readCoaching(ctx, s.db, `g.id::text = $1`, record)
+			if err != nil {
+				return "", "", err
+			}
+			may = len(list) > 0 && list[0].inside(p.UserID)
+			break
+		}
+		// Every other file opens for whoever its record opens for.
+		page := map[string]string{"observation": qualityPage, "review": reviewPage, "practice": practicePage}[of]
+		if _, _, err := s.Build(ctx, p, page+"/"+record, url.Values{}); err != nil {
+			return "", "", err
+		}
+		may = page != ""
 	}
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && (!may || stored == "") {
 		return "", "", pagegate.ErrNotAvailable

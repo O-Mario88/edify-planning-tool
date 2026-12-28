@@ -23,7 +23,7 @@ CREATE TABLE program_lead.need (
   gap text NOT NULL,
   proposed text NOT NULL,
   observation_id uuid,
-  status varchar(12) NOT NULL DEFAULT 'recommended',
+  status varchar(14) NOT NULL DEFAULT 'recommended',
   supervisor_id varchar(30),
   agreed_by varchar(30),
   agreed_at timestamptz,
@@ -35,6 +35,8 @@ CREATE TABLE program_lead.need (
   outcome text NOT NULL DEFAULT '',
   created_by varchar(30) NOT NULL,
   created_at timestamptz NOT NULL,
+  -- When the day of it was last pointed out.
+  reminded_on date,
   closed_at timestamptz,
   CONSTRAINT need_status CHECK (status IN ('recommended', 'agreed', 'declined', 'scheduled', 'attended', 'applied', 'improved', 'more_coaching'))
 );
@@ -56,6 +58,8 @@ CREATE TABLE program_lead.coaching (
   outcome text NOT NULL DEFAULT '',
   coach_id varchar(30) NOT NULL,
   created_at timestamptz NOT NULL,
+  -- When the day of it was last pointed out.
+  reminded_on date,
   closed_at timestamptz,
   CONSTRAINT coaching_kind CHECK (kind IN ('individual', 'group', 'country', 'region', 'peer')),
   CONSTRAINT coaching_status CHECK (status IN ('active', 'achieved', 'stopped'))

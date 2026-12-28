@@ -24,6 +24,8 @@ CREATE TABLE program_lead.review (
   created_at timestamptz NOT NULL,
   started_at timestamptz,
   completed_at timestamptz,
+  -- When the day of it was last pointed out.
+  reminded_on date,
   closed_at timestamptz,
   CONSTRAINT review_rhythm CHECK (rhythm IN ('weekly', 'monthly', 'quarterly', 'mid_year', 'annual', 'visit')),
   CONSTRAINT review_status CHECK (status IN ('planned', 'scheduled', 'in_progress', 'completed', 'closed', 'cancelled')),

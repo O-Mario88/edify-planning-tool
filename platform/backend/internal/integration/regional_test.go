@@ -112,6 +112,21 @@ func (r *regionalRun) hides(who, path string) {
 const clearRegional = `DO $$ DECLARE mine uuid[] := ARRAY(SELECT id FROM org_structure.region WHERE code LIKE 'ZT%'); tasks varchar[]; BEGIN
  tasks := ARRAY(SELECT task_id FROM org_structure.task WHERE region_id = ANY(mine));
  DELETE FROM program_lead.follow_up WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.kept_file WHERE of_id IN (SELECT id FROM program_lead.observation WHERE region_id = ANY(mine) UNION SELECT id FROM program_lead.review WHERE region_id = ANY(mine) UNION SELECT id FROM program_lead.practice WHERE region_id = ANY(mine) UNION SELECT id FROM program_lead.coaching WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.observation_rating WHERE observation_id IN (SELECT id FROM program_lead.observation WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.observation WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.rubric_point WHERE rubric_id IN (SELECT id FROM program_lead.rubric WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.rubric WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.review_line WHERE review_id IN (SELECT id FROM program_lead.review WHERE region_id = ANY(mine));
+ UPDATE program_lead.review SET previous_id = NULL WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.review WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.coaching_session WHERE coaching_id IN (SELECT id FROM program_lead.coaching WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.coaching_person WHERE coaching_id IN (SELECT id FROM program_lead.coaching WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.coaching WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.need WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.competency WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.practice_use WHERE practice_id IN (SELECT id FROM program_lead.practice WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.practice WHERE region_id = ANY(mine);
  DELETE FROM program_lead.follow_up_draft WHERE region_id = ANY(mine);
  DELETE FROM org_structure.task_file WHERE task_id = ANY(tasks);
  DELETE FROM org_structure.task_event WHERE task_id = ANY(tasks);

@@ -42,7 +42,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(followForms(), ruleForms()) {
+	for _, a := range slices.Concat(followForms(), ruleForms(), qualityForms(), reviewForms(), peopleForms(), practiceForms()) {
 		out = append(out, s.route(a))
 	}
 	return out
@@ -74,12 +74,20 @@ type page struct {
 var pages map[string]page
 
 func init() {
+	// A country's own program staff read what is shared with them.
+	shared := func(r *reader, country string) bool {
+		return r.reviewsWork(country) || r.works(country, roleLead, roleCCEO)
+	}
 	signedIn := func(r *reader) bool { return r.p.UserID != "" && !r.p.InActingAppointment } // The page itself decides.
 	pages = map[string]page{
 		"figures":    {reads: (*reader).watches, build: (*view).figures},
 		"gaps":       {reads: (*reader).watches, build: (*view).gapPage},
 		"records":    {reads: (*reader).watches, build: (*view).record},
 		"oversight":  {reads: (*reader).watches, tabs: oversightTabs, build: (*view).oversight},
+		"quality":    {reads: (*reader).reviewsWork, tabs: qualityTabs, build: (*view).quality},
+		"reviews":    {reads: (*reader).reviewsWork, build: (*view).reviews},
+		"people":     {opens: signedIn, reads: shared, tabs: peopleTabs, build: (*view).peoples},
+		"practices":  {reads: shared, build: (*view).practices},
 		"follow-ups": {opens: signedIn, reads: (*reader).watches, build: (*view).followUps},
 	}
 }
@@ -270,7 +278,18 @@ func (v *view) filters(more ...*screensv1.PageFilter) *screensv1.PageBlock {
 // repeated here.
 var menu = []struct{ page, label, icon string }{
 	{"oversight", "Program Oversight", "planning_oversight"},
+	{"reviews", "Country Reviews", "meetings"},
+	{"quality", "Quality Assurance", "verification"},
+	{"people", "Coaching and Development", "team"},
+	{"practices", "Good Practices", "impact"},
 	{"follow-ups", "Follow-ups", "my_actions"},
+}
+
+// touched is whether a page holds something of a person who oversees no
+// country: what they were asked, how they are coached, what was shared.
+var touched = map[string]string{
+	"follow-ups": `SELECT EXISTS (SELECT 1 FROM program_lead.follow_up f JOIN hr_extra_assignment x ON x.id = f.task_id WHERE x.assignee_id = $1 OR x.assigner_id = $1)`,
+	"people":     `SELECT EXISTS (SELECT 1 FROM program_lead.need WHERE supervisor_id = $1 OR staff_user_id = $1 AND status <> 'recommended') OR EXISTS (SELECT 1 FROM program_lead.coaching_person WHERE user_id = $1)`,
 }
 
 // Menu is what a reader's part in these pages opens, decided as the pages
@@ -286,10 +305,15 @@ func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extr
 	out := []navigation.Extra{}
 	for _, m := range menu {
 		pg := pages[m.page]
-		shown := pg.reads != nil && r.anywhere(func(c string) bool { return pg.reads(r, c) })
-		if m.page == "follow-ups" && !shown {
-			if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM program_lead.follow_up f JOIN hr_extra_assignment x ON x.id = f.task_id WHERE x.assignee_id = $1 OR x.assigner_id = $1)`, p.UserID).Scan(&shown); err != nil {
-				return nil, fail("reading whether they hold a follow-up", err)
+		shown := r.anywhere(func(c string) bool { return pg.reads(r, c) && (r.reviewsWork(c) || m.page == "practices") })
+		if sql := touched[m.page]; sql != "" && !shown {
+			if err := s.db.QueryRow(ctx, sql, p.UserID).Scan(&shown); err != nil {
+				return nil, fail("reading whether a page holds something of theirs", err)
+			}
+		}
+		if m.page == "practices" && shown && !r.anywhere(r.watches) {
+			if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM program_lead.practice WHERE shared = 'countries' AND withdrawn_at IS NULL AND region_id::text = $1)`, r.home.Region.ID).Scan(&shown); err != nil {
+				return nil, fail("reading whether a practice is shared", err)
 			}
 		}
 		if shown {

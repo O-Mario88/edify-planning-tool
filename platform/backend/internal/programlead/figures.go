@@ -642,5 +642,5 @@ func (v *view) waiting(t *tables) (*screensv1.PageBlock, error) {
 
 // export is the button that saves the page's tables as a workbook.
 func (v *view) export(more ...string) *screensv1.PageAction {
-	return &screensv1.PageAction{Key: "button", Label: "Export to Excel", Enabled: true, Href: v.at(v.path+"/export", more...)}
+	return &screensv1.PageAction{Key: "button", Label: "Export to Excel", Enabled: true, Download: true, Href: v.at(v.path+"/export", more...)}
 }

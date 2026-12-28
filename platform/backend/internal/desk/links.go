@@ -601,8 +601,14 @@ func linkByRecord(kind, id, role string) (string, string) {
 
 // programLeadLink is a record of the Regional Program Lead's pages.
 func programLeadLink(kind, id string) (string, string) {
-	page, ok := map[string][2]string{"observation": {"quality", "Open Observation"}, "review": {"reviews", "Open Review"}, "coaching": {"people/coaching", "Open Coaching"}, "need": {"people/needs", "Open Development Need"},
-		"practice": {"practices", "Open Good Practice"}, "report": {"reports", "Open Report"}, "rubric": {"quality/rubrics", "Open Rubric"}}[kind]
+	page, ok := map[string][2]string{"observation": {"quality", "Open Observation"}, "review": {"reviews", "Open Review"}, "coaching": {"people", "Open Coaching"},
+		"practice": {"practices", "Open Good Practice"}, "report": {"reports", "Open Report"}}[kind]
+	switch kind {
+	case "need":
+		return "/regional/program/people?tab=needs", "Open Staff Development"
+	case "rubric":
+		return "/regional/program/quality?tab=rubrics", "Open Rubrics"
+	}
 	if !ok || id == "" {
 		return "/regional/program/follow-ups", "Open Follow-ups"
 	}
