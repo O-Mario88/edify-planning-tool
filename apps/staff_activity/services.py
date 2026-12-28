@@ -59,7 +59,7 @@ ROLE_FILTER_LABELS = {
     "RegionalProgramLead": "Regional PL",
     "AssociateCountryDirector": "Associate CD",
     "RegionalEducationTechnologyLead": "EdTech Lead",
-    "OnlineTrainingCoordinator": "Online Training",
+    "OnlineTrainingCoordinator": "Teacher Online Learning",
     COUNTRY_DIRECTOR: "Country Director",
     "RegionalVicePresident": "RVP",
     "ImpactAssessment": "Impact Assessment",

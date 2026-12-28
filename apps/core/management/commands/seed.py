@@ -75,7 +75,7 @@ DEMO_ACCOUNTS = [
     ),
     (
         "online-training@edify.org",
-        "Demo Online Training Coordinator",
+        "Demo Teacher Online Learning Manager",
         EdifyRole.ONLINE_TRAINING_COORDINATOR.value,
     ),
     ("accountant@edify.org", "Moses Tindi", EdifyRole.PROGRAM_ACCOUNTANT.value),

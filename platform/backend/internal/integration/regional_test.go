@@ -138,6 +138,9 @@ const clearRegional = `DO $$ DECLARE mine uuid[] := ARRAY(SELECT id FROM org_str
  DELETE FROM org_structure.goal_milestone WHERE goal_id IN (SELECT id FROM org_structure.goal WHERE region_id = ANY(mine));
  DELETE FROM org_structure.goal_share WHERE goal_id IN (SELECT id FROM org_structure.goal WHERE region_id = ANY(mine));
  DELETE FROM org_structure.goal WHERE region_id = ANY(mine);
+ DELETE FROM org_structure.meeting_message WHERE person_id IN (SELECT p.id FROM org_structure.meeting_person p JOIN org_structure.online_session s ON s.id = p.session_id WHERE s.region_id = ANY(mine));
+ DELETE FROM org_structure.meeting_action WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
+ DELETE FROM org_structure.meeting_person WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
  DELETE FROM org_structure.online_session_school WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
  DELETE FROM org_structure.online_session_country WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
  DELETE FROM org_structure.online_session WHERE region_id = ANY(mine);
@@ -353,7 +356,7 @@ func TestTheRegionalStructureHolds(t *testing.T) {
 	r.refuses("admin", structure+"/appoint", appoint("position", "hr_director", "person", r.ids["hrd"]), "already holds")
 	r.refuses("admin", structure+"/appoint", appoint("position", "online_training_coordinator", "person", r.ids["hrd"]), "does not hold")
 	r.refuses("admin", structure+"/appoint", appoint("position", "regional_program_lead", "person", r.ids["rpl"], "kind", "acting"), "last day")
-	r.shows("rvp", "/regional/direct-reports", "HR Director", "Country Director", "Online Training Coordinator")
+	r.shows("rvp", "/regional/direct-reports", "HR Director", "Country Director", "Teacher Online Learning Manager")
 	r.shows("rvp", structure, "Test Region")
 	r.refuses("cceo", structure+"/appoint", appoint("position", "hr_director", "person", r.ids["hrd"]), "")
 

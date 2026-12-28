@@ -110,7 +110,7 @@ ROLE_TITLES = {
     "RegionalProgramLead": "RPL",
     "AssociateCountryDirector": "ACD",
     "RegionalEducationTechnologyLead": "RETL",
-    "OnlineTrainingCoordinator": "OTC",
+    "OnlineTrainingCoordinator": "TOLM",
     "CountryDirector": "CD",
     "RegionalVicePresident": "RVP",
     "ImpactAssessment": "IA",

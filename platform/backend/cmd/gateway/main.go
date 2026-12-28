@@ -107,6 +107,9 @@ func run(logger *slog.Logger) error {
 	smsWorker := loans.NewSMSWorker(loans.NewStore(pool), loans.NewSMSProvider(cfg.Loans), loans.DeriveKeys(cfg.JWTSecret),
 		cfg.Loans.PublicBaseURL, logger, time.Now).WithCooldown(cfg.Loans.ReminderCooldownDays)
 	startWorker(func() { smsWorker.Run(ctx, server.LoansSchemaReady(pool)) })
+	// Regional meetings: invitations, reminders, and the plan they follow.
+	gatherings := server.MeetingMessages(cfg, pool, logger)
+	startWorker(func() { gatherings.Run(ctx, server.RegionSchemaReady(pool)) })
 	// Cluster Actions: reminders, overdue notices and policy escalation every
 	// thirty minutes; notices relayed into Edify's notifications every minute.
 	actions, noticeSender, clusterReady := server.ClusterActionFollowUp(cfg, pool, logger)

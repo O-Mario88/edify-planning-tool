@@ -45,7 +45,7 @@ PD_ELIGIBLE_ROLES = [
     ("AssociateCountryDirector", "Associate Country Director"),
     ("BusinessTransformationOfficer", "Business Transformation Officer"),
     ("RegionalEducationTechnologyLead", "Regional EdTech Lead"),
-    ("OnlineTrainingCoordinator", "Online Training Coordinator"),
+    ("OnlineTrainingCoordinator", "Teacher Online Learning Manager"),
     ("ImpactAssessment", "IA Advisor"),
     ("Accountant", "Accountant"),
     ("HumanResources", "HR Officer"),

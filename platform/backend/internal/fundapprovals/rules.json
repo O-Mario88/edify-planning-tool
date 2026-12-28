@@ -33,7 +33,8 @@
     "Program Lead",
     "ProjectCoordinator",
     "ImpactAssessment",
-    "Accountant"
+    "Accountant",
+    "OnlineTrainingCoordinator"
   ],
   "cluster_meeting_types": [
     "cluster_meeting",

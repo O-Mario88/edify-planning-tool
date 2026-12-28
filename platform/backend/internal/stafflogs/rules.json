@@ -69,8 +69,8 @@
     },
     "OnlineTrainingCoordinator": {
       "open_school": true,
-      "trainings": false,
-      "visits": false
+      "trainings": true,
+      "visits": true
     },
     "PartnerAdmin": {
       "open_school": false,
