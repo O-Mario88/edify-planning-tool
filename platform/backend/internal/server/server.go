@@ -272,6 +272,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	technology := edtech.NewService(pool, time.Now, regionPages)
 	meetingPages := &meetings.Pages{DB: pool, Now: time.Now, Service: meetingService(cfg, nil, nil)}
 	teacherLearning := learningService(cfg, pool, meetingPages.Service, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))
+	teacherLearning.Trends, _ = summarizer.(teacherlearning.Forecaster)
 	outside := asks(technologyTodos(technology), meetingTodos(meetingPages), learningTodos(teacherLearning))
 	// Files people upload as evidence, kept where the existing application
 	// keeps them (local disk in development, private Spaces in production).

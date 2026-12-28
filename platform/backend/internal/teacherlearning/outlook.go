@@ -34,6 +34,9 @@ type Forecaster interface {
 	TeacherLearning(ctx context.Context, list []Progress) ([]Outlook, error)
 }
 
+// trends are the worker's words for where registrations are going.
+var trends = map[string]string{"rising": "Rising", "falling": "Falling", "steady": "Steady"}
+
 // outlook is the worker's reading of the chosen year. Without the worker the
 // page stands as it is: everything it counts is counted here.
 func (v *view) outlook() (*screensv1.PageBlock, error) {
@@ -95,7 +98,7 @@ func (v *view) outlook() (*screensv1.PageBlock, error) {
 		if x.Expected == nil {
 			risk = regional.Badge("Too early to say", "neutral")
 		}
-		rows = append(rows, regional.RowOf(regional.Cell(x.Course), regional.Cell(x.Trend), regional.Cell(regional.Percent(x.Expected)), risk, regional.Cell(x.Why)))
+		rows = append(rows, regional.RowOf(regional.Cell(x.Course), regional.Cell(first(trends[x.Trend], "Too few months to say")), regional.Cell(regional.Percent(x.Expected)), risk, regional.Cell(x.Why)))
 	}
 	return regional.Table("Outlook", "", cols("Course", "Registrations are", "#Expected to complete", "Standing", "Because"), rows), nil
 }

@@ -315,3 +315,45 @@ class GenerateGlobalReportResponse(_message.Message):
     overall_visit_coverage_pct: float
     countries: _containers.RepeatedCompositeFieldContainer[CountryGlobalRow]
     def __init__(self, country_count: _Optional[int] = ..., total_schools: _Optional[int] = ..., total_enrollment: _Optional[int] = ..., weighted_average_ssa: _Optional[float] = ..., overall_ssa_coverage_pct: _Optional[float] = ..., overall_visit_coverage_pct: _Optional[float] = ..., countries: _Optional[_Iterable[_Union[CountryGlobalRow, _Mapping]]] = ...) -> None: ...
+
+class CourseProgress(_message.Message):
+    __slots__ = ("course", "onboarded", "completed", "quiet", "elapsed", "monthly_registrations")
+    COURSE_FIELD_NUMBER: _ClassVar[int]
+    ONBOARDED_FIELD_NUMBER: _ClassVar[int]
+    COMPLETED_FIELD_NUMBER: _ClassVar[int]
+    QUIET_FIELD_NUMBER: _ClassVar[int]
+    ELAPSED_FIELD_NUMBER: _ClassVar[int]
+    MONTHLY_REGISTRATIONS_FIELD_NUMBER: _ClassVar[int]
+    course: str
+    onboarded: int
+    completed: int
+    quiet: int
+    elapsed: float
+    monthly_registrations: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, course: _Optional[str] = ..., onboarded: _Optional[int] = ..., completed: _Optional[int] = ..., quiet: _Optional[int] = ..., elapsed: _Optional[float] = ..., monthly_registrations: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class CourseOutlook(_message.Message):
+    __slots__ = ("course", "trend", "expected_completion_pct", "at_risk", "reason")
+    COURSE_FIELD_NUMBER: _ClassVar[int]
+    TREND_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_COMPLETION_PCT_FIELD_NUMBER: _ClassVar[int]
+    AT_RISK_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    course: str
+    trend: str
+    expected_completion_pct: float
+    at_risk: bool
+    reason: str
+    def __init__(self, course: _Optional[str] = ..., trend: _Optional[str] = ..., expected_completion_pct: _Optional[float] = ..., at_risk: _Optional[bool] = ..., reason: _Optional[str] = ...) -> None: ...
+
+class AnalyzeTeacherLearningRequest(_message.Message):
+    __slots__ = ("courses",)
+    COURSES_FIELD_NUMBER: _ClassVar[int]
+    courses: _containers.RepeatedCompositeFieldContainer[CourseProgress]
+    def __init__(self, courses: _Optional[_Iterable[_Union[CourseProgress, _Mapping]]] = ...) -> None: ...
+
+class AnalyzeTeacherLearningResponse(_message.Message):
+    __slots__ = ("courses",)
+    COURSES_FIELD_NUMBER: _ClassVar[int]
+    courses: _containers.RepeatedCompositeFieldContainer[CourseOutlook]
+    def __init__(self, courses: _Optional[_Iterable[_Union[CourseOutlook, _Mapping]]] = ...) -> None: ...
