@@ -677,10 +677,12 @@ func (v *view) departmentsTab(*tables) ([]*screensv1.PageBlock, error) {
 		return b
 	}
 	n := regional.Num
-	return []*screensv1.PageBlock{table("Business Transformation", regional.Root+"/business-transformation?fy="+v.fy, bt, n("Loans paid out"), n("Schools financed"), n("EdTech loans"), n("Use verified"), n("Students in those schools")),
+	return append([]*screensv1.PageBlock{table("Business Transformation", regional.Root+"/business-transformation?fy="+v.fy, bt, n("Loans paid out"), n("Schools financed"), n("EdTech loans"), n("Use verified"), n("Students in those schools")),
 		table("Education Technology", regional.Root+"/edtech?fy="+v.fy, et, n("Schools with technology"), n("Devices"), n("Working of those checked"), n("Teacher attendances"), n("Projects")),
 		table("Teacher Online Learning", regional.Root+"/online-training?fy="+v.fy, ol, n("Sessions held"), n("Schools"), n("Teachers"), n("Leaders"), n("Completed")),
-		table("Special Projects", "/special-projects", sp, n("Projects"), n("Activities planned"), n("Delivered"), n("Share"))}, nil
+		table("Special Projects", "/special-projects", sp, n("Projects"), n("Activities planned"), n("Delivered"), n("Share"))},
+		v.related(&screensv1.PageLink{Text: "EdTech Workspace", Href: "/edtech/workspace"}, &screensv1.PageLink{Text: "EdTech Strategy and Plans", Href: "/edtech/strategy"}, &screensv1.PageLink{Text: "EdTech Programs", Href: "/edtech/programs"},
+			&screensv1.PageLink{Text: "EdTech Partners", Href: "/edtech/partners"}, &screensv1.PageLink{Text: "EdTech Reviews and Tasks", Href: "/edtech/reviews"}, &screensv1.PageLink{Text: "Program implementation", Href: regional.Root + "/programs"})...), nil
 }
 
 // Finance.
@@ -735,6 +737,7 @@ func (v *view) financeTab(t *tables) ([]*screensv1.PageBlock, error) {
 		costs = append(costs, regional.RowOf(regional.Cell(p.Name), num(len(reached)), each(spent, len(reached)), num(visits), each(visitsSpent, visits), num(teachers), each(trainSpent, teachers)))
 	}
 	budget := regional.Table("Program money", "", []*screensv1.PageColumn{regional.Col("Country"), regional.Num("Approved budget"), regional.Num("Planned work"), regional.Num("Requested"), regional.Num("Paid out"), regional.Num("Accounted for"), regional.Num("Budget used")}, rows)
+	budget.GetTable().HeaderLink = &screensv1.PageLink{Text: "Open Budget Oversight", Href: regional.Root + "/budget?fy=" + v.fy}
 	budget.GetTable().Footnote = "Each country is in its own currency. They are not added together: no exchange rate has been approved for it. Budget used is what was accounted for, of the approved budget."
 	cost := regional.Table("What the work costs", "", []*screensv1.PageColumn{regional.Col("Country"), regional.Num("Schools reached"), regional.Num("Per school"), regional.Num("Visits done"), regional.Num("Per visit"), regional.Num("Teacher places"), regional.Num("Per place")}, costs)
 	cost.GetTable().Footnote = "From money accounted for. Teachers are recorded by number, so the cost is per place at a training, not per person."

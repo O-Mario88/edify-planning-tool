@@ -518,9 +518,10 @@ func (v *view) reports(args []string) (*screensv1.GetPageResponse, error) {
 		state := reportStates[w.Status]
 		rows = append(rows, regional.RowOf(regional.Link(v.reportName(w), reportPage+"/"+w.ID), regional.Cell(spanWords(w)), num(w.Version), regional.Cell(w.Author), regional.Cell(regional.When(w.Submitted)), regional.Badge(state[0], state[1])))
 	}
-	return answer(h, v.filters(pick("report", "Report", "Every report", kind, reportKinds)),
+	blocks := []*screensv1.PageBlock{v.filters(pick("report", "Report", "Every report", kind, reportKinds)),
 		regional.Strip("", regional.MetricOf("Reports", regional.Count(len(rows)), "FY"+v.fy, ""), regional.MetricOf("Waiting for an answer", regional.Count(waiting), "Submitted, not yet approved", "")),
-		regional.Paged("Reports", "No report yet this year.", []*screensv1.PageColumn{regional.Col("Report"), regional.Col("Period"), regional.Num("Version"), regional.Col("Written by"), regional.Col("Submitted"), regional.Col("Status")}, rows, v.query, "reports_page")), nil
+		regional.Paged("Reports", "No report yet this year.", []*screensv1.PageColumn{regional.Col("Report"), regional.Col("Period"), regional.Num("Version"), regional.Col("Written by"), regional.Col("Submitted"), regional.Col("Status")}, rows, v.query, "reports_page")}
+	return answer(h, append(blocks, v.related(&screensv1.PageLink{Text: "Regional Reports", Href: regional.Root + "/reports"})...)...), nil
 }
 
 // opened is a report with its figures, kept or live, for whoever may read it.

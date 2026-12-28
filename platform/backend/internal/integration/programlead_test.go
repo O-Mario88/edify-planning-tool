@@ -3,9 +3,13 @@
 package integration
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 )
 
 // startProgram is a region with its people, a school of a Program Lead's
@@ -174,5 +178,47 @@ func TestTheProgramPagesSaveAsWorkbooksAndOpenTheirRecords(t *testing.T) {
 		at := "/regional/program/records/" + kind + "-" + r.text(sql) + "?fy=2026"
 		r.shows("rpl", at, "Responsible", "Follow up")
 		r.hides("cceo", at)
+	}
+}
+
+// The Regional Program Lead's menu is short and says each thing once, and
+// what it leaves out opens from the pages it names.
+func TestTheProgramLeadsMenuIsShortAndLosesNothing(t *testing.T) {
+	r := startRegion(t)
+	r.furnish()
+	r.tokens["rpl"] = sessionOf(t, "regional-lead@edify.org", seededPassword).GetAccessToken()
+	menu, err := navigationOf(r.tokens["rpl"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	labels, urls := map[string]bool{}, []string{"/dashboard"}
+	for _, section := range menu.GetSections() {
+		if section.GetLabel() != "REGION" {
+			continue
+		}
+		for _, item := range section.GetItems() {
+			if labels[item.GetLabel()] {
+				t.Errorf("%s is in the menu twice", item.GetLabel())
+			}
+			if labels[item.GetLabel()] = true; item.GetIconSvg() == "" {
+				t.Errorf("%s has no drawing", item.GetLabel())
+			}
+			urls = append(urls, item.GetUrl())
+		}
+	}
+	if len(labels) > 12 {
+		t.Errorf("the menu names %d regional pages: %v", len(labels), urls)
+	}
+	linked := ""
+	for _, at := range append(urls, "/regional/program/oversight?tab=departments", "/regional/program/oversight?tab=finance") {
+		linked += r.page("rpl", at)
+	}
+	for _, folded := range programlead.Folded {
+		if slices.Contains(urls, folded) {
+			t.Errorf("%s is still in the menu", folded)
+		}
+		if !regexp.MustCompile(`"` + folded + `["?]`).MatchString(linked) {
+			t.Errorf("nothing opens %s", folded)
+		}
 	}
 }

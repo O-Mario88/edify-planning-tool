@@ -137,7 +137,10 @@ func (r RegionalLead) Page(ctx context.Context, p auth.Principal, query url.Valu
 			return nil, err
 		}
 		if ok {
-			return &screensv1.GetPageResponse{WebPath: Path, Blocks: append([]*screensv1.PageBlock{viewTabs(view, views, url.Values{"fy": {fy}, "country": query["country"]}, pages...)}, blocks...), Header: leadHeader(fy)}, nil
+			header := leadHeader(fy)
+			header.Eyebrow = "Regional programs"
+			header.Actions = []*screensv1.PageAction{open("Open Program Oversight", "/regional/program/oversight?fy="+url.QueryEscape(fy), true)}
+			return &screensv1.GetPageResponse{WebPath: Path, Blocks: append([]*screensv1.PageBlock{viewTabs(view, views, url.Values{"fy": {fy}, "country": query["country"]}, pages...)}, blocks...), Header: header}, nil
 		}
 	}
 	if view == "analysis" {
