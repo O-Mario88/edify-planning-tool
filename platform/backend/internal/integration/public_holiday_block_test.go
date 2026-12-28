@@ -27,7 +27,8 @@ func TestNothingIsPlannedOnAPublicHoliday(t *testing.T) {
 	training, visit := r.plansTraining("cceo", code, "financial_health")
 
 	day := time.Now().AddDate(0, 0, 24)
-	for day.Weekday() != time.Wednesday || closedDay(day) || closedDay(day.AddDate(0, 0, 1)) {
+	// The days on either side are used below, so they must be open as well.
+	for day.Weekday() != time.Wednesday || closedDay(day.AddDate(0, 0, -1)) || closedDay(day) || closedDay(day.AddDate(0, 0, 1)) {
 		day = day.AddDate(0, 0, 1)
 	}
 	on, said := day.Format(time.DateOnly), holidayOn(t, day)
