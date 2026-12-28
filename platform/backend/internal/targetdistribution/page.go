@@ -180,11 +180,6 @@ func (s *Service) build(ctx context.Context, p auth.Principal, role door, query 
 		}
 		view = append(view, master...)
 	}
-	// The feed reads the rail's panel under each of its tabs.
-	segments := &screensv1.PageSegments{}
-	for _, t := range role.Tabs {
-		segments.Segments = append(segments.Segments, &screensv1.PageSegment{Label: t[0], Active: t[1] == Path, Blocks: view})
-	}
 	var actions []*screensv1.PageAction
 	if alone {
 		actions = headerActions(sel, ws, fy)
@@ -197,7 +192,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, role door, query 
 			Description: "The governed country plan for moving every confirmed field target from Impact Assessment to " +
 				"Program Leads and onward to accountable CCEOs.",
 		},
-		Blocks:  []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Segments{Segments: segments}}},
+		Blocks:  view,
 		WebPath: Path,
 	}, nil
 }

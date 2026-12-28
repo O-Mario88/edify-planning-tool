@@ -226,6 +226,8 @@ export function CountryMapView({
   tabs,
   mayOpenDirectory = true,
   mayExportDirectory = true,
+  countries = [],
+  country = '',
 }: {
   readonly data: CountryMapData;
   readonly geo: UgandaDistrictGeoJSON;
@@ -238,6 +240,9 @@ export function CountryMapView({
   /** Whether the School Directory, and its files, open for the reader. */
   readonly mayOpenDirectory?: boolean;
   readonly mayExportDirectory?: boolean;
+  /** The countries a regional reader moves between, and the one drawn. */
+  readonly countries?: readonly { readonly value: string; readonly label: string }[];
+  readonly country?: string;
 }) {
   const router = useRouter();
   const mapCardRef = useRef<HTMLDivElement | null>(null);
@@ -517,6 +522,20 @@ export function CountryMapView({
               </span>
             </div>
 
+            {countries.length > 0 ? (
+              <select
+                aria-label="Country"
+                value={country}
+                onChange={(e) => router.push(`${basePath}?${new URLSearchParams({ fy: String(data.fy), country: e.target.value }).toString()}`)}
+                className="edify-select h-9 cursor-pointer rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-card-surface)] pl-3 pr-8 text-[13px] font-semibold text-[var(--edify-text)] shadow-xs"
+              >
+                {countries.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            ) : null}
             <div className="inline-flex items-center gap-1.5">
               <Calendar className="h-4 w-4 shrink-0 text-[var(--edify-text-muted)]" aria-hidden="true" />
               <select

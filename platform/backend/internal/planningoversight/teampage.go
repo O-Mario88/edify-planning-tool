@@ -58,7 +58,7 @@ func teamPage(w teamPlan) *screensv1.GetPageResponse {
 		blocks = append(blocks,
 			teamFilters(w),
 			kpiStrip(w.summary, w.kpiLabels(), stripTitle),
-			panel("", "", &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: w.tabLinks()}}}),
+			w.ownerTabs(), w.activityTabs(),
 			&screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: tabLabel(w.tabs, w.owner)}},
 			fieldPlan(w.panelName, w.panelID, w.panelName+" Field Plan "+w.periodLabel, w.panelSummary, w.streams),
 		)
@@ -210,45 +210,53 @@ func chosen(pairs [][2]string, value string) string {
 	return pairs[0][0]
 }
 
-// tabLinks are the people tabs then the activity tabs, each with its count,
-// each link keeping the other strip's choice.
-func (w teamPlan) tabLinks() []*screensv1.PageLink {
-	rest := w.period.query() + w.filters.query()
-	links := []*screensv1.PageLink{}
+// ownerTabs are the people, each with their count, keeping the activity.
+func (w teamPlan) ownerTabs() *screensv1.PageBlock {
+	out := &screensv1.PageLinkTabs{Label: "Staff"}
 	for _, t := range w.tabs {
-		links = append(links, &screensv1.PageLink{Text: t.Label, Href: "?owner=" + t.Key + "&activity=" + w.activity + rest, Caption: strconv.Itoa(len(w.tabItems[t.Key]))})
+		out.Tabs = append(out.Tabs, &screensv1.PageLinkTab{Label: t.Label + " " + strconv.Itoa(len(w.tabItems[t.Key])), Active: t.Key == w.owner,
+			Href: "?owner=" + t.Key + "&activity=" + w.activity + w.period.query() + w.filters.query()})
 	}
+	return linkTabs(out)
+}
+
+// activityTabs are the kinds of activity, each with its count, keeping the
+// person.
+func (w teamPlan) activityTabs() *screensv1.PageBlock {
+	out := &screensv1.PageLinkTabs{Label: "Activity"}
 	for _, t := range rules.TeamPlan.ActivityTabs {
-		count := len(inFamily(w.tabItems[w.owner], t.Key))
-		links = append(links, &screensv1.PageLink{Text: t.Label, Href: "?owner=" + w.owner + "&activity=" + t.Key + rest, Caption: strconv.Itoa(count)})
+		out.Tabs = append(out.Tabs, &screensv1.PageLinkTab{Label: t.Label + " " + strconv.Itoa(len(inFamily(w.tabItems[w.owner], t.Key))), Active: t.Key == w.activity,
+			Href: "?owner=" + w.owner + "&activity=" + t.Key + w.period.query() + w.filters.query()})
 	}
-	return links
+	return linkTabs(out)
+}
+
+func linkTabs(t *screensv1.PageLinkTabs) *screensv1.PageBlock {
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: t}}
 }
 
 // fieldPlan is one panel's header summary (the officer's name, the Field
 // Plan heading, the counts of its four tables and its money).
 func fieldPlan(name, id, title string, f fold, streams [4][]*item) *screensv1.PageBlock {
-	budget := homecountry.Currency + " " + intcomma(f.budget)
-	items := []*screensv1.PagePanelItem{
-		text(initials(name)),
-		heading(title),
-		text(strconv.Itoa(f.total) + " planned activities · " + budget),
-		text(strconv.Itoa(f.total) + " planned"),
-		text(strconv.Itoa(len(streams[clientVisits])) + " client visits"),
-		text(strconv.Itoa(len(streams[coreVisits])) + " core visits"),
-		text(strconv.Itoa(len(streams[clusterMeetings])) + " meetings"),
-		{Kind: &screensv1.PagePanelItem_Rows{Rows: &screensv1.PageDataRows{
-			Rows: []*screensv1.PageDataRow{{Label: strconv.Itoa(len(streams[plannedTrainings])) + " trainings", Value: budget}},
-		}}},
+	count := func(label string, n int) *screensv1.PageFact {
+		return &screensv1.PageFact{Label: label, Value: intcomma(int64(n))}
+	}
+	facts := []*screensv1.PageFact{
+		count("Planned activities", f.total), {Label: "Budget", Value: homecountry.Currency + " " + intcomma(f.budget)},
+		count("Client visits", len(streams[clientVisits])), count("Core visits", len(streams[coreVisits])),
+		count("Meetings", len(streams[clusterMeetings])), count("Trainings", len(streams[plannedTrainings])),
 	}
 	if f.atRisk > 0 {
-		items = append(items, text(strconv.Itoa(f.atRisk)+" at risk"))
+		risk := count("At risk", f.atRisk)
+		risk.Tone = "danger"
+		facts = append(facts, risk)
 	}
+	items := []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Fields{Fields: &screensv1.PageFacts{Facts: facts}}}}
 	if id != "" {
 		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{
 			Links: []*screensv1.PageLink{{Text: "Open " + name + "'s profile", Href: "/staff/" + id}}}}})
 	}
-	return panel("", "", items...)
+	return panel(title, "", items...)
 }
 
 // initials is {{ name|slice:":2"|upper }}.

@@ -113,14 +113,17 @@ func (f cexForecast) text(w cpoWindow) string {
 }
 
 // cexCard is one of kpis.
-type cexCard struct{ label, value, note, href string }
+type cexCard struct {
+	label, value, note, href string
+	part                     int
+}
 
 func (s *cexSnapshot) kpis() []cexCard {
 	c := s.tree.country
 	q := s.filters.query()
 	labels := rules.CountryExecution.Page.KPILabels
 	card := func(metric, stage string, part int, note string) cexCard {
-		return cexCard{labels[metric], cpoFmt(part), note, cexBase + "/records/" + stage + "?" + q}
+		return cexCard{labels[metric], cpoFmt(part), note, cexBase + "/records/" + stage + "?" + q, part}
 	}
 	of := func(name string) string { return shareText(c.share(c.n(name), c.n("due"))) + " of planned" }
 	return []cexCard{

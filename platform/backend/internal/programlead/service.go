@@ -70,8 +70,10 @@ type view struct {
 	path  string
 	query url.Values
 	now   time.Time
-	// allowed are the countries the page may cover, countries those chosen.
-	allowed, countries []place
+	// allowed are the countries the page may cover, countries those chosen,
+	// and offered those the Country filter names: a country whose records
+	// are elsewhere is offered too, and says where they are.
+	allowed, countries, offered []place
 	// away are the chosen countries whose records are in another copy.
 	away             []away
 	country, tab, fy string
@@ -166,7 +168,7 @@ func (s *Service) view(ctx context.Context, p auth.Principal, pg page, path stri
 	if len(v.allowed) == 0 && (pg.opens == nil || !pg.opens(r)) {
 		return nil, pagegate.ErrNotAvailable
 	}
-	v.countries = v.allowed
+	v.countries, v.offered = v.allowed, v.allowed
 	if code := strings.ToUpper(query.Get("country")); code != "" && len(v.allowed) > 0 {
 		i := slices.IndexFunc(v.allowed, func(x place) bool { return x.Code == code })
 		if i < 0 {
@@ -279,6 +281,15 @@ func factItem(list ...string) *screensv1.PagePanelItem {
 	return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Fields{Fields: factsOf(list...)}}
 }
 
+// codesOf are countries as a filter offers them.
+func codesOf(list []place) desk.Choices {
+	out := desk.Choices{}
+	for _, x := range list {
+		out = append(out, [2]string{x.Code, x.Name})
+	}
+	return out
+}
+
 func pick(name, label, all, value string, options desk.Choices) *screensv1.PageFilter {
 	f := &screensv1.PageFilter{Name: name, Label: label, Options: []*screensv1.PageFilterOption{{Label: all}}}
 	for _, x := range options {
@@ -301,12 +312,8 @@ func (v *view) filters(more ...*screensv1.PageFilter) *screensv1.PageBlock {
 		year.Options = append(year.Options, &screensv1.PageFilterOption{Value: y, Label: "FY" + y})
 	}
 	f.Filters = append(f.Filters, year)
-	if len(v.allowed) > 1 {
-		list := desk.Choices{}
-		for _, x := range v.allowed {
-			list = append(list, [2]string{x.Code, x.Name})
-		}
-		f.Filters = append(f.Filters, pick("country", "Country", "Every country", v.country, list))
+	if len(v.offered) > 0 {
+		f.Filters = append(f.Filters, pick("country", "Country", "Every country", v.country, codesOf(v.offered)))
 	}
 	f.Filters = append(f.Filters, more...)
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Filters{Filters: f}}

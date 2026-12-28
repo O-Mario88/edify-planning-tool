@@ -14,7 +14,7 @@
  */
 import { X } from 'lucide-react';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import type { PageAction, PageRow, PageTable } from '@/gen/edify/screens/v1/page_pb';
 import { actionHref, isActionsCell, resolveHref } from '@/lib/feedPage';
@@ -24,6 +24,7 @@ import type { RowCard, RowFact } from '@/lib/rowCard';
 
 import { Explanation } from '../page/Explanation';
 import { CellActions, stableRowKey } from '../page/FeedTable';
+import { FigureLine } from '../page/FigureLine';
 import { PhonePanel } from './PhonePanel';
 import { PhoneEmpty, PhonePager } from './PhoneParts';
 import { phoneTone } from './tone';
@@ -68,7 +69,7 @@ export function PhoneTable({ table, pagePath, drawerHref, selectable, bare = fal
       {hasTitle ? (
         <div data-ph="titlebar">
           {table.title ? <h2 data-ph="table-title">{table.title}</h2> : null}
-          {table.subtitle ? <span data-ph="table-subtitle">{table.subtitle}</span> : null}
+          {table.subtitle ? <span data-ph="table-subtitle"><FigureLine text={table.subtitle} /></span> : null}
           {table.count ? (
             <span data-ph="table-count" aria-label={`${table.count} listed`}>
               {table.count}
@@ -203,7 +204,18 @@ function Grid({ table, resolve, hrefOf, selectable }: GridProps) {
                       );
                     }
                     const tone = phoneTone(cell.tone);
-                    const text = <span data-ph="cell-text">{cell.text}</span>;
+                    const text = cell.fraction !== undefined ? (
+                      <span data-ph="share">
+                        <span data-ph="meter-track" aria-hidden="true">
+                          <span data-ph="meter-fill" style={{ '--ph-fill': `${Math.min(100, Math.max(0, cell.fraction * 100))}%` } as CSSProperties} />
+                        </span>
+                        <b>{cell.text}</b>
+                      </span>
+                    ) : (
+                      <span data-ph="cell-text">
+                        <FigureLine text={cell.text} />
+                      </span>
+                    );
                     return (
                       <td
                         key={index}

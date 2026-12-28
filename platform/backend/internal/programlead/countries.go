@@ -30,9 +30,10 @@ func (v *view) countryPages(args []string) (*screensv1.GetPageResponse, error) {
 		if err != nil {
 			return nil, err
 		}
-		h := v.header("Countries", "How each country stands. Open one for its planning, delivery, priorities and team.")
+		h := v.header("Countries", "The region in total, then each country. Open one for its planning, delivery, priorities and team.")
+		all, _ := v.nations(t)
 		h.Actions = append(h.Actions, opens("Compare over the year", "/dashboard?view=analysis"))
-		return answer(h, v.filters(), v.countryTable(t, goals), v.apart(true)), nil
+		return answer(h, v.filters(), v.strip(all, goals), v.regionTable(t), v.countryTable(t, goals), v.apart(true)), nil
 	case 1:
 		i := slices.IndexFunc(v.allowed, func(p place) bool { return strings.EqualFold(p.Code, args[0]) })
 		if i < 0 {
@@ -43,6 +44,65 @@ func (v *view) countryPages(args []string) (*screensv1.GetPageResponse, error) {
 		return v.oneCountry(v.allowed[i])
 	}
 	return nil, pagegate.ErrNotAvailable
+}
+
+// regionTable is the region's countries side by side, and their total. A
+// country that sent nothing is named without figures and is in no total.
+func (v *view) regionTable(t *tables) *screensv1.PageBlock {
+	all, rows := v.nations(t)
+	columns := []*screensv1.PageColumn{regional.Col("Country")}
+	figures := []struct {
+		head string
+		of   func(*tally) int
+	}{
+		{"Schools", func(x *tally) int { return x.Schools }}, {"Core Schools", func(x *tally) int { return x.Core }},
+		{"Visits Due", func(x *tally) int { return x.Demand }}, {"Visits Planned", func(x *tally) int { return x.Covered }}, {"Schools Without a Visit", func(x *tally) int { return x.NoVisit }},
+		{"Work Due", func(x *tally) int { return x.Due }}, {"Work Done", func(x *tally) int { return x.DueDone }}, {"Late", func(x *tally) int { return x.Overdue }},
+		{"Schools Assessed", func(x *tally) int { return x.Assessed }}, {"SSA Improved", func(x *tally) int { return x.Improved }},
+	}
+	for _, f := range figures {
+		columns = append(columns, regional.Num(f.head))
+	}
+	line := func(first *screensv1.PageCell, x *tally) *screensv1.PageRow {
+		row := regional.RowOf(first)
+		for _, f := range figures {
+			row.Cells = append(row.Cells, regional.Cell(regional.Count(f.of(x))))
+		}
+		return row
+	}
+	out, counted := []*screensv1.PageRow{}, 0
+	for _, p := range v.countries {
+		at := regional.Link(p.Name, v.at(countriesPage+"/"+strings.ToLower(p.Code), "country", ""))
+		i := slices.IndexFunc(rows, func(x *tally) bool { return x.Key == p.ID })
+		if _, apart := v.awayAt(p.ID); i < 0 && apart {
+			row := regional.RowOf(at)
+			for range figures {
+				row.Cells = append(row.Cells, regional.Cell(regional.None))
+			}
+			out = append(out, row)
+			continue
+		}
+		counted++
+		x := &tally{Key: p.ID}
+		if i >= 0 {
+			x = rows[i]
+		}
+		out = append(out, line(at, x))
+	}
+	if len(v.countries) > 1 {
+		name := "All countries"
+		if counted < len(v.countries) {
+			name = regional.Of(counted, len(v.countries)) + " countries"
+		}
+		total := line(regional.Cell(name), &all)
+		for _, c := range total.Cells {
+			c.Strong = true
+		}
+		out = append(out, total)
+	}
+	b := regional.Table("The region in numbers", "", columns, out)
+	b.GetTable().Subtitle = "FY" + v.fy
+	return b
 }
 
 func (v *view) oneCountry(p place) (*screensv1.GetPageResponse, error) {

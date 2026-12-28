@@ -12,7 +12,6 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -244,16 +243,16 @@ func (ws *workspace) action(role door) (*screensv1.PageBlock, error) {
 		text("Inspect source figures, ownership and allocation state.")), nil
 }
 
-// workflow is the four steps; a step done draws a tick, which the feed
-// does not read, in place of its number.
+// workflow is the four steps, each with where it stands.
 func (ws *workspace) workflow(complete bool) *screensv1.PageBlock {
 	k := ws.k
-	items := []*screensv1.PagePanelItem{}
+	steps := &screensv1.PageDataRows{}
 	step := func(done bool, n int, name, line string) {
-		if !done {
-			items = append(items, text(strconv.Itoa(n)))
+		row := &screensv1.PageDataRow{Label: strconv.Itoa(n) + ". " + name, Meta: line, Value: "Not done", Tone: "warning"}
+		if done {
+			row.Value, row.Tone = "Done", "success"
 		}
-		items = append(items, text(name), text(line))
+		steps.Rows = append(steps.Rows, row)
 	}
 	published := "Country Director gate"
 	if ws.published {
@@ -263,7 +262,7 @@ func (ws *workspace) workflow(complete bool) *screensv1.PageBlock {
 	step(ws.published, 2, "Master published", published)
 	step(complete, 3, "PL distribution", fmt.Sprintf("%d reconciled", k.balanced))
 	step(complete, 4, "Annual targets locked", fmt.Sprintf("%d of %d", k.locked, k.fieldCascade))
-	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Items: feeddom.Paired(items)}}}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Steps this year", Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Rows{Rows: steps}}}}}}
 }
 
 // insights is the four KPIs under the command.

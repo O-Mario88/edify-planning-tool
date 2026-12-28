@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 )
 
 // The Regional Program Lead plans and holds their own regional work, which
@@ -157,4 +159,45 @@ func TestAVisitIsScheduledShortlyAndCarried(t *testing.T) {
 	if got := r.page("rvp", team); strings.Contains(got, "Schedule coaching") || strings.Contains(got, "Follow up") {
 		t.Error("the Regional Vice President is offered the Regional Program Lead's buttons")
 	}
+}
+
+// TestTheProgramLeadChoosesACountryEverywhere holds the owner's rule of
+// 2026-12-28: every page of the Countries entry has a Country filter, with one
+// country as with several, and the overview totals the region.
+func TestTheProgramLeadChoosesACountryEverywhere(t *testing.T) {
+	r := startRegion(t)
+	country := func(who, path string) *screensv1.PageFilter {
+		page, err := pageOf(r.tokens[who], path, nil)
+		if err != nil {
+			t.Fatalf("%s %s: %v", who, path, err)
+		}
+		for _, b := range page.GetBlocks() {
+			for _, f := range b.GetFilters().GetFilters() {
+				if f.GetName() == "country" {
+					return f
+				}
+			}
+		}
+		return nil
+	}
+	for _, path := range []string{"/dashboard", "/regional/program/countries", "/regional/program/figures/planning", "/regional/program/oversight",
+		"/country-planning-oversight", "/team-planning-oversight", "/team-performance", "/core-schools-oversight", "/cluster-oversight",
+		"/partner-oversight", "/country-map", "/priorities/master"} {
+		if f := country("rpl", path); f == nil || !strings.HasPrefix(f.GetOptions()[0].GetLabel(), "Every country") {
+			t.Errorf("%s has no Country filter: %v", path, f)
+		}
+	}
+	if f := country("cd", "/country-planning-oversight"); f != nil {
+		t.Errorf("a Country Director is offered countries: %v", f)
+	}
+	for path, to := range map[string]string{
+		"/country-planning-oversight?country=every": "redirect: /regional/program/figures/planning",
+		"/cluster-oversight?country=every":          "redirect: /regional/program/countries",
+	} {
+		if got := r.page("rpl", path); got != to {
+			t.Errorf("%s answers %s, not %s", path, shorten(got), to)
+		}
+	}
+	r.shows("rpl", "/regional/program/countries", "The region in numbers", "Visits Planned", "Schools Without a Visit")
+	r.shows("rpl", "/regional/program/figures/planning", "/country-planning-oversight")
 }

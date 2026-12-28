@@ -13,8 +13,8 @@ var Layout = []navigation.Entry{
 	{Label: "My Work", URL: "/planning", Icon: "my_plan", Bottom: true, Pages: []navigation.Page{
 		{URL: "/planning", Label: "Plan"}, {URL: "/calendar"}, {URL: "/my-plan"}, {URL: regional.Root + "/meetings", Label: "Meetings"}, {URL: "/completed-activities", Label: "Done"},
 		{URL: "/todos"}, {URL: "/actions/mine"}, {URL: "/extra-work"}}},
-	{Label: "Countries", URL: countriesPage, Icon: "country_map", Bottom: true, Also: []string{figuresPage, regional.Root + "/countries", performancePage}, Pages: []navigation.Page{
-		{URL: countriesPage, Label: "Overview"}, {URL: "/country-planning-oversight", Label: "Planning"}, {URL: "/team-planning-oversight", Label: "Team Plans"}, {URL: "/team-performance"}, {URL: regional.Root + "/priorities", Label: "Priorities"},
+	{Label: "Countries", URL: countriesPage, Icon: "country_map", Bottom: true, Also: []string{figuresPage, "/country-planning-oversight", regional.Root + "/countries", performancePage}, Pages: []navigation.Page{
+		{URL: countriesPage, Label: "Overview"}, {URL: figuresPage + "/planning", Label: "Planning", Always: true}, {URL: "/team-planning-oversight", Label: "Team Plans"}, {URL: "/team-performance"}, {URL: regional.Root + "/priorities", Label: "Priorities"},
 		{URL: "/priorities/master", Label: "Targets"}, {URL: regional.Root + "/work-plan", Label: "Work Plan"}, {URL: "/country-map", Label: "Map"}}},
 	{Label: "Schools and Programs", URL: Root + "/oversight", Icon: "core_schools_oversight", Also: []string{Root + "/gaps", Root + "/records"}, Pages: []navigation.Page{
 		{URL: Root + "/oversight", Label: "Programs"}, {URL: "/core-schools-oversight", Label: "Core Schools"}, {URL: "/cluster-oversight", Label: "Clusters"}, {URL: "/partner-oversight", Label: "Partners"},
@@ -31,5 +31,5 @@ var Layout = []navigation.Entry{
 var Personal = []navigation.Page{{URL: "/my-performance"}, {URL: "/fund-requests/weekly", Label: "Expenses and Advances"}, {URL: "/budget", Label: "My Budget"}, {URL: "/work-plan", Label: "My Cost Plan"}, {URL: "/personal-time-off"}, {URL: "/my-professional-development"}}
 
 // Folded are pages another of these holds: Home is the workspace, Countries
-// the regional table of countries, and the budget page opens the region's.
-var Folded = []string{regional.Root + "/workspace", regional.Root + "/countries", regional.Root + "/budget"}
+// the regional table of countries, Planning the one country's planning page, and the budget page opens the region's.
+var Folded = []string{regional.Root + "/workspace", regional.Root + "/countries", regional.Root + "/budget", "/country-planning-oversight"}

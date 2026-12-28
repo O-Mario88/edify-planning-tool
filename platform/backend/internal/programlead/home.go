@@ -353,8 +353,5 @@ func (v *view) home(t *tables, goals map[string]achieved) ([]*screensv1.PageBloc
 	all, _ := v.nations(t)
 	out := v.attention(list)
 	out = append(out, v.strip(all, goals), v.countryTable(t, goals), day)
-	if v.query.Get("fy") != "" || v.query.Get("country") != "" {
-		out = append([]*screensv1.PageBlock{v.filters()}, out...)
-	}
-	return out, nil
+	return append([]*screensv1.PageBlock{v.filters()}, out...), nil
 }

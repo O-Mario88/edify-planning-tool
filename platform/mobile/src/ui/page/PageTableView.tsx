@@ -18,6 +18,7 @@ import type { PageAction, PageCell, PageColumn, PagePager, PageRow, PageTable } 
 import type { Palette } from '../../theme';
 import { fonts, useTheme } from '../../theme';
 import { useOverPage } from '../overPage';
+import { FigureLine } from './FigureLine';
 import { NestedBlock } from './nestedBlock';
 import { NameActions, RowActions } from './RowActions';
 import { nameActions } from './rowName';
@@ -67,6 +68,7 @@ function columnWidth(column: PageColumn, cells: readonly PageCell[]): number {
     const buttons = Math.max(...cells.map((cell) => cell.actions.filter((action) => action.key === 'button').length));
     return ACTIONS_WIDTH + buttons * ROW_BUTTON_WIDTH;
   }
+  if (cells.some((cell) => cell.fraction !== undefined)) return 160;
   const longest = Math.max(
     column.label.length * 8.4 + 32,
     ...cells.map((cell) => cell.text.length * (cell.strong || cell.href ? 7.6 : 7.2) + CELL_SIDE * 2),
@@ -98,7 +100,7 @@ export function PageTableView({ table, isBare = false }: PageTableViewProps) {
           <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
             {table.title}
           </Text>
-          {table.subtitle ? <Text style={[styles.subtitle, { color: colors.text }]}>{table.subtitle}</Text> : null}
+          {table.subtitle ? <FigureLine text={table.subtitle} style={[styles.subtitle, { color: colors.text }]} /> : null}
           {table.count ? (
             <Text style={[styles.count, { color: colors.text }]} accessibilityLabel={`${table.count} listed`}>
               {table.count}
@@ -318,6 +320,17 @@ function BodyRow({ row, table, widths, isClose, isFirst, isLead, picks, isOpen, 
             toneColor(colors, cell.tone) ??
             (isEmpty ? colors.textSubtle : isLink ? colors.tableLink : cell.strong ? colors.text : colors.textMuted);
           const edge = edgePad(index, row.cells.length, isLead);
+          if (cell.fraction !== undefined) {
+            // A share against its target: the figure, and a bar that shows it at a glance.
+            return (
+              <View key={index} style={[styles.cellBox, styles.share, { width: widths[index] ?? 160 }, isClose && styles.close, edge]}>
+                <View style={[styles.shareTrack, { backgroundColor: colors.border }]}>
+                  <View style={[styles.shareBar, { backgroundColor: colors.primary, width: `${Math.round(Math.min(Math.max(cell.fraction, 0), 1) * 100)}%` }]} />
+                </View>
+                <Text style={[styles.cell, { color: colors.text, fontFamily: fonts.bold }]}>{cell.text}</Text>
+              </View>
+            );
+          }
           if (named?.index === index) {
             return (
               <View key={index} style={[styles.cellBox, { width: widths[index] ?? 120, alignItems: 'flex-start' }, isClose && styles.close, edge]}>
@@ -783,6 +796,9 @@ export function EmptyState({ message, action }: { readonly message: string; read
 }
 
 const styles = StyleSheet.create({
+  share: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  shareTrack: { width: 72, height: 8, borderRadius: 4, overflow: 'hidden' },
+  shareBar: { height: 8, borderRadius: 4 },
   clip: { overflow: 'hidden' },
   cardsAll: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, paddingHorizontal: 16, paddingVertical: 10 },
   cardsAllText: { fontFamily: fonts.semibold, fontSize: 12 },

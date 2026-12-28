@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // What a regional role spends is asked for once, approved by the Regional
@@ -22,7 +24,8 @@ func regionalMoney(t *testing.T, who, colleague string) {
 	r, _ := startProgram(t)
 	r.dropsMeetingWork()
 	r.tokens["accountant"] = sessionOf(t, "accountant@edify.org", seededPassword).GetAccessToken()
-	day := openDay(time.Now().UTC().Truncate(24 * time.Hour))
+	here := time.Now().In(homecountry.Zone())
+	day := openDay(time.Date(here.Year(), here.Month(), here.Day(), 0, 0, 0, 0, time.UTC))
 	r.saves(who, meetingRoot+"/plan", r.plan(day, "time", "23:59", "minutes", "30", "mode", "physical", "venue", "Kampala office", "expect", "12"))
 	meeting := meetingRoot + "/" + r.newest()
 	activity := r.text(`SELECT activity_id FROM org_structure.online_session WHERE id::text = $1`, r.newest())

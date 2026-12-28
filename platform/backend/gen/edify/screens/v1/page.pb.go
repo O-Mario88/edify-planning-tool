@@ -884,7 +884,10 @@ type PageCell struct {
 	// (blue), verified (green), replan (amber), closed (grey, a held visit) or
 	// open (outlined, an unlocked one); its icon "lock" or "unlock"; its title
 	// the sentence the page shows on hover.
-	Pills         []*PageBadge `protobuf:"bytes,7,rep,name=pills,proto3" json:"pills,omitempty"`
+	Pills []*PageBadge `protobuf:"bytes,7,rep,name=pills,proto3" json:"pills,omitempty"`
+	// How full the bar beside the text is, 0 to 1 ("6%" against a target).
+	// Absent for a cell with no bar.
+	Fraction      *float64 `protobuf:"fixed64,8,opt,name=fraction,proto3,oneof" json:"fraction,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -966,6 +969,13 @@ func (x *PageCell) GetPills() []*PageBadge {
 		return x.Pills
 	}
 	return nil
+}
+
+func (x *PageCell) GetFraction() float64 {
+	if x != nil && x.Fraction != nil {
+		return *x.Fraction
+	}
+	return 0
 }
 
 type PageRow struct {
@@ -4459,7 +4469,7 @@ const file_edify_screens_v1_page_proto_rawDesc = "" +
 	"\n" +
 	"PageColumn\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x18\n" +
-	"\anumeric\x18\x02 \x01(\bR\anumeric\"\xdf\x01\n" +
+	"\anumeric\x18\x02 \x01(\bR\anumeric\"\x8d\x02\n" +
 	"\bPageCell\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x12\n" +
 	"\x04href\x18\x02 \x01(\tR\x04href\x12\x12\n" +
@@ -4467,7 +4477,9 @@ const file_edify_screens_v1_page_proto_rawDesc = "" +
 	"\x06strong\x18\x04 \x01(\bR\x06strong\x12\x14\n" +
 	"\x05badge\x18\x05 \x01(\bR\x05badge\x126\n" +
 	"\aactions\x18\x06 \x03(\v2\x1c.edify.screens.v1.PageActionR\aactions\x121\n" +
-	"\x05pills\x18\a \x03(\v2\x1b.edify.screens.v1.PageBadgeR\x05pills\"\xa2\x02\n" +
+	"\x05pills\x18\a \x03(\v2\x1b.edify.screens.v1.PageBadgeR\x05pills\x12\x1f\n" +
+	"\bfraction\x18\b \x01(\x01H\x00R\bfraction\x88\x01\x01B\v\n" +
+	"\t_fraction\"\xa2\x02\n" +
 	"\aPageRow\x120\n" +
 	"\x05cells\x18\x01 \x03(\v2\x1a.edify.screens.v1.PageCellR\x05cells\x12\x12\n" +
 	"\x04tone\x18\x02 \x01(\tR\x04tone\x12\x17\n" +
@@ -4922,6 +4934,7 @@ func file_edify_screens_v1_page_proto_init() {
 		return
 	}
 	file_edify_screens_v1_form_proto_init()
+	file_edify_screens_v1_page_proto_msgTypes[12].OneofWrappers = []any{}
 	file_edify_screens_v1_page_proto_msgTypes[29].OneofWrappers = []any{
 		(*PagePanelItem_Heading)(nil),
 		(*PagePanelItem_Text)(nil),

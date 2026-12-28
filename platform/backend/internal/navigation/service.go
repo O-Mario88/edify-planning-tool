@@ -51,8 +51,12 @@ type Entry struct {
 }
 
 // Page is a tab of an entry. Label is its own name there; empty keeps the
-// menu's.
-type Page struct{ URL, Label string }
+// menu's. Always is for a page every reader in the position opens, which no
+// other menu lists: it is a tab without being looked for.
+type Page struct {
+	URL, Label string
+	Always     bool
+}
 
 // Plan is how a position orders its menu: its entries, the pages about the
 // reader themself, which the account menu opens, and the pages it leaves out
@@ -92,9 +96,12 @@ func (s *Service) arrange(ctx context.Context, p auth.Principal, out *screensv1.
 			}
 		}
 	}
-	take := func(p Page) *screensv1.NavItem {
+	take := func(p Page, icon string) *screensv1.NavItem {
 		i := slices.IndexFunc(left, func(x *screensv1.NavItem) bool { return trim(x.Url) == p.URL })
 		if i < 0 {
+			if p.Always {
+				return &screensv1.NavItem{Label: p.Label, Url: p.URL, IconSvg: s.rules.Icons[s.icon(icon)]}
+			}
 			return nil
 		}
 		x := left[i]
@@ -107,12 +114,12 @@ func (s *Service) arrange(ctx context.Context, p auth.Principal, out *screensv1.
 	for _, e := range plan.Entries {
 		item := &screensv1.NavItem{Label: e.Label, Url: e.URL, IconSvg: s.rules.Icons[s.icon(e.Icon)], PageKey: "entry_" + strings.ToLower(strings.ReplaceAll(e.Label, " ", "_")), Also: e.Also}
 		for _, p := range e.Pages {
-			if x := take(p); x != nil {
+			if x := take(p, e.Icon); x != nil {
 				item.Pages = append(item.Pages, x)
 			}
 		}
 		if len(item.Pages) == 0 {
-			take(Page{URL: e.URL}) // Its own page is the entry itself.
+			take(Page{URL: e.URL}, "") // Its own page is the entry itself.
 		}
 		main.Items = append(main.Items, item)
 		if e.Bottom {
@@ -121,7 +128,7 @@ func (s *Service) arrange(ctx context.Context, p auth.Principal, out *screensv1.
 	}
 	out.Sections = []*screensv1.NavSection{main}
 	for _, p := range plan.Account {
-		if x := take(p); x != nil {
+		if x := take(p, ""); x != nil {
 			out.Account = append(out.Account, x)
 		}
 	}
