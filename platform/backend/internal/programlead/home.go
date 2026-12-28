@@ -210,7 +210,11 @@ func (v *view) callWith(p place, x *tally, goal *float64) *screensv1.PageAction 
 // callAbout schedules a meeting with a country, its agenda filled from the
 // issue.
 func callAbout(p place, m matter) string {
-	q := url.Values{"kind": {"meeting"}, "country": {p.ID}, "title": {short("Call with "+p.Name+": "+lower1(m.title), 200)}, "purpose": {m.title + ". " + m.why}, "agenda": {"1. " + m.title + "\n2. " + m.do + "\n3. Who does what, and by when"}}
+	title := "Call with " + p.Name + ": " + lower1(m.title)
+	if strings.Contains(m.title, p.Name) {
+		title = "Call: " + m.title
+	}
+	q := url.Values{"kind": {"meeting"}, "country": {p.ID}, "title": {short(title, 200)}, "purpose": {m.title + ". " + m.why}, "agenda": {"1. " + m.title + "\n2. " + m.do + "\n3. Who does what, and by when"}}
 	return schedulePage + "?" + q.Encode()
 }
 

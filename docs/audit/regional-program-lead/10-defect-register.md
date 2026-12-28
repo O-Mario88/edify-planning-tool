@@ -25,7 +25,7 @@ fault confirmed by hand only.
 | RPL-D17 | High | The regional dashboard could be kept with another country's old figures in it | Fixed | Tested: `TestCountriesKeptInTheirOwnDatabasesAreReadTogether` |
 | RPL-D18 | Medium | On the test copy, notifications opened an address of the older application, which is not there | Fixed in the copy's settings; no code was wrong | Seen |
 | RPL-D19 | Low | Tick boxes in three forms were too close together for a finger | Fixed | Seen, at phone width |
-| RPL-D20 | High | A form opened from a line of a list did nothing on a computer, in every role's lists | Fixed | Tested: `FeedLink.test.tsx`. Seen |
+| RPL-D20 | High | A form opened from a line of a list did nothing on a computer, in every role's lists | Fixed | Tested: `FeedLink.test.ts`. Seen |
 | RPL-D21 | Medium | The Regional Vice President was offered the Regional Program Lead's coaching and follow-up buttons | Fixed | Tested: `TestAVisitIsScheduledShortlyAndCarried` |
 | RPL-D22 | Medium | A country with its own copy was said to have no Country Director | Fixed | Tested: `TestCountriesKeptInTheirOwnDatabasesAreReadTogether` |
 
