@@ -141,6 +141,9 @@ message PageCell {
   // open (outlined, an unlocked one); its icon "lock" or "unlock"; its title
   // the sentence the page shows on hover.
   repeated PageBadge pills = 7;
+  // How full the bar beside the text is, 0 to 1 ("6%" against a target).
+  // Absent for a cell with no bar.
+  optional double fraction = 8;
 }
 
 message PageRow {

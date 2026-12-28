@@ -103,7 +103,14 @@ func TestACountryReviewKeepsItsFiguresAndOpensTheNext(t *testing.T) {
 
 // workday is a weekday from n days on that is no public holiday.
 func workday(r *regionalRun, n int) string {
-	return r.text(`SELECT to_char(d, 'YYYY-MM-DD') FROM generate_series($1::date, $1::date + 20, '1 day') d WHERE extract(isodow FROM d) < 6 AND NOT EXISTS (SELECT 1 FROM public_holiday h WHERE h.date = d::date) ORDER BY d LIMIT 1`, r.day(n))
+	d, err := time.Parse(time.DateOnly, r.day(n))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	for d = openDay(d); d.Weekday() == time.Saturday || d.Weekday() == time.Sunday; {
+		d = openDay(d.AddDate(0, 0, 1))
+	}
+	return d.Format(time.DateOnly)
 }
 
 // A recommendation is the supervisor's to agree to, and a private note is

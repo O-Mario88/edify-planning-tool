@@ -249,8 +249,8 @@ func (v *view) awayAt(id string) (away, bool) {
 // own.
 func (v *view) keptAway() *screensv1.GetPageResponse {
 	name := v.away[0].at.Name
-	h := &screensv1.PageHeader{Eyebrow: v.away[0].at.Region.Name, Title: name, Description: "Kept in its own copy of Edify.", BackLabel: "Dashboard", BackHref: "/dashboard"}
-	return answer(h, v.filters(), panel("", "", words("Sign in to Edify and choose "+name+" to read these lists and to follow up. Its totals are on your Dashboard.")))
+	h := &screensv1.PageHeader{Eyebrow: v.away[0].at.Region.Name, Title: name, Description: "Kept in its own copy of Edify.", BackLabel: name + " in totals", BackHref: countriesPage + "/" + strings.ToLower(v.away[0].at.Code)}
+	return answer(h, v.filters(), panel("", "", words("Sign in to Edify and choose "+name+" to read these lists. Its totals are here, under Countries.")))
 }
 
 // nations are the countries' tallies, those kept elsewhere among them. A

@@ -326,3 +326,19 @@ describe('a panel link that opens a form', () => {
     expect(html).toContain('href="/partner/completed"');
   });
 });
+
+describe('figures and choices on a phone', () => {
+  it('draws captioned links as rows and a share as a bar', () => {
+    const html = draw({
+      blocks: [
+        { panel: { items: [{ links: { links: [{ text: 'December 2026', href: '?p=m', caption: 'UGX 62,000' }, { text: 'Q1', href: '?p=q', caption: 'UGX 90,000' }] } }] } },
+        { table: { title: 'Planning at a Glance', columns: [{ label: 'Measure' }, { label: 'Progress' }], rows: [{ cells: [{ text: 'Visits' }, { text: '20%', fraction: 0.2 }] }] } },
+      ],
+    });
+
+    expect(html).toContain('data-ph="link-rows"');
+    expect(html).toContain('<span data-ph="data-value">UGX 62,000</span>');
+    expect(html).toContain('data-ph="share"');
+    expect(html).toContain('--ph-fill:20%');
+  });
+});

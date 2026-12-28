@@ -82,7 +82,7 @@ func CountryExecutionPage(ctx context.Context, db schooldirectory.Querier, p aut
 		return nil, err
 	}
 	blocks = append(blocks, walk(notice)...)
-	blocks = append(blocks, walk(s.cardNodes())...)
+	blocks = append(blocks, s.glance())
 	blocks = append(blocks, walk(s.targetNote(position))...)
 	blocks = append(blocks, s.chartBlocks()...)
 	blocks = append(blocks, walk(s.readingNodes(reader))...)
@@ -288,14 +288,21 @@ func (s *cexSnapshot) notice(ctx context.Context, db schooldirectory.Querier, co
 	return p, nil
 }
 
-// cardNodes is the six figures, each a link to the table of its records.
-func (s *cexSnapshot) cardNodes() *node {
-	sec := el("section", "cpo-metrics cxo-metrics")
-	for _, c := range s.kpis() {
-		sec.Add(el("a", "cpo-metric cxo-metric", " ", el("span", "cxo-label", c.label), " ", el("span", "cxo-figure", c.value), " ",
-			el("span", "cxo-metric-note", c.note), " ").Attr("href", c.href))
+// glance is the period's six figures as one table, each opening its records.
+func (s *cexSnapshot) glance() *screensv1.PageBlock {
+	due := s.tree.country.n("due")
+	out := &screensv1.PageTable{Title: "The Period at a Glance", Columns: []*screensv1.PageColumn{{Label: "Stage"}, {Label: "Activities", Numeric: true}, {Label: "Of Planned"}, {Label: "Note"}}}
+	for i, c := range s.kpis() {
+		share, note := shareBar(c.part, due), ""
+		if _, more, found := strings.Cut(c.note, " · "); found {
+			note = more
+		}
+		if i == 0 {
+			share, note = plain("—"), c.note
+		}
+		out.Rows = append(out.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: c.label, Strong: true, Href: c.href}, plain(c.value), share, plain(note)}})
 	}
-	return sec
+	return tableBlock(out)
 }
 
 // chartBlocks is the funnel, the trend and the two charts by Programme Lead,

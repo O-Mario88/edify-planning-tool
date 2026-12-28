@@ -259,7 +259,7 @@ func (v *view) filters(country bool, more ...*screensv1.PageFilter) *screensv1.P
 		}
 		f.Filters = append(f.Filters, r)
 	}
-	if country && len(v.allowed) > 1 {
+	if country && len(v.allowed) > 0 {
 		c := &screensv1.PageFilter{Name: "country", Label: "Country", Value: v.country, Options: []*screensv1.PageFilterOption{{Label: "Every country"}}}
 		for _, x := range v.allowed {
 			c.Options = append(c.Options, &screensv1.PageFilterOption{Value: x.Code, Label: x.Name})

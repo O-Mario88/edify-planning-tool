@@ -67,12 +67,12 @@ func TestPlanningOversightTeamPlanIsGosWhenTheTeamHasNothingPlanned(t *testing.T
 	}
 	// The tiles, the Whole team tab and the Field Plan fold the same work.
 	total := busy.GetBlocks()[2].GetStrip().GetMetrics()[0].GetValue()
-	tabs := busy.GetBlocks()[3].GetPanel().GetItems()[0].GetLinks().GetLinks()
-	if tabs[0].GetText() != "Whole team" || tabs[0].GetCaption() != strings.ReplaceAll(total, ",", "") {
-		t.Fatalf("Whole team tab %q, first tile %q", tabs[0].GetCaption(), total)
+	tabs := busy.GetBlocks()[3].GetLinkTabs().GetTabs()
+	if tabs[0].GetLabel() != "Whole team "+strings.ReplaceAll(total, ",", "") || !tabs[0].GetActive() {
+		t.Fatalf("Whole team tab %q, first tile %q", tabs[0].GetLabel(), total)
 	}
-	if got := busy.GetBlocks()[5].GetPanel().GetItems()[3].GetText(); got != tabs[0].GetCaption()+" planned" {
-		t.Fatalf("field plan count = %q, want %s planned", got, tabs[0].GetCaption())
+	if got := busy.GetBlocks()[6].GetPanel().GetItems()[0].GetFields().GetFacts()[0]; got.GetLabel() != "Planned activities" || got.GetValue() != total {
+		t.Fatalf("field plan count = %v, want %s planned", got, total)
 	}
 	for _, b := range busy.GetBlocks() {
 		if table := b.GetTable(); table != nil && table.GetPager() != nil && len(table.GetRows()) != 50 {
@@ -87,26 +87,26 @@ func TestPlanningOversightTeamPlanIsGosWhenTheTeamHasNothingPlanned(t *testing.T
 		t.Fatalf("title = %q", got)
 	}
 	blocks := page.GetBlocks()
-	if len(blocks) != 17 {
-		t.Fatalf("%d blocks, want 17", len(blocks))
+	if len(blocks) != 18 {
+		t.Fatalf("%d blocks, want 18", len(blocks))
 	}
 	if got := blocks[0].GetLinkTabs().GetTabs()[0].GetLabel(); got != "Team Plan" {
 		t.Fatalf("first lens = %q", got)
 	}
-	if got := blocks[4].GetSection(); got != "My Work" {
+	if got := blocks[5].GetSection(); got != "My Work" {
 		t.Fatalf("section = %q, want My Work", got)
 	}
-	if got := blocks[5].GetPanel().GetItems()[1].GetHeading(); !strings.HasSuffix(got, " Field Plan FY 2025") {
+	if got := blocks[6].GetPanel().GetTitle(); !strings.HasSuffix(got, " Field Plan FY 2025") {
 		t.Fatalf("field plan heading = %q", got)
 	}
-	links := blocks[3].GetPanel().GetItems()[0].GetLinks().GetLinks()
-	if links[0].GetText() != "Whole team" || links[1].GetText() != "My Work" || links[0].GetCaption() != "0" {
-		t.Fatalf("owner tabs = %v", links[:2])
+	owners := blocks[3].GetLinkTabs().GetTabs()
+	if owners[0].GetLabel() != "Whole team 0" || owners[1].GetLabel() != "My Work 0" || !owners[1].GetActive() {
+		t.Fatalf("owner tabs = %v", owners[:2])
 	}
 	if got := blocks[2].GetStrip().GetMetrics()[0].GetValue(); got != "0" {
 		t.Fatalf("first tile = %q", got)
 	}
-	if got := blocks[16].GetPanel().GetTitle(); got != "Flagged schools" {
+	if got := blocks[17].GetPanel().GetTitle(); got != "Flagged schools" {
 		t.Fatalf("last panel = %q", got)
 	}
 }
@@ -145,10 +145,10 @@ func TestPlanningOversightCountryLensIsGos(t *testing.T) {
 	if got := page.GetBlocks()[strip].GetStrip().GetTitle(); got != "Country overview" {
 		t.Fatalf("strip title %q", got)
 	}
-	tabs := page.GetBlocks()[strip+1].GetPanel().GetItems()[0].GetLinks().GetLinks()
+	tabs := page.GetBlocks()[strip+1].GetLinkTabs().GetTabs()
 	leads = len(tabs)
-	if leads == 0 || tabs[0].GetCaption() != strings.ReplaceAll(total, ",", "") {
-		t.Fatalf("%d Lead tabs, the first holding %s, the tile %q", leads, tabs[0].GetCaption(), total)
+	if leads == 0 || !strings.HasSuffix(tabs[0].GetLabel(), " "+strings.ReplaceAll(total, ",", "")) {
+		t.Fatalf("%d Lead tabs %v, the tile %q", leads, tabs, total)
 	}
 	if switches == 0 {
 		t.Fatal("no officer switches")
@@ -362,11 +362,11 @@ func TestCountryExecutionIsGos(t *testing.T) {
 	if tabs := blocks[0].GetLinkTabs().GetTabs(); len(tabs) != 2 || !tabs[1].GetActive() {
 		t.Fatalf("lens strip %v", tabs)
 	}
-	cards := blocks[3].GetPanel().GetItems()[0].GetLinks().GetLinks()
-	if len(cards) != 6 || cards[0].GetText() != "Planned for the Period" {
-		t.Fatalf("cards %v", cards)
+	stages := blocks[3].GetTable().GetRows()
+	if len(stages) != 6 || stages[0].GetCells()[0].GetText() != "Planned for the Period" {
+		t.Fatalf("stages %v", stages)
 	}
-	planned := strings.Fields(cards[0].GetCaption())[0]
+	planned := stages[0].GetCells()[1].GetText()
 	var funnel *screensv1.PageTable
 	sections := []string{}
 	for i, b := range blocks {

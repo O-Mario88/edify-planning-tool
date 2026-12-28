@@ -207,7 +207,7 @@ func tableBlock(l *theLog, first *group) *screensv1.PageBlock {
 		if first.kind == "program_lead" {
 			head = "PL · " + head
 		}
-		head += fmt.Sprintf(" %d staff · %d online · %s active · %d action%s", first.total, first.online,
+		head += fmt.Sprintf(" · %d staff · %d online · %s active · %d action%s", first.total, first.online,
 			minutes(float64(first.seconds)), first.actions, plural(first.actions))
 		if first.noLogin > 0 {
 			head += fmt.Sprintf(" · %d no login", first.noLogin)

@@ -331,25 +331,66 @@ type cpoCard struct {
 	extras, more []string
 }
 
-// cpoCards is the six planning cards as the feed reads the page's strip.
+// cpoCards is the six planning measures as one table: what is planned, out of
+// how much, what is left and what each figure is made of. A measure opens the
+// table of its records.
 func cpoCards(snap *cpoSnapshot) *screensv1.PageBlock {
 	page := rules.CountryOversight.Page
-	cards := cpoCardList(snap)
+	t := cpoTally(snap.tree.country)
 	q := snap.filters.query(nil)
-	links := &screensv1.PageLinks{}
-	for _, c := range cards {
-		caption := []string{cpoFmt(c.part) + " / " + cpoFmt(c.whole) + " " + pct(c.part, c.whole), c.headline[0] + " " + c.headline[1]}
-		if len(c.extras) > 0 {
-			caption = append(caption, strings.Join(c.extras, " · "))
+	many := func(n int, one, more string) string { return cpoFmt(n) + " " + pluralize(n, one, more) }
+	left := map[string]string{
+		"cpo_cluster_membership":       many(t.n("unclustered"), "school", "schools"),
+		"cpo_cluster_meeting_planning": many(t.n("clustered_no_meeting"), "school", "schools"),
+	}
+	out := &screensv1.PageTable{Title: "Planning at a Glance", Columns: []*screensv1.PageColumn{{Label: "Measure"}, {Label: "Planned", Numeric: true},
+		{Label: "Target", Numeric: true}, {Label: "Progress"}, {Label: "Still to Do", Numeric: true}, {Label: "What It Is Made Of"}}}
+	for _, c := range cpoCardList(snap) {
+		rest := left[c.key]
+		if rest == "" {
+			unit := [2]string{"visit", "visits"}
+			if c.key == "cpo_training_planning" {
+				unit = [2]string{"training", "trainings"}
+			}
+			rest = many(max(0, c.whole-c.part), unit[0], unit[1])
 		}
 		if c.note != "" {
-			caption = append(caption, c.note)
+			out.Subtitle = c.note // One period, so one note for the whole table.
 		}
-		links.Links = append(links.Links, &screensv1.PageLink{Text: page.KPILabels[c.key], Caption: strings.Join(caption, " · "),
-			Href: cpoPath + "table/" + page.KPITables[c.key] + "?" + q})
+		out.Rows = append(out.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
+			{Text: page.KPILabels[c.key], Strong: true, Href: cpoPath + "table/" + page.KPITables[c.key] + "?" + q},
+			plain(cpoFmt(c.part)), plain(cpoFmt(c.whole)), shareBar(c.part, c.whole), plain(rest), plain(strings.Join(c.made(), " · "))}})
 	}
-	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
-		Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Links{Links: links}}}}}}
+	return tableBlock(out)
+}
+
+// made is what a measure's figure is made of, without what its row already
+// says is left.
+func (c cpoCard) made() []string {
+	out := []string{}
+	if c.key != "cpo_staff_visit_planning" && c.key != "cpo_cluster_membership" {
+		out = append(out, c.headline[0]+" "+strings.ToLower(c.headline[1][:1])+c.headline[1][1:])
+	}
+	for _, x := range c.extras {
+		if !strings.HasSuffix(x, " remaining") && c.key != "cpo_cluster_meeting_planning" {
+			if c.key == "cpo_staff_visit_planning" {
+				x = "What staff can visit in a year: " + x
+			}
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// shareBar is a part of a whole as a percentage and its bar; a dash with no
+// bar when there is nothing to divide by.
+func shareBar(part, whole int) *screensv1.PageCell {
+	cell := plain(pct(part, whole))
+	if whole > 0 {
+		full := min(1, float64(part)/float64(whole))
+		cell.Fraction = &full
+	}
+	return cell
 }
 
 // cpoChips is a tab list (data-edify-tablist) as the feed reads it.

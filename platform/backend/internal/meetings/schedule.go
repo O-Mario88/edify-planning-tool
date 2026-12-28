@@ -129,7 +129,9 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 		more(desk.Area("travel", "Travel arrangements", "", false, 1000, "")), more(desk.Area("guests", "Guests and outside facilitators", "", false, 4000, "One on each line: name, email or phone")), more(desk.Area("materials", "Materials", "", false, 2000, "")),
 		desk.Note("Nobody is written to when you save. Check the people first, then send the invitations.", "info")}
 	if coaching {
-		out = slices.DeleteFunc(out, func(i *desk.Item) bool { return slices.Contains([]string{"groups", "required"}, i.GetField().GetName()) })
+		out = slices.DeleteFunc(out, func(i *desk.Item) bool {
+			return slices.Contains([]string{"groups", "required"}, i.GetField().GetName())
+		})
 	}
 	if x := q.Get("title"); x != "" {
 		out = append(out, hidden("called", x))

@@ -45,6 +45,14 @@ and see no confidential HR record.
   scored the role's experience 57 of 100, the owner chose both the critical
   fixes and the redesign, in the test version. What it changed is under "The
   redesign".
+- **A Country filter everywhere, and an Overview of the whole region**
+  (28 December 2026). Every page under Countries has a Country filter, with one
+  country as with several. Overview totals the region, with a line for each
+  country; one that sent nothing is named without figures and is left out of
+  the totals. The Planning tab opens the region's planning, which leads to the
+  one country's full planning page. A page that shows one country opens the
+  region's when "Every country" is chosen, and another country's totals when
+  that country is (`offerCountries` in `internal/programlead/dress.go`).
 - **Coaching follows the reporting line** (28 December 2026). The Regional
   Vice President coaches Country Directors and Associate Country Directors,
   the Regional Program Lead coaches Program Leads, and Program Leads coach

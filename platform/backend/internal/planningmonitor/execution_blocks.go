@@ -159,7 +159,7 @@ func executionTable(x *executionMonitor, fy, url string) *screensv1.PageTable {
 	}
 	table.Columns = columns(append(labels, "PL Approved", "Trainings", "Meetings", "Partner activities")...)
 	for _, team := range x.shown(x.lead) {
-		head := fmt.Sprintf("%s %d staff · %s of %s visits completed · %s of %s schools trained · %s past date, not completed",
+		head := fmt.Sprintf("%s · %d staff · %s of %s visits completed · %s of %s schools trained · %s past date, not completed",
 			team.name, len(team.people), intcomma(team.total.visitsDelivered), intcomma(team.total.visitsTarget),
 			intcomma(team.total.schoolsTrained), intcomma(team.total.trainingPortfolio), intcomma(team.total.overdue))
 		table.Rows = append(table.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: head}}})

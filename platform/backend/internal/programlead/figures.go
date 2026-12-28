@@ -344,6 +344,10 @@ func (v *view) figures(args []string) (*screensv1.GetPageResponse, error) {
 		}
 		return answer(h, append([]*screensv1.PageBlock{v.filters()}, append(v.goalTables(goals), v.goalsAway())...)...), nil
 	}
+	if here := v.s.here(v.countries); k.key == "planning" && len(here) == 1 {
+		// The country's own planning page goes further down.
+		h.Actions = append(h.Actions, opens("Open "+here[0].Name+"'s planning", "/country-planning-oversight"))
+	}
 	filters, err := v.allFilters(t)
 	if err != nil {
 		return nil, err
