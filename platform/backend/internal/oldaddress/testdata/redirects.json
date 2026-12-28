@@ -1256,7 +1256,7 @@
   "Program Lead": "/schools",
   "ProjectCoordinator": "/schools",
   "RegionalEducationTechnologyLead": "/schools",
-  "RegionalProgramLead": "/schools",
+  "RegionalProgramLead": "refused",
   "RegionalVicePresident": "refused"
  },
  "/schools/bulk-assign-cluster": {
@@ -1277,7 +1277,7 @@
   "Program Lead": "/schools",
   "ProjectCoordinator": "/schools",
   "RegionalEducationTechnologyLead": "/schools",
-  "RegionalProgramLead": "/schools",
+  "RegionalProgramLead": "refused",
   "RegionalVicePresident": "refused"
  },
  "/schools/bulk-assign-project": {
@@ -1298,7 +1298,7 @@
   "Program Lead": "/schools",
   "ProjectCoordinator": "/schools",
   "RegionalEducationTechnologyLead": "/schools",
-  "RegionalProgramLead": "/schools",
+  "RegionalProgramLead": "refused",
   "RegionalVicePresident": "refused"
  },
  "/schools/bulk-match-staff": {
@@ -1319,7 +1319,7 @@
   "Program Lead": "/schools",
   "ProjectCoordinator": "/schools",
   "RegionalEducationTechnologyLead": "/schools",
-  "RegionalProgramLead": "/schools",
+  "RegionalProgramLead": "refused",
   "RegionalVicePresident": "refused"
  },
  "/schools/bulk-transfer-owner": {
@@ -1340,7 +1340,7 @@
   "Program Lead": "/schools",
   "ProjectCoordinator": "/schools",
   "RegionalEducationTechnologyLead": "/schools",
-  "RegionalProgramLead": "/schools",
+  "RegionalProgramLead": "refused",
   "RegionalVicePresident": "refused"
  },
  "/ssa": {

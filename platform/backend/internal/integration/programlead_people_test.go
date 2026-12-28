@@ -229,7 +229,7 @@ func TestAReportKeepsWhatWasSubmitted(t *testing.T) {
 	r.refuses("rpl", at+"/new", map[string]string{"kind": "country", "day": r.day(0)}, "Choose the country")
 	r.saves("rpl", at+"/new", map[string]string{"kind": "monthly", "day": r.day(0)})
 	id := r.text(`SELECT id::text FROM program_lead.report WHERE region_id = $1::uuid`, r.region)
-	r.shows("rpl", at+"/"+id, "Uganda: targets and results", "Draft with live figures")
+	r.shows("rpl", at+"/"+id, "Uganda: this period", "Uganda: the year so far", "Draft with live figures")
 	r.hides("rvp", at+"/"+id)
 	r.refuses("rpl", at+"/"+id+"/submit", nil, "Write the summary first")
 	r.saves("rpl", at+"/"+id+"/write", map[string]string{"summary": "On track & steady", "decisions": "Visit the north"})

@@ -28,7 +28,7 @@ this role). RPL-09's check was added after that run and passes.
 |---|---|---|---|---|---|---|---|
 | RPL-01 Admin activates the account and assigns the RVP | A region with a Regional Vice President; an administrator | The administrator appoints the person; the RVP is their supervisor | The appointment writes the supervisor line: one row in `staff_supervisor_assignment`, naming the RVP. No country staff member is put under the RPL | `TestTheProgramLeadIsAppointedUnderTheVicePresident` | By test | Pass | None |
 | RPL-02 Signs in through Go | RPL-01 | Signs in through Go | A session from the Go sign-in opens the dashboard; no other server is running | Same test | Signed in in a browser | Pass | None |
-| RPL-03 Navigation and permissions | RPL-02 | Only the role's own pages and actions | At most 23 entries in six groups, none twice and no School Directory; what is folded away opens from a page. HR, structure and direct reports refuse | `TestTheProgramLeadsMenuIsShortAndLosesNothing`, `TestRegionalPagesRefuseEveryoneElse` | Seen at three sizes | Pass | D05, D08, D10 fixed |
+| RPL-03 Navigation and permissions | RPL-02 | Only the role's own pages and actions | Six entries whose pages are tabs, none twice and no School Directory; what is folded away opens from a page. HR, structure and direct reports refuse | `TestTheProgramLeadsMenuIsShortAndLosesNothing`, `TestRegionalPagesRefuseEveryoneElse` | Seen at three sizes | Pass | D05, D08, D10 fixed |
 
 ## Regional overview
 

@@ -104,7 +104,7 @@ func TestTeamPerformanceOpensForEachReadersReach(t *testing.T) {
 			t.Fatalf("%s: the strip %v", c.email, strip)
 		}
 		tables := tablesOf(page)
-		if len(tables) == 0 || !strings.Contains(fmt.Sprint(tables[0].GetColumns()), c.home) {
+		if len(tables) == 0 || !strings.Contains(fmt.Sprint(tables[0].GetGroups(), tables[0].GetColumns()), c.home) {
 			t.Fatalf("%s: the summary's total is not %q", c.email, c.home)
 		}
 	}

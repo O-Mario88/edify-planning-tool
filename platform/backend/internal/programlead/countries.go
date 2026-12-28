@@ -175,7 +175,9 @@ func (v *view) teamTable(t *tables, p place) (*screensv1.PageBlock, error) {
 			next = regional.When(held[i].Next)
 		}
 		row := regional.RowOf(regional.Link(s.Name, recordPage("staff", s.Staff)), regional.Cell(regional.Count(x.Schools)), shareCell(x.coverage()), shareCell(x.completion()), regional.Cell(regional.Count(x.Overdue)), regional.Cell(last), regional.Cell(next))
-		desk.Act(row, desk.Button("Schedule coaching", schedulePage+"?group=leads&activity="+orgstructure.LeadershipCoaching+"&country="+p.ID+"&person="+s.User, false), v.raise("Follow up", subject{Kind: "staff", ID: s.Staff}, worstOf(x)))
+		if v.leads(p.ID) {
+			desk.Act(row, desk.Button("Schedule coaching", schedulePage+"?group=leads&activity="+orgstructure.LeadershipCoaching+"&country="+p.ID+"&person="+s.User, false), v.raise("Follow up", subject{Kind: "staff", ID: s.Staff}, worstOf(x)))
+		}
 		list = append(list, line{x, row})
 	}
 	slices.SortStableFunc(list, func(a, b line) int {

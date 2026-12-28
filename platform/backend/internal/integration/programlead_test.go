@@ -12,6 +12,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
+	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
@@ -74,7 +75,11 @@ func TestAFollowUpGoesDownTheLineAndComesBack(t *testing.T) {
 	}
 	r.refuses("rpl", at+"/drafts/"+draft, send(nil), "not open to you")
 	for _, who := range []string{"rpl", "rvp", "cd"} {
-		r.shows(who, at+"/"+root, name, "No package visit has been made.", "School ID")
+		r.shows(who, at+"/"+root, name, "No package visit has been made.", "Before and now", "No change")
+	}
+	// A second one about the same thing says so before it is sent.
+	if form := r.drawer("rpl", about); !strings.Contains(form, "already being followed up") {
+		t.Errorf("a repeat follow-up gives no warning: %s", shorten(form))
 	}
 	for _, who := range []string{"cceo", "lead", "owner", "hrd", "bto"} {
 		r.hides(who, at+"/"+root)
@@ -136,7 +141,7 @@ func TestAFollowUpGoesDownTheLineAndComesBack(t *testing.T) {
 // kept, and every way down adds up to the same whole (RPL-04 to RPL-12).
 func TestTheProgramDashboardOpensWhatIsBehindEachFigure(t *testing.T) {
 	r, _ := startProgram(t)
-	r.shows("rpl", "/dashboard?fy=2026", "Priority achievement", "Planning coverage", "Execution completion", "Core school coverage", "SSA improvement", "Schools requiring attention", "Uganda", "At risk", "/regional/program/figures/planning?fy=2026")
+	r.shows("rpl", "/dashboard?fy=2026", "Needs my attention", "My day", "Priorities", "Visits planned", "Due work done", "Core on pace", "SSA improved", "Uganda", "At risk", "/regional/program/figures/planning?fy=2026")
 	r.shows("rpl", "/dashboard?fy=2026&view=analysis", "The year by month", "SSA by intervention", "Corrective actions still open", "Where the work is")
 	r.shows("rpl", "/dashboard?view=coaching", "Programme Lead coaching")
 	for _, by := range []string{"country", "sub_region", "district", "cluster", "lead", "owner", "partner", "school"} {
@@ -231,24 +236,40 @@ func TestTheProgramLeadsMenuIsShortAndLosesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	labels, urls, groups := map[string]bool{}, []string{}, []string{}
+	labels, urls, groups, entries := map[string]bool{}, []string{}, []string{}, []string{}
+	page := func(item *screensv1.NavItem) {
+		if labels[item.GetLabel()] {
+			t.Errorf("%s is in the menu twice", item.GetLabel())
+		}
+		if labels[item.GetLabel()] = true; item.GetIconSvg() == "" {
+			t.Errorf("%s has no drawing", item.GetLabel())
+		}
+		urls = append(urls, item.GetUrl())
+	}
 	for _, section := range menu.GetSections() {
 		groups = append(groups, section.GetLabel())
 		for _, item := range section.GetItems() {
-			if labels[item.GetLabel()] {
-				t.Errorf("%s is in the menu twice", item.GetLabel())
-			}
-			if labels[item.GetLabel()] = true; item.GetIconSvg() == "" {
+			entries = append(entries, item.GetLabel())
+			if item.GetIconSvg() == "" {
 				t.Errorf("%s has no drawing", item.GetLabel())
 			}
-			urls = append(urls, item.GetUrl())
+			for _, x := range item.GetPages() {
+				page(x)
+			}
 		}
 	}
-	if got := strings.Join(groups, ", "); got != "OVERVIEW, MY WORK, COACHING AND QUALITY, OVERSIGHT, PRIORITIES AND REPORTS, PERSONAL" {
-		t.Errorf("the menu's groups are %s", got)
+	for _, x := range menu.GetAccount() {
+		page(x)
 	}
-	if len(labels) > 23 {
-		t.Errorf("the menu names %d pages: %v", len(labels), urls)
+	if got := strings.Join(entries, ", "); got != "Home, My Work, Countries, Schools and Programs, Support, Reports" || len(groups) != 1 {
+		t.Errorf("the menu is %s, under %q", got, groups)
+	}
+	bottom := []string{}
+	for _, item := range menu.GetBottom() {
+		bottom = append(bottom, item.GetLabel())
+	}
+	if got := strings.Join(bottom, ", "); got != "Home, My Work, Countries, Support" {
+		t.Errorf("the phone's bar is %s", got)
 	}
 	if labels["School Directory"] || labels["Schools"] {
 		t.Error("the menu still names the School Directory")
@@ -270,7 +291,11 @@ func TestTheProgramLeadsMenuIsShortAndLosesNothing(t *testing.T) {
 		if slices.Contains(urls, folded) {
 			t.Errorf("%s is still in the menu", folded)
 		}
-		if !regexp.MustCompile(`"` + folded + `/?["?]`).MatchString(linked) {
+		// Home and Countries took the place of two of them; their old
+		// addresses still open.
+		if folded == "/regional/workspace" || folded == "/regional/countries" {
+			r.page("rpl", folded)
+		} else if !regexp.MustCompile(`"` + folded + `/?["?]`).MatchString(linked) {
 			t.Errorf("nothing opens %s", folded)
 		}
 	}

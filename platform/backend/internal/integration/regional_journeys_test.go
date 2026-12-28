@@ -26,7 +26,7 @@ func TestTheProgramLeadIsAppointedUnderTheVicePresident(t *testing.T) {
 	line := `SELECT string_agg(boss.user_id, ',') FROM staff_supervisor_assignment l JOIN staff_profile me ON me.id = l.supervisee_id JOIN staff_profile boss ON boss.id = l.supervisor_id WHERE me.user_id = $1`
 	r.is(r.ids["rvp"], line, r.ids["rpl"])
 	r.tokens["rpl"] = sessionOf(t, "regional-lead@edify.org", seededPassword).GetAccessToken()
-	r.shows("rpl", "/dashboard", "Regional Program Lead Dashboard")
+	r.shows("rpl", "/dashboard", `"title": "Home"`, "Needs my attention")
 	r.refuses("rpl", "/regional/structure/appoint", map[string]string{"region_id": r.region, "position": "country_director", "person": r.ids["cd"], "kind": "substantive", "starts_on": r.day(0)}, "")
 	// Country staff stay under their own Country Director.
 	for _, who := range []string{"cceo", "cd"} {

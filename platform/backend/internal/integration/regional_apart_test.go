@@ -64,7 +64,7 @@ func TestTheTwoRegionalRolesStayApart(t *testing.T) {
 	r.refuses("rpl", people, map[string]string{"groups": "officers"}, "coached by their own Program Lead")
 	// Planning lists that oversight and no school; schools are read under
 	// planning oversight.
-	r.shows("rpl", "/planning", "Planned oversight", "Coaching the leads", "Uganda program review", "Open planning oversight", "Schedule coaching", "Schedule Program Lead training", "Schedule CCEO training", "Schedule oversight visit")
+	r.shows("rpl", "/planning", "Planned oversight", "Coaching the leads", "Uganda program review", "Open planning oversight", `"label": "Schedule"`)
 	if got := r.page("rpl", "/planning?area=coaching"); !strings.Contains(got, "Coaching the leads") || strings.Contains(got, "Uganda program review") {
 		t.Errorf("coaching alone is not what is listed: %s", shorten(got))
 	}

@@ -28,8 +28,8 @@ var Layout = []navigation.Entry{
 
 // Personal are the pages about the Regional Program Lead themself. The
 // account menu opens them.
-var Personal = []navigation.Page{{URL: "/my-performance"}, {URL: "/fund-requests/weekly", Label: "Expenses and Advances"}, {URL: "/budget", Label: "My Budget"}, {URL: "/personal-time-off"}, {URL: "/my-professional-development"}}
+var Personal = []navigation.Page{{URL: "/my-performance"}, {URL: "/fund-requests/weekly", Label: "Expenses and Advances"}, {URL: "/budget", Label: "My Budget"}, {URL: "/work-plan", Label: "My Cost Plan"}, {URL: "/personal-time-off"}, {URL: "/my-professional-development"}}
 
-// Folded are pages another of these holds: the regional table of countries is
-// Countries, and the rest are the Regional Vice President's own.
-var Folded = []string{regional.Root + "/workspace", regional.Root + "/countries", regional.Root + "/budget", "/work-plan"}
+// Folded are pages another of these holds: Home is the workspace, Countries
+// the regional table of countries, and the budget page opens the region's.
+var Folded = []string{regional.Root + "/workspace", regional.Root + "/countries", regional.Root + "/budget"}

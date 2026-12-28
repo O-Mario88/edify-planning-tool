@@ -3,7 +3,9 @@
 package integration
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -99,7 +101,12 @@ func (r *regionalRun) page(who, path string) string {
 	if to := page.GetRedirect(); to != "" {
 		return "redirect: " + to
 	}
-	return protojson.Format(page)
+	// protojson varies its spacing from build to build on purpose.
+	var even bytes.Buffer
+	if err := json.Indent(&even, []byte(protojson.MarshalOptions{}.Format(page)), "", "  "); err != nil {
+		r.t.Fatal(err)
+	}
+	return even.String()
 }
 
 func (r *regionalRun) shows(who, path string, words ...string) {

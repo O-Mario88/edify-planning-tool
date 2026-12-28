@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -150,34 +151,36 @@ func TestCountriesKeptInTheirOwnDatabasesAreReadTogether(t *testing.T) {
 
 	here := r.text(`SELECT count(*)::text FROM school s WHERE s.deleted_at IS NULL AND s.closed_at IS NULL AND s.operational_status <> 'closed'`)
 	whole := dashboard("")
-	has("the dashboard", whole, "Uganda", "Kenya", "Rwanda", "Ethiopia", "Tanzania", "1,200", "700", "Its own figures, as of", "Not sent yet", "not in the totals")
+	has("the dashboard", whole, "Uganda", "Kenya", "Rwanda", "Ethiopia", "Tanzania", "1,200", "700", "Its own figures, as of", "Not sent yet", "left out of every total")
 	never("the dashboard", whole, "Malawi", "98765", "98,765")
 	var n int
 	if _, err := fmt.Sscan(here, &n); err != nil {
 		t.Fatal(err)
 	}
-	attention := func(got string) string {
-		var x struct {
-			Blocks []struct {
-				Strip struct {
-					Metrics []struct{ Label, Value, Helper string } `json:"metrics"`
-				} `json:"strip"`
-			} `json:"blocks"`
-		}
-		if err := json.Unmarshal([]byte(got), &x); err != nil {
-			t.Fatal(err)
-		}
-		for _, b := range x.Blocks {
-			for _, m := range b.Strip.Metrics {
-				if m.Label == "Schools requiring attention" {
-					return m.Value + " " + m.Helper
-				}
+	// Every country's schools, those that keep their own copy included, add
+	// up to the region's.
+	var table struct {
+		Blocks []struct {
+			Table struct {
+				Rows []struct {
+					Cells []struct{ Text string } `json:"cells"`
+				} `json:"rows"`
+			} `json:"table"`
+		} `json:"blocks"`
+	}
+	if err := json.Unmarshal([]byte(page(programlead.Root+"/figures/attention", "by=country")), &table); err != nil {
+		t.Fatal(err)
+	}
+	sum := 0
+	for _, b := range table.Blocks {
+		for _, row := range b.Table.Rows {
+			if m, err := strconv.Atoi(strings.ReplaceAll(row.Cells[1].Text, ",", "")); err == nil {
+				sum += m
 			}
 		}
-		return ""
 	}
-	if got, want := attention(whole), strings.TrimSuffix(regional.Plural(n+1200+700, "school", "schools"), ""); !strings.HasSuffix(got, "of "+want) {
-		t.Errorf("the region's schools read %q, want of %s", got, want)
+	if sum != n+1200+700 {
+		t.Errorf("the region's schools come to %d, want %d", sum, n+1200+700)
 	}
 	// With pages kept, the dashboard is still made anew each time: nothing
 	// here hears of what another copy sends next.
@@ -197,9 +200,9 @@ func TestCountriesKeptInTheirOwnDatabasesAreReadTogether(t *testing.T) {
 		}
 	}
 	// A choice that would divide a country's year leaves it out and says so.
-	has("a month's dashboard", dashboard("month=1"), "Left out: it sends its whole year")
+	has("a month's dashboard", dashboard("view=analysis&month=1"), "Left out: it sends its whole year")
 	has("Kenya alone", dashboard("country=KE"), "1,200", "50%")
-	never("Kenya alone", dashboard("country=KE"), "Rwanda</", "not in the totals")
+	never("Kenya alone", dashboard("country=KE"), "Rwanda</", "left out of every total")
 
 	// Records are read where they are kept.
 	const at = programlead.Root

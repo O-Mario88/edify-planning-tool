@@ -3,6 +3,9 @@
 package integration
 
 import (
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -76,4 +79,71 @@ func TestTheRegionalProgramLeadPlansTheirOwnWorkOnly(t *testing.T) {
 	try()
 	r.is(before, `SELECT row(status, planned_date, responsible_staff_id, updated_at)::text FROM activity WHERE id = $1`, theirs)
 	r.is(grouped, clusterWas, cluster)
+}
+
+// The one Schedule form asks little and fills the rest; a visit keeps its
+// school, and the person who planned it, nobody else, carries it on the
+// phone.
+func TestAVisitIsScheduledShortlyAndCarried(t *testing.T) {
+	r, school := startProgram(t)
+	r.dropsMeetingWork()
+	t.Cleanup(func() {
+		r.exec(`DELETE FROM weekly_fund_request_line WHERE weekly_fund_request_id IN (SELECT id FROM weekly_fund_request WHERE responsible_user = $1)`, r.ids["rpl"])
+		r.exec(`DELETE FROM advance_request WHERE responsible_user_id = $1`, r.ids["rpl"])
+		r.exec(`DELETE FROM weekly_fund_request WHERE responsible_user = $1`, r.ids["rpl"])
+	})
+	code, name := r.text(`SELECT school_id FROM school WHERE id = $1`, school), r.text(`SELECT name FROM school WHERE id = $1`, school)
+	form := r.drawer("rpl", meetingRoot+"/plan?kind=visit&purpose=See+lessons")
+	for _, words := range []string{"More choices", "See lessons", "Only when you go to a school"} {
+		if !strings.Contains(form, words) {
+			t.Errorf("the Schedule form does not show %q", words)
+		}
+	}
+	day := openDay(time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1))
+	r.saves("rpl", meetingRoot+"/plan", map[string]string{"short": "1", "item": r.text(`SELECT id FROM activity_catalogue_item WHERE stable_code = 'REGIONAL_JOINT_FIELD_VISIT'`), "countries": r.text(`SELECT id::text FROM country_registry.country WHERE code = 'UG'`),
+		"day": day.Format(time.DateOnly), "time": "09:00", "minutes": "60", "mode": "physical", "schools": code, "purpose": "See lessons", "required": r.ids["lead"]})
+	id := r.newest()
+	r.is("Joint Field Visit, Uganda", `SELECT title FROM org_structure.online_session WHERE id::text = $1`, id)
+	r.is(name, `SELECT venue FROM org_structure.online_session WHERE id::text = $1`, id)
+	r.shows("rpl", meetingRoot+"/"+id, "1 school to visit", name, code)
+	r.shows("rpl", "/planning", name)
+
+	carried := func(who string) (int, string) {
+		t.Helper()
+		request, err := http.NewRequestWithContext(r.ctx, http.MethodGet, baseURL+"/api/v1/my-day", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if who != "" {
+			request.Header.Set("Authorization", "Bearer "+r.tokens[who])
+		}
+		answer, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = answer.Body.Close() }()
+		raw, err := io.ReadAll(answer.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return answer.StatusCode, string(raw)
+	}
+	if status, got := carried("rpl"); status != http.StatusOK || !strings.Contains(got, id) || !strings.Contains(got, name+" ("+code+")") || !strings.Contains(got, "Purpose: See lessons") {
+		t.Errorf("the planner's day is %d %s", status, got)
+	}
+	for _, who := range []string{"rvp", "lead", "cd"} {
+		if status, got := carried(who); status != http.StatusOK || strings.Contains(got, id) {
+			t.Errorf("%s carries another person's day: %d %s", who, status, got)
+		}
+	}
+	if status, _ := carried(""); status != http.StatusUnauthorized {
+		t.Errorf("a day is given to nobody: %d", status)
+	}
+
+	// The team's buttons are the Regional Program Lead's.
+	const team = "/regional/program/countries/ug?tab=team"
+	r.shows("rpl", team, "Schedule coaching", "Follow up")
+	if got := r.page("rvp", team); strings.Contains(got, "Schedule coaching") || strings.Contains(got, "Follow up") {
+		t.Error("the Regional Vice President is offered the Regional Program Lead's buttons")
+	}
 }

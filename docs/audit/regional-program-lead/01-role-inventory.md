@@ -7,7 +7,7 @@ existing page opened to the role instead of a new one.
 | Area of the brief | Before | Now |
 |---|---|---|
 | Position, supervisor, sign-in | Existed; reports to the Regional Vice President (RVP) | Unchanged |
-| Dashboard | One page of delivery figures | Six figures, what needs attention, countries, analysis, coaching and reporting tabs. `rolehome/regionallead.go`, `programlead/figures.go`, `analysis.go` |
+| Home | One page of delivery figures | What needs attention, the countries and the day; the figures and their analysis are under Countries. `programlead/home.go`, `figures.go`, `analysis.go` |
 | Own planning, plan, calendar, budget, fund requests | Missing: the role could not plan | A Planning page of oversight activities without schools, and the shared My Plan, Calendar, Completed Activities, Budget, weekly request; one meeting form for all regional work (`internal/meetings`) |
 | Regional meetings and country visits | Online sessions only | Physical, online and mixed; several countries, local times, invitations, attendance, minutes |
 | Priorities and targets | Regional Priorities | The same, and the countries' targets with what is not shared out |

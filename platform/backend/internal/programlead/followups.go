@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -1163,6 +1164,9 @@ func moved(before, now string) string {
 	d := b - a
 	if d == 0 {
 		return "No change"
+	}
+	if d == math.Trunc(d) && !strings.Contains(before+now, ".") {
+		return map[bool]string{true: "+", false: ""}[d > 0] + regional.Count(int(d))
 	}
 	return signed(&d)
 }

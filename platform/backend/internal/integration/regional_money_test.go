@@ -23,7 +23,7 @@ func regionalMoney(t *testing.T, who, colleague string) {
 	r.dropsMeetingWork()
 	r.tokens["accountant"] = sessionOf(t, "accountant@edify.org", seededPassword).GetAccessToken()
 	day := openDay(time.Now().UTC().Truncate(24 * time.Hour))
-	r.saves(who, meetingRoot+"/plan", r.plan(day, "time", "23:00", "minutes", "30", "mode", "physical", "venue", "Kampala office", "expect", "12"))
+	r.saves(who, meetingRoot+"/plan", r.plan(day, "time", "23:59", "minutes", "30", "mode", "physical", "venue", "Kampala office", "expect", "12"))
 	meeting := meetingRoot + "/" + r.newest()
 	activity := r.text(`SELECT activity_id FROM org_structure.online_session WHERE id::text = $1`, r.newest())
 	owner := r.ids[who]

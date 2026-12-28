@@ -6,6 +6,7 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
@@ -39,7 +40,7 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 		of[kind] = append(of[kind], x.ID)
 		activities = append(activities, [2]string{x.ID, x.Name})
 		if q.Get("activity") == x.Code {
-			item, title = x.ID, "Schedule "+strings.ToLower(x.Name[:1])+x.Name[1:]
+			item, title = x.ID, "Schedule "+x.Name
 		}
 	}
 	// A link may name a kind of work: its usual activity is chosen, and can
@@ -49,6 +50,12 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 		if item == "" && x.Code == usual {
 			item = x.ID
 		}
+	}
+	// Coaching is for Program Leads alone, so its form offers nothing else.
+	coaching, people, everybody := q.Get("activity") == orgstructure.LeadershipCoaching && item != "", oversightGroups, "Everybody in that post, in the countries ticked."
+	if coaching {
+		activities = slices.DeleteFunc(activities, func(x [2]string) bool { return x[0] != item })
+		people, everybody = desk.Choices{{"leads", "Program Leads"}}, "Every Program Lead of the countries ticked."
 	}
 	ids, ticked := orgstructure.IDs(in), []string{}
 	if at := q.Get("country"); slices.Contains(ids, at) {
@@ -63,6 +70,9 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 		groups = []string{"directors"}
 	}
 	staff, err := s.Assignees(c, in)
+	if coaching {
+		staff, err = c.Pairs(`SELECT u.id, u.name FROM "user" u WHERE u.is_active AND u.deleted_at IS NULL AND u.active_role = 'Program Lead' AND EXISTS (SELECT 1 FROM country_registry.country c WHERE c.id::text = ANY($1) AND `+country.AccountIn("u.id", "c.id::text")+`) ORDER BY u.name, u.id`, ids)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +99,7 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 		desk.Select("item", "What", item, true, activities.Options("Choose the activity")),
 		desk.Checks("countries", "Countries", ticked, countryChoices(in).Options("")),
 		day, clock("time", "Start time", "", true, "24 hours."), number("minutes", "Length in minutes", "60", 10, 720, true, ""),
-		help(desk.Checks("groups", "Who", groups, oversightGroups.Options("")), "Everybody in that post, in the countries ticked."),
+		help(desk.Checks("groups", "Who", groups, people.Options("")), everybody),
 		desk.Checks("required", "Or name people", named, staff.Options("")),
 		desk.Select("mode", "How", mode, true, Modes.Options("")),
 		when(desk.Field(&desk.F{Kind: "text", Name: "link", Label: "Meeting link", Placeholder: "https://", Help: "It can be added later, before the invitations go."}), "mode", Online, Hybrid),
