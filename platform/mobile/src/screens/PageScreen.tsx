@@ -45,7 +45,7 @@ import { pageName } from '../offline/keptAnswers';
 import { KeptForms } from '../offline/KeptForms';
 import { useOffline } from '../offline/OfflineContext';
 import { SavedSchools } from '../offline/OfflineScreens';
-import { schoolOfPage } from '../offline/forms';
+import { isFieldPage, schoolOfPage } from '../offline/forms';
 import { isNotDrawn } from '../webOnly';
 import { WebOnlyScreen } from './MoreScreen';
 import { WebDrawer } from '../ui/WebDrawer';
@@ -93,7 +93,7 @@ export function PageScreen({
 }: PageScreenProps) {
   const { api, environment, signOut } = useSession();
   const { colors } = useTheme();
-  const { keepSchoolForms, askKept, account } = useOffline();
+  const { keepPageForms, keepSchoolForms, askKept, account } = useOffline();
   /** The school whose EdTech page this is, or ''. */
   const school = schoolOfPage(path);
   const [query, setQuery] = useState<Query>(initialQuery);
@@ -135,6 +135,7 @@ export function PageScreen({
         // Kept for the visit; a failure only means they are not kept today.
         void keepSchoolForms(school, answer).catch(() => undefined);
       }
+      if (isFieldPage(path) && at === 0) void keepPageForms(path, answer).catch(() => undefined);
     };
     try {
       await askKept(pageName(path, query), GetPageResponseSchema, () => api.getPage(path, query), show, {
@@ -164,7 +165,7 @@ export function PageScreen({
     } finally {
       if (turn === asked.current) setIsBusy(false);
     }
-  }, [api, askKept, initialAnchor, keepSchoolForms, onReplace, path, query, school, signOut]);
+  }, [api, askKept, initialAnchor, keepPageForms, keepSchoolForms, onReplace, path, query, school, signOut]);
 
   useEffect(() => {
     void load();

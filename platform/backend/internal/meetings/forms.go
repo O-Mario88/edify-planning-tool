@@ -1210,6 +1210,11 @@ func (s *Service) saveComplete(c *desk.Call) (desk.Answer, error) {
 			return none, desk.Refuse("Choose what was covered from the list.")
 		}
 	}
+	// A phone sends a completion again when the answer to it was lost.
+	var closed time.Time
+	if again, err := c.One(`SELECT closed_at FROM org_structure.online_session WHERE id = $1::uuid AND status = 'completed' AND closed_by = $2 AND notes::jsonb->>'topics' = $3 AND notes::jsonb->>'achieved' = $4`, []any{c.Args[0], c.Person.UserID, h.Topics, h.Achieved}, &closed); err != nil || again {
+		return desk.Answer{Message: "Completed, and handed in from your plan."}, err
+	}
 	var next *Action
 	if v.Text("what") != "" {
 		due, ok := desk.ISODay(v.Text("due"))

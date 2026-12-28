@@ -110,7 +110,12 @@ func TestAMeetingFromPlanToFollowUp(t *testing.T) {
 	r.saves("otc", at+"/person/"+ada, map[string]string{"attendance": "partial", "trouble": "No sound", "support": "true"})
 	r.saves("otc", at+"/came", map[string]string{"guests": "Cara Late, cara@example.test", "country": r.text(`SELECT id::text FROM country_registry.country WHERE code = 'UG'`)})
 	today := time.Now().In(mustNairobi(t)).Format(time.DateOnly)
-	r.saves("otc", at+"/complete", map[string]string{"day": today, "from": "08:00", "to": "08:45", "topics": "Plans", "achieved": "All agreed", "actions": "Share the plan", "what": "Send the plan to schools", "to_whom": r.ids["cd"], "due": today})
+	held := map[string]string{"day": today, "from": "08:00", "to": "08:45", "topics": "Plans", "achieved": "All agreed", "actions": "Share the plan", "what": "Send the plan to schools", "to_whom": r.ids["cd"], "due": today}
+	r.saves("otc", at+"/complete", held)
+	// A phone that lost the answer sends the same form again: one record.
+	r.saves("otc", at+"/complete", held)
+	r.is("1", `SELECT count(*)::text FROM org_structure.meeting_action WHERE session_id::text = $1`, id)
+	r.refuses("otc", at+"/complete", map[string]string{"day": today, "from": "08:00", "to": "08:45", "topics": "Other", "achieved": "Other"}, "")
 	r.is("completed", `SELECT status FROM org_structure.online_session WHERE id::text = $1`, id)
 	r.is("true", `SELECT (status NOT IN ('scheduled', 'planned', 'in_progress'))::text FROM activity WHERE id = $1`, activity)
 	r.is("absent", `SELECT attendance FROM org_structure.meeting_person WHERE session_id::text = $1 AND name = 'Ben Guest'`, id)
