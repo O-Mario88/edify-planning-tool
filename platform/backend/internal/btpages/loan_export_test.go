@@ -13,7 +13,7 @@ import (
 )
 
 func TestTheLoanExportIsOnlyForRolesThatMayExport(t *testing.T) {
-	for _, role := range []string{"CCEO", "Accountant", "MfiPartnerAdmin", "MfiLoanOfficer", ""} {
+	for _, role := range []string{"CCEO", "Accountant", "HumanResources", ""} {
 		_, _, served, err := LoanExport(nil, time.Now)(context.Background(), auth.Principal{ActiveRole: role}, nil)
 		if !served || !errors.Is(err, pagegate.ErrForbidden) {
 			t.Errorf("%q: served %v, %v", role, served, err)

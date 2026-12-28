@@ -379,7 +379,7 @@ func (s *Service) reports(ctx context.Context, p auth.Principal, query url.Value
 	} else {
 		month = ""
 	}
-	paid := narrowed(list, url.Values{"report_month": {month}})
+	paid := slices.DeleteFunc(narrowed(list, url.Values{"report_month": {month}}), func(l Loan) bool { return !l.PaidOut() })
 	made := Sum(paid, on)
 	where := ""
 	args := []any{idsOf(list)}

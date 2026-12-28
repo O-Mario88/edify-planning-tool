@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -132,11 +133,14 @@ func (s *Service) Waiting(ctx context.Context, p auth.Principal) ([]todos.Ask, e
 		}
 		asks, err := s.asks(ctx, p, list)
 		for _, a := range asks {
+			if strings.HasPrefix(a.ID, "correct-") {
+				continue // The list has its own row for a loan sent back.
+			}
 			// The list links to the loan, whose first button is the action.
 			out = append(out, shaped(a.ID, a.What, a.About, a.Act.Label, a.Link, a.Due))
 		}
 		return out, err
-	case roleCCEO, rolePL:
+	case rolePL:
 		list, err := Read(ctx, s.pool, p, s.now(), func(*btportfolio.Args) string {
 			return " AND EXISTS (SELECT 1 FROM bt_loan_verification_requirement q WHERE q.loan_id = l.id AND q.status IN ('needs_scheduling', 'scheduled', 'overdue'))"
 		})
@@ -145,18 +149,22 @@ func (s *Service) Waiting(ctx context.Context, p auth.Principal) ([]todos.Ask, e
 		}
 		for _, l := range list {
 			// A Program Lead is told only of what their officer has left a month.
-			if !l.ToVerify(on) || p.ActiveRole == rolePL && l.UseDue.After(on.AddDate(0, -1, 0)) {
-				continue
+			if l.ToVerify(on) && l.UseDue.Before(on.AddDate(0, -1, 0)) {
+				out = append(out, shaped("use-"+l.ID, "Check what the loan paid for: "+l.Use, l.School, "Record check", LoansPath+"/"+l.ID, l.UseDue))
 			}
-			out = append(out, shaped("use-"+l.ID, "On your next visit, check what the loan paid for: "+l.Use, l.School, "Record check", LoansPath+"/"+l.ID, l.UseDue))
 		}
-	case roleBTO:
+	case roleBTO, "CountryDirector":
 		list, err := Read(ctx, s.pool, p, s.now(), nil)
 		if err != nil {
 			return nil, err
 		}
-		if t := Sum(list, on); t.ForSalesforce > 0 {
-			out = append(out, shaped("salesforce", plural(t.ForSalesforce, "loan waits", "loans wait")+" for a Salesforce number", "Every lender", "Confirm", LoansPath+"?show=salesforce", &on))
+		for _, x := range distinct(list, func(l Loan) [2]string { return [2]string{l.MfiID, l.Mfi} }) {
+			if n := late(of(list, x[0])); n > 0 {
+				out = append(out, shaped("late-"+x[0], plural(n, "loan is", "loans are")+" more than "+strconv.Itoa(lateEnough)+" days late", x[1], "Open", LoansPath+"?show=overdue&mfi="+x[0], &on))
+			}
+		}
+		if p.ActiveRole != roleBTO {
+			return out, nil
 		}
 		answers, err := s.questions(ctx, idsOf(list), false)
 		if err != nil {

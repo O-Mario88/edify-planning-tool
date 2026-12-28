@@ -108,13 +108,26 @@ func (s *Service) pay(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, desk.Refuse("Give the day the money was received. It cannot be in the future.")
 	}
 	reference := c.Values.Text("reference")
-	if reference == "" || len([]rune(reference)) > 128 {
+	if reference == "" || len([]rune(reference)) > 120 {
 		return desk.Answer{}, desk.Refuse("Give the receipt or bank number.")
 	}
 	// One payment at a time on a loan, so that two do not settle the same
 	// installment.
 	if _, err := c.Exec(`SELECT pg_advisory_xact_lock(hashtext('bt-pay:' || $1))`, l.ID); err != nil {
 		return desk.Answer{}, err
+	}
+	// A receipt is recorded once. One recorded wrongly and reversed may be
+	// recorded again: its number then says which time this is.
+	var held, used int
+	if _, err := c.One(`SELECT count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM bt_repayment_transaction r WHERE r.reversal_of_id = t.id)), count(*) FROM bt_repayment_transaction t
+WHERE t.loan_id = $1 AND t.kind = 'payment' AND lower(regexp_replace(t.external_reference, ' \([0-9]+\)$', '')) = lower($2)`, []any{l.ID, reference}, &held, &used); err != nil {
+		return desk.Answer{}, err
+	}
+	if held > 0 {
+		return desk.Answer{}, desk.Refuse("A payment with the number %s is already recorded on this loan.", reference)
+	}
+	if used > 0 {
+		reference = fmt.Sprintf("%s (%d)", reference, used+1)
 	}
 	_, book, _, err := loans.NewStore(s.pool).LedgerBook(c, l.ID)
 	if err != nil {

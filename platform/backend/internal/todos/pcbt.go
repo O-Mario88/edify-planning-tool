@@ -143,8 +143,8 @@ func (s *Service) btLoanSchools(ctx context.Context, r *reader) ([]string, error
 const btLoanScope = `SELECT id FROM bt_mfi_loan WHERE deleted_at IS NULL AND school_id = ANY($1)`
 
 // btOfficerTodos is _business_transformation_todos for a Business
-// Transformation officer: pending Salesforce confirmations, loan-use
-// verification visits to schedule, repayment risks, loan-use concerns,
+// Transformation officer: pending Salesforce confirmations, repayment
+// risks, loan-use concerns,
 // loan purpose proposals, and the geographic financing gap.
 func btOfficerTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 	schools, err := s.btLoanSchools(ctx, r)
@@ -165,11 +165,8 @@ func btOfficerTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 		return nil, err
 	}
 	out = append(out, sf...)
-	more, err := btVerificationTodos(ctx, s, r, schools)
-	if err != nil {
-		return nil, err
-	}
-	out = append(out, more...)
+	// The checks at schools are the field officers' own rows. This officer's
+	// Home counts them.
 	gap, err := btGeographyGap(ctx, s, r)
 	return append(out, gap...), err
 }
@@ -250,7 +247,7 @@ func btSalesforceTodos(ctx context.Context, s *Service, r *reader, schools []str
 	rows, err := s.db.Query(ctx, `
 SELECT l.id, l.submitted_at, l.created_at, m.name, p.label
 FROM bt_mfi_loan l INNER JOIN bt_mfi_organization m ON m.id = l.mfi_id INNER JOIN bt_loan_purpose p ON p.id = l.purpose_id
-WHERE l.deleted_at IS NULL AND l.school_id = ANY($1) AND l.salesforce_status = $2
+WHERE l.deleted_at IS NULL AND l.school_id = ANY($1) AND l.salesforce_status = $2 AND l.status <> 'canceled' AND l.disbursement_date IS NOT NULL
 ORDER BY l.submitted_at ASC, l.created_at ASC LIMIT $3`, schools, rules.PCBT.BTSalesforcePending, btSalesforceRowLimit)
 	if err != nil {
 		return nil, err
@@ -291,14 +288,14 @@ func salesforceRow(id, mfi, purpose string, submitted, today time.Time) todo {
 	}
 	return todo{ID: "bt-salesforce-" + id, Title: "Confirm loan in Salesforce", Category: btCategory, Priority: priority, StatusKey: status,
 		StatusLabel: label, StatusTone: tone, DueLabel: dueLabel, DueTone: tone, Actionable: true, Linked: mfi + " · " + purpose + " · " + strconv.Itoa(age) + " days old", ActionLabel: "Complete",
-		ActionURL: "/loans?open=" + id + "#loan-register-title", Shape: "/loans?open={id}#loan-register-title", Due: &due}
+		ActionURL: loanPage(id), Shape: loanShape, Due: &due}
 }
 
-// btVerificationTodos is the officer's "Schedule Loan-Use Verification"
+// btVerificationTodos is the officer's "Check What a Loan Paid For"
 // rows: requirements with no visit that need scheduling or are overdue.
 func btVerificationTodos(ctx context.Context, s *Service, r *reader, schools []string) ([]todo, error) {
 	rows, err := s.db.Query(ctx, `
-SELECT q.id, q.due_date, s.name, s.school_id, m.name
+SELECT q.id, q.loan_id, q.due_date, s.name, s.school_id, m.name
 FROM bt_loan_verification_requirement q INNER JOIN bt_mfi_loan l ON l.id = q.loan_id
   INNER JOIN school s ON s.id = l.school_id INNER JOIN bt_mfi_organization m ON m.id = l.mfi_id
 WHERE q.loan_id IN (`+btLoanScope+`) AND q.activity_id IS NULL AND q.status = ANY($2)
@@ -307,16 +304,18 @@ ORDER BY q.due_date ASC LIMIT $3`, schools, rules.LoanFieldVerificationStates, b
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (todo, error) {
-		var id string
+		var id, loan, mfi string
 		var due time.Time
 		var name, code *string
-		var mfi string
-		err := row.Scan(&id, &due, &name, &code, &mfi)
+		err := row.Scan(&id, &loan, &due, &name, &code, &mfi)
 		d := dateOf(due)
-		t := todo{ID: "bt-verification-" + id, Title: "Schedule Loan-Use Verification", Category: btCategory, Priority: "high", StatusKey: "waiting_me",
+		t := todo{ID: "bt-verification-" + id, Title: "Check What a Loan Paid For", Category: btCategory, Priority: "high", StatusKey: "waiting_me",
 			StatusLabel: "Waiting on Me", StatusTone: "info", DueLabel: due.Format("Jan ") + strconv.Itoa(due.Day()), DueTone: "info",
-			Actionable: true, Linked: pyStr(name) + " · " + mfi, ActionLabel: "Plan Visit",
-			ActionURL: "/schools/" + pyStr(code) + "#school-bt-title", Shape: "/schools/{code}#school-bt-title", Due: d}
+			Actionable: true, Linked: pyStr(name) + " · " + mfi, ActionLabel: "Record Check",
+			ActionURL: loanPage(loan), Shape: loanShape, Due: d}
+		if r.role == adminRole { // An administrator does not open loans.
+			t.ActionLabel, t.ActionURL, t.Shape = "Plan Visit", "/schools/"+pyStr(code)+"#school-bt-title", "/schools/{code}#school-bt-title"
+		}
 		if d.Before(r.today) {
 			t.Priority, t.StatusKey, t.StatusLabel, t.StatusTone = "critical", "overdue", "Overdue", "danger"
 			t.DueLabel, t.DueTone = "Overdue", "danger"

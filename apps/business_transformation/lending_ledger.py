@@ -530,7 +530,9 @@ def _net_principal_repaid(loan: MfiLoan, *, as_of: date | None = None) -> Decima
 def facility_position(facility: FundingFacility) -> dict[str, Decimal]:
     receipts = (
         FundingFacilityTranche.objects.filter(
-            facility=facility, reversal__isnull=True
+            facility=facility,
+            reconciliation_status="confirmed",
+            reversal__isnull=True,
         ).aggregate(total=Sum("amount"))["total"]
         or ZERO
     )

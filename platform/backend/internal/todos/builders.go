@@ -1028,7 +1028,7 @@ func loanVerificationTodos(ctx context.Context, s *Service, r *reader) ([]todo, 
 		return nil, nil
 	}
 	rows, err := s.db.Query(ctx, `
-SELECT r.id, r.due_date, s.name, s.school_id
+SELECT r.id, r.loan_id, r.due_date, s.name
 FROM bt_loan_verification_requirement r INNER JOIN bt_mfi_loan l ON l.id = r.loan_id INNER JOIN school s ON s.id = l.school_id
 WHERE r.loan_id IN (SELECT id FROM bt_mfi_loan WHERE deleted_at IS NULL AND school_id = ANY($1))
   AND r.activity_id IS NULL AND r.status = ANY($2)
@@ -1037,14 +1037,14 @@ ORDER BY r.due_date ASC LIMIT 30`, r.scope.SchoolIDs, rules.LoanFieldVerificatio
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (todo, error) {
-		var id string
+		var id, loan string
 		var due time.Time
-		var name, code *string
-		err := row.Scan(&id, &due, &name, &code)
-		t := todo{ID: "bt-field-verification-" + id, Title: "Complete Loan-Use Verification", Category: "Business Transformation", Priority: "high",
+		var name *string
+		err := row.Scan(&id, &loan, &due, &name)
+		t := todo{ID: "bt-field-verification-" + id, Title: "Check What a Loan Paid For", Category: "Business Transformation", Priority: "high",
 			StatusKey: "waiting_me", StatusLabel: "Waiting on Me", StatusTone: "info",
-			DueLabel: due.Format("Jan ") + strconv.Itoa(due.Day()), DueTone: "warning", Actionable: true, Linked: pyStr(name), ActionLabel: "Plan Visit",
-			ActionURL: "/schools/" + pyStr(code) + "#school-bt-title", Shape: "/schools/{code}#school-bt-title", Due: dateOf(due)}
+			DueLabel: due.Format("Jan ") + strconv.Itoa(due.Day()), DueTone: "warning", Actionable: true, Linked: pyStr(name), ActionLabel: "Record Check",
+			ActionURL: loanPage(loan), Shape: loanShape, Due: dateOf(due)}
 		if dateOf(due).Before(r.today) {
 			t.Priority, t.StatusKey, t.StatusLabel, t.StatusTone = "critical", "overdue", "Overdue", "danger"
 			t.DueLabel, t.DueTone = "Overdue", "danger"

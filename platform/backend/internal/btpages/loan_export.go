@@ -25,6 +25,8 @@ var repaymentKinds = [][2]string{{"payment", "Payment"}, {"reversal", "Reversal"
 // applications, the processed loans and the repayments the reader follows.
 func LoanExport(db schooldirectory.Querier, now func() time.Time) func(context.Context, auth.Principal, url.Values) (string, []workbook.Sheet, bool, error) {
 	return func(ctx context.Context, p auth.Principal, query url.Values) (string, []workbook.Sheet, bool, error) {
+		// A lender downloads its own loans: every sheet is read within what the
+		// person may see.
 		if !btportfolio.Opens(p.ActiveRole, LoansPath) || !btportfolio.Holds(p, permExport) && !btportfolio.MfiUser(p.ActiveRole) {
 			return "", nil, true, pagegate.ErrForbidden
 		}

@@ -15,7 +15,10 @@ import (
 // Country Director share: loan records to validate, use to check, repayment
 // at risk, and the conclusions drawn from it.
 
-// loanPage is a loan's place on the register.
+// loanShape is the shape of a loan's address.
+const loanShape = "/loans/{id}"
+
+// loanPage is a loan's own page.
 func loanPage(id string) string { return "/loans/" + id }
 
 // loanTodosIA is _business_transformation_todos for Impact Assessment: the
@@ -86,7 +89,8 @@ var loanFindings = map[string]string{
 	"insufficient_evidence": "Insufficient evidence", "not_completed": "Verification could not be completed",
 }
 
-// btRiskTodos is the repayments at risk (each loan's latest risky snapshot)
+// btRiskTodos is the repayments at risk of the older loans with no payment
+// plan (each one's latest risky snapshot; internal/lending asks about the rest)
 // and the loan-use concerns nobody has reviewed.
 func btRiskTodos(ctx context.Context, s *Service, r *reader, schools []string) ([]todo, error) {
 	if len(schools) == 0 {
@@ -112,7 +116,7 @@ func btRiskTodos(ctx context.Context, s *Service, r *reader, schools []string) (
 		return t, nil
 	}, `SELECT DISTINCT ON (x.loan_id) x.loan_id, s.name, m.name, x.days_in_arrears, x.as_of_date FROM bt_repayment_snapshot x JOIN bt_mfi_loan l ON l.id = x.loan_id
 JOIN school s ON s.id = l.school_id JOIN bt_mfi_organization m ON m.id = l.mfi_id
-WHERE x.loan_id IN (`+btLoanScope+`) AND x.status = ANY($2) ORDER BY x.loan_id, x.as_of_date DESC LIMIT 30`, schools, pc.BTRepaymentRiskStatuses)
+WHERE x.loan_id IN (`+btLoanScope+`) AND x.status = ANY($2) AND NOT EXISTS (SELECT 1 FROM bt_loan_repayment_installment i WHERE i.loan_id = x.loan_id) ORDER BY x.loan_id, x.as_of_date DESC LIMIT 30`, schools, pc.BTRepaymentRiskStatuses)
 	if err != nil {
 		return nil, err
 	}
