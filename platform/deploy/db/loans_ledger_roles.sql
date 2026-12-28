@@ -22,8 +22,12 @@ GRANT SELECT ON bt_funding_facility, bt_mfi_organization, bt_loan_purpose, bt_po
     bt_funding_facility_tranche, bt_funding_facility_tranche_reversal, bt_funding_facility_movement,
     bt_funding_facility_movement_reversal TO edify_loans_ledger_owner;
 GRANT SELECT (id, deleted_at) ON school TO edify_loans_ledger_owner;
--- Locking a facility while its balance is read asks for the right to update one column.
-GRANT UPDATE (updated_at) ON bt_funding_facility TO edify_loans_ledger_owner;
+GRANT SELECT (id, school_id, deleted_at) ON activity TO edify_loans_ledger_owner;
+-- Money Edify sends a lender: one facility holds it, one row for each amount.
+GRANT INSERT ON bt_funding_facility, bt_funding_facility_tranche, bt_funding_facility_tranche_reversal TO edify_loans_ledger_owner;
+GRANT UPDATE (updated_at, commitment_amount, approved_amount, status) ON bt_funding_facility TO edify_loans_ledger_owner;
+GRANT UPDATE (updated_at, reconciliation_status, confirmed_by, confirmed_at) ON bt_funding_facility_tranche TO edify_loans_ledger_owner;
+GRANT SELECT, INSERT, UPDATE ON bt_loan_use_result, bt_purpose_asset_output TO edify_loans_ledger_owner;
 GRANT SELECT, INSERT, UPDATE ON
     bt_case,
     bt_finance_referral,
@@ -80,7 +84,7 @@ CREATE OR REPLACE FUNCTION gateway_loans_ledger.facility_available(p_facility_id
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT CASE p_source
       WHEN 'original' THEN COALESCE((SELECT sum(t.amount) FROM public.bt_funding_facility_tranche t WHERE t.facility_id = p_facility_id
-          AND NOT EXISTS (SELECT 1 FROM public.bt_funding_facility_tranche_reversal r WHERE r.tranche_id = t.id)), 0)
+          AND t.reconciliation_status = 'confirmed' AND NOT EXISTS (SELECT 1 FROM public.bt_funding_facility_tranche_reversal r WHERE r.tranche_id = t.id)), 0)
       WHEN 'recovered' THEN CASE WHEN (SELECT f.revolving FROM public.bt_funding_facility f WHERE f.id = p_facility_id)
           THEN COALESCE((SELECT sum(gateway_loans_ledger.net_principal(l.id)) FROM public.bt_mfi_loan l WHERE l.facility_id = p_facility_id), 0)
           ELSE 0 END
@@ -628,6 +632,185 @@ BEGIN
     END IF;
     PERFORM gateway_loans_ledger.post_schedule(v_id, 1, p->'schedule', p_actor);
     RETURN v_id;
+END;
+$$;
+
+-- ── what the lender and Edify do to a loan after it is recorded ────────────
+
+-- send_back returns a loan to its lender with what to correct, before it is
+-- in Salesforce.
+CREATE OR REPLACE FUNCTION gateway_loans_ledger.send_back(p_loan_id text, p_reason text, p_actor text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_before text;
+BEGIN
+    SELECT salesforce_status INTO v_before FROM public.bt_mfi_loan WHERE id = p_loan_id AND deleted_at IS NULL FOR UPDATE;
+    IF v_before IS DISTINCT FROM 'pending' THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'Only a loan that waits for its Salesforce number can be sent back.';
+    ELSIF COALESCE(trim(p_reason), '') = '' THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'Say what the lender has to correct.';
+    END IF;
+    UPDATE public.bt_mfi_loan SET salesforce_status = 'returned', salesforce_return_reason = left(trim(p_reason), 255), salesforce_return_note = trim(p_reason),
+        salesforce_returned_by = p_actor, salesforce_returned_at = NOW(), updated_at = NOW() WHERE id = p_loan_id;
+    PERFORM gateway_loans_ledger.note_status(p_loan_id, 'salesforce', v_before, 'returned', trim(p_reason), p_actor);
+END;
+$$;
+
+-- correct_loan changes what does not move money: the lender's own number, the
+-- responsible officer and what the loan is for. A returned loan waits for
+-- Salesforce again.
+CREATE OR REPLACE FUNCTION gateway_loans_ledger.correct_loan(p_loan_id text, p_reference text, p_officer text, p_purposes jsonb, p_note text, p_actor text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_loan public.bt_mfi_loan%ROWTYPE;
+BEGIN
+    SELECT * INTO v_loan FROM public.bt_mfi_loan WHERE id = p_loan_id AND deleted_at IS NULL FOR UPDATE;
+    IF v_loan.id IS NULL THEN
+        RAISE EXCEPTION 'loans: loan % not found', p_loan_id;
+    ELSIF v_loan.salesforce_status = 'confirmed' THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'This loan is already in Salesforce. Ask Edify to change it.';
+    ELSIF EXISTS (SELECT 1 FROM public.bt_mfi_loan WHERE mfi_id = v_loan.mfi_id AND external_loan_reference = p_reference AND id <> p_loan_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'You already have a loan with this number.';
+    END IF;
+    UPDATE public.bt_mfi_loan SET external_loan_reference = p_reference, assigned_officer_reference = COALESCE(p_officer, assigned_officer_reference),
+        salesforce_status = 'pending', submitted_by = p_actor, submitted_at = NOW(), updated_at = NOW() WHERE id = p_loan_id;
+    PERFORM gateway_loans_ledger.set_purpose_plan(p_loan_id, p_purposes, p_actor);
+    PERFORM gateway_loans_ledger.note_status(p_loan_id, 'salesforce', v_loan.salesforce_status, 'pending', COALESCE(NULLIF(trim(p_note), ''), 'The lender corrected the loan'), p_actor);
+END;
+$$;
+
+-- set_status is a person's decision about a loan, with the reason: default,
+-- back from default, or a loan that was never paid out.
+CREATE OR REPLACE FUNCTION gateway_loans_ledger.set_status(p_loan_id text, p_status text, p_reason text, p_actor text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_before text;
+BEGIN
+    SELECT status INTO v_before FROM public.bt_mfi_loan WHERE id = p_loan_id AND deleted_at IS NULL FOR UPDATE;
+    IF COALESCE(trim(p_reason), '') = '' THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'Give the reason.';
+    ELSIF NOT (p_status = 'defaulted' AND v_before IN ('disbursed', 'active') OR p_status = 'active' AND v_before = 'defaulted'
+            OR p_status = 'canceled' AND v_before = 'processing' AND gateway_loans_ledger.net_disbursed(p_loan_id) = 0) THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'The loan cannot change to that from where it is.';
+    END IF;
+    UPDATE public.bt_mfi_loan SET status = p_status, updated_at = NOW(),
+        default_classified_at = CASE p_status WHEN 'defaulted' THEN CURRENT_DATE ELSE default_classified_at END,
+        default_reason = CASE p_status WHEN 'defaulted' THEN trim(p_reason) ELSE default_reason END WHERE id = p_loan_id;
+    PERFORM gateway_loans_ledger.note_status(p_loan_id, 'lifecycle', v_before, p_status, trim(p_reason), p_actor);
+END;
+$$;
+
+-- record_use keeps what somebody saw at the school of what the loan paid for.
+-- Impact Assessment confirms it with the visit it was seen on. Keys: activity,
+-- finding, notes, edtech_working, seen: [{allocation_id, planned, seen, working}].
+CREATE OR REPLACE FUNCTION gateway_loans_ledger.record_use(p_loan_id text, p jsonb, p_actor text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_need public.bt_loan_verification_requirement%ROWTYPE;
+    v_visit text := NULLIF(p->>'activity', '');
+    v_id   text;
+    v_item jsonb;
+BEGIN
+    IF gateway_loans_ledger.net_disbursed(p_loan_id) <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'This loan has not been paid out yet.';
+    END IF;
+    SELECT * INTO v_need FROM public.bt_loan_verification_requirement WHERE loan_id = p_loan_id FOR UPDATE;
+    IF v_need.status = 'verified' THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'The use of this loan is already verified.';
+    ELSIF v_visit IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.activity a JOIN public.bt_mfi_loan l ON l.school_id = a.school_id
+            WHERE a.id = v_visit AND a.deleted_at IS NULL AND l.id = p_loan_id) THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'Choose a visit to this school.';
+    ELSIF v_visit IS NOT NULL AND EXISTS (SELECT 1 FROM public.bt_loan_verification_requirement WHERE activity_id = v_visit AND loan_id <> p_loan_id) THEN
+        -- One visit confirms one loan; a second at the same school is confirmed by itself.
+        v_visit := NULL;
+    END IF;
+    IF v_need.id IS NULL THEN
+        v_need.id := 'req_' || substr(md5(p_loan_id), 1, 22);
+        INSERT INTO public.bt_loan_verification_requirement (id, loan_id, due_date, status, assigned_by, created_at, updated_at)
+        VALUES (v_need.id, p_loan_id, CURRENT_DATE, 'needs_scheduling', p_actor, NOW(), NOW());
+    END IF;
+    SELECT id INTO v_id FROM public.bt_loan_use_result WHERE requirement_id = v_need.id;
+    IF v_id IS NULL THEN
+        v_id := 'use_' || substr(md5(p_loan_id), 1, 22);
+        INSERT INTO public.bt_loan_use_result (id, requirement_id, finding, notes, edtech_asset_operational, recorded_by, verification_status, concern_review_note, created_at, updated_at)
+        VALUES (v_id, v_need.id, p->>'finding', COALESCE(p->>'notes', ''), (p->>'edtech_working')::boolean, p_actor, 'provisional', '', NOW(), NOW());
+    ELSE
+        UPDATE public.bt_loan_use_result SET finding = p->>'finding', notes = COALESCE(p->>'notes', ''), edtech_asset_operational = (p->>'edtech_working')::boolean,
+            recorded_by = p_actor, verification_status = 'provisional', ia_verified_at = NULL, concern_reviewed_by = NULL, concern_reviewed_at = NULL,
+            concern_review_note = '', updated_at = NOW() WHERE id = v_id;
+    END IF;
+    UPDATE public.bt_loan_verification_requirement SET status = 'awaiting_verification', activity_id = COALESCE(v_visit, activity_id), updated_at = NOW() WHERE id = v_need.id;
+    FOR v_item IN SELECT * FROM jsonb_array_elements(COALESCE(p->'seen', '[]'::jsonb)) LOOP
+        INSERT INTO public.bt_purpose_asset_output (id, allocation_id, asset_type, planned_quantity, reported_quantity, reported_operational_quantity, unit, area_unit,
+            evidence_reference, status, reported_by, reported_completion_state, verified_completion_state, created_at, updated_at)
+        SELECT 'out_' || substr(md5(a.id), 1, 22), a.id, q.code, (v_item->>'planned')::int, (v_item->>'seen')::int, (v_item->>'working')::int, '', '',
+            COALESCE(v_visit, ''), 'reported', p_actor, '', '', NOW(), NOW()
+        FROM public.bt_loan_purpose_allocation a JOIN public.bt_loan_purpose q ON q.id = a.purpose_id WHERE a.id = v_item->>'allocation_id' AND a.loan_id = p_loan_id
+        ON CONFLICT (id) DO UPDATE SET reported_quantity = EXCLUDED.reported_quantity, reported_operational_quantity = EXCLUDED.reported_operational_quantity,
+            evidence_reference = EXCLUDED.evidence_reference, reported_by = EXCLUDED.reported_by, updated_at = NOW()
+        WHERE bt_purpose_asset_output.status = 'reported';
+    END LOOP;
+    RETURN v_id;
+END;
+$$;
+
+-- record_money keeps an amount Edify sent a lender. It can be lent once the
+-- lender says it arrived.
+CREATE OR REPLACE FUNCTION gateway_loans_ledger.record_money(p_mfi_id text, p_amount numeric, p_currency text, p_country text, p_sent_on date, p_reference text, p_source text, p_actor text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_facility text;
+    v_id       text := 'trn_' || substr(md5(p_mfi_id || ':' || p_reference || ':' || clock_timestamp()::text), 1, 22);
+BEGIN
+    IF p_amount IS NULL OR p_amount <= 0 THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'The amount must be above zero.';
+    ELSIF p_sent_on > CURRENT_DATE + 1 THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'The money cannot be dated in the future.';
+    ELSIF NOT EXISTS (SELECT 1 FROM public.bt_mfi_organization WHERE id = p_mfi_id AND deleted_at IS NULL) THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'Choose the lender again.';
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtext('bt-money:' || p_mfi_id));
+    SELECT id INTO v_facility FROM public.bt_funding_facility WHERE mfi_id = p_mfi_id AND currency = p_currency AND status IN ('approved', 'active')
+    ORDER BY starts_on, id LIMIT 1 FOR UPDATE;
+    IF v_facility IS NULL THEN
+        v_facility := 'fac_' || substr(md5(p_mfi_id || ':' || p_currency), 1, 22);
+        INSERT INTO public.bt_funding_facility (id, mfi_id, external_reference, name, country_code, currency, commitment_amount, approved_amount, revolving, starts_on, status,
+            agreement_reference, facility_type, funding_source, created_by, approved_by, approved_at, geographic_restrictions, interest_structure, permitted_purpose_codes,
+            reporting_conditions, school_eligibility_restrictions, created_at, updated_at)
+        VALUES (v_facility, p_mfi_id, 'EDIFY-' || p_currency, 'Money from Edify', p_country, p_currency, p_amount, p_amount, true, p_sent_on, 'active',
+            '', '', p_source, p_actor, p_actor, NOW(), '{}', '{}', '[]', '{}', '{}', NOW(), NOW());
+    ELSE
+        IF EXISTS (SELECT 1 FROM public.bt_funding_facility_tranche WHERE facility_id = v_facility AND external_reference = p_reference) THEN
+            RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'Money with this reference is already recorded for this lender.';
+        END IF;
+        UPDATE public.bt_funding_facility f SET updated_at = NOW(), status = 'active', commitment_amount = GREATEST(f.commitment_amount, p_amount
+            + COALESCE((SELECT sum(t.amount) FROM public.bt_funding_facility_tranche t WHERE t.facility_id = f.id
+                AND NOT EXISTS (SELECT 1 FROM public.bt_funding_facility_tranche_reversal r WHERE r.tranche_id = t.id)), 0)) WHERE f.id = v_facility;
+    END IF;
+    INSERT INTO public.bt_funding_facility_tranche (id, facility_id, external_reference, idempotency_key, amount, received_on, value_date, evidence_reference,
+        payment_reference, source_account, currency, exchange_rate, reconciliation_status, confirmed_by, confirmed_at, created_at, updated_at)
+    VALUES (v_id, v_facility, p_reference, v_id, p_amount, p_sent_on, p_sent_on, '', p_reference, left(p_source, 255), p_currency, 1, 'awaiting_lender', p_actor, NOW(), NOW(), NOW());
+    RETURN v_id;
+END;
+$$;
+
+-- answer_money is the lender's word on it: it arrived, or it did not and why.
+CREATE OR REPLACE FUNCTION gateway_loans_ledger.answer_money(p_tranche_id text, p_mfi_ids text[], p_arrived boolean, p_reason text, p_actor text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM 1 FROM public.bt_funding_facility_tranche t JOIN public.bt_funding_facility f ON f.id = t.facility_id
+    WHERE t.id = p_tranche_id AND f.mfi_id = ANY(p_mfi_ids) AND t.reconciliation_status = 'awaiting_lender' FOR UPDATE OF t;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'This money is already answered for.';
+    ELSIF NOT p_arrived AND COALESCE(trim(p_reason), '') = '' THEN
+        RAISE EXCEPTION USING ERRCODE = 'LN001', MESSAGE = 'Say what is wrong.';
+    END IF;
+    UPDATE public.bt_funding_facility_tranche SET reconciliation_status = CASE WHEN p_arrived THEN 'confirmed' ELSE 'disputed' END,
+        confirmed_by = CASE WHEN p_arrived THEN p_actor ELSE confirmed_by END, confirmed_at = NOW(), updated_at = NOW() WHERE id = p_tranche_id;
+    IF NOT p_arrived THEN
+        INSERT INTO public.bt_funding_facility_tranche_reversal (id, tranche_id, idempotency_key, reason, reversed_by, reversed_at, created_at, updated_at)
+        VALUES ('trv_' || substr(md5(p_tranche_id), 1, 22), p_tranche_id, 'answer:' || p_tranche_id, trim(p_reason), p_actor, NOW(), NOW(), NOW());
+    END IF;
 END;
 $$;
 

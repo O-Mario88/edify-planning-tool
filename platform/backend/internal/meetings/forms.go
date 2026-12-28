@@ -253,7 +253,7 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	last := desk.Day("ends_on", "Last day", "", false, "Only for work over several days.")
 	last.GetField().MinDate = least.Format(time.DateOnly)
 	out := []*desk.Item{desk.Heading("Activity"), hidden("kind", kind), desk.Select("item", "Activity", item, true, list.Options("Choose from the activity catalogue")), desk.Input("text", "title", "Title", c.Query.Get("title"), true),
-		desk.Area("purpose", "Purpose", "", true, 1000, ""), desk.Area("description", "Description", "", false, 2000, ""), desk.Area("expected", "Expected outcome", "", false, 1000, "")}
+		desk.Area("purpose", "Purpose", c.Query.Get("purpose"), true, 1000, ""), desk.Area("description", "Description", "", false, 2000, ""), desk.Area("expected", "Expected outcome", "", false, 1000, "")}
 	if len(aims) > 0 {
 		out = append(out, desk.Select("goal", "Priority it serves", c.Query.Get("goal"), false, aims.Options("None")))
 	}
@@ -270,7 +270,7 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 		when(desk.Field(&desk.F{Kind: "text", Name: "link", Label: "Meeting link", Placeholder: "https://", Help: "It can be added later, before the invitations go."}), "mode", Online, Hybrid), when(desk.Area("access", "How to join", "", false, 1000, ""), "mode", Online, Hybrid),
 		when(desk.Input("text", "venue", "Venue", "", false), "mode", Physical, Hybrid), when(desk.Area("travel", "Travel arrangements", "", false, 1000, ""), "mode", Physical, Hybrid),
 		number("expect", "People expected", "", 0, 100000, false, "Used to work out the cost of meeting in person."), desk.Checks("required", "Staff who must be there", nil, facilitators.Options("")), help(desk.Input("text", "facilitator", "Facilitator, as invitations name them", c.Person.Name, false), ""),
-		desk.Area("agenda", "Agenda", "", false, 4000, ""), desk.Area("materials", "Materials and digital resources", "", false, 2000, ""), desk.Input("text", "contact", "Contact for questions", c.Person.Email, false))
+		desk.Area("agenda", "Agenda", c.Query.Get("agenda"), false, 4000, ""), desk.Area("materials", "Materials and digital resources", "", false, 2000, ""), desk.Input("text", "contact", "Contact for questions", c.Person.Email, false))
 	who, err := s.audience(c, a, in, c.Query.Get("group"), false)
 	if err != nil {
 		return nil, err
@@ -353,7 +353,7 @@ func (s *Service) audience(c *desk.Call, a *orgstructure.Access, in []orgstructu
 	if coaching {
 		return []*desk.Item{desk.Heading("Who it is for"), desk.Checks("countries", "Countries", ticked, countryChoices(in).Options("")),
 			help(desk.Checks("groups", "People", []string{"leads"}, desk.Choices{{"leads", "Program Leads"}}.Options("")), "Every Program Lead of the countries ticked. Untick it to name them yourself."),
-			desk.Area("guests", "Guests and outside facilitators", "", false, 4000, "One on each line: name, email or phone")}, nil
+			desk.Area("guests", "Guests and outside facilitators", c.Query.Get("guests"), false, 4000, "One on each line: name, email or phone")}, nil
 	}
 	areas, err := subRegions(c, ids)
 	if err != nil {
@@ -379,7 +379,7 @@ func (s *Service) audience(c *desk.Call, a *orgstructure.Access, in []orgstructu
 	if learns(a) {
 		out = append(out, desk.Input("text", "subject", "Teaches the subject", "", false), desk.Input("text", "grade", "Teaches the class", "", false), desk.Select("ready", "Device and internet", "", false, desk.Choices(learnerstate.Ready).Options("Any")))
 	}
-	return append(out, desk.Area("guests", "Guests and outside facilitators", "", false, 4000, "One on each line: name, email or phone")), nil
+	return append(out, desk.Area("guests", "Guests and outside facilitators", c.Query.Get("guests"), false, 4000, "One on each line: name, email or phone")), nil
 }
 
 // readAudience is what audience's fields say.

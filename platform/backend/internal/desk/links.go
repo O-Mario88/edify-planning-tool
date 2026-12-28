@@ -232,6 +232,14 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return "/team-planning-oversight/", "Monitor Team Plans"
 	case event == "field_debrief_reviewed":
 		return under("/debriefs", id), "Read Feedback"
+	case kind == "MfiLoan" && begins("bt.loan.") && id != "" && event != "bt.loan.impact_prepared" && event != "bt.loan.impact_returned" && role != "program lead":
+		return "/loans/" + id, "Open Loan"
+	case event == "bt.lender.reminder":
+		return "/loans?show=overdue", "Open Late Loans"
+	case event == "bt.facility.money_sent":
+		return "/mfi-portal/dashboard", "Say Whether It Arrived"
+	case kind == "MfiOrganization" && begins("bt.") && id != "" && role != "program lead":
+		return "/loans/lenders/" + id, "Open Lending Partner"
 	case begins("bt.") && role == "program lead":
 		if begins("bt.facility.") {
 			return home, homeLabel

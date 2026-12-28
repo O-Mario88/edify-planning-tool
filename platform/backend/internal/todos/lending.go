@@ -16,7 +16,7 @@ import (
 // at risk, and the conclusions drawn from it.
 
 // loanPage is a loan's place on the register.
-func loanPage(id string) string { return "/loans?open=" + id + "#loan-register-title" }
+func loanPage(id string) string { return "/loans/" + id }
 
 // loanTodosIA is _business_transformation_todos for Impact Assessment: the
 // confirmed loans to validate, the evidence of use to review, and reported

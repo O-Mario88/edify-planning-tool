@@ -51,7 +51,9 @@ FROM bt_mfi_loan l JOIN bt_mfi_organization m ON m.id = l.mfi_id WHERE l.id = $1
 		switch {
 		case !active || !submitted:
 			return refuse("The loan must be submitted by an active authorized MFI.")
-		case slices.Contains(btportfolio.Rules.Loans.DisbursedStatuses, loan.status) && !disbursed:
+		case loan.status == "canceled", !disbursed && !slices.Contains(btportfolio.Rules.Loans.DisbursedStatuses, loan.status):
+			return refuse("Only a loan that was paid out goes to Salesforce.")
+		case !disbursed:
 			return refuse("Disbursed loan information is incomplete.")
 		case !salesforceLoanID.MatchString(salesforceID) || len(salesforceID) > 32:
 			return refuse("Salesforce Loan ID must use the format Loan-<number>, for example Loan-19650.")

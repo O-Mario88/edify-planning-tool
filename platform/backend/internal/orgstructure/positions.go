@@ -135,7 +135,7 @@ var Positions = []Position{
 	{Key: RPL, Title: "Regional Program Lead", Short: "RPL", Role: "RegionalProgramLead", Department: "Program Implementation", Scope: ScopeRegion, Seats: 1,
 		Oversees: []string{"Program Lead"}, Grants: []string{Programs, ProgramsLead, Meetings, Countries, WorkPlan, Budget, Business, EdTech, Priorities, Reports, Recommend}, Page: "/regional/programs"},
 	{Key: BTO, Title: "Business Transformation Officer", Short: "BTO", Role: "BusinessTransformationOfficer", Department: "Business Transformation",
-		Scope: ScopeRegion, Seats: 1, Grants: []string{Business, Reports, Recommend}, Page: "/regional/business-transformation"},
+		Scope: ScopeRegion, Seats: 1, Grants: []string{Business, Meetings, Reports, Recommend}, Page: "/regional/business-transformation"},
 	{Key: CD, Title: "Country Director", Short: "CD", Role: "CountryDirector", Department: "Country Leadership", Scope: ScopeCountry,
 		Grants: []string{Countries, Recommend}, Page: "/country-planning-oversight/"},
 	{Key: RETL, Title: "Regional Education Technology Lead", Short: "RETL", Role: "RegionalEducationTechnologyLead", Department: "Education Technology",
