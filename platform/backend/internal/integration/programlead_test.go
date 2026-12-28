@@ -222,3 +222,12 @@ func TestTheProgramLeadsMenuIsShortAndLosesNothing(t *testing.T) {
 		}
 	}
 }
+
+// The gateway may read how far these schemas are, which the health page
+// asks: a permission left out would say so nowhere but the database's log.
+func TestTheGatewayReadsHowFarItsSchemasAre(t *testing.T) {
+	r := startRegion(t)
+	for _, schema := range []string{"program_lead", "edtech"} {
+		r.is("true", `SELECT has_table_privilege('edify_gateway', $1 || '.schema_migration', 'SELECT')::text`, schema)
+	}
+}

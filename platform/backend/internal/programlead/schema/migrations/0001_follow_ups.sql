@@ -63,5 +63,6 @@ CREATE TABLE program_lead.follow_up_draft (
 );
 CREATE INDEX follow_up_draft_user ON program_lead.follow_up_draft (user_id);
 
+GRANT SELECT ON program_lead.schema_migration TO edify_program_lead_rw;
 GRANT SELECT, INSERT ON program_lead.sent_form TO edify_program_lead_rw;
 GRANT SELECT, INSERT, UPDATE ON program_lead.follow_up, program_lead.follow_up_draft TO edify_program_lead_rw;
