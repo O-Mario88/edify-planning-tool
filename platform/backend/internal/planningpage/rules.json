@@ -291,7 +291,7 @@
     "RegionalProgramLead": {
       "assign_partner": false,
       "bulk_schedule": false,
-      "field_event": true,
+      "field_event": false,
       "open_school": false,
       "page": true,
       "schedule": false

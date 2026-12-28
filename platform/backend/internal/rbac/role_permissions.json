@@ -591,7 +591,6 @@
       "partner.view",
       "partnerMonitoring.view",
       "planning.create",
-      "planning.manualActivity.create",
       "planning.view",
       "rateCard.operational.view",
       "rateCard.reference.view",

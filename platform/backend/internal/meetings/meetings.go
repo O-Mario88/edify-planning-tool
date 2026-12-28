@@ -39,8 +39,8 @@ const (
 // Modes, Kinds and Reminders are the forms' choices.
 var (
 	Modes = desk.Choices{{Online, "Online"}, {Physical, "In person"}, {Hybrid, "Online and in person"}}
-	Kinds = desk.Choices{{"meeting", "Meeting"}, {"orientation", "Orientation"}, {"training", "Online training"}, {"workshop", "Workshop"},
-		{"visit", "School visit"}, {"followup", "Follow-up"}, {"other", "Other activity"}}
+	Kinds = desk.Choices{{"meeting", "Meeting"}, {"orientation", "Orientation"}, {"training", "Training"}, {"workshop", "Workshop"},
+		{"visit", "Visit"}, {"followup", "Follow-up"}, {"other", "Other activity"}}
 	Reminders = desk.Choices{{"10080", "7 days before"}, {"4320", "3 days before"}, {"1440", "1 day before"}, {"60", "1 hour before"}, {"15", "15 minutes before"}}
 	Repeats   = desk.Choices{{"daily", "Every day"}, {"weekly", "Every week"}, {"fortnightly", "Every two weeks"}, {"monthly", "Every month"}, {"quarterly", "Every three months"}, {"custom", "Every so many days"}}
 )
@@ -264,8 +264,11 @@ func (s *Service) Create(c *desk.Call, a *orgstructure.Access, region orgstructu
 	} else if !found {
 		return out, desk.Refuse("Choose an activity from the catalogue.")
 	}
-	if slices.Contains(orgstructure.OthersActivities(at.Position.Key), code) {
-		return out, desk.Refuse("%s is another role's activity. Choose one from the list.", item)
+	if slices.Contains(orgstructure.ClosedActivities(at.Position.Key), code) {
+		return out, desk.Refuse("%s is not an activity your role plans. Choose one from the list.", item)
+	}
+	if code == orgstructure.LeadershipCoaching && slices.Contains(p.Audience.Groups, "officers") {
+		return out, desk.Refuse("CCEOs are coached by their own Program Lead. Invite Program Leads.")
 	}
 	if p.Kind == "" {
 		p.Kind = KindOf(code, category)

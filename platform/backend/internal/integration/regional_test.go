@@ -59,6 +59,16 @@ func (r *regionalRun) send(who, path string, values map[string]string) *screensv
 	return answer.Msg
 }
 
+// drawer is a form as text, its choices included.
+func (r *regionalRun) drawer(who, path string) string {
+	r.t.Helper()
+	out, err := r.drawers.GetDrawer(r.ctx, authed(&screensv1.GetDrawerRequest{Path: path}, r.tokens[who]))
+	if err != nil || out.Msg.GetRefusal() != "" {
+		r.t.Fatalf("%s cannot open %s: %s", who, path, firstOf(out, err))
+	}
+	return out.Msg.String()
+}
+
 func (r *regionalRun) saves(who, path string, values map[string]string) {
 	r.t.Helper()
 	if a := r.send(who, path, values); !a.GetSaved() {

@@ -16,7 +16,7 @@ import (
 // buttons on Planning, the meetings on My Plan, and the way from an activity
 // to its meeting.
 func (s *Service) Draw(d *desk.Desk) {
-	d.Draw("/planning", func(c *desk.Call, page *screensv1.GetPageResponse) error {
+	d.Draw(planningPath, func(c *desk.Call, page *screensv1.GetPageResponse) error {
 		if !slices.Contains(orgstructure.Planners, c.Person.RoleKey()) || page.GetHeader() == nil {
 			return nil
 		}
@@ -63,25 +63,7 @@ func (s *Service) drawPlan(c *desk.Call, page *screensv1.GetPageResponse) error 
 		text, tone := x.State(c.Now)
 		at := Root + "/" + x.ID
 		r := regional.RowOf(regional.Cell(x.Starts.In(homecountry.Zone()).Format("2 Jan 2006 15:04")), regional.Link(x.Title, at), regional.Cell(regional.OrNone(strings.Trim(x.Course+" "+x.Cohort, " "))), regional.Cell(strings.Join(x.Countries, ", ")), regional.Cell(regional.Count(x.Schools)), regional.Cell(people(x)), regional.Cell(Modes.Label(x.Mode)), regional.Badge(text, tone))
-		if x.Status == Planned {
-			if x.Starts.Before(c.Now) || x.Started != nil {
-				desk.Act(r, desk.Menu("Complete", at+"/complete"))
-			}
-			if x.Started == nil {
-				desk.Act(r, desk.Menu("Start", at+"/start"), desk.Menu("Reschedule", at+"/move"))
-			}
-			desk.Act(r, desk.Menu("Edit", at+"/edit"), desk.Menu("Add people", at+"/people"))
-			if x.Starts.After(c.Now) {
-				if x.Sent == nil {
-					desk.Act(r, desk.Menu("Send invitations", at+"/send"))
-				} else {
-					desk.Act(r, desk.Menu("Send a reminder", at+"/remind"))
-				}
-			}
-			if x.Started == nil {
-				desk.Act(r, desk.Menu("Cancel", at+"/cancel"))
-			}
-		}
+		x.offer(r, c.Now)
 		rows = append(rows, r)
 	}
 	b := regional.Paged("Meetings and orientations", "", []*screensv1.PageColumn{regional.Col("Date"), regional.Col("Activity"), regional.Col("Course"), regional.Col("Countries"), regional.Num("Schools"), regional.Num("Participants"), regional.Col("Mode"), regional.Col("Status")}, rows, c.Query, "meetings_page")

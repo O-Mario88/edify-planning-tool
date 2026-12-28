@@ -1,6 +1,7 @@
 package programlead
 
 import (
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -363,7 +364,7 @@ func moveNeed(to string) func(*call, *sheet) (desk.Answer, error) {
 			}
 			tell = append(tell, hr...)
 		}
-		if to == "applied" || to == "attended" {
+		if to == "applied" || to == "attended" || to == "more_coaching" {
 			tell = append(tell, n.Supervisor)
 		}
 		slices.Sort(tell)
@@ -377,12 +378,31 @@ func moveNeed(to string) func(*call, *sheet) (desk.Answer, error) {
 var coachingKinds = desk.Choices{{"individual", "One person"}, {"group", "A group"}, {"country", "A country's team"}, {"region", "Across countries"}, {"peer", "Peers learning from each other"}}
 var approaches = desk.Choices{{"one_to_one", "One to one"}, {"joint_visit", "Joint school visit"}, {"demonstration", "Demonstration"}, {"observation", "Observation and feedback"}, {"online", "Online"}, {"workshop", "Workshop"}}
 
+// coachable are the people a region coaches: its Program Leads first, then
+// the leaders of its countries. A CCEO is coached by their own Program Lead,
+// on Team Coaching (the owner, 2026-12-28).
+func (r *reader) coachable(ctx ctxt) (desk.Choices, map[string]person, error) {
+	staff, who, err := r.staffOf(ctx, r.places(r.leads))
+	leads, leaders := desk.Choices{}, desk.Choices{}
+	for _, x := range staff {
+		switch who[x[0]].Role {
+		case roleLead:
+			leads = append(leads, x)
+		case roleCD, roleACD:
+			leaders = append(leaders, x)
+		}
+	}
+	return append(leads, leaders...), who, err
+}
+
+const coachedByLead = "%s is coached by their own Program Lead. Coach the Program Lead instead."
+
 func coachingForm(c *call) (*sheet, error) {
 	r, err := c.region()
 	if err != nil {
 		return nil, err
 	}
-	staff, who, err := c.who.staffOf(c, c.who.places(c.who.leads))
+	staff, who, err := c.who.coachable(c)
 	if err != nil {
 		return nil, err
 	}
@@ -407,7 +427,10 @@ func coachingForm(c *call) (*sheet, error) {
 		}
 		n.observation, gap, ticked = x[0].ID, x[0].Gap, x[0].Staff
 	}
-	return &sheet{title: "Start coaching", submit: "Start coaching", about: &n, in: []in{{name: "kind", label: "Kind", kind: "select", must: true, pick: coachingKinds, value: "individual"}, {name: "people", label: "Who is coached", kind: "checklist", must: true, pick: staff, value: ticked},
+	if x := who[ticked]; x.Role == roleCCEO {
+		return nil, desk.Refuse(coachedByLead, x.Name)
+	}
+	return &sheet{title: "Start coaching", submit: "Start coaching", about: &n, in: []in{{name: "kind", label: "Kind", kind: "select", must: true, pick: coachingKinds, value: "individual"}, {name: "people", label: "Who is coached", kind: "checklist", must: true, pick: staff, value: ticked, help: "Program Leads come first. CCEOs are coached by their own Program Lead."},
 		{name: "competency", label: "Development area", kind: "select", must: true, pick: list, blank: "Choose a competency"}, {name: "objective", label: "What they will be able to do", kind: "textarea", must: true}, {name: "gap", label: "Where they are now", kind: "textarea", value: gap},
 		{name: "next_on", label: "First session", kind: "date", must: true, ahead: true, value: inDays(7, c.Today())}, {name: "review_on", label: "Review progress on", kind: "date", ahead: true, value: inDays(90, c.Today())}}}, nil
 }
@@ -595,8 +618,8 @@ func (v *view) peoples(args []string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	var ready bool // whether coaching has competencies to choose from
 	if v.may(v.leads) {
-		var ready bool
 		if err := v.s.db.QueryRow(v.ctx, `SELECT EXISTS (SELECT 1 FROM program_lead.competency WHERE region_id::text = ANY($1) AND retired_at IS NULL)`, regionIDs(v.regionsOf())).Scan(&ready); err != nil {
 			return nil, fail("reading the competencies", err)
 		}
@@ -640,7 +663,48 @@ func (v *view) peoples(args []string) (*screensv1.GetPageResponse, error) {
 		rows = append(rows, row)
 	}
 	strip := regional.Strip("", regional.MetricOf("Active", regional.Count(active), "People and groups being coached", ""), regional.MetricOf("Overdue", regional.Count(late), "The next session's day has passed", ""), regional.MetricOf("Objectives reached", regional.Count(len(slices.DeleteFunc(slices.Clone(list), func(g coaching) bool { return g.Status != "achieved" }))), "", ""))
-	return answer(h, v.filters(), strip, regional.Paged("Coaching", "Nobody is being coached yet.", []*screensv1.PageColumn{regional.Col("Staff"), regional.Col("Country"), regional.Col("Role"), regional.Col("Development area"), regional.Col("Last session"), regional.Col("Next session"), regional.Col("Status")}, rows, v.query, "coaching_page")), nil
+	teams, err := v.teamCoaching(ready)
+	if err != nil {
+		return nil, err
+	}
+	blocks := []*screensv1.PageBlock{v.filters(), strip, regional.Paged("Coaching", "Nobody is being coached yet.", []*screensv1.PageColumn{regional.Col("Staff"), regional.Col("Country"), regional.Col("Role"), regional.Col("Development area"), regional.Col("Last session"), regional.Col("Next session"), regional.Col("Status")}, rows, v.query, "coaching_page")}
+	return answer(h, append(blocks, teams...)...), nil
+}
+
+// coachedLately is how many days back a CCEO's last coaching counts.
+const coachedLately = 90
+
+// teamCoaching is how each Program Lead coaches their CCEOs, in numbers: what
+// was said stays on Team Coaching.
+func (v *view) teamCoaching(ready bool) ([]*screensv1.PageBlock, error) {
+	places := v.places(v.reviewsWork)
+	if len(places) == 0 {
+		return nil, nil
+	}
+	type lead struct {
+		User, Name, Country string
+		Team, Lately, Held  int
+		Last                *time.Time
+	}
+	list, err := collect[lead](v.ctx, v.s.db, "reading how CCEOs are coached", `SELECT u.id, COALESCE(u.name, ''), al.country_id::text, count(DISTINCT m.id)::int, count(DISTINCT m.id) FILTER (WHERE g.held_on > $2::date - $3::int)::int, count(DISTINCT g.id) FILTER (WHERE g.held_on > $2::date - $3::int)::int, max(g.held_on)
+ FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id AND u.is_active AND u.deleted_at IS NULL AND u.active_role = $4 JOIN country_registry.country_alias al ON al.alias = sp.country
+ LEFT JOIN staff_supervisor_assignment a ON a.supervisor_id = sp.id LEFT JOIN staff_profile m ON m.id = a.supervisee_id AND m.deleted_at IS NULL AND EXISTS (SELECT 1 FROM "user" c WHERE c.id = m.user_id AND c.is_active AND c.deleted_at IS NULL AND c.active_role = $5)
+ LEFT JOIN cce_cceo_coaching g ON g.cceo_staff_id = m.id AND g.author_id = u.id AND g.held_on <= $2::date
+ WHERE sp.deleted_at IS NULL AND al.country_id::text = ANY($1) GROUP BY u.id, u.name, al.country_id ORDER BY max(g.held_on) NULLS FIRST, u.name, u.id`, idsOf(places), v.today, coachedLately, roleLead, roleCCEO)
+	if err != nil {
+		return nil, err
+	}
+	rows := []*screensv1.PageRow{}
+	for _, x := range list {
+		row := regional.RowOf(regional.Cell(x.Name), regional.Cell(v.nameOf(x.Country)), num(x.Team), num(x.Lately), num(x.Held), regional.Cell(regional.When(x.Last)))
+		if ready && v.leads(x.Country) {
+			desk.Act(row, desk.Menu("Coach this Program Lead", peoplePage+"/coaching/new?staff="+url.QueryEscape(x.User)))
+		}
+		rows = append(rows, row)
+	}
+	t := regional.Table("How Program Leads coach their CCEOs", "No Program Lead works in these countries yet.", []*screensv1.PageColumn{regional.Col("Program Lead"), regional.Col("Country"), regional.Num("CCEOs"), regional.Num("CCEOs coached"), regional.Num("Sessions"), regional.Col("Last coached")}, rows)
+	t.GetTable().Footnote = "CCEOs coached and sessions are those of the last " + whole(coachedLately) + " days. What was said stays between the Program Lead and the CCEO."
+	return []*screensv1.PageBlock{t}, nil
 }
 
 func (v *view) needs(h *screensv1.PageHeader) (*screensv1.GetPageResponse, error) {
@@ -677,8 +741,13 @@ func (v *view) needs(h *screensv1.PageHeader) (*screensv1.GetPageResponse, error
 		do((boss || lead) && n.Status == "attended", "Record use", "applied")
 		do(lead && n.Status == "applied", "Improved", "improved")
 		do(lead && n.Status == "applied", "More coaching", "more")
-		if lead && (n.Status == "agreed" || n.Status == "more_coaching") {
-			desk.Act(row, desk.Menu("Start coaching", peoplePage+"/coaching/new?need="+n.ID))
+		if n.Status == "agreed" || n.Status == "more_coaching" {
+			switch {
+			case n.Role != roleCCEO && lead:
+				desk.Act(row, desk.Menu("Start coaching", peoplePage+"/coaching/new?need="+n.ID))
+			case n.Role == roleCCEO && boss && v.p.ActiveRole == roleLead:
+				desk.Act(row, desk.Menu("Log coaching", "/team/coaching/new?cceo="+url.QueryEscape(n.Staff)))
+			}
 		}
 		rows = append(rows, row)
 	}

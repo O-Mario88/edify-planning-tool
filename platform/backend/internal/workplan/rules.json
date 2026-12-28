@@ -3244,7 +3244,7 @@
     },
     "RegionalProgramLead": {
       "actions_enabled": true,
-      "add_activity": true,
+      "add_activity": false,
       "export": true,
       "opens": {
         "accountability": true,

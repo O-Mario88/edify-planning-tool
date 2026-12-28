@@ -142,17 +142,29 @@ func TestDevelopmentIsAgreedAndCoachingStaysPrivate(t *testing.T) {
 	r.refuses("lead", at+"/needs/"+need+"/improved", map[string]string{"note": "x"}, "not open to you")
 	r.saves("rpl", at+"/needs/"+need+"/more", map[string]string{"note": "Dates still slip"})
 
-	r.saves("rpl", at+"/coaching/new?need="+need, map[string]string{"kind": "individual", "people": r.ids["owner"], "competency": competency, "objective": "Plan a term alone", "next_on": r.day(1)})
+	// The Regional Program Lead coaches Program Leads, and a Program Lead the
+	// CCEOs they supervise.
+	coach := map[string]string{"kind": "individual", "people": r.ids["owner"], "competency": competency, "objective": "Plan a term alone", "next_on": r.day(1)}
+	r.refuses("rpl", at+"/coaching/new?need="+need, coach, "coached by their own Program Lead")
+	r.refuses("rpl", at+"/coaching/new", coach, "")
+	r.shows("lead", at+"?tab=needs", "Log coaching", "/team/coaching/new?cceo="+r.ids["owner"])
+	if strings.Contains(r.page("rpl", at+"?tab=needs"), "coaching/new?") {
+		t.Error("the Regional Program Lead is offered to coach a CCEO")
+	}
+	r.shows("rpl", at, "How Program Leads coach their CCEOs", "Coach this Program Lead")
+	coach["people"] = r.ids["lead"]
+	r.refuses("lead", at+"/coaching/new", coach, "not open to you")
+	r.saves("rpl", at+"/coaching/new?staff="+r.ids["lead"], coach)
 	coaching := r.text(`SELECT id::text FROM program_lead.coaching WHERE region_id = $1::uuid`, r.region)
 	r.saves("rpl", at+"/coaching/"+coaching+"/session", map[string]string{"held_on": r.day(0), "approach": "one_to_one", "actions": "Draft term two", "progress": "Good start", "private": "Worried about workload"})
-	r.shows("owner", at+"/"+coaching, "Worried about workload", "Draft term two")
+	r.shows("lead", at+"/"+coaching, "Worried about workload", "Draft term two")
 	for _, who := range []string{"cd", "rvp"} {
 		r.shows(who, at+"/"+coaching, "Good start")
 		if got := r.page(who, at+"/"+coaching); strings.Contains(got, "Worried about workload") || strings.Contains(got, "Draft term two") {
 			t.Errorf("%s reads what was said in a coaching session", who)
 		}
 	}
-	r.hides("lead", at+"/"+coaching)
+	r.hides("owner", at+"/"+coaching)
 	r.saves("rpl", at+"/coaching/"+coaching+"/finish", map[string]string{"result": "achieved", "outcome": "Plans alone"})
 	r.shows("cd", at, "Objective reached")
 }

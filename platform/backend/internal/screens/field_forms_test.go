@@ -189,12 +189,12 @@ func TestWorkPlanAddFormRefusals(t *testing.T) {
 	if !ok {
 		t.Fatal("not a field form")
 	}
-	for _, role := range []string{"CCEO", "Program Lead", "CountryDirector", "ImpactAssessment", "HumanResources", "ProjectCoordinator", "RegionalProgramLead", "Admin"} {
+	for _, role := range []string{"CCEO", "Program Lead", "CountryDirector", "ImpactAssessment", "HumanResources", "ProjectCoordinator", "Admin"} {
 		if got := form.refusal(fieldPrincipal(role)); got != "" {
 			t.Fatalf("%s: %q", role, got)
 		}
 	}
-	for _, role := range []string{"Accountant", "RegionalVicePresident", "RegionalEducationTechnologyLead", "PartnerAdmin", "MfiLoanOfficer", "ClusterLeader"} {
+	for _, role := range []string{"Accountant", "RegionalVicePresident", "RegionalProgramLead", "RegionalEducationTechnologyLead", "PartnerAdmin", "MfiLoanOfficer", "ClusterLeader"} {
 		if got := form.refusal(fieldPrincipal(role)); got != noManualWork {
 			t.Fatalf("%s: %q", role, got)
 		}

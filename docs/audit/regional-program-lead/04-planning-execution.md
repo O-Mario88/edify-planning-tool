@@ -1,5 +1,8 @@
 # Regional planning and completion
 
+- The RPL plans oversight alone: coaching Program Leads, training Program Leads
+  and CCEOs, oversight visits, reviews and meetings. Their Planning page lists
+  that work and no school.
 - The RPL plans from Planning or Regional Meetings with one form. It asks for
   the kind of activity, the countries, the day, the mode, the people and the
   venue, and shows each country's local time.

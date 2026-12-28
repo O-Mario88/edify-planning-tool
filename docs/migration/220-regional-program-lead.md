@@ -26,6 +26,23 @@ and see no confidential HR record.
   oversight: the Regional Program Lead has no page, menu entry, department
   figure, follow-up or recommendation about it. A country review still
   counts the online sessions held, as one of the country's totals.
+- **The Regional Program Lead plans oversight alone** (28 December 2026). They
+  plan coaching of Program Leads, training of Program Leads and CCEOs,
+  oversight visits, and the reviews, assessments and meetings around them.
+  This replaces the brief's wider list: core, champion and other school
+  visits, classroom observation, cluster support, meetings with school
+  leaders, proprietors and stakeholders, donor visits, conferences, research,
+  documentation and resource preparation are closed to the role, and so are a
+  country's own non-school activities. The list is `notOversight` in
+  `internal/orgstructure/planned.go`.
+- **Their Planning page lists that oversight and no school** (28 December
+  2026). Schools are read under Program Oversight.
+  `internal/meetings/oversight.go`.
+- **The Regional Program Lead coaches Program Leads, and Program Leads coach
+  their CCEOs** (28 December 2026). A country's leaders can be coached too; a
+  CCEO cannot. A CCEO's development need agreed by their Program Lead is
+  coached on the existing Team Coaching page. The region sees how many CCEOs
+  each Program Lead coached in the last 90 days, never what was said.
 - **The Regional Vice President approves the regional roles' spending**
   (28 December 2026): the fund requests and accounts of the Regional Program
   Lead and the Teacher Online Learning Manager. They wait on Budget Oversight

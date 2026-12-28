@@ -285,7 +285,7 @@
       "strip": null
     },
     "RegionalProgramLead": {
-      "add_activity": true,
+      "add_activity": false,
       "clears_escalated": false,
       "data_export": true,
       "export": true,

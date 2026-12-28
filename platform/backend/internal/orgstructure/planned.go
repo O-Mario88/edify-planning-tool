@@ -18,10 +18,26 @@ var planned = map[string][]string{
 	},
 }
 
-// OthersActivities are the catalogue codes a position does not plan because
-// they are another's.
-func OthersActivities(position string) []string {
+// notOversight are the regional activities the Regional Program Lead does not
+// plan, so that their plan holds oversight alone: coaching Program Leads,
+// training staff, following how countries work, and the meetings and reviews
+// around it (the owner, 2026-12-28). Schools, clusters and coaching a CCEO
+// are the country team's.
+var notOversight = []string{
+	"REGIONAL_STAFF_COACHING", "REGIONAL_CORE_SCHOOL_VISIT", "REGIONAL_CHAMPION_SCHOOL_VISIT", "REGIONAL_SCHOOL_VISIT", "REGIONAL_CLASSROOM_OBSERVATION", "REGIONAL_CLUSTER_SUPPORT", "REGIONAL_SCHOOL_LEADER_MEETING", "REGIONAL_PROPRIETOR_MEETING",
+	"REGIONAL_STAKEHOLDER_MEETING", "REGIONAL_DONOR_VISIT", "REGIONAL_CONFERENCE", "REGIONAL_RESEARCH", "REGIONAL_PROGRAM_DOCUMENTATION", "REGIONAL_RESOURCE_PREPARATION",
+}
+
+// LeadershipCoaching is the catalogue's coaching of Program Leads.
+const LeadershipCoaching = "REGIONAL_LEADERSHIP_COACHING"
+
+// ClosedActivities are the catalogue codes a position does not plan: those
+// that are another's, and for the Regional Program Lead what is not oversight.
+func ClosedActivities(position string) []string {
 	out := []string{}
+	if position == RPL {
+		out = append(out, notOversight...)
+	}
 	for key, codes := range planned {
 		if key != position {
 			out = append(out, codes...)

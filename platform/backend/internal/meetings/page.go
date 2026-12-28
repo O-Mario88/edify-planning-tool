@@ -57,7 +57,8 @@ func Ours(path string) bool {
 
 // Build answers /regional/meetings and /regional/meetings/{id}.
 func (s *Pages) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	if !Ours(path) {
+	oversight := path == planningPath && p.ActiveRole == oversightRole
+	if !oversight && !Ours(path) {
 		return nil, false, nil
 	}
 	now := s.Now()
@@ -85,9 +86,12 @@ func (s *Pages) Build(ctx context.Context, p auth.Principal, path string, query 
 	}
 	path = strings.TrimSuffix(path, "/")
 	var out *screensv1.GetPageResponse
-	if path == Root {
+	switch {
+	case oversight:
+		out, err = v.planning()
+	case path == Root:
 		out, err = v.list()
-	} else {
+	default:
 		out, err = v.one(strings.TrimPrefix(path, Root+"/"))
 	}
 	if err != nil {
@@ -169,6 +173,11 @@ func (v *view) plans() bool {
 // PlanActions are the buttons that plan each kind of work, for this page and
 // the Planning page.
 func PlanActions(a *orgstructure.Access) []*screensv1.PageAction {
+	if slices.ContainsFunc(a.Held, func(x orgstructure.Appointment) bool { return x.Position.Key == orgstructure.RPL }) {
+		return []*screensv1.PageAction{desk.Button("Schedule coaching", Root+"/plan?group=leads&activity="+orgstructure.LeadershipCoaching, true), desk.Button("Schedule Program Lead training", Root+"/plan?group=leads&activity=REGIONAL_PL_TRAINING", false),
+			desk.Button("Schedule CCEO training", Root+"/plan?group=officers&activity=REGIONAL_CCEO_TRAINING", false), desk.Button("Schedule oversight visit", Root+"/plan?kind=visit", false), desk.Button("Schedule review or meeting", Root+"/plan?kind=meeting", false),
+			desk.Button("Schedule other oversight", Root+"/plan", false)}
+	}
 	return []*screensv1.PageAction{desk.Button("Schedule meeting", Root+"/plan?kind=meeting", true), desk.Button("Schedule orientation", Root+"/plan?kind=orientation", false), desk.Button("Schedule "+trainings(a), Root+"/plan?kind=training", false),
 		desk.Button("Schedule workshop", Root+"/plan?kind=workshop", false), desk.Button("Schedule school visit", Root+"/plan?kind=visit", false), desk.Button("Schedule follow-up", Root+"/plan?kind=followup", false), desk.Button("Schedule other activity", Root+"/plan?kind=other", false)}
 }
@@ -259,6 +268,7 @@ type Brief struct {
 	Starts                                               time.Time
 	Minutes                                              int
 	Sent, Started                                        *time.Time
+	Item, Code                                           string
 	Countries                                            []string
 	Invited, Yes, Came, Schools, Open                    int
 }
@@ -266,10 +276,10 @@ type Brief struct {
 // Briefs lists meetings. where may use s (the meeting) and $1 the countries
 // whose people are counted; its own arguments follow.
 func Briefs(ctx context.Context, q querier, countries []string, where string, args ...any) ([]Brief, error) {
-	rows, err := q.Query(ctx, `SELECT s.id::text, s.title, s.kind, s.mode, s.status, s.course_code, s.cohort_code, s.owner_name, s.starts_at, s.minutes, s.sent_at, s.started_at,
+	rows, err := q.Query(ctx, `SELECT s.id::text, s.title, s.kind, s.mode, s.status, s.course_code, s.cohort_code, s.owner_name, s.starts_at, s.minutes, s.sent_at, s.started_at, COALESCE(i.display_name, ''), COALESCE(i.stable_code, ''),
  ARRAY(SELECT c.name FROM org_structure.online_session_country k JOIN country_registry.country c ON c.id = k.country_id WHERE k.session_id = s.id ORDER BY c.name)::text[],
  COALESCE(n.invited, 0) + COALESCE(o.invited, 0), COALESCE(n.yes, 0) + COALESCE(o.yes, 0), COALESCE(n.came, 0) + COALESCE(o.came, 0), COALESCE(n.schools, 0) + COALESCE(o.schools, 0), (SELECT count(*) FROM org_structure.meeting_action x WHERE x.session_id = s.id AND x.done_at IS NULL)::int
- FROM org_structure.online_session s
+ FROM org_structure.online_session s LEFT JOIN activity_catalogue_item i ON i.id = s.catalogue_item_id
  LEFT JOIN LATERAL (SELECT count(*)::int AS invited, (count(*) FILTER (WHERE p.answer = 'yes'))::int AS yes, (count(*) FILTER (WHERE p.attendance IN ('present', 'partial')))::int AS came, count(DISTINCT p.school_id)::int AS schools
    FROM org_structure.meeting_person p WHERE p.session_id = s.id AND p.removed_at IS NULL AND p.country_id::text = ANY($1)) n ON true
  LEFT JOIN LATERAL (SELECT sum((k.counts->>'invited')::int)::int AS invited, sum((k.counts->>'yes')::int)::int AS yes, sum((k.counts->>'came')::int)::int AS came, sum((k.counts->>'schools')::int)::int AS schools

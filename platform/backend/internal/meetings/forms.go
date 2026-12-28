@@ -178,13 +178,14 @@ func whole(c *desk.Call, name string, none int) (int, error) {
 	return n, nil
 }
 
-// items are the catalogue's activities of a kind that a position plans.
-func items(c *desk.Call, position, kind string) (desk.Choices, error) {
+// items are the catalogue's activities of a kind that a position plans, or
+// the one a button names by its code.
+func items(c *desk.Call, position, kind, code string) (desk.Choices, error) {
 	type line struct{ ID, Name, Code, Category string }
-	list, err := desk.Rows[line](c, `SELECT i.id, i.display_name, i.stable_code, i.programme_category FROM activity_catalogue_item i WHERE i.status = 'active' AND i.workflow_kind = 'field_event' AND i.non_school_allowed AND i.stable_code LIKE 'REGIONAL%' AND i.stable_code <> ALL($1) ORDER BY i.display_name, i.id`, orgstructure.OthersActivities(position))
+	list, err := desk.Rows[line](c, `SELECT i.id, i.display_name, i.stable_code, i.programme_category FROM activity_catalogue_item i WHERE i.status = 'active' AND i.workflow_kind = 'field_event' AND i.non_school_allowed AND i.stable_code LIKE 'REGIONAL%' AND i.stable_code <> ALL($1) ORDER BY i.display_name, i.id`, orgstructure.ClosedActivities(position))
 	out := desk.Choices{}
 	for _, x := range list {
-		if kind == "" || KindOf(x.Code, x.Category) == kind {
+		if (kind == "" || KindOf(x.Code, x.Category) == kind) && (code == "" || x.Code == code) {
 			out = append(out, [2]string{x.ID, x.Name})
 		}
 	}
@@ -217,9 +218,13 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 		kind = ""
 	}
 	at, _ := a.Position(r.ID)
-	list, err := items(c, at.Position.Key, kind)
+	list, err := items(c, at.Position.Key, kind, c.Query.Get("activity"))
 	if err != nil {
 		return nil, err
+	}
+	item := c.Query.Get("item")
+	if len(list) == 1 {
+		item = list[0][0]
 	}
 	zones, err := s.zones(c, in)
 	if err != nil {
@@ -244,7 +249,7 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	day.GetField().MinDate = least.Format(time.DateOnly)
 	last := desk.Day("ends_on", "Last day", "", false, "Only for work over several days.")
 	last.GetField().MinDate = least.Format(time.DateOnly)
-	out := []*desk.Item{desk.Heading("Activity"), hidden("kind", kind), desk.Select("item", "Activity", c.Query.Get("item"), true, list.Options("Choose from the activity catalogue")), desk.Input("text", "title", "Title", c.Query.Get("title"), true),
+	out := []*desk.Item{desk.Heading("Activity"), hidden("kind", kind), desk.Select("item", "Activity", item, true, list.Options("Choose from the activity catalogue")), desk.Input("text", "title", "Title", c.Query.Get("title"), true),
 		desk.Area("purpose", "Purpose", "", true, 1000, ""), desk.Area("description", "Description", "", false, 2000, ""), desk.Area("expected", "Expected outcome", "", false, 1000, "")}
 	if len(aims) > 0 {
 		out = append(out, desk.Select("goal", "Priority it serves", c.Query.Get("goal"), false, aims.Options("None")))
@@ -292,6 +297,12 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	title := "Schedule an activity"
 	if kind != "" {
 		title = "Schedule " + map[string]string{"meeting": "a meeting", "orientation": "an orientation", "training": trainings(a), "workshop": "a workshop", "visit": "a school visit", "followup": "a follow-up", "other": "another activity"}[kind]
+		if kind == "visit" && at.Position.Key == orgstructure.RPL {
+			title = "Schedule an oversight visit"
+		}
+	}
+	if c.Query.Get("activity") != "" && len(list) == 1 {
+		title = "Schedule " + list[0][1]
 	}
 	return desk.Form(title, r.Name, "Schedule", out...), nil
 }

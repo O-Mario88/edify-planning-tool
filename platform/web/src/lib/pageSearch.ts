@@ -18,7 +18,7 @@ const PAGE_SEARCHES: Readonly<Record<string, PageSearchSpec>> = {
   // cluster_views.py: the placeholder only, no label.
   '/clusters': { placeholder: 'Search clusters…' },
   // planning_views.py: the placeholder only, no label.
-  '/planning': { placeholder: 'Search planning schools…' },
+  '/planning': { placeholder: 'Search planning…' },
   // my_plan_views.py
   '/my-plan': {
     placeholder: 'Search my plan…',

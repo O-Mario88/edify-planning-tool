@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 )
 
 // The two regional roles that plan keep their work apart: each is offered
@@ -24,14 +22,7 @@ func TestTheRegionalPlannersKeepTheirWorkApart(t *testing.T) {
 	day := openDay(time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 21))
 	orientation := r.text(`SELECT id FROM activity_catalogue_item WHERE stable_code = 'REGIONAL_ONLINE_ORIENTATION'`)
 
-	form := func(who, at string) string {
-		out, err := r.drawers.GetDrawer(r.ctx, authed(&screensv1.GetDrawerRequest{Path: at}, r.tokens[who]))
-		if err != nil || out.Msg.GetRefusal() != "" {
-			t.Fatalf("%s cannot open %s: %s", who, at, firstOf(out, err))
-		}
-		return out.Msg.String()
-	}
-	manager, lead := form("otc", meetingRoot+"/plan"), form("rpl", meetingRoot+"/plan")
+	manager, lead := r.drawer("otc", meetingRoot+"/plan"), r.drawer("rpl", meetingRoot+"/plan")
 	for _, own := range []string{"Online Orientation", "Every teacher in the directory", "Teaches the subject"} {
 		if !strings.Contains(manager, own) {
 			t.Errorf("the manager's form lacks %q", own)
@@ -45,7 +36,7 @@ func TestTheRegionalPlannersKeepTheirWorkApart(t *testing.T) {
 			t.Errorf("%q is not offered to both", both)
 		}
 	}
-	r.refuses("rpl", meetingRoot+"/plan", r.plan(day, "item", orientation, "kind", "orientation"), "another role's activity")
+	r.refuses("rpl", meetingRoot+"/plan", r.plan(day, "item", orientation, "kind", "orientation"), "not an activity your role plans")
 	r.refuses("rpl", meetingRoot+"/plan", r.plan(day, "groups", "teachers"), "Choose groups from the list")
 	r.refuses("rpl", meetingRoot+"/plan", r.plan(day, "course", "ANY"), "Teacher Online Learning Manager")
 
