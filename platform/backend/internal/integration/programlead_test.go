@@ -3,13 +3,18 @@
 package integration
 
 import (
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/encoding/protojson"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
 // startProgram is a region with its people, a school of a Program Lead's
@@ -172,6 +177,28 @@ func TestTheProgramOversightOpensEveryAreaAndEveryGap(t *testing.T) {
 		r.shows("rpl", "/regional/program/gaps/"+gap+"?fy=2026", "What was found")
 	}
 	r.hides("rpl", "/regional/program/gaps/none")
+
+	// A published target nobody was given a part of is named (RPL-09).
+	r.t.Cleanup(func() {
+		r.exec(`DELETE FROM hr_priority_milestone WHERE id = 'journeymilestonerpl'`)
+		r.exec(`DELETE FROM hr_strategic_priority WHERE id = 'journeypriorityrpl'`)
+	})
+	r.exec(`INSERT INTO hr_strategic_priority (id, created_at, updated_at, fy, level, title, strategic_purpose, weight_min, weight_max, is_mandatory, status, sequence, source_document, source_reference, source_title, version)
+ VALUES ('journeypriorityrpl', now(), now(), '2026', 'country', 'Journey priority', '', 0, 100, false, 'published', 1, '', '', '', 1)`)
+	r.exec(`INSERT INTO hr_priority_milestone (id, created_at, updated_at, priority_id, title, target_value, allocation_method, active, weight, version, source_order, cap_at_100, needs_confirmation, requires_definition, role_applicability, country_applicability, project_applicability, activity_catalogue_rules, metric_definition_id, definition_status,
+  code, source_text, description, milestone_type, measurement_type, progress_source, target_unit, target_source_text, denominator_definition, quality_gate, confirmation_note, responsible_role)
+ VALUES ('journeymilestonerpl', now(), now(), 'journeypriorityrpl', 'Journey schools visited', 120, 'field_cascade', true, 0, 1, 1, true, false, false, '[]', '[]', '[]', '[]', (SELECT min(id) FROM hr_milestone_metric_definition), 'approved', '', '', '', '', '', '', '', '', '', '', '', '')`)
+	program := programlead.NewService(gateway, time.Now, regional.NewService(gateway, time.Now))
+	page, _, err := program.Build(r.ctx, auth.Principal{Account: auth.Account{UserID: r.ids["rpl"], ActiveRole: "RegionalProgramLead"}}, "/regional/program/oversight", url.Values{"fy": {"2026"}, "tab": {"priorities"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := protojson.Marshal(page)
+	for _, words := range []string{"Journey schools visited", "Not shared out"} {
+		if !strings.Contains(string(raw), words) {
+			t.Errorf("the priorities do not show %q", words)
+		}
+	}
 }
 
 // A page's file holds the page's tables, and is refused to whoever may not

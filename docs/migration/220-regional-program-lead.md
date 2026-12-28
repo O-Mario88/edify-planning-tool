@@ -64,7 +64,11 @@ approved by HR and the Regional Vice President, and count for nothing before.
 
 - A country with its own database gives totals only. Its schools and people
   are opened in that country's copy.
-- Such a country's totals can be about 45 seconds old at worst; the brief's
-  target is 30.
+- Such a country's totals are about 16 seconds old at worst. A page that holds
+  them is not kept.
+- Without a signal the phone records a visit's or meeting's attendance and
+  completion, and observations, once their page was opened. Everything else
+  needs a connection.
+- Nothing of this role was tried on a real phone.
 - A country that does not answer is named as missing and never counted as
   zero.
