@@ -491,7 +491,7 @@ func (v *view) business([]string) (*screensv1.GetPageResponse, error) {
 		metric("Installments on time", percent(share(t.InstallmentsOnTime, t.InstallmentsDue)), of(t.InstallmentsOnTime, t.InstallmentsDue)+" due", ""),
 		metric("Loan use verified", percent(share(t.VerificationDone, t.VerificationDue)), of(t.VerificationDone, t.VerificationDue)+" checks due", ""),
 		metric("EdTech loans", count(t.EdtechLoans), "Disbursed this year", ""), metric("Students reached", count(t.StudentsReached), "In financed schools", "")),
-		table("Loan portfolio by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Loans"), num("Disbursed this year"), num("Value disbursed"), num("Outstanding"), num("Over 30 days late"), num("Collected of due"), num("Defaulted")}, rows),
+		table("Loan portfolio by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Loans"), num("Disbursed this year"), num("Value disbursed"), num("Outstanding"), num("Over 30 days late"), num("Collected of due this year"), num("Defaulted")}, rows),
 		table("Use and impact", "", []*screensv1.PageColumn{col("Country"), num("Schools financed"), num("Students reached"), num("EdTech loans"), num("Use verified"), num("Waiting for Impact Assessment"), num("Positive impact")}, second),
 		lenders, training), nil
 }
