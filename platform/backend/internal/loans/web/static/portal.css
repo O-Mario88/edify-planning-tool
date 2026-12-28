@@ -129,7 +129,7 @@ summary:focus-visible {
 .grid { display: grid; gap: 0 14px; grid-template-columns: 1fr; }
 @media (min-width: 560px) { .grid--two { grid-template-columns: 1fr 1fr; } }
 
-input[type=text], input[type=tel], input[type=email], select, textarea {
+input[type=text], input[type=tel], input[type=email], input[type=number], select, textarea {
   width: 100%;
   min-height: 48px;
   padding: 11px 13px;
@@ -313,4 +313,14 @@ details.action form { margin-top: 12px; }
   .no-print, .footer { display: none; }
   .hero { padding: 12px 0; }
   .card { box-shadow: none; border: 0; }
+}
+
+/* The teachers' pages (internal/teacherlearning) put tick boxes in a group of
+   fields and one grid under another. */
+.learn .check { margin-bottom: 8px; }
+.learn .field .check { display: flex; padding: 14px; }
+.learn .field .check input { margin-top: 1px; }
+.learn .check + .field { margin-top: 16px; }
+@media (max-width: 559px) {
+  .learn .grid:not(:last-child) > .field:last-child { margin-bottom: 16px; }
 }

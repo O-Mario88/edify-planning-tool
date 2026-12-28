@@ -85,7 +85,7 @@ export function RowActions({ subject, actions, compact = false }: { subject: str
           {actions.map((action) =>
             action.enabled && action.onSelect ? (
               <button
-                key={action.key}
+                key={`${action.key}:${action.label}`}
                 type="button"
                 role="menuitem"
                 className="row-menu__item"
@@ -97,11 +97,11 @@ export function RowActions({ subject, actions, compact = false }: { subject: str
                 {action.label}
               </button>
             ) : action.enabled ? (
-              <a key={action.key} role="menuitem" href={action.href} className="row-menu__item" onClick={() => setOpen(false)}>
+              <a key={`${action.key}:${action.label}`} role="menuitem" href={action.href} className="row-menu__item" onClick={() => setOpen(false)}>
                 {action.label}
               </a>
             ) : (
-              <button key={action.key} type="button" role="menuitem" aria-disabled="true" className="row-menu__item">
+              <button key={`${action.key}:${action.label}`} type="button" role="menuitem" aria-disabled="true" className="row-menu__item">
                 {action.label}
                 {action.reason ? <span className="row-menu__reason">{action.reason}</span> : null}
               </button>

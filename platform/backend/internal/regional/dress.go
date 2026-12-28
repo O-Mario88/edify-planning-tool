@@ -23,14 +23,17 @@ var menu = []struct{ page, label, icon string }{
 	{"workspace", "My Workspace", "dashboard"}, {"countries", "Countries", "country_planning_oversight"}, {"direct-reports", "Direct Reports", "staff"},
 	{"priorities", "Regional Priorities", "priorities_master"}, {"work-plan", "Regional Work Plan", "work_plan"}, {"performance", "Regional Performance", "team_performance"},
 	{"programs", "Program Oversight", "core_schools_oversight"}, {"hr", "HR Oversight", "hr_analytics"}, {"business-transformation", "Business Transformation", "business_transformation"},
-	{"online-training", "Online Training", "cpd_learning"}, {"budget", "Budget Oversight", "monthly_budget"},
+	{"budget", "Budget Oversight", "monthly_budget"},
 	{"reports", "Regional Reports", "reports"}, {"tasks", "Tasks and Follow-ups", "my_actions"}, {"structure", "Regional Structure", "org_structure"},
 }
+
+// Online Training is not among them: Teacher Online Learning is that work's
+// entry, and its dashboard links to the sessions.
 
 // folded are the pages that the Teacher Online Learning Manager's own pages
 // took over: their dashboard, meetings and reports. The two still theirs,
 // the region's reports and tasks, open from that dashboard.
-var folded = []string{"workspace", "online-training", "reports", "tasks"}
+var folded = []string{"workspace", "reports", "tasks"}
 
 // manages is whether somebody's only regional work is teacher online
 // learning.

@@ -118,15 +118,20 @@ func (v *view) headlines(position string, countries []orgstructure.Country) ([]*
 		}
 		return m.Metrics(v.at), nil
 	case orgstructure.OTC:
-		t, err := f.online()
+		l, err := f.learners()
 		if err != nil {
 			return nil, err
 		}
-		return []*screensv1.PageMetric{metric("Schools reached", count(t.Schools), "Of "+count(t.Invited)+" invited", page), metric("Participants", count(t.Teachers+t.Leaders), "", page),
-			metric("Completion", percent(share(t.Completed, t.Teachers+t.Leaders)), "", page)}, nil
+		page = v.at(learningDashboard)
+		return []*screensv1.PageMetric{metric("Teachers registered", count(l.Registered), "This year", page), metric("Teachers onboarded", count(l.Onboarded), "", page),
+			metric("Teachers completed", count(l.Completed), "", page), metric("Orientations held", count(l.Orientations), "", page)}, nil
 	}
 	return nil, nil
 }
+
+// learningDashboard is teacher online learning's own page
+// (internal/teacherlearning).
+const learningDashboard = "/teacher-learning/dashboard"
 
 // cards are the seven fields the RVP's dashboard shows, in the order the
 // region lists them.
@@ -137,7 +142,7 @@ var cards = []struct{ Title, Position, Page, Permission string }{
 	{"Business Transformation", orgstructure.BTO, "/business-transformation", orgstructure.Business},
 	{"Country Leadership", orgstructure.CD, "/direct-reports", orgstructure.DirectReports},
 	{"Education Technology", orgstructure.RETL, "/edtech", orgstructure.EdTech},
-	{"Online Training", orgstructure.OTC, "/online-training", orgstructure.OnlineTraining},
+	{"Teacher Online Learning", orgstructure.OTC, "", orgstructure.OnlineTraining},
 }
 
 // Overview is the region at the top of the RVP's existing dashboard: the
@@ -196,6 +201,9 @@ func (s *Service) Overview(ctx context.Context, p auth.Principal, query url.Valu
 		href := v.at(Root + c.Page)
 		if c.Position == orgstructure.CD {
 			href = v.at(Root+c.Page, "department", "Country Leadership")
+		}
+		if c.Position == orgstructure.OTC {
+			href = v.at(learningDashboard)
 		}
 		facts := &screensv1.PageFacts{}
 		for _, m := range metrics {

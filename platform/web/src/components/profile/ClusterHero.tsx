@@ -112,7 +112,7 @@ export function ClusterHero({ header, place, people, hrefOf }: ClusterHeroProps)
         </div>
         {header.actions.length ? (
           <nav aria-label="Cluster actions" data-pf="band-actions">
-            {onBand.map((action) => <BandAction key={action.key} action={action} href={hrefOf(action)} />)}
+            {onBand.map((action) => <BandAction key={`${action.key}:${action.label}`} action={action} href={hrefOf(action)} />)}
             {inMenu.length ? (
               <RowActions
                 subject={header.title}

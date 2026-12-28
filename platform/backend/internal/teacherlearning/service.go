@@ -498,8 +498,8 @@ func day(t *time.Time) string {
 // each in the group its manager's menu has it in.
 var sections = []struct{ page, label, icon, group string }{
 	{"dashboard", "Teacher Learning Dashboard", "dashboard", ""}, {"courses", "Courses and Cohorts", "projects", learningGroup}, {"registrations", "Teacher Registrations", "my_actions", learningGroup},
-	{"teachers", "Teachers", "team", peopleGroup}, {"schools", "Participating Schools", "schools", peopleGroup}, {"monitoring", "Teacher Learning Monitoring", "projects", resultsGroup}, {"resources", "Learning Resources", "help", resultsGroup},
-	{"analytics", "Teacher Learning Analytics", "analytics", resultsGroup}, {"reports", "Teacher Learning Reports", "reports", resultsGroup},
+	{"teachers", "Teachers", "team", peopleGroup}, {"schools", "Participating Schools", "schools", peopleGroup}, {"monitoring", "Learning Monitoring", "projects", resultsGroup}, {"resources", "Learning Resources", "help", resultsGroup},
+	{"analytics", "Learning Analytics", "analytics", resultsGroup}, {"reports", "Learning Reports", "reports", resultsGroup},
 }
 
 const (
@@ -537,6 +537,9 @@ func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extr
 			out = append(out, x)
 		} else if m.page == "dashboard" || m.page == "monitoring" && !r.opens("dashboard") {
 			x.Section = ""
+			if m.page == "dashboard" {
+				x.Label = "Teacher Online Learning"
+			}
 			return []navigation.Extra{x}, nil
 		}
 	}
@@ -572,6 +575,9 @@ func (v *view) others() *screensv1.PageBlock {
 				links.Links = append(links.Links, &screensv1.PageLink{Text: m.label, Href: at})
 			}
 		}
+	}
+	if len(v.region) > 0 {
+		links.Links = append(links.Links, &screensv1.PageLink{Text: "Online sessions by school", Href: regional.Root + "/online-training"})
 	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: title, Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Links{Links: links}}}}}}
 }
