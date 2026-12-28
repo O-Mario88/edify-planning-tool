@@ -99,6 +99,17 @@ func TestAVisitIsScheduledShortlyAndCarried(t *testing.T) {
 			t.Errorf("the Schedule form does not show %q", words)
 		}
 	}
+	// Coaching picked in the same form offers Program Leads alone.
+	if !strings.Contains(form, "coached_people") || !strings.Contains(form, "Or name Program Leads") {
+		t.Error("the Schedule form does not narrow coaching to Program Leads")
+	}
+	coachDay := openDay(time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 2))
+	coaching := map[string]string{"short": "1", "item": r.text(`SELECT id FROM activity_catalogue_item WHERE stable_code = 'REGIONAL_LEADERSHIP_COACHING'`), "countries": r.text(`SELECT id::text FROM country_registry.country WHERE code = 'UG'`),
+		"day": coachDay.Format(time.DateOnly), "time": "15:00", "minutes": "60", "mode": "online", "coached_people": r.ids["lead"]}
+	r.saves("rpl", meetingRoot+"/plan", coaching)
+	r.is(r.ids["lead"], `SELECT string_agg(user_id, ',') FROM org_structure.meeting_person WHERE session_id::text = $1 AND user_id <> $2`, r.newest(), r.ids["rpl"])
+	coaching["time"], coaching["coached_people"], coaching["groups"] = "17:00", "", "directors"
+	r.refuses("rpl", meetingRoot+"/plan", coaching, "This coaching is for Program Leads")
 	day := openDay(time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1))
 	r.saves("rpl", meetingRoot+"/plan", map[string]string{"short": "1", "item": r.text(`SELECT id FROM activity_catalogue_item WHERE stable_code = 'REGIONAL_JOINT_FIELD_VISIT'`), "countries": r.text(`SELECT id::text FROM country_registry.country WHERE code = 'UG'`),
 		"day": day.Format(time.DateOnly), "time": "09:00", "minutes": "60", "mode": "physical", "schools": code, "purpose": "See lessons", "required": r.ids["lead"]})

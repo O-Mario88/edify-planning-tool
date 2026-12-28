@@ -35,6 +35,7 @@ export function PageListView({ list }: { readonly list: PageList }) {
             <Row key={`${item.title}-${index}`} item={item} isFirst={index === 0} />
           ),
         )}
+        {items.length === 0 && list.empty ? <Text style={[styles.line, styles.empty, { color: colors.textMuted }]}>{list.empty}</Text> : null}
       </View>
     </View>
   );
@@ -146,6 +147,7 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   itemTitle: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 18 },
   line: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 17 },
+  empty: { paddingHorizontal: 14, paddingVertical: 16 },
   extras: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 6 },
   badge: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { fontFamily: fonts.semibold, fontSize: 11 },

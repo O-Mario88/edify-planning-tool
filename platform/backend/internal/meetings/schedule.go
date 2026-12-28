@@ -6,7 +6,6 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
@@ -15,6 +14,9 @@ import (
 // shortForm is what the short form sends, so that a save fills in what it
 // did not ask.
 const shortForm = "short"
+
+// What the short form calls the people of a coaching session.
+const coachedGroup, coachedPeople = "coached_group", "coached_people"
 
 // usualReminders are the reminders a meeting has unless somebody chooses.
 var usualReminders = []string{"10080", "4320", "1440", "60", "15"}
@@ -34,11 +36,16 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 		return nil, err
 	}
 	activities, item, title := desk.Choices{}, q.Get("item"), "Schedule"
-	of := map[string][]string{}
+	of, coach, others := map[string][]string{}, []string{"-"}, []string{""}
 	for _, x := range list {
 		kind := KindOf(x.Code, x.Category)
 		of[kind] = append(of[kind], x.ID)
 		activities = append(activities, [2]string{x.ID, x.Name})
+		if x.Code == orgstructure.LeadershipCoaching {
+			coach = append(coach, x.ID)
+		} else {
+			others = append(others, x.ID)
+		}
 		if q.Get("activity") == x.Code {
 			item, title = x.ID, "Schedule "+x.Name
 		}
@@ -51,11 +58,9 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 			item = x.ID
 		}
 	}
-	// Coaching is for Program Leads alone, so its form offers nothing else.
-	coaching, people, everybody := q.Get("activity") == orgstructure.LeadershipCoaching && item != "", oversightGroups, "Everybody in that post, in the countries ticked."
+	coaching := q.Get("activity") == orgstructure.LeadershipCoaching && item != ""
 	if coaching {
 		activities = slices.DeleteFunc(activities, func(x [2]string) bool { return x[0] != item })
-		people, everybody = desk.Choices{{"leads", "Program Leads"}}, "Every Program Lead of the countries ticked."
 	}
 	ids, ticked := orgstructure.IDs(in), []string{}
 	if at := q.Get("country"); slices.Contains(ids, at) {
@@ -70,16 +75,23 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 		groups = []string{"directors"}
 	}
 	staff, err := s.Assignees(c, in)
-	if coaching {
-		staff, err = c.Pairs(`SELECT u.id, u.name FROM "user" u WHERE u.is_active AND u.deleted_at IS NULL AND u.active_role = 'Program Lead' AND EXISTS (SELECT 1 FROM country_registry.country c WHERE c.id::text = ANY($1) AND `+country.AccountIn("u.id", "c.id::text")+`) ORDER BY u.name, u.id`, ids)
+	if err != nil {
+		return nil, err
 	}
+	leads, err := programLeads(c, in)
 	if err != nil {
 		return nil, err
 	}
 	staff = slices.DeleteFunc(staff, func(x [2]string) bool { return x[0] == c.Person.UserID })
-	named := []string{}
-	if staff.Has(q.Get("person")) {
-		named = []string{q.Get("person")}
+	picked := func(from desk.Choices) []string {
+		if from.Has(q.Get("person")) {
+			return []string{q.Get("person")}
+		}
+		return []string{}
+	}
+	everyLead := []string{}
+	if slices.Contains(groups, "leads") {
+		everyLead = groups
 	}
 	zones, err := s.zones(c, in)
 	if err != nil {
@@ -99,8 +111,11 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 		desk.Select("item", "What", item, true, activities.Options("Choose the activity")),
 		desk.Checks("countries", "Countries", ticked, countryChoices(in).Options("")),
 		day, clock("time", "Start time", "", true, "24 hours."), number("minutes", "Length in minutes", "60", 10, 720, true, ""),
-		help(desk.Checks("groups", "Who", groups, people.Options("")), everybody),
-		desk.Checks("required", "Or name people", named, staff.Options("")),
+		when(help(desk.Checks("groups", "Who", groups, oversightGroups.Options("")), "Everybody in that post, in the countries ticked."), "item", others...),
+		when(desk.Checks("required", "Or name people", picked(staff), staff.Options("")), "item", others...),
+		// Coaching is for Program Leads alone, so it offers nobody else.
+		when(help(desk.Checks(coachedGroup, "Who", everyLead, desk.Choices{{"leads", "Program Leads"}}.Options("")), "Every Program Lead of the countries ticked."), "item", coach...),
+		when(desk.Checks(coachedPeople, "Or name Program Leads", picked(leads), leads.Options("")), "item", coach...),
 		desk.Select("mode", "How", mode, true, Modes.Options("")),
 		when(desk.Field(&desk.F{Kind: "text", Name: "link", Label: "Meeting link", Placeholder: "https://", Help: "It can be added later, before the invitations go."}), "mode", Online, Hybrid),
 		when(desk.Input("text", "venue", "Where", "", false), "mode", Physical, Hybrid),
@@ -113,6 +128,9 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 		more(desk.Select("zone", "Time zone", homecountry.ZoneName, true, zones.Options(""))), more(desk.Checks("reminders", "Remind people", usualReminders, Reminders.Options(""))),
 		more(desk.Area("travel", "Travel arrangements", "", false, 1000, "")), more(desk.Area("guests", "Guests and outside facilitators", "", false, 4000, "One on each line: name, email or phone")), more(desk.Area("materials", "Materials", "", false, 2000, "")),
 		desk.Note("Nobody is written to when you save. Check the people first, then send the invitations.", "info")}
+	if coaching {
+		out = slices.DeleteFunc(out, func(i *desk.Item) bool { return slices.Contains([]string{"groups", "required"}, i.GetField().GetName()) })
+	}
 	if x := q.Get("title"); x != "" {
 		out = append(out, hidden("called", x))
 	}
@@ -129,6 +147,9 @@ func fillShort(c *desk.Call, in []orgstructure.Country) error {
 		if v.Text(name) == "" {
 			v[name] = value
 		}
+	}
+	for from, to := range map[string]string{coachedGroup: "groups", coachedPeople: "required"} {
+		set(to, v[from])
 	}
 	if v.Text("title") == "" {
 		name := v.Text("called")
