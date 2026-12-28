@@ -22,6 +22,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/meetings"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teacherlearning"
 	"google.golang.org/protobuf/encoding/protojson"
 )
@@ -449,10 +450,12 @@ func TestTeachersAnswerInvitationsWithoutAnAccount(t *testing.T) {
 	r.registers("You are registered", r.form("Eve Teacher", "eve@example.test", "", "Hilltop Grace School"))
 	silent := r.form("Gil Teacher", "gil@example.test", "", name)
 	silent.Del("write")
+	silent.Del("grades")
+	silent.Del("subjects")
 	r.registers("You are registered", silent)
 
 	box := &sent{mail: map[string][]string{}}
-	d := &desk.Desk{Pool: admin, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: time.Now, Zone: homecountry.Zone()}
+	d := &desk.Desk{Pool: gateway, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: time.Now, Zone: homecountry.Zone()}
 	sender := &teacherlearning.Sender{Desk: d, Mail: box.send, Logger: d.Logger, Now: time.Now}
 	if err := sender.Once(r.ctx); err != nil {
 		t.Fatal(err)
@@ -473,7 +476,7 @@ func TestTeachersAnswerInvitationsWithoutAnAccount(t *testing.T) {
 	r.shows("otc", at, "Ada Teacher", "Eve Teacher")
 	r.saves("otc", at+"/send", nil)
 	posted := &sent{mail: map[string][]string{}}
-	worker := &meetings.Worker{Pool: admin, Service: &meetings.Service{BaseURL: baseURL, Key: []byte(signingSecret), Email: true}, Desk: d, Mail: posted.send, Logger: d.Logger, Now: time.Now}
+	worker := &meetings.Worker{Pool: gateway, Service: &meetings.Service{BaseURL: baseURL, Key: []byte(signingSecret), Email: true}, Desk: d, Mail: posted.send, Logger: d.Logger, Now: time.Now}
 	if err := worker.Once(r.ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -525,7 +528,7 @@ func TestTeachersAnswerInvitationsWithoutAnAccount(t *testing.T) {
 	late := *d
 	late.Now = func() time.Time { return morning }
 	for range 2 {
-		if err := (&meetings.Worker{Pool: admin, Service: worker.Service, Desk: &late, Logger: d.Logger, Now: late.Now}).Once(r.ctx); err != nil {
+		if err := (&meetings.Worker{Pool: gateway, Service: worker.Service, Desk: &late, Logger: d.Logger, Now: late.Now}).Once(r.ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -582,7 +585,7 @@ func TestLateWorkIsToldInOneSummary(t *testing.T) {
 	}
 	round := func(now func() time.Time) {
 		t.Helper()
-		d := &desk.Desk{Pool: admin, Logger: slog.New(slog.NewTextHandler(os.Stderr, nil)), Now: now, Zone: homecountry.Zone()}
+		d := &desk.Desk{Pool: gateway, Logger: slog.New(slog.NewTextHandler(os.Stderr, nil)), Now: now, Zone: homecountry.Zone()}
 		if err := (&teacherlearning.Sender{Desk: d, Logger: d.Logger, Now: now}).Once(r.ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -605,4 +608,14 @@ func TestLateWorkIsToldInOneSummary(t *testing.T) {
 	round(func() time.Time { return at(9)().AddDate(0, 0, 1) })
 	r.is(want, told, "teacher_learning.look_late")
 	r.is("1", told+` AND recipient_id = $2`, "teacher_learning.schools_unmatched", r.ids["ia"])
+}
+
+// The background work on meetings and online learning starts only once the
+// gateway's own sign-in can read how far their tables are.
+func TestTheGatewayReadsHowFarMeetingsAndLearningAre(t *testing.T) {
+	for name, ready := range map[string]func(context.Context) error{"org_structure": server.RegionSchemaReady(gateway), "teacher_learning": server.TeacherSchemaReady(gateway)} {
+		if err := ready(t.Context()); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
 }

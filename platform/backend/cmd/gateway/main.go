@@ -122,7 +122,16 @@ func run(logger *slog.Logger) error {
 	startWorker(func() { actions.RunFollowUp(ctx, noticeSender, 30*time.Minute, clusterReady, logger) })
 
 	// The front door learns whom this copy can sign in, and its totals.
-	startWorker(func() { doorlink.New(cfg.Door, pool, logger).Run(ctx) })
+	door := doorlink.New(cfg.Door, pool, logger)
+	startWorker(func() { door.Run(ctx) })
+	// Meetings and cohorts planned for several countries reach each one's copy.
+	if shared := server.SharedWork(cfg, pool, door, logger); shared != nil {
+		startWorker(func() {
+			shared.Run(ctx, func(ctx context.Context) error {
+				return errors.Join(server.RegionSchemaReady(pool)(ctx), server.TeacherSchemaReady(pool)(ctx))
+			})
+		})
+	}
 
 	// Each signed-in request is noted for the Staff Time Standard and the slow
 	// pages System Health lists, unless switched off as in the existing app.

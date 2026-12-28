@@ -491,6 +491,18 @@ func day(t *time.Time) string {
 	return t.Format("2 Jan 2006")
 }
 
+// sections are the pages of teacher online learning, in the menu's order.
+var sections = []struct{ page, label, icon string }{
+	{"dashboard", "Teacher Learning Dashboard", "dashboard"}, {"courses", "Courses and Cohorts", "projects"}, {"registrations", "Teacher Registrations", "my_actions"}, {"teachers", "Teachers", "team"}, {"schools", "Participating Schools", "schools"},
+	{"monitoring", "Teacher Learning Monitoring", "projects"}, {"resources", "Learning Resources", "help"}, {"analytics", "Teacher Learning Analytics", "analytics"}, {"reports", "Teacher Learning Reports", "reports"},
+}
+
+// opens is whether the reader may open a page.
+func (r *reader) opens(name string) bool {
+	pg, there := pages[name]
+	return there && (len(r.region) > 0 || len(r.home) > 0 && slices.Contains(pg.roles, r.role))
+}
+
 // Menu is what teacher online learning adds to a reader's menu, grouped as
 // tabs so that the menu stays short.
 func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extra, error) {
@@ -502,16 +514,24 @@ func (s *Service) Menu(ctx context.Context, p auth.Principal) ([]navigation.Extr
 		return nil, err
 	}
 	out := []navigation.Extra{}
-	for _, m := range []struct{ page, label, icon string }{
-		{"dashboard", "Teacher Learning Dashboard", "dashboard"}, {"courses", "Courses and Cohorts", "projects"}, {"registrations", "Teacher Registrations", "my_actions"}, {"teachers", "Teachers", "team"}, {"schools", "Participating Schools", "schools"},
-		{"monitoring", "Teacher Learning Monitoring", "projects"}, {"resources", "Learning Resources", "help"}, {"analytics", "Teacher Learning Analytics", "analytics"}, {"reports", "Teacher Learning Reports", "reports"},
-	} {
-		pg, there := pages[m.page]
-		if there && (len(r.region) > 0 || len(r.home) > 0 && slices.Contains(pg.roles, r.role)) {
+	for _, m := range sections {
+		if r.opens(m.page) {
 			out = append(out, navigation.Extra{Label: m.label, URL: Root + "/" + m.page, Icon: m.icon, Key: "teacher_learning_" + m.page})
 		}
 	}
 	return out, nil
+}
+
+// others links the dashboard to every other page the reader may open, for
+// whoever's menu holds the dashboard alone.
+func (v *view) others() *screensv1.PageBlock {
+	links := &screensv1.PageLinks{}
+	for _, m := range sections[1:] {
+		if v.opens(m.page) {
+			links.Links = append(links.Links, &screensv1.PageLink{Text: m.label, Href: Root + "/" + m.page})
+		}
+	}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Teacher learning pages", Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Links{Links: links}}}}}}
 }
 
 // call is a save's reader, and refuses whoever runs none of it.

@@ -112,7 +112,8 @@ func (e *Entry) clean(countryCode string) error {
 	if !Posts.Has(e.Post) {
 		e.Post = "teacher"
 	}
-	e.Grades = slices.DeleteFunc(slices.Clone(e.Grades), func(g string) bool { return !Grades.Has(g) })
+	// Never nil: a teacher who names no class has an empty list.
+	e.Grades = slices.DeleteFunc(append([]string{}, e.Grades...), func(g string) bool { return !Grades.Has(g) })
 	subjects := []string{}
 	for _, x := range e.Subjects {
 		if x = cut(strings.Join(strings.Fields(x), " "), 60); x != "" && len(subjects) < 12 && !slices.Contains(subjects, x) {

@@ -39,6 +39,15 @@ type Rule struct {
 	Ready      string   `json:"ready,omitempty"`
 	// Missed is a meeting whose absent people this one is for.
 	Missed string `json:"missed,omitempty"`
+	// Also are people added later in countries that keep their own copy, by
+	// those countries' codes.
+	Also []Added `json:"also,omitempty"`
+}
+
+// Added is a group added to a meeting after it was planned.
+type Added struct {
+	Countries []string `json:"countries"`
+	Rule      Rule     `json:"rule"`
 }
 
 // The groups that are not states of a teacher's learning.
@@ -78,6 +87,13 @@ const led = `($8::text[] = '{}' OR EXISTS (SELECT 1 FROM staff_profile o WHERE o
 // fill invites everybody the rule names in these countries, once each, and
 // leaves whoever is already there (or was taken off) as they are.
 func (s *Service) fill(c *desk.Call, id string, r Rule, countries []string, late bool) error {
+	for _, x := range r.Also {
+		if slices.Contains(x.Countries, homecountry.Code) {
+			if err := s.fill(c, id, x.Rule, countries, late); err != nil {
+				return err
+			}
+		}
+	}
 	if r.Empty() {
 		return nil
 	}
@@ -279,7 +295,7 @@ func (s *Service) Refill(c *desk.Call, id string) error {
 // Welcome invites whoever has just been approved on some cohorts to those
 // cohorts' coming meetings; one already sent goes to them at once.
 func (s *Service) Welcome(c *desk.Call, cohorts []string) error {
-	list, err := read(c, c.Q, `s.cohort_code = ANY($1) AND s.status = 'planned' AND s.origin = '' AND s.starts_at > $2 ORDER BY s.starts_at, s.id FOR UPDATE OF s`, cohorts, c.Now)
+	list, err := read(c, c.Q, `s.cohort_code = ANY($1) AND s.status = 'planned' AND s.starts_at > $2 ORDER BY s.starts_at, s.id FOR UPDATE OF s`, cohorts, c.Now)
 	if err != nil {
 		return err
 	}

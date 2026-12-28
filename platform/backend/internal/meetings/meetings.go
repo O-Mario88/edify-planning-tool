@@ -59,6 +59,27 @@ type Service struct {
 	// Email and SMS are whether a provider is set up for each.
 	Email, SMS bool
 	Files      desk.Files
+	// Joined is whether every other country keeps its own copy of Edify, which
+	// this one reaches through the front door.
+	Joined bool
+}
+
+// here are the countries whose people this copy keeps.
+func (s *Service) here(list []orgstructure.Country) []orgstructure.Country {
+	if !s.Joined {
+		return list
+	}
+	return slices.DeleteFunc(slices.Clone(list), func(k orgstructure.Country) bool { return k.Code != homecountry.Code })
+}
+
+// near puts this copy's own country first: who belongs to no country in
+// particular is counted there.
+func (s *Service) near(list []orgstructure.Country) []orgstructure.Country {
+	own := s.here(list)
+	if len(own) == 0 || len(own) == len(list) {
+		return list
+	}
+	return append(own, slices.DeleteFunc(slices.Clone(list), func(k orgstructure.Country) bool { return slices.Contains(own, k) })...)
 }
 
 // Plan is what a form, or another package, asks for.
@@ -264,7 +285,7 @@ func (s *Service) Create(c *desk.Call, a *orgstructure.Access, region orgstructu
 			return out, err
 		}
 	}
-	series := ""
+	own, series := s.here(p.Countries), ""
 	starts := occurrences(p.Starts, p.Zone, p.Repeats, p.Every, p.Times)
 	for place, start := range starts {
 		day := dayOf(start, homecountry.ZoneName)
@@ -305,14 +326,14 @@ func (s *Service) Create(c *desk.Call, a *orgstructure.Access, region orgstructu
 			if i < 100%len(p.Countries) {
 				share++
 			}
-			if _, err := c.Exec(`INSERT INTO org_structure.online_session_country (session_id, country_id, cost_share) VALUES ($1::uuid, $2::uuid, $3)`, id, k.ID, share); err != nil {
+			if _, err := c.Exec(`INSERT INTO org_structure.online_session_country (session_id, country_id, cost_share, delivery) VALUES ($1::uuid, $2::uuid, $3, CASE WHEN $4 THEN 'here' ELSE 'waiting' END)`, id, k.ID, share, slices.Contains(own, k)); err != nil {
 				return out, err
 			}
 		}
-		if err := s.fill(c, id, p.Audience, orgstructure.IDs(p.Countries), false); err != nil {
+		if err := s.fill(c, id, p.Audience, orgstructure.IDs(own), false); err != nil {
 			return out, err
 		}
-		if err := addRequired(c, id, p.Required, p.Countries); err != nil {
+		if err := addRequired(c, id, p.Required, s.near(p.Countries)); err != nil {
 			return out, err
 		}
 		out.IDs, out.Activities = append(out.IDs, id), append(out.Activities, activity)

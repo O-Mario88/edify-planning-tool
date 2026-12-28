@@ -10,7 +10,9 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/crossing"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/doorlink"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/meetings"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
@@ -26,7 +28,7 @@ func publicBase(cfg config.Config) string {
 }
 
 func meetingService(cfg config.Config, work *activities.Service, files desk.Files) *meetings.Service {
-	return &meetings.Service{Work: work, BaseURL: publicBase(cfg), Key: []byte(cfg.JWTSecret), Email: loans.NewMailer(cfg.Loans) != nil, SMS: loans.NewSMSProvider(cfg.Loans) != nil, Files: files}
+	return &meetings.Service{Work: work, BaseURL: publicBase(cfg), Key: []byte(cfg.JWTSecret), Email: loans.NewMailer(cfg.Loans) != nil, SMS: loans.NewSMSProvider(cfg.Loans) != nil, Files: files, Joined: cfg.Door.URL != ""}
 }
 
 // MeetingMessages sends the meetings' invitations and reminders, by the
@@ -36,6 +38,16 @@ func MeetingMessages(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger)
 		Desk: outsideDesk(pool, logger)}
 	w.Mail, w.Text = messengers(cfg)
 	return w
+}
+
+// SharedWork exchanges meetings, cohorts and counts with the copies of Edify
+// that other countries keep; nil where this one stands alone.
+func SharedWork(cfg config.Config, pool *pgxpool.Pool, door *doorlink.Link, logger *slog.Logger) *crossing.Worker {
+	if door == nil {
+		return nil
+	}
+	gatherings := meetingService(cfg, nil, nil)
+	return &crossing.Worker{Post: door, Desk: outsideDesk(pool, logger), Meetings: gatherings, Learning: learningService(cfg, pool, gatherings, nil), Logger: logger, Every: cfg.Door.ShareEvery}
 }
 
 // RegionSchemaReady is whether the regional organization's tables are there.

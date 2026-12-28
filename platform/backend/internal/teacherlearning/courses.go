@@ -98,6 +98,17 @@ func (v *view) coursesPage(rest []string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	years, err := v.distantYears()
+	if err != nil {
+		return nil, err
+	}
+	for _, y := range years {
+		for _, k := range list {
+			f := n[k.ID]
+			f.add(funnel(y.Courses[k.Code]))
+			n[k.ID] = f
+		}
+	}
 	rows := []*screensv1.PageRow{}
 	for _, k := range list {
 		area, tone := "Waits for Impact Assessment", "warning"
@@ -171,12 +182,25 @@ func (v *view) course(id string) (*screensv1.GetPageResponse, error) {
 		checked = "Confirmed by " + first(k.ValidatedBy, "Impact Assessment") + " on " + regional.When(k.ValidatedAt)
 	}
 	from := "The training catalogue"
-	if k.Project != "" {
+	if k.Origin != "" {
+		from = "Another country's copy of Edify"
+	} else if k.Project != "" {
 		from = "The Project Coordinator's projects"
 	}
 	n, err := v.funnels("a.country_id", "h.course_id::text = $2", k.ID)
 	if err != nil {
 		return nil, err
+	}
+	elsewhere, err := v.distantCohorts()
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range elsewhere {
+		if x.Course == k.ID {
+			f := n[x.Country]
+			f.add(funnel(x.Learning))
+			n[x.Country] = f
+		}
 	}
 	type target struct {
 		Country string
@@ -258,6 +282,15 @@ func (v *view) cohortTable(where string, args ...any) (*screensv1.PageBlock, err
 	if err != nil {
 		return nil, err
 	}
+	elsewhere, err := v.distantCohorts()
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range elsewhere {
+		f := n[x.Cohort]
+		f.add(funnel(x.Learning))
+		n[x.Cohort] = f
+	}
 	rows := []*screensv1.PageRow{}
 	runs := v.runs()
 	for _, h := range list {
@@ -287,6 +320,16 @@ func (h cohort) actions(buttons bool) []*screensv1.PageAction {
 		return desk.Menu(label, path)
 	}
 	out := []*screensv1.PageAction{}
+	if h.Origin != "" {
+		// Its dates and places are its maker's to change.
+		if h.Status == "open" {
+			out = append(out, draw("Registration link", base+"/link"))
+		}
+		if h.Status != "archived" {
+			out = append(out, draw("Upload progress", Root+"/uploads/new?kind=progress&cohort="+h.ID))
+		}
+		return out
+	}
 	switch h.Status {
 	case "draft":
 		out = append(out, draw("Open registration", base+"/publish"))
@@ -330,7 +373,11 @@ func (v *view) cohortPage(rest []string) (*screensv1.GetPageResponse, error) {
 		per = regional.Plural(c.PerSchool, "teacher", "teachers")
 	}
 	yes := map[bool]string{true: "Yes", false: "No"}
-	about := facts("About the cohort", "Code", c.Code, "Registration", c.Opens.Format("2 Jan 2006")+" to "+c.Closes.Format("2 Jan 2006"), "Learning", c.Starts.Format("2 Jan 2006")+" to "+c.Ends.Format("2 Jan 2006"), "Places", places, "From one school", per, "Waiting list", yes[c.Waitlist], "Teachers of schools not in Edify", yes[c.Unlisted])
+	from := ""
+	if c.Origin != "" {
+		from = "Another country's copy of Edify (" + c.Origin + "), where it is changed"
+	}
+	about := facts("About the cohort", "Code", c.Code, "Made in", from, "Registration", c.Opens.Format("2 Jan 2006")+" to "+c.Closes.Format("2 Jan 2006"), "Learning", c.Starts.Format("2 Jan 2006")+" to "+c.Ends.Format("2 Jan 2006"), "Places", places, "From one school", per, "Waiting list", yes[c.Waitlist], "Teachers of schools not in Edify", yes[c.Unlisted])
 	n, err := v.funnels("a.country_id", "h.id::text = $2", c.ID)
 	if err != nil {
 		return nil, err
@@ -344,7 +391,11 @@ func (v *view) cohortPage(rest []string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, sum, waiting := []*screensv1.PageRow{}, funnel{}, 0
+	elsewhere, err := v.distantCohorts()
+	if err != nil {
+		return nil, err
+	}
+	rows, sum, waiting, reached := []*screensv1.PageRow{}, funnel{}, 0, len(elsewhere) > 0
 	for _, p := range v.places {
 		i := slices.IndexFunc(seats, func(s seat) bool { return s.Country == p.ID })
 		if i < 0 {
@@ -354,13 +405,42 @@ func (v *view) cohortPage(rest []string) (*screensv1.GetPageResponse, error) {
 		if seats[i].Seats > 0 {
 			kept = regional.Count(seats[i].Seats)
 		}
+		at, state := seats[i], regional.Badge("Here", "neutral")
+		var far *distant
+		if j := slices.IndexFunc(elsewhere, func(x distant) bool { return x.Cohort == c.ID && x.Country == p.ID }); j >= 0 {
+			far = &elsewhere[j]
+			f := n[p.ID]
+			f.add(funnel(far.Learning))
+			n[p.ID] = f
+			at.Schools, at.Prospects, at.Waiting = at.Schools+far.Schools, at.Prospects+far.Prospects, at.Waiting+far.Waiting
+			state = regional.Badge("Received", "success")
+			if far.Delivery == "waiting" {
+				state = regional.Badge("Waiting to reach it", "warning")
+			}
+		}
 		sum.add(n[p.ID])
-		waiting += seats[i].Waiting
-		rows = append(rows, regional.RowOf(append([]*screensv1.PageCell{regional.Cell(p.Name), regional.Cell(kept), regional.Cell(regional.Count(seats[i].Schools)), regional.Cell(regional.Count(seats[i].Prospects))}, n[p.ID].cells()...)...))
+		waiting += at.Waiting
+		r := regional.RowOf(append([]*screensv1.PageCell{regional.Cell(p.Name), regional.Cell(kept), regional.Cell(regional.Count(at.Schools)), regional.Cell(regional.Count(at.Prospects))}, n[p.ID].cells()...)...)
+		if reached {
+			r.Cells = append(r.Cells, state)
+		}
+		if far != nil {
+			if far.Problem != "" {
+				r.Details = append(r.Details, &screensv1.PageFact{Label: "Why it waits", Value: far.Problem})
+			}
+			if far.Link != "" {
+				r.Details = append(r.Details, &screensv1.PageFact{Label: "Its registration link", Value: far.Link, Href: far.Link})
+			}
+		}
+		rows = append(rows, r)
+	}
+	head := cols("Country", "#Places kept", "#Schools", "#Schools not in Edify", "#Registered", "#Approved", "#Onboarded", "#Started", "#Completed", "#Certified")
+	if reached {
+		head = append(head, regional.Col("Reached"))
 	}
 	strip := regional.Strip("", regional.MetricOf("Registered", regional.Count(sum.Registered), regional.Plural(waiting, "on the waiting list", "on the waiting list"), v.queue("cohort", c.ID)), regional.MetricOf("Approved", regional.Count(sum.Approved), "Of "+strings.ToLower(places)+" places", v.queue("cohort", c.ID, "status", "approved")),
 		regional.MetricOf("Onboarded", regional.Count(sum.Onboarded), "", v.queue("tab", "onboarding", "cohort", c.ID)), regional.MetricOf("Completed", regional.Count(sum.Completed), regional.Percent(regional.ShareOf(sum.Completed, sum.Onboarded))+" of those onboarded", v.queue("tab", "progress", "cohort", c.ID)))
-	return answer(h, strip, about, regional.Table("By country", "", cols("Country", "#Places kept", "#Schools", "#Schools not in Edify", "#Registered", "#Approved", "#Onboarded", "#Started", "#Completed", "#Certified"), rows)), nil
+	return answer(h, strip, about, regional.Table("By country", "", head, rows)), nil
 }
 
 func (s *Service) courseRoutes() []desk.Route {
@@ -631,7 +711,7 @@ func (s *Service) cohortForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 		h.Countries = ids(m)
 	}
 	if len(c.Args) > 0 {
-		if h, _, err = s.oneCohort(c, c.Args[0]); err != nil {
+		if h, _, err = s.ownCohort(c, c.Args[0]); err != nil {
 			return nil, err
 		}
 		title, submit = "Edit the cohort", "Save changes"
@@ -707,7 +787,7 @@ func (s *Service) saveCohort(c *desk.Call) (desk.Answer, error) {
 	}
 	id, kept := "", 0
 	if len(c.Args) > 0 {
-		h, _, err := s.oneCohort(c, c.Args[0])
+		h, _, err := s.ownCohort(c, c.Args[0])
 		if err != nil {
 			return none, err
 		}
@@ -726,7 +806,8 @@ func (s *Service) saveCohort(c *desk.Call) (desk.Answer, error) {
 		if capacity > 0 && capacity < given {
 			return none, desk.Refuse("%d teachers are approved already, so it needs at least that many places.", given)
 		}
-		out, err := desk.Column[string](c, `SELECT DISTINCT country_id::text FROM teacher_learning.application WHERE cohort_id::text = $1 AND country_id::text <> ALL($2)`, h.ID, picked)
+		out, err := desk.Column[string](c, `SELECT DISTINCT country_id::text FROM teacher_learning.application WHERE cohort_id::text = $1 AND country_id::text <> ALL($2)
+ UNION SELECT country_id::text FROM teacher_learning.cohort_country WHERE cohort_id::text = $1 AND country_id::text <> ALL($2) AND COALESCE((counts->>'registered')::int, 0) > 0`, h.ID, picked)
 		if err != nil {
 			return none, err
 		}
@@ -770,7 +851,10 @@ func (s *Service) saveCohort(c *desk.Call) (desk.Answer, error) {
 			return none, err
 		}
 		kept += seats
-		if _, err := c.Exec(`INSERT INTO teacher_learning.cohort_country (cohort_id, country_id, seats) VALUES ($1::uuid, $2::uuid, $3) ON CONFLICT (cohort_id, country_id) DO UPDATE SET seats = EXCLUDED.seats, dropped = false`, id, p.ID, seats); err != nil {
+		if seats == 0 && capacity > 0 && s.away(p) {
+			return none, desk.Refuse("%s registers its teachers in its own copy of Edify, so say how many of the places it has.", p.Name)
+		}
+		if _, err := c.Exec(`INSERT INTO teacher_learning.cohort_country (cohort_id, country_id, seats, delivery) VALUES ($1::uuid, $2::uuid, $3, CASE WHEN $4 THEN 'waiting' ELSE 'here' END) ON CONFLICT (cohort_id, country_id) DO UPDATE SET seats = EXCLUDED.seats, dropped = false`, id, p.ID, seats, s.away(p)); err != nil {
 			return none, err
 		}
 	}
@@ -805,7 +889,7 @@ func staffIn(c *desk.Call, countries []string, roles ...string) ([]string, error
 }
 
 func (s *Service) publishForm(c *desk.Call) (*screensv1.PageDrawer, error) {
-	h, _, err := s.oneCohort(c, c.Args[0])
+	h, _, err := s.ownCohort(c, c.Args[0])
 	if err != nil {
 		return nil, err
 	}
@@ -818,7 +902,7 @@ func (s *Service) publishForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 }
 
 func (s *Service) savePublish(c *desk.Call) (desk.Answer, error) {
-	h, _, err := s.oneCohort(c, c.Args[0])
+	h, _, err := s.ownCohort(c, c.Args[0])
 	if err != nil {
 		return desk.Answer{}, err
 	}
@@ -855,7 +939,7 @@ func (s *Service) saveArchive(c *desk.Call) (desk.Answer, error) {
 }
 
 func (s *Service) turn(c *desk.Call, to, from, event, words string) (desk.Answer, error) {
-	h, _, err := s.oneCohort(c, c.Args[0])
+	h, _, err := s.ownCohort(c, c.Args[0])
 	if err != nil {
 		return desk.Answer{}, err
 	}

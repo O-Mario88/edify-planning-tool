@@ -61,11 +61,21 @@ func (v *view) dashboard(rest []string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	years, err := v.distantYears()
+	if err != nil {
+		return nil, err
+	}
+	for _, y := range years {
+		t.add(y)
+	}
 	regs := v.queue
 	strip := regional.Strip("", regional.MetricOf("Teachers registered", regional.Count(t.Registered), "FY"+v.fy, v.at("/teachers")), regional.MetricOf("Teachers onboarded", regional.Of(t.Onboarded, t.Approved), "Of those approved", regs("tab", "onboarding", "step", "enrolled")),
 		regional.MetricOf("Active teachers", regional.Count(t.Active), regional.Plural(t.Unknown, "has no recent data", "have no recent data"), regs("tab", "progress", "state", "active")), regional.MetricOf("Teachers completed", regional.Count(t.Completed), regional.Plural(t.Certified, "certificate", "certificates"), regs("tab", "progress", "state", "completed")),
 		regional.MetricOf("Schools represented", regional.Count(t.Schools+t.Prospects), regional.Count(t.Schools)+" in Edify, "+regional.Count(t.Prospects)+" not", v.at("/schools")), regional.MetricOf("Students potentially reached", regional.Count(t.Learners), "Enrollment of schools with a teacher onboarded", v.at("/schools")))
 	blocks := []*screensv1.PageBlock{v.filters(v.year()), strip}
+	if words := v.unheard(years); words != "" {
+		blocks = append(blocks, regional.Note(words))
+	}
 	add := func(b *screensv1.PageBlock, err error) error {
 		if err == nil && b != nil {
 			blocks = append(blocks, b)
@@ -95,7 +105,7 @@ func (v *view) dashboard(rest []string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	return answer(v.header("Teacher Learning Dashboard", "Who learns online, how far they are, and what waits for somebody."), append(blocks, soon)...), nil
+	return answer(v.header("Teacher Learning Dashboard", "Who learns online, how far they are, and what waits for somebody."), append(blocks, soon, v.others())...), nil
 }
 
 // owed is what waits for somebody, with where to do it.
@@ -148,14 +158,21 @@ func (v *view) coursePerformance() (*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
-	courses, err := pairsOf(v.ctx, v.s.DB, "reading the courses", `SELECT ARRAY[id::text, name]::text[] FROM teacher_learning.course WHERE active ORDER BY name, id`)
+	years, err := v.distantYears()
+	if err != nil {
+		return nil, err
+	}
+	courses, err := rowsOf[struct{ ID, Name, Code string }](v.ctx, v.s.DB, "reading the courses", `SELECT id::text, name, code FROM teacher_learning.course WHERE active ORDER BY name, id`)
 	if err != nil {
 		return nil, err
 	}
 	rows := []*screensv1.PageRow{}
 	for _, k := range courses {
-		f := n[k[0]]
-		rows = append(rows, regional.RowOf(append([]*screensv1.PageCell{regional.Link(k[1], v.at("/courses/"+k[0])), regional.Cell(regional.Count(targets[k[0]]))}, f.cells()...)...))
+		f := n[k.ID]
+		for _, y := range years {
+			f.add(funnel(y.Courses[k.Code]))
+		}
+		rows = append(rows, regional.RowOf(append([]*screensv1.PageCell{regional.Link(k.Name, v.at("/courses/"+k.ID)), regional.Cell(regional.Count(targets[k.ID]))}, f.cells()...)...))
 	}
 	return regional.Table("Course performance, FY"+v.fy, "No course is open for online learning yet.", cols("Course", "#Target", "#Registered", "#Approved", "#Onboarded", "#Started", "#Completed", "#Certified"), rows), nil
 }
@@ -220,8 +237,17 @@ func (v *view) countryPerformance() (*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
+	years, err := v.distantYears()
+	if err != nil {
+		return nil, err
+	}
 	rows := []*screensv1.PageRow{}
 	for _, p := range v.places {
+		if y, ok := years[p.ID]; ok {
+			f := n[p.ID]
+			f.add(funnel(y.Learning))
+			n[p.ID] = f
+		}
 		rows = append(rows, regional.RowOf(append([]*screensv1.PageCell{regional.Link(p.Name, Root+"/dashboard?country="+p.Code+"&fy="+v.fy)}, n[p.ID].cells()...)...))
 	}
 	return regional.Table("Country performance, FY"+v.fy, "", cols("Country", "#Registered", "#Approved", "#Onboarded", "#Started", "#Completed", "#Certified"), rows), nil

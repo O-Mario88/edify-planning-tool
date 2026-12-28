@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
@@ -184,6 +185,8 @@ func Delivered(ctx context.Context, pool *pgxpool.Pool, ref string, delivered bo
 	if delivered {
 		state = "delivered"
 	}
-	_, err := pool.Exec(ctx, `UPDATE teacher_learning.message SET state = $2, problem = $3 WHERE provider_ref = $1 AND $1 <> '' AND state = 'accepted'`, ref, state, cut(problem, 300))
-	return err
+	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{AccessMode: pgx.ReadWrite}, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE teacher_learning.message SET state = $2, problem = $3 WHERE provider_ref = $1 AND $1 <> '' AND state = 'accepted'`, ref, state, cut(problem, 300))
+		return err
+	})
 }

@@ -509,7 +509,7 @@ func (s *Service) savePlan(c *desk.Call) (desk.Answer, error) {
 	teachers := teachersIn(v.Text("teachers"))
 	for _, id := range made.IDs {
 		if len(guests) > 0 {
-			if err := s.AddGuests(c, id, in[0].ID, "guest", guests, false); err != nil {
+			if err := s.AddGuests(c, id, s.near(in)[0].ID, "guest", guests, false); err != nil {
 				return none, err
 			}
 		}
@@ -766,7 +766,7 @@ func (s *Service) saveRemind(c *desk.Call) (desk.Answer, error) {
 }
 
 func (s *Service) peopleForm(c *desk.Call) (*screensv1.PageDrawer, error) {
-	m, in, err := s.Open(c, c.Args[0], false)
+	m, in, err := s.Host(c, c.Args[0], false)
 	if err != nil {
 		return nil, err
 	}
@@ -810,7 +810,7 @@ func (s *Service) known(c *desk.Call, in []orgstructure.Country, text string) (i
 
 func (s *Service) savePeople(c *desk.Call) (desk.Answer, error) {
 	none := desk.Answer{}
-	m, in, err := s.Open(c, c.Args[0], true)
+	m, in, err := s.Host(c, c.Args[0], true)
 	if err != nil {
 		return none, err
 	}
@@ -841,11 +841,15 @@ func (s *Service) savePeople(c *desk.Call) (desk.Answer, error) {
 	if rule.Empty() && len(teachers) == 0 && len(guests) == 0 {
 		return none, desk.Refuse("Say whom to add.")
 	}
-	if err := s.fill(c, m.ID, rule, orgstructure.IDs(picked), false); err != nil {
+	if err := s.fill(c, m.ID, rule, orgstructure.IDs(s.here(picked)), false); err != nil {
+		return none, err
+	}
+	asked, err := s.askOthers(c, m, rule, picked)
+	if err != nil {
 		return none, err
 	}
 	if len(guests) > 0 {
-		if err := s.AddGuests(c, m.ID, picked[0].ID, "guest", guests, false); err != nil {
+		if err := s.AddGuests(c, m.ID, s.near(picked)[0].ID, "guest", guests, false); err != nil {
 			return none, err
 		}
 	}
@@ -858,7 +862,7 @@ func (s *Service) savePeople(c *desk.Call) (desk.Answer, error) {
 	if err != nil {
 		return none, err
 	}
-	if after == before {
+	if after == before && !asked {
 		return none, desk.Refuse("Nobody new matches: they are on the list already, or none is in the records.")
 	}
 	if m.Sent != nil && m.Starts.After(c.Now) {
@@ -866,7 +870,11 @@ func (s *Service) savePeople(c *desk.Call) (desk.Answer, error) {
 			return none, err
 		}
 	}
-	return desk.Answer{Message: regional.Plural(after-before, "person added.", "people added.")}, c.Audit("meeting.people_added", "Meeting", m.ID, map[string]any{"added": after - before})
+	message := regional.Plural(after-before, "person added.", "people added.")
+	if asked {
+		message += " The other countries add their own people when it reaches them."
+	}
+	return desk.Answer{Message: message}, c.Audit("meeting.people_added", "Meeting", m.ID, map[string]any{"added": after - before})
 }
 
 func (s *Service) invitedNow(c *desk.Call, id string) (n int, err error) {
@@ -875,7 +883,7 @@ func (s *Service) invitedNow(c *desk.Call, id string) (n int, err error) {
 }
 
 func (s *Service) cameForm(c *desk.Call) (*screensv1.PageDrawer, error) {
-	m, in, err := s.Open(c, c.Args[0], false)
+	m, in, err := s.Host(c, c.Args[0], false)
 	if err != nil {
 		return nil, err
 	}
@@ -886,7 +894,7 @@ func (s *Service) cameForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 
 func (s *Service) saveCame(c *desk.Call) (desk.Answer, error) {
 	none := desk.Answer{}
-	m, in, err := s.Open(c, c.Args[0], true)
+	m, in, err := s.Host(c, c.Args[0], true)
 	if err != nil {
 		return none, err
 	}
@@ -947,7 +955,7 @@ func (s *Service) picked(c *desk.Call) []string {
 }
 
 func (s *Service) removeForm(c *desk.Call) (*screensv1.PageDrawer, error) {
-	m, _, err := s.Open(c, c.Args[0], false)
+	m, _, err := s.Host(c, c.Args[0], false)
 	if err != nil {
 		return nil, err
 	}
@@ -959,7 +967,7 @@ func (s *Service) removeForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 }
 
 func (s *Service) saveRemove(c *desk.Call) (desk.Answer, error) {
-	m, in, err := s.Open(c, c.Args[0], true)
+	m, in, err := s.Host(c, c.Args[0], true)
 	if err != nil {
 		return desk.Answer{}, err
 	}
@@ -992,7 +1000,7 @@ func (s *Service) saveStart(c *desk.Call) (desk.Answer, error) {
 }
 
 func (s *Service) attendForm(c *desk.Call) (*screensv1.PageDrawer, error) {
-	m, _, err := s.Open(c, c.Args[0], false)
+	m, _, err := s.Host(c, c.Args[0], false)
 	if err != nil {
 		return nil, err
 	}
@@ -1020,7 +1028,7 @@ type person struct {
 }
 
 func (s *Service) person(c *desk.Call) (Meeting, person, error) {
-	m, in, err := s.Open(c, c.Args[0], false)
+	m, in, err := s.Host(c, c.Args[0], false)
 	if err != nil {
 		return m, person{}, err
 	}
@@ -1091,8 +1099,8 @@ func (s *Service) completeForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if err != nil {
 		at = homecountry.Zone()
 	}
-	var n Count
-	if _, err := c.One(`SELECT `+counts+` FROM org_structure.meeting_person p WHERE p.session_id = $1::uuid AND p.removed_at IS NULL`, []any{m.ID}, n.into()...); err != nil {
+	n, err := s.count(c, m.ID)
+	if err != nil {
 		return nil, err
 	}
 	from := m.Starts
@@ -1188,7 +1196,7 @@ func (s *Service) saveComplete(c *desk.Call) (desk.Answer, error) {
 }
 
 func (s *Service) followForm(c *desk.Call) (*screensv1.PageDrawer, error) {
-	m, in, err := s.Open(c, c.Args[0], false)
+	m, in, err := s.Host(c, c.Args[0], false)
 	if err != nil {
 		return nil, err
 	}

@@ -104,7 +104,12 @@ func (s *Service) Open(c *desk.Call, id string, lock bool) (Meeting, []orgstruct
 			return list[0], in, nil
 		}
 	}
-	return Meeting{}, nil, desk.Refuse("This meeting is not open to you.")
+	refused := desk.Refuse("This meeting is not open to you.")
+	if len(list) == 1 && list[0].Origin != "" {
+		// Host opens it to whoever looks after this country's people.
+		return list[0], nil, refused
+	}
+	return Meeting{}, nil, refused
 }
 
 func (m Meeting) planned() error {
@@ -376,7 +381,7 @@ func (s *Service) Attend(c *desk.Call, id string, people []string, state string)
 	if !slices.Contains([]string{"present", "partial", "absent"}, state) {
 		return 0, desk.Refuse("Choose present, part of it, or absent.")
 	}
-	m, in, err := s.Open(c, id, true)
+	m, in, err := s.Host(c, id, true)
 	if err != nil {
 		return 0, err
 	}
@@ -467,8 +472,8 @@ func (s *Service) Complete(c *desk.Call, id string, h Held) error {
 	if h.Recording != "" && (!strings.HasPrefix(h.Recording, "https://") || len(h.Recording) > 500) {
 		return desk.Refuse("Give the recording as an address that starts with https://.")
 	}
-	var n Count
-	if _, err := c.One(`SELECT `+counts+` FROM org_structure.meeting_person p WHERE p.session_id = $1::uuid AND p.removed_at IS NULL`, []any{id}, n.into()...); err != nil {
+	n, err := s.count(c, id)
+	if err != nil {
 		return err
 	}
 	if n.Invited > 0 && n.Came() == 0 {
@@ -538,7 +543,7 @@ func (h Held) times(zone *time.Location) (from, to time.Time, err error) {
 
 // Assign gives somebody something to do, as the meeting decided.
 func (s *Service) Assign(c *desk.Call, id string, x Action) (string, error) {
-	m, in, err := s.Open(c, id, true)
+	m, in, err := s.Host(c, id, true)
 	if err != nil {
 		return "", err
 	}

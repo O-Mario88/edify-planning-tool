@@ -135,7 +135,13 @@ func (s *Service) Respond(c *desk.Call, token, answer, note string) (Invitation,
 		return x, err
 	}
 	if answer == "help" && x.Answer != "help" {
-		c.Tells(desk.Notice{Event: "meeting.help", Category: "schedule", Priority: "normal", Title: "Someone invited asks for help", Body: cut(x.Name+": "+firstOf(strings.TrimSpace(note), x.Title), 300), Kind: "meeting", ID: orgstructure.ShortID(x.ID)}, x.Owner)
+		who := []string{x.Owner}
+		if x.Origin != "" {
+			if who, err = lookedAfter(c); err != nil {
+				return x, err
+			}
+		}
+		c.Tells(desk.Notice{Event: "meeting.help", Category: "schedule", Priority: "normal", Title: "Someone invited asks for help", Body: cut(x.Name+": "+firstOf(strings.TrimSpace(note), x.Title), 300), Kind: "meeting", ID: orgstructure.ShortID(x.ID)}, who...)
 	}
 	x.Answer = answer
 	return x, nil
@@ -393,7 +399,7 @@ func (w *Worker) Once(ctx context.Context) error {
 	}); err != nil {
 		return err
 	}
-	if _, err := w.Pool.Exec(ctx, `UPDATE org_structure.meeting_message SET state = 'dropped', settled_at = $1, problem = 'The meeting began first.' WHERE state = 'waiting' AND stale_at < $1`, w.Now()); err != nil {
+	if err := write(ctx, w.Pool, `UPDATE org_structure.meeting_message SET state = 'dropped', settled_at = $1, problem = 'The meeting began first.' WHERE state = 'waiting' AND stale_at < $1`, w.Now()); err != nil {
 		return fmt.Errorf("meetings: dropping stale messages: %w", err)
 	}
 	for {
@@ -402,6 +408,15 @@ func (w *Worker) Once(ctx context.Context) error {
 			return err
 		}
 	}
+}
+
+// write makes one change outside a save: the gateway's connections only read
+// unless a transaction says otherwise.
+func write(ctx context.Context, pool *pgxpool.Pool, sql string, args ...any) error {
+	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{AccessMode: pgx.ReadWrite}, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, sql, args...)
+		return err
+	})
 }
 
 func (w *Worker) send(ctx context.Context) (int, error) {
@@ -420,13 +435,16 @@ func (w *Worker) send(ctx context.Context) (int, error) {
 		Tries                         int
 	}
 	now := w.Now()
-	rows, err := w.Pool.Query(ctx, `UPDATE org_structure.meeting_message SET tries = tries + 1, due_at = $1::timestamptz + interval '2 minutes' WHERE id IN (SELECT id FROM org_structure.meeting_message WHERE state = 'waiting' AND due_at <= $1 AND channel = ANY($2) ORDER BY due_at LIMIT 50 FOR UPDATE SKIP LOCKED)
+	var batch []message
+	if err := pgx.BeginTxFunc(ctx, w.Pool, pgx.TxOptions{AccessMode: pgx.ReadWrite}, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `UPDATE org_structure.meeting_message SET tries = tries + 1, due_at = $1::timestamptz + interval '2 minutes' WHERE id IN (SELECT id FROM org_structure.meeting_message WHERE state = 'waiting' AND due_at <= $1 AND channel = ANY($2) ORDER BY due_at LIMIT 50 FOR UPDATE SKIP LOCKED)
  RETURNING id::text, person_id::text, occasion, channel, tries`, now, channels)
-	if err != nil {
-		return 0, fmt.Errorf("meetings: taking messages: %w", err)
-	}
-	batch, err := pgx.CollectRows(rows, pgx.RowToStructByPos[message])
-	if err != nil {
+		if err != nil {
+			return err
+		}
+		batch, err = pgx.CollectRows(rows, pgx.RowToStructByPos[message])
+		return err
+	}); err != nil {
 		return 0, fmt.Errorf("meetings: taking messages: %w", err)
 	}
 	for _, m := range batch {
@@ -454,7 +472,7 @@ func (w *Worker) send(ctx context.Context) (int, error) {
 		case m.Tries >= tries:
 			err = w.settle(ctx, m.ID, "failed", "", cut(err.Error(), 300))
 		default:
-			_, err = w.Pool.Exec(ctx, `UPDATE org_structure.meeting_message SET due_at = $2, problem = $3 WHERE id = $1::uuid`, m.ID, now.Add(time.Duration(m.Tries*m.Tries)*time.Minute), cut(err.Error(), 300))
+			err = write(ctx, w.Pool, `UPDATE org_structure.meeting_message SET due_at = $2, problem = $3 WHERE id = $1::uuid`, m.ID, now.Add(time.Duration(m.Tries*m.Tries)*time.Minute), cut(err.Error(), 300))
 		}
 		if err != nil {
 			return 0, err
@@ -464,7 +482,7 @@ func (w *Worker) send(ctx context.Context) (int, error) {
 }
 
 func (w *Worker) settle(ctx context.Context, id, state, ref, problem string) error {
-	if _, err := w.Pool.Exec(ctx, `UPDATE org_structure.meeting_message SET state = $2, provider_ref = $3, problem = $4, settled_at = $5 WHERE id = $1::uuid`, id, state, cut(ref, 200), problem, w.Now()); err != nil {
+	if err := write(ctx, w.Pool, `UPDATE org_structure.meeting_message SET state = $2, provider_ref = $3, problem = $4, settled_at = $5 WHERE id = $1::uuid`, id, state, cut(ref, 200), problem, w.Now()); err != nil {
 		return fmt.Errorf("meetings: keeping what became of a message: %w", err)
 	}
 	return nil
@@ -477,6 +495,5 @@ func Delivered(ctx context.Context, pool *pgxpool.Pool, ref string, delivered bo
 	if delivered {
 		state = "delivered"
 	}
-	_, err := pool.Exec(ctx, `UPDATE org_structure.meeting_message SET state = $2, problem = $3 WHERE provider_ref = $1 AND $1 <> '' AND state = 'accepted'`, ref, state, cut(problem, 300))
-	return err
+	return write(ctx, pool, `UPDATE org_structure.meeting_message SET state = $2, problem = $3 WHERE provider_ref = $1 AND $1 <> '' AND state = 'accepted'`, ref, state, cut(problem, 300))
 }
