@@ -6,6 +6,7 @@ import { GetFieldDayResponseSchema, RoutePlannerService } from '@/gen/edify/rout
 import { asReader } from '@/lib/auth';
 import { environment } from '@/lib/environment';
 import { gatewayClient, isNotFound, messageOf } from '@/lib/gateway';
+import { askedDate } from '@/lib/routePlanner';
 
 export const metadata: Metadata = { title: 'Smart Route Planner - Edify Command Center' };
 
@@ -20,7 +21,10 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
  */
 export default async function SmartRoutePage({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;
-  const date = one(q.date);
+  // A date that is not a real day opens today, and says so.
+  const asked = one(q.date);
+  const date = askedDate(asked) ?? '';
+  const notice = asked && !date ? 'The address does not hold a real date, so today is shown.' : '';
   const district = one(q.district);
   const cluster = one(q.cluster);
   const near = one(q.near).slice(0, 64);
@@ -52,6 +56,7 @@ export default async function SmartRoutePage({ searchParams }: { searchParams: S
       cluster={cluster}
       near={near}
       navigate={navigate}
+      notice={notice}
     />
   );
 }

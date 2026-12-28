@@ -31,7 +31,7 @@ interface DeviceFix extends TypedPoint {
 }
 
 /** One reading of the phone's location, asked for now and never kept. */
-async function locate(): Promise<DeviceFix> {
+export async function locate(): Promise<DeviceFix> {
   const permission = await Location.requestForegroundPermissionsAsync();
   if (!permission.granted) throw new Error('Location permission was not given. Type the point instead, or allow location for Edify in Settings.');
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -46,7 +46,7 @@ async function locate(): Promise<DeviceFix> {
   }
 }
 
-const messageOf = (cause: unknown, fallback: string) => (cause instanceof ApiError || cause instanceof Error ? cause.message : fallback);
+export const messageOf = (cause: unknown, fallback: string) => (cause instanceof ApiError || cause instanceof Error ? cause.message : fallback);
 
 interface FieldProps {
   readonly label: string;
@@ -58,7 +58,7 @@ interface FieldProps {
   readonly maxLength: number;
 }
 
-function Field({ label, value, onChange, placeholder, keyboard = 'default', multiline = false, maxLength }: FieldProps) {
+export function Field({ label, value, onChange, placeholder, keyboard = 'default', multiline = false, maxLength }: FieldProps) {
   const { colors } = useTheme();
   return (
     <View style={styles.field}>

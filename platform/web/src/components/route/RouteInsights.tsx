@@ -112,6 +112,7 @@ interface RouteBottomRowProps {
   /** How many road reports are open, and the door to file one. */
   readonly reportCount: number;
   readonly onReport: () => void;
+  readonly onViewReports: () => void;
 }
 
 const OPTION_ICONS: Partial<Record<SmartOptimizationMode, LucideIcon>> = { balanced: Sparkles, fastest: Zap, shortest: Route };
@@ -127,7 +128,7 @@ function BottomCard({ title, icon: CardIcon, children }: { title: string; icon: 
   );
 }
 
-export function RouteBottomRow({ result, options, comparing, canCompare, activeMode, onCompare, onUse, reportCount, onReport }: RouteBottomRowProps) {
+export function RouteBottomRow({ result, options, comparing, canCompare, activeMode, onCompare, onUse, reportCount, onReport, onViewReports }: RouteBottomRowProps) {
   const ranked = rankOptions(options);
   const insights = routeInsights(result);
   const road = roadSummary(result?.road_alerts ?? []);
@@ -189,9 +190,14 @@ export function RouteBottomRow({ result, options, comparing, canCompare, activeM
         </dl>
         {road.unverified ? <p className="mt-1 text-[12px] text-[var(--edify-text-muted)]">{road.unverified} unverified staff report{road.unverified === 1 ? '' : 's'}.</p> : null}
         {road.total ? null : <p className="mt-1 flex items-start gap-1.5 text-[11.5px] text-[var(--edify-text-muted)]"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Distances by condition need a live road provider.</p>}
-        <button type="button" onClick={onReport} className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-[var(--edify-border)] px-2.5 text-[12px] font-semibold text-[var(--edify-text)] hover:border-[var(--brand-primary)]">
-          <Flag className="h-3.5 w-3.5" aria-hidden="true" /> Report Road Condition ({reportCount})
-        </button>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <button type="button" onClick={onReport} className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-[var(--edify-border)] px-2.5 text-[12px] font-semibold text-[var(--edify-text)] hover:border-[var(--brand-primary)]">
+            <Flag className="h-3.5 w-3.5" aria-hidden="true" /> Report Road Condition
+          </button>
+          <button type="button" onClick={onViewReports} className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-[var(--edify-border)] px-2.5 text-[12px] font-semibold text-[var(--edify-text)] hover:border-[var(--brand-primary)]">
+            <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" /> View Reports ({reportCount})
+          </button>
+        </div>
       </BottomCard>
     </div>
   );

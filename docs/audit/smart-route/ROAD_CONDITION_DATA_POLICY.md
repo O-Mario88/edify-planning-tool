@@ -33,3 +33,9 @@ Implemented in `field_routes.road_condition_report` (migration `0007_smart_route
    - `applicability_note: "Verified report within 0.0 km of route — check alternative routes."`
    - Disclosed provider limitation transparently: provider cannot automatically block staff-reported segments; users are warned and prompted to compare alternatives.
 4. Resolved via `status: "resolved"` post-test so QA test data does not pollute active warnings.
+
+## Reviewing reports on screen (2026-12-28)
+
+- Road Conditions has **View Reports** on the website, and **Road Reports** on the phone. Everyone who plans routes sees the open reports. A Program Lead, Country Director or Administrator also gets **Confirm Report** and **Road Is Open** (`may_review_roads` in the day, checked again by the gateway).
+- A route that passes a report of an impassable road is not shown as recommended, confirmed or not: it says "Check the road first" and names the road. Clearing the report brings the recommendation back.
+- A new report starts on the usual impact of its kind: closed, flooded and bridge damaged are impassable; reopened is advisory; anything else is a delay. The person can change it.

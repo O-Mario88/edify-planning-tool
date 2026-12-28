@@ -124,7 +124,7 @@ export function totalFigures(totals: RouteTotals | undefined): Figures {
 export function legText(leg: RouteLeg | undefined): string {
   const f = legFigures(leg);
   if (!f) return '';
-  return `${km(f.meters)} • ${hrMin(f.seconds)}${f.road ? '' : ' (straight line)'}`;
+  return f.road ? `${km(f.meters)} • ${hrMin(f.seconds)}` : `${km(f.meters)}${f.seconds > 0 ? ` • ${hrMin(f.seconds)}` : ''} (straight line)`;
 }
 
 export type MapsApp = 'in_app';

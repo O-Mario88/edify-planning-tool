@@ -7,17 +7,17 @@
  * phone and not yet accepted shows as its own pin, labelled as such, until
  * the server's answer comes back.
  */
-import { create } from '@bufbuild/protobuf';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Crosshair, DoorOpen, MapPin, MapPinOff, Navigation } from 'lucide-react-native';
 
-import { SchoolPinSchema } from '../gen/edify/routes/v1/routes_pb';
 import { fonts, radius, spacing, useTheme } from '../theme';
 import { InAppNavigationModal } from '../screens/route/InAppNavigationModal';
+import type { Destination } from '../screens/route/InAppNavigationModal';
 import { PIN_TONES, shortName } from '../screens/route/routeData';
 import { RouteMapView } from '../screens/route/RouteMapView';
+import { USUAL_DAY } from '../screens/route/smartRoute';
 import type { MapScene } from '../screens/route/routeMapHtml';
 import { useOffline } from './OfflineContext';
 import { STATUS_TEXT } from './queueLogic';
@@ -85,12 +85,12 @@ export function LocationPanel({ school, verifiedByName = '', footer, onCaptured,
 
   const setCapturing = (target: CaptureTarget) => openCapture({ school, target, onDone: (saved) => saved && onCaptured?.() });
 
-  const [navStops, setNavStops] = useState<readonly ReturnType<typeof create<typeof SchoolPinSchema>>[]>([]);
+  const [navStops, setNavStops] = useState<readonly Destination[]>([]);
 
   // In-app directions inside Edify (Section 6 — never opens external maps).
   const directions = () => {
     const at = school.entranceLat !== null ? { lat: school.entranceLat, lng: school.entranceLng! } : { lat: school.lat!, lng: school.lng! };
-    setNavStops([create(SchoolPinSchema, { schoolId: school.schoolId, name: school.name, code: school.code, point: at, locationStatus: 'verified' })]);
+    setNavStops([{ id: school.schoolId, name: school.name, point: at }]);
   };
 
   return (
@@ -183,7 +183,7 @@ export function LocationPanel({ school, verifiedByName = '', footer, onCaptured,
         </View>
       ) : null}
       {footer}
-      {navStops.length > 0 ? <InAppNavigationModal stops={navStops} onClose={() => setNavStops([])} /> : null}
+      {navStops.length > 0 ? <InAppNavigationModal stops={navStops} from={null} date="" settings={USUAL_DAY} isToday isRunning onClose={() => setNavStops([])} /> : null}
     </View>
   );
 }
