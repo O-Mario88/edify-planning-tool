@@ -50,6 +50,13 @@ type teacher struct {
 const teacherColumns = `t.id::text, t.number, t.country_id::text, (SELECT c.name FROM country_registry.country c WHERE c.id = t.country_id), t.name, t.email, t.phone, t.whatsapp, t.district_id, COALESCE(d.name, ''), t.post, t.subjects, t.grades, t.qualification, t.experience, t.language, t.smartphone, t.computer, t.internet, t.online_before, t.needs, t.consent_at, t.may_write,
  t.account, t.account_ref, COALESCE(t.same_as::text, ''), t.source, t.created_at, COALESCE(s.name, p.name, ''), COALESCE(s.id, ''), COALESCE(p.id::text, ''), COALESCE((SELECT u.name FROM staff_profile o JOIN "user" u ON u.id = o.user_id WHERE o.id = s.account_owner_id), '')`
 
+// soughtTeacher finds teachers by what is known of them or by their school,
+// each looked for in its own table: joined first, thirty thousand teachers
+// are read with their schools to find one.
+const soughtTeacher = `t.id IN (SELECT x.id FROM teacher_learning.teacher x WHERE x.name ILIKE %[1]s OR x.number ILIKE %[1]s OR x.email ILIKE %[1]s OR x.phone LIKE %[1]s
+ UNION ALL SELECT x.teacher_id FROM teacher_learning.teacher_school x JOIN school y ON y.id = x.school_id WHERE x.ends_on IS NULL AND y.name ILIKE %[1]s
+ UNION ALL SELECT x.teacher_id FROM teacher_learning.teacher_school x JOIN teacher_learning.prospect y ON y.id = x.prospect_id WHERE x.ends_on IS NULL AND y.name ILIKE %[1]s)`
+
 const teacherFrom = `teacher_learning.teacher t ` + placed
 
 func (v *view) teachersPage(rest []string) (*screensv1.GetPageResponse, error) {
@@ -68,7 +75,7 @@ func (v *view) teachersPage(rest []string) (*screensv1.GetPageResponse, error) {
 	v.scope(&w)
 	q, sought := v.sought()
 	if q != "" {
-		w.and("t.name ILIKE %[1]s OR t.number ILIKE %[1]s OR t.email ILIKE %[1]s OR t.phone LIKE %[1]s OR s.name ILIKE %[1]s OR p.name ILIKE %[1]s", like(q))
+		w.and(soughtTeacher, like(q))
 	}
 	if course.Value != "" || state.Value != "" {
 		w.and("EXISTS (SELECT 1 FROM teacher_learning.application a JOIN teacher_learning.cohort h ON h.id = a.cohort_id WHERE a.teacher_id = t.id AND (%[1]s = '' OR h.course_id::text = %[1]s) AND "+strings.ReplaceAll(stateOr(state.Value), "%", "%%")+")", course.Value)

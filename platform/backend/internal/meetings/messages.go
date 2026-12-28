@@ -437,8 +437,9 @@ func (w *Worker) send(ctx context.Context) (int, error) {
 	now := w.Now()
 	var batch []message
 	if err := pgx.BeginTxFunc(ctx, w.Pool, pgx.TxOptions{AccessMode: pgx.ReadWrite}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `UPDATE org_structure.meeting_message SET tries = tries + 1, due_at = $1::timestamptz + interval '2 minutes' WHERE id IN (SELECT id FROM org_structure.meeting_message WHERE state = 'waiting' AND due_at <= $1 AND channel = ANY($2) ORDER BY due_at LIMIT 50 FOR UPDATE SKIP LOCKED)
- RETURNING id::text, person_id::text, occasion, channel, tries`, now, channels)
+		rows, err := tx.Query(ctx, `WITH taken AS (UPDATE org_structure.meeting_message SET tries = tries + 1, due_at = $1::timestamptz + interval '2 minutes' WHERE id IN (SELECT id FROM org_structure.meeting_message WHERE state = 'waiting' AND due_at <= $1 AND channel = ANY($2) ORDER BY due_at LIMIT 50 FOR UPDATE SKIP LOCKED)
+ RETURNING id::text, person_id::text, occasion, channel, tries, created_at)
+ SELECT id, person_id, occasion, channel, tries FROM taken ORDER BY created_at, id`, now, channels)
 		if err != nil {
 			return err
 		}

@@ -345,7 +345,7 @@ func (r *learningRun) crawl() {
 				continue
 			}
 			seen[at] = true
-			if strings.Contains(at, "/export.") || strings.Contains(at, "/file/") || strings.Contains(at, "/uploads/template") {
+			if strings.Contains(at, "/export.") || strings.Contains(at, "/export/") || strings.Contains(at, "/file/") || strings.Contains(at, "/uploads/template") {
 				if status, _, raw := pages.file(who, at); status != http.StatusOK {
 					r.t.Errorf("%s: the file %s answers %d: %s", who, at, status, shorten(string(raw)))
 				}

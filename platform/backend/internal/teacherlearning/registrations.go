@@ -71,7 +71,7 @@ func (v *view) registrationsPage(rest []string) (*screensv1.GetPageResponse, err
 	}
 	q, sought := v.sought()
 	if q != "" {
-		w.and("t.name ILIKE %[1]s OR t.email ILIKE %[1]s OR t.phone LIKE %[1]s OR a.reference ILIKE %[1]s OR s.name ILIKE %[1]s OR p.name ILIKE %[1]s", like(q))
+		w.and("a.reference ILIKE %[1]s OR "+soughtTeacher, like(q))
 	}
 	switch v.tab {
 	case "onboarding":

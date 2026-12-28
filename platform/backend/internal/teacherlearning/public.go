@@ -648,9 +648,12 @@ func (s *Sender) Once(ctx context.Context) error {
 	for {
 		var batch []message
 		c := s.Desk.System(ctx)
+		// In the order they were written: "you have a place" comes before
+		// "you finished".
 		if err := c.InTx(func() (err error) {
-			batch, err = desk.Rows[message](c, `UPDATE teacher_learning.message m SET tries = m.tries + 1, due_at = $1::timestamptz + interval '5 minutes' FROM teacher_learning.teacher t WHERE t.id = m.teacher_id AND m.id IN (SELECT id FROM teacher_learning.message WHERE state = 'waiting' AND due_at <= $1 AND channel = ANY($2) ORDER BY due_at LIMIT 50 FOR UPDATE SKIP LOCKED)
- RETURNING m.id::text, m.channel, m.subject, m.body, t.email, t.phone, m.tries`, s.Now(), channels)
+			batch, err = desk.Rows[message](c, `WITH taken AS (UPDATE teacher_learning.message m SET tries = m.tries + 1, due_at = $1::timestamptz + interval '5 minutes' FROM teacher_learning.teacher t WHERE t.id = m.teacher_id AND m.id IN (SELECT id FROM teacher_learning.message WHERE state = 'waiting' AND due_at <= $1 AND channel = ANY($2) ORDER BY due_at LIMIT 50 FOR UPDATE SKIP LOCKED)
+ RETURNING m.id::text, m.channel, m.subject, m.body, t.email, t.phone, m.tries, m.created_at)
+ SELECT id, channel, subject, body, email, phone, tries FROM taken ORDER BY created_at, id`, s.Now(), channels)
 			return err
 		}); err != nil {
 			return err
