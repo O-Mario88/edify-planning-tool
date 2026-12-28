@@ -48,6 +48,7 @@ func (s *Service) Routes() []desk.Route {
 		{Path: at + "/share/" + part, Drawer: s.shareForm},
 		{Path: at + "/complete", Drawer: s.completeForm, Save: s.saveComplete, Own: true},
 		{Path: at + "/follow-up", Drawer: s.followForm, Save: s.saveFollow},
+		{Path: at + "/support/" + part, Drawer: s.helpForm, Save: s.saveHelp},
 		{Path: Root + "/actions/" + part + "/done", Drawer: s.doneForm, Save: s.saveDone},
 	}
 	for i := range list {
@@ -1014,8 +1015,8 @@ func (s *Service) saveAttend(c *desk.Call) (desk.Answer, error) {
 }
 
 type person struct {
-	ID, Name, School, Kind, Attendance, Trouble, Outcome, Token string
-	Support                                                     bool
+	ID, Country, Name, School, Kind, Attendance, Trouble, Outcome, Token string
+	Support                                                              bool
 }
 
 func (s *Service) person(c *desk.Call) (Meeting, person, error) {
@@ -1024,7 +1025,7 @@ func (s *Service) person(c *desk.Call) (Meeting, person, error) {
 		return m, person{}, err
 	}
 	var p person
-	found, err := c.One(`SELECT id::text, name, school_name, kind, attendance, trouble, outcome, needs_support FROM org_structure.meeting_person WHERE id = $1::uuid AND session_id = $2::uuid AND country_id::text = ANY($3) AND removed_at IS NULL`, []any{c.Args[1], m.ID, orgstructure.IDs(in)}, &p.ID, &p.Name, &p.School, &p.Kind, &p.Attendance, &p.Trouble, &p.Outcome, &p.Support)
+	found, err := c.One(`SELECT id::text, country_id::text, name, school_name, kind, attendance, trouble, outcome, needs_support FROM org_structure.meeting_person WHERE id = $1::uuid AND session_id = $2::uuid AND country_id::text = ANY($3) AND removed_at IS NULL`, []any{c.Args[1], m.ID, orgstructure.IDs(in)}, &p.ID, &p.Country, &p.Name, &p.School, &p.Kind, &p.Attendance, &p.Trouble, &p.Outcome, &p.Support)
 	if err == nil && !found {
 		err = desk.Refuse("This person is not on the list.")
 	}
@@ -1198,6 +1199,37 @@ func (s *Service) followForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	d := desk.Day("due", "Due", "", true, "")
 	d.GetField().MinDate = c.Today().Format(time.DateOnly)
 	return desk.Form("Assign a follow-up", m.Title, "Assign", desk.Area("what", "What is to be done", "", true, 500, ""), desk.Select("to_whom", "By", "", true, staff.Options("Choose a person")), d, desk.Select("country", "Country", "", false, countryChoices(in).Options("All of them"))), nil
+}
+
+// helpForm asks somebody to help one person who was at a meeting, or who
+// asked for help to come to it.
+func (s *Service) helpForm(c *desk.Call) (*screensv1.PageDrawer, error) {
+	_, p, err := s.person(c)
+	if err != nil {
+		return nil, err
+	}
+	form, err := s.followForm(c)
+	if err != nil {
+		return nil, err
+	}
+	form.Title = "Arrange support for " + p.Name
+	return form, nil
+}
+
+func (s *Service) saveHelp(c *desk.Call) (desk.Answer, error) {
+	_, p, err := s.person(c)
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	due, ok := desk.ISODay(c.Values.Text("due"))
+	if !ok {
+		return desk.Answer{}, desk.Refuse("Choose the day it is due.")
+	}
+	if _, err := s.Assign(c, c.Args[0], Action{Kind: "support", Person: p.ID, What: firstOf(c.Values.Text("what"), "Help "+p.Name), AssignedTo: c.Values.Text("to_whom"), Country: p.Country, Due: due}); err != nil {
+		return desk.Answer{}, err
+	}
+	_, err = c.Exec(`UPDATE org_structure.meeting_person SET needs_support = true WHERE id = $1::uuid`, p.ID)
+	return desk.Answer{Message: "Assigned. It is on their To-Do list."}, err
 }
 
 func (s *Service) saveFollow(c *desk.Call) (desk.Answer, error) {

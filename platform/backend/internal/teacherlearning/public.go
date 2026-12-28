@@ -627,6 +627,10 @@ func (s *Sender) Run(ctx context.Context, ready func(context.Context) error) {
 // Once sends what is due. A message is taken by one sender; that a provider
 // took it is not that anybody got it, and is never called so.
 func (s *Sender) Once(ctx context.Context) error {
+	day := s.Desk.System(ctx)
+	if err := day.InTx(func() error { return s.round(day) }); err != nil {
+		return err
+	}
 	channels := []string{}
 	if s.Mail != nil {
 		channels = append(channels, "email")

@@ -300,6 +300,45 @@ func (s *Service) Remind(c *desk.Call) error {
 	return nil
 }
 
+// Late tells people of the follow-ups they have not done by their day, and
+// whoever they report to: in one notice each, in the morning, and again
+// after a week.
+func (s *Service) Late(c *desk.Call) error {
+	if c.Now.In(homecountry.Zone()).Hour() < 8 {
+		return nil
+	}
+	list, err := desk.Rows[struct {
+		User, Name, Lead, What string
+		N                      int
+	}](c, `WITH late AS (UPDATE org_structure.meeting_action x SET told_on = $1::date WHERE x.done_at IS NULL AND x.due_on < $1::date AND (x.told_on IS NULL OR x.told_on <= $1::date - 7) RETURNING x.assigned_to, x.what, x.due_on)
+ SELECT u.id, u.name, COALESCE((SELECT l.user_id FROM staff_profile f JOIN staff_supervisor_assignment v ON v.supervisee_id = f.id JOIN staff_profile l ON l.id = v.supervisor_id WHERE f.user_id = u.id ORDER BY v.id LIMIT 1), ''),
+  (array_agg(late.what ORDER BY late.due_on, late.what))[1], count(*)::int FROM late JOIN "user" u ON u.id = late.assigned_to GROUP BY u.id, u.name ORDER BY u.id`, c.Today())
+	if err != nil {
+		return err
+	}
+	tell := func(to, title, body string) {
+		c.Tells(desk.Notice{Event: "meeting.action_late", Category: "schedule", Priority: "normal", Title: title, Body: cut(body, 500), Kind: "meeting_action", ID: to}, to)
+	}
+	team, leads := map[string][]string{}, []string{}
+	for _, x := range list {
+		body := x.What
+		if x.N > 1 {
+			body += ", and " + strconv.Itoa(x.N-1) + " more"
+		}
+		tell(x.User, "A meeting follow-up is late", body+".")
+		if x.Lead != "" {
+			if team[x.Lead] == nil {
+				leads = append(leads, x.Lead)
+			}
+			team[x.Lead] = append(team[x.Lead], x.Name+": "+body)
+		}
+	}
+	for _, lead := range leads {
+		tell(lead, "Meeting follow-ups are late in your team", strings.Join(team[lead], "; ")+".")
+	}
+	return nil
+}
+
 // Mailer hands an email to its provider, and Texter an SMS: no error means
 // the provider took it, never that anyone got it.
 type Mailer func(ctx context.Context, to, subject, body string) (ref string, err error)
@@ -347,7 +386,10 @@ func (w *Worker) Once(ctx context.Context) error {
 		if _, err := w.Service.Follow(c); err != nil {
 			return err
 		}
-		return w.Service.Remind(c)
+		if err := w.Service.Remind(c); err != nil {
+			return err
+		}
+		return w.Service.Late(c)
 	}); err != nil {
 		return err
 	}

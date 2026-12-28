@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/meetings"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teacherlearning"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 const learningRoot = "/teacher-learning"
@@ -29,13 +31,13 @@ const learningRoot = "/teacher-learning"
 // clearLearning takes away what the tests of teacher online learning made.
 // Nothing else is in the test database's own tables of it.
 const clearLearning = `DO $$ BEGIN
- DELETE FROM org_structure.meeting_message WHERE person_id IN (SELECT id FROM org_structure.meeting_person WHERE teacher_id IS NOT NULL); DELETE FROM org_structure.meeting_person WHERE teacher_id IS NOT NULL;
- DELETE FROM teacher_learning.message; DELETE FROM teacher_learning.advice_done; DELETE FROM teacher_learning.report; DELETE FROM teacher_learning.feedback;
+ DELETE FROM org_structure.meeting_message WHERE person_id IN (SELECT id FROM org_structure.meeting_person WHERE teacher_id IS NOT NULL); DELETE FROM org_structure.meeting_action WHERE person_id IN (SELECT id FROM org_structure.meeting_person WHERE teacher_id IS NOT NULL); DELETE FROM org_structure.meeting_person WHERE teacher_id IS NOT NULL;
+ DELETE FROM teacher_learning.message; DELETE FROM teacher_learning.advice_done; DELETE FROM teacher_learning.told; DELETE FROM teacher_learning.report; DELETE FROM teacher_learning.feedback;
  DELETE FROM teacher_learning.observation; DELETE FROM teacher_learning.progress; DELETE FROM teacher_learning.upload_row; DELETE FROM teacher_learning.upload;
  DELETE FROM teacher_learning.resource; DELETE FROM teacher_learning.application_event; DELETE FROM teacher_learning.application; DELETE FROM teacher_learning.teacher_school;
  UPDATE teacher_learning.teacher SET merged_into = NULL; DELETE FROM teacher_learning.teacher; DELETE FROM teacher_learning.prospect_event; DELETE FROM teacher_learning.prospect;
  DELETE FROM teacher_learning.link; DELETE FROM teacher_learning.cohort_country; DELETE FROM teacher_learning.cohort; DELETE FROM teacher_learning.course_target; DELETE FROM teacher_learning.course;
- DELETE FROM notification WHERE context_type IN ('teacher_look', 'teacher_prospect', 'teacher_cohort', 'teacher_report');
+ DELETE FROM notification WHERE context_type IN ('teacher_look', 'teacher_prospect', 'teacher_cohort', 'teacher_report', 'teacher_prospects', 'teacher_schools') OR source_event_type = 'meeting.action_late';
 END $$`
 
 type learningRun struct {
@@ -260,6 +262,45 @@ func TestATeacherFromRegistrationToClassroom(t *testing.T) {
 	teacher := r.text(`SELECT teacher_id::text FROM teacher_learning.application WHERE id::text = $1`, a)
 	r.shows("cceo", learningRoot+"/teachers/"+teacher+"?tab=certificates", "Ada Teacher", "C-1")
 	r.hides("cceo", learningRoot+"/teachers/"+r.text(`SELECT teacher_id::text FROM teacher_learning.application WHERE id::text = $1`, b))
+	// The same record speaks on the pages that were there before.
+	cluster := r.text(`SELECT COALESCE(cluster_id, '') FROM school WHERE id = $1`, r.school)
+	place := r.text(`SELECT sub_region_id FROM district WHERE id = $1`, r.district)
+	if cluster != "" {
+		r.shows("cceo", "/clusters/"+cluster, "Teacher online learning")
+	}
+	r.shows("cd", "/districts/"+r.district, "Teacher online learning")
+	r.shows("cd", "/sub-regions/"+place, "Teacher online learning by district")
+	r.shows("cd", "/country-profile", "Teacher online learning by sub-region")
+	r.shows("cd", "/staff/"+r.ids["cceo"], "Teacher online learning")
+	r.shows("cd", "/country-planning-oversight", "Teacher online learning by officer")
+	r.shows("cd", "/country-planning-oversight?view=trainings", "Teacher online learning by officer")
+	for _, who := range []string{"cd", "pl", "ia"} {
+		if got := r.page(who, "/core-schools-oversight"); strings.HasPrefix(got, "refused") {
+			t.Errorf("%s cannot open the Core schools: %s", who, shorten(got))
+		}
+	}
+	r.shows("pl", "/team-planning-oversight?view=trainings", "Training")
+	r.shows("rvp", "/dashboard", "Teacher online learning by country")
+	r.shows("pc", "/dashboard", "Teacher online learning by course")
+	r.shows("retl", "/edtech/workspace", "Teacher online learning by country")
+	for who, named := range map[string]bool{"cceo": true, "cd": true, "otc": true} {
+		profile, err := profileOf(r.tokens[who], r.school, "activities")
+		if err != nil {
+			t.Fatalf("%s opens the school's activities: %v", who, err)
+		}
+		text := protojson.Format(profile)
+		if !strings.Contains(text, "Teachers who learn online") || strings.Contains(text, "Ada Teacher") != named {
+			t.Errorf("%s reads the school's online teachers wrongly (names shown: %v)", who, !named)
+		}
+	}
+	// A goal the Regional Vice President gives counts it from the records.
+	end := r.text(`SELECT (CASE WHEN extract(month FROM now()) >= 10 THEN extract(year FROM now()) + 1 ELSE extract(year FROM now()) END)::int::text || '-09-30'`)
+	for measure, reads := range map[string]string{"learners_registered": "2", "learners_completed": "1", "learners_classroom": "100%"} {
+		r.saves("rvp", "/regional/priorities/new", map[string]string{"region_id": r.region, "title": "Goal " + measure, "measure": measure, "unit": "", "target": "50", "due_on": end})
+		goal := r.text(`SELECT id::text FROM org_structure.goal WHERE measure = $1`, measure)
+		r.saves("rvp", "/regional/priorities/"+goal+"/assign", map[string]string{"region_id": r.region, "person": r.ids["otc"], "target": "50", "weight": "1"})
+		r.shows("otc", "/regional/priorities/"+goal, "Goal "+measure, `"`+reads)
+	}
 	r.shows("otc", learningRoot+"/dashboard", "Teachers registered", "Registration to certificate")
 
 	// The prospective school turns out to be in Edify: its teacher keeps
@@ -473,6 +514,25 @@ func TestTeachersAnswerInvitationsWithoutAnAccount(t *testing.T) {
 	}
 	r.shows("otc", learningRoot+"/teachers/"+r.text(`SELECT teacher_id::text FROM teacher_learning.application WHERE id::text = $1`, ada)+"?tab=attendance", "Term planning for teachers")
 
+	// Somebody is asked to help Ada, is told when it is late, and does it.
+	r.shows("otc", "/todos", "Arrange support for teachers")
+	r.shows("otc", at, "Arrange support")
+	r.saves("otc", at+"/support/"+person, map[string]string{"what": "Lend her a tablet", "to_whom": r.ids["cceo"], "due": today})
+	action := r.text(`SELECT id::text FROM org_structure.meeting_action WHERE person_id::text = $1`, person)
+	r.shows("cceo", "/todos", "Lend her a tablet")
+	morning := time.Now().In(mustNairobi(t))
+	morning = time.Date(morning.Year(), morning.Month(), morning.Day()+1, 9, 0, 0, 0, morning.Location())
+	late := *d
+	late.Now = func() time.Time { return morning }
+	for range 2 {
+		if err := (&meetings.Worker{Pool: admin, Service: worker.Service, Desk: &late, Logger: d.Logger, Now: late.Now}).Once(r.ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.is("1", `SELECT count(*)::text FROM notification WHERE source_event_type = 'meeting.action_late' AND recipient_id = $1`, r.ids["cceo"])
+	r.saves("cceo", meetingRoot+"/actions/"+action+"/done", map[string]string{"note": "She has one from the school"})
+	r.is("false", `SELECT needs_support::text FROM org_structure.meeting_person WHERE id::text = $1`, person)
+
 	// A course's own opinion page opens once it is completed.
 	r.saves("otc", learningRoot+"/registrations/decide", map[string]string{"ids": ada, "to": "approved"})
 	r.saves("otc", learningRoot+"/onboarding/confirm", map[string]string{"ids": ada, "step": "activated", "on": today})
@@ -496,4 +556,53 @@ func TestTeachersAnswerInvitationsWithoutAnAccount(t *testing.T) {
 	r.is("5 4", `SELECT useful || ' ' || confident FROM teacher_learning.feedback`)
 	r.shows("otc", learningRoot+"/monitoring?tab=feedback", "My class talks more")
 	r.crawl()
+}
+
+// What nobody did in time is told in the morning: once, in one summary each,
+// to whoever it was asked of and the person they report to.
+func TestLateWorkIsToldInOneSummary(t *testing.T) {
+	r := startLearning(t, "capacity", "9")
+	name := r.text(`SELECT name FROM school WHERE id = $1`, r.school)
+	today := time.Now().In(mustNairobi(t))
+	for _, who := range []string{"One", "Two"} {
+		a := r.application(r.registers("You are registered", r.form(who+" Teacher", strings.ToLower(who)+"@example.test", "", name)))
+		r.saves("otc", learningRoot+"/registrations/decide", map[string]string{"ids": a, "to": "approved"})
+		r.saves("otc", learningRoot+"/onboarding/confirm", map[string]string{"ids": a, "step": "enrolled", "on": today.Format(time.DateOnly), "ref": who})
+		r.saves("otc", learningRoot+"/progress/"+a, map[string]string{"as_of": today.Format(time.DateOnly), "completed": today.Format(time.DateOnly), "percent": "100"})
+	}
+	r.registers("You are registered", r.form("Three Teacher", "three@example.test", "", "Hilltop Grace School"))
+	r.registers("You are registered", r.form("Four Teacher", "four@example.test", "", "Lakeside Grace School"))
+	r.exec(`UPDATE teacher_learning.observation SET due_on = current_date - 3; UPDATE teacher_learning.cohort SET opens_on = current_date - 20`)
+	r.shows("ia", "/todos", "Check the schools teachers named", "2 schools are not in Edify")
+
+	at := func(hour int) func() time.Time {
+		return func() time.Time {
+			return time.Date(today.Year(), today.Month(), today.Day()+1, hour, 0, 0, 0, homecountry.Zone())
+		}
+	}
+	round := func(now func() time.Time) {
+		t.Helper()
+		d := &desk.Desk{Pool: admin, Logger: slog.New(slog.NewTextHandler(os.Stderr, nil)), Now: now, Zone: homecountry.Zone()}
+		if err := (&teacherlearning.Sender{Desk: d, Logger: d.Logger, Now: now}).Once(r.ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const told = `SELECT count(*)::text FROM notification WHERE source_event_type = $1`
+	round(at(6))
+	r.is("0", told, "teacher_learning.look_late")
+	round(at(9))
+	round(at(10))
+	lead := r.text(`SELECT COALESCE((SELECT l.user_id FROM staff_profile f JOIN staff_supervisor_assignment v ON v.supervisee_id = f.id JOIN staff_profile l ON l.id = v.supervisor_id WHERE f.user_id = $1 ORDER BY v.id LIMIT 1), '')`, r.ids["cceo"])
+	want := "1"
+	if lead != "" {
+		want = "2"
+	}
+	r.is(want, told, "teacher_learning.look_late")
+	r.is("1", told+` AND recipient_id = $2 AND body LIKE '2 classrooms%'`, "teacher_learning.look_late", r.ids["cceo"])
+	r.is("1", told+` AND recipient_id = $2 AND body LIKE '%2 schools%'`, "teacher_learning.schools_unmatched", r.ids["ia"])
+	r.is("1", told+` AND recipient_id = $2`, "teacher_learning.few_schools", r.ids["cd"])
+	r.is("1", told+` AND recipient_id = $2`, "teacher_learning.few_schools", r.ids["otc"])
+	round(func() time.Time { return at(9)().AddDate(0, 0, 1) })
+	r.is(want, told, "teacher_learning.look_late")
+	r.is("1", told+` AND recipient_id = $2`, "teacher_learning.schools_unmatched", r.ids["ia"])
 }

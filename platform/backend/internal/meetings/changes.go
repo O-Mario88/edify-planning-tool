@@ -594,6 +594,11 @@ func (s *Service) Done(c *desk.Call, action, note string) error {
 	if !found {
 		return desk.Refuse("This follow-up is done already, or is not yours.")
 	}
+	// Somebody who was helped needs it no more, once all that was asked for
+	// them is done.
+	if _, err := c.Exec(`UPDATE org_structure.meeting_person p SET needs_support = false FROM org_structure.meeting_action x WHERE x.id::text = $1 AND p.id = x.person_id AND NOT EXISTS (SELECT 1 FROM org_structure.meeting_action y WHERE y.person_id = p.id AND y.done_at IS NULL)`, action); err != nil {
+		return err
+	}
 	if owner != c.Person.UserID {
 		c.Tells(desk.Notice{Event: "meeting.done", Category: "schedule", Priority: "low", Title: "Follow-up done", Body: cut(what, 300), Kind: "meeting", ID: orgstructure.ShortID(meeting), Sender: c.Person.UserID}, owner)
 	}

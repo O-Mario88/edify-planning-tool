@@ -651,6 +651,9 @@ func (v *view) register(m Meeting, countries []string, runs, begun bool) (*scree
 			if m.Status != Cancelled && (begun || m.Status == Completed) {
 				desk.Act(r, desk.Menu("Record", Root+"/"+m.ID+"/person/"+id))
 			}
+			if support && m.Status != Cancelled {
+				desk.Act(r, desk.Menu("Arrange support", Root+"/"+m.ID+"/support/"+id))
+			}
 			if m.Status != Cancelled {
 				r.PickId, r.PickLabel = id, "Select "+name
 			}

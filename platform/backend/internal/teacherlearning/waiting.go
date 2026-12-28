@@ -2,12 +2,10 @@ package teacherlearning
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
@@ -32,10 +30,9 @@ func (s *Service) Waiting(ctx context.Context, p auth.Principal) ([]Wait, error)
 		return nil, err
 	}
 	out := []Wait{}
-	for _, part := range []func(context.Context, *reader) ([]Wait, error){s.toRun, s.toSee, s.toFollow} {
+	for _, part := range []func(context.Context, *reader) ([]Wait, error){s.toRun, s.toVerify, s.toSee, s.toFollow} {
 		list, err := part(ctx, r)
-		var absent *pgconn.PgError
-		if errors.As(err, &absent) && slices.Contains([]string{"42P01", "3F000", "42501"}, absent.SQLState()) {
+		if notReady(err) {
 			// A copy whose database has not the tables yet: System Health says
 			// so, and everybody's To-Do list stays.
 			return nil, nil
@@ -62,6 +59,9 @@ func (s *Service) toRun(ctx context.Context, r *reader) ([]Wait, error) {
 	}](ctx, s.DB, "reading what waits", `SELECT 'decide', count(*)::int, min(created_at) FROM teacher_learning.application WHERE country_id::text = ANY($1) AND status IN ('received', 'review') HAVING count(*) > 0
  UNION ALL SELECT 'onboard', count(*)::int, min(decided_at) FROM teacher_learning.application WHERE country_id::text = ANY($1) AND status = 'approved' AND onboarding IN ('awaiting', 'exported', 'created', 'existing') HAVING count(*) > 0
  UNION ALL SELECT 'mend', count(*)::int, min(updated_at) FROM teacher_learning.application WHERE country_id::text = ANY($1) AND status = 'approved' AND onboarding IN ('correction', 'failed') HAVING count(*) > 0
+ UNION ALL SELECT 'orientation', count(*)::int, min((SELECT max(m.starts_at) FROM org_structure.meeting_person p JOIN org_structure.online_session m ON m.id = p.session_id WHERE p.teacher_id = t.id AND m.kind = 'orientation' AND p.outcome = 'again')) FROM `+teacherFrom+` WHERE t.merged_into IS NULL AND t.country_id::text = ANY($1) AND `+ruleOf("orientation").where+` HAVING count(*) > 0
+ UNION ALL SELECT 'help', count(DISTINCT p.teacher_id)::int, min(p.recorded_at) FROM org_structure.meeting_person p WHERE p.teacher_id IS NOT NULL AND p.needs_support AND p.removed_at IS NULL AND p.country_id::text = ANY($1)
+   AND NOT EXISTS (SELECT 1 FROM org_structure.meeting_action x WHERE x.person_id = p.id) HAVING count(*) > 0
  UNION ALL SELECT 'upload', count(*)::int, min(at) FROM teacher_learning.upload WHERE by_user_id = $2 AND state IN ('mapping', 'checking') HAVING count(*) > 0`, ids(m), r.p.UserID)
 	if err != nil {
 		return nil, err
@@ -76,6 +76,10 @@ func (s *Service) toRun(ctx context.Context, r *reader) ([]Wait, error) {
 			w.Title, w.About, w.Label, w.URL, days = "Onboard teachers in TalentLMS", regional.Plural(x.N, "approved teacher waits", "approved teachers wait"), "Onboard", Root+"/registrations?tab=onboarding", 7
 		case "mend":
 			w.Title, w.About, w.Label, w.URL, days = "Put right failed TalentLMS onboarding", regional.Plural(x.N, "teacher", "teachers"), "Open", Root+"/registrations?tab=onboarding&step=correction", 3
+		case "orientation":
+			w.Title, w.About, w.Label, w.URL, days = "Invite teachers who missed the orientation", regional.Plural(x.N, "teacher needs another", "teachers need another"), "Open", Root+"/monitoring?tab=recommendations&kind=orientation", 14
+		case "help":
+			w.Title, w.About, w.Label, w.URL, days = "Arrange support for teachers", regional.Plural(x.N, "teacher was marked as needing help", "teachers were marked as needing help"), "Open", Root+"/teachers?state=support", 7
 		case "upload":
 			w.Title, w.About, w.Label, w.URL, days = "Finish checking an upload", regional.Plural(x.N, "file is", "files are")+" not applied yet", "Open", Root+"/uploads", 2
 		}
@@ -84,6 +88,24 @@ func (s *Service) toRun(ctx context.Context, r *reader) ([]Wait, error) {
 		out = append(out, w)
 	}
 	return s.reportsDue(ctx, r, m, out)
+}
+
+// toVerify are the schools teachers named that Edify does not have, for who
+// assesses the country's schools: one line for them all.
+func (s *Service) toVerify(ctx context.Context, r *reader) ([]Wait, error) {
+	if r.role != "ImpactAssessment" || len(r.home) == 0 {
+		return nil, nil
+	}
+	var n int
+	var oldest *time.Time
+	if err := s.DB.QueryRow(ctx, `SELECT count(*)::int, min(p.created_at) FROM teacher_learning.prospect p WHERE p.country_id::text = ANY($1) AND p.status IN ('identified', 'review', 'verification')`, ids(r.home)).Scan(&n, &oldest); err != nil {
+		return nil, fail("reading the schools to check", err)
+	}
+	if n == 0 {
+		return nil, nil
+	}
+	due := oldest.AddDate(0, 0, 14)
+	return []Wait{{ID: "tl-verify", Title: "Check the schools teachers named", About: regional.Plural(n, "school is", "schools are") + " not in Edify", Label: "Check", URL: Root + "/schools?tab=prospects", Shape: Root + "/schools", Due: &due}}, nil
 }
 
 // reportsDue adds each kind of report whose last whole period, since the

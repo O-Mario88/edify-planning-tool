@@ -111,7 +111,9 @@ func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.
 	gatherings.Offer(d)
 	gatherings.Draw(d)
 	d.Add(gatherings.Routes()...)
-	d.Add(learningService(cfg, pool, gatherings, files).Routes()...)
+	learners := learningService(cfg, pool, gatherings, files)
+	learners.Draw(d)
+	d.Add(learners.Routes()...)
 	d.Add(helpdesk.Service{}.Routes()...)
 	forms.Programs, verifying.Programs = technology, technology
 	return d.Add(actiondesk.Routes()...).Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(programmes.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(country.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)

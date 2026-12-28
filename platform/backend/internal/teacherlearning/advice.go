@@ -51,6 +51,11 @@ var rules = []rule{
 	{"invite", "No teacher of the school learns online", "Send its teachers the registration link", "The school's CCEO", "school", `s.id, s.name, '/schools/' || s.id, r.country, COALESCE(NULLIF(s.school_type, ''), 'school') || ', ' || COALESCE(d.name, ''), NULL::timestamptz`, `school s JOIN region r ON r.id = s.region_id LEFT JOIN district d ON d.id = s.district_id`, `s.closed_at IS NULL AND NOT EXISTS (SELECT 1 FROM teacher_learning.teacher_school w JOIN teacher_learning.application a ON a.teacher_id = w.teacher_id AND ` + learnerstate.Of("registered") + ` WHERE w.school_id = s.id AND w.ends_on IS NULL)`, "", ""},
 }
 
+// ruleOf is a rule by its key.
+func ruleOf(key string) rule {
+	return rules[slices.IndexFunc(rules, func(r rule) bool { return r.Key == key })]
+}
+
 func (r rule) scoped(v *view, w *where) {
 	switch r.of {
 	case "teacher":
