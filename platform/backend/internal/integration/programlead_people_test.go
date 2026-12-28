@@ -170,3 +170,47 @@ func (r *regionalRun) uganda() string {
 	r.t.Helper()
 	return r.text(`SELECT id::text FROM country_registry.country WHERE code = 'UG'`)
 }
+
+// A report fills its own figures, keeps them when it is sent, and goes back
+// and forth until the Regional Vice President approves it.
+func TestAReportKeepsWhatWasSubmitted(t *testing.T) {
+	r, _ := startProgram(t)
+	const at = "/regional/program/reports"
+	r.refuses("cd", at+"/new", map[string]string{"kind": "monthly", "day": r.day(0)}, "not open to you")
+	r.refuses("rpl", at+"/new", map[string]string{"kind": "country", "day": r.day(0)}, "Choose the country")
+	r.saves("rpl", at+"/new", map[string]string{"kind": "monthly", "day": r.day(0)})
+	id := r.text(`SELECT id::text FROM program_lead.report WHERE region_id = $1::uuid`, r.region)
+	r.shows("rpl", at+"/"+id, "Uganda: targets and results", "Draft with live figures")
+	r.hides("rvp", at+"/"+id)
+	r.refuses("rpl", at+"/"+id+"/submit", nil, "Write the summary first")
+	r.saves("rpl", at+"/"+id+"/write", map[string]string{"summary": "On track & steady", "decisions": "Visit the north"})
+	r.saves("rpl", at+"/"+id+"/submit", nil)
+	r.shows("rvp", at+"/"+id, "On track", "Figures as they were on", "Ask for clarification")
+	r.hides("cd", at+"/"+id)
+	for ext, starts := range map[string]string{"pdf": "%PDF", "xlsx": "PK", "docx": "PK"} {
+		if code, body := r.download("rvp", at+"/"+id+"/report."+ext); code != 200 || !strings.HasPrefix(body, starts) {
+			t.Errorf("%s: %d, %d bytes", ext, code, len(body))
+		}
+		if code, _ := r.download("cd", at+"/"+id+"/report."+ext); code == 200 {
+			t.Errorf("the %s was given to a Country Director", ext)
+		}
+	}
+	r.refuses("rpl", at+"/"+id+"/approve", nil, "not open to you")
+	r.saves("rvp", at+"/"+id+"/clarify", map[string]string{"note": "Why the north?"})
+	r.saves("rpl", at+"/"+id+"/answer", map[string]string{"note": "Fewest visits"})
+	r.saves("rvp", at+"/"+id+"/return", map[string]string{"note": "Add the plan"})
+	r.saves("rpl", at+"/"+id+"/revise", nil)
+	second := r.text(`SELECT id::text FROM program_lead.report WHERE region_id = $1::uuid AND version = 2`, r.region)
+	r.shows("rpl", at+"/"+second, "On track", "Version 1")
+	r.saves("rpl", at+"/"+second+"/submit", nil)
+	r.saves("rvp", at+"/"+second+"/approve", map[string]string{"share": r.uganda()})
+	r.shows("cd", at+"/"+second, "Approved", "Visit the north")
+	r.hides("cceo", at)
+
+	r.saves("rpl", at+"/new", map[string]string{"kind": "country", "country": r.uganda(), "day": r.day(0)})
+	country := r.text(`SELECT id::text FROM program_lead.report WHERE region_id = $1::uuid AND kind = 'country'`, r.region)
+	r.saves("rpl", at+"/"+country+"/write", map[string]string{"summary": "Good month"})
+	r.saves("rpl", at+"/"+country+"/submit", nil)
+	r.refuses("rvp", at+"/"+country+"/approve", nil, "not open to you")
+	r.saves("cd", at+"/"+country+"/approve", map[string]string{"note": "Seen"})
+}

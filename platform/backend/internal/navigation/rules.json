@@ -4795,6 +4795,13 @@
               "url": "/schools"
             },
             {
+              "icon": 11,
+              "label": "Weekly Advance Request",
+              "native": true,
+              "page_key": "weekly_fund_request",
+              "url": "/fund-requests/weekly"
+            },
+            {
               "icon": 12,
               "label": "Team Performance",
               "native": true,
@@ -4820,6 +4827,20 @@
         },
         {
           "items": [
+            {
+              "icon": 14,
+              "label": "Budget",
+              "native": true,
+              "page_key": "monthly_budget",
+              "url": "/budget"
+            },
+            {
+              "icon": 15,
+              "label": "Work Plan",
+              "native": true,
+              "page_key": "work_plan",
+              "url": "/work-plan"
+            },
             {
               "icon": 16,
               "label": "Decision Log",

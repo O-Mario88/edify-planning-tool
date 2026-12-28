@@ -37,7 +37,8 @@
     "PartnerAdmin",
     "PartnerFieldOfficer",
     "Program Lead",
-    "ProjectCoordinator"
+    "ProjectCoordinator",
+    "RegionalProgramLead"
   ],
   "planning_speed_kmh": 30,
   "school_profile_roles": [

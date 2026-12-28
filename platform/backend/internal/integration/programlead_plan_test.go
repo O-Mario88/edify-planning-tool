@@ -1,0 +1,79 @@
+//go:build integration
+
+package integration
+
+import (
+	"testing"
+	"time"
+)
+
+// The Regional Program Lead plans and holds their own regional work, which
+// reaches their plan, budget and calendar, and can change nobody else's
+// (RPL-18 to RPL-26).
+func TestTheRegionalProgramLeadPlansTheirOwnWorkOnly(t *testing.T) {
+	r, school := startProgram(t)
+	r.dropsMeetingWork()
+	day := openDay(time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 21))
+	r.saves("rpl", meetingRoot+"/plan", r.plan(day))
+	at := meetingRoot + "/" + r.newest()
+	activity := r.text(`SELECT activity_id FROM org_structure.online_session WHERE id::text = $1`, r.newest())
+	r.is(r.ids["rpl"], `SELECT sp.user_id FROM activity a JOIN staff_profile sp ON sp.id = a.responsible_staff_id WHERE a.id = $1`, activity)
+	r.shows("rpl", at, "Uganda", "Send invitations")
+	r.shows("rpl", "/my-plan", "Term planning")
+	r.shows("rpl", "/my-plan/"+activity, "Term planning")
+	for _, page := range []string{"/planning", "/budget", "/work-plan", "/fund-requests/weekly", "/completed-activities"} {
+		r.shows("rpl", page, "header")
+	}
+	r.refuses("cceo", at+"/cancel", map[string]string{"reason": "x"}, "")
+
+	theirs := r.text(`SELECT a.id FROM activity a JOIN "user" u ON u.id = a.responsible_staff_id WHERE u.active_role = 'CCEO' AND a.deleted_at IS NULL ORDER BY a.id LIMIT 1`)
+	was := r.text(`SELECT planned_date::text FROM activity WHERE id = $1`, theirs)
+	before := r.text(`SELECT row(status, planned_date, responsible_staff_id, updated_at)::text FROM activity WHERE id = $1`, theirs)
+	cluster := r.text(`SELECT id FROM cluster WHERE deleted_at IS NULL ORDER BY id LIMIT 1`)
+	district := r.text(`SELECT district_id FROM cluster WHERE id = $1`, cluster)
+	member := r.text(`SELECT id FROM school WHERE cluster_id = $1 AND deleted_at IS NULL ORDER BY id LIMIT 1`, cluster)
+	loose := r.text(`SELECT id FROM school WHERE deleted_at IS NULL AND cluster_id IS DISTINCT FROM $1 ORDER BY id LIMIT 1`, cluster)
+	clusterWas := `SELECT row(c.name, c.district_id, c.deleted_at, (SELECT count(*) FROM school WHERE cluster_id = c.id))::text FROM cluster c WHERE c.id = $1`
+	grouped := r.text(clusterWas, cluster)
+	day1 := day.Format(time.DateOnly)
+	try := func() {
+		for path, values := range map[string]map[string]string{
+			"/my-plan/" + theirs + "/reschedule-drawer":               {"planned_date": day1, "new_date": day1, "reason": "x"},
+			"/my-plan/" + theirs + "/cancel-drawer":                   {"reason": "x"},
+			"/my-plan/" + theirs + "/edit-drawer":                     {"purpose": "x"},
+			"/my-plan/" + theirs + "/complete-drawer":                 {"notes": "x"},
+			"/activities/" + theirs + "/start/action":                 {},
+			"/activities/" + theirs + "/submit/action":                {},
+			"/activities/" + theirs + "/salesforce-id/action":         {"salesforce_id": "x"},
+			"/planning/schedule-modal?school_id=" + school:            {"planned_date": day1, "activity_type": "school_visit"},
+			"/planning/schedule-modal?cluster_id=" + cluster:          {"planned_date": day1, "activity_type": "cluster_meeting"},
+			"/planning/assign-partner-modal?school_id=" + school:      {"planned_date": day1},
+			"/clusters/" + cluster + "/bulk-assign-drawer":            {"school_ids": loose, "schools": loose},
+			"/clusters/" + cluster + "/edit-drawer":                   {"name": "x", "district_id": district},
+			"/clusters/" + cluster + "/delete":                        {"reason": "x"},
+			"/clusters/" + cluster + "/schools/" + member + "/remove": {"reason": "x"},
+			"/clusters/create-drawer":                                 {"name": "Journey", "district_id": district},
+			"/schools/" + school + "/edit-drawer":                     {"name": "x"},
+			"/schools/" + school + "/take":                            {},
+		} {
+			r.refuses("rpl", path, values, "")
+		}
+	}
+	try()
+	r.is(grouped, clusterWas, cluster)
+	// Nor a cluster nobody holds.
+	holder := r.text(`SELECT COALESCE(responsible_staff_id, '') FROM cluster WHERE id = $1`, cluster)
+	r.exec(`UPDATE cluster SET responsible_staff_id = NULL WHERE id = $1`, cluster)
+	r.t.Cleanup(func() {
+		r.exec(`UPDATE cluster SET responsible_staff_id = NULLIF($2, '') WHERE id = $1`, cluster, holder)
+	})
+	// Nor work of theirs that is still to come.
+	r.exec(`UPDATE activity SET status = 'scheduled', planned_date = $2::date WHERE id = $1`, theirs, day1)
+	r.t.Cleanup(func() {
+		r.exec(`UPDATE activity SET status = 'completed', planned_date = $2::date WHERE id = $1`, theirs, was)
+	})
+	before = r.text(`SELECT row(status, planned_date, responsible_staff_id, updated_at)::text FROM activity WHERE id = $1`, theirs)
+	try()
+	r.is(before, `SELECT row(status, planned_date, responsible_staff_id, updated_at)::text FROM activity WHERE id = $1`, theirs)
+	r.is(grouped, clusterWas, cluster)
+}

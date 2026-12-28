@@ -216,7 +216,7 @@
       "schools_list": false
     },
     "RegionalProgramLead": {
-      "add_schools": false,
+      "add_schools": true,
       "assign_partner": false,
       "bulk_schedule": false,
       "create": false,
@@ -225,7 +225,7 @@
       "page": false,
       "plan": false,
       "schedule": false,
-      "schools_list": false
+      "schools_list": true
     },
     "RegionalVicePresident": {
       "add_schools": false,

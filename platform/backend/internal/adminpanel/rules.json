@@ -792,7 +792,8 @@
     "ImpactAssessment",
     "OnlineTrainingCoordinator",
     "Program Lead",
-    "ProjectCoordinator"
+    "ProjectCoordinator",
+    "RegionalProgramLead"
   ],
   "missing_lines": {
     "companion_gone_statuses": [

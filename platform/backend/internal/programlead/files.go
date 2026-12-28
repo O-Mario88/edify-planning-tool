@@ -102,6 +102,9 @@ func (s *Service) fileOf(ctx context.Context, p auth.Principal, kind, id string)
 // Export is a page's tables as a workbook, built by the page itself, so that
 // a file never holds what the page would not show its reader.
 func (s *Service) Export(target string) (func(context.Context, auth.Principal, url.Values) (string, []byte, bool, error), bool) {
+	if m := reportFile.FindStringSubmatch(target); m != nil {
+		return s.reportFile(m[1], m[2]), true
+	}
 	page, ok := strings.CutSuffix(strings.TrimSuffix(target, "/"), "/export")
 	if !ok || !strings.HasPrefix(page, Root+"/") {
 		return nil, false

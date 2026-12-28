@@ -112,6 +112,10 @@ func (r *regionalRun) hides(who, path string) {
 const clearRegional = `DO $$ DECLARE mine uuid[] := ARRAY(SELECT id FROM org_structure.region WHERE code LIKE 'ZT%'); tasks varchar[]; BEGIN
  tasks := ARRAY(SELECT task_id FROM org_structure.task WHERE region_id = ANY(mine));
  DELETE FROM program_lead.follow_up WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.report_event WHERE report_id IN (SELECT id FROM program_lead.report WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.report WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.recommendation WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.weighting WHERE region_id = ANY(mine);
  DELETE FROM program_lead.kept_file WHERE of_id IN (SELECT id FROM program_lead.observation WHERE region_id = ANY(mine) UNION SELECT id FROM program_lead.review WHERE region_id = ANY(mine) UNION SELECT id FROM program_lead.practice WHERE region_id = ANY(mine) UNION SELECT id FROM program_lead.coaching WHERE region_id = ANY(mine));
  DELETE FROM program_lead.observation_rating WHERE observation_id IN (SELECT id FROM program_lead.observation WHERE region_id = ANY(mine));
  DELETE FROM program_lead.observation WHERE region_id = ANY(mine);

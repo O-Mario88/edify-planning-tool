@@ -99,8 +99,8 @@
     },
     "RegionalProgramLead": {
       "open_school": false,
-      "trainings": false,
-      "visits": false
+      "trainings": true,
+      "visits": true
     },
     "RegionalVicePresident": {
       "open_school": false,

@@ -42,7 +42,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(followForms(), ruleForms(), qualityForms(), reviewForms(), peopleForms(), practiceForms()) {
+	for _, a := range slices.Concat(followForms(), ruleForms(), qualityForms(), reviewForms(), peopleForms(), practiceForms(), reportForms()) {
 		out = append(out, s.route(a))
 	}
 	return out
@@ -88,6 +88,7 @@ func init() {
 		"reviews":    {reads: (*reader).reviewsWork, build: (*view).reviews},
 		"people":     {opens: signedIn, reads: shared, tabs: peopleTabs, build: (*view).peoples},
 		"practices":  {reads: shared, build: (*view).practices},
+		"reports":    {reads: (*reader).reviewsWork, build: (*view).reports},
 		"follow-ups": {opens: signedIn, reads: (*reader).watches, build: (*view).followUps},
 	}
 }
@@ -282,6 +283,7 @@ var menu = []struct{ page, label, icon string }{
 	{"quality", "Quality Assurance", "verification"},
 	{"people", "Coaching and Development", "team"},
 	{"practices", "Good Practices", "impact"},
+	{"reports", "Program Reports", "reports"},
 	{"follow-ups", "Follow-ups", "my_actions"},
 }
 

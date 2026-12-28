@@ -83,7 +83,7 @@ func (s *Service) subject(ctx ctxt, r *reader, kind, id, fy string) (subject, er
 		var kindOf string
 		err = one(`SELECT COALESCE(NULLIF(a.activity_name_snapshot, ''), a.activity_type), a.activity_type, COALESCE(sc.country_id, ra.country_id, ha.country_id)::text FROM activity a LEFT JOIN school s ON s.id = a.school_id
  LEFT JOIN country_registry.school_country sc ON sc.school_id = s.id AND sc.effective_from <= current_date AND (sc.effective_until IS NULL OR sc.effective_until > current_date) LEFT JOIN cluster cl ON cl.id = a.cluster_id LEFT JOIN district d ON d.id = cl.district_id
- LEFT JOIN region r ON r.id = COALESCE(s.region_id, cl.region_id, d.region_id) LEFT JOIN country_registry.country_alias ra ON ra.alias = btrim(r.country) LEFT JOIN staff_profile h ON h.id = a.responsible_staff_id LEFT JOIN country_registry.country_alias ha ON ha.alias = h.country
+ LEFT JOIN region r ON r.id = COALESCE(s.region_id, cl.region_id, d.region_id) LEFT JOIN country_registry.country_alias ra ON ra.alias = btrim(r.country) LEFT JOIN staff_profile h ON h.id = a.responsible_staff_id OR h.user_id = a.responsible_staff_id LEFT JOIN country_registry.country_alias ha ON ha.alias = h.country
  WHERE a.id = $1 AND a.deleted_at IS NULL`, &x.Name, &kindOf, &x.Country)
 	case "partner":
 		// A partner works in more than one country: the link says which.

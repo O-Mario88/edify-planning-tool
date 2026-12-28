@@ -374,7 +374,7 @@
   "Program Lead": "/budget?period=month",
   "ProjectCoordinator": "/budget?period=month",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/budget?period=month",
   "RegionalVicePresident": "/budget?period=month"
  },
  "/budgets/monthly?fy=2026": {
@@ -395,7 +395,7 @@
   "Program Lead": "/budget?fy=2026&period=month",
   "ProjectCoordinator": "/budget?fy=2026&period=month",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/budget?fy=2026&period=month",
   "RegionalVicePresident": "/budget?fy=2026&period=month"
  },
  "/budgets/monthly?fy=2026&period=quarter": {
@@ -416,7 +416,7 @@
   "Program Lead": "/budget?fy=2026&period=quarter",
   "ProjectCoordinator": "/budget?fy=2026&period=quarter",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/budget?fy=2026&period=quarter",
   "RegionalVicePresident": "/budget?fy=2026&period=quarter"
  },
  "/cluster-management/": {
@@ -563,7 +563,7 @@
   "Program Lead": "/clusters",
   "ProjectCoordinator": "forbidden",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "forbidden",
   "RegionalVicePresident": "refused"
  },
  "/clusters/schedule-activity": {
@@ -584,7 +584,7 @@
   "Program Lead": "/clusters",
   "ProjectCoordinator": "/clusters",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "forbidden",
   "RegionalVicePresident": "refused"
  },
  "/core-school-health": {
@@ -773,7 +773,7 @@
   "Program Lead": "/fund-requests/weekly",
   "ProjectCoordinator": "/fund-requests/weekly",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/fund-requests/weekly",
   "RegionalVicePresident": "refused"
  },
  "/fund-requests/generate-request": {
@@ -794,7 +794,7 @@
   "Program Lead": "/fund-requests/weekly",
   "ProjectCoordinator": "/fund-requests/weekly",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/fund-requests/weekly",
   "RegionalVicePresident": "refused"
  },
  "/fund-requests/receipt-confirm": {
@@ -815,7 +815,7 @@
   "Program Lead": "/fund-requests/weekly",
   "ProjectCoordinator": "/fund-requests/weekly",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/fund-requests/weekly",
   "RegionalVicePresident": "refused"
  },
  "/ia/attribution/": {
@@ -1046,7 +1046,7 @@
   "Program Lead": "/my-plan",
   "ProjectCoordinator": "/my-plan",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/my-plan",
   "RegionalVicePresident": "refused"
  },
  "/my-targets/mscs": {
@@ -1508,7 +1508,7 @@
   "Program Lead": "/programme-rollout?view=trainings",
   "ProjectCoordinator": "page",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "page",
   "RegionalVicePresident": "refused"
  }
 }

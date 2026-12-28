@@ -441,8 +441,8 @@
     "RegionalProgramLead": {
       "country": false,
       "data_export": true,
-      "export": false,
-      "page": false,
+      "export": true,
+      "page": true,
       "strip": false
     },
     "RegionalVicePresident": {

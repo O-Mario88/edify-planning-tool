@@ -579,7 +579,9 @@
       "strategicPriorities.view"
     ],
     "RegionalProgramLead": [
+      "activity.complete",
       "activityCatalogue.view",
+      "activityCost.operational.view",
       "activityCost.reference.view",
       "analytics.view",
       "budget.viewSummary",
@@ -588,7 +590,10 @@
       "milestones.viewProgress",
       "partner.view",
       "partnerMonitoring.view",
+      "planning.create",
+      "planning.manualActivity.create",
       "planning.view",
+      "rateCard.operational.view",
       "rateCard.reference.view",
       "school.view",
       "schoolDirectory.view",

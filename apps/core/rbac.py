@@ -605,8 +605,10 @@ ROLE_PERMISSIONS: dict[EdifyRole, list[Permission]] = {
         P.CLUSTER_VIEW,
         P.SSA_VIEW,
         P.SSA_ACTIVITY_MAPPING_VIEW,
-        # Reads the plans; the absence of PLANNING_CREATE is what stops them
-        # scheduling anything into a Lead's or a CCEO's portfolio.
+        # Plans their own regional work (2026-12-28). A Lead's or a CCEO's
+        # portfolio stays closed: they are in no scheduling role of
+        # apps.core.scoping, so no school, cluster or partner plan takes them.
+        *REGIONAL_PLANNER_PERMISSIONS,
         P.PLANNING_VIEW,
         P.ACTIVITY_CATALOGUE_VIEW,
         # Sees what a plan will cost, and approves none of it.

@@ -291,9 +291,9 @@
     "RegionalProgramLead": {
       "assign_partner": false,
       "bulk_schedule": false,
-      "field_event": false,
+      "field_event": true,
       "open_school": false,
-      "page": false,
+      "page": true,
       "schedule": false
     },
     "RegionalVicePresident": {

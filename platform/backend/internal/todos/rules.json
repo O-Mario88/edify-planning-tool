@@ -848,7 +848,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/activities/{id}/evidence": {
@@ -869,7 +869,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/activities/{id}/salesforce-id": {
@@ -890,7 +890,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/activities/{id}/start": {
@@ -911,7 +911,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/activities/{id}/submit": {
@@ -932,7 +932,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/admin-panel/users#partner-directory-title": {
@@ -1079,7 +1079,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": true
   },
   "/business-transformation": {
@@ -1457,7 +1457,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/fund-requests/weekly/{id}": {
@@ -1478,7 +1478,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/ia/dashboard/?view=collection": {
@@ -1898,7 +1898,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/my-plan/{id}": {
@@ -1919,7 +1919,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/my-plan/{id}/accountability": {
@@ -1940,7 +1940,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/my-plan/{id}/confirm-reimbursement-receipt": {
@@ -1961,7 +1961,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/my-plan/{id}?learning_results=1": {
@@ -1982,7 +1982,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/my-professional-development": {
@@ -2171,7 +2171,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
   "/planning/visit-requests": {
@@ -2738,7 +2738,7 @@
    "Program Lead": true,
    "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": false,
-   "RegionalProgramLead": false,
+   "RegionalProgramLead": true,
    "RegionalVicePresident": true
   }
  },

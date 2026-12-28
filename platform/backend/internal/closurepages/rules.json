@@ -328,12 +328,12 @@
       "queue": false
     },
     "RegionalProgramLead": {
-      "completed": false,
+      "completed": true,
       "completed_strip": null,
       "open_school": false,
       "publishing": false,
       "publishing_strip": null,
-      "queue": false
+      "queue": true
     },
     "RegionalVicePresident": {
       "completed": false,

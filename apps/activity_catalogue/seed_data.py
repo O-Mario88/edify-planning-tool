@@ -1221,6 +1221,121 @@ REGIONAL_ACTIVITY_ITEMS = [
     _regional("REGIONAL_WEEKLY_UPDATE", "Weekly Update", "Reporting", "Staff"),
     _regional("REGIONAL_QUARTERLY_REVIEW", "Quarterly Review", "Reporting", "Staff"),
     _regional("REGIONAL_ANNUAL_REPORT", "Annual Reporting", "Reporting", "Staff"),
+    # The Regional Program Lead's own work (2026-12-28,
+    # docs/migration/220-regional-program-lead.md).
+    _regional(
+        "REGIONAL_STRATEGY_MEETING",
+        "Regional Strategy Meeting",
+        "Regional Coordination",
+        "Staff",
+    ),
+    _regional(
+        "REGIONAL_PLANNING_MEETING",
+        "Regional Planning Meeting",
+        "Regional Coordination",
+        "Staff",
+    ),
+    _regional(
+        "REGIONAL_LEARNING_EXCHANGE",
+        "Cross-country Learning Exchange",
+        "Regional Coordination",
+        "Staff",
+    ),
+    _regional(
+        "REGIONAL_COUNTRY_REVIEW",
+        "Country Program Review",
+        "Country Coordination",
+        "Staff",
+    ),
+    _regional(
+        "REGIONAL_COUNTRY_SUPPORT",
+        "Country Program Support Visit",
+        "Field Implementation",
+        "Staff",
+    ),
+    _regional(
+        "REGIONAL_DEPARTMENT_REVIEW",
+        "Department Program Review",
+        "Regional Coordination",
+        "Staff",
+    ),
+    _regional(
+        "REGIONAL_PARTNER_REVIEW",
+        "Partner Review Meeting",
+        "Partner Coordination",
+        "Partners",
+    ),
+    _regional(
+        "REGIONAL_STAKEHOLDER_MEETING",
+        "Stakeholder Meeting",
+        "Partner Coordination",
+        "Partners",
+    ),
+    _regional(
+        "REGIONAL_PL_TRAINING", "Program Lead Training", "Staff Training", "Staff"
+    ),
+    _regional("REGIONAL_CCEO_TRAINING", "CCEO Training", "Staff Training", "Staff"),
+    _regional(
+        "REGIONAL_TRAINING_OF_TRAINERS", "Training of Trainers", "Staff Training"
+    ),
+    _regional(
+        "REGIONAL_STAFF_ORIENTATION", "Staff Orientation", "Orientation", "Staff"
+    ),
+    _regional("REGIONAL_STAFF_COACHING", "Staff Coaching", "Staff Coaching", "Staff"),
+    _regional(
+        "REGIONAL_LEADERSHIP_COACHING", "Leadership Coaching", "Staff Coaching", "Staff"
+    ),
+    _regional(
+        "REGIONAL_CORE_SCHOOL_VISIT",
+        "Core School Visit",
+        "Field Implementation",
+        "School leaders",
+    ),
+    _regional(
+        "REGIONAL_CHAMPION_SCHOOL_VISIT",
+        "Champion School Visit",
+        "Field Implementation",
+        "School leaders",
+    ),
+    _regional(
+        "REGIONAL_JOINT_FIELD_VISIT",
+        "Joint Field Visit",
+        "Field Implementation",
+        "School leaders",
+    ),
+    _regional(
+        "REGIONAL_CLUSTER_SUPPORT",
+        "Cluster Meeting Support",
+        "Field Implementation",
+        "School leaders",
+    ),
+    _regional(
+        "REGIONAL_SSA_VERIFICATION",
+        "SSA Verification Support",
+        "Field Implementation",
+        "School leaders",
+    ),
+    _regional(
+        "REGIONAL_PARTNER_OBSERVATION",
+        "Partner Implementation Observation",
+        "Field Implementation",
+        "Partners",
+    ),
+    _regional(
+        "REGIONAL_QUALITY_ASSESSMENT",
+        "Program Quality Assessment",
+        "Monitoring",
+        "Staff",
+    ),
+    _regional("REGIONAL_RESEARCH", "Program Research", "Program Development", "Staff"),
+    _regional(
+        "REGIONAL_PROGRAM_DOCUMENTATION",
+        "Program Documentation",
+        "Program Development",
+        "Staff",
+    ),
+    _regional("REGIONAL_DONOR_VISIT", "Donor Visit", "Field Implementation", "Donors"),
+    _regional("REGIONAL_CONFERENCE", "Conference", "Program Development", "Staff"),
 ]
 
 
@@ -1251,9 +1366,9 @@ assert len(SOURCE_CATALOGUE_ITEMS) == 28
 assert len(TRAINING_CATALOGUE_ADDITIONS) == 5
 assert len(STANDARD_SUPPORT_ITEMS) == 12
 assert len(FIELD_EVENT_ITEMS) == 4
-assert len(REGIONAL_ACTIVITY_ITEMS) == 38
-assert len(CATALOGUE_ITEMS) == 87
-assert len({row["stable_code"] for row in CATALOGUE_ITEMS}) == 87
+assert len(REGIONAL_ACTIVITY_ITEMS) == 63
+assert len(CATALOGUE_ITEMS) == 112
+assert len({row["stable_code"] for row in CATALOGUE_ITEMS}) == 112
 assert sum(bool(row["is_training_course"]) for row in CATALOGUE_ITEMS) == 21
 
 # One standard-support item per workflow kind (mirrored by a database

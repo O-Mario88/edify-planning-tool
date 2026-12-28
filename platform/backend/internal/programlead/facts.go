@@ -251,9 +251,14 @@ const schoolSQL = `WITH ` + regional.PlacedSchools + `,
  LEFT JOIN scored b ON b.school_id = p.id AND b.fy = $3 LEFT JOIN parts bs ON bs.ssa_record_id = b.id LEFT JOIN core_plan k ON k.school_id = p.id AND k.fy = $2
  WHERE NOT p.closed ORDER BY s.name, p.id`
 
+// holders lists each member of staff under both ids their work is recorded
+// by: a staff profile's, and an account's from older entries
+// (apps.core.scoping.owner_ids).
+const holders = `holders AS MATERIALIZED (SELECT id AS key, id FROM staff_profile UNION ALL SELECT user_id, id FROM staff_profile WHERE deleted_at IS NULL AND user_id IS NOT NULL)`
+
 // An activity belongs to its school's country, else to its cluster's
 // region's, else to the country of whoever is responsible.
-const workSQL = `WITH ` + regional.PlacedSchools + `,
+const workSQL = `WITH ` + regional.PlacedSchools + `, ` + holders + `,
  leads AS (SELECT DISTINCT ON (a.supervisee_id) a.supervisee_id, sp.id FROM staff_supervisor_assignment a JOIN staff_profile sp ON sp.id = a.supervisor_id AND sp.deleted_at IS NULL
    JOIN "user" u ON u.id = sp.user_id AND u.active_role = '` + roleLead + `' ORDER BY a.supervisee_id, a.id),
  moved AS (SELECT DISTINCT ON (m.activity_id) m.activity_id, m.from_day FROM activity_schedule_change m WHERE m.from_day IS NOT NULL ORDER BY m.activity_id, m.changed_at)
@@ -266,13 +271,13 @@ const workSQL = `WITH ` + regional.PlacedSchools + `,
  FROM activity a LEFT JOIN placed p ON p.id = a.school_id
  LEFT JOIN cluster cl ON cl.id = a.cluster_id LEFT JOIN district d ON d.id = cl.district_id
  LEFT JOIN region r ON r.id = COALESCE(cl.region_id, d.region_id) LEFT JOIN country_registry.country_alias ca ON ca.alias = btrim(r.country)
- LEFT JOIN staff_profile h ON h.id = COALESCE(a.responsible_staff_id, a.monitored_by_staff_id) LEFT JOIN "user" hu ON hu.id = h.user_id LEFT JOIN leads l ON l.supervisee_id = h.id
+ LEFT JOIN holders hk ON hk.key = COALESCE(a.responsible_staff_id, a.monitored_by_staff_id) LEFT JOIN staff_profile h ON h.id = hk.id LEFT JOIN "user" hu ON hu.id = h.user_id LEFT JOIN leads l ON l.supervisee_id = h.id
  LEFT JOIN country_registry.country_alias ha ON ha.alias = h.country LEFT JOIN partner pt ON pt.id = a.assigned_partner_id LEFT JOIN activity_catalogue_item i ON i.id = a.catalogue_item_id
  LEFT JOIN moved mv ON mv.activity_id = a.id
  WHERE a.fy = $2 AND a.deleted_at IS NULL) w WHERE w.country = ANY($1::text[]) ORDER BY 17 NULLS LAST, 1`
 
-const clusterSQL = `SELECT c.id, c.name, ca.country_id::text, COALESCE(sr.name, ''), COALESCE(sr.id, ''), COALESCE(d.name, ''), COALESCE(d.id, ''), COALESCE(c.responsible_staff_id, ''), COALESCE(c.cluster_leader_name, '')
- FROM cluster c LEFT JOIN district d ON d.id = c.district_id LEFT JOIN sub_region sr ON sr.id = d.sub_region_id JOIN region r ON r.id = COALESCE(c.region_id, d.region_id)
+const clusterSQL = `WITH ` + holders + ` SELECT c.id, c.name, ca.country_id::text, COALESCE(sr.name, ''), COALESCE(sr.id, ''), COALESCE(d.name, ''), COALESCE(d.id, ''), COALESCE(hk.id, ''), COALESCE(c.cluster_leader_name, '')
+ FROM cluster c LEFT JOIN holders hk ON hk.key = c.responsible_staff_id LEFT JOIN district d ON d.id = c.district_id LEFT JOIN sub_region sr ON sr.id = d.sub_region_id JOIN region r ON r.id = COALESCE(c.region_id, d.region_id)
  JOIN country_registry.country_alias ca ON ca.alias = btrim(r.country) WHERE c.deleted_at IS NULL AND ca.country_id::text = ANY($1::text[]) ORDER BY c.name, c.id`
 
 func (s *Service) read(ctx context.Context, countries []string, fy string) (*tables, error) {

@@ -56,6 +56,9 @@ CREATE TABLE program_lead.report (
   -- figures and cutoff are kept when it is submitted, and never changed.
   figures jsonb,
   cutoff timestamptz,
+  -- The countries whose Country Directors the Regional Vice President let
+  -- read an approved regional report.
+  shared_with uuid[] NOT NULL DEFAULT '{}',
   created_by varchar(30) NOT NULL,
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL,

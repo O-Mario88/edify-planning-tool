@@ -244,6 +244,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// checks a Project Coordinator records at a school, the assignments its
 		// tasks are, and the skill marks HR's own tables show.
 		filepath.Join(root, "internal", "edtech") + sep: {"edtech.", "hr_extra_assignment", "impact_edtech_deployment", "impact_edtech_check", "hr_skill", "hr_employee_skill"},
+		// The Regional Program Lead's pages: their own schema, and the
+		// assignments their follow-ups are.
+		filepath.Join(root, "internal", "programlead") + sep: {"program_lead.", "org_structure.", "hr_extra_assignment"},
 		// Regional meetings and teacher online learning: their own schemas.
 		filepath.Join(root, "internal", "meetings") + sep:        {"org_structure."},
 		filepath.Join(root, "internal", "teacherlearning") + sep: {"teacher_learning.", "org_structure."},

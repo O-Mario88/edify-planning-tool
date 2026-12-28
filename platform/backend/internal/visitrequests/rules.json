@@ -104,7 +104,7 @@
       "requester": false
     },
     "RegionalProgramLead": {
-      "open_district": false,
+      "open_district": true,
       "open_school": false,
       "page": false,
       "requester": false

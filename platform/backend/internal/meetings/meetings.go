@@ -111,11 +111,11 @@ func KindOf(code, category string) string {
 	switch category {
 	case "Orientation":
 		return "orientation"
-	case "Online Training":
+	case "Online Training", "Staff Training":
 		return "training"
 	case "Field Implementation":
 		return "visit"
-	case "Course Management", "Monitoring", "Evaluation", "Reporting":
+	case "Course Management", "Monitoring", "Evaluation", "Reporting", "Program Development":
 		return "other"
 	}
 	return "meeting"

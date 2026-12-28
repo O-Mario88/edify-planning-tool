@@ -374,6 +374,9 @@ def may_edit_cluster_profile(cluster, principal) -> bool:
     owner = (cluster.responsible_staff_id or "").strip()
     if owner:
         return owner in cluster_owner_ids(scope, direct_only=True)
+    # A regional role reads its region's clusters and holds none of them.
+    if scope.region_scope:
+        return False
     return not scope.can_view_summary_only and cluster_in_scope(
         scope, cluster, direct_only=True
     )

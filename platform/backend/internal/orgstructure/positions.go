@@ -133,7 +133,7 @@ var Positions = []Position{
 	{Key: ACD, Title: "Associate Country Director", Short: "ACD", Role: "AssociateCountryDirector", Department: "Country Operations", Scope: ScopeCountries,
 		Grants: []string{Countries, Priorities, WorkPlan, Budget, Reports, Recommend}, Page: "/regional/countries"},
 	{Key: RPL, Title: "Regional Program Lead", Short: "RPL", Role: "RegionalProgramLead", Department: "Program Implementation", Scope: ScopeRegion, Seats: 1,
-		Oversees: []string{"Program Lead"}, Grants: []string{Programs, ProgramsLead, Countries, WorkPlan, Budget, Business, EdTech, OnlineTraining, Priorities, Reports, Recommend}, Page: "/regional/programs"},
+		Oversees: []string{"Program Lead"}, Grants: []string{Programs, ProgramsLead, Meetings, Countries, WorkPlan, Budget, Business, EdTech, OnlineTraining, Priorities, Reports, Recommend}, Page: "/regional/programs"},
 	{Key: BTO, Title: "Business Transformation Officer", Short: "BTO", Role: "BusinessTransformationOfficer", Department: "Business Transformation",
 		Scope: ScopeRegion, Seats: 1, Grants: []string{Business, Reports, Recommend}, Page: "/regional/business-transformation"},
 	{Key: CD, Title: "Country Director", Short: "CD", Role: "CountryDirector", Department: "Country Leadership", Scope: ScopeCountry,
@@ -147,7 +147,7 @@ var Positions = []Position{
 // Planners are the regional account roles that plan, cost and account for
 // their own work as country staff do (REGIONAL_PLANNERS in
 // apps/core/navigation.py).
-var Planners = []string{"OnlineTrainingCoordinator"}
+var Planners = []string{"OnlineTrainingCoordinator", "RegionalProgramLead"}
 
 // PositionOf is a position by key.
 func PositionOf(key string) (Position, bool) {

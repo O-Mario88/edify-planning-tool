@@ -88,6 +88,9 @@ func (s *Service) open(ctx context.Context, p auth.Principal, id string) (*Clust
 	if scope, err = schooldirectory.ResolveScope(ctx, s.db, p, s.now()); err != nil {
 		return nil, scope, err
 	}
+	if scope.RegionScope {
+		return nil, scope, ErrHandOn // It reads its region's clusters and changes none.
+	}
 	var c Cluster
 	var owner, district, districtName *string
 	err = s.db.QueryRow(ctx, `SELECT c.id, c.name, c.responsible_staff_id, c.district_id, d.name

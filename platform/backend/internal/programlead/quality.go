@@ -408,7 +408,7 @@ func saveObservation(c *call, f *sheet) (desk.Answer, error) {
 		owner = x.Lead
 	}
 	if owner != "" {
-		if _, err := c.One(`SELECT user_id FROM staff_profile WHERE id = $1`, []any{owner}, &staff); err != nil {
+		if _, err := c.One(`SELECT user_id FROM staff_profile WHERE id = $1 OR user_id = $1`, []any{owner}, &staff); err != nil {
 			return none, err
 		}
 	}

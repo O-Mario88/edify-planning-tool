@@ -2,9 +2,12 @@ package programlead
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
 // Sweep is what the clock says rather than a person: a follow-up past its
@@ -31,7 +34,10 @@ func Sweep(ctx context.Context, d *desk.Desk) error {
 		if err := x.dueReviews(); err != nil {
 			return err
 		}
-		return x.duePeople()
+		if err := x.duePeople(); err != nil {
+			return err
+		}
+		return x.dueReports()
 	})
 }
 
@@ -57,6 +63,48 @@ func (c *call) dueReviews() error {
 		c.says("review", w.ID, title, w.name(at.Name)+", planned for "+dayWords(w.Held)+".", "high", tell...)
 		if _, err := c.Exec(`UPDATE program_lead.review SET reminded_on = $2 WHERE id::text = $1`, w.ID, c.Today()); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// dueReports starts the reports of the periods just ended, and says once a
+// day that they wait for the Regional Program Lead's words.
+func (c *call) dueReports() error {
+	today := c.Today()
+	for _, r := range c.who.Structure.Regions {
+		author := usersOf(c.who.holdersOf(r.ID, "", orgstructure.RPL))
+		if len(author) == 0 {
+			continue
+		}
+		ready, first := []string{}, ""
+		start := func(kind, country string) error {
+			from, to := spanOf(kind, today)
+			if to.After(today) {
+				from, to = spanOf(kind, from.AddDate(0, 0, -1))
+			}
+			if kind == "mid_year" && !to.Before(today) || today.Sub(to) > 7*24*time.Hour {
+				return nil // Only what has just ended; nobody asked for older ones.
+			}
+			id, fresh, err := c.startReport(r.ID, country, kind, from, to, author[0])
+			if err != nil || !fresh {
+				return err
+			}
+			ready, first = append(ready, c.who.reportName(report{Kind: kind, Country: country})), id
+			return nil
+		}
+		for _, kind := range []string{"weekly", "monthly", "quarterly", "mid_year", "annual"} {
+			if err := start(kind, ""); err != nil {
+				return err
+			}
+		}
+		for _, k := range r.Countries {
+			if err := start("country", k.ID); err != nil {
+				return err
+			}
+		}
+		if len(ready) > 0 {
+			c.says("report", first, regional.Plural(len(ready), "report is", "reports are")+" ready for your words", strings.Join(ready, "; ")+".", "normal", author[0])
 		}
 	}
 	return nil

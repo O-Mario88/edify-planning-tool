@@ -321,7 +321,7 @@
       "page": false
     },
     "RegionalProgramLead": {
-      "page": false
+      "page": true
     },
     "RegionalVicePresident": {
       "page": false
@@ -793,7 +793,7 @@
       },
       "RegionalProgramLead": {
         "assign": false,
-        "move": false,
+        "move": true,
         "schedule": false,
         "withdraw": true
       },
