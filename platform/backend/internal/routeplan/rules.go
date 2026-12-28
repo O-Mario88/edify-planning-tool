@@ -49,6 +49,10 @@ var Rules = func() (r struct {
 	return r
 }()
 
+// workEndMinutes is when a working day that starts at start ends, unless the
+// person says otherwise: the hours the planner's screens open on.
+func workEndMinutes(start int) int { return min(start+Rules.Day.WorkMinutes, 24*60-1) }
+
 // MayPlan is whether the role opens the planner (My Plan's door).
 func MayPlan(role string) bool { return slices.Contains(Rules.PlannerRoles, role) }
 

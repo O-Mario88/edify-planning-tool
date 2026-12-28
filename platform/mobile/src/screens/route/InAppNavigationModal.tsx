@@ -17,14 +17,16 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View
 import { AlertTriangle, Compass, CornerUpRight, Navigation, RefreshCw, X } from 'lucide-react-native';
 
 import { useSession } from '../../auth/SessionContext';
-import { RoutePlannerService } from '../../gen/edify/routes/v1/routes_pb';
-import type { SchoolPin } from '../../gen/edify/routes/v1/routes_pb';
 import { WITHOUT_ACCURACY_PROMPT } from '../../offline/gps';
 import { fonts, radius, spacing, useTheme } from '../../theme';
 import { useOverPage } from '../../ui/overPage';
+import { OFF_ROUTE_METERS, progressOf } from './navigation';
+import type { Progress } from './navigation';
 import { hrMin, km, PIN_TONES, shortName } from './routeData';
 import type { MapScene } from './routeMapHtml';
 import { RouteMapView } from './RouteMapView';
+import { SMART_ROUTE } from './smartRoute';
+import type { DaySettings, LatLng, RoadReport } from './smartRoute';
 
 interface DirectionStep {
   instruction: string;
@@ -51,85 +53,83 @@ interface DirectionsPayload {
   total_seconds?: number;
   traffic_state: string;
   eta_final?: string;
-  path: Array<{ lat: number; lng: number }>;
-  legs: DirectionLeg[];
-  road_alerts?: Array<{ id: string; road_name: string; category: string; verification_status: string; applicability_note?: string }>;
+  leaving_at?: string;
+  leaving_day?: string;
+  visit_minutes?: number;
+  transport_note?: string;
+  path: LatLng[] | null;
+  legs: DirectionLeg[] | null;
+  road_alerts?: RoadReport[] | null;
+}
+
+export interface Destination {
+  readonly id: string;
+  readonly name: string;
+  readonly point: LatLng | undefined;
 }
 
 export interface InAppNavigationModalProps {
-  readonly stops: readonly SchoolPin[];
+  /** The schools still ahead, in order. */
+  readonly stops: readonly Destination[];
+  /** Where the way starts when the phone's own place is not known or not asked for. */
+  readonly from: { point: LatLng; label: string } | null;
+  readonly date: string;
+  readonly settings: Pick<DaySettings, 'transport' | 'workStart' | 'visitMinutes'>;
+  /** The route is today's, so the phone's place is where the person is on it. */
+  readonly isToday: boolean;
+  /** The field day is under way: the person is setting off now. */
+  readonly isRunning: boolean;
   readonly onClose: () => void;
 }
 
-export function InAppNavigationModal({ stops, onClose }: InAppNavigationModalProps) {
+const NO_POINTS: LatLng[] = [];
+
+export function InAppNavigationModal({ stops, from: start, date, settings, isToday, isRunning, onClose }: InAppNavigationModalProps) {
   const { colors } = useTheme();
   const { api } = useSession();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   useOverPage(stops.length > 0);
   const [data, setData] = useState<DirectionsPayload | null>(null);
-  const [gpsStatus, setGpsStatus] = useState('Locating device GPS…');
-  const [origin, setOrigin] = useState<{ lat: number; lng: number } | null>(null);
-  const lastFetchAt = useRef(0);
+  const [gpsStatus, setGpsStatus] = useState(isToday ? 'Locating device GPS…' : 'The way as planned. GPS guides you on the day itself.');
+  const [origin, setOrigin] = useState<LatLng | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
 
   const fetchDirections = useCallback(
-    async (from?: { lat: number; lng: number } | null) => {
+    async (gps: LatLng | null, isSettingOff = isRunning) => {
       if (stops.length === 0) return;
       setLoading(true);
       setError('');
+      const at = gps ? { point: gps, label: 'Current GPS Location' } : start;
       try {
-        const answer = await api.call(RoutePlannerService.method.planRoute, {
-          date: '',
-          schoolIds: stops.map((s) => s.schoolId),
-          mode: 'as_given',
-          lockedSchoolIds: [],
-          startLabel: from ? 'Current GPS Location' : '',
-          ...(from ? { start: { lat: from.lat, lng: from.lng } } : {}),
-        });
-        const it = answer.itinerary;
-        const pathPts = (it?.stops?.[0]?.leg?.path ?? []).map((p) => ({ lat: p.lat, lng: p.lng }));
-        const roadAvail = Boolean(it?.totals?.roadComplete && pathPts.length >= 2);
-        const legs: DirectionLeg[] = (it?.stops ?? []).map((st, idx) => ({
-          index: idx,
-          from_label: st.leg?.fromLabel || (idx === 0 ? 'Start' : stops[idx - 1]?.name || 'Previous'),
-          to_label: st.school?.name || 'School',
-          distance_meters: Number(st.leg?.roadMeters ?? 0),
-          duration_seconds: Number(st.leg?.roadSeconds ?? 0),
-          eta: st.arrival || '',
-          steps: st.leg?.roadAvailable
-            ? [
-                {
-                  instruction: `Follow road route to ${st.school?.name || 'school'}`,
-                  distance_meters: Number(st.leg.roadMeters),
-                  duration_seconds: Number(st.leg.roadSeconds),
-                },
-              ]
-            : [],
-        }));
-        setData({
-          road_available: roadAvail,
-          message: roadAvail ? '' : answer.provider?.message || 'Road access requires verification',
-          provider: answer.provider?.name || 'none',
-          total_meters: Number(it?.totals?.roadMeters ?? 0),
-          total_seconds: Number(it?.totals?.roadSeconds ?? 0),
-          traffic_state: 'unavailable',
-          eta_final: it?.stops?.[it.stops.length - 1]?.arrival || '',
-          path: pathPts,
-          legs,
-        });
-        lastFetchAt.current = Date.now();
+        setData(
+          await api.json<DirectionsPayload>(`${SMART_ROUTE}/directions`, {
+            school_ids: stops.map((s) => s.id),
+            origin: at?.point ?? null,
+            origin_label: at?.label ?? '',
+            transport_mode: settings.transport,
+            date,
+            work_start: settings.workStart,
+            visit_minutes: settings.visitMinutes,
+            leaving_now: isToday && isSettingOff,
+          }),
+        );
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Road directions temporarily unavailable.');
       } finally {
         setLoading(false);
       }
     },
-    [api, stops],
+    [api, date, isRunning, isToday, settings.transport, settings.visitMinutes, settings.workStart, start, stops],
   );
 
   useEffect(() => {
     let active = true;
     let sub: Location.LocationSubscription | null = null;
+    if (!isToday) {
+      void fetchDirections(null);
+      return;
+    }
     (async () => {
       try {
         const perm = await Location.requestForegroundPermissionsAsync();
@@ -165,13 +165,26 @@ export function InAppNavigationModal({ stops, onClose }: InAppNavigationModalPro
       active = false;
       sub?.remove();
     };
-  }, [fetchDirections]);
+  }, [fetchDirections, isToday]);
+
+  const path = (data?.road_available && data.path) || NO_POINTS;
+  const legs = data?.legs ?? [];
+  // Each new position moves the next turn on; a new road line starts afresh.
+  const line = useRef<{ path: readonly LatLng[]; progress: Progress | null }>({ path: NO_POINTS, progress: null });
+  useEffect(() => {
+    const before = line.current.path === path ? line.current.progress : null;
+    const now = origin && path.length ? progressOf(path, legs.map((leg) => leg.steps ?? []), origin, before ?? undefined) : null;
+    line.current = { path, progress: now };
+    setProgress(now);
+    // The turns come with the line, so a new line is what brings new turns.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [origin, path]);
 
   const scene = useMemo<MapScene>(() => {
     const pins: MapScene['pins'] = stops
       .filter((s) => Boolean(s.point))
       .map((s, i) => ({
-        id: s.schoolId,
+        id: s.id,
         order: String(i + 1),
         name: shortName(s.name),
         detail: '',
@@ -179,12 +192,13 @@ export function InAppNavigationModal({ stops, onClose }: InAppNavigationModalPro
         lng: s.point!.lng,
         tone: PIN_TONES.planned,
       }));
-    const path = (data?.road_available ? data.path : []).map((p) => [p.lng, p.lat] as [number, number]);
-    return { pins, path, legend: [{ label: 'Destination', tone: PIN_TONES.planned }], join: false };
-  }, [stops, data]);
+    return { pins, path: path.map((p) => [p.lng, p.lat] as [number, number]), legend: [{ label: 'Destination', tone: PIN_TONES.planned }], join: false };
+  }, [stops, path]);
 
-  const firstLeg = data?.legs?.[0];
-  const nextStep = firstLeg?.steps?.[0];
+  const nextLeg = legs[progress?.leg ?? 0];
+  const nextStep = nextLeg?.steps?.[progress?.step ?? 0];
+  const isOffRoute = Boolean(progress && progress.off > OFF_ROUTE_METERS);
+  const setsOff = data?.road_available && data.leaving_at ? `Leaving ${data.leaving_at} on ${data.leaving_day}${legs.length > 1 && data.visit_minutes ? `, with ${data.visit_minutes} minutes at each school on the way` : ''}` : '';
 
   return (
     <Modal visible={stops.length > 0} animationType="slide" onRequestClose={onClose}>
@@ -221,26 +235,32 @@ export function InAppNavigationModal({ stops, onClose }: InAppNavigationModalPro
                   : nextStep
                     ? nextStep.instruction
                     : data?.road_available
-                      ? `Proceed along road to ${firstLeg?.to_label ?? stops[0]?.name}`
+                      ? `Proceed along road to ${nextLeg?.to_label ?? stops[0]?.name}`
                       : data?.message || 'Road access requires verification'}
               </Text>
+              {!loading && progress && nextStep && progress.metersToTurn > 0 ? <Text style={styles.heroNear}>In {km(progress.metersToTurn)}</Text> : null}
               {data?.road_available ? (
                 <Text style={styles.heroMeta}>
                   {km(data.total_meters ?? 0)} · {hrMin(data.total_seconds ?? 0)}
                   {data.eta_final ? ` · ETA ${data.eta_final}` : ''}
                 </Text>
               ) : null}
+              {setsOff ? <Text style={styles.heroMeta}>{setsOff}</Text> : null}
             </View>
           </View>
 
           <View style={[styles.gpsRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Compass size={16} color={colors.primary} />
             <Text style={[styles.gpsText, { color: colors.text }]}>{gpsStatus}</Text>
-            <Pressable onPress={() => void fetchDirections(origin)} accessibilityRole="button" style={[styles.rerouteBtn, { borderColor: colors.primary }]}>
-              <RefreshCw size={14} color={colors.primary} />
-              <Text style={[styles.rerouteText, { color: colors.primary }]}>Reroute</Text>
-            </Pressable>
+            {isToday ? (
+              <Pressable onPress={() => void fetchDirections(origin, true)} disabled={loading} accessibilityRole="button" style={[styles.rerouteBtn, { borderColor: colors.primary }]}>
+                <RefreshCw size={14} color={colors.primary} />
+                <Text style={[styles.rerouteText, { color: colors.primary }]}>Reroute</Text>
+              </Pressable>
+            ) : null}
           </View>
+          {isOffRoute ? <Text style={styles.offRoute} accessibilityRole="alert">You are off the planned road. Press Reroute for the way from here.</Text> : null}
+          {data?.transport_note ? <Text style={[styles.gpsText, styles.note, { color: colors.textMuted }]}>{data.transport_note}</Text> : null}
 
           {loading ? <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} /> : null}
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -257,7 +277,7 @@ export function InAppNavigationModal({ stops, onClose }: InAppNavigationModalPro
             </View>
           ))}
 
-          {(data?.legs ?? []).map((leg) => (
+          {legs.map((leg, legIndex) => (
             <View key={leg.index} style={[styles.legCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Text style={[styles.legTitle, { color: colors.text }]}>
                 {leg.from_label} → {leg.to_label}
@@ -266,7 +286,10 @@ export function InAppNavigationModal({ stops, onClose }: InAppNavigationModalPro
                 {km(leg.distance_meters)} · {hrMin(leg.duration_seconds)} · ETA {leg.eta}
               </Text>
               {(leg.steps ?? []).map((st, idx) => (
-                <View key={`${leg.index}-${idx}`} style={[styles.stepRow, { borderTopColor: colors.border }]}>
+                <View
+                  key={`${leg.index}-${idx}`}
+                  style={[styles.stepRow, { borderTopColor: colors.border }, progress?.leg === legIndex && progress.step === idx && { backgroundColor: colors.surfaceMuted }]}
+                >
                   <Text style={[styles.stepNum, { color: colors.primary }]}>{idx + 1}.</Text>
                   <View style={styles.flex}>
                     <Text style={[styles.stepText, { color: colors.text }]}>{st.instruction}</Text>
@@ -298,6 +321,9 @@ const styles = StyleSheet.create({
   heroTag: { fontFamily: fonts.bold, fontSize: 11, color: '#7dd3fc', letterSpacing: 0.6 },
   heroMain: { fontFamily: fonts.bold, fontSize: 16, color: '#fff', marginTop: 2 },
   heroMeta: { fontFamily: fonts.medium, fontSize: 13, color: '#cbd5e1', marginTop: 4 },
+  heroNear: { fontFamily: fonts.semibold, fontSize: 14, color: '#7dd3fc', marginTop: 2 },
+  offRoute: { fontFamily: fonts.semibold, fontSize: 13, color: '#92400e', backgroundColor: '#fffbeb', borderColor: '#fcd34d', borderWidth: 1, borderRadius: radius.sm, padding: 10 },
+  note: { flex: 0 },
   gpsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: radius.sm, padding: 10 },
   gpsText: { flex: 1, fontFamily: fonts.medium, fontSize: 12 },
   rerouteBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 6 },

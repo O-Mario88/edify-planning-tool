@@ -91,10 +91,12 @@ JOIN staff_profile sp ON sp.id = s.account_owner_id JOIN "user" u ON u.id = sp.u
 				VisitMinutes int    `json:"visit_minutes"`
 			} `json:"stops"`
 			Excluded []struct {
-				SchoolID string `json:"school_id"`
+				SchoolID   string `json:"school_id"`
+				ReasonCode string `json:"reason_code"`
 			} `json:"excluded"`
 		} `json:"result"`
 		Reasons []string `json:"reasons"`
+		Review  bool     `json:"may_review_roads"`
 	}
 	call := func(method, path string, body any) (int, answer) {
 		t.Helper()
@@ -126,6 +128,36 @@ JOIN staff_profile sp ON sp.id = s.account_owner_id JOIN "user" u ON u.id = sp.u
 		t.Helper()
 		_, a := call(http.MethodPost, "validate", map[string]any{"date": day})
 		return strings.Join(a.Reasons, " ")
+	}
+
+	// Before anything is saved the day is planned to 17:00 over the planned
+	// schools alone, and an officer does not review road reports.
+	first, ids := open()
+	if slices.Sort(ids); first.Reopened || first.Review || first.Result.WorkEnd != "17:00" || !slices.Equal(ids, schools[:3]) {
+		t.Errorf("an unsaved day opens to %s over %v (review %t), planned are %v", first.Result.WorkEnd, ids, first.Review, schools[:3])
+	}
+	// Moving a school keeps those left out listed; hours that end before they
+	// start, and a visit of weeks, are refused.
+	work := func(change map[string]any) (int, answer) {
+		body := map[string]any{"date": day, "mode": "as_given", "school_ids": []string{schools[2], schools[0]},
+			"left_out": []map[string]string{{"school_id": schools[1], "reason_code": "left_out"}, {"school_id": schools[3], "reason_code": "missing_gps"}, {"school_id": "not-a-school", "reason_code": "left_out"}}}
+		for k, v := range change {
+			body[k] = v
+		}
+		return call(http.MethodPost, "optimize", body)
+	}
+	status, after := work(nil)
+	still := map[string]string{}
+	for _, ex := range after.Result.Excluded {
+		still[ex.SchoolID] = ex.ReasonCode
+	}
+	if status != http.StatusOK || len(still) != 2 || still[schools[1]] != "left_out" || still[schools[3]] != "missing_gps" {
+		t.Errorf("after a move (%d) the schools left out are %v", status, still)
+	}
+	for _, bad := range []map[string]any{{"work_start": "17:00", "work_end": "08:00"}, {"visit_minutes": 100000}, {"work_end": "25:99"}} {
+		if status, _ := work(bad); status != http.StatusBadRequest {
+			t.Errorf("%v: %d", bad, status)
+		}
 	}
 
 	// Saved in an order no mode would choose, with one school of their own.

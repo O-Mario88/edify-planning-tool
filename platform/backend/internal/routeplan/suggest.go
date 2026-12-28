@@ -128,7 +128,7 @@ func (s *Service) suggestAround(ctx context.Context, p auth.Principal, pts []Lat
 		if !c.gate.HasSSA {
 			label, reason = "High Priority", "No confirmed SSA for FY"+fy+"; eligible for a support visit, near "+nearWhat+"."
 		}
-		fits := int64(used)+c.addedSec/60+int64(Rules.Day.VisitMinutes) <= int64(Rules.Day.AvailableMinutes-Rules.Day.BufferMinutes)
+		fits := int64(used)+c.addedSec/60+int64(Rules.Day.VisitMinutes) <= int64(Rules.Day.WorkMinutes-Rules.Day.BufferMinutes)
 		if !fits {
 			reason += " Adding it would run past the working day."
 		}
