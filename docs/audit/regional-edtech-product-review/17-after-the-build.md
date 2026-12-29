@@ -24,7 +24,7 @@ Walked by Claude, who also built the pages, in the running app and in automatic 
 | 3 | EFT to EIT | Partly | Yes | "Ready for Integration training", 53 schools, with devices beside each |
 | 4 | Core schools with nothing | Partly | Yes | Core tab, those with no support first; tick, then Follow up |
 | 5 | Exhibition approval | Yes | Yes | Also on Home now. Purpose and safeguarding are still not on the approval form |
-| 6 | Vendor maintenance | Partly | Partly | One message covers all of a vendor's faults. The vendor's own page still does not list its open faults or schools |
+| 6 | Vendor maintenance | Partly | Partly | One message covers all of a vendor's faults. The vendor's page now opens with its repairs and the agreements that end soon. Past service is still thin |
 | 7 | Workshop, six countries | No | Partly | The Schedule form takes countries, posts or names, and sends invitations. The money goes to the RVP. Tried with one country |
 | 8 | Teacher online learning | Partly | Partly | Totals are on Home and in reports. Date of the last upload is still missing |
 | 9 | Educational impact | Partly | Partly | The baseline is now the last assessment before support began. No school has enough data yet, and the page says so. It does not say what to look into |
@@ -37,7 +37,7 @@ Yes 6 (was 1), partly 5 (was 7), no 0 (was 3).
 
 | Area | Weight | Before | Now | Why not more |
 |---|---|---|---|---|
-| Simplicity | 15 | 6 | 12 | 6 menu entries (was 21) and one Home. Partners and Financing still has 8 tabs |
+| Simplicity | 15 | 6 | 12 | 6 menu entries (was 21) and one Home. Partners and Financing has 4 tabs (was 8), and one of them has 4 parts |
 | Job description | 15 | 8 | 12 | Own planning and follow-up work. Vendor service history is thin |
 | Regional visibility | 10 | 3 | 8 | Countries show their own figures. Two countries tested, not on separate servers |
 | Adoption and impact | 15 | 9 | 11 | Right baseline, stages apart. No real results to show yet |
@@ -49,6 +49,23 @@ Yes 6 (was 1), partly 5 (was 7), no 0 (was 3).
 | **Total** | **100** | **49** | **78** | The plan expected 85 |
 
 The three conditions that barred an A are gone in the test version. The score stays below the plan because of the gaps above, and because no real person has used the pages.
+
+## The designs improved again
+
+Edwin asked on 29 December whether the designs could be better. Each built screen was compared with its drawing, on desktop and at 390 px.
+
+| Screen | Was | Is |
+|---|---|---|
+| Home | One table of 6 columns; the buttons were cut off on desktop and out of view on a phone | "Yours to do", soonest first, and "For the countries to do". 3 columns each, the button always in view |
+| Schools | By name, mostly rows of "No devices" | Schools that need something first, with what is missing beside the name |
+| Core schools | Five columns of "Missing" | "0 of 4" and one column that names what is missing |
+| Partners | 8 tabs | 4: Vendors, Solutions and Agreements, Financing, Events. Old addresses still open |
+| A vendor | Contact details first | "Open now" first: repairs, days late, agreements that end within 90 days |
+| Reports | Furthest away first; "Actions" menu; nothing on a draft | Soonest first; "Write" or "Continue" |
+| A school | Facts first | "What this school needs", who was asked, and "Follow up" |
+| Phone | Short tables ran past the edge | Tables of up to 4 columns with buttons wrap and fit, for every role |
+
+Found on the way: Download on Schools and on Countries led nowhere. Both work now. The scores were not changed.
 
 ## Found while building
 

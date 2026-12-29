@@ -208,6 +208,11 @@ input[data-ph='select'] { padding: 0 10px !important; background-image: none !im
 [data-ph='grid'] th { padding: 0 14px !important; border: 0 !important; border-bottom: 1px solid var(--ph-border-strong) !important; background: var(--ph-table-head) !important; color: var(--ph-text-muted) !important; font-size: 14px !important; line-height: 32px !important; font-weight: 700 !important; text-align: left !important; text-transform: none !important; white-space: nowrap !important; }
 [data-ph='grid'] td { height: 32px !important; padding: 7px 14px !important; border: 0 !important; border-top: 1px solid var(--ph-table-line) !important; color: var(--ph-text-muted) !important; font-size: 13px !important; font-weight: 500 !important; line-height: 18px !important; vertical-align: middle !important; }
 [data-ph='grid'] tbody tr:first-child td { border-top: 0 !important; }
+/* A few columns that end in buttons fit the screen: their words wrap. */
+[data-ph='grid'][data-short] { width: 100% !important; }
+[data-ph='grid'][data-short] :is(th, td) { padding-left: 6px !important; padding-right: 6px !important; }
+[data-ph='grid'][data-short] td, [data-ph='grid'][data-short] td [data-ph='cell-text'] { white-space: normal !important; }
+[data-ph='grid'][data-short] td:last-child { width: 1% !important; white-space: nowrap !important; }
 [data-ph='grid'] tr > :is(th, td):first-child:not([colspan]):not([data-ph-cell]) { padding-left: 16px !important; }
 [data-ph='grid'] tr > :is(th, td):last-child:not([colspan]) { padding-right: 16px !important; }
 [data-ph='grid'] td a [data-ph='cell-text'] { color: var(--ph-table-link) !important; font-weight: 600 !important; }
@@ -244,6 +249,8 @@ input[data-ph='select'] { padding: 0 10px !important; background-image: none !im
 [data-ph='hint'] { position: absolute !important; top: 7px !important; right: 20px !important; z-index: 2 !important; padding: 2px 10px !important; border-radius: 999px !important; background: #c2510f !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; white-space: nowrap !important; pointer-events: none !important; animation: ph-hint 4.3s ease forwards !important; }
 /* In the title's line, so that no column's name is under it. */
 [data-ph='hint'][data-over-title] { top: -30px !important; right: 16px !important; }
+/* It takes the count's place for its four seconds. */
+[data-ph='titlebar']:has(+ [data-ph='grid-frame'] [data-ph='hint']) [data-ph='table-count'] { visibility: hidden !important; }
 @keyframes ph-hint {
   0%, 9% { transform: translateX(0); opacity: 1; }
   18% { transform: translateX(-6px); }
@@ -424,6 +431,7 @@ button[data-ph='menu-item'] { width: 100% !important; border: 0 !important; back
 
 /* Links inside a line of words stay words (mobile-micro-ux.css makes every a[href] a 44px target). */
 :is([data-ph='fact'], [data-ph='panel-field'], [data-ph='details-fact'], [data-ph='description']) a, [data-ph='grid'] td a { display: inline !important; min-height: 0 !important; min-block-size: 0 !important; padding: 0 !important; }
+[data-ph='grid'][data-short] td:last-child a { display: inline-flex !important; align-items: center !important; padding: 0 10px !important; }
 
 /* Links keep their own alignment (mobile-micro-ux.css centres a[href] on a phone). */
 a[data-ph]:is([data-ph='panel-link'], [data-ph='list-main'], [data-ph='tile'], [data-ph='back'], [data-ph='details-link']) { justify-content: flex-start !important; text-align: left !important; }

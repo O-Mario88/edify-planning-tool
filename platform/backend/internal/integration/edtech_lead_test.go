@@ -83,7 +83,7 @@ func TestAFollowUpFromAListToItsAnswer(t *testing.T) {
 	r.saves("pc", "/extra-work/"+id+"/start", nil)
 	r.saves("pc", "/extra-work/"+id+"/submit", map[string]string{"outcome": "Visited on Monday."})
 	r.shows(leadsPeople, at, "Visited on Monday.", at+"/accept", at+"/return")
-	r.shows(leadsPeople, "/dashboard", "Needs attention")
+	r.shows(leadsPeople, "/dashboard", "Yours to do")
 	r.saves(leadsPeople, at+"/return", map[string]string{"reason": "Add the date of the training."})
 	r.shows("pc", "/extra-work", "Add the date of the training.")
 	r.saves("pc", "/extra-work/"+id+"/submit", map[string]string{"outcome": "Training on 12 January."})
@@ -166,4 +166,34 @@ func TestTheSchoolProfilesEdTechTab(t *testing.T) {
 			t.Errorf("%s: %q is open, with %d sections", who, open, sections)
 		}
 	}
+}
+
+// Partners and Financing has four tabs, the addresses of the eight it had
+// still open their part, and what a page shows can be downloaded.
+func TestTheEdTechLeadsSmallerPages(t *testing.T) {
+	r := startTechnology(t)
+	for tab, words := range map[string]string{"agreements": "Agreements", "purchases": "Schools getting technology", "loans": "EdTech loans", "equipment": "Equipment in schools", "financing": "Ways to pay"} {
+		r.shows(leadsPeople, "/edtech/partners?tab="+tab, words)
+	}
+	for _, tab := range []string{"Purchases", "Loans"} {
+		r.lacks(leadsPeople, "/edtech/partners", `"label":"`+tab+`"`)
+	}
+	for _, p := range []string{"/edtech/schools/export?tab=core", "/edtech/schools/export?tab=all&issue=nosupport", "/edtech/countries/export", "/edtech/partners/export?tab=financing", "/edtech/partners/export?tab=loans"} {
+		if code, body := r.download(leadsPeople, p); code != http.StatusOK || !strings.HasPrefix(body, "PK") {
+			t.Errorf("%s: %d %.80s", p, code, body)
+		}
+	}
+
+	// A core school nobody supported says so, with the follow-up beside it.
+	r.shows(leadsPeople, "/edtech/schools/"+r.core, "What this school needs", "No EdTech support this year", "issue=nosupport&ids="+r.core)
+	r.lacks("pc", "/edtech/schools/"+r.core, "What this school needs")
+
+	// What a vendor was asked to repair is the first thing on its page.
+	r.saves(leadsPeople, "/edtech/vendors/new", map[string]string{"name": "Bright", "about": "Tablets", "contact": "Desk", "active": "yes", "countries": r.uganda})
+	vendor := r.text(`SELECT id::text FROM edtech.vendor WHERE name = 'Bright'`)
+	r.shows(leadsPeople, "/edtech/vendors/"+vendor, "No repair is waiting and no agreement ends soon.")
+	r.saves("cd", "/edtech/schools/"+r.core+"/fault", map[string]string{"what": "The screen is broken", "units": "1"})
+	fault := r.text(`SELECT id::text FROM edtech.fault WHERE school_id = $1`, r.core)
+	r.saves("pc", "/edtech/faults/"+fault+"/vendor", map[string]string{"vendor": vendor, "note": "They come on Friday."})
+	r.shows(leadsPeople, "/edtech/vendors/"+vendor, "Repair: The screen is broken", "0 days with the vendor")
 }

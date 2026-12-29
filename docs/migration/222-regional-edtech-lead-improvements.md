@@ -52,7 +52,7 @@ Country Director once the Regional Vice President has accepted them.
 
 - The native phone app was not changed. The phone changes are in the web app on a phone.
 - Rows of tables stay 32 px high, as the owner fixed on 5 September. Buttons can be pressed over 44 px.
-- A vendor's page does not list its open faults or the schools it serves.
+- A vendor's page has no history of past repairs.
 - `/edtech/oversight` and `/edtech/workspace` still open for every role that had them; for this role they left the menu.
 
 Not tested: real users, a real phone, countries on separate servers, Django connected.

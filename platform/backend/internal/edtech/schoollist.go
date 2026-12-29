@@ -29,6 +29,9 @@ func (v *view) schools(args []string) (*screensv1.GetPageResponse, error) {
 	h := v.header("Schools", "Which schools need something, and what.")
 	issueFilter, kindFilter := v.filter("issue", "What is missing", "Everything", issueChoices()), v.filter("type", "Schools", "Core and client", schoolTypes)
 	filters := []*screensv1.PageFilter{issueFilter, kindFilter}
+	if v.tab == "core" {
+		filters = filters[:1]
+	}
 	var blocks []*screensv1.PageBlock
 	var err error
 	if v.tab == "kit" {
@@ -38,7 +41,11 @@ func (v *view) schools(args []string) (*screensv1.GetPageResponse, error) {
 	} else {
 		var list []regional.Journey
 		var helped map[string]bool
-		if list, helped, err = v.found(issueFilter.Value, kindFilter.Value); err != nil {
+		kind := kindFilter.Value
+		if v.tab == "core" {
+			kind = "core"
+		}
+		if list, helped, err = v.found(issueFilter.Value, kind); err != nil {
 			return nil, err
 		}
 		switch v.tab {
@@ -47,7 +54,7 @@ func (v *view) schools(args []string) (*screensv1.GetPageResponse, error) {
 		case "training":
 			blocks, err = v.useList(list)
 		default:
-			blocks = v.allList(list)
+			blocks = v.allList(list, helped, issueFilter.Value)
 		}
 	}
 	if err != nil {
@@ -102,11 +109,82 @@ func inUse(j regional.Journey) *screensv1.PageCell {
 	return regional.Badge("Not used", "warning")
 }
 
-func (v *view) allList(list []regional.Journey) []*screensv1.PageBlock {
-	return []*screensv1.PageBlock{regional.PagedBy("Schools", "No school matches.", cols("School", "School ID", "Country", "District", "Type", "#Devices", "Working", "In use", "Last trained", "Needs next"), len(list), func(i int) *screensv1.PageRow {
+// lacks is the first thing wrong at a school, in the order the issues are
+// listed, and its place in that order; a school with none is behind them all.
+func (v *view) lacks(j regional.Journey, helped bool) (string, int) {
+	for i, x := range issues {
+		if x.is(j, helped, v.today) {
+			return x.at(), i
+		}
+	}
+	return "", len(issues)
+}
+
+// has is a school's devices in one cell.
+func has(j regional.Journey) string {
+	if j.Units == 0 {
+		return "None"
+	}
+	if j.UnitsChecked == 0 {
+		return regional.Count(j.Units) + ", not checked"
+	}
+	return regional.Of(j.Working, j.UnitsChecked) + " working"
+}
+
+// several is whether the page shows more than one country, and so names them.
+func (v *view) several() bool { return len(v.countries) > 1 }
+
+// allList is every school, those that need something first: what each lacks
+// stands beside its name.
+func (v *view) allList(list []regional.Journey, helped map[string]bool, asked string) []*screensv1.PageBlock {
+	said := func(j regional.Journey) (string, int) {
+		if x, ok := issueOf(asked); ok {
+			return x.at(), 0
+		}
+		return v.lacks(j, helped[j.ID])
+	}
+	slices.SortStableFunc(list, func(a, b regional.Journey) int {
+		_, x := said(a)
+		_, y := said(b)
+		return cmp.Compare(x, y)
+	})
+	labels := []string{"School", "What is missing", "Devices", "In use", "Last trained", "Next step", "School ID", "District", "Type"}
+	if v.several() {
+		labels = append(labels, "Country")
+	}
+	return []*screensv1.PageBlock{regional.PagedBy("Schools, those that need something first", "No school matches.", cols(labels...), len(list), func(i int) *screensv1.PageRow {
 		j := list[i]
-		return v.pickable(j.ID, j.Name, j.Country, regional.Cell(j.Code), regional.Cell(v.nameOfCountry(j.Country)), regional.Cell(regional.OrNone(j.District)), regional.Cell(upperFirst(regional.OrNone(j.Type))), regional.Cell(regional.Count(j.Units)), regional.Cell(working(j)), inUse(j), regional.Cell(regional.When(j.TrainedOn)), regional.Cell(j.Need()))
+		missing := regional.Cell(regional.None)
+		if s, _ := said(j); s != "" {
+			missing = regional.Badge(s, "warning")
+		}
+		use := inUse(j)
+		if j.Units == 0 {
+			use = regional.Cell(regional.None)
+		}
+		cells := []*screensv1.PageCell{missing, regional.Cell(has(j)), use, regional.Cell(regional.When(j.TrainedOn)), regional.Cell(j.Need()), regional.Cell(j.Code), regional.Cell(regional.OrNone(j.District)), regional.Cell(upperFirst(regional.OrNone(j.Type)))}
+		if v.several() {
+			cells = append(cells, regional.Cell(v.nameOfCountry(j.Country)))
+		}
+		return v.pickable(j.ID, j.Name, j.Country, cells...)
 	}, v.query, "schools_page")}
+}
+
+// minimumParts are the four things of a core school's year, and whether each
+// is done.
+func minimumParts(j regional.Journey, first time.Time) (done int, missing []string) {
+	since := func(t *time.Time) bool { return t != nil && !t.Before(first) }
+	for _, x := range []struct {
+		what string
+		ok   bool
+	}{{"assessment", since(j.AssessedOn)}, {"Foundation Training", j.Foundations}, {"observation", since(j.ObservedOn)}, {"maintenance plan", j.Planned}} {
+		if x.ok {
+			done++
+		} else {
+			missing = append(missing, x.what)
+		}
+	}
+	return done, missing
 }
 
 func (v *view) coreList(list []regional.Journey, helped map[string]bool) ([]*screensv1.PageBlock, error) {
@@ -130,19 +208,33 @@ func (v *view) coreList(list []regional.Journey, helped map[string]bool) ([]*scr
 		}
 		return cmp.Compare(a.Step(), b.Step())
 	})
-	yes := func(ok bool) *screensv1.PageCell {
-		if ok {
-			return regional.Badge("Done", "success")
-		}
-		return regional.Badge("Missing", "warning")
+	labels := []string{"School", "#Done", "Still missing", "Integration Training", "Devices", "In use", "Online learning", "CCEO", "School ID"}
+	if v.several() {
+		labels = append(labels, "Country")
 	}
-	since := func(t *time.Time) bool { return t != nil && !t.Before(first) }
+	t := regional.PagedBy("Core schools, those with no support first", "No core school matches.", cols(labels...), len(list), func(i int) *screensv1.PageRow {
+		j := list[i]
+		done, missing := minimumParts(j, first)
+		says := regional.Badge("Nothing", "success")
+		switch {
+		case done == 0:
+			says = regional.Badge("Everything", "danger")
+		case len(missing) > 0:
+			says = regional.Cell(upperFirst(join(missing)))
+		}
+		second := "No"
+		if j.Integration {
+			second = "Yes"
+		}
+		cells := []*screensv1.PageCell{regional.Cell(regional.Of(done, done+len(missing))), says, regional.Cell(second), regional.Cell(has(j)), inUse(j), regional.Cell(cmp.Or(online[j.ID], "Not started")), regional.Cell(regional.OrNone(j.Officer)), regional.Cell(j.Code)}
+		if v.several() {
+			cells = append(cells, regional.Cell(v.nameOfCountry(j.Country)))
+		}
+		return v.pickable(j.ID, j.Name, j.Country, cells...)
+	}, v.query, "schools_page")
+	t.GetTable().Footnote = "The minimum is an assessment and an observation this year, Foundation Training and a maintenance plan. Integration Training comes after it."
 	return []*screensv1.PageBlock{
-		regional.Strip("", regional.MetricOf("Core schools", regional.Count(len(list)), "", ""), regional.MetricOf("With the full minimum", regional.Of(n[true], len(list)), "Assessed, trained, observed and a maintenance plan", ""), regional.MetricOf("Using technology", regional.Of(using, len(list)), "", "")),
-		regional.PagedBy("Core schools, those with no support first", "No core school matches.", cols("School", "School ID", "Country", "CCEO", "Assessed this year", "Foundation Training", "Integration Training", "Observed this year", "Maintenance plan", "Online learning", "Working", "In use", "Needs next"), len(list), func(i int) *screensv1.PageRow {
-			j := list[i]
-			return v.pickable(j.ID, j.Name, j.Country, regional.Cell(j.Code), regional.Cell(v.nameOfCountry(j.Country)), regional.Cell(regional.OrNone(j.Officer)), yes(since(j.AssessedOn)), yes(j.Foundations), yes(j.Integration), yes(since(j.ObservedOn)), yes(j.Planned), regional.Cell(cmp.Or(online[j.ID], "Not started")), regional.Cell(working(j)), inUse(j), regional.Cell(j.Need()))
-		}, v.query, "schools_page")}, nil
+		regional.Strip("", regional.MetricOf("Core schools", regional.Count(len(list)), "", ""), regional.MetricOf("With the full minimum", regional.Of(n[true], len(list)), "Assessed, trained, observed and a maintenance plan", ""), regional.MetricOf("Using technology", regional.Of(using, len(list)), "2 hours a week or more", "")), t}, nil
 }
 
 func btoi(b bool) int {

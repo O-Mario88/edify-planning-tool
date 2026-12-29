@@ -247,6 +247,11 @@ func (s *Service) kept(ctx context.Context, title string, columns []string, sql 
 func (v *view) reports([]string) (*screensv1.GetPageResponse, error) {
 	h := v.header("EdTech Reports", "What the Regional EdTech Lead reports to the Regional Vice President. The figures are kept as they stood when each was submitted.")
 	rows := []*screensv1.PageRow{}
+	type owing struct {
+		by  time.Time
+		row *screensv1.PageRow
+	}
+	waits := []owing{}
 	for _, r := range v.regionsOf() {
 		made, err := readDocuments(v.ctx, v.s.db, `d.kind = 'report' AND d.region_id = $1::uuid AND d.fy = $2 ORDER BY d.period_start DESC, d.version DESC`, r.ID, v.fy)
 		if err != nil {
@@ -286,17 +291,31 @@ func (v *view) reports([]string) (*screensv1.GetPageResponse, error) {
 			if x.By.Before(v.today) {
 				state, tone = "Overdue", "danger"
 			}
-			row := regional.RowOf(title, regional.Cell(r.Name), regional.Cell(dayWords(x.By)), regional.Badge(state, tone))
-			if i < 0 && v.May(r.ID, orgstructure.EdTechManage) {
-				desk.Act(row, desk.Menu("Write it", Root+"/reports/new?region="+r.ID+"&fy="+v.fy+"&period="+x.key()))
+			cells := []*screensv1.PageCell{title, regional.Cell(dayWords(x.By)), regional.Badge(state, tone)}
+			if len(v.regionsOf()) > 1 {
+				cells = append(cells, regional.Cell(r.Name))
 			}
-			rows = append(rows, row)
+			row := regional.RowOf(cells...)
+			if i < 0 && v.May(r.ID, orgstructure.EdTechManage) {
+				desk.Act(row, desk.Button("Write", Root+"/reports/new?region="+r.ID+"&fy="+v.fy+"&period="+x.key(), false))
+			} else if title.Href != "" {
+				desk.Act(row, &screensv1.PageAction{Key: "button", Label: "Continue", Enabled: true, Href: title.Href})
+			}
+			waits = append(waits, owing{x.By, row})
 		}
 	}
 	if v.tab == "submitted" {
 		return answer(h, v.filters(), regional.Paged("Submitted", "No report submitted this year yet.", cols("Report", "Region", "Submitted", "On time", "State"), rows, v.query, "reports_page")), nil
 	}
-	return answer(h, v.filters(), regional.Paged("Due", "Nothing is due.", cols("Report", "Region", "Due", "State"), rows, v.query, "due_page")), nil
+	slices.SortStableFunc(waits, func(a, b owing) int { return a.by.Compare(b.by) })
+	for _, w := range waits {
+		rows = append(rows, w.row)
+	}
+	labels := []string{"Report", "Due", "State"}
+	if len(v.regionsOf()) > 1 {
+		labels = append(labels, "Region")
+	}
+	return answer(h, v.filters(), regional.Paged("Due", "Nothing is due.", cols(labels...), rows, v.query, "due_page")), nil
 }
 
 // A weekly or monthly report is one page: the six figures, what was confirmed,

@@ -947,12 +947,13 @@ func (v *view) schoolParts(s school) ([]*screensv1.PageAction, []*screensv1.Page
 	}
 	step := j.Step()
 	kind := upperFirst(regional.OrNone(s.Type) + " school")
-	blocks := []*screensv1.PageBlock{panel("Where the school is", kind+", "+regional.OrNone(s.District),
+	next, err := v.schoolNeeds(s, j)
+	if err != nil {
+		return nil, nil, err
+	}
+	blocks := []*screensv1.PageBlock{next, panel("Where the school is", kind+", "+regional.OrNone(s.District),
 		facts("Step", regional.StepNames[step], "Needs next", j.Need(), "Readiness", regional.When(j.AssessedOn), "Trained", regional.When(j.TrainedOn), "Equipment", regional.Plural(j.Units, "device", "devices"),
 			"Working at the last report", working(j), "Last report", regional.When(j.CheckedOn), "Teachers applying it", applying(j), "Next planned visit", regional.When(j.Next)))}
-	if s.Type == "core" {
-		blocks = append(blocks, v.minimum(j))
-	}
 	top := blocks
 	joined, err := v.schoolPrograms(s)
 	if err != nil {
@@ -964,7 +965,8 @@ func (v *view) schoolParts(s school) ([]*screensv1.PageAction, []*screensv1.Page
 		return nil, nil, err
 	}
 	training = append(training, projects)
-	if v.watches(s.Country) {
+	// The Regional EdTech Lead has the same needs in the first table.
+	if v.watches(s.Country) && !v.leadsIn(s.Country) {
 		waiting, err := v.suggestionsTable([]string{s.Country}, s.ID)
 		if err != nil {
 			return nil, nil, err
@@ -986,6 +988,9 @@ func (v *view) schoolParts(s school) ([]*screensv1.PageAction, []*screensv1.Page
 	more, err := v.schoolRecords(s)
 	if err != nil {
 		return nil, nil, err
+	}
+	if s.Type == "core" {
+		more = append([]*screensv1.PageBlock{v.minimum(j)}, more...)
 	}
 	reported, err := v.deviceReports(s)
 	if err != nil {
@@ -1027,6 +1032,41 @@ func applying(j regional.Journey) string {
 		return "Not observed yet"
 	}
 	return regional.Of(j.Applying, j.Observed)
+}
+
+// schoolNeeds is what a school lacks, each with its follow-up, for the
+// Regional EdTech Lead. A Project Coordinator plans the steps suggested instead.
+func (v *view) schoolNeeds(s school, j regional.Journey) (*screensv1.PageBlock, error) {
+	if !v.leadsIn(s.Country) || s.Closed {
+		return nil, nil
+	}
+	helped, err := v.s.helped(v.ctx, []string{s.Country}, fiscal(v.today))
+	if err != nil {
+		return nil, err
+	}
+	open, err := readFollowed(v.ctx, v.s.db, `t.country_id::text = $1 AND t.suggestion_key LIKE 'issue:%' AND x.status NOT IN ('verified', 'cancelled') ORDER BY x.due_date, x.id`, s.Country)
+	if err != nil {
+		return nil, err
+	}
+	rows := []*screensv1.PageRow{}
+	for _, x := range issues {
+		if !x.is(j, helped[s.ID], v.today) {
+			continue
+		}
+		asked := regional.Cell("Nobody yet")
+		act := desk.Button("Follow up", asksPage+"/new?issue="+x.Code+"&ids="+url.QueryEscape(s.ID), false)
+		if i := slices.IndexFunc(open, func(f followed) bool {
+			is, _ := f.issue()
+			return is.Code == x.Code && slices.Contains(f.Schools, s.ID)
+		}); i >= 0 {
+			asked = regional.Cell(open[i].To + ", due " + dayWords(open[i].Due))
+			act = desk.Button("Open", asksPage+"/"+open[i].ID, false)
+		}
+		row := regional.RowOf(&screensv1.PageCell{Text: x.at(), Strong: true}, asked)
+		desk.Act(row, act)
+		rows = append(rows, row)
+	}
+	return regional.Table("What this school needs", "Nothing is missing. Next step: "+j.Need()+".", cols("What", "Asked"), rows), nil
 }
 
 // minimum is what every core school gets in a year.

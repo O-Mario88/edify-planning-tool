@@ -57,6 +57,14 @@ var issues = []issue{
 		func(j regional.Journey, _ bool, _ time.Time) bool { return j.Faults > 0 }},
 }
 
+// at is the issue said of one school.
+func (x issue) at() string {
+	if x.Code == "nosupport" {
+		return "No EdTech support this year"
+	}
+	return x.Title
+}
+
 func issueOf(code string) (issue, bool) {
 	i := slices.IndexFunc(issues, func(x issue) bool { return x.Code == code })
 	if i < 0 {
@@ -68,8 +76,8 @@ func issueOf(code string) (issue, bool) {
 // full is whether a core school has the whole minimum this year: assessed,
 // Foundations, observed, and a maintenance plan.
 func full(j regional.Journey, first time.Time) bool {
-	since := func(t *time.Time) bool { return t != nil && !t.Before(first) }
-	return since(j.AssessedOn) && j.Foundations && since(j.ObservedOn) && j.Planned
+	_, missing := minimumParts(j, first)
+	return len(missing) == 0
 }
 
 // figuresOf works out some countries' figures from this copy's own records.

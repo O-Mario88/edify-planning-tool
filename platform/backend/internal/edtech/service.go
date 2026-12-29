@@ -1,6 +1,7 @@
 package edtech
 
 import (
+	"cmp"
 	"context"
 	"net/url"
 	"slices"
@@ -66,6 +67,8 @@ type view struct {
 	// those chosen among them.
 	allowed, countries []place
 	country, tab, fy   string
+	// part is the section of the tab that an old address asked for.
+	part string
 	// sold are the countries with a solution approved, as far as asked.
 	sold map[string]bool
 }
@@ -76,6 +79,9 @@ type page struct {
 	reads func(*reader, string) bool
 	opens func(*reader) bool
 	tabs  [][2]string
+	// parts are old tabs that are now a part of another, which their address
+	// still opens.
+	parts map[string]string
 	// shows, when set, is whether the reader has a tab.
 	shows func(*view, string) bool
 	build func(*view, []string) (*screensv1.GetPageResponse, error)
@@ -98,10 +104,11 @@ func init() {
 		"followups": {reads: meets, opens: signedIn, build: (*view).followups},
 		"results":   {reads: watches, build: (*view).resultsPage},
 		"quality":   {reads: watches, build: (*view).qualityPage},
-		"partners": {reads: func(r *reader, c string) bool { return r.trades(c) || r.lends(c) }, tabs: [][2]string{{"vendors", "Vendors"}, {"solutions", "Solutions"}, {"agreements", "Agreements"}, {"financing", "Financing"}, {"purchases", "Purchases"}, {"loans", "Loans"}, {"equipment", "Equipment"}, {"events", "Events"}},
+		"partners": {reads: func(r *reader, c string) bool { return r.trades(c) || r.lends(c) }, tabs: [][2]string{{"vendors", "Vendors"}, {"solutions", "Solutions and Agreements"}, {"financing", "Financing"}, {"events", "Events"}},
+			parts: map[string]string{"agreements": "solutions", "purchases": "financing", "loans": "financing", "equipment": "financing"},
 			// A country's Business Transformation Officer has the money's part.
 			shows: func(v *view, tab string) bool {
-				return tab == "financing" || tab == "loans" || !slices.ContainsFunc(v.allowed, func(p place) bool { return !v.trades(p.ID) })
+				return tab == "financing" || v.tradesOnly()
 			}, build: (*view).partners},
 		"vendors":     {reads: trades, build: (*view).vendor},
 		"purchases":   {reads: trades, build: (*view).purchase},
@@ -179,13 +186,23 @@ func (s *Service) view(ctx context.Context, p auth.Principal, pg page, path stri
 	}
 	if tabs := v.tabsOf(pg); len(tabs) > 0 {
 		v.tab = tabs[0][0]
+		asked := query.Get("tab")
+		if whole, ok := pg.parts[asked]; ok {
+			v.part, asked = asked, whole
+		}
 		for _, t := range tabs {
-			if t[0] == query.Get("tab") {
+			if t[0] == asked {
 				v.tab = t[0]
 			}
 		}
 	}
 	return v, nil
+}
+
+// tradesOnly is whether the reader works with technology's suppliers in every
+// country they see here, and is not there for the money alone.
+func (v *view) tradesOnly() bool {
+	return !slices.ContainsFunc(v.allowed, func(p place) bool { return !v.trades(p.ID) })
 }
 
 // tabsOf are a page's tabs that the reader has.
@@ -224,7 +241,7 @@ func (v *view) at(path string, more ...string) string {
 func (v *view) filters(more ...*screensv1.PageFilter) *screensv1.PageBlock {
 	f := &screensv1.PageFilters{}
 	if v.tab != "" {
-		f.Hidden = map[string]string{"tab": v.tab}
+		f.Hidden = map[string]string{"tab": cmp.Or(v.part, v.tab)}
 	}
 	year := &screensv1.PageFilter{Name: "fy", Label: "Fiscal year", Value: v.fy}
 	for _, y := range schooldirectory.FYOptions(v.now) {

@@ -98,6 +98,11 @@ export function PhoneTable({ table, pagePath, drawerHref, selectable, bare = fal
   return bare ? body : <section data-ph="card" aria-label={table.title || undefined}>{body}</section>;
 }
 
+/** A few columns that end in buttons: the words wrap, so that the buttons stay in view without a swipe. */
+function shortTable(table: PageTable, columns: number): boolean {
+  return columns <= 4 && table.rows.some((row) => row.cells.some(isActionsCell));
+}
+
 interface GridProps {
   readonly table: PageTable;
   /** The table has a title line, where the hint shows without covering a column's name. */
@@ -139,7 +144,7 @@ function Grid({ table, titled = false, resolve, hrefOf, selectable }: GridProps)
       ) : null}
       {/* A region a keyboard can reach and scroll (WCAG: scrollable-region-focusable). */}
       <div data-ph="scroller" data-ticks={ticks || undefined} ref={scroller} onScroll={() => setHint(false)} tabIndex={0} role="region" aria-label={`${table.title || 'Table'}, scrolls sideways`}>
-      <table data-ph="grid">
+      <table data-ph="grid" data-short={shortTable(table, columnCount) || undefined}>
         {table.columns.length > 0 ? (
           <thead>
             <tr>
