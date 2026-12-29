@@ -89,7 +89,7 @@ export function PhoneTable({ table, pagePath, drawerHref, selectable, bare = fal
             <Cards table={table} resolve={resolve} hrefOf={hrefOf} selectable={selectable} />
           )
         ) : (
-          <Grid table={table} titled={hasTitle} resolve={resolve} hrefOf={hrefOf} selectable={selectable} />
+          <Grid table={table} title={hasTitle ? table.title.length : 0} resolve={resolve} hrefOf={hrefOf} selectable={selectable} />
         )
       )}
       {table.pager ? <PhonePager pager={table.pager} resolve={resolve} /> : null}
@@ -107,14 +107,14 @@ function shortTable(table: PageTable, columns: number): boolean {
 
 interface GridProps {
   readonly table: PageTable;
-  /** The table has a title line, where the hint shows without covering a column's name. */
-  readonly titled?: boolean;
+  /** How long the title is: the hint shows in its line, clear of a column's name, when both fit. */
+  readonly title?: number;
   readonly resolve: (href: string) => string;
   readonly hrefOf: (action: PageAction) => string;
   readonly selectable: boolean;
 }
 
-function Grid({ table, titled = false, resolve, hrefOf, selectable }: GridProps) {
+function Grid({ table, title = 0, resolve, hrefOf, selectable }: GridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const [hint, setHint] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -140,8 +140,8 @@ function Grid({ table, titled = false, resolve, hrefOf, selectable }: GridProps)
   return (
     <div data-ph="grid-frame">
       {hint ? (
-        <span data-ph="hint" data-over-title={titled || undefined} aria-hidden="true">
-          Swipe to view more columns
+        <span data-ph="hint" data-over-title={(title > 0 && title <= 26) || undefined} aria-hidden="true">
+          {title === 0 || (title > 14 && title <= 26) ? 'Swipe for more' : 'Swipe to view more columns'}
         </span>
       ) : null}
       {/* A region a keyboard can reach and scroll (WCAG: scrollable-region-focusable). */}

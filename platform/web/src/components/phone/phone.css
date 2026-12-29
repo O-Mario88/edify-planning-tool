@@ -331,6 +331,10 @@ button[data-ph='menu-item'] { width: 100% !important; border: 0 !important; back
 [data-ph='panel-heading'] { margin: 4px 0 0 !important; color: var(--ph-text) !important; font-size: 15px !important; font-weight: 700 !important; text-transform: none !important; letter-spacing: normal !important; }
 [data-ph='panel-text'] { margin: 0 !important; color: var(--ph-tone, var(--ph-text-muted)) !important; font-size: 13px !important; line-height: 19px !important; font-weight: 500 !important; }
 [data-ph='panel-field'] { margin: 0 !important; padding: 9.6px 0 !important; color: var(--ph-text) !important; font-size: 13px !important; font-weight: 600 !important; }
+/* Short values line up at the right, as a table's do, not run on after their names. */
+[data-ph='panel-field'][data-pair] { display: flex !important; align-items: baseline !important; justify-content: space-between !important; gap: 12px !important; padding: 6px 0 !important; font-weight: 500 !important; }
+[data-ph='panel-field'][data-pair] :is(a, b) { flex-shrink: 0 !important; text-align: right !important; font-variant-numeric: tabular-nums !important; }
+[data-ph='panel-field'][data-pair] [data-ph='panel-colon'] { position: absolute !important; opacity: 0 !important; }
 [data-ph='panel-field'] + [data-ph='panel-field'] { border-top: 1px solid var(--ph-raised-border) !important; }
 [data-ph='panel-field'] :is(a, b) { color: var(--ph-link) !important; font-weight: 700 !important; }
 [data-ph='data-row'] { display: flex !important; flex-direction: column !important; gap: 4px !important; padding: 12px 0 !important; border-bottom: 1px solid var(--ph-raised-border) !important; }
@@ -339,7 +343,7 @@ button[data-ph='menu-item'] { width: 100% !important; border: 0 !important; back
 [data-ph='data-value'] { color: var(--ph-tone, var(--ph-text)) !important; font-size: 13px !important; font-weight: 700 !important; font-variant-numeric: tabular-nums !important; text-align: right !important; }
 [data-ph='data-meta'] { color: var(--ph-text-muted) !important; font-size: 13px !important; font-weight: 600 !important; }
 [data-ph='panel-links'] { display: flex !important; flex-direction: column !important; gap: 8px !important; }
-[data-ph='panel-link'] { display: flex !important; flex-direction: column !important; color: var(--ph-text) !important; text-decoration: none !important; }
+[data-ph='panel-link'] { display: flex !important; flex-direction: column !important; color: var(--ph-table-link) !important; text-decoration: none !important; }
 [data-ph='link-text'] { color: var(--ph-text) !important; font-size: 15px !important; font-weight: 600 !important; }
 [data-ph='link-caption'] { color: var(--ph-text-muted) !important; font-size: 12px !important; font-weight: 600 !important; }
 [data-ph='link-rows'] { display: flex !important; flex-direction: column !important; }
@@ -553,3 +557,10 @@ dialog[data-ph='sheet'] [data-ph='row-name'] { font-size: 16px !important; line-
 @media (max-width: 22.4rem) {
   [data-ph='switch'] > [data-ph='seg'] { padding: 0 6px !important; letter-spacing: -0.01em !important; }
 }
+
+/* A Home in the chosen design (HomeParts): its other blocks keep the cards'
+   own edges and distance, and every row's verb weighs the same. */
+[data-ph='page'][data-home-rest] { padding: 0 12px !important; min-height: 0 !important; }
+[data-ph='page'][data-home-rest] > * { margin-top: 0 !important; }
+.edify-home .edify-home__item[data-two] > a.edify-home__item-go { font-weight: 500 !important; }
+[data-ph='panel-link'] [data-ph='link-text'] { color: var(--ph-table-link) !important; }

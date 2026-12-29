@@ -74,6 +74,8 @@ Edwin then asked, about the new Home, "is that page professionally done?" It was
 
 On a phone, Home was still the desktop page squeezed: to-dos in a table that wrapped early beside empty space, below the first screen. It is now drawn in the phone Home the owner chose on 26 December: a greeting band, four figures in one card, to-dos as rows to tap with their own icon, date and next step, then what holds schools back, Quick access and the next dates. It reads the same answer as the desktop page (`components/phone/PhoneHome.tsx`). One country alone gets no Countries table there. Checked at 360, 390 and 430 px, not on a real phone.
 
+The owner then asked for the same check of the other roles ("RPL, RVP, BTO...etc"). All 19 were opened on a phone. Thirteen use `/home` and lacked the greeting band and the equal figures; the web part of PR 337, which restores them, is now on this branch. Four had a Home of their own that was still a squeezed desktop page: the Regional Program Lead, the Business Transformation Officer and the two Loan Partner roles. They are redrawn from the same answers (`components/phone/PhoneRoleHome.tsx`, `HomeParts.tsx`). A Cluster Leader works in the app and has no web Home. Also, for every role on a phone: a long button in a priority row reads "Open", short facts in a card line up at the right, and the swipe hint no longer covers a title. Every link on 18 Homes was opened, at 360, 390 and 430 px. Not seen: a real phone, and the Regional Program Lead's Home with several countries.
+
 ## Only the schools assigned for EdTech
 
 Edwin asked that Schools list the schools assigned by CCEOs and Program Leads for EdTech, not every school.

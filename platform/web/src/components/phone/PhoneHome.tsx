@@ -8,19 +8,17 @@
  */
 import './phone.css';
 
-import { ArrowRight, CalendarDays, CalendarPlus, ChevronRight, ClipboardCheck, Clock, FilePen, FileText, GraduationCap, Handshake, LayoutGrid, MessageCircle, Monitor, School, ShieldCheck, TrendingUp, Wrench, Zap } from 'lucide-react';
+import { CalendarDays, CalendarPlus, ChevronRight, ClipboardCheck, FilePen, FileText, GraduationCap, Handshake, LayoutGrid, MessageCircle, Monitor, School, ShieldCheck, TrendingUp, Wrench, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
 
-import { IdentityService } from '@/gen/edify/identity/v1/identity_pb';
 import type { PageAction, PageBlock, PageLink, PageTable } from '@/gen/edify/screens/v1/page_pb';
 import type { GetPageResponse } from '@/gen/edify/screens/v1/page_screen_pb';
-import { asReader } from '@/lib/auth';
 import { actionHref, resolveHref } from '@/lib/feedPage';
-import { gatewayClient } from '@/lib/gateway';
-import { barOf, greetingAt, kindOf, shortFigure, splitTodo } from '@/lib/phoneHome';
+import { firstName } from '@/lib/reader';
+import { barOf, greetingAt, shortFigure, todoRow } from '@/lib/phoneHome';
 
 import Link from '../page/FeedLink';
+import { HomeBand, HomeCard, HomeFigures, HomeNothing, HomeQuick, HomeRows } from './HomeParts';
 import { PhoneBlocks } from './PhoneBlocks';
 
 const TODO_ICONS: Readonly<Record<string, LucideIcon>> = { report: FilePen, repair: Wrench, agreement: Handshake, follow: MessageCircle, other: ClipboardCheck };
@@ -38,42 +36,7 @@ const WEEKDAYS: Readonly<Record<string, string>> = { Mon: 'Monday', Tue: 'Tuesda
 
 const GLYPH = { className: 'edify-home-glyph', 'aria-hidden': true } as const;
 
-function Card({ id, title, icon: Icon, more, resolve, children }: { id: string; title: string; icon: LucideIcon; more?: PageLink; resolve: (href: string) => string; children: ReactNode }) {
-  return (
-    <section className="edify-home__card" aria-labelledby={id}>
-      <div className="edify-home__card-head">
-        <h2 id={id} className="edify-home__card-title">
-          <span className="edify-home__head-glyph">
-            <Icon {...GLYPH} />
-          </span>
-          {title}
-        </h2>
-        {more?.href ? (
-          <Link href={resolve(more.href)} className="edify-home__see-all">
-            {more.text}
-            <ArrowRight {...GLYPH} />
-          </Link>
-        ) : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Nothing({ words }: { words: string }) {
-  return (
-    <div className="edify-home__empty">
-      <p className="edify-home__empty-copy">{words}</p>
-    </div>
-  );
-}
-
 const tables = (blocks: readonly PageBlock[]): PageTable[] => blocks.flatMap((block) => (block.kind.case === 'table' ? [block.kind.value] : []));
-
-async function firstName(): Promise<string> {
-  const { session } = await asReader((token) => gatewayClient(IdentityService, token).getSession({}));
-  return session?.name.trim().split(/\s+/)[0] ?? '';
-}
 
 export async function PhoneHome({ answer, pagePath, drawerHref }: { answer: GetPageResponse; pagePath: string; drawerHref: string }) {
   const resolve = (href: string) => resolveHref(pagePath, href);
@@ -89,95 +52,28 @@ export async function PhoneHome({ answer, pagePath, drawerHref }: { answer: GetP
   const schedule = answer.header?.actions.find((action) => action.enabled);
   const quick = [...(schedule ? [{ label: schedule.label, href: hrefOf(schedule), icon: CalendarPlus }] : []), ...QUICK];
   const name = await firstName();
+  const more = (link?: PageLink) => (link?.href ? { text: link.text, href: resolve(link.href) } : undefined);
   return (
     <div className="edify-home" data-page={pagePath} data-phone-home="">
-      <header className="edify-home__hero edify-inverse-surface">
-        <h1 className="edify-page-title edify-home__greeting">
-          <span className="edify-home__greeting-words">
-            {greetingAt(new Date())}
-            {name ? `, ${name}` : ''}
-          </span>
-        </h1>
-        <p className="edify-home__subtitle">Here’s what needs you today</p>
-        <p className="edify-home__role">Regional EdTech Lead{answer.header?.eyebrow ? ` · ${answer.header.eyebrow}` : ''}</p>
-      </header>
-
-      <section className="edify-home__card edify-home__overview" aria-labelledby="ph-home-figures">
-        <div className="edify-home__card-head">
-          <h2 id="ph-home-figures" className="edify-home__card-title">
-            EdTech this year
-          </h2>
-          <span className="edify-home__date">{year}</span>
-        </div>
-        <ul className="edify-home__figures" role="list" data-count={figures.length}>
-          {figures.map((figure, index) => {
-            const Icon = FIGURE_ICONS[index] ?? TrendingUp;
-            const short = shortFigure(figure.label, figure.value);
-            return (
-              <li key={figure.label}>
-                <Link href={resolve(figure.href)} className="edify-home__figure edify-home__figure--info">
-                  <Icon {...GLYPH} style={{ color: 'var(--tone-ink)' }} />
-                  <span className="edify-home__figure-value" aria-hidden="true">
-                    {short.value}
-                  </span>
-                  <span className="edify-home__figure-label" aria-hidden="true">
-                    {short.label}
-                  </span>
-                  <span className="sr-only">
-                    {figure.label}: {figure.value}. {figure.helper}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <HomeBand greeting={`${greetingAt(new Date())}${name ? `, ${name}` : ''}`} role={['Regional EdTech Lead', answer.header?.eyebrow].filter(Boolean).join(' · ')} />
+      <HomeFigures
+        title="EdTech this year"
+        note={year}
+        figures={figures.map((figure, index) => ({ ...shortFigure(figure.label, figure.value), spoken: `${figure.label}: ${figure.value}. ${figure.helper}`, href: resolve(figure.href), icon: FIGURE_ICONS[index] ?? TrendingUp, tone: 'info' }))}
+      />
 
       {todos ? (
-        <Card id="ph-home-todos" title="Your to-dos" icon={Zap} more={todos.footerLink} resolve={resolve}>
+        <HomeCard id="ph-home-todos" title="Your to-dos" icon={Zap} more={more(todos.footerLink)}>
           {todos.rows.length ? (
-            <ul className="edify-home__list" role="list">
-              {todos.rows.map((row) => {
-                const [what, by] = row.cells;
-                const { title, detail } = splitTodo(what?.text ?? '');
-                const { kind, verb } = kindOf(title);
-                const Icon = TODO_ICONS[kind] ?? ClipboardCheck;
-                const tone = by?.tone === 'danger' ? 'alert' : by?.tone === 'warning' ? 'caution' : 'info';
-                return (
-                  <li key={what?.text}>
-                    <Link href={resolve(what?.href ?? '')} className="edify-home__item">
-                      <span className={`edify-home__item-mark edify-home__item-mark--${tone}`}>
-                        <Icon {...GLYPH} />
-                      </span>
-                      <span className="edify-home__item-body">
-                        <span className="edify-home__item-name">{title}</span>
-                        {detail ? <span className="edify-home__item-sub">{detail}</span> : null}
-                        {by && by.text !== 'No date' ? (
-                          <span className="edify-home__item-tags">
-                            <span className={`edify-home__due edify-home__due--${tone}`}>
-                              <Clock {...GLYPH} />
-                              {tone === 'alert' ? 'Late since' : 'By'} {by.text}
-                            </span>
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="edify-home__item-go">
-                        {verb}
-                        <ChevronRight {...GLYPH} />
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <HomeRows rows={todos.rows.map((row) => todoRow(row, resolve))} iconOf={(row) => TODO_ICONS[row.kind] ?? ClipboardCheck} />
           ) : (
-            <Nothing words={todos.emptyMessage} />
+            <HomeNothing words={todos.emptyMessage} />
           )}
-        </Card>
+        </HomeCard>
       ) : null}
 
       {issues ? (
-        <Card id="ph-home-issues" title="What holds schools back" icon={TrendingUp} more={issues.footerLink} resolve={resolve}>
+        <HomeCard id="ph-home-issues" title="What holds schools back" icon={TrendingUp} more={more(issues.footerLink)}>
           {issues.rows.length ? (
             <ul className="edify-home__list" role="list">
               {issues.rows.slice(0, ISSUES_SHOWN).map((row) => {
@@ -205,28 +101,15 @@ export async function PhoneHome({ answer, pagePath, drawerHref }: { answer: GetP
               })}
             </ul>
           ) : (
-            <Nothing words={issues.emptyMessage} />
+            <HomeNothing words={issues.emptyMessage} />
           )}
-        </Card>
+        </HomeCard>
       ) : null}
 
-      <Card id="ph-home-quick" title="Quick access" icon={LayoutGrid} resolve={resolve}>
-        <ul className="edify-home__shortcuts" role="list">
-          {quick.map(({ label, href, icon: Icon }) => (
-            <li key={href}>
-              <Link href={href} className="edify-home__shortcut">
-                <span className="edify-home__shortcut-glyph">
-                  <Icon aria-hidden="true" />
-                </span>
-                <span className="edify-home__shortcut-label">{label}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <HomeQuick items={quick} icon={LayoutGrid} />
 
       {dates ? (
-        <Card id="ph-home-dates" title="Your next dates" icon={CalendarDays} more={dates.footerLink} resolve={resolve}>
+        <HomeCard id="ph-home-dates" title="Your next dates" icon={CalendarDays} more={more(dates.footerLink)}>
           {dates.rows.length ? (
             <ul className="edify-home__list" role="list">
               {dates.rows.map((row) => {
@@ -253,9 +136,9 @@ export async function PhoneHome({ answer, pagePath, drawerHref }: { answer: GetP
               })}
             </ul>
           ) : (
-            <Nothing words={dates.emptyMessage} />
+            <HomeNothing words={dates.emptyMessage} />
           )}
-        </Card>
+        </HomeCard>
       ) : null}
 
       {rest.length ? (

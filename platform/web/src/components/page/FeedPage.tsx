@@ -18,12 +18,14 @@ import { actionHref, drawerPageHref, drawerParent, queryString, redirectOf, with
 import { gatewayClient, isNotFound, isUnavailable } from '@/lib/gateway';
 import { firstAnswer, type SpellingAnswer } from '@/lib/pageSpellings';
 import { profileTabs } from '@/lib/schoolProfile';
-import { isPairedHome } from '@/lib/phoneHome';
+import { isPairedHome, mayBeRoleHome, roleHomeOf } from '@/lib/phoneHome';
+import { reader } from '@/lib/reader';
 import { requestView } from '@/lib/requestView';
 
 import { PageHeader } from '../blocks/PageHeader';
 import { TabRail } from '../blocks/TabRail';
 import { PhoneHome } from '../phone/PhoneHome';
+import { PhoneRoleHome } from '../phone/PhoneRoleHome';
 import { PhonePage } from '../phone/PhonePage';
 import { FeedBlocks } from './FeedBlocks';
 import { NotMovedYet } from './NotMovedYet';
@@ -86,6 +88,11 @@ export async function FeedPage({ path, query, alsoAs = [] }: { path: string; que
   const drawerHref = drawerPageHref(existingWebUrl, pagePath, query);
   const tabsRail = answer.tabs.length ? profileTabs(answer.tabs, pagePath, query.fy || '') : null;
   if (phone && isPairedHome(answer.blocks)) return <PhoneHome answer={answer} pagePath={pagePath} drawerHref={drawerHref} />;
+  if (phone && mayBeRoleHome(pagePath)) {
+    const { role, first } = await reader();
+    const home = roleHomeOf(pagePath, role, answer.blocks);
+    if (home) return <PhoneRoleHome answer={answer} home={home} first={first} pagePath={pagePath} drawerHref={drawerHref} />;
+  }
   if (phone) return <PhonePage answer={answer} pagePath={pagePath} drawerHref={drawerHref} tabLinks={tabsRail?.tabs} />;
   const hrefOf = (action: PageAction) => actionHref(action, pagePath, drawerHref);
   return (
