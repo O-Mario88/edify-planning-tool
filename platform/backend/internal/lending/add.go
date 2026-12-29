@@ -134,6 +134,8 @@ func (s *Service) Routes() []desk.Route {
 		{Path: QuarterPath + "/write", Open: true, Roles: []string{roleBTO}, Drawer: s.writeDrawer, Save: s.write},
 		{Path: QuarterPath + "/send", Open: true, Roles: []string{roleBTO}, Drawer: s.sendDrawer, Save: s.send},
 		{Path: PartnersPath + "/([^/]+)/remind", Open: true, Roles: []string{roleBTO}, Drawer: s.remindLenderDrawer, Save: s.remindLender},
+		{Path: PartnersPath + "/([^/]+)/people/add", Open: true, Roles: []string{roleBTO}, Drawer: s.joinDrawer, Save: s.join},
+		{Path: PartnersPath + "/([^/]+)/people/([^/]+)/remove", Open: true, Roles: []string{roleBTO}, Drawer: s.leaveDrawer, Save: s.leave},
 		{Path: PartnersPath + "/([^/]+)/money", Open: true, Roles: []string{roleBTO}, Drawer: s.moneyDrawer, Save: s.recordMoney},
 		{Path: PartnersPath + "/money/([^/]+)/answer", Open: true, Roles: []string{roleLender}, Drawer: s.answerDrawer, Save: s.answerMoney},
 	}
@@ -171,7 +173,7 @@ func (s *Service) addDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		return nil, err
 	}
 	if len(work) == 0 {
-		return nil, desk.Refuse("Your account is not joined to a lender yet. Ask your administrator.")
+		return nil, desk.Refuse("Your account is not joined to a lender yet. Ask Business Transformation at Edify to add you.")
 	}
 	uses, err := purposes(c)
 	if err != nil {

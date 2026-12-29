@@ -13,6 +13,12 @@ GRANT SELECT ON
   bt_funding_facility, bt_funding_facility_tranche, bt_funding_facility_tranche_reversal
 TO edify_gateway, edify_activities_rw;
 
+-- Who works for a lender (internal/lending people.go): Business Transformation
+-- joins an account to its lender, and takes it off when the person leaves.
+GRANT INSERT (id, created_at, updated_at, mfi_id, user_id, role, officer_reference, active),
+      UPDATE (role, officer_reference, active, updated_at)
+  ON bt_mfi_membership TO edify_activities_rw;
+
 -- School support beside the loans (internal/lending support.go, follow.go,
 -- quarter.go): how a school's finances and its papers stand. A school's
 -- officer records a requirement, Impact Assessment confirms it, and Business

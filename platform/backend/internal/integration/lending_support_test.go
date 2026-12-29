@@ -470,3 +470,29 @@ func TestLoansOfSeveralCountriesAreReadTogether(t *testing.T) {
 	has("a new copy with the door away", alone, "Cannot be reached just now")
 	never("a new copy with the door away", alone, "KES 0")
 }
+
+// An account of a lender's sees nothing until Business Transformation joins
+// it to its lender, and nothing again once it is taken off.
+func TestALendersPeopleAreJoinedAndTakenOff(t *testing.T) {
+	r := asPeople(t)
+	const who = "mfi-officer"
+	id := userIDOf(t, who+"@edify.org")
+	lender := r.one(`SELECT mfi_id FROM bt_mfi_membership WHERE user_id = '` + id + `' AND active`)
+	before := r.one(`SELECT role || '|' || officer_reference FROM bt_mfi_membership WHERE user_id = '` + id + `'`)
+	role, number, _ := strings.Cut(before, "|")
+	clear(t, `UPDATE bt_mfi_membership SET active = TRUE, role = '`+role+`', officer_reference = '`+number+`' WHERE user_id = '`+id+`'`)
+	at := "/loans/lenders/" + lender
+	r.shows(bto, at, "People who sign in for this lender", who+"@edify.org")
+	r.lacks("mfi-admin", at, "People who sign in for this lender")
+	for _, other := range []string{"cd", "mfi-admin", "cceo", "admin"} {
+		r.declined(r.press(other, at+"/people/"+id+"/remove", "", nil))
+		r.declined(r.press(other, at+"/people/add", "", map[string]string{"person": id}))
+	}
+	r.refused(r.press(bto, at+"/people/add", "", map[string]string{"person": id}), "already works for a lender")
+	r.refused(r.press(bto, at+"/people/add", "", map[string]string{"person": userIDOf(t, "cceo@edify.org")}), "Choose the person")
+	r.kept(r.press(bto, at+"/people/"+id+"/remove", "", nil), "no longer sees")
+	r.shows(who, "/loans", "No loan")
+	r.declined(r.press(who, "/loans/add", "", map[string]string{"reference": "X"}))
+	r.kept(r.fills(bto, at+"/people/add", map[string]string{"person": id, "officer": number}), "can now sign in for")
+	r.is(`SELECT role || '|' || officer_reference FROM bt_mfi_membership WHERE active AND user_id = '`+id+`'`, before)
+}

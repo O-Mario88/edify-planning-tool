@@ -90,7 +90,7 @@ func (s *Service) byLender(ctx context.Context, title string, list []Loan, on ti
 	if err != nil {
 		return nil, err
 	}
-	t := table(title, "No lending partner is on record.", []string{"Active loans", "Paid out", "Principal left", "Collected of what was due", "Late loans", "Overdue", "Left to lend"},
+	t := table(title, "No lending partner is on record. The Country Director or an administrator adds one under Partners, as a Loan Partner.", []string{"Active loans", "Paid out", "Principal left", "Collected of what was due", "Late loans", "Overdue", "Left to lend"},
 		"Partner", "Active loans", "Paid out", "Principal left", "Collected of what was due", "Late loans", "Overdue", "Left to lend")
 	for _, x := range lenders {
 		sum := Sum(of(list, x.ID), on)
@@ -138,7 +138,7 @@ func (s *Service) partner(ctx context.Context, p auth.Principal, id string) (*sc
 	}
 	points := agenda(x, list, t, on)
 	if p.ActiveRole == roleBTO {
-		page.Header.Actions = []*screensv1.PageAction{button("meet", "Plan meeting", meetings.Root+"/plan?lender="+id, true), button("remind", "Send reminder", at+"/remind", false), button("money", "Record money sent", at+"/money", false)}
+		page.Header.Actions = []*screensv1.PageAction{button("meet", "Plan meeting", meetings.Root+"/plan?lender="+id, true), button("remind", "Send reminder", at+"/remind", false), button("money", "Record money sent", at+"/money", false), button("person", "Add person", at+"/people/add", false)}
 	}
 	loans := LoansPath + "?mfi=" + id
 	page.Blocks = append(page.Blocks, pagedraw.Strip("", metric("Active loans", desk.Thousands(int64(t.Active)), "", loans+"&show=active", ""), metric("Principal left", short(t.Outstanding), "", loans+"&show=active", ""),
@@ -159,6 +159,13 @@ func (s *Service) partner(ctx context.Context, p auth.Principal, id string) (*sc
 	sums := table("Money to lend", "", money, append([]string{"Currency"}, money...)...)
 	sums.Rows = append(sums.Rows, row(text(homecountry.Currency), number(desk.Thousands(x.received.Whole())), number(desk.Thousands(x.lent.Whole())), number(desk.Thousands(x.own.Whole())), number(desk.Thousands(x.left.Whole()))))
 	page.Blocks = append(page.Blocks, pagedraw.Block(sums), pagedraw.Block(sent))
+	if p.ActiveRole == roleBTO {
+		team, err := s.team(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		page.Blocks = append(page.Blocks, team)
+	}
 	return page, nil
 }
 
