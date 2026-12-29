@@ -72,6 +72,8 @@ Edwin then asked, about the new Home, "is that page professionally done?" It was
 - "What holds schools back": each issue as a share of the schools it could touch, with a bar, the most schools first, and "Follow up" or what was asked. At most six, with a link to all.
 - The countries below. Checked at 1440, 1280, 1024, 768 and 390 px.
 
+On a phone, Home was still the desktop page squeezed: to-dos in a table that wrapped early beside empty space, below the first screen. It is now drawn in the phone Home the owner chose on 26 December: a greeting band, four figures in one card, to-dos as rows to tap with their own icon, date and next step, then what holds schools back, Quick access and the next dates. It reads the same answer as the desktop page (`components/phone/PhoneHome.tsx`). One country alone gets no Countries table there. Checked at 360, 390 and 430 px, not on a real phone.
+
 ## Only the schools assigned for EdTech
 
 Edwin asked that Schools list the schools assigned by CCEOs and Program Leads for EdTech, not every school.

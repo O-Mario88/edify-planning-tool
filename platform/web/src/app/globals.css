@@ -285,6 +285,29 @@ main [data-directory-name]:not(#edify-wrap) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
 
+/* A role's Home on a phone (components/phone/PhoneHome), in the phone Home of
+   pages/home.css: its band runs edge to edge and meets the first card. */
+.edify-home[data-phone-home]:not(#edify-home-page) {
+  gap: 0.625rem;
+  padding-inline: 0 !important;
+}
+.edify-home[data-phone-home] > header + * { margin-top: 0 !important; }
+.edify-home[data-phone-home] .edify-home__hero { gap: 0.5rem; }
+.edify-home[data-phone-home] .edify-home__greeting { margin-top: 0; }
+.edify-home[data-phone-home] :is(.edify-home__subtitle, .edify-home__role) { margin: 0; }
+.edify-home[data-phone-home] .edify-home__figure-value { font-size: 1.0625rem; }
+.edify-home[data-phone-home] .edify-home__card-head { min-height: 1.75rem; }
+[data-home-bar] { display: block; height: 6px; margin: 4px 0 2px; overflow: hidden; border-radius: 999px; background: var(--edify-border); }
+[data-home-bar] > span { display: block; height: 100%; border-radius: inherit; background: var(--brand-primary); }
+.edify-home [data-home-rest] { padding: 0 0.75rem !important; }
+
+/* A phone scrolls by touch: no strip is kept at the right edge for a
+   scrollbar, so a band or a card reaches it. */
+@media (max-width: 63.999rem) and (pointer: coarse) {
+  #main-content { scrollbar-width: none; scrollbar-gutter: auto !important; }
+  #main-content::-webkit-scrollbar { display: none; }
+}
+
 /* Two short lists of a Home side by side and equally tall (backend
    internal/edtech, PageBlock.group). A long name is cut by its card, so no
    list scrolls sideways; the row opens the whole of it. */

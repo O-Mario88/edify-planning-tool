@@ -254,7 +254,7 @@ input[data-ph='select'] { padding: 0 10px !important; background-image: none !im
 /* In the title's line, so that no column's name is under it. */
 [data-ph='hint'][data-over-title] { top: -30px !important; right: 16px !important; }
 /* It takes the count's place for its four seconds. */
-[data-ph='titlebar']:has(+ [data-ph='grid-frame'] [data-ph='hint']) [data-ph='table-count'] { visibility: hidden !important; }
+[data-ph='titlebar']:has(+ [data-ph='grid-frame'] [data-ph='hint']) :is([data-ph='table-count'], [data-ph='table-link']) { visibility: hidden !important; }
 @keyframes ph-hint {
   0%, 9% { transform: translateX(0); opacity: 1; }
   18% { transform: translateX(-6px); }
