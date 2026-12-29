@@ -32,6 +32,11 @@ type Service struct {
 	Notices  *notificationcenter.Writer
 	// region counts what the pages show, the same way the region's do.
 	region *regional.Service
+	// Others gives what the other countries' copies sent last; nil where this
+	// copy holds every country.
+	Others Others
+	// Tasks is a person's whole To-Do list, for the Home.
+	Tasks Tasks
 }
 
 // NewService is the pages over db; region is the region's own pages, whose
@@ -43,7 +48,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the EdTech saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms(), partnerWorkForms(), deliveryForms(), loanForms(), followForms(), onlineForms(), innovationForms(), exhibitionForms()) {
+	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms(), partnerWorkForms(), deliveryForms(), loanForms(), followForms(), onlineForms(), innovationForms(), exhibitionForms(), askForms()) {
 		out = append(out, s.route(a))
 	}
 	return out
@@ -88,7 +93,11 @@ func init() {
 		"documents": {reads: watches, opens: approves, build: (*view).document},
 		"oversight": {reads: watches, tabs: [][2]string{{"countries", "Countries"}, {"core", "Core Schools"}, {"schools", "Schools"}, {"training", "Training"}, {"results", "Results"}, {"quality", "Data Quality"}}, build: (*view).oversight},
 		"content":   {reads: func(r *reader, c string) bool { return r.watches(c) || r.runsOnline(c) }, build: (*view).content},
-		"schools":   {opens: signedIn, build: (*view).school},
+		"schools":   {reads: watches, opens: signedIn, tabs: schoolTabs, build: (*view).schools},
+		"countries": {reads: watches, build: (*view).countriesPage},
+		"followups": {reads: meets, opens: signedIn, build: (*view).followups},
+		"results":   {reads: watches, build: (*view).resultsPage},
+		"quality":   {reads: watches, build: (*view).qualityPage},
 		"partners": {reads: func(r *reader, c string) bool { return r.trades(c) || r.lends(c) }, tabs: [][2]string{{"vendors", "Vendors"}, {"solutions", "Solutions"}, {"agreements", "Agreements"}, {"financing", "Financing"}, {"purchases", "Purchases"}, {"loans", "Loans"}, {"equipment", "Equipment"}, {"events", "Events"}},
 			// A country's Business Transformation Officer has the money's part.
 			shows: func(v *view, tab string) bool {
@@ -102,8 +111,12 @@ func init() {
 		"reviews":     {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, tabs: [][2]string{{"reviews", "Country Reviews"}, {"tasks", "Tasks"}, {"stories", "Stories"}}, build: (*view).reviews},
 		"stories":     {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, build: (*view).story},
 		"reports":     {reads: func(r *reader, c string) bool { return r.leadsIn(c) || r.vpIn(c) || r.is(c, roleCD) }, tabs: [][2]string{{"due", "Due"}, {"submitted", "Submitted"}}, build: (*view).reports},
-		"programs":    {reads: (*reader).follows, tabs: programTabs(), build: (*view).programsPage},
-		"settings":    {opens: func(r *reader) bool { return r.Admin }, build: (*view).settings},
+		"programs": {reads: (*reader).follows, tabs: programTabs(),
+			// The table of every program is for the two regional offices.
+			shows: func(v *view, tab string) bool {
+				return tab != everyTab || v.may(func(c string) bool { return v.leadsIn(c) || v.vpIn(c) })
+			}, build: (*view).programsPage},
+		"settings": {opens: func(r *reader) bool { return r.Admin }, build: (*view).settings},
 	}
 }
 

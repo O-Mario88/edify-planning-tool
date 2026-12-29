@@ -204,7 +204,7 @@
       "schools_list": true
     },
     "RegionalEducationTechnologyLead": {
-      "add_schools": false,
+      "add_schools": true,
       "assign_partner": false,
       "bulk_schedule": false,
       "create": false,
@@ -213,7 +213,7 @@
       "page": false,
       "plan": false,
       "schedule": false,
-      "schools_list": false
+      "schools_list": true
     },
     "RegionalProgramLead": {
       "add_schools": true,

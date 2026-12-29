@@ -318,7 +318,7 @@
       "page": true
     },
     "RegionalEducationTechnologyLead": {
-      "page": false
+      "page": true
     },
     "RegionalProgramLead": {
       "page": true
@@ -787,7 +787,7 @@
       },
       "RegionalEducationTechnologyLead": {
         "assign": false,
-        "move": false,
+        "move": true,
         "schedule": false,
         "withdraw": false
       },

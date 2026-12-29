@@ -11,6 +11,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/identity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/lending"
@@ -73,4 +74,9 @@ func ProgramFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.Progra
 // LendingFigures are what this copy tells the region of its school loans.
 func LendingFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.Lending, error) {
 	return lending.NewService(pool, time.Now).CountryFigures
+}
+
+// EdTechFigures are what this copy tells the region of its schools' technology.
+func EdTechFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.EdTech, error) {
+	return edtech.NewService(pool, time.Now, regional.NewService(pool, time.Now)).CountryFigures
 }

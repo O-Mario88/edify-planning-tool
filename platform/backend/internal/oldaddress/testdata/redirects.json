@@ -373,7 +373,7 @@
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/budget?period=month",
   "ProjectCoordinator": "/budget?period=month",
-  "RegionalEducationTechnologyLead": "refused",
+  "RegionalEducationTechnologyLead": "/budget?period=month",
   "RegionalProgramLead": "/budget?period=month",
   "RegionalVicePresident": "/budget?period=month"
  },
@@ -394,7 +394,7 @@
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/budget?fy=2026&period=month",
   "ProjectCoordinator": "/budget?fy=2026&period=month",
-  "RegionalEducationTechnologyLead": "refused",
+  "RegionalEducationTechnologyLead": "/budget?fy=2026&period=month",
   "RegionalProgramLead": "/budget?fy=2026&period=month",
   "RegionalVicePresident": "/budget?fy=2026&period=month"
  },
@@ -415,7 +415,7 @@
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/budget?fy=2026&period=quarter",
   "ProjectCoordinator": "/budget?fy=2026&period=quarter",
-  "RegionalEducationTechnologyLead": "refused",
+  "RegionalEducationTechnologyLead": "/budget?fy=2026&period=quarter",
   "RegionalProgramLead": "/budget?fy=2026&period=quarter",
   "RegionalVicePresident": "/budget?fy=2026&period=quarter"
  },
@@ -562,7 +562,7 @@
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/clusters",
   "ProjectCoordinator": "forbidden",
-  "RegionalEducationTechnologyLead": "refused",
+  "RegionalEducationTechnologyLead": "forbidden",
   "RegionalProgramLead": "forbidden",
   "RegionalVicePresident": "refused"
  },
@@ -583,7 +583,7 @@
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/clusters",
   "ProjectCoordinator": "/clusters",
-  "RegionalEducationTechnologyLead": "refused",
+  "RegionalEducationTechnologyLead": "forbidden",
   "RegionalProgramLead": "forbidden",
   "RegionalVicePresident": "refused"
  },
@@ -772,7 +772,7 @@
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/fund-requests/weekly",
   "ProjectCoordinator": "/fund-requests/weekly",
-  "RegionalEducationTechnologyLead": "refused",
+  "RegionalEducationTechnologyLead": "/fund-requests/weekly",
   "RegionalProgramLead": "/fund-requests/weekly",
   "RegionalVicePresident": "refused"
  },
@@ -793,7 +793,7 @@
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/fund-requests/weekly",
   "ProjectCoordinator": "/fund-requests/weekly",
-  "RegionalEducationTechnologyLead": "refused",
+  "RegionalEducationTechnologyLead": "/fund-requests/weekly",
   "RegionalProgramLead": "/fund-requests/weekly",
   "RegionalVicePresident": "refused"
  },
@@ -814,7 +814,7 @@
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/fund-requests/weekly",
   "ProjectCoordinator": "/fund-requests/weekly",
-  "RegionalEducationTechnologyLead": "refused",
+  "RegionalEducationTechnologyLead": "/fund-requests/weekly",
   "RegionalProgramLead": "/fund-requests/weekly",
   "RegionalVicePresident": "refused"
  },
@@ -1045,7 +1045,7 @@
   "PartnerFieldOfficer": "/my-plan",
   "Program Lead": "/my-plan",
   "ProjectCoordinator": "/my-plan",
-  "RegionalEducationTechnologyLead": "refused",
+  "RegionalEducationTechnologyLead": "/my-plan",
   "RegionalProgramLead": "/my-plan",
   "RegionalVicePresident": "refused"
  },
@@ -1143,8 +1143,8 @@
   "CountryDirector": "page",
   "HumanResources": "/partners",
   "ImpactAssessment": "page",
-  "MfiLoanOfficer": "/partners",
-  "MfiPartnerAdmin": "/partners",
+  "MfiLoanOfficer": "refused",
+  "MfiPartnerAdmin": "refused",
   "OnlineTrainingCoordinator": "/partners",
   "PartnerAdmin": "/partners",
   "PartnerFieldOfficer": "/partners",
@@ -1507,7 +1507,7 @@
   "PartnerFieldOfficer": "page",
   "Program Lead": "/programme-rollout?view=trainings",
   "ProjectCoordinator": "page",
-  "RegionalEducationTechnologyLead": "refused",
+  "RegionalEducationTechnologyLead": "page",
   "RegionalProgramLead": "page",
   "RegionalVicePresident": "refused"
  }

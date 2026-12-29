@@ -68,24 +68,18 @@ func (v *view) journeys() ([]regional.Journey, error) {
 }
 
 func (v *view) countriesTab() ([]*screensv1.PageBlock, error) {
-	rows := []*screensv1.PageRow{}
-	for _, p := range v.countries {
-		m, err := v.s.region.EdTech(v.ctx, []orgstructure.Country{p.Country}, v.fy, v.today)
-		if err != nil {
-			return nil, err
-		}
-		here := v.at(v.path, "tab", "schools", "country", p.Code)
-		rows = append(rows, regional.RowOf(regional.Link(p.Name, here), regional.Cell(regional.Count(m.Open)), regional.Cell(regional.Count(m.Steps[regional.Assessed])), regional.Cell(regional.Count(m.Steps[regional.Equipped])), regional.Cell(regional.Count(m.Steps[regional.TrainedFor])),
-			regional.Cell(regional.Count(m.Steps[regional.InUse])), regional.Cell(regional.Count(m.Steps[regional.Sustained])), regional.Cell(regional.Of(m.CoreUsing, m.Core)), regional.Cell(regional.Count(m.Units)), regional.Cell(regional.Percent(regional.ShareOf(m.Working, m.UnitsChecked))),
-			regional.Cell(regional.Percent(regional.ShareOf(m.Applying, m.Observed))), regional.Cell(regional.Count(m.CheckDue)), regional.Cell(regional.Count(m.Faults))))
+	list, err := v.nations()
+	if err != nil {
+		return nil, err
 	}
-	t := regional.Table("Countries", "No country to show.", cols("Country", "#Open schools", "#Assessed", "#Equipped", "#Trained", "#In use", "#Sustained", "#Core schools using it", "#Devices", "#Working", "#Teachers applying it", "#Checks due", "#Open faults"), rows)
-	t.GetTable().Footnote = "A school is in use when a confirmed check or partner's visit of the last six months found devices in use at least " + strconv.Itoa(regional.InUseHours) + " hours a week. Routers, software and laboratories are not counted as devices. Each school is counted once, at its furthest step."
 	m, err := v.s.region.EdTech(v.ctx, countriesOf(v.countries), v.fy, v.today)
 	if err != nil {
 		return nil, err
 	}
-	out := []*screensv1.PageBlock{regional.Strip("", m.Metrics(v.at)...), t}
+	out := []*screensv1.PageBlock{regional.Strip("", m.Metrics(v.at)...), v.stageTable(list, together(list)), v.gapTable(list)}
+	if s := absent(list); s != "" {
+		out = append(out, panel("", "", words(s)))
+	}
 	if v.may(func(c string) bool { return v.holds(c, orgstructure.EdTech) }) {
 		out = append(out, panel("More by country", "", links(&screensv1.PageLink{Text: "Devices, training, projects and loans", Href: "/regional/edtech"})))
 	}
@@ -165,30 +159,16 @@ func (v *view) trainingTab() ([]*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
-	type tally struct{ trained, observed, seen, applying, due int }
-	by := map[string]*tally{}
-	for _, p := range v.countries {
-		by[p.ID] = &tally{}
-	}
 	rows := []*screensv1.PageRow{}
 	for _, j := range list {
 		if j.TrainedOn == nil {
 			continue
 		}
-		t := by[j.Country]
-		t.trained++
-		if j.ObservedOn != nil {
-			t.observed++
-		} else if v.today.Sub(*j.TrainedOn).Hours()/24 > 90 {
-			t.due++
-		}
-		t.seen, t.applying = t.seen+j.Observed, t.applying+j.Applying
 		rows = append(rows, regional.RowOf(regional.Link(j.Name, schoolPage(j.ID)), regional.Cell(j.Code), regional.Cell(v.nameOfCountry(j.Country)), regional.Cell(upperFirst(regional.OrNone(j.Type))), regional.Cell(regional.When(j.TrainedOn)), regional.Cell(regional.When(j.ObservedOn)), regional.Cell(applying(j))))
 	}
-	sums := []*screensv1.PageRow{}
-	for _, p := range v.countries {
-		t := by[p.ID]
-		sums = append(sums, regional.RowOf(regional.Cell(p.Name), regional.Cell(regional.Count(t.trained)), regional.Cell(regional.Count(t.observed)), regional.Cell(regional.Count(t.due)), regional.Cell(regional.Percent(regional.ShareOf(t.applying, t.seen))), regional.Cell(regional.Count(t.seen))))
+	sums, err := v.useTable()
+	if err != nil {
+		return nil, err
 	}
 	content, err := v.contentTable()
 	if err != nil {
@@ -198,7 +178,7 @@ func (v *view) trainingTab() ([]*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []*screensv1.PageBlock{regional.Table("From training to the classroom", "", cols("Country", "#Schools trained", "#Schools observed", "#Not observed in 90 days", "#Teachers applying it", "#Teachers observed"), sums),
+	return []*screensv1.PageBlock{sums,
 		skills, content, regional.Paged("Trained schools", "No school has had EdTech training.", cols("School", "School ID", "Country", "Type", "Last trained", "Last observed", "Teachers applying it"), rows, v.query, "trained_page")}, nil
 }
 
@@ -385,6 +365,25 @@ func (v *view) resultsTab() ([]*screensv1.PageBlock, error) {
 			}
 		}
 	}
+	nations, err := v.nations()
+	if err != nil {
+		return nil, err
+	}
+	silent := map[string]bool{}
+	for _, n := range nations {
+		if v.s.region.Kept(n.Country) {
+			continue
+		}
+		x := n.Figures
+		if x == nil {
+			silent[n.ID] = true
+			continue
+		}
+		o := &outcome{supported: int(x.Reached), learners: int(x.Learners), trained: int(x.Trained), attended: int(x.Attendances), equipped: int(x.Equipped), working: int(x.Ready), using: int(x.Using), applying: int(x.Applying), observed: int(x.Observed), kept: int(x.Sustained), open: int(x.Open)}
+		by[n.ID] = o
+		all.supported, all.learners, all.trained, all.attended, all.equipped = all.supported+o.supported, all.learners+o.learners, all.trained+o.trained, all.attended+o.attended, all.equipped+o.equipped
+		all.working, all.using, all.applying, all.observed, all.kept, all.open = all.working+o.working, all.using+o.using, all.applying+o.applying, all.observed+o.observed, all.kept+o.kept, all.open+o.open
+	}
 	at := map[string]regional.Journey{}
 	with, without := &moved{helped: true}, &moved{}
 	for _, j := range schools {
@@ -403,13 +402,22 @@ func (v *view) resultsTab() ([]*screensv1.PageBlock, error) {
 			regional.Cell(regional.Count(o.using)), regional.Cell(o.applied()), regional.Cell(regional.Count(o.kept)))
 	}
 	for _, p := range v.countries {
-		rows = append(rows, line(regional.Link(p.Name, v.at(v.path, "tab", "results", "country", p.Code)), by[p.ID]))
+		name := regional.Link(p.Name, v.at(v.path, "tab", "results", "country", p.Code))
+		if silent[p.ID] {
+			cells := []*screensv1.PageCell{name}
+			for range 8 {
+				cells = append(cells, regional.Cell(regional.None))
+			}
+			rows = append(rows, regional.RowOf(cells...))
+			continue
+		}
+		rows = append(rows, line(name, by[p.ID]))
 	}
 	if len(v.countries) > 1 {
 		rows = append(rows, line(&screensv1.PageCell{Text: "All of them", Strong: true}, all))
 	}
 	t := regional.Table("By country", "No country to show.", cols("Country", "#Schools supported", "#Learners enrolled there", "#With working devices", "#Trained", "#Teacher attendances", "#In regular use", "#Observed teachers applying it", "#Sustained"), rows)
-	t.GetTable().Footnote = "Supported, trained and attendances are of FY" + v.fy + "; the rest is how it stands today. A school is counted once in the year, with its enrollment as it was when its support began. Learners are the school's enrollment, not a count of who used anything. A teacher at two trainings is two attendances."
+	t.GetTable().Footnote = "Supported, trained and attendances are of FY" + v.fy + "; the rest is how it stands today. A school is counted once in the year, with its enrollment as it was when its support began. Learners are the school's enrollment, not a count of who used anything. A teacher at two trainings is two attendances. " + absent(nations)
 	compare := regional.Table("Schools with and without EdTech support", "", cols("Schools", "#Open schools", "#With two SSAs to compare", "#Learning Environment change", "#With two years of enrollment", "#Enrollment change"), []*screensv1.PageRow{
 		regional.RowOf(regional.Cell("With devices or EdTech training"), regional.Cell(regional.Count(with.schools)), regional.Cell(regional.Count(with.scored)), regional.Cell(with.environment()), regional.Cell(regional.Count(with.counted)), regional.Cell(with.enrollment())),
 		regional.RowOf(regional.Cell("With neither"), regional.Cell(regional.Count(without.schools)), regional.Cell(regional.Count(without.scored)), regional.Cell(without.environment()), regional.Cell(regional.Count(without.counted)), regional.Cell(without.enrollment()))})

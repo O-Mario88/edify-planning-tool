@@ -277,9 +277,9 @@
       "add_activity": false,
       "clears_escalated": false,
       "data_export": true,
-      "export": false,
+      "export": true,
       "monthly_request": false,
-      "page": false,
+      "page": true,
       "payment_act": false,
       "reports": false,
       "strip": null

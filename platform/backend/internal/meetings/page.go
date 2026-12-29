@@ -57,7 +57,7 @@ func Ours(path string) bool {
 
 // Build answers /regional/meetings and /regional/meetings/{id}.
 func (s *Pages) Build(ctx context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	oversight := path == planningPath && p.ActiveRole == oversightRole
+	oversight := path == planningPath && plansFor[p.ActiveRole].areas != nil
 	if !oversight && !Ours(path) {
 		return nil, false, nil
 	}
@@ -173,8 +173,8 @@ func (v *view) plans() bool {
 // PlanActions are the buttons that plan each kind of work, for this page and
 // the Planning page.
 func PlanActions(a *orgstructure.Access) []*screensv1.PageAction {
-	if slices.ContainsFunc(a.Held, func(x orgstructure.Appointment) bool { return x.Position.Key == orgstructure.RPL }) {
-		// One form plans every kind of oversight (the owner, 2026-12-28).
+	if slices.ContainsFunc(a.Held, func(x orgstructure.Appointment) bool { return forms[x.Position.Key].groups != nil }) {
+		// One form plans every kind of work (the owner, 2026-12-28).
 		return []*screensv1.PageAction{desk.Button("Schedule", Root+"/plan", true)}
 	}
 	return []*screensv1.PageAction{desk.Button("Schedule meeting", Root+"/plan?kind=meeting", true), desk.Button("Schedule orientation", Root+"/plan?kind=orientation", false), desk.Button("Schedule "+trainings(a), Root+"/plan?kind=training", false),

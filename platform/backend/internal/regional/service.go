@@ -56,12 +56,15 @@ type Service struct {
 	Elsewhere func(code string) bool
 	// LoansAbroad reads what those countries sent about their loans, by code.
 	LoansAbroad func(context.Context) (map[string]Abroad, error)
+	// TechnologyAbroad reads what they sent about education technology.
+	TechnologyAbroad func(context.Context) (map[string]Abroad, error)
 }
 
-// Abroad is what a country kept in its own copy sent about its loans, or why
-// it sent nothing.
+// Abroad is what a country kept in its own copy sent about its loans or its
+// education technology, or why it sent nothing.
 type Abroad struct {
 	Lending            *frontdoor.Lending
+	EdTech             *frontdoor.EdTech
 	Currency, Standing string
 }
 

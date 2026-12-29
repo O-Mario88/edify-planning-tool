@@ -18,10 +18,10 @@ import (
 // The EdTech Programs page. Those who watch a country read all of it; a CCEO
 // or Program Lead reads their own schools and the ones they put forward.
 
-const incomingTab, limitsTab = "incoming", "limits"
+const everyTab, incomingTab, limitsTab = "every", "incoming", "limits"
 
 func programTabs() [][2]string {
-	out := [][2]string{{incomingTab, "Incoming"}}
+	out := [][2]string{{everyTab, "All Programs"}, {incomingTab, "Incoming"}}
 	for _, k := range programs {
 		out = append(out, [2]string{k.Code, k.Short})
 	}
@@ -65,6 +65,12 @@ func (v *view) programsPage(args []string) (*screensv1.GetPageResponse, error) {
 	var blocks []*screensv1.PageBlock
 	var selection *screensv1.PageSelection
 	switch v.tab {
+	case everyTab:
+		nations, err := v.nations()
+		if err != nil {
+			return nil, err
+		}
+		blocks = append([]*screensv1.PageBlock{v.filters()}, v.programTable(nations)...)
 	case incomingTab:
 		if blocks, err = v.incoming(list, runs); err != nil {
 			return nil, err

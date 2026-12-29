@@ -123,8 +123,8 @@ func technologyTodos(ctx context.Context, s *Service, r *reader) ([]todo, error)
 			t.Category, t.Shape = x.Category, x.Shape
 		}
 		if x.Due != nil {
-			t = withDue(t, r.today)
 			t.Due = x.Due
+			t = withDue(t, r.today)
 			if x.Due.Before(r.today) {
 				t.Priority, t.StatusLabel, t.StatusTone = "high", "Overdue", "danger"
 			}

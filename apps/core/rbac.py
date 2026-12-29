@@ -639,9 +639,11 @@ ROLE_PERMISSIONS: dict[EdifyRole, list[Permission]] = {
         P.STRATEGIC_PRIORITIES_VIEW,
         P.MILESTONES_VIEW_PROGRESS,
     ],
-    # Reads schools, their SSA and what is planned with them; the EdTech
+    # Reads schools, their SSA and what is planned with them, and plans and
+    # costs their own visits, meetings and workshops (2026-12-29); the EdTech
     # records themselves stay Impact Assessment's to add and verify.
     EdifyRole.REGIONAL_EDTECH_LEAD: [
+        *REGIONAL_PLANNER_PERMISSIONS,
         P.SCHOOL_VIEW,
         P.SCHOOL_DIRECTORY_VIEW,
         P.SSA_VIEW,

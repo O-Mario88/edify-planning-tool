@@ -567,11 +567,15 @@
       "strategicPriorities.view"
     ],
     "RegionalEducationTechnologyLead": [
+      "activity.complete",
       "activityCatalogue.view",
+      "activityCost.operational.view",
       "analytics.view",
       "data.export",
       "milestones.viewProgress",
+      "planning.create",
       "planning.view",
+      "rateCard.operational.view",
       "school.view",
       "schoolDirectory.view",
       "ssa.view",

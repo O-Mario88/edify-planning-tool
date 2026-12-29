@@ -48,7 +48,7 @@ ALL_ROLES = {
 # Regional roles that plan, carry out and cost work of their own, as country
 # staff do (2026-12-28). One list for every such role; their rights are
 # rbac.REGIONAL_PLANNER_PERMISSIONS, and Go's list is orgstructure.Planners.
-REGIONAL_PLANNERS = {OTC, RPL}
+REGIONAL_PLANNERS = {OTC, RPL, RETL}
 
 # These pages contain the Business Transformation Officer's specialist school
 # portfolio. Unlike general support pages, even the technical Admin role does

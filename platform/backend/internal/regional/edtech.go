@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 )
@@ -70,6 +71,11 @@ type Journey struct {
 	Observed, Applying                      int
 	Faults                                  int
 	Next                                    *time.Time
+	// Integration is a confirmed Integration training. Officer is who holds the
+	// school. Power and Internet are the last answers given about it, "yes" or
+	// "no", and empty when nobody was asked.
+	Integration              bool
+	Officer, Power, Internet string
 }
 
 // Step is how far the school has come: each step needs those before it, so
@@ -118,16 +124,18 @@ func (s *Service) Journeys(ctx context.Context, countries []string, today time.T
  has AS (SELECT school_id, sum(units) AS units, max(equipped) AS day, max(last) AS checked, sum(spoken) AS checked_units, sum(working) AS working, COALESCE(sum(damaged), 0) AS damaged FROM gear WHERE kind IN `+DevicesSQL+` GROUP BY 1),
  kept AS (SELECT school_id, max(day) - min(day) >= $5::int AS held FROM uses WHERE used GROUP BY 1),
  ready AS (SELECT DISTINCT ON (school_id) school_id, assessed_on, safe_use, maintainer <> '' AS maintained, maintenance_plan <> '' AS planned FROM edtech.readiness WHERE status = 'confirmed' ORDER BY school_id, assessed_on DESC, id),
- learnt AS (SELECT school, max(day) FILTER (WHERE day <= $2::date) AS day, bool_or(course = 'EDTECH_FOUNDATIONS') AS foundations FROM taught WHERE course <> 'LEARNER_CENTERED_APPROACHES' GROUP BY 1),
+ learnt AS (SELECT school, max(day) FILTER (WHERE day <= $2::date) AS day, bool_or(course = 'EDTECH_FOUNDATIONS') AS foundations, bool_or(course = 'EDTECH_INTEGRATION') AS integration FROM taught WHERE course <> 'LEARNER_CENTERED_APPROACHES' GROUP BY 1),
  watched AS (SELECT o.school_id, max(o.observed_on) AS day, max(o.observed_on) FILTER (WHERE o.round = 2) AS again, sum(o.observed) FILTER (WHERE o.observed_on > $2::date - 365) AS observed,
    sum(o.applying) FILTER (WHERE o.observed_on > $2::date - 365) AS applying FROM edtech.observation o WHERE o.status = 'confirmed' GROUP BY 1),
+ told AS (SELECT DISTINCT ON (school_id) school_id, COALESCE(answers->>'power', '') AS power, COALESCE(answers->>'internet', '') AS internet FROM edtech.request WHERE COALESCE(answers->>'power', '') || COALESCE(answers->>'internet', '') <> '' ORDER BY school_id, added_at DESC, id),
  broken AS (SELECT school_id, count(*) AS n FROM edtech.fault WHERE status <> 'closed' GROUP BY 1),
  next AS (SELECT a.school_id, min(a.planned_date) AS day FROM activity a WHERE a.planned_date >= $2::date AND a.deleted_at IS NULL AND a.school_id IS NOT NULL AND a.status = ANY($7::text[]) GROUP BY 1)
  SELECT p.id, s.school_id, s.name, COALESCE(d.name, ''), p.country, COALESCE(p.school_type, ''), p.enrollment, r.assessed_on, r.safe_use, COALESCE(r.maintained, false), COALESCE(r.planned, false),
   COALESCE(h.units, 0)::int, h.day, l.day, COALESCE(l.foundations, false), h.checked, COALESCE(h.checked_units, 0)::int, COALESCE(h.working, 0)::int, COALESCE(u.used, false), COALESCE(k.held, false),
-  w.day, w.again, COALESCE(w.observed, 0)::int, COALESCE(w.applying, 0)::int, COALESCE(b.n, 0)::int, n.day
+  w.day, w.again, COALESCE(w.observed, 0)::int, COALESCE(w.applying, 0)::int, COALESCE(b.n, 0)::int, n.day, COALESCE(l.integration, false), COALESCE(ou.name, ''), COALESCE(t.power, ''), COALESCE(t.internet, '')
  FROM placed p JOIN school s ON s.id = p.id LEFT JOIN district d ON d.id = s.district_id LEFT JOIN ready r ON r.school_id = p.id LEFT JOIN has h ON h.school_id = p.id LEFT JOIN kept k ON k.school_id = p.id LEFT JOIN now_used u ON u.school_id = p.id
- LEFT JOIN learnt l ON l.school = p.id LEFT JOIN watched w ON w.school_id = p.id LEFT JOIN broken b ON b.school_id = p.id LEFT JOIN next n ON n.school_id = p.id
+ LEFT JOIN learnt l ON l.school = p.id LEFT JOIN watched w ON w.school_id = p.id LEFT JOIN broken b ON b.school_id = p.id LEFT JOIN next n ON n.school_id = p.id LEFT JOIN told t ON t.school_id = p.id
+ LEFT JOIN staff_profile o ON o.id = s.account_owner_id LEFT JOIN "user" ou ON ou.id = o.user_id
  WHERE NOT p.closed ORDER BY s.name, p.id`, countries, today, rules.Delivered, rules.Verified, CheckDays, InUseHours, rules.NotStarted)
 		if err != nil {
 			return nil, fmt.Errorf("regional: reading the schools' technology: %w", err)
@@ -248,6 +256,8 @@ type EdTechTarget struct {
 	Value                       *int
 	ToDate                      float64
 	FromPlan, AgreedHere, Asked bool
+	// Sent is a number a country's own copy sent.
+	Sent bool
 }
 
 // Progress is what was done of what should have been by now, 100 at most;
@@ -264,7 +274,11 @@ func (t EdTechTarget) Progress() *float64 {
 // country, else the strategic plan's own; what is due by today follows the
 // country's approved plan where it has the priority, else the year's days.
 func (s *Service) EdTechTargets(ctx context.Context, countries []orgstructure.Country, fy string, today time.Time) ([]EdTechTarget, error) {
-	ids := orgstructure.IDs(countries)
+	here, apart, err := s.apart(ctx, countries, fy)
+	if err != nil {
+		return nil, err
+	}
+	ids := orgstructure.IDs(here)
 	done, err := s.Accepted(ctx, ids, fy, today)
 	if err != nil {
 		return nil, err
@@ -349,8 +363,75 @@ func (s *Service) EdTechTargets(ctx context.Context, countries []orgstructure.Co
 			out = append(out, t)
 		}
 	}
+	for _, x := range apart {
+		if x.EdTech == nil {
+			continue
+		}
+		for _, n := range x.EdTech.Numbers {
+			if p, ok := EdTechPriorityOf(n.Code); ok {
+				v := int(n.Target)
+				out = append(out, EdTechTarget{Priority: p, Country: x.Country.ID, Value: &v, Done: int(n.Done), ToDate: float64(n.Due) / 10, Sent: true})
+			}
+		}
+	}
 	return out, nil
 }
+
+// Apart is a country whose schools are in its own copy, and what it sent
+// about their technology in a year, or in words why there is nothing.
+type Apart struct {
+	Country orgstructure.Country
+	Abroad
+}
+
+// apart parts the countries whose records are here from those kept in their
+// own copies. What one of those did not send is never counted as zero.
+func (s *Service) apart(ctx context.Context, countries []orgstructure.Country, fy string) (here []orgstructure.Country, there []Apart, err error) {
+	for _, c := range countries {
+		if s.elsewhere(c) {
+			there = append(there, Apart{Country: c, Abroad: Abroad{Standing: "No figures received"}})
+		} else {
+			here = append(here, c)
+		}
+	}
+	if len(there) == 0 || s.TechnologyAbroad == nil {
+		return here, there, nil
+	}
+	sent, err := s.TechnologyAbroad(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	for i, x := range there {
+		a, ok := sent[x.Country.Code]
+		if !ok {
+			continue
+		}
+		if a.EdTech != nil && a.EdTech.FY != fy {
+			a.EdTech, a.Standing = nil, "No figures received for FY"+fy
+		}
+		there[i].Abroad = a
+	}
+	return here, there, nil
+}
+
+// Missing says which countries sent nothing, for the foot of a total; empty
+// when all did.
+func (s *Service) Missing(ctx context.Context, countries []orgstructure.Country, fy string) (string, error) {
+	_, there, err := s.apart(ctx, countries, fy)
+	out := []string{}
+	for _, x := range there {
+		if x.EdTech == nil {
+			out = append(out, x.Country.Name+" ("+strings.ToLower(x.Standing[:1])+x.Standing[1:]+")")
+		}
+	}
+	if len(out) == 0 {
+		return "", err
+	}
+	return "Not in these totals: " + strings.Join(out, ", ") + ".", err
+}
+
+// Kept is whether a country's records are in this copy.
+func (s *Service) Kept(c orgstructure.Country) bool { return !s.elsewhere(c) }
 
 func value(n *int) int {
 	if n == nil {
@@ -443,7 +524,11 @@ func (s *Service) EdTech(ctx context.Context, countries []orgstructure.Country, 
 	if len(countries) == 0 {
 		return m, nil
 	}
-	ids := orgstructure.IDs(countries)
+	here, there, err := s.apart(ctx, countries, fy)
+	if err != nil {
+		return m, err
+	}
+	ids := orgstructure.IDs(here)
 	s.warm(ctx, ids, fy, today)
 	schools, err := s.Journeys(ctx, ids, today)
 	if err != nil {
@@ -527,7 +612,43 @@ func (s *Service) EdTech(ctx context.Context, countries []orgstructure.Country, 
 		return m, fmt.Errorf("regional: reading the Learning Environment scores: %w", err)
 	}
 	m.SSA, m.SSASchools = got.Change, got.Schools
+	for _, x := range there {
+		if x.EdTech != nil {
+			m.join(x.EdTech, x.Currency)
+		}
+	}
 	return m, nil
+}
+
+// join adds what another country's copy sent. Progress already has its
+// priorities.
+func (m *EdTechMeasures) join(x *frontdoor.EdTech, currency string) {
+	m.Open, m.Core, m.CoreUsing, m.NeverAssessed = m.Open+int(x.Open), m.Core+int(x.Core), m.CoreUsing+int(x.CoreUsing), m.NeverAssessed+int(x.CoreNever)
+	m.Units, m.UnitsChecked, m.Working = m.Units+int(x.Units), m.UnitsChecked+int(x.UnitsChecked), m.Working+int(x.UnitsWorking)
+	m.Observed, m.Applying = m.Observed+int(x.Observed), m.Applying+int(x.Applying)
+	m.CheckDue, m.Faults, m.Unsafe = m.CheckDue+int(x.CheckDue), m.Faults+int(x.Faults), m.Unsafe+int(x.Unsafe)
+	m.Loans, m.LoansEver = m.Loans+int(x.Loans), m.LoansEver+int(x.LoansEver)
+	if x.Lent > 0 {
+		m.Lent[currency] += x.Lent
+	}
+	if x.LentEver > 0 {
+		m.LentEver[currency] += x.LentEver
+	}
+	for way, n := range x.Other {
+		if m.Financed[currency] == nil {
+			m.Financed[currency] = map[string]int64{}
+		}
+		m.Financed[currency][way] += n
+	}
+	if x.Compared > 0 {
+		sum := float64(x.Change) / 100
+		if m.SSA != nil {
+			sum += *m.SSA * float64(m.SSASchools)
+		}
+		m.SSASchools += int(x.Compared)
+		mean := sum / float64(m.SSASchools)
+		m.SSA = &mean
+	}
 }
 
 // ways are how a school pays, as the pages say them.

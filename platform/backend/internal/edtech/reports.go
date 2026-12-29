@@ -1,6 +1,7 @@
 package edtech
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
@@ -24,6 +26,11 @@ import (
 type due struct {
 	Period, Title string
 	From, To, By  time.Time
+}
+
+// is whether a document is the report of this period.
+func (d due) is(x document) bool {
+	return x.Period == d.Period && x.From != nil && x.From.Equal(d.From)
 }
 
 func (d due) key() string { return d.Period + "/" + d.From.Format(time.DateOnly) }
@@ -66,7 +73,9 @@ func owed(fy string, since, today time.Time) []due {
 	for ; !monday.After(last); monday = monday.AddDate(0, 0, 7) {
 		friday := monday.AddDate(0, 0, 4)
 		// The weeks behind the last four are in the monthly reports.
-		if friday.After(today.AddDate(0, 0, -28)) {
+		// A week that hands in a monthly report says it all there.
+		monthly := slices.ContainsFunc(out, func(d due) bool { return d.Period == "monthly" && !d.By.Before(monday) && !d.By.After(friday) })
+		if !monthly && friday.After(today.AddDate(0, 0, -28)) {
 			add(due{"weekly", "Weekly report, " + monday.Format("2 Jan") + " to " + dayWords(friday), monday, friday, friday})
 		}
 	}
@@ -136,9 +145,14 @@ func (s *Service) freeze(ctx context.Context, d document, today time.Time) ([]by
 	for _, c := range region.Countries {
 		countries = append(countries, place{c, region})
 	}
-	f, err := s.picture(ctx, countries, d.FY, today)
+	nations, err := s.nations(ctx, countries, d.FY, today)
 	if err != nil {
 		return nil, err
+	}
+	all := together(nations)
+	f := frozen{Day: dayWords(today)}
+	for _, x := range sixOf(all, d.FY, func(string, ...string) string { return "" }) {
+		f.Metrics = append(f.Metrics, [3]string{x.Label, x.Value, x.Helper})
 	}
 	counted, err := s.region.Accepted(ctx, idsOf(countries), d.FY, today)
 	if err != nil {
@@ -155,6 +169,11 @@ func (s *Service) freeze(ctx context.Context, d document, today time.Time) ([]by
 	for _, w := range append(what, [2]string{regional.ChecksDone, "Schools whose equipment was checked"}, [2]string{regional.ObservationsDone, "Schools whose teachers were observed"}) {
 		row := []string{w[1]}
 		for _, c := range countries {
+			if !s.region.Kept(c.Country) {
+				// It sends the year's totals and not each day's.
+				row = append(row, "In its own report")
+				continue
+			}
 			n := 0
 			for _, x := range counted {
 				if x.Priority == w[0] && x.Country == c.ID && !x.Day.Before(*d.From) && !x.Day.After(*d.To) {
@@ -165,8 +184,21 @@ func (s *Service) freeze(ctx context.Context, d document, today time.Time) ([]by
 		}
 		period.Rows = append(period.Rows, row)
 	}
-	f.Tables = append([]kept{period}, f.Tables...)
+	money, err := s.reportMoney(ctx, countries, d.FY, today)
+	if err != nil {
+		return nil, err
+	}
+	asks, err := s.reportAsks(ctx, countries, *d.From, *d.To)
+	if err != nil {
+		return nil, err
+	}
+	f.Tables = []kept{period, reportPrograms(all), reportCountries(nations), money, asks}
 	if d.Period == "quarterly" || d.Period == "annual" {
+		more, err := s.picture(ctx, countries, d.FY, today)
+		if err != nil {
+			return nil, err
+		}
+		f.Tables = append(f.Tables, more.Tables...)
 		t, err := s.kept(ctx, "Vendors", []string{"Vendor", "Solutions", "Active agreements", "Deliveries rated"}, `SELECT ARRAY[v.name, (SELECT count(*) FROM edtech.solution s WHERE s.vendor_id = v.id AND s.active)::text, (SELECT count(*) FROM edtech.agreement a WHERE a.vendor_id = v.id AND a.status = 'active')::text, (SELECT count(*) FROM edtech.rating r WHERE r.vendor_id = v.id)::text]
  FROM edtech.vendor v WHERE v.region_id = $1::uuid AND v.active ORDER BY v.name`, d.Region)
 		if err != nil {
@@ -251,4 +283,72 @@ func (v *view) reports([]string) (*screensv1.GetPageResponse, error) {
 		return answer(h, v.filters(), regional.Paged("Submitted", "No report submitted this year yet.", cols("Report", "Region", "Submitted", "On time", "State"), rows, v.query, "reports_page")), nil
 	}
 	return answer(h, v.filters(), regional.Paged("Due", "Nothing is due.", cols("Report", "Region", "Due", "State"), rows, v.query, "due_page")), nil
+}
+
+// A weekly or monthly report is one page: the six figures, what was confirmed,
+// the programs, the countries, the money and what was asked. A quarter and a
+// year add the plans, the vendors and the core schools behind.
+
+func reportPrograms(all *frontdoor.EdTech) kept {
+	t := kept{Title: "Training programs this year", Columns: []string{"Program", "Target", "Submitted", "Accepted", "Assigned", "Scheduled", "Completed", "Followed up", "Using it"}, Rows: [][]string{}}
+	for _, k := range programs {
+		target := "Not set"
+		if n, ok := numberOf(all, k.Priority); ok {
+			target = big(n.Target)
+		}
+		row := []string{k.Title, target}
+		p, runs := program(all, k.Code)
+		for _, n := range []int64{p.Submitted, p.Accepted, p.Assigned, p.Scheduled, p.Completed, p.Followed, p.Using} {
+			if !runs {
+				row = append(row, regional.None)
+				continue
+			}
+			row = append(row, big(n))
+		}
+		t.Rows = append(t.Rows, row)
+	}
+	return t
+}
+
+func reportCountries(list []nation) kept {
+	t := kept{Title: "Countries", Columns: []string{"Country", "Schools reached", "Using it, of those with devices", "Core with the full minimum", "Behind on", "Figures"}, Rows: [][]string{}}
+	for _, n := range list {
+		x := n.Figures
+		if x == nil {
+			t.Rows = append(t.Rows, []string{n.Name, regional.None, regional.None, regional.None, regional.None, n.Standing})
+			continue
+		}
+		t.Rows = append(t.Rows, []string{n.Name, share(x.Reached, x.Open), share(x.Using, x.Equipped), share(x.CoreFull, x.Core), cmp.Or(join(behind(x)), "Nothing"), n.Standing})
+	}
+	return t
+}
+
+// reportMoney is the year's technology money, each country in its own.
+func (s *Service) reportMoney(ctx context.Context, countries []place, fy string, today time.Time) (kept, error) {
+	t := kept{Title: "Technology paid for this year", Columns: []string{"Country", "EdTech loans", "Lent", "Own money and other sources", "Lent in all years"}, Rows: [][]string{}}
+	list, err := s.paidFor(ctx, countries, fy, today)
+	for _, x := range list {
+		t.Rows = append(t.Rows, []string{x.Country, regional.Count(x.Loans), regional.MoneyOf(x.Currency, x.Lent), regional.MoneyOf(x.Currency, x.Own), regional.MoneyOf(x.Currency, x.LentEver)})
+	}
+	return t, err
+}
+
+// reportAsks is what was asked of the countries in the period and answered.
+func (s *Service) reportAsks(ctx context.Context, countries []place, from, to time.Time) (kept, error) {
+	t := kept{Title: "Follow-ups in the period", Columns: []string{"Country", "Sent", "Settled", "Still open"}, Rows: [][]string{}}
+	type sums struct {
+		Country             string
+		Sent, Settled, Open int
+	}
+	list, err := rowsOf[sums](ctx, s.db, "counting the follow-ups", `SELECT t.country_id::text, count(*) FILTER (WHERE x.created_at::date BETWEEN $2 AND $3)::int, count(*) FILTER (WHERE x.status = 'verified' AND x.verified_at::date BETWEEN $2 AND $3)::int, count(*) FILTER (WHERE x.status NOT IN ('verified', 'cancelled'))::int
+ FROM edtech.task t JOIN hr_extra_assignment x ON x.id = t.assignment_id WHERE t.country_id::text = ANY($1) GROUP BY 1`, idsOf(countries), from, to)
+	if err != nil {
+		return t, err
+	}
+	for _, p := range countries {
+		if i := slices.IndexFunc(list, func(x sums) bool { return x.Country == p.ID }); i >= 0 {
+			t.Rows = append(t.Rows, []string{p.Name, regional.Count(list[i].Sent), regional.Count(list[i].Settled), regional.Count(list[i].Open)})
+		}
+	}
+	return t, nil
 }

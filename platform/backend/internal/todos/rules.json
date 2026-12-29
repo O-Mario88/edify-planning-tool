@@ -847,7 +847,7 @@
    "PartnerFieldOfficer": true,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -868,7 +868,7 @@
    "PartnerFieldOfficer": true,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -889,7 +889,7 @@
    "PartnerFieldOfficer": true,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -910,7 +910,7 @@
    "PartnerFieldOfficer": true,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -931,7 +931,7 @@
    "PartnerFieldOfficer": true,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -1078,7 +1078,7 @@
    "PartnerFieldOfficer": false,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": true
   },
@@ -1456,7 +1456,7 @@
    "PartnerFieldOfficer": false,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -1477,7 +1477,7 @@
    "PartnerFieldOfficer": false,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -1897,7 +1897,7 @@
    "PartnerFieldOfficer": true,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -1918,7 +1918,7 @@
    "PartnerFieldOfficer": true,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -1939,7 +1939,7 @@
    "PartnerFieldOfficer": true,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -1960,7 +1960,7 @@
    "PartnerFieldOfficer": true,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -1981,7 +1981,7 @@
    "PartnerFieldOfficer": true,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -2170,7 +2170,7 @@
    "PartnerFieldOfficer": false,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": false
   },
@@ -2737,7 +2737,7 @@
    "PartnerFieldOfficer": false,
    "Program Lead": true,
    "ProjectCoordinator": true,
-   "RegionalEducationTechnologyLead": false,
+   "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": true
   }

@@ -3,6 +3,7 @@ package regional
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -38,7 +39,19 @@ func (f facts) lending() (out Lending, err error) {
 }
 
 func (f facts) technology() (out Technology, err error) {
-	list, err := f.s.technology(f.ctx, orgstructure.IDs(f.countries), f.fy)
+	here, there, err := f.s.apart(f.ctx, f.countries, f.fy)
+	if err != nil {
+		return out, err
+	}
+	list, err := f.s.technology(f.ctx, orgstructure.IDs(here), f.fy)
+	if len(there) > 0 {
+		list = maps.Clone(list) // The kept one is not this reader's to change.
+	}
+	for _, x := range there {
+		if x.EdTech != nil {
+			list[x.Country.ID] = sentTechnology(x.EdTech)
+		}
+	}
 	for _, c := range f.countries {
 		t := list[c.ID]
 		out.Schools += t.Schools

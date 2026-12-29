@@ -320,12 +320,12 @@
       "queue": true
     },
     "RegionalEducationTechnologyLead": {
-      "completed": false,
+      "completed": true,
       "completed_strip": null,
       "open_school": true,
       "publishing": false,
       "publishing_strip": null,
-      "queue": false
+      "queue": true
     },
     "RegionalProgramLead": {
       "completed": true,
