@@ -25,6 +25,11 @@ import (
 const (
 	CheckDays  = 183
 	InUseHours = 2
+	// SupportMonths is how long after EdTech support began a school's score is
+	// first held against the one before it, and LeastCompared how many such
+	// schools a mean needs. Both are proposals for Impact Assessment to set.
+	SupportMonths = 6
+	LeastCompared = 30
 )
 
 // EdTechProject is the SQL that a project (aliased j) is an EdTech one: what
@@ -385,17 +390,22 @@ func (s *Service) warm(ctx context.Context, ids []string, fy string, today time.
 	both.Wait()
 }
 
-// environment is the change between a school's first and last confirmed
-// Learning Environment scores, where it has two and has confirmed equipment.
+// environment is the mean change of the Learning Environment score over the
+// schools with EdTech support that can be compared (Movement).
 func (s *Service) environment(ctx context.Context, ids []string) (change, error) {
-	return cached(ctx, s, "edtech-ssa/"+strings.Join(ids, ","), func(ctx context.Context) (change, error) {
-		var x change
-		err := s.db.QueryRow(ctx, `WITH `+placed+`, score AS (SELECT r.school_id, x.score, r.date_of_ssa, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa, r.id) AS up, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa DESC, r.id DESC) AS down
-   FROM ssa_record r JOIN ssa_score x ON x.ssa_record_id = r.id AND x.intervention = 'learning_environment' JOIN placed p ON p.id = r.school_id AND NOT p.closed WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed'
-    AND EXISTS (SELECT 1 FROM impact_edtech_deployment d WHERE d.school_id = r.school_id AND d.deleted_at IS NULL AND d.verification_status = 'confirmed'))
- SELECT avg(b.score - a.score)::float8, count(*) FROM score a JOIN score b ON b.school_id = a.school_id AND b.down = 1 WHERE a.up = 1 AND b.date_of_ssa > a.date_of_ssa`, ids).Scan(&x.Change, &x.Schools)
-		return x, err
-	})
+	moved, err := s.Movements(ctx, ids)
+	x, sum := change{}, 0.0
+	for _, m := range moved {
+		if m.Began != nil && m.Environment != nil {
+			x.Schools++
+			sum += *m.Environment
+		}
+	}
+	if x.Schools > 0 {
+		mean := sum / float64(x.Schools)
+		x.Change = &mean
+	}
+	return x, err
 }
 
 type change struct {
@@ -405,12 +415,18 @@ type change struct {
 
 // EdTechMeasures are the six figures the EdTech pages open with.
 type EdTechMeasures struct {
-	Progress                                      *float64
-	Counted, Priorities                           int
-	CoreUsing, Core                               int
-	Working, UnitsChecked, Units                  int
-	Applying, Observed                            int
+	Progress                     *float64
+	Counted, Priorities          int
+	CoreUsing, Core              int
+	Working, UnitsChecked, Units int
+	Applying, Observed           int
+	// Financed is what confirmed purchases of the year were paid with, by
+	// currency and way. Lent is the money of the EdTech loans paid out in the
+	// year and LentEver in every year, by currency; a purchase's own record of
+	// one of those loans is left out of Financed, so no money counts twice.
 	Financed                                      map[string]map[string]int64
+	Lent, LentEver                                map[string]int64
+	Loans, LoansEver                              int
 	SSA                                           *float64
 	SSASchools                                    int
 	Steps                                         [6]int
@@ -423,7 +439,7 @@ const least = 5
 
 // EdTech works them out for some countries.
 func (s *Service) EdTech(ctx context.Context, countries []orgstructure.Country, fy string, today time.Time) (EdTechMeasures, error) {
-	m := EdTechMeasures{Financed: map[string]map[string]int64{}}
+	m := EdTechMeasures{Financed: map[string]map[string]int64{}, Lent: map[string]int64{}, LentEver: map[string]int64{}}
 	if len(countries) == 0 {
 		return m, nil
 	}
@@ -475,7 +491,7 @@ func (s *Service) EdTech(ctx context.Context, countries []orgstructure.Country, 
 	}
 	first, last := yearDays(fy)
 	rows, err := s.db.Query(ctx, `SELECT p.currency, k.way, sum(k.amount)::bigint FROM edtech.purchase p JOIN edtech.payment_part k ON k.purchase_id = p.id JOIN impact_edtech_deployment d ON d.id = p.deployment_id AND d.deleted_at IS NULL AND d.verification_status = 'confirmed' WHERE p.delivered_on BETWEEN $1 AND $2
- AND p.country_id::text = ANY($3) AND k.amount > 0 GROUP BY 1, 2`, first, last, ids)
+ AND p.country_id::text = ANY($3) AND k.amount > 0 AND NOT (k.way = 'loan' AND EXISTS (SELECT 1 FROM bt_mfi_loan l WHERE l.id = p.loan_id AND l.deleted_at IS NULL)) GROUP BY 1, 2`, first, last, ids)
 	if err != nil {
 		return m, fmt.Errorf("regional: reading the technology paid for: %w", err)
 	}
@@ -490,6 +506,22 @@ func (s *Service) EdTech(ctx context.Context, countries []orgstructure.Country, 
 	}); err != nil {
 		return m, fmt.Errorf("regional: reading the technology paid for: %w", err)
 	}
+	if rows, err = s.db.Query(ctx, `WITH `+placed+` SELECT l.currency, sum(round(COALESCE(l.disbursed_amount, l.approved_amount, 0)))::bigint, COALESCE(sum(round(COALESCE(l.disbursed_amount, l.approved_amount, 0))) FILTER (WHERE l.disbursement_date BETWEEN $2 AND $3), 0)::bigint,
+  count(*), count(*) FILTER (WHERE l.disbursement_date BETWEEN $2 AND $3)
+ FROM bt_mfi_loan l JOIN bt_loan_purpose u ON u.id = l.purpose_id AND u.is_edtech JOIN placed p ON p.id = l.school_id WHERE l.deleted_at IS NULL AND l.disbursement_date IS NOT NULL AND l.status IN ('disbursed', 'active', 'repaid', 'defaulted') GROUP BY 1`, ids, first, last); err != nil {
+		return m, fmt.Errorf("regional: reading the EdTech loans: %w", err)
+	}
+	var ever, year int64
+	var loans, fresh int
+	if _, err := pgx.ForEachRow(rows, []any{&currency, &ever, &year, &loans, &fresh}, func() error {
+		m.LentEver[currency], m.LoansEver, m.Loans = ever, m.LoansEver+loans, m.Loans+fresh
+		if fresh > 0 {
+			m.Lent[currency] = year
+		}
+		return nil
+	}); err != nil {
+		return m, fmt.Errorf("regional: reading the EdTech loans: %w", err)
+	}
 	got, err := s.environment(ctx, ids)
 	if err != nil {
 		return m, fmt.Errorf("regional: reading the Learning Environment scores: %w", err)
@@ -499,7 +531,7 @@ func (s *Service) EdTech(ctx context.Context, countries []orgstructure.Country, 
 }
 
 // ways are how a school pays, as the pages say them.
-var ways = []struct{ key, label string }{{"loan", "loans"}, {"instalments", "instalments"}, {"own", "own money"}, {"grant", "grants and projects"}}
+var ways = []struct{ key, label string }{{"loan", "other loans"}, {"instalments", "instalments"}, {"own", "own money"}, {"grant", "grants and projects"}}
 
 // Metrics are the six figures as a strip, each opening the page behind it.
 func (m EdTechMeasures) Metrics(at func(path string, more ...string) string) []*Metric {
@@ -516,33 +548,14 @@ func (m EdTechMeasures) Metrics(at func(path string, more ...string) string) []*
 	}
 	working, checked := enough(m.Working, m.UnitsChecked, "checked device")
 	applying, seen := enough(m.Applying, m.Observed, "observed teacher")
-	paid, by := none, "No confirmed purchase this year"
-	totals := []string{}
-	for _, c := range sortedKeys(m.Financed) {
-		var sum int64
-		parts := []string{}
-		for _, w := range ways {
-			if n := m.Financed[c][w.key]; n > 0 {
-				sum += n
-				parts = append(parts, w.label+" "+big(n))
-			}
-		}
-		totals = append(totals, money(c, sum))
-		by = strings.Join(parts, ", ")
-	}
-	if len(totals) > 0 {
-		paid = strings.Join(totals, ", ")
-	}
-	if len(totals) > 1 {
-		by = "Each currency by itself"
-	}
-	ssa, why := "Too few", plural(m.SSASchools, "school", "schools")+" with two confirmed SSAs"
-	if m.SSA != nil && m.SSASchools >= least {
+	paid, by := m.Paid()
+	ssa, why := "Too few to compare", plural(m.SSASchools, "school", "schools")+" assessed before EdTech support and "+strconv.Itoa(SupportMonths)+" months after. "+strconv.Itoa(LeastCompared)+" are needed"
+	if m.SSA != nil && m.SSASchools >= LeastCompared {
 		ssa = strconv.FormatFloat(*m.SSA, 'f', 1, 64)
 		if *m.SSA > 0 {
 			ssa = "+" + ssa
 		}
-		why += ", 0 to 10. Shown beside, not credited"
+		why = plural(m.SSASchools, "school", "schools") + " assessed before EdTech support and " + strconv.Itoa(SupportMonths) + " months after, 0 to 10. Shown beside, not credited"
 	}
 	return []*Metric{
 		metric("Progress on priorities", progress, from, at(strategy, "tab", "priorities")),
@@ -552,6 +565,47 @@ func (m EdTechMeasures) Metrics(at func(path string, more ...string) string) []*
 		metric("Technology paid for", paid, by, at(partners, "tab", "financing")),
 		metric("Learning Environment change", ssa, why, at(oversight, "tab", "countries")),
 	}
+}
+
+// Paid is the technology paid for in the year, in words: the total of each
+// currency, and what it came from. Loans stand beside the schools' own
+// purchases, and a year without either says what earlier years had.
+func (m EdTechMeasures) Paid() (total, from string) {
+	currencies := sortedKeys(m.Lent)
+	for _, c := range sortedKeys(m.Financed) {
+		if !slices.Contains(currencies, c) {
+			currencies = append(currencies, c)
+		}
+	}
+	totals, parts := []string{}, []string{}
+	for _, c := range currencies {
+		sum := m.Lent[c]
+		if len(currencies) == 1 && sum > 0 {
+			parts = append(parts, plural(m.Loans, "EdTech loan", "EdTech loans")+" "+big(sum))
+		}
+		for _, w := range ways {
+			if n := m.Financed[c][w.key]; n > 0 {
+				sum += n
+				if len(currencies) == 1 {
+					parts = append(parts, w.label+" "+big(n))
+				}
+			}
+		}
+		totals = append(totals, money(c, sum))
+	}
+	switch {
+	case len(totals) > 1:
+		return strings.Join(totals, ", "), "Each currency by itself"
+	case len(totals) == 1:
+		return totals[0], strings.Join(parts, ", ")
+	case m.LoansEver > 0:
+		earlier := []string{}
+		for _, c := range sortedKeys(m.LentEver) {
+			earlier = append(earlier, money(c, m.LentEver[c]))
+		}
+		return "None this year", plural(m.LoansEver, "EdTech loan", "EdTech loans") + " in earlier years, " + strings.Join(earlier, ", ")
+	}
+	return none, "No EdTech loan or confirmed purchase this year"
 }
 
 func sortedKeys[V any](m map[string]V) []string {

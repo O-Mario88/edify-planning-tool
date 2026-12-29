@@ -879,8 +879,8 @@ func (v *view) financingTab() ([]*screensv1.PageBlock, error) {
 	return []*screensv1.PageBlock{paid, regional.Table("Ways to pay", "None recorded yet.", cols("Who offers it", "Kind", "Country", "#Yearly cost", "#Months", "Amount", "Terms", "State"), out)}, nil
 }
 
-// paidTable is what confirmed purchases of the year were paid with. Each
-// currency stays by itself.
+// paidTable is what the year's technology was paid with: the EdTech loans
+// beside the schools' own purchases. Each currency stays by itself.
 func (v *view) paidTable() (*screensv1.PageBlock, error) {
 	rows := []*screensv1.PageRow{}
 	for _, p := range v.countries {
@@ -888,16 +888,27 @@ func (v *view) paidTable() (*screensv1.PageBlock, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, currency := range sorted(m.Financed) {
+		currencies := sorted(m.LentEver)
+		for _, c := range sorted(m.Financed) {
+			if !slices.Contains(currencies, c) {
+				currencies = append(currencies, c)
+			}
+		}
+		for _, currency := range currencies {
 			by := m.Financed[currency]
-			cells := []*screensv1.PageCell{regional.Cell(p.Name), regional.Cell(currency)}
-			var sum int64
+			lent := m.Lent[currency] + by["loan"]
+			cells, sum := []*screensv1.PageCell{regional.Cell(p.Name), regional.Cell(currency), regional.Cell(regional.Big(lent))}, lent
 			for _, w := range payWays {
+				if w[0] == "loan" {
+					continue
+				}
 				cells = append(cells, regional.Cell(regional.Big(by[w[0]])))
 				sum += by[w[0]]
 			}
-			rows = append(rows, regional.RowOf(append(cells, regional.Cell(regional.Big(sum)))...))
+			rows = append(rows, regional.RowOf(append(cells, regional.Cell(regional.Big(sum)), regional.Cell(regional.Big(m.LentEver[currency])))...))
 		}
 	}
-	return regional.Table("Technology paid for this year", "No confirmed purchase this year.", cols("Country", "Currency", "#Loans", "#Instalments", "#Own money", "#Grants and projects", "#Together"), rows), nil
+	t := regional.Table("Technology paid for this year", "No EdTech loan or confirmed purchase yet.", cols("Country", "Currency", "#EdTech loans", "#Instalments", "#Own money", "#Grants and projects", "#Together", "#EdTech loans, all years"), rows)
+	t.GetTable().Footnote = "Loans count in the year they were paid out, and purchases once their delivery is confirmed. A purchase paid with one of these loans is counted once."
+	return t, nil
 }

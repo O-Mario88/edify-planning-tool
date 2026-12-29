@@ -4502,6 +4502,13 @@
               "native": true,
               "page_key": "daily_debrief",
               "url": "/debriefs"
+            },
+            {
+              "icon": 5,
+              "label": "Extra Work",
+              "native": true,
+              "page_key": "extra_work",
+              "url": "/extra-work"
             }
           ],
           "label": "WEEKLY"

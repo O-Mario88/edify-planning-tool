@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -639,7 +640,7 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 		t := list[c.ID]
 		open += schools[c.ID].Schools
 		here := v.at(v.path, "country", c.Code)
-		rows = append(rows, row(link(c.Name, here), cell(of(t.Schools, schools[c.ID].Schools)), cell(count(t.Units)), cell(worksOf(t)), cell(count(t.Due)), cell(count(t.Teachers)), cell(count(t.Learners)), cell(decimal(t.Hours)), cell(count(t.Waiting))))
+		rows = append(rows, row(link(c.Name, here), cell(of(t.Schools, schools[c.ID].Schools)), cell(count(t.Units)), cell(worksOf(t)), cell(count(t.Due)), cell(count(t.Teachers)), cell(count(t.Using)), cell(count(t.Learners)), cell(decimal(t.Hours)), cell(count(t.Waiting))))
 		second = append(second, row(link(c.Name, here), cell(count(t.Trainings)), cell(count(len(t.Sessions))), cell(count(t.Attendances)), cell(count(t.Projects)), cell(count(t.Delivered)), cell(count(loans[c.ID].EdtechLoans)), cell(count(t.Financed))))
 	}
 	t, err := facts{s: v.s, ctx: v.ctx, countries: v.countries, fy: v.fy, today: v.today}.technology()
@@ -679,9 +680,9 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 	v.advises(h)
 	return v.answer(h, v.filters(true), strip("",
 		metric("Schools with technology", count(t.Schools), percent(share(t.Schools, open))+" of open schools", ""), metric("Devices", count(t.Units), worksOf(t)+" working, of "+count(t.UnitsChecked)+" checked in the last six months", ""),
-		metric("Teachers using it", count(t.Teachers), "At checks of the last six months", ""), metric("Learners in schools using it", count(t.Learners), "Enrollment where a check found it working", ""),
+		metric("Teachers using it", count(t.Teachers), "At checks of the last six months", ""), metric("Learners in schools using it", count(t.Learners), "Enrollment of the "+plural(t.Using, "school", "schools")+" using devices "+strconv.Itoa(InUseHours)+" hours a week or more", ""),
 		metric("Teacher attendances", count(t.Attendances), plural(t.Trainings, "EdTech training held", "EdTech trainings held")+", "+count(len(t.Sessions))+" online", ""), metric("Checks due", count(t.Due), "Schools with devices not checked in six months. "+plural(t.Waiting, "record waits", "records wait")+" to be confirmed", "")),
-		table("Readiness and use by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools with technology"), num("Devices"), num("Working"), num("Checks due"), num("Teachers using"), num("Learners in those schools"), num("Hours a week"), num("To confirm")}, rows),
+		table("Readiness and use by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools with technology"), num("Devices"), num("Working"), num("Checks due"), num("Teachers using"), num("Schools using it"), num("Learners in those schools"), num("Hours a week"), num("To confirm")}, rows),
 		table("Equipment by kind", "No confirmed technology yet.", []*screensv1.PageColumn{col("Kind"), col("Counted as"), num("Schools"), num("Units"), num("Enrollment"), num("Schools new this year")}, devices),
 		table("Training, projects and financing", "", []*screensv1.PageColumn{col("Country"), num("Trainings held"), num("Of them online"), num("Teacher attendances"), num("EdTech projects"), num("Project activities delivered"), num("EdTech loans"), num("Loans with devices confirmed")}, second),
 		courses), nil

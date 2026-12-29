@@ -865,6 +865,9 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
         BUSINESS_TRANSFORMATION,
         RETL,
         OTC,
+        # A regional lead's requests come here: without the page the
+        # coordinator could not open or finish them (2026-12-29).
+        PROJECT_COORDINATOR,
         ADMIN,
     },
     # HR's exception queue. Its items link to HR-only pages, so a Programme

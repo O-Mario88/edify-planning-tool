@@ -50,6 +50,7 @@ func (f facts) technology() (out Technology, err error) {
 		out.Checked += t.Checked
 		out.UnitsChecked += t.UnitsChecked
 		out.Due += t.Due
+		out.Using += t.Using
 		out.Attendances += t.Attendances
 		out.Trainings += t.Trainings - len(t.Sessions)
 		for _, x := range t.Sessions {

@@ -408,7 +408,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	for target, file := range uploadtemplates.Files(time.Now) {
 		detailPagesSvc = detailPagesSvc.WithFile(target, detailpages.FileExport(file))
 	}
-	homePage := home.NewService(figures("staff_planning_summary"), time.Now)
+	homePage := home.NewService(figures("staff_planning_summary"), time.Now).WithTechnology(outside)
 	homePage.Dashboard = programLeadOnly(pool)
 	door := doorlink.New(cfg.Door, pool, logger)
 	if door != nil {

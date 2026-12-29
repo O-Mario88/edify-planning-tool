@@ -1413,7 +1413,7 @@
    "PartnerAdmin": false,
    "PartnerFieldOfficer": false,
    "Program Lead": true,
-   "ProjectCoordinator": false,
+   "ProjectCoordinator": true,
    "RegionalEducationTechnologyLead": true,
    "RegionalProgramLead": true,
    "RegionalVicePresident": true

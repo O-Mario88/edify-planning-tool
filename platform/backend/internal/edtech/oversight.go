@@ -312,11 +312,14 @@ type moved struct {
 	schools, scored, counted int
 	score                    float64
 	before, now              int
+	// helped are the schools with support: one whose support has no day
+	// cannot be compared.
+	helped bool
 }
 
 func (m *moved) add(x regional.Movement) {
 	m.schools++
-	if x.Environment != nil {
+	if x.Environment != nil && (x.Began != nil || !m.helped) {
 		m.scored++
 		m.score += *x.Environment
 	}
@@ -335,8 +338,8 @@ func signed(n float64, unit string) string {
 }
 
 func (m moved) environment() string {
-	if m.scored < tooFew {
-		return "Too few"
+	if m.scored < regional.LeastCompared {
+		return "Too few to compare"
 	}
 	return signed(m.score/float64(m.scored), "")
 }
@@ -383,7 +386,7 @@ func (v *view) resultsTab() ([]*screensv1.PageBlock, error) {
 		}
 	}
 	at := map[string]regional.Journey{}
-	with, without := &moved{}, &moved{}
+	with, without := &moved{helped: true}, &moved{}
 	for _, j := range schools {
 		at[j.ID] = j
 		all.add(j)
@@ -407,10 +410,10 @@ func (v *view) resultsTab() ([]*screensv1.PageBlock, error) {
 	}
 	t := regional.Table("By country", "No country to show.", cols("Country", "#Schools supported", "#Learners enrolled there", "#With working devices", "#Trained", "#Teacher attendances", "#In regular use", "#Observed teachers applying it", "#Sustained"), rows)
 	t.GetTable().Footnote = "Supported, trained and attendances are of FY" + v.fy + "; the rest is how it stands today. A school is counted once in the year, with its enrollment as it was when its support began. Learners are the school's enrollment, not a count of who used anything. A teacher at two trainings is two attendances."
-	compare := regional.Table("Schools with and without EdTech support", "", cols("Schools", "#Open schools", "#With two confirmed SSAs", "#Learning Environment change", "#With two years of enrollment", "#Enrollment change"), []*screensv1.PageRow{
+	compare := regional.Table("Schools with and without EdTech support", "", cols("Schools", "#Open schools", "#With two SSAs to compare", "#Learning Environment change", "#With two years of enrollment", "#Enrollment change"), []*screensv1.PageRow{
 		regional.RowOf(regional.Cell("With devices or EdTech training"), regional.Cell(regional.Count(with.schools)), regional.Cell(regional.Count(with.scored)), regional.Cell(with.environment()), regional.Cell(regional.Count(with.counted)), regional.Cell(with.enrollment())),
 		regional.RowOf(regional.Cell("With neither"), regional.Cell(regional.Count(without.schools)), regional.Cell(regional.Count(without.scored)), regional.Cell(without.environment()), regional.Cell(regional.Count(without.counted)), regional.Cell(without.enrollment()))})
-	compare.GetTable().Footnote = "The Learning Environment score runs from 0 to 10. The change is from the first to the last on file. It is shown side by side and not credited to EdTech: many things change a school."
+	compare.GetTable().Footnote = "The Learning Environment score runs from 0 to 10. With support, the change is from the last assessment before it began to the last one " + strconv.Itoa(regional.SupportMonths) + " months or more after; without, from the first to the last on file, as far apart. A mean needs " + strconv.Itoa(regional.LeastCompared) + " schools. It is shown side by side and not credited to EdTech: many things change a school."
 	rows = nil
 	yes := func(ok bool) *screensv1.PageCell {
 		if ok {
