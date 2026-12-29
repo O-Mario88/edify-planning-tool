@@ -285,6 +285,32 @@ main [data-directory-name]:not(#edify-wrap) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
 
+/* Two short lists of a Home side by side and equally tall (backend
+   internal/edtech, PageBlock.group). A long name is cut by its card, so no
+   list scrolls sideways; the row opens the whole of it. */
+.home-pair {
+  display: grid;
+  gap: 0.75rem;
+}
+@media (min-width: 1200px) {
+  .home-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) {
+  .home-pair table tbody td:first-child {
+    width: 100% !important;
+    max-width: 0 !important;
+  }
+  .home-pair table tbody td:first-child > * {
+    display: block !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+}
+
+/* A table scrolls sideways only, so no strip is kept free at its right edge
+   for an upright scrollbar: its heading row reaches the card's edge. */
+#main-content [data-block='table'] > .overflow-x-auto { scrollbar-gutter: auto !important; }
+
 /* On paper, the page alone: no navigation, no buttons, and the whole record
    rather than the part the window scrolls to. */
 @media print {

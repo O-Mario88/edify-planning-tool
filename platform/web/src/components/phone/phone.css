@@ -195,6 +195,7 @@ input[data-ph='select'] { padding: 0 10px !important; background-image: none !im
 [data-ph='titlebar'] { display: flex !important; flex-wrap: wrap !important; align-items: baseline !important; column-gap: 12px !important; row-gap: 4px !important; padding: 12px 16px !important; }
 [data-ph='table-title'] { text-transform: none !important; letter-spacing: normal !important; margin: 0 !important; min-width: 0 !important; color: var(--ph-text) !important; font-size: 15px !important; font-weight: 700 !important; }
 [data-ph='table-subtitle'] { color: var(--ph-text) !important; font-size: 13px !important; font-weight: 500 !important; }
+[data-ph='table-link'] { margin-left: auto !important; color: var(--ph-table-link) !important; font-size: 13px !important; font-weight: 600 !important; }
 [data-ph='table-count'] { margin-left: auto !important; color: var(--ph-text) !important; font-size: 13px !important; font-weight: 600 !important; }
 [data-ph='grid-frame'] { position: relative !important; }
 [data-ph='scroller'] { position: relative !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; }
@@ -213,6 +214,9 @@ input[data-ph='select'] { padding: 0 10px !important; background-image: none !im
 [data-ph='grid'][data-short] :is(th, td) { padding-left: 6px !important; padding-right: 6px !important; }
 [data-ph='grid'][data-short] td, [data-ph='grid'][data-short] td [data-ph='cell-text'] { white-space: normal !important; }
 [data-ph='grid'][data-short] td:last-child { width: 1% !important; white-space: nowrap !important; }
+[data-ph='grid'][data-short] [data-ph='share'] { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 4px !important; }
+[data-ph='grid'][data-short] [data-ph='share'] [data-ph='meter-track'] { flex: none !important; }
+[data-ph='grid'][data-short] [data-ph='share'] b { white-space: nowrap !important; }
 [data-ph='grid'] tr > :is(th, td):first-child:not([colspan]):not([data-ph-cell]) { padding-left: 16px !important; }
 [data-ph='grid'] tr > :is(th, td):last-child:not([colspan]) { padding-right: 16px !important; }
 [data-ph='grid'] td a [data-ph='cell-text'] { color: var(--ph-table-link) !important; font-weight: 600 !important; }

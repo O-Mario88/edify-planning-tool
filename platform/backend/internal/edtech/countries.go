@@ -57,11 +57,17 @@ func sixOf(x *frontdoor.EdTech, fy string, at func(path string, more ...string) 
 	if x.Units > x.UnitsChecked {
 		checked += ". " + big(x.Units-x.UnitsChecked) + " not checked"
 	}
+	// The four in view each fit one line under their name, so the tiles are one
+	// height; what a figure counts is in its note.
+	core := regional.MetricOf("Core fully supported", share(x.CoreFull, x.Core), "With all four parts", at(schoolsPage, "tab", "core"))
+	core.Note = "Core schools assessed, trained, observed and with a maintenance plan"
+	use := regional.MetricOf("Schools using technology", share(x.Using, x.Equipped), "Of those with devices", at(schoolsPage, "tab", "training"))
+	use.Note = strconv.Itoa(regional.InUseHours) + " hours a week or more"
 	return []*regional.Metric{
-		regional.MetricOf("Schools reached", big(x.Reached), "Of "+big(x.Open)+" open schools, FY"+fy, at(schoolsPage)),
-		regional.MetricOf("Core schools with the full minimum", share(x.CoreFull, x.Core), "Assessed, trained, observed and a maintenance plan", at(schoolsPage, "tab", "core")),
-		regional.MetricOf("Training attendances", big(x.Attendances), "At "+regional.Plural(int(x.Trained), "school", "schools")+" trained in FY"+fy, at(schoolsPage, "tab", "training")),
-		regional.MetricOf("Schools using technology", share(x.Using, x.Equipped), "Of the schools with devices. "+strconv.Itoa(regional.InUseHours)+" hours a week or more", at(schoolsPage, "tab", "training")),
+		regional.MetricOf("Schools reached", big(x.Reached), "Of "+big(x.Open)+" open, FY"+fy, at(schoolsPage)),
+		core,
+		regional.MetricOf("Training attendances", big(x.Attendances), "At "+regional.Plural(int(x.Trained), "school", "schools")+", FY"+fy, at(schoolsPage, "tab", "training")),
+		use,
 		regional.MetricOf("Devices working", big(x.UnitsWorking), checked, at(schoolsPage, "tab", "kit")),
 		regional.MetricOf("Learners who could benefit", big(x.UsingLearners), "Enrolled at the schools using technology", at(schoolsPage, "tab", "training")),
 	}

@@ -37,19 +37,19 @@ var issues = []issue{
 		func(j regional.Journey, _ bool, _ time.Time) bool { return j.UnitsChecked > 0 && !j.Using }},
 	{"nosupport", "Core schools not supported this year", "Plan EdTech support for these core schools this year.", officeCoordinator, 14,
 		func(j regional.Journey, helped bool, _ time.Time) bool { return j.Type == "core" && !helped }},
-	{"untrained", "Devices and no training", "Plan EdTech Foundation Training for these schools.", officeCoordinator, 14,
+	{"untrained", "Devices but no training", "Plan EdTech Foundation Training for these schools.", officeCoordinator, 14,
 		func(j regional.Journey, _ bool, _ time.Time) bool { return j.Units > 0 && j.TrainedOn == nil }},
-	{"unequipped", "Trained and no devices", "Find out how these schools can get devices: a project, a loan or their own money.", officeCoordinator, 30,
+	{"unequipped", "Trained but no devices", "Find out how these schools can get devices: a project, a loan or their own money.", officeCoordinator, 30,
 		func(j regional.Journey, _ bool, _ time.Time) bool { return j.TrainedOn != nil && j.Units == 0 }},
 	{"integration", "Ready for Integration training", "Plan EdTech Integration Training for these schools.", officeCoordinator, 30,
 		func(j regional.Journey, _ bool, _ time.Time) bool { return j.Foundations && !j.Integration }},
-	{"unobserved", "Trained and not observed in 90 days", "Observe how the teachers of these schools apply what they learned.", officeCoordinator, 14,
+	{"unobserved", "Trained, not observed in 90 days", "Observe how the teachers of these schools apply what they learned.", officeCoordinator, 14,
 		func(j regional.Journey, _ bool, today time.Time) bool {
 			return j.TrainedOn != nil && today.Sub(*j.TrainedOn) > 90*24*time.Hour && (j.ObservedOn == nil || j.ObservedOn.Before(*j.TrainedOn))
 		}},
 	{"unchecked", "Devices not checked in six months", "Check the devices at these schools and record how many work and how often they are used.", officeCoordinator, 30,
 		func(j regional.Journey, _ bool, _ time.Time) bool { return j.Units > 0 && j.UnitsChecked < j.Units }},
-	{"safe", "Safe use not ready", "Help these schools set rules for safe and wise use before learners go on.", officeCoordinator, 14,
+	{"safe", "Safe use rules not in place", "Help these schools set rules for safe and wise use before learners go on.", officeCoordinator, 14,
 		func(j regional.Journey, _ bool, _ time.Time) bool { return j.SafeUse != nil && *j.SafeUse < 2 }},
 	{"power", "No electricity", "Find out what power these schools could use before devices are planned.", officeCoordinator, 30,
 		func(j regional.Journey, _ bool, _ time.Time) bool { return j.Power == "no" }},
@@ -63,6 +63,22 @@ func (x issue) at() string {
 		return "No EdTech support this year"
 	}
 	return x.Title
+}
+
+// outOf is how many schools an issue could touch, and what those schools are.
+// Zero is an issue whose whole nobody counts.
+func (x issue) outOf(all *frontdoor.EdTech) (int64, string) {
+	switch x.Code {
+	case "nosupport":
+		return all.Core, "core"
+	case "unused", "untrained", "unchecked", "faults":
+		return all.Equipped, "with devices"
+	case "unequipped", "integration", "unobserved":
+		return all.EverTrained, "trained"
+	case "safe", "power":
+		return all.Assessed, "assessed"
+	}
+	return 0, ""
 }
 
 func issueOf(code string) (issue, bool) {

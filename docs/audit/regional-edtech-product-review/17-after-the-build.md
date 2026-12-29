@@ -65,6 +65,13 @@ Edwin asked on 29 December whether the designs could be better. Each built scree
 | A school | Facts first | "What this school needs", who was asked, and "Follow up" |
 | Phone | Short tables ran past the edge | Tables of up to 4 columns with buttons wrap and fit, for every role |
 
+Edwin then asked, about the new Home, "is that page professionally done?" It was not: two long grey lists with a wide empty middle, eight equal rows, the same button on every line, and the figures below the fold. It was drawn again, and this replaces the Home row above:
+
+- Four figures first, one height, in one row (two and two on a smaller laptop, for every role).
+- "Your to-dos" and "Your next dates" side by side. The line itself opens the to-do. A date shown on the left is not repeated on the right.
+- "What holds schools back": each issue as a share of the schools it could touch, with a bar, the most schools first, and "Follow up" or what was asked. At most six, with a link to all.
+- The countries below. Checked at 1440, 1280, 1024, 768 and 390 px.
+
 Found on the way: Download on Schools and on Countries led nowhere. Both work now. The scores were not changed.
 
 ## Found while building

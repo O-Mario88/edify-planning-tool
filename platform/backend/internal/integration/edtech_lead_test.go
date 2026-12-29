@@ -83,7 +83,7 @@ func TestAFollowUpFromAListToItsAnswer(t *testing.T) {
 	r.saves("pc", "/extra-work/"+id+"/start", nil)
 	r.saves("pc", "/extra-work/"+id+"/submit", map[string]string{"outcome": "Visited on Monday."})
 	r.shows(leadsPeople, at, "Visited on Monday.", at+"/accept", at+"/return")
-	r.shows(leadsPeople, "/dashboard", "Yours to do")
+	r.shows(leadsPeople, "/dashboard", "Your to-dos")
 	r.saves(leadsPeople, at+"/return", map[string]string{"reason": "Add the date of the training."})
 	r.shows("pc", "/extra-work", "Add the date of the training.")
 	r.saves("pc", "/extra-work/"+id+"/submit", map[string]string{"outcome": "Training on 12 January."})
@@ -113,7 +113,7 @@ func TestHomeShowsTheEdTechLeadsToDos(t *testing.T) {
 	if found == 0 {
 		t.Error("nothing was compared")
 	}
-	r.shows(leadsPeople, "/dashboard", "What needs you today", "Schools reached", "Uganda")
+	r.shows(leadsPeople, "/dashboard", "What needs you today", "Your to-dos", "Your next dates", "What holds schools back", "Schools reached", "Uganda")
 	r.lacks(leadsPeople, "/dashboard", "No figures received")
 }
 

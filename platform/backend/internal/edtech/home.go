@@ -20,8 +20,9 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todos"
 )
 
-// The Regional EdTech Lead's Home, in the order the day needs it: what needs
-// them, what the countries have to do, six figures, the countries, and the next days in the calendar.
+// The Regional EdTech Lead's Home, from the whole to the parts: the
+// figures, then side by side what waits for them and where they have to be,
+// then what holds schools back, and the countries.
 
 // Tasks is a person's To-Do list. The Home shows the same one, so the two can
 // never disagree.
@@ -30,10 +31,13 @@ type Tasks interface {
 }
 
 const (
-	// needsAtMost is how many lines each of Home's two lists names; its link has
-	// the rest.
-	needsAtMost = 8
-	datesAtMost = 5
+	// sideAtMost is how many lines the two lists that stand side by side name,
+	// and issuesAtMost how many issues; each list's link has the rest.
+	sideAtMost   = 5
+	issuesAtMost = 6
+	// sideBySide is the layout that sets two cards beside each other where the
+	// screen is wide enough (globals.css).
+	sideBySide = "home-pair"
 )
 
 // Home is /dashboard for whoever leads a region's EdTech.
@@ -46,17 +50,22 @@ func (s *Service) Home(ctx context.Context, p auth.Principal, query url.Values) 
 	if err != nil {
 		return nil, err
 	}
-	needs, err := v.needs(list)
+	mine, own, err := v.waiting()
 	if err != nil {
 		return nil, err
 	}
-	dates, err := v.dates()
+	dates, err := v.dates(own)
 	if err != nil {
 		return nil, err
 	}
 	all := together(list)
+	issues, err := v.issueLines(list, all)
+	if err != nil {
+		return nil, err
+	}
+	mine.Group, dates.Group = sideBySide, sideBySide
 	h := v.header("What needs you today", v.today.Format("Monday 2 January 2006"), desk.Button("Schedule", schedulePage, true))
-	out := answer(h, append(needs, v.six(all), v.countryLines(list, all), dates)...)
+	out := answer(h, v.six(all), mine, dates, issues, v.countryLines(list, all))
 	if out.WebPath == "" {
 		out.WebPath = "/dashboard"
 	}
@@ -72,20 +81,22 @@ type need struct {
 	by    string
 	day   *time.Time
 	late  bool
+	// of is how many schools the issue could touch, and ofWhat what they are.
+	of     int64
+	ofWhat string
 	// spread is how many schools each country has, when several have the issue.
 	spread  []*screensv1.PageFact
 	actions []*screensv1.PageAction
 }
 
-// needs are two short lists: the reader's own To-Dos, those of one kind on one
-// line and the soonest first, then what the countries' people have to do, one
-// line for each kind of issue. Each line's control is within a phone's width.
-func (v *view) needs(list []nation) ([]*screensv1.PageBlock, error) {
+// waiting is the reader's own To-Dos: those of one kind on one line, what is late
+// first and then the soonest.
+func (v *view) waiting() (*screensv1.PageBlock, []need, error) {
 	own := []need{}
 	if v.s.Tasks != nil {
 		q, _, err := v.s.Tasks.HomeQueue(v.ctx, v.p)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, t := range q.Rows {
 			day, dated := dueDay(t.DueLabel, v.today)
@@ -93,17 +104,17 @@ func (v *view) needs(list []nation) ([]*screensv1.PageBlock, error) {
 			if i := slices.IndexFunc(own, func(n need) bool { return n.what == t.Title }); i >= 0 {
 				n := &own[i]
 				n.n++
-				n.where, n.late, n.href = n.first+" and "+strconv.Itoa(n.n-1)+" more", n.late || late, "/todos"
+				n.where, n.late, n.href = strconv.Itoa(n.n)+" waiting", n.late || late, "/todos"
 				if dated && (n.day == nil || day.Before(*n.day)) {
-					n.day, n.by = &day, dayWords(day)
+					n.day, n.by = &day, soonWords(day)
 				}
 				continue
 			}
 			// Which one it is comes before the colon, what is wrong after.
 			first, _, _ := strings.Cut(cmp.Or(t.Linked, t.Description), ": ")
-			n := need{what: t.Title, where: first, first: first, n: 1, by: cmp.Or(t.DueLabel, regional.None), late: late, href: cmp.Or(t.ActionURL, "/todos")}
+			n := need{what: t.Title, where: first, first: first, n: 1, by: cmp.Or(t.DueLabel, "No date"), late: late, href: cmp.Or(t.ActionURL, "/todos")}
 			if dated {
-				n.day, n.by = &day, dayWords(day)
+				n.day, n.by = &day, soonWords(day)
 			}
 			own = append(own, n)
 		}
@@ -112,7 +123,7 @@ func (v *view) needs(list []nation) ([]*screensv1.PageBlock, error) {
 		return cmp.Or(-cmp.Compare(btoi(a.late), btoi(b.late)), compareDays(a.day, b.day))
 	})
 	rows := []*screensv1.PageRow{}
-	for _, n := range own[:min(len(own), needsAtMost)] {
+	for _, n := range own[:min(len(own), sideAtMost)] {
 		by := regional.Cell(n.by)
 		if n.late {
 			by = regional.Badge(n.by, "danger")
@@ -123,32 +134,43 @@ func (v *view) needs(list []nation) ([]*screensv1.PageBlock, error) {
 		if n.where != "" {
 			text += ": " + n.where
 		}
-		row := regional.RowOf(&screensv1.PageCell{Text: text, Strong: true}, by)
-		desk.Act(row, &screensv1.PageAction{Key: "button", Label: "Open", Enabled: true, Href: n.href})
+		row := regional.RowOf(&screensv1.PageCell{Text: text, Href: n.href, Strong: true}, by)
 		rows = append(rows, row)
 	}
-	mine := regional.Table("Yours to do", "Nothing waits for you.", cols("What", "By"), rows)
-	mine.GetTable().HeaderLink = &screensv1.PageLink{Text: "Open To-Do", Href: "/todos"}
+	out := regional.Table("Your to-dos", "Nothing waits for you.", cols("What", "By"), rows)
+	out.GetTable().FooterLink = &screensv1.PageLink{Text: "All to-dos", Href: "/todos"}
+	return out, own, nil
+}
 
-	theirs, err := v.exceptions(list)
+// issueLines is what holds schools back, one line for each kind of issue: how
+// many schools of those it could touch, and the next step or what was asked. What nobody was asked about comes first, the most schools leading.
+func (v *view) issueLines(list []nation, all *frontdoor.EdTech) (*screensv1.PageBlock, error) {
+	found, err := v.exceptions(list, all)
 	if err != nil {
 		return nil, err
 	}
-	rows = []*screensv1.PageRow{}
-	for _, n := range theirs[:min(len(theirs), needsAtMost)] {
-		what := &screensv1.PageCell{Text: n.what, Href: n.href, Strong: true}
-		count := regional.None
+	rows := []*screensv1.PageRow{}
+	for _, n := range found[:min(len(found), issuesAtMost)] {
+		schools := regional.Cell(regional.None)
 		if n.n > 0 {
-			count = regional.Count(n.n)
+			schools = regional.Cell(regional.Count(n.n))
+			if n.of >= int64(n.n) {
+				part := float64(n.n) / float64(n.of)
+				schools = &screensv1.PageCell{Text: share(int64(n.n), n.of) + " " + n.ofWhat, Fraction: &part}
+			}
 		}
-		row := regional.RowOf(what, regional.Cell(count))
+		row := regional.RowOf(&screensv1.PageCell{Text: n.what, Href: n.href, Strong: true}, schools)
 		row.Details = n.spread
 		desk.Act(row, n.actions...)
 		rows = append(rows, row)
 	}
-	countries := regional.Table("For the countries to do", "Nothing holds schools back.", cols("What", "#Schools"), rows)
-	countries.GetTable().HeaderLink = &screensv1.PageLink{Text: "Open Countries", Href: v.at(countriesPage)}
-	return []*screensv1.PageBlock{mine, countries}, nil
+	out := regional.Table("What holds schools back", "Nothing holds schools back.", cols("Issue", "Schools"), rows)
+	out.GetTable().FooterLink = &screensv1.PageLink{Text: "All schools", Href: v.at(schoolsPage)}
+	if len(found) > issuesAtMost {
+		out.GetTable().FooterLink.Text = "All " + strconv.Itoa(len(found)) + " issues"
+		out.GetTable().FooterLink.Href = v.at(countriesPage)
+	}
+	return out, nil
 }
 
 // dueDay reads the day a To-Do is due from its label, which has no year.
@@ -170,6 +192,9 @@ func dueDay(label string, today time.Time) (time.Time, bool) {
 	return d, true
 }
 
+// soonWords is a day of the next few months, whose year goes without saying.
+func soonWords(t time.Time) string { return t.Format("Mon 2 Jan") }
+
 // compareDays puts the earlier day first and what has none last.
 func compareDays(a, b *time.Time) int {
 	switch {
@@ -186,7 +211,7 @@ func compareDays(a, b *time.Time) int {
 // exceptions are what is wrong in the countries, one line for each issue. An
 // issue somebody was asked about stays until it is put right, after those
 // nobody has.
-func (v *view) exceptions(list []nation) ([]need, error) {
+func (v *view) exceptions(list []nation, all *frontdoor.EdTech) ([]need, error) {
 	open, err := readFollowed(v.ctx, v.s.db, `t.country_id::text = ANY($1) AND t.suggestion_key LIKE 'issue:%' AND x.status NOT IN ('verified', 'cancelled') ORDER BY x.due_date, x.id`, v.ids())
 	if err != nil {
 		return nil, err
@@ -209,6 +234,7 @@ func (v *view) exceptions(list []nation) ([]need, error) {
 			continue
 		}
 		row := need{what: x.Title, n: int(sum), href: v.at(schoolsPage, "issue", x.Code)}
+		row.of, row.ofWhat = x.outOf(all)
 		if len(in) > 1 {
 			for _, n := range in {
 				row.spread = append(row.spread, &screensv1.PageFact{Label: n.Name, Value: big(n.Figures.Issues[x.Code]), Href: v.at(schoolsPage, "issue", x.Code, "country", n.Code)})
@@ -238,6 +264,12 @@ func (v *view) exceptions(list []nation) ([]need, error) {
 		}
 		fresh = append(fresh, row)
 	}
+	most := func(a, b need) int {
+		// A country without figures has no number and leads.
+		return cmp.Or(cmp.Compare(btoi(b.n == 0), btoi(a.n == 0)), cmp.Compare(b.n, a.n))
+	}
+	slices.SortStableFunc(fresh, most)
+	slices.SortStableFunc(handled, most)
 	return append(fresh, handled...), nil
 }
 
@@ -286,7 +318,7 @@ func (v *view) countryLines(list []nation, all *frontdoor.EdTech) *screensv1.Pag
 		line(&screensv1.PageCell{Text: "All countries", Strong: true}, all, regional.None, regional.None)
 	}
 	t := regional.Table("Countries", "No country to show.", cols(labels...), rows)
-	t.GetTable().HeaderLink = &screensv1.PageLink{Text: "Open Countries", Href: v.at(countriesPage)}
+	t.GetTable().FooterLink = &screensv1.PageLink{Text: "All figures by country", Href: v.at(countriesPage)}
 	note := "Each program shows what was done of the year's target. Using it is of the schools with devices."
 	if s := absent(list); s != "" {
 		note += " " + s
@@ -296,7 +328,7 @@ func (v *view) countryLines(list []nation, all *frontdoor.EdTech) *screensv1.Pag
 }
 
 // dates are the next days the reader has to be somewhere or hand something in.
-func (v *view) dates() (*screensv1.PageBlock, error) {
+func (v *view) dates(mine []need) (*screensv1.PageBlock, error) {
 	type date struct {
 		What, Kind, Href string
 		At               time.Time
@@ -326,17 +358,21 @@ func (v *view) dates() (*screensv1.PageBlock, error) {
 			}
 		}
 	}
+	// Only the next three months, and not what the to-dos beside it already name.
+	list = slices.DeleteFunc(list, func(d date) bool {
+		return d.At.After(v.today.AddDate(0, 3, 0)) || slices.ContainsFunc(mine, func(n need) bool { return n.n == 1 && n.first == d.What })
+	})
 	slices.SortStableFunc(list, func(a, b date) int { return a.At.Compare(b.At) })
 	rows := []*screensv1.PageRow{}
-	for _, d := range list[:min(len(list), datesAtMost)] {
-		day := dayWords(d.At)
+	for _, d := range list[:min(len(list), sideAtMost)] {
+		day := soonWords(d.At)
 		if d.Timed {
-			day = d.At.In(homecountry.Zone()).Format("2 Jan 2006, 15:04")
+			day = d.At.In(homecountry.Zone()).Format("2 Jan, 15:04")
 		}
-		rows = append(rows, regional.RowOf(regional.Cell(day), regional.Link(d.What, d.Href), regional.Cell(d.Kind)))
+		rows = append(rows, regional.RowOf(regional.Link(d.What, d.Href), regional.Cell(day)))
 	}
-	t := regional.Table("Next dates", "Nothing is planned. Use Schedule to plan a visit or a meeting.", cols("When", "What", "Kind"), rows)
-	t.GetTable().HeaderLink = &screensv1.PageLink{Text: "Open Calendar", Href: "/calendar"}
+	t := regional.Table("Your next dates", "Nothing is planned. Use Schedule to plan a visit or a meeting.", cols("What", "When"), rows)
+	t.GetTable().FooterLink = &screensv1.PageLink{Text: "Calendar", Href: "/calendar"}
 	return t, nil
 }
 

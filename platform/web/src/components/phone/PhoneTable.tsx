@@ -24,6 +24,7 @@ import type { RowCard, RowFact } from '@/lib/rowCard';
 
 import { Explanation } from '../page/Explanation';
 import { CellActions, stableRowKey } from '../page/FeedTable';
+import Link from '../page/FeedLink';
 import { FigureLine } from '../page/FigureLine';
 import { PhonePanel } from './PhonePanel';
 import { PhoneEmpty, PhonePager } from './PhoneParts';
@@ -75,6 +76,7 @@ export function PhoneTable({ table, pagePath, drawerHref, selectable, bare = fal
               {table.count}
             </span>
           ) : null}
+          {table.footerLink && resolve(table.footerLink.href) ? <Link href={resolve(table.footerLink.href)} data-ph="table-link">{table.footerLink.text}</Link> : null}
         </div>
       ) : null}
       {table.rows.length === 0 && table.emptyMessage ? (
