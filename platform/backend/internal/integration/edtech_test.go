@@ -290,6 +290,7 @@ func ready(mark string, more ...string) map[string]string {
 func TestSchoolTechnologyIsRecordedByTheCoordinatorAndConfirmed(t *testing.T) {
 	r := startTechnology(t)
 	at := "/edtech/schools/" + r.core
+	r.assigned(r.core)
 	assessed := ready("2", "on", r.day(-5), "note", "Lab open", "maintainer", "ICT teacher")
 	for _, who := range []string{"retl", "cd", "ia", "pl", "cceo", "rvp", "acd"} {
 		r.refuses(who, at+"/assess", assessed, "not open to you")
