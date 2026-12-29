@@ -43,16 +43,20 @@ func TestEdTechTotalsFromTwoCountries(t *testing.T) {
 		}
 	}
 	w.stopHost()
-	type record struct{ Open, Equipped, Units, UnitsWorking, Using int64 }
+	type record struct{ Open, Assigned, Equipped, Units, UnitsWorking, Using int64 }
 	want := map[string]record{}
 	for i, s := range countries {
 		a := at{w, s.code, "edify_country_" + strings.ToLower(s.code), map[string]string{"admin": tokens[s.code]}}
 		who := a.sql(`SELECT id FROM "user" ORDER BY created_at LIMIT 1`)
 		country := s.name
+		// Its CCEO puts forward every school that gets devices.
+		w.exec(a.database, fmt.Sprintf(`INSERT INTO project (id, created_at, updated_at, name, category, environment, source, target_interventions, status, school_focus) VALUES ('zt-eft', now(), now(), 'EdTech Foundation Training', 'pilot', 'production', 'test', '[]', 'active', 'all');
+INSERT INTO edtech.program (project_id, code, country_id, set_by, set_at) SELECT 'zt-eft', 'eft', id, '%[1]s', now() FROM country_registry.country WHERE code = '%[2]s'`, who, s.code))
 		for n, id := range schools[s.code] {
 			if n == 2 {
 				continue
 			}
+			w.exec(a.database, fmt.Sprintf(`INSERT INTO edtech.request (project_id, school_id, fy, reason, added_by, added_at) SELECT 'zt-eft', '%s', '2027', 'asked', id, now() FROM "user" WHERE name = 'Field Officer'`, id))
 			units, works, hours := 10*(i+1)+n, 5+n, n*3
 			w.exec(a.database, fmt.Sprintf(`INSERT INTO impact_edtech_deployment (id, created_at, updated_at, source, environment, country, fy, evidence_reference, notes, recorded_by_user_id, verification_status, verified_by_user_id, verified_at, return_reason, asset_type, quantity, deployed_on, funding, school_id)
 VALUES ('%[1]s', now(), now(), 'test', 'production', '%[2]s', '2027', 'INV', '', '%[3]s', 'confirmed', '%[3]s', now(), '', 'tablet', %[4]d, CURRENT_DATE - 20, 'school', '%[1]s');
@@ -60,7 +64,7 @@ INSERT INTO impact_edtech_check (id, created_at, updated_at, source, environment
 VALUES ('%[1]s', now(), now(), 'test', 'production', '%[2]s', '2027', '', '', '%[3]s', 'confirmed', '%[3]s', now(), '', CURRENT_DATE - 5, %[5]d, 3, %[6]d, '', '%[1]s', '%[1]s')`, id, country, who, units, works, hours))
 		}
 		var r record
-		raw := w.sql(a.database, `SELECT json_build_object('Open', (SELECT count(*) FROM school WHERE deleted_at IS NULL AND closed_at IS NULL), 'Equipped', (SELECT count(DISTINCT school_id) FROM impact_edtech_deployment WHERE verification_status = 'confirmed'), 'Units', (SELECT sum(quantity) FROM impact_edtech_deployment),
+		raw := w.sql(a.database, `SELECT json_build_object('Open', (SELECT count(*) FROM school WHERE deleted_at IS NULL AND closed_at IS NULL), 'Assigned', (SELECT count(*) FROM edtech.request), 'Equipped', (SELECT count(DISTINCT school_id) FROM impact_edtech_deployment WHERE verification_status = 'confirmed'), 'Units', (SELECT sum(quantity) FROM impact_edtech_deployment),
  'UnitsWorking', (SELECT sum(units_functional) FROM impact_edtech_check), 'Using', (SELECT count(DISTINCT school_id) FROM impact_edtech_check WHERE weekly_use_hours >= 2))::text`)
 		if err := json.Unmarshal([]byte(raw), &r); err != nil {
 			t.Fatal(err)
@@ -72,7 +76,7 @@ VALUES ('%[1]s', now(), now(), 'test', 'production', '%[2]s', '2027', '', '', '%
 	w.eventually("a country that sent nothing is named", func() bool {
 		board := ug.page("lead", "/edtech/countries")
 		for _, s := range countries {
-			if row := cells(board, s.name); len(row) < 4 || row[1] != "—" || row[3] != "—" || !strings.HasPrefix(row[len(row)-1], "No figures received") {
+			if row := cells(board, s.name); len(row) < 5 || row[1] != "—" || row[4] != "—" || !strings.HasPrefix(row[len(row)-1], "No figures received") {
 				return false
 			}
 		}
@@ -121,12 +125,12 @@ VALUES ('%[1]s', now(), now(), 'test', 'production', '%[2]s', '2027', '', '', '%
 	})
 	for _, s := range countries {
 		row, r := cells(board, s.name), want[s.code]
-		if len(row) < 7 || row[1] != fmt.Sprint(r.Open) || row[3] != fmt.Sprint(r.Equipped) || row[6] != fmt.Sprint(r.Using) {
+		if len(row) < 8 || row[1] != fmt.Sprint(r.Open) || row[2] != fmt.Sprint(r.Assigned) || row[4] != fmt.Sprint(r.Equipped) || row[7] != fmt.Sprint(r.Using) {
 			t.Errorf("%s is drawn as %v, its records hold %+v", s.name, row, r)
 		}
 	}
 	sum := want[countries[0].code].Equipped + want[countries[1].code].Equipped
-	if row := cells(board, "All countries"); len(row) < 4 || row[3] != fmt.Sprint(sum) {
+	if row := cells(board, "All countries"); len(row) < 5 || row[4] != fmt.Sprint(sum) {
 		t.Errorf("all countries together are %v, want %d schools with devices", row, sum)
 	}
 }
