@@ -63,7 +63,16 @@ func stepChoices() desk.Choices {
 	return out
 }
 
+// journeys are the schools CCEOs and Program Leads assigned for EdTech: the
+// ones this role works on.
 func (v *view) journeys() ([]regional.Journey, error) {
+	list, err := v.everySchool()
+	return regional.AssignedOnly(list), err
+}
+
+// everySchool is for what is recorded at a school whether or not it was
+// assigned: its equipment, its loans and confirmed results.
+func (v *view) everySchool() ([]regional.Journey, error) {
 	return v.s.region.Journeys(v.ctx, v.ids(), v.today)
 }
 
@@ -335,7 +344,7 @@ func (m moved) enrollment() string {
 // lists the schools behind them so that a country can hold them against its
 // own records.
 func (v *view) resultsTab() ([]*screensv1.PageBlock, error) {
-	schools, err := v.journeys()
+	schools, err := v.everySchool()
 	if err != nil {
 		return nil, err
 	}

@@ -76,6 +76,16 @@ type Journey struct {
 	// "no", and empty when nobody was asked.
 	Integration              bool
 	Officer, Power, Internet string
+	// Assigned is whether a CCEO or a Program Lead put the school forward for an
+	// EdTech program and it still stands, or it is a school of an EdTech
+	// project. AssignedBy is who, with their role.
+	Assigned   bool
+	AssignedBy string
+}
+
+// AssignedOnly are the schools assigned for EdTech.
+func AssignedOnly(list []Journey) []Journey {
+	return slices.DeleteFunc(slices.Clone(list), func(j Journey) bool { return !j.Assigned })
 }
 
 // Step is how far the school has come: each step needs those before it, so
@@ -128,13 +138,17 @@ func (s *Service) Journeys(ctx context.Context, countries []string, today time.T
  watched AS (SELECT o.school_id, max(o.observed_on) AS day, max(o.observed_on) FILTER (WHERE o.round = 2) AS again, sum(o.observed) FILTER (WHERE o.observed_on > $2::date - 365) AS observed,
    sum(o.applying) FILTER (WHERE o.observed_on > $2::date - 365) AS applying FROM edtech.observation o WHERE o.status = 'confirmed' GROUP BY 1),
  told AS (SELECT DISTINCT ON (school_id) school_id, COALESCE(answers->>'power', '') AS power, COALESCE(answers->>'internet', '') AS internet FROM edtech.request WHERE COALESCE(answers->>'power', '') || COALESCE(answers->>'internet', '') <> '' ORDER BY school_id, added_at DESC, id),
+ chosen AS (SELECT DISTINCT ON (c.school_id) c.school_id, CASE WHEN au.name <> '' THEN au.name || CASE au.active_role WHEN 'CCEO' THEN ', CCEO' WHEN 'Program Lead' THEN ', Program Lead' WHEN 'ProjectCoordinator' THEN ', Project Coordinator' ELSE '' END ELSE '' END AS by
+   FROM (SELECT school_id, added_by AS who, added_at AS at FROM edtech.request WHERE status IN ('waiting', 'accepted')
+    UNION ALL SELECT a.school_id, a.assigned_by, a.created_at FROM project_school_assignment a JOIN project j ON j.id = a.project_id WHERE `+EdTechProject+`) c LEFT JOIN "user" au ON au.id = c.who
+   ORDER BY c.school_id, COALESCE(au.active_role, '') IN ('CCEO', 'Program Lead') DESC, au.name IS NULL, c.at DESC),
  broken AS (SELECT school_id, count(*) AS n FROM edtech.fault WHERE status <> 'closed' GROUP BY 1),
  next AS (SELECT a.school_id, min(a.planned_date) AS day FROM activity a WHERE a.planned_date >= $2::date AND a.deleted_at IS NULL AND a.school_id IS NOT NULL AND a.status = ANY($7::text[]) GROUP BY 1)
  SELECT p.id, s.school_id, s.name, COALESCE(d.name, ''), p.country, COALESCE(p.school_type, ''), p.enrollment, r.assessed_on, r.safe_use, COALESCE(r.maintained, false), COALESCE(r.planned, false),
   COALESCE(h.units, 0)::int, h.day, l.day, COALESCE(l.foundations, false), h.checked, COALESCE(h.checked_units, 0)::int, COALESCE(h.working, 0)::int, COALESCE(u.used, false), COALESCE(k.held, false),
-  w.day, w.again, COALESCE(w.observed, 0)::int, COALESCE(w.applying, 0)::int, COALESCE(b.n, 0)::int, n.day, COALESCE(l.integration, false), COALESCE(ou.name, ''), COALESCE(t.power, ''), COALESCE(t.internet, '')
+  w.day, w.again, COALESCE(w.observed, 0)::int, COALESCE(w.applying, 0)::int, COALESCE(b.n, 0)::int, n.day, COALESCE(l.integration, false), COALESCE(ou.name, ''), COALESCE(t.power, ''), COALESCE(t.internet, ''), c.school_id IS NOT NULL, COALESCE(c.by, '')
  FROM placed p JOIN school s ON s.id = p.id LEFT JOIN district d ON d.id = s.district_id LEFT JOIN ready r ON r.school_id = p.id LEFT JOIN has h ON h.school_id = p.id LEFT JOIN kept k ON k.school_id = p.id LEFT JOIN now_used u ON u.school_id = p.id
- LEFT JOIN learnt l ON l.school = p.id LEFT JOIN watched w ON w.school_id = p.id LEFT JOIN broken b ON b.school_id = p.id LEFT JOIN next n ON n.school_id = p.id LEFT JOIN told t ON t.school_id = p.id
+ LEFT JOIN learnt l ON l.school = p.id LEFT JOIN watched w ON w.school_id = p.id LEFT JOIN broken b ON b.school_id = p.id LEFT JOIN next n ON n.school_id = p.id LEFT JOIN told t ON t.school_id = p.id LEFT JOIN chosen c ON c.school_id = p.id
  LEFT JOIN staff_profile o ON o.id = s.account_owner_id LEFT JOIN "user" ou ON ou.id = o.user_id
  WHERE NOT p.closed ORDER BY s.name, p.id`, countries, today, rules.Delivered, rules.Verified, CheckDays, InUseHours, rules.NotStarted)
 		if err != nil {

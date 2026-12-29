@@ -60,6 +60,15 @@ func startTechnology(t *testing.T) *technology {
 	return r
 }
 
+// assigned puts schools forward for EdTech, as the CCEO's form does.
+func (r *technology) assigned(schools ...string) {
+	r.t.Helper()
+	r.exec(`INSERT INTO edtech.program (project_id, code, country_id, set_by, set_at) SELECT id, 'eft', $1::uuid, $2, now() FROM project ORDER BY code LIKE '%EDTECH%' DESC, id LIMIT 1 ON CONFLICT DO NOTHING`, r.uganda, r.ids["pc"])
+	for _, school := range schools {
+		r.exec(`INSERT INTO edtech.request (project_id, school_id, fy, reason, added_by, added_at) SELECT project_id, $1, $2, 'asked', $3, now() FROM edtech.program LIMIT 1`, school, r.fy, r.ids["cceo"])
+	}
+}
+
 func (r *technology) day(n int) string { return r.today.AddDate(0, 0, n).Format(time.DateOnly) }
 
 func f(pairs ...string) map[string]string {
@@ -696,6 +705,7 @@ func (r *technology) taughtAt(school, course, on, status string) {
 func TestASchoolClimbsOnlyOnConfirmedEdTechWork(t *testing.T) {
 	r := startTechnology(t)
 	at := "/edtech/schools/" + r.core
+	r.assigned(r.core)
 	step := func(want string) {
 		t.Helper()
 		// The figures are kept a minute, or until a save: this one is a save.

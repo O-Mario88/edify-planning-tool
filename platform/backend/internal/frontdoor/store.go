@@ -375,12 +375,18 @@ type Figures struct {
 type EdTech struct {
 	// FY is the year that everything called "this year" is of.
 	FY string `json:"fy"`
-	// Schools open today. Reached are those with confirmed support this year,
+	// Schools open today. Reached are all those with confirmed support this year,
 	// each once, and Learners their enrollment.
-	Open     int64 `json:"open"`
-	Core     int64 `json:"core"`
-	Reached  int64 `json:"reached"`
-	Learners int64 `json:"learners"`
+	Open int64 `json:"open"`
+	Core int64 `json:"core"`
+	// Assigned are the open schools a CCEO or a Program Lead assigned for
+	// EdTech, those of them that are core, and those supported this year. The
+	// stages and the issues below count only them.
+	Assigned        int64 `json:"assigned"`
+	CoreAssigned    int64 `json:"coreAssigned"`
+	AssignedReached int64 `json:"assignedReached"`
+	Reached         int64 `json:"reached"`
+	Learners        int64 `json:"learners"`
 	// Trained are the schools with a verified training this year, Attendances
 	// teachers' places at one.
 	Trained     int64 `json:"trained"`

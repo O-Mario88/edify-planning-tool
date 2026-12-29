@@ -111,7 +111,7 @@ func (s *Service) suggestions(ctx context.Context, countries []place, today time
 		}
 		out = append(out, suggestion{Key: code + ":" + j.ID + ":" + since.Format("20060102"), Rule: code, Country: j.Country, School: j.ID, SchoolName: j.Name, Type: j.Type, Says: says, Do: do, To: is[code].To, Href: schoolPage(j.ID), Since: since, rank: rank})
 	}
-	for _, j := range schools {
+	for _, j := range regional.AssignedOnly(schools) {
 		if j.Units > 0 && j.TrainedOn == nil && j.EquippedOn != nil && days(*j.EquippedOn) >= is["untrained"].Amount {
 			add(j, "untrained", *j.EquippedOn, 12, fmt.Sprintf("Has %s since %s and no EdTech training.", regional.Plural(j.Units, "device", "devices"), dayWords(*j.EquippedOn)), "Plan EdTech Foundations training")
 		}

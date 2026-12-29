@@ -42,6 +42,10 @@ answers and scores is in its document 17.
 
 No SQL role file, schema or migration changed.
 
+## Which schools count
+
+Decided by the owner on 29 December 2026: this role works on the schools CCEOs and Program Leads assigned for EdTech, not on every school. `regional.Journey.Assigned` and `AssignedBy` say it; `view.journeys` returns only those and `view.everySchool` all. The country totals carry `assigned`, `coreAssigned` and `assignedReached`. Schools added by a Project Coordinator count, which the owner has not said in words.
+
 ## Chosen for the owner, easy to change
 
 Own planning for this role; requests to a Country Director; no weekly report in

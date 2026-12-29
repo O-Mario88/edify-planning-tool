@@ -59,12 +59,12 @@ func sixOf(x *frontdoor.EdTech, fy string, at func(path string, more ...string) 
 	}
 	// The four in view each fit one line under their name, so the tiles are one
 	// height; what a figure counts is in its note.
-	core := regional.MetricOf("Core fully supported", share(x.CoreFull, x.Core), "With all four parts", at(schoolsPage, "tab", "core"))
+	core := regional.MetricOf("Core fully supported", share(x.CoreFull, x.CoreAssigned), "Of those assigned", at(schoolsPage, "tab", "core"))
 	core.Note = "Core schools assessed, trained, observed and with a maintenance plan"
 	use := regional.MetricOf("Schools using technology", share(x.Using, x.Equipped), "Of those with devices", at(schoolsPage, "tab", "training"))
 	use.Note = strconv.Itoa(regional.InUseHours) + " hours a week or more"
 	return []*regional.Metric{
-		regional.MetricOf("Schools reached", big(x.Reached), "Of "+big(x.Open)+" open, FY"+fy, at(schoolsPage)),
+		regional.MetricOf("Assigned schools reached", share(x.AssignedReached, x.Assigned), "In FY"+fy, at(schoolsPage)),
 		core,
 		regional.MetricOf("Training attendances", big(x.Attendances), "At "+regional.Plural(int(x.Trained), "school", "schools")+", FY"+fy, at(schoolsPage, "tab", "training")),
 		use,
@@ -78,11 +78,11 @@ func (v *view) stageTable(list []nation, all *frontdoor.EdTech) *screensv1.PageB
 	line := func(name *screensv1.PageCell, x *frontdoor.EdTech, behindOn, standing string) {
 		cells := []*screensv1.PageCell{name}
 		if x == nil {
-			for range 9 {
+			for range 10 {
 				cells = append(cells, regional.Cell(regional.None))
 			}
 		} else {
-			for _, s := range []string{big(x.Open), big(x.Assessed), big(x.Equipped), big(x.EverTrained), big(x.Seen), big(x.Using), big(x.Sustained), share(x.CoreFull, x.Core), share(x.CoreUsing, x.Core)} {
+			for _, s := range []string{big(x.Open), big(x.Assigned), big(x.Assessed), big(x.Equipped), big(x.EverTrained), big(x.Seen), big(x.Using), big(x.Sustained), share(x.CoreFull, x.CoreAssigned), share(x.CoreUsing, x.CoreAssigned)} {
 				cells = append(cells, regional.Cell(s))
 			}
 		}
@@ -98,8 +98,8 @@ func (v *view) stageTable(list []nation, all *frontdoor.EdTech) *screensv1.PageB
 	if len(list) > 1 {
 		line(&screensv1.PageCell{Text: "All countries", Strong: true}, all, regional.None, regional.None)
 	}
-	t := regional.Table("What schools have reached", "No country to show.", cols("Country", "#Open schools", "#Assessed", "#With devices", "#Trained", "#Observed", "#Using it", "#Sustained", "#Core with the full minimum", "#Core using it", "Behind on", "Figures"), rows)
-	t.GetTable().Footnote = "Each stage is counted by itself: a school can have devices and no training. Using it means at least " + strconv.Itoa(regional.InUseHours) + " hours a week at the last confirmed check or visit of six months. Behind on names a priority with less than 80% done of what is due by today."
+	t := regional.Table("What schools have reached", "No country to show.", cols("Country", "#Open schools", "#Assigned", "#Assessed", "#With devices", "#Trained", "#Observed", "#Using it", "#Sustained", "#Core with the full minimum", "#Core using it", "Behind on", "Figures"), rows)
+	t.GetTable().Footnote = "Every column after Assigned counts only the schools CCEOs and Program Leads assigned for EdTech. Each stage is counted by itself: a school can have devices and no training. Using it means at least " + strconv.Itoa(regional.InUseHours) + " hours a week at the last confirmed check or visit of six months. Behind on names a priority with less than 80% done of what is due by today."
 	return t
 }
 

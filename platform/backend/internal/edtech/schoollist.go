@@ -26,7 +26,7 @@ func (v *view) schools(args []string) (*screensv1.GetPageResponse, error) {
 	if len(v.allowed) == 0 {
 		return nil, pagegate.ErrNotAvailable
 	}
-	h := v.header("Schools", "Which schools need something, and what.")
+	h := v.header("Schools", "Schools that CCEOs and Program Leads assigned for EdTech, and what each needs.")
 	issueFilter, kindFilter := v.filter("issue", "What is missing", "Everything", issueChoices()), v.filter("type", "Schools", "Core and client", schoolTypes)
 	filters := []*screensv1.PageFilter{issueFilter, kindFilter}
 	if v.tab == "core" {
@@ -148,11 +148,11 @@ func (v *view) allList(list []regional.Journey, helped map[string]bool, asked st
 		_, y := said(b)
 		return cmp.Compare(x, y)
 	})
-	labels := []string{"School", "What is missing", "Devices", "In use", "Last trained", "Next step", "School ID", "District", "Type"}
+	labels := []string{"School", "What is missing", "Assigned by", "Devices", "In use", "Last trained", "Next step", "School ID", "District", "Type"}
 	if v.several() {
 		labels = append(labels, "Country")
 	}
-	return []*screensv1.PageBlock{regional.PagedBy("Schools, those that need something first", "No school matches.", cols(labels...), len(list), func(i int) *screensv1.PageRow {
+	return []*screensv1.PageBlock{regional.PagedBy("Assigned schools, those that need something first", "No school assigned for EdTech matches.", cols(labels...), len(list), func(i int) *screensv1.PageRow {
 		j := list[i]
 		missing := regional.Cell(regional.None)
 		if s, _ := said(j); s != "" {
@@ -162,7 +162,7 @@ func (v *view) allList(list []regional.Journey, helped map[string]bool, asked st
 		if j.Units == 0 {
 			use = regional.Cell(regional.None)
 		}
-		cells := []*screensv1.PageCell{missing, regional.Cell(has(j)), use, regional.Cell(regional.When(j.TrainedOn)), regional.Cell(j.Need()), regional.Cell(j.Code), regional.Cell(regional.OrNone(j.District)), regional.Cell(upperFirst(regional.OrNone(j.Type)))}
+		cells := []*screensv1.PageCell{missing, regional.Cell(regional.OrNone(j.AssignedBy)), regional.Cell(has(j)), use, regional.Cell(regional.When(j.TrainedOn)), regional.Cell(j.Need()), regional.Cell(j.Code), regional.Cell(regional.OrNone(j.District)), regional.Cell(upperFirst(regional.OrNone(j.Type)))}
 		if v.several() {
 			cells = append(cells, regional.Cell(v.nameOfCountry(j.Country)))
 		}
@@ -193,6 +193,14 @@ func (v *view) coreList(list []regional.Journey, helped map[string]bool) ([]*scr
 	online, err := v.onlineUse()
 	if err != nil {
 		return nil, err
+	}
+	every, err := v.everySchool()
+	if err != nil {
+		return nil, err
+	}
+	open := 0
+	for _, j := range every {
+		open += btoi(j.Type == "core")
 	}
 	n := map[bool]int{}
 	using := 0
@@ -234,7 +242,7 @@ func (v *view) coreList(list []regional.Journey, helped map[string]bool) ([]*scr
 	}, v.query, "schools_page")
 	t.GetTable().Footnote = "The minimum is an assessment and an observation this year, Foundation Training and a maintenance plan. Integration Training comes after it."
 	return []*screensv1.PageBlock{
-		regional.Strip("", regional.MetricOf("Core schools", regional.Count(len(list)), "", ""), regional.MetricOf("With the full minimum", regional.Of(n[true], len(list)), "Assessed, trained, observed and a maintenance plan", ""), regional.MetricOf("Using technology", regional.Of(using, len(list)), "2 hours a week or more", "")), t}, nil
+		regional.Strip("", regional.MetricOf("Assigned for EdTech", regional.Of(len(list), open), "Of the open core schools", ""), regional.MetricOf("With the full minimum", regional.Of(n[true], len(list)), "Assessed, trained, observed and a maintenance plan", ""), regional.MetricOf("Using technology", regional.Of(using, len(list)), "2 hours a week or more", "")), t}, nil
 }
 
 func btoi(b bool) int {
@@ -335,7 +343,7 @@ func (v *view) kitTab(paid, state string) ([]*screensv1.PageBlock, error) {
 			list = append(list, kit{School: l.School, Name: l.SchoolName, Code: l.SchoolCode, Country: l.Country, Funding: paidByLoan, Loan: l.ID, On: l.PaidOn})
 		}
 	}
-	schools, err := v.journeys()
+	schools, err := v.everySchool()
 	if err != nil {
 		return nil, err
 	}

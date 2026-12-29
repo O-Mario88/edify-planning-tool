@@ -188,7 +188,7 @@ func (s *Service) withIssue(ctx context.Context, x issue, p place, fy string, to
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(slices.Clone(list), func(j regional.Journey) bool { return !x.is(j, helped[j.ID], today) }), nil
+	return slices.DeleteFunc(slices.Clone(list), func(j regional.Journey) bool { return !j.Assigned || !x.is(j, helped[j.ID], today) }), nil
 }
 
 // helped are the schools with confirmed EdTech support in a year.

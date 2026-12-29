@@ -293,7 +293,7 @@ func (v *view) countryLines(list []nation, all *frontdoor.EdTech) *screensv1.Pag
 				cells = append(cells, regional.Cell(regional.None))
 			}
 		} else {
-			cells = append(cells, regional.Cell(share(x.Reached, x.Open)))
+			cells = append(cells, regional.Cell(share(x.AssignedReached, x.Assigned)))
 			for _, k := range programs {
 				done := regional.None
 				if n, ok := numberOf(x, k.Priority); ok {
@@ -319,7 +319,7 @@ func (v *view) countryLines(list []nation, all *frontdoor.EdTech) *screensv1.Pag
 	}
 	t := regional.Table("Countries", "No country to show.", cols(labels...), rows)
 	t.GetTable().FooterLink = &screensv1.PageLink{Text: "All figures by country", Href: v.at(countriesPage)}
-	note := "Each program shows what was done of the year's target. Using it is of the schools with devices."
+	note := "Schools reached is of the schools CCEOs and Program Leads assigned for EdTech. Each program shows what was done of the year's target. Using it is of the schools with devices."
 	if s := absent(list); s != "" {
 		note += " " + s
 	}

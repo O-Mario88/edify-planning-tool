@@ -54,6 +54,7 @@ func TestTheEdTechLeadsMenu(t *testing.T) {
 // and is settled by who asked.
 func TestAFollowUpFromAListToItsAnswer(t *testing.T) {
 	r := startTechnology(t)
+	r.assigned(r.core)
 	r.shows(leadsPeople, "/edtech/countries", "Core schools not supported this year", "/edtech/followups/new?")
 	ask := "/edtech/followups/new?issue=nosupport&country=" + r.uganda + "&ids=" + r.core
 	form := r.drawer(leadsPeople, ask)
@@ -196,4 +197,29 @@ func TestTheEdTechLeadsSmallerPages(t *testing.T) {
 	fault := r.text(`SELECT id::text FROM edtech.fault WHERE school_id = $1`, r.core)
 	r.saves("pc", "/edtech/faults/"+fault+"/vendor", map[string]string{"vendor": vendor, "note": "They come on Friday."})
 	r.shows(leadsPeople, "/edtech/vendors/"+vendor, "Repair: The screen is broken", "0 days with the vendor")
+}
+
+// The Schools page, its issues and Home count the schools CCEOs and Program
+// Leads assigned for EdTech, name who did, and nobody else's.
+func TestTheEdTechLeadSeesOnlyAssignedSchools(t *testing.T) {
+	r := startTechnology(t)
+	r.exec(`DELETE FROM project_school_assignment WHERE school_id = ANY($1)`, []string{r.core, r.client})
+	list := "/edtech/schools"
+	core, client := "/edtech/schools/"+r.core, "/edtech/schools/"+r.client
+	r.lacks(leadsPeople, list, core, client)
+	r.lacks(leadsPeople, list+"?tab=core", core)
+
+	r.assigned(r.core)
+	name := r.text(`SELECT name FROM "user" WHERE id = $1`, r.ids["cceo"])
+	r.saves("admin", "/edtech/settings/rules/country", f("on", "yes", "amount", "80"))
+	r.shows(leadsPeople, list, core, name+", CCEO")
+	r.shows(leadsPeople, list+"?issue=nosupport", core)
+	r.shows(leadsPeople, list+"?tab=core", core, "Assigned for EdTech")
+	r.lacks(leadsPeople, list, client)
+
+	// Taken back, it leaves the list; its own page still opens.
+	r.exec(`UPDATE edtech.request SET status = 'withdrawn', decided_at = now(), decided_by = added_by`)
+	r.saves("admin", "/edtech/settings/rules/country", f("on", "yes", "amount", "80"))
+	r.lacks(leadsPeople, list, core)
+	r.shows(leadsPeople, core, "What this school needs")
 }

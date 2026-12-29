@@ -72,6 +72,15 @@ Edwin then asked, about the new Home, "is that page professionally done?" It was
 - "What holds schools back": each issue as a share of the schools it could touch, with a bar, the most schools first, and "Follow up" or what was asked. At most six, with a link to all.
 - The countries below. Checked at 1440, 1280, 1024, 768 and 390 px.
 
+## Only the schools assigned for EdTech
+
+Edwin asked that Schools list the schools assigned by CCEOs and Program Leads for EdTech, not every school.
+
+- A school is assigned when a CCEO or Program Lead put it forward for an EdTech program and it was not returned or withdrawn, or when it is in an EdTech project. Schools a Project Coordinator added count too, and "Assigned by" shows it.
+- Schools, what holds schools back, the follow-ups, the suggestions, Home and Countries count only these. In the test data that is 104 schools of 704, and 10 core schools of 103.
+- Core Schools says how many of the open core schools are assigned, so a gap in coverage still shows.
+- Equipment and Loans, and Results, keep every school, because lenders and partners record equipment at schools nobody assigned. Yearly targets are unchanged.
+
 Found on the way: Download on Schools and on Countries led nowhere. Both work now. The scores were not changed.
 
 ## Found while building

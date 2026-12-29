@@ -344,14 +344,14 @@ func reportPrograms(all *frontdoor.EdTech) kept {
 }
 
 func reportCountries(list []nation) kept {
-	t := kept{Title: "Countries", Columns: []string{"Country", "Schools reached", "Using it, of those with devices", "Core with the full minimum", "Behind on", "Figures"}, Rows: [][]string{}}
+	t := kept{Title: "Countries", Columns: []string{"Country", "Assigned schools reached", "Using it, of those with devices", "Core with the full minimum", "Behind on", "Figures"}, Rows: [][]string{}}
 	for _, n := range list {
 		x := n.Figures
 		if x == nil {
 			t.Rows = append(t.Rows, []string{n.Name, regional.None, regional.None, regional.None, regional.None, n.Standing})
 			continue
 		}
-		t.Rows = append(t.Rows, []string{n.Name, share(x.Reached, x.Open), share(x.Using, x.Equipped), share(x.CoreFull, x.Core), cmp.Or(join(behind(x)), "Nothing"), n.Standing})
+		t.Rows = append(t.Rows, []string{n.Name, share(x.AssignedReached, x.Assigned), share(x.Using, x.Equipped), share(x.CoreFull, x.CoreAssigned), cmp.Or(join(behind(x)), "Nothing"), n.Standing})
 	}
 	return t
 }

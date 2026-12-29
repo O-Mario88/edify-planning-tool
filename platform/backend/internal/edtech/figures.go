@@ -70,7 +70,7 @@ func (x issue) at() string {
 func (x issue) outOf(all *frontdoor.EdTech) (int64, string) {
 	switch x.Code {
 	case "nosupport":
-		return all.Core, "core"
+		return all.CoreAssigned, "assigned core"
 	case "unused", "untrained", "unchecked", "faults":
 		return all.Equipped, "with devices"
 	case "unequipped", "integration", "unobserved":
@@ -115,7 +115,7 @@ func (s *Service) figuresOf(ctx context.Context, countries []orgstructure.Countr
 	if err != nil {
 		return nil, err
 	}
-	out := &frontdoor.EdTech{FY: fy, Open: int64(m.Open), Core: int64(m.Core), CoreUsing: int64(m.CoreUsing), CoreNever: int64(m.NeverAssessed), Unsafe: int64(m.Unsafe), Units: int64(m.Units), UnitsChecked: int64(m.UnitsChecked), UnitsWorking: int64(m.Working),
+	out := &frontdoor.EdTech{FY: fy, Open: int64(m.Open), Core: int64(m.Core), CoreNever: int64(m.NeverAssessed), Unsafe: int64(m.Unsafe), Units: int64(m.Units), UnitsChecked: int64(m.UnitsChecked), UnitsWorking: int64(m.Working),
 		CheckDue: int64(m.CheckDue), Faults: int64(m.Faults), Observed: int64(m.Observed), Applying: int64(m.Applying), Loans: int64(m.Loans), LoansEver: int64(m.LoansEver), Lent: m.Lent[homecountry.Currency], LentEver: m.LentEver[homecountry.Currency],
 		Other: m.Financed[homecountry.Currency], Compared: int64(m.SSASchools), Issues: map[string]int64{}}
 	if m.SSA != nil {
@@ -135,7 +135,7 @@ func (s *Service) figuresOf(ctx context.Context, countries []orgstructure.Countr
 	}
 	first, _ := regional.YearDays(fy)
 	using := map[string]bool{}
-	for _, j := range schools {
+	for _, j := range regional.AssignedOnly(schools) {
 		tally(out, j, has[j.ID], first, today)
 		using[j.ID] = j.Using
 	}
@@ -162,6 +162,10 @@ func tally(out *frontdoor.EdTech, j regional.Journey, helped bool, first, today 
 			*n++
 		}
 	}
+	out.Assigned++
+	one(&out.CoreAssigned, j.Type == "core")
+	one(&out.AssignedReached, helped)
+	one(&out.CoreUsing, j.Type == "core" && j.Using)
 	one(&out.Assessed, j.AssessedOn != nil)
 	one(&out.Equipped, j.Units > 0)
 	one(&out.Ready, j.Working > 0)
@@ -358,7 +362,7 @@ func together(list []nation) *frontdoor.EdTech {
 		if x == nil {
 			continue
 		}
-		for _, pair := range [][2]*int64{{&t.Open, &x.Open}, {&t.Core, &x.Core}, {&t.Reached, &x.Reached}, {&t.Learners, &x.Learners}, {&t.Trained, &x.Trained}, {&t.Attendances, &x.Attendances}, {&t.Assessed, &x.Assessed}, {&t.Equipped, &x.Equipped},
+		for _, pair := range [][2]*int64{{&t.Open, &x.Open}, {&t.Assigned, &x.Assigned}, {&t.CoreAssigned, &x.CoreAssigned}, {&t.AssignedReached, &x.AssignedReached}, {&t.Core, &x.Core}, {&t.Reached, &x.Reached}, {&t.Learners, &x.Learners}, {&t.Trained, &x.Trained}, {&t.Attendances, &x.Attendances}, {&t.Assessed, &x.Assessed}, {&t.Equipped, &x.Equipped},
 			{&t.Ready, &x.Ready}, {&t.EverTrained, &x.EverTrained}, {&t.Seen, &x.Seen}, {&t.Using, &x.Using}, {&t.UsingLearners, &x.UsingLearners}, {&t.CoreUsing, &x.CoreUsing}, {&t.CoreFull, &x.CoreFull}, {&t.CoreNever, &x.CoreNever},
 			{&t.Sustained, &x.Sustained}, {&t.Unsafe, &x.Unsafe}, {&t.Units, &x.Units}, {&t.UnitsChecked, &x.UnitsChecked}, {&t.UnitsWorking, &x.UnitsWorking}, {&t.CheckDue, &x.CheckDue}, {&t.Faults, &x.Faults}, {&t.Observed, &x.Observed},
 			{&t.Applying, &x.Applying}, {&t.Loans, &x.Loans}, {&t.LoansEver, &x.LoansEver}, {&t.Compared, &x.Compared}, {&t.Change, &x.Change}} {
