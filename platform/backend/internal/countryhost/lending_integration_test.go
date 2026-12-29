@@ -183,19 +183,20 @@ func desk(n int64) string {
 func TestLoansInEveryCountry(t *testing.T) {
 	w := newWorld(t)
 	started := time.Now()
-	tokens := w.openAll(twelve)
+	countries := twelve
+	if testing.Short() {
+		countries = append(slices.Clone(twelve[:2]), twelve[len(twelve)-1])
+	}
+	tokens := w.openAll(countries)
 	ug := at{w, "UG", w.uganda, map[string]string{"admin": w.boss()}}
 	ug.readied()
 	others := []at{}
-	for i, s := range twelve {
+	for i, s := range countries {
 		a := at{w, s.code, "edify_country_" + strings.ToLower(s.code), map[string]string{"admin": tokens[s.code]}}
 		others = append(others, a)
-		if s.code == "ER" {
-			continue // Eritrea is open and has lent nothing yet.
-		}
 		a.lends(s, int64(i+2)*1_100_000)
 	}
-	t.Logf("eleven countries made and lending after %s", time.Since(started).Round(time.Second))
+	t.Logf("%d countries made and lending after %s", len(countries), time.Since(started).Round(time.Second))
 
 	home := []string{ug.home()}
 	for _, a := range others {
@@ -207,18 +208,23 @@ func TestLoansInEveryCountry(t *testing.T) {
 	ug.hire("rvp", "Vice President", "RegionalVicePresident", "ugdistrict")
 	ug.save("admin", structurePage+"/appoint", map[string]string{"region_id": region, "position": "rvp", "person": ug.sql(`SELECT id FROM "user" WHERE name = 'Vice President'`), "kind": "substantive", "starts_on": time.Now().In(kampala(t)).Format(time.DateOnly)})
 
+	// A copy sends its totals as it starts.
+	w.stopHost()
+	w.startHost()
+
 	// What arrives is what each country's own records add up to.
 	type figures struct {
-		Loans, Schools, Active, PaidOut, Left, Overdue, LongLate, FinanceFalling, Outstanding, Partners int64
+		Loans, Schools, Active, PaidOut, Left, Overdue, LongLate, FinanceFalling, Partners int64
+		Outstanding                                                                        int64 `json:"requirementsOutstanding"`
 	}
 	truth := func(database string) figures {
 		var f figures
 		raw := w.sql(database, `SELECT json_build_object('Loans', (SELECT count(*) FROM bt_mfi_loan WHERE deleted_at IS NULL), 'Schools', (SELECT count(DISTINCT school_id) FROM bt_mfi_loan WHERE deleted_at IS NULL),
- 'Active', (SELECT count(*) FROM bt_mfi_loan WHERE status IN ('active', 'disbursed')), 'PaidOut', (SELECT COALESCE(sum(amount), 0) FROM bt_loan_disbursement),
- 'Left', (SELECT COALESCE(sum(amount), 0) FROM bt_loan_disbursement) - (SELECT COALESCE(sum(amount), 0) FROM bt_repayment_allocation WHERE component = 'principal'),
- 'Overdue', (SELECT COALESCE(sum(i.principal_due + i.interest_due + i.fee_due - COALESCE((SELECT sum(a.amount) FROM bt_repayment_allocation a WHERE a.installment_id = i.id), 0)), 0) FROM bt_loan_repayment_installment i WHERE i.due_date < CURRENT_DATE),
+ 'Active', (SELECT count(*) FROM bt_mfi_loan WHERE status IN ('active', 'disbursed')), 'PaidOut', (SELECT COALESCE(sum(amount), 0)::bigint FROM bt_loan_disbursement),
+ 'Left', ((SELECT COALESCE(sum(amount), 0) FROM bt_loan_disbursement) - (SELECT COALESCE(sum(amount), 0) FROM bt_repayment_allocation WHERE component = 'principal'))::bigint,
+ 'Overdue', (SELECT COALESCE(sum(i.principal_due + i.interest_due + i.fee_due - COALESCE((SELECT sum(a.amount) FROM bt_repayment_allocation a WHERE a.installment_id = i.id), 0)), 0)::bigint FROM bt_loan_repayment_installment i WHERE i.due_date < CURRENT_DATE),
  'LongLate', (SELECT count(DISTINCT loan_id) FROM bt_loan_repayment_installment i WHERE i.due_date < CURRENT_DATE - 30 AND NOT EXISTS (SELECT 1 FROM bt_repayment_allocation a WHERE a.installment_id = i.id)),
- 'FinanceFalling', (SELECT count(*) / 2 FROM ssa_score), 'Outstanding', (SELECT count(*) FROM bt_school_compliance_assessment WHERE status = 'action_required' AND ia_status = 'verified'), 'Partners', (SELECT count(*) FROM bt_mfi_organization))::text`)
+ 'FinanceFalling', (SELECT count(*) / 2 FROM ssa_score), 'requirementsOutstanding', (SELECT count(*) FROM bt_school_compliance_assessment WHERE status = 'action_required' AND ia_status = 'verified'), 'Partners', (SELECT count(*) FROM bt_mfi_organization))::text`)
 		if err := json.Unmarshal([]byte(raw), &f); err != nil {
 			t.Fatalf("%v: %s", err, raw)
 		}
@@ -259,8 +265,12 @@ func TestLoansInEveryCountry(t *testing.T) {
 		right := 0
 		wrong = ""
 		for _, c := range in.Countries {
-			if c.Figures == nil || c.Figures.Lending == nil || *c.Figures.Lending != want[c.Code] {
-				wrong += fmt.Sprintf("%s sent %+v, its records say %+v\n", c.Code, c.Figures, want[c.Code])
+			var sent figures
+			if c.Figures != nil && c.Figures.Lending != nil {
+				sent = *c.Figures.Lending
+			}
+			if c.Figures == nil || c.Figures.Lending == nil || sent != want[c.Code] {
+				wrong += fmt.Sprintf("%s sent %+v, its records say %+v\n", c.Code, sent, want[c.Code])
 				continue
 			}
 			right++
@@ -273,16 +283,13 @@ func TestLoansInEveryCountry(t *testing.T) {
 	report := ug.page("rvp", quarterPage)
 	oversight := ug.page("rvp", "/regional/business-transformation")
 	var active, schools int64
-	for i, s := range twelve {
+	for i, s := range countries {
 		f := want[s.code]
 		active, schools = active+f.Active, schools+f.Schools
 		for what, text := range map[string]string{"Home": board, "the quarterly report": report, "the regional page": oversight} {
 			if !strings.Contains(text, s.name) {
 				t.Errorf("%s leaves out %s", what, s.name)
 			}
-		}
-		if s.code == "ER" {
-			continue
 		}
 		size := int64(i+2) * 1_100_000
 		if f.PaidOut != 5*size || f.Left != 4*size || f.Overdue != size {
@@ -306,22 +313,26 @@ func TestLoansInEveryCountry(t *testing.T) {
 	if row := cells(board, "All countries"); len(row) < 3 || row[1] != fmt.Sprint(schools) || row[2] != fmt.Sprint(active) || slices.ContainsFunc(row[3:7], func(c string) bool { return c != "—" }) {
 		t.Errorf("all countries together are %v, want %d schools, %d active loans and no money", row, schools, active)
 	}
-	ug.form("bto", quarterPage+"/write", map[string]string{"words": "Eleven countries lent this quarter."})
+	ug.form("bto", quarterPage+"/write", map[string]string{"words": "Every country lent this quarter."})
 	ug.form("bto", quarterPage+"/send", nil)
-	ug.shows("rvp", quarterPage, "Eleven countries lent this quarter.")
-	if text := ug.page("rvp", quarterPage+"?country=KE"); !strings.Contains(text, "KES") || strings.Contains(text, "RWF") {
+	ug.shows("rvp", quarterPage, "Every country lent this quarter.")
+	kenya := string(w.ask("UG", ug.tokens["rvp"], http.MethodPost, "/edify.screens.v1.PageScreenService/GetPage", map[string]any{"path": quarterPage, "query": map[string]string{"country": "KE"}, "desktop": true}).body)
+	if !strings.Contains(kenya, "KES") || strings.Contains(kenya, "RWF") {
 		t.Error("Kenya's report is not Kenya's alone")
 	}
 
 	// A country's own people see their own country only.
-	for i, a := range others[:len(others)-1] {
-		next := twelve[(i+1)%(len(twelve)-1)]
+	for _, a := range others {
+		w.eventually(a.code+"'s copy answers again", func() bool { return w.get(a.code, "/readyz").status == 200 })
+	}
+	for i, a := range others {
+		next := countries[(i+1)%len(countries)]
 		for _, path := range []string{quarterPage, "/loans", papersPage} {
 			if text := a.page("director", path); strings.Contains(text, next.currency+" ") || strings.Contains(text, next.name) {
 				t.Errorf("%s's director reads about %s on %s", a.code, next.name, path)
 			}
 		}
-		loan := w.sql(others[(i+1)%(len(others)-1)].database, `SELECT id FROM bt_mfi_loan LIMIT 1`)
+		loan := w.sql(others[(i+1)%len(others)].database, `SELECT id FROM bt_mfi_loan LIMIT 1`)
 		if r := w.ask(next.code, a.tokens["lender"], http.MethodPost, "/edify.screens.v1.PageScreenService/GetPage", map[string]any{"path": "/loans/" + loan}); r.status != http.StatusUnauthorized {
 			t.Errorf("%s's lender opens %s's loan: %d", a.code, next.name, r.status)
 		}

@@ -274,7 +274,7 @@ func (w *world) exec(database, statement string) {
 // clearCountries removes the countries these tests make, and only those the
 // country setup itself marked.
 func (w *world) clearCountries() {
-	for _, code := range []string{"rw", "ke", "zz", "tz", "et", "mw"} {
+	for _, code := range []string{"rw", "ke", "zz", "tz", "et", "mw", "bi", "ss", "so", "cd", "dj", "er"} {
 		if w.sql("postgres", `SELECT COALESCE(shobj_description(oid, 'pg_database'), 'unmarked') FROM pg_database WHERE datname = $1`, "edify_country_"+code) != "" {
 			w.exec("postgres", "DROP DATABASE edify_country_"+code+" WITH (FORCE)")
 		}
