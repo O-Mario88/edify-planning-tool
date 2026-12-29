@@ -898,21 +898,32 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 			return nil, pagegate.ErrNotAvailable
 		}
 	}
+	actions, blocks, err := v.schoolParts(s)
+	if err != nil {
+		return nil, err
+	}
+	return answer(&screensv1.PageHeader{Eyebrow: s.CountryName, Title: s.Name, Description: "Education technology at this school. School ID " + s.Code + ".", Actions: actions}, blocks...), nil
+}
+
+// schoolParts are what may be done at a school and how it stands: where it is
+// first, then its sections, one open at a time. The school's own profile
+// shows the same.
+func (v *view) schoolParts(s school) ([]*screensv1.PageAction, []*screensv1.PageBlock, error) {
 	at := schoolPage(s.ID)
-	h := &screensv1.PageHeader{Eyebrow: s.CountryName, Title: s.Name, Description: "Education technology at this school. School ID " + s.Code + "."}
+	h := &screensv1.PageHeader{}
 	if v.plans(s.Country) && !s.Closed {
 		h.Actions = append(h.Actions, desk.Button("Assess readiness", at+"/assess", true), desk.Button("Record equipment", at+"/equip", false), desk.Button("Record a need", at+"/need", false), desk.Button("Tell a story", at+"/story", false))
 	}
 	if !s.Closed {
 		if in, err := v.visits(v.ctx, s, v.now); err != nil {
-			return nil, err
+			return nil, nil, err
 		} else if in || v.plans(s.Country) {
 			h.Actions = append(h.Actions, desk.Button("Report a fault", at+"/fault", false))
 		}
 	}
 	j, err := v.s.journey(v.ctx, s, v.today)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if v.plans(s.Country) && !s.Closed && j.TrainedOn != nil {
 		h.Actions = append(h.Actions, desk.Button("Observe teachers", at+"/observe", false))
@@ -922,13 +933,13 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 		if !in {
 			own, err := v.own(v.ctx, v.now)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			in = slices.Contains(own, s.ID)
 		}
 		if in {
 			if list, err := readPrograms(v.ctx, v.s.db, []string{s.Country}); err != nil {
-				return nil, err
+				return nil, nil, err
 			} else if slices.ContainsFunc(list, func(p running) bool { return p.Open }) {
 				h.Actions = append(h.Actions, desk.Button("Add to EdTech Program", programsPage+"/add?school_ids="+url.QueryEscape(s.ID), false))
 			}
@@ -942,57 +953,63 @@ func (v *view) school(args []string) (*screensv1.GetPageResponse, error) {
 	if s.Type == "core" {
 		blocks = append(blocks, v.minimum(j))
 	}
+	top := blocks
 	joined, err := v.schoolPrograms(s)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	blocks = append(blocks, joined)
+	training := []*screensv1.PageBlock{joined}
 	projects, err := v.schoolInnovations(s)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	blocks = append(blocks, projects)
+	training = append(training, projects)
 	if v.watches(s.Country) {
 		waiting, err := v.suggestionsTable([]string{s.Country}, s.ID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		blocks = append(blocks, waiting)
+		top = append(top, waiting)
 	}
+	devices := []*screensv1.PageBlock{}
 	if v.trades(s.Country) {
 		kit, err := v.s.region.Equipment(v.ctx, []string{s.Country}, s.ID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		lent, err := readLoans(v.ctx, v.s.db, []string{s.Country}, `s.id = $2`, s.ID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		blocks = append(blocks, v.equipmentTable("Equipment", "Not reported. Nothing is recorded or counted here yet.", kit, false), v.loansTable("EdTech loans", "No EdTech loan.", lent))
+		devices = append(devices, v.equipmentTable("Equipment", "Not reported. Nothing is recorded or counted here yet.", kit, false), v.loansTable("EdTech loans", "No EdTech loan.", lent))
 	}
 	more, err := v.schoolRecords(s)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	blocks = append(blocks, more...)
 	reported, err := v.deviceReports(s)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	blocks = append(blocks, reported)
+	devices = append(devices, reported)
 	faults, err := v.faults(`f.school_id = $1`, s.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	blocks = append(blocks, v.faultTable("Faults", "No fault reported.", faults))
+	devices = append(devices, v.faultTable("Faults", "No fault reported.", faults))
 	if v.trades(s.Country) {
 		list, err := v.purchases(`p.school_id = $1`, s.ID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		blocks = append(blocks, v.purchaseTable("Getting technology", "No need recorded.", list))
+		devices = append(devices, v.purchaseTable("Getting technology", "No need recorded.", list))
 	}
-	return answer(h, blocks...), nil
+	sections := &screensv1.PageSegments{Segments: []*screensv1.PageSegment{
+		{Label: "Equipment, loans and faults", Active: true, Blocks: devices}, {Label: "Training programs", Blocks: training}, {Label: "Readiness and records", Blocks: more}}}
+	for _, x := range sections.Segments {
+		x.Blocks = slices.DeleteFunc(x.Blocks, func(b *screensv1.PageBlock) bool { return b == nil })
+	}
+	return h.Actions, append(top, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Segments{Segments: sections}}), nil
 }
 
 func working(j regional.Journey) string {
@@ -1107,23 +1124,42 @@ func (s *Service) Panel(ctx context.Context, p auth.Principal, schoolID string) 
 	if err != nil || !found {
 		return nil, err
 	}
-	r, err := open(ctx, s.db, p, s.region.Today())
-	if err != nil {
+	if opens, err := s.opensAt(ctx, p, of); err != nil || opens {
 		return nil, err
-	}
-	opens := r.watches(of.Country)
-	if !opens {
-		if opens, err = r.visits(ctx, of, s.now()); err != nil {
-			return nil, err
-		}
 	}
 	j, err := s.journey(ctx, of, s.region.Today())
 	if err != nil {
 		return nil, err
 	}
-	items := []*screensv1.PagePanelItem{facts("Step", regional.StepNames[j.Step()], "Needs next", j.Need(), "Devices", regional.Count(j.Units), "Working at the last report", working(j), "Teachers applying it", applying(j))}
-	if opens && !p.InActingAppointment {
-		items = append(items, links(&screensv1.PageLink{Text: "Open the school's technology page", Href: schoolPage(of.ID), Caption: "Report a fault there"}))
+	return panel("Education technology", "", facts("Step", regional.StepNames[j.Step()], "Needs next", j.Need(), "Devices", regional.Count(j.Units), "Working at the last report", working(j), "Teachers applying it", applying(j))), nil
+}
+
+// opensAt says the reader works on or watches a school's technology.
+func (s *Service) opensAt(ctx context.Context, p auth.Principal, of school) (bool, error) {
+	if p.InActingAppointment {
+		return false, nil
 	}
-	return panel("Education technology", "", items...), nil
+	r, err := open(ctx, s.db, p, s.region.Today())
+	if err != nil || r.watches(of.Country) {
+		return err == nil, err
+	}
+	return r.visits(ctx, of, s.now())
+}
+
+// SchoolTab is the EdTech tab of a school's profile; opens is false for a
+// reader who has none.
+func (s *Service) SchoolTab(ctx context.Context, p auth.Principal, schoolID string, full bool) (opens bool, actions []*screensv1.PageAction, blocks []*screensv1.PageBlock, err error) {
+	of, found, err := readSchool(ctx, s.db, schoolID)
+	if err != nil || !found {
+		return false, nil, nil, err
+	}
+	if opens, err = s.opensAt(ctx, p, of); err != nil || !opens || !full {
+		return opens, nil, nil, err
+	}
+	v, err := s.view(ctx, p, pages["schools"], schoolPage(of.ID), nil)
+	if err != nil {
+		return false, nil, nil, err
+	}
+	actions, blocks, err = v.schoolParts(of)
+	return true, actions, slices.DeleteFunc(blocks, func(b *screensv1.PageBlock) bool { return b == nil }), err
 }
