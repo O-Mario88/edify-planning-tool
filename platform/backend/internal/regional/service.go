@@ -24,6 +24,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
@@ -53,6 +54,15 @@ type Service struct {
 	// left blank and never drawn as zero. Nil where one database holds every
 	// country.
 	Elsewhere func(code string) bool
+	// LoansAbroad reads what those countries sent about their loans, by code.
+	LoansAbroad func(context.Context) (map[string]Abroad, error)
+}
+
+// Abroad is what a country kept in its own copy sent about its loans, or why
+// it sent nothing.
+type Abroad struct {
+	Lending            *frontdoor.Lending
+	Currency, Standing string
 }
 
 func (s *Service) elsewhere(c orgstructure.Country) bool {

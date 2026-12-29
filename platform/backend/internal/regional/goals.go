@@ -32,16 +32,7 @@ func (f facts) programme() (Programme, error) {
 func (f facts) lending() (out Lending, err error) {
 	list, err := f.s.lending(f.ctx, orgstructure.IDs(f.countries), f.fy, f.s.now())
 	for _, c := range f.countries {
-		l := list[c.ID]
-		out.Loans += l.Loans
-		out.LoansDisbursed += l.LoansDisbursed
-		out.SchoolsImpacted += l.SchoolsImpacted
-		out.EdtechLoans += l.EdtechLoans
-		out.StudentsReached += l.StudentsReached
-		out.VerificationDue += l.VerificationDue
-		out.VerificationDone += l.VerificationDone
-		out.InstallmentsDue += l.InstallmentsDue
-		out.InstallmentsOnTime += l.InstallmentsOnTime
+		out.add(list[c.ID])
 	}
 	return out, err
 }

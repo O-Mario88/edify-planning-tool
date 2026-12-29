@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/identity"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/lending"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
@@ -67,4 +68,9 @@ func metrics(mux *http.ServeMux, token string, kept *readcache.Cache, pool *pgxp
 // ProgramFigures are what this copy tells the region of its program work.
 func ProgramFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.Program, error) {
 	return programlead.NewService(pool, time.Now, regional.NewService(pool, time.Now)).Figures
+}
+
+// LendingFigures are what this copy tells the region of its school loans.
+func LendingFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.Lending, error) {
+	return lending.NewService(pool, time.Now).CountryFigures
 }

@@ -268,17 +268,20 @@ func amount(m ledger.Money) string {
 }
 
 // short is money for a headline figure: 808.8M.
-func short(m ledger.Money) string {
-	n := float64(m.Whole())
+func short(m ledger.Money) string { return brief(homecountry.Currency, m.Whole()) }
+
+// brief is short in a country's own currency.
+func brief(currency string, whole int64) string {
+	n := float64(whole)
 	for _, s := range []struct {
 		size float64
 		mark string
 	}{{1e9, "B"}, {1e6, "M"}} {
 		if n >= s.size {
-			return homecountry.Currency + " " + strings.TrimSuffix(fmt.Sprintf("%.1f", n/s.size), ".0") + s.mark
+			return currency + " " + strings.TrimSuffix(fmt.Sprintf("%.1f", n/s.size), ".0") + s.mark
 		}
 	}
-	return amount(m)
+	return currency + " " + desk.Thousands(whole)
 }
 
 func plural(n int, one, many string) string {

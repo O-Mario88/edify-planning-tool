@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btpages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
@@ -126,6 +127,12 @@ func (s *Service) Routes() []desk.Route {
 		{Path: LoansPath + "/([^/]+)/send-back", Gate: LoansPath, Roles: []string{roleBTO}, Drawer: s.sendBackDrawer, Save: s.sendBack},
 		{Path: LoansPath + "/([^/]+)/note", Gate: LoansPath, Roles: []string{roleBTO, roleLender, roleOfficer}, Drawer: s.noteDrawer, Save: s.note},
 		{Path: LoansPath + "/([^/]+)/use-check", Open: true, Roles: []string{roleCCEO, rolePL, roleBTO}, Drawer: s.useDrawer, Save: s.recordUse},
+		{Path: askPath, Open: true, Roles: []string{roleBTO, roleCD}, Drawer: s.askDrawer, Save: s.saveAsk},
+		{Path: btpages.GovernmentPath + "/record", Open: true, Roles: []string{roleCCEO, rolePL, roleCD}, Drawer: s.recordDrawer, Save: s.record},
+		{Path: btpages.GovernmentPath + "/confirm", Open: true, Roles: []string{roleIA}, Drawer: s.checkDrawer, Save: s.check},
+		{Path: btpages.GovernmentPath + "/add", Open: true, Roles: []string{roleBTO, roleCD}, Drawer: s.requirementDrawer, Save: s.addRequirement},
+		{Path: QuarterPath + "/write", Open: true, Roles: []string{roleBTO}, Drawer: s.writeDrawer, Save: s.write},
+		{Path: QuarterPath + "/send", Open: true, Roles: []string{roleBTO}, Drawer: s.sendDrawer, Save: s.send},
 		{Path: PartnersPath + "/([^/]+)/remind", Open: true, Roles: []string{roleBTO}, Drawer: s.remindLenderDrawer, Save: s.remindLender},
 		{Path: PartnersPath + "/([^/]+)/money", Open: true, Roles: []string{roleBTO}, Drawer: s.moneyDrawer, Save: s.recordMoney},
 		{Path: PartnersPath + "/money/([^/]+)/answer", Open: true, Roles: []string{roleLender}, Drawer: s.answerDrawer, Save: s.answerMoney},

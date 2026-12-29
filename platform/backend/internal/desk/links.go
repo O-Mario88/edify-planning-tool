@@ -147,7 +147,13 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return under("/staff-activity/follow-ups", id), "Open Follow-up"
 	case begins("acting."):
 		return "/acting-leadership", "Open Acting Leadership"
-	case event == "edtech.tasks":
+	case event == "bt.compliance.recorded":
+		return "/business-transformation/government-requirements?show=waiting", "Open Requirements"
+	case event == "bt.compliance.returned":
+		return "/business-transformation/government-requirements?show=unknown", "Open Requirements"
+	case event == "bt.lending_report.sent" && id != "":
+		return "/business-transformation/quarterly-report?quarter=" + id, "Open Report"
+	case event == "edtech.tasks", event == "bt.school.asked":
 		return "/extra-work", "Open Task"
 	case event == "edtech.document" && id != "":
 		return under("/edtech/documents", orgstructure.LongID(id)), "Open Document"

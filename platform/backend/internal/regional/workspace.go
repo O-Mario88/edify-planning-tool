@@ -282,6 +282,10 @@ func (v *view) reports([]string) (*screensv1.GetPageResponse, error) {
 		line := row(link(r.Title, v.at(Root+"/"+r.Page)), cell(r.About), &screensv1.PageCell{Text: "Excel", Href: file})
 		rows = append(rows, line)
 	}
+	if v.opens("business-transformation") && v.leads() {
+		const quarterly = "/business-transformation/quarterly-report"
+		rows = append(rows, row(link("Business Transformation, by quarter", quarterly), cell("The quarter's loans, repayment and school support, with the officer's summary"), &screensv1.PageCell{Text: "Excel", Href: quarterly + "/export"}))
+	}
 	b := table("Reports", "No report is open to you.", []*screensv1.PageColumn{col("Report"), col("What it holds"), col("Download")}, rows)
 	b.GetTable().Footnote = "A download holds what the page shows for the year and country chosen here, with every row."
 	return v.answer(v.header("Reports", "The region's figures to read or download."), v.filters(true), b), nil

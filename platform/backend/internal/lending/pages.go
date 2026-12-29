@@ -545,6 +545,18 @@ func (s *Service) loan(ctx context.Context, p auth.Principal, id string, query u
 	if err != nil {
 		return nil, err
 	}
+	trained, err := s.training(c, l, role)
+	if err != nil {
+		return nil, err
+	}
+	seen = append(seen, trained...)
+	if asks(role) {
+		if missing, err := s.trainingMissing(c, l); err != nil {
+			return nil, err
+		} else if missing {
+			add(button("train", "Ask for training", asking(aboutEdTech, l.SchoolPK, "", ""), false))
+		}
+	}
 	if !seesMoney(role) {
 		page.Blocks = append(page.Blocks, seen...)
 		return page, nil
@@ -579,7 +591,7 @@ func (s *Service) loan(ctx context.Context, p auth.Principal, id string, query u
 		"School ID", l.Code, "Sub-region", l.Region))
 	page.Blocks = append(page.Blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Segments{Segments: &screensv1.PageSegments{Segments: []*screensv1.PageSegment{
 		{Label: "Payment plan", Active: true, Blocks: []*screensv1.PageBlock{plan}}, {Label: "Payments received", Blocks: []*screensv1.PageBlock{paid}},
-		{Label: "What it paid for", Blocks: seen}, {Label: "History", Blocks: []*screensv1.PageBlock{history, record}}}}}})
+		{Label: map[bool]string{true: "What it paid for, and training", false: "What it paid for"}[len(trained) > 0], Blocks: seen}, {Label: "History", Blocks: []*screensv1.PageBlock{history, record}}}}}})
 	return page, nil
 }
 

@@ -308,6 +308,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 		WithWorkbook("/staff-activity/export", staffActivity.Export).
 		WithFile(debriefs.WeeklyPDFPath, debriefPage.WeeklyPDF).
 		WithFile(regional.Root+"/reports/export", regionPages.Export).
+		WithFile(lending.QuarterPath+"/export", loanPages.QuarterExport).
 		WithFile(rolehome.Path, hrHome.Export).
 		WithFile("/my-targets/export", mytargets.NewService(pool, time.Now).Export).
 		WithFile("/my-professional-development/export", mypd.NewService(pool, time.Now, cfg.PageWrites.MyProfessionalDevelopment).Export).
@@ -412,6 +413,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	door := doorlink.New(cfg.Door, pool, logger)
 	if door != nil {
 		program.Others = door
+		loanPages.Others, regionPages.LoansAbroad = door, loanPages.Abroad
 		regionPages.Elsewhere = func(code string) bool { return !strings.EqualFold(code, homecountry.Code) }
 	}
 	openCountries := func(ctx context.Context) (out []importbatch.Country) {

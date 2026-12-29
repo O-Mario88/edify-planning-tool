@@ -14,7 +14,9 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolevidence"
@@ -464,17 +466,48 @@ func (v *view) business([]string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, second := []*screensv1.PageRow{}, []*screensv1.PageRow{}
-	for _, c := range v.countries {
-		l, cur := list[c.ID], purse[c.ID].Currency
-		here := v.at(v.path, "country", c.Code)
-		rows = append(rows, row(link(c.Name, here), cell(count(l.Loans)), cell(count(l.LoansDisbursed)), cell(money(cur, l.ValueDisbursed.Whole())), cell(money(cur, l.Outstanding.Whole())),
-			cell(percent(ratio(int64(l.PAR30), int64(l.Outstanding)))), cell(percent(ratio(int64(l.AmountCollected), int64(l.AmountDue)))), cell(count(l.Defaulted))))
-		second = append(second, row(link(c.Name, here), cell(count(l.SchoolsImpacted)), cell(count(l.StudentsReached)), cell(count(l.EdtechLoans)), cell(of(l.VerificationDone, l.VerificationDue)), cell(count(l.UnverifiedUse)), cell(count(l.PositiveImpact))))
-	}
 	t, err := facts{s: v.s, ctx: v.ctx, countries: v.countries, fy: v.fy, today: v.today}.lending()
 	if err != nil {
 		return nil, err
+	}
+	var abroad map[string]Abroad
+	if v.s.LoansAbroad != nil && slices.ContainsFunc(v.countries, v.s.elsewhere) {
+		if abroad, err = v.s.LoansAbroad(v.ctx); err != nil {
+			return nil, err
+		}
+	}
+	rows, second, absent := []*screensv1.PageRow{}, []*screensv1.PageRow{}, []string{}
+	for _, c := range v.countries {
+		l, cur := list[c.ID], purse[c.ID].Currency
+		here := v.at(v.path, "country", c.Code)
+		if v.s.elsewhere(c) {
+			// Its records are in its own copy: what it sent stands here, and
+			// a country that sent nothing is named, never drawn as zero.
+			x, said := abroad[c.Code], ""
+			if said = x.Standing; said == "" {
+				said = ownCopy
+			}
+			if x.Lending == nil || x.Lending.Year.FY != v.fy {
+				if x.Lending != nil {
+					said = "No figures sent for FY" + v.fy
+				}
+				absent = append(absent, c.Name+" ("+strings.ToLower(said[:1])+said[1:]+")")
+				first, other := []*screensv1.PageCell{link(c.Name, here)}, []*screensv1.PageCell{link(c.Name, here)}
+				for range 7 {
+					first = append(first, cell("—"))
+				}
+				for range 6 {
+					other = append(other, cell("—"))
+				}
+				rows, second = append(rows, row(first...)), append(second, row(other...))
+				continue
+			}
+			l, cur = l.of(x.Lending), x.Currency
+			t.add(l)
+		}
+		rows = append(rows, row(link(c.Name, here), cell(count(l.Loans)), cell(count(l.LoansDisbursed)), cell(money(cur, l.ValueDisbursed.Whole())), cell(money(cur, l.Outstanding.Whole())),
+			cell(percent(ratio(int64(l.PAR30), int64(l.Outstanding)))), cell(percent(ratio(int64(l.AmountCollected), int64(l.AmountDue)))), cell(count(l.Defaulted))))
+		second = append(second, row(link(c.Name, here), cell(count(l.SchoolsImpacted)), cell(count(l.StudentsReached)), cell(count(l.EdtechLoans)), cell(of(l.VerificationDone, l.VerificationDue)), cell(count(l.UnverifiedUse)), cell(count(l.PositiveImpact))))
 	}
 	lenders, err := v.lenders()
 	if err != nil {
@@ -486,7 +519,11 @@ func (v *view) business([]string) (*screensv1.GetPageResponse, error) {
 	}
 	h := v.header("Business Transformation", "School loans, lenders, repayment and the financial training behind them. Payments are approved and paid by the finance roles only.")
 	v.advises(h)
-	return v.answer(h, v.filters(true), strip("",
+	var left *screensv1.PageBlock
+	if len(absent) > 0 {
+		left = note("Not in these totals: " + strings.Join(absent, ", ") + ".")
+	}
+	return v.answer(h, v.filters(true), left, strip("",
 		metric("Loans disbursed", count(t.LoansDisbursed), plural(t.Loans, "loan on record", "loans on record"), ""), metric("Schools financed", count(t.SchoolsImpacted), "This year", ""),
 		metric("Installments on time", percent(share(t.InstallmentsOnTime, t.InstallmentsDue)), of(t.InstallmentsOnTime, t.InstallmentsDue)+" due", ""),
 		metric("Loan use verified", percent(share(t.VerificationDone, t.VerificationDue)), of(t.VerificationDone, t.VerificationDue)+" checks due", ""),
@@ -494,6 +531,23 @@ func (v *view) business([]string) (*screensv1.GetPageResponse, error) {
 		table("Loan portfolio by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Loans"), num("Disbursed this year"), num("Value disbursed"), num("Outstanding"), num("Over 30 days late"), num("Collected of due this year"), num("Defaulted")}, rows),
 		table("Use and impact", "", []*screensv1.PageColumn{col("Country"), num("Schools financed"), num("Students reached"), num("EdTech loans"), num("Use verified"), num("Waiting for Impact Assessment"), num("Positive impact")}, second),
 		lenders, training), nil
+}
+
+// of are the figures a country kept elsewhere sent for the year.
+func (Lending) of(x *frontdoor.Lending) Lending {
+	y := x.Year
+	l := Lending{Loans: int(x.Loans), Active: int(x.Active), Defaulted: int(x.Defaulted), UnverifiedUse: int(x.ToValidate)}
+	l.LoansDisbursed, l.SchoolsImpacted, l.EdtechLoans, l.StudentsReached = int(y.Loans), int(y.Schools), int(y.EdTech), int(y.Students)
+	l.ValueDisbursed, l.Outstanding, l.PAR30 = ledger.Shillings(y.Value), ledger.Shillings(y.Left), ledger.Shillings(y.LongLate)
+	l.AmountDue, l.AmountCollected = ledger.Shillings(y.Due), ledger.Shillings(y.Collected)
+	l.InstallmentsDue, l.InstallmentsOnTime, l.VerificationDue, l.VerificationDone, l.PositiveImpact = int(y.Installments), int(y.OnTime), int(y.UseDue), int(y.UseVerified), int(y.Positive)
+	return l
+}
+
+// add puts a country's counts into the region's. Its money stays its own.
+func (t *Lending) add(l Lending) {
+	t.Loans, t.LoansDisbursed, t.SchoolsImpacted, t.EdtechLoans, t.StudentsReached = t.Loans+l.Loans, t.LoansDisbursed+l.LoansDisbursed, t.SchoolsImpacted+l.SchoolsImpacted, t.EdtechLoans+l.EdtechLoans, t.StudentsReached+l.StudentsReached
+	t.VerificationDue, t.VerificationDone, t.InstallmentsDue, t.InstallmentsOnTime = t.VerificationDue+l.VerificationDue, t.VerificationDone+l.VerificationDone, t.InstallmentsDue+l.InstallmentsDue, t.InstallmentsOnTime+l.InstallmentsOnTime
 }
 
 func ratio(n, d int64) *float64 {

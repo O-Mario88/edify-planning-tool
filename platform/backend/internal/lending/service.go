@@ -54,6 +54,9 @@ type Service struct {
 	old  *btpages.Service
 	// Records makes the Salesforce confirmation, with its own history.
 	Records loanrecords.Desk
+	// Others reads the figures of the countries kept in their own copies; nil
+	// where there is only this one.
+	Others Others
 }
 
 // NewService is the pages over pool.
@@ -100,6 +103,16 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		if !slices.Contains(overviewRoles, p.ActiveRole) {
 			return nil, true, pagegate.ErrNotAvailable
 		}
+	case btpages.FinancePath, btpages.GovernmentPath:
+		if !btportfolio.Opens(p.ActiveRole, path) {
+			return nil, true, pagegate.ErrNotAvailable
+		}
+		if path == btpages.FinancePath {
+			return served(s.financePage(ctx, p, query))
+		}
+		return served(s.requirementsPage(ctx, p, query))
+	case QuarterPath:
+		return served(s.quarterPage(ctx, p, query))
 	case LoansPath:
 		if !btportfolio.Opens(p.ActiveRole, LoansPath) {
 			return nil, true, pagegate.ErrNotAvailable
