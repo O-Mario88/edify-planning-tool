@@ -151,6 +151,8 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return "/business-transformation/government-requirements?show=waiting", "Open Requirements"
 	case event == "bt.compliance.returned":
 		return "/business-transformation/government-requirements?show=unknown", "Open Requirements"
+	case event == "bt.requirement.asked":
+		return "/business-transformation/government-requirements", "Open Requirements"
 	case event == "bt.lending_report.sent" && id != "":
 		return "/business-transformation/quarterly-report?quarter=" + id, "Open Report"
 	case event == "edtech.tasks", event == "bt.school.asked":

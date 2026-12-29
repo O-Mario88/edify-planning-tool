@@ -12,6 +12,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btpages"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
@@ -182,6 +183,9 @@ func (s *Service) Waiting(ctx context.Context, p auth.Principal) ([]todos.Ask, e
 				out = append(out, shaped("use-"+l.ID, "Check what the loan paid for: "+l.Use, l.School, "Record check", LoansPath+"/"+l.ID, l.UseDue))
 			}
 		}
+		return s.paperAsks(ctx, p, out)
+	case roleCCEO, roleIA:
+		return s.paperAsks(ctx, p, out)
 	case roleBTO, "CountryDirector":
 		list, err := Read(ctx, s.pool, p, s.now(), nil)
 		if err != nil {
@@ -206,6 +210,34 @@ func (s *Service) Waiting(ctx context.Context, p auth.Principal) ([]todos.Ask, e
 		}
 	}
 	return out, nil
+}
+
+// paperAsks are the requirements that wait for Impact Assessment, or that it
+// sent back to the person who recorded them.
+func (s *Service) paperAsks(ctx context.Context, p auth.Principal, out []todos.Ask) ([]todos.Ask, error) {
+	add := func(id, title, about, label, show string) {
+		at := btpages.GovernmentPath + "?show=" + show
+		out = append(out, todos.Ask{ID: "paper-" + id, Title: title, Linked: about, Label: label, URL: at, Category: "Business Transformation", Shape: btpages.GovernmentPath})
+	}
+	if p.ActiveRole == roleIA {
+		var n int
+		if err := s.pool.QueryRow(ctx, `SELECT count(DISTINCT c.school_id) FROM bt_school_compliance_assessment a JOIN bt_case c ON c.id = a.case_id JOIN bt_compliance_requirement q ON q.id = a.requirement_id AND q.active
+ JOIN school s ON s.id = c.school_id AND s.deleted_at IS NULL AND s.operational_status = 'active' WHERE a.ia_status = 'pending' AND a.status NOT IN ('unknown', 'not_assessed')`).Scan(&n); err != nil {
+			return nil, fmt.Errorf("lending: counting the requirements to confirm: %w", err)
+		}
+		if n > 0 {
+			add("confirm", "Confirm government requirements", plural(n, "school", "schools"), "Confirm", "waiting")
+		}
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT s.id, s.name, string_agg(q.label || ': ' || a.ia_note, '. ' ORDER BY q.label) FROM bt_school_compliance_assessment a JOIN bt_case c ON c.id = a.case_id JOIN bt_compliance_requirement q ON q.id = a.requirement_id AND q.active
+ JOIN school s ON s.id = c.school_id AND s.deleted_at IS NULL WHERE a.ia_status = 'returned' AND a.assessed_by = $1 GROUP BY s.id, s.name ORDER BY s.name, s.id LIMIT 20`, p.UserID)
+	type sentBack struct{ ID, Name, Note string }
+	list, err := gather[sentBack](rows, err, "the requirements sent back")
+	for _, x := range list {
+		add("back-"+x.ID, "Correct what was sent back. "+x.Note, x.Name, "Correct", "unknown")
+	}
+	return out, err
 }
 
 // ── messages about a loan ───────────────────────────────────────────────────

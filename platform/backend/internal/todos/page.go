@@ -66,7 +66,7 @@ func buildQueue(role string, rows []todo) (queue, error) {
 			if !pageaccess.CanOpen(role, false, t.ActionURL) {
 				continue
 			}
-		} else if t.ActionURL != "" && t.Shape != loanShape && !strings.HasPrefix(t.Shape, "/regional/") && !strings.HasPrefix(t.Shape, "/teacher-learning/") && !strings.HasPrefix(t.Shape, "/edtech/") {
+		} else if t.ActionURL != "" && t.Shape != loanShape && t.Shape != paperShape && !strings.HasPrefix(t.Shape, "/regional/") && !strings.HasPrefix(t.Shape, "/teacher-learning/") && !strings.HasPrefix(t.Shape, "/edtech/") {
 			gate, ok := rules.OpenLinks[t.Shape]
 			if !ok {
 				return queue{}, fmt.Errorf("todos: no gate for the link shape %q", t.Shape)

@@ -77,7 +77,7 @@ func (s *Service) question(c *desk.Call) (question, error) {
 			return q, err
 		}
 		for _, x := range list {
-			if x.owes() && x.Asked == "" && (school == x.ID || school == "" && (district == "" || district == x.District)) {
+			if x.unasked() != "" && (school == x.ID || school == "" && (district == "" || district == x.District)) {
 				ids = append(ids, x.ID)
 			}
 		}
@@ -205,7 +205,11 @@ VALUES ($1, $2, $2, $3, $4, $5, 'Business Transformation', 'leadership', NULL, N
 		if err := c.Audit("bt.school.asked", "ExtraAssignment", id, map[string]any{"about": q.About, "requirement": q.Requirement, "schools": len(mine), "assignee": mine[0].Officer, "due_date": due.Format(time.DateOnly)}); err != nil {
 			return desk.Answer{}, err
 		}
-		if err := c.Trigger(desk.Notice{Event: "bt.school.asked", Category: "extra_work", Priority: "normal", Kind: "extra_assignment", ID: id, Sender: c.Person.UserID, Title: title, Body: words + " By " + day(&due) + "."}, mine[0].Officer); err != nil {
+		event := "bt.school.asked"
+		if q.About == aboutRequirement {
+			event = "bt.requirement.asked" // It opens the page where the officer records the paper.
+		}
+		if err := c.Trigger(desk.Notice{Event: event, Category: "extra_work", Priority: "normal", Kind: "extra_assignment", ID: id, Sender: c.Person.UserID, Title: title, Body: words + " By " + day(&due) + "."}, mine[0].Officer); err != nil {
 			return desk.Answer{}, err
 		}
 	}
@@ -406,10 +410,10 @@ func (s *Service) check(c *desk.Call) (desk.Answer, error) {
 		}
 		if a := x.has[r.ID]; is == "verified" && !a.owes(x.on) && (a.Status == "compliant" || a.Status == "exempt") {
 			// The follow-up ends by itself once every school in it is in order.
-			if _, err := c.Exec(`UPDATE hr_extra_assignment x SET status = 'verified', outcome = $3, verified_at = $2, verified_by = $4, completion_date = $2::date, updated_at = $2
+			if _, err := c.Exec(`UPDATE hr_extra_assignment x SET status = 'verified', outcome = $3, verified_at = $2, verified_by = $4, completion_date = $6::date, updated_at = $2
 WHERE `+openTask+` AND x.id IN (SELECT task_id FROM org_structure.school_ask WHERE school_id = $1 AND requirement_id = $5)
   AND NOT EXISTS (SELECT 1 FROM org_structure.school_ask k WHERE k.task_id = x.id AND NOT EXISTS (SELECT 1 FROM bt_school_compliance_assessment a JOIN bt_case b ON b.id = a.case_id
-    WHERE b.school_id = k.school_id AND a.requirement_id = k.requirement_id AND a.ia_status = 'verified' AND a.status IN ('compliant', 'exempt')))`, x.ID, c.Now, r.Label+" is in order, confirmed by Impact Assessment", c.Person.UserID, r.ID); err != nil {
+    WHERE b.school_id = k.school_id AND a.requirement_id = k.requirement_id AND a.ia_status = 'verified' AND a.status IN ('compliant', 'exempt')))`, x.ID, c.Now, r.Label+" is in order, confirmed by Impact Assessment", c.Person.UserID, r.ID, x.on); err != nil {
 				return desk.Answer{}, err
 			}
 		}

@@ -338,6 +338,10 @@ WHERE `+q.where+` LIMIT 20`, q.args...)
 	return out, nil
 }
 
+// paperShape is the page about what the law asks of a school. It opens for
+// whoever records or confirms a paper.
+const paperShape = "/business-transformation/government-requirements"
+
 // extraWorkTodos is _extra_work_todos: the reader's open extra work, what
 // waits on their review, and what they assigned that is overdue.
 func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
@@ -352,7 +356,7 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 	var out []todo
 	read := func(sql string, args []any, each func(id string, due time.Time, status, title, urgency string)) error {
 		rows, err := s.db.Query(ctx, `SELECT id, due_date, status, title, urgency, EXISTS (SELECT 1 FROM org_structure.task t WHERE t.task_id = hr_extra_assignment.id),
-  EXISTS (SELECT 1 FROM program_lead.follow_up f WHERE f.task_id = hr_extra_assignment.id)
+  EXISTS (SELECT 1 FROM program_lead.follow_up f WHERE f.task_id = hr_extra_assignment.id), EXISTS (SELECT 1 FROM org_structure.school_ask k WHERE k.task_id = hr_extra_assignment.id AND k.about = 'requirement')
  FROM hr_extra_assignment WHERE `+sql, args...)
 		if err != nil {
 			return err
@@ -361,8 +365,8 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 		for rows.Next() {
 			var due time.Time
 			var id, status, title, urgency string
-			var regional, followUp bool
-			if err := rows.Scan(&id, &due, &status, &title, &urgency, &regional, &followUp); err != nil {
+			var regional, followUp, paper bool
+			if err := rows.Scan(&id, &due, &status, &title, &urgency, &regional, &followUp, &paper); err != nil {
 				return err
 			}
 			n := len(out)
@@ -376,6 +380,11 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 				t := &out[n]
 				t.Category, t.ActionURL, t.Shape = "Regional Task", "/regional/tasks/"+id, "/regional/tasks/{id}"
 				t.Title = strings.NewReplacer("Extra Work", "Task", "Extra Assignment", "Task").Replace(t.Title)
+			} else if paper {
+				// It ends by itself once Impact Assessment confirms each paper.
+				t := &out[n]
+				t.Category, t.ActionURL, t.Shape = "Business Transformation", paperShape, paperShape
+				t.Title = strings.NewReplacer("Extra Work", "Follow-up", "Extra Assignment", "Follow-up").Replace(t.Title)
 			}
 		}
 		return rows.Err()

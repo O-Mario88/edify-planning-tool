@@ -176,7 +176,7 @@ func (s *Service) supportNeeds(ctx context.Context, out []*screensv1.PageRow, on
 	for _, r := range of {
 		n := 0
 		for _, x := range papers {
-			if a := x.has[r.ID]; a.Checked == "verified" && a.owes(on) && x.Asked == "" {
+			if a := x.has[r.ID]; a.Checked == "verified" && a.owes(on) && x.asked[r.ID].School == "" {
 				n++
 			}
 		}

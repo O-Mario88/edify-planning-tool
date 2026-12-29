@@ -26,7 +26,7 @@ func (s *Service) technologyTraining(c *desk.Call, l Loan) ([]taught, error) {
 	}
 	return desk.Rows[taught](c, `SELECT * FROM (
  SELECT COALESCE(NULLIF(a.activity_name_snapshot, ''), i.display_name) AS name, CASE WHEN a.school_id = $1 THEN 'At the school' ELSE 'With other schools' END, COALESCE(u.name, ''), COALESCE(a.actual_delivery_date, a.planned_date)::timestamptz AS day,
-   CASE WHEN a.school_id = $1 THEN a.teachers_attended ELSE (SELECT sum(t.teachers_attended)::int FROM cluster_activity_attendance t WHERE t.activity_id = a.id AND t.school_id = $1) END, a.status = ANY($3), a.ia_verification_status IS NOT DISTINCT FROM 'confirmed'
+   CASE WHEN a.school_id = $1 THEN a.teachers_attended ELSE (SELECT sum(t.teachers)::int FROM cluster_activity_attendance t WHERE t.activity_id = a.id AND t.school_id = $1) END, a.status = ANY($3), a.ia_verification_status IS NOT DISTINCT FROM 'confirmed'
   FROM activity a JOIN activity_catalogue_item i ON i.id = a.catalogue_item_id AND i.training_category = 'EdTech' LEFT JOIN staff_profile sp ON sp.id = a.responsible_staff_id LEFT JOIN "user" u ON u.id = COALESCE(sp.user_id, a.responsible_staff_id)
   WHERE a.deleted_at IS NULL AND a.status NOT IN ('cancelled', 'canceled', 'rejected') AND (a.school_id = $1 OR $1 = ANY(a.attended_school_ids)) AND COALESCE(a.actual_delivery_date, a.planned_date) >= $2::date
  UNION ALL

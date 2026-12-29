@@ -104,7 +104,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 			return nil, true, pagegate.ErrNotAvailable
 		}
 	case btpages.FinancePath, btpages.GovernmentPath:
-		if !btportfolio.Opens(p.ActiveRole, path) {
+		// The officer asks, the school's own officer and lead act, and Impact
+		// Assessment confirms what was seen.
+		if !asks(p.ActiveRole) && !plans(p.ActiveRole) && (p.ActiveRole != roleIA || path == btpages.FinancePath) {
 			return nil, true, pagegate.ErrNotAvailable
 		}
 		if path == btpages.FinancePath {

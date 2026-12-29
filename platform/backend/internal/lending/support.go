@@ -77,6 +77,8 @@ func (x finance) stands() string {
 		words = "Training or visit planned for " + day(x.Planned)
 	case x.Held != nil && x.Held.After(x.NowOn):
 		words = "Helped on " + day(x.Held) + ". The next assessment shows the result"
+	case x.rising() && x.Held != nil && x.WasOn != nil && x.Held.After(*x.WasOn):
+		words = "Helped on " + day(x.Held) + ", and the last assessment is better"
 	case x.Asked != "":
 		words = "Asked " + x.Asked + ", due " + day(x.AskedBy)
 	case x.Held != nil && x.WasOn != nil && x.Held.After(*x.WasOn):
@@ -136,11 +138,16 @@ func tabsOf[T any](label, path string, query url.Values, show string, all []T, l
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: out}}, chosen
 }
 
-// held is the value of a tab in the address, or the first tab's.
-func held[T any](query url.Values, list []tabbed[T]) string {
+// held is the value of a tab in the address, or the first tab with a school.
+func held[T any](query url.Values, all []T, list []tabbed[T]) string {
 	show := query.Get("show")
 	if slices.ContainsFunc(list, func(t tabbed[T]) bool { return t.key == show }) {
 		return show
+	}
+	for _, t := range list {
+		if slices.ContainsFunc(all, t.has) {
+			return t.key
+		}
 	}
 	return list[0].key
 }
@@ -179,7 +186,7 @@ func (s *Service) financePage(ctx context.Context, p auth.Principal, query url.V
 	}
 	list := slices.DeleteFunc(slices.Clone(all), func(x finance) bool { return !matches(query, x.Name, x.Code, x.District) })
 	tabs := []tabbed[finance]{{"falling", "Falling", finance.falling}, {"weak", "Weak", finance.weak}, {"idle", "Nothing planned", finance.idle}, {"rising", "Rising", finance.rising}, {"all", "All assessed", func(finance) bool { return true }}}
-	show := held(query, tabs)
+	show := held(query, list, tabs)
 	bar, chosen := tabsOf("Schools", btpages.FinancePath, query, show, list, tabs)
 	page := &screensv1.GetPageResponse{WebPath: btpages.FinancePath, Header: &screensv1.PageHeader{Title: "School finances", Description: "Schools whose financial health score is falling or weak, and what is being done"}}
 	if n := count(chosen, finance.idle); asks(p.ActiveRole) && n > 0 && show != "all" && show != "rising" {
@@ -308,13 +315,19 @@ func (x seenAt) badge(on time.Time) *screensv1.PageBadge {
 	return b
 }
 
+// followUp is who was asked about one requirement of a school, and by when.
+type followUp struct {
+	School, Requirement, Who string
+	By                       *time.Time
+}
+
 // papers is one school with how each requirement stands.
 type papers struct {
-	ID, Code, Name, District, Asked string
-	AskedBy                         *time.Time
-	has                             map[string]seenAt
-	of                              []requirement
-	on                              time.Time
+	ID, Code, Name, District string
+	asked                    map[string]followUp // by requirement
+	has                      map[string]seenAt
+	of                       []requirement
+	on                       time.Time
 }
 
 func (x papers) any(is func(seenAt) bool) bool {
@@ -340,14 +353,10 @@ func (s *Service) papersOf(ctx context.Context, reach func(*btportfolio.Args) st
 		ids = append(ids, r.ID)
 	}
 	a := &btportfolio.Args{}
-	chosen := a.Add(ids)
 	type line struct {
-		ID, Code, Name, District, Asked string
-		AskedBy                         *time.Time
+		ID, Code, Name, District string
 	}
-	rows, err := s.pool.Query(ctx, `SELECT s.id, COALESCE(s.school_id, ''), COALESCE(s.name, ''), COALESCE(d.name, ''), COALESCE(k.who, ''), k.due_date::timestamptz FROM school s LEFT JOIN district d ON d.id = s.district_id
- LEFT JOIN LATERAL (SELECT u.name AS who, x.due_date FROM org_structure.school_ask q JOIN hr_extra_assignment x ON x.id = q.task_id LEFT JOIN "user" u ON u.id = x.assignee_id
-   WHERE q.school_id = s.id AND q.about = 'requirement' AND q.requirement_id = ANY(`+chosen+`) AND `+openTask+` ORDER BY q.created_at DESC LIMIT 1) k ON TRUE
+	rows, err := s.pool.Query(ctx, `SELECT s.id, COALESCE(s.school_id, ''), COALESCE(s.name, ''), COALESCE(d.name, '') FROM school s LEFT JOIN district d ON d.id = s.district_id
 WHERE s.deleted_at IS NULL AND s.operational_status = 'active' AND `+reach(a)+` ORDER BY s.name, s.id`, *a...)
 	list, err := gather[line](rows, err, "the schools")
 	if err != nil {
@@ -366,9 +375,22 @@ FROM bt_school_compliance_assessment a JOIN bt_case c ON c.id = a.case_id WHERE 
 		}
 		has[x.School][x.Requirement] = x
 	}
+	rows, err = s.pool.Query(ctx, `SELECT DISTINCT ON (q.school_id, q.requirement_id) q.school_id, q.requirement_id, COALESCE(u.name, ''), x.due_date::timestamptz FROM org_structure.school_ask q JOIN hr_extra_assignment x ON x.id = q.task_id LEFT JOIN "user" u ON u.id = x.assignee_id
+WHERE q.about = 'requirement' AND q.requirement_id = ANY($1) AND `+openTask+` ORDER BY q.school_id, q.requirement_id, q.created_at DESC`, ids)
+	follow, err := gather[followUp](rows, err, "the follow-ups")
+	if err != nil {
+		return nil, err
+	}
+	asked := map[string]map[string]followUp{}
+	for _, x := range follow {
+		if asked[x.School] == nil {
+			asked[x.School] = map[string]followUp{}
+		}
+		asked[x.School][x.Requirement] = x
+	}
 	out := make([]papers, len(list))
 	for i, x := range list {
-		out[i] = papers{x.ID, x.Code, x.Name, x.District, x.Asked, x.AskedBy, has[x.ID], of, on}
+		out[i] = papers{x.ID, x.Code, x.Name, x.District, asked[x.ID], has[x.ID], of, on}
 	}
 	return out, nil
 }
@@ -419,9 +441,9 @@ func (s *Service) requirementsPage(ctx context.Context, p auth.Principal, query 
 	}
 	list := slices.DeleteFunc(slices.Clone(all), func(x papers) bool { return !matches(query, x.Name, x.Code, x.District) })
 	tabs := paperTabs(role)
-	show := held(query, tabs)
+	show := held(query, list, tabs)
 	bar, chosen := tabsOf("Schools", btpages.GovernmentPath, query, show, list, tabs)
-	free := count(chosen, func(x papers) bool { return x.Asked == "" })
+	free := count(chosen, func(x papers) bool { return x.unasked() != "" })
 	if asks(role) && show == "owing" && chosenOne != "" && free > 0 {
 		page.Header.Actions = append([]*screensv1.PageAction{button("ask", "Ask the school officers", asking(aboutRequirement, "", query.Get("district"), show)+"&requirement="+url.QueryEscape(chosenOne), true)}, page.Header.Actions...)
 	}
@@ -436,16 +458,16 @@ func (s *Service) requirementsPage(ctx context.Context, p auth.Principal, query 
 			cells = append(cells, pills(x.has[r.ID].badge(on)))
 		}
 		follow, last := "—", &cell{}
-		if x.Asked != "" {
-			follow = "Asked " + x.Asked + ", due " + day(x.AskedBy)
+		if said := x.followed(); len(said) > 0 {
+			follow = strings.Join(said, ". ")
 		}
 		switch {
 		case role == roleIA && x.waits():
 			last = acts(button("", "Confirm", btpages.GovernmentPath+"/confirm?school="+x.ID, true))
 		case records(role):
 			last = acts(button("", "Record", btpages.GovernmentPath+"/record?school="+x.ID, false))
-		case asks(role) && x.Asked == "" && x.owes():
-			last = acts(button("", "Ask", asking(aboutRequirement, x.ID, "", "")+"&requirement="+url.QueryEscape(first(x)), false))
+		case asks(role) && x.unasked() != "":
+			last = acts(button("", "Ask", asking(aboutRequirement, x.ID, "", "")+"&requirement="+url.QueryEscape(x.unasked()), false))
 		}
 		t.Rows = append(t.Rows, row(append(cells, text(follow), last)...))
 	}
@@ -455,14 +477,30 @@ func (s *Service) requirementsPage(ctx context.Context, p auth.Principal, query 
 	return page, nil
 }
 
-// first is the first requirement a school does not meet.
-func first(x papers) string {
+// unasked is the first requirement a school does not meet that nobody was
+// asked to follow up.
+func (x papers) unasked() string {
 	for _, r := range x.of {
-		if a := x.has[r.ID]; a.Checked == "verified" && a.owes(x.on) {
+		if a := x.has[r.ID]; a.Checked == "verified" && a.owes(x.on) && x.asked[r.ID].School == "" {
 			return r.ID
 		}
 	}
 	return ""
+}
+
+// followed says who was asked, naming the requirement when there are several.
+func (x papers) followed() []string {
+	out := []string{}
+	for _, r := range x.of {
+		if a := x.asked[r.ID]; a.School != "" {
+			words := "Asked " + a.Who + ", due " + day(a.By)
+			if len(x.of) > 1 {
+				words = r.Label + ": asked " + a.Who + ", due " + day(a.By)
+			}
+			out = append(out, words)
+		}
+	}
+	return out
 }
 
 // records is who sees a school's papers and says how they stand.
