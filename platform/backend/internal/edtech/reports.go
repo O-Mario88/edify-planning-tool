@@ -167,7 +167,7 @@ func (s *Service) freeze(ctx context.Context, d document, today time.Time) ([]by
 		what = append(what, [2]string{p.Code, p.Title})
 	}
 	for _, w := range append(what, [2]string{regional.ChecksDone, "Schools whose equipment was checked"}, [2]string{regional.ObservationsDone, "Schools whose teachers were observed"}) {
-		row := []string{w[1]}
+		row, any := []string{w[1]}, false
 		for _, c := range countries {
 			if !s.region.Kept(c.Country) {
 				// It sends the year's totals and not each day's.
@@ -180,9 +180,23 @@ func (s *Service) freeze(ctx context.Context, d document, today time.Time) ([]by
 					n++
 				}
 			}
-			row = append(row, regional.Count(n))
+			row, any = append(row, regional.Count(n)), any || n > 0
+		}
+		// What did not happen is not listed, which keeps the report to a page.
+		if any {
+			period.Rows = append(period.Rows, row)
+		}
+	}
+	if len(period.Rows) == 0 {
+		row := []string{"Nothing was confirmed in this period"}
+		for range countries {
+			row = append(row, regional.None)
 		}
 		period.Rows = append(period.Rows, row)
+	}
+	online, err := s.reportOnline(ctx, countries, d.FY)
+	if err != nil {
+		return nil, err
 	}
 	money, err := s.reportMoney(ctx, countries, d.FY, today)
 	if err != nil {
@@ -192,7 +206,7 @@ func (s *Service) freeze(ctx context.Context, d document, today time.Time) ([]by
 	if err != nil {
 		return nil, err
 	}
-	f.Tables = []kept{period, reportPrograms(all), reportCountries(nations), money, asks}
+	f.Tables = []kept{period, reportPrograms(all), reportCountries(nations), money, online, asks}
 	if d.Period == "quarterly" || d.Period == "annual" {
 		more, err := s.picture(ctx, countries, d.FY, today)
 		if err != nil {
@@ -331,6 +345,25 @@ func (s *Service) reportMoney(ctx context.Context, countries []place, fy string,
 		t.Rows = append(t.Rows, []string{x.Country, regional.Count(x.Loans), regional.MoneyOf(x.Currency, x.Lent), regional.MoneyOf(x.Currency, x.Own), regional.MoneyOf(x.Currency, x.LentEver)})
 	}
 	return t, err
+}
+
+// reportOnline is the year's online learning of teachers, in totals: the rest
+// is the Teacher Online Learning Manager's.
+func (s *Service) reportOnline(ctx context.Context, countries []place, fy string) (kept, error) {
+	t := kept{Title: "Teacher online learning this year", Columns: []string{"Country", "Sessions held", "Teachers", "Completed"}, Rows: [][]string{}}
+	by, err := s.region.OnlineByCountry(ctx, idsOf(countries), fy)
+	if err != nil {
+		return t, err
+	}
+	for _, p := range countries {
+		x, ok := by[p.ID]
+		if !ok && !s.region.Kept(p.Country) {
+			t.Rows = append(t.Rows, []string{p.Name, regional.None, regional.None, regional.None})
+			continue
+		}
+		t.Rows = append(t.Rows, []string{p.Name, regional.Count(x.Held), regional.Count(x.Teachers), regional.Count(x.Completed)})
+	}
+	return t, nil
 }
 
 // reportAsks is what was asked of the countries in the period and answered.

@@ -329,7 +329,7 @@ func TestSchoolTechnologyIsRecordedByTheCoordinatorAndConfirmed(t *testing.T) {
 	r.refuses("pc", at+"/observe", f("on", r.day(-1), "round", "1", "observed", "3", "applying", "2", "lesson", "P5 English"), "no EdTech training")
 
 	r.shows("retl", at, "10", "Confirmed")
-	profile, err := profileClient().GetSchoolProfile(r.ctx, authed(&screensv1.GetSchoolProfileRequest{SchoolId: r.core, Tab: "activities"}, r.tokens["cd"]))
+	profile, err := profileClient().GetSchoolProfile(r.ctx, authed(&screensv1.GetSchoolProfileRequest{SchoolId: r.core, Tab: "edtech"}, r.tokens["cd"]))
 	if err != nil || !strings.Contains(protojson.Format(profile.Msg), "Working at the last report") {
 		t.Errorf("the school's profile does not say where its technology stands: %v", err)
 	}
@@ -576,7 +576,7 @@ func TestEdTechReportsAreFilledInSentAndAccepted(t *testing.T) {
 	if r.text(`SELECT (figures IS NOT NULL)::text FROM edtech.document WHERE kind = 'report'`) != "true" {
 		t.Fatal("the report kept no figures")
 	}
-	r.shows("rvp", at, "Confirmed in the period", "Priorities")
+	r.shows("rvp", at, "Confirmed in the period", "Training programs this year", "Countries", "Technology paid for this year", "Follow-ups in the period")
 	r.saves("rvp", at+"/approve", nil)
 	r.shows("retl", "/edtech/reports?tab=submitted", "Monthly report")
 	r.shows("retl", "/edtech/workspace", "The Regional EdTech Lead's result")
@@ -632,11 +632,14 @@ func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
 		queue, seen := []string{}, map[string]bool{}
 		for _, section := range menu.GetSections() {
 			for _, item := range section.GetItems() {
-				if strings.HasPrefix(item.GetUrl(), "/edtech/") {
-					if item.GetIconSvg() == "" {
-						t.Errorf("%s has no drawing in the menu", item.GetUrl())
+				if strings.HasPrefix(item.GetUrl(), "/edtech/") && item.GetIconSvg() == "" {
+					t.Errorf("%s has no drawing in the menu", item.GetUrl())
+				}
+				// An entry of a grouped menu leads to several pages.
+				for _, x := range append([]*screensv1.NavItem{item}, item.GetPages()...) {
+					if strings.HasPrefix(x.GetUrl(), "/edtech/") && !slices.Contains(queue, x.GetUrl()) {
+						queue = append(queue, x.GetUrl())
 					}
-					queue = append(queue, item.GetUrl())
 				}
 			}
 		}
@@ -719,7 +722,7 @@ func TestASchoolClimbsOnlyOnConfirmedEdTechWork(t *testing.T) {
 	r.saves("ia", "/edtech/checks/"+r.text(`SELECT id FROM impact_edtech_check`)+"/confirm", nil)
 	step("In use")
 	r.shows("retl", "/edtech/oversight?tab=core", "1 of ")
-	r.shows("rvp", "/edtech/oversight?tab=training", "33")
+	r.shows("rvp", "/edtech/oversight?tab=training", "From training to use", "1 of 3")
 	r.shows("retl", "/regional/edtech", "EdTech")
 
 	// A loan paid out with nothing recorded is followed up by Business

@@ -87,7 +87,7 @@ export function PhoneTable({ table, pagePath, drawerHref, selectable, bare = fal
             <Cards table={table} resolve={resolve} hrefOf={hrefOf} selectable={selectable} />
           )
         ) : (
-          <Grid table={table} resolve={resolve} hrefOf={hrefOf} selectable={selectable} />
+          <Grid table={table} titled={hasTitle} resolve={resolve} hrefOf={hrefOf} selectable={selectable} />
         )
       )}
       {table.pager ? <PhonePager pager={table.pager} resolve={resolve} /> : null}
@@ -100,12 +100,14 @@ export function PhoneTable({ table, pagePath, drawerHref, selectable, bare = fal
 
 interface GridProps {
   readonly table: PageTable;
+  /** The table has a title line, where the hint shows without covering a column's name. */
+  readonly titled?: boolean;
   readonly resolve: (href: string) => string;
   readonly hrefOf: (action: PageAction) => string;
   readonly selectable: boolean;
 }
 
-function Grid({ table, resolve, hrefOf, selectable }: GridProps) {
+function Grid({ table, titled = false, resolve, hrefOf, selectable }: GridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const [hint, setHint] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -113,21 +115,30 @@ function Grid({ table, resolve, hrefOf, selectable }: GridProps) {
   const ticks = selectable && table.rows.some((row) => row.pickId);
   useEffect(() => {
     const node = scroller.current;
-    if (!node || hintSeen || node.scrollWidth <= node.clientWidth + 2) return undefined;
-    hintSeen = true;
-    setHint(true);
-    const timer = window.setTimeout(() => setHint(false), 4300);
-    return () => window.clearTimeout(timer);
+    if (!node || node.scrollWidth <= node.clientWidth + 2) return undefined;
+    // Its first column stays while the rest scrolls, so a row keeps its name.
+    node.dataset.wide = 'true';
+    if (hintSeen) return undefined;
+    const show = window.setTimeout(() => {
+      hintSeen = true;
+      setHint(true);
+    }, 0);
+    const hide = window.setTimeout(() => setHint(false), 4300);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
   }, []);
   const columnCount = table.columns.length + (ticks ? 1 : 0);
   return (
-    // A region a keyboard can reach and scroll (WCAG: scrollable-region-focusable).
-    <div data-ph="scroller" ref={scroller} onScroll={() => setHint(false)} tabIndex={0} role="region" aria-label={`${table.title || 'Table'}, scrolls sideways`}>
+    <div data-ph="grid-frame">
       {hint ? (
-        <span data-ph="hint" aria-hidden="true">
+        <span data-ph="hint" data-over-title={titled || undefined} aria-hidden="true">
           Swipe to view more columns
         </span>
       ) : null}
+      {/* A region a keyboard can reach and scroll (WCAG: scrollable-region-focusable). */}
+      <div data-ph="scroller" data-ticks={ticks || undefined} ref={scroller} onScroll={() => setHint(false)} tabIndex={0} role="region" aria-label={`${table.title || 'Table'}, scrolls sideways`}>
       <table data-ph="grid">
         {table.columns.length > 0 ? (
           <thead>
@@ -270,6 +281,7 @@ function Grid({ table, resolve, hrefOf, selectable }: GridProps) {
           })}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }

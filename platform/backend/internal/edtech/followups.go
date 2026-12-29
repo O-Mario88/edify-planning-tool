@@ -399,7 +399,8 @@ func (v *view) followups(args []string) (*screensv1.GetPageResponse, error) {
 	if len(args) == 1 {
 		return v.followup(args[0])
 	}
-	if len(args) > 1 {
+	// Who was asked opens their own; the list is for those who watch.
+	if len(args) > 1 || len(v.allowed) == 0 {
 		return nil, pagegate.ErrNotAvailable
 	}
 	h := v.header("Follow-ups", "What was asked of the countries, and whether it changed anything.")

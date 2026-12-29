@@ -35,7 +35,7 @@ type issue struct {
 var issues = []issue{
 	{"unused", "Devices not used", "Find out why the devices are not used, and plan the training or repair that puts them to use.", officeCoordinator, 14,
 		func(j regional.Journey, _ bool, _ time.Time) bool { return j.UnitsChecked > 0 && !j.Using }},
-	{"nosupport", "Core schools with no EdTech support this year", "Plan EdTech support for these core schools this year.", officeCoordinator, 14,
+	{"nosupport", "Core schools not supported this year", "Plan EdTech support for these core schools this year.", officeCoordinator, 14,
 		func(j regional.Journey, helped bool, _ time.Time) bool { return j.Type == "core" && !helped }},
 	{"untrained", "Devices and no training", "Plan EdTech Foundation Training for these schools.", officeCoordinator, 14,
 		func(j regional.Journey, _ bool, _ time.Time) bool { return j.Units > 0 && j.TrainedOn == nil }},
@@ -218,18 +218,12 @@ func (s *Service) programFigures(ctx context.Context, countries []string, fy str
 // technology: counts and sums, with nothing that names a school or a vendor.
 func (s *Service) CountryFigures(ctx context.Context) (*frontdoor.EdTech, error) {
 	today := s.region.Today()
-	structure, err := orgstructure.Load(ctx, s.db, today)
-	if err != nil {
+	// A country's own copy holds no region: only Uganda's does.
+	list, err := rowsOf[orgstructure.Country](ctx, s.db, "reading the country", `SELECT id::text, code, name FROM country_registry.country WHERE code = $1`, homecountry.Code)
+	if err != nil || len(list) == 0 {
 		return nil, err
 	}
-	for _, g := range structure.Regions {
-		for _, c := range g.Countries {
-			if strings.EqualFold(c.Code, homecountry.Code) {
-				return s.figuresOf(ctx, []orgstructure.Country{c}, fiscal(today), today)
-			}
-		}
-	}
-	return nil, nil
+	return s.figuresOf(ctx, list, fiscal(today), today)
 }
 
 // Others gives what the other countries' copies sent last.

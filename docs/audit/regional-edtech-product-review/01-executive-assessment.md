@@ -2,7 +2,7 @@
 
 Regional Education Technology Lead (RETL). Evaluated on 29 December 2026 by Claude, for Edwin. No product code was changed.
 
-**Score: 49 / 100, grade F.** See [16-product-scorecard.md](16-product-scorecard.md).
+**Score: 49 / 100, grade F.** See [16-product-scorecard.md](16-product-scorecard.md). After the build it is 78: see [17-after-the-build.md](17-after-the-build.md).
 
 **Verdict.** The measuring underneath is better than the experience on top. Reach counts each school once, access is kept apart from use, and an exhibition can be returned, corrected and approved without trouble. But the role cannot do four things it exists for: see every country, plan its own work, turn a group of problem schools into one follow-up, and trust that a task it gives can be finished. The same six figures appear on several pages while the most useful list, "computers bought and not used", does not exist.
 

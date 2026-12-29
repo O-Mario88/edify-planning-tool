@@ -55,7 +55,7 @@ func (s *Service) Home(ctx context.Context, p auth.Principal, query url.Values) 
 	}
 	all := together(list)
 	h := v.header("What needs you today", v.today.Format("Monday 2 January 2006"), desk.Button("Schedule", schedulePage, true))
-	out := answer(h, v.filters(), needs, v.six(all), v.countryLines(list, all), dates)
+	out := answer(h, needs, v.six(all), v.countryLines(list, all), dates)
 	if out.WebPath == "" {
 		out.WebPath = "/dashboard"
 	}
@@ -85,17 +85,15 @@ func (v *view) needs(list []nation) (*screensv1.PageBlock, error) {
 		for _, t := range q.Rows {
 			if i := slices.IndexFunc(out, func(n need) bool { return n.what == t.Title }); i >= 0 {
 				out[i].n++
-				if out[i].n == 2 {
-					// Which one it is comes before the colon, what is wrong after.
-					out[i].first, _, _ = strings.Cut(out[i].where, ": ")
-				}
 				out[i].where = out[i].first + " and " + strconv.Itoa(out[i].n-1) + " more"
 				out[i].late = out[i].late || t.DueTone == "danger"
 				out[i].actions = []*screensv1.PageAction{desk.Button("Open", "/todos", false)}
 				continue
 			}
 			label := cmp.Or(t.ActionLabel, "Open")
-			out = append(out, need{what: t.Title, where: regional.OrNone(cmp.Or(t.Linked, t.Description)), who: "You", n: 1, by: cmp.Or(t.DueLabel, regional.None), late: t.DueTone == "danger", actions: []*screensv1.PageAction{{Key: "button", Label: label, Enabled: true, Href: cmp.Or(t.ActionURL, "/todos")}}})
+			// Which one it is comes before the colon, what is wrong after.
+			first, _, _ := strings.Cut(regional.OrNone(cmp.Or(t.Linked, t.Description)), ": ")
+			out = append(out, need{what: t.Title, where: first, first: first, who: "You", n: 1, by: cmp.Or(t.DueLabel, regional.None), late: t.DueTone == "danger", actions: []*screensv1.PageAction{{Key: "button", Label: label, Enabled: true, Href: cmp.Or(t.ActionURL, "/todos")}}})
 		}
 	}
 	more, err := v.exceptions(list)
