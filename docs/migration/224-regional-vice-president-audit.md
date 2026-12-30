@@ -75,9 +75,43 @@ Rules, not a trained model: each compares a figure with its target or with its
 own past, and says which. They can be shown to work here; whether they are
 right needs a season of real data.
 
+Long oversight pages are divided into tabs (`?part=`): Programs, Business
+Transformation and EdTech. A download holds every tab (`regional/service.go`).
+
+## What was tested
+
+- All 577 integration tests were run. The five new ones pass
+  (`internal/integration/rvp_year_test.go`). The others that fail give the
+  same result on the code before this work, with three kinds of cause: dates
+  that fall on the holiday of 26 January 2027, a test database that already
+  holds the records a test makes, and the analytics worker's Python packages,
+  which the test computer does not have.
+- `TestTheRegionalRolesMoneyGoesToTheVicePresident` failed because the test
+  database lacked `fund_requests.0021`. With it applied, it passes. The same
+  would happen in production without that migration: the accounts of a
+  regional activity with two cost lines cannot be saved.
+- `TestASummaryStandsWhileNothingItWasMadeFromChanged` fails under load and
+  passes alone.
+- About 25 pages were looked at on a desktop and a phone screen.
+- All eight tests of countries with their own copy pass
+  (`internal/countryhost`): twelve countries' loans, six countries kept apart,
+  and one online orientation for six countries. On PostgreSQL 16 the
+  administrator that runs them needs `pg_signal_backend`, or
+  `TestSixCountriesAndTheThirtyWaysAcross` cannot stop a country's database.
+
+## What was left
+
+- The quarterly loan report does not reach the Vice President's To-Do.
+- The list of people who can cover a regional leave is long and unsuited.
+- 22 planning lists stay empty for this role. They left the menu, but Country
+  Planning still links to them.
+- "December 2026-12" on Submitted Budgets.
+- Readers of an approved report find it from their notice only.
+- Not tried: real users, a real phone, Django, and warnings on real data.
+
 ## Before production
 
 These need the owner's approval first: migrations `org_structure` 0008 and
-0009; the region limits; the Vice President's right to plan meetings; and the
+0009 (and the earlier `fund_requests` 0021, see above); the region limits; the Vice President's right to plan meetings; and the
 read right on three columns of `strategic_reserve_activation` in
-`deploy/db/roles.sql`.
+`platform/deploy/db/roles.sql`.
