@@ -37,7 +37,7 @@ func act(page *screensv1.GetPageResponse, queue []leave, c selected, query url.V
 	}
 	if l.status == "pending" || l.status == "hr_review" {
 		steps = append(steps, step("Approve leave", "approve"), step("Return for clarification", "return"))
-		if l.status == "pending" {
+		if l.status == "pending" && normalizeRole(l.staffRole) != "rvp" {
 			steps = append(steps, step("Escalate to HR", "escalate"))
 		}
 		steps = append(steps, step("Reject", "reject"))

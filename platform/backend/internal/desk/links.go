@@ -155,6 +155,18 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return "/business-transformation/government-requirements", "Open Requirements"
 	case event == "bt.lending_report.sent" && id != "":
 		return "/business-transformation/quarterly-report?quarter=" + id, "Open Report"
+	case event == "hr.vacancy_requested", event == "hr.vacancy_decided":
+		return "/recruitment", "Open Vacancies"
+	case event == "hr.plan_waiting":
+		return "/recovery-plans", "Decide the Plan"
+	case begins("hr.onboarding."):
+		return "/onboarding", "Open Onboarding"
+	case event == "hr.own_plan", event == "hr.priorities_returned", event == "hr.priorities_agreed":
+		return "/performance-conversation", "Open My Conversation"
+	case event == "hr.team_plan" && is("program lead", "humanresources", "admin"):
+		return "/recovery-plans", "Open Recovery Plans"
+	case (event == "hr.team_plan" || event == "hr.priorities_sent") && id != "":
+		return "/performance-conversation?staff=" + id, "Open Conversation"
 	case event == "edtech.tasks", event == "bt.school.asked":
 		return "/extra-work", "Open Task"
 	case event == "edtech.document" && id != "":

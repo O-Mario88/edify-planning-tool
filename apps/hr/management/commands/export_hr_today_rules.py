@@ -41,6 +41,7 @@ LINKS = {
     "/leave/coverage": "/leave/coverage",
     "/hr/performance-cycle": "/hr/performance-cycle",
     "/offboarding": "/offboarding",
+    "/recovery-plans": "/recovery-plans",
     "/compliance-register": "/compliance-register",
 }
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -87,10 +88,32 @@ func (f *frozen) contract() allocations.Contract {
 // alone is every block of the page.
 func (s *Service) alone(ctx context.Context, c conversation, window string, open bool, priorities []priority, now time.Time) ([]*screensv1.PageBlock, error) {
 	out := []*screensv1.PageBlock{}
+	if c.caps["employee"] {
+		plan, err := s.ownPlan(ctx, c.target.id)
+		if err != nil {
+			return nil, err
+		}
+		if plan != nil {
+			out = append(out, plan)
+		}
+	}
 	if c.reviewID == "" {
 		return feedOf(out, notice("No performance agreement exists for this person yet.", "HR opens the cycle and the draft agreement is generated first.")), nil
 	}
 	step := conversationPath(c.reviewID)
+	if c.caps["employee"] && len(priorities) > 0 && slices.Contains([]string{"priorities_draft", "not_started", "priorities_manager_review"}, c.stage) {
+		mine := card("Your FY"+c.fy+" priorities", words("Read them, then send them to your manager to agree."))
+		if c.stage == "priorities_manager_review" {
+			mine = card("Your FY"+c.fy+" priorities are with your manager", words("You are told when they are agreed."))
+		}
+		for _, pr := range priorities {
+			mine.GetPanel().Items = append(mine.GetPanel().Items, words(fmt.Sprintf("%d. %s (weight %d%%)", pr.sequence, pr.outcome, pr.weight)))
+		}
+		if c.stage != "priorities_manager_review" {
+			mine.GetPanel().Items = append(mine.GetPanel().Items, opens(drawer("Send to my manager", step+"/send-priorities")))
+		}
+		out = append(out, mine)
+	}
 	if c.caps["manager"] && c.stage == "priorities_manager_review" {
 		waiting := card(c.target.name+" submitted their priorities for your agreement",
 			words("Agreeing locks them as the FY"+c.fy+" agreement the year's conversations are held against."))
@@ -166,6 +189,51 @@ func (s *Service) alone(ctx context.Context, c conversation, window string, open
 		return append(out, card("Sign off this conversation", words("Sign-off opens once "+c.target.name+" saves their reflection for this conversation."))), nil
 	}
 	return append(out, card("Sign off this conversation", words("Locks the snapshot permanently. Only HR can reopen it, with a reason."), opens(drawer("Sign off & lock", step+"/sign-off")))), nil
+}
+
+// ownPlan is the reader's own improvement plan while it runs: what was
+// agreed, the support, and the reviews. The page of plans is Human
+// Resources' and the managers', so the employee reads theirs here.
+func (s *Service) ownPlan(ctx context.Context, staff string) (*screensv1.PageBlock, error) {
+	var id, agreed, support string
+	var end time.Time
+	err := s.db.QueryRow(ctx, `SELECT id, action_plan, COALESCE(support_offered, ''), end_date FROM hr_pip_plan
+WHERE staff_id = $1 AND plan_type = 'formal' AND status IN ('active', 'progress_review', 'extended') ORDER BY start_date DESC, id LIMIT 1`, staff).Scan(&id, &agreed, &support, &end)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("perfconversation: reading the improvement plan: %w", err)
+	}
+	items := []*screensv1.PagePanelItem{heading("What was agreed"), words(agreed)}
+	if support != "" {
+		items = append(items, heading("Support"), words(support))
+	}
+	rows, err := s.db.Query(ctx, `SELECT description, due_date, is_complete FROM hr_recovery_milestone WHERE plan_id = $1 ORDER BY due_date, created_at`, id)
+	if err != nil {
+		return nil, fmt.Errorf("perfconversation: reading the plan's reviews: %w", err)
+	}
+	facts := &screensv1.PageFacts{}
+	var name string
+	var due *time.Time
+	var done bool
+	if _, err := pgx.ForEachRow(rows, []any{&name, &due, &done}, func() error {
+		when := "No date"
+		if due != nil {
+			when = due.Format("2 Jan 2006")
+		}
+		if done {
+			when += ", held"
+		}
+		facts.Facts = append(facts.Facts, &screensv1.PageFact{Label: name, Value: when})
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("perfconversation: reading the plan's reviews: %w", err)
+	}
+	if len(facts.Facts) > 0 {
+		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Fields{Fields: facts}})
+	}
+	return card("Your improvement plan", append(items, words("Confidential to you, your managers and Human Resources."))...), nil
 }
 
 func conversationPath(id string) string { return Path + "/" + id }

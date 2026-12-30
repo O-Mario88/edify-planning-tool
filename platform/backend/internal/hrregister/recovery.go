@@ -42,7 +42,7 @@ WHERE sp.deleted_at IS NULL AND u.active_role = ANY($2) AND sp.id <> $1
 	rows, err := in.db.Query(ctx, fmt.Sprintf(`
 SELECT p.id, u.name, p.plan_type, p.cause, p.start_date, p.end_date, p.status
 FROM hr_pip_plan p JOIN staff_profile sp ON sp.id = p.staff_id JOIN "user" u ON u.id = sp.user_id
-WHERE p.staff_id IN %s AND %s ORDER BY p.status, p.end_date`, who, searchSQL), args...)
+WHERE p.staff_id IN %s AND %s ORDER BY (p.status = 'draft') DESC, p.status, p.end_date`, who, searchSQL), args...)
 	if err != nil {
 		return register{}, fmt.Errorf("hrregister: reading the recovery plans: %w", err)
 	}

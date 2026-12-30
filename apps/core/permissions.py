@@ -199,11 +199,15 @@ class RolePermissionService:
         if role_slug == "ADMIN":
             return True
         # Impact Assessment opens what the Admin opens, less user management
-        # and system settings (owner, 2026-11-02; IA_ADMIN_ONLY_PAGES).
+        # and system settings (owner, 2026-11-02; IA_ADMIN_ONLY_PAGES) and
+        # HR's records (owner, 2026-12-30; IA_HR_RECORD_PAGES).
         if role_slug == "IA":
-            from apps.core.navigation import IA_ADMIN_ONLY_PAGES
+            from apps.core.navigation import (
+                IA_ADMIN_ONLY_PAGES,
+                IA_HR_RECORD_PAGES,
+            )
 
-            return page not in IA_ADMIN_ONLY_PAGES
+            return page not in IA_ADMIN_ONLY_PAGES | IA_HR_RECORD_PAGES
 
         # Check against centralized PAGE_PERMISSIONS map
         if page in PAGE_PERMISSIONS:

@@ -14,7 +14,7 @@ import (
 // are two groups, both "Unassigned", as the view groups them), with the
 // headcount, the active, the pending and the activation rate; figures for
 // the people, their countries, their reviews not yet completed or closed and
-// their missing or expired compliance evidence.
+// their missing or expired compliance evidence, as the home page counts it.
 func hrAnalytics(ctx context.Context, in input) (register, error) {
 	reachSQL, args := in.reach.profiles(nil)
 	searchSQL, args := searched(in.search, args)
@@ -40,13 +40,23 @@ FROM (%s) p GROUP BY p.country, p.department ORDER BY p.country, p.department`, 
 		return register{}, fmt.Errorf("hrregister: reading the workforce groups: %w", err)
 	}
 	var headcount, countries, reviewsDue, gaps int
+	var ids []string
 	if err := in.db.QueryRow(ctx, fmt.Sprintf(`
 WITH p AS (%s)
 SELECT (SELECT count(*) FROM p), (SELECT count(DISTINCT country) + CASE WHEN bool_or(country IS NULL) THEN 1 ELSE 0 END FROM p),
        (SELECT count(*) FROM hr_performance_review r WHERE r.staff_id IN (SELECT id FROM p) AND NOT (r.status = ANY('{Completed,Closed}'))),
-       (SELECT count(*) FROM hr_employee_compliance_record c WHERE c.staff_id IN (SELECT id FROM p) AND c.status = ANY('{Missing,Expired}'))`,
-		people), args...).Scan(&headcount, &countries, &reviewsDue, &gaps); err != nil {
+       (SELECT COALESCE(array_agg(id::text), '{}') FROM p)`,
+		people), args...).Scan(&headcount, &countries, &reviewsDue, &ids); err != nil {
 		return register{}, fmt.Errorf("hrregister: reading the workforce figures: %w", err)
+	}
+	// The same standing the HR home page counts, so that both agree: evidence
+	// nobody ever recorded is missing as much as a record marked missing.
+	standing, err := ComplianceStanding(ctx, in.db, in.principal, ids)
+	if err != nil {
+		return register{}, err
+	}
+	for _, x := range standing {
+		gaps += x.Missing + x.Expired
 	}
 	reg := register{
 		path: "/hr-analytics", primary: &action{label: "Review HR Dashboard", href: "/dashboard"}, title: "HR Analytics & Workforce Insights", eyebrow: "Human Capital Operations",

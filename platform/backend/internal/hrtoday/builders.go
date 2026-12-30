@@ -229,6 +229,42 @@ WHERE p.staff_id = ANY($1) AND `+cond+` AND p.status IS DISTINCT FROM 'closed' O
 	return out, rows.Err()
 }
 
+// plansAwaiting are the formal improvement plans managers recommended that
+// nobody authorised or turned down yet: the employee is not told of them, so
+// only Human Resources can move them.
+func (b builder) plansAwaiting(ctx context.Context) ([]exception, error) {
+	return b.waiting(ctx, "improvement_plan_draft", "Decide a recommended improvement plan", "A manager recommended it. Nothing starts until HR decides.", "/recovery-plans",
+		`SELECT p.created_at, COALESCE(u.name, ''), COALESCE(u.email, '') FROM hr_pip_plan p JOIN staff_profile sp ON sp.id = p.staff_id JOIN "user" u ON u.id = sp.user_id
+WHERE p.plan_type = 'formal' AND p.status = 'draft' AND p.staff_id = ANY($1) ORDER BY p.created_at LIMIT $2`)
+}
+
+// readyToActivate are the onboardings the supervisor confirmed.
+func (b builder) readyToActivate(ctx context.Context) ([]exception, error) {
+	return b.waiting(ctx, "onboarding_ready", "Close the onboarding and activate", "The supervisor confirmed that the employee is ready.", "/onboarding",
+		`SELECT p.updated_at, COALESCE(u.name, ''), COALESCE(u.email, '') FROM hr_onboarding_plan p JOIN staff_profile sp ON sp.id = p.staff_id JOIN "user" u ON u.id = sp.user_id
+WHERE p.status = 'ready_for_activation' AND p.staff_id = ANY($1) ORDER BY p.updated_at LIMIT $2`)
+}
+
+func (b builder) waiting(ctx context.Context, kind, title, detail, url, query string) ([]exception, error) {
+	rows, err := b.db.Query(ctx, query, b.ids, queueCap)
+	if err != nil {
+		return nil, fmt.Errorf("hrtoday: reading %s: %w", kind, err)
+	}
+	out := []exception{}
+	var since time.Time
+	var name, email string
+	_, err = pgx.ForEachRow(rows, []any{&since, &name, &email}, func() error {
+		waited := days(b.today, utcDay(since))
+		out = append(out, exception{group: waitingOnHR, kind: kind, title: title, detail: detail, url: url, severity: "high", person: personName(name, email),
+			due: "waiting " + daysAgo(waited), sortA: 1, sortB: -waited})
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("hrtoday: reading %s: %w", kind, err)
+	}
+	return out, nil
+}
+
 func (b builder) leaveOverdue(ctx context.Context) ([]exception, error) {
 	cutoff := b.today.AddDate(0, 0, -rules.LeaveDecisionDays)
 	rows, err := b.db.Query(ctx, `SELECT l.id, l.created_at, COALESCE(u.name, ''), COALESCE(u.email, '')

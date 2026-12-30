@@ -62,7 +62,7 @@ WHERE r.citation = $1 AND r.staff_id = $2 AND a.action = 'hr.staff_recognised'`,
 	}
 	borrowAccount(t, "ia@edify.org")
 	ia := sessionOf(t, "ia@edify.org", seededPassword).GetAccessToken()
-	if answer := save(ia, "/recognition/new", map[string]string{"staff_id": staff, "category": "values", "citation": "x"}); answer.GetError() != "Only HR may record this." {
+	if answer := save(ia, "/recognition/new", map[string]string{"staff_id": staff, "category": "values", "citation": "x"}); answer.GetError() != "You do not have permission to open this." {
 		t.Fatalf("Impact Assessment recognising: %+v", answer)
 	}
 	borrowAccount(t, "cceo@edify.org")

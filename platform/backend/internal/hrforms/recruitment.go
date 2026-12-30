@@ -69,6 +69,7 @@ func (f Forms) RequestVacancy(ctx context.Context, p auth.Principal, values map[
 		return "", err
 	}
 	var said string
+	word := func() {}
 	err = f.write(ctx, func(tx pgx.Tx) error {
 		if err := assertRecruiter(p); err != nil {
 			return err
@@ -112,8 +113,23 @@ VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'pending_approval
 			return fmt.Errorf("hrforms: requesting the vacancy: %w", err)
 		}
 		said = role + " vacancy submitted for approval."
+		people, err := deciders(ctx, tx, id, country, p.UserID)
+		if err != nil {
+			return err
+		}
+		if len(people) == 0 {
+			said += " Nobody active can approve it yet: the country has no Country Director and there is no Regional Vice President."
+		}
+		if word, err = f.tell(ctx, tx, now, p.UserID, id, o, activities.Notice{Title: "A vacancy waits for your decision", Event: "hr.vacancy_requested", Category: "hr",
+			ContextType: "vacancy", Priority: "high", Sender: p.UserID, Body: "Human Resources asks for a " + role + " in " + country + ". Approve it to open it for applications, or decline it with a reason."},
+			RecruitmentPath, "Decide the Vacancy", people); err != nil {
+			return err
+		}
 		return auditRow(ctx, tx, "hr.vacancy_requested", "vacancy", id, p, map[string]any{"role": role}, o, now)
 	})
+	if err == nil {
+		word()
+	}
 	return said, err
 }
 

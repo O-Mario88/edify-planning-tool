@@ -34,7 +34,7 @@
       "strip": null
     },
     "ImpactAssessment": {
-      "page": true,
+      "page": false,
       "strip": null
     },
     "MfiLoanOfficer": {

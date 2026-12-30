@@ -32,6 +32,7 @@ const RecognitionPath = "/recognition"
 // recognition and its hr.staff_recognised row. It says the employee's name.
 func (f Forms) Recognise(ctx context.Context, p auth.Principal, values map[string]string, o activities.Origin) (string, error) {
 	var name string
+	word := func() {}
 	err := f.write(ctx, func(tx pgx.Tx) error {
 		s, err := f.staffInReach(ctx, tx, p, values["staff_id"])
 		if err != nil {
@@ -81,8 +82,23 @@ VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8)`, id, now, s.id, s.country, category
 			return err
 		}
 		name = s.name
+		if s.userID != "" {
+			what := ""
+			for _, c := range RecognitionCategories {
+				if c.Value == category {
+					what = c.Label
+				}
+			}
+			if word, err = f.tell(ctx, tx, now, p.UserID, id, o, activities.Notice{Title: "You have been recognised: " + what, Event: "hr.staff_recognised", Category: "hr",
+				ContextType: "staff_recognition", Priority: "normal", Sender: p.UserID, Body: citation}, "/notifications", "Read It", []string{s.userID}); err != nil {
+				return err
+			}
+		}
 		return auditRow(ctx, tx, "hr.staff_recognised", "staff_recognition", id, p,
 			map[string]any{"staffId": s.id, "category": category}, o, now)
 	})
+	if err == nil {
+		word()
+	}
 	return name, err
 }

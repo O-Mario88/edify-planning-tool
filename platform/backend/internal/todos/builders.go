@@ -427,7 +427,11 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 		return nil, err
 	}
 	asked, err := technologyTodos(ctx, s, r)
-	return slices.Concat(out, more, asked), err
+	if err != nil {
+		return nil, err
+	}
+	people, err := peopleTodos(ctx, s, r)
+	return slices.Concat(out, more, asked, people), err
 }
 
 // returnedAssignmentTodos is _returned_assignment_todos: partner work handed

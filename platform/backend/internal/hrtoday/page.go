@@ -169,7 +169,7 @@ func (s *Service) exceptions(ctx context.Context, p auth.Principal, b builder, n
 	}
 	if len(b.ids) > 0 {
 		for _, run := range []func(context.Context) ([]exception, error){
-			b.escalatedLeave, b.pdAwaitingHR,
+			b.escalatedLeave, b.readyToActivate, b.pdAwaitingHR,
 			func(ctx context.Context) ([]exception, error) { return b.probation(ctx, true) },
 			b.leaveOverdue, b.reviewsOverdue, b.leaveWithoutCover, b.compliance,
 			func(ctx context.Context) ([]exception, error) { return b.probation(ctx, false) },
@@ -181,6 +181,10 @@ func (s *Service) exceptions(ctx context.Context, p auth.Principal, b builder, n
 		}
 	}
 	if slices.Contains(rules.GoverningRoles, p.ActiveRole) {
+		// A plan nobody authorised is Human Resources' alone to see here.
+		if err := add(b.plansAwaiting(ctx)); err != nil {
+			return nil, err
+		}
 		if err := add(policiesAwaiting(ctx, s.db)); err != nil {
 			return nil, err
 		}

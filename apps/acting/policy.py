@@ -267,6 +267,8 @@ ACTING_PROGRAM_LEAD = ActingRole(
             *PERSONAL_PAGES,
             *DECISION_PAGES,
             "recovery_plans",
+            # Saying a new colleague is ready is their own supervisor's.
+            "onboarding",
             "team_target_distribution",
         }
     ),

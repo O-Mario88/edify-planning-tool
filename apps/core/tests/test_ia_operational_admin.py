@@ -1,5 +1,6 @@
 """Impact Assessment works with the Admin's operational reach (owner,
-2026-11-02), except User Management and System Settings.
+2026-11-02), except User Management, System Settings and, since 2026-12-30,
+HR's records about people.
 
 Pinned here:
 
@@ -18,6 +19,7 @@ from django.test import Client, TestCase
 from apps.accounts.models import StaffProfile, User
 from apps.core.navigation import (
     IA_ADMIN_ONLY_PAGES,
+    IA_HR_RECORD_PAGES,
     PAGE_PERMISSIONS,
     ROLE_EXCLUSIVE_PAGES,
 )
@@ -76,6 +78,8 @@ class TheMatrix(TestCase):
                 Permission.PLANNING_RECALC,
                 Permission.COST_SETTINGS_MANAGE,
                 Permission.ACTIVITY_CATALOGUE_MANAGE,
+                Permission.LEAVE_PLANNER_VIEW,
+                Permission.POLICIES_REVIEW_COMMENTS,
             },
         )
 
@@ -106,7 +110,7 @@ class ThePages(TestCase):
         for page in PAGE_PERMISSIONS:
             if page in ROLE_EXCLUSIVE_PAGES:
                 continue
-            expected = page not in IA_ADMIN_ONLY_PAGES
+            expected = page not in IA_ADMIN_ONLY_PAGES | IA_HR_RECORD_PAGES
             with self.subTest(page=page):
                 self.assertEqual(
                     RolePermissionService.can_view_page(self.ia, page), expected
@@ -144,6 +148,29 @@ class ThePages(TestCase):
         for url in ("/api/admin/users", "/api/security/health", "/api/system-health"):
             with self.subTest(url=url):
                 self.assertIn(client.get(url).status_code, (401, 403))
+
+    def test_hr_records_refuse_ia_by_direct_url(self):
+        client = self._client()
+        for url in (
+            "/hr-today",
+            "/recovery-plans",
+            "/compensation-benefits",
+            "/offboarding",
+            "/health-safety",
+            "/employee-relations",
+            "/onboarding",
+            "/recruitment",
+            "/leave/tracker",
+            "/leave/approvals",
+            "/hr-analytics",
+        ):
+            with self.subTest(url=url):
+                self.assertNotEqual(client.get(url).status_code, 200)
+
+    def test_ia_keeps_its_own_people_pages(self):
+        for page in ("personal_time_off", "my_performance", "staff_directory"):
+            with self.subTest(page=page):
+                self.assertTrue(RolePermissionService.can_view_page(self.ia, page))
 
     def test_operational_pages_once_closed_to_ia_now_open(self):
         client = self._client()

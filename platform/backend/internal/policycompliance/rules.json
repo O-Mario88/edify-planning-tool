@@ -77,8 +77,8 @@
       "strip": null
     },
     "ImpactAssessment": {
-      "comments": true,
-      "page": true,
+      "comments": false,
+      "page": false,
       "scope_note": "Your authorised scope.",
       "strip": null
     },

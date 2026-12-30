@@ -6,8 +6,7 @@
   ],
   "page_roles": [
     "Admin",
-    "HumanResources",
-    "ImpactAssessment"
+    "HumanResources"
   ],
   "page_size": 50,
   "review_type": "annual_priorities",

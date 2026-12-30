@@ -64,7 +64,7 @@ ROLE_EXCLUSIVE_PAGES = {
 
 # Impact Assessment opens every page the Admin opens (owner, 2026-11-02:
 # "the same operational visibility and functionality as an administrator"),
-# except these: User Management, and the System Settings and platform
+# except these and HR's records below: User Management, and the System Settings and platform
 # operations that keep the platform itself running — access and security,
 # platform configuration, health, support desk, maintenance and data repair.
 # A page added later is open to IA unless it is named here.
@@ -87,6 +87,50 @@ IA_ADMIN_ONLY_PAGES = frozenset(
         "admin_incidents",
         "admin_maintenance",
         "data_repair",
+    }
+)
+
+# Personnel records are HR's (owner, 2026-12-30: "Fix faults, close HR
+# records"), which narrows the rule of 2026-11-02 above: Impact Assessment no
+# longer opens the registers of people's pay, leave, performance, conduct,
+# health, exits and hiring, nor HR's own workbench over them. They stay with
+# HR, the Admin and the person's managers. What an officer needs to do field
+# work stays open: who a colleague is, what they carry and when they are away.
+# Everyone's own leave, performance and development pages are not here either.
+IA_HR_RECORD_PAGES = frozenset(
+    {
+        # HR's workbench and figures.
+        "hr_today",
+        "hr_analytics",
+        "hr_audit_log",
+        "workforce_planning",
+        # Hiring, joining and leaving.
+        "recruitment",
+        "candidate_pipeline",
+        "onboarding",
+        "offboarding",
+        # Performance, talent and conduct.
+        "performance_console",
+        "performance_reviews",
+        "recovery_plans",
+        "succession_planning",
+        "cpd_learning",
+        "culture_engagement",
+        "employee_relations",
+        # Pay, recognition and wellbeing.
+        "compensation_benefits",
+        "payroll_readiness",
+        "recognition",
+        "pulse_surveys",
+        "health_safety",
+        "wellness",
+        # Leave, and employment papers.
+        "leave_approvals",
+        "leave_tracker",
+        "leave_policies",
+        "compliance_register",
+        "policies",
+        "policy_compliance",
     }
 )
 
@@ -801,9 +845,14 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     # HR Director HCOS Permissions
     "org_structure": {HR, ADMIN},
     "workforce_planning": {HR, CD, RVP, ADMIN},
-    "recruitment": {HR, CD, ADMIN},
+    # A Country Director or the Regional Vice President approves a vacancy
+    # (recruitment_service._VACANCY_APPROVER_ROLES), so both open it.
+    "recruitment": {HR, CD, RVP, ADMIN},
     "candidate_pipeline": {HR, ADMIN},
-    "onboarding": {HR, ADMIN},
+    # The supervisor confirms a new colleague is ready and holds their
+    # check-ins (owner, 2026-12-30). They arrive from a To-Do or a notice: it
+    # is a menu entry for HR and the Admin alone.
+    "onboarding": {HR, PL, CD, RVP, ADMIN},
     # RVP added: it approves the CD's own development and owns the region's
     # people investment, but had no PD oversight surface at all.
     "cpd_learning": {HR, PL, CD, RVP, ADMIN},
@@ -2497,6 +2546,8 @@ SIDEBAR_ITEMS = [
                 "label": "Recruitment",
                 "url": "/recruitment",
                 "page_key": "recruitment",
+                # The Regional Vice President comes from a notice or a To-Do.
+                "visible_to": PAGE_PERMISSIONS["recruitment"] - {RVP},
             },
             {
                 "label": "Candidate Pipeline",
@@ -2507,6 +2558,7 @@ SIDEBAR_ITEMS = [
                 "label": "Onboarding",
                 "url": "/onboarding",
                 "page_key": "onboarding",
+                "visible_to": {HR, ADMIN},
             },
             {
                 "label": "Offboarding",

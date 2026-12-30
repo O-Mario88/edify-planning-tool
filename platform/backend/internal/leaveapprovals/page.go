@@ -44,13 +44,15 @@ const Path = "/leave/approvals"
 // The page's fixed counts: the latest decisions it lists, the holidays it
 // names, the people of the availability card and its weeks.
 const (
-	recentLimit   = 10
-	holidayLimit  = 5
-	heatPeople    = 5
-	heatWeeks     = 3
-	balanceAlert  = 5
-	lookbackDays  = 7
-	defaultStatus = "pending"
+	recentLimit  = 10
+	holidayLimit = 5
+	heatPeople   = 5
+	heatWeeks    = 3
+	balanceAlert = 5
+	lookbackDays = 7
+	// waitingStatus is what the page opens on: every request still to decide,
+	// one escalated to Human Resources among them.
+	waitingStatus = "waiting"
 )
 
 //go:embed rules.json
@@ -84,9 +86,12 @@ var zone = func() *time.Location {
 var (
 	typeOptions = [][2]string{{"personal_time_off", "Personal Time Off"}, {"sick_leave", "Sick Leave"}, {"maternity_leave", "Maternity Leave"},
 		{"paternity_leave", "Paternity Leave"}, {"bereavement_leave", "Bereavement Leave"}}
-	statusOptions = [][2]string{{"pending", "Pending Approval"}, {"approved", "Approved"}, {"rejected", "Rejected"},
+	statusOptions = [][2]string{{waitingStatus, "Waiting for a decision"}, {"pending", "Pending Approval"}, {"approved", "Approved"}, {"rejected", "Rejected"},
 		{"returned", "Returned"}, {"hr_review", "HR Escalated"}}
 )
+
+// undecided are the statuses of a request still to decide.
+var undecided = []string{"pending", "hr_review"}
 
 // Service answers the page from the existing database.
 type Service struct {
@@ -163,9 +168,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, err
 	}
 	q, kind, status := strings.TrimSpace(query.Get("q")), strings.TrimSpace(query.Get("type")), strings.TrimSpace(query.Get("status"))
-	where, args := "l.status = $1", []any{status}
-	if status == "" {
-		args[0] = defaultStatus
+	where, args := "l.status = ANY($1)", []any{[]string{status}}
+	if status == "" || status == waitingStatus {
+		args[0] = undecided
 	}
 	if kind != "" {
 		args = append(args, kind)
@@ -243,11 +248,11 @@ func (s *Service) choose(ctx context.Context, p auth.Principal, rev reviewer, l 
 	return c, nil
 }
 
-// figures is the six figures over every pending request the reader may
+// figures is the six figures over every undecided request the reader may
 // decide, whatever the filters.
 func (s *Service) figures(ctx context.Context, rev reviewer, now time.Time) (figures, error) {
 	var f figures
-	pending, err := s.leaves(ctx, "l.status = 'pending'", "l.created_at ASC")
+	pending, err := s.leaves(ctx, "l.status = ANY($1)", "l.created_at ASC", undecided)
 	if err != nil {
 		return f, err
 	}

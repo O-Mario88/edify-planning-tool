@@ -1085,6 +1085,11 @@ IA_EXCLUDED_ADMIN_PERMISSIONS: frozenset[Permission] = frozenset(
         # set what the work it verifies is priced at.
         Permission.COST_SETTINGS_MANAGE,
         Permission.ACTIVITY_CATALOGUE_MANAGE,
+        # HR's records (owner, 2026-12-30): other people's leave, and the
+        # private comments beside a policy answer. The pages closed with them
+        # are navigation.IA_HR_RECORD_PAGES.
+        Permission.LEAVE_PLANNER_VIEW,
+        Permission.POLICIES_REVIEW_COMMENTS,
     }
 )
 ROLE_PERMISSIONS[EdifyRole.IMPACT_ASSESSMENT] = [

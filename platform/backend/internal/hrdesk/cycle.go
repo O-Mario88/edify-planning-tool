@@ -14,6 +14,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrforms"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrregister"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/perfconversation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -432,7 +433,14 @@ func (s *Service) agreementDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	who := a.Name + " · FY" + a.FY
 	switch c.Args[1] {
 	case "approve":
-		return desk.Confirm("Approve & lock agreement", who, "The agreed numbers become this person's monthly targets for the year, replacing what My Targets holds for the same areas.", "Approve & lock")(c)
+		early := ""
+		switch {
+		case Drafted(a.Stage):
+			early = a.Name + " has not sent these priorities to their manager, so nobody has agreed them yet. Approve them here only when that cannot happen. "
+		case a.Stage == "priorities_manager_review":
+			early = "The manager has these priorities and has not agreed them yet. "
+		}
+		return desk.Confirm("Approve & lock agreement", who, early+"The agreed numbers become this person's monthly targets for the year, replacing what My Targets holds for the same areas.", "Approve & lock")(c)
 	case "return":
 		return desk.Form("Return for correction", who, "Return for correction", desk.Area("reason", "Reason", "", true, 0, "")), nil
 	case "reopen":
@@ -488,13 +496,24 @@ func (s *Service) saveAgreement(c *desk.Call) (desk.Answer, error) {
 		if err := move("priorities_agreed", ""); err != nil {
 			return desk.Answer{}, err
 		}
+		if err := audit("hr.priorities_approved_by_hr", map[string]any{"staffId": a.Staff, "from": a.Stage}); err != nil {
+			return desk.Answer{}, err
+		}
+		a.agreed(c)
 		n, err := syncTargets(c, a)
 		return desk.Answer{Message: fmt.Sprintf("Agreement approved · %d target rows written to My Targets.", n)}, err
 	case "return":
 		if reason == "" {
 			return desk.Answer{}, desk.Refuse("Returning a conversation requires a reason.")
 		}
-		if err := move("manager_assessment", ""); err != nil {
+		if a.Stage == "priorities_manager_review" {
+			// Priorities nobody agreed yet go back to the employee, who sends them again.
+			if err := move("priorities_draft", ", status = 'Priorities drafting'"); err != nil {
+				return desk.Answer{}, err
+			}
+			c.Tells(desk.Notice{Event: "hr.priorities_returned", Category: "hr", Priority: "high", Title: "Your priorities came back to you", Body: "Send them to your manager again when they are ready. Human Resources says: " + reason,
+				Kind: reviewKind, ID: a.ID, Sender: c.Person.UserID}, a.UserID)
+		} else if err := move("manager_assessment", ""); err != nil {
 			return desk.Answer{}, err
 		}
 		return desk.Answer{Message: "Returned for correction."}, audit("hr.performance_returned", map[string]any{"reason": reason})
@@ -568,6 +587,12 @@ func (s *Service) saveAgreement(c *desk.Call) (desk.Answer, error) {
 VALUES ($1, $2, $2, 'draft', 'capacity', '(to be agreed at activation)', $3, $3, $4, $5, 'formal', $6)`, id, c.Now, c.Today(), a.Staff, reason, c.Person.UserID); err != nil {
 		return desk.Answer{}, err
 	}
+	who, err := c.RoleRecipients(humanResources, c.Person.UserID, "")
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	title, body := hrforms.PlanWaits(c.Person.Name, a.Name)
+	c.Tells(desk.Notice{Event: "hr.plan_waiting", Category: "hr", Priority: "high", Title: title, Body: body, Kind: "PerformanceImprovementPlan", ID: id, Sender: c.Person.UserID}, who...)
 	return desk.Answer{Message: "Formal PIP recommended (draft)."}, c.Audit("hr.pip_recommended", "PerformanceImprovementPlan", id, map[string]any{"reason": reason})
 }
 

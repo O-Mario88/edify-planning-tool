@@ -135,6 +135,12 @@ func (r reviewer) authorized(l leave) bool {
 	if l.staffUser == r.userID || r.role == "admin" {
 		return false
 	}
+	// The Regional Vice President has no manager here, so Human Resources
+	// decides their leave, whatever the leave type's floor (owner,
+	// 2026-12-30; the existing rule named an "executive", a role nobody holds).
+	if normalizeRole(l.staffRole) == "rvp" {
+		return r.role == "hr" && r.hasProfileRow
+	}
 	if l.status != "hr_review" {
 		if required := r.policyFloor[l.kind]; required > 0 && seniority[r.role] < required {
 			return false
@@ -164,8 +170,6 @@ func (r reviewer) authorized(l leave) bool {
 		return false
 	case "cd":
 		return r.role == "rvp" && r.rvpCovers(l)
-	case "rvp":
-		return r.role == "executive"
 	}
 	return direct
 }

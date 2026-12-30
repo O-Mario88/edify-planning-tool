@@ -103,7 +103,8 @@
         "/offboarding",
         "/onboarding",
         "/org-structure",
-        "/performance-conversation"
+        "/performance-conversation",
+        "/recovery-plans"
       ],
       "page": true
     },
@@ -139,6 +140,7 @@
         "/leave/approvals",
         "/leave/coverage",
         "/my-professional-development/request",
+        "/onboarding",
         "/performance-conversation"
       ],
       "page": true
@@ -154,24 +156,20 @@
         "/offboarding",
         "/onboarding",
         "/org-structure",
-        "/performance-conversation"
+        "/performance-conversation",
+        "/recovery-plans"
       ],
       "page": true
     },
     "ImpactAssessment": {
       "opens": [
-        "/compliance-register",
         "/documents/",
-        "/hr/performance-cycle",
-        "/leave/approvals",
         "/leave/coverage",
         "/my-professional-development/request",
-        "/offboarding",
-        "/onboarding",
         "/org-structure",
         "/performance-conversation"
       ],
-      "page": true
+      "page": false
     },
     "MfiLoanOfficer": {
       "opens": [],
@@ -202,7 +200,9 @@
         "/leave/approvals",
         "/leave/coverage",
         "/my-professional-development/request",
-        "/performance-conversation"
+        "/onboarding",
+        "/performance-conversation",
+        "/recovery-plans"
       ],
       "page": false
     },
@@ -233,6 +233,7 @@
         "/leave/approvals",
         "/leave/coverage",
         "/my-professional-development/request",
+        "/onboarding",
         "/performance-conversation"
       ],
       "page": true
