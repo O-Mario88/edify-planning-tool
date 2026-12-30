@@ -7,6 +7,7 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programroom"
@@ -30,6 +31,10 @@ type given struct {
 	Work, Status                                        string
 	Given                                               time.Time
 	Day, Did                                            *time.Time
+	// Profile and Kind say which form the work is handed in with, and Forms
+	// are those uploaded.
+	Profile, Kind string
+	Forms         []string
 }
 
 // The states of a piece of work, those that need somebody first.
@@ -37,14 +42,15 @@ const (
 	planLate     = "late"
 	planUndated  = "undated"
 	planReturned = "returned"
+	planStarted  = "started"
 	planAhead    = "planned"
 	planDone     = "done"
 	planSure     = "confirmed"
 )
 
-var planStates = desk.Choices{{planLate, "Late"}, {planUndated, "No day set"}, {planReturned, "Returned to the partner"}, {planAhead, "Planned"}, {planDone, "Done, to be confirmed"}, {planSure, "Confirmed"}}
+var planStates = desk.Choices{{planLate, "Late"}, {planUndated, "No day set"}, {planReturned, "Returned to the partner"}, {planStarted, "Started"}, {planAhead, "Planned"}, {planDone, "Done, to be confirmed"}, {planSure, "Confirmed"}}
 
-var planTones = map[string]string{planLate: "danger", planUndated: "warning", planReturned: "warning", planAhead: "info", planDone: "info", planSure: "success"}
+var planTones = map[string]string{planLate: "danger", planUndated: "warning", planReturned: "warning", planStarted: "info", planAhead: "neutral", planDone: "info", planSure: "success"}
 
 func (w given) state(today time.Time) string {
 	in := func(list []string) bool { return slices.Contains(list, w.Status) }
@@ -59,9 +65,33 @@ func (w given) state(today time.Time) string {
 		return planUndated
 	case w.Day.Format(time.DateOnly) < today.Format(time.DateOnly):
 		return planLate
+	case !slices.Contains(regional.NotStartedStatuses(), w.Status):
+		return planStarted
 	}
 	return planAhead
 }
+
+// document is the form the partner hands its work in with: a visit's or a
+// training's. The partner cannot complete the work before it is uploaded.
+func (w given) document() string {
+	if w.Kind == "" {
+		return regional.None
+	}
+	form := activities.FormKind(w.Profile, w.Kind)
+	name := "Visit form"
+	if form == activities.AttendanceForm {
+		name = "Training attendance"
+	}
+	if slices.Contains(w.Forms, form) {
+		return name + ", uploaded"
+	}
+	return name + ", not yet"
+}
+
+// plannedState is whether a day was set, and didState whether the work was
+// done and handed in.
+func plannedState(s string) bool { return s != planUndated }
+func didState(s string) bool     { return s == planDone || s == planSure }
 
 // partnerPlans is the work partners hold in some programs in a year.
 func partnerPlans(ctx context.Context, q orgstructure.Querier, projects []string, fy string) ([]given, error) {
@@ -70,7 +100,8 @@ func partnerPlans(ctx context.Context, q orgstructure.Querier, projects []string
 	}
 	return rowsOf[given](ctx, q, "reading the partners' plans", `SELECT k.id, k.project_id, g.code, g.country_id::text, p.id, p.name, s.id, s.name, COALESCE(s.school_id, ''), COALESCE(d.name, ''),
   COALESCE((SELECT m.id FROM project_school_assignment m WHERE m.project_id = k.project_id AND m.school_id = k.school_id LIMIT 1), ''),
-  COALESCE(x.work, ''), COALESCE(k.activity_status, ''), h.created_at, a.planned_date, a.actual_delivery_date
+  COALESCE(x.work, ''), COALESCE(k.activity_status, ''), h.created_at, a.planned_date, a.actual_delivery_date,
+  COALESCE(a.evidence_profile_snapshot, ''), COALESCE(a.activity_type, ''), ARRAY(SELECT DISTINCT e.kind::text FROM evidence_record e WHERE e.activity_id = a.id AND NOT e.quarantined)
  FROM (`+programroom.Held+`) k JOIN partner_assignment h ON h.id = k.id JOIN edtech.program g ON g.project_id = k.project_id JOIN partner p ON p.id = k.partner_id JOIN school s ON s.id = k.school_id AND s.deleted_at IS NULL
  LEFT JOIN district d ON d.id = s.district_id LEFT JOIN edtech.assignment x ON x.assignment_id = k.id LEFT JOIN activity a ON a.id = k.scheduled_activity_id
  WHERE k.fy = $3 ORDER BY COALESCE(a.planned_date, h.created_at::date), s.name, k.id`, projects, programroom.NotHeld, fy)
@@ -80,7 +111,7 @@ func partnerPlans(ctx context.Context, q orgstructure.Querier, projects []string
 type partnerSum struct {
 	id, name, country string
 	schools           map[string]bool
-	given             int
+	given, dated, did int
 	by                map[string]int
 	next              *time.Time
 }
@@ -113,6 +144,7 @@ func (v *view) partnerPlansTab(h *screensv1.PageHeader) ([]*screensv1.PageBlock,
 	// A partner may work in two countries, each with its own coordinator.
 	sums, order := map[string]*partnerSum{}, []*partnerSum{}
 	schools, by := map[string]bool{}, map[string]int{}
+	dated, did := 0, 0
 	for _, w := range list {
 		key := w.Partner + "|" + w.Country
 		x := sums[key]
@@ -125,6 +157,14 @@ func (v *view) partnerPlansTab(h *screensv1.PageHeader) ([]*screensv1.PageBlock,
 		x.given++
 		x.by[s]++
 		by[s]++
+		if plannedState(s) {
+			x.dated++
+			dated++
+		}
+		if didState(s) {
+			x.did++
+			did++
+		}
 		if s == planAhead && (x.next == nil || w.Day.Before(*x.next)) {
 			x.next = w.Day
 		}
@@ -132,10 +172,10 @@ func (v *view) partnerPlansTab(h *screensv1.PageHeader) ([]*screensv1.PageBlock,
 	slices.SortStableFunc(order, func(a, b *partnerSum) int {
 		return cmp.Or(cmp.Compare(b.by[planLate]+b.by[planUndated], a.by[planLate]+a.by[planUndated]), cmp.Compare(a.name, b.name))
 	})
-	strip := regional.Strip("", regional.MetricOf("Schools with a partner", regional.Count(len(schools)), "FY"+v.fy, ""), regional.MetricOf("No day set", regional.Count(by[planUndated]), "The partner sets it with the school", ""),
-		regional.MetricOf("Late", regional.Count(by[planLate]), "The day has passed", ""), regional.MetricOf("Confirmed", regional.Of(by[planSure], len(list)), "Of the work given to partners", ""))
+	strip := regional.Strip("", regional.MetricOf("Schools with a partner", regional.Count(len(schools)), "FY"+v.fy, ""), regional.MetricOf("Planned", regional.Of(dated, len(list)), "The partner set a day with the school", ""),
+		regional.MetricOf("Implemented", regional.Of(did, len(list)), "Done, and the document uploaded", ""), regional.MetricOf("Late", regional.Count(by[planLate]), "The day has passed", ""))
 
-	labels := []string{"Partner", "#Late", "#No day set", "#Planned", "#To be confirmed", "#Confirmed", "#Schools", "#Work given", "Next day"}
+	labels := []string{"Partner", "#Planned", "#Implemented", "#Late", "#No day set", "#Started", "#To be confirmed", "#Confirmed", "#Schools", "Next day"}
 	if by[planReturned] > 0 {
 		labels = append(labels, "#Returned to correct")
 	}
@@ -148,8 +188,8 @@ func (v *view) partnerPlansTab(h *screensv1.PageHeader) ([]*screensv1.PageBlock,
 		if program.Value != "" {
 			more = append(more, "program", program.Value)
 		}
-		cells := []*screensv1.PageCell{regional.Link(x.name, v.at(partnersPage, more...)), regional.Cell(regional.Count(x.by[planLate])), regional.Cell(regional.Count(x.by[planUndated])), regional.Cell(regional.Count(x.by[planAhead])), regional.Cell(regional.Count(x.by[planDone])), regional.Cell(regional.Count(x.by[planSure])), regional.Cell(regional.Count(len(x.schools))), regional.Cell(regional.Count(x.given)),
-			regional.Cell(regional.When(x.next))}
+		cells := []*screensv1.PageCell{regional.Link(x.name, v.at(partnersPage, more...)), regional.Cell(regional.Of(x.dated, x.given)), regional.Cell(regional.Of(x.did, x.given)), regional.Cell(regional.Count(x.by[planLate])), regional.Cell(regional.Count(x.by[planUndated])),
+			regional.Cell(regional.Count(x.by[planStarted])), regional.Cell(regional.Count(x.by[planDone])), regional.Cell(regional.Count(x.by[planSure])), regional.Cell(regional.Count(len(x.schools))), regional.Cell(regional.When(x.next))}
 		if by[planReturned] > 0 {
 			cells = append(cells, regional.Cell(regional.Count(x.by[planReturned])))
 		}
@@ -159,7 +199,7 @@ func (v *view) partnerPlansTab(h *screensv1.PageHeader) ([]*screensv1.PageBlock,
 		rows = append(rows, regional.RowOf(cells...))
 	}
 	totals := regional.Paged("Partners", "No partner holds a school in an EdTech program this year.", cols(labels...), rows, v.query, "partners_page")
-	totals.GetTable().Footnote = "One school can be given more than one piece of work, such as a training and a follow-up."
+	totals.GetTable().Footnote = "Planned is how much of the work given has a day, and Implemented how much was done and handed in with its document. One school can be given more than one piece of work, such as a training and a follow-up."
 
 	shown := slices.DeleteFunc(list, func(w given) bool { return state.Value != "" && w.state(v.today) != state.Value })
 	slices.SortStableFunc(shown, func(a, b given) int {
@@ -168,7 +208,7 @@ func (v *view) partnerPlansTab(h *screensv1.PageHeader) ([]*screensv1.PageBlock,
 		}
 		return cmp.Compare(place(a), place(b))
 	})
-	labels = []string{"School", "Standing", "Partner", "Work", "Day", "Program", "School ID", "District"}
+	labels = []string{"School", "Standing", "Partner", "Day", "Document", "Work", "Program", "School ID", "District"}
 	if v.several() {
 		labels = append(labels, "Country")
 	}
@@ -186,7 +226,7 @@ func (v *view) partnerPlansTab(h *screensv1.PageHeader) ([]*screensv1.PageBlock,
 		if w.Work == "" {
 			title = "Visit or training"
 		}
-		cells := []*screensv1.PageCell{regional.Badge(planStates.Label(s), planTones[s]), regional.Cell(w.PartnerName), regional.Cell(title), regional.Cell(day), regional.Cell(kindOf(w.Program).Short), regional.Cell(w.Code), regional.Cell(regional.OrNone(w.District))}
+		cells := []*screensv1.PageCell{regional.Badge(planStates.Label(s), planTones[s]), regional.Cell(w.PartnerName), regional.Cell(day), regional.Cell(w.document()), regional.Cell(title), regional.Cell(kindOf(w.Program).Short), regional.Cell(w.Code), regional.Cell(regional.OrNone(w.District))}
 		if v.several() {
 			cells = append(cells, regional.Cell(v.nameOfCountry(w.Country)))
 		}

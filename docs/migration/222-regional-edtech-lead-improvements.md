@@ -72,3 +72,9 @@ What was missing was one page of plan and work: the days stood school by school 
 - Work whose day has passed is one line on the Project Coordinator's To-Do.
 - EdTech loans needed no change: both already read them under Financing.
 - No right, role file or migration changed. A country with its own copy keeps its partners' plans there, and the page says so.
+
+The owner added the same day: the planning tool tracks planning and implementation by partner, and the work follows the application's partner workflow, from receiving the schools to scheduling, implementing and completing the activity by uploading its document (visit form or training attendance).
+
+- Checked, no change needed: EdTech work already uses that workflow. The partner receives the school under Assigned Schools, sets the day, starts, uploads and hands in; without the document it cannot be handed in. Project Monitoring and Country Planning Oversight count it at each step.
+- Added to Partner Plans: planned and implemented as a share of the work given to each partner, work that has started, and for every school which document the work needs and whether it is uploaded.
+- `TestPartnerWorkIsTrackedStepByStepAndNeedsItsDocument` walks through it for a training and up to the upload for a visit.
