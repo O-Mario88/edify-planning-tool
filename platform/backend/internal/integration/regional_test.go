@@ -129,6 +129,10 @@ func (r *regionalRun) hides(who, path string) {
 
 const clearRegional = `DO $$ DECLARE mine uuid[] := ARRAY(SELECT id FROM org_structure.region WHERE code LIKE 'ZT%'); tasks varchar[]; BEGIN
  tasks := ARRAY(SELECT task_id FROM org_structure.task WHERE region_id = ANY(mine));
+ DELETE FROM org_structure.briefing_reader WHERE briefing_id IN (SELECT id FROM org_structure.briefing WHERE region_id = ANY(mine));
+ DELETE FROM org_structure.briefing WHERE region_id = ANY(mine);
+ DELETE FROM org_structure.rating_band WHERE region_id = ANY(mine);
+ DELETE FROM org_structure.gap WHERE task_id = ANY(tasks);
  DELETE FROM program_lead.follow_up WHERE region_id = ANY(mine);
  DELETE FROM program_lead.report_event WHERE report_id IN (SELECT id FROM program_lead.report WHERE region_id = ANY(mine));
  DELETE FROM program_lead.report WHERE region_id = ANY(mine);
@@ -236,6 +240,16 @@ func startRegion(t *testing.T) *regionalRun {
 	return r
 }
 
+// entries are a menu's pages, the tabs of its entries among them.
+func entries(menu *screensv1.GetNavigationResponse) (out []*screensv1.NavItem) {
+	for _, section := range menu.GetSections() {
+		for _, item := range section.GetItems() {
+			out = append(append(out, item), item.GetPages()...)
+		}
+	}
+	return out
+}
+
 var regionalLink = regexp.MustCompile(`"(/regional/[^"]*)"`)
 
 // Every regional page a person's position opens answers, and so does every
@@ -254,7 +268,7 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 			queue = []string{"/dashboard"}
 		}
 		for _, section := range menu.GetSections() {
-			if p.position == "rpl" || p.position == "bto" {
+			if p.position == "rvp" || p.position == "rpl" || p.position == "bto" {
 				// This menu is in groups of its own.
 				for _, item := range section.GetItems() {
 					for _, x := range append([]*screensv1.NavItem{item}, item.GetPages()...) {

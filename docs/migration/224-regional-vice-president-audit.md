@@ -30,3 +30,54 @@ Manager read only the region they are appointed to. This replaces the rule of
 | Escalations, leave and the online learning report did not reach To-Do | They do, and leave it once answered | `internal/todos/rvp.go`, `region.go` |
 | To-Do opened the wrong Dashboard view for a budget | It opens the view with the budgets | `internal/todos/rvp.go` |
 | A budget or Work Plan of nothing could be sent | It is refused | `internal/moneydesk` |
+
+## The Vice President's pages
+
+- **Menu.** Eight entries instead of about sixty: Home, Countries, My Team,
+  Strategy and Planning, Program Oversight, Finance and Approvals, Impact and
+  Reports, Follow-ups. Every page it had is a tab, a link at the end of its
+  entry's first page, or in the account menu (`internal/regional/menu.go`).
+- **Home.** At most five figures, each with its page; the countries beside
+  each other; and "Requires my attention", where each problem says its cause,
+  whose it is and by when, with the follow-up on the same line
+  (`internal/regional/home.go`, `warnings.go`).
+- **Country profile.** One page for each country: a judgment, then tabs for
+  people, plan, schools, programs, money and follow-ups (`profile.go`). A
+  country kept in its own copy is said to be so, never drawn as nothing.
+- **Achievement.** Each priority is read whole, also above 100%, beside what
+  is due by today. The region sets its own bands and the most that one
+  priority may count towards a total (`ratings.go`, `goals.go`).
+- **Finance, impact, scorecards.** Money by country from budget to accounted;
+  results of schools with and without support, said to be a comparison and
+  not a cause; pages for each regional program (`finance.go`, `impact.go`,
+  `oversight.go`, `scorecards.go`).
+
+## Follow-ups that end when the figure does
+
+A follow-up starts from a problem that a figure shows ("explain", "correct" or
+"follow"). When the answer is accepted, the problem is watched, not solved.
+The daily job reads the figure again: once it is right, the follow-up is
+solved and the Vice President is told once. One closed by decision needs a
+reason and stays on record as not solved (`regional/gaps.go`,
+`regionaldesk/gaps.go`).
+
+## Reports the platform writes
+
+The daily job writes a report for each day, week, month, quarter, half-year
+and year that ended, once (`regional/briefings.go`,
+`regionaldesk/briefings.go`). Only the Vice President reads it until they
+approve it, and then only the people they ticked do. Until then they may
+comment and have the figures read again. An approved report does not change.
+
+## Early warnings
+
+Rules, not a trained model: each compares a figure with its target or with its
+own past, and says which. They can be shown to work here; whether they are
+right needs a season of real data.
+
+## Before production
+
+These need the owner's approval first: migrations `org_structure` 0008 and
+0009; the region limits; the Vice President's right to plan meetings; and the
+read right on three columns of `strategic_reserve_activation` in
+`deploy/db/roles.sql`.

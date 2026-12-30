@@ -173,7 +173,9 @@ func (v *view) plans() bool {
 // PlanActions are the buttons that plan each kind of work, for this page and
 // the Planning page.
 func PlanActions(a *orgstructure.Access) []*screensv1.PageAction {
-	if slices.ContainsFunc(a.Held, func(x orgstructure.Appointment) bool { return x.Position.Key == orgstructure.RPL }) {
+	if slices.ContainsFunc(a.Held, func(x orgstructure.Appointment) bool {
+		return x.Position.Key == orgstructure.RPL || x.Position.Key == orgstructure.RVP
+	}) {
 		// One form plans every kind of oversight (the owner, 2026-12-28).
 		return []*screensv1.PageAction{desk.Button("Schedule", Root+"/plan", true)}
 	}

@@ -209,6 +209,8 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return under("/regional/program/follow-ups", id), "Open Follow-up"
 	case begins("program_lead."):
 		return programLeadLink(strings.TrimPrefix(event, "program_lead."), id)
+	case begins("regional_briefing."):
+		return under("/regional/briefings", orgstructure.LongID(id)), "Open Report"
 	case begins("regional_task."):
 		return under("/regional/tasks", id), "Open Task"
 	case begins("regional_goal."):

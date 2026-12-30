@@ -50,7 +50,7 @@ func TestTheVicePresidentsFiguresAgree(t *testing.T) {
 		}
 		return strings.ReplaceAll(m[1], ",", "")
 	}
-	country := number(r.page("rvp", "/regional/countries/ug"), `(\d[\d,]*) schools have no confirmed SSA this year`)
+	country := number(r.page("rvp", "/regional/countries/ug?tab=schools"), `(\d[\d,]*) schools have no confirmed SSA this year`)
 	if operating := r.text(`SELECT count(*)::text FROM school s WHERE s.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM ssa_record x WHERE x.school_id = s.id AND x.deleted_at IS NULL AND x.verification_status = 'confirmed' AND x.fy = $1)`, fyNow()); country != operating {
 		t.Errorf("the country page counts %s schools without an assessment, the records say %s", country, operating)
 	}

@@ -97,8 +97,18 @@ func (v *view) tasks(args []string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	var waiting, late, open, done int
+	gaps, err := v.gapsOf(list)
+	if err != nil {
+		return nil, err
+	}
+	var waiting, late, open, watched, solved int
 	for _, t := range list {
+		switch gaps[t.ID].Outcome {
+		case Watching:
+			watched++
+		case Solved:
+			solved++
+		}
 		if t.open() {
 			open++
 		}
@@ -108,39 +118,43 @@ func (v *view) tasks(args []string) (*screensv1.GetPageResponse, error) {
 		if t.Status == "submitted" {
 			waiting++
 		}
-		if t.Status == "verified" {
-			done++
-		}
 	}
 	shown := list[:0:0]
 	state := v.query.Get("state")
 	for _, t := range list {
-		if state == "" || state == "open" && t.open() || state == "overdue" && t.overdue(v.today) || state == t.Status {
+		if state == "" || state == "open" && t.open() || state == "overdue" && t.overdue(v.today) || state == t.Status || state != "" && state == gaps[t.ID].Outcome {
 			if who := v.query.Get("person"); who == "" || who == t.Assignee {
 				shown = append(shown, t)
 			}
 		}
 	}
-	h := v.header("Tasks and Follow-ups", about)
+	h := v.header("Follow-ups", about)
 	if v.may(orgstructure.TasksAssign) {
+		h.Actions = append(h.Actions, desk.Button("Follow up", v.at(Root+"/tasks/follow-up"), false))
 		h.Actions = append(h.Actions, desk.Button("Assign task", v.at(Root+"/tasks/assign"), true))
 	}
 	filter := &screensv1.PageFilter{Name: "state", Label: "State", Value: state, Options: []*screensv1.PageFilterOption{{Label: "Every state"}, {Value: "open", Label: "Open"},
-		{Value: "overdue", Label: "Overdue"}, {Value: "submitted", Label: "Waiting for review"}, {Value: "returned", Label: "Returned"}, {Value: "verified", Label: "Accepted"}, {Value: "cancelled", Label: "Cancelled"}}}
+		{Value: "overdue", Label: "Overdue"}, {Value: "submitted", Label: "Waiting for review"}, {Value: "returned", Label: "Returned"}, {Value: "verified", Label: "Accepted"}, {Value: Watching, Label: "Closed, still watched"}, {Value: Solved, Label: "Solved"}, {Value: Closed, Label: "Closed by decision"}, {Value: "cancelled", Label: "Cancelled"}}}
 	return v.answer(h, v.filters(false, filter), strip("",
-		metric("Open", count(open), "Not yet accepted", v.at(v.path, "state", "open")),
+		metric("Open", count(open), "Asked and not yet accepted", v.at(v.path, "state", "open")),
 		metric("Overdue", count(late), "Past the due date", v.at(v.path, "state", "overdue")),
-		metric("Waiting for review", count(waiting), "Submitted to the RVP", v.at(v.path, "state", "submitted")),
-		metric("Accepted", count(done), "FY"+v.fy, v.at(v.path, "state", "verified"))),
-		v.taskTable("Tasks", "No task here.", shown, v.leads())), nil
+		metric("Waiting for review", count(waiting), "Answered, for the RVP to read", v.at(v.path, "state", "submitted")),
+		metric("Closed, still watched", count(watched), "Answered, and the figure is not right yet", v.at(v.path, "state", Watching)),
+		metric("Solved", count(solved), "The figure is right again", v.at(v.path, "state", Solved))),
+		v.taskTable("Follow-ups and tasks", "Nothing here.", shown, v.leads(), gaps)), nil
 }
 
-func (v *view) taskTable(title, empty string, list []Task, who bool) *screensv1.PageBlock {
+// taskTable is a list of tasks, with the problem each is about where gaps
+// holds one.
+func (v *view) taskTable(title, empty string, list []Task, who bool, gaps map[string]Gap) *screensv1.PageBlock {
 	columns := []*screensv1.PageColumn{col("Task")}
 	if who {
 		columns = append(columns, col("Responsible"))
 	}
 	columns = append(columns, col("Scope"), col("Due"), col("Urgency"), col("State"))
+	if len(gaps) > 0 {
+		columns = append(columns, col("Figure"), col("Problem"))
+	}
 	rows := []*screensv1.PageRow{}
 	for _, t := range list {
 		r := row(link(t.Title, Root+"/tasks/"+t.ID))
@@ -148,6 +162,11 @@ func (v *view) taskTable(title, empty string, list []Task, who bool) *screensv1.
 			r.Cells = append(r.Cells, cell(t.AssigneeName))
 		}
 		r.Cells = append(r.Cells, cell(t.scope(v.region.Name)), cell(t.Due.Format("2 Jan 2006")), cell(urgencies.Label(t.Urgency)), t.state(v.today))
+		if g, ok := gaps[t.ID]; ok {
+			r.Cells = append(r.Cells, g.moved(), g.solvedCell())
+		} else if len(gaps) > 0 {
+			r.Cells = append(r.Cells, cell(none), cell(none))
+		}
 		rows = append(rows, r)
 	}
 	return paged(title, empty, columns, rows, v.query, "tasks_page")
@@ -167,7 +186,7 @@ func (v *view) task(id string) (*screensv1.GetPageResponse, error) {
 	}
 	t := list[0]
 	region, _ := v.Structure.Region(t.RegionID)
-	h := &screensv1.PageHeader{Eyebrow: region.Name, Title: t.Title, BackLabel: "Tasks and Follow-ups", BackHref: Root + "/tasks",
+	h := &screensv1.PageHeader{Eyebrow: region.Name, Title: t.Title, BackLabel: "Follow-ups", BackHref: Root + "/tasks",
 		Description: "Assigned by " + t.AssignerName + " to " + t.AssigneeName}
 	h.Badges = []*screensv1.PageBadge{{Text: t.state(v.today).Text, Tone: t.state(v.today).Tone}}
 	do := func(label, action string, primary bool) {
@@ -197,6 +216,17 @@ func (v *view) task(id string) (*screensv1.GetPageResponse, error) {
 			do("Cancel", "cancel", false)
 		}
 	}
+	gaps, err := v.gapsOf(list)
+	if err != nil {
+		return nil, err
+	}
+	gap, about := gaps[t.ID]
+	if about && t.Assigner == v.Person.UserID && t.Status == "verified" && gap.Ask != "correct" && gap.Outcome != Solved {
+		h.Actions = append(h.Actions, raiseAgain(t, gap, v.codeOf(t.Countries)))
+	}
+	if about && t.Assigner == v.Person.UserID && gap.Outcome == Watching {
+		do("Close by decision", "close", false)
+	}
 	facts := []*screensv1.PageFact{{Label: "Responsible", Value: t.AssigneeName}, {Label: "Scope", Value: t.scope(region.Name)}, {Label: "Due", Value: t.Due.Format("2 Jan 2006")},
 		{Label: "Urgency", Value: urgencies.Label(t.Urgency)}, {Label: "Expected deliverable", Value: orNone(t.Expected)},
 		{Label: "Related priority", Value: orNone(t.Goal)}, {Label: "Evidence", Value: map[bool]string{true: "Required", false: "Optional"}[t.EvidenceRequired]}}
@@ -222,7 +252,11 @@ func (v *view) task(id string) (*screensv1.GetPageResponse, error) {
 	if t.Follows != "" {
 		facts = append(facts, &screensv1.PageFact{Label: "Follows up", Value: "Earlier task", Href: Root + "/tasks/" + t.Follows})
 	}
-	return v.answer(h, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Facts{Facts: &screensv1.PageFacts{Facts: facts}}},
+	var problem *screensv1.PageBlock
+	if about {
+		problem = gap.panel()
+	}
+	return v.answer(h, problem, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Facts{Facts: &screensv1.PageFacts{Facts: facts}}},
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "What is asked", Items: items}}}, files, history), nil
 }
 

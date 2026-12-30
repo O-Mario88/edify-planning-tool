@@ -1435,3 +1435,6 @@ GRANT SELECT (created_at) ON bt_loan_use_result TO edify_gateway_ro;
 GRANT SELECT (baseline_indicators) ON bt_loan_impact_assessment TO edify_gateway_ro;
 GRANT SELECT (proposed_code) ON bt_loan_purpose_proposal TO edify_gateway_ro;
 GRANT SELECT (updated_at) ON bt_teacher_degree_beneficiary TO edify_gateway_ro;
+-- The Regional Vice President's Finance page: whether a country asks to use
+-- its strategic reserve (docs/migration/224-regional-vice-president-audit.md).
+GRANT SELECT (id, reserve_id, status) ON strategic_reserve_activation TO edify_gateway_ro;

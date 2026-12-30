@@ -101,7 +101,9 @@ func (s *Service) Draw(d *desk.Desk) {
 		return view == "trainings" && c.Query.Get("tab") == "" || view == "" && c.Query.Get("tab") == "" && c.Person.RoleKey() == "CountryDirector"
 	}, owned))
 	d.Draw("/dashboard", s.shows(portfolio{}, func(c *desk.Call, page *screensv1.GetPageResponse) bool {
-		return slices.Contains([]string{"ProjectCoordinator", "RegionalVicePresident"}, c.Person.RoleKey()) && c.Query.Get("view") == ""
+		// The Vice President's Home is short; this is on its fuller view.
+		view := c.Query.Get("view")
+		return c.Person.RoleKey() == "ProjectCoordinator" && view == "" || c.Person.RoleKey() == "RegionalVicePresident" && view == "operations"
 	}, s.byRole))
 	d.Draw("/(?:edtech/workspace|regional/edtech)", s.shows(portfolio{}, firstTab, s.byRole))
 }

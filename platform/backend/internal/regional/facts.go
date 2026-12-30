@@ -294,7 +294,7 @@ func (s *Service) people(ctx context.Context, countries []string, fy string, tod
 	return cached(ctx, s, "people/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) (map[string]People, error) {
 		out := map[string]People{}
 		// A leave's days are kept as text, so they compare as text.
-		rows, err := s.db.Query(ctx, `WITH staff AS MATERIALIZED (SELECT sp.id, al.country_id::text AS country FROM staff_profile sp
+		rows, err := s.db.Query(ctx, `WITH staff AS MATERIALIZED (SELECT sp.id, sp.user_id, al.country_id::text AS country FROM staff_profile sp
    JOIN "user" u ON u.id = sp.user_id AND u.is_active AND u.deleted_at IS NULL JOIN country_registry.country_alias al ON al.alias = sp.country
    WHERE sp.deleted_at IS NULL AND al.country_id::text = ANY($1::text[]))
  SELECT c.id::text, (SELECT count(*) FROM staff s WHERE s.country = c.id::text),
@@ -310,7 +310,7 @@ func (s *Service) people(ctx context.Context, countries []string, fy string, tod
   (SELECT count(DISTINCT r.staff_id) FROM hr_performance_review r JOIN staff s ON s.id = r.staff_id WHERE s.country = c.id::text AND r.fy = $2 AND r.manager_assessed_at IS NOT NULL),
   (SELECT count(*) FROM pd_request p JOIN staff s ON s.id = p.staff_id WHERE s.country = c.id::text AND p.fy = $2 AND p.submitted_at IS NOT NULL),
   (SELECT count(*) FROM pd_request p JOIN staff s ON s.id = p.staff_id WHERE s.country = c.id::text AND p.fy = $2 AND p.marked_complete_at IS NOT NULL),
-  (SELECT count(*) FROM (SELECT a.responsible_staff_id FROM activity a JOIN staff s ON s.id = a.responsible_staff_id WHERE s.country = c.id::text AND a.fy = $2
+  (SELECT count(*) FROM (SELECT s.id FROM activity a JOIN staff s ON a.responsible_staff_id IN (s.id, s.user_id) WHERE s.country = c.id::text AND a.fy = $2
      AND a.deleted_at IS NULL AND a.status = ANY($4::text[]) AND a.planned_date < $5::date GROUP BY 1 HAVING count(*) >= 10) late)
  FROM country_registry.country c WHERE c.id::text = ANY($1::text[])`, countries, fy, today.Format(time.DateOnly), rules.NotStarted, today)
 		if err != nil {

@@ -104,7 +104,7 @@ func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.
 	}
 	actiondesk.Draw(d)
 	d.Add((&messagedesk.Service{Files: files}).Routes()...)
-	d.Add((&regionaldesk.Service{Files: files, Work: extrawork.NewService(pool, time.Now)}).Routes()...)
+	d.Add((&regionaldesk.Service{Files: files, Work: extrawork.NewService(pool, time.Now), Region: region}).Routes()...)
 	region.Draw(d)
 	technology := edtech.NewService(pool, time.Now, region)
 	technology.Files, technology.Plans, technology.Partners, technology.Notices = files, save, partners.Work, partners.Notices

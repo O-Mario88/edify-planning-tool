@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -40,9 +41,10 @@ func rvpTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 		return nil, nil
 	}
 	approval := func(id, title, description, linked, url string) todo {
+		shape, _, _ := strings.Cut(url, "?")
 		return todo{ID: id, Title: title, Description: description, Category: "Approvals", Priority: "high",
 			StatusKey: "waiting_me", StatusLabel: "Waiting on Me", StatusTone: "warning", DueLabel: "—", DueTone: "neutral",
-			Actionable: true, Linked: linked, ActionLabel: "Review", ActionURL: url, Shape: url, Due: &r.today}
+			Actionable: true, Linked: linked, ActionLabel: "Review", ActionURL: url, Shape: shape, Due: &r.today}
 	}
 	rows, err := s.db.Query(ctx, `SELECT id, month_key, total_amount, activity_count FROM monthly_work_plan_budget
 WHERE fy = $1 AND status = $2 ORDER BY month_key ASC`, r.fy, rvpPending)

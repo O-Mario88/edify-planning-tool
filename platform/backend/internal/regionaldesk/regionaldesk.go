@@ -31,11 +31,13 @@ type Service struct {
 	// Work is the existing assignment engine: a regional task is one of its
 	// assignments and moves through its states.
 	Work *extrawork.Service
+	// Region reads the figures a follow-up starts from.
+	Region *regional.Service
 }
 
 // Routes are the region's saves.
 func (s *Service) Routes() []desk.Route {
-	list := slices.Concat(structureRoutes(), s.taskRoutes(), goalRoutes(), onlineRoutes(), adviceRoutes())
+	list := slices.Concat(structureRoutes(), s.taskRoutes(), goalRoutes(), onlineRoutes(), adviceRoutes(), s.briefingRoutes())
 	for i := range list {
 		list[i].Open = true
 	}

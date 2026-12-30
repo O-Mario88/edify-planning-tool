@@ -128,7 +128,7 @@ type Position struct {
 var Positions = []Position{
 	{Key: RVP, Title: "Regional Vice President", Short: "RVP", Role: "RegionalVicePresident", Department: "Regional Leadership", Scope: ScopeRegion, Seats: 1,
 		Grants: []string{Overview, DirectReports, Countries, Priorities, PrioritiesSet, WorkPlan, Performance, Programs, HumanResources, Business,
-			EdTech, EdTechApprove, OnlineTraining, Budget, Reports, TasksAssign, StructureView}, Page: "/dashboard"},
+			EdTech, EdTechApprove, OnlineTraining, Budget, Reports, Meetings, TasksAssign, StructureView}, Page: "/dashboard"},
 	{Key: HRD, Title: "HR Director", Short: "HRD", Role: "HumanResources", Department: "Human Resources", Scope: ScopeRegion, Seats: 1,
 		Oversees: []string{"HumanResources"}, Grants: []string{HumanResources, StructureView, Reports, Recommend}, Page: "/regional/hr"},
 	{Key: ACD, Title: "Associate Country Director", Short: "ACD", Role: "AssociateCountryDirector", Department: "Country Operations", Scope: ScopeCountries,

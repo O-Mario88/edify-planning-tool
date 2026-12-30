@@ -267,9 +267,17 @@ type Result struct {
 	Goals  []Held
 	// Contract is the existing contract's percentage; Pct both together.
 	Contract, Pct *float64
+	// Expected is what Pct should be by today: the parts of the year's
+	// targets that are due.
+	Expected *float64
+	// credit is the most one priority counted towards Pct.
+	credit float64
 	// Why says why there is no percentage.
 	Why string
 }
+
+// Against is a person's performance against what should be done by today.
+func (r Result) Against() *float64 { return against(r.Pct, r.Expected) }
 
 // Held is one goal a person holds.
 type Held struct {
@@ -277,6 +285,8 @@ type Held struct {
 	Share
 	Measured measure
 	Standing
+	// Expected is the percentage of the target that is due by today.
+	Expected *float64
 }
 
 // Credited are the countries whose records count toward one holder's share of
@@ -310,8 +320,8 @@ func Credited(st *orgstructure.Structure, regionID, goalMeasure string, shares [
 }
 
 // result is a holder's performance: Σ(achievement × weight) ÷ Σ weights over
-// what can be measured. An achievement counts up to 100, as the existing
-// contract's overall does. What cannot be measured is left out, never zero.
+// what can be measured. An achievement counts up to the region's own limit,
+// 100 unless it set another. What cannot be measured is left out, never zero.
 func (s *Service) result(ctx context.Context, st *orgstructure.Structure, a orgstructure.Appointment, goals []Goal, shares []Share, fy string, today time.Time) (Result, error) {
 	r := Result{Holder: a}
 	sum, weights := 0.0, 0.0
@@ -329,8 +339,17 @@ func (s *Service) result(ctx context.Context, st *orgstructure.Structure, a orgs
 		if h.Standing, err = s.stand(ctx, h.Measured, Credited(st, a.RegionID, h.Goal.Measure, shares, x), x.Reported, x.Target, fy, today); err != nil {
 			return r, err
 		}
+		if x.Target > 0 {
+			h.Expected = ptr(x.expected(h.Measured.Rate, fy, today) / x.Target * 100)
+		}
 		r.Goals = append(r.Goals, h)
 	}
+	bands, err := ReadBands(ctx, s.db, a.RegionID)
+	if err != nil {
+		return r, err
+	}
+	r.credit = bands.Credit
+	due := 0.0
 	if a.Position.Key == orgstructure.RPL && len(r.Goals) > 0 {
 		approved, err := Weights(ctx, s.db, a.RegionID, fy)
 		if err != nil {
@@ -342,8 +361,11 @@ func (s *Service) result(ctx context.Context, st *orgstructure.Structure, a orgs
 	}
 	for _, h := range r.Goals {
 		if h.Pct != nil {
-			sum += math.Min(*h.Pct, 100) * h.Weight
+			sum += math.Min(*h.Pct, bands.Credit) * h.Weight
 			weights += h.Weight
+			if h.Expected != nil {
+				due += *h.Expected * h.Weight
+			}
 		}
 	}
 	if a.StaffID != "" {
@@ -355,14 +377,14 @@ func (s *Service) result(ctx context.Context, st *orgstructure.Structure, a orgs
 			r.Contract = contract.Pct
 			// The contract weighs as much as all the RVP's goals together.
 			w := math.Max(weights, 1)
-			sum += math.Min(*contract.Pct, 100) * w
+			sum += math.Min(*contract.Pct, bands.Credit) * w
+			due += gone(fy, 0, today) * 100 * w
 			weights += w
 		}
 	}
 	switch {
 	case weights > 0:
-		pct := sum / weights
-		r.Pct = &pct
+		r.Pct, r.Expected = ptr(sum/weights), ptr(due/weights)
 	case !a.Working:
 		r.Why = "The account no longer holds this role"
 	case len(r.Goals) > 0:

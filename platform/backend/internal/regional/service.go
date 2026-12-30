@@ -56,6 +56,9 @@ type Service struct {
 	Elsewhere func(code string) bool
 	// LoansAbroad reads what those countries sent about their loans, by code.
 	LoansAbroad func(context.Context) (map[string]Abroad, error)
+	// Waiting is what a reader's To-Do holds for their own decision. Nil
+	// leaves Home with the warnings alone.
+	Waiting func(context.Context, auth.Principal) ([]Matter, error)
 }
 
 // Abroad is what a country kept in its own copy sent about its loans, or why
@@ -148,6 +151,9 @@ func init() {
 		"reports":                 {permission: orgstructure.Reports, build: (*view).reports},
 		"structure":               {permission: orgstructure.StructureView, build: (*view).structure},
 		"tasks":                   {anyone: true, build: (*view).tasks},
+		"warnings":                {permission: orgstructure.DirectReports, build: (*view).warnings},
+		"impact":                  {permission: orgstructure.Countries, build: (*view).impact},
+		"briefings":               {anyone: true, build: (*view).briefings},
 		"workspace":               {anyone: true, build: (*view).workspace},
 	}
 }
@@ -170,6 +176,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	out, err := pg.build(v, parts[1:])
 	if err != nil {
 		return nil, true, err
+	}
+	if more := v.further(); more != nil && len(parts) == 1 {
+		out.Blocks = append(out.Blocks, more)
 	}
 	if out.WebPath == "" {
 		out.WebPath = strings.TrimSuffix(path, "/")

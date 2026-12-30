@@ -623,7 +623,7 @@ func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
 	r.saves("retl", "/edtech/reviews/new", f("country", r.uganda, "on", r.day(0)))
 	r.saves("pc", "/edtech/events/new", f("title", "Day", "kind", "partner", "country", r.uganda, "on", r.day(-1), "venue", "Kampala", "expected", "10"))
 	r.saves("pc", "/edtech/schools/"+r.core+"/need", f("need", "Reading"))
-	expect := map[string]int{"retl": 7, "pc": 6, "rvp": 7, "cd": 7, "ia": 5, "bto": 2, "admin": 1, "pl": 3, "otc": 1, "cceo": 1}
+	expect := map[string]int{"retl": 7, "pc": 6, "rvp": 6, "cd": 7, "ia": 5, "bto": 2, "admin": 1, "pl": 3, "otc": 1, "cceo": 1}
 	for _, who := range []string{"retl", "pc", "rvp", "cd", "ia", "bto", "admin", "pl", "acd", "rpl", "otc", "hrd", "cceo"} {
 		menu, err := navigationOf(r.tokens[who])
 		if err != nil {
@@ -637,6 +637,14 @@ func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
 						t.Errorf("%s has no drawing in the menu", item.GetUrl())
 					}
 					queue = append(queue, item.GetUrl())
+				}
+			}
+		}
+		if who == "rvp" {
+			// Their menu is short: these pages are linked under Programs.
+			for _, m := range technologyLink.FindAllStringSubmatch(r.page(who, "/regional/programs"), -1) {
+				if !slices.Contains(queue, m[1]) {
+					queue = append(queue, m[1])
 				}
 			}
 		}

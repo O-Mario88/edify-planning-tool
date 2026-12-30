@@ -40,6 +40,9 @@ type VicePresident struct {
 	// Region is the overview of the region the reader leads, drawn on top;
 	// ok is false for one who leads none.
 	Region func(context.Context, auth.Principal, url.Values) (blocks []*screensv1.PageBlock, ok bool, err error)
+	// Home is the short page a reader who leads a region opens on. The fuller
+	// views stay at ?view=.
+	Home func(context.Context, auth.Principal, url.Values) (page *screensv1.GetPageResponse, ok bool, err error)
 }
 
 // vpFigures is what both views read.
@@ -59,6 +62,11 @@ type vpFigures struct {
 
 // Page is the dashboard.
 func (v VicePresident) Page(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, error) {
+	if v.Home != nil && query.Get("view") == "" {
+		if page, leads, err := v.Home(ctx, p, query); err != nil || leads {
+			return page, err
+		}
+	}
 	now := v.Now()
 	fy, years := yearOf(query, now)
 	view := viewOf(query, vpViews)

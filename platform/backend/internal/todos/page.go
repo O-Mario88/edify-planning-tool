@@ -55,7 +55,16 @@ type queue struct {
 // (a stable sort, so equal rows keep their builders' order), and counted.
 func buildQueue(role string, rows []todo) (queue, error) {
 	kept := make([]todo, 0, len(rows))
+	filed := map[string]bool{}
 	for _, t := range rows {
+		filed[t.ID] = true
+	}
+	for _, t := range rows {
+		// The Vice President's own line for a monthly budget says more than
+		// the approval chain's, so one budget is one line.
+		if id, chain := strings.CutPrefix(t.ID, "cmb-rvp-"); chain && filed["rvp-mwpb-"+id] {
+			continue
+		}
 		// A regional, teacher learning or EdTech page opens by the person's position, not by
 		// their role, so no role gate knows it. One loan opens for whoever the
 		// loan is asked of.

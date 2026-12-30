@@ -25,10 +25,14 @@ var usualReminders = []string{"10080", "4320", "1440", "60", "15"}
 // usually met.
 var oversightGroups = desk.Choices{{"directors", "Country Directors"}, {"leads", "Program Leads"}, {"officers", "CCEOs"}, {"assessors", "Impact Assessment"}, {"coordinators", "Project Coordinators"}, {groupPartners, "Training partners"}}
 
+// directorMeetings are what the Regional Vice President plans: meetings with
+// the people who report to them, never field work.
+var directorMeetings = []string{"REGIONAL_CD_MEETING", "REGIONAL_STRATEGY_MEETING", "REGIONAL_COUNTRY_REVIEW", "REGIONAL_QUARTERLY_REVIEW"}
+
 // scheduleForm is the Regional Program Lead's one form for every kind of
 // oversight: what, when, which countries and who. A field shows only when the
 // activity chosen needs it, and the rest waits under More choices.
-func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screensv1.PageDrawer, error) {
+func (s *Service) scheduleForm(c *desk.Call, position string, in []orgstructure.Country) (*screensv1.PageDrawer, error) {
 	q := c.Query
 	type line struct{ ID, Name, Code, Category string }
 	list, err := desk.Rows[line](c, `SELECT i.id, i.display_name, i.stable_code, i.programme_category FROM activity_catalogue_item i WHERE i.status = 'active' AND i.workflow_kind = 'field_event' AND i.non_school_allowed AND i.stable_code LIKE 'REGIONAL%' AND i.stable_code <> ALL($1) ORDER BY i.display_name, i.id`, orgstructure.ClosedActivities(orgstructure.RPL))
@@ -37,6 +41,9 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 	}
 	activities, item, title := desk.Choices{}, q.Get("item"), "Schedule"
 	of, coach, others := map[string][]string{}, []string{"-"}, []string{""}
+	if position == orgstructure.RVP {
+		list = slices.DeleteFunc(list, func(x line) bool { return !slices.Contains(directorMeetings, x.Code) })
+	}
 	for _, x := range list {
 		kind := KindOf(x.Code, x.Category)
 		of[kind] = append(of[kind], x.ID)

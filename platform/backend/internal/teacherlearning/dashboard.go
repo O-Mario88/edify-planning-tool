@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
@@ -160,6 +162,16 @@ func (v *view) coursePerformance() (*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
+	learning, stopped := map[string]int{}, map[string]int{}
+	now, err := v.s.DB.Query(v.ctx, `SELECT k.id::text, `+tally("active")+`, `+tally("inactive")+` FROM `+from+` WHERE `+w.sql()+` GROUP BY 1`, w.args...)
+	if err != nil {
+		return nil, fail("counting who is learning now", err)
+	}
+	var course string
+	var active, idle int
+	if _, err := pgx.ForEachRow(now, []any{&course, &active, &idle}, func() error { learning[course], stopped[course] = active, idle; return nil }); err != nil {
+		return nil, fail("counting who is learning now", err)
+	}
 	targets, err := v.targets()
 	if err != nil {
 		return nil, err
@@ -178,9 +190,13 @@ func (v *view) coursePerformance() (*screensv1.PageBlock, error) {
 		for _, y := range years {
 			f.add(funnel(y.Courses[k.Code]))
 		}
-		rows = append(rows, regional.RowOf(append([]*screensv1.PageCell{regional.Link(k.Name, v.at("/courses/"+k.ID)), regional.Cell(regional.Count(targets[k.ID]))}, f.cells()...)...))
+		rate := regional.Percent(regional.ShareOf(f.Completed, f.Onboarded))
+		cells := append([]*screensv1.PageCell{regional.Link(k.Name, v.at("/courses/"+k.ID)), regional.Cell(regional.Count(targets[k.ID]))}, f.cells()...)
+		rows = append(rows, regional.RowOf(append(cells, regional.Cell(rate), regional.Cell(regional.Count(learning[k.ID])), regional.Cell(regional.Count(stopped[k.ID])))...))
 	}
-	return regional.Table("Course performance, FY"+v.fy, "No course is open for online learning yet.", cols("Course", "#Target", "#Registered", "#Approved", "#Onboarded", "#Started", "#Completed", "#Certified"), rows), nil
+	b := regional.Table("Course performance, FY"+v.fy, "No course is open for online learning yet.", cols("Course", "#Target", "#Registered", "#Approved", "#Onboarded", "#Started", "#Completed", "#Certified", "#Completion rate", "#Active now", "#Stopped"), rows)
+	b.GetTable().Footnote = "Completion rate: of the teachers onboarded. Active and stopped are read from a progress report of the last 30 days; without one, a teacher is in neither."
+	return b, nil
 }
 
 // funnelBy counts registrations by one of their parts.
