@@ -12,6 +12,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/escalations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
 
 // The RVP's and the Country Director's executive rows (todo_service
@@ -86,6 +87,25 @@ WHERE fy = $1 AND status = $2 ORDER BY created_at ASC, id ASC`, r.fy, rvpPending
 	})
 	if err != nil {
 		return nil, err
+	}
+	rows, err = s.db.Query(ctx, `SELECT DISTINCT fy FROM hr_strategic_priority WHERE level = 'country' AND country_id = $1 AND cycle_id IS NOT NULL
+AND status <> 'published' AND fy >= $2 ORDER BY fy`, homecountry.Name, r.fy)
+	if err != nil {
+		return nil, err
+	}
+	years, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	for _, fy := range years {
+		a, err := targets.ReadAgreement(ctx, s.db, fy)
+		if err != nil {
+			return nil, err
+		}
+		if a != nil && a.Waits() {
+			annual = append(annual, approval("rvp-priorities-"+fy, "Agree "+homecountry.Name+"'s Priorities FY "+fy,
+				"The Country Director has confirmed every figure and publishes them once you agree.", "Country Priorities · FY "+fy, "/strategic-priorities?fy="+fy))
+		}
 	}
 	raised, err := vicePresidentEscalations(ctx, s, r)
 	if err != nil {

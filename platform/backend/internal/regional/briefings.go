@@ -184,14 +184,14 @@ func (s *Service) Write(ctx context.Context, st *orgstructure.Structure, region 
 	summary = append(summary, fmt.Sprintf("%s open, %s of them serious.", plural(len(issues), "warning is", "warnings are"), count(grave)))
 	out := []Section{{Title: "Executive summary", Lines: summary}}
 
-	table := Section{Title: "What was done in these days", Columns: []string{"Country", "Activities", "Visits", "Trainings", "Teachers and leaders", "Schools reached", "SSAs confirmed", "Paid out"}, Lines: []string{"Activities, visits and trainings: done of planned."}}
+	table := Section{Title: "What was done in these days", Columns: []string{"Country", "Activities planned", "Activities achieved", "Visits planned", "Visits achieved", "Trainings planned", "Trainings achieved", "Teachers and leaders", "Schools reached", "SSAs confirmed", "Paid out"}, Lines: []string{"The percentages are of what was planned for these days."}}
 	for _, c := range v.countries {
 		if s.elsewhere(c) {
 			table.Rows = append(table.Rows, []string{c.Name, "Kept in its own copy"})
 			continue
 		}
 		h := during[c.ID]
-		table.Rows = append(table.Rows, []string{c.Name, of(h.Done, h.Planned), of(h.Visits, h.VisitsPlanned), of(h.Trainings, h.TrainingsPlanned), big(h.People), count(h.Schools), count(h.Confirmed), money(purse[c.ID].Currency, h.Paid)})
+		table.Rows = append(table.Rows, []string{c.Name, count(h.Planned), withPart(h.Done, h.Planned), count(h.VisitsPlanned), withPart(h.Visits, h.VisitsPlanned), count(h.TrainingsPlanned), withPart(h.Trainings, h.TrainingsPlanned), big(h.People), count(h.Schools), count(h.Confirmed), money(purse[c.ID].Currency, h.Paid)})
 	}
 	out = append(out, table)
 
@@ -504,7 +504,7 @@ func numeric(s string) bool {
 	if len(fields) == 0 {
 		return true
 	}
-	_, err := strconv.ParseFloat(strings.NewReplacer(",", "", "%", "", "+", "").Replace(fields[len(fields)-1]), 64)
+	_, err := strconv.ParseFloat(strings.NewReplacer(",", "", "%", "", "+", "", "(", "", ")", "").Replace(fields[len(fields)-1]), 64)
 	return err == nil
 }
 

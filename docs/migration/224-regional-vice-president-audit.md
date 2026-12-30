@@ -131,8 +131,38 @@ payments, as Business Transformation counts it. It shows only to positions that
 may read loans.
 The periodic reports show visits, trainings and people beside activities.
 
+**Planned and achieved** have their own columns ("Achieved should have both
+numbers and percentage. do it for all"): "742 (91.6%)". Regional Numbers now
+has five tables, and Countries, Work Plan, Program Oversight, a country's
+teams, projects and partners, financial training, EdTech programs and the
+periodic reports follow. The plan for people is the number for each school
+times the schools invited; for SSA, the schools with a visit or training that
+collects one. Loans have no plan. Headings over several columns are now drawn
+on phones too (`PhoneTable.tsx`, `PageTableView.tsx`).
+
+**From priorities to the budget.** The owner's steps: "Country priorities are
+agreed by CD and RVP, IA and PLs Set target based on each PL, Each PL
+distribute targets to their CCEOs ... CD sets the cost of each activities.
+every activities planned will be automatically attached to a budget. CD plan
+admin budget which is part of the monthly budget." Two steps differed:
+
+- The Country Director published the year's priorities alone. Now the Regional
+  Vice President answers first, from their To-Do: agrees, or asks for changes
+  with a note (`/strategic-priorities/agree/<year>`). The answer is a row on
+  the audit log that names every milestone and its version, so a figure
+  changed afterwards is asked about again (`targets/agreement.go`,
+  `targetdesk/agreement.go`; Django: `apps/hr/priority_services.py`). No table
+  or permission was added. Years already published are left as they are.
+- A Program Lead had no say in the target their team received. They can now
+  ask for another one, and Impact Assessment decides (`targetdesk/amend.go`).
+
+The rate card, the budget that fills itself and the admin plan already worked
+as described.
+
 Tests: `TestTheVicePresidentSetsNoCountryTarget`,
-`TestTheRegionsNumbersReadByMonthQuarterAndYear`, `regional/numbers_test.go`
+`TestTheRegionsNumbersReadByMonthQuarterAndYear`,
+`TestACountryPriorityBecomesAnOfficersResult`, `regional/numbers_test.go`,
+`apps/hr/test_target_distribution.py`
 and `apps/hr/test_master_priority_editor_authority.py`.
 
 ## What was left
@@ -151,4 +181,6 @@ These need the owner's approval first: migrations `org_structure` 0008 and
 0009 (and the earlier `fund_requests` 0021, see above); the region limits; the Vice President's right to plan meetings; the two rights
 the Vice President loses over countries' priorities; and the
 read right on three columns of `strategic_reserve_activation` in
-`platform/deploy/db/roles.sql`.
+`platform/deploy/db/roles.sql`, where
+`activity.leaders_per_school` is a new read right too; and publishing a
+country's priorities only after the Vice President agrees them.

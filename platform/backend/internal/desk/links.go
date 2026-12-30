@@ -435,6 +435,8 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return "/pulse/" + id, "Answer the survey"
 	case kind == "pd_request" && id != "":
 		return "/my-professional-development/request?id=" + id, "Open Request"
+	case begins("country_priorities."):
+		return "/target-distribution", "Open Target Distribution"
 	case begins("target_allocation."):
 		switch {
 		case role == "cceo":

@@ -183,16 +183,15 @@ func (s *Service) hands(ctx context.Context, countries []string, fy string, toda
 const leadRole = "Program Lead"
 
 func handRow(x Hand, href string, second string) *screensv1.PageRow {
-	done := share(x.DueDone, x.Due)
 	late := cell(count(x.Late))
 	if x.Late > 0 {
 		late.Tone = "danger"
 	}
-	return row(link(x.Name, href), cell(second), cell(count(x.Schools)), cell(percent(share(x.Supported, x.Schools))), cell(count(x.Planned)), &screensv1.PageCell{Text: percent(done), Tone: tone(done)}, late)
+	return row(link(x.Name, href), cell(second), cell(count(x.Schools)), cell(percent(share(x.Supported, x.Schools))), cell(count(x.Planned)), cell(count(x.Due)), reachedCell(x.DueDone, x.Due), late)
 }
 
 func handColumns(second *screensv1.PageColumn) []*screensv1.PageColumn {
-	return []*screensv1.PageColumn{col("Name"), second, num("Schools held"), num("Schools supported"), num("Activities planned"), num("Done of what was due"), num("Overdue")}
+	return []*screensv1.PageColumn{col("Name"), second, num("Schools held"), num("Schools supported"), num("Activities planned"), num("Due by today"), num("Achieved of due"), num("Overdue")}
 }
 
 // handTables are the Program Leads, each with their team's work added, and
@@ -360,12 +359,12 @@ func (v *view) countryProjects(c orgstructure.Country) (*screensv1.PageBlock, er
 	var schools, planned, due, done int
 	out := []*screensv1.PageRow{}
 	if _, err := pgx.ForEachRow(rows, []any{&id, &name, &status, &schools, &planned, &due, &done}, func() error {
-		out = append(out, row(cell(name), cell(desk.Upper1(orNone(strings.ReplaceAll(status, "_", " ")))), cell(count(schools)), cell(count(planned)), &screensv1.PageCell{Text: percent(share(done, due)), Tone: tone(share(done, due))}))
+		out = append(out, row(cell(name), cell(desk.Upper1(orNone(strings.ReplaceAll(status, "_", " ")))), cell(count(schools)), cell(count(planned)), cell(count(due)), reachedCell(done, due)))
 		return nil
 	}); err != nil {
 		return nil, fmt.Errorf("regional: reading a country's projects: %w", err)
 	}
-	return paged("Special projects with work this year", "No special project has work in "+c.Name+" this year.", []*screensv1.PageColumn{col("Project"), col("State"), num("Schools"), num("Activities planned"), num("Done of what was due")}, out, v.query, "projects_page"), nil
+	return paged("Special projects with work this year", "No special project has work in "+c.Name+" this year.", []*screensv1.PageColumn{col("Project"), col("State"), num("Schools"), num("Activities planned"), num("Due by today"), num("Achieved of due")}, out, v.query, "projects_page"), nil
 }
 
 func (v *view) countryPartners(c orgstructure.Country) (*screensv1.PageBlock, error) {
@@ -383,12 +382,12 @@ func (v *view) countryPartners(c orgstructure.Country) (*screensv1.PageBlock, er
 		if id != "" {
 			first = link(name, "/partners/"+id)
 		}
-		out = append(out, row(first, cell(count(schools)), cell(count(planned)), cell(of(done, due)), &screensv1.PageCell{Text: percent(share(done, due)), Tone: tone(share(done, due))}, cell(count(checked))))
+		out = append(out, row(first, cell(count(schools)), cell(count(planned)), cell(count(due)), reachedCell(done, due), cell(count(checked))))
 		return nil
 	}); err != nil {
 		return nil, fmt.Errorf("regional: reading a country's partners: %w", err)
 	}
-	return paged("Partners at work this year", "No partner was given work in "+c.Name+" this year.", []*screensv1.PageColumn{col("Partner"), num("Schools"), num("Activities given"), num("Delivered of what was due"), num("Share"), num("Verified")}, out, v.query, "partners_page"), nil
+	return paged("Partners at work this year", "No partner was given work in "+c.Name+" this year.", []*screensv1.PageColumn{col("Partner"), num("Schools"), num("Activities planned"), num("Due by today"), num("Achieved of due"), num("Verified")}, out, v.query, "partners_page"), nil
 }
 
 // countryFinance is the Finance page for the country alone, without its

@@ -158,7 +158,8 @@ styled only the view you happened to enter from.{% endcomment %}
   {% if is_cd and not published %}
   <aside class="ia-master-alert" aria-label="Master publication">
     <div><strong>Publication is the control point</strong><p>Once every source figure is confirmed, publish and lock the Uganda master so IA can distribute the approved field priorities.</p></div>
-    {% if canPublish %}
+    {% if canPublish and not agreement.agreed %}<button type="button" class="ia-button" disabled>{% if agreement.returned %}The Vice President asked for changes{% else %}Waiting for the Vice President's agreement{% endif %}</button>
+    {% elif canPublish %}
     <form method="post" action="/target-distribution/action">{% csrf_token %}<input type="hidden" name="action" value="publish_master"><input type="hidden" name="fy" value="{{ fy }}"><button type="submit" class="ia-button ia-button--primary">Publish FY{{ fy }} master</button></form>
     {% else %}<button type="button" class="ia-button" disabled>{{ kpis.needsConfirmation }} confirmation{{ kpis.needsConfirmation|pluralize }} remaining</button>{% endif %}
   </aside>

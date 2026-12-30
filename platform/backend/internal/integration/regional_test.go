@@ -381,22 +381,42 @@ func TestTheVicePresidentSetsNoCountryTarget(t *testing.T) {
 func TestTheRegionsNumbersReadByMonthQuarterAndYear(t *testing.T) {
 	r := startRegion(t)
 	const at = "/regional/numbers"
-	visits := `SELECT count(*) FILTER (WHERE a.status IN ('completed', 'ia_verified', 'closed', 'accountant_confirmed'))::text || ' of ' || count(*)::text FROM activity a JOIN school s ON s.id = a.school_id AND s.deleted_at IS NULL
+	visits := `SELECT count(*)::text || ' ' || count(*) FILTER (WHERE a.status IN ('completed', 'ia_verified', 'closed', 'accountant_confirmed'))::text || ' (' || regexp_replace(round(100.0 * count(*) FILTER (WHERE a.status IN ('completed', 'ia_verified', 'closed', 'accountant_confirmed')) / GREATEST(count(*), 1), 1)::text, '\.0$', '') || '%)' FROM activity a JOIN school s ON s.id = a.school_id AND s.deleted_at IS NULL
  WHERE a.fy = '2027' AND a.deleted_at IS NULL AND a.activity_type = ANY($1::text[]) AND a.status NOT IN ('cancelled', 'deferred', 'not_planned', 'rejected') AND EXTRACT(month FROM a.planned_date) = ANY($2::int[])`
 	for query, months := range map[string][]int{"?fy=2027&month=11": {11}, "?fy=2027&period=quarter&quarter=1": {10, 11, 12}, "?fy=2027&period=year": {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}} {
-		want := r.text(visits, regional.VisitTypes(), months)
-		r.shows("rvp", at+query, "School visits", "Trainings", "Schools with a confirmed SSA", "Of the plan", "Loan amount disbursed", `"`+want+`"`)
+		planned, done, _ := strings.Cut(r.text(visits, regional.VisitTypes(), months), " ")
+		if planned == "0" {
+			done = "0"
+		}
+		r.shows("rvp", at+query, "School visits", "Trainings", "Schools with a confirmed SSA", "Planned", "Achieved", "Loan amount disbursed", `"`+planned+`"`, `"`+done+`"`)
 	}
 	// The amount is what lenders paid out to schools, as the loans' own pages count it.
 	lent := r.text(`SELECT to_char(COALESCE(sum(d.amount), 0), 'FM999,999,999,999,990') FROM bt_loan_disbursement d JOIN bt_mfi_loan l ON l.id = d.loan_id AND l.deleted_at IS NULL
  WHERE d.value_date BETWEEN '2026-10-01' AND '2026-12-31' AND NOT EXISTS (SELECT 1 FROM bt_loan_disbursement_reversal v WHERE v.disbursement_id = d.id)`)
 	r.shows("rvp", at+"?fy=2027&period=quarter&quarter=1", "UGX "+lent)
-	r.shows("rvp", at+"?fy=2027", "Month by month", "Month before", "Sep")
-	r.shows("rvp", at+"?fy=2027&period=quarter", "Quarter by quarter", "Quarter before", "Q1 Oct–Dec")
-	r.shows("rvp", at+"?fy=2027&period=year", "Year before")
+	r.shows("rvp", at+"?fy=2027", "Activities month by month", "Schools, people and SSA by country", "September")
+	r.shows("rvp", at+"?fy=2027&period=quarter", "Activities quarter by quarter", "Q1 Oct–Dec")
+	r.shows("rvp", at+"?fy=2027&period=year", "FY2026")
 	r.shows("rpl", at, "School visits")
 	r.hides("hrd", at)
 	r.hides("cceo", at)
+
+	// A training plans its people for each school invited, or as one total.
+	for _, x := range [][2]string{{"ia_verified", "NULL, '2026-10-06', 5, 2, 3, NULL, 12, 3"}, {"scheduled", "NULL, '2026-10-07', NULL, NULL, NULL, 5, NULL, NULL"}} {
+		const columns = `deleted_at, planned_date, teachers_per_school, leaders_per_school, schools_invited, expected_participants, teachers_attended, leaders_attended`
+		id := r.text(`SELECT id FROM activity WHERE fy = '2027' AND activity_type = 'in_school_training' AND status = $1 ORDER BY id LIMIT 1`, x[0])
+		was := r.text(`SELECT concat_ws(', ', quote_nullable(deleted_at), quote_nullable(planned_date), quote_nullable(teachers_per_school), quote_nullable(leaders_per_school), quote_nullable(schools_invited), quote_nullable(expected_participants), quote_nullable(teachers_attended), quote_nullable(leaders_attended)) FROM activity WHERE id = $1`, id)
+		r.text(`UPDATE activity SET (`+columns+`) = (`+x[1]+`) WHERE id = $1 RETURNING id`, id)
+		t.Cleanup(func() { r.text(`UPDATE activity SET (`+columns+`) = (`+was+`) WHERE id = $1 RETURNING id`, id) })
+	}
+	// The figures are kept for a minute.
+	for range 65 {
+		if strings.Contains(r.page("rvp", at+"?fy=2027&month=10"), `"12 (60%)"`) {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	r.shows("rvp", at+"?fy=2027&month=10", `"20"`, `"12 (60%)"`, `"6"`, `"3 (50%)"`)
 }
 
 // A task goes from the Regional Vice President to a direct report and back,

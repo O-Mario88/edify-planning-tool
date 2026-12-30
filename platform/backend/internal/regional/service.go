@@ -463,6 +463,19 @@ func money(currency string, n int64) string {
 	return currency + " " + desk.Thousands(n)
 }
 
+// withPart is what was done, with its part of the plan: "742 (91.6%)".
+func withPart(done, planned int) string {
+	if planned <= 0 {
+		return big(int64(done))
+	}
+	return big(int64(done)) + " (" + percent(share(done, planned)) + ")"
+}
+
+// reachedCell is withPart, coloured by how much of the plan it is.
+func reachedCell(done, planned int) *screensv1.PageCell {
+	return &screensv1.PageCell{Text: withPart(done, planned), Tone: tone(share(done, planned))}
+}
+
 func of(n, total int) string { return fmt.Sprintf("%s of %s", count(n), count(total)) }
 
 func when(t *time.Time) string {

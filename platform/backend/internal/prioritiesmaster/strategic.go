@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -71,6 +72,14 @@ func (s *Service) buildStrategic(ctx context.Context, p auth.Principal, query ur
 		blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Empty{Empty: "No governed priority cycle for FY" + fy +
 			". Choose an available financial year above. Draft source priorities are never invented or copied across years automatically."}})
 	} else {
+		if pagegate.DjangoAbsent(ctx) {
+			agreed, err := targets.ReadAgreement(ctx, s.db, fy)
+			if err != nil {
+				return nil, true, err
+			}
+			header.Actions = append(header.Actions, answers(agreed, p.ActiveRole, fy)...)
+			blocks = append(blocks, agreement(agreed)...)
+		}
 		blocks = append(blocks, c.blocks(acts, query)...)
 	}
 	return pagedraw.Page(StrategicPath, header, blocks...), true, nil

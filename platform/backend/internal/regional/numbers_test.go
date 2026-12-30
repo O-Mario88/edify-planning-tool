@@ -30,3 +30,27 @@ func TestThePeriodsOfTheRegionsNumbers(t *testing.T) {
 		}
 	}
 }
+
+// What was achieved stands with its part of the plan, also above it.
+func TestWhatWasAchievedShowsItsPartOfThePlan(t *testing.T) {
+	for _, x := range []struct {
+		done, planned int
+		want          string
+	}{{742, 810, "742 (91.6%)"}, {0, 12, "0 (0%)"}, {5, 0, "5"}, {1236, 1000, "1,236 (123.6%)"}} {
+		if got := withPart(x.done, x.planned); got != x.want || !numeric(got) {
+			t.Errorf("%d of %d reads %q, want %q", x.done, x.planned, got, x.want)
+		}
+	}
+	visits := deeds[0]
+	if planned, done := visits.pair(tally{VisitsPlanned: 9, Visits: 3}, false); planned != "9" || done != none {
+		t.Errorf("a period to come reads %s and %s", planned, done)
+	}
+	columns, groups := pairs(deeds)
+	span := int32(0)
+	for _, g := range groups {
+		span += g.Span
+	}
+	if int(span) != len(columns)+1 {
+		t.Errorf("the headings span %d columns of %d", span, len(columns)+1)
+	}
+}

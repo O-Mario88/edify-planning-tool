@@ -255,6 +255,10 @@ def priority_configuration_page(request):
             request.user, Permission.STRATEGIC_PRIORITIES_ALLOCATE.value
         ),
     }
+    from apps.hr.priority_services import country_agreement
+
+    context["agreement"] = country_agreement(fy)
+    context["can_agree"] = role == "RegionalVicePresident"
     context["dashboard_tabs"] = priority_workspace_tabs(
         request,
         active="setting",

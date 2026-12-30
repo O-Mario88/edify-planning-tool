@@ -14,7 +14,8 @@ import (
 )
 
 // The Uganda master's distribution (apps.hr.target_distribution): the
-// Country Director confirms and publishes it, Impact Assessment divides each
+// Country Director confirms it, publishes it once the Regional Vice President
+// agrees, Impact Assessment divides each
 // target between the Program Leads, and each lead within their own team.
 
 const (
@@ -165,6 +166,9 @@ func publish(c *desk.Call) (desk.Answer, error) {
 			words = append(words, x.Title+": components sum to "+x.Total+", target is "+x.Target)
 		}
 		return desk.Answer{}, desk.Refuse("%s", "Component totals must equal their parent target before publishing: "+strings.Join(words, "; "))
+	}
+	if err := agreedFirst(c, fy); err != nil {
+		return desk.Answer{}, err
 	}
 	if _, err := c.Exec(`UPDATE hr_priority_milestone SET active = false, updated_at = $2 WHERE priority_id = ANY($1)`, groups, c.Now); err != nil {
 		return desk.Answer{}, err

@@ -358,7 +358,18 @@ func sheetOf(t *screensv1.PageTable, used map[string]bool) workbook.Sheet {
 	if n := len(columns); n > 0 && columns[n-1].Label == actionsColumn {
 		columns = columns[:n-1]
 	}
-	for _, c := range columns {
+	heads := []string{}
+	for _, g := range t.Groups {
+		for range g.Span {
+			heads = append(heads, g.Label)
+		}
+	}
+	for i, c := range columns {
+		// A sheet has one line of headings, so it says "Trainings: Planned".
+		if i < len(heads) && heads[i] != "" {
+			s.Headers = append(s.Headers, heads[i]+": "+c.Label)
+			continue
+		}
 		s.Headers = append(s.Headers, c.Label)
 	}
 	for _, r := range t.Rows {

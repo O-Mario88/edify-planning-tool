@@ -342,3 +342,21 @@ describe('figures and choices on a phone', () => {
     expect(html).toContain('--ph-fill:20%');
   });
 });
+
+describe('headings over several columns', () => {
+  it('stand above the columns on a phone too', () => {
+    const html = draw({
+      blocks: [
+        {
+          table: {
+            title: 'Activities by country',
+            columns: [{ label: 'Country' }, { label: 'Planned', numeric: true }, { label: 'Achieved', numeric: true }],
+            groups: [{ span: 1 }, { label: 'School visits', span: 2 }],
+            rows: [{ cells: [{ text: 'Uganda' }, { text: '810' }, { text: '742 (91.6%)' }] }],
+          },
+        },
+      ],
+    });
+    expect(html).toMatch(/<th scope="colgroup" colSpan="2">School visits<\/th>.*Planned.*Achieved/s);
+  });
+});

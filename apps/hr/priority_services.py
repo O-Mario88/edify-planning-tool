@@ -272,6 +272,142 @@ def approve_cycle(cycle, *, principal):
     return cycle
 
 
+# ─── The Regional Vice President's agreement ────────────────────────────────
+
+#: "Country priorities are agreed by CD and RVP" (owner, 2026-12-30). The
+#: answer is kept on the audit log against the figures it was given for, so a
+#: figure changed afterwards is asked about again. The Go application writes
+#: and reads the same (platform/backend/internal/targets/agreement.go).
+PRIORITIES_KIND = "CountryPriorities"
+PRIORITIES_AGREED = "hr.country_priorities_agreed"
+PRIORITIES_RETURNED = "hr.country_priorities_returned"
+
+
+def _country_milestones(fy: str, country_id: str):
+    return PriorityMilestone.objects.filter(
+        priority__fy=fy,
+        priority__level="country",
+        priority__country_id=country_id,
+        priority__cycle__isnull=False,
+    )
+
+
+def _figures_of(fy: str, country_id: str) -> str:
+    """The milestones and their versions as they are now, in one short name."""
+    import hashlib
+
+    held = sorted(
+        f"{pk}:{version}"
+        for pk, version in _country_milestones(fy, country_id).values_list(
+            "id", "version"
+        )
+    )
+    return f"{fy}:{hashlib.md5(','.join(held).encode(), usedforsecurity=False).hexdigest()}"
+
+
+def country_agreement(fy: str, *, country_id: str = "Uganda") -> dict | None:
+    """Where the year's country priorities stand with the Vice President."""
+    from apps.accounts.models import User
+    from apps.audit.models import AuditLog
+
+    milestones = _country_milestones(fy, country_id)
+    if not milestones.exists():
+        return None
+    figures = _figures_of(fy, country_id)
+    answer = (
+        AuditLog.objects.filter(
+            subject_kind=PRIORITIES_KIND,
+            subject_id=figures,
+            action__in=[PRIORITIES_AGREED, PRIORITIES_RETURNED],
+        )
+        .order_by("-created_at")
+        .first()
+    )
+    return {
+        "figures": figures,
+        "open": milestones.filter(needs_confirmation=True)
+        .exclude(allocation_method=MilestoneAllocationMethod.NON_SCOREABLE)
+        .count(),
+        "published": not milestones.exclude(
+            priority__status=StrategicPriorityStatus.PUBLISHED
+        ).exists(),
+        "agreed": bool(answer and answer.action == PRIORITIES_AGREED),
+        "returned": bool(answer and answer.action == PRIORITIES_RETURNED),
+        "by": User.objects.filter(pk=answer.actor_id)
+        .values_list("name", flat=True)
+        .first()
+        if answer
+        else "",
+        "on": answer.created_at if answer else None,
+    }
+
+
+@transaction.atomic
+def answer_country_priorities(
+    fy: str,
+    *,
+    principal,
+    agrees: bool,
+    figures: str,
+    note: str = "",
+    country_id: str = "Uganda",
+) -> None:
+    """The Regional Vice President agrees the priorities, or asks for changes."""
+    from apps.audit.services import log as audit_log
+    from apps.core.rbac import EdifyRole
+
+    role = getattr(principal, "active_role", "")
+    if role != EdifyRole.REGIONAL_VICE_PRESIDENT.value:
+        raise BadRequest(
+            "The Regional Vice President agrees a country's priorities with its "
+            "Country Director."
+        )
+    list(
+        StrategicPriority.objects.select_for_update().filter(
+            fy=fy, level="country", country_id=country_id
+        )
+    )
+    state = country_agreement(fy, country_id=country_id)
+    note = (note or "").strip()
+    if state is None:
+        raise BadRequest(f"{country_id} has no priorities for FY{fy} yet.")
+    if state["published"]:
+        raise BadRequest("These priorities are already published.")
+    if state["open"]:
+        raise BadRequest("The Country Director has still to confirm some figures.")
+    if state["agreed"]:
+        raise BadRequest("These priorities are already agreed.")
+    if figures != state["figures"]:
+        raise BadRequest(
+            "A figure changed while this was open. Read the priorities again, "
+            "then answer."
+        )
+    if not agrees and not note:
+        raise BadRequest("Say what should change.")
+    audit_log(
+        action=PRIORITIES_AGREED if agrees else PRIORITIES_RETURNED,
+        subject_kind=PRIORITIES_KIND,
+        subject_id=state["figures"],
+        actor_id=_actor_id(principal) or None,
+        actor_role=role,
+        payload={"fy": fy, "country": country_id, "note": note},
+        # The Country Director publishes on this row, so it may not be lost.
+        required=True,
+    )
+
+
+def assert_country_priorities_agreed(fy: str, *, country_id: str = "Uganda") -> None:
+    state = country_agreement(fy, country_id=country_id)
+    if state is None or state["agreed"]:
+        return
+    if state["returned"]:
+        raise BadRequest(
+            "The Regional Vice President asked for changes to these priorities. "
+            "Change the figures, and they are asked again."
+        )
+    raise BadRequest("The Regional Vice President has not agreed these priorities yet.")
+
+
 # ─── Editing and removing priorities from the Priority Setting tab ──────────
 #
 # Owner (2026-09-14): "Priority setting is in CD but cannot be edited. Make

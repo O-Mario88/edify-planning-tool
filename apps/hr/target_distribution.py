@@ -1791,7 +1791,8 @@ def confirm_milestone(milestone: PriorityMilestone, *, data: dict, principal):
 def publish_uganda_master(fy: str, *, principal, country_id: str = "Uganda"):
     """CD approves and locks the Uganda master (§14 steps 4–5).
 
-    Requires every scoreable milestone to be confirmed. Publication activates
+    Requires every scoreable milestone to be confirmed, and the Regional Vice
+    President's agreement to the figures (owner, 2026-12-30). Publication activates
     the scoreable milestones (they become allocatable) and publishes the
     country priorities; from then on figures change only by amendment.
     """
@@ -1837,6 +1838,9 @@ def publish_uganda_master(fy: str, *, principal, country_id: str = "Uganda"):
             "Component totals must equal their parent target before "
             "publishing: " + "; ".join(component_errors[:5])
         )
+    from apps.hr.priority_services import assert_country_priorities_agreed
+
+    assert_country_priorities_agreed(fy, country_id=country_id)
     now = timezone.now()
     activated = 0
     for milestone in milestones:

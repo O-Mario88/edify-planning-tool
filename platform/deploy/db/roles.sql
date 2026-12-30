@@ -263,7 +263,7 @@ GRANT SELECT (quarter) ON activity TO edify_gateway_ro;
 -- the gateway may not read evidence_record, so a partner's completed work,
 -- whose form decides whether it is complete, is left to the existing
 -- application.
-GRANT SELECT (other_participants, expected_participants, participants_per_school, teachers_per_school, planning_source, cost_missing, ia_verification_status, ssa_collection_expected, daily_visit_batch_id, event_district_id, execution_started_at, submitted_to_ia_at, pl_reviewed_at, planned_date_before_completion) ON activity TO edify_gateway_ro;
+GRANT SELECT (other_participants, expected_participants, participants_per_school, teachers_per_school, leaders_per_school, planning_source, cost_missing, ia_verification_status, ssa_collection_expected, daily_visit_batch_id, event_district_id, execution_started_at, submitted_to_ia_at, pl_reviewed_at, planned_date_before_completion) ON activity TO edify_gateway_ro;
 GRANT SELECT (district_type) ON district TO edify_gateway_ro;
 -- The IA queues' export (apps.activities.ia_export.sheet) names who
 -- verified each activity: IA's confirmer, else the Programme Lead.

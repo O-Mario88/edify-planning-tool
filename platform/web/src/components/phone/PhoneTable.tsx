@@ -131,6 +131,18 @@ function Grid({ table, resolve, hrefOf, selectable }: GridProps) {
       <table data-ph="grid">
         {table.columns.length > 0 ? (
           <thead>
+            {table.groups.length > 0 ? (
+              <tr data-ph="head-groups">
+                {ticks ? <td /> : null}
+                {table.groups.map((group, index) =>
+                  group.label ? (
+                    <th key={`${index}:${group.label}`} scope="colgroup" colSpan={group.span}>{group.label}</th>
+                  ) : (
+                    <td key={index} colSpan={group.span} />
+                  ),
+                )}
+              </tr>
+            ) : null}
             <tr>
               {ticks ? (
                 <th scope="col">

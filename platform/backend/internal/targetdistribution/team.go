@@ -393,6 +393,7 @@ func (t *teamTarget) record(allocates bool) *screensv1.PageRecord {
 	}
 	if allocates {
 		r.Actions = append(r.Actions, desk.Button(action, t.path("distribute"), !t.locked))
+		r.Actions = append(r.Actions, desk.Button("Ask for another target", TeamPath+"/allocations/"+url.PathEscape(t.id)+"/amend", false))
 		r.Facts = append(r.Facts, &screensv1.PageFact{Label: "Next step", Value: line})
 	}
 	if len(t.members) > 0 {
