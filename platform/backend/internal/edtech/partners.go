@@ -585,10 +585,17 @@ func saveOfferTaken(c *call, f *sheet) (desk.Answer, error) {
 // The pages.
 
 func (v *view) partners([]string) (*screensv1.GetPageResponse, error) {
-	h := v.header("Partners and Financing", "Who supplies technology, on what terms, how schools pay and what each purchase came to.")
+	about := "Who supplies technology, on what terms, how schools pay and what each purchase came to."
+	if v.anywhere(v.watches) {
+		about = "What partners plan and have done in schools, who supplies technology, and how schools pay."
+	}
+	h := v.header("Partners and Financing", about)
 	var blocks []*screensv1.PageBlock
+	var pick *screensv1.PageSelection
 	var err error
 	switch v.tab {
+	case plansTab:
+		blocks, pick, err = v.partnerPlansTab(h)
 	case "solutions":
 		if blocks, err = v.solutionsTab(); err == nil {
 			var more []*screensv1.PageBlock
@@ -618,7 +625,12 @@ func (v *view) partners([]string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	h.Actions = append(h.Actions, v.download("partners"))
-	return answer(h, append([]*screensv1.PageBlock{v.filters()}, blocks...)...), nil
+	if v.tab != plansTab {
+		blocks = append([]*screensv1.PageBlock{v.filters()}, blocks...)
+	}
+	out := answer(h, blocks...)
+	out.Selection = pick
+	return out, nil
 }
 
 // moneyTab is what technology cost, then the loans, the purchases, the

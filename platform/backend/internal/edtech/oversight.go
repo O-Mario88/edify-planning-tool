@@ -47,7 +47,7 @@ func (v *view) oversight([]string) (*screensv1.GetPageResponse, error) {
 // download is the page as a workbook, with the filters it is read with.
 func (v *view) download(page string) *screensv1.PageAction {
 	more := []string{"tab", v.tab}
-	for _, k := range []string{"step", "type", "look", "issue", "paid", "state"} {
+	for _, k := range []string{"step", "type", "look", "issue", "paid", "state", "partner", "program", "standing"} {
 		if x := v.query.Get(k); x != "" {
 			more = append(more, k, x)
 		}

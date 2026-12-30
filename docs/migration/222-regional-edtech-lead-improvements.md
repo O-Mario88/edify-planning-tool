@@ -60,3 +60,15 @@ Country Director once the Regional Vice President has accepted them.
 - `/edtech/oversight` and `/edtech/workspace` still open for every role that had them; for this role they left the menu.
 
 Not tested: real users, a real phone, countries on separate servers, Django connected.
+
+## Partner Plans, 30 December 2026
+
+The owner, on the same day: the Project Coordinator assigns schools to EdTech partners, the partners schedule activities with the school, the Project Coordinator tracks the partners' plan and implementation, and the Regional EdTech Lead has access to the schools, the plans and the implementation. EdTech loans are tracked by the Project Coordinator and the Business Transformation Officer.
+
+What was missing was one page of plan and work: the days stood school by school inside each program.
+
+- **Partner Plans** (`/edtech/partners?tab=plans`, `internal/edtech/partnerplans.go`) is now the first tab of Partners for whoever watches a country's EdTech: each partner's work as late, no day set, planned, to be confirmed and confirmed, then the same school by school. It filters by partner, program and standing, and downloads as a workbook. Nothing on it is typed.
+- The Project Coordinator assigns schools from it and takes back one with no day. The lead ticks schools and sends a follow-up.
+- Work whose day has passed is one line on the Project Coordinator's To-Do.
+- EdTech loans needed no change: both already read them under Financing.
+- No right, role file or migration changed. A country with its own copy keeps its partners' plans there, and the page says so.

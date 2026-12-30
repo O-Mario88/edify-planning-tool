@@ -104,10 +104,13 @@ func init() {
 		"followups": {reads: meets, opens: signedIn, build: (*view).followups},
 		"results":   {reads: watches, build: (*view).resultsPage},
 		"quality":   {reads: watches, build: (*view).qualityPage},
-		"partners": {reads: func(r *reader, c string) bool { return r.trades(c) || r.lends(c) }, tabs: [][2]string{{"vendors", "Vendors"}, {"solutions", "Solutions and Agreements"}, {"financing", "Financing"}, {"events", "Events"}},
+		"partners": {reads: func(r *reader, c string) bool { return r.trades(c) || r.lends(c) }, tabs: [][2]string{{plansTab, "Partner Plans"}, {"vendors", "Vendors"}, {"solutions", "Solutions and Agreements"}, {"financing", "Financing"}, {"events", "Events"}},
 			parts: map[string]string{"agreements": "solutions", "purchases": "financing", "loans": "financing", "equipment": "financing"},
 			// A country's Business Transformation Officer has the money's part.
 			shows: func(v *view, tab string) bool {
+				if tab == plansTab {
+					return slices.ContainsFunc(v.allowed, func(p place) bool { return v.watches(p.ID) })
+				}
 				return tab == "financing" || v.tradesOnly()
 			}, build: (*view).partners},
 		"vendors":     {reads: trades, build: (*view).vendor},

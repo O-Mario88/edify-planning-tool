@@ -673,7 +673,8 @@ func (s *Service) programsWaiting(ctx context.Context, r *reader) ([]Item, error
 		if back > 0 {
 			out = append(out, Item{"etbk-" + home, "Take schools back from a partner", regional.Plural(back, "school", "schools") + " asked for", "Open", limitsPage, nil})
 		}
-		return out, nil
+		late, err := s.plansLate(ctx, r)
+		return append(out, late...), err
 	}
 	var n int
 	if err := s.db.QueryRow(ctx, `SELECT count(*)::int FROM edtech.request r WHERE r.added_by = $1 AND r.status = 'returned' AND r.decided_at >= $2::date AND NOT EXISTS (SELECT 1 FROM edtech.request l WHERE l.project_id = r.project_id AND l.school_id = r.school_id AND l.added_at > r.decided_at)

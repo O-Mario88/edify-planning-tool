@@ -522,3 +522,46 @@ func TestAReturnedSchoolIsNotReassignedToAFullPartner(t *testing.T) {
 	r.saves("pc", resolve, again)
 	r.counts("what was asked goes with it", "Bring the kit training", `SELECT x.instructions || ' ' || x.work FROM edtech.assignment x JOIN partner_assignment h ON h.id = x.assignment_id WHERE h.partner_id = $1 AND h.training_course_id IS NOT NULL`, r.other)
 }
+
+// Everyone who follows a country's EdTech work reads what its partners plan
+// and have done; the coordinator is told of what is late, and only they take
+// a school back.
+func TestPartnersPlansAreFollowedToTheirEnd(t *testing.T) {
+	r := startPartnerWork(t)
+	in := r.joined("eft", r.mine[:4]...)
+	path, form := assignTo(r.partner, "training", in)
+	r.saves("pc", path, form)
+	const plans = "/edtech/partners?tab=plans"
+	name := func(i int) string { return r.text(`SELECT name FROM school WHERE id = $1`, r.mine[i]) }
+	late, ahead, done := r.dated("eft", r.mine[1]), r.dated("eft", r.mine[2]), r.dated("eft", r.mine[3])
+	r.lacks("pc", "/todos", "Ask partners about late work")
+	r.exec(`UPDATE activity SET planned_date = $2::date WHERE id = $1`, late, r.day(-3))
+	r.exec(`UPDATE activity SET planned_date = $2::date WHERE id = $1`, ahead, r.day(5))
+	r.exec(`UPDATE activity SET status = 'awaiting_ia_verification', actual_delivery_date = $2::date WHERE id = $1`, done, r.day(0))
+
+	for _, who := range []string{"pc", leadsPeople, "cd", "ia"} {
+		r.shows(who, plans, "Partner Plans", r.partnerName, "In-school Training", "Late", "No day set", "Planned", "Done, to be confirmed")
+		for state, i := range map[string]int{"undated": 0, "late": 1, "planned": 2, "done": 3} {
+			at := plans + "&standing=" + state
+			r.shows(who, at, "/edtech/schools/"+r.mine[i])
+			r.lacks(who, at, "/edtech/schools/"+r.mine[(i+1)%4])
+		}
+	}
+	r.exec(`UPDATE activity SET status = 'ia_verified' WHERE id = $1`, done)
+	r.shows(leadsPeople, plans+"&standing=confirmed", name(3), "1 of 4")
+	r.lacks(leadsPeople, plans+"&partner="+r.other, r.otherName) // A partner with no work is no choice.
+	r.shows("pc", plans, "/take-back", "Assign schools")
+	r.lacks(leadsPeople, plans, "/take-back", "Assign schools")
+	r.lacks("bto", "/edtech/partners", "Partner Plans", r.partnerName)
+	r.hides("cceo", plans)
+	r.shows("pc", "/todos", "Ask partners about late work")
+	if code, body := r.download(leadsPeople, "/edtech/partners/export?tab=plans&standing=late"); code != 200 || !strings.HasPrefix(body, "PK") {
+		t.Errorf("the download: %d %.80s", code, body)
+	}
+
+	// The lead asks the coordinator about schools ticked there.
+	ask := "/edtech/followups/new?about=partner&ids=" + r.mine[1]
+	if d := r.drawer(leadsPeople, ask); !strings.Contains(d, "Partner work not done") {
+		t.Errorf("the follow-up says nothing of the partner: %s", shorten(d))
+	}
+}

@@ -231,7 +231,11 @@ func askForm(c *call) (*sheet, error) {
 	if a.issue.Code != "" {
 		f.title, days, what.value = a.issue.Title, a.issue.Days, a.issue.Ask
 	} else {
-		f.in = append(f.in, in{name: "title", label: "What it is about", must: true, long: 160})
+		title := in{name: "title", label: "What it is about", must: true, long: 160}
+		if c.Query.Get("about") == "partner" {
+			title.value, what.value = "Partner work not done", "Speak to the partner, agree a day for each school or take it back, and say here what was agreed."
+		}
+		f.in = append(f.in, title)
 	}
 	if n := len(a.schools); n > 0 {
 		f.above = append(f.above, desk.Facts(regional.Plural(n, "school", "schools"), namesOf(a.schools)))
