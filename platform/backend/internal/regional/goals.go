@@ -389,11 +389,17 @@ func (s *Service) result(ctx context.Context, st *orgstructure.Structure, a orgs
 		r.Why = "The account no longer holds this role"
 	case len(r.Goals) > 0:
 		r.Why = "Nothing to measure yet"
+	case a.Position.Scope != orgstructure.ScopeRegion:
+		r.Why = countryTargets
 	default:
 		r.Why = "No priorities"
 	}
 	return r, nil
 }
+
+// countryTargets is what a Country Director reads where a regional leader has
+// targets of the Vice President's: a country's are set in the country.
+const countryTargets = "Targets set in the country"
 
 // Region is a region's performance: the weighted mean of the direct reports
 // whose performance is known.
@@ -488,6 +494,14 @@ func Measures() (keys [][2]string) {
 func MeasureUnit(key string) (unit string, rate, known bool) {
 	m, ok := measureOf(key)
 	return m.Unit, m.Rate, ok
+}
+
+// Changeable is whether the Regional Vice President may change a share: one
+// held by a position over the whole region. A share given to a Country
+// Director before 30 December 2026 can only be withdrawn.
+func Changeable(x Share) bool {
+	p, ok := orgstructure.PositionOf(x.Position)
+	return ok && p.Scope == orgstructure.ScopeRegion
 }
 
 // ReadShares are a goal's active shares.

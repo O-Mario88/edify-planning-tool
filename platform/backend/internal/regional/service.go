@@ -153,6 +153,7 @@ func init() {
 		"tasks":                   {anyone: true, build: (*view).tasks},
 		"warnings":                {permission: orgstructure.DirectReports, build: (*view).warnings},
 		"impact":                  {permission: orgstructure.Countries, build: (*view).impact},
+		"numbers":                 {permission: orgstructure.Countries, build: (*view).numbersPage},
 		"briefings":               {anyone: true, build: (*view).briefings},
 		"workspace":               {anyone: true, build: (*view).workspace},
 	}

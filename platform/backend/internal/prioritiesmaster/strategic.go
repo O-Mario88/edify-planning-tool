@@ -200,18 +200,14 @@ WHERE `+where+` ORDER BY p.level, p.sequence, p.title, m.source_order, m.id`, ar
 	return nil
 }
 
-// strategyAuthors turn the direction into priorities; everyone else reads
-// who set them (_STRATEGY_AUTHORS).
-var strategyAuthors = []string{"RegionalVicePresident", "CountryDirector"}
-
 func (c *setting) header(p auth.Principal, acts *controls) *screensv1.PageHeader {
 	works := acts.may("milestones.define") || acts.may("strategicPriorities.approve") ||
 		acts.may("milestones.allocate") && acts.may("strategicPriorities.allocate")
-	h := &screensv1.PageHeader{Title: "Priority Setting Dashboard", Eyebrow: "Set by the RVP and Country Director",
-		Description: "The priority groups and milestones for FY" + c.fy + " as the RVP and Country Director set them, with each milestone's progress from the plan."}
+	h := &screensv1.PageHeader{Title: "Priority Setting Dashboard", Eyebrow: "Set by the Country Director and Impact Assessment",
+		Description: "The priority groups and milestones for FY" + c.fy + " as the Country Director and Impact Assessment set them, with each milestone's progress from the plan."}
 	switch {
-	case slices.Contains(strategyAuthors, p.ActiveRole):
-		h.Eyebrow = "Strategy · RVP decision workspace"
+	case p.ActiveRole == "CountryDirector":
+		h.Eyebrow = "Strategy · Country decision workspace"
 		h.Description = "Turn the FY" + c.fy + " regional direction into measurable, approved and allocated priorities. Source wording stays intact until an authorized owner completes the definition."
 	case !works:
 		h.Eyebrow += " · read-only"

@@ -15,21 +15,21 @@ styled only the view you happened to enter from.{% endcomment %}
 <div class="priority-setting-workspace space-y-5" aria-labelledby="priority-setting-title">
   <header class="edify-page-header">
     <div class="min-w-0 max-w-3xl edify-page-header__lead">
-      {% comment %}Only the strategy authors work this view (the RVP and the
-      Country Director). Everyone else who reads it — Impact Assessment, HR,
-      Admin, the Program Lead — is told who sets it and that it is read-only,
+      {% comment %}Only the Country Director works this view as its author. The
+      RVP approves here and sets no target (owner, 2026-12-30). Everyone who
+      reads it — Impact Assessment, HR, Admin, the Program Lead — is told who sets it and that it is read-only,
       rather than being addressed as the RVP; "read-only" only when they hold
       none of the actions below (Program Lead alignment, 2026-09-13).{% endcomment %}
-      {% if can_author %}
-      <p class="edify-page-eyebrow">Strategy · RVP decision workspace</p>
+      {% if can_author and can_edit %}
+      <p class="edify-page-eyebrow">Strategy · Country decision workspace</p>
       {% elif can_define or can_approve or can_allocate %}
-      <p class="edify-page-eyebrow">Set by the RVP and Country Director</p>
+      <p class="edify-page-eyebrow">Set by the Country Director and Impact Assessment</p>
       {% else %}
-      <p class="edify-page-eyebrow" data-priority-setting-readonly>Set by the RVP and Country Director · read-only</p>
+      <p class="edify-page-eyebrow" data-priority-setting-readonly>Set by the Country Director and Impact Assessment · read-only</p>
       {% endif %}
       <h1 id="priority-setting-title" class="edify-page-title edify-page-header__title">Priority Setting Dashboard</h1>
       <p class="edify-page-subtitle edify-page-header__description">
-        {% if can_author %}Turn the FY{{ fy }} regional direction into measurable, approved and allocated priorities. Source wording stays intact until an authorized owner completes the definition.{% else %}The priority groups and milestones for FY{{ fy }} as the RVP and Country Director set them, with each milestone's progress from the plan.{% if not can_define and not can_approve and not can_allocate %} Your own targets come from the distribution on the other tabs.{% endif %}{% endif %}
+        {% if can_author and can_edit %}Turn the FY{{ fy }} regional direction into measurable, approved and allocated priorities. Source wording stays intact until an authorized owner completes the definition.{% else %}The priority groups and milestones for FY{{ fy }} as the Country Director and Impact Assessment set them, with each milestone's progress from the plan.{% if not can_define and not can_approve and not can_allocate %} Your own targets come from the distribution on the other tabs.{% endif %}{% endif %}
       </p>
     </div>
     {% comment %}The cycle state in the header's controls slot, as a plain

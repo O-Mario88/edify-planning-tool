@@ -99,6 +99,38 @@ Transformation and EdTech. A download holds every tab (`regional/service.go`).
   administrator that runs them needs `pg_signal_backend`, or
   `TestSixCountriesAndTheThirtyWaysAcross` cannot stop a country's database.
 
+## After the owner read the document (30 December, evening)
+
+**Who sets targets.** "Targets are assigned and set by CD, IA and PL and
+Project coordinator", and, on a card, the Vice President sets those of the
+regional leaders. So:
+
+- The Vice President approves a country's yearly milestones, and no longer
+  changes them or hands them out: the role lost `strategicPriorities.edit` and
+  `strategicPriorities.allocate` (`apps/core/rbac.py`, exported to
+  `role_permissions.json`).
+- A regional priority's targets go to the people whose position is regional.
+  A target that a Country Director already holds can be withdrawn, not changed
+  (`regionaldesk/goals.go`). Their row on Performance reads "Targets set in
+  the country".
+
+**The monthly budget** needed no change. Every amount already comes from the
+month's scheduled activities and the country's admin plan
+(`moneydesk/country.go`); the Country Director reviews and submits it.
+
+**Regional Numbers** (`/regional/numbers`, `regional/numbers.go`) answers
+"regional numbers, Training, SSA, Visits ... by month, quarter, year". One
+choice of period feeds three tables: what was planned and done beside the
+period before and the year so far, the same by country, and every month or
+quarter of the year side by side. It opens on the last period that is over. An
+SSA counts once for a school, in the month of its latest confirmed one of the
+fiscal year, so the year equals SSA coverage. People trained are attendances.
+The periodic reports show visits, trainings and people beside activities.
+
+Tests: `TestTheVicePresidentSetsNoCountryTarget`,
+`TestTheRegionsNumbersReadByMonthQuarterAndYear`, `regional/numbers_test.go`
+and `apps/hr/test_master_priority_editor_authority.py`.
+
 ## What was left
 
 - The quarterly loan report does not reach the Vice President's To-Do.
@@ -112,6 +144,7 @@ Transformation and EdTech. A download holds every tab (`regional/service.go`).
 ## Before production
 
 These need the owner's approval first: migrations `org_structure` 0008 and
-0009 (and the earlier `fund_requests` 0021, see above); the region limits; the Vice President's right to plan meetings; and the
+0009 (and the earlier `fund_requests` 0021, see above); the region limits; the Vice President's right to plan meetings; the two rights
+the Vice President loses over countries' priorities; and the
 read right on three columns of `strategic_reserve_activation` in
 `platform/deploy/db/roles.sql`.

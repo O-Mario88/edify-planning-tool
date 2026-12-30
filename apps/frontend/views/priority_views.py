@@ -75,7 +75,7 @@ def priority_configuration_page(request):
     if role not in PRIORITY_SETTING_VIEWERS:
         return render_access_denied(
             request,
-            "Strategic priorities are set by the RVP and Country Director and "
+            "Strategic priorities are set by the Country Director and "
             "validated by HR.",
         )
     # Strategy often opens before the operational FY changes.  When navigation
@@ -132,8 +132,9 @@ def priority_configuration_page(request):
     approved_count = 0
     allocation_count = 0
     # Editing and removing (owner, 2026-09-14): the numbers are editable by
-    # the roles the matrix gives strategicPriorities.edit — the CD and IA (and
-    # the RVP) — and never by the Program Lead, who reads this tab to receive
+    # the roles the matrix gives strategicPriorities.edit — the CD and IA —
+    # and never by the RVP, who approves (owner, 2026-12-30), or by the
+    # Program Lead, who reads this tab to receive
     # the number they distribute. The same permission gates the POSTs below.
     can_edit = has_permission(request.user, Permission.STRATEGIC_PRIORITIES_EDIT.value)
     for priority in priorities:
@@ -322,7 +323,7 @@ def _back_to_setting(fy: str) -> str:
 
 # The three actions the owner asked for on 2026-09-14 — edit the figures,
 # remove a milestone, remove a priority group — share one gate, the matrix's
-# strategicPriorities.edit (CD, IA, RVP), and one failure contract: a refusal
+# strategicPriorities.edit (CD, IA), and one failure contract: a refusal
 # the service raises on purpose (BadRequest / Forbidden) is shown back on the
 # page as an error flash, never as a 500 or a JSON envelope.
 @require_POST

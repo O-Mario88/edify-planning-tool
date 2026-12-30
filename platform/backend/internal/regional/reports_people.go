@@ -656,7 +656,10 @@ func (v *view) goal(id string) (*screensv1.GetPageResponse, error) {
 			months = append(months, mo)
 		}
 		if sets {
-			desk.Act(line, desk.Menu("Change target", Root+"/priorities/"+x.ID+"/share"), desk.Menu("Withdraw target", Root+"/priorities/"+x.ID+"/unassign"))
+			if Changeable(x) {
+				desk.Act(line, desk.Menu("Change target", Root+"/priorities/"+x.ID+"/share"))
+			}
+			desk.Act(line, desk.Menu("Withdraw target", Root+"/priorities/"+x.ID+"/unassign"))
 		}
 		if x.UserID == v.Person.UserID && m.Key == Manual {
 			desk.Act(line, desk.Button("Report progress", Root+"/priorities/"+x.ID+"/report", true))

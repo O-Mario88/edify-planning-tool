@@ -257,6 +257,7 @@ var reportList = []report{
 	{"performance", "Regional performance", "Each direct report's result and weight", "performance"},
 	{"priorities", "Regional priorities", "Targets, balances and progress", "priorities"},
 	{"work-plan", "Regional work plan", "Planned and delivered work by quarter", "work-plan"},
+	{"numbers", "Regional numbers", "Visits, trainings, SSA and people reached by month, quarter or year", "numbers"},
 	{"programs", "Program oversight", "Schools, SSA, training, visits and impact", "programs"},
 	{"hr", "HR indicators", "Counts by country, nobody named", "hr"},
 	{"business-transformation", "Business Transformation", "Loans, lenders and repayment", "business-transformation"},

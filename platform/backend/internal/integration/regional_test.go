@@ -21,6 +21,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1/screensv1connect"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
 // regionalPeople are the seeded accounts of the eight positions.
@@ -339,6 +340,10 @@ func (r *regionalRun) furnish() {
 	r.saves("rvp", "/regional/priorities/"+goal+"/assign", with("person", r.ids["rpl"], "target", "60", "weight", "1"))
 	r.refuses("rvp", "/regional/priorities/"+goal+"/assign", with("person", r.ids["otc"], "target", "50", "weight", "1"), "40")
 	r.saves("rvp", "/regional/priorities/"+goal+"/assign", with("person", r.ids["otc"], "target", "40", "weight", "1"))
+	// A country's targets are set in the country, not by the Regional Vice President.
+	for _, p := range []string{"cd", "acd"} {
+		r.refuses("rvp", "/regional/priorities/"+goal+"/assign", with("person", r.ids[p], "target", "1", "weight", "1"), "set in the country")
+	}
 	r.saves("rvp", "/regional/priorities/"+goal+"/milestone", with("title", "Schools chosen", "due_on", end))
 	for _, p := range []string{"hrd", "acd", "rpl", "bto", "cd", "retl", "otc"} {
 		r.saves("rvp", "/regional/tasks/assign", with("person", r.ids[p], "title", "Prepare "+p, "description", "What is asked", "deliverable", "A note", "due_date", end, "urgency", "high", "evidence", ""))
@@ -347,6 +352,47 @@ func (r *regionalRun) furnish() {
 	course := r.text(`SELECT id FROM activity_catalogue_item WHERE status = 'active' AND (is_training_course OR delivery_method = 'online') ORDER BY id LIMIT 1`)
 	r.saves("otc", "/regional/online-training/schedule", with("course", course, "title", "Reading online", "countries", r.text(`SELECT id::text FROM country_registry.country WHERE code = 'UG'`),
 		"day", openDay(time.Now().AddDate(0, 0, 3)).Format(time.DateOnly), "time", "14:30", "minutes", "60"))
+}
+
+// A country's targets are set by its Country Director, Impact Assessment,
+// Program Leads and Project Coordinators; the Regional Vice President reads
+// and approves them (Edwin, 2026-12-30).
+func TestTheVicePresidentSetsNoCountryTarget(t *testing.T) {
+	r := startRegion(t)
+	milestone := r.text(`SELECT m.id FROM hr_priority_milestone m JOIN hr_strategic_priority p ON p.id = m.priority_id WHERE m.active ORDER BY p.fy DESC, m.id LIMIT 1`)
+	at := "/strategic-priorities/milestones/" + milestone
+	values := map[string]string{"title": "Changed", "targetValue": "7", "targetUnit": "schools", "reason": "A test"}
+	for _, step := range []string{"/edit", "/remove", "/allocate", "/define"} {
+		r.refuses("rvp", at+step, values, "access denied")
+	}
+	fy := r.text(`SELECT p.fy FROM hr_priority_milestone m JOIN hr_strategic_priority p ON p.id = m.priority_id WHERE m.id = $1`, milestone)
+	page := r.page("rvp", "/strategic-priorities?fy="+fy)
+	if !strings.Contains(page, "Priority Setting Dashboard") || strings.Contains(page, "Edit targets") || strings.Contains(page, "Remove milestone") {
+		t.Errorf("the Regional Vice President's Priority Setting is wrong: %s", shorten(page))
+	}
+	if page := r.page("cd", "/strategic-priorities?fy="+fy); !strings.Contains(page, "Edit targets") {
+		t.Errorf("the Country Director cannot edit targets: %s", shorten(page))
+	}
+	r.saves("cd", at+"/edit", values)
+}
+
+// The region's numbers of a month, a quarter and a year are the records' own,
+// and a quarter's and a year's visits are their months' together.
+func TestTheRegionsNumbersReadByMonthQuarterAndYear(t *testing.T) {
+	r := startRegion(t)
+	const at = "/regional/numbers"
+	visits := `SELECT count(*) FILTER (WHERE a.status IN ('completed', 'ia_verified', 'closed', 'accountant_confirmed'))::text || ' of ' || count(*)::text FROM activity a JOIN school s ON s.id = a.school_id AND s.deleted_at IS NULL
+ WHERE a.fy = '2027' AND a.deleted_at IS NULL AND a.activity_type = ANY($1::text[]) AND a.status NOT IN ('cancelled', 'deferred', 'not_planned', 'rejected') AND EXTRACT(month FROM a.planned_date) = ANY($2::int[])`
+	for query, months := range map[string][]int{"?fy=2027&month=11": {11}, "?fy=2027&period=quarter&quarter=1": {10, 11, 12}, "?fy=2027&period=year": {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}} {
+		want := r.text(visits, regional.VisitTypes(), months)
+		r.shows("rvp", at+query, "School visits", "Trainings", "Schools with a confirmed SSA", "Of the plan", "Paid out", `"`+want+`"`)
+	}
+	r.shows("rvp", at+"?fy=2027", "Month by month", "Month before", "Sep")
+	r.shows("rvp", at+"?fy=2027&period=quarter", "Quarter by quarter", "Quarter before", "Q1 Oct–Dec")
+	r.shows("rvp", at+"?fy=2027&period=year", "Year before")
+	r.shows("rpl", at, "School visits")
+	r.hides("hrd", at)
+	r.hides("cceo", at)
 }
 
 // A task goes from the Regional Vice President to a direct report and back,

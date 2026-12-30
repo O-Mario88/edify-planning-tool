@@ -82,24 +82,29 @@ func Ended(today time.Time) []Period {
 
 // happened is one country's work inside a period.
 type happened struct {
-	Planned, Done, Schools, Confirmed int
-	Paid                              int64
+	Planned, Done, Schools, Confirmed                  int
+	VisitsPlanned, Visits, TrainingsPlanned, Trainings int
+	Paid, People                                       int64
 }
 
 func (s *Service) inPeriod(ctx context.Context, countries []string, p Period) (map[string]happened, error) {
 	rows, err := s.db.Query(ctx, `WITH `+work+`,
- acts AS (SELECT country, count(*) AS planned, count(*) FILTER (WHERE status = ANY($3::text[])) AS done, count(DISTINCT school_id) FILTER (WHERE status = ANY($3::text[])) AS schools FROM work WHERE status <> ALL($4::text[]) AND planned_date::date BETWEEN $5::date AND $6::date GROUP BY 1),
- seen AS (SELECT p.country, count(*) AS n FROM ssa_record r JOIN placed p ON p.id = r.school_id WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND r.date_of_ssa::date BETWEEN $5::date AND $6::date GROUP BY 1),
+ acts AS (SELECT country, count(*) AS planned, count(*) FILTER (WHERE status = ANY($3::text[])) AS done, count(DISTINCT school_id) FILTER (WHERE status = ANY($3::text[])) AS schools,
+   count(*) FILTER (WHERE activity_type = ANY($8::text[])) AS visits_planned, count(*) FILTER (WHERE status = ANY($3::text[]) AND activity_type = ANY($8::text[])) AS visits,
+   count(*) FILTER (WHERE activity_type = ANY($9::text[])) AS trainings_planned, count(*) FILTER (WHERE status = ANY($3::text[]) AND activity_type = ANY($9::text[])) AS trainings,
+   sum(COALESCE(teachers_attended, 0) + COALESCE(leaders_attended, 0)) FILTER (WHERE status = ANY($3::text[]) AND activity_type = ANY($9::text[])) AS people FROM work WHERE status <> ALL($4::text[]) AND planned_date::date BETWEEN $5::date AND $6::date GROUP BY 1),
+ seen AS (SELECT p.country, count(*) AS n FROM ssa_record r JOIN placed p ON p.id = r.school_id WHERE r.fy = $2 AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND r.date_of_ssa::date BETWEEN $5::date AND $6::date GROUP BY 1),
  paid AS (SELECT w.country, sum(COALESCE(r.disbursed_amount, 0)) AS n FROM advance_request r JOIN work w ON w.id = r.activity_id WHERE (r.disbursed_at AT TIME ZONE $7)::date BETWEEN $5::date AND $6::date GROUP BY 1)
- SELECT c.id::text, COALESCE(a.planned, 0)::int, COALESCE(a.done, 0)::int, COALESCE(a.schools, 0)::int, COALESCE(s.n, 0)::int, COALESCE(m.n, 0)::bigint FROM country_registry.country c LEFT JOIN acts a ON a.country = c.id::text LEFT JOIN seen s ON s.country = c.id::text LEFT JOIN paid m ON m.country = c.id::text WHERE c.id::text = ANY($1::text[])`,
-		countries, YearOf(p.Ends), rules.Delivered, rules.NotInPlan, p.Starts, p.Ends, zone.String())
+ SELECT c.id::text, COALESCE(a.planned, 0)::int, COALESCE(a.done, 0)::int, COALESCE(a.schools, 0)::int, COALESCE(s.n, 0)::int, COALESCE(m.n, 0)::bigint,
+  COALESCE(a.visits_planned, 0)::int, COALESCE(a.visits, 0)::int, COALESCE(a.trainings_planned, 0)::int, COALESCE(a.trainings, 0)::int, COALESCE(a.people, 0)::bigint FROM country_registry.country c LEFT JOIN acts a ON a.country = c.id::text LEFT JOIN seen s ON s.country = c.id::text LEFT JOIN paid m ON m.country = c.id::text WHERE c.id::text = ANY($1::text[])`,
+		countries, YearOf(p.Ends), rules.Delivered, rules.NotInPlan, p.Starts, p.Ends, zone.String(), rules.Visits, rules.Training)
 	if err != nil {
 		return nil, fmt.Errorf("regional: reading what happened in a period: %w", err)
 	}
 	out := map[string]happened{}
 	var id string
 	var h happened
-	_, err = pgx.ForEachRow(rows, []any{&id, &h.Planned, &h.Done, &h.Schools, &h.Confirmed, &h.Paid}, func() error { out[id] = h; return nil })
+	_, err = pgx.ForEachRow(rows, []any{&id, &h.Planned, &h.Done, &h.Schools, &h.Confirmed, &h.Paid, &h.VisitsPlanned, &h.Visits, &h.TrainingsPlanned, &h.Trainings, &h.People}, func() error { out[id] = h; return nil })
 	return out, err
 }
 
@@ -179,14 +184,14 @@ func (s *Service) Write(ctx context.Context, st *orgstructure.Structure, region 
 	summary = append(summary, fmt.Sprintf("%s open, %s of them serious.", plural(len(issues), "warning is", "warnings are"), count(grave)))
 	out := []Section{{Title: "Executive summary", Lines: summary}}
 
-	table := Section{Title: "What was done in these days", Columns: []string{"Country", "Planned", "Done", "Schools reached", "SSAs confirmed", "Paid out"}}
+	table := Section{Title: "What was done in these days", Columns: []string{"Country", "Activities", "Visits", "Trainings", "Teachers and leaders", "Schools reached", "SSAs confirmed", "Paid out"}, Lines: []string{"Activities, visits and trainings: done of planned."}}
 	for _, c := range v.countries {
 		if s.elsewhere(c) {
 			table.Rows = append(table.Rows, []string{c.Name, "Kept in its own copy"})
 			continue
 		}
 		h := during[c.ID]
-		table.Rows = append(table.Rows, []string{c.Name, count(h.Planned), count(h.Done), count(h.Schools), count(h.Confirmed), money(purse[c.ID].Currency, h.Paid)})
+		table.Rows = append(table.Rows, []string{c.Name, of(h.Done, h.Planned), of(h.Visits, h.VisitsPlanned), of(h.Trainings, h.TrainingsPlanned), big(h.People), count(h.Schools), count(h.Confirmed), money(purse[c.ID].Currency, h.Paid)})
 	}
 	out = append(out, table)
 

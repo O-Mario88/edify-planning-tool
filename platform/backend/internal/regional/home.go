@@ -338,6 +338,8 @@ func standing(r Result, overdue int, late bool) (string, string) {
 		return "At risk", "danger"
 	case x != nil && *x < Fair, overdue > 0, late:
 		return "Attention", "warning"
+	case x == nil && r.Why == countryTargets:
+		return r.Why, "neutral"
 	case x == nil:
 		return "No priorities", "neutral"
 	}

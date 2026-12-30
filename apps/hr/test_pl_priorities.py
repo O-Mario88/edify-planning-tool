@@ -66,8 +66,8 @@ class PrioritySettingReadOnlyTest(DistributionFixture):
         response = self.client.get("/strategic-priorities", {"fy": FY})
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.context["can_allocate"])
-        self.assertContains(response, "Set by the RVP and Country Director · read-only")
-        self.assertNotContains(response, "Strategy · RVP decision workspace")
+        self.assertContains(response, "Set by the Country Director and Impact Assessment · read-only")
+        self.assertNotContains(response, "Strategy · Country decision workspace")
         self.assertNotContains(response, "Allocate approved target")
         self.assertNotContains(response, "/allocate")
 
@@ -76,13 +76,13 @@ class PrioritySettingReadOnlyTest(DistributionFixture):
         self.client.force_login(self.cd)
         response = self.client.get("/strategic-priorities", {"fy": FY})
         self.assertTrue(response.context["can_allocate"])
-        self.assertContains(response, "Strategy · RVP decision workspace")
+        self.assertContains(response, "Strategy · Country decision workspace")
         # Impact Assessment is not an author but acts here, so it is told who
         # sets the priorities without being told it is read-only.
         self.client.force_login(self.ia)
         response = self.client.get("/strategic-priorities", {"fy": FY})
         self.assertTrue(response.context["can_allocate"])
-        self.assertContains(response, "Set by the RVP and Country Director")
+        self.assertContains(response, "Set by the Country Director and Impact Assessment")
         self.assertNotContains(response, "· read-only")
 
     def test_the_allocation_door_refuses_the_lead(self):

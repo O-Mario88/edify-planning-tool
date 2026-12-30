@@ -582,9 +582,10 @@ ROLE_PERMISSIONS: dict[EdifyRole, list[Permission]] = {
         P.EXPORT,
         P.STRATEGIC_PRIORITIES_VIEW,
         P.STRATEGIC_PRIORITIES_CREATE,
-        P.STRATEGIC_PRIORITIES_EDIT,
+        # Approves the year's milestones, and neither changes a figure nor
+        # hands one out: "Targets are assigned and set by CD, IA and PL and
+        # Project coordinator" (owner, 2026-12-30).
         P.STRATEGIC_PRIORITIES_APPROVE,
-        P.STRATEGIC_PRIORITIES_ALLOCATE,
         P.MILESTONES_VIEW_PROGRESS,
         P.BUSINESS_TRANSFORMATION_VIEW,
         P.BUSINESS_TRANSFORMATION_PORTFOLIO_VIEW,
