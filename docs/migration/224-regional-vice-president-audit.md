@@ -125,6 +125,10 @@ period before and the year so far, the same by country, and every month or
 quarter of the year side by side. It opens on the last period that is over. An
 SSA counts once for a school, in the month of its latest confirmed one of the
 fiscal year, so the year equals SSA coverage. People trained are attendances.
+The money column is the amount of school loans disbursed ("Paid out should be Loan
+disbursed Amount", the owner, 30 December), by value date and without reversed
+payments, as Business Transformation counts it. It shows only to positions that
+may read loans.
 The periodic reports show visits, trainings and people beside activities.
 
 Tests: `TestTheVicePresidentSetsNoCountryTarget`,

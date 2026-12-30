@@ -385,8 +385,12 @@ func TestTheRegionsNumbersReadByMonthQuarterAndYear(t *testing.T) {
  WHERE a.fy = '2027' AND a.deleted_at IS NULL AND a.activity_type = ANY($1::text[]) AND a.status NOT IN ('cancelled', 'deferred', 'not_planned', 'rejected') AND EXTRACT(month FROM a.planned_date) = ANY($2::int[])`
 	for query, months := range map[string][]int{"?fy=2027&month=11": {11}, "?fy=2027&period=quarter&quarter=1": {10, 11, 12}, "?fy=2027&period=year": {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}} {
 		want := r.text(visits, regional.VisitTypes(), months)
-		r.shows("rvp", at+query, "School visits", "Trainings", "Schools with a confirmed SSA", "Of the plan", "Paid out", `"`+want+`"`)
+		r.shows("rvp", at+query, "School visits", "Trainings", "Schools with a confirmed SSA", "Of the plan", "Loan amount disbursed", `"`+want+`"`)
 	}
+	// The amount is what lenders paid out to schools, as the loans' own pages count it.
+	lent := r.text(`SELECT to_char(COALESCE(sum(d.amount), 0), 'FM999,999,999,999,990') FROM bt_loan_disbursement d JOIN bt_mfi_loan l ON l.id = d.loan_id AND l.deleted_at IS NULL
+ WHERE d.value_date BETWEEN '2026-10-01' AND '2026-12-31' AND NOT EXISTS (SELECT 1 FROM bt_loan_disbursement_reversal v WHERE v.disbursement_id = d.id)`)
+	r.shows("rvp", at+"?fy=2027&period=quarter&quarter=1", "UGX "+lent)
 	r.shows("rvp", at+"?fy=2027", "Month by month", "Month before", "Sep")
 	r.shows("rvp", at+"?fy=2027&period=quarter", "Quarter by quarter", "Quarter before", "Q1 Oct–Dec")
 	r.shows("rvp", at+"?fy=2027&period=year", "Year before")

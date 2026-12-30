@@ -27,7 +27,7 @@ const (
 )
 
 // tally is one country's work in one period, by the day it was planned for,
-// and the SSAs dated and the money paid out in it.
+// the SSAs dated and the school loans disbursed in it.
 type tally struct {
 	Country                      string
 	Period                       int
@@ -38,7 +38,7 @@ type tally struct {
 	TrainingsPlanned, Trainings  int
 	MeetingsPlanned, Meetings    int
 	Schools, Verified, Confirmed int
-	Teachers, Leaders, Paid      int64
+	Teachers, Leaders, Lent      int64
 	// Scores is the sum of the confirmed SSAs' averages, so that countries and
 	// months add up.
 	Scores float64
@@ -62,7 +62,7 @@ func (t *tally) add(x tally) {
 	t.Confirmed += x.Confirmed
 	t.Teachers += x.Teachers
 	t.Leaders += x.Leaders
-	t.Paid += x.Paid
+	t.Lent += x.Lent
 	t.Scores += x.Scores
 }
 
@@ -88,7 +88,7 @@ func (s *Service) tallies(ctx context.Context, countries []string, fy string, to
 	return cached(ctx, s, "tallies/"+today.Format(time.DateOnly)+"/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) ([]tally, error) {
 		from, to := yearDays(fy)
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
- dated AS (SELECT w.*, COALESCE(EXTRACT(month FROM w.planned_date)::int, w.month) AS m, w.status = ANY($3::text[]) AS done, COALESCE(w.planned_date::date <= $11::date, false) AS due FROM work w
+ dated AS (SELECT w.*, COALESCE(EXTRACT(month FROM w.planned_date)::int, w.month) AS m, w.status = ANY($3::text[]) AS done, COALESCE(w.planned_date::date <= $10::date, false) AS due FROM work w
    WHERE w.country = ANY($1::text[]) AND w.status <> ALL($4::text[]) AND COALESCE(EXTRACT(month FROM w.planned_date)::int, w.month) BETWEEN 1 AND 12),
  acts AS (SELECT country, `+periodOf+`, count(*) AS planned, count(*) FILTER (WHERE done) AS done,
    count(*) FILTER (WHERE activity_type = ANY($6::text[])) AS visits_planned, count(*) FILTER (WHERE done AND activity_type = ANY($6::text[])) AS visits,
@@ -101,14 +101,14 @@ func (s *Service) tallies(ctx context.Context, countries []string, fy string, to
  scored AS (SELECT DISTINCT ON (r.school_id) p.country, EXTRACT(month FROM r.date_of_ssa)::int AS m, r.average_score AS score FROM ssa_record r JOIN placed p ON p.id = r.school_id
    WHERE r.fy = $2 AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND r.average_score IS NOT NULL ORDER BY r.school_id, r.date_of_ssa DESC, r.id),
  seen AS (SELECT country, `+periodOf+`, count(*) AS n, sum(score) AS scores FROM scored GROUP BY `+periods+`),
- out AS (SELECT w.country, EXTRACT(month FROM r.disbursed_at AT TIME ZONE $10)::int AS m, COALESCE(r.disbursed_amount, 0) AS n FROM advance_request r JOIN work w ON w.id = r.activity_id
-   WHERE w.country = ANY($1::text[]) AND (r.disbursed_at AT TIME ZONE $10)::date BETWEEN $8::date AND $9::date),
- paid AS (SELECT country, `+periodOf+`, sum(n) AS n FROM out GROUP BY `+periods+`)
+ out AS (SELECT p.country, EXTRACT(month FROM d.value_date)::int AS m, d.amount AS n FROM bt_loan_disbursement d JOIN bt_mfi_loan l ON l.id = d.loan_id AND l.deleted_at IS NULL JOIN placed p ON p.id = l.school_id
+   WHERE d.value_date BETWEEN $8::date AND $9::date AND NOT EXISTS (SELECT 1 FROM bt_loan_disbursement_reversal r WHERE r.disbursement_id = d.id)),
+ lent AS (SELECT country, `+periodOf+`, sum(n) AS n FROM out GROUP BY `+periods+`)
  SELECT country, period::int, COALESCE(a.visits_due, 0)::int, COALESCE(a.trainings_due, 0)::int, COALESCE(a.meetings_due, 0)::int, COALESCE(a.due, 0)::int, COALESCE(a.planned, 0)::int, COALESCE(a.done, 0)::int, COALESCE(a.visits_planned, 0)::int, COALESCE(a.visits, 0)::int, COALESCE(a.trainings_planned, 0)::int, COALESCE(a.trainings, 0)::int,
   COALESCE(a.meetings_planned, 0)::int, COALESCE(a.meetings, 0)::int, COALESCE(a.schools, 0)::int, COALESCE(a.verified, 0)::int, COALESCE(s.n, 0)::int, COALESCE(a.teachers, 0)::bigint, COALESCE(a.leaders, 0)::bigint,
   COALESCE(d.n, 0)::bigint, COALESCE(s.scores, 0)::float8
- FROM acts a FULL JOIN seen s USING (country, period) FULL JOIN paid d USING (country, period)`,
-			countries, fy, rules.Delivered, rules.NotInPlan, rules.Training, rules.Visits, rules.Verified, from, to, zone.String(), today)
+ FROM acts a FULL JOIN seen s USING (country, period) FULL JOIN lent d USING (country, period)`,
+			countries, fy, rules.Delivered, rules.NotInPlan, rules.Training, rules.Visits, rules.Verified, from, to, today)
 		if err != nil {
 			return nil, fmt.Errorf("regional: reading the months' numbers: %w", err)
 		}
@@ -363,13 +363,13 @@ func (v *view) numbersByCountry(p span, list []tally) (*screensv1.PageBlock, err
 		}
 	}
 	columns := []*screensv1.PageColumn{col("Country"), num("Visits"), num("Trainings"), num("Cluster meetings"), num("Schools reached"), num("Teachers"), num("Leaders"), num("SSAs confirmed"), num("Average SSA")}
-	purse, pays := map[string]Money{}, v.may(orgstructure.Budget)
-	if pays {
+	purse, lends := map[string]Money{}, v.may(orgstructure.Business)
+	if lends {
 		var err error
 		if purse, err = v.s.money(v.ctx, v.ids(), v.fy); err != nil {
 			return nil, err
 		}
-		columns = append(columns, num("Paid out"))
+		columns = append(columns, num("Loan amount disbursed"))
 	}
 	rows := []*screensv1.PageRow{}
 	for _, c := range v.countries {
@@ -380,13 +380,13 @@ func (v *view) numbersByCountry(p span, list []tally) (*screensv1.PageBlock, err
 		}
 		t := mine[c.ID]
 		r := row(first, cell(of(t.Visits, t.VisitsPlanned)), cell(of(t.Trainings, t.TrainingsPlanned)), cell(of(t.Meetings, t.MeetingsPlanned)), cell(count(t.Schools)), cell(big(t.Teachers)), cell(big(t.Leaders)), cell(count(t.Confirmed)), cell(decimal2(t.average())))
-		if pays {
-			r.Cells = append(r.Cells, cell(money(purse[c.ID].Currency, t.Paid)))
+		if lends {
+			r.Cells = append(r.Cells, cell(money(purse[c.ID].Currency, t.Lent)))
 		}
 		rows = append(rows, r)
 	}
 	out := table("By country, "+p.name, "No country in this region yet.", columns, rows)
-	out.GetTable().Footnote = "Visits, trainings and meetings: done of planned. Teachers and leaders are attendances at trainings on staff plans; online sessions are on Teacher Online Learning."
+	out.GetTable().Footnote = "Visits, trainings and meetings: done of planned. Loan amount disbursed is what lenders paid out to schools, without reversed payments. Teachers and leaders are attendances at trainings on staff plans; online sessions are on Teacher Online Learning."
 	return out, nil
 }
 
