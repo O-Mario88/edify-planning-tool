@@ -20,6 +20,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1/screensv1connect"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 )
 
 // regionalPeople are the seeded accounts of the eight positions.
@@ -167,6 +168,7 @@ const clearRegional = `DO $$ DECLARE mine uuid[] := ARRAY(SELECT id FROM org_str
  DELETE FROM org_structure.online_session WHERE region_id = ANY(mine);
  DELETE FROM org_structure.delegation WHERE region_id = ANY(mine);
  DELETE FROM org_structure.appointment_permission WHERE appointment_id IN (SELECT id FROM org_structure.appointment WHERE region_id = ANY(mine));
+ DELETE FROM org_structure.other_region WHERE region_id = ANY(mine) OR appointment_id IN (SELECT id FROM org_structure.appointment WHERE region_id = ANY(mine));
  DELETE FROM org_structure.appointment_country WHERE appointment_id IN (SELECT id FROM org_structure.appointment WHERE region_id = ANY(mine));
  DELETE FROM org_structure.appointment WHERE region_id = ANY(mine);
  DELETE FROM org_structure.region_country WHERE region_id = ANY(mine);
@@ -445,12 +447,32 @@ func TestRegionalPagesRefuseEveryoneElse(t *testing.T) {
 	if slices.Contains(open["rvp"], "countries") && strings.Contains(r.page("rvp", "/regional/countries"), "Uganda") {
 		t.Error("Uganda is still listed after leaving the region")
 	}
-	// In another region it is still read by every regional position, not by
-	// those with assigned countries, and nobody assigns work there.
+	// In another region a regional role is kept out of the whole country, on
+	// every page and not only the regional ones, until an administrator grants
+	// the region to that person by name (owner, 30 December 2026).
 	r.saves("admin", "/regional/structure/region", map[string]string{"name": "Other Region", "code": "zt-2"})
 	other := r.text(`SELECT id::text FROM org_structure.region WHERE code = 'ZT-2'`)
 	r.saves("admin", "/regional/structure/countries", map[string]string{"region_id": other, "countries": uganda})
-	for who, p := range map[string]string{"rvp": "countries", "hrd": "hr", "rpl": "programs", "bto": "business-transformation", "retl": "edtech", "otc": "online-training"} {
+	field := map[string]string{"rvp": "countries", "hrd": "hr", "rpl": "programs", "bto": "business-transformation", "retl": "edtech", "otc": "online-training"}
+	for who, p := range field {
+		for _, page := range []string{"/regional/" + p + "?region=" + other, "/todos", "/dashboard"} {
+			if got := r.page(who, page); !strings.Contains(got, "in another region") {
+				t.Errorf("%s opens %s of another region: %s", who, page, shorten(got))
+			}
+		}
+		seat := r.text(`SELECT id::text FROM org_structure.appointment WHERE user_id = $1 AND region_id = $2::uuid AND ended_at IS NULL`, r.ids[who], r.region)
+		form := "/regional/structure/" + seat + "/permissions"
+		r.refuses("cd", form, map[string]string{"elsewhere": other}, "")
+		has := []string{}
+		for _, x := range orgstructure.Permissions {
+			position := r.text(`SELECT position_key FROM org_structure.appointment WHERE id = $1::uuid`, seat)
+			if at, _ := orgstructure.PositionOf(position); slices.Contains(at.Grants, x.Key) {
+				has = append(has, x.Key)
+			}
+		}
+		r.saves("admin", form, map[string]string{"permissions": strings.Join(has, ","), "elsewhere": other})
+	}
+	for who, p := range field {
 		r.shows(who, "/regional/"+p+"?region="+other, "Other Region", "Uganda")
 	}
 	if got := r.page("acd", "/regional/countries?region="+other); strings.Contains(got, "Other Region") || strings.Contains(got, "Uganda") {

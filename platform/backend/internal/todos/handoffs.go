@@ -216,7 +216,7 @@ const leavesRead, leavesShown = 100, 10
 // leaveTodos is _leave_todos: the leave the reader themselves decides, by
 // the rule the approvals page uses.
 func leaveTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	if !contains([]string{leadRole, cdRole, "HumanResources", adminRole}, r.role) {
+	if !contains([]string{leadRole, cdRole, "HumanResources", rvpRole, adminRole}, r.role) {
 		return nil, nil
 	}
 	found, err := rowsOf(ctx, s, func(row pgx.CollectableRow) (todo, error) {

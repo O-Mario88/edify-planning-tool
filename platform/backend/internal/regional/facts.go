@@ -14,6 +14,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 )
@@ -74,9 +75,14 @@ type Programme struct {
 	Planned, Delivered, Verified, Overdue            int
 	Trainings, Visits                                int
 	Teachers, Leaders, Students                      int64
-	SSA                                              *float64
-	CoreAssessed, CoreVisited, CoreTrained, LowSSA   int
-	ProjectActivities, ProjectDelivered, Projects    int
+	// OnPlansOnline are the teachers and leaders among those above whose
+	// training was delivered online; Online are those of the online sessions,
+	// which are on no plan. A session a plan also records as online, for the
+	// same school and day, counts once: on the plan.
+	OnPlansOnline, OnlineTeachers, OnlineLeaders   int64
+	SSA                                            *float64
+	CoreAssessed, CoreVisited, CoreTrained, LowSSA int
+	ProjectActivities, ProjectDelivered, Projects  int
 }
 
 // Share is n of total as a percentage; nil when there is nothing to divide by.
@@ -118,16 +124,24 @@ func (s *Service) programme(ctx context.Context, countries []string, fy string, 
    COALESCE(sum(w.leaders_attended) FILTER (WHERE w.status = ANY($3::text[]) AND w.activity_type = ANY($5::text[])), 0) AS leaders,
    count(*) FILTER (WHERE w.project_id IS NOT NULL AND w.status <> ALL($4::text[])) AS project_activities,
    count(*) FILTER (WHERE w.project_id IS NOT NULL AND w.status = ANY($3::text[])) AS project_delivered, count(DISTINCT w.project_id) AS projects
-  FROM work w WHERE w.country = ANY($1::text[]) GROUP BY w.country)
+  FROM work w WHERE w.country = ANY($1::text[]) GROUP BY w.country),
+ remote AS MATERIALIZED (SELECT w.country, w.school_id, w.planned_date::date AS day, COALESCE(w.teachers_attended, 0) + COALESCE(w.leaders_attended, 0) AS people
+   FROM work w LEFT JOIN activity_catalogue_item i ON i.id = w.catalogue_item_id
+  WHERE w.status = ANY($3::text[]) AND w.activity_type = ANY($5::text[]) AND COALESCE(NULLIF(w.delivery_method_snapshot, ''), i.delivery_method) = 'online'),
+ sessions AS (SELECT x.country_id::text AS country, COALESCE(sum(x.teachers_attended), 0) AS teachers, COALESCE(sum(x.leaders_attended), 0) AS leaders
+   FROM org_structure.online_session_school x JOIN org_structure.online_session s ON s.id = x.session_id
+  WHERE `+orgstructure.LearningMeetings+` AND s.fy = $2 AND s.status = 'completed'
+    AND NOT EXISTS (SELECT 1 FROM remote r WHERE r.school_id = x.school_id AND r.day = (s.starts_at AT TIME ZONE $10)::date) GROUP BY 1)
  SELECT c.id::text, COALESCE(s.schools, 0), COALESCE(s.core, 0), COALESCE(s.client, 0), COALESCE(s.champion, 0), COALESCE(s.clusters, 0),
   (SELECT count(*) FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id AND u.is_active AND u.deleted_at IS NULL
      JOIN country_registry.country_alias al ON al.alias = sp.country WHERE sp.deleted_at IS NULL AND al.country_id = c.id),
   COALESCE(s.assessed, 0), COALESCE(s.visited, 0), COALESCE(s.trained, 0), COALESCE(a.planned, 0), COALESCE(a.delivered, 0), COALESCE(a.verified, 0),
   COALESCE(a.overdue, 0), COALESCE(a.trainings, 0), COALESCE(a.visits, 0), COALESCE(a.teachers, 0)::bigint, COALESCE(a.leaders, 0)::bigint,
   COALESCE(s.students, 0)::bigint, s.ssa::float8, COALESCE(s.core_assessed, 0), COALESCE(s.core_visited, 0), COALESCE(s.core_trained, 0), COALESCE(s.low, 0),
-  COALESCE(a.project_activities, 0), COALESCE(a.project_delivered, 0), COALESCE(a.projects, 0)
- FROM country_registry.country c LEFT JOIN schools s ON s.country = c.id::text LEFT JOIN acts a ON a.country = c.id::text WHERE c.id::text = ANY($1::text[])`,
-			countries, fy, rules.Delivered, rules.NotInPlan, rules.Training, rules.Visits, rules.Verified, rules.NotStarted, today)
+  COALESCE(a.project_activities, 0), COALESCE(a.project_delivered, 0), COALESCE(a.projects, 0),
+  COALESCE((SELECT sum(r.people) FROM remote r WHERE r.country = c.id::text), 0)::bigint, COALESCE(o.teachers, 0)::bigint, COALESCE(o.leaders, 0)::bigint
+ FROM country_registry.country c LEFT JOIN schools s ON s.country = c.id::text LEFT JOIN acts a ON a.country = c.id::text LEFT JOIN sessions o ON o.country = c.id::text WHERE c.id::text = ANY($1::text[])`,
+			countries, fy, rules.Delivered, rules.NotInPlan, rules.Training, rules.Visits, rules.Verified, rules.NotStarted, today, homecountry.ZoneName)
 		if err != nil {
 			return nil, fmt.Errorf("regional: reading the programme: %w", err)
 		}
@@ -135,7 +149,8 @@ func (s *Service) programme(ctx context.Context, countries []string, fy string, 
 		var p Programme
 		_, err = pgx.ForEachRow(rows, []any{&id, &p.Schools, &p.Core, &p.Client, &p.Champion, &p.Clusters, &p.Staff, &p.Assessed, &p.Visited, &p.Trained,
 			&p.Planned, &p.Delivered, &p.Verified, &p.Overdue, &p.Trainings, &p.Visits, &p.Teachers, &p.Leaders, &p.Students, &p.SSA, &p.CoreAssessed,
-			&p.CoreVisited, &p.CoreTrained, &p.LowSSA, &p.ProjectActivities, &p.ProjectDelivered, &p.Projects}, func() error {
+			&p.CoreVisited, &p.CoreTrained, &p.LowSSA, &p.ProjectActivities, &p.ProjectDelivered, &p.Projects,
+			&p.OnPlansOnline, &p.OnlineTeachers, &p.OnlineLeaders}, func() error {
 			out[id] = p
 			return nil
 		})
@@ -144,6 +159,11 @@ func (s *Service) programme(ctx context.Context, countries []string, fy string, 
 		}
 		return out, nil
 	})
+}
+
+// Attended is every attendance at a training, whichever way it was held.
+func (p Programme) Attended() int64 {
+	return p.Teachers + p.Leaders + p.OnlineTeachers + p.OnlineLeaders
 }
 
 // total adds countries' programmes up. Countries share no school, so the
@@ -170,6 +190,9 @@ func total(list map[string]Programme, countries []orgstructure.Country) Programm
 		t.Visits += p.Visits
 		t.Teachers += p.Teachers
 		t.Leaders += p.Leaders
+		t.OnPlansOnline += p.OnPlansOnline
+		t.OnlineTeachers += p.OnlineTeachers
+		t.OnlineLeaders += p.OnlineLeaders
 		t.Students += p.Students
 		t.CoreAssessed += p.CoreAssessed
 		t.CoreVisited += p.CoreVisited

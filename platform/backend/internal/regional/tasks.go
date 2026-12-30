@@ -279,9 +279,13 @@ func (v *view) taskHistory(id string) (*screensv1.PageBlock, error) {
 // Load is a person's open and overdue regional tasks.
 type load struct{ Open, Overdue, Waiting int }
 
+// loads counts the same tasks as the Tasks page: those of the year, without
+// the follow-ups the Regional Program Lead sends, which are on that role's
+// own pages.
 func (v *view) loads() (map[string]load, error) {
 	rows, err := v.s.db.Query(v.ctx, `SELECT x.assignee_id, count(*), count(*) FILTER (WHERE x.status <> 'submitted' AND x.due_date < $2::date), count(*) FILTER (WHERE x.status = 'submitted')
- FROM hr_extra_assignment x JOIN org_structure.task t ON t.task_id = x.id WHERE t.region_id = $1::uuid AND x.status NOT IN ('verified', 'cancelled') GROUP BY 1`, v.region.ID, v.today)
+ FROM hr_extra_assignment x JOIN org_structure.task t ON t.task_id = x.id WHERE t.region_id = $1::uuid AND x.fy = $3 AND x.status NOT IN ('verified', 'cancelled')
+  AND NOT EXISTS (SELECT 1 FROM program_lead.follow_up f WHERE f.task_id = x.id) GROUP BY 1`, v.region.ID, v.today, v.fy)
 	if err != nil {
 		return nil, fmt.Errorf("regional: counting the tasks: %w", err)
 	}

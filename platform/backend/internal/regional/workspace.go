@@ -103,7 +103,7 @@ func (v *view) headlines(position string, countries []orgstructure.Country) ([]*
 			return nil, err
 		}
 		return []*screensv1.PageMetric{metric("SSA coverage", percent(share(t.Assessed, t.Schools)), "Average "+decimal(t.SSA), page), metric("Visit coverage", percent(share(t.Visited, t.Schools)), of(t.Visited, t.Schools)+" schools", page),
-			metric("Training coverage", percent(share(t.Trained, t.Schools)), of(t.Trained, t.Schools)+" schools", page), metric("Teachers and leaders", big(t.Teachers+t.Leaders), "Trained", page)}, nil
+			metric("Training coverage", percent(share(t.Trained, t.Schools)), of(t.Trained, t.Schools)+" schools", page), metric("Teachers and leaders", big(t.Attended()), "Trained, online included", page)}, nil
 	case orgstructure.BTO:
 		t, err := f.lending()
 		if err != nil {
@@ -421,6 +421,15 @@ func (v *view) structure(args []string) (*screensv1.GetPageResponse, error) {
 		r.Details = []*screensv1.PageFact{{Label: "Department", Value: a.Department}, {Label: "Functional supervisor", Value: orNone(v.nameOf(a.FunctionalID))}}
 		if admin && a.ID != "" {
 			desk.Act(r, desk.Menu("Permissions", Root+"/structure/"+a.ID+"/permissions"), desk.Menu("End appointment", Root+"/structure/"+a.ID+"/end"))
+		}
+		if len(a.Elsewhere) > 0 {
+			also := []string{}
+			for _, id := range a.Elsewhere {
+				if other, ok := v.Structure.Region(id); ok {
+					also = append(also, other.Name)
+				}
+			}
+			r.Details = append(r.Details, &screensv1.PageFact{Label: "Also reads", Value: strings.Join(also, ", ")})
 		}
 		if a.ID == "" {
 			r.Details = append(r.Details, &screensv1.PageFact{Label: "Appointment", Value: "Holds the country by their Country Director account"})

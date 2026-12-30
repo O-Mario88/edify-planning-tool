@@ -244,7 +244,7 @@ func (v *view) programs([]string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	main, core, reach := []*screensv1.PageRow{}, []*screensv1.PageRow{}, []*screensv1.PageRow{}
+	main, core, reach, ways := []*screensv1.PageRow{}, []*screensv1.PageRow{}, []*screensv1.PageRow{}, []*screensv1.PageRow{}
 	names, visited, trained, assessed := []string{}, []float64{}, []float64{}, []float64{}
 	or0 := func(p *float64) float64 {
 		if p == nil {
@@ -257,6 +257,7 @@ func (v *view) programs([]string) (*screensv1.GetPageResponse, error) {
 		here := v.at(Root+"/programs", "country", c.Code)
 		if v.s.elsewhere(c) {
 			main, core, reach = append(main, blank(link(c.Name, here), 10)), append(core, blank(link(c.Name, here), 7)), append(reach, blank(link(c.Name, here), 7))
+			ways = append(ways, blank(link(c.Name, here), 5))
 			continue
 		}
 		main = append(main, row(link(c.Name, here), cell(count(p.Schools)), cell(count(p.Clusters)), cell(percent(share(p.Assessed, p.Schools))), cell(decimal(p.SSA)), cell(count(p.LowSSA)),
@@ -264,6 +265,7 @@ func (v *view) programs([]string) (*screensv1.GetPageResponse, error) {
 		core = append(core, row(link(c.Name, here), cell(count(p.Core)), cell(percent(share(p.CoreAssessed, p.Core))), cell(percent(share(p.CoreVisited, p.Core))), cell(percent(share(p.CoreTrained, p.Core))),
 			cell(count(p.Champion)), cell(count(p.Client))))
 		reach = append(reach, row(link(c.Name, here), cell(count(p.Trainings)), cell(big(p.Teachers)), cell(big(p.Leaders)), cell(big(p.Students)), cell(count(p.Projects)), cell(of(p.ProjectDelivered, p.ProjectActivities))))
+		ways = append(ways, row(link(c.Name, here), cell(big(p.Teachers+p.Leaders-p.OnPlansOnline)), cell(big(p.OnPlansOnline)), cell(big(p.OnlineTeachers+p.OnlineLeaders)), cell(big(p.Attended()))))
 		names = append(names, c.Name)
 		visited, trained, assessed = append(visited, or0(share(p.Visited, p.Schools))), append(trained, or0(share(p.Trained, p.Schools))), append(assessed, or0(share(p.Assessed, p.Schools)))
 	}
@@ -281,11 +283,13 @@ func (v *view) programs([]string) (*screensv1.GetPageResponse, error) {
 	return v.answer(h, v.filters(true), strip("",
 		metric("Schools", count(t.Schools), plural(t.Clusters, "cluster", "clusters"), ""), metric("SSA coverage", percent(share(t.Assessed, t.Schools)), "Average "+decimal(t.SSA), ""),
 		metric("Visit coverage", percent(share(t.Visited, t.Schools)), of(t.Visited, t.Schools)+" schools", ""), metric("Training coverage", percent(share(t.Trained, t.Schools)), of(t.Trained, t.Schools)+" schools", ""),
-		metric("Teachers and leaders", big(t.Teachers+t.Leaders), "Attendances at delivered trainings", ""), metric("Students in schools served", big(t.Students), "Enrolment of visited or trained schools", "")),
+		metric("Teachers and leaders", big(t.Attended()), big(t.OnPlansOnline+t.OnlineTeachers+t.OnlineLeaders)+" of them online", ""), metric("Students in schools served", big(t.Students), "Enrolment of visited or trained schools", "")),
 		bars("Coverage by country (%)", "Share of open schools reached this year.", names, series("SSA", assessed), series("Visits", visited), series("Training", trained)),
 		table("Country program performance", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools"), num("Clusters"), num("SSA coverage"), num("SSA average"), num("SSA under 5"), num("Visits"), num("Training"), num("Activities delivered"), num("Overdue")}, main),
 		table("Core and champion schools", "", []*screensv1.PageColumn{col("Country"), num("Core schools"), num("Core with SSA"), num("Core visited"), num("Core trained"), num("Champion schools"), num("Client schools")}, core),
 		table("People reached and Special Projects", "", []*screensv1.PageColumn{col("Country"), num("Trainings held"), num("Teachers"), num("Leaders"), num("Students"), num("Projects"), num("Project activities")}, reach),
+		table("Training by channel", "", []*screensv1.PageColumn{col("Country"), num("In person"), num("Online, on staff plans"), num("Online sessions"), num("All attendances")}, ways),
+		note("A person who came twice counts twice. An online session that a staff plan also records for the same school and day counts once. Teachers who take courses on the learning platform are on Teacher Online Learning, and are not added here."),
 		interventions, leads), nil
 }
 
@@ -741,7 +745,7 @@ func (v *view) budget([]string) (*screensv1.GetPageResponse, error) {
 	envelope, paid, used := sums(list, v.countries)
 	h := v.header("Budget Oversight", "Each country's approved budget and what was paid out of it, in its own currency.")
 	if v.leads() {
-		h.Actions = append(h.Actions, &screensv1.PageAction{Key: "budget", Label: "Approve budgets", Enabled: true, Primary: waiting > 0, Href: "/dashboard"})
+		h.Actions = append(h.Actions, &screensv1.PageAction{Key: "budget", Label: "Approve budgets", Enabled: true, Primary: waiting > 0, Href: "/dashboard?view=operations"})
 	}
 	own, err := v.spending()
 	if err != nil {

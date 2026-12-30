@@ -361,7 +361,7 @@ func (v VicePresident) readDirectors(ctx context.Context, d *vpFigures, _ time.T
 func (v VicePresident) risks(ctx context.Context, d *vpFigures) (*screensv1.PageBlock, error) {
 	var noSSA, noVisit, noTraining, lowSSA, unaccounted int
 	if err := v.DB.QueryRow(ctx, strings.Replace(acts, "WITH acts", operatingAs4+", acts", 1)+`
-SELECT (SELECT count(*) FROM op WHERE current_fy_ssa_status IS DISTINCT FROM 'done'),
+SELECT (SELECT count(*) FROM op WHERE NOT EXISTS (SELECT 1 FROM ssa_record r WHERE r.school_id = op.id AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND r.fy = $1)),
  (SELECT count(*) FROM op WHERE NOT EXISTS (SELECT 1 FROM acts WHERE acts.school_id = op.id AND acts.status = ANY($5) AND acts.activity_type = ANY($6))),
  (SELECT count(*) FROM op WHERE NOT EXISTS (SELECT 1 FROM acts WHERE acts.school_id = op.id AND acts.status = ANY($5) AND acts.activity_type = ANY($7))),
  (SELECT count(DISTINCT r.school_id) FROM ssa_record r JOIN op ON op.id = r.school_id WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND r.fy = $8 AND r.average_score < 5),

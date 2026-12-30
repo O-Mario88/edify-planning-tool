@@ -494,14 +494,17 @@ func (d *vpFigures) allocation() []*screensv1.PageBlock {
 	if len(items) == 0 {
 		items = append(items, pagedraw.Text("No costed activity yet this financial year.", ""))
 	}
-	per := int64(math.RoundToEven(float64(max(total, 1)) / float64(max(1, d.work.reached))))
+	per := "—" // no school reached yet, so no cost for each
+	if d.work.reached > 0 {
+		per = compact(int64(math.RoundToEven(float64(total) / float64(d.work.reached))))
+	}
 	metric := func(label, value string) *screensv1.PageMetric {
 		return &screensv1.PageMetric{Label: label, Value: value}
 	}
 	return []*screensv1.PageBlock{pagedraw.Card("Resource Allocation & Scaling",
 		"Reallocation decisions never edit approved budgets silently. They need a formal amendment: a return and a new submission.", items...),
 		pagedraw.Strip("Reach", metric("Schools Reached", count(d.work.reached)), metric("New This Month", count(d.work.thisMonth)),
-			metric("Learners Impacted", commas(d.learners)), metric("Cost / School Reached", compact(per)))}
+			metric("Learners Impacted", commas(d.learners)), metric("Cost / School Reached", per))}
 }
 
 func (d *vpFigures) nextActions(openNotes int) *screensv1.PageBlock {

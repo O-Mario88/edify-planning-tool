@@ -72,6 +72,18 @@ func regionTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 			}); err != nil {
 				return nil, fmt.Errorf("todos: reading the reported progress: %w", err)
 			}
+			rows, err = s.db.Query(ctx, `SELECT id::text, period, starts_on, ends_on FROM teacher_learning.report WHERE region_id = $1::uuid AND read_at IS NULL AND by_user_id <> $2 ORDER BY submitted_at, id LIMIT 20`, at.RegionID, r.p.UserID)
+			if err != nil {
+				return nil, fmt.Errorf("todos: reading the online learning reports: %w", err)
+			}
+			var starts, ends time.Time
+			if _, err := pgx.ForEachRow(rows, []any{&id, &who, &starts, &ends}, func() error {
+				add("rlearn-"+id, "Read an Online Learning Report", starts.Format("2 Jan")+" to "+ends.Format("2 Jan 2006"), "Read",
+					"/teacher-learning/reports?tab="+who+"&start="+starts.Format(time.DateOnly), "/teacher-learning/reports", nil)
+				return nil
+			}); err != nil {
+				return nil, fmt.Errorf("todos: reading the online learning reports: %w", err)
+			}
 			continue
 		}
 		rows, err := s.db.Query(ctx, `SELECT m.id::text, g.id::text, m.title, m.due_on FROM org_structure.goal_milestone m JOIN org_structure.goal g ON g.id = m.goal_id AND g.status = 'active'

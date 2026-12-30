@@ -403,6 +403,9 @@ func (s *Service) submitBudget(c *desk.Call) (desk.Answer, error) {
 	if err != nil {
 		return desk.Answer{}, err
 	}
+	if fault == "" && e.Program <= 0 {
+		return desk.Answer{}, desk.Refuse("This budget is %s 0. Plan costed work for the month before you send it.", homecountry.Currency)
+	}
 	if fault != "" {
 		return desk.Answer{}, desk.Refuse("%s", "Cannot submit — validation failed: "+fault)
 	}

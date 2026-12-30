@@ -7,11 +7,14 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countrybuild"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolimport"
 )
 
@@ -133,7 +136,7 @@ func Register(mux *http.ServeMux, auther Authenticator, l *Link, logger *slog.Lo
 	}))
 
 	mux.HandleFunc("GET /api/v1/country-totals", as(func(role string) bool { return role == roleAdmin || country.IsRegional(role) },
-		"The countries' totals are for the regional team.", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		"The countries' totals are for the regional team.", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 			if l == nil {
 				refuse(w, http.StatusServiceUnavailable, "This copy of Edify is not joined to the other countries.")
 				return
@@ -143,10 +146,45 @@ func Register(mux *http.ServeMux, auther Authenticator, l *Link, logger *slog.Lo
 				refuse(w, http.StatusServiceUnavailable, "The countries' totals cannot be reached just now. Try again in a moment.")
 				return
 			}
-			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("Cache-Control", "no-store")
-			_, _ = w.Write(a.body)
+			var out struct {
+				Countries []json.RawMessage `json:"countries"`
+			}
+			if err := json.Unmarshal(a.body, &out); err != nil {
+				refuse(w, http.StatusServiceUnavailable, "The countries' totals cannot be read just now. Try again in a moment.")
+				return
+			}
+			if p.ActiveRole != roleAdmin {
+				if out.Countries, err = l.reached(r.Context(), p, out.Countries); err != nil {
+					logger.Error("country totals", slog.String("error", err.Error()))
+					refuse(w, http.StatusServiceUnavailable, "The countries' totals cannot be read just now. Try again in a moment.")
+					return
+				}
+			}
+			say(w, http.StatusOK, out)
 		}))
+}
+
+// reached keeps, of the countries' totals, this copy's own country and those
+// of the regions the reader is appointed to or was granted (owner, 30
+// December 2026).
+func (l *Link) reached(ctx context.Context, p auth.Principal, list []json.RawMessage) ([]json.RawMessage, error) {
+	access, err := orgstructure.Resolve(ctx, l.db, p, l.now())
+	if err != nil {
+		return nil, err
+	}
+	kept := []json.RawMessage{}
+	for _, x := range list {
+		var c struct {
+			Code string `json:"code"`
+		}
+		if err := json.Unmarshal(x, &c); err != nil {
+			return nil, err
+		}
+		if strings.EqualFold(c.Code, homecountry.Code) || access.Reaches(strings.ToUpper(c.Code)) {
+			kept = append(kept, x)
+		}
+	}
+	return kept, nil
 }
 
 func plain(s string) bool {

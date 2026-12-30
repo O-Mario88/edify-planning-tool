@@ -10,6 +10,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/deliveryhealth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/importbatch"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pulseanswer"
 	"log/slog"
 	"net"
@@ -215,7 +216,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	authenticator := auth.NewAuthenticator(
 		auth.NewVerifier(cfg.JWTSecret, time.Now),
 		identity.NewStore(pool),
-	)
+	).WithRefusal(orgstructure.NewReach(pool, time.Now).Refusal)
 	// A person working in an acting appointment is presented in the acting
 	// role, and refused what it leaves with the leader, before any module.
 	capacity := &acting.Gate{DB: pool, Logger: logger, Now: time.Now, TrustProxy: cfg.Loans.TrustProxyHeaders, Accounts: authenticator}

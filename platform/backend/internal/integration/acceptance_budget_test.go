@@ -16,6 +16,12 @@ func TestTheBudgetAndTheWorkPlanAreReturnedThenApproved(t *testing.T) {
 	r := asPeople(t)
 	month := "?fy=" + fyNow() + "&month=" + time.Now().Format("1")
 	r.declined(r.press("pl1", "/country-budget/submit"+month, "", nil))
+	// A month with no costed work asks for nothing, so it is not sent.
+	r.refused(r.press("cd", "/country-budget/submit"+month, "", nil), "UGX 0")
+	work := stage(t, "activity", map[string]any{"activity_type": "school_visit", "fy": fyNow(), "delivery_type": "staff", "status": "scheduled",
+		"planned_date": time.Now(), "school_id": r.newest("school", "deleted_at IS NULL")})
+	stage(t, "activity_schedule_cost_line", map[string]any{"activity_id": work, "fiscal_year": fyNow(), "month": time.Now().Month(), "planned_date": time.Now(), "amount": 62000,
+		"catalogue_id": "test"})
 	r.kept(r.fills("cd", "/country-budget/submit"+month, nil), "sent to the RVP for approval")
 	budget := r.newest("monthly_work_plan_budget", `fy = '`+fyNow()+`'`)
 	month += "&budget_id=" + budget

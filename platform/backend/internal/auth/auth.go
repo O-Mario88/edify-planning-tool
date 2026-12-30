@@ -248,11 +248,19 @@ type AccountLoader interface {
 type Authenticator struct {
 	verifier *Verifier
 	accounts AccountLoader
+	refusal  func(context.Context, Principal) (string, error)
 }
 
 // NewAuthenticator wires token verification to the account store.
 func NewAuthenticator(verifier *Verifier, accounts AccountLoader) *Authenticator {
 	return &Authenticator{verifier: verifier, accounts: accounts}
+}
+
+// WithRefusal asks, once somebody is known, whether they may work in this
+// country at all: refusal says why not, or "" (orgstructure.Reach).
+func (a *Authenticator) WithRefusal(refusal func(context.Context, Principal) (string, error)) *Authenticator {
+	a.refusal = refusal
+	return a
 }
 
 // Authenticate verifies the bearer token in header and loads its account.
@@ -303,7 +311,17 @@ func (a *Authenticator) admit(ctx context.Context, claims Claims) (Principal, er
 	}
 	account.ActiveRole = resolveActiveRole(claims.ActiveRole, account)
 	account.InActingAppointment = account.Acting.WorkingIn(account.ActiveRole)
-	return Principal{Account: account}, nil
+	p := Principal{Account: account}
+	if a.refusal != nil {
+		why, err := a.refusal(ctx, p)
+		if err != nil {
+			return Principal{}, fmt.Errorf("auth: %w", err)
+		}
+		if why != "" {
+			return Principal{}, apierr.New(ctx, connect.CodePermissionDenied, apierr.ReasonPermissionDenied, why)
+		}
+	}
+	return p, nil
 }
 
 // rolesInCountry is the account as it works in the country the request is
