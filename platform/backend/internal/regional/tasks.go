@@ -151,9 +151,9 @@ func (v *view) taskTable(title, empty string, list []Task, who bool, gaps map[st
 	if who {
 		columns = append(columns, col("Responsible"))
 	}
-	columns = append(columns, col("Scope"), col("Due"), col("Urgency"), col("State"))
+	columns = append(columns, col("Due"), col("State"))
 	if len(gaps) > 0 {
-		columns = append(columns, col("Figure"), col("Problem"))
+		columns = append(columns, col("Problem"))
 	}
 	rows := []*screensv1.PageRow{}
 	for _, t := range list {
@@ -161,11 +161,13 @@ func (v *view) taskTable(title, empty string, list []Task, who bool, gaps map[st
 		if who {
 			r.Cells = append(r.Cells, cell(t.AssigneeName))
 		}
-		r.Cells = append(r.Cells, cell(t.scope(v.region.Name)), cell(t.Due.Format("2 Jan 2006")), cell(urgencies.Label(t.Urgency)), t.state(v.today))
+		r.Cells = append(r.Cells, cell(t.Due.Format("2 Jan 2006")), t.state(v.today))
+		r.Details = []*screensv1.PageFact{{Label: "Scope", Value: t.scope(v.region.Name)}, {Label: "Urgency", Value: urgencies.Label(t.Urgency)}}
 		if g, ok := gaps[t.ID]; ok {
-			r.Cells = append(r.Cells, g.moved(), g.solvedCell())
+			r.Cells = append(r.Cells, g.solvedCell())
+			r.Details = append(r.Details, &screensv1.PageFact{Label: "Figure", Value: g.moved().GetText()})
 		} else if len(gaps) > 0 {
-			r.Cells = append(r.Cells, cell(none), cell(none))
+			r.Cells = append(r.Cells, cell(none))
 		}
 		rows = append(rows, r)
 	}

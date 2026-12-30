@@ -49,7 +49,7 @@ func (v *view) countryPage(code string, rest []string) (*screensv1.GetPageRespon
 		return v.schoolPage(c, base, q.Get("school"))
 	}
 	tab := "overview"
-	links := &screensv1.PageLinkTabs{Label: c.Name, Scrolls: true}
+	links := &screensv1.PageLinkTabs{Scrolls: true}
 	for _, t := range profileTabs {
 		if !v.may(t.permission) {
 			continue

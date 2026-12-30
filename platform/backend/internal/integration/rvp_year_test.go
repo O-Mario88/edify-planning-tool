@@ -40,6 +40,13 @@ func TestAClosedFollowUpIsNotASolvedProblem(t *testing.T) {
 	}
 	t.Cleanup(clear)
 	raise := "/regional/tasks/raise?country=UG&issue=workload&ask=explain&region=" + r.region + "&person=" + r.ids["cd"]
+	// The gateway keeps its figures for a minute when pages are not kept.
+	for range 65 {
+		if strings.Contains(r.drawer("rvp", raise), "ten or more overdue activities") {
+			break
+		}
+		time.Sleep(time.Second)
+	}
 	if form := r.drawer("rvp", raise); !strings.Contains(form, "ten or more overdue activities") || !strings.Contains(form, "Request explanation") {
 		t.Fatalf("the form is not written from the problem: %s", shorten(form))
 	}
@@ -90,6 +97,7 @@ func TestAClosedFollowUpIsNotASolvedProblem(t *testing.T) {
 func TestTheRegionsReportsWaitForTheVicePresident(t *testing.T) {
 	r := startRegion(t)
 	r.furnish()
+	r.exec(`DELETE FROM notification WHERE title LIKE '%report to review' OR title = 'Regional report approved'`)
 	on := time.Date(2027, time.January, 11, 9, 0, 0, 0, time.UTC) // a Monday after a quarter's end
 	r.sweep(on)
 	r.sweep(on.Add(time.Hour))
@@ -160,7 +168,7 @@ func TestTheVicePresidentsMenuIsShortAndLosesNothing(t *testing.T) {
 		t.Errorf("the menu: %s", got)
 	}
 	more := strings.Join([]string{r.page("rvp", "/regional/direct-reports"), r.page("rvp", "/regional/programs"), r.page("rvp", "/regional/impact"), r.page("rvp", "/regional/tasks")}, "")
-	for _, p := range []string{"/dashboard", "/todos", "/calendar", "/country-map", "/leave/approvals", "/staff", "/team-performance", "/cpd-learning", "/hr-today", "/workforce-planning", "/recruitment", "/policy-compliance", "/priorities", "/work-plan", "/core-schools-oversight",
+	for _, p := range []string{"/dashboard", "/regional/warnings", "/regional/briefings", "/regional/impact", "/todos", "/calendar", "/country-map", "/leave/approvals", "/staff", "/team-performance", "/cpd-learning", "/hr-today", "/workforce-planning", "/recruitment", "/policy-compliance", "/priorities", "/work-plan", "/core-schools-oversight",
 		"/cluster-oversight", "/partner-oversight", "/loans", "/edtech/workspace", "/edtech/strategy", "/edtech/programs", "/edtech/oversight", "/edtech/partners", "/edtech/reviews", "/edtech/reports", "/teacher-learning/dashboard", "/budget", "/cost-intelligence", "/reports",
 		"/ia/impact-reports", "/cce-leadership/reports", "/escalations", "/decision-log", "/debriefs", "/extra-work", "/actions/sent", "/actions/mine", "/regional/structure", "/regional/reports", "/regional/meetings", "/regional/program/reviews", "/regional/program/quality"} {
 		if !reach[p] && !strings.Contains(more, `"`+p+`"`) {

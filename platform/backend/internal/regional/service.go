@@ -254,6 +254,9 @@ func (v *view) at(path string, more ...string) string {
 	if v.country != "" {
 		q.Set("country", v.country)
 	}
+	if part := v.query.Get("part"); part != "" && path == v.path {
+		q.Set("part", part)
+	}
 	for i := 0; i+1 < len(more); i += 2 {
 		q.Set(more[i], more[i+1])
 	}
@@ -265,7 +268,12 @@ func (v *view) at(path string, more ...string) string {
 
 // filters are the year, the region when there are several and the country.
 func (v *view) filters(country bool, more ...*screensv1.PageFilter) *screensv1.PageBlock {
-	f := &screensv1.PageFilters{}
+	f := &screensv1.PageFilters{Hidden: map[string]string{}}
+	for _, k := range []string{"tab", "part"} {
+		if x := v.query.Get(k); x != "" {
+			f.Hidden[k] = x // the tab stays when a filter changes
+		}
+	}
 	year := &screensv1.PageFilter{Name: "fy", Label: "Fiscal year", Value: v.fy}
 	for _, y := range schooldirectory.FYOptions(v.s.now()) {
 		year.Options = append(year.Options, &screensv1.PageFilterOption{Value: y, Label: "FY" + y})
@@ -287,6 +295,30 @@ func (v *view) filters(country bool, more ...*screensv1.PageFilter) *screensv1.P
 	}
 	f.Filters = append(f.Filters, more...)
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Filters{Filters: f}}
+}
+
+// part is one tab of a page that answers several questions.
+type part struct {
+	key, label string
+	blocks     []*screensv1.PageBlock
+}
+
+// parts are a page's tabs and the open one's blocks. A download takes every
+// tab's tables.
+func (v *view) parts(list ...part) []*screensv1.PageBlock {
+	if v.query.Get(wholeTables) != "" {
+		out := []*screensv1.PageBlock{}
+		for _, p := range list {
+			out = append(out, p.blocks...)
+		}
+		return out
+	}
+	open := max(0, slices.IndexFunc(list, func(p part) bool { return p.key == v.query.Get("part") }))
+	links := &screensv1.PageLinkTabs{Scrolls: true}
+	for i, p := range list {
+		links.Tabs = append(links.Tabs, &screensv1.PageLinkTab{Label: p.label, Href: v.at(v.path, "part", p.key), Active: i == open})
+	}
+	return append([]*screensv1.PageBlock{{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: links}}}, list[open].blocks...)
 }
 
 func (v *view) header(title, description string, actions ...*screensv1.PageAction) *screensv1.PageHeader {

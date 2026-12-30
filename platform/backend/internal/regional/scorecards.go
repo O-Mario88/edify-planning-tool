@@ -162,8 +162,8 @@ func (v *view) workforce(list map[string]People) (*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
-	return v.scorecard("Health of the organization", "Counts only; no person is named. Turnover: staff who left this year, of those who left and those here. Late vacancies: past the day the post was to be filled. Ready successors: posts with somebody ready now, of the posts with a candidate. Plans that ended well: closed without becoming a staff case. Leave used: personal time off.",
-		[]string{"Turnover", "Late vacancies", "Schools for each CCEO", "Plans that ended well", "Leave used", "Ready successors", "Policies agreed to", "Acting now"}, func(c orgstructure.Country) []string {
+	return v.scorecard("Health of the organization", "Counts only; no person is named. Turnover: staff who left this year, of those who left and those here. Late vacancies: past the day the post was to be filled. Successors ready: posts with somebody ready now, of the posts with a candidate. Plans ended well: closed without becoming a staff case. Leave used: personal time off.",
+		[]string{"Turnover", "Late vacancies", "Schools a CCEO", "Plans ended well", "Leave used", "Successors ready", "Policies agreed", "Acting"}, func(c orgstructure.Country) []string {
 			x := read[c.ID]
 			if len(x) < 15 {
 				return []string{none, none, none, none, none, none, none, none}
@@ -230,10 +230,12 @@ func (v *view) lendersMoney() (*screensv1.PageBlock, error) {
 		if received > 0 && lent <= received {
 			left = money(x.Currency, (received - lent).Whole())
 		}
-		rows = append(rows, row(&screensv1.PageCell{Text: x.Name, Strong: true}, cell(x.Country), cell(money(x.Currency, received.Whole())), cell(money(x.Currency, (lent+own).Whole())), cell(left),
-			cell(percent(ratio(int64(m.AmountCollected), int64(m.AmountDue)))), cell(percent(ratio(int64(m.PAR30), int64(m.Outstanding)))), cell(withParts(x.Defaulted, x.Lended)), cell(withParts(m.VerificationDone, m.VerificationDue)), cell(count(x.Districts))))
+		line := row(&screensv1.PageCell{Text: x.Name, Strong: true}, cell(money(x.Currency, received.Whole())), cell(money(x.Currency, (lent+own).Whole())), cell(left),
+			cell(percent(ratio(int64(m.AmountCollected), int64(m.AmountDue)))), cell(percent(ratio(int64(m.PAR30), int64(m.Outstanding)))), cell(withParts(x.Defaulted, x.Lended)), cell(withParts(m.VerificationDone, m.VerificationDue)))
+		line.Details = []*screensv1.PageFact{{Label: "Country", Value: x.Country}, {Label: "Districts reached", Value: count(x.Districts)}}
+		rows = append(rows, line)
 	}
-	b := table("A. School financing, by lender", "No lending partner in these countries.", []*screensv1.PageColumn{col("Lender"), col("Country"), num("Received from Edify"), num("Lent to schools"), num("Not lent yet"), num("Repaid of what was due"), num("Over 30 days late"), num("In default"), num("Use verified"), num("Districts reached")}, rows)
+	b := table("School financing, by lender", "No lending partner in these countries.", []*screensv1.PageColumn{col("Lender"), num("Received from Edify"), num("Lent to schools"), num("Not lent yet"), num("Repaid of what was due"), num("Over 30 days late"), num("In default"), num("Use verified")}, rows)
 	b.GetTable().Footnote = "Received and lent count every year; repayment and use count this one. Not lent yet is shown while a lender has lent less than it received: money that came back is lent again."
 	return b, nil
 }
@@ -254,7 +256,7 @@ func (v *view) pillars() ([]*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := []*screensv1.PageBlock{v.scorecard("B. Financial health", "Books and budgets: of the schools whose practices were looked at, on the last look. The SSA figures compare schools scored in both years.",
+	out := []*screensv1.PageBlock{v.scorecard("Financial health", "Books and budgets: of the schools whose practices were looked at, on the last look. The SSA figures compare schools scored in both years.",
 		[]string{"Schools trained", "Schools looked at", "Keep accounts", "Work with a budget", "Financial health SSA rose", "Average change"}, func(c orgstructure.Country) []string {
 			x := health[c.ID]
 			change := none
@@ -285,7 +287,7 @@ func (v *view) pillars() ([]*screensv1.PageBlock, error) {
 	for _, x := range needs {
 		rows = append(rows, row(&screensv1.PageCell{Text: x.Label, Strong: true}, cell(x.Country), cell(of(x.Asked, x.Schools)), cell(withParts(x.Met, x.Asked)), cell(count(x.Behind)), cell(count(x.Proven))))
 	}
-	b := table("C. Government requirements", "No country has entered its requirements yet.", []*screensv1.PageColumn{col("Requirement"), col("Country"), num("Schools looked at"), num("Meet it"), num("Need follow-up"), num("Confirmed")}, rows)
+	b := table("Government requirements", "No country has entered its requirements yet.", []*screensv1.PageColumn{col("Requirement"), col("Country"), num("Schools looked at"), num("Meet it"), num("Need follow-up"), num("Confirmed")}, rows)
 	b.GetTable().Footnote = "The last look at each school. A paper that has run out counts as follow-up. Each country enters its own requirements."
 	out = append(out, b)
 
@@ -313,7 +315,7 @@ func (v *view) pillars() ([]*screensv1.PageBlock, error) {
 		}
 		rows = append(rows, row(&screensv1.PageCell{Text: x.Label, Strong: true}, cell(upper(strings.ReplaceAll(x.What, "_", " "))), cell(count(x.Loans)), cell(count(x.Planned)), cell(count(x.Reported)), cell(count(x.Confirmed)), cell(count(x.Operating))))
 	}
-	b = table("D. What the loans built and bought", "No loan was paid out yet.", []*screensv1.PageColumn{col("Purpose"), col("What"), num("Loans"), num("Planned"), num("Reported"), num("Confirmed"), num("In use")}, rows)
+	b = table("What the loans built and bought", "No loan was paid out yet.", []*screensv1.PageColumn{col("Purpose"), col("What"), num("Loans"), num("Planned"), num("Reported"), num("Confirmed"), num("In use")}, rows)
 	b.GetTable().Footnote = "Every year's loans that were paid out. Confirmed: seen by Impact Assessment."
 	out = append(out, b)
 
@@ -328,8 +330,8 @@ func (v *view) pillars() ([]*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(out, v.scorecard("D. What changed in the schools", "Enrollment compares only loans whose first and later counts Impact Assessment confirmed. Districts reached shows where no school has a loan yet.",
-		[]string{"Schools financed", "Compared", "Enrollment before", "Enrollment now", "Growth", "Teachers upgrading", "Of them, finished", "Districts reached"}, func(c orgstructure.Country) []string {
+	return append(out, v.scorecard("What changed in the schools", "Enrollment compares only loans whose first and later counts Impact Assessment confirmed. Districts shows where no school has a loan yet.",
+		[]string{"Schools financed", "Compared", "Students before", "Students now", "Growth", "Teachers upgrading", "Finished", "Districts"}, func(c orgstructure.Country) []string {
 			x := grown[c.ID]
 			growth := none
 			if len(x) > 3 && x[2] != nil && x[3] != nil && *x[2] > 0 {

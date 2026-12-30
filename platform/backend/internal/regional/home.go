@@ -193,7 +193,7 @@ func (v *view) home(p auth.Principal) (*screensv1.GetPageResponse, error) {
 	h := v.header("Home", "How the region stands today, and what needs you.")
 	h.Actions = []*screensv1.PageAction{desk.Button("Follow up", v.at(Root+"/tasks/follow-up"), true)}
 	more := &screensv1.PageLinks{Links: []*screensv1.PageLink{{Text: "Every warning", Href: v.at(Root + "/warnings")}, {Text: "Seven fields of work", Href: v.at("/dashboard", "view", "operations")}, {Text: "Country map", Href: v.at("/dashboard", "view", "map")}, {Text: "Region's reports", Href: v.at(Root + "/briefings")}}}
-	return v.answer(h, v.filters(false), five, attention, v.countryTable(pulses, purse, result), leaders,
+	return v.answer(h, v.filters(false), five, v.countryTable(pulses, purse, result), attention, leaders,
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "More", Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Links{Links: more}}}}}}), nil
 }
 
@@ -230,7 +230,7 @@ func (v *view) countryTable(pulses map[string]Pulse, purse map[string]Money, res
 		if x := w.change(); x != nil {
 			moved.Tone = map[bool]string{true: "success", false: "danger"}[*x >= 0]
 		}
-		r := row(link(c.Name, v.at(profile)), cell(count(w.Schools)), cell(percent(w.coverage())), cell(percent(w.execution())), moved, cell(percent(cd.Pct)), cell(percent(purse[c.ID].use())), badge(text, tone))
+		r := row(link(c.Name, v.at(profile)), badge(text, tone), cell(count(w.Schools)), cell(percent(w.coverage())), cell(percent(w.execution())), moved, cell(percent(cd.Pct)), cell(percent(purse[c.ID].use())))
 		r.Details = []*screensv1.PageFact{{Label: "Country Director", Value: v.directorOf(c)}, {Label: "Why", Value: orNone(strings.Join(why, ", "))},
 			{Label: "Priorities due by today", Value: percent(cd.Expected)}, {Label: "Schools compared", Value: count(w.Compared)}}
 		desk.Act(r, goTo("Open country profile", v.at(profile)))
@@ -251,15 +251,15 @@ func (v *view) countryTable(pulses map[string]Pulse, purse map[string]Money, res
 	if !judges {
 		for _, r := range rows {
 			if len(r.Cells) > 7 {
-				r.Cells = slices.Delete(r.Cells, 5, 6)
+				r.Cells = slices.Delete(r.Cells, 6, 7)
 			}
 			r.Details = slices.DeleteFunc(r.Details, func(f *screensv1.PageFact) bool { return f.Label == "Priorities due by today" })
 		}
-		b := table("Countries", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools"), num("Planning"), num("Execution"), num("SSA change"), num("Budget used"), col("Status")}, rows)
+		b := table("Countries", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), col("Status"), num("Schools"), num("Planning"), num("Execution"), num("SSA change"), num("Budget used")}, rows)
 		b.GetTable().Footnote = "Planning: schools with work on this year's plan. Execution: work due by today that is done. SSA change: average of schools assessed in the same areas this year and last. Under 80% is Attention and under half At risk. Open a row for why."
 		return b
 	}
-	b := table("Countries", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools"), num("Planning"), num("Execution"), num("SSA change"), num("Priorities"), num("Budget used"), col("Status")}, rows)
+	b := table("Countries", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), col("Status"), num("Schools"), num("Planning"), num("Execution"), num("SSA change"), num("Priorities"), num("Budget used")}, rows)
 	b.GetTable().Footnote = "Planning: schools with work on this year's plan. Execution: work due by today that is done. SSA change: average of schools assessed in the same areas this year and last. Priorities: the Country Director's year so far, of the whole year. Under 80% is Attention and under half At risk. Open a row for why."
 	return b
 }
@@ -294,9 +294,11 @@ func (v *view) leaders(result RegionResult) (*screensv1.PageBlock, error) {
 		}
 		sent, late := v.lastReport(filings, a)
 		text, tone := standing(r, tasks[a.UserID].Overdue, late)
-		line := row(link(a.Position.Title, v.at(Root+"/direct-reports/"+a.UserID)), cell(a.Name), cell(percent(r.Pct)), cell(percent(r.Expected)), &screensv1.PageCell{Text: count(tasks[a.UserID].Overdue), Tone: map[bool]string{true: "danger"}[tasks[a.UserID].Overdue > 0]}, sent, badge(text, tone))
+		line := row(link(a.Position.Title, v.at(Root+"/direct-reports/"+a.UserID)), badge(text, tone), cell(a.Name), cell(percent(r.Pct)), &screensv1.PageCell{Text: count(tasks[a.UserID].Overdue), Tone: map[bool]string{true: "danger"}[tasks[a.UserID].Overdue > 0]}, sent)
 		if r.Pct == nil {
-			line.Cells[2].Text = r.Why
+			line.Details = []*screensv1.PageFact{{Label: "Progress", Value: r.Why}}
+		} else {
+			line.Details = []*screensv1.PageFact{{Label: "Due by today", Value: percent(r.Expected)}}
 		}
 		desk.Act(line, goTo("Open profile", v.at(Root+"/direct-reports/"+a.UserID)))
 		if v.may(orgstructure.TasksAssign) && a.Working && a.UserID != v.Person.UserID {
@@ -306,10 +308,10 @@ func (v *view) leaders(result RegionResult) (*screensv1.PageBlock, error) {
 	}
 	for _, x := range v.vacancies() {
 		if x.Position.Scope != orgstructure.ScopeCountry {
-			rows = append(rows, row(&screensv1.PageCell{Text: x.Position.Title, Strong: true}, &screensv1.PageCell{Text: "Vacant", Tone: "warning"}, cell(none), cell(none), cell(none), cell(none), badge("Vacant", "warning")))
+			rows = append(rows, row(&screensv1.PageCell{Text: x.Position.Title, Strong: true}, badge("Vacant", "warning"), cell(none), cell(none), cell(none), cell(none)))
 		}
 	}
-	b := table("Regional leaders", "Nobody reports to you yet.", []*screensv1.PageColumn{col("Position"), col("Name"), num("Progress"), num("Due by today"), num("Overdue actions"), col("Latest report"), col("Status")}, rows)
+	b := table("Regional leaders", "Nobody reports to you yet.", []*screensv1.PageColumn{col("Position"), col("Status"), col("Name"), num("Progress"), num("Overdue"), col("Latest report")}, rows)
 	b.GetTable().HeaderLink = &screensv1.PageLink{Text: "Everyone who reports to you", Href: v.at(Root + "/direct-reports")}
 	return b, nil
 }
@@ -318,9 +320,9 @@ func (v *view) lastReport(filings map[string]filed, a orgstructure.Appointment) 
 	f, writes := filings[a.Position.Key]
 	switch {
 	case !writes:
-		return cell("None asked for"), false
+		return cell(none), false
 	case f.Late != "":
-		return &screensv1.PageCell{Text: f.Late + " is late", Tone: "danger"}, true
+		return &screensv1.PageCell{Text: "Late: " + strings.TrimSuffix(f.Late, " report"), Tone: "danger"}, true
 	case f.Sent == nil:
 		return cell("None yet"), false
 	}
@@ -337,14 +339,14 @@ func standing(r Result, overdue int, late bool) (string, string) {
 	case x != nil && *x < Fair, overdue > 0, late:
 		return "Attention", "warning"
 	case x == nil:
-		return "Not measured", "neutral"
+		return "No priorities", "neutral"
 	}
 	return "On track", "success"
 }
 
 // How many decisions and how many problems Home shows before it says how many
 // more there are.
-const decisions, problems = 7, 5
+const decisions, problems = 4, 4
 
 // attention is what needs the reader: first what only they can decide, then
 // the problems nobody was asked about yet.

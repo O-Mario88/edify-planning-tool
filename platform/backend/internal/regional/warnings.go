@@ -456,7 +456,7 @@ func (v *view) personReadings(past float64) ([]Issue, error) {
 				ahead = fmt.Sprintf(" At this pace the year ends near %s: a straight line, not a promise.", pct0(ptr(math.Min(end, 100))))
 			}
 			out = append(out, Issue{Key: "priority", Owner: a, Country: in, Bad: *go_ < bands.MetSome, Grave: *go_ < Low, Now: r.Pct, Wanted: r.Expected, Unit: "%", Higher: true, Page: page, Days: 10,
-				What:   fmt.Sprintf("%s has reached %s of the year's priorities, and %s was due by today", a.Name, percent(r.Pct), percent(r.Expected)),
+				What:   fmt.Sprintf("%s is at %s of the year's priorities; %s was due by today", a.Name, percent(r.Pct), percent(r.Expected)),
 				Why:    "What is missed is missing from the region's own result.",
 				Data:   fmt.Sprintf("From %s.%s", plural(len(r.Goals), "regional target and the approved contract", "regional targets and the approved contract"), ahead),
 				Action: "Ask what is behind it, and what will be done first",
@@ -503,6 +503,14 @@ func (v *view) raise(x Issue, ask string) string {
 }
 
 // answersFor is who a problem is with.
+// answers is the person alone, where their work is said beside it.
+func answers(x Issue) string {
+	if x.Owner.UserID == "" {
+		return "Vacant"
+	}
+	return x.Owner.Name
+}
+
 func answersFor(x Issue) string {
 	if x.Owner.UserID == "" {
 		return "Vacant"
@@ -515,16 +523,19 @@ func (v *view) issueRow(x Issue) *screensv1.PageRow {
 	if where == "" {
 		where = v.region.Name
 	}
-	level := badge("Watch", "warning")
+	level := "Watch"
 	if x.Grave {
-		level = badge("Serious", "danger")
+		level = "Serious"
 	}
-	r := row(link(x.What, x.Page), cell(where), cell(answersFor(x)), cell(x.Action), cell(v.today.AddDate(0, 0, x.Days).Format("2 Jan 2006")), level)
-	r.Details = []*screensv1.PageFact{{Label: "Why it matters", Value: x.Why}, {Label: "Figures", Value: x.Data}}
+	r := row(link(x.What, x.Page), cell(answers(x)), cell(v.today.AddDate(0, 0, x.Days).Format("2 Jan")))
+	if x.Grave {
+		r.Cells[0].Tone = "danger"
+	}
+	r.Details = []*screensv1.PageFact{{Label: "Recommended", Value: x.Action}, {Label: "Why it matters", Value: x.Why}, {Label: "Figures", Value: x.Data}, {Label: "Where", Value: where}, {Label: "Level", Value: level}, {Label: "Answers for it", Value: answersFor(x)}}
 	switch {
 	case x.Asked != nil:
-		r.Cells[3] = &screensv1.PageCell{Text: "Asked " + x.Asked.Who + ", due " + x.Asked.Due.Format("2 Jan 2006"), Href: Root + "/tasks/" + x.Asked.Task}
-		r.Cells[4] = cell(x.Asked.Due.Format("2 Jan 2006"))
+		r.Cells[1] = cell(x.Asked.Who)
+		r.Cells[2] = &screensv1.PageCell{Text: "Asked, " + x.Asked.Due.Format("2 Jan"), Href: Root + "/tasks/" + x.Asked.Task}
 	case v.leads() && x.Owner.UserID != "" && v.may(orgstructure.TasksAssign):
 		desk.Act(r, desk.Button("Follow up", v.raise(x, "correct"), false))
 	}
@@ -536,7 +547,7 @@ func (v *view) issueTable(title, empty string, list []Issue) *screensv1.PageBloc
 	for _, x := range list {
 		rows = append(rows, v.issueRow(x))
 	}
-	return paged(title, empty, []*screensv1.PageColumn{col("What happened"), col("Where"), col("Who answers for it"), col("Recommended"), col("Answer by"), col("Level")}, rows, v.query, "issues_page")
+	return paged(title, empty, []*screensv1.PageColumn{col("What happened"), col("Who answers for it"), col("Answer by")}, rows, v.query, "issues_page")
 }
 
 // warnings is every one of them, by kind.
@@ -564,7 +575,7 @@ func (v *view) warnings([]string) (*screensv1.GetPageResponse, error) {
 		f.Options = append(f.Options, &screensv1.PageFilterOption{Value: k[0], Label: k[1]})
 	}
 	b := v.issueTable("Early warnings", "Nothing needs a warning today.", shown)
-	b.GetTable().Footnote = "One line for each kind of problem in a country, or in one person's work. Small numbers raise none. A forecast is a straight line from the pace so far, and does not know what is planned for later months. Open a row for why it matters and the figures."
+	b.GetTable().Footnote = "One line for each kind of problem in a country, or in one person's work. A red line is serious. Small numbers raise none. A forecast is a straight line from the pace so far, and does not know what is planned for later months. Open a row for what is recommended, why it matters and the figures."
 	return v.answer(v.header("Early Warnings", "What the figures show before it becomes a failure, and who to ask."), v.filters(true, f), strip("", metric("Open", count(len(list)), "", ""), metric("Serious", count(grave), "", ""),
 		metric("Already asked", count(asked), "A follow-up is open", v.at(Root+"/tasks", "state", "open")), metric("Not asked yet", count(len(list)-asked), "", "")), b), nil
 }

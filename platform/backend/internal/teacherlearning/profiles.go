@@ -105,7 +105,8 @@ func (s *Service) Draw(d *desk.Desk) {
 		view := c.Query.Get("view")
 		return c.Person.RoleKey() == "ProjectCoordinator" && view == "" || c.Person.RoleKey() == "RegionalVicePresident" && view == "operations"
 	}, s.byRole))
-	d.Draw("/(?:edtech/workspace|regional/edtech)", s.shows(portfolio{}, firstTab, s.byRole))
+	d.Draw("/edtech/workspace", s.shows(portfolio{}, firstTab, s.byRole))
+	d.Draw("/regional/edtech", s.shows(portfolio{}, func(c *desk.Call, _ *screensv1.GetPageResponse) bool { return c.Query.Get("part") == "training" }, s.byRole))
 }
 
 // errSkip leaves a page as it is.

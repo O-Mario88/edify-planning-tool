@@ -197,7 +197,7 @@ func (s *Service) Write(ctx context.Context, st *orgstructure.Structure, region 
 			if g.Pct != nil {
 				label, _ = bands.Rate(g.Pct)
 				if a := g.Against(); a != nil && p.Kind != "annual" {
-					label = map[bool]string{true: "On course", false: "Behind"}[*a >= bands.MetSome]
+					label, _ = bands.Rate(a) // against what was due, as the priorities say it
 				}
 			}
 			table.Rows = append(table.Rows, []string{g.Title, strings.TrimSpace(amount(g.Target) + " " + g.Unit), g.actual(), percent(g.Pct), percent(g.Expected), label})
@@ -236,7 +236,7 @@ func (s *Service) Write(ctx context.Context, st *orgstructure.Structure, region 
 
 	risks := Section{Title: "Risks and problems", Columns: []string{"What", "Who answers for it", "Level"}}
 	for _, x := range issues {
-		risks.Rows = append(risks.Rows, []string{x.What, answersFor(x), map[bool]string{true: "Serious", false: "Watch"}[x.Grave]})
+		risks.Rows = append(risks.Rows, []string{x.What, answers(x), map[bool]string{true: "Serious", false: "Watch"}[x.Grave]})
 	}
 	if len(issues) == 0 {
 		risks.Lines = []string{"The figures raise no warning."}

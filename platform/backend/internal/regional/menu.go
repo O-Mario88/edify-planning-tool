@@ -39,7 +39,7 @@ var layout = []field{
 	{Entry: navigation.Entry{Label: "Finance and Approvals", URL: Root + "/budget", Icon: "monthly_budget", Also: []string{"/country-budget"}, Pages: []navigation.Page{
 		{URL: Root + "/budget", Label: "Finance"}, {URL: "/budget", Label: "Approve Budgets"}, {URL: "/cost-intelligence", Label: "Costs"}}}},
 	{Entry: navigation.Entry{Label: "Impact and Reports", URL: Root + "/impact", Icon: "reports", Pages: []navigation.Page{
-		{URL: Root + "/impact", Label: "Impact", Always: true}, {URL: Root + "/briefings", Label: "Reports"}, {URL: Root + "/reports", Label: "Downloads"}, {URL: "/ia/impact-reports", Label: "Impact Reports"}, {URL: "/reports", Label: "Analytics"}}},
+		{URL: Root + "/impact", Label: "Impact", Always: true}, {URL: Root + "/briefings", Label: "Reports", Always: true}, {URL: Root + "/reports", Label: "Downloads"}, {URL: "/ia/impact-reports", Label: "Impact Reports"}, {URL: "/reports", Label: "Analytics"}}},
 		more: []navigation.Page{{URL: Root + "/program/reports", Label: "Program Reports"}, {URL: "/edtech/reports", Label: "EdTech Reports"}, {URL: "/cce-leadership/reports", Label: "Past CCE Reports"}, {URL: "/teacher-learning/reports", Label: "Online Learning Reports"}}},
 	{Entry: navigation.Entry{Label: "Follow-ups", URL: Root + "/tasks", Icon: "my_actions", Bottom: true, Pages: []navigation.Page{
 		{URL: Root + "/tasks", Label: "Follow-ups"}, {URL: "/escalations", Label: "Escalations"}, {URL: Root + "/meetings", Label: "Meetings"}, {URL: "/decision-log", Label: "Decisions"}, {URL: Root + "/program/follow-ups", Label: "Program Follow-ups"}}},

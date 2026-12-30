@@ -184,6 +184,10 @@ func (v *view) budget([]string) (*screensv1.GetPageResponse, error) {
 		kept = append(kept, row(link(c.Name, here), cell(money(m.Currency, p.Reserve)), cell(money(m.Currency, p.ReserveUsed)), cell(count(p.ReserveAsked)), cell(money(m.Currency, p.Late))))
 	}
 	envelope, paid, used := sums(list, v.countries)
+	usedWords := "Of the months approved"
+	if envelope == "By country" {
+		usedWords = "Mean of the countries' own shares"
+	}
 	h := v.header("Finance", "What each country was given, asked for, spent and accounted for, and what the work cost. Every country's money is in its own currency and is never added to another's.")
 	if v.leads() {
 		h.Actions = append(h.Actions, &screensv1.PageAction{Key: "budget", Label: "Approve budgets", Enabled: true, Primary: waiting > 0, Href: "/dashboard?view=operations"})
@@ -202,11 +206,11 @@ func (v *view) budget([]string) (*screensv1.GetPageResponse, error) {
 	costly.GetTable().Footnote = "What was paid for delivered activities, partners' payments included and money returned taken off, in the country's own currency. A teacher trained twice counts twice."
 	going := table("Spending against the work", "", []*screensv1.PageColumn{col("Country"), num("Spent"), num("Work done"), num("Work due by today"), num("Year's spending at this pace"), num("Left at this pace"), col("Until 30 September")}, pace)
 	going.GetTable().Footnote = "The pace is a straight line from the money paid so far: it does not know what is planned for later months. Open a row for what it says."
-	return v.answer(h, append(blocks, strip("", metric("Approved so far", envelope, "Months approved, FY"+v.fy, ""), metric("Paid out", paid, "Advances disbursed", ""), metric("Budget used", percent(used), "Of the months approved. Mean of the countries' own shares when currencies differ", ""),
+	return v.answer(h, append(blocks, strip("", metric("Approved so far", envelope, "Months approved, FY"+v.fy, ""), metric("Paid out", paid, "Advances disbursed", ""), metric("Budget used", percent(used), usedWords, ""),
 		metric("Waiting for approval", count(waiting), "Monthly budgets with the RVP", ""), metric("Late advances", count(holders), fmt.Sprintf("Staff with one not accounted for after %d days", lateAdvance), "")), look,
 		table("Budgets by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Annual budget"), num("Approved so far"), num("Requested"), num("Disbursed"), num("Accounted for"), num("Outstanding"), num("Utilization")}, main),
 		going, costly,
-		table("Reserves and late advances", "", []*screensv1.PageColumn{col("Country"), num("Strategic reserve"), num("Committed"), num("Requests waiting for you"), num(fmt.Sprintf("Advances over %d days", lateAdvance))}, kept))...), nil
+		table("Reserves and late advances", "", []*screensv1.PageColumn{col("Country"), num("Strategic reserve"), num("Committed"), num("Requests to decide"), num(fmt.Sprintf("Advances over %d days", lateAdvance))}, kept))...), nil
 }
 
 // moneyWords is what a country's money and work say together.

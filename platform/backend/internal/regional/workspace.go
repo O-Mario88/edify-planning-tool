@@ -252,7 +252,7 @@ func (v *view) holders(position string) string {
 type report struct{ Key, Title, About, Page string }
 
 var reportList = []report{
-	{"countries", "Country performance", "Programme, plan and budget by country", "countries"},
+	{"countries", "Country performance", "Program, plan and budget by country", "countries"},
 	{"direct-reports", "Direct reports", "Priorities, work plan, performance and tasks of each person", "direct-reports"},
 	{"performance", "Regional performance", "Each direct report's result and weight", "performance"},
 	{"priorities", "Regional priorities", "Targets, balances and progress", "priorities"},
