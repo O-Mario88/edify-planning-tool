@@ -12,6 +12,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // errTooLong: a table longer than a page, which the existing web pages: the
@@ -173,13 +174,13 @@ SELECT project_id, SUM(max_schools) FROM project_staff_capacity WHERE project_id
 		byID[id].capacity = &n
 	}
 	rows.Close()
-	args := []any{ids, sc.ID, l.fy, rules.Engine.NotInPlanStatuses, rules.Engine.CompletedWorkStatuses}
+	args := []any{ids, sc.ID, l.fy, workcount.Rules.Planned, rules.Engine.CompletedWorkStatuses}
 	inWindow := l.window.sql(&args)
 	rows, err = s.db.Query(ctx, `
 SELECT a.project_id, COUNT(a.id), COUNT(a.id) FILTER (WHERE a.status = ANY($5))
 FROM activity a
 WHERE a.project_id = ANY($1) AND a.school_id = $2 AND a.fy = $3 AND a.deleted_at IS NULL
-  AND NOT (a.status = ANY($4)) AND `+inWindow+`
+  AND a.status = ANY($4) AND `+workcount.Dated("a")+` AND `+inWindow+`
 GROUP BY 1`, args...)
 	if err != nil {
 		return fmt.Errorf("schoolprofile: reading project work: %w", err)

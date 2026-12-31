@@ -248,7 +248,7 @@ func (s *Service) records(ctx context.Context, where string, args []any, v view)
   COALESCE(CASE WHEN a.delivery_type = 'partner'
     THEN (SELECT name FROM partner WHERE id = a.assigned_partner_id AND deleted_at IS NULL)
     ELSE (SELECT u.name FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
-          WHERE sp.id = a.responsible_staff_id AND sp.deleted_at IS NULL) END, '')
+          WHERE a.responsible_staff_id IN (sp.id, sp.user_id) AND sp.deleted_at IS NULL LIMIT 1) END, '')
 `+from+`LEFT JOIN district sd ON sd.id = sc.district_id LEFT JOIN district cd ON cd.id = cl.district_id
 WHERE `+where+` ORDER BY a.updated_at DESC, a.id DESC LIMIT `+strconv.Itoa(pageSize)+` OFFSET `+strconv.Itoa((page-1)*pageSize), args...)
 	if err != nil {

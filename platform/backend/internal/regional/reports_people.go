@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The direct reports: each person's priorities, work, performance and tasks.
@@ -33,8 +34,8 @@ func (v *view) workPlans(holders []orgstructure.Appointment) (map[string]plan, e
 		}
 	}
 	rows, err := v.s.db.Query(v.ctx, `SELECT u.id, (count(*) FILTER (WHERE x.done))::int, count(*)::int FROM "user" u JOIN (
-  SELECT sp.user_id, a.status = ANY($3::text[]) AS done FROM activity a JOIN staff_profile sp ON sp.id = a.responsible_staff_id
-   WHERE a.responsible_staff_id = ANY($1) AND a.fy = $5 AND a.deleted_at IS NULL AND a.status <> ALL($4::text[])
+  SELECT sp.user_id, a.status = ANY($3::text[]) AS done FROM staff_profile sp JOIN activity a ON a.responsible_staff_id IN (sp.id, sp.user_id)
+   WHERE sp.id = ANY($1) AND a.fy = $5 AND a.deleted_at IS NULL AND a.status <> ALL($4::text[]) AND `+workcount.Dated("a")+`
   UNION ALL SELECT e.assignee_id, e.status = 'verified' FROM hr_extra_assignment e JOIN org_structure.task t ON t.task_id = e.id
    WHERE t.region_id = $6::uuid AND e.fy = $5 AND e.status <> 'cancelled' AND e.assignee_id = ANY($2)
   UNION ALL SELECT s.user_id, m.done_at IS NOT NULL FROM org_structure.goal_milestone m JOIN org_structure.goal g ON g.id = m.goal_id AND g.status = 'active'

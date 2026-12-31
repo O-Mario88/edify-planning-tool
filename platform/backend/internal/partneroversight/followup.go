@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // followUps is partner_follow_up.partners_needing_follow_up: {partner id:
@@ -97,7 +98,7 @@ counts AS (
   LEFT JOIN school s ON s.id = a.school_id LEFT JOIN region rg ON rg.id = s.region_id
   LEFT JOIN cluster c ON c.id = a.cluster_id LEFT JOIN district cd ON cd.id = c.district_id
   LEFT JOIN region crg ON crg.id = cd.region_id
-  WHERE a.fy = $1 AND a.deleted_at IS NULL AND NOT (a.status = ANY($3)) AND a.assigned_partner_id IN (SELECT id FROM partners)
+  WHERE a.fy = $1 AND a.deleted_at IS NULL AND a.status = ANY($3) AND `+workcount.Dated("a")+` AND a.assigned_partner_id IN (SELECT id FROM partners)
     AND ($4 = '' OR rg.country = $4 OR crg.country = $4
       OR (a.school_id IS NULL AND a.cluster_id IS NULL
         AND a.responsible_staff_id IN (SELECT id FROM staff_profile WHERE country = $4)))
@@ -115,7 +116,7 @@ ssa AS (
 SELECT p.id, p.name, COALESCE(c.planned, 0), COALESCE(c.done, 0), COALESCE(c.verified, 0),
   COALESCE(NULLIF((SELECT count(*) FROM schools h WHERE h.id = p.id), 0), c.touched, 0), s.cur, s.old, COALESCE(s.cur_n, 0), COALESCE(s.old_n, 0)
 FROM partners p LEFT JOIN counts c ON c.id = p.id LEFT JOIN ssa s ON s.id = p.id ORDER BY p.name, p.id`,
-		fy, f.Completed, f.NotInPlan, country, f.Released, latest, prev, verified)
+		fy, f.Completed, workcount.Rules.Planned, country, f.Released, latest, prev, verified)
 	if err != nil {
 		return nil, false, fmt.Errorf("partneroversight: reading the Partners' performance: %w", err)
 	}

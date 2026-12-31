@@ -7,6 +7,8 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The profile of many schools (apps.analytics.profile_intelligence.build
@@ -169,10 +171,10 @@ type placeWork struct {
 // appended to args: the year's work in somebody's plan at the scope's
 // schools, or a session of one of its clusters, in the window.
 func scopeWork(ids, clusters []string, fy string, w window, args *[]any) string {
-	*args = append(*args, ids, clusters, fy, rules.Engine.NotInPlanStatuses)
+	*args = append(*args, ids, clusters, fy, workcount.Rules.Planned)
 	n := len(*args)
 	return fmt.Sprintf(`(a.school_id = ANY($%d) OR (a.school_id IS NULL AND a.cluster_id = ANY($%d))) AND a.fy = $%d
-  AND a.deleted_at IS NULL AND NOT (a.status = ANY($%d)) AND %s AND %s`, n-3, n-2, n-1, n, w.sql(args), w.whose.sql(args))
+  AND a.deleted_at IS NULL AND a.status = ANY($%d) AND `+workcount.Dated("a")+` AND %s AND %s`, n-3, n-2, n-1, n, w.sql(args), w.whose.sql(args))
 }
 
 // workByPlace is engine._work_by_place: each school's visits and trainings

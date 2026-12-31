@@ -12,6 +12,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The Overview of one school: engine.build's figures for the year and
@@ -140,10 +141,10 @@ type figures struct{ planned, completed, overdue int }
 // activityScope is engine._activities as SQL: work at the school, or a
 // session of one of clusterIDs, this year, in the plan, in the period.
 func activityScope(sc school, clusterIDs []string, l lens, args *[]any) string {
-	*args = append(*args, sc.ID, clusterIDs, l.fy, rules.Engine.NotInPlanStatuses)
+	*args = append(*args, sc.ID, clusterIDs, l.fy, workcount.Rules.Planned)
 	n := len(*args)
 	return fmt.Sprintf(`(a.school_id = $%d OR (a.school_id IS NULL AND a.cluster_id = ANY($%d))) AND a.fy = $%d
-  AND a.deleted_at IS NULL AND NOT (a.status = ANY($%d)) AND %s`, n-3, n-2, n-1, n, l.window.sql(args))
+  AND a.deleted_at IS NULL AND a.status = ANY($%d) AND `+workcount.Dated("a")+` AND %s`, n-3, n-2, n-1, n, l.window.sql(args))
 }
 
 func (s *Service) work(ctx context.Context, sc school, l lens, now time.Time) (work, error) {

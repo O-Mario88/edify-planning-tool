@@ -226,7 +226,7 @@ const incomingDays = 5
 // older is what is still to be sorted out of the EdTech projects that came
 // before the programs.
 func (v *view) older(list []running) (*screensv1.PageBlock, error) {
-	rows, err := v.s.db.Query(v.ctx, `SELECT x.project, x.name, x.suits, count(*)::int FROM (`+unsorted+`) x GROUP BY 1, 2, 3 ORDER BY 2, 1, 3`, v.home.ID, regional.NotInPlanStatuses())
+	rows, err := v.s.db.Query(v.ctx, `SELECT x.project, x.name, x.suits, count(*)::int FROM (`+unsorted+`) x GROUP BY 1, 2, 3 ORDER BY 2, 1, 3`, v.home.ID, regional.CalledOffStatuses())
 	if err != nil {
 		return nil, fail("reading the older EdTech projects", err)
 	}

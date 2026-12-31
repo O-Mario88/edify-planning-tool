@@ -523,7 +523,7 @@ func (v *view) schoolPage(c orgstructure.Country, base, code string) (*screensv1
 		table1 = append(table1, func() *screensv1.PageRow { r.Cells = append(r.Cells, changed(move)); return r }())
 	}
 	acts, err := v.s.db.Query(v.ctx, `SELECT COALESCE(i.display_name, a.activity_type), a.planned_date, a.status, COALESCE(u.name, p.name, '') FROM activity a LEFT JOIN activity_catalogue_item i ON i.id = a.catalogue_item_id LEFT JOIN staff_profile sp ON sp.id = a.responsible_staff_id LEFT JOIN "user" u ON u.id = COALESCE(sp.user_id, a.responsible_staff_id) LEFT JOIN partner p ON p.id = a.assigned_partner_id
- WHERE a.school_id = $1 AND a.fy = $2 AND a.deleted_at IS NULL AND a.status <> ALL($3::text[]) ORDER BY a.planned_date DESC NULLS LAST, a.id LIMIT 100`, x.ID, v.fy, rules.NotInPlan)
+ WHERE a.school_id = $1 AND a.fy = $2 AND a.deleted_at IS NULL AND a.status <> ALL($3::text[]) ORDER BY a.planned_date DESC NULLS LAST, a.id LIMIT 100`, x.ID, v.fy, rules.CalledOff)
 	if err != nil {
 		return nil, fmt.Errorf("regional: reading a school's support: %w", err)
 	}

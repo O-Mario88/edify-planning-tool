@@ -32,14 +32,21 @@ func summarize(items []*item, today time.Time) fold {
 	f := fold{}
 	settled := rules.TeamPlan.Items.Risk.PaymentSettledStatuses
 	for _, it := range items {
+		if it.risky {
+			f.atRisk++
+		}
+		// Work with no day yet is waiting, not planned.
+		if !it.planned() {
+			if it.partner {
+				f.undated++
+			}
+			continue
+		}
 		f.total++
 		f.budget += it.plannedCost
-		switch {
-		case it.assignment != "":
-			f.undated++
-		case it.partner:
+		if it.partner {
 			f.partner++
-		default:
+		} else {
 			f.staff++
 		}
 		if it.completed() {
@@ -53,9 +60,6 @@ func summarize(items []*item, today time.Time) fold {
 			if it.completed() {
 				f.completedDue++
 			}
-		}
-		if it.risky {
-			f.atRisk++
 		}
 		if it.submittedToIA != nil && it.a.ia == "pending" {
 			f.awaiting++
@@ -132,7 +136,7 @@ func kpiStrip(f fold, labels []string, title string) *screensv1.PageBlock {
 	}
 	exec := [3]string{z[4].Value, z[4].Helper, "neutral"}
 	if f.due > 0 {
-		exec = [3]string{percent(f.completed, f.due), strconv.Itoa(f.completed) + " of " + strconv.Itoa(f.due) + " due", "neutral"}
+		exec = [3]string{percent(f.completedDue, f.due), strconv.Itoa(f.completedDue) + " of " + strconv.Itoa(f.due) + " due", "neutral"}
 	}
 	tiles := [][3]string{
 		{intcomma(int64(f.total)), strconv.Itoa(f.staff) + " staff · " + strconv.Itoa(f.partner) + " partner", "neutral"},

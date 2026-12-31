@@ -12,6 +12,7 @@ import (
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // sqlb gathers a statement's numbered arguments.
@@ -260,7 +261,7 @@ FROM cluster_activity_attendance WHERE activity_id = ANY($1)`,
 SELECT a.cluster_id, a.activity_type, a.status, COALESCE(a.planned_date::text, '')
 FROM activity a
 WHERE a.deleted_at IS NULL AND a.activity_type = ANY($1) AND a.cluster_id = ANY($2) AND a.fy = $3
-  AND a.school_id IS NULL AND NOT (a.status = ANY($4))
+  AND a.school_id IS NULL AND a.status = ANY($4) AND `+workcount.Dated("a")+`
 ORDER BY a.created_at DESC`, func(rows pgx.Rows) error {
 		var row planRow
 		if err := rows.Scan(&row.ClusterID, &row.Type, &row.Status, &row.Planned); err != nil {
@@ -268,7 +269,7 @@ ORDER BY a.created_at DESC`, func(rows pgx.Rows) error {
 		}
 		out.Plan = append(out.Plan, row)
 		return nil
-	}, rules.ClusterSessionTypes, ids, fy, rules.NotInPlanStatuses); err != nil {
+	}, rules.ClusterSessionTypes, ids, fy, workcount.Rules.Planned); err != nil {
 		return nil, err
 	}
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // Piece 2 (second slice): the team's own work in the period, built as
@@ -137,8 +138,10 @@ func periodWhere(read periodRead, years []string, args []any) (string, []any) {
 // item is a PlanningOversightItem of the team's own (staff) work, with the
 // completion columns once annotated.
 type item struct {
-	a                                            *act
-	activityType, status                         string
+	a                    *act
+	activityType, status string
+	// linked is the undated activity a hand-over already has.
+	linked                                       string
 	schoolPK, schoolCode, schoolName, schoolType string
 	districtID, districtName                     string
 	clusterID, clusterName                       string
@@ -184,6 +187,12 @@ func first(values ...string) string {
 		}
 	}
 	return ""
+}
+
+// planned says whether the work is in the plan: a scheduled or later state
+// and a day (package workcount). A hand-over the Partner has not dated is not.
+func (it *item) planned() bool {
+	return it.assignment == "" && workcount.IsPlanned(it.status, it.plannedDate != nil || it.a.scheduled != nil)
 }
 
 // isPartner is _activity_item's Partner rule (staff_my_plan_q's).

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // cluster is one row of the page's clusters, with what its card names.
@@ -373,8 +374,8 @@ WHERE ("ssa_score"."score" IS NOT NULL AND "ssa_score"."ssa_record_id" IN (SELEC
 
 	if err := each(ctx, q, "the cards' meetings and trainings", `
 SELECT a.cluster_id,
-  MAX(a.planned_date) FILTER (WHERE a.activity_type = 'cluster_meeting'),
-  COUNT(*) FILTER (WHERE a.activity_type = 'cluster_meeting' AND a.fy = $3),
+  MAX(a.planned_date) FILTER (WHERE `+workcount.Meeting("a")+`),
+  COUNT(*) FILTER (WHERE `+workcount.Meeting("a")+` AND a.fy = $3),
   MAX(a.planned_date) FILTER (WHERE a.activity_type = ANY($4))
 FROM activity a
 WHERE a.cluster_id = ANY($1) AND a.deleted_at IS NULL AND a.status = ANY($2)
@@ -418,8 +419,8 @@ GROUP BY s.cluster_id`, func(rows pgx.Rows) error {
 	}
 	if err := each(ctx, q, "the clusters' meetings", `
 SELECT a.cluster_id,
-  COUNT(*) FILTER (WHERE a.activity_type = 'cluster_meeting' AND a.status = ANY($2)),
-  COUNT(*) FILTER (WHERE a.activity_type = 'cluster_meeting' AND a.status = ANY($3))
+  COUNT(*) FILTER (WHERE `+workcount.Meeting("a")+` AND a.status = ANY($2)),
+  COUNT(*) FILTER (WHERE `+workcount.Meeting("a")+` AND a.status = ANY($3))
 FROM activity a WHERE a.cluster_id = ANY($1) AND a.deleted_at IS NULL
 GROUP BY a.cluster_id`, func(rows pgx.Rows) error {
 		var clusterID string

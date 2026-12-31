@@ -72,9 +72,15 @@ func (s *Service) countryItems(ctx context.Context, regions []string, w teamPlan
 	if err != nil {
 		return nil, err
 	}
+	held := map[string]bool{}
 	for _, it := range handovers {
 		it.risky = len(it.riskKeys(w.today)) > 0
+		if it.linked != "" {
+			held[it.linked] = true
+		}
 	}
+	// A hand-over with an activity of its own is one piece of work.
+	items = slices.DeleteFunc(items, func(it *item) bool { return !it.planned() && held[it.a.id] })
 	items = append(items, handovers...)
 	if err := s.stampLeads(ctx, items); err != nil {
 		return nil, err

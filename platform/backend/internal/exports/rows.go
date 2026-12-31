@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // kind is one export: its title and what it lists. Every list is read
@@ -204,7 +205,7 @@ func completedWork(ctx context.Context, r reading) (table, error) {
 SELECT a.id, s.school_id, s.name, d.name, initcap(replace(a.activity_type, '_', ' ')), initcap(replace(a.status, '_', ' ')), a.fy,
   to_char(a.planned_date, 'YYYY-MM-DD')
 FROM activity a JOIN school s ON s.id = a.school_id`+schoolPlaces+`
-WHERE a.deleted_at IS NULL AND a.status IN ('completed','submitted','pl_approved','ia_verified','confirmed','closed')
+WHERE a.deleted_at IS NULL AND `+workcount.Completed("a")+`
   AND (`+reach+`)`+year+` ORDER BY a.planned_date DESC NULLS LAST, a.id`)
 }
 

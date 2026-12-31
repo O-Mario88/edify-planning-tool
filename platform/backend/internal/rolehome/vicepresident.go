@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 var vpViews = [][2]string{{mapView, "Map"}, {"operations", "Operations"}}
@@ -27,7 +28,7 @@ var vpViews = [][2]string{{mapView, "Map"}, {"operations", "Operations"}}
 // pages, so that both read the same numbers (internal/todos).
 type Measures interface {
 	CountryAchievement(ctx context.Context, p auth.Principal, country, fy string, now time.Time) (pct float64, ok bool, err error)
-	BudgetUse(ctx context.Context, fy string) (int, error)
+	BudgetUse(ctx context.Context, country, fy string) (int, error)
 }
 
 // VicePresident is the Regional Vice President's dashboard
@@ -121,7 +122,7 @@ func (v VicePresident) distribution(ctx context.Context, fy string) (*screensv1.
 WITH live AS (SELECT COALESCE(s.district_id, c.district_id) AS district, a.activity_type AS kind, a.status = ANY($2) AS done, a.delivery_type = 'partner' AS partner
   FROM activity a LEFT JOIN school s ON s.id = a.school_id AND s.deleted_at IS NULL AND s.operational_status = ANY($4)
   LEFT JOIN cluster c ON c.id = a.cluster_id AND a.school_id IS NULL
-  WHERE a.fy = $1 AND a.deleted_at IS NULL AND a.status = ANY($2 || $3::text[])),
+  WHERE a.fy = $1 AND a.deleted_at IS NULL AND a.status = ANY($3) AND `+workcount.Dated("a")+`),
 work AS (SELECT district, count(*) FILTER (WHERE kind = ANY($5)) AS v, count(*) FILTER (WHERE kind = ANY($5) AND done) AS vd,
   count(*) FILTER (WHERE kind = ANY($6)) AS m, count(*) FILTER (WHERE kind = ANY($6) AND done) AS md,
   count(*) FILTER (WHERE kind = ANY($7)) AS t, count(*) FILTER (WHERE kind = ANY($7) AND done) AS td, count(*) FILTER (WHERE partner) AS p FROM live GROUP BY 1),
@@ -133,7 +134,7 @@ SELECT sr.name, count(*), COALESCE(SUM(x.n), 0)::int, COALESCE(SUM(k.n), 0)::int
   COALESCE(SUM(w.md), 0)::int, COALESCE(SUM(w.t), 0)::int, COALESCE(SUM(w.td), 0)::int, COALESCE(SUM(w.p), 0)::int, SUM(ssa.total) / NULLIF(SUM(ssa.n), 0)
  FROM district d JOIN sub_region sr ON sr.id = d.sub_region_id LEFT JOIN work w ON w.district = d.id LEFT JOIN schools x ON x.district_id = d.id
  LEFT JOIN clusters k ON k.district_id = d.id LEFT JOIN ssa ON ssa.district_id = d.id GROUP BY sr.name ORDER BY sr.name`,
-		fy, completedWork, plannedWork, operatingState, visitKinds, meetingKinds, clusterTrainings)
+		fy, completedWork, workcount.Rules.Planned, operatingState, visitKinds, meetingKinds, clusterTrainings)
 	if err != nil {
 		return nil, err
 	}

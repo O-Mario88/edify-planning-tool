@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 //go:embed rules.json
@@ -27,6 +28,8 @@ var rulesJSON []byte
 var rules = func() (r struct {
 	Approved   []string `json:"approved_budget_statuses"`
 	Delivered  []string `json:"delivered_statuses"`
+	CalledOff  []string `json:"called_off_statuses"`
+	Meetings   []string `json:"meeting_types"`
 	NotInPlan  []string `json:"not_in_plan_statuses"`
 	NotStarted []string `json:"not_started_statuses"`
 	Training   []string `json:"training_types"`
@@ -57,14 +60,18 @@ const PlacedSchools = placed
 
 // work is the year's activities in those countries: by the school, else the
 // cluster's region, else the responsible person's country. $2 is the year.
-const work = placed + `, work AS MATERIALIZED (
- SELECT a.id, a.status, a.activity_type, a.school_id, a.cluster_id, a.teachers_attended, a.leaders_attended, a.planned_date, a.project_id,
+// Work with no date is not planned yet, whatever its state says
+// (workcount.Planned), so it reads as not planned. The person may be named by
+// their staff record or by their account.
+var work = placed + `, work AS MATERIALIZED (
+ SELECT a.id, ` + workcount.Status("a") + ` AS status, a.activity_type, a.school_id, a.cluster_id, a.teachers_attended, a.leaders_attended, a.planned_date, a.project_id,
    a.responsible_staff_id, a.catalogue_item_id, a.delivery_method_snapshot, a.month, a.fy,
    COALESCE(p.country, CASE WHEN a.school_id IS NULL THEN CASE WHEN a.cluster_id IS NULL THEN ha.country_id ELSE ca.country_id END::text END) AS country
  FROM activity a LEFT JOIN placed p ON p.id = a.school_id
  LEFT JOIN cluster cl ON cl.id = a.cluster_id LEFT JOIN district d ON d.id = cl.district_id
  LEFT JOIN region r ON r.id = COALESCE(cl.region_id, d.region_id) LEFT JOIN country_registry.country_alias ca ON ca.alias = btrim(r.country)
- LEFT JOIN staff_profile h ON h.id = a.responsible_staff_id
+ LEFT JOIN LATERAL (SELECT sp.country FROM staff_profile sp WHERE a.school_id IS NULL AND a.cluster_id IS NULL AND a.responsible_staff_id IN (sp.id, sp.user_id)
+   ORDER BY sp.id = a.responsible_staff_id DESC, sp.deleted_at IS NULL DESC, sp.id LIMIT 1) h ON true
  LEFT JOIN country_registry.country_alias ha ON ha.alias = h.country
  WHERE a.fy = $2 AND a.deleted_at IS NULL)`
 
@@ -200,6 +207,7 @@ func total(list map[string]Programme, countries []orgstructure.Country) Programm
 		t.LowSSA += p.LowSSA
 		t.ProjectActivities += p.ProjectActivities
 		t.ProjectDelivered += p.ProjectDelivered
+		t.Projects += p.Projects
 		if p.SSA != nil {
 			sum += *p.SSA * float64(p.Assessed)
 			n += p.Assessed
@@ -259,7 +267,7 @@ func (s *Service) money(ctx context.Context, countries []string, fy string) (map
 		out := map[string]Money{}
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
  paid AS (SELECT w.country, sum(ar.amount) AS requested, sum(ar.disbursed_amount) AS paid, sum(ar.accounted_amount) AS accounted
-   FROM advance_request ar JOIN work w ON w.id = ar.activity_id GROUP BY w.country)
+   FROM advance_request ar JOIN work w ON w.id = ar.activity_id WHERE `+workcount.Asked("ar")+` GROUP BY w.country)
  SELECT c.id::text, COALESCE((SELECT v.currency_code FROM country_registry.country_config_version v WHERE v.country_id = c.id AND v.effective_from <= current_date
      ORDER BY v.effective_from DESC, v.version DESC LIMIT 1), ''),
   COALESCE(sum(b.total_amount) FILTER (WHERE b.status = ANY($3::text[])), 0)::bigint, COALESCE(sum(b.total_amount) FILTER (WHERE b.status = 'submitted_to_rvp'), 0)::bigint,

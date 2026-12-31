@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // partnerRow is one Partner contribution row (_partner_rows).
@@ -54,7 +55,7 @@ func (d *data) partners(ctx context.Context, db schooldirectory.Querier) ([]part
 			if sf {
 				a.sfOK++
 			}
-			if status == "ia_verified" || status == "verified" || status == "closed" {
+			if slices.Contains(workcount.Rules.Approved, status) {
 				a.iaOK++
 			}
 			if sf && status != "awaiting_ia_verification" {

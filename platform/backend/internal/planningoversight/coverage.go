@@ -191,7 +191,7 @@ SELECT pa.id, pa.status, COALESCE(pa.school_id, ''), COALESCE(s.school_id, ''), 
   COALESCE(s.school_type, ''), COALESCE(s.district_id, ''), COALESCE(sd.name, ''), s.id IS NOT NULL,
   COALESCE(pa.cluster_id, ''), COALESCE(c.name, ''), COALESCE(c.district_id, ''), COALESCE(cd.name, ''),
   COALESCE(pa.expected_activity_type, ''), COALESCE(pa.monitoring_staff_id, ''), COALESCE(pa.assigning_staff_id, ''),
-  COALESCE(pt.name, ''), COALESCE(pa.partner_id, ''), pa.created_at
+  COALESCE(pt.name, ''), COALESCE(pa.partner_id, ''), pa.created_at, COALESCE(pa.scheduled_activity_id, '')
 FROM partner_assignment pa
 LEFT JOIN school s ON s.id = pa.school_id
 LEFT JOIN district sd ON sd.id = s.district_id
@@ -219,7 +219,7 @@ ORDER BY pa.created_at DESC, pa.id`, c.AssignmentStatuses, c.LeftPartnerStatuses
 		var created time.Time
 		if err := rows.Scan(&it.assignment, &it.assignmentStatus, &it.schoolPK, &it.schoolCode, &it.schoolName,
 			&schoolType, &sDistrictID, &sDistrict, &hasSchool, &it.clusterID, &it.clusterName, &cDistrictID, &cDistrict,
-			&it.activityType, &h.monitoring, &h.assigning, &it.partnerName, &it.partnerID, &created); err != nil {
+			&it.activityType, &h.monitoring, &h.assigning, &it.partnerName, &it.partnerID, &created, &it.linked); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("planningoversight: reading the hand-overs not dated: %w", err)
 		}

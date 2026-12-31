@@ -522,7 +522,7 @@ func sayForm(c *call) (*sheet, error) {
 	list, err := desk.Rows[mine](c.Call, `SELECT s.id, s.name, a.planned_date::timestamptz, array_agg(g.code::text ORDER BY g.code), (array_agg(f.answers ORDER BY f.id))[1],
   EXISTS (SELECT 1 FROM edtech.observation o WHERE o.activity_id = a.id AND o.status <> 'returned') OR EXISTS (SELECT 1 FROM edtech.project_look o WHERE o.activity_id = a.id AND o.status <> 'returned') OR EXISTS (SELECT 1 FROM edtech.readiness o WHERE o.activity_id = a.id AND o.status <> 'returned')
  FROM edtech.follow_up f JOIN edtech.program g ON g.project_id = f.project_id JOIN activity a ON a.id = f.activity_id AND a.deleted_at IS NULL AND a.delivery_type <> 'partner' JOIN staff_profile sp ON sp.id = a.responsible_staff_id AND sp.user_id = $2 JOIN school s ON s.id = f.school_id
- WHERE f.activity_id = $1 AND f.dropped_at IS NULL AND NOT a.status = ANY($3::text[]) GROUP BY s.id, s.name, a.id, a.planned_date`, c.Args[0], c.Person.UserID, regional.NotInPlanStatuses())
+ WHERE f.activity_id = $1 AND f.dropped_at IS NULL AND NOT a.status = ANY($3::text[]) GROUP BY s.id, s.name, a.id, a.planned_date`, c.Args[0], c.Person.UserID, regional.CalledOffStatuses())
 	if err != nil {
 		return nil, err
 	}
@@ -588,7 +588,7 @@ func (c *call) visitField(s school) (in, map[string]string, time.Time, error) {
 	on := c.Today()
 	list, err := desk.Rows[outing](c.Call, `SELECT a.id, a.school_id, a.activity_type, COALESCE(a.actual_delivery_date, a.planned_date)::timestamptz, '', '', COALESCE(u.name, ''), COALESCE(p.name, ''), '', false, false, false, ARRAY[]::text[]
  FROM activity a LEFT JOIN staff_profile sp ON sp.id = a.responsible_staff_id LEFT JOIN "user" u ON u.id = sp.user_id LEFT JOIN partner p ON p.id = a.assigned_partner_id AND a.delivery_type = 'partner'
- WHERE a.school_id = $1 AND a.deleted_at IS NULL AND NOT a.status = ANY($2::text[]) AND COALESCE(a.actual_delivery_date, a.planned_date) BETWEEN $3::date - $4::int AND $3::date ORDER BY 4 DESC, a.id`, s.ID, regional.NotInPlanStatuses(), on, lastVisitDays)
+ WHERE a.school_id = $1 AND a.deleted_at IS NULL AND NOT a.status = ANY($2::text[]) AND COALESCE(a.actual_delivery_date, a.planned_date) BETWEEN $3::date - $4::int AND $3::date ORDER BY 4 DESC, a.id`, s.ID, regional.CalledOffStatuses(), on, lastVisitDays)
 	if err != nil {
 		return in{}, nil, on, err
 	}
@@ -912,7 +912,7 @@ type toSay struct {
 
 func toSayOf(ctx context.Context, q orgstructure.Querier, user string) ([]toSay, error) {
 	return rowsOf[toSay](ctx, q, "reading the follow-ups on the person's visits", `SELECT a.id, s.id, s.name, array_agg(g.code::text ORDER BY g.code), a.planned_date::timestamptz FROM edtech.follow_up f JOIN edtech.program g ON g.project_id = f.project_id JOIN activity a ON a.id = f.activity_id AND a.deleted_at IS NULL AND a.delivery_type <> 'partner'
- JOIN staff_profile sp ON sp.id = a.responsible_staff_id AND sp.user_id = $1 JOIN school s ON s.id = f.school_id WHERE f.dropped_at IS NULL AND f.said_at IS NULL AND NOT a.status = ANY($2::text[]) GROUP BY a.id, a.planned_date, s.id, s.name ORDER BY a.planned_date, a.id`, user, regional.NotInPlanStatuses())
+ JOIN staff_profile sp ON sp.id = a.responsible_staff_id AND sp.user_id = $1 JOIN school s ON s.id = f.school_id WHERE f.dropped_at IS NULL AND f.said_at IS NULL AND NOT a.status = ANY($2::text[]) GROUP BY a.id, a.planned_date, s.id, s.name ORDER BY a.planned_date, a.id`, user, regional.CalledOffStatuses())
 }
 
 func (v *view) toSay() (*screensv1.PageBlock, error) {

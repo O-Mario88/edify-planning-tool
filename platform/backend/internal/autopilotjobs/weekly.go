@@ -23,6 +23,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 const (
@@ -341,7 +342,7 @@ WITH portfolio AS (SELECT school_id FROM staff_school_assignment WHERE staff_id 
 covered AS (SELECT school_id FROM activity WHERE school_id IN (SELECT school_id FROM portfolio) AND planned_date >= $2
   AND deleted_at IS NULL AND status NOT IN ('cancelled', 'rejected')),
 visited AS (SELECT school_id FROM activity WHERE school_id IN (SELECT school_id FROM portfolio) AND fy = $3
-  AND activity_type = 'school_visit' AND deleted_at IS NULL AND status NOT IN ('cancelled', 'rejected'))
+  AND `+workcount.Visit("")+` AND deleted_at IS NULL AND `+workcount.Planned("")+`)
 SELECT s.id, s.name, COALESCE(sc.name, ''), COALESCE(s.current_fy_ssa_status, '') <> 'done'
 FROM school s LEFT JOIN sub_county sc ON sc.id = s.sub_county_id
 WHERE s.id IN (SELECT school_id FROM portfolio) AND s.deleted_at IS NULL AND s.operational_status IN ('active', 'reopened')

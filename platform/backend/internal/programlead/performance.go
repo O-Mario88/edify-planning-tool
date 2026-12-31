@@ -9,6 +9,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // Performance. The person is judged where everyone is: on the priorities the
@@ -183,8 +184,8 @@ func declineWeights(c *call, f *sheet) (desk.Answer, error) {
 // reads as the person's own.
 type deed struct{ Nature, What, Count, From string }
 
-const deedSQL = `WITH me AS (SELECT $1::text AS id, COALESCE((SELECT sp.id FROM staff_profile sp WHERE sp.user_id = $1 AND sp.deleted_at IS NULL ORDER BY sp.id LIMIT 1), $1) AS staff),
- own AS (SELECT a.status FROM activity a, me WHERE a.fy = $2 AND a.deleted_at IS NULL AND a.responsible_staff_id IN (me.id, me.staff)),
+var deedSQL = `WITH me AS (SELECT $1::text AS id, COALESCE((SELECT sp.id FROM staff_profile sp WHERE sp.user_id = $1 AND sp.deleted_at IS NULL ORDER BY sp.id LIMIT 1), $1) AS staff),
+ own AS (SELECT ` + workcount.Status("a") + ` AS status FROM activity a, me WHERE a.fy = $2 AND a.deleted_at IS NULL AND a.responsible_staff_id IN (me.id, me.staff)),
  extra AS (SELECT x.status FROM hr_extra_assignment x WHERE x.assignee_id = $1 AND x.fy = $2 AND x.status <> 'cancelled')
 SELECT * FROM (VALUES
  (1, 'Personal', 'Quality observations', (SELECT count(*) FROM program_lead.observation WHERE observed_by = $1 AND observed_on BETWEEN $3 AND $4)::text, 'Quality assurance'),

@@ -95,10 +95,12 @@
         "accounted"
       ],
       "confirmed": [
-        "confirmed_for_advance"
+        "confirmed_for_advance",
+        "submitted_to_accountant"
       ],
       "disbursed": [
         "disbursed",
+        "accountability_pl_pending",
         "accountability_pending",
         "accounted"
       ],

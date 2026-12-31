@@ -10,6 +10,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The Fiscal Year Overview (extended_views.fy_overview_view,
@@ -34,10 +35,11 @@ func (s *Service) readFYFigures(ctx context.Context, fy string) (fyFigures, erro
 	err := s.db.QueryRow(ctx, `
 SELECT
   (SELECT count(*) FROM school s WHERE s.deleted_at IS NULL AND s.operational_status = ANY($2)),
-  (SELECT count(DISTINCT r.school_id) FROM ssa_record r WHERE r.fy = $1 AND r.deleted_at IS NULL),
-  (SELECT count(*) FROM activity a WHERE a.deleted_at IS NULL AND NOT (a.status = ANY($3))),
-  (SELECT count(*) FROM activity a WHERE a.deleted_at IS NULL AND a.status = ANY($4))`,
-		fy, rules.Engine.Scope.OperatingStatuses, rules.Engine.NotInPlanStatuses, rules.Engine.CompletedWorkStatuses).
+  (SELECT count(DISTINCT r.school_id) FROM ssa_record r JOIN school s ON s.id = r.school_id
+    WHERE r.fy = $1 AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND s.deleted_at IS NULL AND s.operational_status = ANY($2)),
+  (SELECT count(*) FROM activity a WHERE a.deleted_at IS NULL AND a.fy = $1 AND a.status = ANY($3) AND `+workcount.Dated("a")+`),
+  (SELECT count(*) FROM activity a WHERE a.deleted_at IS NULL AND a.fy = $1 AND a.status = ANY($4))`,
+		fy, rules.Engine.Scope.OperatingStatuses, workcount.Rules.Planned, rules.Engine.CompletedWorkStatuses).
 		Scan(&f.schools, &f.ssaDone, &f.activities, &f.completed)
 	if err != nil {
 		return f, fmt.Errorf("schoolprofile: reading the year's figures: %w", err)

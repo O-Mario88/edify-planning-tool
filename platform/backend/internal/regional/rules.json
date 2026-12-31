@@ -5,17 +5,30 @@
     "disbursed",
     "sent_to_accountant"
   ],
+  "called_off_statuses": [
+    "cancelled",
+    "deferred",
+    "not_planned",
+    "rejected"
+  ],
   "delivered_statuses": [
     "accountant_confirmed",
     "closed",
     "completed",
     "ia_verified"
   ],
+  "meeting_types": [
+    "cluster_meeting",
+    "cluster_meeting_ssa_review"
+  ],
   "not_in_plan_statuses": [
+    "assigned_to_partner",
+    "awaiting_owner_approval",
     "cancelled",
     "deferred",
     "not_planned",
-    "rejected"
+    "rejected",
+    "returned"
   ],
   "not_started_statuses": [
     "assigned_to_partner",

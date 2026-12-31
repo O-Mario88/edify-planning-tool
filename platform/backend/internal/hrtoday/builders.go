@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The four queues.
@@ -527,7 +528,7 @@ func (b builder) departed(ctx context.Context) ([]exception, error) {
 		var schools, open, reports int
 		if err := b.db.QueryRow(ctx, `SELECT
   (SELECT count(*) FROM school WHERE account_owner_id = ANY($1) AND deleted_at IS NULL),
-  (SELECT count(*) FROM activity WHERE responsible_staff_id = ANY($1) AND deleted_at IS NULL AND NOT (status IN ('closed', 'cancelled', 'completed'))),
+  (SELECT count(*) FROM activity WHERE responsible_staff_id = ANY($1) AND deleted_at IS NULL AND `+workcount.Unfinished("")+`),
   (SELECT count(*) FROM staff_supervisor_assignment a JOIN staff_profile s ON s.id = a.supervisee_id WHERE a.supervisor_id = $2 AND s.deleted_at IS NULL)`,
 			ids, x[0]).Scan(&schools, &open, &reports); err != nil {
 			return nil, fmt.Errorf("hrtoday: reading a departed person's work: %w", err)

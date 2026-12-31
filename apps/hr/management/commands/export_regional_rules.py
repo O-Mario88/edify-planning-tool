@@ -15,6 +15,7 @@ from django.core.management.base import BaseCommand
 
 from apps.activities.closure_services import IA_VERIFIED_STATUSES
 from apps.core.activity_types import (
+    CLUSTER_MEETING_TYPES,
     COMPLETED_WORK_STATUSES,
     NOT_IN_PLAN_ACTIVITY_STATUSES,
     NOT_STARTED_ACTIVITY_STATUSES,
@@ -22,6 +23,7 @@ from apps.core.activity_types import (
     VISIT_TYPES,
 )
 from apps.monthly_work_plan.country_budget_service import APPROVED_LIMIT_STATUSES
+from apps.planning.country_oversight import policy
 
 EXPORT_PATH = "platform/backend/internal/regional/rules.json"
 
@@ -30,7 +32,11 @@ def rendered() -> str:
     rules = {
         "approved_budget_statuses": sorted(str(s) for s in APPROVED_LIMIT_STATUSES),
         "delivered_statuses": sorted(str(s) for s in COMPLETED_WORK_STATUSES),
-        "not_in_plan_statuses": sorted(str(s) for s in NOT_IN_PLAN_ACTIVITY_STATUSES),
+        "called_off_statuses": sorted(str(s) for s in NOT_IN_PLAN_ACTIVITY_STATUSES),
+        # Planned is the programme's own policy: work handed to a partner who
+        # has not dated it, waiting for approval or sent back is not planned.
+        "not_in_plan_statuses": sorted(str(s) for s in policy.NOT_PLANNED_STATES),
+        "meeting_types": sorted(str(t) for t in CLUSTER_MEETING_TYPES),
         "not_started_statuses": sorted(str(s) for s in NOT_STARTED_ACTIVITY_STATUSES),
         "training_types": sorted(str(t) for t in TRAINING_TYPES),
         "verified_statuses": sorted(str(s) for s in IA_VERIFIED_STATUSES),

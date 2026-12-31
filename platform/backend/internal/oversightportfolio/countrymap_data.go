@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 const mapDataCacheTTL = 30 * time.Second
@@ -204,7 +205,7 @@ fy_act AS (
          count(a.id) AS planned,
          count(a.id) FILTER (WHERE a.status = ANY($3)) AS completed
   FROM activity a
-  WHERE a.deleted_at IS NULL AND a.fy = $2 AND NOT (a.status = ANY($4))
+  WHERE a.deleted_at IS NULL AND a.fy = $2 AND a.status = ANY($4) AND `+workcount.Dated("a")+`
     AND a.school_id IS NOT NULL
   GROUP BY a.school_id
 ),
@@ -234,7 +235,7 @@ LEFT JOIN fy_act fa ON fa.school_id = sc.id
 LEFT JOIN fy_ssa fs ON fs.school_id = sc.id
 GROUP BY sr.id, sr.name
 ORDER BY schools DESC, districts DESC, sr.name ASC`,
-		rules.OperatingStatuses, fy, completedActivityStatuses, rules.DeadStatuses)
+		rules.OperatingStatuses, fy, completedActivityStatuses, workcount.Rules.Planned)
 	if err != nil {
 		return nil, fmt.Errorf("oversightportfolio: reading sub-region rollup: %w", err)
 	}

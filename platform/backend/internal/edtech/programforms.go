@@ -831,7 +831,7 @@ func sortForm(c *call) (*sheet, error) {
 	if len(to) == 0 {
 		return nil, desk.Refuse("Set up the programs first.")
 	}
-	list, err := desk.Rows[older](c.Call, `SELECT * FROM (`+unsorted+`) x WHERE x.project = $3 AND ($4 = '' OR x.suits = $4) ORDER BY x.school_name, x.school LIMIT $5`, home.ID, regional.NotInPlanStatuses(), c.Query.Get("from"), c.Query.Get("suits"), mostAtOnce)
+	list, err := desk.Rows[older](c.Call, `SELECT * FROM (`+unsorted+`) x WHERE x.project = $3 AND ($4 = '' OR x.suits = $4) ORDER BY x.school_name, x.school LIMIT $5`, home.ID, regional.CalledOffStatuses(), c.Query.Get("from"), c.Query.Get("suits"), mostAtOnce)
 	if err != nil {
 		return nil, err
 	}

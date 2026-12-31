@@ -98,16 +98,14 @@ func (s *Service) buildCountryPlan(ctx context.Context, p auth.Principal, reader
 	}
 	visible := inFamily(w.tabItems[w.owner], w.activity)
 	w.summary = summarize(visible, w.today)
-	if w.region {
-		// The tiles over the page are all of the region's work, the partners'
-		// among it; the chosen Program Lead's own are in their panel.
-		every, err := s.countryItems(ctx, regions, w, "")
-		if err != nil {
-			return nil, true, err
-		}
-		every = inFamily(w.filters.apply(every, w.today), w.activity)
-		w.panelSummary, w.summary = w.summary, summarize(every, w.today)
+	// The tiles over the page are all of the country's or the region's work,
+	// the partners' among it; the chosen Program Lead's own are in their panel.
+	every, err := s.countryItems(ctx, regions, w, "")
+	if err != nil {
+		return nil, true, err
 	}
+	every = inFamily(w.filters.apply(every, w.today), w.activity)
+	w.panelSummary, w.summary = w.summary, summarize(every, w.today)
 
 	served, err = s.openTeam(ctx, p, &w, visible, query.Get("officer"))
 	if !served || err != nil {

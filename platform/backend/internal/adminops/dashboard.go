@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 const (
@@ -262,15 +263,15 @@ FROM school WHERE deleted_at IS NULL AND operational_status IN ('active', 'reope
 	}
 	month := time.Date(d.today.Year(), d.today.Month(), 1, 0, 0, 0, 0, time.UTC)
 	quarter := "Q" + strconv.Itoa((int(d.today.Month())+2)/3%4+1)
-	on := `(scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date`
+	on := `COALESCE((scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date, planned_date)`
 	w := &d.work
 	if err := d.db.QueryRow(ctx, `SELECT count(*) FILTER (WHERE `+on+` BETWEEN $2 AND $3), count(*) FILTER (WHERE `+on+` BETWEEN $4 AND $5),
   count(*) FILTER (WHERE status = ANY($6) AND evidence_status = 'none'),
   count(*) FILTER (WHERE planned_month = $7), count(*) FILTER (WHERE planned_month = $7 AND status = ANY($6)),
   count(*) FILTER (WHERE quarter = $8), count(*) FILTER (WHERE quarter = $8 AND status = ANY($6)),
   count(*), count(*) FILTER (WHERE status = ANY($6))
-FROM activity WHERE deleted_at IS NULL AND fy = $1 AND NOT status = ANY($9)`,
-		d.fy, d.monday, d.monday.AddDate(0, 0, 6), month, month.AddDate(0, 1, -1), r.CompletedStatuses, int(d.today.Month()), quarter, r.NotInPlanStatuses).
+FROM activity WHERE deleted_at IS NULL AND fy = $1 AND status = ANY($9) AND `+workcount.Dated(""),
+		d.fy, d.monday, d.monday.AddDate(0, 0, 6), month, month.AddDate(0, 1, -1), r.CompletedStatuses, int(d.today.Month()), quarter, workcount.Rules.Planned).
 		Scan(&w.week, &w.month, &w.evidence, &w.monthPlan, &w.monthDone, &w.quarter, &w.qDone, &w.year, &w.yearDone); err != nil {
 		return nil, fmt.Errorf("adminops: the dashboard's work: %w", err)
 	}

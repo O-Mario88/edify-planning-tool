@@ -13,6 +13,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The words the Cluster Profile uses where there is nothing to measure: a
@@ -360,13 +361,14 @@ GROUP BY fy`, ids, names)
 	}
 	work, err := s.db.Query(ctx, `
 SELECT a.fy,
-  COUNT(a.id) FILTER (WHERE NOT a.status = ANY($3)),
-  COUNT(a.id) FILTER (WHERE a.status = ANY($4)),
+  COUNT(DISTINCT a.id) FILTER (WHERE a.status = ANY($3) AND `+workcount.Dated("a")+`),
+  COUNT(DISTINCT a.id) FILTER (WHERE a.status = ANY($4)),
   COUNT(DISTINCT a.school_id) FILTER (WHERE a.activity_type = ANY($5) AND a.status = ANY($4)),
-  COUNT(DISTINCT a.school_id) FILTER (WHERE a.activity_type = ANY($6) AND a.status = ANY($4))
+  COUNT(DISTINCT CASE WHEN a.school_id IS NOT NULL THEN a.school_id ELSE t.school_id END) FILTER (WHERE a.activity_type = ANY($6) AND a.status = ANY($4))
 FROM activity a
+LEFT JOIN cluster_activity_attendance t ON t.activity_id = a.id AND t.attended AND a.school_id IS NULL
 WHERE a.deleted_at IS NULL AND a.fy = ANY($2) AND (a.cluster_id = $1 OR a.school_id = ANY($7::text[]))
-GROUP BY a.fy`, clusterID, names, rules.Engine.NotInPlanStatuses, rules.Engine.CompletedWorkStatuses,
+GROUP BY a.fy`, clusterID, names, workcount.Rules.Planned, rules.Engine.CompletedWorkStatuses,
 		rules.Engine.VisitTypes, rules.Engine.TrainingTypes, ids)
 	if err != nil {
 		return out, fmt.Errorf("schoolprofile: reading the cluster's work by year: %w", err)
