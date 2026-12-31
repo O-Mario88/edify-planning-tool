@@ -19,7 +19,7 @@ const WithVicePresident = "submitted_to_rvp"
 // Regional Vice President instead of a Country Director: the regional
 // positions that plan their own work (the owner's decision, 2026-12-28).
 func SpendsForRegion(role string) bool {
-	return role == "RegionalProgramLead" || role == "OnlineTrainingCoordinator"
+	return slices.Contains(Planners, role)
 }
 
 // SpendingApprover is who decides on a regional position's spending at a

@@ -269,7 +269,7 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 			queue = []string{"/dashboard"}
 		}
 		for _, section := range menu.GetSections() {
-			if p.position == "rvp" || p.position == "rpl" || p.position == "bto" {
+			if p.position == "rvp" || p.position == "rpl" || p.position == "bto" || p.position == "retl" {
 				// This menu is in groups of its own.
 				for _, item := range section.GetItems() {
 					for _, x := range append([]*screensv1.NavItem{item}, item.GetPages()...) {
@@ -286,7 +286,9 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 				}
 			}
 		}
-		if len(queue) < 4 {
+		// The Regional EdTech Lead's are meetings and downloads: the rest is
+		// EdTech's own.
+		if len(queue) < 4 && p.position != "retl" || len(queue) < 3 {
 			t.Errorf("%s has %d regional pages in the menu", p.position, len(queue)-1)
 		}
 		pages, forms := 0, 0

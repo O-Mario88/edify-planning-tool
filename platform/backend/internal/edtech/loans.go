@@ -53,6 +53,9 @@ type loan struct {
 	// Others are the school's other EdTech loans with items: a visit counts
 	// a school's loans together.
 	Others int
+	// Hours is the weekly use the last confirmed check of its items found,
+	// where no visit counted them since.
+	Hours *float64
 }
 
 func (l loan) paid() bool { return l.PaidOn != nil }
@@ -65,13 +68,10 @@ func (l loan) amount() string {
 }
 
 func (l loan) inUse() string {
-	switch {
-	case l.InUse == nil:
-		return "Not reported"
-	case l.Others > 0:
+	if l.Hours == nil && l.InUse != nil && *l.InUse > 0 && l.Others > 0 {
 		return regional.Count(*l.InUse) + ", all its loans together"
 	}
-	return regional.Count(*l.InUse)
+	return regional.Use(l.Hours, l.InUse)
 }
 
 // state is how far the loan's items are.
@@ -92,14 +92,14 @@ func (l loan) state() (string, string) {
 // isPaid is the SQL of a loan l whose money the school has had.
 const isPaid = `l.disbursement_date IS NOT NULL AND l.status IN ('disbursed', 'active', 'repaid', 'defaulted')`
 
-const loanSQL = `WITH ` + regional.PlacedSchools + `
+var loanSQL = `WITH ` + regional.PlacedSchools + `
 SELECT l.id, s.id, s.name, s.school_id, p.country, m.name, u.label, l.external_loan_reference, l.status, l.currency, round(COALESCE(l.disbursed_amount, l.approved_amount, l.requested_amount))::bigint, CASE WHEN ` + isPaid + ` THEN l.disbursement_date END,
  COALESCE((SELECT sum(i.planned) FROM edtech.loan_item i WHERE i.loan_id = l.id), 0)::int, COALESCE(d.said, 0)::int, COALESCE(d.sure, 0)::int, COALESCE(d.back, 0)::int, COALESCE(d.lines, 0)::int, v.in_use::int,
- (SELECT count(DISTINCT o.loan_id) FROM impact_edtech_deployment o WHERE o.school_id = s.id AND o.loan_id <> l.id AND o.deleted_at IS NULL AND o.verification_status = 'confirmed')::int
+ (SELECT count(DISTINCT o.loan_id) FROM impact_edtech_deployment o WHERE o.school_id = s.id AND o.loan_id <> l.id AND o.deleted_at IS NULL AND o.verification_status = 'confirmed')::int, ` + regional.LastUse("d.loan_id = l.id", "COALESCE(v.day, '-infinity'::date)") + `
 FROM bt_mfi_loan l JOIN bt_loan_purpose u ON u.id = l.purpose_id AND u.is_edtech JOIN placed p ON p.id = l.school_id JOIN school s ON s.id = p.id JOIN bt_mfi_organization m ON m.id = l.mfi_id
 LEFT JOIN LATERAL (SELECT sum(x.quantity) FILTER (WHERE x.verification_status <> 'returned') AS said, sum(x.quantity) FILTER (WHERE x.verification_status = 'confirmed') AS sure, count(*) FILTER (WHERE x.verification_status = 'returned') AS back,
   count(DISTINCT x.asset_type) FILTER (WHERE x.verification_status <> 'returned') AS lines FROM impact_edtech_deployment x WHERE x.loan_id = l.id AND x.deleted_at IS NULL) d ON true
-LEFT JOIN LATERAL (SELECT sum(r.in_use) AS in_use FROM edtech.device_report r WHERE COALESCE(d.sure, 0) > 0 AND (r.on_loan OR r.kind = 'none') AND r.activity_id = (SELECT x.activity_id FROM edtech.device_report x JOIN activity a ON a.id = x.activity_id AND a.deleted_at IS NULL
+LEFT JOIN LATERAL (SELECT sum(r.in_use) AS in_use, max(COALESCE(b.actual_delivery_date, r.sent_at::date)) AS day FROM edtech.device_report r JOIN activity b ON b.id = r.activity_id WHERE COALESCE(d.sure, 0) > 0 AND (r.on_loan OR r.kind = 'none') AND r.activity_id = (SELECT x.activity_id FROM edtech.device_report x JOIN activity a ON a.id = x.activity_id AND a.deleted_at IS NULL
    WHERE x.school_id = s.id AND x.status = 'confirmed' ORDER BY COALESCE(a.actual_delivery_date, x.sent_at::date) DESC, x.activity_id DESC LIMIT 1)) v ON true
 WHERE l.deleted_at IS NULL AND l.status <> 'canceled' AND `
 
@@ -488,7 +488,7 @@ func (v *view) loan(args []string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	state, _ := l.state()
-	about := []*screensv1.PagePanelItem{facts("Lender", l.Lender, "Amount", l.amount(), "Purpose", l.Purpose, "Paid out", regional.When(l.PaidOn), "Items", state, "In use at the last visit", l.inUse())}
+	about := []*screensv1.PagePanelItem{facts("Lender", l.Lender, "Amount", l.amount(), "Purpose", l.Purpose, "Paid out", regional.When(l.PaidOn), "Items", state, "In use at the last check or visit", l.inUse())}
 	if v.watches(l.Country) {
 		about = append(about, links(&screensv1.PageLink{Text: "Open the school's technology page", Href: schoolPage(l.School)}))
 	}
@@ -570,7 +570,7 @@ func (v *view) loansTab() ([]*screensv1.PageBlock, error) {
 		items, sure = items+l.Reported, sure+l.Confirmed
 	}
 	t := v.loansTable("EdTech loans", "No school has an EdTech loan yet.", list)
-	t.GetTable().Footnote = "Every EdTech loan, whatever the year. One loan is counted once, however many items it bought. In use comes from partners' visits, and says Not reported until one has counted the loan's items."
+	t.GetTable().Footnote = "Every EdTech loan, whatever the year. One loan is counted once, however many items it bought. In use is what the last confirmed check or partner's visit found, and says Not reported until there is one."
 	return []*screensv1.PageBlock{regional.Strip("", regional.MetricOf("Loans paid out", regional.Count(paid), "", ""), regional.MetricOf("Items bought", regional.Count(items), regional.Count(sure)+" confirmed", ""),
 		regional.MetricOf("Loans with nothing reported", regional.Count(silent), "Paid out, and nobody has said what was bought", ""), regional.MetricOf("Loans waiting for Impact Assessment", regional.Count(waiting), "", "")), t}, nil
 }
@@ -610,9 +610,9 @@ func (v *view) equipmentTable(title, none string, list []regional.Equipment, nam
 		if named {
 			cells = append(cells, regional.Link(e.Name, schoolPage(e.School)), regional.Cell(e.Code))
 		}
-		rows = append(rows, regional.RowOf(append(cells, regional.Cell(assets.Label(e.Kind)), regional.Cell(counted), regional.Cell(equipmentSource(e)), regional.Cell(regional.Count(e.Reported)), regional.Cell(regional.Count(e.Confirmed)), regional.Cell(working), regional.Cell(told(e.InUse)), regional.Cell(told(e.Damaged)), regional.Cell(regional.When(e.Last)))...))
+		rows = append(rows, regional.RowOf(append(cells, regional.Cell(assets.Label(e.Kind)), regional.Cell(counted), regional.Cell(equipmentSource(e)), regional.Cell(regional.Count(e.Reported)), regional.Cell(regional.Count(e.Confirmed)), regional.Cell(working), regional.Cell(regional.Use(e.Hours, e.InUse)), regional.Cell(told(e.Damaged)), regional.Cell(regional.When(e.Last)))...))
 	}
-	labels := []string{"Kind", "Counted as", "From", "#Reported", "#Confirmed", "#Working", "#In use", "#Damaged or missing", "Last reported"}
+	labels := []string{"Kind", "Counted as", "From", "#Reported", "#Confirmed", "#Working", "In use", "#Damaged or missing", "Last reported"}
 	if named {
 		labels = append([]string{"School", "School ID"}, labels...)
 	}

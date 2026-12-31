@@ -285,7 +285,7 @@
       "bulk_schedule": false,
       "field_event": false,
       "open_school": true,
-      "page": false,
+      "page": true,
       "schedule": false
     },
     "RegionalProgramLead": {

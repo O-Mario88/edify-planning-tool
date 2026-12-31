@@ -383,11 +383,12 @@ type Technology struct {
 	Schools, Units, Working, Teachers, Learners, Waiting, Checked int
 	// UnitsChecked are the devices a check or a partner's count of the last
 	// six months speaks for, and Due the schools with devices without one.
-	// Working devices come from those only. Learners are the enrollment of the
-	// schools where one of them found a working device. Teachers and hours are
+	// Working devices come from those only. Using are the schools a check found
+	// using devices InUseHours a week or more, the same schools every other
+	// page counts, and Learners their enrollment. Teachers and hours are
 	// asked for in the checks. Routers, licences and laboratories are not
 	// devices (Gear).
-	UnitsChecked, Due int
+	UnitsChecked, Due, Using int
 	// Attendances are teachers' places at EdTech trainings: one teacher at
 	// two trainings is two. Sessions are the online ones among the
 	// trainings: one held for two countries is each one's, and once in a sum.
@@ -402,9 +403,9 @@ func (s *Service) technology(ctx context.Context, countries []string, fy string)
 		out := map[string]Technology{}
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
  kit AS MATERIALIZED (SELECT d.*, p.country AS held FROM impact_edtech_deployment d JOIN placed p ON p.id = d.school_id WHERE d.deleted_at IS NULL),
- `+Gear("gear", inPlaced, "current_date - "+strconv.Itoa(CheckDays), false)+`,
- there AS (SELECT p.country AS held, p.id, p.enrollment, sum(g.units) AS units, sum(g.spoken) AS spoken, sum(g.working) AS working FROM gear g JOIN placed p ON p.id = g.school_id WHERE g.kind IN `+DevicesSQL+` GROUP BY 1, 2, 3),
- held AS (SELECT held, count(*) AS schools, sum(units) AS units, sum(spoken) AS spoken, sum(working) AS working, count(*) FILTER (WHERE spoken < units) AS due, COALESCE(sum(enrollment) FILTER (WHERE working > 0), 0) AS learners FROM there GROUP BY 1),
+ `+Gear("gear", inPlaced, "current_date - "+strconv.Itoa(CheckDays), false)+`, `+used("gear", inPlaced, "current_date - "+strconv.Itoa(CheckDays), strconv.Itoa(InUseHours))+`,
+ there AS (SELECT p.country AS held, p.id, p.enrollment, COALESCE((SELECT u.used FROM now_used u WHERE u.school_id = p.id), false) AS used, sum(g.units) AS units, sum(g.spoken) AS spoken, sum(g.working) AS working FROM gear g JOIN placed p ON p.id = g.school_id WHERE g.kind IN `+DevicesSQL+` GROUP BY 1, 2, 3, 4),
+ held AS (SELECT held, count(*) AS schools, sum(units) AS units, sum(spoken) AS spoken, sum(working) AS working, count(*) FILTER (WHERE spoken < units) AS due, count(*) FILTER (WHERE used) AS in_use, COALESCE(sum(enrollment) FILTER (WHERE used), 0) AS learners FROM there GROUP BY 1),
  looked AS (SELECT DISTINCT ON (k.deployment_id) k.deployment_id, k.units_functional, k.teachers_using, k.weekly_use_hours
    FROM impact_edtech_check k JOIN kit ON kit.id = k.deployment_id WHERE k.deleted_at IS NULL AND k.verification_status = 'confirmed' AND k.checked_on > current_date - `+strconv.Itoa(CheckDays)+` ORDER BY k.deployment_id, k.checked_on DESC, k.id),
  online AS (SELECT x.country_id::text AS country, array_agg(DISTINCT s.id::text) AS sessions FROM org_structure.online_session s JOIN org_structure.online_session_country x ON x.session_id = s.id
@@ -420,7 +421,7 @@ func (s *Service) technology(ctx context.Context, countries []string, fy string)
   COALESCE(max(h.working), 0)::int, COALESCE(sum(l.teachers_using), 0), COALESCE(max(h.learners), 0)::int, count(*) FILTER (WHERE k.verification_status = 'pending'),
   count(l.deployment_id), COALESCE(max(t.teachers), 0) + COALESCE(max(e.teachers), 0), COALESCE(max(t.trainings), 0), COALESCE(max(r.projects), 0), COALESCE(max(r.delivered), 0),
   count(DISTINCT k.loan_id) FILTER (WHERE k.verification_status = 'confirmed'), avg(l.weekly_use_hours)::float8,
-  COALESCE(max(h.spoken), 0)::int, COALESCE(max(h.due), 0), COALESCE((SELECT o.sessions FROM online o WHERE o.country = c.id::text), '{}')
+  COALESCE(max(h.spoken), 0)::int, COALESCE(max(h.due), 0), COALESCE(max(h.in_use), 0), COALESCE((SELECT o.sessions FROM online o WHERE o.country = c.id::text), '{}')
  FROM country_registry.country c LEFT JOIN kit k ON k.held = c.id::text LEFT JOIN looked l ON l.deployment_id = k.id LEFT JOIN held h ON h.held = c.id::text
  LEFT JOIN taught t ON t.country = c.id::text LEFT JOIN ran r ON r.country = c.id::text LEFT JOIN came e ON e.country = c.id::text WHERE c.id::text = ANY($1::text[]) GROUP BY c.id`, countries, fy, rules.Delivered)
 		if err != nil {
@@ -429,7 +430,7 @@ func (s *Service) technology(ctx context.Context, countries []string, fy string)
 		var id string
 		var t Technology
 		_, err = pgx.ForEachRow(rows, []any{&id, &t.Schools, &t.Units, &t.Working, &t.Teachers, &t.Learners, &t.Waiting, &t.Checked, &t.Attendances, &t.Trainings,
-			&t.Projects, &t.Delivered, &t.Financed, &t.Hours, &t.UnitsChecked, &t.Due, &t.Sessions}, func() error {
+			&t.Projects, &t.Delivered, &t.Financed, &t.Hours, &t.UnitsChecked, &t.Due, &t.Using, &t.Sessions}, func() error {
 			t.Trainings += len(t.Sessions)
 			out[id] = t
 			return nil

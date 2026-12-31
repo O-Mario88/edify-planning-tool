@@ -129,16 +129,33 @@ func faultVendor(c *call) (*sheet, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &sheet{title: "Send to a vendor", sub: f.SchoolName, submit: "Save", about: f, above: []*desk.Item{desk.Line(f.What), desk.Line("Call or write to the vendor yourself. This keeps the day you did.")}, in: []in{
-		{name: "vendor", label: "Vendor", kind: "select", must: true, pick: vendors, blank: "Choose a vendor"}, {name: "note", label: "What was agreed", kind: "textarea", must: true, long: 2000}}}, nil
+	// One message to a vendor names every fault it has to fix.
+	others, err := c.Pairs(`SELECT f.id::text, s.name || ': ' || left(f.what, 120) FROM edtech.fault f JOIN school s ON s.id = f.school_id WHERE f.country_id = $1::uuid AND f.status = 'open' AND f.id <> $2::uuid ORDER BY s.name, f.reported_at, f.id LIMIT 50`, f.Country, f.ID)
+	if err != nil {
+		return nil, err
+	}
+	x := &sheet{title: "Send to a vendor", sub: f.SchoolName, submit: "Save", about: f, above: []*desk.Item{desk.Line(f.What), desk.Line("Call or write to the vendor yourself, once for all its faults. This keeps the day you did.")}, in: []in{
+		{name: "vendor", label: "Vendor", kind: "select", must: true, pick: vendors, blank: "Choose a vendor"}}}
+	if len(others) > 0 {
+		x.in = append(x.in, in{name: "with", label: "Other faults in the same message", kind: "checklist", pick: others})
+	}
+	x.in = append(x.in, in{name: "note", label: "What was agreed", kind: "textarea", must: true, long: 2000})
+	return x, nil
 }
 
 func saveFaultVendor(c *call, s *sheet) (desk.Answer, error) {
 	f := s.about.(fault)
-	if _, err := c.Exec(`UPDATE edtech.fault SET status = 'vendor', vendor_id = $2::uuid, sent_at = $3, fix_note = $4 WHERE id = $1::uuid`, f.ID, c.text("vendor"), c.Now, c.text("note")); err != nil {
+	ids := append([]string{f.ID}, c.Values.List("with")...)
+	n, err := c.Exec(`UPDATE edtech.fault SET status = 'vendor', vendor_id = $2::uuid, sent_at = $3, fix_note = $4 WHERE id::text = ANY($1) AND country_id = $5::uuid AND status = 'open'`, ids, c.text("vendor"), c.Now, c.text("note"), f.Country)
+	if err != nil {
 		return desk.Answer{}, err
 	}
-	return done("Saved."), c.Audit("edtech.fault_sent", "EdTechFault", f.ID, map[string]any{"vendor": c.text("vendor"), "note": c.text("note")})
+	for _, id := range ids {
+		if err := c.Audit("edtech.fault_sent", "EdTechFault", id, map[string]any{"vendor": c.text("vendor"), "note": c.text("note"), "together": len(ids)}); err != nil {
+			return desk.Answer{}, err
+		}
+	}
+	return done("Saved for " + regional.Plural(int(n), "fault", "faults") + "."), nil
 }
 
 func faultFixed(c *call) (*sheet, error) {

@@ -168,7 +168,7 @@
     },
     "RegionalEducationTechnologyLead": {
       "map": true,
-      "schedule": false,
+      "schedule": true,
       "search": true,
       "search_staff": false
     },

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -586,13 +587,41 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	_, there, err := v.s.apart(v.ctx, v.countries, v.fy)
+	if err != nil {
+		return nil, err
+	}
+	left, err := v.s.Missing(v.ctx, v.countries, v.fy)
+	if err != nil {
+		return nil, err
+	}
 	rows, second := []*screensv1.PageRow{}, []*screensv1.PageRow{}
 	open := 0
 	for _, c := range v.countries {
 		t := list[c.ID]
-		open += schools[c.ID].Schools
 		here := v.at(v.path, "country", c.Code)
-		rows = append(rows, row(link(c.Name, here), cell(of(t.Schools, schools[c.ID].Schools)), cell(count(t.Units)), cell(worksOf(t)), cell(count(t.Due)), cell(count(t.Teachers)), cell(count(t.Learners)), cell(decimal(t.Hours)), cell(count(t.Waiting))))
+		if i := slices.IndexFunc(there, func(x Apart) bool { return x.Country.ID == c.ID }); i >= 0 {
+			// What its copy does not send is not zero, and neither is a
+			// country that sent nothing.
+			blank := func(n int) (out []*screensv1.PageCell) {
+				for range n {
+					out = append(out, cell("—"))
+				}
+				return out
+			}
+			x := there[i].EdTech
+			if x == nil {
+				rows, second = append(rows, row(append([]*screensv1.PageCell{link(c.Name, here)}, blank(9)...)...)), append(second, row(append([]*screensv1.PageCell{link(c.Name, here)}, blank(7)...)...))
+				continue
+			}
+			t = sentTechnology(x)
+			open += int(x.Open)
+			rows = append(rows, row(link(c.Name, here), cell(of(t.Schools, int(x.Open))), cell(count(t.Units)), cell(worksOf(t)), cell(count(t.Due)), cell("—"), cell(count(t.Using)), cell(count(t.Learners)), cell("—"), cell("—")))
+			second = append(second, row(link(c.Name, here), cell("—"), cell("—"), cell(count(t.Attendances)), cell("—"), cell("—"), cell(count(int(x.Loans))), cell("—")))
+			continue
+		}
+		open += schools[c.ID].Schools
+		rows = append(rows, row(link(c.Name, here), cell(of(t.Schools, schools[c.ID].Schools)), cell(count(t.Units)), cell(worksOf(t)), cell(count(t.Due)), cell(count(t.Teachers)), cell(count(t.Using)), cell(count(t.Learners)), cell(decimal(t.Hours)), cell(count(t.Waiting))))
 		second = append(second, row(link(c.Name, here), cell(count(t.Trainings)), cell(count(len(t.Sessions))), cell(count(t.Attendances)), cell(count(t.Projects)), cell(count(t.Delivered)), cell(count(loans[c.ID].EdtechLoans)), cell(count(t.Financed))))
 	}
 	t, err := facts{s: v.s, ctx: v.ctx, countries: v.countries, fy: v.fy, today: v.today}.technology()
@@ -638,10 +667,19 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 	}
 	h := v.header("Education Technology", "Confirmed technology in schools, how it is used, and the training, projects and loans behind it.")
 	v.advises(h)
-	return v.answer(h, append([]*screensv1.PageBlock{v.filters(true), strip("",
+	var words *screensv1.PageBlock
+	if left != "" {
+		words = note(left)
+	}
+	return v.answer(h, append([]*screensv1.PageBlock{v.filters(true), words, strip("",
 		metric("Schools with technology", count(t.Schools), percent(share(t.Schools, open))+" of open schools", ""), metric("Devices", count(t.Units), worksOf(t)+" working, of "+count(t.UnitsChecked)+" checked in the last six months", ""),
-		metric("Teachers using it", count(t.Teachers), "At checks of the last six months", ""), metric("Learners in schools using it", count(t.Learners), "Enrollment where a check found it working", ""),
-		metric("Teacher attendances", count(t.Attendances), plural(t.Trainings, "EdTech training held", "EdTech trainings held")+", "+count(len(t.Sessions))+" online", ""), metric("Checks due", count(t.Due), "Schools with devices not checked in six months. "+plural(t.Waiting, "record waits", "records wait")+" to be confirmed", ""))}, v.parts(part{"journey", "From School to Lesson", []*screensv1.PageBlock{stages}}, part{"countries", "Countries", []*screensv1.PageBlock{table("Readiness and use by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools with technology"), num("Devices"), num("Working"), num("Checks due"), num("Teachers using"), num("Learners there"), num("Hours a week"), num("To confirm")}, rows)}}, part{"equipment", "Equipment and Vendors", []*screensv1.PageBlock{table("Equipment by kind", "No confirmed technology yet.", []*screensv1.PageColumn{col("Kind"), col("Counted as"), num("Schools"), num("Units"), num("Enrollment"), num("Schools new this year")}, devices), vendors}}, part{"training", "Training and Financing", []*screensv1.PageBlock{table("Training, projects and financing", "", []*screensv1.PageColumn{col("Country"), num("Trainings"), num("Online"), num("Teachers came"), num("Projects"), num("Project work done"), num("EdTech loans"), num("Devices confirmed")}, second), courses}})...)...), nil
+		metric("Teachers using it", count(t.Teachers), "At checks of the last six months", ""), metric("Learners in schools using it", count(t.Learners), "Enrollment of the "+plural(t.Using, "school", "schools")+" using devices "+strconv.Itoa(InUseHours)+" hours a week or more", ""),
+		metric("Teacher attendances", count(t.Attendances), plural(t.Trainings, "EdTech training held", "EdTech trainings held")+", "+count(len(t.Sessions))+" online", ""), metric("Checks due", count(t.Due), "Schools with devices not checked in six months. "+plural(t.Waiting, "record waits", "records wait")+" to be confirmed", ""))}, v.parts(part{"journey", "From School to Lesson", []*screensv1.PageBlock{stages}}, part{"countries", "Countries", []*screensv1.PageBlock{table("Readiness and use by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools with technology"), num("Devices"), num("Working"), num("Checks due"), num("Teachers using"), num("Schools using it"), num("Learners there"), num("Hours a week"), num("To confirm")}, rows)}}, part{"equipment", "Equipment and Vendors", []*screensv1.PageBlock{table("Equipment by kind", "No confirmed technology yet.", []*screensv1.PageColumn{col("Kind"), col("Counted as"), num("Schools"), num("Units"), num("Enrollment"), num("Schools new this year")}, devices), vendors}}, part{"training", "Training and Financing", []*screensv1.PageBlock{table("Training, projects and financing", "", []*screensv1.PageColumn{col("Country"), num("Trainings"), num("Online"), num("Teachers came"), num("Projects"), num("Project work done"), num("EdTech loans"), num("Devices confirmed")}, second), courses}})...)...), nil
+}
+
+// sentTechnology is what another country's copy sent, as this page counts it.
+func sentTechnology(x *frontdoor.EdTech) Technology {
+	return Technology{Schools: int(x.Equipped), Units: int(x.Units), UnitsChecked: int(x.UnitsChecked), Working: int(x.UnitsWorking), Due: int(x.CheckDue), Using: int(x.Using), Learners: int(x.UsingLearners), Attendances: int(x.Attendances)}
 }
 
 // worksOf is the share of the devices checked in the last six months that

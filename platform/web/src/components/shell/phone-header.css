@@ -31,6 +31,12 @@ html:not(.theme-dark) .edify-shell .app-sidebar {
   .edify-shell .edify-topbar__search { flex: 0 0 auto; width: auto !important; margin-left: auto !important; }
   .edify-shell .edify-topbar__search .edify-search-submit { background: none !important; box-shadow: none !important; color: var(--edify-text) !important; }
   .edify-phone-theme { display: block !important; }
+  /* "99+" stays over its own bell, clear of the account's picture. */
+  .edify-shell .edify-topbar__icon-control .notification-badge { right: 4px !important; left: auto !important; transform: none !important; min-width: 0 !important; padding-inline: 4px !important; }
+  /* Home's greeting band carries the lockup (owner, 2026-12-26), so the bar
+     over it shows the date in its place, as the existing Home's bar does. */
+  .edify-shell:has(.edify-home__hero) .edify-topbar__phone-brand { display: none; }
+  .edify-shell:has(.edify-home__hero) .edify-topbar__when { display: inline-flex !important; order: -1; }
 }
 @media (max-width: 359.98px) {
   .edify-topbar__phone-words { display: none; }

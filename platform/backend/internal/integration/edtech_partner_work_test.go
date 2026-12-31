@@ -5,6 +5,8 @@ package integration
 import (
 	"io"
 	"log/slog"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -521,4 +523,117 @@ func TestAReturnedSchoolIsNotReassignedToAFullPartner(t *testing.T) {
 	r.saves("pc", "/edtech/programs/partners/limit", f("project", r.project["eft"], "partners", r.other, "fy", fyNow(), "most", "1", "why", "They have a team near"))
 	r.saves("pc", resolve, again)
 	r.counts("what was asked goes with it", "Bring the kit training", `SELECT x.instructions || ' ' || x.work FROM edtech.assignment x JOIN partner_assignment h ON h.id = x.assignment_id WHERE h.partner_id = $1 AND h.training_course_id IS NOT NULL`, r.other)
+}
+
+// Everyone who follows a country's EdTech work reads what its partners plan
+// and have done; the coordinator is told of what is late, and only they take
+// a school back.
+func TestPartnersPlansAreFollowedToTheirEnd(t *testing.T) {
+	r := startPartnerWork(t)
+	in := r.joined("eft", r.mine[:4]...)
+	path, form := assignTo(r.partner, "training", in)
+	r.saves("pc", path, form)
+	const plans = "/edtech/partners?tab=plans"
+	name := func(i int) string { return r.text(`SELECT name FROM school WHERE id = $1`, r.mine[i]) }
+	late, ahead, done := r.dated("eft", r.mine[1]), r.dated("eft", r.mine[2]), r.dated("eft", r.mine[3])
+	r.lacks("pc", "/todos", "Ask partners about late work")
+	r.exec(`UPDATE activity SET planned_date = $2::date WHERE id = $1`, late, r.day(-3))
+	r.exec(`UPDATE activity SET planned_date = $2::date WHERE id = $1`, ahead, r.day(5))
+	r.exec(`UPDATE activity SET status = 'awaiting_ia_verification', actual_delivery_date = $2::date WHERE id = $1`, done, r.day(0))
+
+	for _, who := range []string{"pc", leadsPeople, "cd", "ia"} {
+		r.shows(who, plans, "Partner Plans", r.partnerName, "In-school Training", "Late", "No day set", "Planned", "Done, to be confirmed")
+		for state, i := range map[string]int{"undated": 0, "late": 1, "planned": 2, "done": 3} {
+			at := plans + "&standing=" + state
+			r.shows(who, at, "/edtech/schools/"+r.mine[i])
+			r.lacks(who, at, "/edtech/schools/"+r.mine[(i+1)%4])
+		}
+	}
+	r.exec(`UPDATE activity SET status = 'ia_verified' WHERE id = $1`, done)
+	r.shows(leadsPeople, plans+"&standing=confirmed", name(3), "1 of 4")
+	r.lacks(leadsPeople, plans+"&partner="+r.other, r.otherName) // A partner with no work is no choice.
+	r.shows("pc", plans, "/take-back", "Assign schools")
+	r.lacks(leadsPeople, plans, "/take-back", "Assign schools")
+	r.lacks("bto", "/edtech/partners", "Partner Plans", r.partnerName)
+	r.hides("cceo", plans)
+	r.shows("pc", "/todos", "Ask partners about late work")
+	if code, body := r.download(leadsPeople, "/edtech/partners/export?tab=plans&standing=late"); code != 200 || !strings.HasPrefix(body, "PK") {
+		t.Errorf("the download: %d %.80s", code, body)
+	}
+
+	// The lead asks the coordinator about schools ticked there.
+	ask := "/edtech/followups/new?about=partner&ids=" + r.mine[1]
+	if d := r.drawer(leadsPeople, ask); !strings.Contains(d, "Partner work not done") {
+		t.Errorf("the follow-up says nothing of the partner: %s", shorten(d))
+	}
+}
+
+// The work moves through the app's own partner steps, and the planning tools
+// follow each one: received, a day set, started, the training attendance or
+// the visit form uploaded, handed in, confirmed.
+func TestPartnerWorkIsTrackedStepByStepAndNeedsItsDocument(t *testing.T) {
+	r := startPartnerWork(t)
+	school := r.mine[0]
+	r.joined("eft", school)
+	const plans = "/edtech/partners?tab=plans"
+	monitoring := "/projects/monitoring?project=" + r.project["eft"]
+	step := func(standing, document string) {
+		t.Helper()
+		r.shows("pc", plans+"&standing="+standing, "/edtech/schools/"+school, document)
+		r.shows(leadsPeople, plans+"&standing="+standing, "/edtech/schools/"+school, document)
+	}
+	// The Country Director's planning tool, before and after each step.
+	country := func(what string) int {
+		t.Helper()
+		found := regexp.MustCompile(`([0-9,]+) ` + what).FindStringSubmatch(r.page("cd", "/country-planning-oversight/?fy="+fyNow()))
+		if found == nil {
+			t.Fatalf("the country's plan does not say %q", what)
+		}
+		n, err := strconv.Atoi(strings.ReplaceAll(found[1], ",", ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	const held, trainings = "schools assigned to Partners", "schools with training planned"
+	heldBefore, trainingsBefore := country(held), country(trainings)
+	path, form := assignTo(r.partner, "training", []string{r.member("eft", school)})
+	r.saves("pc", path, form)
+	if n := country(held); n != heldBefore+1 {
+		t.Errorf("schools with a partner in the country's plan: %d, then %d", heldBefore, n)
+	}
+	r.shows("partner", "/partner/assigned-schools", r.text(`SELECT name FROM school WHERE id = $1`, school))
+	step("undated", "0 of 1")
+	r.shows("pc", monitoring+"&stage=partner_awaiting", "Awaiting "+r.partnerName)
+
+	a := r.dated("eft", school)
+	step("planned", "Training attendance, not yet")
+	r.shows("pc", monitoring+"&stage=partner_scheduled", "Partner scheduled", r.partnerName, "Not yet delivered")
+	if n := country(trainings); n != trainingsBefore+1 {
+		t.Errorf("schools with a training planned in the country's plan: %d, then %d", trainingsBefore, n)
+	}
+	r.saves("partner", "/partner/activities/"+a+"/start", nil)
+	step("started", "Training attendance, not yet")
+
+	// Without the document the work cannot be completed.
+	r.saves("partner", "/edtech/programs/visits/"+a+"/devices", f("none", "on"))
+	r.refuses("partner", "/partner/activities/"+a+"/submit", handIn(r.day(0), programAnswers["eft"]), "Upload evidence before submitting completion.")
+	step("started", "Training attendance, not yet")
+	r.saves("partner", "/activities/"+a+"/evidence", f("pages", r.stage("partner", "form.pdf", "pages")))
+	step("started", "Training attendance, uploaded")
+	r.saves("partner", "/partner/activities/"+a+"/submit", handIn(r.day(0), programAnswers["eft"]))
+	step("done", "Training attendance, uploaded")
+	r.shows("pc", plans, "1 of 1")
+	r.shows("pc", monitoring, "Awaiting Verification", "1/1 done")
+	r.saves("ia", "/ia/partner-evidence/"+a+"/complete", f("salesforce_id", "TS-9970041"))
+	step("confirmed", "Training attendance, uploaded")
+
+	// A visit is handed in with a visit form.
+	path, form = assignTo(r.partner, "observe", []string{r.member("eft", school)})
+	r.saves("pc", path, form)
+	b := r.dated("eft", school)
+	step("planned", "Visit form, not yet")
+	r.saves("partner", "/partner/activities/"+b+"/start", nil)
+	r.saves("partner", "/activities/"+b+"/evidence", f("pages", r.stage("partner", "form.pdf", "pages")))
+	step("started", "Visit form, uploaded")
 }

@@ -89,7 +89,7 @@ func (s *Service) question(c *desk.Call) (question, error) {
 		}
 		if slices.ContainsFunc(loans, func(l Loan) bool { return l.EdTech && l.PaidOut() }) {
 			var open bool
-			if _, err := c.One(`SELECT EXISTS (SELECT 1 FROM org_structure.school_ask k JOIN hr_extra_assignment x ON x.id = k.task_id WHERE k.school_id = $1 AND k.about = 'edtech' AND `+openTask+`)`, []any{school}, &open); err != nil {
+			if _, err := c.One(`SELECT EXISTS (SELECT 1 FROM org_structure.school_ask k JOIN hr_extra_assignment x ON x.id = k.task_id WHERE k.school_id = $1 AND k.about = 'edtech' AND k.requirement_id IN ('', 'untrained', 'unused') AND `+openTask+`)`, []any{school}, &open); err != nil {
 				return q, err
 			}
 			if !open {

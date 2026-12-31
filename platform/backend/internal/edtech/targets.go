@@ -349,6 +349,9 @@ func (v *view) prioritiesTab() ([]*screensv1.PageBlock, error) {
 			if t.AgreedHere {
 				from = "Agreed in the country"
 			}
+			if t.Sent {
+				from = "Sent by the country"
+			}
 		}
 		state, tone := "Not due yet", "neutral"
 		if p := t.Progress(); p != nil {

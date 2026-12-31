@@ -68,7 +68,7 @@ func (s *Service) training(c *desk.Call, l Loan, role string) ([]*screensv1.Page
 	}
 	var asked string
 	var due *time.Time
-	if _, err := c.One(`SELECT COALESCE(u.name, ''), x.due_date::timestamptz FROM org_structure.school_ask k JOIN hr_extra_assignment x ON x.id = k.task_id LEFT JOIN "user" u ON u.id = x.assignee_id WHERE k.school_id = $1 AND k.about = 'edtech' AND `+openTask+` ORDER BY k.created_at DESC LIMIT 1`,
+	if _, err := c.One(`SELECT COALESCE(u.name, ''), x.due_date::timestamptz FROM org_structure.school_ask k JOIN hr_extra_assignment x ON x.id = k.task_id LEFT JOIN "user" u ON u.id = x.assignee_id WHERE k.school_id = $1 AND k.about = 'edtech' AND k.requirement_id IN ('', 'untrained', 'unused') AND `+openTask+` ORDER BY k.created_at DESC LIMIT 1`,
 		[]any{l.SchoolPK}, &asked, &due); err != nil {
 		return nil, err
 	}
@@ -110,6 +110,6 @@ func (s *Service) trainingMissing(c *desk.Call, l Loan) (bool, error) {
 		}
 	}
 	var open bool
-	_, err = c.One(`SELECT EXISTS (SELECT 1 FROM org_structure.school_ask k JOIN hr_extra_assignment x ON x.id = k.task_id WHERE k.school_id = $1 AND k.about = 'edtech' AND `+openTask+`)`, []any{l.SchoolPK}, &open)
+	_, err = c.One(`SELECT EXISTS (SELECT 1 FROM org_structure.school_ask k JOIN hr_extra_assignment x ON x.id = k.task_id WHERE k.school_id = $1 AND k.about = 'edtech' AND k.requirement_id IN ('', 'untrained', 'unused') AND `+openTask+`)`, []any{l.SchoolPK}, &open)
 	return !open, err
 }

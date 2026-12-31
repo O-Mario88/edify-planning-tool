@@ -94,8 +94,8 @@
     },
     "RegionalEducationTechnologyLead": {
       "open_school": true,
-      "trainings": false,
-      "visits": false
+      "trainings": true,
+      "visits": true
     },
     "RegionalProgramLead": {
       "open_school": false,

@@ -214,12 +214,12 @@ func (s *Service) elsewhere(ctx context.Context, ids []string, is map[string]rul
 			}
 		case "agreement":
 			vendor, words, _ := strings.Cut(more, "|")
-			x.Says, x.Do, x.Href, x.rank = words+" ends on "+dayWords(on)+".", "Renew it or end it", Root+"/vendors/"+vendor, 15
+			x.Says, x.Do, x.Href, x.rank = words+" ends on "+dayWords(on)+".", "Renew or end the agreement", Root+"/vendors/"+vendor, 15
 			if on.Before(today) {
 				x.Says = words + " ended on " + dayWords(on) + "."
 			}
 		case "fault":
-			x.Says, x.Do = "Reported on "+dayWords(on)+" and not fixed: "+short(more, 120), "Press the vendor"
+			x.Says, x.Do = "Reported on "+dayWords(on)+" and not fixed: "+short(more, 120), "Ask the vendor about the repair"
 		}
 		out = append(out, x)
 		return nil

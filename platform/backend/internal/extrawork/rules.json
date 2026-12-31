@@ -120,7 +120,7 @@
     },
     "ProjectCoordinator": {
       "can_assign": false,
-      "page": false,
+      "page": true,
       "strip": null
     },
     "RegionalEducationTechnologyLead": {

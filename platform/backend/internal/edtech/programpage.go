@@ -18,10 +18,10 @@ import (
 // The EdTech Programs page. Those who watch a country read all of it; a CCEO
 // or Program Lead reads their own schools and the ones they put forward.
 
-const incomingTab, limitsTab = "incoming", "limits"
+const everyTab, incomingTab, limitsTab = "every", "incoming", "limits"
 
 func programTabs() [][2]string {
-	out := [][2]string{{incomingTab, "Incoming"}}
+	out := [][2]string{{everyTab, "All Programs"}, {incomingTab, "Incoming"}}
 	for _, k := range programs {
 		out = append(out, [2]string{k.Code, k.Short})
 	}
@@ -65,6 +65,12 @@ func (v *view) programsPage(args []string) (*screensv1.GetPageResponse, error) {
 	var blocks []*screensv1.PageBlock
 	var selection *screensv1.PageSelection
 	switch v.tab {
+	case everyTab:
+		nations, err := v.nations()
+		if err != nil {
+			return nil, err
+		}
+		blocks = append([]*screensv1.PageBlock{v.filters()}, v.programTable(nations)...)
 	case incomingTab:
 		if blocks, err = v.incoming(list, runs); err != nil {
 			return nil, err
@@ -667,7 +673,8 @@ func (s *Service) programsWaiting(ctx context.Context, r *reader) ([]Item, error
 		if back > 0 {
 			out = append(out, Item{"etbk-" + home, "Take schools back from a partner", regional.Plural(back, "school", "schools") + " asked for", "Open", limitsPage, nil})
 		}
-		return out, nil
+		late, err := s.plansLate(ctx, r)
+		return append(out, late...), err
 	}
 	var n int
 	if err := s.db.QueryRow(ctx, `SELECT count(*)::int FROM edtech.request r WHERE r.added_by = $1 AND r.status = 'returned' AND r.decided_at >= $2::date AND NOT EXISTS (SELECT 1 FROM edtech.request l WHERE l.project_id = r.project_id AND l.school_id = r.school_id AND l.added_at > r.decided_at)

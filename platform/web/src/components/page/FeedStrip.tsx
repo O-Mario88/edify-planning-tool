@@ -88,6 +88,9 @@ interface FeedStripProps {
   pagePath?: string;
 }
 
+/** Four tiles stand in one row, or two and two where the page is narrower,
+ *  never three and one. */
+const FOUR_GRID = 'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 @min-[66rem]:grid-cols-4';
 /** Compact (owner, 2026-11-20: "compact beautifully laid out cards, tables,
  *  tiles"): 12px between tiles, as between a page's blocks. */
 const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(256px,1fr))] gap-3';
@@ -99,14 +102,14 @@ export function FeedStrip({ strip, resolve, hero = false, pagePath = '' }: FeedS
   const { shown, folded } = hero ? { shown: strip.metrics, folded: [] } : foldFigures(strip.metrics, pagePath);
   const tile = (metric: PageMetric, index: number) => <Tile key={`${index}:${metric.label}`} metric={metric} href={metric.href ? resolve(metric.href) : ''} hero={hero} />;
   return (
-    <section data-block="strip" data-kpi-count={strip.metrics.length} data-hero={hero || undefined} aria-label={strip.title || (hero ? 'What decides your work' : 'Performance overview')} className="space-y-2">
+    <section data-block="strip" data-kpi-count={strip.metrics.length} data-hero={hero || undefined} aria-label={strip.title || (hero ? 'What decides your work' : 'Performance overview')} className="@container space-y-2">
       {strip.title || strip.subtitle ? (
         <header>
           {strip.title ? <h2 className="text-[16px] font-bold text-[var(--edify-text)]">{strip.title}</h2> : null}
           {strip.subtitle ? <p className="text-[13px] text-[var(--edify-text-muted)]">{strip.subtitle}</p> : null}
         </header>
       ) : null}
-      <div role="list" className={hero ? 'grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3' : TILE_GRID}>
+      <div role="list" className={hero ? 'grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3' : shown.length === 4 ? FOUR_GRID : TILE_GRID}>
         {shown.map(tile)}
       </div>
       {folded.length ? (

@@ -48,7 +48,7 @@ ALL_ROLES = {
 # Regional roles that plan, carry out and cost work of their own, as country
 # staff do (2026-12-28). One list for every such role; their rights are
 # rbac.REGIONAL_PLANNER_PERMISSIONS, and Go's list is orgstructure.Planners.
-REGIONAL_PLANNERS = {OTC, RPL}
+REGIONAL_PLANNERS = {OTC, RPL, RETL}
 
 # These pages contain the Business Transformation Officer's specialist school
 # portfolio. Unlike general support pages, even the technical Admin role does
@@ -914,6 +914,9 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
         BUSINESS_TRANSFORMATION,
         RETL,
         OTC,
+        # A regional lead's requests come here: without the page the
+        # coordinator could not open or finish them (2026-12-29).
+        PROJECT_COORDINATOR,
         ADMIN,
     },
     # HR's exception queue. Its items link to HR-only pages, so a Programme
