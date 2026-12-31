@@ -4,7 +4,7 @@
 
 ## Why there may be nothing to repair
 
-The faults of document [16](16-defects-and-corrections.md) were in how figures were worked out when a page opens. The records under them were not changed by those faults. Correct figures appear as soon as the corrected version runs.
+The faults of document [16](16-defects-and-corrections.md) were in how figures were worked out when a page opens. The records under them were not changed by those faults. One of them, NUM-045, did leave a stored month too high, but only in the new application, which is not in use. Correct figures appear as soon as the corrected version runs.
 
 Three things are stored and could hold an old figure:
 

@@ -252,6 +252,8 @@ func entries(menu *screensv1.GetNavigationResponse) (out []*screensv1.NavItem) {
 	return out
 }
 
+var linkedActivity = regexp.MustCompile(`activity(?:-|:|%3A)([a-z0-9]+)`)
+
 var regionalLink = regexp.MustCompile(`"(/regional/[^"]*)"`)
 
 // Every regional page a person's position opens answers, and so does every
@@ -308,6 +310,17 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 			}
 			got := r.page(p.position, at)
 			if strings.HasPrefix(got, "refused") || strings.HasPrefix(got, "redirect") {
+				// The program's readings are kept for a minute, and the test
+				// before this one took its own work away in that minute.
+				if m := linkedActivity.FindStringSubmatch(at); m != nil {
+					there := true
+					if err := admin.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM activity WHERE id = $1)`, m[1]).Scan(&there); err != nil {
+						t.Fatal(err)
+					}
+					if !there {
+						continue
+					}
+				}
 				if form, err := r.drawers.GetDrawer(r.ctx, authed(&screensv1.GetDrawerRequest{Path: at}, r.tokens[p.position])); err != nil || form.Msg.GetRefusal() != "" {
 					t.Errorf("%s: %s is linked but opens neither as a page (%s) nor as a form (%v)", p.position, at, shorten(got), firstOf(form, err))
 				} else {

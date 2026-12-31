@@ -32,11 +32,31 @@ The corrections did not make the pages slower, apart from about 0.06 seconds on 
 | 50 | 150 | 0 | 0 | 0.66 s | 2.9 s |
 | 200 | 600 | 0 | 0 | 1.8 s | 8.4 s |
 
-## Many readers, 50,000 schools: failed
+## Many readers, 50,000 schools
 
-With 50 readers at once the app used all the memory and was stopped by the machine. 58 of 150 answers failed. The oversight pages read every activity of the year into memory. The made-up data makes this worse than life: it gives five officers all 50,000 schools.
+The first run used all the memory: the machine stopped the app, and 58 of 150 answers failed. The cause was found and corrected, and the test was repeated with the app held to 1 GB, the size of a small server.
 
-The old version reads the records the same way; it was not run with 50 readers. This was not solved here. It matters only for a country far larger than Uganda, and needs its own piece of work: the database should add up the totals, and a table should read only its own page.
+| Readers at once | Answers | Failed | Told to try again | Most memory |
+|--:|--:|--:|--:|--:|
+| 50 | 150 | 0 | 0 | 901 MB |
+| 200 | 600 | 0 | 11 | under the 1 GB limit |
+
+**What used it up**
+
+- Every large page was worked out at the same time, however little memory was left.
+- Finished pages kept for the next reader were weighed at a fraction of what they take. "128 MB kept" could be several times that.
+- An answer too large to keep was still copied whole.
+- The oversight pages held the same words again for each of 200,000 activities, and asked the database once for each school.
+
+**What changed**
+
+- Each page enters with the memory it is expected to need, learned from the last time. Small pages pass, large ones take turns. One that waits 12 seconds is told that Edify is busy, and the largest is stopped before the server's limit is reached (`internal/memroom`).
+- Kept pages are weighed as they are, a repeated word is held once, and a month's schools are ranked from one reading.
+- Eleven of the largest pages were compared word for word with the version before: no difference. No total is cut or estimated.
+
+**Settings.** The app reads its server's memory by itself; `EDIFY_MEMORY_LIMIT_MB` says otherwise. `EDIFY_PAGE_CACHE=memory` keeps pages in the app and is recommended while there is no Redis. A bigger server makes large pages wait less; it is not needed to keep the app from stopping.
+
+**The limit of this claim.** It covers the pages, downloads and saves of the Go application. The older application, which is the one in use, was not changed or measured for memory.
 
 ## Not measured
 

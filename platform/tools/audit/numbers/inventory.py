@@ -40,7 +40,9 @@ def package(path):
     )
 
 
-own = lambda path: re.sub(r"(?<=/)num\w+", ":id", path)  # noqa: E731
+own = lambda path: re.sub(  # noqa: E731
+    r"(?<=[/-])(num|cm)\w*\d\w*", ":id", path
+)
 KINDS = {
     "tile": "tile",
     "fact": "fact",

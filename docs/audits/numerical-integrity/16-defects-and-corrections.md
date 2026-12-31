@@ -1,8 +1,8 @@
 # 16. Defects and corrections
 
-38 defects were found and all are corrected on this branch: 27 high (P1) and 11 medium (P2). None is in production, because nothing of this branch is.
+53 defects were found and all are corrected on this branch: 32 high (P1) and 21 medium (P2). None is in production, because nothing of this branch is.
 
-**How to read it.** *Shown* is what the version before this work (commit `07788a16`) showed on the made-up data of this audit; *right* is the answer worked out from the records themselves. Where the two columns hold numbers, both versions were run on the same database. Where they hold words, the fault was found by reading the calculation, or shows only with records the made-up data does not hold; the test named beside it covers the rule. To see any of them, open the page as the role named with the data of `platform/tools/audit/numbers/dataset.py`. Files are under `platform/backend/` unless they start with `apps/` or `platform/`.
+**How to read it.** *Shown* is what the version before this work (commit `07788a16`) showed on the made-up data of this audit; *right* is the answer worked out from the records themselves. Where the two columns hold numbers, both versions were run on the same database. Where they hold words, the fault was found by reading the calculation, or shows only with records the made-up data does not hold; the test named beside it covers the rule. To see any of them, open the page as the role named with the data of `platform/tools/audit/numbers/dataset.py`; NUM-039 to NUM-053 also need `more.py` beside it. Files are under `platform/backend/` unless they start with `apps/` or `platform/`.
 
 P1: a leader could decide wrongly from the figure. P2: wrong, with a small effect or in a rare case.
 
@@ -48,6 +48,21 @@ P1: a leader could decide wrongly from the figure. P2: wrong, with a small effec
 | NUM-036 | Staff against Partner change | /core-schools | a false gap | N/A | not a single figure | n/a | P2 |
 | NUM-037 | Active Partners | /partner-oversight | 1 | 3 | -2 | -66.7% | P2 |
 | NUM-038 | Records in a file | Every downloaded list | silently short | says so | not a single figure | n/a | P2 |
+| NUM-039 | Lent from its own money | /loans/lenders and a lender's page | UGX 83.1M | UGX 77.1M | not a single figure | n/a | P1 |
+| NUM-040 | Loans behind 'Schools financed' | Lending partner's Home | 40 | 33 | 7 | +21.2% | P2 |
+| NUM-041 | Schools with a loan | /cluster-oversight, cluster profile | a school with two loans counted twice | counted once | not a single figure | n/a | P2 |
+| NUM-042 | Money disbursed | /cluster-oversight, cluster profile | loans in default left out | counted, as on the lender's page | not a single figure | n/a | P2 |
+| NUM-043 | Loans of a region | /team-performance, by region | under 'Not placed' | in their region | not a single figure | n/a | P2 |
+| NUM-044 | In this scope | /my-targets, /team-targets | people counted as milestones | milestones | not a single figure | n/a | P2 |
+| NUM-045 | Done in the month, after work is cancelled | /my-targets, /team-targets, by month | cancelled work still counted | not counted | not a single figure | n/a | P1 |
+| NUM-046 | Budget Generated | /projects, a project's page | deleted and called-off work in | left out | not a single figure | n/a | P1 |
+| NUM-047 | Completion | /projects | called-off work left to do | left out | not a single figure | n/a | P2 |
+| NUM-048 | Certificate | /cpd-learning | Uploaded, for refused and cancelled courses | — | not a single figure | n/a | P2 |
+| NUM-049 | Approved, returned and pending in October to December | /fund-approvals, This Month | December 2027 | December 2026 | not a single figure | n/a | P1 |
+| NUM-050 | Requests this week | /fund-approvals | 3 | 1 | 2 | +200.0% | P2 |
+| NUM-051 | Total Funds This Month, Pending | /disbursements | short past 200 and 25 | all of them | not a single figure | n/a | P1 |
+| NUM-052 | Budget used: what it is a share of | /dashboard, /regional and a country's page | of what was approved | of what was requested | not a single figure | n/a | P2 |
+| NUM-053 | Current quarter | /team-targets | 367% | 298% | not a single figure | n/a | P2 |
 
 ## Each defect
 
@@ -506,6 +521,186 @@ P1: a leader could decide wrongly from the figure. P2: wrong, with a small effec
 - **Test:** `exports/formats_test.go`.
 - **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
 - **Status:** corrected and tested.
+
+### NUM-039 · P1 · Loans: Lent from its own money
+
+- **Page and roles:** /loans/lenders and a lender's page. CD, BTO, Lending partner.
+- **Formula before:** Every loan of the lender.
+- **Correct formula:** Deleted loans left out.
+- **Shown / right:** UGX 83.1M / UGX 77.1M.
+- **Cause:** A loan entered by mistake and deleted left every other figure of the lender but this one. The second lender showed 62.28M for 55.62M.
+- **Corrected in:** `internal/lending/partner.go`.
+- **Test:** `lending/lender_sums_integration_test.go`, `platform/tools/audit/numbers/check.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested.
+
+### NUM-040 · P2 · Loans: Loans behind 'Schools financed'
+
+- **Page and roles:** Lending partner's Home. Lending partner.
+- **Formula before:** All loans, also those never paid out.
+- **Correct formula:** Loans paid out.
+- **Shown / right:** 40 / 33.
+- **Cause:** The note beside the schools counted loans still being decided and those cancelled.
+- **Corrected in:** `internal/lending/book.go`, `officer.go`.
+- **Test:** `platform/tools/audit/numbers/check.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested.
+
+### NUM-041 · P2 · Clusters: Schools with a loan
+
+- **Page and roles:** /cluster-oversight, cluster profile. CD, PL, CCEO, BTO.
+- **Formula before:** One for each loan.
+- **Correct formula:** One for each school.
+- **Shown / right:** a school with two loans counted twice / counted once.
+- **Cause:** The list was told apart by date and not by school.
+- **Corrected in:** `internal/clusteroversight/read.go`, `apps/clusters/scores.py`.
+- **Test:** `apps/clusters/test_cluster_outcomes.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested.
+
+### NUM-042 · P2 · Clusters: Money disbursed
+
+- **Page and roles:** /cluster-oversight, cluster profile. CD, BTO.
+- **Formula before:** Loans in good standing.
+- **Correct formula:** Every loan paid out.
+- **Shown / right:** loans in default left out / counted, as on the lender's page.
+- **Cause:** Money that was paid out and not paid back was left out of what was paid out.
+- **Corrected in:** `internal/clusteroversight/read.go`, `table.go`, `apps/clusters/outcomes.py`.
+- **Test:** `apps/clusters/test_cluster_outcomes.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested.
+
+### NUM-043 · P2 · Team Performance: Loans of a region
+
+- **Page and roles:** /team-performance, by region. CD, PL, IA, RVP.
+- **Formula before:** Loans of schools that had a session or a story.
+- **Correct formula:** Loans of the region's schools.
+- **Shown / right:** under 'Not placed' / in their region.
+- **Cause:** A school was placed in a region only when a session or a story had reached it.
+- **Corrected in:** `internal/teamperformance/ledger.go`, `apps/team_performance/ledger.py`.
+- **Test:** None of its own; compared by hand on the made-up data.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected; no automatic test of its own.
+
+### NUM-044 · P2 · Targets: In this scope
+
+- **Page and roles:** /my-targets, /team-targets. PL, CCEO.
+- **Formula before:** People each milestone was shared among; a lead's team target left out.
+- **Correct formula:** Milestones with a target here.
+- **Shown / right:** people counted as milestones / milestones.
+- **Cause:** The figure stands beside 'Milestones' and counted something else.
+- **Corrected in:** `internal/mytargets/portfolio.go`, `apps/hr/milestone_allocations.py`.
+- **Test:** `platform/tools/audit/numbers/check.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested.
+
+### NUM-045 · P1 · Targets: Done in the month, after work is cancelled
+
+- **Page and roles:** /my-targets, /team-targets, by month. CCEO, PL.
+- **Formula before:** Kept what was credited before.
+- **Correct formula:** Falls when credited work is cancelled.
+- **Shown / right:** cancelled work still counted / not counted.
+- **Cause:** The new application's cancel step did not work out the stored month again. The older one does.
+- **Corrected in:** `internal/activities/cancel.go`, `internal/milestonefigures`.
+- **Test:** `milestonefigures/refresh_test.go`.
+- **Old data:** The figure of a month is stored. The older application, which is the one in use, keeps it right, so nothing needs repair.
+- **Status:** corrected and tested.
+
+### NUM-046 · P1 · Special projects: Budget Generated
+
+- **Page and roles:** /projects, a project's page. Project Coordinator, CD.
+- **Formula before:** Cost of all the project's work.
+- **Correct formula:** Cost of work that stands.
+- **Shown / right:** deleted and called-off work in / left out.
+- **Cause:** A cancelled or deleted visit keeps its cost lines, and the budget added them.
+- **Corrected in:** `internal/projectspage/dashboard.go`, `internal/projectprofile/read.go`, `apps/projects/dashboard_service.py`, `apps/frontend/views/extended_views.py`.
+- **Test:** `projectspage/budget_integration_test.go`, `apps/projects/test_dashboard_budget.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested.
+
+### NUM-047 · P2 · Special projects: Completion
+
+- **Page and roles:** /projects. Project Coordinator, CD.
+- **Formula before:** Closed ÷ all work.
+- **Correct formula:** Closed ÷ work that stands.
+- **Shown / right:** called-off work left to do / left out.
+- **Cause:** A project whose remaining visits were cancelled could never reach 100%.
+- **Corrected in:** `internal/projectspage/dashboard.go`, `apps/projects/dashboard_service.py`.
+- **Test:** `projectspage/counts_test.go`, `apps/projects/test_dashboard_budget.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested.
+
+### NUM-048 · P2 · Courses: Certificate
+
+- **Page and roles:** /cpd-learning. HR.
+- **Formula before:** Everything not under way is 'Uploaded'.
+- **Correct formula:** Uploaded only for a finished course.
+- **Shown / right:** Uploaded, for refused and cancelled courses / —.
+- **Cause:** Only the states before the end were listed, so refused, returned and cancelled requests fell on the other side.
+- **Corrected in:** `internal/cpdlearning/blocks.go`, `apps/professional_development/hr_dashboard_service.py`.
+- **Test:** `cpdlearning/certificate_test.go`, `apps/professional_development/test_completion_upload.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested.
+
+### NUM-049 · P1 · Fund approvals: Approved, returned and pending in October to December
+
+- **Page and roles:** /fund-approvals, This Month. PL, CD, RVP.
+- **Formula before:** The month in the calendar year named by the financial year.
+- **Correct formula:** October to December fall in the year before.
+- **Shown / right:** December 2027 / December 2026.
+- **Cause:** December of FY2027 was looked for a year late, so the panel was empty for three months of every year.
+- **Corrected in:** `internal/fundapprovals/month.go`, `apps/fund_requests/fund_workspace.py`.
+- **Test:** `fundapprovals/month_test.go`, `apps/fund_requests/test_pl_approval.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested.
+
+### NUM-050 · P2 · Fund approvals: Requests this week
+
+- **Page and roles:** /fund-approvals. PL, CD, RVP.
+- **Formula before:** Officers with planned work.
+- **Correct formula:** Requests.
+- **Shown / right:** 3 / 1.
+- **Cause:** The money was right. The number beside it counted officers who had not asked yet.
+- **Corrected in:** `internal/fundapprovals/page.go`.
+- **Test:** `fundapprovals/month_test.go`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested. The older application makes the missing request as the page opens, so its count is right.
+
+### NUM-051 · P1 · Disbursements: Total Funds This Month, Pending
+
+- **Page and roles:** /disbursements. Accountant, CD.
+- **Formula before:** The newest 200 Partner payments and 25 repayments.
+- **Correct formula:** All of them.
+- **Shown / right:** short past 200 and 25 / all of them.
+- **Cause:** The totals were added up from lists that were cut.
+- **Corrected in:** `internal/disbursements/queue.go`, `apps/fund_requests/disbursement_dashboard_service.py`.
+- **Test:** `disbursements/totals_integration_test.go`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested. The made-up data has fewer, so the test makes 250 and 30.
+
+### NUM-052 · P2 · Regional: Budget used: what it is a share of
+
+- **Page and roles:** /dashboard, /regional and a country's page. RVP, Regional roles.
+- **Formula before:** 'Paid out of what was approved', always.
+- **Correct formula:** Says 'requested' while no budget is approved.
+- **Shown / right:** of what was approved / of what was requested.
+- **Cause:** With no month approved the share is of what was asked for. The number was right and its words were not. Countries of both kinds are now added on their own basis.
+- **Corrected in:** `internal/regional/facts.go`, `oversight.go`.
+- **Test:** `regional/budget_words_test.go`, `platform/tools/audit/numbers/check.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested.
+
+### NUM-053 · P2 · Targets: Current quarter
+
+- **Page and roles:** /team-targets. PL, CD.
+- **Formula before:** The team's work ÷ the team's target.
+- **Correct formula:** Average of the people's results, as the month and the year.
+- **Shown / right:** 367% / 298%.
+- **Cause:** The quarter was a different sum from the figures beside it, so they could not be compared.
+- **Corrected in:** `internal/teamtargets/page.go`, `apps/targets/team_targets.py`.
+- **Test:** `teamtargets/figures_test.go`, `platform/tools/audit/numbers/check.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested. Chosen by Edwin on 31 December 2026. In the older application the tile Monthly Targets Achieved changed with it.
 
 ## Watching for new faults
 

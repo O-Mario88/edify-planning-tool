@@ -4,16 +4,19 @@ All runs were on 31 December 2026, on a local machine with throwaway databases.
 
 | Suite | Result |
 |---|---|
-| Main figures against the independent answer (`check.py`) | 72 of 72. The version before: 23 of 72. |
-| Go tests without a database | 200 packages pass, none fails |
-| Go tests against a real database (588 tests) | 484 passed, 99 were skipped, 5 failed. See below. |
-| Go tests of several countries (`countrybuild`, `frontdoor`, `countryhost`) | All pass. The web browser part was left out: the web app was not built here. |
-| `go vet`, with and without the database tests | Clean |
-| Older application, rule copies (138 tests) | 137 pass, 1 fails. It fails in the same way without this work. |
-| Older application, ten apps (5,111 tests) | All pass except 10. The same 10 fail without this work. See below. |
+| Main figures against the independent answer (`check.py`) | 115 of 115. Of the first 72, the version before had 23 right. |
+| Go tests without a database | All pass |
+| Go tests against a real database | 490 passed, 101 were skipped, 2 failed. Both fail without this work. See below. |
+| Go tests of several countries (`countrybuild`, `frontdoor`, `countryhost`) | All pass in the first round; not run again. The web browser part was left out: the web app was not built here. |
+| `go vet` | Clean |
+| Older application, all apps | DJANGO |
 | `ruff` on the changed Python files | Clean |
 
-## The five that failed
+The two that still fail: `TestAReturnedExhibitionGoesBackToWhoDecidesOnTheChange` picks 26 January 2027, a public holiday, and `TestStep5MultiCountryAnalyticsGRPCAndSLOBenchmarks` meets a database that another test changed and passes on its own.
+
+Two tests were corrected in the second round because they met what other tests had left: one used a school name too close to another test's, and one followed a link to work that another test had deleted a moment before. The Regional Program Lead's readings are kept for up to a minute, on purpose.
+
+## The first round: the five that failed
 
 | Test | What it was | Now |
 |---|---|---|
@@ -35,9 +38,11 @@ The first run listed 16. Some of those came from a file being reformatted while 
 - One limits the size of the style sheet, which was already 0.4 KB over.
 - One moves a meeting by a month and fails on the 31st day of a month.
 
-## Two expectations were changed
+## Expectations that were changed
 
-Only where the expected number itself was a sum with the fault in it: the first and the third test above. Both now ask the records. No other expectation was changed to make a test pass, except where a rate with nothing to measure is now N/A and not 0%.
+In the older application the frozen copy of Team Targets (`apps/targets/test_team_targets_oracle.py`) now averages the people for the quarter, as Edwin chose.
+
+Else only where the expected number itself was a sum with the fault in it: the first and the third test above. Both now ask the records. No other expectation was changed to make a test pass, except where a rate with nothing to measure is now N/A and not 0%.
 
 ## New tests
 
@@ -54,6 +59,15 @@ Only where the expected number itself was a sum with the fault in it: the first 
 | `integration/acceptance_exports_test.go` | The completed work file equals the records |
 | `exports/formats_test.go` | A file that was cut says so |
 | `apps/planning/test_work_count_rules_export.py` | The two apps use the same lists |
+| `teamtargets/figures_test.go` | A team is the average of its people: 75% and not 95% |
+| `fundapprovals/month_test.go` | December of FY2027 is December 2026; work nobody asked money for is no request |
+| `disbursements/totals_integration_test.go` | 250 payments and 30 claims are all in the total |
+| `projectspage/budget_integration_test.go`, `counts_test.go`, `apps/projects/test_dashboard_budget.py` | Deleted and called-off work costs nothing and is not left to do |
+| `lending/lender_sums_integration_test.go` | A deleted loan leaves the lender's sums |
+| `apps/clusters/test_cluster_outcomes.py` | A school counts once; a loan in default was paid out |
+| `cpdlearning/certificate_test.go`, `apps/professional_development/test_completion_upload.py` | Only a finished course has its certificate |
+| `regional/budget_words_test.go` | Budget use says what it is a share of |
+| `memroom/memroom_test.go`, `integration/ranked_interventions_test.go` | Large pages take turns; schools ranked together are ranked as alone |
 
 ## Not tested
 

@@ -4,24 +4,24 @@ Each role was signed in and read. A page a role may not open refuses it, and the
 
 | Role | Pages read | Figures seen |
 |---|--:|--:|
-| CCEO | 393 | 15,555 |
-| Program Lead | 392 | 14,368 |
-| CountryDirector | 393 | 14,878 |
-| ImpactAssessment | 393 | 15,311 |
-| Accountant | 254 | 2,946 |
-| RegionalVicePresident | 186 | 3,694 |
-| RegionalProgramLead | 192 | 4,033 |
-| HumanResources | 100 | 2,084 |
-| AssociateCountryDirector | 23 | 83 |
-| BusinessTransformationOfficer | 26 | 130 |
-| RegionalEducationTechnologyLead | 53 | 244 |
-| OnlineTrainingCoordinator | 93 | 1,157 |
-| ProjectCoordinator | 229 | 2,190 |
-| PartnerAdmin | 179 | 962 |
-| PartnerFieldOfficer | 175 | 943 |
-| MfiPartnerAdmin | 15 | 50 |
+| CCEO | 390 | 17,521 |
+| Program Lead | 389 | 14,965 |
+| CountryDirector | 394 | 17,459 |
+| ImpactAssessment | 394 | 18,190 |
+| Accountant | 368 | 9,793 |
+| RegionalVicePresident | 395 | 5,843 |
+| RegionalProgramLead | 307 | 4,546 |
+| HumanResources | 106 | 2,208 |
+| AssociateCountryDirector | 94 | 680 |
+| BusinessTransformationOfficer | 98 | 1,072 |
+| RegionalEducationTechnologyLead | 102 | 673 |
+| OnlineTrainingCoordinator | 163 | 1,704 |
+| ProjectCoordinator | 394 | 7,812 |
+| PartnerAdmin | 180 | 1,009 |
+| PartnerFieldOfficer | 176 | 990 |
+| MfiPartnerAdmin | 48 | 505 |
 | MfiLoanOfficer | 15 | 50 |
-| Admin | 372 | 6,625 |
+| Admin | 371 | 7,087 |
 
 "Figures seen" counts a figure again on each page it is on.
 

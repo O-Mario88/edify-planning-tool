@@ -310,6 +310,8 @@ else:
         ("rvp", "/regional/countries/ug", "Priorities achieved", f"{T['overall']:.1f}%", ""),
         ("pl1", "/my-targets", "In this scope", len(T["milestones"]), ANY),
         ("cceo1", "/my-targets", "In this scope", len(T["milestones"]), ANY),
+        # The average of the three officers' quarters: 142%, 278% and 473%.
+        ("pl1", "/team-targets", "Current quarter", "298%", ""),
         # Special projects and technology
         ("cd", "/projects/monitoring", "Schools", sum(p["schools"] for p in fund), ""),
         ("cd", "/projects/monitoring", "Schools planned", f"{sum(p['schools planned'] for p in fund)} / {sum(p['schools'] for p in fund)}", ""),

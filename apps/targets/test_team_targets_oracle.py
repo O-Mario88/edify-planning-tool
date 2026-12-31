@@ -483,20 +483,11 @@ def _frozen_get_page(
             total_target,
         )
 
-    def raw_pct(month_list):
-        t = sum(
-            sum(t_targets[a.key][mm - 1] for mm in month_list) for a in metric_areas
-        )
-        ach = sum(
-            sum(t_achieved[a.key][mm - 1] for mm in month_list) for a in metric_areas
-        )
-        return (round(ach / t * 100) if t else 0), ach, t
-
     cur_quarter = Cal.quarter_of_month(month_of_fy)
     q_months = Cal.months_of_quarter(cur_quarter)
 
     team_w_pct, team_m_a, team_m_t = team_wpct([month_of_fy])
-    month_pct, _, _ = raw_pct([month_of_fy])
+    month_pct = team_w_pct
     quarter_pct, q_a, q_t = team_wpct(q_months)
     fy_w_pct, fy_a, fy_t = team_wpct(list(range(1, 13)))
 
