@@ -35,6 +35,8 @@ type About struct {
 	Query url.Values
 	By    auth.Principal
 	At    time.Time
+	// Cut is whether there were more records than one file holds.
+	Cut bool
 }
 
 // unread are the query keys that say how the file is written, not what is in it.
@@ -147,6 +149,9 @@ func (a About) Lines(records int, totals [][]workbook.Cell) [][]workbook.Cell {
 	out = append(out, workbook.Texts("Downloaded", a.At.In(homecountry.Zone()).Format("2 January 2006, 15:04")+" ("+homecountry.ClockName()+" time)"))
 	if records != unknown {
 		out = append(out, append(workbook.Texts("Records in this file"), workbook.Int(int64(records))))
+	}
+	if a.Cut {
+		out = append(out, workbook.Texts("Not complete", "There are more records than one file holds. Choose a year or a smaller area to get the rest."))
 	}
 	return append(out, totals...)
 }

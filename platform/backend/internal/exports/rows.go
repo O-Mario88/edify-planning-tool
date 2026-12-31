@@ -34,6 +34,7 @@ type kind struct {
 type table struct {
 	headers []string
 	rows    [][]workbook.Cell
+	cut     bool // there were more rows than a file holds
 }
 
 // reading is one request for a list.
@@ -92,9 +93,10 @@ func (r reading) reach(ctx context.Context, s *statement) (string, error) {
 	return where, nil
 }
 
-// list runs the query for text columns, cut at the export's largest size.
+// list runs the query for text columns. A list longer than the largest file
+// is cut there, and the file says so.
 func (r reading) list(ctx context.Context, s *statement, headers []string, sql string) (table, error) {
-	rows, err := r.m.pool.Query(ctx, sql+fmt.Sprintf(" LIMIT %d", maxExportRows), s.args...)
+	rows, err := r.m.pool.Query(ctx, sql+fmt.Sprintf(" LIMIT %d", maxExportRows+1), s.args...)
 	if err != nil {
 		return table{}, err
 	}
@@ -120,7 +122,15 @@ func (r reading) list(ctx context.Context, s *statement, headers []string, sql s
 		}
 		return line, nil
 	})
-	return table{headers: headers, rows: out}, err
+	return cutAt(maxExportRows, table{headers: headers, rows: out}), err
+}
+
+// cutAt is the table with at most so many rows, marked when there were more.
+func cutAt(most int, t table) table {
+	if len(t.rows) > most {
+		t.rows, t.cut = t.rows[:most], true
+	}
+	return t
 }
 
 const schoolPlaces = `

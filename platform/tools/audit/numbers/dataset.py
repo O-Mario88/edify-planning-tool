@@ -50,7 +50,6 @@ def day(back):
 
 def main():
     db = psycopg.connect(DSN, autocommit=False)
-    one = lambda q, *a: db.execute(q, a).fetchone()[0]  # noqa: E731
     db.execute("SET session_replication_role = replica")
     for t in "activity activity_schedule_cost_line advance_request weekly_fund_request weekly_fund_request_line activity_cost_snapshot partner_assignment ssa_record ssa_score core_activity_slot core_plan core_school_profile cluster_activity_attendance school_cluster_membership school_cluster_assignment cluster_service_district cluster_sub_county project_school_assignment data_quality_issue notification cluster".split():
         db.execute(f'DELETE FROM "{t}"')
@@ -288,6 +287,16 @@ def main():
         "assessed this year": len(now), "average SSA": avg([r["score"] for r in now]), "average SSA core": avg([r["score"] for r in now if r["school"]["type"] == "core"]),
         "improved": 60, "unchanged": 40, "declined": 60, "no comparison": 40, "average change": round((60 * 3 + 40 * 0 - 60) / 160, 4),
         "asked": 10_000 * len(lines), "paid out": 1_000_000, "accounted": 480_000, "returned": 120_000, "open advances": 400_000, "cancelled asks": 10_000 * len(dead),
+    }
+    everyone = lambda ok: at_schools([a for a in plan if a["status"] in ok]) | {s["id"] for a, s, _, here, _, _, _ in came if here and a["status"] in ok}  # noqa: E731
+    reached, cores = everyone(APPROVED), {s["id"] for s in core}
+    of_core = lambda kinds: len([a for a in part(plan, kinds) if a["school"] and a["school"]["id"] in cores])  # noqa: E731
+    out["country"] |= {
+        "partner work approved": len([a for a in approved if a["partner"] is not None]),
+        "schools reached, approved": len(reached), "learners of schools reached": sum(s["enrollment"] for s in schools if s["id"] in reached),
+        "schools never trained": len(schools) - out["country"]["schools trained"],
+        "schools with planned work": len(at_schools(plan)), "schools with no planned work": len(schools) - len(at_schools(plan)),
+        "core visits planned": of_core(VISITS), "core trainings planned": of_core(TRAININGS),
     }
     json.dump(out, open(sys.argv[2], "w"), indent=1)
     print(json.dumps(out["country"], indent=1))

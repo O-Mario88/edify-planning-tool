@@ -22,6 +22,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1/screensv1connect"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // regionalPeople are the seeded accounts of the eight positions.
@@ -384,7 +385,7 @@ func TestTheRegionsNumbersReadByMonthQuarterAndYear(t *testing.T) {
 	r := startRegion(t)
 	const at = "/regional/numbers"
 	visits := `SELECT count(*)::text || ' ' || count(*) FILTER (WHERE a.status IN ('completed', 'ia_verified', 'closed', 'accountant_confirmed'))::text || ' (' || regexp_replace(round(100.0 * count(*) FILTER (WHERE a.status IN ('completed', 'ia_verified', 'closed', 'accountant_confirmed')) / GREATEST(count(*), 1), 1)::text, '\.0$', '') || '%)' FROM activity a JOIN school s ON s.id = a.school_id AND s.deleted_at IS NULL
- WHERE a.fy = '2027' AND a.deleted_at IS NULL AND a.activity_type = ANY($1::text[]) AND a.status NOT IN ('cancelled', 'deferred', 'not_planned', 'rejected') AND EXTRACT(month FROM a.planned_date) = ANY($2::int[])`
+ WHERE a.fy = '2027' AND a.deleted_at IS NULL AND a.activity_type = ANY($1::text[]) AND ` + workcount.Planned("a") + ` AND EXTRACT(month FROM a.planned_date) = ANY($2::int[])`
 	for query, months := range map[string][]int{"?fy=2027&month=11": {11}, "?fy=2027&period=quarter&quarter=1": {10, 11, 12}, "?fy=2027&period=year": {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}} {
 		planned, done, _ := strings.Cut(r.text(visits, regional.VisitTypes(), months), " ")
 		if planned == "0" {

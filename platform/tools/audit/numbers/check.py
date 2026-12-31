@@ -37,6 +37,17 @@ CHECKS = [
     ("coordinator", "/partners", "Partner Activities Yet to Schedule", E["handed to partners, undated"], ""),
     ("coordinator", "/partners", "High-Risk Partner Delays", 20, ""),
     ("rvp", "/dashboard", "Teachers Trained", E["teacher attendances, approved"], ""),
+    ("rvp", "/dashboard?fy=2027&view=operations", "Schools Reached", E["schools reached, approved"], ""),
+    ("rvp", "/dashboard?fy=2027&view=operations", "Learners Impacted", E["learners of schools reached"], ""),
+    ("rvp", "/dashboard?fy=2027&view=operations", "No Training", E["schools never trained"], ""),
+    ("regional-lead", "/dashboard", "Region Planned Activities", E["activities planned"], "347 staff · 170 partner"),
+    *((who, "/reports", "Partner Activities", E["partner work approved"], "") for who in LEADERS),
+    *((who, "/country-map/", "Schools With A Plan", share(E["schools with planned work"], E["schools"]), f"{E['schools with planned work']} of 500") for who in LEADERS),
+    *((who, "/country-map/", "Schools With No Plan", E["schools with no planned work"], "") for who in LEADERS),
+    ("admin", "/core-schools", "Visits Scheduled", f"{E['core visits planned']} / {E['core visits required']}", "55%"),
+    ("admin", "/core-schools", "Trainings Scheduled", f"{E['core trainings planned']} / 400", "5%"),
+    ("admin", "/core-schools", "Top performing region", "7.2/10", "0.0"),
+    ("admin", "/core-schools", "Avg. Core Assessment Score", "7.2/10", ""),
     *((who, "/budget", "Requested", short(E["asked"]), "") for who in ("cd", "rvp", "accountant")),
     *((who, "/budget", "Disbursed", short(E["paid out"]), "33% of requested") for who in ("cd", "rvp", "accountant")),
     *((who, "/budget", "Accounted", short(E["accounted"]), "") for who in ("cd", "rvp", "accountant")),
@@ -54,7 +65,7 @@ CHECKS = [
 wrong = 0
 for who, page, label, answer, note in CHECKS:
     seen = [f for r in figures if r["email"].startswith(who + "@") for p in r["pages"]
-            if p["url"] == page for f in p["figures"] if f["kind"] == "tile" and f["label"] == label]
+            if p["url"] == page for f in p["figures"] if f["kind"] in ("tile", "count") and f["label"] == label]
     ok = bool(seen) and all(re.sub(r",(?=\d{3})", "", f["value"]) == re.sub(r",(?=\d{3})", "", str(answer)) and note in f["note"] for f in seen)
     wrong += not ok
     got = "; ".join(sorted({f"{f['value']} ({f['note']})" for f in seen})) or "not on the page"

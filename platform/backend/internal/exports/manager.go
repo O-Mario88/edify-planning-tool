@@ -247,6 +247,6 @@ func (m *Manager) generate(ctx context.Context, p auth.Principal, name string, f
 	for key, v := range filters {
 		query.Set(key, v)
 	}
-	payload, err := write(k.title, format, aboutfile.About{Title: k.title, Query: query, By: p, At: at}, t)
+	payload, err := write(k.title, format, aboutfile.About{Title: k.title, Query: query, By: p, At: at, Cut: t.cut}, t)
 	return payload, len(t.rows), err
 }

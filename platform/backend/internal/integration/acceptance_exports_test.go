@@ -111,6 +111,14 @@ WHERE a.supervisor_id <> (SELECT id FROM staff_profile WHERE user_id = (SELECT i
 			t.Errorf("the file does not say %q: %s", want, about)
 		}
 	}
+	// The completed work is what the pages show as completed: work the
+	// accountant has confirmed or closed is still completed.
+	complete := r.texts(`SELECT a.id FROM activity a JOIN school s ON s.id = a.school_id WHERE s.deleted_at IS NULL AND s.operational_status IN ('active','reopened')
+  AND a.deleted_at IS NULL AND a.fy = '2027' AND a.status IN ('completed','ia_verified','accountant_confirmed','closed')`)
+	headings, rows, _ = r.listed("ia", "completed_visits", map[string]string{"fy": "2027"})
+	if got := column(headings, rows, "Activity ID"); !slices.Equal(got, complete) {
+		t.Errorf("the completed work file holds %d activities, the records %d", len(got), len(complete))
+	}
 	// Its filters are the page's: a sub-county or gap the page narrows by
 	// narrows the file.
 	_, none, _ := r.listed("ia", "school_directory", map[string]string{"q": "no school is called this"})
