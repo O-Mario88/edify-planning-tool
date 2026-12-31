@@ -235,7 +235,7 @@ func (s *Service) achieved(ctx context.Context, scope schooldirectory.Scope, fy 
 		}
 		for _, p := range ps {
 			if a.Counts == "assessments" {
-				cols = append(cols, "(SELECT count(*) FROM ssa_record a JOIN school s ON s.id = a.school_id WHERE "+assessed+" AND "+cmp.Or(p.assessed, p.filter)+")")
+				cols = append(cols, "(SELECT count(*) FROM assessed a WHERE "+cmp.Or(p.assessed, p.filter)+")")
 				continue
 			}
 			cols = append(cols, "count(*) FILTER (WHERE "+kind+" AND a.status = ANY($2) AND "+p.filter+")")
@@ -246,7 +246,8 @@ func (s *Service) achieved(ctx context.Context, scope schooldirectory.Scope, fy 
 	for i := range out {
 		dest[i] = &out[i]
 	}
-	if err := s.db.QueryRow(ctx, `SELECT `+strings.Join(cols, ", ")+`
+	if err := s.db.QueryRow(ctx, `WITH assessed AS MATERIALIZED (SELECT a.fy, a.quarter, a.date_of_ssa FROM ssa_record a JOIN school s ON s.id = a.school_id WHERE `+assessed+`)
+SELECT `+strings.Join(cols, ", ")+`
 FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster cl ON cl.id = a.cluster_id WHERE `+where, args...).Scan(dest...); err != nil {
 		return nil, fmt.Errorf("reports: counting the verified work: %w", err)
 	}

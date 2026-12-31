@@ -62,13 +62,18 @@ func (s *Service) buildCountryPlan(ctx context.Context, p auth.Principal, reader
 			w.years, w.periodLabel = []string{per.FY}, "FY "+per.FY
 		}
 	}
-	items, err := s.buildItems(ctx, nil, regions, w.years, w.read, w.today)
+	// All the work is read once: the tiles over the page count the partners'
+	// too, and the Program Leads' panels the staff's own part of it.
+	every, err := s.countryItems(ctx, regions, w, "")
 	if err != nil {
 		return nil, true, err
 	}
-	items = w.filters.apply(items, w.today)
-	if err := s.stampLeads(ctx, items); err != nil {
-		return nil, true, err
+	every = w.filters.apply(every, w.today)
+	items := []*item{}
+	for _, it := range every {
+		if it.assignment == "" && !it.a.isPartner() {
+			items = append(items, it)
+		}
 	}
 	// A region lens reads no team, so team_flagged_schools finds no school
 	// (its responsible officer must be one of an empty team).
@@ -100,12 +105,7 @@ func (s *Service) buildCountryPlan(ctx context.Context, p auth.Principal, reader
 	w.summary = summarize(visible, w.today)
 	// The tiles over the page are all of the country's or the region's work,
 	// the partners' among it; the chosen Program Lead's own are in their panel.
-	every, err := s.countryItems(ctx, regions, w, "")
-	if err != nil {
-		return nil, true, err
-	}
-	every = inFamily(w.filters.apply(every, w.today), w.activity)
-	w.panelSummary, w.summary = w.summary, summarize(every, w.today)
+	w.panelSummary, w.summary = w.summary, summarize(inFamily(every, w.activity), w.today)
 
 	served, err = s.openTeam(ctx, p, &w, visible, query.Get("officer"))
 	if !served || err != nil {
