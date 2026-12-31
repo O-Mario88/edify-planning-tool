@@ -31,7 +31,7 @@ The 99 skipped tests mostly compare a page with a recorded answer of the older a
 
 The first run listed 16. Some of those came from a file being reformatted while the run was going, so the eight test files concerned were run again, on this version and on the one before. The same 10 tests fail on both:
 
-- Eight compare a list kept in the repository (pages, cards, buttons, KPI tiles, permissions, requirements) with the code. Those lists were already out of date. This work moves some lines, so the KPI list is now further out of date: 80 modules differ and 21 did before. The lists should be made again once, when the open branches are merged.
+- Eight compare a list kept in the repository (pages, cards, buttons, KPI tiles, permissions, requirements) with the code. Those lists were already out of date. This work moves some lines, so the KPI list is now further out of date: 80 of its entries differ and 21 did before. The lists should be made again once, when the open branches are merged.
 - One limits the size of the style sheet, which was already 0.4 KB over.
 - One moves a meeting by a month and fails on the 31st day of a month.
 
