@@ -198,10 +198,7 @@ func (d *dashboard) trackerTable() *screensv1.PageBlock {
 		if supervisor == "" {
 			supervisor = "—"
 		}
-		certificate := "Pending"
-		if !in(rules.NotStartedStatuses, t.status) && !in(rules.InProgressStatuses, t.status) && !in(rules.PendingCertificateStatuses, t.status) {
-			certificate = "Uploaded"
-		}
+		certificate := certificateWord(t.status)
 		accountability := "Pending"
 		switch {
 		case !in(rules.FundedTypes, t.funding):
@@ -566,4 +563,16 @@ func (d *dashboard) fundActions(p person, status, certificate string) *screensv1
 		add(&screensv1.PageLink{Text: "Certificate", Href: "/my-professional-development/certificate/" + p.certificateID})
 	}
 	return out
+}
+
+// certificateWord is whether a course's certificate is in: only for a course
+// finished. One refused, withdrawn or never sent has none to wait for.
+func certificateWord(status string) string {
+	switch {
+	case in(rules.EmployeeDoneStatuses, status), in(rules.SignedOffStatuses, status):
+		return "Uploaded"
+	case in(rules.NotAppliedStatuses, status):
+		return "—"
+	}
+	return "Pending"
 }

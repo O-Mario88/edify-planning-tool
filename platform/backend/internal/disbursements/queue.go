@@ -214,7 +214,7 @@ func (q *queue) weekly(ctx context.Context, fy string, month int) ([]item, error
 }
 
 // partner is _partner_items: verified partner work awaiting payment, newest
-// first, at most 200, whatever the month.
+// first, whatever the month: all of it, because the page adds it up.
 func (q *queue) partner(ctx context.Context) ([]item, error) {
 	rows, err := q.db.Query(ctx, `
 		SELECT a.id, COALESCE(p.name, ''), p.id IS NOT NULL, a.school_id IS NOT NULL, COALESCE(s.name, ''), COALESCE(s.school_id, ''),
@@ -226,8 +226,7 @@ func (q *queue) partner(ctx context.Context) ([]item, error) {
 		WHERE a.deleted_at IS NULL AND a.delivery_type = 'partner' AND a.status = 'ia_verified'
 		  AND a.payment_status = ANY($1)
 		  AND ($2::text[] IS NULL OR `+registry.ActivityRowIn("a.id", "$2")+`)
-		ORDER BY a.created_at DESC
-		LIMIT 200`, rules.PartnerPayableStatuses, q.countryIDs)
+		ORDER BY a.created_at DESC`, rules.PartnerPayableStatuses, q.countryIDs)
 	if err != nil {
 		return nil, fmt.Errorf("disbursements: reading the partner payments: %w", err)
 	}
@@ -252,7 +251,7 @@ func (q *queue) partner(ctx context.Context) ([]item, error) {
 }
 
 // reimbursements is _reimbursement_items: submitted self-funded claims,
-// newest first, at most 25.
+// newest first: all of them, because the page adds them up.
 func (q *queue) reimbursements(ctx context.Context) ([]item, error) {
 	rows, err := q.db.Query(ctx, `
 		SELECT r.id, COALESCE(r.responsible_user_id, ''), r.amount, COALESCE(a.activity_type, ''),
@@ -261,8 +260,7 @@ func (q *queue) reimbursements(ctx context.Context) ([]item, error) {
 		JOIN activity a ON a.id = r.activity_id
 		WHERE r.status = 'reimbursement_submitted'
 		  AND ($1::text[] IS NULL OR `+registry.ActivityRowIn("r.activity_id", "$1")+`)
-		ORDER BY r.created_at DESC
-		LIMIT 25`, q.countryIDs)
+		ORDER BY r.created_at DESC`, q.countryIDs)
 	if err != nil {
 		return nil, fmt.Errorf("disbursements: reading the reimbursement claims: %w", err)
 	}

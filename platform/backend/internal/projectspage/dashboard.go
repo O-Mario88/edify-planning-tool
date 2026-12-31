@@ -199,13 +199,13 @@ func (d *dashboard) readActs(ctx context.Context, q schooldirectory.Querier, ids
 	return nil
 }
 
-// readLines is the cost lines of the projects' work in the year (any
-// activity, deleted or not: the lines are asked through the activity).
+// readLines is the cost lines of the projects' work in the year: deleted
+// work and work called off ask for no money.
 func (d *dashboard) readLines(ctx context.Context, q schooldirectory.Querier, ids []string) error {
 	rows, err := q.Query(ctx, `
 		SELECT a.project_id, COALESCE(a.activity_type, ''), COALESCE(a.payment_status, ''), COALESCE(l.amount, 0)
 		FROM activity_schedule_cost_line l INNER JOIN activity a ON (l.activity_id = a.id)
-		WHERE a.project_id = ANY($1) AND a.fy = $2`, ids, d.fy)
+		WHERE a.project_id = ANY($1) AND a.fy = $2 AND a.deleted_at IS NULL AND `+workcount.Standing("a"), ids, d.fy)
 	if err != nil {
 		return dbErr("the project costs", err)
 	}
@@ -343,6 +343,9 @@ type counts struct{ total, closed int }
 func (d *dashboard) countsBy() map[string]counts {
 	out := map[string]counts{}
 	for _, a := range d.acts {
+		if workcount.IsCalledOff(a.status) {
+			continue // Work called off is not work left to finish.
+		}
 		c := out[a.projectID]
 		c.total++
 		if a.status == "closed" {

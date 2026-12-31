@@ -31,7 +31,7 @@ from apps.business_transformation.models import (
     MfiOrganization,
     TransformationCase,
 )
-from apps.clusters import followups, outcomes
+from apps.clusters import followups, outcomes, scores
 from apps.clusters.oversight_service import cluster_oversight_table_data
 from apps.clusters.test_cluster_oversight_views import _create_user
 from apps.clusters.test_cluster_profile_tabs import _ClusterCase
@@ -199,6 +199,10 @@ class LoansTest(_ClusterCase):
             approved_amount=Decimal("5000000"),
             disbursed_amount=Decimal(disbursed) if funded else None,
             status=status,
+            default_classified_at=(
+                date(int(self.fy), 1, 5) if status == "defaulted" else None
+            ),
+            default_reason="Payments stopped" if status == "defaulted" else "",
             # A disbursed loan carries its date and its confirmation.
             disbursement_date=date(int(self.fy) - 1, 10, 3) if funded else None,
             disbursement_confirmed_at=(
@@ -226,6 +230,19 @@ class LoansTest(_ClusterCase):
         # nothing, so the cluster shows them nothing.
         lead = _create_user("lead@loans.test", EdifyRole.COUNTRY_PROGRAM_LEAD)
         self.assertEqual(outcomes.cluster_loans(self.cluster, lead).loan_count, 0)
+
+    def test_what_a_defaulted_loan_paid_out_counts_and_a_school_counts_once(self):
+        self._loan(self.borrower, "L-1", "active", "5000000")
+        self._loan(self.borrower, "L-2", "defaulted", "2000000")
+        self._loan(self.borrower, "L-4", "repaid", "1000000")
+        self._loan(self.other, "L-3", "canceled")
+
+        summary = outcomes.cluster_loans(self.cluster, self.cd)
+
+        self.assertEqual(summary.disbursed, Decimal("8000000"))
+        self.assertEqual(summary.funded_school_count, 1)
+        members = {self.cluster.id: [{"id": self.borrower.id}, {"id": self.other.id}]}
+        self.assertEqual(scores._funded_schools(members), {self.cluster.id: 1})
 
     def test_the_tab_is_offered_only_to_a_role_the_register_is_open_to(self):
         self._loan(self.borrower, "L-1", "active", "5000000")

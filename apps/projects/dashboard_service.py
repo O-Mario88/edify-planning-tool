@@ -23,7 +23,11 @@ from django.utils import timezone
 from apps.core.scoping import resolve_user_scope
 
 from apps.core.enums import SsaIntervention
-from apps.core.activity_types import TRAINING_TYPES, VISIT_TYPES
+from apps.core.activity_types import (
+    NOT_IN_PLAN_ACTIVITY_STATUSES,
+    TRAINING_TYPES,
+    VISIT_TYPES,
+)
 from apps.core.fy import fy_options, get_operational_fy
 
 from .models import (
@@ -173,9 +177,12 @@ def get_dashboard(
     acts = Activity.objects.filter(
         deleted_at__isnull=True, project_id__in=project_ids
     ).filter(fy_q)
-    lines = ActivityScheduleCostLine.objects.filter(
-        activity__project_id__in=project_ids
-    ).filter(activity__fy=selected_fy)
+    # Deleted work and work called off ask for no money.
+    lines = (
+        ActivityScheduleCostLine.objects.filter(activity__project_id__in=project_ids)
+        .filter(activity__fy=selected_fy, activity__deleted_at__isnull=True)
+        .exclude(activity__status__in=NOT_IN_PLAN_ACTIVITY_STATUSES)
+    )
 
     school_ids = list({a.school_id for a in psa if a.school_id})
     partner_links = ProjectPartnerAssignment.objects.filter(
@@ -346,7 +353,9 @@ def get_dashboard(
         for row in lines.values("activity__project_id").annotate(n=Sum("amount"))
     }
     act_counts: dict[str, dict[str, int]] = {}
-    for row in acts.values("project_id", "status"):
+    # Work called off is not work left to finish.
+    standing = acts.exclude(status__in=NOT_IN_PLAN_ACTIVITY_STATUSES)
+    for row in standing.values("project_id", "status"):
         d = act_counts.setdefault(row["project_id"], {"total": 0, "closed": 0})
         d["total"] += 1
         if row["status"] == "closed":

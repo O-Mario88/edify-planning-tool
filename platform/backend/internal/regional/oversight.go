@@ -747,7 +747,7 @@ func (v *view) spending() ([]*screensv1.PageBlock, error) {
 // sums adds budgets up only where every country keeps the same currency;
 // otherwise the amounts stay apart and only the shares are averaged.
 func sums(list map[string]Money, countries []orgstructure.Country) (envelope, paid string, used *float64) {
-	var e, p, r int64
+	var e, p, base int64
 	currency, same := "", true
 	shares, n := 0.0, 0
 	for _, c := range countries {
@@ -763,7 +763,7 @@ func sums(list map[string]Money, countries []orgstructure.Country) (envelope, pa
 			same = false
 		}
 		currency = m.Currency
-		e, p, r = e+m.Envelope, p+m.Paid, r+m.Requested
+		e, p, base = e+m.Envelope, p+m.Paid, base+m.base()
 	}
 	if !same {
 		if n > 0 {
@@ -772,7 +772,7 @@ func sums(list map[string]Money, countries []orgstructure.Country) (envelope, pa
 		}
 		return "By country", "By country", used
 	}
-	return money(currency, e), money(currency, p), Money{Envelope: e, Paid: p, Requested: r}.use()
+	return money(currency, e), money(currency, p), Money{Envelope: base, Paid: p}.use()
 }
 
 // contract is a person's existing approved contract for a year.

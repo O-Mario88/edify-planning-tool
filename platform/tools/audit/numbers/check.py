@@ -3,6 +3,9 @@
 
     python3 check.py figures.json expected.json
 
+With the records of more.py added (loans, targets, projects, online learning,
+people and money), those are checked as well.
+
 The answers come from the made-up records themselves, not from the
 application's own queries. Prints each comparison and fails when one differs,
 or when a figure the list names is no longer on its page.
@@ -18,6 +21,25 @@ E = expected["country"]
 short = lambda n: f"UGX {n / 1e6:g}M" if n >= 1_000_000 else f"UGX {n:,}"  # noqa: E731
 share = lambda n, of: f"{n * 100 / of:.0f}%"  # noqa: E731
 
+MORE = "region" in expected
+# Partner work an invoice was paid for is verified, and no longer unpaid.
+PAID = sum(p["paid"] for p in expected["money"]["partners"].values()) // 50_000 if MORE else 0  # fmt: skip
+
+
+def pages_of(who, start, label, value):
+    """The addresses of the pages that show this figure (made-up ids differ)."""
+    return [
+        p["url"]
+        for r in figures
+        if r["email"].startswith(who + "@")
+        for p in r["pages"]
+        if p["url"].startswith(start)
+        and any(f["label"] == label and f["value"] == value for f in p["figures"])
+    ] or [start]
+
+
+# The page has the figure once for each priority; one of them is the answer.
+ANY = None
 LEADERS = ("cd", "ia", "rvp")
 CHECKS = [
     # who reads it, page, figure, the right answer, what else its note says
@@ -57,7 +79,7 @@ CHECKS = [
             "/team-planning-oversight/",
             "Awaiting Verification",
             E["activities done"] - E["activities approved"],
-            f"{E['activities approved']} verified",
+            f"{E['activities approved'] - PAID} verified",
         )
         for who in LEADERS
     ),
@@ -102,35 +124,6 @@ CHECKS = [
         "",
     ),
     ("coordinator", "/partners", "High-Risk Partner Delays", 20, ""),
-    ("rvp", "/dashboard", "Teachers Trained", E["teacher attendances, approved"], ""),
-    (
-        "rvp",
-        "/dashboard?fy=2027&view=operations",
-        "Schools Reached",
-        E["schools reached, approved"],
-        "",
-    ),
-    (
-        "rvp",
-        "/dashboard?fy=2027&view=operations",
-        "Learners Impacted",
-        E["learners of schools reached"],
-        "",
-    ),
-    (
-        "rvp",
-        "/dashboard?fy=2027&view=operations",
-        "No Training",
-        E["schools never trained"],
-        "",
-    ),
-    (
-        "regional-lead",
-        "/dashboard",
-        "Region Planned Activities",
-        E["activities planned"],
-        "347 staff · 170 partner",
-    ),
     *(
         (who, "/reports", "Partner Activities", E["partner work approved"], "")
         for who in LEADERS
@@ -235,6 +228,117 @@ CHECKS = [
     ),
 ]
 
+# The regional roles' own pages, which differ once the country is in a region.
+if not MORE:
+    CHECKS += [
+        (
+            "rvp",
+            "/dashboard",
+            "Teachers Trained",
+            E["teacher attendances, approved"],
+            "",
+        ),
+        (
+            "rvp",
+            "/dashboard?fy=2027&view=operations",
+            "Schools Reached",
+            E["schools reached, approved"],
+            "",
+        ),
+        (
+            "rvp",
+            "/dashboard?fy=2027&view=operations",
+            "Learners Impacted",
+            E["learners of schools reached"],
+            "",
+        ),
+        (
+            "rvp",
+            "/dashboard?fy=2027&view=operations",
+            "No Training",
+            E["schools never trained"],
+            "",
+        ),
+        (
+            "regional-lead",
+            "/dashboard",
+            "Region Planned Activities",
+            E["activities planned"],
+            "347 staff · 170 partner",
+        ),
+    ]
+else:
+    L, T, P, O, H, M = (  # noqa: E741
+        expected[k]
+        for k in ("loans", "targets", "projects", "learning", "people", "money")
+    )
+    lent = lambda n: f"UGX {n / 1e6:.1f}M"  # noqa: E731
+    part = lambda n, of: f"{n * 100 / of:.1f}%"  # noqa: E731
+    bt, year = "business-transformation", L["this year"]
+    fund = P["ECC"], P["DIP"]
+    gear, ever = P["edtech"]["all"], O["all"]
+    weeks = M["weeks"]
+    CHECKS += [
+        ("rvp", "/dashboard", "SSA improvement", f"+{E['average change']}", "160 schools compared, 60 improved"),
+        ("rvp", "/dashboard", "Budget utilization", part(E["paid out"], E["asked"]), "requested"),
+        ("rvp", "/regional/work-plan", "Planned", E["activities planned"], ""),
+        ("rvp", "/regional/work-plan", "Verified", E["activities approved"], ""),
+        ("rvp", "/regional/work-plan", "Overdue", E["late, not started"], ""),
+        ("rvp", "/regional/programs", "Teachers and leaders", E["teacher attendances, approved"] + E["leader attendances, approved"], ""),
+        ("rvp", "/regional/programs", "Training coverage", part(E["schools trained, approved"], E["schools"]), ""),
+        ("rvp", "/regional/budget", "Paid out", f"UGX {E['paid out']:,}", ""),
+        ("rvp", "/regional/impact", "Teachers trained", E["teacher attendances, approved"], ""),
+        # Loans
+        (bt, "/business-transformation/overview", "Schools financed", L["schools"], f"{L['loans']} loans paid out"),
+        (bt, "/business-transformation/overview", "Principal left", lent(L["left"]), ""),
+        (bt, "/business-transformation/overview", "Overdue", lent(L["overdue"]), f"{L['late']} loans"),
+        (bt, "/business-transformation/overview", "Paid out", lent(L["paid out"]), ""),
+        (bt, "/business-transformation/overview", "Collected of what was due", share(L["collected"], L["due"]), ""),
+        (bt, "/business-transformation/overview", "Use checked at the school", f"{L['use seen']} of {L['use due']}", ""),
+        (bt, "/business-transformation", "Value Disbursed", f"UGX {year['paid out'] / 1e6:.2f}M", ""),
+        (bt, "/business-transformation", "Schools Financed", year["schools"], ""),
+        *(
+            (bt, page, "Active loans", x["active"], "")
+            for name, x in L["lenders"].items()
+            for page in pages_of(bt, "/loans/lenders/", "Principal left", lent(x["left"]))
+            if x["loans"]
+        ),
+        ("rvp", "/regional/business-transformation", "Loans disbursed", year["loans"], ""),
+        ("rvp", "/regional/business-transformation", "EdTech loans", year["edtech"], ""),
+        # Targets
+        ("rvp", "/regional/performance", "Regional performance", f"{T['overall']:.1f}%", ""),
+        ("rvp", "/regional/countries/ug", "Priorities achieved", f"{T['overall']:.1f}%", ""),
+        ("pl1", "/my-targets", "In this scope", len(T["milestones"]), ANY),
+        ("cceo1", "/my-targets", "In this scope", len(T["milestones"]), ANY),
+        # Special projects and technology
+        ("cd", "/projects/monitoring", "Schools", sum(p["schools"] for p in fund), ""),
+        ("cd", "/projects/monitoring", "Schools planned", f"{sum(p['schools planned'] for p in fund)} / {sum(p['schools'] for p in fund)}", ""),
+        ("cd", "/projects/monitoring", "Schools delivered", sum(p["schools delivered"] for p in fund), ""),
+        ("coordinator", "/projects", "Activities in My Plan", sum(p["live"] for p in fund), ""),
+        ("rvp", "/regional/edtech", "Schools with technology", gear["schools"], ""),
+        ("rvp", "/regional/edtech", "Devices", gear["units"], f"{part(gear['working'], gear['checked units'])} working"),
+        ("cd", "/edtech/workspace", "Devices working", part(gear["working"], gear["checked units"]), ""),
+        # Online learning
+        ("online-training", "/dashboard", "Teachers registered", ever["registered"], ""),
+        ("online-training", "/dashboard", "Teachers onboarded", f"{ever['onboarded']} of {ever['approved']}", ""),
+        ("online-training", "/dashboard", "Active teachers", ever["active"], f"{ever['unknown']} have no recent data"),
+        ("online-training", "/dashboard", "Teachers completed", ever["completed"], f"{ever['certified']} certificates"),
+        ("online-training", "/dashboard", "Schools represented", ever["schools"], ""),
+        ("online-training", "/dashboard", "Students potentially reached", ever["learners"], ""),
+        # People
+        ("hr", "/performance-reviews", "Reviews", H["reviews"]["reviews"], ""),
+        ("hr", "/performance-reviews", "Completed", H["reviews"]["completed"], ""),
+        ("hr", "/performance-reviews", "Overdue", H["reviews"]["overdue"], ""),
+        ("hr", "/cpd-learning", "Total Annual PD Allocation", f"USD {H['courses']['allocation'] // 100:,}", ""),
+        ("hr", "/cpd-learning", "Funds Committed", f"USD {H['courses']['asked and alive'] // 100:,}", ""),
+        # Money
+        ("pl1", "/fund-approvals", "Awaiting Your Approval", f"UGX {weeks['submitted_to_pl']['total'] // 1000}K", "1 request"),
+        ("cd", "/partner-oversight/", "Partner Payments Pending", E["partner work approved"] - PAID, ""),
+        ("accountant", "/budgets/overview", "Requested Budget", f"UGX {E['asked']:,}", ""),
+        ("accountant", "/budgets/overview", "Disbursed Amount", f"UGX {E['paid out']:,}", ""),
+    ]  # fmt: skip
+
+
 wrong = 0
 for who, page, label, answer, note in CHECKS:
     seen = [
@@ -244,13 +348,14 @@ for who, page, label, answer, note in CHECKS:
         for p in r["pages"]
         if p["url"] == page
         for f in p["figures"]
-        if f["kind"] in ("tile", "count") and f["label"] == label
+        if f["kind"] in ("tile", "fact", "count") and f["label"] == label
     ]
-    ok = bool(seen) and all(
+    right = [
         re.sub(r",(?=\d{3})", "", f["value"]) == re.sub(r",(?=\d{3})", "", str(answer))
-        and note in f["note"]
+        and (note or "") in f["note"]
         for f in seen
-    )
+    ]
+    ok = any(right) if note is ANY else bool(right) and all(right)
     wrong += not ok
     got = (
         "; ".join(sorted({f"{f['value']} ({f['note']})" for f in seen}))

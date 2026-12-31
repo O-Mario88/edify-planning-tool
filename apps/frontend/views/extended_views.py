@@ -3473,7 +3473,7 @@ def project_detail_view(request, project_id):
     completion = round(activity_closed / activity_total * 100) if activity_total else 0
     planned_budget = (
         ActivityScheduleCostLine.objects.filter(
-            activity__project_id=project.id
+            activity__in=project_activities
         ).aggregate(total=Sum("amount"))["total"]
         or 0
     )

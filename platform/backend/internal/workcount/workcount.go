@@ -105,6 +105,14 @@ func Unfinished(alias string) string {
 	return "NOT (" + among(alias, "status", slices.Concat(Rules.HandedIn, Rules.CalledOff)) + ")"
 }
 
+// Standing is SQL: work not called off, whose planned cost still counts.
+func Standing(alias string) string {
+	return "NOT (" + among(alias, "status", Rules.CalledOff) + ")"
+}
+
+// IsCalledOff is the opposite of Standing for a row already read.
+func IsCalledOff(status string) bool { return slices.Contains(Rules.CalledOff, status) }
+
 // Visit, Training and Meeting are SQL on the kind of the activity called
 // alias. A meeting is never a training.
 func Visit(alias string) string    { return among(alias, "activity_type", Rules.Visits) }

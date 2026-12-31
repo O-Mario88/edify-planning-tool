@@ -442,6 +442,9 @@ func strip(plans []plan, awaiting, code string) *screensv1.PageBlock {
 	var sums [4]int64
 	var counts [4]int
 	for _, pl := range plans {
+		if pl.req.id == "" {
+			continue // Planned work nobody has asked money for yet.
+		}
 		add := func(i int) { sums[i] += pl.req.total; counts[i]++ }
 		add(0)
 		switch {

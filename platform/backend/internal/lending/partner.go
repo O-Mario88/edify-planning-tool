@@ -37,8 +37,8 @@ type lenderSums struct {
 	received, lent, own, left, awaiting ledger.Money
 }
 
-func (s *Service) lenders(ctx context.Context, ids []string) ([]lenderSums, error) {
-	rows, err := s.pool.Query(ctx, `SELECT m.id, m.name, m.contact_name, m.contact_email, m.contact_phone,
+// lendersSQL reads each lender's money; a deleted loan's is in none of it.
+const lendersSQL = `SELECT m.id, m.name, m.contact_name, m.contact_email, m.contact_phone,
   COALESCE((SELECT sum(t.amount) FROM bt_funding_facility_tranche t JOIN bt_funding_facility f ON f.id = t.facility_id WHERE f.mfi_id = m.id AND t.reconciliation_status <> 'awaiting_lender'
     AND NOT EXISTS (SELECT 1 FROM bt_funding_facility_tranche_reversal r WHERE r.tranche_id = t.id)), 0)::text,
   COALESCE((SELECT sum(d.amount) FROM bt_loan_disbursement d JOIN bt_mfi_loan l ON l.id = d.loan_id WHERE l.mfi_id = m.id AND l.deleted_at IS NULL AND d.allocation_id IS NOT NULL
@@ -48,7 +48,10 @@ func (s *Service) lenders(ctx context.Context, ids []string) ([]lenderSums, erro
   COALESCE((SELECT sum(GREATEST(gateway_loans_ledger.facility_available(f.id, 'original'), 0) + GREATEST(gateway_loans_ledger.facility_available(f.id, 'recovered'), 0)) FROM bt_funding_facility f WHERE f.mfi_id = m.id AND f.status = 'active'), 0)::text,
   COALESCE((SELECT sum(t.amount) FROM bt_funding_facility_tranche t JOIN bt_funding_facility f ON f.id = t.facility_id WHERE f.mfi_id = m.id AND t.reconciliation_status = 'awaiting_lender'), 0)::text,
   (SELECT max(t.posted_at) FROM bt_repayment_transaction t JOIN bt_mfi_loan l ON l.id = t.loan_id WHERE l.mfi_id = m.id AND l.deleted_at IS NULL AND t.kind = 'payment')
-FROM bt_mfi_organization m WHERE m.deleted_at IS NULL AND m.active AND ($1::text[] IS NULL OR m.id = ANY($1)) ORDER BY m.name, m.id`, ids)
+FROM bt_mfi_organization m WHERE m.deleted_at IS NULL AND m.active AND ($1::text[] IS NULL OR m.id = ANY($1)) ORDER BY m.name, m.id`
+
+func (s *Service) lenders(ctx context.Context, ids []string) ([]lenderSums, error) {
+	rows, err := s.pool.Query(ctx, lendersSQL, ids)
 	if err != nil {
 		return nil, fmt.Errorf("lending: reading the lenders: %w", err)
 	}

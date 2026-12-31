@@ -130,7 +130,7 @@ func (v *view) countryOverview(c orgstructure.Country, base string) ([]*screensv
 	}
 	blocks := []*screensv1.PageBlock{strip("", metric("Status", text, strings.Join(why, ", "), ""), metric("Schools supported", of(w.Supported, w.Schools), percent(share(w.Supported, w.Schools))+" visited or trained", v.at(base, "tab", "schools")),
 		metric("Priorities achieved", percent(cd.Pct), due, v.at(base, "tab", "priorities")), metric("Implementation progress", percent(w.progress()), percent(w.expected())+" was due by today", v.at(base, "tab", "work")),
-		metric("SSA change", signed(w.change()), plural(w.Compared, "school compared", "schools compared"), v.at(base, "tab", "impact")), metric("Budget used", percent(m.use()), "Of what was approved", v.at(base, "tab", "finance")))}
+		metric("SSA change", signed(w.change()), plural(w.Compared, "school compared", "schools compared"), v.at(base, "tab", "impact")), metric("Budget used", percent(m.use()), outOf(map[string]Money{c.ID: m}, []orgstructure.Country{c}), v.at(base, "tab", "finance")))}
 	if v.may(orgstructure.DirectReports) {
 		list, err := v.issues()
 		if err != nil {

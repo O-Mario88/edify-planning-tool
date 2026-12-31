@@ -247,14 +247,38 @@ type Money struct {
 	MonthsApproved, MonthsWaiting                 int
 }
 
-// Use is what was paid out of the approved envelope, or of the advances
+// base is what use is measured against.
+func (m Money) base() int64 {
+	if m.Envelope == 0 {
+		return m.Requested
+	}
+	return m.Envelope
+}
+
+const approvedWords = "Paid out of what was approved"
+
+// outOf says what use is measured against, as the figure's note.
+func outOf(list map[string]Money, countries []orgstructure.Country) string {
+	approved, asked := false, false
+	for _, c := range countries {
+		m := list[c.ID]
+		approved = approved || m.Envelope > 0
+		asked = asked || (m.Envelope == 0 && m.Requested > 0)
+	}
+	switch {
+	case !asked:
+		return approvedWords
+	case approved:
+		return "Paid out of what was approved, or requested where no budget is approved yet"
+	}
+	return "Paid out of what was requested. No budget is approved yet"
+}
+
+// use is what was paid out of the approved envelope, or of the advances
 // asked for while no envelope is approved (the Country Director's own
 // budget use).
 func (m Money) use() *float64 {
-	base := m.Envelope
-	if base == 0 {
-		base = m.Requested
-	}
+	base := m.base()
 	if base <= 0 {
 		return nil
 	}

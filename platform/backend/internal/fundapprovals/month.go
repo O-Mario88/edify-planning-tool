@@ -23,13 +23,21 @@ type monthBlocks struct {
 	side, mix, recent *screensv1.PageBlock
 }
 
-// month is _workspace_panels: the month's requests (in the calendar year
-// named by the financial year's number, as month_bounds reads it), the
+// firstOf is the first day of a financial year's month.
+func firstOf(fy string, month int) time.Time {
+	year, _ := strconv.Atoi(fy)
+	if month >= 10 {
+		year--
+	}
+	return time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.UTC)
+}
+
+// month is _workspace_panels: the month's requests (October to December
+// fall in the calendar year before the financial year's number), the
 // planned money and its mix, and the latest decisions. nil hands the page
 // on.
 func (s *Service) month(ctx context.Context, a ask, officers []officer, ids []string, awaiting string, now time.Time) (*monthBlocks, error) {
-	year, _ := strconv.Atoi(a.fy)
-	start := time.Date(year, time.Month(a.month), 1, 0, 0, 0, 0, time.UTC)
+	start := firstOf(a.fy, a.month)
 	end := start.AddDate(0, 1, -1)
 	users := userIDs(officers)
 	rows, err := s.db.Query(ctx, `SELECT id, COALESCE(status, ''), total_amount FROM weekly_fund_request

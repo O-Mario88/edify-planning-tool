@@ -185,6 +185,9 @@ func (v *view) budget([]string) (*screensv1.GetPageResponse, error) {
 	}
 	envelope, paid, used := sums(list, v.countries)
 	usedWords := "Of the months approved"
+	if words := outOf(list, v.countries); words != approvedWords {
+		usedWords = words
+	}
 	if envelope == "By country" {
 		usedWords = "Mean of the countries' own shares"
 	}
