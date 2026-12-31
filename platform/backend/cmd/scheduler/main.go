@@ -24,6 +24,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/memroom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
@@ -62,6 +63,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	memroom.Process().Log(logger)
 	kampala, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		return fmt.Errorf("scheduler: loading "+homecountry.ZoneName+" timezone: %w", err)

@@ -3,6 +3,7 @@ package planningoversight
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rowtext"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
@@ -85,24 +87,30 @@ ORDER BY a.created_at DESC, a.id`, args...)
 	return scanActs(rows)
 }
 
-// scanActs reads activity rows selected with actColumns.
+// scanActs reads activity rows selected with actColumns. A country's year is
+// hundreds of thousands of rows that repeat the same schools, people and
+// states, so each word is held in memory once.
 func scanActs(rows pgx.Rows) ([]*act, error) {
 	defer rows.Close()
 	out := []*act{}
+	a, once := act{}, rowtext.New()
+	dest := []any{&a.id}
+	dest = append(dest, once.Into(&a.activityType, &a.status, &a.evidence, &a.ia, &a.payment, &a.salesforce,
+		&a.fy, &a.responsible, &a.monitored, &a.partner, &a.delivery, &a.schoolPK, &a.clusterID, &a.projectID,
+		&a.courseID, &a.catalogueID, &a.focus, &a.purposeIntervention, &a.rationale, &a.purposeText,
+		&a.purposeType, &a.snapshot, &a.pairedVisit, &a.venue, &a.programmeMode)...)
+	dest = append(dest, &a.perSchool, &a.teachersPerSchool, &a.expected, &a.estCost, &a.reschedules, &a.costMissing,
+		&a.submittedToIA, &a.scheduled, &a.executionStarted, &a.plReviewed,
+		&a.plannedDate, &a.actualDelivery, &a.plannedBefore)
+	dest = append(dest, once.Into(&a.schoolCode, &a.schoolName, &a.schoolType, &a.schoolDistrictID, &a.schoolDist)...)
+	dest = append(dest, &a.hasSchool)
+	dest = append(dest, once.Into(&a.clusterName, &a.clusterDistrictID, &a.clusterDistrict, &a.courseDisplay, &a.courseSource, &a.partnerName)...)
 	for rows.Next() {
-		a := &act{}
-		if err := rows.Scan(&a.id, &a.activityType, &a.status, &a.evidence, &a.ia, &a.payment, &a.salesforce,
-			&a.fy, &a.responsible, &a.monitored, &a.partner, &a.delivery, &a.schoolPK, &a.clusterID, &a.projectID,
-			&a.courseID, &a.catalogueID, &a.focus, &a.purposeIntervention, &a.rationale, &a.purposeText,
-			&a.purposeType, &a.snapshot, &a.pairedVisit, &a.venue, &a.programmeMode,
-			&a.perSchool, &a.teachersPerSchool, &a.expected, &a.estCost, &a.reschedules, &a.costMissing,
-			&a.submittedToIA, &a.scheduled, &a.executionStarted, &a.plReviewed,
-			&a.plannedDate, &a.actualDelivery, &a.plannedBefore,
-			&a.schoolCode, &a.schoolName, &a.schoolType, &a.schoolDistrictID, &a.schoolDist, &a.hasSchool,
-			&a.clusterName, &a.clusterDistrictID, &a.clusterDistrict, &a.courseDisplay, &a.courseSource, &a.partnerName); err != nil {
+		if err := rows.Scan(dest...); err != nil {
 			return nil, fmt.Errorf("planningoversight: reading the team's work: %w", err)
 		}
-		out = append(out, a)
+		row := a
+		out = append(out, &row)
 	}
 	return out, rows.Err()
 }
@@ -222,11 +230,12 @@ func (s *Service) buildItemsKeeping(ctx context.Context, team, regions, years []
 	if len(staff) == 0 {
 		return nil, nil
 	}
-	ids, people := []string{}, []string{}
+	ids, someone := make([]string, 0, len(staff)), map[string]bool{}
 	for _, a := range staff {
 		ids = append(ids, a.id)
-		people = append(people, a.responsible, a.monitored)
+		someone[a.responsible], someone[a.monitored] = true, true
 	}
+	people := slices.Collect(maps.Keys(someone))
 	names, err := s.staffNames(ctx, people)
 	if err != nil {
 		return nil, err
@@ -375,7 +384,9 @@ func pyTitle(s string) string {
 // email), under its profile id and its user id.
 func (s *Service) staffNames(ctx context.Context, ids []string) (map[string]int64Name, error) {
 	out := map[string]int64Name{}
-	ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return id == "" })
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	ids = slices.DeleteFunc(slices.Compact(ids), func(id string) bool { return id == "" })
 	if len(ids) == 0 {
 		return out, nil
 	}

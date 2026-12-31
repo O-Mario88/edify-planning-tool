@@ -29,6 +29,8 @@ const (
 	ReasonScreenUnavailable  = "SCREEN_UNAVAILABLE"
 	ReasonNotFound           = "NOT_FOUND"
 	ReasonInternal           = "INTERNAL"
+	// ReasonBusy: the server has no memory to spare for the request now.
+	ReasonBusy = "SERVER_BUSY"
 	// ReasonPasswordChangeRequired: the account's password was set by an
 	// administrator and must be replaced first.
 	ReasonPasswordChangeRequired = "PASSWORD_CHANGE_REQUIRED"

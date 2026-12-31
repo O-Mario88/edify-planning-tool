@@ -44,6 +44,7 @@ var pages = map[string]Policy{
 	"/dashboard":                  reads(30*time.Second, 30*time.Second),
 	"/country-planning-oversight": reads(30*time.Second, 30*time.Second),
 	"/team-planning-oversight":    reads(30*time.Second, 30*time.Second),
+	"/planning-monitor":           reads(30*time.Second, 30*time.Second),
 	"/partner-oversight":          reads(30*time.Second, 30*time.Second),
 	"/core-schools-oversight":     reads(3*time.Minute, 30*time.Second),
 	"/cluster-oversight":          reads(time.Minute, 30*time.Second),

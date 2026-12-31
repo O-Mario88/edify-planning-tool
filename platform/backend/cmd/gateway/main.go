@@ -32,6 +32,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/memroom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schools"
@@ -66,6 +67,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	memroom.Process().Log(logger)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

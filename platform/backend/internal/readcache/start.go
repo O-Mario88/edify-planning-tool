@@ -10,6 +10,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/memroom"
 )
 
 // Keeps is whether a process with these settings keeps pages, and so tells
@@ -51,7 +52,7 @@ func Start(ctx context.Context, cfg config.Config, setting string, pool *pgxpool
 		}
 		client = connected
 	}
-	c, err := New(ctx, pool, Options{Redis: client, Place: string(cfg.Env), Release: cfg.Release, Exact: exact, Logger: logger})
+	c, err := New(ctx, pool, Options{Redis: client, Place: string(cfg.Env), Release: cfg.Release, Exact: exact, MemoryBytes: memroom.Process().Kept(), Logger: logger})
 	if err != nil {
 		return nil, err
 	}

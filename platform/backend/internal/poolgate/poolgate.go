@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/deadlock"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/memroom"
 )
 
 // held is how many connections one request has, and what the database cost
@@ -64,6 +65,9 @@ func (g *Gate) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.Tra
 // TraceQueryEnd adds the statement to what its request has spent.
 func (g *Gate) TraceQueryEnd(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryEndData) {
 	g.Tracer.TraceQueryEnd(ctx, conn, data)
+	if data.CommandTag.Select() {
+		memroom.Rows(ctx, data.CommandTag.RowsAffected())
+	}
 	began, timed := ctx.Value(queryKey{}).(time.Time)
 	if by, _ := ctx.Value(heldKey{}).(*held); by != nil && timed {
 		by.queries.Add(1)

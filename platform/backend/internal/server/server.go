@@ -112,6 +112,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans"
 	loanschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/meetings"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/memroom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/messaging"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/mscs"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myactions"
@@ -220,11 +221,13 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	// A person working in an acting appointment is presented in the acting
 	// role, and refused what it leaves with the leader, before any module.
 	capacity := &acting.Gate{DB: pool, Logger: logger, Now: time.Now, TrustProxy: cfg.Loans.TrustProxyHeaders, Accounts: authenticator}
+	// Nor is more made at once than the server has memory for.
+	memory := memroom.Process()
 	// Outermost first: errors are structured, then the caller is
 	// authenticated, then the capacity they work in is settled. Innermost, a
 	// save a deadlock undid is made again.
 	options := []connect.HandlerOption{
-		connect.WithInterceptors(apierr.Interceptor(logger), authenticator.Interceptor(), requests.Interceptor(), capacity.Interceptor(), set.kept.Interceptor(), deadlock.Interceptor(logger)),
+		connect.WithInterceptors(apierr.Interceptor(logger), authenticator.Interceptor(), requests.Interceptor(), capacity.Interceptor(), set.kept.Interceptor(), memory.Interceptor(), deadlock.Interceptor(logger)),
 		connect.WithReadMaxBytes(maxRequestBytes),
 	}
 
@@ -809,7 +812,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 		}
 		return teacherlearning.Delivered(ctx, pool, ref, delivered, problem)
 	}))
-	return poolgate.Handler(httpmw.Chain(logger, httpmw.CORS(cfg.CORSAllowedOrigins, capacity.HTTP(set.kept.HTTP(mux)))))
+	return poolgate.Handler(httpmw.Chain(logger, httpmw.CORS(cfg.CORSAllowedOrigins, capacity.HTTP(set.kept.HTTP(memory.HTTP(mux))))))
 }
 
 // visitSave is the Go visit save (docs/migration/27 §27.10), switched on by

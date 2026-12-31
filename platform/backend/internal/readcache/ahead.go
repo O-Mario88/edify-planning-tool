@@ -16,6 +16,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1/screensv1connect"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/memroom"
 )
 
 // Pages are made ready before they are asked for: when someone opens their
@@ -215,12 +216,24 @@ func (c *Cache) prepare(ctx context.Context, p auth.Principal, page habit) {
 			return
 		}
 		next := func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+			ctx, leave, err := memroom.Process().Enter(memroom.Patiently(ctx), page.procedure+" ahead "+p.ActiveRole+" "+pathOf(page.message), 0)
+			if err != nil {
+				return nil, err
+			}
+			defer leave()
 			return open(ctx, page.message)
 		}
 		if _, err := c.build(ctx, key, k, policy, p.UserID, request, next); err == nil {
 			c.counts.ahead.Add(1)
 		}
 	})
+}
+
+func pathOf(message proto.Message) string {
+	if m, ok := message.(interface{ GetPath() string }); ok {
+		return m.GetPath()
+	}
+	return ""
 }
 
 // askFor is a request carrying message, for the parts of the cache that only
