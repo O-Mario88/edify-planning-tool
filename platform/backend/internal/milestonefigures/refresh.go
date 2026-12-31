@@ -1,4 +1,6 @@
-package plreview
+// Package milestonefigures keeps each milestone period's stored figures level
+// with the verified work behind them (apps.hr.milestone_progress).
+package milestonefigures
 
 import (
 	"context"
@@ -60,8 +62,9 @@ type periodTarget struct {
 	capped                                                   bool
 }
 
-// refreshPeriodTargets is refresh_period_targets for one milestone.
-func refreshPeriodTargets(ctx context.Context, tx pgx.Tx, milestone string, now time.Time) error {
+// Refresh is refresh_period_targets for one milestone: for a save that wrote or
+// moved its targets, or gave or took back credit.
+func Refresh(ctx context.Context, tx pgx.Tx, milestone string, now time.Time) error {
 	rows, err := tx.Query(ctx, `
 SELECT t.id, t.scope, COALESCE(t.employee_id, ''), COALESCE(t.team_id, ''), COALESCE(al.project_id, ''),
        COALESCE(p.country_id, ''), m.measurement_type, t.period_start, t.period_end, t.planned_value::text,
@@ -107,12 +110,6 @@ SELECT t.id, t.scope, COALESCE(t.employee_id, ''), COALESCE(t.team_id, ''), COAL
 		}
 	}
 	return nil
-}
-
-// RefreshPeriodTargets brings a milestone's period targets up to date with
-// what has been verified, for a save that wrote or moved them.
-func RefreshPeriodTargets(ctx context.Context, tx pgx.Tx, milestone string, now time.Time) error {
-	return refreshPeriodTargets(ctx, tx, milestone, now)
 }
 
 // periodActual is _scoped_credits and _aggregate_credits for one target: the
@@ -186,4 +183,23 @@ func creditScope(ctx context.Context, tx pgx.Tx, t periodTarget) (string, []any,
 		return ` AND ` + allocations.CountryActivityClause("$4"), []any{t.country}, nil
 	}
 	return "", nil, nil
+}
+
+// Reverse is reverse_activity_progress: the milestone progress
+// invalidated work had earned is given back, and the figures follow.
+func Reverse(ctx context.Context, tx pgx.Tx, activityID, reason string, now time.Time) error {
+	rows, err := tx.Query(ctx, `SELECT milestone_id FROM gateway_money_desk.reverse_credits($1, $2, $3)`, activityID, reason, now)
+	if err != nil {
+		return fmt.Errorf("milestonefigures: giving back the work's progress: %w", err)
+	}
+	milestones, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("milestonefigures: giving back the work's progress: %w", err)
+	}
+	for _, m := range milestones {
+		if err := Refresh(ctx, tx, m, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }

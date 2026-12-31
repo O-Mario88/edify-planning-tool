@@ -69,23 +69,6 @@ func (t team) weighted(months []int) (int, int, int) {
 	return pyRound(float64(sum) / float64(n)), achieved, target
 }
 
-// raw is raw_pct: the team's summed achievement over its summed target in
-// the category's areas.
-func (t team) raw(months []int) (int, int, int) {
-	tt, ta := t.series(false), t.series(true)
-	target, achieved := 0, 0
-	for _, a := range t.metricAreas {
-		for _, m := range months {
-			target += tt[a.Key][m-1]
-			achieved += ta[a.Key][m-1]
-		}
-	}
-	if target == 0 {
-		return 0, achieved, target
-	}
-	return pyRound(float64(achieved) / float64(target) * 100), achieved, target
-}
-
 // statusIn is whether a member's month status is one of these.
 func statusIn(r *row, statuses ...string) bool {
 	for _, s := range statuses {

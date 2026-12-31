@@ -347,7 +347,10 @@ def strategic_priority_overview(
 
     allocation_filter = Q(milestones__allocations__status="approved")
     if staff_ids is not None:
-        allocation_filter &= Q(milestones__allocations__employee_id__in=staff_ids)
+        # A lead's own target is held by their team, not by them as a person.
+        allocation_filter &= Q(milestones__allocations__employee_id__in=staff_ids) | Q(
+            milestones__allocations__team_id__in=staff_ids
+        )
     priorities = (
         StrategicPriority.objects.filter(fy=fy, cycle__isnull=False)
         .annotate(
@@ -362,8 +365,10 @@ def strategic_priority_overview(
                 ),
                 distinct=True,
             ),
+            # Milestones with a target here, beside "milestones" and "ready":
+            # not the number of people each was shared among.
             allocated_count=Count(
-                "milestones__allocations",
+                "milestones",
                 filter=allocation_filter,
                 distinct=True,
             ),

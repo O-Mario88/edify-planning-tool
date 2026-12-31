@@ -455,17 +455,14 @@ ORDER BY l.assessed_on DESC, 1 ASC`, func(rows pgx.Rows) error {
 		return nil, err
 	}
 
-	// scores._funded_schools. The existing statement asks for distinct
-	// schools but, ordered by the model, tells loans apart by their
-	// disbursement date and the moment they were made as well: a school with
-	// two funded loans is counted twice. Go counts what the page counts.
+	// scores._funded_schools: each school that holds a funded loan, once
+	// however many it has.
 	if err := each(ctx, q, "the funded loans", `
-SELECT DISTINCT l.school_id, l.disbursement_date, l.created_at FROM bt_mfi_loan l
+SELECT DISTINCT l.school_id FROM bt_mfi_loan l
 WHERE l.deleted_at IS NULL AND l.school_id = ANY($1::varchar[]) AND l.status = ANY($2)
-ORDER BY l.disbursement_date DESC, l.created_at DESC`, func(rows pgx.Rows) error {
+ORDER BY l.school_id`, func(rows pgx.Rows) error {
 		var school string
-		var disbursed, created any
-		if err := rows.Scan(&school, &disbursed, &created); err != nil {
+		if err := rows.Scan(&school); err != nil {
 			return err
 		}
 		out.Funded = append(out.Funded, school)
@@ -476,8 +473,10 @@ ORDER BY l.disbursement_date DESC, l.created_at DESC`, func(rows pgx.Rows) error
 
 	// outcomes.loans_by_cluster: non-canceled loans for the member schools in
 	// the reader's scope (loan columns are emitted only when doors.Loans is true).
+	// What a loan in default paid out left the lender all the same, and the
+	// lender's own page counts it.
 	return out, each(ctx, q, "the loans", `
-SELECT l.school_id, l.status, COALESCE(l.disbursed_amount::text, '0')
+SELECT l.school_id, l.status, CASE WHEN l.status IN ('disbursed', 'active', 'repaid', 'defaulted') THEN COALESCE(l.disbursed_amount, 0) ELSE 0 END::text
 FROM bt_mfi_loan l
 WHERE l.deleted_at IS NULL AND l.status <> 'canceled' AND l.school_id = ANY($1::varchar[])
 ORDER BY l.disbursement_date DESC, l.created_at DESC`, func(rows pgx.Rows) error {

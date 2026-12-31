@@ -9,7 +9,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/milestonefigures"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
@@ -377,7 +377,7 @@ func apply(c *desk.Call, m *milestone, a *allocation, x *figureChange) ([]string
 	if err != nil {
 		return nil, err
 	}
-	if err := plreview.RefreshPeriodTargets(c, c.Tx(), m.ID, c.Now); err != nil {
+	if err := milestonefigures.Refresh(c, c.Tx(), m.ID, c.Now); err != nil {
 		return nil, err
 	}
 	if x.Kind != annualChange || !summable(m.Measure) {

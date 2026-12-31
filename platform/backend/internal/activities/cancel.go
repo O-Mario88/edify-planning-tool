@@ -28,6 +28,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/milestonefigures"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -270,7 +271,7 @@ func (s *Service) cancelInTx(ctx context.Context, tx pgx.Tx, pl *cancelPlan) err
 	}
 	if pl.verdict.Credited {
 		// Work called off is not achieved work (reverse_activity_progress).
-		if _, err := tx.Exec(ctx, `SELECT gateway_money_desk.reverse_credits($1, 'Activity cancelled', $2)`, pl.a.id, pl.now); err != nil {
+		if err := milestonefigures.Reverse(ctx, tx, pl.a.id, "Activity cancelled", pl.now); err != nil {
 			return fmt.Errorf("activities: taking the milestone credit back: %w", err)
 		}
 	}

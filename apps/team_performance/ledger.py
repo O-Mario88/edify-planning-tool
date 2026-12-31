@@ -726,6 +726,7 @@ class Ledger:
             self._add(
                 "edtech_loans" if edtech else "development_loans", school, day, loan_id
             )
+            self._reached(loan_id, school)
 
     # ── Reading ─────────────────────────────────────────────────────────────
     def count(self, key: str, owners, start: date, end: date) -> int | None:

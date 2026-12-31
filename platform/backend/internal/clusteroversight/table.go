@@ -181,9 +181,7 @@ func load(r *records, fy, today string, readerIDs []string) workspace {
 		}
 		ls.loanCount++
 		ls.bySchool[l.SchoolID]++
-		if in(rules.FundedLoanStatuses, l.Status) {
-			ls.disbursed += l.DisbursedAmount
-		}
+		ls.disbursed += l.DisbursedAmount
 	}
 	told := map[string]stories{}
 	for _, story := range r.Stories {

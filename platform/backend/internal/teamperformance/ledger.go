@@ -975,13 +975,14 @@ func (l *ledger) loadLoans(ctx context.Context, db schooldirectory.Querier) erro
 			key = "edtech_loans"
 		}
 		l.Add(l.events, key, s, d, id, 1, "")
+		l.reached(id, s)
 	}
 	return rows.Err()
 }
 
 // ── Reading ─────────────────────────────────────────────────────────────────
 
-// reached is Ledger._reached: a session or a story reached this school.
+// reached is Ledger._reached: a session, a story or a loan reached this school.
 func (l *ledger) reached(unit string, s *school) {
 	for _, level := range []string{"region", "district"} {
 		places := l.unitPlaces[level][unit]

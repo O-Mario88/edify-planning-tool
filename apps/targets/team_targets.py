@@ -696,7 +696,7 @@ class PLTeamTargetsService:
 
         team_w_pct, team_m_a, team_m_t = team_wpct([month_of_fy])
         month_pct, _, _ = raw_pct([month_of_fy])
-        quarter_pct, q_a, q_t = raw_pct(q_months)
+        quarter_pct, q_a, q_t = team_wpct(q_months)
         fy_w_pct, fy_a, fy_t = team_wpct(list(range(1, 13)))
 
         prev_w_pct = None

@@ -376,6 +376,8 @@ def _funded_schools(members) -> dict[str, int]:
             deleted_at__isnull=True,
             status__in=outcomes._FUNDED,
         )
+        # The model's own order would tell a school's loans apart by date.
+        .order_by()
         .values_list("school_id", flat=True)
         .distinct()
     ):

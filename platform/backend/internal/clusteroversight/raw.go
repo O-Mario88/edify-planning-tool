@@ -30,8 +30,7 @@ type records struct {
 	Enrolment []enrolmentRow `json:"enrolment"`
 	// Learning is the confirmed class results of the two years.
 	Learning []learningRow `json:"learning"`
-	// Funded is one school id for each funded loan the page's statement
-	// tells apart (see funded in read.go).
+	// Funded are the schools that hold a funded loan, each once.
 	Funded []string `json:"funded"`
 	// Loans are the non-canceled loans for member schools, used by loan-enabled
 	// sections when the reader may view the loan register.

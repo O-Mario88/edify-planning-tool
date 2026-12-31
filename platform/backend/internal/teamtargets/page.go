@@ -123,7 +123,8 @@ func (d *data) blocks(ctx context.Context, db schooldirectory.Querier, p auth.Pr
 		return nil, err
 	}
 	teamPct, _, teamTarget := d.t.weighted([]int{d.month})
-	quarterPct, _, quarterTarget := d.t.raw(targets.MonthsOfQuarter(targets.QuarterOfMonth(d.month)))
+	// The same weighing as the month's and the year's figures beside it.
+	quarterPct, _, quarterTarget := d.t.weighted(targets.MonthsOfQuarter(targets.QuarterOfMonth(d.month)))
 	fyPct, _, fyTarget := d.t.weighted([]int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
 	onTrack := len(d.t.where("On Track", "Complete", "Exceeded"))
 	rate := 0
