@@ -101,7 +101,8 @@ PLANNED_STATUSES = (
     "assigned_to_partner",
     "partner_scheduled",
 )
-VERIFIED_STATUSES = ("ia_verified", "closed")
+#: Approved work: the accountant's confirmation comes after IA's.
+VERIFIED_STATUSES = ("ia_verified", "accountant_confirmed", "closed")
 
 SSA_COLLECTION_TYPES = (
     "ssa_activity",

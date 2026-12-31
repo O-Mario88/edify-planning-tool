@@ -248,10 +248,10 @@ WHERE school_id = ANY($1) AND activity_type = ANY($2) AND status = ANY($3) AND d
 GROUP BY school_id`, schoolIDs, rules.VisitCountTypes, rules.CompletedWorkStatuses)
 }
 
-// trainingCounts is cluster_attendance.training_counts, of any year: the
+// TrainingCounts is cluster_attendance.training_counts, of any year: the
 // school's own completed trainings, the cluster trainings it attended, and
 // the attendance arrays of sessions recorded before attendance rows.
-func trainingCounts(ctx context.Context, q Querier, schoolIDs []string) (map[string]int, error) {
+func TrainingCounts(ctx context.Context, q Querier, schoolIDs []string) (map[string]int, error) {
 	own, err := countBy(ctx, q, `
 SELECT school_id, count(*) FROM activity
 WHERE school_id = ANY($1) AND activity_type = ANY($2) AND status = ANY($3) AND deleted_at IS NULL

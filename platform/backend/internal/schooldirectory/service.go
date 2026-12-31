@@ -286,7 +286,7 @@ func (s *Service) rows(ctx context.Context, p auth.Principal, scope Scope, page 
 	if err != nil {
 		return nil, fmt.Errorf("schooldirectory: counting visits: %w", err)
 	}
-	trainings, err := trainingCounts(ctx, s.db, schoolIDs)
+	trainings, err := TrainingCounts(ctx, s.db, schoolIDs)
 	if err != nil {
 		return nil, err
 	}

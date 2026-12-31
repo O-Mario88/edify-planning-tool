@@ -96,7 +96,7 @@ def rules() -> dict:
         "trained_types": list(TRAINED_TYPES),
         "visit_types": [str(t) for t in VISIT_TYPES],
         # The directory's own visit count (SchoolDirectoryViewModel.bulk_progress).
-        "visit_count_types": ["school_visit", "core_visit", "baseline_ssa_visit"],
+        "visit_count_types": [str(t) for t in VISIT_TYPES],
         "cluster_session_types": sorted(
             str(t) for t in school_status.CLUSTER_SESSION_TYPES
         ),

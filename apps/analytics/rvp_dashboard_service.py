@@ -44,7 +44,7 @@ from apps.analytics.pl_analytics_service import (
     _ssa_score,
 )
 
-VERIFIED_STATUSES = ("ia_verified", "verified", "closed")
+VERIFIED_STATUSES = ("ia_verified", "accountant_confirmed", "closed")
 
 
 def _region_of_school_map(cd):

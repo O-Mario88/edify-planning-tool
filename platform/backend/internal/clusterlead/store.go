@@ -251,7 +251,7 @@ SELECT a.id, COALESCE(a.activity_name_snapshot, ''), COALESCE(a.meeting_kind, ''
        COALESCE(a.venue, ''), COALESCE(a.schools_invited, 0),
        COALESCE(cardinality(a.attended_school_ids), 0)
 FROM activity a
-WHERE a.cluster_id = $1 AND a.deleted_at IS NULL AND a.status NOT IN ('cancelled', 'rejected', 'not_planned')
+WHERE a.cluster_id = $1 AND a.deleted_at IS NULL AND a.status NOT IN ('cancelled', 'rejected', 'deferred', 'not_planned')
   AND COALESCE((a.scheduled_date AT TIME ZONE $3)::date, a.planned_date) < $2
   AND COALESCE((a.scheduled_date AT TIME ZONE $3)::date, a.planned_date) >= $2::date - $4::int
 ORDER BY day DESC, a.id

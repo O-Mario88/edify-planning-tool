@@ -230,9 +230,9 @@ func clusterAttendanceStrip(ex executionFigures, card ClusterCard, base, fy stri
 		rate = strconv.Itoa(*card.Rate) + "%"
 	}
 	href := base + "?tab=attendance&fy=" + fy
-	return clusterStrip("Meeting Attendance",
+	return clusterStrip("Meeting and Training Attendance",
 		clusterMetric("Meetings Held", intcomma(ex.meetings.completed), "of "+intcomma(ex.meetings.planned)+" scheduled", href),
-		clusterMetric("Schools Invited", intcomma(card.Invited), "", href),
+		clusterMetric("Schools Invited", intcomma(card.Invited), "to meetings and group trainings", href),
 		clusterMetric("Schools Represented", intcomma(card.Attended), "", href),
 		clusterMetric("Attendance Rate", rate, intcomma(card.Sessions)+" with a register", href),
 		clusterMetric("Teachers Attended", intcomma(card.Teachers), "", href),
@@ -366,7 +366,7 @@ SELECT a.fy,
   COUNT(DISTINCT a.school_id) FILTER (WHERE a.activity_type = ANY($5) AND a.status = ANY($4)),
   COUNT(DISTINCT CASE WHEN a.school_id IS NOT NULL THEN a.school_id ELSE t.school_id END) FILTER (WHERE a.activity_type = ANY($6) AND a.status = ANY($4))
 FROM activity a
-LEFT JOIN cluster_activity_attendance t ON t.activity_id = a.id AND t.attended AND a.school_id IS NULL
+LEFT JOIN cluster_activity_attendance t ON t.activity_id = a.id AND t.attended AND a.school_id IS NULL AND t.school_id = ANY($7::text[])
 WHERE a.deleted_at IS NULL AND a.fy = ANY($2) AND (a.cluster_id = $1 OR a.school_id = ANY($7::text[]))
 GROUP BY a.fy`, clusterID, names, workcount.Rules.Planned, rules.Engine.CompletedWorkStatuses,
 		rules.Engine.VisitTypes, rules.Engine.TrainingTypes, ids)

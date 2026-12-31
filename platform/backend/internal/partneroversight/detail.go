@@ -193,7 +193,7 @@ WHERE pa.id = $1`, id).Scan(&it.assignmentStatus, &it.partnerID, &it.partnerName
 	switch {
 	case it.assignmentStatus == rules.ReturnedToStaff:
 		it.stage = stageReturned
-	case a != nil:
+	case a.scheduledWork():
 		it.stage = stageScheduled
 	default:
 		it.stage = stageAwaiting

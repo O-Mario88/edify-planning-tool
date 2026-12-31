@@ -136,7 +136,8 @@ FROM activity a WHERE a.project_id = ANY($1) AND a.school_id = ANY($2) AND a.fy 
 			}
 		}
 		p.current, p.previous = pyMean(current), pyMean(previous)
-		p.verdict = pr.book.overallChange(p.previous, p.current)
+		was, now, _ := matched(previous, current)
+		p.verdict = pr.book.overallChange(was, now)
 	}
 	return out, nil
 }

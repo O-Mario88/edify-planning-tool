@@ -41,7 +41,7 @@ func AssignmentRiskKeys(ctx context.Context, db schooldirectory.Querier, id stri
 	switch {
 	case it.assignmentStatus == rules.ReturnedToStaff:
 		it.stage = stageReturned
-	case a != nil:
+	case a.scheduledWork():
 		it.stage = stageScheduled
 	default:
 		it.stage = stageAwaiting

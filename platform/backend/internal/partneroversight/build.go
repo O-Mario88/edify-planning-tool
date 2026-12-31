@@ -105,6 +105,13 @@ func (a *activity) day() *time.Time {
 	return localDay(a.scheduled)
 }
 
+// scheduledWork is work with a day that is no longer a bare hand-over. A
+// hand-over can already have its activity before the Partner gives a date, and
+// that is not scheduled work.
+func (a *activity) scheduledWork() bool {
+	return a != nil && a.status != "assigned_to_partner" && a.day() != nil
+}
+
 func dateOf(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
@@ -435,7 +442,7 @@ ORDER BY a.created_at DESC, a.id`, rules.PartnerDelivery, []string{"cancelled", 
 		switch {
 		case it.assignmentStatus == rules.ReturnedToStaff:
 			it.stage = stageReturned
-		case a != nil:
+		case a.scheduledWork():
 			it.stage = stageScheduled
 		default:
 			it.stage = stageAwaiting
@@ -497,7 +504,7 @@ func unassignedItem(a *activity, officer func(it *item, ids ...string), costs ma
 		partnerID: a.partnerID, partnerName: a.partnerName, projectID: a.projectID, projectName: a.projectName}
 	officer(it, a.monitor, a.responsible, a.owner, a.clusterOwner)
 	it.stage = stageAwaiting
-	if a.plannedDate != nil || a.scheduled != nil {
+	if a.scheduledWork() {
 		it.stage = stageScheduled
 	}
 	it.activityType = a.activityType

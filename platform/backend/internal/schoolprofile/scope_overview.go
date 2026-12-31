@@ -79,10 +79,7 @@ func (s *Service) readScopeProfile(ctx context.Context, r btReader, sc scopeOf, 
 	if pr.cmp, err = s.scopeComparison(ctx, ids, l.fy); err != nil {
 		return nil, err
 	}
-	for i := range pr.cmp.rows {
-		pr.cmp.rows[i].verdict = book.interventionChange(pr.cmp.rows[i].key, pr.cmp.rows[i].previous, pr.cmp.rows[i].current)
-	}
-	pr.overall = book.overallChange(pr.cmp.previous, pr.cmp.current)
+	pr.overall = pr.cmp.judge(book)
 	if pr.scores, err = s.schoolYearScores(ctx, ids, l.fy); err != nil {
 		return nil, err
 	}
@@ -311,24 +308,15 @@ func (pr *scopeProfile) overview(l lens) []*screensv1.PageBlock {
 		kpi{label: "Projects", value: intcomma(len(pr.projects)), link: tabURL("projects")})
 
 	// ── Performance and impact ─────────────────────────────────────────────
-	ssaValue, ssaHelper := "0.00", "previous 0"
+	ssaValue, ssaHelper := notMeasured, pr.cmp.comparedWith(pr.overall)
 	if pr.cmp.current != nil {
 		ssaValue = twoPlaces(*pr.cmp.current)
 	}
-	if pr.cmp.previous != nil {
-		ssaHelper = "previous " + twoPlaces(*pr.cmp.previous)
-	}
-	if pr.overall.delta != nil {
-		ssaHelper += " · " + signedTwoPlaces(*pr.overall.delta)
-	}
-	growth := "0%"
+	growth := notMeasured
 	if g := pr.learners.enrolmentGrowth(); g != nil {
-		growth = pyFloat(*g) + "%"
-		if *g > 0 {
-			growth = "+" + growth
-		}
+		growth = signedShare(*g)
 	}
-	results := "0%"
+	results := notMeasured
 	if a := pr.learners.learningAfter; a != nil {
 		results = pyFloat(*a) + "%"
 	}

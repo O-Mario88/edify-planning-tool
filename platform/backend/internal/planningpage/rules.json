@@ -421,18 +421,22 @@
       "Cost Catalogue Required"
     ]
   ],
-  "row_attendance_types": [
-    "cluster_training",
-    "cluster_meeting"
-  ],
-  "row_training_count_types": [
-    "training",
-    "core_training"
-  ],
   "row_visit_count_types": [
     "school_visit",
+    "follow_up_visit",
+    "coaching_visit",
+    "in_school_support",
+    "donor_visit",
+    "story_gathering_visit",
+    "school_invitation",
+    "social_visit",
+    "training_follow_up_visit",
+    "in_school_coaching_visit",
     "core_visit",
-    "baseline_ssa_visit"
+    "core_assessment_visit",
+    "baseline_ssa_visit",
+    "school_visit_ssa_collection",
+    "partner_ssa_collection"
   ],
   "ssa_status_choices": [
     [

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from apps.activities.cluster_attendance import training_counts
-from apps.core.activity_types import COMPLETED_WORK_STATUSES
+from apps.core.activity_types import COMPLETED_WORK_STATUSES, VISIT_TYPES
 from typing import TYPE_CHECKING
 from apps.core.permissions import has_permission
 
@@ -59,7 +59,7 @@ class SchoolDirectoryViewModel:
         visits_by_school: dict[str, int] = dict(
             Activity.objects.filter(
                 school_id__in=school_ids,
-                activity_type__in=["school_visit", "core_visit", "baseline_ssa_visit"],
+                activity_type__in=VISIT_TYPES,
                 status__in=COMPLETED_WORK_STATUSES,
                 deleted_at__isnull=True,
             )

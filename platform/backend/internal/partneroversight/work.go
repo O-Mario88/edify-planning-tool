@@ -102,6 +102,12 @@ func (s *Service) draw(ctx context.Context, p auth.Principal, w workspace, staff
 	if v.requests, err = readRequests(ctx, s.db, staff, w.regions); err != nil {
 		return nil, true, err
 	}
+	// The tiles are of every Partner's work the reader sees, until they ask
+	// for a Programme Lead, a Partner or a part of the work: the tab that
+	// opens first is one Partner of one team, and would read as "1 active".
+	if w.programLead == "" && w.partnerAsked == "" && w.memberAsked == "" && w.activityType == "" && w.status == "" {
+		v.every = items
+	}
 	if countryLens {
 		// One Programme Lead's team at a time (_program_lead_tabs over
 		// system_program_leads): the first tab opens when none is asked.

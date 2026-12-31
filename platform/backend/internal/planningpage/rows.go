@@ -180,37 +180,28 @@ SELECT id, school_id FROM ssa_record WHERE school_id = ANY($1) AND fy = $2 AND v
 		}
 	}
 
-	// Completed visits and trainings of any year, and the cluster sessions
-	// that recorded the school as attending.
-	if err := each(ctx, q, "completed visits and trainings", `
-SELECT school_id, COUNT(*) FILTER (WHERE activity_type = ANY($3)), COUNT(*) FILTER (WHERE activity_type = ANY($4))
-FROM activity WHERE school_id = ANY($1) AND status = ANY($2) AND deleted_at IS NULL GROUP BY school_id`,
+	// Completed visits of any year, and the school's completed trainings as the
+	// school directory counts them: a cluster meeting is not a training.
+	if err := each(ctx, q, "completed visits", `
+SELECT school_id, COUNT(*) FROM activity
+WHERE school_id = ANY($1) AND status = ANY($2) AND activity_type = ANY($3) AND deleted_at IS NULL GROUP BY school_id`,
 		func(rows pgx.Rows) error {
 			var id string
-			var visits, trainings int
-			if err := rows.Scan(&id, &visits, &trainings); err != nil {
+			var visits int
+			if err := rows.Scan(&id, &visits); err != nil {
 				return err
 			}
-			list[at[id]].visits, list[at[id]].trainings = visits, trainings
+			list[at[id]].visits = visits
 			return nil
-		}, ids, rules.CompletedWorkStatuses, rules.RowVisitCountTypes, rules.RowTrainingCountTypes); err != nil {
+		}, ids, rules.CompletedWorkStatuses, rules.RowVisitCountTypes); err != nil {
 		return err
 	}
-	if err := each(ctx, q, "attended sessions", `
-SELECT COALESCE(attended_school_ids, '{}') FROM activity WHERE activity_type = ANY($2) AND status = ANY($3)
-  AND deleted_at IS NULL AND attended_school_ids && $1::varchar[]`, func(rows pgx.Rows) error {
-		var attended []string
-		if err := rows.Scan(&attended); err != nil {
-			return err
-		}
-		for _, id := range attended {
-			if i, ok := at[id]; ok {
-				list[i].trainings++
-			}
-		}
-		return nil
-	}, ids, rules.RowAttendanceTypes, rules.CompletedWorkStatuses); err != nil {
+	trained, err := schooldirectory.TrainingCounts(ctx, q, ids)
+	if err != nil {
 		return err
+	}
+	for i := range list {
+		list[i].trainings = trained[list[i].ID]
 	}
 
 	badges, counted, err := schoolplanning.ForSchools(ctx, q, ids, horizon)

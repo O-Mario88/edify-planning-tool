@@ -36,9 +36,9 @@ func regionTable(ctx context.Context, source CountryMap, fy string) (*screensv1.
 	return pagedraw.Block(table), nil
 }
 
-func average(value float64) string {
-	if value == 0 {
+func average(value *float64) string {
+	if value == nil {
 		return "—"
 	}
-	return strconv.FormatFloat(value, 'f', 1, 64)
+	return strconv.FormatFloat(*value, 'f', 1, 64)
 }

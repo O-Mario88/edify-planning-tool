@@ -63,19 +63,19 @@ type MapSchoolTotals struct {
 
 // MapSubRegionRow is one sub-region row in the Performance by Sub-Region table and donut.
 type MapSubRegionRow struct {
-	Name                string  `json:"name"`
-	Districts           int     `json:"districts"`
-	Schools             int     `json:"schools"`
-	Clients             int     `json:"clients"`
-	Core                int     `json:"core"`
-	Champions           int     `json:"champions"`
-	CoreTrained         int     `json:"core_trained"`
-	CoreGraduates       int     `json:"core_graduates"`
-	ActivitiesPlanned   int     `json:"activities_planned"`
-	ActivitiesCompleted int     `json:"activities_completed"`
-	CoveredSchools      int     `json:"covered_schools"`
-	CoveragePct         int     `json:"coverage_pct"`
-	AvgSSA              float64 `json:"avg_ssa"`
+	Name                string   `json:"name"`
+	Districts           int      `json:"districts"`
+	Schools             int      `json:"schools"`
+	Clients             int      `json:"clients"`
+	Core                int      `json:"core"`
+	Champions           int      `json:"champions"`
+	CoreTrained         int      `json:"core_trained"`
+	CoreGraduates       int      `json:"core_graduates"`
+	ActivitiesPlanned   int      `json:"activities_planned"`
+	ActivitiesCompleted int      `json:"activities_completed"`
+	CoveredSchools      int      `json:"covered_schools"`
+	CoveragePct         int      `json:"coverage_pct"`
+	AvgSSA              *float64 `json:"avg_ssa,omitempty"`
 }
 
 // MapDistrictRow is one district entry for Top Districts, search, and choropleth tooltips.
@@ -227,7 +227,7 @@ SELECT sr.name,
        COALESCE(sum(fa.planned), 0)::int AS planned_act,
        COALESCE(sum(fa.completed), 0)::int AS completed_act,
        count(DISTINCT sc.id) FILTER (WHERE COALESCE(fa.planned, 0) > 0 OR fs.school_id IS NOT NULL) AS covered_schools,
-       COALESCE(round(avg(fs.avg_score)::numeric, 2), 0)::double precision AS avg_ssa
+       round(avg(fs.avg_score)::numeric, 2)::double precision AS avg_ssa
 FROM sub_region sr
 LEFT JOIN district d ON d.sub_region_id = sr.id
 LEFT JOIN active_schools sc ON sc.district_id = d.id

@@ -13,6 +13,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programmerollout"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The Programme Lead dashboard's Programmes and Collaboration views
@@ -49,8 +50,8 @@ func (s *Service) selfAssessment(ctx context.Context, c *leadCtx, figures pulse)
 SELECT (SELECT count(*) FROM held h WHERE h.verification_status = 'pending'
           AND NOT EXISTS (SELECT 1 FROM held x WHERE x.school_id = h.school_id AND x.verification_status = 'confirmed')),
   (SELECT count(DISTINCT a.school_id) FROM activity a WHERE a.fy = $2 AND a.deleted_at IS NULL AND a.school_id = ANY($1)
-     AND a.activity_type = ANY($3) AND NOT COALESCE(a.status = ANY($4), false) AND a.school_id NOT IN (SELECT school_id FROM held))`,
-		c.schoolRef, c.fy, rules.Lead.SSACollectionTypes, rules.Lead.ReleasedStatuses).Scan(&submitted, &scheduled); err != nil {
+     AND a.activity_type = ANY($3) AND a.status = ANY($4) AND `+workcount.Dated("a")+` AND a.school_id NOT IN (SELECT school_id FROM held))`,
+		c.schoolRef, c.fy, rules.Lead.SSACollectionTypes, workcount.Rules.Planned).Scan(&submitted, &scheduled); err != nil {
 		return nil, fmt.Errorf("dashboard: the self-assessment rollout: %w", err)
 	}
 	metric := func(label, value, helper string) *screensv1.PageMetric {
@@ -105,9 +106,9 @@ func (s *Service) monthlyWork(ctx context.Context, c *leadCtx) (monthlyFigures, 
 	}
 	out.planned, out.done = make([][12]int, len(out.names)), make([][12]int, len(out.names))
 	list, err := s.db.Query(ctx, `SELECT a.activity_type, date_trunc('month', a.planned_date)::date, COALESCE(NULLIF(a.responsible_staff_id, ''), a.monitored_by_staff_id, ''),
-  count(*) FILTER (WHERE NOT COALESCE(a.status = ANY($4), false)), count(*) FILTER (WHERE a.status = ANY($5))
+  count(*) FILTER (WHERE a.status = ANY($4) AND `+workcount.Dated("a")+`), count(*) FILTER (WHERE a.status = ANY($5))
 FROM activity a WHERE a.fy = $1 AND a.deleted_at IS NULL AND (a.responsible_staff_id = ANY($2) OR a.school_id = ANY($3)) GROUP BY 1, 2, 3`,
-		c.fy, slices.Concat(c.teamIDs, c.ownIDs), c.schoolRef, rules.Lead.ReleasedStatuses, rules.Lead.CompletedStatuses)
+		c.fy, slices.Concat(c.teamIDs, c.ownIDs), c.schoolRef, workcount.Rules.Planned, rules.Lead.CompletedStatuses)
 	if err != nil {
 		return out, fmt.Errorf("dashboard: the team's year of work: %w", err)
 	}
@@ -463,7 +464,7 @@ func (s *Service) trainingPartners(ctx context.Context, c *leadCtx) ([]*screensv
 	var planned, delivered, partners int
 	if err := s.db.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE a.status = ANY($4)), count(DISTINCT a.assigned_partner_id)
 FROM activity a WHERE a.fy = $1 AND a.deleted_at IS NULL AND a.delivery_type = 'partner' AND `+ownedBy("$2")+`
-AND NOT COALESCE(a.status = ANY($3), false)`, c.fy, c.teamIDs, rules.Lead.ReleasedStatuses, rules.Lead.CompletedStatuses).
+AND a.status = ANY($3) AND `+workcount.Dated("a"), c.fy, c.teamIDs, workcount.Rules.Planned, rules.Lead.CompletedStatuses).
 		Scan(&planned, &delivered, &partners); err != nil {
 		return nil, fmt.Errorf("dashboard: the partners' work: %w", err)
 	}

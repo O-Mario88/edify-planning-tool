@@ -133,7 +133,8 @@ func (s *Service) groups(ctx context.Context, pr *scopeProfile, by string, plann
 		}
 		p.clusters = len(clusters)
 		p.current, p.previous = pyMean(current), pyMean(previous)
-		p.verdict = pr.book.overallChange(p.previous, p.current)
+		was, now, _ := matched(previous, current)
+		p.verdict = pr.book.overallChange(was, now)
 		rows = append(rows, p)
 	}
 	sort.SliceStable(rows, func(i, j int) bool {

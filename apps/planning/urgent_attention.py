@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from apps.core.activity_types import VISIT_TYPES
 from apps.targets.my_targets import IA_VERIFIED_STATUSES
 
 _PRECEDENCE = {
@@ -37,7 +38,7 @@ _PRECEDENCE = {
     "intervention_follow_up": 6,
 }
 
-_VISIT_TYPES = ("school_visit", "core_visit")
+_VISIT_TYPES = tuple(str(t) for t in VISIT_TYPES)
 _TRAINING_TYPES = (
     "training",
     "in_school_training",

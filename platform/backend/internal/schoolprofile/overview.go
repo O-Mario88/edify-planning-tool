@@ -23,7 +23,9 @@ import (
 type ivRow struct {
 	key, label        string
 	current, previous *float64
-	verdict           change
+	// The means, before and now, of the schools with both.
+	was, now *float64
+	verdict  change
 }
 
 // comparison is the school's SSA by intervention and overall.
@@ -32,91 +34,40 @@ type comparison struct {
 	current, previous *float64
 	// The schools with a confirmed record in the year and the year before.
 	schools, previousSchools int
+	// The means, before and now, of the schools assessed in both years.
+	was, now     *float64
+	bothAssessed int
+}
+
+// judge reads every move by the rules, over the schools with both years.
+func (c *comparison) judge(book ruleBook) change {
+	for i, r := range c.rows {
+		c.rows[i].verdict = book.interventionChange(r.key, r.was, r.now)
+	}
+	return book.overallChange(c.was, c.now)
+}
+
+// comparedWith is a score's helper: the year before, and the move.
+func (c comparison) comparedWith(overall change) string {
+	if c.previous == nil {
+		return noPrevious
+	}
+	text := "previous " + twoPlaces(*c.previous)
+	if overall.delta == nil {
+		return text + " · " + noPrevious
+	}
+	text += " · " + signedTwoPlaces(*overall.delta)
+	if c.schools > 1 || c.previousSchools > 1 {
+		text += " over " + intcomma(c.bothAssessed) + " school" + plural(c.bothAssessed) + " with both years"
+	}
+	return text
 }
 
 // interventionComparison reads the school's latest confirmed record of the
 // year and of the year before: each intervention's score, and the overall
 // (the record's average, else the mean of its scores).
 func (s *Service) interventionComparison(ctx context.Context, schoolID, fy string) (comparison, error) {
-	before := previousFY(fy)
-	rows, err := s.db.Query(ctx, `
-SELECT DISTINCT ON (r.fy) r.id, r.fy, r.average_score
-FROM ssa_record r
-WHERE r.school_id = $1 AND r.fy = ANY($2) AND r.deleted_at IS NULL AND r.verification_status = ANY($3)
-ORDER BY r.fy, r.date_of_ssa DESC, r.created_at DESC, r.id DESC`, schoolID, []string{fy, before}, rules.SSACurrentStatuses)
-	if err != nil {
-		return comparison{}, fmt.Errorf("schoolprofile: reading SSA records: %w", err)
-	}
-	type record struct {
-		year    string
-		average *float64
-	}
-	records := map[string]record{}
-	ids := []string{}
-	for rows.Next() {
-		var id string
-		var r record
-		if err := rows.Scan(&id, &r.year, &r.average); err != nil {
-			rows.Close()
-			return comparison{}, err
-		}
-		records[id] = r
-		ids = append(ids, id)
-	}
-	rows.Close()
-	byYear := map[string]map[string][]*float64{fy: {}, before: {}}
-	perRecord := map[string][]*float64{}
-	if len(ids) > 0 {
-		rows, err := s.db.Query(ctx, `SELECT ssa_record_id, intervention, score FROM ssa_score WHERE ssa_record_id = ANY($1)`, ids)
-		if err != nil {
-			return comparison{}, fmt.Errorf("schoolprofile: reading SSA scores: %w", err)
-		}
-		for rows.Next() {
-			var id, intervention string
-			var score *float64
-			if err := rows.Scan(&id, &intervention, &score); err != nil {
-				rows.Close()
-				return comparison{}, err
-			}
-			if score == nil {
-				continue
-			}
-			v := *score
-			year := records[id].year
-			byYear[year][intervention] = append(byYear[year][intervention], &v)
-			perRecord[id] = append(perRecord[id], &v)
-		}
-		rows.Close()
-	}
-	overall := func(year string) *float64 {
-		values := []*float64{}
-		for id, r := range records {
-			if r.year != year {
-				continue
-			}
-			if r.average != nil {
-				values = append(values, r.average)
-			} else {
-				values = append(values, pyMean(perRecord[id]))
-			}
-		}
-		return pyMean(values)
-	}
-	out := comparison{current: overall(fy), previous: overall(before)}
-	for _, r := range records {
-		if r.year == fy {
-			out.schools++
-		} else {
-			out.previousSchools++
-		}
-	}
-	for _, key := range rules.Engine.InterventionOrder {
-		out.rows = append(out.rows, ivRow{
-			key: key, label: rules.SSAInterventions[key],
-			current: pyMean(byYear[fy][key]), previous: pyMean(byYear[before][key]),
-		})
-	}
-	return out, nil
+	return s.scopeComparison(ctx, []string{schoolID}, fy)
 }
 
 // work is the year's work at the school (and its cluster's sessions) that
@@ -356,10 +307,7 @@ func (s *Service) overviewTab(ctx context.Context, r btReader, sc school, l lens
 	if err != nil {
 		return nil, err
 	}
-	for i := range cmp.rows {
-		cmp.rows[i].verdict = book.interventionChange(cmp.rows[i].key, cmp.rows[i].previous, cmp.rows[i].current)
-	}
-	overall := book.overallChange(cmp.previous, cmp.current)
+	overall := cmp.judge(book)
 	scores, err := s.schoolYearScores(ctx, []string{sc.ID}, l.fy)
 	if err != nil {
 		return nil, err
@@ -466,29 +414,15 @@ func (s *Service) overviewTab(ctx context.Context, r btReader, sc school, l lens
 	if sc.Enrollment != nil {
 		enrolment = *sc.Enrollment
 	}
-	ssaHelper := "previous 0"
-	if cmp.previous != nil {
-		ssaHelper = "previous " + twoPlaces(*cmp.previous)
-	}
-	if overall.delta != nil {
-		ssaHelper += " · " + signedTwoPlaces(*overall.delta)
-	}
-	currentScore := 0.0
+	currentScore := notMeasured
 	if cmp.current != nil {
-		currentScore = *cmp.current
+		currentScore = twoPlaces(*cmp.current)
 	}
-	growth, compared := "0%", 0
+	growth, compared := growthText(was, nowEnrolment, hasWas && hasNow), 0
 	if hasWas && hasNow {
 		compared = 1
-		if was != 0 {
-			g := pyRound(100*float64(nowEnrolment-was)/float64(was), 1)
-			growth = pyFloat(g) + "%"
-			if g > 0 {
-				growth = "+" + growth
-			}
-		}
 	}
-	results, learnCompared, learnImproved := "0%", 0, 0
+	results, learnCompared, learnImproved := notMeasured, 0, 0
 	if learning.after != nil {
 		results = pyFloat(*learning.after) + "%"
 	}
@@ -512,7 +446,7 @@ func (s *Service) overviewTab(ctx context.Context, r btReader, sc school, l lens
 	schoolsTrained := flag(w.trainedHere || w.groupTrained)
 	performance := strip("Performance And Impact",
 		kpi{label: "Enrolment", value: intcomma(enrolment), link: records + "enrolment", helper: "learners on the school record"},
-		kpi{label: "SSA Score", value: twoPlaces(currentScore), link: tabURL("ssa", ""), helper: ssaHelper},
+		kpi{label: "SSA Score", value: currentScore, link: tabURL("ssa", ""), helper: cmp.comparedWith(overall)},
 		kpi{label: "Schools Assessed", value: intcomma(assessed), link: records + "ssa", helper: "of " + intcomma(assessable) + " in " + label},
 		kpi{label: "Teachers Trained", value: intcomma(w.teachers + w.groupTeachers), link: records + "teachers_trained",
 			helper: intcomma(w.teachers) + " in school · " + intcomma(w.groupTeachers) + " at group trainings"},
@@ -525,9 +459,9 @@ func (s *Service) overviewTab(ctx context.Context, r btReader, sc school, l lens
 		kpi{label: "Change Stories", value: intcomma(len(stories)), link: records + "stories",
 			helper: intcomma(approved) + " approved · " + intcomma(waiting) + " with a reviewer"},
 	)
-	rate := 0
+	online := "attendance " + notMeasured
 	if w.onlineInvited > 0 {
-		rate = int(math.RoundToEven(float64(w.onlineAttended) * 100 / float64(w.onlineInvited)))
+		online = strconv.Itoa(int(math.RoundToEven(float64(w.onlineAttended)*100/float64(w.onlineInvited)))) + "% attendance"
 	}
 	operations := strip("Operations",
 		kpi{label: "Visits Completed", value: intcomma(w.visits.completed), link: records + "visits_done",
@@ -535,7 +469,7 @@ func (s *Service) overviewTab(ctx context.Context, r btReader, sc school, l lens
 		kpi{label: "Trainings Completed", value: intcomma(w.trainings.completed), link: records + "trainings_done",
 			helper: "of " + intcomma(w.trainings.planned) + " in the plan · " + intcomma(schoolsTrained) + " school" + plural(schoolsTrained) + " trained"},
 		kpi{label: "Online Trainings", value: intcomma(w.onlineDone), link: records + "trainings_online",
-			helper: "of " + intcomma(w.onlinePlanned) + " in the plan · " + strconv.Itoa(rate) + "% attendance"},
+			helper: "of " + intcomma(w.onlinePlanned) + " in the plan · " + online},
 		kpi{label: "Cluster Meetings Held", value: intcomma(w.meetings.completed), link: records + "meetings_done",
 			helper: "of " + intcomma(w.meetings.planned) + " in the plan"},
 		kpi{label: "At Cluster Meetings", value: intcomma(w.meetingTeachers + w.meetingLeaders), link: records + "at_meetings",
@@ -577,23 +511,7 @@ func (s *Service) overviewTab(ctx context.Context, r btReader, sc school, l lens
 	// ── The insight rail ───────────────────────────────────────────────────
 	meters := []*screensv1.PageMeter{}
 	for _, r := range cmp.rows {
-		v := 0.0
-		if r.current != nil {
-			v = *r.current
-		}
-		share := math.RoundToEven(v * 100 / 10)
-		meters = append(meters, &screensv1.PageMeter{
-			Label: r.label, Value: strconv.FormatFloat(v, 'f', 1, 64), Fraction: pyRound(share/100, 4),
-			Href: records + "intervention&key=" + url.QueryEscape(r.key),
-		})
-	}
-	previous := 0.0
-	if cmp.previous != nil {
-		previous = *cmp.previous
-	}
-	moved := "0.00"
-	if overall.delta != nil && *overall.delta != 0 {
-		moved = signedTwoPlaces(*overall.delta)
+		meters = append(meters, r.meter(records))
 	}
 	subtitle := label
 	if l.window.label != "" {
@@ -607,14 +525,36 @@ func (s *Service) overviewTab(ctx context.Context, r btReader, sc school, l lens
 		Title: "Profile Insights", Subtitle: subtitle,
 		Parts: []*screensv1.PageRailPart{
 			{
-				Key: "ssa", Title: "SSA Performance", Figure: strconv.FormatFloat(currentScore, 'f', 2, 64), FigureHref: tabURL("ssa", ""),
-				FigureNote: "baseline " + strconv.FormatFloat(previous, 'f', 2, 64) + " · " + moved + " since " + previousLabel,
+				Key: "ssa", Title: "SSA Performance", Figure: currentScore, FigureHref: tabURL("ssa", ""),
+				FigureNote: cmp.baseline(overall, previousLabel),
 				Meters:     meters, Note: "Each intervention out of 10; a line opens its schools.", Links: []*screensv1.PageLink{},
 			},
 			attentionPart,
 		},
 	}}})
 	return blocks, nil
+}
+
+// meter is one intervention's bar of the rail.
+func (r ivRow) meter(records string) *screensv1.PageMeter {
+	m := &screensv1.PageMeter{Label: r.label, Value: notMeasured, Href: records + "intervention&key=" + url.QueryEscape(r.key)}
+	if r.current != nil {
+		m.Value = strconv.FormatFloat(*r.current, 'f', 1, 64)
+		m.Fraction = pyRound(math.RoundToEven(*r.current*100/10)/100, 4)
+	}
+	return m
+}
+
+// baseline is the rail's note: the year before, and the move since.
+func (c comparison) baseline(overall change, previousLabel string) string {
+	if c.previous == nil {
+		return "No comparison available"
+	}
+	text := "baseline " + strconv.FormatFloat(*c.previous, 'f', 2, 64) + " · "
+	if overall.delta == nil {
+		return text + noPrevious
+	}
+	return text + signedTwoPlaces(*overall.delta) + " since " + previousLabel
 }
 
 // interventionRow is partials/profiles/_intervention_row.html.
@@ -629,8 +569,8 @@ func interventionRow(p *pick, standing, tone string, isBest, hasBest, noSSA bool
 		if noSSA {
 			recommended = "Collect this year's SSA"
 		}
-		return append(cells, &screensv1.PageCell{Text: text}, &screensv1.PageCell{Text: "0"}, &screensv1.PageCell{Text: "0"},
-			&screensv1.PageCell{Text: "0"}, &screensv1.PageCell{Text: "—"}, &screensv1.PageCell{Text: "—"},
+		return append(cells, &screensv1.PageCell{Text: text}, &screensv1.PageCell{Text: "—"}, &screensv1.PageCell{Text: "—"},
+			&screensv1.PageCell{Text: "—"}, &screensv1.PageCell{Text: "—"}, &screensv1.PageCell{Text: "—"},
 			&screensv1.PageCell{Text: "0 / 0"}, &screensv1.PageCell{Text: recommended})
 	}
 	r := p.row

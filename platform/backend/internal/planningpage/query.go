@@ -12,6 +12,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolplanning"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // sqlb gathers a statement's numbered arguments.
@@ -225,8 +226,8 @@ func tableCondition(b *sqlb, f filterState, support bool) string {
 			parts = append(parts, "s.id IN (SELECT pa.school_id FROM partner_assignment pa WHERE pa.status = ANY("+b.arg(rules.PartnerLiveStatuses)+"))")
 		}
 	case "scheduled":
-		parts = append(parts, fmt.Sprintf(`s.id IN (SELECT a.school_id FROM activity a WHERE a.deleted_at IS NULL AND a.fy = %s
-  AND NOT (a.status = ANY(%s)))`, b.arg(f.dataFY), b.arg(rules.NotInThePlan)))
+		parts = append(parts, fmt.Sprintf(`s.id IN (SELECT a.school_id FROM activity a WHERE a.deleted_at IS NULL AND a.fy = %s AND %s)`,
+			b.arg(f.dataFY), workcount.Planned("a")))
 	}
 	if !support && (f.tab == "client" || f.tab == "core") {
 		parts = append(parts, fmt.Sprintf(`s.id NOT IN (SELECT a.school_id FROM activity a WHERE a.deleted_at IS NULL AND a.fy = %s

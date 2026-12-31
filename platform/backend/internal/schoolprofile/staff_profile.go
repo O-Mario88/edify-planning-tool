@@ -265,7 +265,7 @@ func (sp *ScopePages) ownTab(ctx context.Context, p auth.Principal, m staffMembe
 	}}}})
 	var done, late int
 	if err := s.db.QueryRow(ctx, `
-SELECT count(*) FILTER (WHERE status = ANY($3)), count(*) FILTER (WHERE status = ANY($4) AND planned_date::date < $5::date)
+SELECT count(*) FILTER (WHERE status = ANY($3)), count(*) FILTER (WHERE status = ANY($4) AND COALESCE(planned_date::date, (scheduled_date AT TIME ZONE 'Africa/Kampala')::date) < $5::date)
 FROM activity WHERE deleted_at IS NULL AND fy = $2 AND responsible_staff_id = ANY($1)`,
 		m.ids(), fy, rules.Engine.CompletedWorkStatuses, notFinishedInField, kampalaDay(now).Format("2006-01-02")).Scan(&done, &late); err != nil {
 		return fmt.Errorf("schoolprofile: counting a staff member's work: %w", err)
@@ -276,7 +276,7 @@ FROM activity WHERE deleted_at IS NULL AND fy = $2 AND responsible_staff_id = AN
 	}
 	answer.Blocks = append(answer.Blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{
 		Title: "Activity headline", Subtitle: fyLabel(fy), Metrics: []*screensv1.PageMetric{overdue,
-			{Label: "Completed activities", Value: intcomma(done), Note: "This fiscal year"}}}}})
+			{Label: "Completed activities", Value: intcomma(done), Note: "Approved this fiscal year"}}}}})
 	if sp.people.Supervision != nil && p.ActiveRole == programmeLead && m.staffID != "" {
 		panel, actions, err := sp.people.Supervision(ctx, p, m.staffID, m.userID, m.name)
 		if err != nil {

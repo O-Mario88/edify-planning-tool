@@ -67,8 +67,6 @@ type Rules struct {
 	PartnerLiveStatuses       []string         `json:"partner_live_statuses"`
 	NotActiveWorkStatuses     []string         `json:"not_active_work_statuses"`
 	RowVisitCountTypes        []string         `json:"row_visit_count_types"`
-	RowTrainingCountTypes     []string         `json:"row_training_count_types"`
-	RowAttendanceTypes        []string         `json:"row_attendance_types"`
 	LivePlanStatuses          []string         `json:"live_plan_statuses"`
 	NotScheduledStatuses      []string         `json:"not_scheduled_statuses"`
 	NotInThePlan              []string         `json:"not_in_the_plan"`

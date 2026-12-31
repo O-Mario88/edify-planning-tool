@@ -7,6 +7,7 @@
     "confirmed_for_advance",
     "submitted_to_accountant",
     "disbursed",
+    "accountability_pl_pending",
     "accountability_pending",
     "accounted"
   ],
@@ -27,6 +28,7 @@
   },
   "disbursed_advance_statuses": [
     "disbursed",
+    "accountability_pl_pending",
     "accountability_pending",
     "accounted",
     "reimbursement_submitted",
@@ -51,6 +53,7 @@
     "confirmed_for_advance",
     "submitted_to_accountant",
     "disbursed",
+    "accountability_pl_pending",
     "accountability_pending",
     "accounted"
   ],

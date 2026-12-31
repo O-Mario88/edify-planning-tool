@@ -1,8 +1,11 @@
 {
   "card_training_types": [
     "training",
+    "in_school_training",
     "school_improvement_training",
-    "cluster_training"
+    "cluster_training",
+    "core_training",
+    "cluster_training_ssa_collection"
   ],
   "completed_work_statuses": [
     "ia_verified",

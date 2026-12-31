@@ -3,8 +3,6 @@ package schoolprofile
 import (
 	"context"
 	"fmt"
-	"math"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -148,7 +146,8 @@ func (pr *scopeProfile) clusterRows(book ruleBook) []ranked {
 			}
 		}
 		r.current, r.previous = pyMean(current), pyMean(previous)
-		r.verdict = book.overallChange(r.previous, r.current)
+		was, now, _ := matched(previous, current)
+		r.verdict = book.overallChange(was, now)
 		if w := pr.clusterWork[id]; w != nil {
 			r.trainings, r.trainingsDone = w.trainings, w.trainingsDone
 		}
@@ -432,26 +431,11 @@ func (pr *scopeProfile) rail(l lens, schools, clusters []ranked, noSSA int) *scr
 	}
 	meters := []*screensv1.PageMeter{}
 	for _, r := range pr.cmp.rows {
-		v := 0.0
-		if r.current != nil {
-			v = *r.current
-		}
-		share := math.RoundToEven(v * 100 / 10)
-		meters = append(meters, &screensv1.PageMeter{
-			Label: r.label, Value: strconv.FormatFloat(v, 'f', 1, 64), Fraction: pyRound(share/100, 4),
-			Href: records + "intervention&key=" + url.QueryEscape(r.key),
-		})
+		meters = append(meters, r.meter(records))
 	}
-	current, previous := 0.0, 0.0
+	current := notMeasured
 	if pr.cmp.current != nil {
-		current = *pr.cmp.current
-	}
-	if pr.cmp.previous != nil {
-		previous = *pr.cmp.previous
-	}
-	moved := "0.00"
-	if pr.overall.delta != nil && *pr.overall.delta != 0 {
-		moved = signedTwoPlaces(*pr.overall.delta)
+		current = twoPlaces(*pr.cmp.current)
 	}
 	subtitle := label
 	if l.window.label != "" {
@@ -465,8 +449,8 @@ func (pr *scopeProfile) rail(l lens, schools, clusters []ranked, noSSA int) *scr
 		Title: "Profile Insights", Subtitle: subtitle,
 		Parts: []*screensv1.PageRailPart{
 			{
-				Key: "ssa", Title: "SSA Performance", Figure: strconv.FormatFloat(current, 'f', 2, 64), FigureHref: tabURL("ssa", ""),
-				FigureNote: "baseline " + strconv.FormatFloat(previous, 'f', 2, 64) + " · " + moved + " since " + previousLabel,
+				Key: "ssa", Title: "SSA Performance", Figure: current, FigureHref: tabURL("ssa", ""),
+				FigureNote: pr.cmp.baseline(pr.overall, previousLabel),
 				Meters:     meters, Note: "Each intervention out of 10; a line opens its schools.", Links: []*screensv1.PageLink{},
 			},
 			attentionPart,

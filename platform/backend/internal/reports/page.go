@@ -222,7 +222,7 @@ func (s *Service) achieved(ctx context.Context, scope schooldirectory.Scope, fy 
 		args = append(args, scope.CountryIDs())
 		where += " AND " + schoolprofile.ActivityInCountry(len(args))
 	}
-	assessed := "a.deleted_at IS NULL AND a.fy = $1 AND a.verification_status = 'confirmed' AND s.deleted_at IS NULL"
+	assessed := "a.deleted_at IS NULL AND a.fy = $1 AND a.verification_status = 'confirmed' AND s.deleted_at IS NULL AND s.operational_status IN ('active', 'reopened')"
 	if scope.CountryScope && scope.Country != "" {
 		assessed += " AND " + registry.SchoolIn("s", "$"+strconv.Itoa(len(args)))
 	}

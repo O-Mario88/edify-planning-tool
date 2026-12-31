@@ -1480,7 +1480,7 @@ PLANNING_SCHOOL_TRAINING_KINDS = (
     "project_activity",
 )
 #: The trainings a cluster card's Last Training reads.
-CARD_TRAINING_KINDS = ("training", "school_improvement_training", "cluster_training")
+CARD_TRAINING_KINDS = tuple(str(t) for t in TRAINING_TYPES)
 
 
 def cluster_planning(principal) -> list[dict]:
