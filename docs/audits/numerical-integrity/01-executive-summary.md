@@ -1,6 +1,6 @@
 # 1. Executive summary
 
-**Verdict: AMBER.** Every wrong figure that was found is corrected on this branch, and the figures leaders use most, in every area, now agree with an independent answer. The whole platform is not certified: a few definitions are still open, and Uganda's real data was not touched or read.
+**Verdict: AMBER.** Every wrong figure that was found is corrected on this branch, and the figures leaders use most, in every area, now agree with an independent answer. The whole platform is not certified: a few definitions are still open, and what a check of a copy of Uganda's data found is still to be decided.
 
 ## What was done
 
@@ -33,7 +33,7 @@ The main cause was the same each time: a page kept its own list of states or act
 
 1. **Definitions.** 995 of the 2,514 headline tiles have a written definition. The rest are listed without one.
 2. **Size.** With 50,000 schools the pages are right but some take 4 to 5 seconds. The app ran out of memory there with 50 readers; that is corrected, and 200 readers no longer stop it ([18](18-performance-benchmarks.md)).
-3. **Real data.** Uganda's own records have not been checked for faults. Document [19](19-production-data-repair-proposal.md) says how to do that without changing anything.
+3. **Real data.** A copy of Uganda's records was checked on 31 December 2026. Adding the new app changed no record and no total. The faulty records found are listed for the owner, not here, and none was repaired. See document [19](19-production-data-repair-proposal.md).
 
 Edwin approved the read right on `target_setting` and said where "Far Exceeded" starts on 31 December 2026 ([03](03-business-calculation-definitions.md)).
 

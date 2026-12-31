@@ -16,7 +16,7 @@ No known wrong figure is left uncorrected on this branch. Full certification is 
 
 | Open point | Who |
 |---|---|
-| Run step 1 of document 19 on a copy of Uganda's data | Edwin makes the copy, then the check can run |
+| Step 1 of document 19 is done. Decide on the records it found (step 2) | Edwin |
 
 ## Not verified
 

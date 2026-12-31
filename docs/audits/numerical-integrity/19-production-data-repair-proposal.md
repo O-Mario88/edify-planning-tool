@@ -16,6 +16,8 @@ Three things are stored and could hold an old figure:
 
 ## Step 1. Look, on a copy
 
+**Done on 31 December 2026**, on a copy of the newest backup, on the owner's computer. No record and no total changed when the new app was added, and the 22 checks of `integrity.py` found nothing. The figures that change were listed and explained for the owner. The results are the country's own, so they are not kept here. The copy was deleted. `compare_copy.sh` does item 4 below; `explain_copy.sql` splits the totals.
+
 1. Restore a copy of Uganda's database on a separate machine (`platform/tools/audit/rehearse_copy.sh`, already written and tried on made-up data).
 2. Run `platform/tools/audit/integrity.py` and `reconcile.py` on the copy, and open System Health.
 3. Report only counts: finished work without a date, work filed under another year or month, unknown states, scores outside 0 to 10, assessments filed under another year, money returned beyond an advance, activities with the same Salesforce ID.
