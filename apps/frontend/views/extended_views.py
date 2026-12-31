@@ -1328,9 +1328,7 @@ def reports_view(request):
             )
             aggregations[f"c_{i}_{j}"] = Count(
                 "id",
-                filter=kind
-                & Q(status__in=_REPORTS_ACHIEVED_STATUSES)
-                & p["filter"],
+                filter=kind & Q(status__in=_REPORTS_ACHIEVED_STATUSES) & p["filter"],
             )
     achieved_counts = activities_fy.aggregate(**aggregations)
     assessments = SsaRecord.objects.filter(

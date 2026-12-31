@@ -7,7 +7,10 @@ from pathlib import Path
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from apps.planning.management.commands.export_work_count_rules import EXPORT_PATH, rendered
+from apps.planning.management.commands.export_work_count_rules import (
+    EXPORT_PATH,
+    rendered,
+)
 
 
 class WorkCountRulesExportTest(SimpleTestCase):
