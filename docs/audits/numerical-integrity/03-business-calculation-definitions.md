@@ -45,7 +45,7 @@ The lists are written once in the existing application (`apps/planning/country_o
 ## Agreed during this audit
 
 - Every approved kind of visit, training and meeting counts toward a person's performance. Confirmed by Edwin on 31 December 2026. Before: 2 of 15 visit types, 5 of 6 training types and 1 of 2 meeting types.
-- A team's achievement is the average of its people's results, for the month, the quarter and the year alike. Chosen by Edwin on 31 December 2026. Before, the quarter divided the team's work by the team's target (75% and 95.45% in the brief's example; 298% and 367% on the made-up data).
+- A team's achievement is the average of its people's results, for the month, the quarter and the year alike. Chosen by Edwin on 31 December 2026. Each person's share is rounded only once, at the end (NUM-054). Before, the quarter divided the team's work by the team's target (75% and 95.45% in the brief's example; 298% and 367% on the made-up data).
 
 ## Definitions that need an answer
 
@@ -56,4 +56,5 @@ The lists are written once in the existing application (`apps/planning/country_o
 | Should a country's target equal the sum of its people's? | It need not. A target of 240 set for the country stands beside officers' targets that add up to 400, and the split by region shows the 400. |
 | How should projects be averaged? | "Avg Annual SSA Delta" gives each project the same weight, whatever its number of schools. |
 | Does a loan in default count as "Schools With Loans"? | Not on the cluster pages. The money it paid out does count. |
+| Does a person with no target this month pull a district down? | On "Districts most behind" such a person counts as 0%. In the team's own percentage they are left out. |
 | Should Cluster "Avg SSA" use this year only? | It uses each school's latest score of any year. |

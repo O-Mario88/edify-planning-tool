@@ -1,8 +1,8 @@
 # 16. Defects and corrections
 
-53 defects were found and all are corrected on this branch: 32 high (P1) and 21 medium (P2). None is in production, because nothing of this branch is.
+54 defects were found and all are corrected on this branch: 32 high (P1) and 22 medium (P2). None is in production, because nothing of this branch is.
 
-**How to read it.** *Shown* is what the version before this work (commit `07788a16`) showed on the made-up data of this audit; *right* is the answer worked out from the records themselves. Where the two columns hold numbers, both versions were run on the same database. Where they hold words, the fault was found by reading the calculation, or shows only with records the made-up data does not hold; the test named beside it covers the rule. To see any of them, open the page as the role named with the data of `platform/tools/audit/numbers/dataset.py`; NUM-039 to NUM-053 also need `more.py` beside it. Files are under `platform/backend/` unless they start with `apps/` or `platform/`.
+**How to read it.** *Shown* is what the version before this work (commit `07788a16`) showed on the made-up data of this audit; *right* is the answer worked out from the records themselves. Where the two columns hold numbers, both versions were run on the same database. Where they hold words, the fault was found by reading the calculation, or shows only with records the made-up data does not hold; the test named beside it covers the rule. To see any of them, open the page as the role named with the data of `platform/tools/audit/numbers/dataset.py`; NUM-039 to NUM-054 also need `more.py` beside it. Files are under `platform/backend/` unless they start with `apps/` or `platform/`.
 
 P1: a leader could decide wrongly from the figure. P2: wrong, with a small effect or in a rare case.
 
@@ -63,6 +63,7 @@ P1: a leader could decide wrongly from the figure. P2: wrong, with a small effec
 | NUM-051 | Total Funds This Month, Pending | /disbursements | short past 200 and 25 | all of them | not a single figure | n/a | P1 |
 | NUM-052 | Budget used: what it is a share of | /dashboard, /regional and a country's page | of what was approved | of what was requested | not a single figure | n/a | P2 |
 | NUM-053 | Current quarter | /team-targets | 367% | 298% | not a single figure | n/a | P2 |
+| NUM-054 | Team percentages | /team-targets, /dashboard, planning oversight | 34% | 33% | not a single figure | n/a | P2 |
 
 ## Each defect
 
@@ -701,6 +702,18 @@ P1: a leader could decide wrongly from the figure. P2: wrong, with a small effec
 - **Test:** `teamtargets/figures_test.go`, `platform/tools/audit/numbers/check.py`.
 - **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
 - **Status:** corrected and tested. Chosen by Edwin on 31 December 2026. In the older application the tile Monthly Targets Achieved changed with it.
+
+### NUM-054 · P2 · Targets: Team percentages
+
+- **Page and roles:** /team-targets, /dashboard, planning oversight. PL, CD, Regional roles.
+- **Formula before:** Average of the people's percentages, each rounded first.
+- **Correct formula:** Average of the people's percentages, rounded once.
+- **Shown / right:** 34% / 33%.
+- **Cause:** Each person was rounded to a whole percent before the average, so a team could be one point off. The example is 2 of 4 and 1 of 6.
+- **Corrected in:** `internal/targets/member.go`, `internal/teamtargets`, `apps/targets/my_targets.py`, `apps/targets/team_targets.py`.
+- **Test:** `teamtargets/figures_test.go`, `apps/targets/test_team_targets_page.py`.
+- **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
+- **Status:** corrected and tested. Also the districts most behind and a person's core schools on that page.
 
 ## Watching for new faults
 

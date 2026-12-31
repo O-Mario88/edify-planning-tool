@@ -7,7 +7,7 @@
 - Every page of 18 kinds of user was opened on made-up data and every number on it was listed: 10,197 figures on 258 kinds of page ([metric-register.csv](metric-register.csv)).
 - The made-up country has 500 schools and known right answers, also for loans, targets, special projects, online learning, HR, fund requests and Partner costs, worked out from its records and not from the app's own queries.
 - 115 main figures are compared with those answers, and **all 115 agree**. The first 72 were also read on the version before, with the same database: 23 were right.
-- 53 faults were corrected where the figure is worked out, not on the screen ([16](16-defects-and-corrections.md)).
+- 54 faults were corrected where the figure is worked out, not on the screen ([16](16-defects-and-corrections.md)).
 - One set of counting rules now says what "planned", "completed", "approved", "visit", "training" and "meeting" mean, and the pages ask it ([03](03-business-calculation-definitions.md)).
 
 ## The faults that mattered most

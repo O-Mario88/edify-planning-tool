@@ -95,7 +95,7 @@ func (d *data) corePackages(ctx context.Context, db schooldirectory.Querier) (co
 	defer rows.Close()
 	type plan struct {
 		school string
-		pct    int
+		pct    float64
 	}
 	plans := []plan{}
 	for rows.Next() {
@@ -109,9 +109,9 @@ func (d *data) corePackages(ctx context.Context, db schooldirectory.Querier) (co
 		if baseline {
 			done++
 		}
-		pct := pyRound(float64(done) / 9 * 100)
+		pct := float64(done) / 9 * 100
 		out.total++
-		if pct >= max(0, pace-20) {
+		if pyRound(pct) >= max(0, pace-20) {
 			out.onTrack++
 		}
 		name := d.port.names[code]
@@ -132,7 +132,7 @@ func (d *data) corePackages(ctx context.Context, db schooldirectory.Querier) (co
 			}
 			names[n] = true
 		}
-		sum, n := 0, 0
+		sum, n := 0.0, 0
 		for _, p := range plans {
 			if names[p.school] {
 				sum += p.pct
@@ -140,7 +140,7 @@ func (d *data) corePackages(ctx context.Context, db schooldirectory.Querier) (co
 			}
 		}
 		if n > 0 {
-			v := pyRound(float64(sum) / float64(n))
+			v := pyRound(sum / float64(n))
 			r.corePct = &v
 		}
 	}

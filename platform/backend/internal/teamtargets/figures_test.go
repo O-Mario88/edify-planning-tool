@@ -24,4 +24,10 @@ func TestATeamsResultIsTheAverageOfItsPeople(t *testing.T) {
 			t.Errorf("%s: %d%%, %d of %d", name, pct, done, target)
 		}
 	}
+	// 2 of 4 and 1 of 6 are 50% and 16.7%: 33% together. Rounded one by one
+	// first, they would read 34%.
+	two := team{rows: []*row{person(4, 2), person(6, 1)}, areas: area, metricAreas: area}
+	if pct, _, _ := two.weighted([]int{2}); pct != 33 {
+		t.Errorf("rounded before averaging: %d%%", pct)
+	}
 }

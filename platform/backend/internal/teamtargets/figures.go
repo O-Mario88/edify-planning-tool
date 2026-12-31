@@ -53,9 +53,9 @@ func (t team) series(achieved bool) targets.Series {
 // weighted is team_wpct: each member's priority-weighted result for the
 // months averaged (those with no target left out), and the totals.
 func (t team) weighted(months []int) (int, int, int) {
-	sum, n, achieved, target := 0, 0, 0, 0
+	sum, n, achieved, target := 0.0, 0, 0, 0
 	for _, r := range t.rows {
-		pct, a, tg := targets.WeightedPct(r.MetricAreas, r.Targets, r.Achieved, months)
+		pct, a, tg := targets.WeightedExact(r.MetricAreas, r.Targets, r.Achieved, months)
 		achieved += a
 		target += tg
 		if pct != nil {
@@ -66,7 +66,7 @@ func (t team) weighted(months []int) (int, int, int) {
 	if n == 0 {
 		return 0, achieved, target
 	}
-	return pyRound(float64(sum) / float64(n)), achieved, target
+	return pyRound(sum / float64(n)), achieved, target
 }
 
 // statusIn is whether a member's month status is one of these.

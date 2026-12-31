@@ -7,7 +7,7 @@ No known wrong figure is left uncorrected on this branch. Full certification is 
 ## What supports it
 
 - 115 of 115 main figures agree with an independent answer. Of the first 72, 23 did before.
-- 53 faults corrected at their source. 47 have an automatic test or a comparison that fails if they return.
+- 54 faults corrected at their source. 48 have an automatic test or a comparison that fails if they return.
 - The counting rules are written once, and a test fails when the old and the new app differ.
 - Figures held while 200 people read at once, and with 1 million activities.
 - Money: exact numbers, no mixed currencies, and the balance of advances adds up.

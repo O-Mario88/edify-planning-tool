@@ -319,7 +319,9 @@ class TeamTargetsPageTest(TestCase):
         visits = self._area(page, "school_visits")
         self.assertEqual((visits["target"], visits["achieved"]), (10, 3))
         monthly_kpi = next(k for k in page["kpis"] if k["key"] == "monthly")
-        self.assertEqual(monthly_kpi["value"], "30%")
+        # The average of the two people (2 of 4 and 1 of 6), rounded once: not
+        # the 30% of their pooled work (owner, 2026-12-31).
+        self.assertEqual(monthly_kpi["value"], "33%")
 
     def test_team_member_filter_recalculates_the_entire_reporting_scope(self):
         self._monthly(self.cceo1, "school_visits", JULY, 4)

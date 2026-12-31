@@ -9,12 +9,22 @@ All runs were on 31 December 2026, on a local machine with throwaway databases.
 | Go tests against a real database | 490 passed, 101 were skipped, 2 failed. Both fail without this work. See below. |
 | Go tests of several countries (`countrybuild`, `frontdoor`, `countryhost`) | All pass in the first round; not run again. The web browser part was left out: the web app was not built here. |
 | `go vet` | Clean |
-| Older application, all apps | DJANGO |
+| Older application, the seven apps this work changes in the second round | 1,886 tests, 9 fail. All 9 fail without this work too. See below. |
+| Older application, tests of other apps that read team percentages | 153, all pass |
 | `ruff` on the changed Python files | Clean |
 
 The two that still fail: `TestAReturnedExhibitionGoesBackToWhoDecidesOnTheChange` picks 26 January 2027, a public holiday, and `TestStep5MultiCountryAnalyticsGRPCAndSLOBenchmarks` meets a database that another test changed and passes on its own.
 
 Two tests were corrected in the second round because they met what other tests had left: one used a school name too close to another test's, and one followed a link to work that another test had deleted a moment before. The Regional Program Lead's readings are kept for up to a minute, on purpose.
+
+After that run team percentages were changed once more (NUM-054). The Go tests without a database, the comparison of the main figures and the 15 database tests of team targets, analytics and planning oversight were run again: 12 pass and 3 are skipped. The other database tests were not run again.
+
+**The older application.** The seven apps are targets, projects, clusters, fund_requests, team_performance, professional_development and hr. The first run of six of them reported 73 failures, because the test database was left without its starting data by a run that had been stopped. The 15 test files concerned were run again on a new database, and 9 tests still fail. The same 9 fail on the version before this work (`07788a16`):
+
+- Four in `apps.team_performance.test_report` expect a number of schools and read 0.
+- Three in `apps.fund_requests.test_plan_change_takes_request_back`: two pick a public holiday, and one asks for a request that is already sent.
+- `test_rescheduling_moves_the_period_without_duplicating_cost` in `apps.clusters`.
+- The new application's copy of the Partner payment rules is out of date.
 
 ## The first round: the five that failed
 
