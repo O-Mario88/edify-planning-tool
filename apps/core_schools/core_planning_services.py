@@ -2027,7 +2027,9 @@ class CoreStaffPartnerPerformanceService:
         # measured yet, so the delta stays None and the KPI says so.
         avg_staff = sum(staff_deltas) / len(staff_deltas) if staff_deltas else 0
         avg_partner = sum(partner_deltas) / len(partner_deltas) if partner_deltas else 0
-        delta = (avg_staff - avg_partner) if (staff_deltas or partner_deltas) else None
+        # With only one side measured there is nothing to compare either: the
+        # side that is missing is not a change of 0.
+        delta = (avg_staff - avg_partner) if (staff_deltas and partner_deltas) else None
 
         # Organization benchmark: the average verified core score across the
         # whole scoped cohort — every row compares against this one number.
@@ -2145,10 +2147,9 @@ class CoreStaffPartnerPerformanceService:
         # Regions: scoped to THIS cohort's schools and verified records only
         # (the previous version averaged every SSA in the region, scoped or
         # not). Regions with no scored core schools read as insufficient.
-        # Confirmed records only, and EVERY confirmed record rather than the
-        # latest per school — different from the staff/partner figure above
-        # on purpose, so it is aggregated separately. One grouped query
-        # replaces a count plus an average per region.
+        # The latest confirmed record per school, as the organisation average
+        # each region is compared with: a school assessed every year counts
+        # once. One grouped query replaces a count plus an average per region.
         region_schools: dict[str, list[str]] = {}
         for school_id, _owner_id, region_id in cohort:
             if region_id:
@@ -2157,9 +2158,9 @@ class CoreStaffPartnerPerformanceService:
         region_averages = {
             row["school__region_id"]: row["avg"]
             for row in SsaRecord.objects.filter(
-                school_id__in=cohort_ids,
-                deleted_at__isnull=True,
-                verification_status="confirmed",
+                id__in=CoreAssessmentService._latest_records(core_schools_qs).values(
+                    "id"
+                )
             )
             .values("school__region_id")
             .annotate(avg=Avg("average_score"))

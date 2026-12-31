@@ -4,14 +4,17 @@ package integration
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/encoding/protojson"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1/screensv1connect"
@@ -50,6 +53,64 @@ func TestSystemHealthCountsTheExceptions(t *testing.T) {
 		t.Fatalf("staging moved the count from %d to %d", before, after)
 	}
 	r.shows("admin", path, "Health Tester — Forgotten course (45d)")
+}
+
+// Records that make a figure wrong wherever it shows are counted: work with
+// no date, work and assessments filed under a year or month they are not in.
+func TestSystemHealthCountsTheRecordsThatMakeFiguresWrong(t *testing.T) {
+	r := asPeople(t)
+	const path = "/system-health"
+	result := func(title string) string {
+		t.Helper()
+		text, err := r.get("admin", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var page screensv1.GetPageResponse
+		if err := protojson.Unmarshal([]byte(text), &page); err != nil {
+			t.Fatal(err)
+		}
+		for _, block := range page.GetBlocks() {
+			for _, row := range block.GetTable().GetRows() {
+				if cells := row.GetCells(); len(cells) == 3 && strings.HasSuffix(cells[0].GetText(), ". "+title) {
+					return cells[2].GetText()
+				}
+			}
+		}
+		t.Fatalf("the ledger has no line %q", title)
+		return ""
+	}
+	number := func(title string) (n int) {
+		t.Helper()
+		if text := result(title); text != "Clean" {
+			if _, err := fmt.Sscan(text, &n); err != nil {
+				t.Fatalf("%s: %q", title, text)
+			}
+		}
+		return n
+	}
+	lines := []string{"Finished work without a date", "Work filed under another fiscal year than its date", "Work filed under another month than its date", "SSA filed under another fiscal year than its date"}
+	before := map[string]int{}
+	for _, l := range lines {
+		before[l] = number(l)
+	}
+	visit := func(more map[string]any) {
+		row := map[string]any{"activity_type": "school_visit", "fy": "2027", "quarter": "Q1", "delivery_type": "staff", "status": "ia_verified", "month": 10, "planned_date": "2026-10-01"}
+		for k, v := range more {
+			row[k] = v
+		}
+		stage(t, "activity", row)
+	}
+	visit(nil)                                                                                     // The first day of the year, filed as it should be.
+	visit(map[string]any{"planned_date": "2026-09-30", "fy": "2026", "quarter": "Q4", "month": 9}) // The last day of the year before.
+	visit(map[string]any{"planned_date": nil})
+	visit(map[string]any{"planned_date": "2026-09-30", "month": 9})
+	visit(map[string]any{"month": 11})
+	for l, added := range map[string]int{lines[0]: 1, lines[1]: 1, lines[2]: 1, lines[3]: 0} {
+		if n := number(l); n != before[l]+added {
+			t.Errorf("%s: %d after %d, want %d more", l, n, before[l], added)
+		}
+	}
 }
 
 // The scheduler's check of the audit chain agrees with every row the gateway

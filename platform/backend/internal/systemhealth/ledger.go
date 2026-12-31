@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // exception is one line of the Operational Exception Ledger: what is wrong
@@ -187,6 +189,32 @@ var ledger = []exception{
       AND btrim(COALESCE(c.responsible_staff_id, '')) NOT IN ('', btrim(COALESCE(s.account_owner_id, '')))
       AND NOT EXISTS (SELECT 1 FROM staff_profile p WHERE p.deleted_at IS NULL AND btrim(s.account_owner_id) IN (p.id, p.user_id)
         AND btrim(c.responsible_staff_id) IN (p.id, p.user_id))`},
+	// Records that make a figure wrong wherever it shows. They are counted
+	// here and corrected by the person who owns them, never by the platform.
+	{"Finished work without a date", "Work with no date is in no month, quarter or plan, so its totals leave it out.", "Item", "",
+		activitiesWhere(workcount.HandedIn("a") + ` AND NOT ` + workcount.Dated("a"))},
+	{"Work filed under another fiscal year than its date", "The year runs from 1 October to 30 September. Such work counts in a year it was not done in.", "Item", "",
+		activitiesWhere(workcount.Planned("a") + ` AND a.fy <> ` + fiscalYear(workDay))},
+	{"Work filed under another month than its date", "Monthly totals and lists disagree about such work.", "Item", "",
+		activitiesWhere(workcount.Planned("a") + ` AND a.month <> extract(month FROM ` + workDay + `)`)},
+	{"Activities in a state no page knows", "Work in an unknown state is in no total: not planned, done or called off.", "Item", "",
+		activitiesWhere(`NOT (a.status = ANY(@known_states))`)},
+	{"SSA filed under another fiscal year than its date", "Such an assessment is compared with the wrong year.", "Record", "",
+		`SELECT count(*) FROM ssa_record r WHERE r.deleted_at IS NULL AND r.date_of_ssa IS NOT NULL AND r.fy <> ` + fiscalYear(`(r.date_of_ssa AT TIME ZONE @zone)::date`)},
+	{"SSA scores outside 0 to 10", "One such score moves every average it is part of.", "Record", "",
+		`SELECT count(*) FROM ssa_record r WHERE r.deleted_at IS NULL AND r.average_score NOT BETWEEN 0 AND 10`},
+	{"Advances returned beyond what was left", "Money was returned although the receipts and the return together come to more than was paid out. An over-spend is repaid, never returned.", "Item", "",
+		`SELECT count(*) FROM advance_request r WHERE COALESCE(r.returned_amount, 0) > 0 AND COALESCE(r.accounted_amount, 0) + r.returned_amount > COALESCE(r.disbursed_amount, 0)`},
+}
+
+// workDay is the day an activity counts on: the one it is planned for, else
+// the one it was scheduled on.
+const workDay = `COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE @zone)::date)`
+
+// fiscalYear is SQL: the name of the fiscal year day is in. The year that
+// ends on 30 September 2027 is 2027.
+func fiscalYear(day string) string {
+	return `(extract(year FROM ` + day + `) + CASE WHEN extract(month FROM ` + day + `) >= 10 THEN 1 ELSE 0 END)::int::text`
 }
 
 // counts reads every one of list's counts in one statement; an entry that is
