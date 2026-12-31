@@ -6,7 +6,7 @@ import (
 )
 
 func TestTheBandsAreTheOwners(t *testing.T) {
-	for pct, want := range map[float64]string{0: "Not Met", 89.99: "Not Met", 90: "Met Some Targets", 99.99: "Met Some Targets", 100: "Met Target", 100.01: "Exceeded", 119.99: "Exceeded", 120: "Far Exceeded", 340: "Far Exceeded"} {
+	for pct, want := range map[float64]string{0: "Not Met", 89.99: "Not Met", 90: "Met Some Targets", 99.99: "Met Some Targets", 100: "Met Target", 100.01: "Exceeded", 130: "Exceeded", 130.01: "Far Exceeded", 340: "Far Exceeded"} {
 		if got, _ := UsualBands.Rate(f(pct)); got != want {
 			t.Errorf("%v%% is %q, want %q", pct, got, want)
 		}

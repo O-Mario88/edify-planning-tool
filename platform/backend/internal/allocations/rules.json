@@ -22,8 +22,8 @@
       "tone": "success"
     },
     {
-      "bound": "150",
-      "inclusive": false,
+      "bound": "130",
+      "inclusive": true,
       "key": "exceeded",
       "label": "Exceeded",
       "tone": "success"

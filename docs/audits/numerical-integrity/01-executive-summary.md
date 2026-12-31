@@ -1,6 +1,6 @@
 # 1. Executive summary
 
-**Verdict: AMBER.** Every wrong figure that was found is corrected on this branch, and the figures leaders use most, in every area, now agree with an independent answer. The whole platform is not certified: some choices wait for approval, and Uganda's real data was not touched or read.
+**Verdict: AMBER.** Every wrong figure that was found is corrected on this branch, and the figures leaders use most, in every area, now agree with an independent answer. The whole platform is not certified: a few definitions are still open, and Uganda's real data was not touched or read.
 
 ## What was done
 
@@ -31,10 +31,10 @@ The main cause was the same each time: a page kept its own list of states or act
 
 ## What keeps it from GREEN
 
-1. **Approval.** A database read right on `target_setting` must be agreed before production.
-2. **One choice that is Edwin's.** Where "Far Exceeded" starts ([03](03-business-calculation-definitions.md)).
-3. **Definitions.** 995 of the 2,514 headline tiles have a written definition. The rest are listed without one.
-4. **Size.** With 50,000 schools the pages are right but some take 4 to 5 seconds. The app ran out of memory there with 50 readers; that is corrected, and 200 readers no longer stop it ([18](18-performance-benchmarks.md)).
-5. **Real data.** Uganda's own records have not been checked for faults. Document [19](19-production-data-repair-proposal.md) says how to do that without changing anything.
+1. **Definitions.** 995 of the 2,514 headline tiles have a written definition. The rest are listed without one.
+2. **Size.** With 50,000 schools the pages are right but some take 4 to 5 seconds. The app ran out of memory there with 50 readers; that is corrected, and 200 readers no longer stop it ([18](18-performance-benchmarks.md)).
+3. **Real data.** Uganda's own records have not been checked for faults. Document [19](19-production-data-repair-proposal.md) says how to do that without changing anything.
+
+Edwin approved the read right on `target_setting` and said where "Far Exceeded" starts on 31 December 2026 ([03](03-business-calculation-definitions.md)).
 
 Production was not opened, read or changed.

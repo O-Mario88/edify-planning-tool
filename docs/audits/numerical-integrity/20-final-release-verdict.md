@@ -16,8 +16,6 @@ No known wrong figure is left uncorrected on this branch. Full certification is 
 
 | Open point | Who |
 |---|---|
-| Approve the read right on `target_setting` (`platform/deploy/db/roles.sql`) | Edwin |
-| Confirm or change the 120% start of "Far Exceeded" | Edwin |
 | Run step 1 of document 19 on a copy of Uganda's data | Edwin makes the copy, then the check can run |
 
 ## Not verified
@@ -36,4 +34,4 @@ These were read, or are covered by the existing tests, but no independent answer
 
 ## Release
 
-Not to be released as it is. It is a draft that builds on another draft (PR 344), and it needs the approvals above.
+Not to be released as it is. It is a draft that builds on another draft (PR 344), and the point above is still open.

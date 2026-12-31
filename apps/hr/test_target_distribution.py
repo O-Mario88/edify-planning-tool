@@ -296,9 +296,11 @@ class ClassificationTests(SimpleTestCase):
             (100, "met"),
             (100.00, "met"),
             (100.01, "exceeded"),
-            (149.99, "exceeded"),
+            (129.99, "exceeded"),
+            (130, "exceeded"),
+            (130.00, "exceeded"),
+            (130.01, "far_exceeded"),
             (150, "far_exceeded"),
-            (150.00, "far_exceeded"),
             (210, "far_exceeded"),
         ]
         for pct, expected in cases:

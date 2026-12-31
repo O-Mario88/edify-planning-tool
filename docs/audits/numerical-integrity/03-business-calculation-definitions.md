@@ -46,12 +46,12 @@ The lists are written once in the existing application (`apps/planning/country_o
 
 - Every approved kind of visit, training and meeting counts toward a person's performance. Confirmed by Edwin on 31 December 2026. Before: 2 of 15 visit types, 5 of 6 training types and 1 of 2 meeting types.
 - A team's achievement is the average of its people's results, for the month, the quarter and the year alike. Chosen by Edwin on 31 December 2026. Each person's share is rounded only once, at the end (NUM-054). Before, the quarter divided the team's work by the team's target (75% and 95.45% in the brief's example; 298% and 367% on the made-up data).
+- "Far Exceeded" is more than 30% over what was expected: above 130%. Exactly 130% is Exceeded. Said by Edwin on 31 December 2026. Before, a person's priorities used 150% and the region's page 120%. The Vice President can still set another limit for a region.
 
 ## Definitions that need an answer
 
 | Question | What the app does now |
 |---|---|
-| Where does "Far Exceeded" start? | At 120%, an existing setting that a region can change. The brief says not to invent a limit, so it was neither changed nor confirmed. |
 | Should a quarter be compared with the year's target on Reports? | It is, and the page says so. |
 | Should a country's target equal the sum of its people's? | It need not. A target of 240 set for the country stands beside officers' targets that add up to 400, and the split by region shows the 400. |
 | How should projects be averaged? | "Avg Annual SSA Delta" gives each project the same weight, whatever its number of schools. |

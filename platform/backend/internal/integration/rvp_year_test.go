@@ -141,9 +141,9 @@ func TestTheRegionSetsItsRatingBands(t *testing.T) {
 	r.refuses("rvp", at, set("100", "120", "100"), "between 1 and 99%")
 	r.refuses("rvp", at, set("90", "100", "100"), "between 101 and 1000%")
 	r.refuses("rvp", at, set("90", "120", "90"), "between 100 and 200%")
-	r.shows("rvp", "/regional/priorities", "under 90% Not Met", "from 120% Far Exceeded")
-	r.saves("rvp", at, set("85", "130", "110"))
-	r.shows("rvp", "/regional/priorities", "under 85% Not Met", "from 130% Far Exceeded", "at most 110%")
+	r.shows("rvp", "/regional/priorities", "under 90% Not Met", "above 130% Far Exceeded")
+	r.saves("rvp", at, set("85", "140", "110"))
+	r.shows("rvp", "/regional/priorities", "under 85% Not Met", "above 140% Far Exceeded", "at most 110%")
 }
 
 // The Vice President's menu has eight entries, and every page it had is a

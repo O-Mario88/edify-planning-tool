@@ -6,7 +6,7 @@
 | Only approved work earns | Yes, on every page that shows an achievement. |
 | Above 100% | Shown as it is, for example 105%. Only the drawn bar stops at its end. |
 | Bands | Below 90 Not Met; 90 to below 100 Met Some Targets; 100 Met Target; above 100 Exceeded (`regional/totals_test.go`). |
-| Far Exceeded | Exists at 120% as a setting of the region. Not confirmed; see document [03](03-business-calculation-definitions.md). |
+| Far Exceeded | Above 130%, for people and for the region; see document [03](03-business-calculation-definitions.md). |
 | No target | N/A, not 0%. |
 | Supervisor's result | The average of the people's results. See document 03. |
 

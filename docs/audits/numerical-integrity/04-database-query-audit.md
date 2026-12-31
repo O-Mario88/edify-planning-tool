@@ -25,7 +25,7 @@ No new constraint or migration is proposed. Rules that no constraint holds, such
 
 ## One change to a database right
 
-`platform/deploy/db/roles.sql`: the read-only role may also read `scope_type` and `scope_id` of `target_setting`, so that Reports does not add a target to its own parts. **It needs approval before production.**
+`platform/deploy/db/roles.sql`: the read-only role may also read `scope_type` and `scope_id` of `target_setting`, so that Reports does not add a target to its own parts. Approved by Edwin for production on 31 December 2026, as at commit `908aa937`. It is not applied yet.
 
 ## Not covered
 

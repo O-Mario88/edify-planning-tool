@@ -209,7 +209,7 @@ P1: a leader could decide wrongly from the figure. P2: wrong, with a small effec
 - **Corrected in:** `internal/reports/page.go`, `platform/deploy/db/roles.sql`.
 - **Test:** `reports/targets_integration_test.go`.
 - **Old data:** None. The figure is worked out when the page opens; no stored record is wrong.
-- **Status:** corrected and tested. Needs a wider read right on `target_setting`, which waits for approval.
+- **Status:** corrected and tested. Its wider read right on `target_setting` was approved by Edwin on 31 December 2026.
 
 ### NUM-013 · P1 · Vice President: Teachers Trained
 
