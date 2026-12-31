@@ -28,7 +28,7 @@ var vpViews = [][2]string{{mapView, "Map"}, {"operations", "Operations"}}
 // pages, so that both read the same numbers (internal/todos).
 type Measures interface {
 	CountryAchievement(ctx context.Context, p auth.Principal, country, fy string, now time.Time) (pct float64, ok bool, err error)
-	BudgetUse(ctx context.Context, country, fy string) (int, error)
+	BudgetUse(ctx context.Context, country, fy string) (*int, error)
 }
 
 // VicePresident is the Regional Vice President's dashboard
@@ -55,7 +55,7 @@ type vpFigures struct {
 	directors                 []string
 	overall                   float64
 	overallSet                bool
-	budgetUse                 int
+	budgetUse                 *int
 	budgets                   vpBudgets
 	learners                  int64
 	cost                      []vpCost
@@ -207,7 +207,7 @@ func (d *vpFigures) pulse() *screensv1.PageBlock {
 		metric("Annual Budget Status", fmt.Sprintf("%d / %d", b.annual["approved_by_rvp"], b.annuals()),
 			fmt.Sprintf("%d submitted · %d returned", b.annual["submitted_to_rvp"], b.annual["returned_by_rvp"]), "info"),
 		metric("Special Projects On Track", fmt.Sprintf("%d / %d", good, len(d.projects)), "execution + verified annual impact", "info"),
-		metric("Budget Utilization", fmt.Sprintf("%d%%", d.budgetUse), "disbursed vs approved, or requested while none is approved", "info"),
+		metric("Budget Utilization", budgetText(d.budgetUse), "disbursed vs approved, or requested while none is approved", "info"),
 		metric("Schools Impacted", count(d.work.reached), "verified activity", "info"),
 		metric("Teachers Trained", commas(d.work.teachers), "verified attendance", "success"),
 		metric("High-Risk Regions", count(len(d.highRisk())), "high risk or critical", warnIf(len(d.highRisk()) > 0, "danger")))
@@ -266,8 +266,8 @@ func (d *vpFigures) ranking() *screensv1.PageBlock {
 		if r.ssa != nil {
 			ssa = strconv.FormatFloat(*r.ssa, 'f', 1, 64) + "/10"
 		}
-		row := pagedraw.Row(strconv.Itoa(i+1), r.name, strconv.Itoa(r.score), r.status, count(r.schools), fmt.Sprintf("%d%%", r.executed()),
-			fmt.Sprintf("%d%%", r.checked()), ssa, fmt.Sprintf("%d%%", r.recorded()))
+		row := pagedraw.Row(strconv.Itoa(i+1), r.name, strconv.Itoa(r.score), r.status, count(r.schools), shareOf(r.done, r.planned),
+			shareOf(r.ver, r.done), ssa, shareOf(r.sfID, r.done))
 		row.Cells[3] = badge(r.status, r.tone)
 		table.Rows = append(table.Rows, row)
 	}
@@ -391,8 +391,8 @@ func (v VicePresident) directorTable(ctx context.Context, d *vpFigures, query ur
 	w := d.work
 	risk, tone := d.directorRisk()
 	for _, name := range d.directors {
-		row := pagedraw.Row(name, d.country, reached, count(w.done), fmt.Sprintf("%d%%", share(w.verified, w.done)), fmt.Sprintf("%d%%", recordedShare(w.recorded, w.done)),
-			count(w.done-w.recorded+w.awaitingIA+requests), fmt.Sprintf("%d%%", d.budgetUse), risk)
+		row := pagedraw.Row(name, d.country, reached, count(w.done), shareOf(w.verified, w.done), shareOf(w.recorded, w.done),
+			count(w.done-w.recorded+w.awaitingIA+requests), budgetText(d.budgetUse), risk)
 		row.Cells[8] = badge(risk, tone)
 		table.Rows = append(table.Rows, row)
 	}
@@ -569,6 +569,14 @@ func percent(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + "%
 
 // recordedShare is the share of done work with a Salesforce ID; all of it
 // when nothing is done yet.
+// budgetText is the share of the budget used, N/A while there is none.
+func budgetText(used *int) string {
+	if used == nil {
+		return "N/A"
+	}
+	return strconv.Itoa(*used) + "%"
+}
+
 func recordedShare(have, done int) int {
 	if done == 0 {
 		return 100

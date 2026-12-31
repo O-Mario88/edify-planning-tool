@@ -67,8 +67,9 @@ func (p planning) gap() string {
 // stat is one intervention's average and count below 5.5 over a cluster's
 // latest confirmed assessments.
 type stat struct {
-	avg   float64
-	below int
+	avg    float64
+	below  int
+	scored int
 }
 
 // card is ClusterDashboardService.build_cluster_cards' card.
@@ -76,12 +77,16 @@ type card struct {
 	cluster
 	schools, staff int
 	avgSSA         *float64
-	lastMeeting    *time.Time
-	lastTraining   *time.Time
-	meetingsFY     int
-	stats          map[string]stat
-	facilitator    string
-	plan           planning
+	// ssaMean and ssaSchools are the unrounded average and the schools in it, so
+	// several clusters average over their schools and not over the clusters.
+	ssaMean      float64
+	ssaSchools   int
+	lastMeeting  *time.Time
+	lastTraining *time.Time
+	meetingsFY   int
+	stats        map[string]stat
+	facilitator  string
+	plan         planning
 }
 
 // risk is cluster_views.get_cluster_risk.
@@ -328,19 +333,20 @@ ORDER BY ssa_record.school_id ASC, ssa_record.date_of_ssa DESC, ssa_record.creat
 	}
 	if len(latest) > 0 {
 		if err := each(ctx, q, "the cards' SSA averages", `
-SELECT "school"."cluster_id", AVG("ssa_record"."average_score") FROM "ssa_record"
+SELECT "school"."cluster_id", AVG("ssa_record"."average_score"), COUNT("ssa_record"."average_score") FROM "ssa_record"
 INNER JOIN "school" ON ("ssa_record"."school_id" = "school"."id")
 WHERE ("ssa_record"."deleted_at" IS NULL AND "ssa_record"."id" IN (SELECT unnest($1::varchar[]))) GROUP BY 1`,
 			func(rows pgx.Rows) error {
 				var clusterID *string
 				var avg *float64
-				if err := rows.Scan(&clusterID, &avg); err != nil {
+				var schools int
+				if err := rows.Scan(&clusterID, &avg, &schools); err != nil {
 					return err
 				}
 				if clusterID != nil && avg != nil {
 					if i, ok := at[*clusterID]; ok {
 						v := schooldirectory.PyRound1(*avg)
-						out[i].avgSSA = &v
+						out[i].avgSSA, out[i].ssaMean, out[i].ssaSchools = &v, *avg, schools
 					}
 				}
 				return nil
@@ -349,7 +355,7 @@ WHERE ("ssa_record"."deleted_at" IS NULL AND "ssa_record"."id" IN (SELECT unnest
 		}
 		if err := each(ctx, q, "the cards' intervention scores", `
 SELECT "school"."cluster_id", "ssa_score"."intervention", AVG("ssa_score"."score"),
-  COUNT(*) FILTER (WHERE "ssa_score"."score" < 5.5)
+  COUNT(*) FILTER (WHERE "ssa_score"."score" < 5.5), COUNT(*)
 FROM "ssa_score" INNER JOIN "ssa_record" ON ("ssa_score"."ssa_record_id" = "ssa_record"."id")
 INNER JOIN "school" ON ("ssa_record"."school_id" = "school"."id")
 WHERE ("ssa_score"."score" IS NOT NULL AND "ssa_score"."ssa_record_id" IN (SELECT unnest($1::varchar[]))) GROUP BY 1, 2`,
@@ -357,13 +363,13 @@ WHERE ("ssa_score"."score" IS NOT NULL AND "ssa_score"."ssa_record_id" IN (SELEC
 				var clusterID *string
 				var intervention string
 				var avg float64
-				var below int
-				if err := rows.Scan(&clusterID, &intervention, &avg, &below); err != nil {
+				var below, scored int
+				if err := rows.Scan(&clusterID, &intervention, &avg, &below, &scored); err != nil {
 					return err
 				}
 				if clusterID != nil {
 					if i, ok := at[*clusterID]; ok {
-						out[i].stats[intervention] = stat{avg: avg, below: below}
+						out[i].stats[intervention] = stat{avg: avg, below: below, scored: scored}
 					}
 				}
 				return nil

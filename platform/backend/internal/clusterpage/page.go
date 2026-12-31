@@ -109,8 +109,9 @@ func percentOf(n, total int) int {
 // stripBlock is get_dashboard_data's eight figures over the listed cards.
 func stripBlock(list []card) *screensv1.PageBlock {
 	total, schools, withoutSSA, needing, notMet, pending := len(list), 0, 0, 0, 0, 0
-	ssas := []float64{}
-	byIntervention := map[string][]float64{}
+	var ssaTotal float64
+	assessed := 0
+	byIntervention, scored := map[string]float64{}, map[string]int{}
 	for _, c := range list {
 		schools += c.schools
 		if c.plan.WithSSA < c.schools {
@@ -124,24 +125,28 @@ func stripBlock(list []card) *screensv1.PageBlock {
 		}
 		pending += c.plan.MeetingsOpen
 		if c.avgSSA != nil {
-			ssas = append(ssas, *c.avgSSA)
+			ssaTotal += c.ssaMean * float64(c.ssaSchools)
+			assessed += c.ssaSchools
 		}
-		for _, w := range c.weakest() {
-			byIntervention[w.intervention] = append(byIntervention[w.intervention], w.avg)
+		for iv, s := range c.stats {
+			byIntervention[iv] += s.avg * float64(s.scored)
+			scored[iv] += s.scored
 		}
 	}
-	avg := 0.0
-	if len(ssas) > 0 {
-		avg = schooldirectory.PyRound1(schooldirectory.PySum(ssas) / float64(len(ssas)))
+	// Every assessed school weighs the same, whatever cluster it is in.
+	avg, avgNote := "N/A", "No school assessed"
+	if assessed > 0 {
+		avg = strconv.FormatFloat(schooldirectory.PyRound1(ssaTotal/float64(assessed)), 'f', 1, 64)
+		avgNote = "Out of 10.0"
 	}
-	weakestName, weakestAvg, lowest := "None", 0.0, 99.0
+	weakestName, weakestNote, lowest := "None", "No school assessed", 99.0
 	for _, iv := range rules.SSAInterventions {
-		values := byIntervention[iv[0]]
-		if len(values) == 0 {
+		if scored[iv[0]] == 0 {
 			continue
 		}
-		if a := schooldirectory.PySum(values) / float64(len(values)); a < lowest {
-			lowest, weakestName, weakestAvg = a, iv[1], schooldirectory.PyRound1(a)
+		if a := byIntervention[iv[0]] / float64(scored[iv[0]]); a < lowest {
+			lowest, weakestName = a, iv[1]
+			weakestNote = "Avg " + strconv.FormatFloat(schooldirectory.PyRound1(a), 'f', 1, 64)
 		}
 	}
 	share := func(n int) string { return fmt.Sprintf("%d%% of total", percentOf(n, total)) }
@@ -152,8 +157,8 @@ func stripBlock(list []card) *screensv1.PageBlock {
 		{Label: l[2], Value: strconv.Itoa(withoutSSA), Helper: share(withoutSSA)},
 		{Label: l[3], Value: strconv.Itoa(needing), Helper: share(needing)},
 		{Label: l[4], Value: strconv.Itoa(notMet), Helper: share(notMet)},
-		{Label: l[5], Value: strconv.FormatFloat(avg, 'f', 1, 64), Helper: "Out of 10.0"},
-		{Label: l[6], Value: weakestName, Helper: "Avg " + strconv.FormatFloat(weakestAvg, 'f', 1, 64)},
+		{Label: l[5], Value: avg, Helper: avgNote},
+		{Label: l[6], Value: weakestName, Helper: weakestNote},
 		{Label: l[7], Value: strconv.Itoa(pending), Helper: "This quarter"},
 	})
 }

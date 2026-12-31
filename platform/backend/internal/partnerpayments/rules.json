@@ -111,13 +111,13 @@
     },
     "MfiLoanOfficer": {
       "page": false,
-      "partner_links": false,
+      "partner_links": true,
       "school_links": false,
       "strip": null
     },
     "MfiPartnerAdmin": {
       "page": false,
-      "partner_links": false,
+      "partner_links": true,
       "school_links": false,
       "strip": null
     },

@@ -1619,10 +1619,12 @@ def _scope_key(queryset) -> str:
 class CoreAssessmentService:
     @staticmethod
     def _latest_records(core_schools_qs):
-        """Each scoped school's latest live SSA record, as a DISTINCT ON query."""
+        """Each scoped school's latest confirmed SSA record, as a DISTINCT ON query."""
         return (
             SsaRecord.objects.filter(
-                school__in=core_schools_qs, deleted_at__isnull=True
+                school__in=core_schools_qs,
+                deleted_at__isnull=True,
+                verification_status="confirmed",
             )
             .order_by("school_id", "-date_of_ssa")
             .distinct("school_id")
@@ -1699,6 +1701,7 @@ class CoreInterventionImpactService:
             lambda: list(
                 SsaScore.objects.filter(
                     ssa_record__deleted_at__isnull=True,
+                    ssa_record__verification_status="confirmed",
                     ssa_record__school__school_id__in=core_schools_qs.values(
                         "school_id"
                     ),
@@ -1803,11 +1806,13 @@ class CoreInterventionImpactService:
         staff_avg = SsaScore.objects.filter(
             ssa_record__school__school_id__in=staff_school_ids,
             ssa_record__deleted_at__isnull=True,
+            ssa_record__verification_status="confirmed",
             intervention=code,
         ).aggregate(avg=Avg("score"))["avg"]
         partner_avg = SsaScore.objects.filter(
             ssa_record__school__school_id__in=partner_school_ids,
             ssa_record__deleted_at__isnull=True,
+            ssa_record__verification_status="confirmed",
             intervention=code,
         ).aggregate(avg=Avg("score"))["avg"]
 
@@ -1826,6 +1831,7 @@ class CoreInterventionImpactService:
             SsaScore.objects.filter(
                 ssa_record__school__in=core_schools_qs,
                 ssa_record__deleted_at__isnull=True,
+                ssa_record__verification_status="confirmed",
                 intervention=code,
             )
             .annotate(month=TruncMonth("ssa_record__date_of_ssa"))
@@ -1917,6 +1923,7 @@ class CoreInterventionImpactService:
             SsaScore.objects.filter(
                 ssa_record__school__school_id__in=school_ids,
                 ssa_record__deleted_at__isnull=True,
+                ssa_record__verification_status="confirmed",
             )
             .annotate(month=TruncMonth("ssa_record__date_of_ssa"))
             .values("intervention", "month")

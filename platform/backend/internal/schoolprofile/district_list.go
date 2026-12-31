@@ -49,7 +49,7 @@ func (s *Service) readDirectory(ctx context.Context, fy, search string) ([]direc
 	rows, err := s.db.Query(ctx, `
 SELECT d.id, d.name, COALESCE(r.name, '—'),
   count(DISTINCT sc.id) FILTER (WHERE sc.deleted_at IS NULL),
-  avg(sr.average_score) FILTER (WHERE sr.fy = $1 AND sr.deleted_at IS NULL AND sc.deleted_at IS NULL)
+  avg(sr.average_score) FILTER (WHERE sr.fy = $1 AND sr.deleted_at IS NULL AND sr.verification_status = 'confirmed' AND sc.deleted_at IS NULL)
 FROM district d
 LEFT JOIN region r ON r.id = d.region_id
 LEFT JOIN school sc ON sc.district_id = d.id

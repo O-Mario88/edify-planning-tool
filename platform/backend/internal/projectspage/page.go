@@ -337,9 +337,12 @@ func figures(d *dashboard) *screensv1.PageBlock {
 }
 
 // portfolioRow is one project as its card draws it.
+// progress is the share of the project's work that is closed, N/A before any.
+func (r portfolioRow) progress() string { return shareText(int64(r.completionOf), int64(r.planned)) }
+
 type portfolioRow struct {
 	id, name, code, kind, region, partner, budget, status, tone, next string
-	schools, completion                                               int
+	schools, completion, completionOf, planned                        int
 	interventions                                                     []string
 }
 
@@ -373,7 +376,7 @@ func (d *dashboard) portfolio(now time.Time) []portfolioRow {
 			}
 		}
 		r := portfolioRow{id: p.id, name: p.name, code: p.code, kind: kind, region: "—", partner: "—",
-			budget: ugx(budget[p.id]), status: status, tone: tone, next: "—", schools: schools[p.id], completion: completion}
+			budget: ugx(budget[p.id]), status: status, tone: tone, next: "—", schools: schools[p.id], completion: completion, completionOf: c.closed, planned: c.total}
 		if names := sortedKeys(regions[p.id]); len(names) > 0 {
 			r.region = names[0]
 		}
@@ -491,7 +494,7 @@ func (r portfolioRow) record(export bool, details []*screensv1.PageBlock) *scree
 		fact("Scope", orDash(r.region)),
 		fact("Schools", strconv.Itoa(r.schools)),
 		fact("Delivery", orDash(r.partner)),
-		fact("Progress", strconv.Itoa(r.completion)+"%"),
+		fact("Progress", r.progress()),
 		fact("Budget", orDash(r.budget)),
 		fact("Next Follow-Up", r.next),
 	}
@@ -533,7 +536,7 @@ func budgetBlocks(d *dashboard) []*screensv1.PageBlock {
 		panel("Budget & Execution", "Auto from scheduled activities · all financial stages shown separately",
 			links(link("Fund Requests →", "/fund-requests/weekly"))),
 		{Kind: &screensv1.PageBlock_Strip{Strip: strip}},
-		panel("", "", row("Budget Utilization", strconv.Itoa(percent(disbursed, total))+"%"),
+		panel("", "", row("Budget Utilization", shareText(disbursed, total)),
 			text("Disbursed as a share of planned.")),
 	}
 }

@@ -27,7 +27,7 @@ const (
 // champion is one champion school's row.
 type champion struct {
 	code, name, district, region, onboardFY string
-	latestAvg                               float64
+	latestAvg                               *float64
 }
 
 // readChampions is the view's three reads in one: the operating champions
@@ -36,14 +36,14 @@ type champion struct {
 func (s *Service) readChampions(ctx context.Context) ([]champion, error) {
 	rows, err := s.db.Query(ctx, `
 SELECT COALESCE(s.school_id, ''), s.name, COALESCE(d.name, 'Unknown'), COALESCE(r.name, 'Unknown'),
-  COALESCE(csp.core_start_fy, 'Unknown'), COALESCE(latest.average_score, 0)
+  COALESCE(csp.core_start_fy, 'Unknown'), latest.average_score
 FROM school s
 LEFT JOIN district d ON d.id = s.district_id
 LEFT JOIN region r ON r.id = s.region_id
 LEFT JOIN core_school_profile csp ON csp.school_id = s.school_id
 LEFT JOIN LATERAL (
   SELECT sr.average_score FROM ssa_record sr
-  WHERE sr.school_id = s.id AND sr.deleted_at IS NULL
+  WHERE sr.school_id = s.id AND sr.deleted_at IS NULL AND sr.verification_status = 'confirmed'
   ORDER BY sr.date_of_ssa DESC LIMIT 1) latest ON true
 WHERE s.deleted_at IS NULL AND s.operational_status IN ('active', 'reopened') AND s.school_type = 'champion'
 ORDER BY s.name`)
@@ -60,6 +60,14 @@ ORDER BY s.name`)
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+// scoreOrNone is a score, or N/A for a school with no confirmed assessment.
+func scoreOrNone(v *float64) string {
+	if v == nil {
+		return "N/A"
+	}
+	return pyFloat(*v)
 }
 
 // champions draws /core-schools/champions for a reader of Core Schools.
@@ -91,7 +99,7 @@ func (s *Service) champions(ctx context.Context, p auth.Principal, query url.Val
 			name.Href = "/schools/" + c.code
 		}
 		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: code}, name, {Text: c.region}, {Text: c.district}, {Text: c.onboardFY}, {Text: pyFloat(c.latestAvg)},
+			{Text: code}, name, {Text: c.region}, {Text: c.district}, {Text: c.onboardFY}, {Text: scoreOrNone(c.latestAvg)},
 			{Text: championsBadge, Tone: "primary", Badge: true},
 		}})
 	}

@@ -84,13 +84,17 @@ func (v *view) strip() *screensv1.PageBlock {
 		conflicts = "Review before requesting leave"
 	}
 	away := v.teamTotal - v.teamAway
+	availability := "N/A"
+	if v.teamTotal > 0 {
+		availability = strconv.Itoa(roundHalfEven(float64(away)/float64(v.teamTotal)*100)) + "%"
+	}
 	return schoolprofile.Strip("Performance overview", []schoolprofile.StripFigure{
 		{Label: "Days available", Value: strconv.Itoa(v.ptoRemaining), Helper: fmt.Sprintf("%d used · %d allocated", v.ptoUsed, v.ptoEntitlement)},
 		{Label: "Pending requests", Value: strconv.Itoa(v.pendingCount), Helper: "Awaiting approval"},
 		{Label: "Team away today", Value: strconv.Itoa(v.teamAway), Helper: fmt.Sprintf("%d of %d available", away, v.teamTotal)},
 		{Label: "Active handovers", Value: strconv.Itoa(v.coverActive), Helper: "Cover assignments"},
 		{Label: "Schedule conflicts", Value: strconv.Itoa(v.clashes), Helper: conflicts},
-		{Label: "Team availability", Value: strconv.Itoa(roundHalfEven(float64(away)/float64(max(v.teamTotal, 1))*100)) + "%", Helper: "Current team capacity"},
+		{Label: "Team availability", Value: availability, Helper: "Current team capacity"},
 	})
 }
 

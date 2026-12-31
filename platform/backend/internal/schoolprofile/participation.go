@@ -212,8 +212,8 @@ type channelFigures struct {
 	inSchool, inSchoolStaff, inSchoolPartner, inSchoolDone, inSchoolSchools, inSchoolPeople int
 	group, groupWaiting, groupDone                                                          int
 	online, onlineWaiting, onlineDone                                                       int
-	groupInvited, groupAttended, groupPeople                                                int
-	onlineInvited, onlineAttended, onlinePeople                                             int
+	groupInvited, groupAttended, groupKept, groupPeople                                     int
+	onlineInvited, onlineAttended, onlineKept, onlinePeople                                 int
 	assigned                                                                                int
 }
 
@@ -258,13 +258,13 @@ func (s *Service) channels(ctx context.Context, ids, clusters []string, l lens) 
 	}
 	if err := s.db.QueryRow(ctx, `
 SELECT COUNT(c.activity_id) FILTER (WHERE `+notOnline+` AND c.invited),
-  COUNT(c.activity_id) FILTER (WHERE `+notOnline+` AND c.attended), `+people(notOnline)+`,
+  COUNT(c.activity_id) FILTER (WHERE `+notOnline+` AND c.attended), COUNT(c.activity_id) FILTER (WHERE `+notOnline+` AND c.invited AND c.attended), `+people(notOnline)+`,
   COUNT(c.activity_id) FILTER (WHERE `+online+` AND c.invited),
-  COUNT(c.activity_id) FILTER (WHERE `+online+` AND c.attended), `+people(online)+`
+  COUNT(c.activity_id) FILTER (WHERE `+online+` AND c.attended), COUNT(c.activity_id) FILTER (WHERE `+online+` AND c.invited AND c.attended), `+people(online)+`
 FROM cluster_activity_attendance c JOIN activity a ON a.id = c.activity_id
 WHERE c.school_id = ANY($1) AND a.status = ANY($2) AND a.school_id IS NULL AND a.fy = $3 AND a.deleted_at IS NULL
   AND a.activity_type = ANY($4) AND `+inWindow, args...).Scan(
-		&c.groupInvited, &c.groupAttended, &c.groupPeople, &c.onlineInvited, &c.onlineAttended, &c.onlinePeople); err != nil {
+		&c.groupInvited, &c.groupAttended, &c.groupKept, &c.groupPeople, &c.onlineInvited, &c.onlineAttended, &c.onlineKept, &c.onlinePeople); err != nil {
 		return c, fmt.Errorf("schoolprofile: reading the training register: %w", err)
 	}
 	// A hand-over for training the partner still holds (_handover_queryset).
@@ -277,12 +277,13 @@ WHERE school_id = ANY($1) AND NOT (status = ANY($2)) AND expected_activity_type 
 	return c, nil
 }
 
-// attendanceRate is channels.rate: a whole percent, 0 with no invitations.
-func attendanceRate(attended, invited int) int {
+// attendanceRate is the share of the invitations kept, or "N/A" where nobody
+// was invited: no invitation is not an attendance of nought.
+func attendanceRate(kept, invited int) string {
 	if invited == 0 {
-		return 0
+		return "N/A"
 	}
-	return pyRoundInt(float64(attended*100) / float64(invited))
+	return intcomma(pyRoundInt(float64(kept*100)/float64(invited))) + "%"
 }
 
 func channelsTable(c channelFigures, l lens) *screensv1.PageBlock {
@@ -300,7 +301,7 @@ func channelsTable(c channelFigures, l lens) *screensv1.PageBlock {
 	}
 	plain := func(n int) *screensv1.PageCell { return &screensv1.PageCell{Text: intcomma(n)} }
 	rate := func(attended, invited int) *screensv1.PageCell {
-		return &screensv1.PageCell{Text: intcomma(attendanceRate(attended, invited)) + "%"}
+		return &screensv1.PageCell{Text: attendanceRate(attended, invited)}
 	}
 	rows := []*screensv1.PageRow{
 		{Cells: []*screensv1.PageCell{{Text: "In-school training"}, link(c.inSchool, "trainings_in_school"), plain(c.inSchoolStaff),
@@ -309,10 +310,10 @@ func channelsTable(c channelFigures, l lens) *screensv1.PageBlock {
 			link(c.inSchoolPeople, "teachers_trained")}},
 		{Cells: []*screensv1.PageCell{{Text: "Group training"}, link(c.group, "trainings_group"), dash(), dash(), dash(),
 			plain(c.groupWaiting), completed(c.groupDone, "trainings_group_done"), plain(c.groupAttended),
-			plain(c.groupInvited), rate(c.groupAttended, c.groupInvited), link(c.groupPeople, "teachers_trained")}},
+			plain(c.groupInvited), rate(c.groupKept, c.groupInvited), link(c.groupPeople, "teachers_trained")}},
 		{Cells: []*screensv1.PageCell{{Text: "Online training"}, link(c.online, "trainings_online"), dash(), dash(), dash(),
 			plain(c.onlineWaiting), completed(c.onlineDone, "trainings_online_done"), plain(c.onlineAttended),
-			plain(c.onlineInvited), rate(c.onlineAttended, c.onlineInvited), link(c.onlinePeople, "teachers_trained")}},
+			plain(c.onlineInvited), rate(c.onlineKept, c.onlineInvited), link(c.onlinePeople, "teachers_trained")}},
 	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: &screensv1.PageTable{
 		Title: "Training By Channel", Subtitle: subtitle, Rows: rows,
@@ -375,7 +376,7 @@ GROUP BY a.meeting_kind ORDER BY a.meeting_kind`, args...)
 	args = []any{ids, rules.Engine.CompletedWorkStatuses, l.fy, rules.Engine.MeetingTypes}
 	inWindow := l.window.sql(&args)
 	if err := s.db.QueryRow(ctx, `
-SELECT COUNT(c.activity_id) FILTER (WHERE c.invited), COUNT(c.activity_id) FILTER (WHERE c.attended),
+SELECT COUNT(c.activity_id) FILTER (WHERE c.invited), COUNT(c.activity_id) FILTER (WHERE c.invited AND c.attended),
   COUNT(DISTINCT c.school_id) FILTER (WHERE c.attended)
 FROM cluster_activity_attendance c JOIN activity a ON a.id = c.activity_id
 WHERE c.school_id = ANY($1) AND a.status = ANY($2) AND a.school_id IS NULL AND a.fy = $3 AND a.deleted_at IS NULL
@@ -428,7 +429,7 @@ ORDER BY a.planned_date, a.scheduled_date, a.id LIMIT 5`, args...)
 func jM(day time.Time) string { return fmt.Sprintf("%d %s", day.Day(), day.Format("Jan")) }
 
 func meetingsTable(f kindFigures, m meetingFigures, clustersTab bool) *screensv1.PageBlock {
-	footnote := fmt.Sprintf("%s school%s represented · %s of %s invitations attended · %d%% attendance.",
+	footnote := fmt.Sprintf("%s school%s represented · %s of %s invitations attended · %s attendance.",
 		intcomma(m.schools), plural(m.schools), intcomma(m.attended), intcomma(m.invited), attendanceRate(m.attended, m.invited))
 	if len(m.next) > 0 {
 		footnote += " Next: " + strings.Join(m.next, " · ") + "."

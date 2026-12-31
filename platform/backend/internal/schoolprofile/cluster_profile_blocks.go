@@ -232,9 +232,9 @@ func clusterAttendanceStrip(ex executionFigures, card ClusterCard, base, fy stri
 	href := base + "?tab=attendance&fy=" + fy
 	return clusterStrip("Meeting and Training Attendance",
 		clusterMetric("Meetings Held", intcomma(ex.meetings.completed), "of "+intcomma(ex.meetings.planned)+" scheduled", href),
-		clusterMetric("Schools Invited", intcomma(card.Invited), "to meetings and group trainings", href),
-		clusterMetric("Schools Represented", intcomma(card.Attended), "", href),
-		clusterMetric("Attendance Rate", rate, intcomma(card.Sessions)+" with a register", href),
+		clusterMetric("Schools Invited", intcomma(card.SchoolsInvited), "to meetings and group trainings", href),
+		clusterMetric("Schools Represented", intcomma(card.SchoolsRepresented), "", href),
+		clusterMetric("Attendance Rate", rate, intcomma(card.Kept)+" of "+intcomma(card.Invited)+" invitations · "+intcomma(card.Sessions)+" with a register", href),
 		clusterMetric("Teachers Attended", intcomma(card.Teachers), "", href),
 		clusterMetric("Leaders Attended", intcomma(card.Leaders), "", href),
 		clusterMetric("Repeatedly Absent", intcomma(card.Absent), "schools", href),

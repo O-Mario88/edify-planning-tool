@@ -122,9 +122,9 @@ func (d *data) blocks(ctx context.Context, db schooldirectory.Querier, p auth.Pr
 	if err != nil {
 		return nil, err
 	}
-	teamPct, _, _ := d.t.weighted([]int{d.month})
-	quarterPct, _, _ := d.t.raw(targets.MonthsOfQuarter(targets.QuarterOfMonth(d.month)))
-	fyPct, _, _ := d.t.weighted([]int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
+	teamPct, _, teamTarget := d.t.weighted([]int{d.month})
+	quarterPct, _, quarterTarget := d.t.raw(targets.MonthsOfQuarter(targets.QuarterOfMonth(d.month)))
+	fyPct, _, fyTarget := d.t.weighted([]int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
 	onTrack := len(d.t.where("On Track", "Complete", "Exceeded"))
 	rate := 0
 	if len(d.t.rows) > 0 {
@@ -134,7 +134,7 @@ func (d *data) blocks(ctx context.Context, db schooldirectory.Querier, p auth.Pr
 	out := []*screensv1.PageBlock{d.filtersBlock()}
 	out = append(out, strategic...)
 	out = append(out, allocations.SummaryBlocks(contract)...)
-	out = append(out, stripBlock(teamPct, rate, atRisk, quarterPct, fyPct, planCount))
+	out = append(out, stripBlock(against(teamPct, teamTarget), against(rate, len(d.t.rows)), atRisk, against(quarterPct, quarterTarget), against(fyPct, fyTarget), planCount))
 	body := el("div", "tt-dashboard",
 		d.commandGrid(d.matrixOrEmpty(), d.supportStaff(), plans, awaiting, sfMissing, returned),
 		d.signals(signals), d.insights(d.keyProgress(), d.trend(), teamPct), d.lower(partners, d.districtsBehind()),

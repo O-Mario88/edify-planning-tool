@@ -280,7 +280,7 @@ func (ws workspace) commandFor(clusters []clusterRow, title, empty string, mayRe
 		f, card, now := ws.facts[c.ID], ws.cards[c.ID], ws.now[c.ID]
 		att, moved := f.attendance, f.movement[overall]
 		invited += att.invitedTotal
-		attended += att.attendedTotal
+		attended += att.keptTotal
 		absent += att.drifting
 		schools += len(f.members)
 		attendanceTab := "?tab=attendance&fy=" + ws.fy

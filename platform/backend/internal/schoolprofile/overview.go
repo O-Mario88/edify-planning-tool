@@ -224,7 +224,7 @@ func (s *Service) registerCounts(ctx context.Context, sc school, l lens, w *work
 	inWindow := l.window.sql(&args)
 	return s.db.QueryRow(ctx, `
 SELECT COUNT(c.activity_id) FILTER (WHERE a.programme_delivery_mode = 'online' AND c.invited),
-  COUNT(c.activity_id) FILTER (WHERE a.programme_delivery_mode = 'online' AND c.attended)
+  COUNT(c.activity_id) FILTER (WHERE a.programme_delivery_mode = 'online' AND c.invited AND c.attended)
 FROM cluster_activity_attendance c JOIN activity a ON a.id = c.activity_id
 WHERE c.school_id = $1 AND a.status = ANY($2) AND a.school_id IS NULL AND a.fy = $3 AND a.deleted_at IS NULL
   AND a.activity_type = ANY($4) AND `+inWindow, args...).Scan(&w.onlineInvited, &w.onlineAttended)

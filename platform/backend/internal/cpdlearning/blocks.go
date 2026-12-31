@@ -456,10 +456,14 @@ func (d *dashboard) snapshot() *screensv1.PageBlock {
 			eligible++
 		}
 	}
+	rate := "N/A"
+	if eligible > 0 {
+		rate = fmt.Sprintf("%d%%", percent(closed, eligible))
+	}
 	return fundworkspace.Strip("Performance overview",
 		[]string{"Signed off, FY " + d.fy, "Certificates verified", "BambooHR confirmed", "Sign-off rate"},
 		[]string{strconv.FormatInt(closed, 10), strconv.Itoa(d.certsVerified), strconv.FormatInt(bamboo, 10),
-			fmt.Sprintf("%d%%", percent(closed, eligible))},
+			rate},
 		[]string{"", "", "", ""})
 }
 

@@ -19,6 +19,7 @@ type ClusterCard struct {
 	Sessions                                             int
 	Rate                                                 *int
 	Invited, Attended                                    int
+	Kept, SchoolsInvited, SchoolsRepresented             int
 	Teachers, Leaders, Absent                            int
 	Health, Impact                                       *int
 	HealthBand, ImpactBand                               string
@@ -116,7 +117,7 @@ func (pr *scopeProfile) clustersBlocks(l lens, lines []clusterLine, d doors, ale
 	for _, c := range lines {
 		k := c.card
 		sessions, invited, attended, teachers, leaders, absent =
-			sessions+k.Sessions, invited+k.Invited, attended+k.Attended, teachers+k.Teachers, leaders+k.Leaders, absent+k.Absent
+			sessions+k.Sessions, invited+k.Invited, attended+k.Kept, teachers+k.Teachers, leaders+k.Leaders, absent+k.Absent
 		enrolmentCompared, enrolmentBefore, enrolmentAfter = enrolmentCompared+k.EnrolmentCompared, enrolmentBefore+k.EnrolmentBefore, enrolmentAfter+k.EnrolmentAfter
 		learningCompared, learningImproved, learningDeclined = learningCompared+k.LearningCompared, learningImproved+k.LearningImproved, learningDeclined+k.LearningDeclined
 		stories += k.StoriesApproved

@@ -12,14 +12,27 @@ type session struct {
 	heldOn, fy, area  string
 	isTraining        bool
 	teachers, leaders int
+	// invited is who was asked, attended everybody who came, asked or not.
 	invited, attended map[string]bool
+}
+
+// kept is how many of the invited schools came. A school that came without an
+// invitation is attendance, never an invitation kept.
+func (s session) kept() int {
+	n := 0
+	for school := range s.attended {
+		if s.invited[school] {
+			n++
+		}
+	}
+	return n
 }
 
 func (s session) rate() *int {
 	if len(s.invited) == 0 {
 		return nil
 	}
-	v := pyRoundInt(float64(100*min(len(s.attended), len(s.invited))) / float64(len(s.invited)))
+	v := pyRoundInt(float64(100*s.kept()) / float64(len(s.invited)))
 	return &v
 }
 
@@ -28,8 +41,10 @@ func (s session) rate() *int {
 type schoolAttendance struct {
 	id, code, name    string
 	invited, attended int
-	lastAttended      string
-	missedInARow      int
+	// kept is the invitations the school came to.
+	kept         int
+	lastAttended string
+	missedInARow int
 	// teachers and leaders are those recorded for the school at the year's
 	// sessions it attended.
 	teachers, leaders int
@@ -56,7 +71,7 @@ func (s schoolAttendance) rate() *int {
 	if s.invited == 0 {
 		return nil
 	}
-	v := pyRoundInt(float64(100*s.attended) / float64(s.invited))
+	v := pyRoundInt(float64(100*s.kept) / float64(s.invited))
 	return &v
 }
 
@@ -74,6 +89,9 @@ type attendance struct {
 	drifting, represented int
 	invitedTotal          int
 	attendedTotal         int
+	// keptTotal is the invitations kept, asked the member schools invited to
+	// any of the year's sessions.
+	keptTotal, asked int
 	// teachers and leaders are those recorded for the schools at the
 	// year's sessions they attended.
 	teachers, leaders int
@@ -117,8 +135,12 @@ func attendanceOf(members []memberRow, sessions []sessionRow, register map[strin
 			out.withoutRegister++
 			continue
 		}
-		for school := range came {
-			asked[school] = true
+		// A session from before invitations were recorded has no list; those who
+		// came are the only ones known to have been asked.
+		if len(asked) == 0 {
+			for school := range came {
+				asked[school] = true
+			}
 		}
 		name := activity.Name
 		if name == "" {
@@ -138,14 +160,19 @@ func attendanceOf(members []memberRow, sessions []sessionRow, register map[strin
 		out.allSessions = append(out.allSessions, s)
 		for i, m := range members {
 			school := m.ID
-			if !asked[school] {
+			if !asked[school] && !came[school] {
 				continue
 			}
 			timeline[i] = append(timeline[i], entry{s.heldOn, came[school]})
 			if s.fy != fy {
 				continue
 			}
-			rows[i].invited++
+			if asked[school] {
+				rows[i].invited++
+				if came[school] {
+					rows[i].kept++
+				}
+			}
 			if came[school] {
 				rows[i].attended++
 				if row, ok := register[activity.ID][school]; ok {
@@ -184,6 +211,10 @@ func attendanceOf(members []memberRow, sessions []sessionRow, register map[strin
 		}
 		out.invitedTotal += row.invited
 		out.attendedTotal += row.attended
+		out.keptTotal += row.kept
+		if row.invited > 0 {
+			out.asked++
+		}
 	}
 	sort.SliceStable(out.driftingRows, func(a, b int) bool {
 		if out.driftingRows[a].missedInARow != out.driftingRows[b].missedInARow {
@@ -192,7 +223,7 @@ func attendanceOf(members []memberRow, sessions []sessionRow, register map[strin
 		return out.driftingRows[a].name < out.driftingRows[b].name
 	})
 	if out.invitedTotal > 0 {
-		rate := pyRoundInt(float64(100*out.attendedTotal) / float64(out.invitedTotal))
+		rate := pyRoundInt(float64(100*out.keptTotal) / float64(out.invitedTotal))
 		out.rate = &rate
 	}
 	out.schools = rows
@@ -212,7 +243,7 @@ func (a attendance) kindAttendance(members map[string]bool, trainings bool) (kep
 			}
 		}
 		for school := range s.attended {
-			if members[school] {
+			if members[school] && s.invited[school] {
 				kept++
 			}
 		}

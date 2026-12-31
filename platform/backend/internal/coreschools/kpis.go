@@ -9,6 +9,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
 )
 
 // option is a select's choice.
@@ -123,7 +124,7 @@ func percent(part, whole int) int {
 
 // kpis is the "Current portfolio context" strip.
 func (pg *page) kpis(ctx context.Context) (*screensv1.PageBlock, error) {
-	pks, codes := ids(pg.all)
+	pks, _ := ids(pg.all)
 	total := len(pg.all)
 	ready := 0
 	regions := map[string]bool{}
@@ -137,30 +138,23 @@ func (pg *page) kpis(ctx context.Context) (*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
+	assessed := "N/A"
+	if avg != nil {
+		assessed = pyFloat(pyRound(*avg, 1)) + "/10"
+	}
 	var visits, trainings int
-	core := schoolprofile.GateRules().Core
-	rows, err := pg.db.Query(ctx, `SELECT coalesce(sl.activity_type, ''), coalesce(sl.status, '') FROM core_activity_slot sl
-JOIN core_plan p ON p.id = sl.core_plan_id WHERE p.school_id = ANY($1) AND p.fy = $2`, codes, pg.fy)
+	asked := make([]visitgate.School, total)
+	for i, sc := range pg.all {
+		asked[i] = visitgate.School{ID: sc.id, Code: sc.code, Name: sc.name, Type: sc.schoolType}
+	}
+	splits, err := visitgate.SplitsOf(ctx, pg.db, schoolprofile.GateRules(), asked, pg.fy, pg.operational)
 	if err != nil {
-		return nil, fmt.Errorf("coreschools: reading the scheduled slots: %w", err)
+		return nil, fmt.Errorf("coreschools: reading the scheduled packages: %w", err)
 	}
-	for rows.Next() {
-		var kind, status string
-		if err := rows.Scan(&kind, &status); err != nil {
-			rows.Close()
-			return nil, fmt.Errorf("coreschools: reading a scheduled slot: %w", err)
-		}
-		if !core.SlotTaken(status) {
-			continue
-		}
-		switch kind {
-		case "visit":
-			visits++
-		case "training":
-			trainings++
-		}
+	for _, x := range splits {
+		visits += x.StaffVisits + x.PartnerHeldVisits()
+		trainings += x.StaffTrainings + x.PartnerHeldTrainings()
 	}
-	rows.Close()
 	var allRegions int
 	if err := pg.db.QueryRow(ctx, `SELECT count(*) FROM region`).Scan(&allRegions); err != nil {
 		return nil, fmt.Errorf("coreschools: counting the regions: %w", err)
@@ -187,7 +181,7 @@ JOIN core_plan p ON p.id = sl.core_plan_id WHERE p.school_id = ANY($1) AND p.fy 
 		Metrics: []*screensv1.PageMetric{
 			metric("Total Core Schools", strconv.Itoa(total), ""),
 			metric("Core Schools Ready for Planning", strconv.Itoa(ready), fmt.Sprintf("%d%% of core", percent(ready, total))),
-			metric("Avg. Core Assessment Score", pyFloat(pyRound(avg, 1))+"/10", ""),
+			metric("Avg. Core Assessment Score", assessed, ""),
 			metric("Visits Scheduled", fmt.Sprintf("%d / %d", visits, target), fmt.Sprintf("%d%% complete", percent(visits, target))),
 			metric("Trainings Scheduled", fmt.Sprintf("%d / %d", trainings, target), fmt.Sprintf("%d%% complete", percent(trainings, target))),
 			metric("Staff vs Partner Performance Delta", delta, deltaHelper),
@@ -196,20 +190,22 @@ JOIN core_plan p ON p.id = sl.core_plan_id WHERE p.school_id = ANY($1) AND p.fy 
 }
 
 // averageScore is CoreAssessmentService.get_average_score: the average of
-// each school's latest live SSA record's average, to two places; 0.0 for
-// none.
-func averageScore(ctx context.Context, db schooldirectory.Querier, pks []string) (float64, error) {
+// each school's latest confirmed SSA record's average, to two places; nil
+// when no school has one.
+func averageScore(ctx context.Context, db schooldirectory.Querier, pks []string) (*float64, error) {
 	var avg *float64
 	if err := db.QueryRow(ctx, `
 SELECT avg(average_score) FROM (
   SELECT DISTINCT ON (school_id) average_score FROM ssa_record
-  WHERE school_id = ANY($1) AND deleted_at IS NULL ORDER BY school_id, date_of_ssa DESC) latest`, pks).Scan(&avg); err != nil {
-		return 0, fmt.Errorf("coreschools: reading the average score: %w", err)
+  WHERE school_id = ANY($1) AND deleted_at IS NULL AND verification_status = 'confirmed'
+  ORDER BY school_id, date_of_ssa DESC) latest`, pks).Scan(&avg); err != nil {
+		return nil, fmt.Errorf("coreschools: reading the average score: %w", err)
 	}
 	if avg == nil {
-		return 0, nil
+		return nil, nil
 	}
-	return pyRound(*avg, 2), nil
+	v := pyRound(*avg, 2)
+	return &v, nil
 }
 
 var _ = slices.Contains[[]string]

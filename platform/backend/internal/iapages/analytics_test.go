@@ -67,7 +67,7 @@ func TestAnalyticsPageWithNothingReadsEachSectionsEmptyMessage(t *testing.T) {
 	if a := r.Header.Actions[0]; a.Key != "export_decisions" || a.Href != "/ia/analytics/export?window=90" || !a.Download {
 		t.Errorf("export: %v", a)
 	}
-	if m := r.Blocks[1].GetStrip().Metrics[2]; m.Value != "0%" || m.Note != "of decisions" {
+	if m := r.Blocks[1].GetStrip().Metrics[2]; m.Value != "N/A" || m.Note != "of decisions" {
 		t.Errorf("rate: %v", m)
 	}
 }

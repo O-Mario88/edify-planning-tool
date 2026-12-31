@@ -467,7 +467,7 @@ def _kind_attendance(attendance, member_ids, *, trainings: bool) -> tuple[int, i
         if session.is_training != trainings:
             continue
         asked += len(session.invited_ids & member_ids)
-        kept += len(session.attended_ids & member_ids)
+        kept += len(session.attended_ids & session.invited_ids & member_ids)
     return kept, asked
 
 
@@ -497,7 +497,7 @@ def _dimension_values(cid: str, facts: dict) -> dict[str, tuple[float | None, st
     values["attendance"] = (
         (
             float(attendance["rate"]),
-            f"{attendance['attended_total']} of "
+            f"{attendance['kept_total']} of "
             f"{_plural(attendance['invited_total'], 'invitation')} kept, FY {fy}",
         )
         if attendance["rate"] is not None

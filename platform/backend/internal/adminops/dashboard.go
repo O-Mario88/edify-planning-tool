@@ -443,7 +443,7 @@ func (d *deskRead) clusters(ctx context.Context) (*screensv1.PageBlock, error) {
 	t := pagedraw.Table("Cluster Performance", "No clusters configured yet.", "Cluster", "Avg SSA", "Trend", "Status")
 	t.HeaderLink = &screensv1.PageLink{Text: "View All", Href: "/clusters"}
 	return pagedraw.Block(t), d.each(ctx, "clusters", `SELECT c.id, c.name, (SELECT avg(r.average_score)::float8 FROM school_cluster_assignment a
-   JOIN ssa_record r ON r.school_id = a.school_id AND r.fy = $1 AND r.deleted_at IS NULL WHERE a.cluster_id = c.id)
+   JOIN ssa_record r ON r.school_id = a.school_id AND r.fy = $1 AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' WHERE a.cluster_id = c.id)
 FROM cluster c WHERE c.deleted_at IS NULL ORDER BY c.name, c.id LIMIT $2`, []any{d.fy, deskRows}, func(row pgx.Rows) error {
 		var id, name string
 		var average *float64
@@ -684,7 +684,11 @@ func (d *deskRead) targets() *screensv1.PageBlock {
 		} else if share >= 40 {
 			state, tone = "At risk", "warning"
 		}
-		list.Rows = append(list.Rows, &screensv1.PageDataRow{Label: h.name, Meta: state, Value: fmt.Sprintf("%d%%", share), Tone: tone})
+		value := fmt.Sprintf("%d%%", share)
+		if h.total == 0 {
+			state, tone, value = "Nothing planned", "neutral", "N/A"
+		}
+		list.Rows = append(list.Rows, &screensv1.PageDataRow{Label: h.name, Meta: state, Value: value, Tone: tone})
 	}
 	return pagedraw.Card("Team Target Progress", "", &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Rows{Rows: list}})
 }

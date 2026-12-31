@@ -83,8 +83,8 @@ FROM core_plan p WHERE p.school_id = ANY($1) AND p.fy = $2 AND p.baseline_averag
 	if err != nil {
 		return nil, err
 	}
-	if avg != 0 {
-		o := pyRound(avg, 1)
+	if avg != nil {
+		o := pyRound(*avg, 1)
 		f.orgAverage = &o
 	}
 	vs := func(score *float64) *float64 {
@@ -96,7 +96,7 @@ FROM core_plan p WHERE p.school_id = ANY($1) AND p.fy = $2 AND p.baseline_averag
 	}
 	latest := map[string]*float64{}
 	lrows, err := db.Query(ctx, `SELECT DISTINCT ON (school_id) school_id, average_score FROM ssa_record
-WHERE school_id = ANY($1) AND deleted_at IS NULL ORDER BY school_id, date_of_ssa DESC`, pks)
+WHERE school_id = ANY($1) AND deleted_at IS NULL AND verification_status = 'confirmed' ORDER BY school_id, date_of_ssa DESC`, pks)
 	if err != nil {
 		return nil, fmt.Errorf("coreschools: reading the latest assessments: %w", err)
 	}

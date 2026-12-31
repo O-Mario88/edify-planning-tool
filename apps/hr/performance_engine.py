@@ -170,17 +170,11 @@ def live_progress(priority) -> dict:
             deleted_at__isnull=True,
         ).count()
     elif key == "direct_visits":
-        actual = delivery.filter(
-            activity_type__in=VISIT_TYPES
-        ).count()
+        actual = delivery.filter(activity_type__in=VISIT_TYPES).count()
     elif key == "trainings":
-        actual = delivery.filter(
-            activity_type__in=TRAINING_TYPES
-        ).count()
+        actual = delivery.filter(activity_type__in=TRAINING_TYPES).count()
     elif key == "cluster_meetings":
-        actual = delivery.filter(
-            activity_type__in=CLUSTER_MEETING_TYPES
-        ).count()
+        actual = delivery.filter(activity_type__in=CLUSTER_MEETING_TYPES).count()
     elif key == "core_slots":
         from apps.core_schools.models import CoreActivitySlot
 

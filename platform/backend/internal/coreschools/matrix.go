@@ -241,6 +241,12 @@ WHERE school_id = ANY($1) AND status IS DISTINCT FROM $2 GROUP BY school_id`, pk
 			}
 		}
 		r.gate = gates[sc.id]
+		// The total is the sum of the two sides shown beside it, both read from
+		// the work itself; a slot not yet linked to its activity counts neither.
+		if split := r.gate.Split; split.HasPackage {
+			r.visits = split.StaffVisits + split.PartnerHeldVisits()
+			r.trainings = split.StaffTrainings + split.PartnerHeldTrainings()
+		}
 		out = append(out, r)
 	}
 	return out, nil

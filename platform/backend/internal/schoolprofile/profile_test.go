@@ -289,7 +289,7 @@ func TestTextIsWrittenAsTheTemplateFiltersWriteIt(t *testing.T) {
 		t.Errorf("truncatechars short: %q", got)
 	}
 	// Python's round() takes a half to the even neighbour.
-	if pyRoundInt(12.5) != 12 || pyRoundInt(13.5) != 14 || attendanceRate(1, 3) != 33 || attendanceRate(0, 0) != 0 {
+	if pyRoundInt(12.5) != 12 || pyRoundInt(13.5) != 14 || attendanceRate(1, 3) != "33%" || attendanceRate(0, 0) != "N/A" {
 		t.Error("rounding")
 	}
 }

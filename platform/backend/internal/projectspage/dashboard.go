@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -308,6 +309,14 @@ func (a act) iaDue() bool {
 
 // pyRound is Python's round() of a float to an int (half to even).
 func pyRound(v float64) int { return int(math.RoundToEven(v)) }
+
+// shareText is percent as a figure: N/A where there is nothing to be a share of.
+func shareText(part, whole int64) string {
+	if whole == 0 {
+		return "N/A"
+	}
+	return strconv.Itoa(percent(part, whole)) + "%"
+}
 
 func percent(part, whole int64) int {
 	if whole == 0 {

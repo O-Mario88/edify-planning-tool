@@ -235,6 +235,22 @@ func linkTabs(t *screensv1.PageLinkTabs) *screensv1.PageBlock {
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: t}}
 }
 
+// sessionsIn is how many trainings the rows are: a group training has one row
+// for each school it invited, and is still one training.
+func sessionsIn(rows []*item) int {
+	seen, n := map[string]bool{}, 0
+	for _, it := range rows {
+		if it.a != nil && it.a.id != "" {
+			if seen[it.a.id] {
+				continue
+			}
+			seen[it.a.id] = true
+		}
+		n++
+	}
+	return n
+}
+
 // fieldPlan is one panel's header summary (the officer's name, the Field
 // Plan heading, the counts of its four tables and its money).
 func fieldPlan(name, id, title string, f fold, streams [4][]*item) *screensv1.PageBlock {
@@ -244,7 +260,7 @@ func fieldPlan(name, id, title string, f fold, streams [4][]*item) *screensv1.Pa
 	facts := []*screensv1.PageFact{
 		count("Planned activities", f.total), {Label: "Budget", Value: homecountry.Currency + " " + intcomma(f.budget)},
 		count("Client visits", len(streams[clientVisits])), count("Core visits", len(streams[coreVisits])),
-		count("Meetings", len(streams[clusterMeetings])), count("Trainings", len(streams[plannedTrainings])),
+		count("Meetings", len(streams[clusterMeetings])), count("Trainings", sessionsIn(streams[plannedTrainings])),
 	}
 	if f.atRisk > 0 {
 		risk := count("At risk", f.atRisk)
