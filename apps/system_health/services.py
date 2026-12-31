@@ -439,7 +439,7 @@ MISSING_LINE_EXEMPT_STATUSES = (
 )
 
 
-def missing_cost_lines_count() -> int:
+def missing_cost_lines():
     """Cost-bearing scheduled activities carrying no budget/cost line.
 
     Zero-cost work is a valid ledger state (notably imported historic work and
@@ -479,8 +479,11 @@ def missing_cost_lines_count() -> int:
             Q(est_cost_cents__gt=0)
             | Q(catalogue_item_id__isnull=False, scheduled_date__isnull=False)
         )
-        .count()
     )
+
+
+def missing_cost_lines_count() -> int:
+    return missing_cost_lines().count()
 
 
 def _mock_leakage() -> dict:
@@ -764,7 +767,7 @@ def _workflow_issues() -> dict:
         Cluster,
         SchoolClusterAssignment,
     )
-    from apps.partners.models import Partner, PartnerAssignment
+    from apps.partners.models import Partner, PartnerAssignment, PartnerMember
     from apps.projects.models import ProjectSchoolAssignment
 
     fy = _fy()
@@ -886,17 +889,34 @@ def _workflow_issues() -> dict:
     active_partner_statuses = pending_partner_statuses + ["partner_scheduled"]
 
     # Partner-assigned schools still rendered actionable in Staff Planning.
-    partner_assigned_still_staff_planning = PartnerAssignment.objects.filter(
-        status__in=pending_partner_statuses,
-        school__deleted_at__isnull=True,
-        school__planning_readiness__in=PlanningReadiness.planning_ready_values(),
-    ).count()
+    # A school a Partner supports stays there on purpose (owner, 2026-09-23),
+    # so it is an exception only while that rule is switched off.
+    from apps.partners.support_responsibility import visibility_enabled
+
+    partner_assigned_still_staff_planning = (
+        0
+        if visibility_enabled()
+        else PartnerAssignment.objects.filter(
+            status__in=pending_partner_statuses,
+            school__deleted_at__isnull=True,
+            school__planning_readiness__in=PlanningReadiness.planning_ready_values(),
+        ).count()
+    )
 
     # Partner work the partner can never see: active assignments whose partner
-    # has no user link, plus partner-delivery activities with no partner set.
-    partner_assignments_no_user = PartnerAssignment.objects.filter(
-        status__in=active_partner_statuses, partner__user__isnull=True
-    ).count()
+    # has no account to sign in with, its own or a team member's (owner,
+    # 2026-10-09), plus partner-delivery activities with no partner set.
+    partner_assignments_no_user = (
+        PartnerAssignment.objects.filter(
+            status__in=active_partner_statuses, partner__user__isnull=True
+        )
+        .exclude(
+            partner_id__in=PartnerMember.objects.filter(
+                active=True, user__isnull=False
+            ).values("partner_id")
+        )
+        .count()
+    )
     partner_activities_unassigned = (
         active.filter(delivery_type="partner")
         .filter(Q(assigned_partner_id__isnull=True) | Q(assigned_partner_id=""))
@@ -1056,12 +1076,28 @@ def _workflow_issues() -> dict:
     )
     from apps.geography.models import District
 
-    # Districts with no primary/secondary classification yet — the root cause
-    # of most "cannot schedule" errors below; actionable at
+    # Districts with no primary/secondary classification. A visit is priced by
+    # where its traveller is based (apps.daily_visit_batches.districts); the
+    # district's own mark answers only for field staff with no primary district
+    # on their profile, so it is missed only while there are any. Actionable at
     # /admin-panel/region-district-setup.
-    districts_missing_classification = District.objects.filter(
-        district_type__isnull=True
-    ).count()
+    from apps.accounts.models import StaffProfile
+    from apps.daily_visit_batches.districts import holds_field_role
+
+    _field_staff_without_home = any(
+        holds_field_role(profile.user)
+        for profile in StaffProfile.objects.filter(
+            Q(primary_district_id__isnull=True) | Q(primary_district_id=""),
+            deleted_at__isnull=True,
+            user__deleted_at__isnull=True,
+            user__is_active=True,
+        ).select_related("user")
+    )
+    districts_missing_classification = (
+        District.objects.filter(district_type__isnull=True).count()
+        if _field_staff_without_home
+        else 0
+    )
 
     # Batch-eligible staff visits scheduled but never assigned a batch. Only
     # a dated plan that is still ahead of delivery can join one: an undated
@@ -1077,8 +1113,6 @@ def _workflow_issues() -> dict:
         school__isnull=False,
         daily_visit_batch__isnull=True,
     ).count()
-
-    from apps.accounts.models import StaffProfile
 
     _home_districts = {}
     for _profile_id, _user_id, _home_id in StaffProfile.objects.values_list(
@@ -1151,6 +1185,17 @@ def _workflow_issues() -> dict:
     under_target_missing_reason = (
         DailyVisitBatch.objects.filter(school_count__lt=F("required_target_snapshot"))
         .filter(Q(reason__isnull=True) | Q(reason=""))
+        # The target is a number of schools to visit: a day of trainings or
+        # meetings alone has none to fall short of.
+        .filter(
+            Exists(
+                Activity.objects.filter(
+                    daily_visit_batch=OuterRef("pk"),
+                    deleted_at__isnull=True,
+                    activity_type__in=DAILY_BATCH_ELIGIBLE_TYPES,
+                ).exclude(status="cancelled")
+            )
+        )
         .count()
     )
 
@@ -1354,7 +1399,7 @@ def _workflow_issues() -> dict:
         )
     if partner_assignments_invisible:
         blockers.append(
-            f"{partner_assignments_invisible} partner work item(s) invisible to any partner (no partner user link or no partner assigned)."
+            f"{partner_assignments_invisible} partner work item(s) invisible to any partner (nobody at the partner has an account, or no partner assigned)."
         )
     if partner_scheduled_no_partner_plan:
         blockers.append(
@@ -1426,7 +1471,7 @@ def _workflow_issues() -> dict:
         )
     if districts_missing_classification:
         blockers.append(
-            f"{districts_missing_classification} district(s) have no primary/secondary classification — school visits there cannot be scheduled."
+            f"{districts_missing_classification} district(s) have no primary/secondary classification, and there are field staff with no primary district to price their visits by."
         )
     if pl_requests_routed_to_pl:
         blockers.append(

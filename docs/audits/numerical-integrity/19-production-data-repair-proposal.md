@@ -1,6 +1,6 @@
 # 19. Repairing real data: proposal
 
-**Nothing has been repaired and no repair is included.** Production was not opened. This is what should happen, in order, and each step waits for approval.
+**No real record has been repaired.** Production was not opened. The owner asked on 31 December 2026 to "repair everything" that the check of step 1 found, and the repair is now written and tested on made-up data. It runs on real data only after the owner has seen its preview.
 
 ## Why there may be nothing to repair
 
@@ -35,3 +35,41 @@ Each kind of fault gets its own list, an owner and a decision. Examples: a finis
 - Tried on the copy first, with the same counts before and after.
 - A way back: the saved old values are put back by a second script, tried on the copy.
 - The totals of money, visits and schools are compared before and after. Any difference that was not expected stops the work.
+
+## The repair, as written
+
+`manage.py repair_checked_records` ([code](../../../apps/system_health/management/commands/repair_checked_records.py)). The faults of step 1 are of three sorts.
+
+**1. The app knows the answer, so the command repairs them**
+
+| Kind | Repair |
+|---|---|
+| Work ahead with no cost lines | Priced by the costing service, as when it is scheduled |
+| A staff visit on no shared day | Joins its day, and the day is priced again |
+| Partner work with no hand-over | The hand-over is opened |
+| A cluster meeting or training with no cluster | Takes the cluster, if all its invited schools are in the same one |
+| A route drawn through other schools than its day has | Drawn again |
+
+**2. The record is right and the check was wrong, so the check is corrected, in both apps**
+
+| Check | What was wrong with it |
+|---|---|
+| Partner-assigned schools still in Staff Planning | The owner decided on 23 September 2026 that they stay there. |
+| Cost batch and route batch school counts differ | It compared a day's visits with its visits, trainings and meetings together. |
+| Districts missing classification | A visit is priced by where its traveller is based. The district's own mark is needed only for field staff with no primary district. |
+| Days under the visit target with no reason | It counted days of trainings alone, which have no visits to fall short of. |
+| Partner work invisible to any Partner | It did not see that a Partner's team member can sign in. |
+
+**3. Only a person knows, so the command lists them and changes nothing**
+
+`--lists FOLDER` writes a list for each: Partner work without a date (and which hand-overs look double), Partners nobody can sign in for, late work, unusual numbers of people or photocopies, short days without a reason, days too long to do, schools hard to find, schools without a cluster or in another person's, project schools with nothing planned, planned work not scheduled, and cleared work finance never saw. The lists hold names of people and schools, so they stay with the owner.
+
+## How it is kept safe
+
+- Without `--apply` it makes the repairs, reports every record and total that changes, and takes them all back.
+- With `--apply` it needs the approved number of each kind and stops if the records no longer give that number.
+- It stops if a money record already confirmed, approved or paid would change, or if anything outside its own list of tables would.
+- The old and new values are kept in the audit log. `--undo` puts the old ones back, unless one was changed since.
+- Tried on a made-up country: 80 activities repaired, 836 records changed or added, and after the undo every one of the 17 tables compared was exactly as before.
+
+A full backup is still taken first, and the preview is run on a copy before it is run on the real data.

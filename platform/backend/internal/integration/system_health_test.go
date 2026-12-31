@@ -55,6 +55,79 @@ func TestSystemHealthCountsTheExceptions(t *testing.T) {
 	r.shows("admin", path, "Health Tester — Forgotten course (45d)")
 }
 
+// ledgerLine reads one line of the admin's Operational Exception Ledger.
+func ledgerLine(t *testing.T, r recordPages, title string) (n int) {
+	t.Helper()
+	text, err := r.get("admin", "/system-health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page screensv1.GetPageResponse
+	if err := protojson.Unmarshal([]byte(text), &page); err != nil {
+		t.Fatal(err)
+	}
+	for _, block := range page.GetBlocks() {
+		for _, row := range block.GetTable().GetRows() {
+			if cells := row.GetCells(); len(cells) == 3 && strings.HasSuffix(cells[0].GetText(), ". "+title) {
+				if text := cells[2].GetText(); text != "Clean" {
+					if _, err := fmt.Sscan(text, &n); err != nil {
+						t.Fatalf("%s: %q", title, text)
+					}
+				}
+				return n
+			}
+		}
+	}
+	t.Fatalf("the ledger has no line %q", title)
+	return 0
+}
+
+// Records that are as they should be are not reported: a training on a visit
+// day, a day of trainings alone, a Partner whose team member signs in.
+func TestSystemHealthLeavesGoodRecordsAlone(t *testing.T) {
+	r := asPeople(t)
+	r.lacks("admin", "/system-health", "Partner-assigned schools still in Staff Planning")
+	const short, route, unseen = "Under-target Daily Visit Batch missing a reason", "Cost batch and route batch school counts differ", "Partner work invisible to any partner"
+	before := map[string]int{short: ledgerLine(t, r, short), route: ledgerLine(t, r, route), unseen: ledgerLine(t, r, unseen)}
+	expect := func(what string, more map[string]int) {
+		t.Helper()
+		for title, was := range before {
+			if n := ledgerLine(t, r, title); n != was+more[title] {
+				t.Errorf("%s: %s is %d after %d, want %d more", what, title, n, was, more[title])
+			}
+		}
+	}
+	ctx := context.Background()
+	user, _ := staffOf(t, "cceo1@edify.org")
+	var school string
+	if err := admin.QueryRow(ctx, `SELECT id FROM school WHERE deleted_at IS NULL ORDER BY id LIMIT 1`).Scan(&school); err != nil {
+		t.Fatal(err)
+	}
+	on := func(day, kind string, atSchool any) {
+		stage(t, "activity", map[string]any{"activity_type": kind, "fy": "2031", "quarter": "Q1", "delivery_type": "staff", "status": "scheduled",
+			"planned_date": "2030-10-07", "school_id": atSchool, "daily_visit_batch_id": day, "responsible_staff_id": user})
+	}
+	trainings := stage(t, "daily_visit_batch", map[string]any{"responsible_user": user, "visit_date": "2030-10-07", "district_type": "primary", "school_count": 1, "required_target_snapshot": 5})
+	on(trainings, "cluster_training", nil)
+	expect("a day of one training", nil)
+
+	mixed := stage(t, "daily_visit_batch", map[string]any{"responsible_user": user, "visit_date": "2030-10-08", "district_type": "primary", "school_count": 2, "required_target_snapshot": 5})
+	on(mixed, "cluster_training", nil)
+	on(mixed, "school_visit", school)
+	drawn := stage(t, "daily_visit_route_batch", map[string]any{"responsible_user": user, "visit_date": "2030-10-08", "cost_batch_id": mixed, "school_count": 1})
+	expect("a visit and a training, and one stop on the route", map[string]int{short: 1})
+	if _, err := admin.Exec(ctx, `UPDATE daily_visit_route_batch SET school_count = 4 WHERE id = $1`, drawn); err != nil {
+		t.Fatal(err)
+	}
+	expect("a route through four schools", map[string]int{short: 1, route: 1})
+
+	partner := stage(t, "partner", map[string]any{"name": "Health Partner"})
+	stage(t, "partner_assignment", map[string]any{"partner_id": partner, "school_id": school, "status": "pending_scheduling"})
+	expect("a Partner nobody signs in for", map[string]int{short: 1, route: 1, unseen: 1})
+	stage(t, "partner_member", map[string]any{"partner_id": partner, "name": "Health Member", "active": true, "user_id": user})
+	expect("a Partner whose team member signs in", map[string]int{short: 1, route: 1})
+}
+
 // Records that make a figure wrong wherever it shows are counted: work with
 // no date, work and assessments filed under a year or month they are not in.
 func TestSystemHealthCountsTheRecordsThatMakeFiguresWrong(t *testing.T) {

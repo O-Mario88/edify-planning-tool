@@ -209,6 +209,10 @@
       "fully_funded",
       "partially_funded"
     ],
+    "home_roles": [
+      "CCEO",
+      "Program Lead"
+    ],
     "idle": [
       "not_planned",
       "cancelled",
