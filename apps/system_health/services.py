@@ -439,7 +439,7 @@ MISSING_LINE_EXEMPT_STATUSES = (
 )
 
 
-def missing_cost_lines():
+def activities_missing_cost_lines():
     """Cost-bearing scheduled activities carrying no budget/cost line.
 
     Zero-cost work is a valid ledger state (notably imported historic work and
@@ -483,7 +483,7 @@ def missing_cost_lines():
 
 
 def missing_cost_lines_count() -> int:
-    return missing_cost_lines().count()
+    return activities_missing_cost_lines().count()
 
 
 def _mock_leakage() -> dict:
@@ -1516,12 +1516,10 @@ def _workflow_issues() -> dict:
     ).count()
     _linked = _sched_slots.exclude(activity_id__isnull=True).exclude(activity_id="")
     core_slot_activities_missing_budget = (
-        Activity.objects.filter(
-            id__in=_linked.values_list("activity_id", flat=True),
-            deleted_at__isnull=True,
-        )
-        .annotate(_n=Count("schedule_cost_lines"))
-        .filter(_n=0)
+        # A Core training is costed on the visit it is paired with, so only
+        # work that should carry its own lines is missing them.
+        activities_missing_cost_lines()
+        .filter(id__in=_linked.values_list("activity_id", flat=True))
         .count()
     )
     core_duplicate_slot_activities = (

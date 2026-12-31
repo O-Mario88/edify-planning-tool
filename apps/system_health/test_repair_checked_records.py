@@ -138,6 +138,26 @@ class RepairCheckedRecordsTest(TestCase):
         with self.assertRaisesMessage(CommandError, "already taken back"):
             self.run_it("--undo", repair)
 
+    def test_a_request_sent_back_follows_its_plan_and_one_sent_on_does_not(self):
+        from apps.fund_requests.models import WeeklyFundRequest
+
+        week = WeeklyFundRequest.objects.filter(responsible_user=self.staff.id)
+        self.assertEqual(week.update(status="returned_by_pl"), 1)
+        before = self.rows()
+        text = self.run_it("--apply", "--approved", self.approved())
+        self.assertEqual(week.get().status, "returned_by_pl")
+        self.run_it("--undo", re.search(r"--undo (\S+)", text).group(1))
+        self.assertEqual(self.rows(), before)
+
+        week.update(status="submitted_to_pl")
+        before = self.rows()
+        try:
+            text = self.run_it()
+            self.assertIn("days: 0 repaired", text)
+        except CommandError as why:
+            self.assertIn("already confirmed, approved or paid", str(why))
+        self.assertEqual(self.rows(), before)
+
     def test_other_numbers_than_those_approved_change_nothing(self):
         before = self.rows()
         with self.assertRaisesMessage(CommandError, "not the ones approved"):

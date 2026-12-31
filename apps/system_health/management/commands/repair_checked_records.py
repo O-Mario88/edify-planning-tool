@@ -44,6 +44,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.test.utils import override_settings
 
+from apps.fund_requests.weekly_service import REBUILDABLE_WEEKLY_STATUSES
+
 KINDS = ("costs", "days", "handovers", "clusters", "routes")
 
 ACTION = "records.repaired"
@@ -56,6 +58,7 @@ TABLES = (
     "activity_cost_snapshot",
     "activity_schedule_cost_line",
     "advance_request",
+    "core_activity_slot",
     "daily_visit_batch",
     "daily_visit_route_batch",
     "fund_request",
@@ -81,12 +84,14 @@ NOTES = (
     "target_ledger_dirty",
 )
 #: The states in which a money record may still follow the plan. One in any
-#: other was confirmed, approved or paid, and no repair may change it.
+#: other was confirmed, approved or paid, and no repair may change it. A weekly
+#: request sent back is its owner's again and follows the plan until it is sent
+#: once more (apps.fund_requests.weekly_service).
 OPEN_MONEY = {
     "advance_request": ("pending_responsible_confirmation",),
     "fund_request": ("draft",),
     "transport_payment": ("pending",),
-    "weekly_fund_request": ("pending_responsible_confirmation",),
+    "weekly_fund_request": REBUILDABLE_WEEKLY_STATUSES,
 }
 
 #: Work still to be done, so still to be priced.
@@ -144,6 +149,7 @@ class Command(BaseCommand):
     def _repair(self, kinds, approved, *, keep: bool) -> None:
         with connection.cursor() as c:
             for table in TABLES:
+                c.execute(f'DROP TABLE IF EXISTS pg_temp."was_{table}"')
                 c.execute(
                     f'CREATE TEMP TABLE "was_{table}" ON COMMIT DROP AS SELECT * FROM "{table}"'
                 )
@@ -232,10 +238,10 @@ class Command(BaseCommand):
     def _costs(self):
         from apps.activities.services import _apply_schedule_cost_snapshot
         from apps.core.exceptions import BadRequest
-        from apps.system_health.services import missing_cost_lines
+        from apps.system_health.services import activities_missing_cost_lines
 
         repaired = left = 0
-        for activity in missing_cost_lines().order_by("id"):
+        for activity in activities_missing_cost_lines().order_by("id"):
             # Work already done is not priced afterwards: no money was asked
             # for it, and what it cost is for the accountant to say.
             if activity.scheduled_date is None or activity.status not in AHEAD:
@@ -529,6 +535,10 @@ ORDER BY 1, 2""",
     "days-longer-than-a-working-day": f"""
 SELECT u.name AS person, r.visit_date, r.school_count AS schools, r.day_load_minutes AS minutes_needed, r.available_minutes AS minutes_in_the_day, r.id AS record
 FROM daily_visit_route_batch r {_WHO.format("r.responsible_user")} WHERE r.visit_date >= current_date AND NOT r.feasible ORDER BY 1, 2""",
+    "field-staff-without-a-primary-district": """
+SELECT u.name AS person, u.active_role AS role, p.id AS record FROM staff_profile p JOIN "user" u ON u.id = p.user_id
+WHERE p.deleted_at IS NULL AND u.deleted_at IS NULL AND u.is_active AND COALESCE(p.primary_district_id, '') = ''
+  AND (u.roles && ARRAY['CCEO', 'Program Lead']::varchar[] OR (cardinality(u.roles) = 0 AND u.active_role IN ('CCEO', 'Program Lead'))) ORDER BY 1""",
     "schools-hard-to-find": f"""
 SELECT u.name AS person, s.name AS school, s.school_id AS school_code, d.name AS district, s.id AS record
 FROM school s LEFT JOIN district d ON d.id = s.district_id {_WHO.format("s.account_owner_id")}

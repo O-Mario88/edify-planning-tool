@@ -62,7 +62,7 @@ Each kind of fault gets its own list, an owner and a decision. Examples: a finis
 
 **3. Only a person knows, so the command lists them and changes nothing**
 
-`--lists FOLDER` writes a list for each: Partner work without a date (and which hand-overs look double), Partners nobody can sign in for, late work, unusual numbers of people or photocopies, short days without a reason, days too long to do, schools hard to find, schools without a cluster or in another person's, project schools with nothing planned, planned work not scheduled, and cleared work finance never saw. The lists hold names of people and schools, so they stay with the owner.
+`--lists FOLDER` writes a list for each: Partner work without a date (and which hand-overs look double), Partners nobody can sign in for, late work, unusual numbers of people or photocopies, short days without a reason, days too long to do, schools hard to find, field staff with no primary district, schools without a cluster or in another person's, project schools with nothing planned, planned work not scheduled, and cleared work finance never saw. The lists hold names of people and schools, so they stay with the owner.
 
 ## How it is kept safe
 
