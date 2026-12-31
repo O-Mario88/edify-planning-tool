@@ -35,10 +35,10 @@
     "loan": "Loan"
   },
   "complete_statuses": [
+    "accountant_confirmed",
     "closed",
     "completed",
-    "ia_verified",
-    "payment_approved"
+    "ia_verified"
   ],
   "completed_work_statuses": [
     "ia_verified",

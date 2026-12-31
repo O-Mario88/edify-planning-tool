@@ -9,7 +9,7 @@ from apps.core.activity_types import (
     NOT_IN_PLAN_ACTIVITY_STATUSES,
     VISIT_TYPES,
 )
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import render, get_object_or_404, redirect
@@ -34,6 +34,7 @@ from apps.geography.models import Region
 from apps.partners import capabilities as partner_capabilities
 from apps.partners.models import Partner, PartnerAssignment, PartnerRole
 from apps.partners.purposes import visit_purpose_label
+from apps.activities.completion_columns import OFFICER_COMPLETED_STATUSES
 from apps.activities.models import Activity
 from apps.evidence.models import EvidenceRecord
 from apps.schools.models import School
@@ -267,12 +268,18 @@ def _partner_workspace(request):
     for assignment in assignments:
         assignments_by_partner[assignment.partner_id].append(assignment)
 
-    complete_statuses = {
-        "completed",
-        "closed",
-        "ia_verified",
-        "payment_approved",
-    }
+    # Work handed over without a day is one hand-over yet to schedule. It is
+    # written twice, as the hand-over and as its undated activity, and counts
+    # once: as the hand-over.
+    waiting = Counter(
+        (
+            assignment.partner_id,
+            assignment.school_id or assignment.cluster_id or "",
+            assignment.expected_activity_type or "school_visit",
+        )
+        for assignment in assignments
+        if not assignment.scheduled_date
+    )
     partner_cards = []
     all_rows = []
     for partner in partners:
@@ -285,14 +292,37 @@ def _partner_workspace(request):
                 if activity.scheduled_date
                 else None
             )
+            is_unscheduled = (
+                activity.status == "assigned_to_partner" and not scheduled_for
+            )
+            if is_unscheduled:
+                key = (
+                    partner.id,
+                    activity.school_id or activity.cluster_id or "",
+                    activity.activity_type,
+                )
+                if waiting[key] > 0:
+                    waiting[key] -= 1
+                    continue
+            is_complete = activity.status in COMPLETED_WORK_STATUSES
+            # Finished work that waits for a check is not late: the Partner
+            # did it.
+            is_handed_in = (
+                not is_complete and activity.status in OFFICER_COMPLETED_STATUSES
+            )
             is_overdue = bool(
                 scheduled_for
                 and scheduled_for < today
-                and activity.status not in complete_statuses
+                and not is_complete
+                and not is_handed_in
             )
             status_label = (
                 "Completed"
-                if activity.status in complete_statuses
+                if is_complete
+                else "Awaiting verification"
+                if is_handed_in
+                else "Yet to schedule"
+                if is_unscheduled
                 else "Overdue"
                 if is_overdue
                 else "Scheduled"
@@ -305,7 +335,7 @@ def _partner_workspace(request):
                 else "danger"
                 if status_label == "Overdue"
                 else "info"
-                if status_label == "Scheduled"
+                if status_label in ("Scheduled", "Awaiting verification")
                 else "warning"
             )
             row = {
@@ -324,7 +354,7 @@ def _partner_workspace(request):
                 "cost": activity.est_cost_cents,
                 "cost_pending": activity.cost_missing,
                 "detail_url": _my_plan_activity_url(activity),
-                "is_pending": False,
+                "is_pending": is_unscheduled,
                 "is_overdue": is_overdue,
             }
             partner_rows.append(row)
