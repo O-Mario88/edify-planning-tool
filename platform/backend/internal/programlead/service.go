@@ -169,7 +169,7 @@ func (s *Service) view(ctx context.Context, p auth.Principal, pg page, path stri
 		return nil, pagegate.ErrNotAvailable
 	}
 	v.countries, v.offered = v.allowed, v.allowed
-	if code := strings.ToUpper(query.Get("country")); code != "" && len(v.allowed) > 0 {
+	if code := strings.ToUpper(query.Get("country")); code != "" && len(v.allowed) > 0 && code != strings.ToUpper(everyCountry) {
 		i := slices.IndexFunc(v.allowed, func(x place) bool { return x.Code == code })
 		if i < 0 {
 			return nil, pagegate.ErrNotAvailable

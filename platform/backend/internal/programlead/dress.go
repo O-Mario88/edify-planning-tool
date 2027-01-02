@@ -31,8 +31,10 @@ const everyCountry = "every"
 
 // offerCountries puts the region's countries among such a page's filters. The
 // page itself is this copy's country; another choice opens what the region
-// has of that country, or of all of them.
-func (s *Service) offerCountries(region string) func(*desk.Call, *screensv1.GetPageResponse) error {
+// has of that country, or of all of them. A page that is itself the region's
+// is given as its own region page, and stays on every country.
+func (s *Service) offerCountries(page, region string) func(*desk.Call, *screensv1.GetPageResponse) error {
+	whole := page == region
 	return func(c *desk.Call, page *screensv1.GetPageResponse) error {
 		if page.GetHeader() == nil || page.GetRedirect() != "" {
 			return nil
@@ -48,15 +50,22 @@ func (s *Service) offerCountries(region string) func(*desk.Call, *screensv1.GetP
 		if at < 0 {
 			return nil
 		}
+		value := offered[at].Code
 		switch code := strings.ToUpper(c.Query.Get("country")); {
+		case whole:
+			value = everyCountry
+			if slices.ContainsFunc(offered, func(p place) bool { return p.Code == code }) {
+				page.Redirect = countriesPage + "/" + strings.ToLower(code) + "?tab=priorities"
+				return nil
+			}
 		case strings.EqualFold(code, everyCountry):
 			page.Redirect = region
 			return nil
-		case code != "" && code != offered[at].Code && slices.ContainsFunc(offered, func(p place) bool { return p.Code == code }):
+		case code != "" && code != value && slices.ContainsFunc(offered, func(p place) bool { return p.Code == code }):
 			page.Redirect = countriesPage + "/" + strings.ToLower(code)
 			return nil
 		}
-		pick := &screensv1.PageFilter{Name: "country", Caption: "Country", Value: offered[at].Code, Options: []*screensv1.PageFilterOption{{Value: everyCountry, Label: "Every country"}}}
+		pick := &screensv1.PageFilter{Name: "country", Label: "Country", Value: value, Options: []*screensv1.PageFilterOption{{Value: everyCountry, Label: "Every country"}}}
 		for _, x := range codesOf(offered) {
 			pick.Options = append(pick.Options, &screensv1.PageFilterOption{Value: x[0], Label: x[1]})
 		}
@@ -74,8 +83,11 @@ func (s *Service) offerCountries(region string) func(*desk.Call, *screensv1.GetP
 // Draw settles this role's place on the pages other parts of the app draw.
 func (s *Service) Draw(d *desk.Desk) {
 	for path, region := range oneCountryPages {
-		d.Draw(path, s.offerCountries(region))
+		d.Draw(path, s.offerCountries(path, region))
 	}
+	// The region's own priorities are the whole region's: a country chosen
+	// there opens that country's.
+	d.Draw(regional.Root+"/priorities", s.offerCountries(regional.Root+"/priorities", regional.Root+"/priorities"))
 	// One monthly report goes to the Regional Vice President, and it is
 	// written in Program Reports. The older register stays to be read, and
 	// to finish a report already begun there.
