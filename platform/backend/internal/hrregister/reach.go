@@ -28,8 +28,9 @@ const (
 type reach struct {
 	kind      reachKind
 	countries []string
-	// viewer is the Programme Lead's own People record (a team's reach).
-	viewer string
+	// viewer is the Programme Lead's own People record (a team's reach), and
+	// the Lead's they act for.
+	viewer []string
 	// regional is a regional role's reach of every registered country.
 	regional bool
 }
@@ -73,7 +74,7 @@ WHERE u.id = $1`, p.UserID).Scan(&superuser, &viewer, &country)
 	// the existing profile or geography names.
 	if _, inRegistry := p.HeldInCountry(); inRegistry {
 		if slices.Contains(programmeLeads, p.ActiveRole) && viewer != nil {
-			return reach{kind: reachTeam, viewer: *viewer}, nil
+			return reach{kind: reachTeam, viewer: auth.TeamSeats(ctx, *viewer)}, nil
 		}
 		return reach{kind: reachCountries, countries: []string{p.Country.Name}}, nil
 	}
@@ -82,7 +83,7 @@ WHERE u.id = $1`, p.UserID).Scan(&superuser, &viewer, &country)
 		own = strings.TrimSpace(*country)
 	}
 	if slices.Contains(programmeLeads, p.ActiveRole) && viewer != nil {
-		return reach{kind: reachTeam, viewer: *viewer}, nil
+		return reach{kind: reachTeam, viewer: auth.TeamSeats(ctx, *viewer)}, nil
 	}
 	if own != "" {
 		return reach{kind: reachCountries, countries: []string{own}}, nil
@@ -117,7 +118,7 @@ func (r reach) profiles(args []any) (string, []any) {
 	case reachTeam:
 		args = append(args, r.viewer)
 		n := len(args)
-		return fmt.Sprintf("(sp.id = $%d OR EXISTS (SELECT 1 FROM staff_supervisor_assignment l WHERE l.supervisee_id = sp.id AND l.supervisor_id = $%d))", n, n), args
+		return fmt.Sprintf("(sp.id = ANY($%d) OR EXISTS (SELECT 1 FROM staff_supervisor_assignment l WHERE l.supervisee_id = sp.id AND l.supervisor_id = ANY($%d)))", n, n), args
 	}
 	return "FALSE", args
 }

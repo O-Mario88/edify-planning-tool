@@ -196,7 +196,7 @@ func userIDOf(t *testing.T, email string) string {
 // The gateway under test has no existing application behind it, so every
 // answer here is Go's.
 func TestTheDecisionLogListsAnOfficersOwnDecisionsInTheWindow(t *testing.T) {
-	me, peer := userIDOf(t, "cceo@edify.org"), userIDOf(t, "cceo1@edify.org")
+	me, peer := userIDOf(t, "cceo11@edify.org"), userIDOf(t, "cceo1@edify.org")
 	at := func(hoursAgo int) string {
 		return time.Now().Add(-time.Duration(hoursAgo) * time.Hour).Format(time.RFC3339)
 	}
@@ -208,8 +208,8 @@ func TestTheDecisionLogListsAnOfficersOwnDecisionsInTheWindow(t *testing.T) {
 		{ID: "gpd900004", Action: "plan_approve", ActorID: &me, Success: true, CreatedAt: at(24 * 40)},
 		{ID: "gpd900005", Action: "auth.login_failed", ActorID: &me, Success: true, CreatedAt: at(1)},
 	})
-	borrowAccount(t, "cceo@edify.org")
-	token := sessionOf(t, "cceo@edify.org", seededPassword).GetAccessToken()
+	borrowAccount(t, "cceo11@edify.org")
+	token := sessionOf(t, "cceo11@edify.org", seededPassword).GetAccessToken()
 	page, err := pageOf(token, "/decision-log", nil)
 	if err != nil {
 		t.Fatal(err)

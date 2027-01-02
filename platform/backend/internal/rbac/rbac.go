@@ -34,6 +34,9 @@ type document struct {
 	Roles       []string            `json:"roles"`
 	Permissions []string            `json:"permissions"`
 	Grants      map[string][]string `json:"grants"`
+	// Acting is what an acting appointment grants, by its policy key: the
+	// acting role's keys less the ones it withholds.
+	Acting map[string][]string `json:"acting"`
 }
 
 var matrix = mustLoad(exported)
@@ -45,6 +48,9 @@ func mustLoad(raw []byte) document {
 	}
 	if len(doc.Roles) == 0 || len(doc.Grants) == 0 {
 		panic("rbac: role_permissions.json holds no roles")
+	}
+	for key, granted := range doc.Acting {
+		doc.Grants[key] = granted
 	}
 	return doc
 }

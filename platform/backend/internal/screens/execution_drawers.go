@@ -149,7 +149,7 @@ func (s *Service) countryOversightDrawerInGo(ctx context.Context, p auth.Princip
 	if strings.TrimSuffix(path, "/") != planningmonitor.CPODrawerPath || s.db == nil || p.InActingAppointment {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, planningmonitor.CPODrawerPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, planningmonitor.CPODrawerPath) {
 		return &screensv1.GetDrawerResponse{Refusal: executionDrawerDenied}, true, nil
 	}
 	d, served, err := planningmonitor.CountryOversightDrawer(ctx, s.db, p, followUpValues(rawQuery, nil), s.clock())

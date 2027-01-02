@@ -79,7 +79,7 @@ WHERE r.id = $1 AND r.audience = 'school'`, id).Scan(&b.ReportID, &b.SchoolID, &
 }
 
 func (s *Service) briefPage(ctx context.Context, p auth.Principal, id string) (*screensv1.GetPageResponse, bool, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, "/impact-briefs/"+id+"/") {
+	if !pageaccess.CanOpen(p.RoleKey(), false, "/impact-briefs/"+id+"/") {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	b, err := ReadBrief(ctx, s.db, p, id)

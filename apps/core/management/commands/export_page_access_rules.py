@@ -3,8 +3,12 @@
 platform/backend/internal/pageaccess/pages.json is what
 ``RolePermissionService.can_view_page`` answers for every role (and every
 alias the navigation knows it by) and every page key, so Go decides whether a
-role may open a link exactly as this application does. A change to
-PAGE_PERMISSIONS must be exported again;
+role may open a link exactly as this application does. An acting appointment
+(apps.acting) opens its acting role's pages less the ones it withholds, and is
+answered here under its policy key. routes.json beside it is this
+application's URL patterns, in resolution order, with each view's gates and
+name. A change to PAGE_PERMISSIONS, the URLs or the acting policy must be
+exported again;
 apps/core/test_page_access_rules_export.py fails until it is.
 
     python manage.py export_page_access_rules
@@ -19,8 +23,12 @@ from types import SimpleNamespace
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
+from django.urls import get_resolver
+from django.urls.resolvers import URLResolver
+
+from apps.acting.policy import ACTING_ROLES
 from apps.core.navigation import PAGE_PERMISSIONS
-from apps.core.permissions import RolePermissionService
+from apps.core.permissions import RolePermissionService, _page_permissions_of
 from apps.core.rbac import EdifyRole, Permission, permissions_for_role
 from apps.partners.member_scope import MEMBER_WITHHELD_PAGES
 
@@ -42,9 +50,44 @@ ALIASES = {
 }
 
 
+def _export_gated(view) -> bool:
+    while view is not None:
+        if getattr(view, "export_permission", False):
+            return True
+        view = getattr(view, "__wrapped__", None)
+    return False
+
+
+def _view_name(view) -> str:
+    while getattr(view, "__wrapped__", None) is not None:
+        view = view.__wrapped__
+    return getattr(view, "__name__", "")
+
+
+def _walk(resolver, prefix: str = "^"):
+    for entry in resolver.url_patterns:
+        regex = prefix + entry.pattern.regex.pattern.lstrip("^")
+        if isinstance(entry, URLResolver):
+            yield from _walk(entry, regex)
+        else:
+            yield regex, entry.callback
+
+
+def routes() -> list[dict]:
+    """Every URL pattern, in the order the resolver tries them."""
+    return [
+        {
+            "regex": regex,
+            "pages": list(_page_permissions_of(view)),
+            "export": _export_gated(view),
+            "view": _view_name(view),
+        }
+        for regex, view in _walk(get_resolver())
+    ]
+
+
 def _pages() -> set[str]:
-    routes = json.loads((Path(settings.BASE_DIR) / ROUTES_PATH).read_text("utf-8"))
-    return set(PAGE_PERMISSIONS) | {page for r in routes for page in r["pages"] or ()}
+    return set(PAGE_PERMISSIONS) | {page for r in routes() for page in r["pages"]}
 
 
 def _answer(role: str, pages: set[str]) -> dict:
@@ -66,11 +109,24 @@ def _answer(role: str, pages: set[str]) -> dict:
     }
 
 
+def _acting_answer(entry, pages: set[str]) -> dict:
+    role = _answer(entry.acting_role_value, pages)
+    return {
+        "pages": [page for page in role["pages"] if page not in entry.withheld_pages],
+        "export": role["export"]
+        and Permission.EXPORT.value not in entry.withheld_permission_values(),
+    }
+
+
 def rules() -> dict:
     pages = _pages()
     return {
         "roles": {
-            role: _answer(role, pages) for role in (*EdifyRole.values(), *ALIASES)
+            **{role: _answer(role, pages) for role in (*EdifyRole.values(), *ALIASES)},
+            **{
+                entry.key: _acting_answer(entry, pages)
+                for entry in ACTING_ROLES.values()
+            },
         },
         "member_withheld": sorted(MEMBER_WITHHELD_PAGES),
     }
@@ -80,10 +136,18 @@ def rendered() -> str:
     return json.dumps(rules()) + "\n"
 
 
+def rendered_routes() -> str:
+    return json.dumps(routes()) + "\n"
+
+
 class Command(BaseCommand):
     help = "Write the pages each role opens for the Go gateway."
 
     def handle(self, *args, **options):
-        path = Path(settings.BASE_DIR) / EXPORT_PATH
-        path.write_text(rendered(), encoding="utf-8")
-        self.stdout.write(f"Wrote {path}")
+        for relative, text in (
+            (EXPORT_PATH, rendered()),
+            (ROUTES_PATH, rendered_routes()),
+        ):
+            path = Path(settings.BASE_DIR) / relative
+            path.write_text(text, encoding="utf-8")
+            self.stdout.write(f"Wrote {path}")

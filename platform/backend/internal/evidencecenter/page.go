@@ -93,7 +93,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if strings.TrimSuffix(path, "/") != Path {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, Path+"/") {
+	if !pageaccess.CanOpen(p.RoleKey(), false, Path+"/") {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, s.now())
@@ -118,7 +118,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	return draw(p, v, counts, recs, total, page, pageaccess.CanOpen(p.ActiveRole, false, "/schools/0")), true, nil
+	return draw(p, v, counts, recs, total, page, pageaccess.CanOpen(p.RoleKey(), false, "/schools/0")), true, nil
 }
 
 func knownTab(tab string) bool {

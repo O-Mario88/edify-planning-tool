@@ -59,7 +59,7 @@ func (s *Service) ExportCSV(ctx context.Context, p auth.Principal, query url.Val
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	// require_export_permission, inside the page's own door.
-	if !rbac.Grants(p.ActiveRole, "data.export") {
+	if !rbac.Grants(p.RoleKey(), "data.export") {
 		return "", nil, true, workbook.Refusal("Your role does not include data export.")
 	}
 	if query.Get("priority_allocation") != "" {

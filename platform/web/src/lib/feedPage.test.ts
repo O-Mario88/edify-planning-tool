@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PageActionSchema, PageColumnSchema, PageRowSchema } from '@/gen/edify/screens/v1/page_pb';
 
 import { actionHref,
-  drawerFromHash, drawerPageHref, isHeadingRow, pageQuery, queryString, redirectOf, resolveHref, splitActions } from './feedPage';
+  drawerFromHash, drawerPageHref, isHeadingRow, namesRecord, pageQuery, queryString, redirectOf, resolveHref, splitActions } from './feedPage';
 
 describe('pageQuery', () => {
   it('keeps the first value of each key and drops empty values and path', () => {
@@ -85,5 +85,14 @@ describe('rows', () => {
     const { buttons, menu } = splitActions(actions);
     expect(buttons.map((a) => a.key)).toEqual(['button']);
     expect(menu.map((a) => a.key)).toEqual(['menu', 'danger']);
+  });
+});
+
+describe('namesRecord', () => {
+  it.each(['/team/coaching?open=c1', '/quality-checks?resolve=f1', '/partner-oversight/?fy=2027&engagement=e1', '/dashboard?pm=view%3Dexecution'])('%s asks for its record each time', (href) => {
+    expect(namesRecord(href)).toBe(true);
+  });
+  it.each(['/team/coaching', '/todos?open=', '/dashboard?view=today'])('%s does not', (href) => {
+    expect(namesRecord(href)).toBe(false);
   });
 });

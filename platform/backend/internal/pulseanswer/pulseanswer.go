@@ -110,7 +110,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, at string, _ url.
 	if m == nil {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, at) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, at) {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	v, found, err := s.read(ctx, s.db, p, m[1], s.now().In(kampala))

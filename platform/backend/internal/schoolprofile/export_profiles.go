@@ -51,11 +51,12 @@ func (sp *ScopePages) RecordTab(r Record, query url.Values) string {
 // RecordTabs is the page's strip of tabs with one open.
 func (sp *ScopePages) RecordTabs(r Record, active string) []*screensv1.PageTab {
 	tabs := []*screensv1.PageTab{{Key: r.Lead[0], Label: r.Lead[1], Active: r.Lead[0] == active}}
+	names := map[string]string{}
 	for _, section := range rules.Engine.Scope.Sections {
-		key, label := section[0], section[1]
-		if !contains(rules.Engine.Scope.SectionsOf[r.Kind], key) {
-			continue
-		}
+		names[section[0]] = section[1]
+	}
+	for _, key := range rules.Engine.Scope.SectionsOf[r.Kind] {
+		label := names[key]
 		if renamed := r.Labels[key]; renamed != "" {
 			label = renamed
 		}

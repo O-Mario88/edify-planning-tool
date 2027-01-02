@@ -92,7 +92,7 @@ func (s *Service) FollowUpDrawer(ctx context.Context, p auth.Principal, rawPath 
 		}
 		d, err = s.newFollowUpDrawer(ctx, p, followUpNewPath.FindStringSubmatch(path)[1], query.Get("period"), query.Get("on"))
 	case followUpOnePath.MatchString(path):
-		if !pageaccess.CanOpen(p.ActiveRole, false, path) {
+		if !pageaccess.CanOpen(p.RoleKey(), false, path) {
 			return nil, false, nil
 		}
 		d, err = s.oneFollowUpDrawer(ctx, p, followUpOnePath.FindStringSubmatch(path)[1])
@@ -388,7 +388,7 @@ func (s *Service) followUpBody(f *followUp, p auth.Principal) []*screensv1.Drawe
 // followUpPage is follow_up_detail_view as a page: where a notification or
 // the To-Do list opens it, one form a step.
 func (s *Service) followUpPage(ctx context.Context, p auth.Principal, id string) (*screensv1.GetPageResponse, bool, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, followUpPrefix+id) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, followUpPrefix+id) {
 		return nil, false, nil
 	}
 	f, actions, err := s.openFollowUp(ctx, p, id, "This follow-up is not yours to open.", true)

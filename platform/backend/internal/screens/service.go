@@ -244,9 +244,9 @@ func (s *Service) TrustProxyHeaders(trust bool) *Service {
 	return s
 }
 
-// WithDirectory answers the School Directory in Go for anyone working in
-// their own role. Someone working in an acting capacity is still answered by
-// the existing application, which presents them in the acting seat.
+// WithDirectory answers the School Directory in Go. Someone working in an
+// acting capacity reads it from the seat they hold (acting.Gate presents
+// them in it).
 func (s *Service) WithDirectory(directory Directory, logger *slog.Logger) *Service {
 	s.directory, s.logger = directory, logger
 	return s

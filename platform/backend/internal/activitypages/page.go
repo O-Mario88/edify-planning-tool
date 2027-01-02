@@ -122,7 +122,7 @@ WHERE a.id = $1 AND a.deleted_at IS NULL`, id).
 // opens is whether the reader's role may open a page at all.
 func (s *Service) opens(ctx context.Context, p auth.Principal, link string) (bool, error) {
 	member, err := partnerassigned.IsTeamMember(ctx, s.db, p)
-	return err == nil && pageaccess.CanOpen(p.ActiveRole, member, link), err
+	return err == nil && pageaccess.CanOpen(p.RoleKey(), member, link), err
 }
 
 // mine is the activity for a reader of My Plan: refused when the role does

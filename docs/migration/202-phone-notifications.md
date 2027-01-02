@@ -67,4 +67,5 @@ Django and Go must not both drain the outbox, as before.
 
 - A computer is told while its browser is running, even with no Edify page open. With the browser fully quit, the notice comes when it next starts.
 - In the React Native app, a record the app has no screen for opens on its "Still on the web app" page with a link.
+- Someone acting for their leader keeps their own notifications and settings, and a tap opens what the appointment opens. As in Django, a phone copy about a page only the leader's role opens is not sent to them; the bell holds it.
 - Cluster Leaders have no inbox, so they have no notifications.

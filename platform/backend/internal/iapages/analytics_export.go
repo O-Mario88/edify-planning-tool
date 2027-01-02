@@ -26,7 +26,7 @@ func (s *Service) AnalyticsExport(ctx context.Context, p auth.Principal, query u
 	if !ok || !role.Page {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
-	if !rbac.Grants(p.ActiveRole, "data.export") {
+	if !rbac.Grants(p.RoleKey(), "data.export") {
 		return "", nil, true, workbook.Refusal(analyticsExportRefusal)
 	}
 	window := analyticsWindow(query.Get("window"))

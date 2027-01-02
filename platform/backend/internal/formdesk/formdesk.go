@@ -343,7 +343,7 @@ func (s *Service) File(db schooldirectory.Querier, now func() time.Time) detailp
 			return nil, false
 		}
 		return func(ctx context.Context, p auth.Principal, query url.Values) (string, []byte, bool, error) {
-			if !slices.ContainsFunc(readers, func(right string) bool { return rbac.Grants(p.ActiveRole, right) }) {
+			if !slices.ContainsFunc(readers, func(right string) bool { return rbac.Grants(p.RoleKey(), right) }) {
 				return "", nil, true, pagegate.ErrForbidden
 			}
 			opens := func(id string) error { return s.mayRead(ctx, db, p, id, now()) }

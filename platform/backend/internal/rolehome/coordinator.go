@@ -147,7 +147,7 @@ func queueList(p auth.Principal, queue []projectspage.Concern) *screensv1.PageBl
 			line += " Due " + x.Due.Format("2 Jan 2006") + "."
 		}
 		item := &screensv1.PageListItem{Title: x.Title, Lines: []string{x.Project, line}, Tone: orElse(tones[x.Tone], "info")}
-		if pageaccess.CanOpen(p.ActiveRole, false, x.URL) {
+		if pageaccess.CanOpen(p.RoleKey(), false, x.URL) {
 			item.Actions = []*screensv1.PageAction{{Key: "button", Label: x.Action, Enabled: true, Href: x.URL}}
 		}
 		out.Items = append(out.Items, item)

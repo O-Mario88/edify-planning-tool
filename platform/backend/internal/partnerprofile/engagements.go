@@ -100,51 +100,21 @@ func (s *Service) engagement(ctx context.Context, p auth.Principal, id string) (
 	return list[0], nil
 }
 
-// register is what the page shows of the log: its blocks, and the way in to
-// what a To-Do or a notice asked for.
-type register struct{ asked, blocks []*screensv1.PageBlock }
-
-func (s *Service) engagements(ctx context.Context, p auth.Principal, pt partner, query url.Values) (register, error) {
+func (s *Service) engagements(ctx context.Context, p auth.Principal, pt partner, query url.Values) ([]*screensv1.PageBlock, error) {
 	list, err := readEngagements(ctx, s.db, p, pt.id, "")
 	if err != nil || (len(list) == 0 && !records(p)) {
-		return register{}, err
+		return nil, err
 	}
 	waiting, err := partneroversight.OpenObservations(ctx, s.db, p, pt.id)
 	if err != nil {
-		return register{}, err
+		return nil, err
 	}
-	out := register{asked: askedFor(p, pt, list, query)}
+	var out []*screensv1.PageBlock
 	if len(waiting) > 0 {
-		out.blocks = append(out.blocks, waitingList(waiting))
+		out = append(out, waitingList(waiting))
 	}
-	out.blocks = append(out.blocks, engagementTable(p, pt, list, s.today(), query))
+	out = append(out, engagementTable(p, pt, list, s.today(), query))
 	return out, nil
-}
-
-// askedFor is autoload_drawer: the drawer a To-Do's or a notice's link names,
-// offered at the top of the page.
-func askedFor(p auth.Principal, pt partner, list []engagement, query url.Values) []*screensv1.PageBlock {
-	href, label := "", ""
-	if id := strings.TrimSpace(query.Get("engagement")); id != "" {
-		i := slices.IndexFunc(list, func(e engagement) bool { return e.id == id })
-		if i < 0 {
-			return nil
-		}
-		href, label = engagementBase+"/"+url.PathEscape(id), "Open: "
-		switch strings.TrimSpace(query.Get("step")) {
-		case "follow-up":
-			href, label = href+stepFollowUp, "Close the follow-up: "
-		case "share":
-			href, label = href+stepShare, "Share with the partner: "
-		}
-		label += list[i].subject
-	} else if query.Get("record") != "" && records(p) {
-		href, label = newEngagement(pt.id, strings.TrimSpace(query.Get("source"))), "Record a partner engagement"
-	} else {
-		return nil
-	}
-	return []*screensv1.PageBlock{panel("Partner engagement", &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{
-		Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{{Text: label, Href: href, Drawer: true}}}}})}
 }
 
 // newEngagement is the record drawer's address, for an observation when one

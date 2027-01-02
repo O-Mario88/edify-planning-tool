@@ -48,7 +48,7 @@ func CountryTableExportRoute(db schooldirectory.Querier, now func() time.Time) f
 
 func countryTableExport(ctx context.Context, db schooldirectory.Querier, p auth.Principal, key string, query url.Values,
 	now time.Time) (string, []workbook.Sheet, bool, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, cpoPath+"table-export/"+key) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, cpoPath+"table-export/"+key) {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	keys := []string{key}

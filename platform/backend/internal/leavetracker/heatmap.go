@@ -53,8 +53,8 @@ func Heatmap(ctx context.Context, db schooldirectory.Querier, p auth.Principal, 
 	args := []any{}
 	where := ""
 	if profile != "" && !everyone {
-		args = append(args, profile)
-		where = " AND sp.id IN (SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id = $1)"
+		args = append(args, auth.TeamSeats(ctx, profile))
+		where = " AND sp.id IN (SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id = ANY($1))"
 	}
 	bound := ""
 	if limit > 0 {

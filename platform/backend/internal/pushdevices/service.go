@@ -287,7 +287,7 @@ func (s *Service) Open(ctx context.Context, p auth.Principal, id string, togethe
 			return Opened{}, fmt.Errorf("pushdevices: reading whether the reader is a team member: %w", err)
 		}
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, member, route) {
+	if !pageaccess.CanOpen(p.RoleKey(), member, route) {
 		return Opened{URL: centre + "?role=1"}, nil
 	}
 	return Opened{URL: route}, nil

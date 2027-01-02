@@ -90,7 +90,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		if lastValue(query, "view") == "monitor" {
 			return &screensv1.GetPageResponse{Redirect: monitorRedirect(p.ActiveRole, query)}, true, nil
 		}
-		if p.Acting != nil || p.InActingAppointment {
+		if p.InActingAppointment {
 			return nil, false, nil
 		}
 		// What is left is the Country Plan (view=plan, or its own filters).

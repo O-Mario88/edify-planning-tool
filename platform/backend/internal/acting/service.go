@@ -60,7 +60,7 @@ func holdsPermanently(p auth.Principal, role string) bool {
 // make, working in their own permanent role. Nobody in an acting capacity
 // appoints anyone.
 func appointingPolicy(p auth.Principal) (Role, bool) {
-	if p.InActingAppointment {
+	if p.InActingAppointment || p.Seat != nil {
 		return Role{}, false
 	}
 	entry, ok := offeredBy(p.ActiveRole)
@@ -72,7 +72,7 @@ func appointingPolicy(p auth.Principal) (Role, bool) {
 
 func (s *Service) reachOf(ctx context.Context, p auth.Principal) (reach, *seat, error) {
 	r := reach{userID: p.UserID}
-	if p.ActiveRole == roleAdmin {
+	if p.OwnRole() == roleAdmin {
 		r.all = true
 	}
 	own, err := s.store.seat(ctx, s.store.db, p.StaffProfileID)
@@ -81,7 +81,7 @@ func (s *Service) reachOf(ctx context.Context, p auth.Principal) (reach, *seat, 
 	}
 	r.staffID = own.StaffID
 	r.country = own.Country
-	r.readsTheCountry = p.ActiveRole == roleCountryDirector || p.ActiveRole == roleHumanResources
+	r.readsTheCountry = p.OwnRole() == roleCountryDirector || p.OwnRole() == roleHumanResources
 	return r, own, nil
 }
 
@@ -89,7 +89,7 @@ func (s *Service) reachOf(ctx context.Context, p auth.Principal) (reach, *seat, 
 // appointed; a Country Director for an Acting Program Lead in their
 // country; an Admin for any. Never from an acting capacity.
 func mayManage(p auth.Principal, own *seat, a Appointment) bool {
-	if p.InActingAppointment {
+	if p.InActingAppointment || p.Seat != nil {
 		return false
 	}
 	if p.ActiveRole == roleAdmin {

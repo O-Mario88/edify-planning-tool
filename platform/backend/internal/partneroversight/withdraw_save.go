@@ -69,11 +69,11 @@ type WithdrawForm struct {
 // A refusal is a *SendError; ErrDetailHandOn is a save Go does not make.
 func (s *Service) WithdrawSave(ctx context.Context, pool *pgxpool.Pool, notices *notificationcenter.Writer, logger *slog.Logger,
 	recaller Recaller, p auth.Principal, f WithdrawForm) (string, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, WithdrawPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, WithdrawPath) {
 		return "", ErrDetailHandOn
 	}
 	role, ok := rules.Roles[p.ActiveRole]
-	if !ok || p.Acting != nil || p.InActingAppointment || (p.Country != nil && p.Country.FromRegistry()) ||
+	if !ok || p.InActingAppointment || (p.Country != nil && p.Country.FromRegistry()) ||
 		p.ActiveRole == "ProjectCoordinator" {
 		return "", ErrDetailHandOn
 	}
@@ -160,7 +160,7 @@ func (s *Service) prepareWithdrawal(ctx context.Context, p auth.Principal, recal
 		// withdrawal itself: the existing application's.
 		return nil, ErrDetailHandOn
 	}
-	if p.ActiveRole != "Admin" && !rbac.Grants(p.ActiveRole, withdrawPermission) {
+	if p.ActiveRole != "Admin" && !rbac.Grants(p.RoleKey(), withdrawPermission) {
 		return nil, refused("Your role cannot withdraw partner assignments.")
 	}
 	// _assert_replacement_eligible, whenever a partner is named; only a

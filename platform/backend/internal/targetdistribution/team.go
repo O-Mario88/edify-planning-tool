@@ -77,7 +77,7 @@ LIMIT 60`
 		},
 	}
 	var distributed, pending int
-	divides := pagegate.DjangoAbsent(ctx) && rbac.Grants(p.ActiveRole, "milestones.allocate")
+	divides := pagegate.DjangoAbsent(ctx) && rbac.Grants(p.RoleKey(), "milestones.allocate")
 	for rows.Next() {
 		var id, title, target, unit, status string
 		var childCount int

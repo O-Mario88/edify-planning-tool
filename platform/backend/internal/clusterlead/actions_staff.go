@@ -29,7 +29,7 @@ func (s *ActionService) staffQueue(ctx context.Context, scope string) (QueueFilt
 		return QueueFilter{}, false, apierr.New(ctx, connect.CodePermissionDenied, apierr.ReasonPermissionDenied,
 			"Cluster support requests are for Edify staff.")
 	}
-	supervisees, err := s.store.SuperviseesOf(ctx, principal.StaffProfileID)
+	supervisees, err := s.store.SuperviseesOf(ctx, principal.SupervisorIDs())
 	if err != nil {
 		return QueueFilter{}, false, s.ops.internal(ctx, err)
 	}
@@ -44,7 +44,7 @@ func (s *ActionService) staffQueue(ctx context.Context, scope string) (QueueFilt
 			return QueueFilter{}, false, apierr.New(ctx, connect.CodePermissionDenied, apierr.ReasonPermissionDenied,
 				"You have no team.")
 		}
-		filter := QueueFilter{Responsible: supervisees, Supervisor: own, Unassigned: anyClusterAdministrators[principal.ActiveRole]}
+		filter := QueueFilter{Responsible: supervisees, Supervisor: principal.SupervisorIDs(), Unassigned: anyClusterAdministrators[principal.ActiveRole]}
 		if filter.Unassigned {
 			filter.UnassignedCountries = countryBound(principal)
 		}

@@ -57,7 +57,7 @@ func (s *Service) addUserDrawerInGo(ctx context.Context, p auth.Principal, rawPa
 	if !isAddUserPath(rawPath) || s.db == nil || p.InActingAppointment {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, addUserPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, addUserPath) {
 		return &screensv1.GetDrawerResponse{Refusal: usersRefusal}, true, nil
 	}
 	d, err := adminusers.AddUserDrawer(ctx, s.db, p)
@@ -94,7 +94,7 @@ func (s *Service) addUserSaveInGo(ctx context.Context, message *screensv1.SaveDr
 		p.InActingAppointment {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, addUserPath) || p.ActiveRole != "Admin" {
+	if !pageaccess.CanOpen(p.RoleKey(), false, addUserPath) || p.ActiveRole != "Admin" {
 		return &screensv1.SaveDrawerResponse{Error: "This drawer is not available."}, true, nil
 	}
 	lists := map[string][]string{}

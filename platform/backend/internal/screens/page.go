@@ -51,27 +51,28 @@ func (s *Service) GetPage(
 	ctx = pagegate.WithDesktop(ctx, message.GetDesktop() && s.existingApp != nil)
 	ctx = pagegate.WithDjangoAbsent(ctx, s.existingApp == nil)
 	if principal, ok := auth.PrincipalFrom(ctx); ok {
-		effective := principal
+		// Someone working in an acting appointment reads the page as the acting
+		// role, inside the leader's seat. The gateway's gate has already done
+		// this and refused the pages it withholds; here it holds for any other
+		// caller of the service.
 		if principal.InActingAppointment {
 			if principal.Acting == nil {
 				return nil, apierr.New(ctx, connect.CodePermissionDenied, apierr.ReasonPermissionDenied,
 					"This page is not available to you.")
 			}
-			if acting.WithheldPage(principal.Acting.RoleKey, message.GetPath()) {
+			if acting.Withheld(principal.Acting, message.GetPath()) {
 				return nil, apierr.New(ctx, connect.CodePermissionDenied, apierr.ReasonPermissionDenied,
-					"This page is withheld while acting in this capacity.")
+					acting.StaysWith(principal.Acting))
 			}
-			if principal.Acting.ActingRole != "" {
-				effective.ActiveRole = principal.Acting.ActingRole
-			}
-			if principal.Acting.ScopeType == acting.ScopePLTeam && principal.Acting.SeatStaffID != "" {
-				effective.StaffProfileID = principal.Acting.SeatStaffID
-			}
-			effective.InActingAppointment = false
+			ctx, principal = acting.Enter(ctx, principal)
 		}
+		effective := principal
 		// A page whose reading is itself audited records who read it from
 		// where (Employee Relations).
 		ctx = origin.With(ctx, origin.Read(request.Peer().Addr, request.Header(), s.trustProxy, trace.FromContext(ctx).RequestID))
+		if there := s.arriving(ctx, effective, message.GetPath(), query); there != nil {
+			return connect.NewResponse(there), nil
+		}
 		for _, ask := range s.asks(query) {
 			if len(ask) < len(query) {
 				s.logger.InfoContext(ctx, "screens: page opened without its query",
@@ -104,6 +105,9 @@ func (s *Service) GetPage(
 					if err := s.desk.Dress(ctx, effective, message.GetPath(), ask, response); err != nil {
 						return nil, apierr.Internal(ctx, s.logger, err)
 					}
+				}
+				if effective.Seat != nil {
+					s.onlyDelegated(effective, message.GetPath(), response)
 				}
 				return connect.NewResponse(response), nil
 			}

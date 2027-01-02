@@ -633,7 +633,7 @@ func (s *Service) leadershipDrawerInGo(ctx context.Context, p auth.Principal, ra
 		return nil, false, nil
 	}
 	path, query, _ := strings.Cut(rawPath, "?")
-	if !strings.HasPrefix(path, "/cce-leadership/") || !pageaccess.CanOpen(p.ActiveRole, false, path) {
+	if !strings.HasPrefix(path, "/cce-leadership/") || !pageaccess.CanOpen(p.RoleKey(), false, path) {
 		return nil, false, nil
 	}
 	var d *screensv1.PageDrawer
@@ -669,7 +669,7 @@ func (s *Service) leadershipSaveInGo(ctx context.Context, message *screensv1.Sav
 		return nil, false, nil
 	}
 	path, _, _ := strings.Cut(message.GetPath(), "?")
-	if !strings.HasPrefix(path, "/cce-leadership/") || !pageaccess.CanOpen(p.ActiveRole, false, path) {
+	if !strings.HasPrefix(path, "/cce-leadership/") || !pageaccess.CanOpen(p.RoleKey(), false, path) {
 		return nil, false, nil
 	}
 	values := message.GetValues()

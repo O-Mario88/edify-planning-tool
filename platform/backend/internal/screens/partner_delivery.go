@@ -29,14 +29,14 @@ const partnerActivitiesRefusal = "Access Denied: Your active role does not have 
 func (s *Service) partnerDeliveryGate(ctx context.Context, p auth.Principal, rawPath string) (string, bool, bool, error) {
 	path, _, _ := strings.Cut(rawPath, "?")
 	m := partnerDeliveryPath.FindStringSubmatch(path)
-	if m == nil || s.db == nil || p.InActingAppointment || p.Acting != nil {
+	if m == nil || s.db == nil || p.InActingAppointment {
 		return "", false, false, nil
 	}
 	member, err := partnerassigned.IsTeamMember(ctx, s.db, p)
 	if err != nil {
 		return "", true, false, err
 	}
-	return m[1], true, pageaccess.CanOpen(p.ActiveRole, member, path), nil
+	return m[1], true, pageaccess.CanOpen(p.RoleKey(), member, path), nil
 }
 
 func (s *Service) partnerDeliveryDrawerInGo(ctx context.Context, p auth.Principal, rawPath string) (*screensv1.GetDrawerResponse, bool, error) {

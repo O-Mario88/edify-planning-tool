@@ -54,11 +54,10 @@ appointment from the day before it started to the day after it ended
 refused the person everywhere in Go, even when they had switched back to
 their own role.
 
-Modules that have not taken the seat over (schools, cluster leadership,
-loans, teams) still refuse a request made in the acting capacity
-(`ACTING_APPOINTMENT_NOT_SUPPORTED`), so nothing is decided on the wrong
-scope. The person's own account is open: Work as and a new password work
-while acting (the web's `PERSONAL_VIEWS`).
+Since 2026-12-26 every page and save takes the seat over
+([205](205-acting-roles-and-old-addresses.md)). The person's own account is
+open while acting: Work as and a new password work (the web's
+`PERSONAL_VIEWS`).
 
 Switching to a role one holds leaves the acting capacity, as the web's
 `switch_role_view` does. The session carries the appointment

@@ -115,7 +115,7 @@ func (s *Service) AddSchool(ctx context.Context, p auth.Principal, projectID, co
 	if err != nil {
 		return "", "", fmt.Errorf("projectcapacity: finding the school: %w", err)
 	}
-	if !rbac.Grants(p.ActiveRole, "project.assignSchool") {
+	if !rbac.Grants(p.RoleKey(), "project.assignSchool") {
 		return "", "You do not have permission to assign schools to projects.", nil
 	}
 	sc, err := s.readEnrolSchool(ctx, id)
@@ -174,7 +174,7 @@ func (s *Service) AddSchoolsForm(ctx context.Context, p auth.Principal, scope sc
 		return AddForm{}, "", fmt.Errorf("projectcapacity: reading the project: %w", err)
 	}
 	f := AddForm{Project: pr.name}
-	if !rbac.Grants(p.ActiveRole, "project.assignSchool") {
+	if !rbac.Grants(p.RoleKey(), "project.assignSchool") {
 		return f, noPermission, nil
 	}
 	if program, err := s.IsProgram(ctx, pr.id); err != nil {
@@ -237,7 +237,7 @@ WHERE `+where+` ORDER BY `+order+fmt.Sprintf(` LIMIT %d`, offeredSchools), args.
 // the whole selection was refused.
 func (s *Service) AddSchools(ctx context.Context, p auth.Principal, projectID string, ids []string, reason string,
 	origin activities.Origin) (said, refusal string, err error) {
-	if !rbac.Grants(p.ActiveRole, "project.assignSchool") {
+	if !rbac.Grants(p.RoleKey(), "project.assignSchool") {
 		return "", noPermission, nil
 	}
 	pr, err := s.readEnrolProject(ctx, projectID)

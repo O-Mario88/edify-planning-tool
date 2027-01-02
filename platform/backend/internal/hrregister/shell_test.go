@@ -66,7 +66,7 @@ func TestAReachBoundsThePeopleRecordsItReads(t *testing.T) {
 		{reach{kind: reachAll}, "TRUE"},
 		{reach{kind: reachNone}, "FALSE"},
 		{reach{kind: reachCountries, countries: []string{"Uganda"}}, "sp.country = ANY($1)"},
-		{reach{kind: reachTeam, viewer: "pl"}, "(sp.id = $1 OR EXISTS (SELECT 1 FROM staff_supervisor_assignment l WHERE l.supervisee_id = sp.id AND l.supervisor_id = $1))"},
+		{reach{kind: reachTeam, viewer: []string{"pl"}}, "(sp.id = ANY($1) OR EXISTS (SELECT 1 FROM staff_supervisor_assignment l WHERE l.supervisee_id = sp.id AND l.supervisor_id = ANY($1)))"},
 	}
 	for _, c := range cases {
 		if got, _ := c.r.profiles(nil); got != c.want {

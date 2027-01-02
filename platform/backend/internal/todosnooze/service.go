@@ -117,7 +117,7 @@ func Takes(p auth.Principal) bool {
 		return false
 	case !door.Today || door.PerPerson:
 		return false
-	case p.InActingAppointment || p.Acting != nil:
+	case p.InActingAppointment:
 		return false
 	case p.MustChangePassword || p.Status != "active":
 		return false

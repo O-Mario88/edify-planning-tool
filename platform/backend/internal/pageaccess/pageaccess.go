@@ -2,7 +2,8 @@
 // may open a link, by the page gate on the view the link resolves to. The
 // existing URL patterns, in resolution order with each view's page gates and
 // whether it is export-gated, are exported to routes.json; each role's answer
-// for every page, and whether it holds the export permission, to pages.json.
+// for every page, and whether it holds the export permission, to pages.json,
+// an acting appointment's under its policy key.
 // Unknown or ungated routes count as openable, as they do there.
 package pageaccess
 
@@ -25,6 +26,7 @@ type route struct {
 	match  *regexp.Regexp
 	pages  []string
 	export bool
+	view   string
 }
 
 type roleAnswer struct {
@@ -43,6 +45,7 @@ func init() {
 		Regex  string   `json:"regex"`
 		Pages  []string `json:"pages"`
 		Export bool     `json:"export"`
+		View   string   `json:"view"`
 	}
 	if err := json.Unmarshal(routesJSON, &raw); err != nil {
 		panic("pageaccess: routes.json is unreadable: " + err.Error())
@@ -50,7 +53,7 @@ func init() {
 	for _, r := range raw {
 		// Python's \Z is RE2's \z: the very end of the path.
 		routes = append(routes, route{match: regexp.MustCompile(strings.ReplaceAll(r.Regex, `\Z`, `\z`)), pages: r.Pages,
-			export: r.Export})
+			export: r.Export, view: r.View})
 	}
 	var p struct {
 		Roles          map[string]roleAnswer `json:"roles"`
@@ -72,6 +75,38 @@ func resolve(path string) (route, bool) {
 		}
 	}
 	return route{}, false
+}
+
+// Spellings are a web path as asked and with or without its closing slash:
+// one of them is the existing application's, and both answer in Go.
+func Spellings(path string) [2]string {
+	if other := strings.TrimSuffix(path, "/"); other != path && other != "" {
+		return [2]string{path, other}
+	}
+	return [2]string{path, path + "/"}
+}
+
+// View is the existing view a web path resolves to, in either spelling, and
+// the pages it is gated on: what an acting appointment's policy names its
+// actions by. known is false for a path only Go has.
+func View(link string) (name string, pages []string, known bool) {
+	path, _, _ := strings.Cut(link, "?")
+	for _, p := range Spellings(path) {
+		u, err := url.Parse(p)
+		if err != nil {
+			return "", nil, false
+		}
+		if r, ok := resolve(u.EscapedPath()); ok {
+			return r.view, slices.Clone(r.pages), true
+		}
+	}
+	return "", nil, false
+}
+
+// Known is whether the existing application has the path.
+func Known(link string) bool {
+	_, _, known := View(link)
+	return known
 }
 
 // isExport is _is_export_request for an export-gated view.
@@ -149,3 +184,6 @@ func RefusedPages(activeRole string, teamMember bool, path string) []string {
 	}
 	return slices.Clone(r.pages)
 }
+
+// Holds is can_view_page: whether a role holds a page, by the page's key.
+func Holds(activeRole, page string) bool { return slices.Contains(roles[activeRole].Pages, page) }

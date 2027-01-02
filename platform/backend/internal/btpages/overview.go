@@ -313,7 +313,7 @@ WHERE `+where+` ORDER BY c.created_at DESC LIMIT `+strconv.Itoa(casesShown), *a.
 // caseActions is the row's Accept review, for a case still waiting and a
 // reader who may triage it.
 func (s *Service) caseActions(ctx context.Context, p auth.Principal, id, status string) *screensv1.PageCell {
-	if status != "recommended" || !pagegate.DjangoAbsent(ctx) || !rbac.Grants(p.ActiveRole, "businessTransformation.case.manage") {
+	if status != "recommended" || !pagegate.DjangoAbsent(ctx) || !rbac.Grants(p.RoleKey(), "businessTransformation.case.manage") {
 		return &screensv1.PageCell{}
 	}
 	return &screensv1.PageCell{Actions: []*screensv1.PageAction{{Key: "button", Label: "Accept review", Primary: true, Enabled: true,

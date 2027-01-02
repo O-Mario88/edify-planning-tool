@@ -31,7 +31,7 @@ const exportPermission = "data.export"
 // reader without a staff profile, whose export Go does not write.
 func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values) (string, []byte, bool, error) {
 	doors, known := rules.Doors[p.ActiveRole]
-	if !known || !doors.Page || !rbac.Grants(p.ActiveRole, exportPermission) {
+	if !known || !doors.Page || !rbac.Grants(p.RoleKey(), exportPermission) {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	now := s.now()

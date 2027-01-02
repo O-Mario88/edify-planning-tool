@@ -63,14 +63,14 @@ type reviewed struct {
 // a *SendError.
 func (s *Service) ReviewSave(ctx context.Context, pool *pgxpool.Pool, notices *notificationcenter.Writer, logger *slog.Logger,
 	recaller Recaller, p auth.Principal, f ReviewForm) (string, error) {
-	if p.Acting != nil || p.InActingAppointment {
+	if p.InActingAppointment {
 		return "", refused("%s", ReviewNotHere)
 	}
 	decision := strings.TrimSpace(f.Decision)
 	if decision != "approve" && decision != "reject" {
 		return "", refused("%s", reviewNoDecision)
 	}
-	if !rbac.Grants(p.ActiveRole, reviewPermission) {
+	if !rbac.Grants(p.RoleKey(), reviewPermission) {
 		return "", refused("%s", reviewNotPermitted)
 	}
 	id := strings.TrimSpace(f.WithdrawalID)
@@ -85,7 +85,7 @@ func (s *Service) ReviewSave(ctx context.Context, pool *pgxpool.Pool, notices *n
 		return decidedMessage(r.state), nil
 	}
 	// assert_may_withdraw: the one gate on who may withdraw at all.
-	if p.ActiveRole != "Admin" && !rbac.Grants(p.ActiveRole, withdrawPermission) {
+	if p.ActiveRole != "Admin" && !rbac.Grants(p.RoleKey(), withdrawPermission) {
 		return "", refused("Your role cannot withdraw partner assignments.")
 	}
 	now := s.now()

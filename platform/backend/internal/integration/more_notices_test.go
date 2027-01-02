@@ -4,9 +4,11 @@ package integration
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -205,5 +207,48 @@ func TestADisbursementReachesTheLoanOfficers(t *testing.T) {
 	}
 	if got := noticesOf(t, director, "bt.loan.disbursed"); len(got) != 1 {
 		t.Fatalf("the director was told %v", got)
+	}
+}
+
+// Someone acting for their leader keeps their own notifications: they turn
+// their settings and a tap opens what the appointment opens, which their own
+// role does not.
+func TestActingInARoleANotificationOpensThatRolesPage(t *testing.T) {
+	r := asPeople(t)
+	user, _ := staffOf(t, "cceo@edify.org")
+	const id = "push-test-acting"
+	if _, err := admin.Exec(context.Background(), `INSERT INTO notification (id, created_at, updated_at, recipient_id, recipient_role, title,
+  category, target_route, action_required, priority, status, reminder_count)
+VALUES ($1, now(), now(), $2, 'CCEO', 'Your team', 'planning', '/my-team', false, 'normal', 'unread', 0)`, id, user); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DELETE FROM notification WHERE id = $1`, id)
+	})
+	ask := func(method, path string) (int, map[string]any) {
+		t.Helper()
+		request, _ := http.NewRequest(method, baseURL+"/api/v1/notifications/"+path, strings.NewReader("{}"))
+		request.Header.Set("Authorization", "Bearer "+r.tokens["cceo"])
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		var said map[string]any
+		_ = json.NewDecoder(response.Body).Decode(&said)
+		return response.StatusCode, said
+	}
+	if code, said := ask("POST", id+"/open"); code != 200 || said["url"] != "/notifications?role=1" {
+		t.Fatalf("in their own role: %d %v", code, said)
+	}
+	r.appointed("pl1", "cceo")
+	if code, said := ask("POST", id+"/open"); code != 200 || said["url"] != "/my-team" {
+		t.Fatalf("acting: %d %v", code, said)
+	}
+	if code, said := ask("GET", "settings"); code != 200 {
+		t.Fatalf("their settings while acting: %d %v", code, said)
+	}
+	if code, said := ask("POST", "push/test"); code != 200 {
+		t.Fatalf("a test while acting: %d %v", code, said)
 	}
 }

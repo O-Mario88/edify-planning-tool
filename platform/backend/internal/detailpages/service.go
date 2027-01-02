@@ -210,7 +210,7 @@ func makeCols(labels ...string) []*screensv1.PageColumn {
 // Plan and may read this activity (can_view_record). What a reader may change
 // is offered by internal/plandesk.
 func (s *Service) activityDetail(ctx context.Context, p auth.Principal, id, webPath string) (*screensv1.GetPageResponse, bool, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, p.InActingAppointment, "/my-plan") {
+	if !pageaccess.CanOpen(p.RoleKey(), false, "/my-plan") {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	visible, err := partnerassigned.ActivityVisible(ctx, s.db, p, id, s.now())
@@ -484,7 +484,7 @@ WHERE i.id = $1`, id).Scan(
 // it names none). The workspace the view can still draw is loaded only by
 // itself; no page opens it.
 func (s *Service) monthlyFundRequest(p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	if len(pageaccess.RefusedPages(p.ActiveRole, false, "/accounts/monthly-request")) > 0 {
+	if len(pageaccess.RefusedPages(p.RoleKey(), false, "/accounts/monthly-request")) > 0 {
 		return nil, true, pagegate.ErrForbidden
 	}
 	to := url.Values{}

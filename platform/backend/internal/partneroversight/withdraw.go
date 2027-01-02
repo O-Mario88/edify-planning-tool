@@ -46,11 +46,11 @@ type preview struct {
 // work activityID when no hand-over is named. ErrDetailHandOn is a drawer Go
 // does not draw.
 func (s *Service) Withdraw(ctx context.Context, p auth.Principal, assignmentID, activityID string) (*screensv1.PageDrawer, string, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, WithdrawPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, WithdrawPath) {
 		return nil, DetailRefusal, nil
 	}
 	role, ok := rules.Roles[p.ActiveRole]
-	if !ok || p.Acting != nil || p.InActingAppointment || (p.Country != nil && p.Country.FromRegistry()) ||
+	if !ok || p.InActingAppointment || (p.Country != nil && p.Country.FromRegistry()) ||
 		p.ActiveRole == "ProjectCoordinator" {
 		return nil, "", ErrDetailHandOn
 	}

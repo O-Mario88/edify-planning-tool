@@ -49,7 +49,7 @@ func CoverageExport(db schooldirectory.Querier, now func() time.Time) func(conte
 }
 
 func coverageExport(ctx context.Context, db schooldirectory.Querier, p auth.Principal, query url.Values, now time.Time) (string, []workbook.Sheet, bool, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, cpoPath+"coverage-export") {
+	if !pageaccess.CanOpen(p.RoleKey(), false, cpoPath+"coverage-export") {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	scope, err := schooldirectory.ResolveScope(ctx, db, p, now)

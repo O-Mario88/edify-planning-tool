@@ -73,11 +73,11 @@ const (
 // is a save Go does not make.
 func (s *Service) Send(ctx context.Context, pool *pgxpool.Pool, deps SendDeps, p auth.Principal, assignmentID, note string,
 	origin activities.Origin) (string, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, DetailPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, DetailPath) {
 		return "", refused(drawerUnavailable)
 	}
 	role, ok := rules.Roles[p.ActiveRole]
-	if !ok || p.Acting != nil || p.InActingAppointment || (p.Country != nil && p.Country.FromRegistry()) {
+	if !ok || p.InActingAppointment || (p.Country != nil && p.Country.FromRegistry()) {
 		return "", ErrDetailHandOn
 	}
 	assignmentID = strings.TrimSpace(assignmentID)

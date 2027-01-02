@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/acting"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/exports"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
@@ -25,9 +26,7 @@ import (
 
 // opens is can_open_url for p.
 func (s *Service) opens(ctx context.Context, p auth.Principal) (func(link string) bool, error) {
-	if p.InActingAppointment && p.Acting != nil && p.Acting.ActingRole != "" {
-		p.ActiveRole, p.InActingAppointment = p.Acting.ActingRole, false
-	}
+	p = acting.Present(p)
 	member := false
 	if s.db != nil {
 		var err error
@@ -44,7 +43,7 @@ func (s *Service) opens(ctx context.Context, p auth.Principal) (func(link string
 		if form, ok := exportFormFor(path); ok && !form.allowed(p) {
 			return false // an Export options form that would only refuse them
 		}
-		return pageaccess.CanOpen(p.ActiveRole, member, link)
+		return pageaccess.CanOpen(p.RoleKey(), member, link)
 	}, nil
 }
 

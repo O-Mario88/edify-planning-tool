@@ -1,4 +1,16 @@
 {
+  "common_write_pages": [
+    "calendar",
+    "dashboard",
+    "help",
+    "messages",
+    "my_actions",
+    "notifications",
+    "report_problem",
+    "search",
+    "settings",
+    "todos"
+  ],
   "page_roles": [
     "Admin",
     "CCEO",
@@ -7,11 +19,26 @@
     "ImpactAssessment",
     "Program Lead"
   ],
+  "personal_views": [
+    "attest_offline_view",
+    "engagement_heartbeat_view",
+    "force_change_password_view",
+    "logout_view",
+    "mfa_app_remove_view",
+    "mfa_app_setup_view",
+    "mfa_resend_view",
+    "mfa_settings_view",
+    "mfa_verify_view",
+    "stream",
+    "submit_acknowledgement_view",
+    "switch_role_view"
+  ],
   "roles": [
     {
       "acting_role": "Program Lead",
       "appointee_role": "CCEO",
       "appointer_role": "Program Lead",
+      "follow_up_only": false,
       "granted": {
         "delegated_read_pages": [
           "core_school_health",
@@ -87,6 +114,7 @@
           "school.edit"
         ]
       },
+      "keeps_own_page_writes": true,
       "key": "acting_pl",
       "label": "Acting Program Lead",
       "scope_label": "PL team",
@@ -97,6 +125,7 @@
       "acting_role": "CountryDirector",
       "appointee_role": "Program Lead",
       "appointer_role": "CountryDirector",
+      "follow_up_only": true,
       "granted": {
         "delegated_read_pages": [
           "cd_analytics",
@@ -244,6 +273,7 @@
           "user.manage"
         ]
       },
+      "keeps_own_page_writes": false,
       "key": "acting_cd",
       "label": "Acting Country Director",
       "scope_label": "Country",

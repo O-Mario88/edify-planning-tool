@@ -41,7 +41,7 @@ type planSource struct {
 // viability. Go writes nothing on this read: a month with no budget yet is
 // a draft, as the existing read would create it.
 func PlanSources(ctx context.Context, db schooldirectory.Querier, p auth.Principal, query url.Values, now time.Time) (*screensv1.GetDrawerResponse, bool, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, PlanSourcesPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, PlanSourcesPath) {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	if !in(rules.Country.ReadRoles, p.ActiveRole) {
@@ -217,7 +217,7 @@ func planSourcesDrawer(p auth.Principal, list []*planSource, fy, month int, fund
 	pg := tablepager.Paginate(len(list), groupsPageSize, query, "rows_page")
 	table := &screensv1.PageTable{Columns: []*screensv1.PageColumn{{Label: "Activity"}, {Label: "Staff"},
 		{Label: "Country operational cost", Numeric: true}, {Label: "Funding status"}, {Label: "Operational viability"}}}
-	opens := pageaccess.CanOpen(p.ActiveRole, false, "/schools/0")
+	opens := pageaccess.CanOpen(p.RoleKey(), false, "/schools/0")
 	for _, r := range list[pg.Start:pg.End] {
 		where := &screensv1.PageCell{}
 		identity := "—"

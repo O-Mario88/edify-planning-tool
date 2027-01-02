@@ -130,7 +130,7 @@ func (s *FollowUpService) scopeIDs(ctx context.Context, f follower, scope, cceo 
 	case "cceo", "pl":
 		profiles := []string{f.principal.StaffProfileID}
 		if scope == ScopeTeam {
-			team, err := s.store.Supervisees(ctx, f.principal.StaffProfileID)
+			team, err := s.store.Supervisees(ctx, f.principal.TeamStaffID())
 			if err != nil {
 				return nil, 0, 0, err
 			}
@@ -306,7 +306,7 @@ func (s *FollowUpService) ListPortfolioLoans(ctx context.Context, request *conne
 	}
 	sort.Slice(response.Lenders, func(i, j int) bool { return response.Lenders[i].Label < response.Lenders[j].Label })
 	if f.kind == "pl" {
-		team, err := s.store.Supervisees(ctx, f.principal.StaffProfileID)
+		team, err := s.store.Supervisees(ctx, f.principal.TeamStaffID())
 		if err != nil {
 			return nil, s.fail(ctx, err)
 		}

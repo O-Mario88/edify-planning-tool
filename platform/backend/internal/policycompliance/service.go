@@ -113,7 +113,7 @@ func (s *Service) scope(ctx context.Context, p auth.Principal) (string, []any, b
 			return "", nil, false, fmt.Errorf("policycompliance: reading the lead's People record: %w", err)
 		}
 		return `a.user_id IN (SELECT su.user_id FROM staff_supervisor_assignment l JOIN staff_profile su ON su.id = l.supervisee_id
-  WHERE l.supervisor_id = $1 AND su.user_id IS NOT NULL)`, []any{staff}, true, nil
+  WHERE l.supervisor_id = ANY($1) AND su.user_id IS NOT NULL)`, []any{auth.TeamSeats(ctx, staff)}, true, nil
 	}
 	return "", nil, false, nil
 }

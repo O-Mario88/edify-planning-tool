@@ -65,9 +65,15 @@ type Account struct {
 	// InActingAppointment is true while the person is working in an acting
 	// capacity: the appointment is switched on and the request is made in
 	// the role it was made from. The existing system then presents them in
-	// the acting role, inside the appointing leader's seat; modules that
-	// have not taken that seat over refuse rather than guess.
+	// the acting role, inside the appointing leader's seat. A request the
+	// appointment covers is presented so (acting.Present) before its module
+	// sees it, which clears this and sets Seat; a module reached any other
+	// way still finds it true, and refuses rather than guess.
 	InActingAppointment bool
+	// Seat is the appointment the request is made under once it has been
+	// presented: ActiveRole is then the acting role. nil for a person in
+	// their own role.
+	Seat *ActingAppointment
 	// MustChangePassword: an administrator chose the password, and it must
 	// be replaced before anything else (the existing PasswordChangeMiddleware).
 	MustChangePassword bool
@@ -90,10 +96,17 @@ type ActingAppointment struct {
 	Label         string
 	ShortLabel    string
 	MonthLabel    string
-	SeatStaffID   string
-	SeatName      string
-	ScopeType     string
-	Country       string
+	// SeatStaffID and SeatUserID are the leader whose seat is delegated:
+	// their staff profile and their account.
+	SeatStaffID string
+	SeatUserID  string
+	SeatName    string
+	ScopeType   string
+	Country     string
+	// StartDate and EndDate are the appointment's days, and AppointedBy who
+	// made it: what an audit row done under it records.
+	StartDate, EndDate             string
+	AppointedByID, AppointedByName string
 	// InCapacity is the appointee's own switch (in_capacity).
 	InCapacity bool
 }
@@ -102,6 +115,83 @@ type ActingAppointment struct {
 // capacity (apps.acting.services.attach).
 func (a *ActingAppointment) WorkingIn(role string) bool {
 	return a != nil && a.InCapacity && role == a.AppointeeRole
+}
+
+// Scopes an appointment covers (apps.core.acting).
+const (
+	SeatTeam    = "pl_team"
+	SeatCountry = "country"
+)
+
+// ActsForLeader is whether the request is made in an acting appointment, in
+// whatever way it reached the module: what the appointing leader's own
+// decisions ask (refuse_withheld), beside the gate that refuses their pages.
+func (a Account) ActsForLeader() bool { return a.InActingAppointment || a.Seat != nil }
+
+// RoleKey is what the permission matrix and the page gates know the person
+// by: the role they work in or, in an acting appointment, the appointment's
+// own entry, which is the acting role's less what it withholds.
+func (a Account) RoleKey() string {
+	if a.Seat != nil {
+		return a.Seat.RoleKey
+	}
+	return a.ActiveRole
+}
+
+// OwnRole is the person's permanent role in use, whatever capacity the
+// request is made in (apps.core.acting.substantive_role).
+func (a Account) OwnRole() string {
+	if a.Seat != nil {
+		return a.Seat.AppointeeRole
+	}
+	return a.ActiveRole
+}
+
+func (a Account) seat(scope string) *ActingAppointment {
+	if a.Seat != nil && a.Seat.ScopeType == scope {
+		return a.Seat
+	}
+	return nil
+}
+
+// TeamStaffID is the staff profile whose team this person leads: their own
+// or, acting for a Program Lead, that Lead's (team_lead_staff_id). What
+// belongs to the person themselves stays under StaffProfileID.
+func (a Account) TeamStaffID() string {
+	if seat := a.seat(SeatTeam); seat != nil {
+		return seat.SeatStaffID
+	}
+	return a.StaffProfileID
+}
+
+// TeamUserID is TeamStaffID as an account (team_lead_user_id).
+func (a Account) TeamUserID() string {
+	if seat := a.seat(SeatTeam); seat != nil {
+		return seat.SeatUserID
+	}
+	return a.UserID
+}
+
+// SupervisorIDs are the staff profiles whose supervisees this person reads
+// (seat_staff_ids): their own and, acting for a Program Lead, that Lead's.
+func (a Account) SupervisorIDs() []string {
+	ids := []string{}
+	if a.StaffProfileID != "" {
+		ids = append(ids, a.StaffProfileID)
+	}
+	if seat := a.seat(SeatTeam); seat != nil && seat.SeatStaffID != a.StaffProfileID {
+		ids = append(ids, seat.SeatStaffID)
+	}
+	return ids
+}
+
+// SeatCountryName is the country an acting Country Director works in: the
+// one the appointment was made for, and no other. Empty for anyone else.
+func (a Account) SeatCountryName() string {
+	if seat := a.seat(SeatCountry); seat != nil {
+		return seat.Country
+	}
+	return ""
 }
 
 // Principal is the authenticated caller of one request.
@@ -290,6 +380,17 @@ func SettingsName(ctx context.Context, existing string) string {
 func PrincipalFrom(ctx context.Context) (Principal, bool) {
 	principal, ok := ctx.Value(principalKey{}).(Principal)
 	return principal, ok
+}
+
+// TeamSeats are the staff profiles whose officers are on profileID's team:
+// profileID itself and, while the request's own person acts for a Program
+// Lead, that Lead's. A job reading somebody else's team, or one made by no
+// caller, reads profileID's alone.
+func TeamSeats(ctx context.Context, profileID string) []string {
+	if p, ok := PrincipalFrom(ctx); ok && profileID != "" && p.StaffProfileID == profileID {
+		return p.SupervisorIDs()
+	}
+	return []string{profileID}
 }
 
 // Procedures open while a new password is owed: reading who you are, and

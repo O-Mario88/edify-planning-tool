@@ -50,7 +50,7 @@ func (s *Service) SchoolsExportRoute(target string) (func(context.Context, auth.
 }
 
 func (s *Service) schoolsExport(ctx context.Context, p auth.Principal, clusterID string) (string, []workbook.Sheet, bool, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, "/clusters/"+clusterID+"/schools/export") {
+	if !pageaccess.CanOpen(p.RoleKey(), false, "/clusters/"+clusterID+"/schools/export") {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, s.now())

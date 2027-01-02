@@ -20,7 +20,7 @@ import (
 const CountryBudgetPath = "/country-budget"
 
 func (s *Service) countryBudget(_ context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
-	if !pageaccess.CanOpen(p.ActiveRole, false, CountryBudgetPath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, CountryBudgetPath) {
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	return &screensv1.GetPageResponse{Redirect: Path + encodedQuery(query)}, true, nil

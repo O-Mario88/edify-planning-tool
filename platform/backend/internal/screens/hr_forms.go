@@ -81,7 +81,7 @@ func (s *Service) hrFormPath(p auth.Principal, raw string) (string, bool) {
 	default:
 		return "", false
 	}
-	return path, pageaccess.CanOpen(p.ActiveRole, false, path)
+	return path, pageaccess.CanOpen(p.RoleKey(), false, path)
 }
 
 func hrChoices(cs []hrforms.Choice) []*screensv1.DrawerOption {

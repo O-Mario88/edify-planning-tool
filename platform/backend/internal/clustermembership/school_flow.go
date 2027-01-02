@@ -69,7 +69,7 @@ func (s *Service) openSchool(ctx context.Context, p auth.Principal, schoolID str
 	if !readable {
 		return nil, schoolNotFound, nil
 	}
-	if !rbac.Grants(p.ActiveRole, "cluster.assign") {
+	if !rbac.Grants(p.RoleKey(), "cluster.assign") {
 		return nil, noAssignRight, nil
 	}
 	args = nil

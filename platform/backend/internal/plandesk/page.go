@@ -71,7 +71,7 @@ func (s *Service) drawOne(c *desk.Call, page *screensv1.GetPageResponse) error {
 	if access.Runnable && own && myplan.Tickable(status) && !slices.Contains(executed, status) {
 		add("Reschedule", path+"/reschedule-drawer", false)
 	}
-	if pageaccess.CanOpen(c.Person.ActiveRole, c.Person.InActingAppointment, debriefPage) {
+	if pageaccess.CanOpen(c.Person.RoleKey(), false, debriefPage) {
 		header.Actions = append(header.Actions, &screensv1.PageAction{Key: "debrief", Label: "Discuss This Activity", Enabled: true, Href: debriefPage + "?activity=" + id})
 	}
 	if access.Runnable && myplan.Tickable(status) {

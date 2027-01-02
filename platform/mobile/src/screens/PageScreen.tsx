@@ -50,6 +50,8 @@ interface PageScreenProps {
   readonly path: string;
   /** The query the page opened with ("?fy=2026"). */
   readonly initialQuery?: Query;
+  /** The drawer the page opened with on top, by its path (a link to one record). */
+  readonly initialDrawer?: string;
   /** Whether the app draws a web path itself. */
   readonly isNative: (path: string) => boolean;
   /** Open a path the app draws (another page, a tab). */
@@ -58,7 +60,7 @@ interface PageScreenProps {
   readonly onOpenSchool: (schoolId: string) => void;
 }
 
-export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSchool }: PageScreenProps) {
+export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNative, onOpen, onOpenSchool }: PageScreenProps) {
   const { api, environment, signOut } = useSession();
   const { colors } = useTheme();
   const { keepSchoolForms } = useOffline();
@@ -69,7 +71,7 @@ export function PageScreen({ path, initialQuery = {}, isNative, onOpen, onOpenSc
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   /** The drawer open on this page: any drawer by its path, or a school's planning drawer. */
-  const [drawer, setDrawer] = useState<string | null>(null);
+  const [drawer, setDrawer] = useState<string | null>(initialDrawer || null);
   const [planning, setPlanning] = useState<{ readonly schoolId: string; readonly kind: 'schedule' | 'assign' } | null>(null);
   /** The page's own dialog open as a sheet, by its key. */
   const [dialogKey, setDialogKey] = useState<string | null>(null);

@@ -217,6 +217,22 @@ func (d *Desk) find(path, form string, saving bool) (*route, []string) {
 	return nil, nil
 }
 
+// Changes is whether a path's drawer (or the page form named) sends a change:
+// it has a save.
+func (d *Desk) Changes(path, form string) bool {
+	r, _ := d.find(path, form, true)
+	return r != nil
+}
+
+// PageOf is the page a save is made under: its gate, for a route that names
+// one, or "".
+func (d *Desk) PageOf(path, form string) string {
+	if r, _ := d.find(path, form, true); r != nil {
+		return r.Gate
+	}
+	return ""
+}
+
 func (d *Desk) call(ctx context.Context, p auth.Principal, path string, args []string, query url.Values) *Call {
 	return &Call{Context: ctx, Person: p, Path: path, Args: args, Query: query, Values: Values{}, Now: d.Now().UTC(), Zone: d.Zone,
 		Q: d.Pool, Pool: d.Pool, desk: d}
@@ -381,7 +397,7 @@ func (c *Call) Try(do func() error) error {
 func (c *Call) Logger() *slog.Logger { return c.desk.Logger }
 
 // May is whether the person's role holds a permission.
-func (c *Call) May(permission string) bool { return rbac.Grants(c.Person.ActiveRole, permission) }
+func (c *Call) May(permission string) bool { return rbac.Grants(c.Person.RoleKey(), permission) }
 
 // Opens is whether this person's role opens a page.
 func (c *Call) Opens(link string) bool {
@@ -391,7 +407,7 @@ func (c *Call) Opens(link string) bool {
 
 func (c *Call) opens(link string) (bool, error) {
 	member, err := partnerassigned.IsTeamMember(c, c.Pool, c.Person)
-	return err == nil && pageaccess.CanOpen(c.Person.ActiveRole, member, link), err
+	return err == nil && pageaccess.CanOpen(c.Person.RoleKey(), member, link), err
 }
 
 // Is is whether the person works in one of these roles.

@@ -69,7 +69,7 @@ var hrRoles = []string{"HumanResources", "Admin"}
 // HandsOn is whether Go leaves p's forms to the existing application: a
 // reader working in an acting appointment (the stamp audit_stamp_for adds
 // is not Go's yet).
-func HandsOn(p auth.Principal) bool { return p.Acting != nil || p.InActingAppointment }
+func HandsOn(p auth.Principal) bool { return p.InActingAppointment }
 
 // assertHR is _assert_hr.
 func assertHR(p auth.Principal) error {

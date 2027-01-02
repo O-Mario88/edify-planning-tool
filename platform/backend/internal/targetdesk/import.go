@@ -64,7 +64,7 @@ func Template(target string) (func(context.Context, auth.Principal, url.Values) 
 		return nil, false
 	}
 	return func(_ context.Context, p auth.Principal, _ url.Values) (string, []byte, bool, error) {
-		if !rbac.Grants(p.ActiveRole, importRight) {
+		if !rbac.Grants(p.RoleKey(), importRight) {
 			return "", nil, true, pagegate.ErrNotAvailable
 		}
 		var b bytes.Buffer

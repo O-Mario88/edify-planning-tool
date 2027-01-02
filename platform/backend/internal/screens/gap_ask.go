@@ -68,7 +68,7 @@ func (s *Service) gapAskDrawerInGo(ctx context.Context, p auth.Principal, rawPat
 	if !served || err != nil {
 		return nil, served, err
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, planningmonitor.PagePath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, planningmonitor.PagePath) {
 		return &screensv1.GetDrawerResponse{Refusal: gapAskRefused}, true, nil
 	}
 	d, refusal, err := s.gapAsks.Drawer(ctx, p, query.Get("gap"), query.Get("school_id"), query.Get("fy"))
@@ -94,7 +94,7 @@ func (s *Service) gapAskSaveInGo(ctx context.Context, message *screensv1.SaveDra
 	if !served || err != nil {
 		return nil, served, err
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, planningmonitor.PagePath) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, planningmonitor.PagePath) {
 		return &screensv1.SaveDrawerResponse{Error: gapAskRefused}, true, nil
 	}
 	answer, err := s.gapAsks.Send(ctx, p, query.Get("gap"), query.Get("school_id"), query.Get("fy"), message.GetValues()["note"], o)

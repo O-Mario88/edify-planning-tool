@@ -211,7 +211,7 @@ func (s *Service) BulkEnrol(ctx context.Context, p auth.Principal, codes []strin
 	if s.saves == nil {
 		return nil, errors.New("projectcapacity: no saves")
 	}
-	if !rbac.Grants(p.ActiveRole, "project.assignSchool") {
+	if !rbac.Grants(p.RoleKey(), "project.assignSchool") {
 		return []Said{{Error, noPermission}}, nil
 	}
 	projectID, reason = strings.TrimSpace(projectID), strings.TrimSpace(reason)
@@ -288,7 +288,7 @@ type BulkSchool struct{ ID, Code, Name string }
 // in reach by name, how many were left out, and whether the reader may add
 // schools at all.
 func (s *Service) BulkChoices(ctx context.Context, p auth.Principal, codes []string) ([]BulkSchool, int, string, error) {
-	if !rbac.Grants(p.ActiveRole, "project.assignSchool") {
+	if !rbac.Grants(p.RoleKey(), "project.assignSchool") {
 		return nil, 0, noPermission, nil
 	}
 	schools, err := s.enrollable(ctx, p, codes, "s.name")

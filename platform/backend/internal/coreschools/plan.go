@@ -42,7 +42,7 @@ func planOf(path string) string {
 // include the plan's (the existing page asks only for the role).
 func (s *Service) planPage(ctx context.Context, p auth.Principal, id string) (*screensv1.GetPageResponse, error) {
 	path := Path + "/" + id
-	if !pageaccess.CanOpen(p.ActiveRole, false, path) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, path) {
 		return nil, pagegate.ErrNotAvailable
 	}
 	var status, code, school, name string

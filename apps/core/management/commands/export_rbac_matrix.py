@@ -18,6 +18,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
+from apps.acting.policy import ACTING_ROLES
 from apps.core.rbac import ROLE_PERMISSIONS, EdifyRole, Permission
 
 EXPORT_PATH = Path("platform/backend/internal/rbac/role_permissions.json")
@@ -32,6 +33,15 @@ def matrix() -> dict:
         "grants": {
             role.value: sorted(p.value for p in ROLE_PERMISSIONS.get(role, []))
             for role in EdifyRole
+        },
+        # An acting appointment's keys: the acting role's less the ones it
+        # withholds (apps.core.acting.effective_permissions), by policy key.
+        "acting": {
+            entry.key: sorted(
+                {p.value for p in ROLE_PERMISSIONS.get(entry.acting_role, [])}
+                - entry.withheld_permission_values()
+            )
+            for entry in ACTING_ROLES.values()
         },
     }
 

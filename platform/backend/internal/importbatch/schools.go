@@ -75,7 +75,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		out, err := page()
 		return out, true, err
 	}
-	schools := slices.Contains(schoolUploaders, p.ActiveRole) && pageaccess.CanOpen(p.ActiveRole, false, SchoolsPath)
+	schools := slices.Contains(schoolUploaders, p.ActiveRole) && pageaccess.CanOpen(p.RoleKey(), false, SchoolsPath)
 	if strings.TrimSuffix(path, "/") == SchoolsPath {
 		return draw(schools, func() (*screensv1.GetPageResponse, error) { return schoolUpload(), nil })
 	}

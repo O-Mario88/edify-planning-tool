@@ -247,13 +247,13 @@ func NewStaffService(store *Store, now func() time.Time, changed func()) *StaffS
 // List is list_staff: everyone for the Admin and the country roles; the
 // people a manager supervises, and themselves, for everyone else.
 func (s *StaffService) List(ctx context.Context, principal auth.Principal, search string) ([]StaffMember, error) {
-	if !rbac.Grants(principal.ActiveRole, permStaffView) {
+	if !rbac.Grants(principal.RoleKey(), permStaffView) {
 		return nil, forbidden("You do not have access to the staff roster.")
 	}
 	where, args := "", []any{}
 	if !slices.Contains(countryRoles, principal.ActiveRole) {
-		where = ` AND (sp.id = $1 OR sp.id IN (SELECT a.supervisee_id FROM staff_supervisor_assignment a WHERE a.supervisor_id = $1))`
-		args = append(args, principal.StaffProfileID)
+		where = ` AND (sp.id = $1 OR sp.id = ANY($2) OR sp.id IN (SELECT a.supervisee_id FROM staff_supervisor_assignment a WHERE a.supervisor_id = ANY($2)))`
+		args = append(args, principal.StaffProfileID, principal.SupervisorIDs())
 	}
 	if search = strings.TrimSpace(search); search != "" {
 		args = append(args, search)
@@ -316,7 +316,7 @@ type SupervisorChoices struct {
 // Supervisor reads a person's reporting line and the people who could hold
 // it: those of the role that should, or any manager when no role is set.
 func (s *StaffService) Supervisor(ctx context.Context, principal auth.Principal, userID string) (SupervisorChoices, error) {
-	if !rbac.Grants(principal.ActiveRole, permStaffManage) {
+	if !rbac.Grants(principal.RoleKey(), permStaffManage) {
 		return SupervisorChoices{}, forbidden("You do not have permission to assign supervisors.")
 	}
 	supervisee, err := personFound(s.store.db.QueryRow(ctx, personSelect+` AND u.id = $1`, userID))
@@ -371,7 +371,7 @@ func (s *StaffService) AssignSupervisor(ctx context.Context, principal auth.Prin
 // commits and tells the existing application the staff changed.
 func (s *StaffService) AssignSupervisorInTx(ctx context.Context, tx pgx.Tx, principal auth.Principal, userID, supervisorStaffID string,
 	now time.Time) (Reassigned, error) {
-	if !rbac.Grants(principal.ActiveRole, permStaffManage) {
+	if !rbac.Grants(principal.RoleKey(), permStaffManage) {
 		return Reassigned{}, forbidden("You do not have permission to assign supervisors.")
 	}
 	supervisorStaffID = strings.TrimSpace(supervisorStaffID)

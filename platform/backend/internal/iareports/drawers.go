@@ -56,7 +56,7 @@ func (r Reports) Drawer(ctx context.Context, p auth.Principal, rawPath string) (
 	if !ok {
 		return nil, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, path) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, path) {
 		return nil, true, &Refusal{Message: pageRefusal, Page: true}
 	}
 	var d *screensv1.PageDrawer
@@ -153,7 +153,7 @@ func (r Reports) Save(ctx context.Context, p auth.Principal, rawPath, form strin
 		if pageForm(m[1], form) == "" {
 			return Saved{}, false, nil
 		}
-		if !pageaccess.CanOpen(p.ActiveRole, false, path) {
+		if !pageaccess.CanOpen(p.RoleKey(), false, path) {
 			return Saved{}, true, &Refusal{Message: "This page is not available."}
 		}
 		saved, err := r.savePageForm(ctx, p, m[1], form, values)
@@ -163,7 +163,7 @@ func (r Reports) Save(ctx context.Context, p auth.Principal, rawPath, form strin
 	if !ok {
 		return Saved{}, false, nil
 	}
-	if !pageaccess.CanOpen(p.ActiveRole, false, path) {
+	if !pageaccess.CanOpen(p.RoleKey(), false, path) {
 		return Saved{}, true, &Refusal{Message: "This drawer is not available."}
 	}
 	if which == "remove" {

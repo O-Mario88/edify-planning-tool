@@ -66,7 +66,7 @@ func (s *Service) projectAssignTaken(path string) (url.Values, bool) {
 // can_assign_to_partner.
 func projectAssignRefusal(p auth.Principal) string {
 	switch {
-	case !pageaccess.CanOpen(p.ActiveRole, false, projectAssignPath):
+	case !pageaccess.CanOpen(p.RoleKey(), false, projectAssignPath):
 		return projectAssignPageDenied
 	case !coreforms.MayAssign(p.ActiveRole):
 		return projectAssignDenied

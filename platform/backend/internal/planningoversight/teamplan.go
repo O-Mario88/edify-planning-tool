@@ -108,7 +108,7 @@ func (s *Service) buildTeamPlan(ctx context.Context, p auth.Principal, query url
 // placeholder.
 func (s *Service) buildTeamLens(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	reader, ok := rules.TeamPlan.Readers[p.ActiveRole]
-	if !ok || p.Acting != nil || p.InActingAppointment {
+	if !ok || p.InActingAppointment {
 		return nil, false, nil
 	}
 	query = passed(query)
@@ -250,7 +250,7 @@ func (s *Service) buildLeadPlan(ctx context.Context, p auth.Principal, reader Re
 	if err != nil {
 		return nil, true, err
 	}
-	roster, err := s.roster(ctx, p.UserID)
+	roster, err := s.roster(ctx, p.TeamUserID())
 	if err != nil {
 		return nil, true, err
 	}

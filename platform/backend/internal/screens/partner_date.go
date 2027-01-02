@@ -46,7 +46,7 @@ const partnerSchedulePageRefusal = "Access Denied: Your active role does not hav
 func (s *Service) partnerDatingDrawerInGo(ctx context.Context, p auth.Principal, path string) (*screensv1.GetDrawerResponse, bool, error) {
 	m := partnerSchedulePath.FindStringSubmatch(strings.TrimSuffix(path, "/"))
 	reader, isReader := s.partnerMoves.(PartnerDatingDrawerReader)
-	if m == nil || !isReader || s.existingApp != nil || p.InActingAppointment || p.Acting != nil || s.db == nil {
+	if m == nil || !isReader || s.existingApp != nil || p.InActingAppointment || s.db == nil {
 		return nil, false, nil
 	}
 	schools, err := partnerassigned.MemberSchools(ctx, s.db, p)
@@ -54,7 +54,7 @@ func (s *Service) partnerDatingDrawerInGo(ctx context.Context, p auth.Principal,
 		return nil, true, apierr.Internal(ctx, s.logger, err)
 	}
 	member := schools != nil
-	if !pageaccess.CanOpen(p.ActiveRole, member, path) {
+	if !pageaccess.CanOpen(p.RoleKey(), member, path) {
 		return &screensv1.GetDrawerResponse{Refusal: partnerSchedulePageRefusal}, true, nil
 	}
 	partners, err := partnerassigned.PartnerIDs(ctx, s.db, p)

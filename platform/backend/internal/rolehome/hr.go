@@ -529,7 +529,7 @@ func (d *people) rewards() []*screensv1.PageBlock {
 	if more := len(names) - rolesShown; more > 0 {
 		roles.GetPanel().Items = append(roles.GetPanel().Items, pagedraw.Text(plural(more, "more role", "more roles")+" on the organisation structure.", ""))
 	}
-	if pageaccess.CanOpen(d.p.ActiveRole, false, "/org-structure") {
+	if pageaccess.CanOpen(d.p.RoleKey(), false, "/org-structure") {
 		roles.GetPanel().Items = append(roles.GetPanel().Items, pagedraw.Links("Organisation structure", "/org-structure"))
 	}
 	return []*screensv1.PageBlock{heading("Leave, pay and benefits"), leave, pay, roles}

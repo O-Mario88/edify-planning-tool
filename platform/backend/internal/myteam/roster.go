@@ -19,12 +19,13 @@ type member struct {
 }
 
 // teamMembers is _read_team_members: the live CCEOs (by the role they hold)
-// supervised by the lead, or by a Programme Lead the lead covers right now,
+// supervised by the lead, by a Programme Lead the lead covers right now, or
+// by the one the request's person acts for (auth.TeamSeats),
 // never the lead themself, by name.
 func teamMembers(ctx context.Context, db schooldirectory.Querier, profileID string, now time.Time) ([]member, error) {
 	rows, err := db.Query(ctx, `
 WITH sup AS (
-  SELECT $1::text AS id
+  SELECT unnest($5::text[]) AS id
   UNION
   SELECT sp.id FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
   WHERE sp.deleted_at IS NULL AND (u.active_role = $3 OR $3 = ANY(u.roles))
@@ -36,7 +37,7 @@ FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id LEFT JOIN district d ON
 WHERE sp.id IN (SELECT supervisee_id FROM staff_supervisor_assignment WHERE supervisor_id IN (SELECT id FROM sup))
   AND (u.active_role = $4 OR $4 = ANY(u.roles))
   AND sp.deleted_at IS NULL AND u.deleted_at IS NULL AND u.is_active AND sp.id <> $1
-ORDER BY u.name`, profileID, now, rolePL, roleCCEO)
+ORDER BY u.name`, profileID, now, rolePL, roleCCEO, auth.TeamSeats(ctx, profileID))
 	if err != nil {
 		return nil, fmt.Errorf("myteam: reading the team: %w", err)
 	}
@@ -467,8 +468,7 @@ func swapAlias(clause string) string {
 	return "f.author_id = $2"
 }
 
-// TeamMemberIDs is team_member_ids for a lead who is not working in an
-// acting appointment: the People records of the officers they line-manage
+// TeamMemberIDs is team_member_ids: the People records of the officers they line-manage
 // (their own supervisees and, while they cover an absent lead, that lead's).
 func TeamMemberIDs(ctx context.Context, db schooldirectory.Querier, profileID string, now time.Time) ([]string, error) {
 	members, err := teamMembers(ctx, db, profileID, now)

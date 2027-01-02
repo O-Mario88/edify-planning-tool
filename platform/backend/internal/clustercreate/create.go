@@ -152,7 +152,7 @@ func (s *Service) Create(ctx context.Context, p auth.Principal, values map[strin
 	if err := gate(p); err != nil {
 		return "", "", err
 	}
-	if !rbac.Grants(p.ActiveRole, "cluster.assign") {
+	if !rbac.Grants(p.RoleKey(), "cluster.assign") {
 		return "", accessDenied, nil
 	}
 	f := readForm(values, query)
