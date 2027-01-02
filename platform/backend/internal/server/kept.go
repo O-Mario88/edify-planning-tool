@@ -11,18 +11,28 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/identity"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
 // setup is what a gateway may be given beside its database.
-type setup struct{ kept *readcache.Cache }
+type setup struct {
+	kept   *readcache.Cache
+	advice programlead.Engine
+}
 
 // Setting changes how New sets the gateway up.
 type Setting func(*setup)
 
 // WithKept answers pages from kept where they may be; nil keeps none.
 func WithKept(kept *readcache.Cache) Setting { return func(s *setup) { s.kept = kept } }
+
+// WithAdvice lets the regional pages ask the analytics worker what to do;
+// without it nothing new is recommended.
+func WithAdvice(engine programlead.Engine) Setting { return func(s *setup) { s.advice = engine } }
 
 // Admit is a person as their own request would find them, for the pages made
 // before the working day.
@@ -52,4 +62,9 @@ func metrics(mux *http.ServeMux, token string, kept *readcache.Cache, pool *pgxp
 			st.AcquiredConns(), st.IdleConns(), st.MaxConns(), st.AcquireDuration().Seconds())
 		_ = kept.WriteMetrics(w)
 	})
+}
+
+// ProgramFigures are what this copy tells the region of its program work.
+func ProgramFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.Program, error) {
+	return programlead.NewService(pool, time.Now, regional.NewService(pool, time.Now)).Figures
 }

@@ -189,7 +189,7 @@ type content struct {
 const contentSQL = `SELECT t.id::text, t.region_id::text, t.title, t.version, t.changes, t.file_name, t.status, t.created_by, t.created_at FROM edtech.content t WHERE `
 
 // reviews is whether the person gives one of the three reviews: another
-// lead or the Online Training Coordinator the technical one, a country's
+// lead or the Teacher Online Learning Manager the technical one, a country's
 // Project Coordinator the local one, a Country Director or the RVP the
 // mission one. Nobody reviews their own.
 func (r *reader) reviewsContent(x content, part string) bool {
@@ -330,7 +330,7 @@ func saveContentAnswer(approve bool) func(*call, *sheet) (desk.Answer, error) {
 }
 
 // content is the page of the training content: the reviewers' own, for the
-// Online Training Coordinator too, whose field is not EdTech.
+// Teacher Online Learning Manager too, whose field is not EdTech.
 func (v *view) content([]string) (*screensv1.GetPageResponse, error) {
 	h := v.header("EdTech Training Content", "What trainers use, and the three reviews each version needs before it is used.")
 	if len(v.leading()) > 0 || v.coordinates {

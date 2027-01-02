@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneynotice"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 )
 
 // The owner's own decisions on their weekly fund request, from the Fund
@@ -57,8 +58,12 @@ func WeekOwnerPath(requestID, op string) string {
 
 // submissionStatus is _submission_status_for: a CCEO's request goes to their
 // Programme Lead; a Country Director's or an Admin's straight to the
-// Accountant; anyone else's to the Country Director.
+// Accountant; a regional position's to the Regional Vice President; anyone
+// else's to the Country Director.
 func submissionStatus(ownerRole string) string {
+	if orgstructure.SpendsForRegion(ownerRole) {
+		return orgstructure.WithVicePresident
+	}
 	switch ownerRole {
 	case "CCEO":
 		return "submitted_to_pl"
@@ -309,8 +314,26 @@ func (s *Service) auditOwnWeek(ctx context.Context, p auth.Principal, requestID,
 	return tx.Commit(ctx)
 }
 
+// approversOf reads who query names for the owner, or without a query the
+// Regional Vice President of the owner's region.
+func (s *Service) approversOf(ctx context.Context, query, owner string) ([]string, error) {
+	if query == "" {
+		leader, err := orgstructure.SpendingApprover(ctx, s.db, owner, s.now())
+		if err != nil || leader == "" {
+			return nil, err
+		}
+		return []string{leader}, nil
+	}
+	rows, err := s.db.Query(ctx, query, owner)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // tellWeekApprover is _notify_weekly_approver: the owner's supervisors for a
-// Programme Lead's approval, every active Country Director for theirs.
+// Programme Lead's approval, every active Country Director for theirs, the
+// region's Vice President for a regional position's.
 func (s *Service) tellWeekApprover(ctx context.Context, p auth.Principal, requestID, status string, w ownWeek, origin Origin) error {
 	var query string
 	switch status {
@@ -320,16 +343,17 @@ JOIN staff_profile sv ON sv.id = ssa.supervisee_id JOIN staff_profile sup ON sup
 WHERE sv.user_id = $1 AND sup.user_id IS NOT NULL AND sup.user_id <> '' ORDER BY ssa.id`
 	case "submitted_to_cd":
 		query = `SELECT id FROM "user" WHERE active_role = 'CountryDirector' AND is_active AND $1 <> '' ORDER BY id`
+	case orgstructure.WithVicePresident:
 	default:
 		return nil
 	}
-	rows, err := s.db.Query(ctx, query, w.owner)
+	ids, err := s.approversOf(ctx, query, w.owner)
 	if err != nil {
 		return fmt.Errorf("reading the approvers: %w", err)
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return fmt.Errorf("reading the approvers: %w", err)
+	route := "/fund-requests/weekly/" + requestID
+	if status == orgstructure.WithVicePresident {
+		route = "/regional/budget"
 	}
 	recipients := make([]noticeRecipient, 0, len(ids))
 	seen := map[string]bool{}
@@ -338,7 +362,7 @@ WHERE sv.user_id = $1 AND sup.user_id IS NOT NULL AND sup.user_id <> '' ORDER BY
 			continue
 		}
 		seen[id] = true
-		recipients = append(recipients, noticeRecipient{id: id, route: "/fund-requests/weekly/" + requestID, label: "Review Fund Request"})
+		recipients = append(recipients, noticeRecipient{id: id, route: route, label: "Review Fund Request"})
 	}
 	if len(recipients) == 0 {
 		return nil

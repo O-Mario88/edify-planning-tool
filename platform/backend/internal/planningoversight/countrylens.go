@@ -192,14 +192,14 @@ func (w teamPlan) countryLeads(asked string) []*screensv1.PageBlock {
 	if asked != "" {
 		rest += "&program_lead=" + url.QueryEscape(asked)
 	}
-	links := []*screensv1.PageLink{}
+	leads := &screensv1.PageLinkTabs{Label: "Program Lead"}
 	for _, t := range w.tabs {
 		f := summarize(w.tabItems[t.Key], w.today)
-		caption := strconv.Itoa(f.total)
+		label := t.Label
 		if f.atRisk > 0 {
-			caption += " · " + strconv.Itoa(f.atRisk) + " risk"
+			label += " (" + strconv.Itoa(f.atRisk) + " at risk)"
 		}
-		links = append(links, &screensv1.PageLink{Text: t.Label, Href: "?view=plan&lead=" + t.Key + rest, Caption: caption})
+		leads.Tabs = append(leads.Tabs, &screensv1.PageLinkTab{Label: label + " " + strconv.Itoa(f.total), Href: "?view=plan&lead=" + t.Key + rest, Active: t.Key == w.owner})
 	}
 	name, f := tabLabel(w.tabs, w.owner), summarize(w.tabItems[w.owner], w.today)
 	execution := "—"
@@ -224,7 +224,7 @@ func (w teamPlan) countryLeads(asked string) []*screensv1.PageBlock {
 	}
 	lead := panel(name, "Program Lead Oversight Portfolio", items...)
 	return append([]*screensv1.PageBlock{
-		panel("", "", &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}}), lead,
+		linkTabs(leads), lead,
 	}, w.officers("?view=plan&lead="+w.owner+rest)...)
 }
 

@@ -4,12 +4,13 @@
  * built by the existing application for their role.
  */
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Bell, Menu, MessageCircleMore, Moon, Search, Sun } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { NavItem } from '../gen/edify/screens/v1/navigation_pb';
 import { fonts, radius, sizes, spacing, type, useTheme } from '../theme';
+import { entryOf } from './menu';
 import { SvgIcon } from '../ui/SvgIcon';
 import type { Unread } from '../api/edifyApi';
 import { BackArea } from './back';
@@ -24,6 +25,8 @@ const ACTIVE_MARK_WIDTH = 42;
 
 interface AppShellProps {
   readonly bottom: readonly NavItem[];
+  /** The menu's entries: the open one's pages are tabs over the page. */
+  readonly entries?: readonly NavItem[];
   /** The path being shown, or MENU_URL. */
   readonly activeUrl: string;
   readonly onOpen: (url: string, label: string) => void;
@@ -43,11 +46,15 @@ function pathOf(url: string): string {
   return url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
 }
 
-export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInbox = true, unread, status = null, onBack, children }: AppShellProps) {
+export function AppShell({ bottom, entries = [], activeUrl, onOpen, initials, onSearch, hasInbox = true, unread, status = null, onBack, children }: AppShellProps) {
   const { colors, isDark, toggle } = useTheme();
   const insets = useSafeAreaInsets();
   const active = pathOf(activeUrl);
-  const inBar = bottom.some((item) => pathOf(item.url) === active);
+  // A page of an entry marks that entry; a page of no entry marks its own tab.
+  const entry = entries.some((item) => item.pages.length > 1) ? entryOf(entries, active) : null;
+  const marked = (item: NavItem) => (entry ? item.url === entry.url : pathOf(item.url) === active);
+  const inBar = bottom.some(marked);
+  const pages = entry && entry.pages.length > 1 ? entry.pages : [];
 
   return (
     <View style={[styles.frame, { backgroundColor: colors.bg }]}>
@@ -133,6 +140,30 @@ export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInb
         </View>
       </View>
 
+      {pages.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityRole="tablist"
+          style={[styles.pages, { backgroundColor: colors.card, borderBottomColor: colors.border }]}
+        >
+          {pages.map((page) => {
+            const isOpen = pathOf(page.url) === active;
+            return (
+              <Pressable
+                key={page.url}
+                onPress={() => onOpen(page.url, page.label)}
+                style={[styles.page, isOpen && { borderBottomColor: colors.primary }]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isOpen }}
+              >
+                <Text style={[styles.pageLabel, { color: isOpen ? colors.primary : colors.textMuted }]}>{page.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
       <View style={styles.content}>
         <BackArea onBack={onBack}>{children}</BackArea>
       </View>
@@ -150,7 +181,7 @@ export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInb
         ]}
       >
         {bottom.map((item) => {
-          const isActive = pathOf(item.url) === active;
+          const isActive = marked(item);
           const tint = isActive ? colors.primary : colors.textMuted;
           return (
             <Pressable
@@ -227,6 +258,9 @@ const styles = StyleSheet.create({
   },
   initials: { fontFamily: fonts.semibold, fontSize: type.body },
   content: { flex: 1 },
+  pages: { flexGrow: 0, borderBottomWidth: 1, paddingHorizontal: 8 },
+  page: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  pageLabel: { fontFamily: fonts.semibold, fontSize: type.body },
   bottomNav: { flexDirection: 'row', borderTopWidth: 1 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   activeMark: {

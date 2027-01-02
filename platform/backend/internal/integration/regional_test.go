@@ -3,7 +3,9 @@
 package integration
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -59,6 +61,16 @@ func (r *regionalRun) send(who, path string, values map[string]string) *screensv
 	return answer.Msg
 }
 
+// drawer is a form as text, its choices included.
+func (r *regionalRun) drawer(who, path string) string {
+	r.t.Helper()
+	out, err := r.drawers.GetDrawer(r.ctx, authed(&screensv1.GetDrawerRequest{Path: path}, r.tokens[who]))
+	if err != nil || out.Msg.GetRefusal() != "" {
+		r.t.Fatalf("%s cannot open %s: %s", who, path, firstOf(out, err))
+	}
+	return out.Msg.String()
+}
+
 func (r *regionalRun) saves(who, path string, values map[string]string) {
 	r.t.Helper()
 	if a := r.send(who, path, values); !a.GetSaved() {
@@ -89,7 +101,12 @@ func (r *regionalRun) page(who, path string) string {
 	if to := page.GetRedirect(); to != "" {
 		return "redirect: " + to
 	}
-	return protojson.Format(page)
+	// protojson varies its spacing from build to build on purpose.
+	var even bytes.Buffer
+	if err := json.Indent(&even, []byte(protojson.MarshalOptions{}.Format(page)), "", "  "); err != nil {
+		r.t.Fatal(err)
+	}
+	return even.String()
 }
 
 func (r *regionalRun) shows(who, path string, words ...string) {
@@ -111,6 +128,27 @@ func (r *regionalRun) hides(who, path string) {
 
 const clearRegional = `DO $$ DECLARE mine uuid[] := ARRAY(SELECT id FROM org_structure.region WHERE code LIKE 'ZT%'); tasks varchar[]; BEGIN
  tasks := ARRAY(SELECT task_id FROM org_structure.task WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.follow_up WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.report_event WHERE report_id IN (SELECT id FROM program_lead.report WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.report WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.recommendation WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.weighting WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.kept_file WHERE of_id IN (SELECT id FROM program_lead.observation WHERE region_id = ANY(mine) UNION SELECT id FROM program_lead.review WHERE region_id = ANY(mine) UNION SELECT id FROM program_lead.practice WHERE region_id = ANY(mine) UNION SELECT id FROM program_lead.coaching WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.observation_rating WHERE observation_id IN (SELECT id FROM program_lead.observation WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.observation WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.rubric_point WHERE rubric_id IN (SELECT id FROM program_lead.rubric WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.rubric WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.review_line WHERE review_id IN (SELECT id FROM program_lead.review WHERE region_id = ANY(mine));
+ UPDATE program_lead.review SET previous_id = NULL WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.review WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.coaching_session WHERE coaching_id IN (SELECT id FROM program_lead.coaching WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.coaching_person WHERE coaching_id IN (SELECT id FROM program_lead.coaching WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.coaching WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.need WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.competency WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.practice_use WHERE practice_id IN (SELECT id FROM program_lead.practice WHERE region_id = ANY(mine));
+ DELETE FROM program_lead.practice WHERE region_id = ANY(mine);
+ DELETE FROM program_lead.follow_up_draft WHERE region_id = ANY(mine);
  DELETE FROM org_structure.task_file WHERE task_id = ANY(tasks);
  DELETE FROM org_structure.task_event WHERE task_id = ANY(tasks);
  DELETE FROM org_structure.task_country WHERE task_id = ANY(tasks);
@@ -121,6 +159,9 @@ const clearRegional = `DO $$ DECLARE mine uuid[] := ARRAY(SELECT id FROM org_str
  DELETE FROM org_structure.goal_milestone WHERE goal_id IN (SELECT id FROM org_structure.goal WHERE region_id = ANY(mine));
  DELETE FROM org_structure.goal_share WHERE goal_id IN (SELECT id FROM org_structure.goal WHERE region_id = ANY(mine));
  DELETE FROM org_structure.goal WHERE region_id = ANY(mine);
+ DELETE FROM org_structure.meeting_message WHERE person_id IN (SELECT p.id FROM org_structure.meeting_person p JOIN org_structure.online_session s ON s.id = p.session_id WHERE s.region_id = ANY(mine));
+ DELETE FROM org_structure.meeting_action WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
+ DELETE FROM org_structure.meeting_person WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
  DELETE FROM org_structure.online_session_school WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
  DELETE FROM org_structure.online_session_country WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
  DELETE FROM org_structure.online_session WHERE region_id = ANY(mine);
@@ -207,11 +248,20 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 			t.Fatal(err)
 		}
 		queue, seen := []string{"/regional/workspace"}, map[string]bool{}
-		if p.position == "rvp" {
+		if p.position == "rvp" || p.position == "otc" {
 			queue = []string{"/dashboard"}
 		}
 		for _, section := range menu.GetSections() {
-			if section.GetLabel() == "REGION" {
+			if p.position == "rpl" {
+				// This menu is in groups of its own.
+				for _, item := range section.GetItems() {
+					if strings.HasPrefix(item.GetUrl(), "/regional/") {
+						queue = append(queue, item.GetUrl())
+					}
+				}
+				continue
+			}
+			if section.GetLabel() == "REGION" || p.position == "otc" && slices.Contains([]string{"ONLINE LEARNING", "PARTICIPANTS", "LEARNING RESULTS"}, section.GetLabel()) {
 				for _, item := range section.GetItems() {
 					queue = append(queue, item.GetUrl())
 				}
@@ -228,6 +278,12 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 				continue
 			}
 			seen[at] = true
+			if strings.Contains(at, "/export") {
+				if status, body := r.download(p.position, at); status != http.StatusOK || body == "" {
+					t.Errorf("%s: the file %s answers %d", p.position, at, status)
+				}
+				continue
+			}
 			got := r.page(p.position, at)
 			if strings.HasPrefix(got, "refused") || strings.HasPrefix(got, "redirect") {
 				if form, err := r.drawers.GetDrawer(r.ctx, authed(&screensv1.GetDrawerRequest{Path: at}, r.tokens[p.position])); err != nil || form.Msg.GetRefusal() != "" {
@@ -336,7 +392,7 @@ func TestTheRegionalStructureHolds(t *testing.T) {
 	r.refuses("admin", structure+"/appoint", appoint("position", "hr_director", "person", r.ids["hrd"]), "already holds")
 	r.refuses("admin", structure+"/appoint", appoint("position", "online_training_coordinator", "person", r.ids["hrd"]), "does not hold")
 	r.refuses("admin", structure+"/appoint", appoint("position", "regional_program_lead", "person", r.ids["rpl"], "kind", "acting"), "last day")
-	r.shows("rvp", "/regional/direct-reports", "HR Director", "Country Director", "Online Training Coordinator")
+	r.shows("rvp", "/regional/direct-reports", "HR Director", "Country Director", "Teacher Online Learning Manager")
 	r.shows("rvp", structure, "Test Region")
 	r.refuses("cceo", structure+"/appoint", appoint("position", "hr_director", "person", r.ids["hrd"]), "")
 
@@ -356,12 +412,12 @@ func TestRegionalPagesRefuseEveryoneElse(t *testing.T) {
 		"rvp":  {"direct-reports", "countries", "priorities", "work-plan", "performance", "programs", "hr", "business-transformation", "edtech", "online-training", "budget", "reports", "structure"},
 		"hrd":  {"hr", "structure"},
 		"bto":  {"business-transformation"},
-		"rpl":  {"programs"},
+		"rpl":  {"programs", "business-transformation", "edtech", "budget"},
 		"retl": {"edtech"},
-		"otc":  {"online-training"},
+		"otc":  {"online-training", "reports", "tasks"},
 	}
 	never := map[string][]string{
-		"hrd": {"direct-reports", "budget", "business-transformation"}, "bto": {"direct-reports", "hr"}, "rpl": {"direct-reports", "hr", "business-transformation"},
+		"hrd": {"direct-reports", "budget", "business-transformation"}, "bto": {"direct-reports", "hr"}, "rpl": {"direct-reports", "hr", "structure", "online-training"},
 		"retl": {"direct-reports", "hr", "budget"}, "otc": {"direct-reports", "hr", "budget", "business-transformation"}, "acd": {"direct-reports", "hr"}, "cd": {"direct-reports", "hr"},
 		"cceo": {"workspace", "direct-reports", "countries", "work-plan", "performance", "programs", "hr", "business-transformation", "edtech", "online-training", "budget", "reports", "structure", "priorities", "tasks"},
 	}

@@ -870,7 +870,7 @@
     ],
     [
       "OnlineTrainingCoordinator",
-      "Online Training"
+      "Teacher Online Learning"
     ],
     [
       "CountryDirector",
@@ -912,7 +912,7 @@
     "ImpactAssessment": "IA",
     "MfiLoanOfficer": "MFI Loan Officer",
     "MfiPartnerAdmin": "MFI Admin",
-    "OnlineTrainingCoordinator": "OTC",
+    "OnlineTrainingCoordinator": "TOLM",
     "PartnerAdmin": "Partner Admin",
     "PartnerFieldOfficer": "Partner Officer",
     "Program Lead": "PL",
@@ -1237,6 +1237,10 @@
     [
       "/mfi-portal/dashboard",
       "Dashboard"
+    ],
+    [
+      "/completed-activities",
+      "Completed Activities"
     ],
     [
       "/hr/performance-cycle",

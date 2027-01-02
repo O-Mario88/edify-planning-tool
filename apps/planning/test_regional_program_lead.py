@@ -207,22 +207,10 @@ class RegionalProgramLeadTest(TestCase):
         self.assertFalse(may_delegate(self.rpl, country=True))
         self.assertFalse(may_delegate(self.rpl, country=False))
 
-    def test_the_schools_directory_reads_the_countries_grouped_by_lead(self):
+    def test_the_schools_directory_is_closed_to_it(self):
+        """Schools are reached through planning oversight (owner, 2026-12-28)."""
         self.client.force_login(self.rpl)
-        page = self.client.get("/schools")
-        self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "RPL School")
-        self.assertContains(page, "Sibling Region School")
-        self.assertNotContains(page, "Other Region School")
-        self.assertContains(page, "planning-owner-group")
-
-    def test_the_schools_directory_draws_no_controls_it_cannot_use(self):
-        self.client.force_login(self.rpl)
-        page = self.client.get("/schools")
-        self.assertTrue(page.context["directory_read_only"])
-        self.assertNotContains(page, 'id="select-all-schools"')
-        self.assertNotContains(page, "school-record-action")
-        self.assertContains(page, "Read-only.")
+        self.assertEqual(self.client.get("/schools")["Location"], "/dashboard")
 
     def test_it_reads_the_priority_register_and_the_leads_targets(self):
         """Follow-up, not authorship: the canonical register and each Lead's
@@ -381,7 +369,7 @@ class RegionalProgramLeadTest(TestCase):
         self.assertEqual(_family_of("cluster_meeting"), "cluster")
         self.assertEqual(_family_of("partner_activity"), "other")
 
-    def test_actions_sent_and_the_schools_directory_are_in_its_sidebar(self):
+    def test_its_sidebar_has_actions_sent_and_no_schools_directory(self):
         from apps.core.navigation import build_sidebar_for_user
 
         urls = {
@@ -390,8 +378,8 @@ class RegionalProgramLeadTest(TestCase):
             for item in section["items"]
         }
         self.assertIn("/actions/sent", urls, "follow-ups are tracked there")
-        self.assertIn("/schools", urls)
-        self.assertNotIn("/planning", urls)
+        self.assertNotIn("/schools", urls)
+        self.assertIn("/planning", urls, "it plans its own oversight work")
         self.client.force_login(self.rpl)
         self.assertEqual(self.client.get("/actions/sent").status_code, 200)
 
@@ -431,15 +419,15 @@ class RegionalProgramLeadTest(TestCase):
         self.assertNotIn("RegionalProgramLead", note)
 
     # ── What the role is refused ─────────────────────────────────────────
-    def test_it_holds_no_planning_funding_or_verification_authority(self):
+    def test_it_holds_no_funding_or_verification_authority(self):
+        """It plans and completes its own oversight work (owner, 2026-12-28)
+        and nothing beyond it."""
         from apps.core.rbac import Permission
         from apps.core.permissions import has_permission
 
         for permission in (
-            Permission.PLANNING_CREATE,
             Permission.MANUAL_ACTIVITY_CREATE,
             Permission.ACTIVITY_ASSIGN,
-            Permission.ACTIVITY_COMPLETE,
             Permission.BUDGET_APPROVE,
             Permission.COUNTRY_BUDGET_APPROVE,
             Permission.IA_VERIFY,
@@ -450,12 +438,8 @@ class RegionalProgramLeadTest(TestCase):
             with self.subTest(permission=permission.value):
                 self.assertFalse(has_permission(self.rpl, permission.value))
 
-    def test_the_planning_page_and_its_schedule_door_refuse_it(self):
+    def test_the_school_schedule_door_refuses_it(self):
         self.client.force_login(self.rpl)
-        # A page this role does not hold redirects to their own home rather
-        # than rendering — the platform's refusal for a missing page
-        # permission.
-        self.assertEqual(self.client.get("/planning")["Location"], "/dashboard")
         refused = self.client.post(
             "/planning/schedule-action",
             {
@@ -475,7 +459,8 @@ class RegionalProgramLeadTest(TestCase):
 
     def test_the_fund_approval_doors_refuse_it(self):
         self.client.force_login(self.rpl)
-        for path in ("/fund-requests/weekly", "/accounts", "/country-budget"):
+        # Their own weekly request opens; the desks that approve money do not.
+        for path in ("/accounts", "/country-budget"):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path)["Location"], "/dashboard")
 

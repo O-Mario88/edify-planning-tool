@@ -38,6 +38,7 @@ DEFAULT_RANK: dict[str, tuple[int, int]] = {
     "cluster_oversight": (DAILY, 10),
     "team_planning_oversight": (DAILY, 12),
     "calendar": (DAILY, 14),
+    "completed_activities": (DAILY, 15),
     "core_schools": (DAILY, 16),
     "core_schools_oversight": (DAILY, 18),
     # Beside the Core pages it came out of: Core Trained, Core Graduate and
@@ -208,7 +209,6 @@ ROLE_RANK: dict[str, dict[str, tuple[int, int]]] = {
     "RPL": {
         "team_planning_oversight": (DAILY, 12),
         "cce_engagements": (WEEKLY, 5),
-        "schools": (WEEKLY, 10),
     },
     "ACCOUNTANT": {
         "disbursements": (DAILY, 5),

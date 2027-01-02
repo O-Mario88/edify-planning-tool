@@ -33,7 +33,7 @@ const taskSQL = `SELECT x.id, t.region_id::text, x.fy, x.title, x.instruction, x
   COALESCE(sp.title, ''), COALESCE(t.follows_task_id, ''), x.submitted_at, x.verified_at, x.created_at,
   ARRAY(SELECT c.name FROM org_structure.task_country tc JOIN country_registry.country c ON c.id = tc.country_id WHERE tc.task_id = x.id ORDER BY c.name)::text[]
  FROM hr_extra_assignment x JOIN org_structure.task t ON t.task_id = x.id LEFT JOIN "user" au ON au.id = x.assigner_id LEFT JOIN "user" eu ON eu.id = x.assignee_id
- LEFT JOIN hr_strategic_priority sp ON sp.id = x.linked_priority_id WHERE `
+ LEFT JOIN hr_strategic_priority sp ON sp.id = x.linked_priority_id WHERE NOT EXISTS (SELECT 1 FROM program_lead.follow_up f WHERE f.task_id = x.id) AND `
 
 func (v *view) readTasks(where string, args ...any) ([]Task, error) {
 	rows, err := v.s.db.Query(v.ctx, taskSQL+where, args...)

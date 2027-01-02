@@ -322,6 +322,15 @@ main .edify-rail-more__menu:popover-open { position: fixed; }
 /* As tall as the 32px tabs beside it, not the stylesheet's own 40px tabs. */
 main [role='tablist'] .edify-rail-more__toggle[role='tab'] { min-block-size: 2rem !important; }
 
+/* The pages of the open menu entry, over each of them (components/shell/EntryTabs). */
+.edify-entry-tabs { padding: 0.5rem 1rem 0; border-bottom: 1px solid var(--edify-border); background: var(--edify-surface); }
+.edify-entry-tabs__rail { display: flex; min-width: 0; overflow: hidden; }
+.edify-entry-tabs__tab { flex: none; display: flex; align-items: center; min-height: 2.5rem; padding: 0 0.75rem; border-bottom: 3px solid transparent; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; color: var(--edify-text-muted); }
+.edify-entry-tabs__tab:hover { color: var(--edify-text); }
+.edify-entry-tabs__tab:focus-visible { outline: 2px solid var(--edify-accent); outline-offset: -2px; }
+.edify-entry-tabs__tab[aria-current] { border-bottom-color: var(--brand-primary); color: var(--brand-primary-text, var(--brand-primary)); font-weight: 700; }
+@media (max-width: 63.99rem) { .edify-entry-tabs__tab { min-height: 2.75rem; } }
+
 /* On a narrow phone a filter's name takes a second line instead of being cut. */
 @media (max-width: 24.4rem) {
   main .edify-filter-row__field { justify-content: flex-end; }

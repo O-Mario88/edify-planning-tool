@@ -2,10 +2,15 @@ package server
 
 import (
 	"context"
+	"slices"
+	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/navigation"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todos"
 )
 
@@ -23,6 +28,33 @@ func regionMenu(parts ...menu) menu {
 			out = append(out, more...)
 		}
 		return out, nil
+	}
+}
+
+// programLeadOnly is whether somebody's one regional position is Regional
+// Program Lead.
+func programLeadOnly(q orgstructure.Querier) func(context.Context, auth.Principal) (bool, error) {
+	return func(ctx context.Context, p auth.Principal) (bool, error) {
+		if p.InActingAppointment || !slices.Contains(orgstructure.Planners, p.ActiveRole) {
+			return false, nil
+		}
+		y, m, d := time.Now().In(homecountry.Zone()).Date()
+		access, err := orgstructure.Resolve(ctx, q, p, time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
+		if err != nil || len(access.Held) == 0 {
+			return false, err
+		}
+		return !slices.ContainsFunc(access.Held, func(a orgstructure.Appointment) bool { return a.Position.Key != orgstructure.RPL }), nil
+	}
+}
+
+// programLeadMenu orders the menu of somebody whose one regional position is
+// Regional Program Lead, by that position's own pages.
+func programLeadMenu(q orgstructure.Querier) func(context.Context, auth.Principal) (*navigation.Plan, error) {
+	return func(ctx context.Context, p auth.Principal) (*navigation.Plan, error) {
+		if only, err := programLeadOnly(q)(ctx, p); err != nil || !only {
+			return nil, err
+		}
+		return &navigation.Plan{Entries: programlead.Layout, Account: programlead.Personal, Folded: programlead.Folded}, nil
 	}
 }
 

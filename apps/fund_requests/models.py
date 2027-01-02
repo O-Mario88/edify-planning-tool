@@ -380,35 +380,21 @@ class AdvanceRequest(TimeStampedModel):
                 | models.Q(reimbursed_amount__gt=0),
                 name="advance_request_reimbursed_amount_positive",
             ),
-            # ── INTG-07: one NetSuite Code clears one advance ─────────────
+            # INTG-07: a NetSuite Code clears one activity, whose advances
+            # share it (the owner's decision, 2026-12-28).
             # approve_accountability() gates finance clearance on this field
-            # merely being non-empty, so without uniqueness a single NetSuite
-            # expense reference satisfied the gate on unlimited advances —
-            # the rule FinanceBlockedReasonService names as "Rule 5:
-            # Duplicate NetSuite ID risk check" and never implemented.
-            # NetSuiteExpenseRecord.netsuite_expense_id is already globally
-            # unique; this is the same law on the field the clearance gate
-            # actually reads.
-            #
-            # PARTIAL, on the Activity.uniq_activity_salesforce_id pattern:
-            # the great majority of advances legitimately carry no code (not
-            # yet accounted, self-funded, cancelled), and both NULL and ""
-            # occur in the wild, so both are excluded. There is no soft
-            # delete on this table — a superseded advance is hard-deleted by
-            # advance_service.sync_for_activity — so a tombstone exclusion
-            # has nothing to exclude here and the identifier is freed by the
-            # delete itself.
-            models.UniqueConstraint(
-                fields=["accountability_netsuite_id"],
-                condition=models.Q(accountability_netsuite_id__isnull=False)
-                & ~models.Q(accountability_netsuite_id=""),
-                name="uniq_advance_accountability_netsuite_id",
-            ),
+            # merely being non-empty, so a code must not serve two
+            # activities. A trigger keeps that, under the name
+            # uniq_advance_accountability_netsuite_id
+            # (0021_netsuite_code_per_activity).
         ]
         indexes = [
             models.Index(fields=["status"]),
             models.Index(fields=["responsible_user_id"]),
             models.Index(fields=["fy", "month"]),
+            models.Index(
+                fields=["accountability_netsuite_id"], name="advance_netsuite_code_idx"
+            ),
         ]
 
 

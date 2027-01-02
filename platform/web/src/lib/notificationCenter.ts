@@ -151,3 +151,37 @@ export function priorityPillTone(priority: string): 'danger' | 'warning' | 'neut
   const tone = priorityTone(priority);
   return tone === 'info' ? 'neutral' : tone;
 }
+
+/** What a notice is about, in words: "PROGRAM_LEAD_FOLLOW_UP" is a follow-up. */
+export function recordName(contextType: string): string {
+  const words = contextType
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_\s]+/g, ' ')
+    .trim()
+    .toLowerCase();
+  const plain = RECORD_NAMES[words] ?? words.replace(/^program lead /, '');
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
+const RECORD_NAMES: Readonly<Record<string, string>> = {
+  'program lead follow up': 'follow-up',
+  'program lead weights': 'performance areas',
+  'program lead need': 'coaching',
+  orgappointment: 'appointment',
+};
+
+/**
+ * A page's notices with those of the same words, category and state put
+ * together under the newest, so one event told many times is read once.
+ * One that asks for an answer always stands by itself.
+ */
+export function alike<T extends { readonly title: string; readonly categoryLabel: string; readonly unread: boolean; readonly actionRequired: boolean; readonly id: string }>(items: readonly T[]): readonly (readonly [T, ...T[]])[] {
+  const groups = new Map<string, [T, ...T[]]>();
+  for (const item of items) {
+    const key = item.actionRequired ? item.id : JSON.stringify([item.title, item.categoryLabel, item.unread]);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return [...groups.values()];
+}

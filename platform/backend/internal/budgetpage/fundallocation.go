@@ -315,7 +315,6 @@ func (f fundView) blocks() []*screensv1.PageBlock {
 			Href: "?fy=" + fy + "&date=" + day + "&period=" + key, Caption: f.amount(f.totals[i])})
 	}
 	out := []*screensv1.PageBlock{
-		panel("", "", text("Finance"), text("Consolidated Fund Allocation")),
 		panel("", "", &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: rail}}),
 		panel("Activity cost plan — whole country", "", text("Costs are grouped by activity and item across every staff member. "+
 			"Training and meeting tables show sessions and participants; the country admin budget is included in the Month, Quarter and Fiscal Year views.")),

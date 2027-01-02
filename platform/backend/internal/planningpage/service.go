@@ -28,6 +28,10 @@ type Service struct {
 	now func() time.Time
 }
 
+// oversightRole plans oversight activities and no school, so its Planning page
+// lists none and is internal/meetings' (the owner, 2026-12-28).
+const oversightRole = "RegionalProgramLead"
+
 // NewService wires the service to the database it reads.
 func NewService(db schooldirectory.Querier, now func() time.Time) *Service {
 	return &Service{db: db, now: now}
@@ -43,6 +47,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	doors, ok := rules.Doors[p.ActiveRole]
 	if !ok || !doors.Page {
 		return nil, true, pagegate.ErrNotAvailable
+	}
+	if p.ActiveRole == oversightRole {
+		return nil, false, nil
 	}
 	if query.Get("priority_allocation") != "" {
 		return nil, false, nil

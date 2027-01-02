@@ -538,7 +538,7 @@ $fn$;
 -- for the accountant, or set aside by its owner ("No Advance This Week").
 CREATE OR REPLACE FUNCTION gateway_day_money.week_sent_unpaid() RETURNS varchar[]
   LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $fn$
-  SELECT ARRAY['submitted_to_pl', 'submitted_to_cd', 'confirmed_for_advance', 'not_requested']::varchar[]
+  SELECT ARRAY['submitted_to_pl', 'submitted_to_cd', 'submitted_to_rvp', 'confirmed_for_advance', 'not_requested']::varchar[]
 $fn$;
 
 -- plan_changes.take_back_for_plan_change, inside the move's transaction: the
@@ -810,11 +810,11 @@ BEGIN
   IF p_spent < 0 OR p_returned < 0 THEN
     RETURN 'negative';
   END IF;
-  -- uniq_advance_accountability_netsuite_id: a NetSuite Code clears at most
-  -- one advance. The existing view stamped one code on every advance and met
-  -- the constraint as an error after the first; here it is a refusal.
+  -- A NetSuite Code clears one activity, and all of its advances share it
+  -- (the owner's decision, 2026-12-28). The table's trigger keeps the rule;
+  -- here it is a refusal.
   IF EXISTS (SELECT 1 FROM public.advance_request o
-              WHERE o.accountability_netsuite_id = btrim(p_netsuite) AND o.id <> p_advance) THEN
+              WHERE o.accountability_netsuite_id = btrim(p_netsuite) AND o.activity_id IS DISTINCT FROM r.activity_id) THEN
     RETURN 'netsuite_used';
   END IF;
   -- _effective_disbursed.

@@ -303,7 +303,7 @@
       "page": false
     },
     "OnlineTrainingCoordinator": {
-      "page": false
+      "page": true
     },
     "PartnerAdmin": {
       "page": true
@@ -321,7 +321,7 @@
       "page": false
     },
     "RegionalProgramLead": {
-      "page": false
+      "page": true
     },
     "RegionalVicePresident": {
       "page": false
@@ -757,7 +757,7 @@
       },
       "OnlineTrainingCoordinator": {
         "assign": false,
-        "move": false,
+        "move": true,
         "schedule": false,
         "withdraw": false
       },
@@ -793,7 +793,7 @@
       },
       "RegionalProgramLead": {
         "assign": false,
-        "move": false,
+        "move": true,
         "schedule": false,
         "withdraw": true
       },

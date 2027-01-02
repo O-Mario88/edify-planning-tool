@@ -29,6 +29,9 @@ type Activity struct {
 	// LinkedRates are the costs the Country Director added for the
 	// activity's catalogue item, as (key, label), each one line.
 	LinkedRates [][2]string
+	// Online is a meeting nobody travels to: only what the Country Director
+	// linked to it (internet, a facilitator) is priced.
+	Online bool
 }
 
 // Line is one cost line. Unit is nil when the card lacks the rate.
@@ -268,6 +271,7 @@ func CostForActivity(a Activity, card map[string]int64) Cost {
 	isSSA := rules.ssaWork.has(t)
 
 	switch {
+	case t == "field_event" && a.Online:
 	case t == "field_event":
 		p.addStaffVisitDay(a.days(), -1)
 	case t == "programme_event":

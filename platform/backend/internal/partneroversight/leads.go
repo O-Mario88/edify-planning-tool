@@ -98,17 +98,12 @@ func leadTabs(leads []programLead, items []*item, trainings []*training, asked s
 
 // leadPanel is the Programme Lead strip as the feed reads it.
 func (v *workView) leadPanel() *screensv1.PageBlock {
-	links := []*screensv1.PageLink{}
+	tabs := &screensv1.PageLinkTabs{Label: "Program Lead"}
 	for _, t := range v.leads {
-		links = append(links, &screensv1.PageLink{Text: t.label,
-			Href:    "?program_lead=" + t.key + "&partner=all" + v.query(),
-			Caption: strconv.Itoa(len(t.items) + len(t.trainings))})
+		tabs.Tabs = append(tabs.Tabs, &screensv1.PageLinkTab{
+			Label:  t.label + " " + strconv.Itoa(len(t.items)+len(t.trainings)),
+			Href:   "?program_lead=" + t.key + "&partner=all" + v.query(),
+			Active: t.key == v.w.programLead})
 	}
-	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{
-		Badges: []*screensv1.PageBadge{},
-		Items: []*screensv1.PagePanelItem{
-			{Kind: &screensv1.PagePanelItem_Text{Text: "Programme Lead"}},
-			{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: links}}},
-		},
-	}}}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: tabs}}
 }

@@ -141,6 +141,9 @@ message PageCell {
   // open (outlined, an unlocked one); its icon "lock" or "unlock"; its title
   // the sentence the page shows on hover.
   repeated PageBadge pills = 7;
+  // How full the bar beside the text is, 0 to 1 ("6%" against a target).
+  // Absent for a cell with no bar.
+  optional double fraction = 8;
 }
 
 message PageRow {
@@ -203,6 +206,17 @@ message PageTable {
   // priorities (6)").
   PageLink header_link = 13;
   PageLink footer_link = 14;
+  // Headings over several columns each, in order; together they span every
+  // column.
+  repeated PageColumnGroup groups = 15;
+}
+
+message PageColumnGroup {
+  // Empty over columns that belong to no group.
+  string label = 1;
+  int32 span = 2;
+  // Where the heading leads ("Central" opens the region).
+  string href = 3;
 }
 
 message PageLinkTab {

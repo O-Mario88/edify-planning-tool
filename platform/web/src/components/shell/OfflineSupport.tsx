@@ -11,8 +11,9 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldOutbox } from '@/lib/fieldOutbox';
+import { keepDay } from '@/lib/myDay';
 
-export function OfflineSupport({ userId }: { userId: string }) {
+export function OfflineSupport({ userId, role = '' }: { userId: string; role?: string }) {
   const router = useRouter();
   const [outbox, setOutbox] = useState<FieldOutbox | null>(null);
   const [waiting, setWaiting] = useState({ all: 0, stuck: 0 });
@@ -32,6 +33,20 @@ export function OfflineSupport({ userId }: { userId: string }) {
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
   }, []);
+
+  // The plan of the days ahead, kept again whenever the app comes to the front.
+  useEffect(() => {
+    const keep = () => {
+      if (document.visibilityState === 'visible') void keepDay(userId, role);
+    };
+    keep();
+    document.addEventListener('visibilitychange', keep);
+    window.addEventListener('online', keep);
+    return () => {
+      document.removeEventListener('visibilitychange', keep);
+      window.removeEventListener('online', keep);
+    };
+  }, [userId, role]);
 
   useEffect(() => {
     if (!outbox) return;

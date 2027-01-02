@@ -9,6 +9,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneynotice"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 )
 
@@ -98,6 +99,13 @@ func (a *advance) reviewer(c *desk.Call) error {
 	}
 	if a.Owner == c.Person.UserID {
 		return desk.Refuse("You cannot approve your own accountability.")
+	}
+	var role string
+	if _, err := c.One(`SELECT COALESCE(active_role, '') FROM "user" WHERE id = $1`, []any{a.Owner}, &role); err != nil {
+		return err
+	}
+	if orgstructure.SpendsForRegion(role) {
+		return vicePresident(c, a.Owner)
 	}
 	if c.Is("Admin") || countryAuthority(c) {
 		return nil

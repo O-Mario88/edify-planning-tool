@@ -140,7 +140,7 @@ SELECT w.id, COALESCE(w.responsible_user, ''), COALESCE(u.name, ''), w.status, C
   EXISTS (SELECT 1 FROM staff_profile sp WHERE sp.user_id = w.responsible_user AND sp.deleted_at IS NULL)
 FROM weekly_fund_request w LEFT JOIN "user" u ON u.id = w.responsible_user
 WHERE `+sc.requests(a, &q)+` AND w.week_start_date = `+q.add(start)+`
-ORDER BY w.responsible_user = `+q.add(reader)+` DESC, w.status IN ('submitted_to_pl', 'submitted_to_cd') DESC, w.updated_at DESC, w.id LIMIT 2`, q...)
+ORDER BY w.responsible_user = `+q.add(reader)+` DESC, w.status IN ('submitted_to_pl', 'submitted_to_cd', 'submitted_to_rvp') DESC, w.updated_at DESC, w.id LIMIT 2`, q...)
 	if err != nil {
 		return nil, fmt.Errorf("weeklyrequest: reading the week's request: %w", err)
 	}

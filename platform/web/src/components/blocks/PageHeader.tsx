@@ -73,7 +73,7 @@ function RecordHeader({ header, hrefOf }: { header: PageHeaderMessage; hrefOf: (
           <Badge key={badge.text} tone={badge.tone} title={badge.title || undefined} icon={badge.icon}>{badge.text}</Badge>
         ))}
         {header.actions.map((action) => (
-          <HeaderAction key={action.key} action={action} href={hrefOf(action)} />
+          <HeaderAction key={`${action.key}:${action.label}`} action={action} href={hrefOf(action)} />
         ))}
       </div>
     </div>
@@ -93,7 +93,7 @@ export function PageHeader({ header, hrefOf, children }: { header: PageHeaderMes
       {(children || header.actions.length) ? (
         <div className="edify-page-header__controls">
           {children ?? header.actions.map((action) => (
-            <HeaderAction key={action.key} action={action} href={hrefOf(action)} />
+            <HeaderAction key={`${action.key}:${action.label}`} action={action} href={hrefOf(action)} />
           ))}
         </div>
       ) : null}

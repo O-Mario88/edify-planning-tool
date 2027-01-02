@@ -67,7 +67,7 @@ func TestAccountabilityRefusalsAreTheExistingWords(t *testing.T) {
 		{"unreceipted", 0, "Confirm receipt of the disbursed funds first — accountability opens once you have confirmed the money actually arrived."},
 		{"no_netsuite", 0, "NetSuite Code is required — accountability is incomplete without proof the expense was entered into NetSuite."},
 		{"negative", 0, "Amount spent and amount returned must not be negative."},
-		{"netsuite_used", 0, "This NetSuite Code already clears another advance. A NetSuite Code clears at most one advance, so each advance needs its own."},
+		{"netsuite_used", 0, "This NetSuite Code already clears another activity. Enter the code of this activity's own expense report."},
 		{"returned_on_overspend", 0, "Amount returned must be zero unless actual spend is less than the disbursed amount."},
 		{"variance:2500", 47500, "Actual spend (UGX 47,500) is UGX 2,500 less than the disbursed amount — enter the returned amount or a variance explanation."},
 	}

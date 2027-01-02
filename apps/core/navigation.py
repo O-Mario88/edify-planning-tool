@@ -45,6 +45,11 @@ ALL_ROLES = {
     MFI_OFFICER,
 }
 
+# Regional roles that plan, carry out and cost work of their own, as country
+# staff do (2026-12-28). One list for every such role; their rights are
+# rbac.REGIONAL_PLANNER_PERMISSIONS, and Go's list is orgstructure.Planners.
+REGIONAL_PLANNERS = {OTC, RPL}
+
 # These pages contain the Business Transformation Officer's specialist school
 # portfolio. Unlike general support pages, even the technical Admin role does
 # not inherit them: the product owner explicitly keeps this operating context
@@ -409,7 +414,8 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     # CD, IA and the Accountant hold My Plan since 2026-09-03: an owner-approved
     # visit (apps.planning.visit_requests) lands on the requester's plan and
     # runs the ordinary lifecycle from there through to closure.
-    "my_plan": {CCEO, PL, PARTNER, PROJECT_COORDINATOR, ADMIN, CD, IA, ACCOUNTANT},
+    "my_plan": {CCEO, PL, PARTNER, PROJECT_COORDINATOR, ADMIN, CD, IA, ACCOUNTANT}
+    | REGIONAL_PLANNERS,
     # Field Debrief (§4/§20): CCEO/PL/Partner/ProjectCoordinator submit; CD/HR/
     # IA/RVP are read-only leadership-intelligence audiences — their actual
     # data is narrowed further by FieldDebriefService.scoped_queryset(), not
@@ -431,9 +437,9 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     "leave_policies": {HR, ADMIN},
     "public_holidays": ALL_ROLES,
     "team_availability": {PL, CD, RVP, HR, ADMIN},
-    # The Regional Programme Lead reads the directory — grouped by Programme
-    # Lead, like every other country-or-wider role — and edits nothing.
-    "schools": {CCEO, PL, PROJECT_COORDINATOR, IA, CD, RPL, RETL, OTC, ADMIN},
+    # Not the Regional Program Lead, who reaches schools through planning
+    # oversight alone (owner, 2026-12-28).
+    "schools": {CCEO, PL, PROJECT_COORDINATOR, IA, CD, RETL, OTC, ADMIN},
     # CD and the Accountant since 2026-09-02, for the same reason as
     # `planning`: a core visit they schedule is filed as a request the school's
     # owner approves (apps.planning.visit_requests). Core trainings stay the
@@ -445,7 +451,6 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
         PROJECT_COORDINATOR,
         IA,
         CD,
-        RPL,
         RETL,
         OTC,
         ADMIN,
@@ -494,7 +499,8 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     # approve before it takes effect (apps.planning.visit_requests). Nothing
     # else on the page is theirs to act on — every write behind it keeps its
     # own gate (owner, 2026-09-02).
-    "planning": {CCEO, PL, PROJECT_COORDINATOR, CD, IA, ACCOUNTANT, ADMIN},
+    "planning": {CCEO, PL, PROJECT_COORDINATOR, CD, IA, ACCOUNTANT, ADMIN}
+    | REGIONAL_PLANNERS,
     # The owner's approval queue and the requester's follow-up
     # (apps.planning.visit_requests). Not in the sidebar: owners reach it
     # from the To-Do and the notification, requesters from the notification.
@@ -504,20 +510,24 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     # (CD, IA, HR) read it without being able to plan. The RVP gets aggregate
     # month bands only (the view hides operational rows) and the Accountant a
     # read-only finance lens — §18 of the Work Plan rebuild.
-    "work_plan": {CCEO, PL, PROJECT_COORDINATOR, CD, RVP, IA, HR, ACCOUNTANT, ADMIN},
+    "work_plan": {CCEO, PL, PROJECT_COORDINATOR, CD, RVP, IA, HR, ACCOUNTANT, ADMIN}
+    | REGIONAL_PLANNERS,
     # The Project Coordinator owns weekly requests too — weekly_service's
     # _ROUTE_TO_CD names them explicitly — so locking them out of the page meant
     # they generated requests they could never see or confirm.
-    "weekly_fund_request": {CCEO, PL, CD, IA, ACCOUNTANT, PROJECT_COORDINATOR, ADMIN},
+    "weekly_fund_request": {CCEO, PL, CD, IA, ACCOUNTANT, PROJECT_COORDINATOR, ADMIN}
+    | REGIONAL_PLANNERS,
     # The CD since 2026-09-03: PL, Project Coordinator, IA and Accountant
     # weekly requests route to the Country Director, who had no queue page.
     "fund_approvals": {PL, CD, ADMIN},
-    "fund_requests": {CCEO, PL, CD, IA, ACCOUNTANT, PROJECT_COORDINATOR, ADMIN},
+    "fund_requests": {CCEO, PL, CD, IA, ACCOUNTANT, PROJECT_COORDINATOR, ADMIN}
+    | REGIONAL_PLANNERS,
     # The Programme Lead's monthly submission to the CD is retired — the
     # country budget no longer reads it and the page only redirects to /budget.
     "monthly_request": {CD, RVP, ACCOUNTANT, IA, PROJECT_COORDINATOR, ADMIN},
-    "my_budget": {CCEO, PL, CD, IA, ACCOUNTANT, ADMIN},
-    "monthly_budget": {CCEO, PL, CD, IA, ACCOUNTANT, ADMIN, RVP, PROJECT_COORDINATOR},
+    "my_budget": {CCEO, PL, CD, IA, ACCOUNTANT, ADMIN} | REGIONAL_PLANNERS,
+    "monthly_budget": {CCEO, PL, CD, IA, ACCOUNTANT, ADMIN, RVP, PROJECT_COORDINATOR}
+    | REGIONAL_PLANNERS,
     "country_budget": {CD, ACCOUNTANT, IA, RVP, ADMIN},
     "consolidated_fund_allocation": {CD, ACCOUNTANT, IA, RVP, ADMIN},
     "analytics": {
@@ -541,7 +551,8 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     # Oversight > Target Performance (Programme Lead alignment, 2026-09-13).
     "reports": {CD, IA, RVP, PROJECT_COORDINATOR, ADMIN},
     "completed_archive": {IA, ADMIN},
-    "completed_activities": {CCEO, PL, PROJECT_COORDINATOR, IA, ADMIN, CD, ACCOUNTANT},
+    "completed_activities": {CCEO, PL, PROJECT_COORDINATOR, IA, ADMIN, CD, ACCOUNTANT}
+    | REGIONAL_PLANNERS,
     # The Admin's alone (owner, 2026-10-09: "Remove users from CD role and
     # restrict it to admin"), as USER_MANAGE is in apps/core/rbac.py: a role
     # must not hold a page whose every action the service refuses.
@@ -588,7 +599,7 @@ PAGE_PERMISSIONS: dict[str, set[str]] = {
     # Upload Center is the governed organisational-ingestion surface. Evidence
     # and PD proof stay on their owning workflow pages and do not grant access
     # here.
-    "uploads": {ADMIN, IA, HR, CD, RVP},
+    "uploads": {ADMIN, IA, HR, CD, RVP} | {OTC},
     # Bulk completion of visits and trainings from a spreadsheet (owner,
     # 2026-11-02; apps.bulk_completion). The drawers stay every officer's way
     # to complete their own work the moment it is done.
@@ -894,6 +905,7 @@ ICONS = {
     "personal_time_off": '<svg class="app-sidebar__item-icon-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>',
     # Calendar reuses the shared calendar glyph (same drawing as
     # personal_time_off / monthly_request).
+    "completed_activities": '<svg class="app-sidebar__item-icon-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>',
     "calendar": '<svg class="app-sidebar__item-icon-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>',
     "work_plan": '<svg class="app-sidebar__item-icon-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>',
     "schools": '<svg class="app-sidebar__item-icon-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>',
@@ -1900,17 +1912,27 @@ SIDEBAR_ITEMS = [
                 "label": "Planning",
                 "url": "/planning",
                 "page_key": "planning",
-                "visible_to": {CCEO, PL, IA, CD, ACCOUNTANT, PROJECT_COORDINATOR},
+                "visible_to": {CCEO, PL, IA, CD, ACCOUNTANT, PROJECT_COORDINATOR}
+                | REGIONAL_PLANNERS,
                 "role_urls": {PROJECT_COORDINATOR: "/projects/planning"},
             },
             {
                 "label": "My Plan",
                 "url": "/my-plan",
                 "page_key": "my_plan",
-                "visible_to": {CCEO, PL, PARTNER, PROJECT_COORDINATOR},
+                "visible_to": {CCEO, PL, PARTNER, PROJECT_COORDINATOR}
+                | REGIONAL_PLANNERS,
                 "role_urls": {
                     PROJECT_COORDINATOR: "/projects/my-plan",
                 },
+            },
+            {
+                # The owner's regional briefs of 2026-12-28 name it in the
+                # menu; the country roles open theirs from My Plan.
+                "label": "Completed Activities",
+                "url": "/completed-activities",
+                "page_key": "completed_activities",
+                "visible_to": REGIONAL_PLANNERS,
             },
             {
                 "label": "School Directory",
@@ -1921,7 +1943,6 @@ SIDEBAR_ITEMS = [
                     PL,
                     IA,
                     CD,
-                    RPL,
                     RETL,
                     OTC,
                     RVP,
@@ -2765,21 +2786,6 @@ SIDEBAR_ITEMS = [
                 "page_key": "ia_learning",
                 "icon_key": "impact_analytics",
                 "visible_to": PAGE_PERMISSIONS["ia_learning"] - {IA},
-            },
-        ],
-    },
-    {
-        # The Regional Programme Lead reads schools and does not work them, so
-        # they get the directory alone, without the field section's planning,
-        # cluster and coverage doors (owner, 2026-09-12).
-        "group_label": "SCHOOLS",
-        "visible_to": {RPL},
-        "items": [
-            {
-                "label": "Schools",
-                "url": "/schools",
-                "page_key": "schools",
-                "visible_to": {RPL},
             },
         ],
     },

@@ -29,6 +29,9 @@ message GetNavigationResponse {
   repeated NavItem bottom = 1;
   // The full menu, grouped as the sidebar groups it.
   repeated NavSection sections = 2;
+  // The pages about the caller themself, when the menu leaves them to the
+  // account menu ("My Performance").
+  repeated NavItem account = 3;
 }
 
 message NavSection {
@@ -47,4 +50,10 @@ message NavItem {
   // The app draws this page from its components (PageScreen); otherwise it
   // opens on the web.
   bool native = 5;
+  // The pages kept under this one, itself first, for a menu that names a kind
+  // of work rather than each page. They are drawn as tabs over every one of
+  // them, and this item is the open one on all of them.
+  repeated NavItem pages = 6;
+  // Further addresses this item is the open one on, without a tab of theirs.
+  repeated string also = 7;
 }

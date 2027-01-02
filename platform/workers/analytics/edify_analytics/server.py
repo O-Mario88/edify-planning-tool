@@ -33,13 +33,16 @@ from edify_analytics.insights import (
     compute_predictive_insights,
     generate_global_report,
 )
+from edify_analytics.learning import CourseFact, analyze_teacher_learning
 from edify_analytics.portfolio import SchoolFact, summarize
+from edify_analytics.recommend import ENGINE, Facts, recommend
 
 DEFAULT_ADDRESS = "127.0.0.1:50061"
 ADDRESS_ENV = "EDIFY_ANALYTICS_ADDR"
 MAX_SCHOOLS = 20_000
 MAX_MESSAGE_BYTES = 4 * 1024 * 1024
 MAX_WORKERS = 4
+DEFAULT_LIMIT = 5
 SHUTDOWN_GRACE_SECONDS = 10
 SERVICE_NAME = "edify.analytics.v1.PortfolioAnalyticsService"
 
@@ -292,6 +295,76 @@ class PortfolioAnalyticsService(portfolio_pb2_grpc.PortfolioAnalyticsServiceServ
                 )
                 for row in res.countries
             ],
+        )
+
+    def RecommendActions(  # noqa: N802
+        self,
+        request: portfolio_pb2.RecommendActionsRequest,
+        context: grpc.ServicerContext,
+    ) -> portfolio_pb2.RecommendActionsResponse:
+        if len(request.facts) > MAX_SCHOOLS:
+            context.abort(
+                grpc.StatusCode.INVALID_ARGUMENT, f"at most {MAX_SCHOOLS} records per request"
+            )
+        found = recommend(
+            (
+                # A figure that was left out is not in ListFields: it stays None.
+                Facts(**{field.name: value for field, value in f.ListFields()})
+                for f in request.facts
+            ),
+            limit=request.limit_per_condition or DEFAULT_LIMIT,
+        )
+        return portfolio_pb2.RecommendActionsResponse(
+            engine=ENGINE,
+            actions=[
+                portfolio_pb2.RecommendedAction(
+                    condition=r.condition,
+                    kind=r.kind,
+                    id=r.id,
+                    priority=r.priority,
+                    problem=r.problem,
+                    action=r.action,
+                    outcome=r.outcome,
+                    responsible_role=r.responsible_role,
+                    evidence=[
+                        portfolio_pb2.Evidence(label=label, value=value)
+                        for label, value in r.evidence
+                    ],
+                )
+                for r in found
+            ],
+        )
+
+    def AnalyzeTeacherLearning(  # noqa: N802
+        self,
+        request: portfolio_pb2.AnalyzeTeacherLearningRequest,
+        context: grpc.ServicerContext,
+    ) -> portfolio_pb2.AnalyzeTeacherLearningResponse:
+        if len(request.courses) > MAX_SCHOOLS:
+            context.abort(
+                grpc.StatusCode.INVALID_ARGUMENT, f"at most {MAX_SCHOOLS} courses per request"
+            )
+        return portfolio_pb2.AnalyzeTeacherLearningResponse(
+            courses=[
+                portfolio_pb2.CourseOutlook(
+                    course=o.course,
+                    trend=o.trend,
+                    expected_completion_pct=o.expected_completion_pct,
+                    at_risk=o.at_risk,
+                    reason=o.reason,
+                )
+                for o in analyze_teacher_learning(
+                    CourseFact(
+                        course=c.course,
+                        onboarded=c.onboarded,
+                        completed=c.completed,
+                        quiet=c.quiet,
+                        elapsed=c.elapsed,
+                        monthly_registrations=list(c.monthly_registrations),
+                    )
+                    for c in request.courses
+                )
+            ]
         )
 
 

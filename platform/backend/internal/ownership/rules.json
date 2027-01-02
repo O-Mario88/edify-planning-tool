@@ -5,8 +5,10 @@
     "CCEO",
     "CountryDirector",
     "ImpactAssessment",
+    "OnlineTrainingCoordinator",
     "Program Lead",
-    "ProjectCoordinator"
+    "ProjectCoordinator",
+    "RegionalProgramLead"
   ],
   "district_transfer_roles": [
     "Admin",

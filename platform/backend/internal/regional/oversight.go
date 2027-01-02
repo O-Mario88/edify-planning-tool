@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolevidence"
@@ -45,6 +46,10 @@ func (v *view) countryPages(args []string) (*screensv1.GetPageResponse, error) {
 	}
 	rows := []*screensv1.PageRow{}
 	for _, c := range v.countries {
+		if v.s.elsewhere(c) {
+			rows = append(rows, blank(link(c.Name, v.at(Root+"/countries/"+strings.ToLower(c.Code))), 10))
+			continue
+		}
 		p := list[c.ID]
 		done := share(p.Delivered, p.Planned)
 		rows = append(rows, row(link(c.Name, v.at(Root+"/countries/"+strings.ToLower(c.Code))), cell(v.directorOf(c)), cell(count(p.Schools)), cell(percent(share(p.Assessed, p.Schools))), cell(decimal(p.SSA)),
@@ -84,6 +89,9 @@ func (v *view) countryPage(code string) (*screensv1.GetPageResponse, error) {
 	}
 	c := v.allowed[i]
 	v.countries, v.country = []orgstructure.Country{c}, ""
+	if v.s.elsewhere(c) {
+		return v.answer(&screensv1.PageHeader{Eyebrow: v.region.Name, Title: c.Name, Description: c.Name + ownWords, BackLabel: "Countries", BackHref: v.at(Root + "/countries")}, nil), nil
+	}
 	list, err := v.s.programme(v.ctx, v.ids(), v.fy, v.today)
 	if err != nil {
 		return nil, err
@@ -197,6 +205,10 @@ func (v *view) workPlan([]string) (*screensv1.GetPageResponse, error) {
 	}
 	rows := []*screensv1.PageRow{}
 	for _, c := range v.countries {
+		if v.s.elsewhere(c) {
+			rows = append(rows, blank(link(c.Name, v.at(Root+"/countries/"+strings.ToLower(c.Code))), 8))
+			continue
+		}
 		p := list[c.ID]
 		r := row(link(c.Name, v.at(Root+"/countries/"+strings.ToLower(c.Code))))
 		for _, q := range quarter[c.ID] {
@@ -241,6 +253,10 @@ func (v *view) programs([]string) (*screensv1.GetPageResponse, error) {
 	for _, c := range v.countries {
 		p := list[c.ID]
 		here := v.at(Root+"/programs", "country", c.Code)
+		if v.s.elsewhere(c) {
+			main, core, reach = append(main, blank(link(c.Name, here), 10)), append(core, blank(link(c.Name, here), 7)), append(reach, blank(link(c.Name, here), 7))
+			continue
+		}
 		main = append(main, row(link(c.Name, here), cell(count(p.Schools)), cell(count(p.Clusters)), cell(percent(share(p.Assessed, p.Schools))), cell(decimal(p.SSA)), cell(count(p.LowSSA)),
 			cell(percent(share(p.Visited, p.Schools))), cell(percent(share(p.Trained, p.Schools))), cell(of(p.Delivered, p.Planned)), cell(count(p.Overdue))))
 		core = append(core, row(link(c.Name, here), cell(count(p.Core)), cell(percent(share(p.CoreAssessed, p.Core))), cell(percent(share(p.CoreVisited, p.Core))), cell(percent(share(p.CoreTrained, p.Core))),
@@ -673,9 +689,37 @@ func (v *view) budget([]string) (*screensv1.GetPageResponse, error) {
 	if v.leads() {
 		h.Actions = append(h.Actions, &screensv1.PageAction{Key: "budget", Label: "Approve budgets", Enabled: true, Primary: waiting > 0, Href: "/dashboard"})
 	}
-	return v.answer(h, v.filters(true), strip("", metric("Approved budget", envelope, "FY"+v.fy, ""), metric("Paid out", paid, "Advances disbursed", ""), metric("Budget used", percent(used), "Mean of the countries' own shares when currencies differ", ""),
+	own, err := v.spending()
+	if err != nil {
+		return nil, err
+	}
+	blocks := append([]*screensv1.PageBlock{v.filters(true)}, own...)
+	return v.answer(h, append(blocks, strip("", metric("Approved budget", envelope, "FY"+v.fy, ""), metric("Paid out", paid, "Advances disbursed", ""), metric("Budget used", percent(used), "Mean of the countries' own shares when currencies differ", ""),
 		metric("Waiting for approval", count(waiting), "Monthly budgets with the RVP", "")),
-		table("Budgets by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Approved"), num("Waiting"), num("Requested"), num("Paid out"), num("Accounted for"), num("Used")}, rows)), nil
+		table("Budgets by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Approved"), num("Waiting"), num("Requested"), num("Paid out"), num("Accounted for"), num("Used")}, rows))...), nil
+}
+
+// spending is what waits for the Regional Vice President of the regional
+// positions' own money; nothing for anyone else.
+func (v *view) spending() ([]*screensv1.PageBlock, error) {
+	if !v.leads() {
+		return nil, nil
+	}
+	list, err := orgstructure.SpendingWaiting(v.ctx, v.s.db, v.Access)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	rows := []*screensv1.PageRow{}
+	for _, x := range list {
+		kind := "Fund request"
+		if x.Accounts {
+			kind = "Accounts"
+		}
+		r := row(cell(x.Name), cell(kind), cell(orNone(x.What)), cell(x.Day.In(zone).Format("2 Jan 2006")), cell(money(homecountry.Currency, x.Amount)))
+		desk.Act(r, desk.Button("Approve", x.Path()+"/approve", true), desk.Button("Return", x.Path()+"/return", false))
+		rows = append(rows, r)
+	}
+	return []*screensv1.PageBlock{table("Regional staff's money, waiting for you", "", []*screensv1.PageColumn{col("From"), col("What"), col("For"), col("Week or day sent"), num("Amount")}, rows)}, nil
 }
 
 // sums adds budgets up only where every country keeps the same currency;

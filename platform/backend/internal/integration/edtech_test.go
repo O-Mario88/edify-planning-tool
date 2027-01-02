@@ -99,7 +99,7 @@ func (r *technology) stage(who, name, purpose string) string {
 	return kept.ID
 }
 
-func (r *technology) download(who, target string) (int, string) {
+func (r *regionalRun) download(who, target string) (int, string) {
 	r.t.Helper()
 	at, more, _ := strings.Cut(target, "?")
 	q, _ := url.ParseQuery(more)

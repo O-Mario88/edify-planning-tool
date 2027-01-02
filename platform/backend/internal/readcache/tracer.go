@@ -29,6 +29,8 @@ type reading struct {
 	mu     sync.Mutex
 	tables map[string]bool
 	wrote  bool
+	// outside is whether it holds what another copy of Edify sent.
+	outside bool
 }
 
 type readingKey struct{}
@@ -44,7 +46,18 @@ func (r *reading) add(tables []string) {
 func (r *reading) did() ([]string, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return sorted(r.tables), r.wrote
+	return sorted(r.tables), r.wrote || r.outside
+}
+
+// Unkept says that the page or figure being made holds something from outside
+// this database, whose changes nobody hears of here: no copy of it is used
+// again.
+func Unkept(ctx context.Context) {
+	if r, _ := ctx.Value(readingKey{}).(*reading); r != nil {
+		r.mu.Lock()
+		r.outside = true
+		r.mu.Unlock()
+	}
 }
 
 // txn is a connection's open transaction that may write.

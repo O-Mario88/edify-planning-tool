@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
 )
@@ -462,4 +463,17 @@ func pyTitle(value string) string {
 		words[i] = strings.ToUpper(w[:1]) + strings.ToLower(w[1:])
 	}
 	return strings.Join(words, " ")
+}
+
+// PlannedVisit is the SQL condition that the activity a is a dated visit its
+// school's plan counts, by the rule Country Planning Oversight is read by, so
+// that another page's figures are the same schools. args are the statement's
+// parameters so far; those it adds follow them.
+func PlannedVisit(ctx context.Context, db schooldirectory.Querier, args ...any) (string, []any, error) {
+	outside, err := visitgate.ProjectsOutsideSSA(ctx, db, schoolprofile.GateRules())
+	if err != nil {
+		return "", nil, err
+	}
+	b := &sql{args: args}
+	return "(" + b.planned() + " AND " + b.countedVisit(slices.Concat([]string{}, outside)) + " AND " + b.staffOrPartnerPlanned() + ")", b.args, nil
 }

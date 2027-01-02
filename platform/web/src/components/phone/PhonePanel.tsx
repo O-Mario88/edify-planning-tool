@@ -6,11 +6,15 @@
  */
 import type { CSSProperties } from 'react';
 
+import { ChevronRight } from 'lucide-react';
+
 import type { PagePanel, PagePanelItem } from '@/gen/edify/screens/v1/page_pb';
 
 import { withDrawer } from '@/lib/feedPage';
+import { isFigure } from '@/lib/figureLine';
 import { isStepper } from '@/lib/presentBlocks';
 
+import { FigureLine } from '../page/FigureLine';
 import { PeriodStepper } from '../page/PeriodStepper';
 import { SsaDetailPanel, isSsaDetailPanel, ssaModelFromPanel } from '../blocks/SsaDetailPanel';
 import { phoneTone } from './tone';
@@ -23,7 +27,7 @@ function Item({ item, resolve }: { item: PagePanelItem; resolve: (href: string) 
     case 'text':
       return (
         <p data-ph="panel-text" data-ph-tone={phoneTone(item.tone)}>
-          {kind.value}
+          <FigureLine text={kind.value} />
         </p>
       );
     case 'fields':
@@ -54,6 +58,23 @@ function Item({ item, resolve }: { item: PagePanelItem; resolve: (href: string) 
       );
     case 'links':
       if (isStepper(kind.value.links)) return <PeriodStepper links={kind.value.links} resolve={resolve} phone />;
+      if (kind.value.links.length > 1 && kind.value.links.every((link) => link.caption && link.href && !link.drawer)) {
+        // Pages or records, each with a line about it: rows that open, as in the app.
+        return (
+          <div data-ph="link-rows">
+            {kind.value.links.map((link) => (
+              <a key={`${link.text}-${link.caption}`} data-ph="link-row" href={resolve(link.href)}>
+                <span data-ph="link-row-words">
+                  <span data-ph="link-text">{link.text}</span>
+                  {isFigure(link.caption) ? null : <span data-ph="link-caption">{link.caption}</span>}
+                </span>
+                {isFigure(link.caption) ? <span data-ph="data-value">{link.caption}</span> : null}
+                <ChevronRight size={18} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        );
+      }
       return (
         <div data-ph="panel-links">
           {kind.value.links.map((link) => {

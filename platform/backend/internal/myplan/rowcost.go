@@ -95,6 +95,8 @@ func budgetStatus(a *activity, lines costLines, requests map[string]*string, not
 			return "Awaiting PL Approval"
 		case "submitted_to_cd":
 			return "Awaiting CD Approval"
+		case "submitted_to_rvp":
+			return "Awaiting RVP Approval"
 		case "returned_by_pl", "returned_by_cd", "returned_by_accountant":
 			return "Request Returned"
 		case "confirmed_for_advance":

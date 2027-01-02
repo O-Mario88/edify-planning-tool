@@ -351,7 +351,8 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 	}
 	var out []todo
 	read := func(sql string, args []any, each func(id string, due time.Time, status, title, urgency string)) error {
-		rows, err := s.db.Query(ctx, `SELECT id, due_date, status, title, urgency, EXISTS (SELECT 1 FROM org_structure.task t WHERE t.task_id = hr_extra_assignment.id)
+		rows, err := s.db.Query(ctx, `SELECT id, due_date, status, title, urgency, EXISTS (SELECT 1 FROM org_structure.task t WHERE t.task_id = hr_extra_assignment.id),
+  EXISTS (SELECT 1 FROM program_lead.follow_up f WHERE f.task_id = hr_extra_assignment.id)
  FROM hr_extra_assignment WHERE `+sql, args...)
 		if err != nil {
 			return err
@@ -360,13 +361,17 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 		for rows.Next() {
 			var due time.Time
 			var id, status, title, urgency string
-			var regional bool
-			if err := rows.Scan(&id, &due, &status, &title, &urgency, &regional); err != nil {
+			var regional, followUp bool
+			if err := rows.Scan(&id, &due, &status, &title, &urgency, &regional, &followUp); err != nil {
 				return err
 			}
 			n := len(out)
 			each(id, due, status, title, urgency)
-			if regional {
+			if followUp {
+				t := &out[n]
+				t.Category, t.ActionURL, t.Shape = "Follow-up", "/regional/program/follow-ups/"+id, "/regional/program/follow-ups/{id}"
+				t.Title = strings.NewReplacer("Extra Work", "Follow-up", "Extra Assignment", "Follow-up").Replace(t.Title)
+			} else if regional {
 				// A task of the region has a page of its own.
 				t := &out[n]
 				t.Category, t.ActionURL, t.Shape = "Regional Task", "/regional/tasks/"+id, "/regional/tasks/{id}"

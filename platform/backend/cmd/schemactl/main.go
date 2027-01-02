@@ -34,7 +34,9 @@ import (
 	noticeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/noticesettings/schema"
 	orgschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ownedschema"
+	programschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead/schema"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
+	teacherschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teacherlearning/schema"
 )
 
 const (
@@ -46,10 +48,12 @@ var schemas = map[string]ownedschema.Spec{
 	clusterschema.Name: clusterschema.Spec,
 	countryschema.Name: countryschema.Spec,
 	edtechschema.Name:  edtechschema.Spec,
+	programschema.Name: programschema.Spec,
 	noticeschema.Name:  noticeschema.Spec,
 	loanschema.Name:    loanschema.Spec,
 	orgschema.Name:     orgschema.Spec,
 	routeschema.Name:   routeschema.Spec,
+	teacherschema.Name: teacherschema.Spec,
 }
 
 func main() {

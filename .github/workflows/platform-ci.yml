@@ -237,6 +237,10 @@ jobs:
             EDIFY_MIGRATE_DATABASE_URL="$ADMIN_URL" go run ./cmd/schemactl migrate \
               --schema=edtech --confirm-database=edify_ci_test && \
             EDIFY_MIGRATE_DATABASE_URL="$ADMIN_URL" go run ./cmd/schemactl migrate \
+              --schema=program_lead --confirm-database=edify_ci_test && \
+            EDIFY_MIGRATE_DATABASE_URL="$ADMIN_URL" go run ./cmd/schemactl migrate \
+              --schema=teacher_learning --confirm-database=edify_ci_test && \
+            EDIFY_MIGRATE_DATABASE_URL="$ADMIN_URL" go run ./cmd/schemactl migrate \
               --schema=notice_settings --confirm-database=edify_ci_test && \
             EDIFY_MIGRATE_DATABASE_URL="$ADMIN_URL" go run ./cmd/countryctl seed-legacy \
               --confirm-database=edify_ci_test)
@@ -553,6 +557,10 @@ jobs:
               --schema=org_structure --confirm-database=edify_ci_test && \
             EDIFY_MIGRATE_DATABASE_URL="$ADMIN_URL" go run ./cmd/schemactl migrate \
               --schema=edtech --confirm-database=edify_ci_test && \
+            EDIFY_MIGRATE_DATABASE_URL="$ADMIN_URL" go run ./cmd/schemactl migrate \
+              --schema=program_lead --confirm-database=edify_ci_test && \
+            EDIFY_MIGRATE_DATABASE_URL="$ADMIN_URL" go run ./cmd/schemactl migrate \
+              --schema=teacher_learning --confirm-database=edify_ci_test && \
             EDIFY_MIGRATE_DATABASE_URL="$ADMIN_URL" go run ./cmd/schemactl migrate \
               --schema=notice_settings --confirm-database=edify_ci_test && \
             EDIFY_MIGRATE_DATABASE_URL="$ADMIN_URL" go run ./cmd/countryctl seed-legacy \

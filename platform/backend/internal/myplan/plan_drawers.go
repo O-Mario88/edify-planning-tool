@@ -307,7 +307,7 @@ WITH a AS (SELECT id, COALESCE(planned_date, (scheduled_date AT TIME ZONE '`+hom
 owners AS (SELECT c.responsible_user AS id FROM activity_schedule_cost_line c WHERE c.activity_id = $1
   UNION SELECT sp.user_id FROM staff_profile sp, a WHERE sp.id = a.responsible_staff_id OR sp.user_id = a.responsible_staff_id)
 SELECT w.week_start_date, w.week_end_date FROM weekly_fund_request w
- WHERE w.status IN ('submitted_to_pl', 'submitted_to_cd', 'confirmed_for_advance')
+ WHERE w.status IN ('submitted_to_pl', 'submitted_to_cd', 'submitted_to_rvp', 'confirmed_for_advance')
    AND (w.id IN (SELECT l.weekly_fund_request_id FROM weekly_fund_request_line l
                    JOIN activity_schedule_cost_line c ON c.id = l.activity_budget_line_id WHERE c.activity_id = $1)
         OR (w.responsible_user IN (SELECT id FROM owners WHERE id <> '')

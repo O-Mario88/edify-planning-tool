@@ -109,7 +109,7 @@ func accountabilityRefusal(answer string, spent int64) error {
 	case answer == "negative":
 		return refuse("%s", "Amount spent and amount returned must not be negative.")
 	case answer == "netsuite_used":
-		return refuse("%s", "This NetSuite Code already clears another advance. A NetSuite Code clears at most one advance, so each advance needs its own.")
+		return refuse("%s", "This NetSuite Code already clears another activity. Enter the code of this activity's own expense report.")
 	case answer == "returned_on_overspend":
 		return refuse("%s", "Amount returned must be zero unless actual spend is less than the disbursed amount.")
 	case strings.HasPrefix(answer, "variance:"):

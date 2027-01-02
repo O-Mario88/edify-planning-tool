@@ -368,13 +368,13 @@
   "ImpactAssessment": "/budget?period=month",
   "MfiLoanOfficer": "refused",
   "MfiPartnerAdmin": "refused",
-  "OnlineTrainingCoordinator": "refused",
+  "OnlineTrainingCoordinator": "/budget?period=month",
   "PartnerAdmin": "refused",
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/budget?period=month",
   "ProjectCoordinator": "/budget?period=month",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/budget?period=month",
   "RegionalVicePresident": "/budget?period=month"
  },
  "/budgets/monthly?fy=2026": {
@@ -389,13 +389,13 @@
   "ImpactAssessment": "/budget?fy=2026&period=month",
   "MfiLoanOfficer": "refused",
   "MfiPartnerAdmin": "refused",
-  "OnlineTrainingCoordinator": "refused",
+  "OnlineTrainingCoordinator": "/budget?fy=2026&period=month",
   "PartnerAdmin": "refused",
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/budget?fy=2026&period=month",
   "ProjectCoordinator": "/budget?fy=2026&period=month",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/budget?fy=2026&period=month",
   "RegionalVicePresident": "/budget?fy=2026&period=month"
  },
  "/budgets/monthly?fy=2026&period=quarter": {
@@ -410,13 +410,13 @@
   "ImpactAssessment": "/budget?fy=2026&period=quarter",
   "MfiLoanOfficer": "refused",
   "MfiPartnerAdmin": "refused",
-  "OnlineTrainingCoordinator": "refused",
+  "OnlineTrainingCoordinator": "/budget?fy=2026&period=quarter",
   "PartnerAdmin": "refused",
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/budget?fy=2026&period=quarter",
   "ProjectCoordinator": "/budget?fy=2026&period=quarter",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/budget?fy=2026&period=quarter",
   "RegionalVicePresident": "/budget?fy=2026&period=quarter"
  },
  "/cluster-management/": {
@@ -557,13 +557,13 @@
   "ImpactAssessment": "/clusters",
   "MfiLoanOfficer": "refused",
   "MfiPartnerAdmin": "refused",
-  "OnlineTrainingCoordinator": "refused",
+  "OnlineTrainingCoordinator": "forbidden",
   "PartnerAdmin": "refused",
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/clusters",
   "ProjectCoordinator": "forbidden",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "forbidden",
   "RegionalVicePresident": "refused"
  },
  "/clusters/schedule-activity": {
@@ -578,13 +578,13 @@
   "ImpactAssessment": "forbidden",
   "MfiLoanOfficer": "refused",
   "MfiPartnerAdmin": "refused",
-  "OnlineTrainingCoordinator": "refused",
+  "OnlineTrainingCoordinator": "forbidden",
   "PartnerAdmin": "refused",
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/clusters",
   "ProjectCoordinator": "/clusters",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "forbidden",
   "RegionalVicePresident": "refused"
  },
  "/core-school-health": {
@@ -767,13 +767,13 @@
   "ImpactAssessment": "/fund-requests/weekly",
   "MfiLoanOfficer": "refused",
   "MfiPartnerAdmin": "refused",
-  "OnlineTrainingCoordinator": "refused",
+  "OnlineTrainingCoordinator": "/fund-requests/weekly",
   "PartnerAdmin": "refused",
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/fund-requests/weekly",
   "ProjectCoordinator": "/fund-requests/weekly",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/fund-requests/weekly",
   "RegionalVicePresident": "refused"
  },
  "/fund-requests/generate-request": {
@@ -788,13 +788,13 @@
   "ImpactAssessment": "/fund-requests/weekly",
   "MfiLoanOfficer": "refused",
   "MfiPartnerAdmin": "refused",
-  "OnlineTrainingCoordinator": "refused",
+  "OnlineTrainingCoordinator": "/fund-requests/weekly",
   "PartnerAdmin": "refused",
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/fund-requests/weekly",
   "ProjectCoordinator": "/fund-requests/weekly",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/fund-requests/weekly",
   "RegionalVicePresident": "refused"
  },
  "/fund-requests/receipt-confirm": {
@@ -809,13 +809,13 @@
   "ImpactAssessment": "/fund-requests/weekly",
   "MfiLoanOfficer": "refused",
   "MfiPartnerAdmin": "refused",
-  "OnlineTrainingCoordinator": "refused",
+  "OnlineTrainingCoordinator": "/fund-requests/weekly",
   "PartnerAdmin": "refused",
   "PartnerFieldOfficer": "refused",
   "Program Lead": "/fund-requests/weekly",
   "ProjectCoordinator": "/fund-requests/weekly",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/fund-requests/weekly",
   "RegionalVicePresident": "refused"
  },
  "/ia/attribution/": {
@@ -1040,13 +1040,13 @@
   "ImpactAssessment": "/my-plan",
   "MfiLoanOfficer": "refused",
   "MfiPartnerAdmin": "refused",
-  "OnlineTrainingCoordinator": "refused",
+  "OnlineTrainingCoordinator": "/my-plan",
   "PartnerAdmin": "/my-plan",
   "PartnerFieldOfficer": "/my-plan",
   "Program Lead": "/my-plan",
   "ProjectCoordinator": "/my-plan",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "/my-plan",
   "RegionalVicePresident": "refused"
  },
  "/my-targets/mscs": {
@@ -1256,7 +1256,7 @@
   "Program Lead": "/schools",
   "ProjectCoordinator": "/schools",
   "RegionalEducationTechnologyLead": "/schools",
-  "RegionalProgramLead": "/schools",
+  "RegionalProgramLead": "refused",
   "RegionalVicePresident": "refused"
  },
  "/schools/bulk-assign-cluster": {
@@ -1277,7 +1277,7 @@
   "Program Lead": "/schools",
   "ProjectCoordinator": "/schools",
   "RegionalEducationTechnologyLead": "/schools",
-  "RegionalProgramLead": "/schools",
+  "RegionalProgramLead": "refused",
   "RegionalVicePresident": "refused"
  },
  "/schools/bulk-assign-project": {
@@ -1298,7 +1298,7 @@
   "Program Lead": "/schools",
   "ProjectCoordinator": "/schools",
   "RegionalEducationTechnologyLead": "/schools",
-  "RegionalProgramLead": "/schools",
+  "RegionalProgramLead": "refused",
   "RegionalVicePresident": "refused"
  },
  "/schools/bulk-match-staff": {
@@ -1319,7 +1319,7 @@
   "Program Lead": "/schools",
   "ProjectCoordinator": "/schools",
   "RegionalEducationTechnologyLead": "/schools",
-  "RegionalProgramLead": "/schools",
+  "RegionalProgramLead": "refused",
   "RegionalVicePresident": "refused"
  },
  "/schools/bulk-transfer-owner": {
@@ -1340,7 +1340,7 @@
   "Program Lead": "/schools",
   "ProjectCoordinator": "/schools",
   "RegionalEducationTechnologyLead": "/schools",
-  "RegionalProgramLead": "/schools",
+  "RegionalProgramLead": "refused",
   "RegionalVicePresident": "refused"
  },
  "/ssa": {
@@ -1502,13 +1502,13 @@
   "ImpactAssessment": "page",
   "MfiLoanOfficer": "refused",
   "MfiPartnerAdmin": "refused",
-  "OnlineTrainingCoordinator": "refused",
+  "OnlineTrainingCoordinator": "page",
   "PartnerAdmin": "page",
   "PartnerFieldOfficer": "page",
   "Program Lead": "/programme-rollout?view=trainings",
   "ProjectCoordinator": "page",
   "RegionalEducationTechnologyLead": "refused",
-  "RegionalProgramLead": "refused",
+  "RegionalProgramLead": "page",
   "RegionalVicePresident": "refused"
  }
 }

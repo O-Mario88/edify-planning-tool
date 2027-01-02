@@ -418,6 +418,19 @@ ADMIN_EXCLUDED_PERMISSIONS: frozenset[Permission] = frozenset(
 )
 
 
+# What every regional role that plans for itself may do (2026-12-28;
+# navigation.REGIONAL_PLANNERS opens the pages): plan, carry out and cost
+# their own work. It approves nothing. A country's own non-school activities
+# (MANUAL_ACTIVITY_CREATE) are not among it: the Regional Program Lead plans
+# oversight alone (owner, 2026-12-28).
+REGIONAL_PLANNER_PERMISSIONS: list[Permission] = [
+    Permission.PLANNING_CREATE,
+    Permission.ACTIVITY_COMPLETE,
+    Permission.RATE_CARD_OPERATIONAL_VIEW,
+    Permission.ACTIVITY_OPERATIONAL_COST_VIEW,
+]
+
+
 # Role → permissions matrix. Single source of truth seeded into RolePermission.
 ROLE_PERMISSIONS: dict[EdifyRole, list[Permission]] = {
     EdifyRole.ADMIN: [p for p in Permission if p not in ADMIN_EXCLUDED_PERMISSIONS],
@@ -589,12 +602,13 @@ ROLE_PERMISSIONS: dict[EdifyRole, list[Permission]] = {
     # follow up on the Leads' priorities rather than setting them.
     EdifyRole.REGIONAL_PROGRAM_LEAD: [
         P.SCHOOL_VIEW,
-        P.SCHOOL_DIRECTORY_VIEW,
         P.CLUSTER_VIEW,
         P.SSA_VIEW,
         P.SSA_ACTIVITY_MAPPING_VIEW,
-        # Reads the plans; the absence of PLANNING_CREATE is what stops them
-        # scheduling anything into a Lead's or a CCEO's portfolio.
+        # Plans their own regional work (2026-12-28). A Lead's or a CCEO's
+        # portfolio stays closed: they are in no scheduling role of
+        # apps.core.scoping, so no school, cluster or partner plan takes them.
+        *REGIONAL_PLANNER_PERMISSIONS,
         P.PLANNING_VIEW,
         P.ACTIVITY_CATALOGUE_VIEW,
         # Sees what a plan will cost, and approves none of it.
@@ -639,7 +653,12 @@ ROLE_PERMISSIONS: dict[EdifyRole, list[Permission]] = {
         P.STRATEGIC_PRIORITIES_VIEW,
         P.MILESTONES_VIEW_PROGRESS,
     ],
+    # The Teacher Online Learning Manager (the Online Training Coordinator until
+    # 2026-12-28; the stored role keeps its name). Plans, carries out and costs
+    # their own meetings and trainings; approves nothing and edits no school.
     EdifyRole.ONLINE_TRAINING_COORDINATOR: [
+        *REGIONAL_PLANNER_PERMISSIONS,
+        P.MANUAL_ACTIVITY_CREATE,
         P.SCHOOL_VIEW,
         P.SCHOOL_DIRECTORY_VIEW,
         P.SSA_VIEW,

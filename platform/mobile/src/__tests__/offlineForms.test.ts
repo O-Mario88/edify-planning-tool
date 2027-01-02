@@ -5,7 +5,7 @@ import { PageDrawerSchema } from '../gen/edify/screens/v1/drawer_pb';
 import type { PageDrawer } from '../gen/edify/screens/v1/drawer_pb';
 import { GetPageResponseSchema } from '../gen/edify/screens/v1/page_screen_pb';
 import { isEdTechPage } from '../nativePages';
-import { canWait, completionPath, formPaths, isUnsent, keptForm, openKept, queuedForm, schoolOfPage, sendForms } from '../offline/forms';
+import { canWait, completionPath, formPaths, isFieldPage, isUnsent, keptForm, openKept, queuedForm, regionalFormPaths, schoolOfPage, sendForms } from '../offline/forms';
 import type { FormApi } from '../offline/forms';
 import { memoryStore } from '../offline/memoryStore';
 import type { FormFile, OfflineStore } from '../offline/store';
@@ -58,6 +58,28 @@ describe('which forms wait on the phone', () => {
     for (const path of ['/edtech/readiness/x/confirm', '/edtech/plans/x/approve', '/fund-requests/weekly/new', '/edtech/schools/a/assess/more', '/my-plan/act1/cancel-drawer', '/my-plan/act1/complete-drawer/x']) {
       expect(canWait(path)).toBe(false);
     }
+  });
+
+  const MEETING = '/regional/meetings/141a1049-7863-4bd0-93d3-2022cf325ca6';
+  const OBSERVE = '/regional/program/quality/observe?about=school%3Aabc&category=visit&fy=2027';
+
+  it('takes a country visit’s outcome and an observation, and nothing else of a regional role', () => {
+    for (const path of [`${MEETING}/complete`, `${MEETING}/attendance?state=present`, OBSERVE]) expect(canWait(path)).toBe(true);
+    for (const path of [MEETING, `${MEETING}/cancel`, `${MEETING}/complete/x`, `${MEETING}/attendance?state=absent`, '/regional/meetings/plan', '/regional/program/quality/observe', '/regional/program/reports/new', '/regional/budget/requests/r1/approve']) {
+      expect(canWait(path)).toBe(false);
+    }
+  });
+
+  it('finds the forms of a visit and of a program record, and knows their pages', () => {
+    const page = create(GetPageResponseSchema, {
+      header: {
+        title: 'Visit to Rwanda',
+        actions: [`${MEETING}/complete`, `${MEETING}/attendance?state=present`, `${MEETING}/move`, OBSERVE].map((href, i) => ({ key: `${i}`, label: href, href, drawer: true })),
+      },
+    });
+    expect(regionalFormPaths(page)).toEqual([`${MEETING}/complete`, `${MEETING}/attendance?state=present`, OBSERVE]);
+    for (const path of [MEETING, '/regional/program/records/school-abc']) expect(isFieldPage(path)).toBe(true);
+    for (const path of ['/regional/meetings', `${MEETING}/complete`, '/regional/program/quality']) expect(isFieldPage(path)).toBe(false);
   });
 
   it('finds a school page’s own forms once each', () => {
@@ -187,5 +209,22 @@ describe('a file sent from the phone', () => {
   it('is one multipart part, its name unable to break out of the header', () => {
     const body = String.fromCharCode(...multipart({ name: 'a"\r\nX: é.pdf', mimeType: 'application/pdf\r\nX: 1', bytes: new Uint8Array([65, 66]) }, 'edge'));
     expect(body).toBe('--edge\r\nContent-Disposition: form-data; name="file"; filename="a___X: _.pdf"\r\nContent-Type: application/octet-stream\r\n\r\nAB\r\n--edge--\r\n');
+  });
+});
+
+describe('a country visit recorded with no signal', () => {
+  it('goes in the order it was made, to its own visit, once', async () => {
+    const at = '/regional/meetings/141a1049-7863-4bd0-93d3-2022cf325ca6';
+    const store = memoryStore();
+    const form = (id: string, path: string, values: Record<string, string>, now: number) => queuedForm({ id, userId: 'u1', path, drawer: drawer(), values, now });
+    await store.addForm(form('f1', `${at}/attendance?state=present`, { state: 'present' }, 1), []);
+    await store.addForm(form('f2', `${at}/complete`, { day: '2026-12-28', topics: 'The term' }, 2), []);
+    const lost = server([saved, fails('network')]);
+    expect(await sendForms(lost, store, 'u1', () => 10)).toMatchObject({ sent: 1, waiting: 1 });
+    const back = server([saved]);
+    expect(await sendForms(back, store, 'u1', () => 10_000_000)).toMatchObject({ sent: 1, waiting: 0 });
+    expect([...lost.sent, ...back.sent].map((s) => s.path)).toEqual([`${at}/attendance?state=present`, `${at}/complete`, `${at}/complete`]);
+    expect(back.sent[0]?.values).toEqual({ day: '2026-12-28', topics: 'The term' });
+    expect(await store.dueForms('u1', 20_000_000)).toEqual([]);
   });
 });

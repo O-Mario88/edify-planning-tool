@@ -250,7 +250,7 @@ type task struct {
 func readTask(c *desk.Call, ref string, lock bool) (task, error) {
 	var t task
 	sql := `SELECT x.id, t.region_id::text, x.title, x.assigner_id, x.assignee_id, x.reviewer_id, x.status, x.due_date, x.evidence_required
- FROM hr_extra_assignment x JOIN org_structure.task t ON t.task_id = x.id WHERE x.id = $1`
+ FROM hr_extra_assignment x JOIN org_structure.task t ON t.task_id = x.id WHERE x.id = $1 AND NOT EXISTS (SELECT 1 FROM program_lead.follow_up f WHERE f.task_id = x.id)`
 	if lock {
 		sql += ` FOR UPDATE OF x`
 	}
@@ -477,6 +477,7 @@ func Sweep(ctx context.Context, d *desk.Desk) error {
 		}
 		list, err := desk.Rows[late](c, `SELECT x.id, x.title, x.assigner_id, x.assignee_id, x.due_date FROM hr_extra_assignment x JOIN org_structure.task t ON t.task_id = x.id
  WHERE x.status NOT IN ('submitted', 'verified', 'cancelled') AND x.due_date < $1::date
+   AND NOT EXISTS (SELECT 1 FROM program_lead.follow_up f WHERE f.task_id = x.id)
    AND NOT EXISTS (SELECT 1 FROM org_structure.task_event e WHERE e.task_id = x.id AND e.kind = 'reminder' AND e.at::date > x.due_date) ORDER BY x.due_date, x.id LIMIT 500`, c.Today())
 		if err != nil {
 			return err

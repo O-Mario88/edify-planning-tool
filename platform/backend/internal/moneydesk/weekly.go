@@ -8,6 +8,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/disbursements"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 )
 
 // weekly is a weekly fund request as its decisions read it.
@@ -52,7 +53,7 @@ func (w *weekly) tell(c *desk.Call, event, title, body string) {
 // stage is _require_weekly_approver: whose turn the request is at, for a
 // person who may act on it there.
 func (w *weekly) stage(c *desk.Call) (string, error) {
-	if w.Status != "submitted_to_pl" && w.Status != "submitted_to_cd" {
+	if w.Status != "submitted_to_pl" && w.Status != "submitted_to_cd" && w.Status != orgstructure.WithVicePresident {
 		return "", desk.Refuse("%s", "Request is not awaiting approval (status '"+w.Status+"').")
 	}
 	if w.Owner == c.Person.UserID {
@@ -60,6 +61,12 @@ func (w *weekly) stage(c *desk.Call) (string, error) {
 	}
 	if err := withheld(c, "Deciding a weekly advance request"); err != nil {
 		return "", err
+	}
+	if w.Status == orgstructure.WithVicePresident {
+		if err := vicePresident(c, w.Owner); err != nil {
+			return "", err
+		}
+		return "rvp", nil
 	}
 	if w.Status == "submitted_to_cd" {
 		if !countryAuthority(c) {
@@ -158,7 +165,13 @@ func (s *Service) sendBack(c *desk.Call, id, reason string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := c.Exec(`SELECT gateway_money_desk.return_week($1, $2, $3, $4, $5)`, id, "returned_by_"+stage, reason, c.Person.UserID, c.Now); err != nil {
+	// The status names the step after the Program Lead's; the audit names
+	// whose it was.
+	to := "returned_by_cd"
+	if stage == "pl" {
+		to = "returned_by_pl"
+	}
+	if _, err := c.Exec(`SELECT gateway_money_desk.return_week($1, $2, $3, $4, $5)`, id, to, reason, c.Person.UserID, c.Now); err != nil {
 		return err
 	}
 	if err := s.resplit(c, w.Owner, w.Start, w.End); err != nil {

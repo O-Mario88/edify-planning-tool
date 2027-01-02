@@ -68,13 +68,14 @@ func holds(c *desk.Call, scope schooldirectory.Scope, id string, direct bool) (b
 }
 
 // ownCluster is may_edit_cluster_profile: its owner, a country role, or, for
-// a cluster nobody owns, someone whose own portfolio it is in.
+// a cluster nobody owns, someone whose own portfolio it is in. A regional role
+// reads its region's clusters and holds none of them.
 func ownCluster(c *desk.Call, scope schooldirectory.Scope, k *cluster) (bool, error) {
 	if scope.CountryScope {
 		return true, nil
 	}
 	if k.Owner == "" {
-		if scope.SummaryOnly {
+		if scope.SummaryOnly || scope.RegionScope {
 			return false, nil
 		}
 		return holds(c, scope, k.ID, true)

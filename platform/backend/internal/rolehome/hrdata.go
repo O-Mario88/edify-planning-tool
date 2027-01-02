@@ -78,7 +78,7 @@ var (
 	leaveTypes       = map[string]string{"personal_time_off": "Personal time off", "annual_leave": "Annual leave", "sick_leave": "Sick leave", "maternity_leave": "Maternity leave", "paternity_leave": "Paternity leave", "bereavement_leave": "Bereavement"}
 	peopleRoleLabels = map[string]string{"CCEO": "CCEOs", "Program Lead": "Program Leads", "RegionalProgramLead": "Regional Programme Leads",
 		"AssociateCountryDirector": "Associate Country Directors", "RegionalEducationTechnologyLead": "Regional EdTech Leads",
-		"OnlineTrainingCoordinator": "Online Training Coordinators", "CountryDirector": "Country Directors", "RegionalVicePresident": "RVPs",
+		"OnlineTrainingCoordinator": "Teacher Online Learning Managers", "CountryDirector": "Country Directors", "RegionalVicePresident": "RVPs",
 		"ImpactAssessment": "Impact Assessment", "Accountant": "Accountants", "HumanResources": "HR", "ProjectCoordinator": "Project Coordinators",
 		"BusinessTransformationOfficer": "Business Transformation Officers", "PartnerFieldOfficer": "Partner Officers", "PartnerAdmin": "Partner Admins", "Admin": "Admins"}
 )

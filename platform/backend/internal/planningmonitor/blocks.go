@@ -153,12 +153,7 @@ func Blocks(m *Monitor, ledger map[string]any, pick Pick, list *screensv1.PageBl
 		// for every pick.
 		blocks = append(blocks, list)
 	}
-	tabs := &screensv1.PagePanel{}
-	for _, t := range rules.MonitorTabs {
-		tabs.Items = append(tabs.Items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: t[1]}})
-	}
-	blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: tabs}})
-	return append(blocks, v.readinessTable(), v.inventoryTable(), v.ledgerTable(), v.checksTable(), v.detailTable())
+	return append(blocks, v.tables())
 }
 
 // CountryBlocks is the country reader's page (pages/oversight/
@@ -188,12 +183,21 @@ func CountryBlocks(m *Monitor, ledger map[string]any, years []string, countryRea
 	if list != nil {
 		blocks = append(blocks, list)
 	}
-	tabs := &screensv1.PagePanel{}
-	for _, t := range rules.MonitorTabs {
-		tabs.Items = append(tabs.Items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: t[1]}})
+	return append(blocks, v.tables())
+}
+
+// tables are the monitor's tables behind their three tabs.
+func (v view) tables() *screensv1.PageBlock {
+	of := map[string][]*screensv1.PageBlock{
+		"readiness": {v.readinessTable()},
+		"detail":    {v.detailTable()},
+		"schools":   {v.inventoryTable(), v.ledgerTable(), v.checksTable()},
 	}
-	blocks = append(blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: tabs}})
-	return append(blocks, v.readinessTable(), v.inventoryTable(), v.ledgerTable(), v.checksTable(), v.detailTable())
+	out := &screensv1.PageSegments{}
+	for _, t := range rules.MonitorTabs {
+		out.Segments = append(out.Segments, &screensv1.PageSegment{Label: t[1], Active: len(out.Segments) == 0, Blocks: of[t[0]]})
+	}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Segments{Segments: out}}
 }
 
 func (v view) filters() *screensv1.PageBlock {
@@ -353,7 +357,7 @@ func (v view) readinessCell(l Line, scope, planned, target, left string, plainTa
 		}
 		c.add(fmt.Sprintf(" · %d%%", l.percent()))
 		if l.remaining() > 0 {
-			c.add(" ")
+			c.add(" · ")
 			if plainTarget {
 				c.add(intcomma(l.remaining()) + " left")
 				c.toned("warning")
@@ -372,9 +376,9 @@ func (v view) readinessCell(l Line, scope, planned, target, left string, plainTa
 	}
 	if recruit > 0 {
 		if subtotal {
-			c.add(fmt.Sprintf(" %s to recruit %s school%s", intcomma(people), intcomma(recruit), pluralS(recruit)))
+			c.add(fmt.Sprintf(" · %s to recruit %s school%s", intcomma(people), intcomma(recruit), pluralS(recruit)))
 		} else {
-			c.add(fmt.Sprintf(" recruit %s more school%s", intcomma(recruit), pluralS(recruit)))
+			c.add(fmt.Sprintf(" · recruit %s more school%s", intcomma(recruit), pluralS(recruit)))
 		}
 		c.toned("danger")
 	}
@@ -433,7 +437,7 @@ func (v view) readinessTable() *screensv1.PageBlock {
 		"Schools added to projects")
 	for _, l := range v.shown() {
 		r := l.Readiness()
-		t.Rows = append(t.Rows, plainRow(fmt.Sprintf("%s %d staff · %s schools · readiness %d%%", l.Name, len(l.Officers),
+		t.Rows = append(t.Rows, plainRow(fmt.Sprintf("%s · %d staff · %s schools · readiness %d%%", l.Name, len(l.Officers),
 			intcomma(r.schools(func(t *TypeInventory) int { return t.Total })), r.score())))
 		for _, o := range l.Officers {
 			t.Rows = append(t.Rows, v.readinessRow(personName(o), o.Readiness(), len(o.Schools), officerScope(o), false))
@@ -581,9 +585,9 @@ func (v view) detailRow(name *cell, f map[string]any, staff Line, scope string, 
 	}
 	if n := get("schools_to_recruit"); n > 0 {
 		if subtotal {
-			visits.add(fmt.Sprintf(" %s to recruit %s school%s", intcomma(get("short_people")), intcomma(n), pluralS(n)))
+			visits.add(fmt.Sprintf(" · %s to recruit %s school%s", intcomma(get("short_people")), intcomma(n), pluralS(n)))
 		} else {
-			visits.add(fmt.Sprintf(" recruit %s more school%s", intcomma(n), pluralS(n)))
+			visits.add(fmt.Sprintf(" · recruit %s more school%s", intcomma(n), pluralS(n)))
 		}
 		visits.toned("danger")
 	}
@@ -666,7 +670,7 @@ func (v view) detailTable() *screensv1.PageBlock {
 		"No visit", "No training", "Neither", "In projects")
 	for _, l := range v.shown() {
 		lr := l.Readiness()
-		t.Rows = append(t.Rows, plainRow(fmt.Sprintf("%s %d staff · %s schools · %s of %s staff visits planned", l.Name, len(l.Officers),
+		t.Rows = append(t.Rows, plainRow(fmt.Sprintf("%s · %d staff · %s schools · %s of %s staff visits planned", l.Name, len(l.Officers),
 			intcomma(l.schoolCount()), intcomma(lr.StaffVisits().Credited), intcomma(lr.StaffVisits().Target))))
 		for _, o := range l.Officers {
 			t.Rows = append(t.Rows, v.detailRow(personName(o), o.figures(), o.Readiness().StaffVisits(), officerScope(o), o))

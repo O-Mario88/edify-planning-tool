@@ -4,11 +4,14 @@
  * Planning page's workload line and its empty states arrive as panels.
  */
 import { Fragment } from 'react';
+import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { PagePanel, PagePanelItem } from '@/gen/edify/screens/v1/page_pb';
 import { isRouteHandlerHref, withDrawer } from '@/lib/feedPage';
 import { isStepper } from '@/lib/presentBlocks';
+import { isFigure } from '@/lib/figureLine';
+import { FigureLine } from './FigureLine';
 import { noteTone, sentenceParts } from '@/lib/sentence';
 
 import { Badge } from '../blocks/Badge';
@@ -33,7 +36,7 @@ function Sentence({ item, text, resolve }: { item: PagePanelItem; text: string; 
             </Link>
           );
         }
-        return <Fragment key={index}>{part.text}</Fragment>;
+        return <Fragment key={index}>{plain ? part.text : <FigureLine text={part.text} />}</Fragment>;
       })}
     </p>
   );
@@ -83,6 +86,25 @@ function Item({ item, resolve, drawerHref }: { item: PagePanelItem; resolve: (hr
         </ul>
       );
     case 'links':
+      if (kind.value.links.length > 1 && kind.value.links.every((link) => link.caption && !link.drawer && resolve(link.href) && !isRouteHandlerHref(resolve(link.href)))) {
+        // Pages or records, each with a line about it: rows that open, not a run of underlined text.
+        return (
+          <ul data-link-rows="" className="-mx-4 divide-y divide-[var(--edify-table-divider)]">
+            {kind.value.links.map((link, index) => (
+              <li key={index}>
+                <Link href={resolve(link.href)} className="flex min-h-11 items-center gap-3 px-4 py-2.5 no-underline hover:bg-[var(--edify-surface-muted)]">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[length:var(--edify-text-label-size)] font-semibold text-[var(--edify-text)]">{link.text}</span>
+                    {isFigure(link.caption) ? null : <span className="block text-[13px] text-[var(--edify-text-muted)]">{link.caption}</span>}
+                  </span>
+                  {isFigure(link.caption) ? <span className="shrink-0 text-[length:var(--edify-text-label-size)] font-bold tabular-nums text-[var(--edify-text)]">{link.caption}</span> : null}
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--edify-text-muted)]" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        );
+      }
       return (
         <ul className="space-y-1">
           {kind.value.links.map((link, index) => {

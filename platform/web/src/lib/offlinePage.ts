@@ -59,6 +59,24 @@ function draw(){
     });
   }).catch(function(){});
 }
+function plan(){
+  try{
+    var kept=JSON.parse(localStorage.getItem('edify_my_day')||'null'),owner=localStorage.getItem('edify_outbox_owner'),from=new Date();
+    from.setHours(0,0,0,0);
+    if(!kept||!owner||kept.owner!==owner)return;
+    var items=kept.items.filter(function(item){return new Date(item.starts)>=from});
+    at('plan').hidden=false;
+    at('plan-at').textContent=(items.length?'':'Nothing was planned for these days. ')+'As it was on '+new Date(kept.at).toLocaleString()+'.';
+    items.forEach(function(item){
+      var row=document.createElement('li'),words=document.createElement('div');
+      add(words,'p',item.title).style.fontWeight='600';
+      add(words,'p',item.when+' · '+item.place,'muted');
+      item.lines.forEach(function(line){add(words,'p',line).style.whiteSpace='pre-line'});
+      row.appendChild(words);at('plan-list').appendChild(row);
+    });
+  }catch(e){}
+}
+plan();
 at('retry').addEventListener('click',function(){location.reload()});
 window.addEventListener('online',function(){if(failed)location.reload();else{title();if(outbox)outbox.sendAll().then(draw)}});
 window.addEventListener('offline',title);
@@ -76,6 +94,7 @@ export function offlinePage(outboxScript: string): string {
 <header><div><p class="eyebrow">Connection</p><h1 data-title>You are offline</h1>
 <p class="muted" data-lead>This page could not be loaded without a connection. Anything you saved while offline is kept on this device and sends itself when you are back online.</p></div>
 <button type="button" data-retry>Retry</button></header>
+<section aria-labelledby="plan" data-plan hidden><h2 id="plan">My plan</h2><p class="muted" data-plan-at></p><ul data-plan-list></ul></section>
 <section aria-labelledby="queue"><h2 id="queue">Pending uploads (<span data-count>0</span>)</h2>
 <p class="muted" data-empty>Nothing is waiting to send.</p><ul data-list hidden></ul></section>
 </main><script>${outboxScript}</script><script>${SCRIPT}</script></body></html>`;

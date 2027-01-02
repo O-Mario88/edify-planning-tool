@@ -222,41 +222,7 @@ INSERT INTO country_registry.country_membership (
 	}
 
 	// ── 2. Live Go -> Standalone Python Analytics gRPC Call (Zero Django) ────
-	workerDir, err := filepath.Abs("../../../workers/analytics")
-	if err != nil {
-		t.Fatalf("resolving analytics worker dir: %v", err)
-	}
-	pyBin := filepath.Join(workerDir, ".venv", "bin", "python")
-	if _, statErr := os.Stat(pyBin); statErr != nil {
-		t.Fatalf("analytics worker virtualenv python missing at %s: %v", pyBin, statErr)
-	}
-
-	// Allocate an ephemeral local port.
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("allocating free port for analytics worker: %v", err)
-	}
-	addr := ln.Addr().String()
-	_ = ln.Close()
-
-	pyCmd := exec.CommandContext(ctx, pyBin, "-m", "edify_analytics.server")
-	pyCmd.Dir = workerDir
-	// Deliberately strip ALL database & Django env vars — proves standalone independence!
-	pyCmd.Env = []string{
-		"PATH=" + os.Getenv("PATH"),
-		"PYTHONPATH=" + filepath.Join(workerDir, "gen"),
-		"EDIFY_ANALYTICS_ADDR=" + addr,
-	}
-	if err := pyCmd.Start(); err != nil {
-		t.Fatalf("starting standalone Python analytics gRPC server: %v", err)
-	}
-	t.Cleanup(func() {
-		if pyCmd.Process != nil {
-			_ = pyCmd.Process.Kill()
-			_, _ = pyCmd.Process.Wait()
-		}
-	})
-
+	addr := analyticsWorker(t)
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatalf("dialing analytics gRPC %s: %v", addr, err)
@@ -331,4 +297,45 @@ INSERT INTO country_registry.country_membership (
 		t.Fatalf("SLO regression: p95=%v exceeded 2s budget", p95)
 	}
 	_ = fmt.Sprintf("verified %d countries", len(countryIDs)+1)
+}
+
+// analyticsWorker starts the real Python worker, with nothing of the
+// database in its environment, and returns its address.
+func analyticsWorker(t *testing.T) string {
+	t.Helper()
+	workerDir, err := filepath.Abs("../../../workers/analytics")
+	if err != nil {
+		t.Fatalf("resolving analytics worker dir: %v", err)
+	}
+	pyBin := filepath.Join(workerDir, ".venv", "bin", "python")
+	if _, statErr := os.Stat(pyBin); statErr != nil {
+		t.Fatalf("analytics worker virtualenv python missing at %s: %v", pyBin, statErr)
+	}
+
+	// Allocate an ephemeral local port.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("allocating free port for analytics worker: %v", err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+
+	pyCmd := exec.CommandContext(context.Background(), pyBin, "-m", "edify_analytics.server")
+	pyCmd.Dir = workerDir
+	// Deliberately strip ALL database & Django env vars — proves standalone independence!
+	pyCmd.Env = []string{
+		"PATH=" + os.Getenv("PATH"),
+		"PYTHONPATH=" + filepath.Join(workerDir, "gen"),
+		"EDIFY_ANALYTICS_ADDR=" + addr,
+	}
+	if err := pyCmd.Start(); err != nil {
+		t.Fatalf("starting standalone Python analytics gRPC server: %v", err)
+	}
+	t.Cleanup(func() {
+		if pyCmd.Process != nil {
+			_ = pyCmd.Process.Kill()
+			_, _ = pyCmd.Process.Wait()
+		}
+	})
+	return addr
 }

@@ -9,6 +9,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 
 import type { PageFact, PageLink, PagePanel, PagePanelItem } from '../../gen/edify/screens/v1/page_pb';
 import { fonts, useTheme } from '../../theme';
+import { FigureLine } from './FigureLine';
+import { isFigure } from './figureFacts';
 import { isStepper, stepOf } from './presentBlocks';
 import { InFormContext, cardStyles, toneColor, usePageLink } from './shared';
 
@@ -88,7 +90,7 @@ function Item({ item }: { readonly item: PagePanelItem }) {
       );
     case 'text':
       return (
-        <Text style={[styles.text, { color: toneColor(colors, item.tone) ?? colors.textMuted }]}>{kind.value}</Text>
+        <FigureLine text={kind.value} style={[styles.text, { color: toneColor(colors, item.tone) ?? colors.textMuted }]} />
       );
     case 'fields':
       return (
@@ -117,6 +119,28 @@ function Item({ item }: { readonly item: PagePanelItem }) {
       );
     case 'links':
       if (isStepper(kind.value.links)) return <Stepper links={kind.value.links} />;
+      if (kind.value.links.length > 1 && kind.value.links.every((link) => link.caption && link.href && !link.drawer)) {
+        // Pages or records, each with a line about it: rows that open, as on the web.
+        return (
+          <View>
+            {kind.value.links.map((link, index) => (
+              <Pressable
+                key={`${link.text}-${link.caption}`}
+                onPress={() => openLink(link.href, link.drawer)}
+                accessibilityRole="link"
+                style={[styles.linkRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}
+              >
+                <View style={styles.linkRowText}>
+                  <Text style={[styles.linkText, { color: colors.text }]}>{link.text}</Text>
+                  {isFigure(link.caption) ? null : <Text style={[styles.caption, { color: colors.textMuted }]}>{link.caption}</Text>}
+                </View>
+                {isFigure(link.caption) ? <Text style={[styles.dataValue, { color: colors.text }]}>{link.caption}</Text> : null}
+                <ChevronRight size={18} color={colors.textMuted} />
+              </Pressable>
+            ))}
+          </View>
+        );
+      }
       return (
         <View style={styles.links}>
           {kind.value.links.map((link) => (
@@ -191,6 +215,8 @@ const styles = StyleSheet.create({
   dataValue: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ['tabular-nums'], textAlign: 'right' },
   dataMeta: { fontFamily: fonts.semibold, fontSize: 13 },
   links: { gap: 8 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 10 },
+  linkRowText: { flex: 1, gap: 2 },
   formButton: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
   stepper: { flexDirection: 'row', borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
   step: { flex: 1, height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8 },

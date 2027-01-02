@@ -1,8 +1,9 @@
 /**
- * The records made at a school with no signal: a planned visit's completion,
- * and a Project Coordinator's readiness, equipment, checks, lesson
- * observations and faults. The phone
- * keeps each school's forms as the server draws them, and a form filled in
+ * The records made in the field with no signal: a planned visit's completion,
+ * a Project Coordinator's readiness, equipment, checks, lesson observations
+ * and faults, and a regional role's country visit or meeting (who came and
+ * its completion) and program quality observations. The phone
+ * keeps a page's forms as the server draws them, and a form filled in
  * without a connection waits in a queue and is saved by the same call the
  * open form uses. Its form key goes with it every time, so a repeat after a
  * lost answer makes one record; a completion has none, and the server knows a
@@ -28,6 +29,9 @@ export const RECORDER = 'ProjectCoordinator';
 
 const FORM_PATH = /\/edtech\/(?:schools\/[\w-]+\/(?:assess|equip|observe|fault)|equipment\/[\w-]+\/check)(?=["?#]|$)/g;
 
+/** What a regional role records away from the office: a meeting's or a visit's outcome, and what was observed. */
+const REGIONAL_PATH = /\/regional\/(?:meetings\/[0-9a-f-]{36}\/(?:complete|attendance\?state=present)|program\/quality\/observe\?[^"#]+)(?=["#]|$)/g;
+
 const COMPLETION_PATH = /^\/my-plan\/[\w-]+\/complete-drawer$/;
 
 /** The form that completes a planned visit. */
@@ -35,12 +39,22 @@ export const completionPath = (activityId: string) => `/my-plan/${activityId}/co
 
 /** Whether a form may wait on the phone for a connection. */
 export function canWait(path: string): boolean {
-  return new RegExp(`^${FORM_PATH.source}`).test(path) || COMPLETION_PATH.test(path);
+  return new RegExp(`^(?:${FORM_PATH.source}|${REGIONAL_PATH.source})`).test(path) || COMPLETION_PATH.test(path);
 }
 
 /** The forms a school's EdTech page offers its reader. */
 export function formPaths(page: GetPageResponse): string[] {
   return [...new Set(toJsonString(GetPageResponseSchema, page).match(FORM_PATH) ?? [])];
+}
+
+/** The forms a meeting's page, or a program record's, offers its reader. */
+export function regionalFormPaths(page: GetPageResponse): string[] {
+  return [...new Set(toJsonString(GetPageResponseSchema, page).match(REGIONAL_PATH) ?? [])];
+}
+
+/** Whether a page's own forms are kept once it was opened: one meeting's, or one program record's. */
+export function isFieldPage(path: string): boolean {
+  return /^\/regional\/(?:meetings\/[0-9a-f-]{36}|program\/records\/[\w-]+)$/.test(path);
 }
 
 export const schoolPage = (schoolId: string) => `/edtech/schools/${schoolId}`;

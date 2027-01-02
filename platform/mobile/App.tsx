@@ -46,6 +46,7 @@ import { useNotificationPress } from './src/push/useNotificationPress';
 import { OfflineProvider, useOffline } from './src/offline/OfflineContext';
 import { OfflineFieldApp, SyncQueueScreen } from './src/offline/OfflineScreens';
 import { CaptureHost } from './src/offline/CaptureHost';
+import { listed } from './src/shell/menu';
 import { AppShell, MENU_URL } from './src/shell/AppShell';
 import { useUnread } from './src/shell/useUnread';
 import { backTo, currentOf, pop, push } from './src/shell/routeStack';
@@ -290,7 +291,7 @@ function SignedIn({ session }: { readonly session: Session }) {
       const loans = loansSection(session.activeRole);
       const routes = routeSection(session.activeRole);
       return [
-        ...(navigation?.sections ?? []),
+        ...listed(navigation?.sections ?? [], navigation?.account ?? []),
         ...(routes ? [routes] : []),
         ...(canManageLeaders(session.activeRole) ? [leadersSection()] : []),
         ...(loans ? [loans] : []),
@@ -396,6 +397,7 @@ function SignedIn({ session }: { readonly session: Session }) {
   return (
     <AppShell
       bottom={navigation?.bottom ?? []}
+      entries={navigation?.sections.flatMap((section) => section.items) ?? []}
       // A school's profile belongs to the Schools tab, as on the web.
       activeUrl={schoolOf(route.url) ? '/schools' : isRouteUrl(route.url) ? '/my-plan' : path}
       onOpen={open}

@@ -113,12 +113,15 @@ type programmePlan struct {
 	mode                    string
 	origin                  Origin
 	now                     time.Time
+	// meeting is a regional meeting's own work: two different ones may stand
+	// on a day, and its delivery is the meeting's.
+	meeting bool
 }
 
 // AddProgrammeActivity makes the Add, or refuses it in the existing words,
 // or hands it on (ErrHandOn).
 func (s *Service) AddProgrammeActivity(ctx context.Context, p auth.Principal, form url.Values, origin Origin) (Answer, error) {
-	pl, err := s.prepareProgramme(ctx, p, form, origin)
+	pl, err := s.prepareProgramme(ctx, p, form, origin, false)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -144,8 +147,9 @@ func (s *Service) AddProgrammeActivity(ctx context.Context, p auth.Principal, fo
 }
 
 // prepareProgramme is the view and create() up to the transaction.
-func (s *Service) prepareProgramme(ctx context.Context, p auth.Principal, form url.Values, origin Origin) (*programmePlan, error) {
-	if p.InActingAppointment || !rbac.Grants(p.RoleKey(), manualActivityPermission) || rules.CalendarBlocksRefuse {
+func (s *Service) prepareProgramme(ctx context.Context, p auth.Principal, form url.Values, origin Origin, meeting bool) (*programmePlan, error) {
+	// A meeting's caller has already decided that the person plans it.
+	if p.InActingAppointment || !meeting && !rbac.Grants(p.RoleKey(), manualActivityPermission) || rules.CalendarBlocksRefuse {
 		return nil, handOn("not a person adding their own programme activity")
 	}
 	own := p.StaffProfileID
@@ -204,7 +208,7 @@ func (s *Service) prepareProgramme(ctx context.Context, p auth.Principal, form u
 		scheduled: time.Date(day.Year(), day.Month(), day.Day(), 9, 0, 0, 0, s.kampala),
 		schools:   counts["planned_school_count"], participants: counts["expected_participants"],
 		districtID: pyStrip(form.Get("district_id")), mode: mode, origin: origin, now: s.now(),
-		outcome: pyStrip(form.Get("expected_outcome")), focus: it.intervention,
+		outcome: pyStrip(form.Get("expected_outcome")), focus: it.intervention, meeting: meeting,
 	}
 	// _programme_item_metadata's requires_intervention: only a follow-up
 	// asks which training or support it follows.
@@ -316,7 +320,7 @@ func (s *Service) programmeChecks(ctx context.Context, pl *programmePlan, form u
 		it.WorkflowKind, pl.day.Format(time.DateOnly), pl.responsible, []string{"cancelled", "rejected", "deferred"}).Scan(&duplicate); err != nil {
 		return fmt.Errorf("activities: reading the day's identical activities: %w", err)
 	}
-	if duplicate {
+	if duplicate && !pl.meeting {
 		return refuse("%s", couldNotAdd+"An identical activity is already scheduled for this target on this date. Reschedule or edit the existing activity instead of creating a duplicate.")
 	}
 	return nil
@@ -334,18 +338,42 @@ func (s *Service) writeProgramme(ctx context.Context, pl *programmePlan) (string
 		return "", fmt.Errorf("activities: opening the Add: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if pl.firstVersion {
-		if err := establishVersion(ctx, tx, pl.item.ID, pl.now); err != nil {
-			return "", err
-		}
-	}
-	id := cuid.New()
-	if err := insertProgramme(ctx, tx, id, pl); err != nil {
-		return "", err
-	}
-	follow, err := s.priceProgramme(ctx, tx, pricer, id, pl)
+	id, follow, err := s.writeProgrammeIn(ctx, tx, pricer, pl)
 	if err != nil {
 		return "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", fmt.Errorf("activities: committing the Add: %w", err)
+	}
+	s.settleProgramme(ctx, id, follow)
+	return id, nil
+}
+
+// settleProgramme settles the costs that follow the save, when it left any.
+func (s *Service) settleProgramme(ctx context.Context, id string, follow int64) {
+	if follow == 0 {
+		return
+	}
+	if err := s.pricing.Settle(ctx, []int64{follow}, id); err != nil {
+		s.logger.Warn("activities: the costs to follow were not settled; the sweep takes them",
+			"activity", id, "row", follow, "err", err)
+	}
+}
+
+// writeProgrammeIn is that transaction's writes; follow is the row of the
+// costs that follow it, or 0.
+func (s *Service) writeProgrammeIn(ctx context.Context, tx pgx.Tx, pricer AlonePricer, pl *programmePlan) (id string, follow int64, err error) {
+	if pl.firstVersion {
+		if err := establishVersion(ctx, tx, pl.item.ID, pl.now); err != nil {
+			return "", 0, err
+		}
+	}
+	id = cuid.New()
+	if err := insertProgramme(ctx, tx, id, pl); err != nil {
+		return "", 0, err
+	}
+	if follow, err = s.priceProgramme(ctx, tx, pricer, id, pl); err != nil {
+		return "", 0, err
 	}
 	role := pl.p.ActiveRole
 	if _, err := audit.Append(ctx, tx, audit.Entry{
@@ -360,18 +388,9 @@ func (s *Service) writeProgramme(ctx context.Context, pl *programmePlan) (string
 		IPAddress: nilIfEmpty(pl.origin.IP), UserAgent: nilIfEmpty(pl.origin.UserAgent),
 		CorrelationID: nilIfEmpty(pl.origin.CorrelationID),
 	}, s.now()); err != nil {
-		return "", fmt.Errorf("activities: writing the scheduled row: %w", err)
+		return "", 0, fmt.Errorf("activities: writing the scheduled row: %w", err)
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return "", fmt.Errorf("activities: committing the Add: %w", err)
-	}
-	if follow != 0 {
-		if err := s.pricing.Settle(ctx, []int64{follow}, id); err != nil {
-			s.logger.Warn("activities: the costs to follow were not settled; the sweep takes them",
-				"activity", id, "row", follow, "err", err)
-		}
-	}
-	return id, nil
+	return id, follow, nil
 }
 
 // priceProgramme is _apply_schedule_cost_snapshot for the new row: work that

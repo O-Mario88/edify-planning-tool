@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file edify/analytics/v1/portfolio.proto.
  */
 export const file_edify_analytics_v1_portfolio: GenFile = /*@__PURE__*/
-  fileDesc("CiJlZGlmeS9hbmFseXRpY3MvdjEvcG9ydGZvbGlvLnByb3RvEhJlZGlmeS5hbmFseXRpY3MudjEiTgoPUG9ydGZvbGlvU2Nob29sEhMKC3NjaG9vbF90eXBlGAEgASgJEhcKCmVucm9sbG1lbnQYAiABKAVIAIgBAUINCgtfZW5yb2xsbWVudCJRChlTdW1tYXJpemVQb3J0Zm9saW9SZXF1ZXN0EjQKB3NjaG9vbHMYASADKAsyIy5lZGlmeS5hbmFseXRpY3MudjEuUG9ydGZvbGlvU2Nob29sIpoCChpTdW1tYXJpemVQb3J0Zm9saW9SZXNwb25zZRIUCgxzY2hvb2xfY291bnQYASABKAUSWgoPc2Nob29sc19ieV90eXBlGAIgAygLMkEuZWRpZnkuYW5hbHl0aWNzLnYxLlN1bW1hcml6ZVBvcnRmb2xpb1Jlc3BvbnNlLlNjaG9vbHNCeVR5cGVFbnRyeRIfChdzY2hvb2xzX3dpdGhfZW5yb2xsbWVudBgDIAEoBRIYChB0b3RhbF9lbnJvbGxtZW50GAQgASgDEhkKEW1lZGlhbl9lbnJvbGxtZW50GAUgASgBGjQKElNjaG9vbHNCeVR5cGVFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAU6AjgBIpcCCg9Tc2FTY2hvb2xSZWNvcmQSEQoJc2Nob29sX2lkGAEgASgJEhoKDWN1cnJlbnRfc2NvcmUYAiABKAFIAIgBARIbCg5wcmV2aW91c19zY29yZRgDIAEoAUgBiAEBElgKE2ludGVydmVudGlvbl9zY29yZXMYBCADKAsyOy5lZGlmeS5hbmFseXRpY3MudjEuU3NhU2Nob29sUmVjb3JkLkludGVydmVudGlvblNjb3Jlc0VudHJ5GjkKF0ludGVydmVudGlvblNjb3Jlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAToCOAFCEAoOX2N1cnJlbnRfc2NvcmVCEQoPX3ByZXZpb3VzX3Njb3JlIsEBChNJbnRlcnZlbnRpb25TdW1tYXJ5EhQKDGludGVydmVudGlvbhgBIAEoCRIWCg5hc3Nlc3NlZF9jb3VudBgCIAEoBRIVCg1hdmVyYWdlX3Njb3JlGAMgASgBEhEKCW1pbl9zY29yZRgEIAEoARIRCgltYXhfc2NvcmUYBSABKAESFAoMdXJnZW50X2NvdW50GAYgASgFEhMKC3dhdGNoX2NvdW50GAcgASgFEhQKDHN0cm9uZ19jb3VudBgIIAEoBSJJChFBbmFseXplU3NhUmVxdWVzdBI0CgdyZWNvcmRzGAEgAygLMiMuZWRpZnkuYW5hbHl0aWNzLnYxLlNzYVNjaG9vbFJlY29yZCLGAgoSQW5hbHl6ZVNzYVJlc3BvbnNlEhUKDXRvdGFsX3NjaG9vbHMYASABKAUSGAoQYXNzZXNzZWRfc2Nob29scxgCIAEoBRIYChBjb21wYXJlZF9zY2hvb2xzGAMgASgFEhgKEGltcHJvdmVkX3NjaG9vbHMYBCABKAUSGAoQZGVjbGluZWRfc2Nob29scxgFIAEoBRIVCg1hdmVyYWdlX3Njb3JlGAYgASgBEhUKDWF2ZXJhZ2VfZGVsdGEYByABKAESFgoOb25fdHJhY2tfY291bnQYCCABKAUSEwoLd2F0Y2hfY291bnQYCSABKAUSFgoOY3JpdGljYWxfY291bnQYCiABKAUSPgoNaW50ZXJ2ZW50aW9ucxgLIAMoCzInLmVkaWZ5LmFuYWx5dGljcy52MS5JbnRlcnZlbnRpb25TdW1tYXJ5IlwKFENvdmVyYWdlU2Nob29sUmVjb3JkEhEKCWFyZWFfbmFtZRgBIAEoCRIPCgdoYXNfc3NhGAIgASgIEg8KB3Zpc2l0ZWQYAyABKAgSDwoHdHJhaW5lZBgEIAEoCCKjAgoPQXJlYUNvdmVyYWdlR2FwEhEKCWFyZWFfbmFtZRgBIAEoCRIVCg10b3RhbF9zY2hvb2xzGAIgASgFEhMKC3NzYV9jb3ZlcmVkGAMgASgFEhcKD3Zpc2l0ZWRfc2Nob29scxgEIAEoBRIXCg90cmFpbmVkX3NjaG9vbHMYBSABKAUSGAoQc3NhX2NvdmVyYWdlX3BjdBgGIAEoARIaChJ2aXNpdF9jb3ZlcmFnZV9wY3QYByABKAESHQoVdHJhaW5pbmdfY292ZXJhZ2VfcGN0GAggASgBEhYKDnVuYXNzZXNzZWRfZ2FwGAkgASgFEhUKDXVudmlzaXRlZF9nYXAYCiABKAUSGwoTY29tcG9zaXRlX2dhcF9zY29yZRgLIAEoASJXChpBbmFseXplQ292ZXJhZ2VHYXBzUmVxdWVzdBI5CgdyZWNvcmRzGAEgAygLMiguZWRpZnkuYW5hbHl0aWNzLnYxLkNvdmVyYWdlU2Nob29sUmVjb3JkItUBChtBbmFseXplQ292ZXJhZ2VHYXBzUmVzcG9uc2USFQoNdG90YWxfc2Nob29scxgBIAEoBRIgChhvdmVyYWxsX3NzYV9jb3ZlcmFnZV9wY3QYAiABKAESIgoab3ZlcmFsbF92aXNpdF9jb3ZlcmFnZV9wY3QYAyABKAESJQodb3ZlcmFsbF90cmFpbmluZ19jb3ZlcmFnZV9wY3QYBCABKAESMgoFYXJlYXMYBSADKAsyIy5lZGlmeS5hbmFseXRpY3MudjEuQXJlYUNvdmVyYWdlR2FwIoUBCg1GaWVsZERheVJvdXRlEhAKCHN0YWZmX2lkGAEgASgJEhcKD3N0b3BzX2NvbXBsZXRlZBgCIAEoBRIZChF0b3RhbF9kaXN0YW5jZV9rbRgDIAEoARIWCg50cmF2ZWxfbWludXRlcxgEIAEoBRIWCg5zY2hvb2xfbWludXRlcxgFIAEoBSJWCh1BbmFseXplUm91dGVFZmZpY2llbmN5UmVxdWVzdBI1CgpmaWVsZF9kYXlzGAEgAygLMiEuZWRpZnkuYW5hbHl0aWNzLnYxLkZpZWxkRGF5Um91dGUi3gEKHkFuYWx5emVSb3V0ZUVmZmljaWVuY3lSZXNwb25zZRIXCg9maWVsZF9kYXlfY291bnQYASABKAUSEwoLdG90YWxfc3RvcHMYAiABKAUSGQoRdG90YWxfZGlzdGFuY2Vfa20YAyABKAESHQoVYXZlcmFnZV9zdG9wc19wZXJfZGF5GAQgASgBEhsKE2F2ZXJhZ2Vfa21fcGVyX3N0b3AYBSABKAESHQoVc2Nob29sX3RpbWVfc2hhcmVfcGN0GAYgASgBEhgKEGVmZmljaWVuY3lfc2NvcmUYByABKAEiwAEKD1NjaG9vbFJpc2tJbnB1dBIRCglzY2hvb2xfaWQYASABKAkSFwoKbGF0ZXN0X3NzYRgCIAEoAUgAiAEBEhYKCXNzYV9kZWx0YRgDIAEoAUgBiAEBEh0KFWRheXNfc2luY2VfbGFzdF92aXNpdBgEIAEoBRITCgtoYXNfY2x1c3RlchgFIAEoCBIYChBwYWNrYWdlX2NvbXBsZXRlGAYgASgIQg0KC19sYXRlc3Rfc3NhQgwKCl9zc2FfZGVsdGEifQoUU2Nob29sUmlza1ByZWRpY3Rpb24SEQoJc2Nob29sX2lkGAEgASgJEhIKCnJpc2tfc2NvcmUYAiABKAESEQoJcmlza190aWVyGAMgASgJEg8KB2RyaXZlcnMYBCADKAkSGgoScmVjb21tZW5kZWRfYWN0aW9uGAUgASgJIlgKIENvbXB1dGVQcmVkaWN0aXZlSW5zaWdodHNSZXF1ZXN0EjQKB3NjaG9vbHMYASADKAsyIy5lZGlmeS5hbmFseXRpY3MudjEuU2Nob29sUmlza0lucHV0Iq4BCiFDb21wdXRlUHJlZGljdGl2ZUluc2lnaHRzUmVzcG9uc2USFwoPaGlnaF9yaXNrX2NvdW50GAEgASgFEhkKEW1lZGl1bV9yaXNrX2NvdW50GAIgASgFEhYKDmxvd19yaXNrX2NvdW50GAMgASgFEj0KC3ByZWRpY3Rpb25zGAQgAygLMiguZWRpZnkuYW5hbHl0aWNzLnYxLlNjaG9vbFJpc2tQcmVkaWN0aW9uIqIBChJDb3VudHJ5TWV0cmljSW5wdXQSFAoMY291bnRyeV9jb2RlGAEgASgJEhQKDHNjaG9vbF9jb3VudBgCIAEoBRIYChBhc3Nlc3NlZF9zY2hvb2xzGAMgASgFEhcKD3Zpc2l0ZWRfc2Nob29scxgEIAEoBRITCgthdmVyYWdlX3NzYRgFIAEoARIYChB0b3RhbF9lbnJvbGxtZW50GAYgASgDIrcBChBDb3VudHJ5R2xvYmFsUm93EhQKDGNvdW50cnlfY29kZRgBIAEoCRIUCgxzY2hvb2xfY291bnQYAiABKAUSGAoQc3NhX2NvdmVyYWdlX3BjdBgDIAEoARIaChJ2aXNpdF9jb3ZlcmFnZV9wY3QYBCABKAESEwoLYXZlcmFnZV9zc2EYBSABKAESGAoQdG90YWxfZW5yb2xsbWVudBgGIAEoAxISCgpzdXBwcmVzc2VkGAcgASgIInEKG0dlbmVyYXRlR2xvYmFsUmVwb3J0UmVxdWVzdBI5Cgljb3VudHJpZXMYASADKAsyJi5lZGlmeS5hbmFseXRpY3MudjEuQ291bnRyeU1ldHJpY0lucHV0EhcKD21pbl9jb2hvcnRfc2l6ZRgCIAEoBSKDAgocR2VuZXJhdGVHbG9iYWxSZXBvcnRSZXNwb25zZRIVCg1jb3VudHJ5X2NvdW50GAEgASgFEhUKDXRvdGFsX3NjaG9vbHMYAiABKAUSGAoQdG90YWxfZW5yb2xsbWVudBgDIAEoAxIcChR3ZWlnaHRlZF9hdmVyYWdlX3NzYRgEIAEoARIgChhvdmVyYWxsX3NzYV9jb3ZlcmFnZV9wY3QYBSABKAESIgoab3ZlcmFsbF92aXNpdF9jb3ZlcmFnZV9wY3QYBiABKAESNwoJY291bnRyaWVzGAcgAygLMiQuZWRpZnkuYW5hbHl0aWNzLnYxLkNvdW50cnlHbG9iYWxSb3cy7AUKGVBvcnRmb2xpb0FuYWx5dGljc1NlcnZpY2UScwoSU3VtbWFyaXplUG9ydGZvbGlvEi0uZWRpZnkuYW5hbHl0aWNzLnYxLlN1bW1hcml6ZVBvcnRmb2xpb1JlcXVlc3QaLi5lZGlmeS5hbmFseXRpY3MudjEuU3VtbWFyaXplUG9ydGZvbGlvUmVzcG9uc2USWwoKQW5hbHl6ZVNzYRIlLmVkaWZ5LmFuYWx5dGljcy52MS5BbmFseXplU3NhUmVxdWVzdBomLmVkaWZ5LmFuYWx5dGljcy52MS5BbmFseXplU3NhUmVzcG9uc2USdgoTQW5hbHl6ZUNvdmVyYWdlR2FwcxIuLmVkaWZ5LmFuYWx5dGljcy52MS5BbmFseXplQ292ZXJhZ2VHYXBzUmVxdWVzdBovLmVkaWZ5LmFuYWx5dGljcy52MS5BbmFseXplQ292ZXJhZ2VHYXBzUmVzcG9uc2USfwoWQW5hbHl6ZVJvdXRlRWZmaWNpZW5jeRIxLmVkaWZ5LmFuYWx5dGljcy52MS5BbmFseXplUm91dGVFZmZpY2llbmN5UmVxdWVzdBoyLmVkaWZ5LmFuYWx5dGljcy52MS5BbmFseXplUm91dGVFZmZpY2llbmN5UmVzcG9uc2USiAEKGUNvbXB1dGVQcmVkaWN0aXZlSW5zaWdodHMSNC5lZGlmeS5hbmFseXRpY3MudjEuQ29tcHV0ZVByZWRpY3RpdmVJbnNpZ2h0c1JlcXVlc3QaNS5lZGlmeS5hbmFseXRpY3MudjEuQ29tcHV0ZVByZWRpY3RpdmVJbnNpZ2h0c1Jlc3BvbnNlEnkKFEdlbmVyYXRlR2xvYmFsUmVwb3J0Ei8uZWRpZnkuYW5hbHl0aWNzLnYxLkdlbmVyYXRlR2xvYmFsUmVwb3J0UmVxdWVzdBowLmVkaWZ5LmFuYWx5dGljcy52MS5HZW5lcmF0ZUdsb2JhbFJlcG9ydFJlc3BvbnNlQvABChZjb20uZWRpZnkuYW5hbHl0aWNzLnYxQg5Qb3J0Zm9saW9Qcm90b1ABWlxnaXRodWIuY29tL08tTWFyaW84OC9lZGlmeS1wbGFubmluZy10b29sL3BsYXRmb3JtL2JhY2tlbmQvZ2VuL2VkaWZ5L2FuYWx5dGljcy92MTthbmFseXRpY3N2MaICA0VBWKoCEkVkaWZ5LkFuYWx5dGljcy5WMcoCEkVkaWZ5XEFuYWx5dGljc1xWMeICHkVkaWZ5XEFuYWx5dGljc1xWMVxHUEJNZXRhZGF0YeoCFEVkaWZ5OjpBbmFseXRpY3M6OlYxYgZwcm90bzM");
+  fileDesc("CiJlZGlmeS9hbmFseXRpY3MvdjEvcG9ydGZvbGlvLnByb3RvEhJlZGlmeS5hbmFseXRpY3MudjEiTgoPUG9ydGZvbGlvU2Nob29sEhMKC3NjaG9vbF90eXBlGAEgASgJEhcKCmVucm9sbG1lbnQYAiABKAVIAIgBAUINCgtfZW5yb2xsbWVudCJRChlTdW1tYXJpemVQb3J0Zm9saW9SZXF1ZXN0EjQKB3NjaG9vbHMYASADKAsyIy5lZGlmeS5hbmFseXRpY3MudjEuUG9ydGZvbGlvU2Nob29sIpoCChpTdW1tYXJpemVQb3J0Zm9saW9SZXNwb25zZRIUCgxzY2hvb2xfY291bnQYASABKAUSWgoPc2Nob29sc19ieV90eXBlGAIgAygLMkEuZWRpZnkuYW5hbHl0aWNzLnYxLlN1bW1hcml6ZVBvcnRmb2xpb1Jlc3BvbnNlLlNjaG9vbHNCeVR5cGVFbnRyeRIfChdzY2hvb2xzX3dpdGhfZW5yb2xsbWVudBgDIAEoBRIYChB0b3RhbF9lbnJvbGxtZW50GAQgASgDEhkKEW1lZGlhbl9lbnJvbGxtZW50GAUgASgBGjQKElNjaG9vbHNCeVR5cGVFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAU6AjgBIpcCCg9Tc2FTY2hvb2xSZWNvcmQSEQoJc2Nob29sX2lkGAEgASgJEhoKDWN1cnJlbnRfc2NvcmUYAiABKAFIAIgBARIbCg5wcmV2aW91c19zY29yZRgDIAEoAUgBiAEBElgKE2ludGVydmVudGlvbl9zY29yZXMYBCADKAsyOy5lZGlmeS5hbmFseXRpY3MudjEuU3NhU2Nob29sUmVjb3JkLkludGVydmVudGlvblNjb3Jlc0VudHJ5GjkKF0ludGVydmVudGlvblNjb3Jlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAToCOAFCEAoOX2N1cnJlbnRfc2NvcmVCEQoPX3ByZXZpb3VzX3Njb3JlIsEBChNJbnRlcnZlbnRpb25TdW1tYXJ5EhQKDGludGVydmVudGlvbhgBIAEoCRIWCg5hc3Nlc3NlZF9jb3VudBgCIAEoBRIVCg1hdmVyYWdlX3Njb3JlGAMgASgBEhEKCW1pbl9zY29yZRgEIAEoARIRCgltYXhfc2NvcmUYBSABKAESFAoMdXJnZW50X2NvdW50GAYgASgFEhMKC3dhdGNoX2NvdW50GAcgASgFEhQKDHN0cm9uZ19jb3VudBgIIAEoBSJJChFBbmFseXplU3NhUmVxdWVzdBI0CgdyZWNvcmRzGAEgAygLMiMuZWRpZnkuYW5hbHl0aWNzLnYxLlNzYVNjaG9vbFJlY29yZCLGAgoSQW5hbHl6ZVNzYVJlc3BvbnNlEhUKDXRvdGFsX3NjaG9vbHMYASABKAUSGAoQYXNzZXNzZWRfc2Nob29scxgCIAEoBRIYChBjb21wYXJlZF9zY2hvb2xzGAMgASgFEhgKEGltcHJvdmVkX3NjaG9vbHMYBCABKAUSGAoQZGVjbGluZWRfc2Nob29scxgFIAEoBRIVCg1hdmVyYWdlX3Njb3JlGAYgASgBEhUKDWF2ZXJhZ2VfZGVsdGEYByABKAESFgoOb25fdHJhY2tfY291bnQYCCABKAUSEwoLd2F0Y2hfY291bnQYCSABKAUSFgoOY3JpdGljYWxfY291bnQYCiABKAUSPgoNaW50ZXJ2ZW50aW9ucxgLIAMoCzInLmVkaWZ5LmFuYWx5dGljcy52MS5JbnRlcnZlbnRpb25TdW1tYXJ5IlwKFENvdmVyYWdlU2Nob29sUmVjb3JkEhEKCWFyZWFfbmFtZRgBIAEoCRIPCgdoYXNfc3NhGAIgASgIEg8KB3Zpc2l0ZWQYAyABKAgSDwoHdHJhaW5lZBgEIAEoCCKjAgoPQXJlYUNvdmVyYWdlR2FwEhEKCWFyZWFfbmFtZRgBIAEoCRIVCg10b3RhbF9zY2hvb2xzGAIgASgFEhMKC3NzYV9jb3ZlcmVkGAMgASgFEhcKD3Zpc2l0ZWRfc2Nob29scxgEIAEoBRIXCg90cmFpbmVkX3NjaG9vbHMYBSABKAUSGAoQc3NhX2NvdmVyYWdlX3BjdBgGIAEoARIaChJ2aXNpdF9jb3ZlcmFnZV9wY3QYByABKAESHQoVdHJhaW5pbmdfY292ZXJhZ2VfcGN0GAggASgBEhYKDnVuYXNzZXNzZWRfZ2FwGAkgASgFEhUKDXVudmlzaXRlZF9nYXAYCiABKAUSGwoTY29tcG9zaXRlX2dhcF9zY29yZRgLIAEoASJXChpBbmFseXplQ292ZXJhZ2VHYXBzUmVxdWVzdBI5CgdyZWNvcmRzGAEgAygLMiguZWRpZnkuYW5hbHl0aWNzLnYxLkNvdmVyYWdlU2Nob29sUmVjb3JkItUBChtBbmFseXplQ292ZXJhZ2VHYXBzUmVzcG9uc2USFQoNdG90YWxfc2Nob29scxgBIAEoBRIgChhvdmVyYWxsX3NzYV9jb3ZlcmFnZV9wY3QYAiABKAESIgoab3ZlcmFsbF92aXNpdF9jb3ZlcmFnZV9wY3QYAyABKAESJQodb3ZlcmFsbF90cmFpbmluZ19jb3ZlcmFnZV9wY3QYBCABKAESMgoFYXJlYXMYBSADKAsyIy5lZGlmeS5hbmFseXRpY3MudjEuQXJlYUNvdmVyYWdlR2FwIoUBCg1GaWVsZERheVJvdXRlEhAKCHN0YWZmX2lkGAEgASgJEhcKD3N0b3BzX2NvbXBsZXRlZBgCIAEoBRIZChF0b3RhbF9kaXN0YW5jZV9rbRgDIAEoARIWCg50cmF2ZWxfbWludXRlcxgEIAEoBRIWCg5zY2hvb2xfbWludXRlcxgFIAEoBSJWCh1BbmFseXplUm91dGVFZmZpY2llbmN5UmVxdWVzdBI1CgpmaWVsZF9kYXlzGAEgAygLMiEuZWRpZnkuYW5hbHl0aWNzLnYxLkZpZWxkRGF5Um91dGUi3gEKHkFuYWx5emVSb3V0ZUVmZmljaWVuY3lSZXNwb25zZRIXCg9maWVsZF9kYXlfY291bnQYASABKAUSEwoLdG90YWxfc3RvcHMYAiABKAUSGQoRdG90YWxfZGlzdGFuY2Vfa20YAyABKAESHQoVYXZlcmFnZV9zdG9wc19wZXJfZGF5GAQgASgBEhsKE2F2ZXJhZ2Vfa21fcGVyX3N0b3AYBSABKAESHQoVc2Nob29sX3RpbWVfc2hhcmVfcGN0GAYgASgBEhgKEGVmZmljaWVuY3lfc2NvcmUYByABKAEiwAEKD1NjaG9vbFJpc2tJbnB1dBIRCglzY2hvb2xfaWQYASABKAkSFwoKbGF0ZXN0X3NzYRgCIAEoAUgAiAEBEhYKCXNzYV9kZWx0YRgDIAEoAUgBiAEBEh0KFWRheXNfc2luY2VfbGFzdF92aXNpdBgEIAEoBRITCgtoYXNfY2x1c3RlchgFIAEoCBIYChBwYWNrYWdlX2NvbXBsZXRlGAYgASgIQg0KC19sYXRlc3Rfc3NhQgwKCl9zc2FfZGVsdGEifQoUU2Nob29sUmlza1ByZWRpY3Rpb24SEQoJc2Nob29sX2lkGAEgASgJEhIKCnJpc2tfc2NvcmUYAiABKAESEQoJcmlza190aWVyGAMgASgJEg8KB2RyaXZlcnMYBCADKAkSGgoScmVjb21tZW5kZWRfYWN0aW9uGAUgASgJIlgKIENvbXB1dGVQcmVkaWN0aXZlSW5zaWdodHNSZXF1ZXN0EjQKB3NjaG9vbHMYASADKAsyIy5lZGlmeS5hbmFseXRpY3MudjEuU2Nob29sUmlza0lucHV0Iq4BCiFDb21wdXRlUHJlZGljdGl2ZUluc2lnaHRzUmVzcG9uc2USFwoPaGlnaF9yaXNrX2NvdW50GAEgASgFEhkKEW1lZGl1bV9yaXNrX2NvdW50GAIgASgFEhYKDmxvd19yaXNrX2NvdW50GAMgASgFEj0KC3ByZWRpY3Rpb25zGAQgAygLMiguZWRpZnkuYW5hbHl0aWNzLnYxLlNjaG9vbFJpc2tQcmVkaWN0aW9uIqIBChJDb3VudHJ5TWV0cmljSW5wdXQSFAoMY291bnRyeV9jb2RlGAEgASgJEhQKDHNjaG9vbF9jb3VudBgCIAEoBRIYChBhc3Nlc3NlZF9zY2hvb2xzGAMgASgFEhcKD3Zpc2l0ZWRfc2Nob29scxgEIAEoBRITCgthdmVyYWdlX3NzYRgFIAEoARIYChB0b3RhbF9lbnJvbGxtZW50GAYgASgDIrcBChBDb3VudHJ5R2xvYmFsUm93EhQKDGNvdW50cnlfY29kZRgBIAEoCRIUCgxzY2hvb2xfY291bnQYAiABKAUSGAoQc3NhX2NvdmVyYWdlX3BjdBgDIAEoARIaChJ2aXNpdF9jb3ZlcmFnZV9wY3QYBCABKAESEwoLYXZlcmFnZV9zc2EYBSABKAESGAoQdG90YWxfZW5yb2xsbWVudBgGIAEoAxISCgpzdXBwcmVzc2VkGAcgASgIInEKG0dlbmVyYXRlR2xvYmFsUmVwb3J0UmVxdWVzdBI5Cgljb3VudHJpZXMYASADKAsyJi5lZGlmeS5hbmFseXRpY3MudjEuQ291bnRyeU1ldHJpY0lucHV0EhcKD21pbl9jb2hvcnRfc2l6ZRgCIAEoBSKDAgocR2VuZXJhdGVHbG9iYWxSZXBvcnRSZXNwb25zZRIVCg1jb3VudHJ5X2NvdW50GAEgASgFEhUKDXRvdGFsX3NjaG9vbHMYAiABKAUSGAoQdG90YWxfZW5yb2xsbWVudBgDIAEoAxIcChR3ZWlnaHRlZF9hdmVyYWdlX3NzYRgEIAEoARIgChhvdmVyYWxsX3NzYV9jb3ZlcmFnZV9wY3QYBSABKAESIgoab3ZlcmFsbF92aXNpdF9jb3ZlcmFnZV9wY3QYBiABKAESNwoJY291bnRyaWVzGAcgAygLMiQuZWRpZnkuYW5hbHl0aWNzLnYxLkNvdW50cnlHbG9iYWxSb3ci3QgKE0ltcGxlbWVudGF0aW9uRmFjdHMSDAoEa2luZBgBIAEoCRIKCgJpZBgCIAEoCRIXCgp2aXNpdHNfZHVlGAMgASgFSACIAQESGwoOdmlzaXRzX3BsYW5uZWQYBCABKAVIAYgBARIVCghmZWxsX2R1ZRgFIAEoBUgCiAEBEhgKC2RvbmVfb2ZfZHVlGAYgASgFSAOIAQESFAoHc2Nob29scxgHIAEoBUgEiAEBEiUKGHNjaG9vbHNfd2l0aG91dF90cmFpbmluZxgIIAEoBUgFiAEBEhQKB3BhY2thZ2UYCSABKAVIBogBARIYCgtwYWNrYWdlX2R1ZRgKIAEoBUgHiAEBEhkKDHBhY2thZ2VfZG9uZRgLIAEoBUgIiAEBEhUKCGNvbXBhcmVkGAwgASgFSAmIAQESFQoIZGVjbGluZWQYDSABKAVICogBARIQCgNzc2EYDiABKAFIC4gBARIXCgpzc2FfY2hhbmdlGA8gASgBSAyIAQESFQoIbWVldGluZ3MYECABKAVIDYgBARIUCgdpbnZpdGVkGBEgASgFSA6IAQESEQoEY2FtZRgSIAEoBUgPiAEBEhgKC2RheXNfdW5zZWVuGBMgASgFSBCIAQESHAoPZGV2aWNlc19jaGVja2VkGBQgASgFSBGIAQESHAoPZGV2aWNlc193b3JraW5nGBUgASgFSBKIAQESHAoPb25saW5lX3RlYWNoZXJzGBYgASgFSBOIAQESHQoQb25saW5lX2NvbXBsZXRlZBgXIAEoBUgUiAEBEhwKD2ZpbmFuY2Vfc2Nob29scxgYIAEoBUgViAEBEhwKD2ZpbmFuY2VfYXZlcmFnZRgZIAEoAUgWiAEBEh0KEHJlY29yZHNfZXhwZWN0ZWQYGiABKAVIF4gBARIcCg9yZWNvcmRzX21pc3NpbmcYGyABKAVIGIgBAUINCgtfdmlzaXRzX2R1ZUIRCg9fdmlzaXRzX3BsYW5uZWRCCwoJX2ZlbGxfZHVlQg4KDF9kb25lX29mX2R1ZUIKCghfc2Nob29sc0IbChlfc2Nob29sc193aXRob3V0X3RyYWluaW5nQgoKCF9wYWNrYWdlQg4KDF9wYWNrYWdlX2R1ZUIPCg1fcGFja2FnZV9kb25lQgsKCV9jb21wYXJlZEILCglfZGVjbGluZWRCBgoEX3NzYUINCgtfc3NhX2NoYW5nZUILCglfbWVldGluZ3NCCgoIX2ludml0ZWRCBwoFX2NhbWVCDgoMX2RheXNfdW5zZWVuQhIKEF9kZXZpY2VzX2NoZWNrZWRCEgoQX2RldmljZXNfd29ya2luZ0ISChBfb25saW5lX3RlYWNoZXJzQhMKEV9vbmxpbmVfY29tcGxldGVkQhIKEF9maW5hbmNlX3NjaG9vbHNCEgoQX2ZpbmFuY2VfYXZlcmFnZUITChFfcmVjb3Jkc19leHBlY3RlZEISChBfcmVjb3Jkc19taXNzaW5nIm4KF1JlY29tbWVuZEFjdGlvbnNSZXF1ZXN0EjYKBWZhY3RzGAEgAygLMicuZWRpZnkuYW5hbHl0aWNzLnYxLkltcGxlbWVudGF0aW9uRmFjdHMSGwoTbGltaXRfcGVyX2NvbmRpdGlvbhgCIAEoBSIoCghFdmlkZW5jZRINCgVsYWJlbBgBIAEoCRINCgV2YWx1ZRgCIAEoCSLOAQoRUmVjb21tZW5kZWRBY3Rpb24SEQoJY29uZGl0aW9uGAEgASgJEgwKBGtpbmQYAiABKAkSCgoCaWQYAyABKAkSEAoIcHJpb3JpdHkYBCABKAkSDwoHcHJvYmxlbRgFIAEoCRIOCgZhY3Rpb24YBiABKAkSDwoHb3V0Y29tZRgHIAEoCRIYChByZXNwb25zaWJsZV9yb2xlGAggASgJEi4KCGV2aWRlbmNlGAkgAygLMhwuZWRpZnkuYW5hbHl0aWNzLnYxLkV2aWRlbmNlImIKGFJlY29tbWVuZEFjdGlvbnNSZXNwb25zZRIOCgZlbmdpbmUYASABKAkSNgoHYWN0aW9ucxgCIAMoCzIlLmVkaWZ5LmFuYWx5dGljcy52MS5SZWNvbW1lbmRlZEFjdGlvbiKFAQoOQ291cnNlUHJvZ3Jlc3MSDgoGY291cnNlGAEgASgJEhEKCW9uYm9hcmRlZBgCIAEoBRIRCgljb21wbGV0ZWQYAyABKAUSDQoFcXVpZXQYBCABKAUSDwoHZWxhcHNlZBgFIAEoARIdChVtb250aGx5X3JlZ2lzdHJhdGlvbnMYBiADKAUikQEKDUNvdXJzZU91dGxvb2sSDgoGY291cnNlGAEgASgJEg0KBXRyZW5kGAIgASgJEiQKF2V4cGVjdGVkX2NvbXBsZXRpb25fcGN0GAMgASgBSACIAQESDwoHYXRfcmlzaxgEIAEoCBIOCgZyZWFzb24YBSABKAlCGgoYX2V4cGVjdGVkX2NvbXBsZXRpb25fcGN0IlQKHUFuYWx5emVUZWFjaGVyTGVhcm5pbmdSZXF1ZXN0EjMKB2NvdXJzZXMYASADKAsyIi5lZGlmeS5hbmFseXRpY3MudjEuQ291cnNlUHJvZ3Jlc3MiVAoeQW5hbHl6ZVRlYWNoZXJMZWFybmluZ1Jlc3BvbnNlEjIKB2NvdXJzZXMYASADKAsyIS5lZGlmeS5hbmFseXRpY3MudjEuQ291cnNlT3V0bG9vazLcBwoZUG9ydGZvbGlvQW5hbHl0aWNzU2VydmljZRJzChJTdW1tYXJpemVQb3J0Zm9saW8SLS5lZGlmeS5hbmFseXRpY3MudjEuU3VtbWFyaXplUG9ydGZvbGlvUmVxdWVzdBouLmVkaWZ5LmFuYWx5dGljcy52MS5TdW1tYXJpemVQb3J0Zm9saW9SZXNwb25zZRJbCgpBbmFseXplU3NhEiUuZWRpZnkuYW5hbHl0aWNzLnYxLkFuYWx5emVTc2FSZXF1ZXN0GiYuZWRpZnkuYW5hbHl0aWNzLnYxLkFuYWx5emVTc2FSZXNwb25zZRJ2ChNBbmFseXplQ292ZXJhZ2VHYXBzEi4uZWRpZnkuYW5hbHl0aWNzLnYxLkFuYWx5emVDb3ZlcmFnZUdhcHNSZXF1ZXN0Gi8uZWRpZnkuYW5hbHl0aWNzLnYxLkFuYWx5emVDb3ZlcmFnZUdhcHNSZXNwb25zZRJ/ChZBbmFseXplUm91dGVFZmZpY2llbmN5EjEuZWRpZnkuYW5hbHl0aWNzLnYxLkFuYWx5emVSb3V0ZUVmZmljaWVuY3lSZXF1ZXN0GjIuZWRpZnkuYW5hbHl0aWNzLnYxLkFuYWx5emVSb3V0ZUVmZmljaWVuY3lSZXNwb25zZRKIAQoZQ29tcHV0ZVByZWRpY3RpdmVJbnNpZ2h0cxI0LmVkaWZ5LmFuYWx5dGljcy52MS5Db21wdXRlUHJlZGljdGl2ZUluc2lnaHRzUmVxdWVzdBo1LmVkaWZ5LmFuYWx5dGljcy52MS5Db21wdXRlUHJlZGljdGl2ZUluc2lnaHRzUmVzcG9uc2USeQoUR2VuZXJhdGVHbG9iYWxSZXBvcnQSLy5lZGlmeS5hbmFseXRpY3MudjEuR2VuZXJhdGVHbG9iYWxSZXBvcnRSZXF1ZXN0GjAuZWRpZnkuYW5hbHl0aWNzLnYxLkdlbmVyYXRlR2xvYmFsUmVwb3J0UmVzcG9uc2USbQoQUmVjb21tZW5kQWN0aW9ucxIrLmVkaWZ5LmFuYWx5dGljcy52MS5SZWNvbW1lbmRBY3Rpb25zUmVxdWVzdBosLmVkaWZ5LmFuYWx5dGljcy52MS5SZWNvbW1lbmRBY3Rpb25zUmVzcG9uc2USfwoWQW5hbHl6ZVRlYWNoZXJMZWFybmluZxIxLmVkaWZ5LmFuYWx5dGljcy52MS5BbmFseXplVGVhY2hlckxlYXJuaW5nUmVxdWVzdBoyLmVkaWZ5LmFuYWx5dGljcy52MS5BbmFseXplVGVhY2hlckxlYXJuaW5nUmVzcG9uc2VC8AEKFmNvbS5lZGlmeS5hbmFseXRpY3MudjFCDlBvcnRmb2xpb1Byb3RvUAFaXGdpdGh1Yi5jb20vTy1NYXJpbzg4L2VkaWZ5LXBsYW5uaW5nLXRvb2wvcGxhdGZvcm0vYmFja2VuZC9nZW4vZWRpZnkvYW5hbHl0aWNzL3YxO2FuYWx5dGljc3YxogIDRUFYqgISRWRpZnkuQW5hbHl0aWNzLlYxygISRWRpZnlcQW5hbHl0aWNzXFYx4gIeRWRpZnlcQW5hbHl0aWNzXFYxXEdQQk1ldGFkYXRh6gIURWRpZnk6OkFuYWx5dGljczo6VjFiBnByb3RvMw");
 
 /**
  * @generated from message edify.analytics.v1.PortfolioSchool
@@ -797,6 +797,429 @@ export const GenerateGlobalReportResponseSchema: GenMessage<GenerateGlobalReport
   messageDesc(file_edify_analytics_v1_portfolio, 21);
 
 /**
+ * What is known of one country, person, cluster, partner or school. A figure
+ * left out is unknown: nothing is concluded from it, and it is never read as
+ * zero. Names are not sent.
+ *
+ * @generated from message edify.analytics.v1.ImplementationFacts
+ */
+export type ImplementationFacts = Message<"edify.analytics.v1.ImplementationFacts"> & {
+  /**
+   * country, staff, cluster, partner or school.
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * Visits due in the year by the country's own rule, and those planned.
+   *
+   * @generated from field: optional int32 visits_due = 3;
+   */
+  visitsDue?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 visits_planned = 4;
+   */
+  visitsPlanned?: number | undefined;
+
+  /**
+   * Activities whose day has come, and those of them done.
+   *
+   * @generated from field: optional int32 fell_due = 5;
+   */
+  fellDue?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 done_of_due = 6;
+   */
+  doneOfDue?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 schools = 7;
+   */
+  schools?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 schools_without_training = 8;
+   */
+  schoolsWithoutTraining?: number | undefined;
+
+  /**
+   * A core school's agreed visits and trainings: all, due by now, given.
+   *
+   * @generated from field: optional int32 package = 9;
+   */
+  package?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 package_due = 10;
+   */
+  packageDue?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 package_done = 11;
+   */
+  packageDone?: number | undefined;
+
+  /**
+   * Schools whose confirmed SSA of two years scored the same interventions.
+   *
+   * @generated from field: optional int32 compared = 12;
+   */
+  compared?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 declined = 13;
+   */
+  declined?: number | undefined;
+
+  /**
+   * @generated from field: optional double ssa = 14;
+   */
+  ssa?: number | undefined;
+
+  /**
+   * @generated from field: optional double ssa_change = 15;
+   */
+  ssaChange?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 meetings = 16;
+   */
+  meetings?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 invited = 17;
+   */
+  invited?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 came = 18;
+   */
+  came?: number | undefined;
+
+  /**
+   * Days since a school was trained, while nobody has visited it after.
+   *
+   * @generated from field: optional int32 days_unseen = 19;
+   */
+  daysUnseen?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 devices_checked = 20;
+   */
+  devicesChecked?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 devices_working = 21;
+   */
+  devicesWorking?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 online_teachers = 22;
+   */
+  onlineTeachers?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 online_completed = 23;
+   */
+  onlineCompleted?: number | undefined;
+
+  /**
+   * The schools whose confirmed SSA scored financial health.
+   *
+   * @generated from field: optional int32 finance_schools = 24;
+   */
+  financeSchools?: number | undefined;
+
+  /**
+   * @generated from field: optional double finance_average = 25;
+   */
+  financeAverage?: number | undefined;
+
+  /**
+   * Records every open school should have, and those missing.
+   *
+   * @generated from field: optional int32 records_expected = 26;
+   */
+  recordsExpected?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 records_missing = 27;
+   */
+  recordsMissing?: number | undefined;
+};
+
+/**
+ * Describes the message edify.analytics.v1.ImplementationFacts.
+ * Use `create(ImplementationFactsSchema)` to create a new message.
+ */
+export const ImplementationFactsSchema: GenMessage<ImplementationFacts> = /*@__PURE__*/
+  messageDesc(file_edify_analytics_v1_portfolio, 22);
+
+/**
+ * @generated from message edify.analytics.v1.RecommendActionsRequest
+ */
+export type RecommendActionsRequest = Message<"edify.analytics.v1.RecommendActionsRequest"> & {
+  /**
+   * @generated from field: repeated edify.analytics.v1.ImplementationFacts facts = 1;
+   */
+  facts: ImplementationFacts[];
+
+  /**
+   * The most recommendations of one condition for schools, clusters, staff
+   * and partners each. The most serious come first.
+   *
+   * @generated from field: int32 limit_per_condition = 2;
+   */
+  limitPerCondition: number;
+};
+
+/**
+ * Describes the message edify.analytics.v1.RecommendActionsRequest.
+ * Use `create(RecommendActionsRequestSchema)` to create a new message.
+ */
+export const RecommendActionsRequestSchema: GenMessage<RecommendActionsRequest> = /*@__PURE__*/
+  messageDesc(file_edify_analytics_v1_portfolio, 23);
+
+/**
+ * @generated from message edify.analytics.v1.Evidence
+ */
+export type Evidence = Message<"edify.analytics.v1.Evidence"> & {
+  /**
+   * @generated from field: string label = 1;
+   */
+  label: string;
+
+  /**
+   * @generated from field: string value = 2;
+   */
+  value: string;
+};
+
+/**
+ * Describes the message edify.analytics.v1.Evidence.
+ * Use `create(EvidenceSchema)` to create a new message.
+ */
+export const EvidenceSchema: GenMessage<Evidence> = /*@__PURE__*/
+  messageDesc(file_edify_analytics_v1_portfolio, 24);
+
+/**
+ * @generated from message edify.analytics.v1.RecommendedAction
+ */
+export type RecommendedAction = Message<"edify.analytics.v1.RecommendedAction"> & {
+  /**
+   * @generated from field: string condition = 1;
+   */
+  condition: string;
+
+  /**
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string id = 3;
+   */
+  id: string;
+
+  /**
+   * high, medium or low.
+   *
+   * @generated from field: string priority = 4;
+   */
+  priority: string;
+
+  /**
+   * @generated from field: string problem = 5;
+   */
+  problem: string;
+
+  /**
+   * @generated from field: string action = 6;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string outcome = 7;
+   */
+  outcome: string;
+
+  /**
+   * @generated from field: string responsible_role = 8;
+   */
+  responsibleRole: string;
+
+  /**
+   * @generated from field: repeated edify.analytics.v1.Evidence evidence = 9;
+   */
+  evidence: Evidence[];
+};
+
+/**
+ * Describes the message edify.analytics.v1.RecommendedAction.
+ * Use `create(RecommendedActionSchema)` to create a new message.
+ */
+export const RecommendedActionSchema: GenMessage<RecommendedAction> = /*@__PURE__*/
+  messageDesc(file_edify_analytics_v1_portfolio, 25);
+
+/**
+ * @generated from message edify.analytics.v1.RecommendActionsResponse
+ */
+export type RecommendActionsResponse = Message<"edify.analytics.v1.RecommendActionsResponse"> & {
+  /**
+   * The version of the conditions that were applied.
+   *
+   * @generated from field: string engine = 1;
+   */
+  engine: string;
+
+  /**
+   * @generated from field: repeated edify.analytics.v1.RecommendedAction actions = 2;
+   */
+  actions: RecommendedAction[];
+};
+
+/**
+ * Describes the message edify.analytics.v1.RecommendActionsResponse.
+ * Use `create(RecommendActionsResponseSchema)` to create a new message.
+ */
+export const RecommendActionsResponseSchema: GenMessage<RecommendActionsResponse> = /*@__PURE__*/
+  messageDesc(file_edify_analytics_v1_portfolio, 26);
+
+/**
+ * How far one course's teachers are: counts, and never a name.
+ *
+ * @generated from message edify.analytics.v1.CourseProgress
+ */
+export type CourseProgress = Message<"edify.analytics.v1.CourseProgress"> & {
+  /**
+   * @generated from field: string course = 1;
+   */
+  course: string;
+
+  /**
+   * @generated from field: int32 onboarded = 2;
+   */
+  onboarded: number;
+
+  /**
+   * @generated from field: int32 completed = 3;
+   */
+  completed: number;
+
+  /**
+   * Onboarded teachers a current report shows to have stopped.
+   *
+   * @generated from field: int32 quiet = 4;
+   */
+  quiet: number;
+
+  /**
+   * How much of its cohorts' time is over, from 0 to 1.
+   *
+   * @generated from field: double elapsed = 5;
+   */
+  elapsed: number;
+
+  /**
+   * Registrations by month, oldest first; the last month is still going on.
+   *
+   * @generated from field: repeated int32 monthly_registrations = 6;
+   */
+  monthlyRegistrations: number[];
+};
+
+/**
+ * Describes the message edify.analytics.v1.CourseProgress.
+ * Use `create(CourseProgressSchema)` to create a new message.
+ */
+export const CourseProgressSchema: GenMessage<CourseProgress> = /*@__PURE__*/
+  messageDesc(file_edify_analytics_v1_portfolio, 27);
+
+/**
+ * @generated from message edify.analytics.v1.CourseOutlook
+ */
+export type CourseOutlook = Message<"edify.analytics.v1.CourseOutlook"> & {
+  /**
+   * @generated from field: string course = 1;
+   */
+  course: string;
+
+  /**
+   * rising, falling, steady or unknown.
+   *
+   * @generated from field: string trend = 2;
+   */
+  trend: string;
+
+  /**
+   * The share, from 0 to 100, that will complete at this pace; absent while
+   * it is too early to say.
+   *
+   * @generated from field: optional double expected_completion_pct = 3;
+   */
+  expectedCompletionPct?: number | undefined;
+
+  /**
+   * @generated from field: bool at_risk = 4;
+   */
+  atRisk: boolean;
+
+  /**
+   * @generated from field: string reason = 5;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message edify.analytics.v1.CourseOutlook.
+ * Use `create(CourseOutlookSchema)` to create a new message.
+ */
+export const CourseOutlookSchema: GenMessage<CourseOutlook> = /*@__PURE__*/
+  messageDesc(file_edify_analytics_v1_portfolio, 28);
+
+/**
+ * @generated from message edify.analytics.v1.AnalyzeTeacherLearningRequest
+ */
+export type AnalyzeTeacherLearningRequest = Message<"edify.analytics.v1.AnalyzeTeacherLearningRequest"> & {
+  /**
+   * @generated from field: repeated edify.analytics.v1.CourseProgress courses = 1;
+   */
+  courses: CourseProgress[];
+};
+
+/**
+ * Describes the message edify.analytics.v1.AnalyzeTeacherLearningRequest.
+ * Use `create(AnalyzeTeacherLearningRequestSchema)` to create a new message.
+ */
+export const AnalyzeTeacherLearningRequestSchema: GenMessage<AnalyzeTeacherLearningRequest> = /*@__PURE__*/
+  messageDesc(file_edify_analytics_v1_portfolio, 29);
+
+/**
+ * @generated from message edify.analytics.v1.AnalyzeTeacherLearningResponse
+ */
+export type AnalyzeTeacherLearningResponse = Message<"edify.analytics.v1.AnalyzeTeacherLearningResponse"> & {
+  /**
+   * @generated from field: repeated edify.analytics.v1.CourseOutlook courses = 1;
+   */
+  courses: CourseOutlook[];
+};
+
+/**
+ * Describes the message edify.analytics.v1.AnalyzeTeacherLearningResponse.
+ * Use `create(AnalyzeTeacherLearningResponseSchema)` to create a new message.
+ */
+export const AnalyzeTeacherLearningResponseSchema: GenMessage<AnalyzeTeacherLearningResponse> = /*@__PURE__*/
+  messageDesc(file_edify_analytics_v1_portfolio, 30);
+
+/**
  * INTERNAL. Called by the Go gateway only, never by a client. The worker
  * holds no database connection and decides nothing: it receives rows the
  * gateway has already authorised and returns descriptive, predictive, and
@@ -852,6 +1275,22 @@ export const PortfolioAnalyticsService: GenService<{
     methodKind: "unary";
     input: typeof GenerateGlobalReportRequestSchema;
     output: typeof GenerateGlobalReportResponseSchema;
+  },
+  /**
+   * @generated from rpc edify.analytics.v1.PortfolioAnalyticsService.RecommendActions
+   */
+  recommendActions: {
+    methodKind: "unary";
+    input: typeof RecommendActionsRequestSchema;
+    output: typeof RecommendActionsResponseSchema;
+  },
+  /**
+   * @generated from rpc edify.analytics.v1.PortfolioAnalyticsService.AnalyzeTeacherLearning
+   */
+  analyzeTeacherLearning: {
+    methodKind: "unary";
+    input: typeof AnalyzeTeacherLearningRequestSchema;
+    output: typeof AnalyzeTeacherLearningResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_edify_analytics_v1_portfolio, 0);

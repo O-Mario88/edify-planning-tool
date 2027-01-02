@@ -81,6 +81,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	var summarizer schools.Summarizer
+	settings := []server.Setting{server.WithKept(kept)}
 	if cfg.AnalyticsAddr != "" {
 		client, dialErr := analytics.Dial(cfg.AnalyticsAddr)
 		if dialErr != nil {
@@ -88,6 +89,7 @@ func run(logger *slog.Logger) error {
 		}
 		defer func() { _ = client.Close() }()
 		summarizer = client
+		settings = append(settings, server.WithAdvice(client))
 	}
 
 	// The School Loan Application Portal's delivery worker: it sends each
@@ -107,6 +109,12 @@ func run(logger *slog.Logger) error {
 	smsWorker := loans.NewSMSWorker(loans.NewStore(pool), loans.NewSMSProvider(cfg.Loans), loans.DeriveKeys(cfg.JWTSecret),
 		cfg.Loans.PublicBaseURL, logger, time.Now).WithCooldown(cfg.Loans.ReminderCooldownDays)
 	startWorker(func() { smsWorker.Run(ctx, server.LoansSchemaReady(pool)) })
+	// Regional meetings: invitations, reminders, and the plan they follow.
+	gatherings := server.MeetingMessages(cfg, pool, logger)
+	startWorker(func() { gatherings.Run(ctx, server.RegionSchemaReady(pool)) })
+	// Teacher online learning: what teachers are told about their courses.
+	teachers := server.TeacherMessages(cfg, pool, logger)
+	startWorker(func() { teachers.Run(ctx, server.TeacherSchemaReady(pool)) })
 	// Cluster Actions: reminders, overdue notices and policy escalation every
 	// thirty minutes; notices relayed into Edify's notifications every minute.
 	actions, noticeSender, clusterReady := server.ClusterActionFollowUp(cfg, pool, logger)
@@ -116,7 +124,16 @@ func run(logger *slog.Logger) error {
 	startWorker(func() { actions.RunFollowUp(ctx, noticeSender, 30*time.Minute, clusterReady, logger) })
 
 	// The front door learns whom this copy can sign in, and its totals.
-	startWorker(func() { doorlink.New(cfg.Door, pool, logger).Run(ctx) })
+	door := doorlink.New(cfg.Door, pool, logger).WithProgram(server.ProgramFigures(pool))
+	startWorker(func() { door.Run(ctx) })
+	// Meetings and cohorts planned for several countries reach each one's copy.
+	if shared := server.SharedWork(cfg, pool, door, logger); shared != nil {
+		startWorker(func() {
+			shared.Run(ctx, func(ctx context.Context) error {
+				return errors.Join(server.RegionSchemaReady(pool)(ctx), server.TeacherSchemaReady(pool)(ctx))
+			})
+		})
+	}
 
 	// Each signed-in request is noted for the Staff Time Standard and the slow
 	// pages System Health lists, unless switched off as in the existing app.
@@ -129,7 +146,7 @@ func run(logger *slog.Logger) error {
 	// Pages already worked out are kept in step with what is saved, and the
 	// day's first ones are made before the day begins.
 	startWorker(func() { kept.Run(ctx) })
-	handler := server.New(cfg, pool, summarizer, requests, logger, server.WithKept(kept))
+	handler := server.New(cfg, pool, summarizer, requests, logger, settings...)
 	startWorker(func() {
 		at := os.Getenv("EDIFY_PREPARE_PAGES_AT")
 		if at == "" {

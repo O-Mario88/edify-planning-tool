@@ -149,7 +149,7 @@ func TestRowActionsFollowTheRole(t *testing.T) {
 func TestOnlyTheRolesTheExistingGateLetsInOpenTheDirectory(t *testing.T) {
 	for role, want := range map[string]bool{
 		"CCEO": true, "Program Lead": true, "ImpactAssessment": true, "CountryDirector": true, "Admin": true,
-		"ProjectCoordinator": true, "RegionalProgramLead": true, "PartnerAdmin": false, "Accountant": false,
+		"ProjectCoordinator": true, "RegionalProgramLead": false, "PartnerAdmin": false, "Accountant": false,
 		"RegionalVicePresident": false, "ClusterLeader": false,
 	} {
 		if got := rules.PageAccess[role].Directory; got != want {

@@ -359,6 +359,56 @@ type Figures struct {
 	// none confirmed.
 	SSAAverageTenths *int64 `json:"ssaAverageTenths,omitempty"`
 	MoneySpent       int64  `json:"moneySpent"`
+	// Program is what the Regional Program Lead reads; absent from a copy
+	// that does not send it yet.
+	Program *Program `json:"program,omitempty"`
+}
+
+// Program is a country's program work in the financial year: counts of
+// schools and of activities, and sums of confirmed SSA scores in
+// hundredths, so that countries can be added up without an average of
+// averages.
+type Program struct {
+	Schools            int64 `json:"schools"`
+	Core               int64 `json:"core"`
+	Client             int64 `json:"client"`
+	Champion           int64 `json:"champion"`
+	Visited            int64 `json:"visited"`
+	WithVisit          int64 `json:"withVisit"`
+	Trained            int64 `json:"trained"`
+	Clustered          int64 `json:"clustered"`
+	Assessed           int64 `json:"assessed"`
+	Compared           int64 `json:"compared"`
+	Improved           int64 `json:"improved"`
+	Declined           int64 `json:"declined"`
+	SSASum             int64 `json:"ssaSum"`
+	SSABefore          int64 `json:"ssaBefore"`
+	SSANow             int64 `json:"ssaNow"`
+	CoreSet            int64 `json:"coreSet"`
+	CoreComplete       int64 `json:"coreComplete"`
+	CoreOnPace         int64 `json:"coreOnPace"`
+	Attention          int64 `json:"attention"`
+	Expected           int64 `json:"expected"`
+	Scheduled          int64 `json:"scheduled"`
+	Due                int64 `json:"due"`
+	Done               int64 `json:"done"`
+	DueDone            int64 `json:"dueDone"`
+	OnTime             int64 `json:"onTime"`
+	Verified           int64 `json:"verified"`
+	Owed               int64 `json:"owed"`
+	Overdue            int64 `json:"overdue"`
+	Visits             int64 `json:"visits"`
+	VisitsDone         int64 `json:"visitsDone"`
+	Trainings          int64 `json:"trainings"`
+	TrainingsDone      int64 `json:"trainingsDone"`
+	PartnerDone        int64 `json:"partnerDone"`
+	VisitsRequired     int64 `json:"visitsRequired"`
+	VisitsCovered      int64 `json:"visitsCovered"`
+	SchoolsWithoutRule int64 `json:"schoolsWithoutRule"`
+	// SchoolsUnplanned are the schools due a visit in the year with none
+	// planned; WithVisit are those due one that have it.
+	SchoolsUnplanned int64  `json:"schoolsUnplanned"`
+	PriorityTenths   *int64 `json:"priorityTenths,omitempty"`
 }
 
 // Total is a country's newest figures, or none.
@@ -368,13 +418,15 @@ type Total struct {
 	State   string     `json:"state"`
 	Day     *time.Time `json:"day,omitempty"`
 	Figures *Figures   `json:"figures,omitempty"`
+	// Received is when they came.
+	Received *time.Time `json:"received,omitempty"`
 }
 
 // Totals is every open country's newest figures: one that has sent none is
 // listed with none, so a missing country is never read as nothing done.
 func (s *Store) Totals(ctx context.Context) ([]Total, error) {
-	rows, err := s.db.Query(ctx, `SELECT c.code, c.name, c.state, t.day, t.figures FROM door.country c
-LEFT JOIN LATERAL (SELECT day, figures FROM door.total t WHERE t.code = c.code ORDER BY day DESC LIMIT 1) t ON true
+	rows, err := s.db.Query(ctx, `SELECT c.code, c.name, c.state, t.day, t.figures, t.received_at FROM door.country c
+LEFT JOIN LATERAL (SELECT day, figures, received_at FROM door.total t WHERE t.code = c.code ORDER BY day DESC LIMIT 1) t ON true
 WHERE c.state IN ('live', 'paused') ORDER BY c.name`)
 	if err != nil {
 		return nil, fmt.Errorf("frontdoor: reading the totals: %w", err)
@@ -382,7 +434,7 @@ WHERE c.state IN ('live', 'paused') ORDER BY c.name`)
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Total, error) {
 		var t Total
 		var raw []byte
-		if err := row.Scan(&t.Code, &t.Name, &t.State, &t.Day, &raw); err != nil || raw == nil {
+		if err := row.Scan(&t.Code, &t.Name, &t.State, &t.Day, &raw, &t.Received); err != nil || raw == nil {
 			return t, err
 		}
 		t.Figures = &Figures{}

@@ -131,6 +131,9 @@ CD_APPROVAL_ROLES = (
     "ProjectCoordinator",
     "ImpactAssessment",
     "Accountant",
+    # The regional roles that plan for themselves: a role in neither other
+    # list has always gone to the Country Director.
+    "OnlineTrainingCoordinator",
 )
 
 

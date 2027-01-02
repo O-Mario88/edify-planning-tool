@@ -245,10 +245,10 @@ func (s *Service) auditRefusal(r *http.Request, p auth.Principal, target string)
 }
 
 // filledIn says a file is a form its reader fills in and uploads again, so
-// nothing may follow its rows.
+// nothing may follow its rows, or a list another system reads as it is.
 func filledIn(target string) bool {
 	return strings.Contains(target, "/template") || strings.HasSuffix(target, "template.csv") || strings.Contains(target, "/upload/") ||
-		strings.Contains(target, "/import/")
+		strings.Contains(target, "/import/") || strings.HasPrefix(target, "/teacher-learning/onboarding/export.")
 }
 
 // describing has a workbook a file export writes itself say what it is.

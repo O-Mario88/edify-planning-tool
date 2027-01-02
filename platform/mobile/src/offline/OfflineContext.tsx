@@ -25,7 +25,7 @@ import { secureTokenStore } from '../auth/tokenStore';
 import type { PageDrawer } from '../gen/edify/screens/v1/drawer_pb';
 import type { GetPageResponse } from '../gen/edify/screens/v1/page_screen_pb';
 import { RoutePlannerService } from '../gen/edify/routes/v1/routes_pb';
-import { FORM_KEY, RECORDER, completionPath, formPaths, isUnsent, keptForm, queuedForm, schoolPage, sendForms } from './forms';
+import { FORM_KEY, RECORDER, completionPath, formPaths, isUnsent, keptForm, queuedForm, regionalFormPaths, schoolPage, sendForms } from './forms';
 import { DEFAULT_POLICY } from './gpsMath';
 import type { GpsPolicy } from './gpsMath';
 import { COUNTED, repeatOf } from './queueLogic';
@@ -126,6 +126,8 @@ interface OfflineValue {
   saveForm(form: FilledForm): Promise<QueuedForm>;
   /** Keeps a school's EdTech forms on the phone, from its page when it is open already. */
   keepSchoolForms(schoolId: string, page?: GetPageResponse): Promise<void>;
+  /** Keeps the forms a meeting's or a program record's page offers, for where there is no signal. */
+  keepPageForms(path: string, page: GetPageResponse): Promise<void>;
   syncNow(): Promise<void>;
   refreshPack(): Promise<string>;
   markChanged(): void;
@@ -355,6 +357,24 @@ export function OfflineProvider({ signedIn, capacity, isSignedOut, api, isUnreac
     [store, signedIn, api, markChanged],
   );
 
+  const keepPageForms = useCallback(
+    async (path: string, page: GetPageResponse): Promise<void> => {
+      if (!store || !signedIn) return;
+      const today = todayLocal();
+      const before = new Map((await store.keptForms(signedIn.userId, path)).filter((f) => f.keptOn === today).map((f) => [f.path, f]));
+      const forms = [];
+      for (const at of regionalFormPaths(page)) {
+        const kept = before.get(at);
+        const { drawer } = kept ? { drawer: null } : await api.getDrawer(at);
+        if (kept) forms.push(kept);
+        else if (drawer?.canSubmit) forms.push(keptForm(at, path, drawer, today));
+      }
+      await store.keepForms(signedIn.userId, path, forms);
+      markChanged();
+    },
+    [store, signedIn, api, markChanged],
+  );
+
   const keepCompletions = useCallback(
     async (schoolId: string, activityIds: readonly string[]): Promise<void> => {
       if (!store || !signedIn) return;
@@ -564,6 +584,7 @@ export function OfflineProvider({ signedIn, capacity, isSignedOut, api, isUnreac
       saveCapture,
       saveForm,
       keepSchoolForms,
+      keepPageForms,
       syncNow,
       refreshPack,
       markChanged,
@@ -571,7 +592,7 @@ export function OfflineProvider({ signedIn, capacity, isSignedOut, api, isUnreac
       openCapture,
       closeCapture,
     }),
-    [captureRequest, openCapture, closeCapture, store, askKept, keepAhead, storeError, isOnline, isSignedIn, account, pendingCount, packAt, policy, canCapture, lastSync, revision, saveCapture, saveForm, keepSchoolForms, syncNow, refreshPack, markChanged],
+    [captureRequest, openCapture, closeCapture, store, askKept, keepAhead, storeError, isOnline, isSignedIn, account, pendingCount, packAt, policy, canCapture, lastSync, revision, saveCapture, saveForm, keepSchoolForms, keepPageForms, syncNow, refreshPack, markChanged],
   );
   return <OfflineContext.Provider value={value}>{children}</OfflineContext.Provider>;
 }

@@ -36,13 +36,13 @@ func TestTheWorkPlanAddHandsOnBeforeAnyRead(t *testing.T) {
 			form[k] = append([]string{}, v...)
 		}
 		c.change(form)
-		if _, err := s.prepareProgramme(context.Background(), c.p, form, Origin{}); !errors.Is(err, ErrHandOn) {
+		if _, err := s.prepareProgramme(context.Background(), c.p, form, Origin{}, false); !errors.Is(err, ErrHandOn) {
 			t.Errorf("%s: %v, want a hand-on", name, err)
 		}
 	}
 	form := url.Values{"responsibility_type": {"volunteer"}}
 	var refusal *Refusal
-	if _, err := s.prepareProgramme(context.Background(), officer, form, Origin{}); !errors.As(err, &refusal) ||
+	if _, err := s.prepareProgramme(context.Background(), officer, form, Origin{}, false); !errors.As(err, &refusal) ||
 		refusal.Message != "Could not add the activity: Select Staff or Partner as the responsible party." {
 		t.Errorf("a volunteer: %v", err)
 	}

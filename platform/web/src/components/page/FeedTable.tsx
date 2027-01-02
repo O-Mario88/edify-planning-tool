@@ -22,6 +22,7 @@ import { Badge } from '../blocks/Badge';
 import { PlanningChips } from '../blocks/PlanningChips';
 import { RowActions } from '../blocks/RowActions';
 import { edifyTone, textTone } from '../blocks/tones';
+import { FigureLine } from './FigureLine';
 import Link from './FeedLink';
 import { Explanation } from './Explanation';
 import { FeedPanel } from './FeedPanel';
@@ -83,14 +84,25 @@ function CellText({ cell, resolve }: { cell: PageCell; resolve: (href: string) =
   const href = resolve(cell.href);
   if (cell.pills.length) return <PlanningChips pills={cell.pills} />;
   if (cell.badge) return <Badge tone={cell.tone}>{cell.text}</Badge>;
+  if (cell.fraction !== undefined) {
+    // A share against its target: the figure, and a bar that shows it at a glance.
+    return (
+      <span className="edify-cell-row !inline-flex items-center gap-3" data-share-bar="">
+        <span className="block h-2 w-24 overflow-hidden rounded-full bg-[var(--edify-border)]" aria-hidden="true">
+          <span className="block h-2 rounded-full bg-[var(--brand-primary)]" style={{ width: `${Math.round(Math.min(Math.max(cell.fraction, 0), 1) * 100)}%` }} />
+        </span>
+        <span className="min-w-[2.75rem] font-semibold tabular-nums">{cell.text}</span>
+      </span>
+    );
+  }
   // The existing table's toned figure (`.edify-status-text[data-edify-tone]`).
   const tone = edifyTone(cell.tone);
   const text = tone ? (
     <span className={cell.strong ? 'edify-status-text font-semibold' : 'edify-status-text'} data-edify-tone={tone}>
-      {cell.text}
+      <FigureLine text={cell.text} />
     </span>
   ) : (
-    <span className={cell.strong ? 'font-semibold' : undefined}>{cell.text}</span>
+    <span className={cell.strong ? 'font-semibold' : undefined}><FigureLine text={cell.text} /></span>
   );
   if (!href) return text;
   if (href.includes('format=csv') || href.startsWith('/exports/')) {
@@ -291,7 +303,8 @@ function AdminTable({ table, resolve }: { table: PageTable; resolve: (href: stri
   );
 }
 
-export function FeedTable({ table, pagePath, drawerHref, selectable, footer, headGroups, compactMenus = false }: FeedTableProps) {
+export function FeedTable({ table, pagePath, drawerHref, selectable, footer, headGroups: givenGroups, compactMenus = false }: FeedTableProps) {
+  const headGroups = givenGroups ?? table.groups;
   const resolve = (href: string) => resolveHref(pagePath, href);
   const hrefOf = (action: PageAction) => actionHref(action, pagePath, drawerHref);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -309,7 +322,7 @@ export function FeedTable({ table, pagePath, drawerHref, selectable, footer, hea
           <h3>{table.title}</h3>
           {table.subtitle || table.count ? (
             <span className="tabular-nums">
-              {table.subtitle}
+              <FigureLine text={table.subtitle} />
               {table.subtitle && table.count ? ' · ' : ''}
               {table.count ? <span data-count>{table.count}</span> : null}
             </span>
@@ -327,7 +340,7 @@ export function FeedTable({ table, pagePath, drawerHref, selectable, footer, hea
                     {ticks ? <td /> : null}
                     {headGroups.map((group, index) =>
                       group.label ? (
-                        <th key={group.label} scope="colgroup" colSpan={group.span} className="text-center">{group.label}</th>
+                        <th key={`${index}:${group.label}`} scope="colgroup" colSpan={group.span} className="text-center">{group.label}</th>
                       ) : (
                         <td key={index} colSpan={group.span} />
                       ),
@@ -365,7 +378,7 @@ export function FeedTable({ table, pagePath, drawerHref, selectable, footer, hea
                   return (
                     <tr key={`head:${row.cells[0]?.text ?? index}`} className="edify-group-head" data-heading>
                       <th colSpan={span} scope="colgroup">
-                        <span className="edify-group-head__label">{row.cells[0]?.text}</span>
+                        <span className="edify-group-head__label"><FigureLine text={row.cells[0]?.text ?? ''} /></span>
                       </th>
                     </tr>
                   );

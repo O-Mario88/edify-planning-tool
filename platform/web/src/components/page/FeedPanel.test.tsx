@@ -57,6 +57,27 @@ describe('FeedPanel links', () => {
   });
 });
 
+describe('FeedPanel link rows', () => {
+  const rows = (links: { text: string; href: string; caption: string }[]) =>
+    renderToStaticMarkup(<FeedPanel panel={create(PagePanelSchema, { items: [{ kind: { case: 'links', value: { links } } }] })} resolve={(value) => value} />);
+
+  it('draws captioned links as rows, a caption that is a figure at the end of its row', () => {
+    const html = rows([
+      { text: 'December 2026', href: '?period=month', caption: 'UGX 62,000' },
+      { text: 'Build Africa', href: '?partner=1', caption: '30 · Capacity Review' },
+    ]);
+
+    expect(html).toContain('data-link-rows');
+    expect(html).not.toContain('underline"');
+    expect(html).toMatch(/tabular-nums[^>]*>UGX 62,000</);
+    expect(html).toContain('>30 · Capacity Review<');
+  });
+
+  it('keeps links without captions as links', () => {
+    expect(rows([{ text: 'A', href: '/a', caption: '' }, { text: 'B', href: '/b', caption: '' }])).not.toContain('data-link-rows');
+  });
+});
+
 describe('isRouteHandlerHref', () => {
   it('knows every route handler in the app', () => {
     const handlers = appPaths('route.ts');

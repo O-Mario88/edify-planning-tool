@@ -37,6 +37,17 @@ func regionTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 		}
 		out = append(out, t)
 	}
+	money, err := orgstructure.SpendingWaiting(ctx, s.db, access)
+	if err != nil {
+		return nil, fmt.Errorf("todos: %w", err)
+	}
+	for _, x := range money {
+		title := "Approve a Fund Request"
+		if x.Accounts {
+			title = "Approve Fund Accountability"
+		}
+		add("rfund-"+x.ID, title, x.Name+", "+x.What, "Review", "/regional/budget", "/regional/budget", nil)
+	}
 	for _, at := range access.Held {
 		if access.Leads(at.RegionID) {
 			rows, err := s.db.Query(ctx, `SELECT id::text, author_user_id, title FROM org_structure.recommendation WHERE region_id = $1::uuid AND status = 'open' ORDER BY created_at, id LIMIT 20`, at.RegionID)
@@ -108,6 +119,9 @@ func technologyTodos(ctx context.Context, s *Service, r *reader) ([]todo, error)
 	for _, x := range list {
 		t := todo{ID: x.ID, Title: x.Title, Category: "EdTech", Priority: "medium", StatusKey: "open", Actionable: true, StatusLabel: "Waiting for you", StatusTone: "warning",
 			Linked: x.Linked, ActionLabel: x.Label, ActionURL: x.URL, Shape: "/edtech/"}
+		if x.Category != "" {
+			t.Category, t.Shape = x.Category, x.Shape
+		}
 		if x.Due != nil {
 			t = withDue(t, r.today)
 			t.Due = x.Due

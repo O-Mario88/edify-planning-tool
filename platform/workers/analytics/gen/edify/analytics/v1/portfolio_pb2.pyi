@@ -315,3 +315,149 @@ class GenerateGlobalReportResponse(_message.Message):
     overall_visit_coverage_pct: float
     countries: _containers.RepeatedCompositeFieldContainer[CountryGlobalRow]
     def __init__(self, country_count: _Optional[int] = ..., total_schools: _Optional[int] = ..., total_enrollment: _Optional[int] = ..., weighted_average_ssa: _Optional[float] = ..., overall_ssa_coverage_pct: _Optional[float] = ..., overall_visit_coverage_pct: _Optional[float] = ..., countries: _Optional[_Iterable[_Union[CountryGlobalRow, _Mapping]]] = ...) -> None: ...
+
+class ImplementationFacts(_message.Message):
+    __slots__ = ("kind", "id", "visits_due", "visits_planned", "fell_due", "done_of_due", "schools", "schools_without_training", "package", "package_due", "package_done", "compared", "declined", "ssa", "ssa_change", "meetings", "invited", "came", "days_unseen", "devices_checked", "devices_working", "online_teachers", "online_completed", "finance_schools", "finance_average", "records_expected", "records_missing")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    ID_FIELD_NUMBER: _ClassVar[int]
+    VISITS_DUE_FIELD_NUMBER: _ClassVar[int]
+    VISITS_PLANNED_FIELD_NUMBER: _ClassVar[int]
+    FELL_DUE_FIELD_NUMBER: _ClassVar[int]
+    DONE_OF_DUE_FIELD_NUMBER: _ClassVar[int]
+    SCHOOLS_FIELD_NUMBER: _ClassVar[int]
+    SCHOOLS_WITHOUT_TRAINING_FIELD_NUMBER: _ClassVar[int]
+    PACKAGE_FIELD_NUMBER: _ClassVar[int]
+    PACKAGE_DUE_FIELD_NUMBER: _ClassVar[int]
+    PACKAGE_DONE_FIELD_NUMBER: _ClassVar[int]
+    COMPARED_FIELD_NUMBER: _ClassVar[int]
+    DECLINED_FIELD_NUMBER: _ClassVar[int]
+    SSA_FIELD_NUMBER: _ClassVar[int]
+    SSA_CHANGE_FIELD_NUMBER: _ClassVar[int]
+    MEETINGS_FIELD_NUMBER: _ClassVar[int]
+    INVITED_FIELD_NUMBER: _ClassVar[int]
+    CAME_FIELD_NUMBER: _ClassVar[int]
+    DAYS_UNSEEN_FIELD_NUMBER: _ClassVar[int]
+    DEVICES_CHECKED_FIELD_NUMBER: _ClassVar[int]
+    DEVICES_WORKING_FIELD_NUMBER: _ClassVar[int]
+    ONLINE_TEACHERS_FIELD_NUMBER: _ClassVar[int]
+    ONLINE_COMPLETED_FIELD_NUMBER: _ClassVar[int]
+    FINANCE_SCHOOLS_FIELD_NUMBER: _ClassVar[int]
+    FINANCE_AVERAGE_FIELD_NUMBER: _ClassVar[int]
+    RECORDS_EXPECTED_FIELD_NUMBER: _ClassVar[int]
+    RECORDS_MISSING_FIELD_NUMBER: _ClassVar[int]
+    kind: str
+    id: str
+    visits_due: int
+    visits_planned: int
+    fell_due: int
+    done_of_due: int
+    schools: int
+    schools_without_training: int
+    package: int
+    package_due: int
+    package_done: int
+    compared: int
+    declined: int
+    ssa: float
+    ssa_change: float
+    meetings: int
+    invited: int
+    came: int
+    days_unseen: int
+    devices_checked: int
+    devices_working: int
+    online_teachers: int
+    online_completed: int
+    finance_schools: int
+    finance_average: float
+    records_expected: int
+    records_missing: int
+    def __init__(self, kind: _Optional[str] = ..., id: _Optional[str] = ..., visits_due: _Optional[int] = ..., visits_planned: _Optional[int] = ..., fell_due: _Optional[int] = ..., done_of_due: _Optional[int] = ..., schools: _Optional[int] = ..., schools_without_training: _Optional[int] = ..., package: _Optional[int] = ..., package_due: _Optional[int] = ..., package_done: _Optional[int] = ..., compared: _Optional[int] = ..., declined: _Optional[int] = ..., ssa: _Optional[float] = ..., ssa_change: _Optional[float] = ..., meetings: _Optional[int] = ..., invited: _Optional[int] = ..., came: _Optional[int] = ..., days_unseen: _Optional[int] = ..., devices_checked: _Optional[int] = ..., devices_working: _Optional[int] = ..., online_teachers: _Optional[int] = ..., online_completed: _Optional[int] = ..., finance_schools: _Optional[int] = ..., finance_average: _Optional[float] = ..., records_expected: _Optional[int] = ..., records_missing: _Optional[int] = ...) -> None: ...
+
+class RecommendActionsRequest(_message.Message):
+    __slots__ = ("facts", "limit_per_condition")
+    FACTS_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_PER_CONDITION_FIELD_NUMBER: _ClassVar[int]
+    facts: _containers.RepeatedCompositeFieldContainer[ImplementationFacts]
+    limit_per_condition: int
+    def __init__(self, facts: _Optional[_Iterable[_Union[ImplementationFacts, _Mapping]]] = ..., limit_per_condition: _Optional[int] = ...) -> None: ...
+
+class Evidence(_message.Message):
+    __slots__ = ("label", "value")
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    label: str
+    value: str
+    def __init__(self, label: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+
+class RecommendedAction(_message.Message):
+    __slots__ = ("condition", "kind", "id", "priority", "problem", "action", "outcome", "responsible_role", "evidence")
+    CONDITION_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    ID_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    PROBLEM_FIELD_NUMBER: _ClassVar[int]
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    RESPONSIBLE_ROLE_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    condition: str
+    kind: str
+    id: str
+    priority: str
+    problem: str
+    action: str
+    outcome: str
+    responsible_role: str
+    evidence: _containers.RepeatedCompositeFieldContainer[Evidence]
+    def __init__(self, condition: _Optional[str] = ..., kind: _Optional[str] = ..., id: _Optional[str] = ..., priority: _Optional[str] = ..., problem: _Optional[str] = ..., action: _Optional[str] = ..., outcome: _Optional[str] = ..., responsible_role: _Optional[str] = ..., evidence: _Optional[_Iterable[_Union[Evidence, _Mapping]]] = ...) -> None: ...
+
+class RecommendActionsResponse(_message.Message):
+    __slots__ = ("engine", "actions")
+    ENGINE_FIELD_NUMBER: _ClassVar[int]
+    ACTIONS_FIELD_NUMBER: _ClassVar[int]
+    engine: str
+    actions: _containers.RepeatedCompositeFieldContainer[RecommendedAction]
+    def __init__(self, engine: _Optional[str] = ..., actions: _Optional[_Iterable[_Union[RecommendedAction, _Mapping]]] = ...) -> None: ...
+
+class CourseProgress(_message.Message):
+    __slots__ = ("course", "onboarded", "completed", "quiet", "elapsed", "monthly_registrations")
+    COURSE_FIELD_NUMBER: _ClassVar[int]
+    ONBOARDED_FIELD_NUMBER: _ClassVar[int]
+    COMPLETED_FIELD_NUMBER: _ClassVar[int]
+    QUIET_FIELD_NUMBER: _ClassVar[int]
+    ELAPSED_FIELD_NUMBER: _ClassVar[int]
+    MONTHLY_REGISTRATIONS_FIELD_NUMBER: _ClassVar[int]
+    course: str
+    onboarded: int
+    completed: int
+    quiet: int
+    elapsed: float
+    monthly_registrations: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, course: _Optional[str] = ..., onboarded: _Optional[int] = ..., completed: _Optional[int] = ..., quiet: _Optional[int] = ..., elapsed: _Optional[float] = ..., monthly_registrations: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class CourseOutlook(_message.Message):
+    __slots__ = ("course", "trend", "expected_completion_pct", "at_risk", "reason")
+    COURSE_FIELD_NUMBER: _ClassVar[int]
+    TREND_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_COMPLETION_PCT_FIELD_NUMBER: _ClassVar[int]
+    AT_RISK_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    course: str
+    trend: str
+    expected_completion_pct: float
+    at_risk: bool
+    reason: str
+    def __init__(self, course: _Optional[str] = ..., trend: _Optional[str] = ..., expected_completion_pct: _Optional[float] = ..., at_risk: _Optional[bool] = ..., reason: _Optional[str] = ...) -> None: ...
+
+class AnalyzeTeacherLearningRequest(_message.Message):
+    __slots__ = ("courses",)
+    COURSES_FIELD_NUMBER: _ClassVar[int]
+    courses: _containers.RepeatedCompositeFieldContainer[CourseProgress]
+    def __init__(self, courses: _Optional[_Iterable[_Union[CourseProgress, _Mapping]]] = ...) -> None: ...
+
+class AnalyzeTeacherLearningResponse(_message.Message):
+    __slots__ = ("courses",)
+    COURSES_FIELD_NUMBER: _ClassVar[int]
+    courses: _containers.RepeatedCompositeFieldContainer[CourseOutlook]
+    def __init__(self, courses: _Optional[_Iterable[_Union[CourseOutlook, _Mapping]]] = ...) -> None: ...

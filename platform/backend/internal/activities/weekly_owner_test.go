@@ -11,6 +11,7 @@ func TestASentWeekGoesToWhoeverApprovesItsOwner(t *testing.T) {
 	for role, want := range map[string]string{
 		"CCEO": "submitted_to_pl", "Program Lead": "submitted_to_cd", "ProjectCoordinator": "submitted_to_cd",
 		"ImpactAssessment": "submitted_to_cd", "Accountant": "submitted_to_cd", "HumanResources": "submitted_to_cd",
+		"RegionalProgramLead": "submitted_to_rvp", "OnlineTrainingCoordinator": "submitted_to_rvp",
 		"CountryDirector": "confirmed_for_advance", "Admin": "confirmed_for_advance",
 	} {
 		if got := submissionStatus(role); got != want {

@@ -278,7 +278,7 @@ func (s *Service) figures(ctx context.Context, v *view, p auth.Principal, sc sch
 		statuses []string
 		extra    string
 	}{
-		{&v.awaiting, []string{"submitted_to_pl", "submitted_to_cd"}, ""},
+		{&v.awaiting, []string{"submitted_to_pl", "submitted_to_cd", "submitted_to_rvp"}, ""},
 		{&v.approved, []string{"confirmed_for_advance", "disbursed"}, ""},
 		{&v.ready, []string{"confirmed_for_advance"}, ""},
 		{&v.returned, []string{"returned_by_pl", "returned_by_cd", "returned_by_accountant"}, ""},

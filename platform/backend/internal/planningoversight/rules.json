@@ -1032,9 +1032,9 @@
           "trainings": false
         },
         "may_delegate": true,
-        "open_activity": false,
+        "open_activity": true,
         "open_cluster": false,
-        "open_district": false,
+        "open_district": true,
         "open_school": false,
         "planning": true,
         "scope": "region"

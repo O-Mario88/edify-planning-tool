@@ -151,7 +151,7 @@ func TestTeamPageTonesOnlyAHelperLine(t *testing.T) {
 	if got := page.GetHeader().GetActions()[0].GetHref(); got != "/team-planning-oversight/export-drawer?activity=visits&fy=2027&month=11&owner=mine&period=fy&quarter=Q1&week=2026-W46" {
 		t.Errorf("export href = %s", got)
 	}
-	if got := page.GetBlocks()[4].GetSection(); got != "My Work" {
+	if got := page.GetBlocks()[5].GetSection(); got != "My Work" {
 		t.Errorf("section = %q", got)
 	}
 }

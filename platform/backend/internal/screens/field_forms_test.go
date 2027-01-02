@@ -194,7 +194,7 @@ func TestWorkPlanAddFormRefusals(t *testing.T) {
 			t.Fatalf("%s: %q", role, got)
 		}
 	}
-	for _, role := range []string{"Accountant", "RegionalVicePresident", "RegionalProgramLead", "PartnerAdmin", "MfiLoanOfficer", "ClusterLeader"} {
+	for _, role := range []string{"Accountant", "RegionalVicePresident", "RegionalProgramLead", "RegionalEducationTechnologyLead", "PartnerAdmin", "MfiLoanOfficer", "ClusterLeader"} {
 		if got := form.refusal(fieldPrincipal(role)); got != noManualWork {
 			t.Fatalf("%s: %q", role, got)
 		}

@@ -67,11 +67,13 @@ def _manual_activity_permission(view):
 
 
 def _programme_items():
+    from apps.activity_catalogue.seed_data import REGIONAL_ACTIVITY
     from apps.activity_catalogue.services import effective_items
 
     return (
         effective_items()
         .filter(non_school_allowed=True)
+        .exclude(support_objective=REGIONAL_ACTIVITY)
         .prefetch_related("intervention_mappings")
         .order_by("programme_category", "display_name")
     )

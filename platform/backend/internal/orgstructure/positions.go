@@ -25,6 +25,7 @@ const (
 	WorkPlan        = "regional.work_plan"
 	Performance     = "regional.performance"
 	Programs        = "regional.programs"
+	ProgramsLead    = "regional.programs_lead"
 	HumanResources  = "regional.hr"
 	HRSensitive     = "regional.hr_sensitive"
 	Business        = "regional.business"
@@ -33,6 +34,7 @@ const (
 	EdTechApprove   = "regional.edtech_approve"
 	OnlineTraining  = "regional.online"
 	OnlineManage    = "regional.online_manage"
+	Meetings        = "regional.meetings"
 	Budget          = "regional.budget"
 	Reports         = "regional.reports"
 	TasksAssign     = "regional.tasks_assign"
@@ -61,14 +63,16 @@ var Permissions = []Permission{
 	{WorkPlan, "Regional work plan", "Planned and delivered work by country"},
 	{Performance, "Regional performance", "The weighted regional performance"},
 	{Programs, "Program oversight", "Schools, SSA, training, visits and impact"},
+	{ProgramsLead, "Lead program implementation", "Send follow-ups to Country Directors, observe quality, review countries, coach and write the program reports"},
 	{HumanResources, "HR oversight", "HR indicators by country, without individual records"},
 	{HRSensitive, "Sensitive HR records", "Named improvement plans and staff cases"},
 	{Business, "Business Transformation", "Loans, lenders and repayment. Never approves a payment"},
 	{EdTech, "Education technology", "Devices, use, EdTech training and projects"},
 	{EdTechManage, "Lead education technology", "Write the EdTech strategy and reports, answer the countries' EdTech plans first, keep vendors and reviews"},
 	{EdTechApprove, "Approve EdTech plans", "Approve or return the EdTech plans, strategy and reports after the Regional EdTech Lead"},
-	{OnlineTraining, "Online training", "Sessions, attendance and completion"},
-	{OnlineManage, "Run online training", "Schedule sessions and record attendance"},
+	{OnlineTraining, "Teacher online learning", "Teachers, courses, sessions, attendance and completion"},
+	{OnlineManage, "Run teacher online learning", "Open courses and intakes, decide registrations, onboard teachers and enter progress"},
+	{Meetings, "Plan meetings", "Plan meetings, trainings and visits across countries, invite people and record who came"},
 	{Budget, "Budget oversight", "Budgets and spending by country, read only"},
 	{Reports, "Reports", "Read and download the regional reports"},
 	{TasksAssign, "Assign tasks", "Assign tasks and follow-ups to direct reports"},
@@ -129,16 +133,21 @@ var Positions = []Position{
 	{Key: ACD, Title: "Associate Country Director", Short: "ACD", Role: "AssociateCountryDirector", Department: "Country Operations", Scope: ScopeCountries,
 		Grants: []string{Countries, Priorities, WorkPlan, Budget, Reports, Recommend}, Page: "/regional/countries"},
 	{Key: RPL, Title: "Regional Program Lead", Short: "RPL", Role: "RegionalProgramLead", Department: "Program Implementation", Scope: ScopeRegion, Seats: 1,
-		Oversees: []string{"Program Lead"}, Grants: []string{Programs, Priorities, Reports, Recommend}, Page: "/regional/programs"},
+		Oversees: []string{"Program Lead"}, Grants: []string{Programs, ProgramsLead, Meetings, Countries, WorkPlan, Budget, Business, EdTech, Priorities, Reports, Recommend}, Page: "/regional/programs"},
 	{Key: BTO, Title: "Business Transformation Officer", Short: "BTO", Role: "BusinessTransformationOfficer", Department: "Business Transformation",
 		Scope: ScopeRegion, Seats: 1, Grants: []string{Business, Reports, Recommend}, Page: "/regional/business-transformation"},
 	{Key: CD, Title: "Country Director", Short: "CD", Role: "CountryDirector", Department: "Country Leadership", Scope: ScopeCountry,
 		Grants: []string{Countries, Recommend}, Page: "/country-planning-oversight/"},
 	{Key: RETL, Title: "Regional Education Technology Lead", Short: "RETL", Role: "RegionalEducationTechnologyLead", Department: "Education Technology",
 		Scope: ScopeRegion, Seats: 1, Grants: []string{EdTech, EdTechManage, Reports, Recommend}, Page: "/regional/edtech"},
-	{Key: OTC, Title: "Online Training Coordinator", Short: "OTC", Role: "OnlineTrainingCoordinator", Department: "Online Training",
-		Scope: ScopeRegion, Seats: 1, Grants: []string{OnlineTraining, OnlineManage, Reports, Recommend}, Page: "/regional/online-training"},
+	{Key: OTC, Title: "Teacher Online Learning Manager", Short: "TOLM", Role: "OnlineTrainingCoordinator", Department: "Teacher Online Learning",
+		Scope: ScopeRegion, Seats: 1, Grants: []string{OnlineTraining, OnlineManage, Meetings, Reports, Recommend}, Page: "/dashboard"},
 }
+
+// Planners are the regional account roles that plan, cost and account for
+// their own work as country staff do (REGIONAL_PLANNERS in
+// apps/core/navigation.py).
+var Planners = []string{"OnlineTrainingCoordinator", "RegionalProgramLead"}
 
 // PositionOf is a position by key.
 func PositionOf(key string) (Position, bool) {

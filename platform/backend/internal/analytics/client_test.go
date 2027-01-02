@@ -85,6 +85,11 @@ func (f *fakeAnalyticsServer) GenerateGlobalReport(ctx context.Context, req *ana
 	return &analyticsv1.GenerateGlobalReportResponse{CountryCount: int32(len(req.GetCountries()))}, nil
 }
 
+func (f *fakeAnalyticsServer) RecommendActions(ctx context.Context, req *analyticsv1.RecommendActionsRequest) (*analyticsv1.RecommendActionsResponse, error) {
+	f.captureTrace(ctx)
+	return &analyticsv1.RecommendActionsResponse{Engine: "test", Actions: make([]*analyticsv1.RecommendedAction, len(req.GetFacts()))}, nil
+}
+
 func startFakeWorker(t *testing.T, srv *fakeAnalyticsServer) (*Client, func()) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -148,6 +153,10 @@ func TestAnalyticsClientAllRPCsAndTracePropagation(t *testing.T) {
 	}
 	if _, err := client.GenerateGlobalReport(ctx, &analyticsv1.GenerateGlobalReportRequest{}); err != nil {
 		t.Fatalf("GenerateGlobalReport failed: %v", err)
+	}
+
+	if got, err := client.RecommendActions(ctx, &analyticsv1.RecommendActionsRequest{Facts: []*analyticsv1.ImplementationFacts{{Kind: "country"}}}); err != nil || len(got.GetActions()) != 1 {
+		t.Fatalf("RecommendActions failed: %v", err)
 	}
 
 	srv.failSummarize = true

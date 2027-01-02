@@ -179,6 +179,7 @@ export function FeedList({
         {list.items.map((item, index) => (
           <Row key={index} item={item} resolve={resolve} hrefOf={hrefOf} />
         ))}
+        {!list.items.length && list.empty ? <li className="px-4 py-5 text-[length:var(--edify-text-label-size)] text-[var(--edify-text-muted)]">{list.empty}</li> : null}
       </ul>
     </section>
   );

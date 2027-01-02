@@ -49,6 +49,8 @@ type Service struct {
 type Ask struct {
 	ID, Title, Linked, Label, URL string
 	Due                           *time.Time
+	// Category and Shape are blank for EdTech's own.
+	Category, Shape string
 }
 
 // Outside answers what is asked of a reader.

@@ -14,6 +14,7 @@ import (
 
 	analyticsv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/analytics/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teacherlearning"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/trace"
 )
 
@@ -114,9 +115,40 @@ func (c *Client) ComputePredictiveInsights(ctx context.Context, req *analyticsv1
 	return c.client.ComputePredictiveInsights(ctx, req)
 }
 
+// RecommendActions calls the Python worker's recommendations over a region's program work.
+func (c *Client) RecommendActions(ctx context.Context, req *analyticsv1.RecommendActionsRequest) (*analyticsv1.RecommendActionsResponse, error) {
+	ctx, cancel := c.callContext(ctx)
+	defer cancel()
+	return c.client.RecommendActions(ctx, req)
+}
+
 // GenerateGlobalReport calls the Python worker's k-anonymized cross-country report RPC.
 func (c *Client) GenerateGlobalReport(ctx context.Context, req *analyticsv1.GenerateGlobalReportRequest) (*analyticsv1.GenerateGlobalReportResponse, error) {
 	ctx, cancel := c.callContext(ctx)
 	defer cancel()
 	return c.client.GenerateGlobalReport(ctx, req)
+}
+
+// TeacherLearning implements teacherlearning.Forecaster: where each course's
+// registrations are going and how many will complete it.
+func (c *Client) TeacherLearning(ctx context.Context, list []teacherlearning.Progress) ([]teacherlearning.Outlook, error) {
+	ctx, cancel := c.callContext(ctx)
+	defer cancel()
+	request := &analyticsv1.AnalyzeTeacherLearningRequest{}
+	for _, x := range list {
+		p := &analyticsv1.CourseProgress{Course: x.Course, Onboarded: int32(x.Onboarded), Completed: int32(x.Completed), Quiet: int32(x.Quiet), Elapsed: x.Elapsed}
+		for _, n := range x.Months {
+			p.MonthlyRegistrations = append(p.MonthlyRegistrations, int32(n))
+		}
+		request.Courses = append(request.Courses, p)
+	}
+	response, err := c.client.AnalyzeTeacherLearning(ctx, request)
+	if err != nil {
+		return nil, fmt.Errorf("analytics: looking ahead for teacher online learning: %w", err)
+	}
+	out := make([]teacherlearning.Outlook, 0, len(response.GetCourses()))
+	for _, x := range response.GetCourses() {
+		out = append(out, teacherlearning.Outlook{Course: x.GetCourse(), Trend: x.GetTrend(), Expected: x.ExpectedCompletionPct, AtRisk: x.GetAtRisk(), Why: x.GetReason()})
+	}
+	return out, nil
 }
