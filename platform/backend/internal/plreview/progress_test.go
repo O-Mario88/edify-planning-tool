@@ -128,7 +128,7 @@ func TestOnlyADeviceThisDeploymentCanReachIsQueued(t *testing.T) {
 		{"nothing configured", PushReadiness{}, "web", "https://x", false},
 	}
 	for _, tc := range cases {
-		if got := tc.ready.reaches(tc.kind, tc.target); got != tc.want {
+		if got := tc.ready.Reaches(tc.kind, tc.target); got != tc.want {
 			t.Errorf("%s: got %v", tc.name, got)
 		}
 	}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/noticesettings"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
 )
 
@@ -221,11 +222,19 @@ func (w workflowNotices) deliverInTx(ctx context.Context, tx pgx.Tx, now time.Ti
 }
 
 // QueueEmailCopy is the notice's email copy (email_delivery._email_on_save):
-// a person's notice, new or their reminder, and a new urgent one. It is
-// written in the notice's own transaction, as the existing signal writes it.
+// a new notice, or a person's reminder about one, whose kind its recipient
+// has by email (the settings table), and any new urgent one. It is written in
+// the notice's own transaction, as the existing signal writes it.
 func QueueEmailCopy(ctx context.Context, tx pgx.Tx, notificationID string, created, sentByPerson bool, now time.Time) error {
-	if _, err := tx.Exec(ctx, `SELECT gateway_notifications.queue_email_copy($1, $2, $3, $4, $5, $6)`,
-		notificationID, created, sentByPerson, cuid.New(), cuid.New(), now); err != nil {
+	if !created && !sentByPerson {
+		return nil
+	}
+	wanted, err := noticesettings.EmailsNotice(ctx, tx, notificationID)
+	if err != nil || !wanted {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `SELECT gateway_notifications.queue_email_copy($1, $2, true, $3, $4, $5)`,
+		notificationID, created, cuid.New(), cuid.New(), now); err != nil {
 		return fmt.Errorf("activities: queueing the notice's email copy: %w", err)
 	}
 	return nil

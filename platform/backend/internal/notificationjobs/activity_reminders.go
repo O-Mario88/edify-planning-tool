@@ -88,7 +88,7 @@ ORDER BY a.created_at DESC`, tomorrow.Format(time.DateOnly), []string{"cancelled
 			Title: "Starts tomorrow: " + name + span,
 			Body:  "Review the plan, funding and evidence requirements before you start.",
 			Event: "activity_reminder", Category: "activity", ContextType: "Activity", Priority: "normal",
-		}, []activities.NoticeTo{{UserID: recipient, Route: "/my-plan/" + reminder, Label: "Open Activity"}}); err != nil {
+		}, []activities.NoticeTo{{UserID: recipient, Route: "/my-plan/" + u.id, Label: "Open Activity"}}); err != nil {
 			return created, err
 		}
 		created++

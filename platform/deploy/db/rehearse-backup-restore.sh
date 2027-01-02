@@ -34,6 +34,7 @@ pg_dump --format=custom --no-owner --no-privileges \
   --schema=org_structure \
   --schema=edtech \
   --schema=teacher_learning \
+  --schema=notice_settings \
   --file="$dump_file" "$source_url"
 t_dump="$(date +%s)"
 

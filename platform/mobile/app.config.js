@@ -18,5 +18,15 @@ function withDevelopmentCleartext(config) {
   });
 }
 
+/**
+ * Android notifications need the Firebase project's google-services.json. It
+ * is given to the build (EDIFY_GOOGLE_SERVICES_FILE, its path), never kept in
+ * the repository; without it the app builds and says notifications are off.
+ */
+function withFirebase(config) {
+  const file = process.env.EDIFY_GOOGLE_SERVICES_FILE;
+  return file ? { ...config, android: { ...config.android, googleServicesFile: file } } : config;
+}
+
 module.exports = ({ config }) =>
-  process.env.EXPO_PUBLIC_EDIFY_ENV === 'development' ? withDevelopmentCleartext(config) : config;
+  process.env.EXPO_PUBLIC_EDIFY_ENV === 'development' ? withDevelopmentCleartext(withFirebase(config)) : withFirebase(config);
