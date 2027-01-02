@@ -39,6 +39,15 @@ func (v *view) countryPages(args []string) (*screensv1.GetPageResponse, error) {
 		if i < 0 {
 			return nil, pagegate.ErrNotAvailable
 		}
+		if to := v.query.Get("country"); to != "" {
+			// Another country chosen on this one's page, or all of them.
+			switch {
+			case to == everyCountry:
+				return &screensv1.GetPageResponse{Redirect: v.at(countriesPage, "country", "")}, nil
+			case !strings.EqualFold(to, args[0]):
+				return &screensv1.GetPageResponse{Redirect: v.at(countriesPage+"/"+strings.ToLower(to), "country", "", "tab", v.query.Get("tab"))}, nil
+			}
+		}
 		v.country, v.countries = v.allowed[i].Code, v.allowed[i:i+1]
 		v.sieve.Country = v.allowed[i].ID
 		return v.oneCountry(v.allowed[i])
@@ -114,6 +123,15 @@ func (v *view) oneCountry(p place) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	pick := v.filters()
+	for _, f := range pick.GetFilters().Filters {
+		if f.Name == "country" {
+			f.Options[0].Value = everyCountry
+		}
+	}
+	if tab := v.query.Get("tab"); tab != "" {
+		pick.GetFilters().Hidden = map[string]string{"tab": tab}
+	}
 	kept, apart := v.awayAt(p.ID)
 	director := map[bool]string{true: "Its Country Director is in its own copy of Edify", false: "No Country Director is in post"}[apart]
 	for _, a := range v.holdersOf(p.Region.ID, p.ID, orgstructure.CD) {
@@ -137,7 +155,7 @@ func (v *view) oneCountry(p place) (*screensv1.GetPageResponse, error) {
 		h.Actions = append(h.Actions, v.callWith(p, x, goals[p.ID].Pct))
 	}
 	if apart && x == nil {
-		return answer(h, panel(kept.missed, "", words(p.Name+" keeps its records in its own copy of Edify. "+kept.state(v.now)+", so nothing can be said about it yet. It is not zero."))), nil
+		return answer(h, pick, panel(kept.missed, "", words(p.Name+" keeps its records in its own copy of Edify. "+kept.state(v.now)+", so nothing can be said about it yet. It is not zero."))), nil
 	}
 	if x == nil {
 		x = &tally{Key: p.ID}
@@ -146,7 +164,7 @@ func (v *view) oneCountry(p place) (*screensv1.GetPageResponse, error) {
 	h.Badges = append(h.Badges, &screensv1.PageBadge{Text: state, Tone: tone})
 	strip := v.strip(*x, goals)
 	if apart {
-		return answer(h, strip, v.countrySums(p, x, goals[p.ID]), panel("Where the lists are", "", words(kept.state(v.now)+". Its schools, people and activities are in its own copy of Edify: sign in there and choose "+p.Name+" to read them."))), nil
+		return answer(h, pick, strip, v.countrySums(p, x, goals[p.ID]), panel("Where the lists are", "", words(kept.state(v.now)+". Its schools, people and activities are in its own copy of Edify: sign in there and choose "+p.Name+" to read them."))), nil
 	}
 	tab := v.query.Get("tab")
 	if !slices.ContainsFunc(countryTabs, func(t [2]string) bool { return t[0] == tab }) {
@@ -156,7 +174,7 @@ func (v *view) oneCountry(p place) (*screensv1.GetPageResponse, error) {
 	for _, one := range countryTabs {
 		tabs.Tabs = append(tabs.Tabs, &screensv1.PageLinkTab{Label: one[1], Href: v.at(v.path, "tab", one[0], "country", ""), Active: one[0] == tab})
 	}
-	blocks := []*screensv1.PageBlock{strip, {Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: tabs}}}
+	blocks := []*screensv1.PageBlock{pick, strip, {Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: tabs}}}
 	lead := groupingOf("lead")
 	// A row of these tables opens the full list, where it can be read on by
 	// person, place and school.

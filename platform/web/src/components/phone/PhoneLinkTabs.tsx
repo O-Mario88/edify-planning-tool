@@ -55,7 +55,7 @@ export function PhoneLinkTabs({ tabs, resolve, besideHref }: PhoneLinkTabsProps)
       <nav data-ph="rail" aria-label={tabs.label || 'Views'}>
         {shown.map((tab) => (
           <a key={tab.href} data-ph="seg" aria-current={tab.active ? 'page' : undefined} href={resolve(tab.href)}>
-            {tab.label}
+            <StripWords label={tab.label} />
           </a>
         ))}
         {rest.length > 0 ? (
@@ -70,7 +70,7 @@ export function PhoneLinkTabs({ tabs, resolve, besideHref }: PhoneLinkTabsProps)
           >
             {rest.map((tab) => (
               <a key={tab.href} data-ph="menu-item" role="menuitem" href={resolve(tab.href)}>
-                {tab.label}
+                <StripWords label={tab.label} />
               </a>
             ))}
           </MorePanel>

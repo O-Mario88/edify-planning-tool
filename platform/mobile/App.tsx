@@ -41,6 +41,8 @@ import { LocationReportsScreen } from './src/screens/route/LocationReportsScreen
 import { LOCATION_REPORTS_URL, OFFLINE_QUEUE_URL, isRouteUrl, routeSection } from './src/screens/route/routeData';
 import { offlineOwner } from './src/config/homeCountry';
 import { usePagesAhead } from './src/offline/loadAhead';
+import { PhoneNotificationsOffer } from './src/push/PhoneNotifications';
+import { useNotificationPress } from './src/push/useNotificationPress';
 import { OfflineProvider, useOffline } from './src/offline/OfflineContext';
 import { OfflineFieldApp, SyncQueueScreen } from './src/offline/OfflineScreens';
 import { CaptureHost } from './src/offline/CaptureHost';
@@ -311,6 +313,12 @@ function SignedIn({ session }: { readonly session: Session }) {
     (url: string) => (isNative(url) ? openPage(url) : void Linking.openURL(`${environment.identityUrl}${url}`)),
     [environment.identityUrl, isNative, openPage],
   );
+  // A notification pressed on the phone opens the same way.
+  const openPressed = useCallback(
+    (url: string) => open(isDrawerOnly(pathOf(url)) ? overItsPage(url) : url, pathOf(url) === '/notifications' ? 'Notification centre' : 'This page'),
+    [open],
+  );
+  useNotificationPress(api, session.userId, openPressed);
   const openSchool = useCallback((schoolId: string) => open(`/schools/${encodeURIComponent(schoolId)}`, 'School'), [open]);
   // A school opened from a field route (or the location reports) goes back there (same day).
   const before = stack[stack.length - 2];
@@ -400,6 +408,7 @@ function SignedIn({ session }: { readonly session: Session }) {
       onBack={stack.length > 1 ? goBack : null}
     >
       {screen}
+      <PhoneNotificationsOffer api={api} userId={session.userId} />
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </AppShell>
   );

@@ -20,6 +20,12 @@ const MORE_ROOM = 104;
 /** The square button beside the rail, and the gap before it. */
 const BESIDE_ROOM = 44;
 
+/** A tab's words, without a count of nothing at their end ("My Work 0"). */
+function words(label: string): string {
+  const read = tabCount(label);
+  return read.count ? `${read.label} ${read.count}` : read.label;
+}
+
 export function PageLinkTabsView({ tabs }: { readonly tabs: PageLinkTabs }) {
   return tabs.scrolls ? <SectionStrip tabs={tabs} /> : <Rail tabs={tabs} />;
 }
@@ -96,7 +102,7 @@ function Rail({ tabs }: { readonly tabs: PageLinkTabs }) {
               adjustsFontSizeToFit
               minimumFontScale={0.75}
             >
-              {tab.label}
+              {words(tab.label)}
             </Text>
           </Pressable>
         ))}
@@ -141,7 +147,7 @@ function Rail({ tabs }: { readonly tabs: PageLinkTabs }) {
         <MenuList
           variant="compact"
           onClose={more.close}
-          items={rest.map((tab) => ({ key: tab.href, label: tab.label, onPress: () => openLink(tab.href) }))}
+          items={rest.map((tab) => ({ key: tab.href, label: words(tab.label), onPress: () => openLink(tab.href) }))}
         />
       </Dropdown>
     </View>

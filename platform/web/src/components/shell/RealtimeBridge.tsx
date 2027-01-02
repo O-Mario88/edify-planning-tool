@@ -39,6 +39,7 @@ export function RealtimeBridge() {
       'finance.weekly_request.disburse',
       'finance.advance.disburse',
       'message.sent',
+      'notification',
       'activity.updated',
     ];
     for (const t of eventTypes) {

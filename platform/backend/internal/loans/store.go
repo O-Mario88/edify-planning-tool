@@ -26,6 +26,15 @@ var (
 // in school_loans, inside explicit read-write transactions.
 type Store struct {
 	db *pgxpool.Pool
+	// disbursed is told of each loan a lender records as paid out, after
+	// the record is kept.
+	disbursed func(ctx context.Context, applicationID, school, lender string)
+}
+
+// WhenDisbursed sets who is told when a loan is paid out.
+func (s *Store) WhenDisbursed(tell func(ctx context.Context, applicationID, school, lender string)) *Store {
+	s.disbursed = tell
+	return s
 }
 
 // NewStore returns a Store over pool.

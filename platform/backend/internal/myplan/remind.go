@@ -55,3 +55,26 @@ func TeamWeekWork(ctx context.Context, db schooldirectory.Querier, team []string
 AND NOT COALESCE(a.status = ANY($4), false) AND (a.planned_date < $2 OR (a.planned_date IS NULL AND `+localDay+` < $2))`,
 		team, nextWeek.Format(time.DateOnly), "partner", settled, id)
 }
+
+// Late is staff work whose day passed between since and today and that is
+// still live: what its owner is told of the morning after.
+func Late(ctx context.Context, db schooldirectory.Querier, since, today time.Time) ([]Reminded, error) {
+	rows, err := db.Query(ctx, `SELECT a.id, COALESCE(NULLIF(a.activity_name_snapshot, ''), a.activity_type, ''),
+  COALESCE(NULLIF(s.name, ''), NULLIF(c.name, ''), ''), COALESCE(NULLIF(sp.user_id, ''), a.responsible_staff_id), a.planned_date
+FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster c ON c.id = a.cluster_id
+  LEFT JOIN staff_profile sp ON sp.id = a.responsible_staff_id AND sp.deleted_at IS NULL
+WHERE a.deleted_at IS NULL AND COALESCE(a.responsible_staff_id, '') <> '' AND a.delivery_type IS DISTINCT FROM 'partner'
+  AND COALESCE(a.end_date, a.planned_date) >= $1 AND COALESCE(a.end_date, a.planned_date) < $2
+  AND NOT COALESCE(a.status = ANY($3), false) AND NOT COALESCE(a.status = ANY($4), false)
+ORDER BY a.planned_date, a.id`, since.Format(time.DateOnly), today.Format(time.DateOnly),
+		rules.Plan.PartnerOnlyStatuses, rules.PastDue.TerminalStatuses)
+	if err != nil {
+		return nil, fmt.Errorf("myplan: reading late work: %w", err)
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Reminded, error) {
+		var r Reminded
+		err := row.Scan(&r.ID, &r.TypeLabel, &r.Where, &r.Owner, &r.Day)
+		r.TypeLabel = TypeLabel(r.TypeLabel)
+		return r, err
+	})
+}
