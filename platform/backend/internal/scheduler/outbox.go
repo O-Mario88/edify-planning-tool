@@ -73,10 +73,15 @@ func outboxWorker(pool *pgxpool.Pool, writer *notificationcenter.Writer, now fun
 		HandleOutside("notification.email", notifymail.Handler{
 			Mailer: notifymail.ResendFrom(os.Getenv), BaseURL: notifymail.BaseURLFrom(os.Getenv), Kampala: kampala,
 		}.Handle).
-		HandleOutside("notification.push", pushdelivery.Handler{Senders: pushdelivery.SendersFromEnv()}.Handle).
+		HandleOutside("notification.push", pushHandler()).
 		OnDeadLetter(func(ctx context.Context, id, kind, lastError string) {
 			tellDeadLetter(ctx, pool, writer, id, kind, lastError)
 		})
+}
+
+// pushHandler sends phone and computer copies with this deployment's keys.
+func pushHandler() outbox.OwnHandler {
+	return pushdelivery.Handler{Senders: pushdelivery.SendersFromEnv()}.Handle
 }
 
 // tellDeadLetter is _notify_dead_letter: every active Admin is told.

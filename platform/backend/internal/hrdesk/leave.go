@@ -629,6 +629,13 @@ func (l *leave) approve(c *desk.Call) (desk.Answer, error) {
 		l.Name, l.Start, l.End, name), append(to, people...)...); err != nil {
 		return none, err
 	}
+	// The existing application tells everyone but the person who asked.
+	if l.User != c.Person.UserID && !slices.Contains(append(to, people...), l.User) {
+		if err := l.tell(c, "leave_approved", "high", "Leave Request Approved", fmt.Sprintf(
+			"Your request for %s from %s to %s is approved.", l.spokenKind(), l.Start, l.End), l.User); err != nil {
+			return none, err
+		}
+	}
 	years := []string{}
 	for _, d := range []string{l.Start, l.End} {
 		if day, ok := desk.ISODay(d); ok {

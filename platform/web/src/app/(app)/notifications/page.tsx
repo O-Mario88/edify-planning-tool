@@ -3,6 +3,7 @@ import { NotificationButton } from '@/components/notifications/NotificationButto
 import { NotificationStatusAction } from '@/gen/edify/screens/v1/notification_center_pb';
 import { BUTTON_OUTLINE } from '@/components/blocks/buttons';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Code, ConnectError } from '@connectrpc/connect';
 
@@ -13,7 +14,7 @@ import { FilterBar } from '@/components/blocks/FilterBar';
 import { KpiStrip } from '@/components/blocks/KpiStrip';
 import { PageHeader } from '@/components/blocks/PageHeader';
 import { Pager } from '@/components/blocks/Pager';
-import { DeliverySettings } from '@/components/notifications/DeliverySettings';
+import { PushToggle } from '@/components/notifications/PushToggle';
 import { NotMovedYet } from '@/components/page/NotMovedYet';
 import { NotificationList } from '@/components/notifications/NotificationList';
 import { asReader } from '@/lib/auth';
@@ -47,7 +48,11 @@ function isUnavailable(error: unknown): boolean {
  * (NotificationCenterService; docs/migration/43-notifications.md).
  */
 export default async function NotificationsPage({ searchParams }: { searchParams: Search }) {
-  const query = notificationQuery(await searchParams);
+  const search = await searchParams;
+  const query = notificationQuery(search);
+  // A tap on a notification that could not go on to its record.
+  const told = search.gone === '1' ? 'What that notification was about is no longer there. It is kept here as history.'
+    : search.role === '1' ? 'That notification is for another of your roles. Switch role to open it.' : '';
   const existingWebUrl = environment().existingWebUrl;
   const answer = await asReader(async (token): Promise<GetNotificationCenterResponse | null> => {
     try {
@@ -75,6 +80,13 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         <NotificationButton action={NotificationStatusAction.READ_ALL} className={BUTTON_OUTLINE}>Mark All Read</NotificationButton>
         <NotificationButton action={NotificationStatusAction.ARCHIVE_READ} className={BUTTON_OUTLINE}>Archive All Read</NotificationButton>
       </PageHeader>
+      {told ? <p role="status" className="card p-4 text-[13px] font-semibold">{told}</p> : null}
+      <section id="delivery-settings" aria-label="Notifications on this device" className="card space-y-2 p-4">
+        <PushToggle />
+        <Link href="/settings/notifications" className="inline-block text-[13px] font-bold text-[var(--brand-primary-text)] hover:underline">
+          Choose what you are told about, quiet hours and email →
+        </Link>
+      </section>
       <KpiStrip strip={notificationStrip(answer)} />
       <FilterBar
         action={NOTIFICATIONS_PATH}
@@ -102,7 +114,6 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         <NotificationList items={answer.notifications} existingWebUrl={existingWebUrl} />
         {pager ? <Pager pager={pager} /> : null}
       </Card>
-      {answer.delivery ? <DeliverySettings delivery={answer.delivery} existingWebUrl={existingWebUrl} /> : null}
     </div>
   );
 }

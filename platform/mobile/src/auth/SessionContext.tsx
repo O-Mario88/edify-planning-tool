@@ -20,6 +20,7 @@ import {
 import type { CodeChallenge } from './identityClient';
 import { KEYSTORE_UNREADABLE, afterFailedCheck, type SessionState } from './launch';
 import type { TokenStore } from './tokenStore';
+import { endPhone } from '../push/phone';
 
 export type { SessionState } from './launch';
 
@@ -195,13 +196,15 @@ export function SessionProvider({ environment, tokenStore, children }: ProviderP
   // Signing out forgets the tokens on this phone at once and ends the session
   // on the server too, so the refresh token cannot be used again.
   const signOut = useCallback(async () => {
+    // While the sign-in still answers: this phone stops being told things.
+    await endPhone(api);
     const stored = await tokenStore.load();
     await tokenStore.clear();
     setState({ status: 'signedOut', notice: '' });
     if (stored) {
       void revokeSession(signInTransport, stored.refreshToken);
     }
-  }, [signInTransport, tokenStore]);
+  }, [api, signInTransport, tokenStore]);
 
   const retry = useCallback(async () => {
     setState({ status: 'loading' });

@@ -330,7 +330,13 @@ func executeJob(
 	case "activity_reminders":
 		push := plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy
 		return inTx(ctx, pool, func(tx pgx.Tx) (int, error) {
-			return notificationjobs.ActivityReminders(ctx, tx, now, loc, notificationjobs.Notices{Push: push})
+			notices := notificationjobs.Notices{Push: push}
+			sent, err := notificationjobs.ActivityReminders(ctx, tx, now, loc, notices)
+			if err != nil {
+				return sent, err
+			}
+			more, err := notificationjobs.Attention(ctx, tx, now, loc, notices)
+			return sent + more, err
 		})
 
 	case "daily_plan_notifications":

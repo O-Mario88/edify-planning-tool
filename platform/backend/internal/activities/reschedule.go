@@ -584,6 +584,29 @@ func (s *Service) afterMove(ctx context.Context, pl *movePlan, rowID int64) {
 	}
 }
 
+// tellMovedOwner tells whoever answers for the work that someone else moved
+// it. The existing application says nothing (owner, 2026-12-26: "Activity
+// rescheduled" reaches the assigned person's phone).
+func (s *Service) tellMovedOwner(ctx context.Context, pl *movePlan) {
+	if pl.ownerUID == "" || pl.ownerUID == pl.p.UserID || sameDay(pl.a.plannedDate, pl.newDay) {
+		return
+	}
+	what := pl.school.Name
+	if pl.session {
+		what = pl.clusterName
+	}
+	if what == "" {
+		what = "An activity"
+	}
+	body := fmt.Sprintf("%s moved from %s to %s.", what, pl.a.plannedDate.Format("2 Jan 2006"), pl.newDay.Format("2 Jan 2006"))
+	if err := s.sendNotice(ctx, pl.a.id, pl.p.UserID, pl.origin, scheduledNotice{
+		title: "Activity rescheduled", body: body, event: "activity_rescheduled", category: planningCategory,
+		contextType: activityContext, route: "/my-plan/" + pl.a.id, label: planNoticeLabel, recipient: pl.ownerUID,
+	}); err != nil {
+		s.logger.Warn("activities: the owner was not told of the move", "activity", pl.a.id, "err", err)
+	}
+}
+
 // markOwnerYears is ledger_sync's marks on commit: the owner for the year of
 // the day left and of the day joined, distinct and sorted, in one statement
 // (_write_marks' bulk upsert), so the ledger's ids advance as Django's do.

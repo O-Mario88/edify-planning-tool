@@ -67,11 +67,13 @@ import { ClusterLeadershipService } from '../gen/edify/clusters/v1/leadership_pb
 type Fields<T> = Partial<Omit<T, '$typeName' | '$unknown'>>;
 import type { DescMessage, MessageInitShape, MessageShape } from '@bufbuild/protobuf';
 
-import { ApiError, callUnary, postFile } from './connect';
+import { ApiError, callJson, callUnary, postFile } from './connect';
 import type { UnaryMethod } from './connect';
 import type { ConnectTransport } from './connect';
 
 export interface EdifyApi {
+  /** The gateway's JSON addresses (this phone's notifications). */
+  json<T>(method: 'GET' | 'POST', path: string, body?: object): Promise<T>;
   getSession(): Promise<Session>;
   listMySchools(options: { page: number; pageSize: number; search: string }): Promise<ListMySchoolsResponse>;
   getMyPortfolioSummary(): Promise<GetMyPortfolioSummaryResponse>;
@@ -222,6 +224,9 @@ export function createEdifyApi(transport: ConnectTransport): EdifyApi {
         throw new ApiError('The file could not be kept. Try again.', 'unavailable', '', '');
       }
       return id;
+    },
+    json(method, path, body) {
+      return callJson(transport, method, path, body);
     },
     getExport(jobId) {
       return callUnary(transport, ExportService.method.getExport, { jobId });

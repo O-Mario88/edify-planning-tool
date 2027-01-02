@@ -11,7 +11,7 @@ import { environment } from './lib/environment';
 import { isFileAddress } from './lib/fileAddress';
 import { ACCESS_COOKIE } from './lib/session';
 
-const PUBLIC = [/^\/login$/, /^\/reset-password\/?$/, /^\/offline\/?$/, /^\/sw\.js$/, /^\/field-outbox\.js$/, /^\/auth\//, /^\/_next\//, /^\/favicon/, /^\/static\//];
+const PUBLIC = [/^\/login$/, /^\/reset-password\/?$/, /^\/offline\/?$/, /^\/sw\.js$/, /^\/manifest\.webmanifest$/, /^\/field-outbox\.js$/, /^\/auth\//, /^\/_next\//, /^\/favicon/, /^\/static\//];
 
 /*
  * The school loan application and the pages its emailed links open. They

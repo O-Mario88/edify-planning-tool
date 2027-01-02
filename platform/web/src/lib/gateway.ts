@@ -9,6 +9,7 @@ import type { DescService } from '@bufbuild/protobuf';
 
 import { ErrorDetailSchema } from '@/gen/edify/common/v1/common_pb';
 
+import { GatewayHttpError } from './gatewayJson';
 import { environment } from './environment';
 
 const TIMEOUT_MS = 20_000;
@@ -43,6 +44,7 @@ export function gatewayClient<T extends DescService>(service: T, token?: string,
 
 /** The gateway no longer accepts the access token: renew or sign in again. */
 export function isUnauthenticated(error: unknown): boolean {
+  if (error instanceof GatewayHttpError) return error.status === 401;
   return error instanceof ConnectError && error.code === Code.Unauthenticated;
 }
 
