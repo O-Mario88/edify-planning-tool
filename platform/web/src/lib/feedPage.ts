@@ -70,7 +70,7 @@ export function redirectOf(target: string, path: string, query: Readonly<Record<
 
 /** The paths src/app answers with a route handler (a route.ts), not a page. */
 const ROUTE_HANDLER_PATH =
-  /^\/(?:api|apply|auth|country-admin|exports|loan-applications\/apply|maplibre-worker\.mjs|offline|page-parts|route-planner|ssa\/upload\/template|sw\.js)(?:[/?#]|$)/;
+  /^\/(?:api|apply|auth|country-admin|exports|loan-applications\/apply|manifest\.webmanifest|maplibre-worker\.mjs|notifications\/[^/?#]+\/open|offline|page-parts|route-planner|ssa\/upload\/template|sw\.js)(?:[/?#]|$)/;
 
 /** The paths the proxy hands to the export route: a page's export or PDF. */
 const FILE_PATH = /\/(?:export|pdf)\/?(?:[?#]|$)/;

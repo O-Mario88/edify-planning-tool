@@ -39,6 +39,14 @@
       "expo-font",
       "expo-sharing",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-notification-icon.png",
+          "color": "#062847",
+          "defaultChannel": "edify"
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#062847",

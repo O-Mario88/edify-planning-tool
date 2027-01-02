@@ -3,6 +3,8 @@ package notificationcenter
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"os"
 	"strings"
 	"time"
 
@@ -10,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/noticesettings"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pushqueue"
 )
 
 // Delivery is one workflow notification to insert natively in Go through
@@ -38,6 +42,7 @@ type Delivery struct {
 type Writer struct {
 	pool *pgxpool.Pool
 	now  func() time.Time
+	push pushqueue.Readiness
 }
 
 // NewWriter builds a native notification writer over pool.
@@ -45,7 +50,7 @@ func NewWriter(pool *pgxpool.Pool, now func() time.Time) *Writer {
 	if now == nil {
 		now = time.Now
 	}
-	return &Writer{pool: pool, now: now}
+	return &Writer{pool: pool, now: now, push: pushqueue.From(os.Getenv, os.ReadFile)}
 }
 
 // Deliver writes one notification idempotently. Returns true when a new row
@@ -78,11 +83,21 @@ SELECT gateway_notifications.deliver($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $1
 		}
 	}
 	if created {
-		// email_delivery._email_on_save: a new notice someone sent, or an
-		// urgent one, is emailed in the same transaction.
-		if _, err := tx.Exec(ctx, `SELECT gateway_notifications.queue_email_copy($1, true, false, $2, $3, $4)`,
-			id, cuid.New(), cuid.New(), now); err != nil {
-			return false, fmt.Errorf("notificationcenter: queueing the email copy: %w", err)
+		// Its email copy, where its kind is one the recipient has by email,
+		// and its phone copies, in the same transaction. A phone copy that
+		// cannot be queued never undoes the notice.
+		wanted, err := noticesettings.EmailsNotice(ctx, tx, id)
+		if err != nil {
+			return false, err
+		}
+		if wanted {
+			if _, err := tx.Exec(ctx, `SELECT gateway_notifications.queue_email_copy($1, true, true, $2, $3, $4)`,
+				id, cuid.New(), cuid.New(), now); err != nil {
+				return false, fmt.Errorf("notificationcenter: queueing the email copy: %w", err)
+			}
+		}
+		if err := w.push.QueueCopy(ctx, tx, id, d.RecipientID, now); err != nil {
+			slog.WarnContext(ctx, "notificationcenter: the notice's phone copy was not queued", slog.String("error", err.Error()))
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
