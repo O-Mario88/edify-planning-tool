@@ -30,6 +30,8 @@ interface AppShellProps {
   readonly hasInbox?: boolean;
   /** A short status in the top bar (offline, captures waiting to sync) and where it leads. */
   readonly status?: { readonly label: string; readonly url: string; readonly isWarning: boolean } | null;
+  /** Unread notifications: a dot on More, as on the web's bottom bar. */
+  readonly unread?: number;
   readonly children: ReactNode;
 }
 
@@ -37,7 +39,7 @@ function pathOf(url: string): string {
   return url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
 }
 
-export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInbox = true, status = null, children }: AppShellProps) {
+export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInbox = true, status = null, unread = 0, children }: AppShellProps) {
   const { colors, isDark, toggle } = useTheme();
   const insets = useSafeAreaInsets();
   const active = pathOf(activeUrl);
@@ -158,11 +160,14 @@ export function AppShell({ bottom, activeUrl, onOpen, initials, onSearch, hasInb
           onPress={() => onOpen(MENU_URL, 'More')}
           style={styles.tab}
           accessibilityRole="tab"
-          accessibilityLabel="More"
+          accessibilityLabel={unread > 0 ? `More, ${unread} unread notifications` : 'More'}
           accessibilityState={{ selected: !inBar }}
         >
           <View style={[styles.activeMark, !inBar && { backgroundColor: colors.primary }]} />
-          <Menu size={ICON_SIZE} color={inBar ? colors.textMuted : colors.primary} />
+          <View>
+            <Menu size={ICON_SIZE} color={inBar ? colors.textMuted : colors.primary} />
+            {unread > 0 ? <View style={styles.dot} /> : null}
+          </View>
           <Text style={[styles.tabLabel, { color: inBar ? colors.textMuted : colors.primary }]}>More</Text>
         </Pressable>
       </View>
@@ -201,5 +206,6 @@ const styles = StyleSheet.create({
     width: ACTIVE_MARK_WIDTH,
     backgroundColor: 'transparent',
   },
+  dot: { position: 'absolute', top: -3, right: -5, width: 8, height: 8, borderRadius: radius.pill, backgroundColor: '#ef4444' },
   tabLabel: { fontFamily: fonts.semibold, fontSize: type.body },
 });

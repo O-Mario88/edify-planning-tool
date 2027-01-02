@@ -5,9 +5,11 @@ interface SvgIconProps {
   readonly xml: string;
   readonly size: number;
   readonly color: string;
+  /** The stroke of an icon that names none of its own. */
+  readonly stroke?: number;
 }
 
-const DEFAULT_STROKE = 'stroke-width="1.8"';
+const DEFAULT_STROKE = 1.8;
 const HTML_ONLY_ATTRIBUTES = /\s(?:class|aria-hidden|focusable)="[^"]*"/g;
 
 /**
@@ -16,7 +18,7 @@ const HTML_ONLY_ATTRIBUTES = /\s(?:class|aria-hidden|focusable)="[^"]*"/g;
  * icon there. Icons that take their stroke width from the web's stylesheet
  * are given it here.
  */
-export function SvgIcon({ xml, size, color }: SvgIconProps) {
+export function SvgIcon({ xml, size, color, stroke = DEFAULT_STROKE }: SvgIconProps) {
   if (!xml.startsWith('<svg')) {
     return null;
   }
@@ -24,6 +26,6 @@ export function SvgIcon({ xml, size, color }: SvgIconProps) {
   const cleaned = xml.replace(HTML_ONLY_ATTRIBUTES, '');
   const drawing = cleaned.includes('stroke-width')
     ? cleaned
-    : cleaned.replace('<svg', `<svg ${DEFAULT_STROKE}`);
+    : cleaned.replace('<svg', `<svg stroke-width="${stroke}"`);
   return <SvgXml xml={drawing} width={size} height={size} color={color} />;
 }

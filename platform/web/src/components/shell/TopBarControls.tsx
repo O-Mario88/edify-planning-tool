@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import { badgeCount } from '@/lib/badgeCount';
 import { applyThemeClass, chooseTheme, subscribeThemePreference } from '@/lib/themePreference';
 
 import { Icon } from './icons';
@@ -215,7 +216,7 @@ export const MORE_PATH = '/more';
  * same mobile navigation as the app, not the old blue sidebar): the bottom
  * bar's More tab, and the top bar's menu button at tablet width, open it.
  */
-export function PhoneMenu({ asTab = false }: { asTab?: boolean }) {
+export function PhoneMenu({ asTab = false, unread = 0 }: { asTab?: boolean; unread?: number }) {
   const current = usePathname() === MORE_PATH;
   if (asTab) {
     return (
@@ -224,8 +225,15 @@ export function PhoneMenu({ asTab = false }: { asTab?: boolean }) {
         aria-current={current ? 'page' : undefined}
         className={`relative flex h-16 flex-col items-center justify-center gap-1 text-[12px] font-semibold ${current ? 'text-[var(--brand-primary)] before:absolute before:left-1/4 before:right-1/4 before:top-0 before:h-[3px] before:rounded-b before:bg-[var(--brand-primary)]' : 'text-[var(--edify-text)]'}`}
       >
-        <Icon name="menu" className="h-6 w-6" />
-        <span>More</span>
+        <span className="relative">
+          <Icon name="menu" className="h-6 w-6" />
+          {/* Unread notifications, as the existing bottom bar's dot says them. */}
+          {unread > 0 ? <span data-more-dot aria-hidden="true" className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-[var(--edify-danger)]" /> : null}
+        </span>
+        <span>
+          More
+          {unread > 0 ? <span className="sr-only">, {badgeCount(unread)} unread notifications</span> : null}
+        </span>
       </Link>
     );
   }

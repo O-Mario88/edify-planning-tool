@@ -71,10 +71,12 @@ export function heroKeys(keys: readonly string[], roleTitle: string): readonly s
   return [];
 }
 
-/** The overview's figures with the role's heroes first, each marked. */
-export function heroFirst(cards: readonly HomeFigureCard[], roleTitle: string): (HomeFigureCard & { hero: boolean })[] {
+/** The overview's figures with the role's heroes first, each marked. A phone
+ *  draws no heroes: its four tiles keep the order they came in, `place`
+ *  (owner, 2026-12-26). */
+export function heroFirst(cards: readonly HomeFigureCard[], roleTitle: string): (HomeFigureCard & { hero: boolean; place: number })[] {
   const heroes = heroKeys(cards.map((c) => c.key), roleTitle);
-  const marked = cards.map((c) => ({ ...c, hero: heroes.includes(c.key) }));
+  const marked = cards.map((c, place) => ({ ...c, hero: heroes.includes(c.key), place }));
   return [
     ...heroes.flatMap((key) => marked.filter((c) => c.key === key)),
     ...marked.filter((c) => !c.hero),
@@ -88,6 +90,14 @@ export function homeHeader(home: GetHomeResponse): { eyebrow: string; title: str
     title: home.firstName ? `${home.greeting}, ${home.firstName}` : home.greeting,
     description: 'What needs you now, what is coming up, and where to go next.',
   };
+}
+
+/** The link to the To-Do page beside Priority actions, as the existing Home
+ *  words it: "To-Dos 129" for a role whose rows are its own list (their
+ *  figures come later), "View all 12" where the rows are the first To-Dos. */
+export function todosLink(total: number | undefined, hasOwnRows: boolean): string {
+  if (!total) return '';
+  return `${hasOwnRows ? 'To-Dos' : 'View all'} ${total}`;
 }
 
 /** The overview's date: "Thu, Nov 19 · FY2027". */

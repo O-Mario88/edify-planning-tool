@@ -1,14 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { Fragment } from 'react';
+import type { CSSProperties } from 'react';
 
-import type { HomePriorityRow, HomeUpcoming } from '@/gen/edify/screens/v1/home_pb';
+import type { HomePriorityRow, HomeShortcut, HomeUpcoming } from '@/gen/edify/screens/v1/home_pb';
 import { AppOnly } from '@/components/page/AppOnly';
 import { NotMovedYet } from '@/components/page/NotMovedYet';
 import { environment } from '@/lib/environment';
 import { TodayScreen } from '@/components/today/TodayScreen';
 import { askHome } from '@/lib/homeData';
-import { heroFirst, homeDate, homeFigures, homeHeader } from '@/lib/homeScreen';
+import { heroFirst, homeDate, homeFigures, homeHeader, todosLink } from '@/lib/homeScreen';
 import type { HomeFigureCard } from '@/lib/homeScreen';
 import { safeIcon } from '@/lib/icon';
 
@@ -120,6 +122,17 @@ function PriorityItem({ row }: { row: HomePriorityRow }) {
   );
 }
 
+function Shortcut({ shortcut, className }: { shortcut: HomeShortcut; className?: string }) {
+  return (
+    <li className={className}>
+      <Link href={shortcut.url} className="edify-home__shortcut">
+        <SentIcon svg={shortcut.iconSvg} className="edify-home__shortcut-glyph" />
+        <span className="edify-home__shortcut-label">{shortcut.label}</span>
+      </Link>
+    </li>
+  );
+}
+
 function UpcomingItem({ item }: { item: HomeUpcoming }) {
   return (
     <li>
@@ -163,8 +176,8 @@ function Empty({ title, copy, cta }: { title: string; copy: string; cta?: boolea
 
 /*
  * Home, as the existing Home draws it (templates/pages/home/index.html and
- * partials/home/*) less the phone's greeting band, from the gateway's
- * HomeScreenService answers: the greeting, Today's overview, the priority actions, Quick access and the
+ * partials/home/*), from the gateway's HomeScreenService answers: the
+ * greeting, Today's overview, the priority actions, Quick access and the
  * reader's upcoming activities. A reader who does not use Home is sent where
  * they start.
  */
@@ -177,19 +190,34 @@ export default async function HomePage() {
   // checked against this page's own figures and rows for a CCEO before it
   // replaced it; every other role keeps this page until its Home is rebuilt.
   if (REDESIGNED.has(answer.parts.role)) return <TodayScreen parts={answer.parts} />;
-  const { home, queue, figures, total } = answer.parts;
+  const { home, phoneShortcuts, queue, figures, total } = answer.parts;
   const header = homeHeader(home);
   const cards = heroFirst(homeFigures(home.figures, figures), home.roleTitle);
   const heroes = cards.filter((c) => c.hero).length;
   const rows = queue.priorityRows;
+  const toDos = todosLink(total, queue.todoFiguresLater);
   return (
     <div className="edify-home" data-mobile-family="home" data-page="/home">
-      {/* A phone's Home opens on the work (owner, 2026-11-19: drop the
-          greeting band on phones): the role and the greeting on two quiet
-          lines; from 64rem the page header below takes their place. */}
-      <header className="lg:hidden" style={{ padding: '0.75rem var(--home-gutter) 0.25rem' }}>
-        <p className="text-ds-caption font-semibold text-ds-text-muted">{header.eyebrow}</p>
-        <h1 className="mt-0.5 text-ds-title font-bold text-ds-text">{header.title}</h1>
+      {/* A phone's Home opens on the greeting band (owner, 2026-12-26, from
+          the existing Home: "this is the mobile homepage I want"; it had been
+          dropped on 2026-11-19). From 64rem the page header below takes its
+          place (home.css). */}
+      <header className="edify-home__hero edify-inverse-surface">
+        <div className="edify-home__wordmark">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="edify-home__wordmark-logo" src="/static/images/logo.png" alt="Edify" width={72} height={30} />
+          <span className="edify-home__wordmark-rule" aria-hidden="true" />
+          <span className="edify-home__wordmark-product">
+            Planning &amp;
+            <br />
+            Monitoring
+          </span>
+        </div>
+        <h1 className="edify-page-title edify-home__greeting">
+          <span className="edify-home__greeting-words">{header.title}</span>
+        </h1>
+        <p className="edify-home__subtitle">Here’s what needs you today</p>
+        {home.roleTitle ? <p className="edify-home__role">{home.roleTitle}</p> : null}
       </header>
       <header className="edify-page-header edify-home__desk-head mobile-home-hide">
         <div className="edify-page-header__lead">
@@ -209,7 +237,7 @@ export default async function HomePage() {
         </div>
         <ul className="edify-home__figures" role="list" data-count={cards.length} data-heroes={heroes || undefined}>
           {cards.map((card) => (
-            <li key={card.key} data-home-hero={card.hero || undefined}>
+            <li key={card.key} data-home-hero={card.hero || undefined} style={{ '--home-figure-place': card.place } as CSSProperties}>
               <Figure card={card} />
             </li>
           ))}
@@ -223,9 +251,9 @@ export default async function HomePage() {
             </span>
             Priority actions
           </h2>
-          {total ? (
+          {toDos ? (
             <Link href="/todos" className="edify-home__see-all">
-              View all {total}
+              {toDos}
               <Glyph name="arrow" />
             </Link>
           ) : null}
@@ -253,14 +281,16 @@ export default async function HomePage() {
                 </h2>
               </div>
               <ul className="edify-home__shortcuts" role="list">
-                {home.shortcuts.map((s) => (
-                  <li key={s.url}>
-                    <Link href={s.url} className="edify-home__shortcut">
-                      <SentIcon svg={s.iconSvg} className="edify-home__shortcut-glyph" />
-                      <span className="edify-home__shortcut-label">{s.label}</span>
-                    </Link>
-                  </li>
-                ))}
+                {home.shortcuts.map((s, i) => {
+                  const phone = phoneShortcuts[i];
+                  if (!phone || phone.url === s.url) return <Shortcut key={s.url} shortcut={s} />;
+                  return (
+                    <Fragment key={s.url}>
+                      <Shortcut shortcut={phone} className="lg:hidden" />
+                      <Shortcut shortcut={s} className="max-lg:hidden" />
+                    </Fragment>
+                  );
+                })}
               </ul>
             </section>
           ) : null}
