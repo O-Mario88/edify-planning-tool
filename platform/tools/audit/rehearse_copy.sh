@@ -51,7 +51,7 @@ export EDIFY_ENV=test EDIFY_ADMIN_DATABASE_URL="$url" EDIFY_MIGRATE_DATABASE_URL
 for pass in 1 2; do # The permission files name tables the schemas make, and the other way round.
   "$root/platform/deploy/db/apply-roles.sh" >"$out/roles-$pass.log" 2>&1 || { tail -5 "$out/roles-$pass.log" >&2; exit 1; }
   [[ $pass == 1 ]] || break
-  for schema in country_registry school_loans field_routes org_structure edtech program_lead teacher_learning; do
+  for schema in country_registry school_loans field_routes org_structure edtech program_lead teacher_learning notice_settings; do
     go run ./cmd/schemactl migrate --schema="$schema" --confirm-database="$name" >>"$out/schemas.log" 2>&1 || { tail -5 "$out/schemas.log" >&2; exit 1; }
   done
   go run ./cmd/clusterctl migrate --confirm-database="$name" >>"$out/schemas.log" 2>&1 || { tail -5 "$out/schemas.log" >&2; exit 1; }

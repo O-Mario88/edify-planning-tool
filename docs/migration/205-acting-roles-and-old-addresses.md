@@ -52,7 +52,7 @@ Old addresses:
 - An address of a form or a button, which Django answers with an error when opened, goes to its list.
 - `/projects/filter` always goes to `/projects`, with its filters.
 - A link to a coaching record that is gone says it is not available; Django shows the page and says nothing.
-- `/loans?open=` opens the loans page without the record. `/notifications/<id>/open` belongs to the phone notifications work (PR 336).
+- `/loans?open=` opens the loans page without the record. `/notifications/<id>/open` is in [202](202-phone-notifications.md).
 
 Staff profile:
 - Completed and overdue count the whole year's work. Django counts the latest 50.

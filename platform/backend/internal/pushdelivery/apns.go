@@ -94,12 +94,16 @@ func (a *APNs) Send(ctx context.Context, deviceToken string, payload orderedObje
 		}
 		return fallback
 	}
+	aps := orderedObject{{"alert", orderedObject{{"title", str("title", "")}, {"body", str("body", "")}}}}
+	if !payload.off("sound") {
+		aps = append(aps, jwtField{"sound", "default"})
+	}
+	aps = append(aps, jwtField{"thread-id", str("category", "edify")})
+	if unread, ok := payload.field("unread").(int); ok {
+		aps = append(aps, jwtField{"badge", unread})
+	}
 	body, err := encodeJSON(orderedObject{
-		{"aps", orderedObject{
-			{"alert", orderedObject{{"title", str("title", "")}, {"body", str("body", "")}}},
-			{"sound", "default"},
-			{"thread-id", str("category", "edify")},
-		}},
+		{"aps", aps},
 		{"url", str("url", "/notifications")},
 		{"id", str("id", "")},
 	})

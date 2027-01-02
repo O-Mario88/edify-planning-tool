@@ -182,8 +182,8 @@ func TestTheProgramLeadChoosesACountryEverywhere(t *testing.T) {
 	}
 	for _, path := range []string{"/dashboard", "/regional/program/countries", "/regional/program/figures/planning", "/regional/program/oversight",
 		"/country-planning-oversight", "/team-planning-oversight", "/team-performance", "/core-schools-oversight", "/cluster-oversight",
-		"/partner-oversight", "/country-map", "/priorities/master"} {
-		if f := country("rpl", path); f == nil || !strings.HasPrefix(f.GetOptions()[0].GetLabel(), "Every country") {
+		"/partner-oversight", "/country-map", "/priorities/master", "/regional/priorities", "/regional/work-plan", "/regional/program/countries/ug"} {
+		if f := country("rpl", path); f == nil || f.GetLabel() != "Country" || !strings.HasPrefix(f.GetOptions()[0].GetLabel(), "Every country") {
 			t.Errorf("%s has no Country filter: %v", path, f)
 		}
 	}
@@ -191,8 +191,10 @@ func TestTheProgramLeadChoosesACountryEverywhere(t *testing.T) {
 		t.Errorf("a Country Director is offered countries: %v", f)
 	}
 	for path, to := range map[string]string{
-		"/country-planning-oversight?country=every": "redirect: /regional/program/figures/planning",
-		"/cluster-oversight?country=every":          "redirect: /regional/program/countries",
+		"/country-planning-oversight?country=every":    "redirect: /regional/program/figures/planning",
+		"/cluster-oversight?country=every":             "redirect: /regional/program/countries",
+		"/regional/priorities?country=UG":              "redirect: /regional/program/countries/ug?tab=priorities",
+		"/regional/program/countries/ug?country=every": "redirect: /regional/program/countries",
 	} {
 		if got := r.page("rpl", path); got != to {
 			t.Errorf("%s answers %s, not %s", path, shorten(got), to)
