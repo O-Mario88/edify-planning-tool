@@ -3,6 +3,7 @@ package regional
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -58,11 +59,18 @@ func (s *Service) Supported(ctx context.Context, countries []string, fy string) 
 	return cached(ctx, s, "supported/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) ([]Support, error) { return Supported(ctx, s.db, countries, fy) })
 }
 
-// Movement is how one open school changed: its Learning Environment score
-// between the first and the last confirmed SSA, and its enrollment between
-// the first and the last year on file. Nil where there is only one.
+// Movement is how one open school changed: its Learning Environment score, and
+// its enrollment between the first and the last year on file. Nil where there
+// is nothing to compare.
+//
+// Where the school has EdTech support, Began is the first confirmed device or
+// verified training, and the score is the last one from before that day held
+// against the last one from SupportMonths after it: two assessments on the same
+// side of it say nothing about the support. Any other school's is from the
+// first to the last, as far apart as that.
 type Movement struct {
 	ID          string
+	Began       *time.Time
 	Environment *float64
 	Before, Now *int
 }
@@ -70,12 +78,17 @@ type Movement struct {
 // Movements are every open school's.
 func (s *Service) Movements(ctx context.Context, countries []string) (map[string]Movement, error) {
 	return cached(ctx, s, "movements/"+strings.Join(countries, ","), func(ctx context.Context) (map[string]Movement, error) {
-		rows, err := s.db.Query(ctx, `WITH `+placed+`, score AS (SELECT r.school_id, x.score, r.date_of_ssa, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa, r.id) AS up, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa DESC, r.id DESC) AS down
-   FROM ssa_record r JOIN ssa_score x ON x.ssa_record_id = r.id AND x.intervention = 'learning_environment' WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND r.`+inPlaced+`),
- moved AS (SELECT a.school_id, (b.score - a.score)::float8 AS change FROM score a JOIN score b ON b.school_id = a.school_id AND b.down = 1 WHERE a.up = 1 AND b.date_of_ssa > a.date_of_ssa),
+		rows, err := s.db.Query(ctx, `WITH `+placed+`, `+taught+`, began AS (SELECT school_id, min(day) AS day FROM (
+   SELECT school_id, deployed_on AS day FROM impact_edtech_deployment WHERE deleted_at IS NULL AND verification_status = 'confirmed' AND asset_type IN `+DevicesSQL+` AND `+inPlaced+`
+   UNION ALL SELECT school, day FROM taught WHERE verified AND course <> 'LEARNER_CENTERED_APPROACHES') x GROUP BY 1),
+ score AS (SELECT r.school_id, x.score, r.date_of_ssa::date AS day, r.id FROM ssa_record r JOIN ssa_score x ON x.ssa_record_id = r.id AND x.intervention = 'learning_environment' WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND r.date_of_ssa::date <= $2::date AND r.`+inPlaced+`),
+ moved AS (SELECT p.id AS school_id, (SELECT (l.score - f.score)::float8 FROM
+    (SELECT c.score, c.day FROM score c WHERE c.school_id = p.id AND (b.day IS NULL OR c.day <= b.day) ORDER BY CASE WHEN b.day IS NULL THEN c.day END, c.day DESC, c.id LIMIT 1) f,
+    (SELECT c.score, c.day FROM score c WHERE c.school_id = p.id ORDER BY c.day DESC, c.id DESC LIMIT 1) l WHERE l.day >= COALESCE(b.day, f.day) + interval '`+strconv.Itoa(SupportMonths)+` months') AS change
+   FROM placed p LEFT JOIN began b ON b.school_id = p.id),
  years AS (SELECT DISTINCT ON (school_id, fy) school_id, fy, enrollment FROM school_enrollment_history WHERE `+inPlaced+` ORDER BY school_id, fy, recorded_at DESC),
  grew AS (SELECT school_id, (array_agg(enrollment ORDER BY fy))[1] AS before, (array_agg(enrollment ORDER BY fy DESC))[1] AS now FROM years GROUP BY 1 HAVING count(*) > 1)
-SELECT p.id, m.change, g.before, g.now FROM placed p LEFT JOIN moved m ON m.school_id = p.id LEFT JOIN grew g ON g.school_id = p.id WHERE NOT p.closed`, countries)
+SELECT p.id, b.day, m.change, g.before, g.now FROM placed p LEFT JOIN began b ON b.school_id = p.id LEFT JOIN moved m ON m.school_id = p.id LEFT JOIN grew g ON g.school_id = p.id WHERE NOT p.closed`, countries, s.today(), rules.Delivered, rules.Verified)
 		if err != nil {
 			return nil, fmt.Errorf("regional: reading how schools changed: %w", err)
 		}
@@ -115,6 +128,34 @@ type Equipment struct {
 	Reported, Confirmed, Spoken, Working int
 	InUse, Damaged                       *int
 	Last                                 *time.Time
+	// Hours is the weekly use the last confirmed check found, where it is
+	// newer than any partner's count: then it speaks for the use.
+	Hours *float64
+}
+
+// Use is what the last word on the use of some equipment said: a check's
+// hours a week, else a partner's count of what was in use.
+func Use(hours *float64, counted *int) string {
+	switch {
+	case hours != nil && *hours == 0, hours == nil && counted != nil && *counted == 0:
+		return "Not used"
+	case hours != nil && *hours == 1:
+		return "1 hour a week"
+	case hours != nil:
+		return strconv.FormatFloat(*hours, 'f', -1, 64) + " hours a week"
+	case counted != nil:
+		return count(*counted)
+	}
+	return "Not reported"
+}
+
+// LastUse is the SQL of the most weekly hours the last confirmed checks of
+// some deliveries (aliased d) found, none where nothing worked or nobody used
+// it, for those checked after a day.
+func LastUse(deliveries, after string) string {
+	return `(SELECT max(CASE WHEN k.units_functional >= 1 AND COALESCE(k.teachers_using, 0) >= 1 THEN COALESCE(k.weekly_use_hours, 0) ELSE 0 END)::float8 FROM impact_edtech_deployment d
+  JOIN LATERAL (SELECT * FROM impact_edtech_check x WHERE x.deployment_id = d.id AND x.deleted_at IS NULL AND x.verification_status = 'confirmed' ORDER BY x.checked_on DESC, x.created_at DESC, x.id LIMIT 1) k ON k.checked_on > ` + after + `
+  WHERE d.deleted_at IS NULL AND d.verification_status = 'confirmed' AND ` + deliveries + `)`
 }
 
 // Equipment is what the schools of some countries have, or one school's.
@@ -122,7 +163,7 @@ func (s *Service) Equipment(ctx context.Context, countries []string, school stri
 	return cached(ctx, s, "equipment/"+school+"/"+strings.Join(countries, ","), func(ctx context.Context) ([]Equipment, error) {
 		const where = `($2::text = '' OR school_id = $2) AND ` + inPlaced
 		rows, err := s.db.Query(ctx, `WITH `+placed+`, `+Gear("told", where, "'-infinity'::date", true)+`, `+Gear("gear", where, "'-infinity'::date", false)+`
-SELECT s.id, s.name, s.school_id, p.country, t.kind, t.loaned, t.counted IS NOT NULL, t.units, COALESCE(g.units, 0), COALESCE(g.spoken, 0), COALESCE(g.working, 0), g.in_use, g.damaged, GREATEST(g.last, t.last)
+SELECT s.id, s.name, s.school_id, p.country, t.kind, t.loaned, t.counted IS NOT NULL, t.units, COALESCE(g.units, 0), COALESCE(g.spoken, 0), COALESCE(g.working, 0), g.in_use, g.damaged, GREATEST(g.last, t.last), `+LastUse("d.school_id = t.school_id AND d.asset_type = t.kind", "COALESCE(g.counted, '-infinity'::date)")+`
  FROM told t JOIN placed p ON p.id = t.school_id JOIN school s ON s.id = t.school_id LEFT JOIN gear g ON g.school_id = t.school_id AND g.kind = t.kind ORDER BY s.name, s.id, t.kind IN `+DevicesSQL+` DESC, t.kind`, countries, school)
 		if err != nil {
 			return nil, fmt.Errorf("regional: reading the equipment: %w", err)

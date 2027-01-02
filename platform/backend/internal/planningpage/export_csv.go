@@ -55,7 +55,7 @@ func (s *Service) ExportCSV(ctx context.Context, p auth.Principal, query url.Val
 		return "", nil, false, nil
 	}
 	doors, ok := rules.Doors[p.ActiveRole]
-	if !ok || !doors.Page || p.ActiveRole == oversightRole {
+	if !ok || !doors.Page || ownPlans[p.ActiveRole] {
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	// require_export_permission, inside the page's own door.

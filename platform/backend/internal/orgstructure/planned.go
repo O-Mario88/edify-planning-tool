@@ -16,6 +16,12 @@ var planned = map[string][]string{
 		"REGIONAL_PL_TRAINING", "REGIONAL_CCEO_TRAINING", "REGIONAL_TRAINING_OF_TRAINERS", "REGIONAL_STAFF_ORIENTATION", "REGIONAL_STAFF_COACHING", "REGIONAL_LEADERSHIP_COACHING", "REGIONAL_CORE_SCHOOL_VISIT", "REGIONAL_CHAMPION_SCHOOL_VISIT",
 		"REGIONAL_JOINT_FIELD_VISIT", "REGIONAL_CLUSTER_SUPPORT", "REGIONAL_SSA_VERIFICATION", "REGIONAL_PARTNER_OBSERVATION", "REGIONAL_QUALITY_ASSESSMENT", "REGIONAL_RESEARCH", "REGIONAL_PROGRAM_DOCUMENTATION", "REGIONAL_DONOR_VISIT", "REGIONAL_CONFERENCE",
 	},
+	// These are shared with the Regional Program Lead: the same visit or
+	// workshop, about technology.
+	RETL: {
+		"REGIONAL_COUNTRY_SUPPORT", "REGIONAL_JOINT_FIELD_VISIT", "REGIONAL_CORE_SCHOOL_VISIT", "REGIONAL_COUNTRY_REVIEW", "REGIONAL_STRATEGY_MEETING", "REGIONAL_PLANNING_MEETING", "REGIONAL_PARTNER_REVIEW", "REGIONAL_STAKEHOLDER_MEETING",
+		"REGIONAL_TRAINING_OF_TRAINERS", "REGIONAL_LEARNING_EXCHANGE", "REGIONAL_DONOR_VISIT", "REGIONAL_CONFERENCE",
+	},
 	// A meeting with a lender is a partner review too.
 	BTO: {"REGIONAL_PARTNER_REVIEW"},
 }
@@ -30,15 +36,27 @@ var notOversight = []string{
 	"REGIONAL_STAKEHOLDER_MEETING", "REGIONAL_DONOR_VISIT", "REGIONAL_CONFERENCE", "REGIONAL_RESEARCH", "REGIONAL_PROGRAM_DOCUMENTATION", "REGIONAL_RESOURCE_PREPARATION",
 }
 
+// notTechnology are the open activities the Regional EdTech Lead does not
+// plan: reports are written on their own page, and the rest are the country
+// team's.
+var notTechnology = []string{
+	"REGIONAL_ANNUAL_REPORT", "REGIONAL_WEEKLY_UPDATE", "REGIONAL_IMPACT_ASSESSMENT", "REGIONAL_IMPLEMENTATION_ASSESSMENT", "REGIONAL_TRAINING_VERIFICATION", "REGIONAL_SCHOOL_LEADER_MEETING", "REGIONAL_PROPRIETOR_MEETING",
+	"REGIONAL_CCEO_MEETING", "REGIONAL_RESOURCE_PREPARATION", "REGIONAL_REFRESHER_TRAINING", "REGIONAL_CLASSROOM_OBSERVATION",
+}
+
 // LeadershipCoaching is the catalogue's coaching of Program Leads.
 const LeadershipCoaching = "REGIONAL_LEADERSHIP_COACHING"
 
 // ClosedActivities are the catalogue codes a position does not plan: those
-// that are another's, and for the Regional Program Lead what is not oversight.
+// that are another's, and what is not the Regional Program Lead's or the
+// Regional EdTech Lead's work.
 func ClosedActivities(position string) []string {
 	out := []string{}
 	if position == RPL {
 		out = append(out, notOversight...)
+	}
+	if position == RETL {
+		out = append(out, notTechnology...)
 	}
 	for key, codes := range planned {
 		if key == position {

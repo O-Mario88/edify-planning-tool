@@ -36,10 +36,6 @@ func (s *Service) officerHome(ctx context.Context, p auth.Principal) (*screensv1
 	}
 	what := pagedraw.Table("What needs you", "Nothing is waiting for you.", "Matter", "Why", "")
 	what.Rows = needs
-	verified := "—"
-	if done := t.UseSeen; done+t.UseDue > 0 {
-		verified = strconv.Itoa(done) + " of " + strconv.Itoa(done+t.UseDue)
-	}
 	lenders, err := s.byLender(ctx, "", list, on)
 	if err != nil {
 		return nil, err
@@ -61,7 +57,7 @@ func (s *Service) officerHome(ctx context.Context, p auth.Principal) (*screensv1
 	page := &screensv1.GetPageResponse{WebPath: OfficerHome, Header: &screensv1.PageHeader{Title: "Business Transformation", Description: about}, Blocks: []*screensv1.PageBlock{pagedraw.Block(what),
 		pagedraw.Strip("", metric("Schools financed", desk.Thousands(int64(t.Schools)), plural(t.Loans, "loan", "loans"), LoansPath, ""),
 			metric("Principal left", short(t.Outstanding), "", LoansPath+"?show=active", ""), metric("Collected of what was due", percent(t.Collected()), "to date", "", ""),
-			metric("Overdue", short(t.Overdue), plural(t.Late, "loan", "loans"), LoansPath+"?show=overdue", map[bool]string{true: "danger"}[t.Late > 0]), metric("Paid out", short(t.Disbursed), "", LoansPath, ""), metric("Use checked at the school", verified, "of those due", LoansPath+"?show=verify", ""))}}
+			metric("Overdue", short(t.Overdue), plural(t.Late, "loan", "loans"), LoansPath+"?show=overdue", map[bool]string{true: "danger"}[t.Late > 0]), metric("Paid out", short(t.Disbursed), "", LoansPath, ""), metric("Use checked at the school", t.UseChecked(), "of those due", LoansPath+"?show=verify", ""))}}
 	page.Blocks = append(page.Blocks, reportedOnly(t)...)
 	page.Blocks = append(page.Blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Segments{Segments: seg}})
 	return page, nil
@@ -150,8 +146,8 @@ func (s *Service) officerNeeds(ctx context.Context, list []Loan, t Totals, on ti
 			out = append(out, row(linked(l.Mfi+" wrote about "+l.School, LoansPath+"/"+l.ID), text(words), acts(button("", "Reply", LoansPath+"/"+l.ID+"/note", false))))
 		}
 	}
-	if t.UseDue > 0 {
-		out = append(out, row(linked(plural(t.UseDue, "loan's use is", "loans' use is")+" not checked at the school", LoansPath+"?show=verify"), text("The check is on the school officer's To-Do list"), acts(open("Open", LoansPath+"?show=verify"))))
+	if t.ToVerify > 0 {
+		out = append(out, row(linked(plural(t.ToVerify, "loan's use is", "loans' use is")+" not checked at the school", LoansPath+"?show=verify"), text("The check is on the school officer's To-Do list"), acts(open("Open", LoansPath+"?show=verify"))))
 	}
 	return s.supportNeeds(ctx, out, on)
 }

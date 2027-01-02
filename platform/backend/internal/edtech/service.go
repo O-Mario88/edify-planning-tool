@@ -1,6 +1,7 @@
 package edtech
 
 import (
+	"cmp"
 	"context"
 	"net/url"
 	"slices"
@@ -32,6 +33,11 @@ type Service struct {
 	Notices  *notificationcenter.Writer
 	// region counts what the pages show, the same way the region's do.
 	region *regional.Service
+	// Others gives what the other countries' copies sent last; nil where this
+	// copy holds every country.
+	Others Others
+	// Tasks is a person's whole To-Do list, for the Home.
+	Tasks Tasks
 }
 
 // NewService is the pages over db; region is the region's own pages, whose
@@ -43,7 +49,7 @@ func NewService(db schooldirectory.Querier, now func() time.Time, region *region
 // Routes are the EdTech saves.
 func (s *Service) Routes() []desk.Route {
 	out := []desk.Route{}
-	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms(), partnerWorkForms(), deliveryForms(), loanForms(), followForms(), onlineForms(), innovationForms(), exhibitionForms()) {
+	for _, a := range slices.Concat(planForms(), documentForms(), targetForms(), schoolForms(), partnerForms(), reviewForms(), peopleForms(), settingForms(), programForms(), partnerWorkForms(), deliveryForms(), loanForms(), followForms(), onlineForms(), innovationForms(), exhibitionForms(), askForms()) {
 		out = append(out, s.route(a))
 	}
 	return out
@@ -61,6 +67,8 @@ type view struct {
 	// those chosen among them.
 	allowed, countries []place
 	country, tab, fy   string
+	// part is the section of the tab that an old address asked for.
+	part string
 	// sold are the countries with a solution approved, as far as asked.
 	sold map[string]bool
 }
@@ -71,6 +79,9 @@ type page struct {
 	reads func(*reader, string) bool
 	opens func(*reader) bool
 	tabs  [][2]string
+	// parts are old tabs that are now a part of another, which their address
+	// still opens.
+	parts map[string]string
 	// shows, when set, is whether the reader has a tab.
 	shows func(*view, string) bool
 	build func(*view, []string) (*screensv1.GetPageResponse, error)
@@ -88,11 +99,19 @@ func init() {
 		"documents": {reads: watches, opens: approves, build: (*view).document},
 		"oversight": {reads: watches, tabs: [][2]string{{"countries", "Countries"}, {"core", "Core Schools"}, {"schools", "Schools"}, {"training", "Training"}, {"results", "Results"}, {"quality", "Data Quality"}}, build: (*view).oversight},
 		"content":   {reads: func(r *reader, c string) bool { return r.watches(c) || r.runsOnline(c) }, build: (*view).content},
-		"schools":   {opens: signedIn, build: (*view).school},
-		"partners": {reads: func(r *reader, c string) bool { return r.trades(c) || r.lends(c) }, tabs: [][2]string{{"vendors", "Vendors"}, {"solutions", "Solutions"}, {"agreements", "Agreements"}, {"financing", "Financing"}, {"purchases", "Purchases"}, {"loans", "Loans"}, {"equipment", "Equipment"}, {"events", "Events"}},
+		"schools":   {reads: watches, opens: signedIn, tabs: schoolTabs, build: (*view).schools},
+		"countries": {reads: watches, build: (*view).countriesPage},
+		"followups": {reads: meets, opens: signedIn, build: (*view).followups},
+		"results":   {reads: watches, build: (*view).resultsPage},
+		"quality":   {reads: watches, build: (*view).qualityPage},
+		"partners": {reads: func(r *reader, c string) bool { return r.trades(c) || r.lends(c) }, tabs: [][2]string{{plansTab, "Partner Plans"}, {"vendors", "Vendors"}, {"solutions", "Solutions and Agreements"}, {"financing", "Financing"}, {"events", "Events"}},
+			parts: map[string]string{"agreements": "solutions", "purchases": "financing", "loans": "financing", "equipment": "financing"},
 			// A country's Business Transformation Officer has the money's part.
 			shows: func(v *view, tab string) bool {
-				return tab == "financing" || tab == "loans" || !slices.ContainsFunc(v.allowed, func(p place) bool { return !v.trades(p.ID) })
+				if tab == plansTab {
+					return slices.ContainsFunc(v.allowed, func(p place) bool { return v.watches(p.ID) })
+				}
+				return tab == "financing" || v.tradesOnly()
 			}, build: (*view).partners},
 		"vendors":     {reads: trades, build: (*view).vendor},
 		"purchases":   {reads: trades, build: (*view).purchase},
@@ -102,8 +121,12 @@ func init() {
 		"reviews":     {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, tabs: [][2]string{{"reviews", "Country Reviews"}, {"tasks", "Tasks"}, {"stories", "Stories"}}, build: (*view).reviews},
 		"stories":     {reads: meets, opens: func(r *reader) bool { return r.approves[approvesStories] }, build: (*view).story},
 		"reports":     {reads: func(r *reader, c string) bool { return r.leadsIn(c) || r.vpIn(c) || r.is(c, roleCD) }, tabs: [][2]string{{"due", "Due"}, {"submitted", "Submitted"}}, build: (*view).reports},
-		"programs":    {reads: (*reader).follows, tabs: programTabs(), build: (*view).programsPage},
-		"settings":    {opens: func(r *reader) bool { return r.Admin }, build: (*view).settings},
+		"programs": {reads: (*reader).follows, tabs: programTabs(),
+			// The table of every program is for the two regional offices.
+			shows: func(v *view, tab string) bool {
+				return tab != everyTab || v.may(func(c string) bool { return v.leadsIn(c) || v.vpIn(c) })
+			}, build: (*view).programsPage},
+		"settings": {opens: func(r *reader) bool { return r.Admin }, build: (*view).settings},
 	}
 }
 
@@ -166,13 +189,23 @@ func (s *Service) view(ctx context.Context, p auth.Principal, pg page, path stri
 	}
 	if tabs := v.tabsOf(pg); len(tabs) > 0 {
 		v.tab = tabs[0][0]
+		asked := query.Get("tab")
+		if whole, ok := pg.parts[asked]; ok {
+			v.part, asked = asked, whole
+		}
 		for _, t := range tabs {
-			if t[0] == query.Get("tab") {
+			if t[0] == asked {
 				v.tab = t[0]
 			}
 		}
 	}
 	return v, nil
+}
+
+// tradesOnly is whether the reader works with technology's suppliers in every
+// country they see here, and is not there for the money alone.
+func (v *view) tradesOnly() bool {
+	return !slices.ContainsFunc(v.allowed, func(p place) bool { return !v.trades(p.ID) })
 }
 
 // tabsOf are a page's tabs that the reader has.
@@ -211,7 +244,7 @@ func (v *view) at(path string, more ...string) string {
 func (v *view) filters(more ...*screensv1.PageFilter) *screensv1.PageBlock {
 	f := &screensv1.PageFilters{}
 	if v.tab != "" {
-		f.Hidden = map[string]string{"tab": v.tab}
+		f.Hidden = map[string]string{"tab": cmp.Or(v.part, v.tab)}
 	}
 	year := &screensv1.PageFilter{Name: "fy", Label: "Fiscal year", Value: v.fy}
 	for _, y := range schooldirectory.FYOptions(v.now) {

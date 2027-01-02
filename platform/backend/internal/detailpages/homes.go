@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
@@ -19,8 +20,7 @@ const workspace = "/regional/workspace"
 var homes = map[string]string{
 	"Accountant": "/disbursements", "ImpactAssessment": "/ia/dashboard/", "CountryDirector": "/country-planning-oversight/",
 	"PartnerAdmin": "/partner/assigned-schools", "PartnerFieldOfficer": "/partner/assigned-schools", "AssociateCountryDirector": workspace,
-	"RegionalEducationTechnologyLead": workspace,
-	"BusinessTransformationOfficer":   "/business-transformation/overview", "MfiPartnerAdmin": "/mfi-portal/dashboard", "MfiLoanOfficer": "/mfi-portal/dashboard",
+	"BusinessTransformationOfficer": "/business-transformation/overview", "MfiPartnerAdmin": "/mfi-portal/dashboard", "MfiLoanOfficer": "/mfi-portal/dashboard",
 }
 
 // WithMenu tells which regional pages a reader's appointment opens.
@@ -63,7 +63,7 @@ func (s *Service) home(ctx context.Context, p auth.Principal, query url.Values) 
 	}
 	if draw := s.roleHomes[p.ActiveRole]; draw != nil {
 		page, err := draw(ctx, p, query)
-		if p.ActiveRole == "OnlineTrainingCoordinator" && errors.Is(err, pagegate.ErrNotAvailable) && len(query) == 0 {
+		if slices.Contains([]string{"OnlineTrainingCoordinator", "RegionalEducationTechnologyLead"}, p.ActiveRole) && errors.Is(err, pagegate.ErrNotAvailable) && len(query) == 0 {
 			return unappointed(), true, nil
 		}
 		return page, true, err

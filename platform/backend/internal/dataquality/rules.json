@@ -174,7 +174,7 @@
       "strip": null
     },
     "RegionalEducationTechnologyLead": {
-      "district_profiles": false,
+      "district_profiles": true,
       "duplicates": false,
       "page": false,
       "school_profiles": true,

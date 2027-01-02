@@ -58,6 +58,18 @@ func programLeadMenu(q orgstructure.Querier) func(context.Context, auth.Principa
 	}
 }
 
+// either is whether any of some tests holds.
+func either(tests ...func(context.Context, auth.Principal) (bool, error)) func(context.Context, auth.Principal) (bool, error) {
+	return func(ctx context.Context, p auth.Principal) (bool, error) {
+		for _, test := range tests {
+			if yes, err := test(ctx, p); yes || err != nil {
+				return yes, err
+			}
+		}
+		return false, nil
+	}
+}
+
 // menus is the first plan that answers for a reader.
 func menus(plans ...func(context.Context, auth.Principal) (*navigation.Plan, error)) func(context.Context, auth.Principal) (*navigation.Plan, error) {
 	return func(ctx context.Context, p auth.Principal) (*navigation.Plan, error) {

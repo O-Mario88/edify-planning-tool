@@ -233,8 +233,8 @@ func agenda(x lenderSums, list []Loan, t Totals, on time.Time) []matter {
 	if x.awaiting > 0 {
 		out = append(out, matter{"The lender has not said whether " + amount(x.awaiting) + " from Edify arrived.", PartnersPath + "/" + x.ID})
 	}
-	if t.UseDue > 0 {
-		out = append(out, matter{plural(t.UseDue, "loan's use is", "loans' use is") + " not checked at the school yet.", at + "&show=verify"})
+	if t.ToVerify > 0 {
+		out = append(out, matter{plural(t.ToVerify, "loan's use is", "loans' use is") + " not checked at the school yet.", at + "&show=verify"})
 	}
 	if x.left > 0 {
 		out = append(out, matter{amount(x.left) + " of Edify's money is left to lend.", at})

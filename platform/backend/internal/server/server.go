@@ -308,7 +308,8 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	pulse := pulseanswer.NewService(pool, time.Now, pulseKey(cfg, os.Getenv))
 	delivery := deliveryhealth.NewService(pool, time.Now, kampalaLocation(), deliveryChannels(os.Getenv, os.ReadFile))
 	hrHome := rolehome.HumanResources{DB: pool, Now: time.Now, Today: hrtoday.NewService(pool, time.Now), Map: countryMapSvc}
-	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithMenu(regionPages.Menu).WithRoleHomes(roleHomes(pool, hrHome, regionPages, program, teacherLearning, countryMapSvc, todos.NewService(pool, time.Now).WithTechnology(outside))).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
+	technology.Tasks = todos.NewService(pool, time.Now).WithTechnology(outside)
+	detailPagesSvc := detailpages.NewService(pool, time.Now).WithDjangoAbsent(cfg.ExistingAppURL == "").WithLogger(logger).WithRefusalAudit(pool, cfg.Loans.TrustProxyHeaders).WithReportAnnex(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.Annex).WithMenu(regionPages.Menu).WithRoleHomes(roleHomes(pool, hrHome, regionPages, program, teacherLearning, countryMapSvc, todos.NewService(pool, time.Now).WithTechnology(outside), technology)).WithReleaseDownload(iareports.Reports{DB: pool, Now: time.Now, Logger: logger}.ReleaseDownload).
 		WithWorkbook("/staff-activity/export", staffActivity.Export).
 		WithFile(debriefs.WeeklyPDFPath, debriefPage.WeeklyPDF).
 		WithFile(regional.Root+"/reports/export", regionPages.Export).
@@ -412,12 +413,13 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	for target, file := range uploadtemplates.Files(time.Now) {
 		detailPagesSvc = detailPagesSvc.WithFile(target, detailpages.FileExport(file))
 	}
-	homePage := home.NewService(figures("staff_planning_summary"), time.Now)
-	homePage.Dashboard = programLeadOnly(pool)
+	homePage := home.NewService(figures("staff_planning_summary"), time.Now).WithTechnology(outside)
+	homePage.Dashboard = either(programLeadOnly(pool), technology.LeadsAlone)
 	door := doorlink.New(cfg.Door, pool, logger)
 	if door != nil {
 		program.Others = door
 		loanPages.Others, regionPages.LoansAbroad = door, loanPages.Abroad
+		technology.Others, regionPages.TechnologyAbroad = door, technology.Abroad
 		regionPages.Elsewhere = func(code string) bool { return !strings.EqualFold(code, homecountry.Code) }
 	}
 	openCountries := func(ctx context.Context) (out []importbatch.Country) {
@@ -429,9 +431,9 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	screenService := screens.NewService(existingApp).TrustProxyHeaders(cfg.Loans.TrustProxyHeaders).
 		WithStrictReads(cfg.StrictReads).
 		WithDirectory(schooldirectory.NewService(figures("school_summary"), time.Now), logger).
-		WithProfile(schoolprofile.NewService(pool, time.Now).WithOnlineTraining(regionPages.SchoolSessions).WithTechnology(technology.Panel), logger).
+		WithProfile(schoolprofile.NewService(pool, time.Now).WithOnlineTraining(regionPages.SchoolSessions).WithTechnology(technology.Panel).WithTechnologyTab(technology.SchoolTab), logger).
 		WithHome(homePage, logger).
-		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, program.Menu, teacherLearning.Menu, meetingPages.Menu, technology.Menu), logger).WithPlan(menus(lending.Menu, programLeadMenu(pool), regionPages.Plan))).
+		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, program.Menu, teacherLearning.Menu, meetingPages.Menu, technology.Menu), logger).WithPlan(menus(lending.Menu, programLeadMenu(pool), technology.LeadMenu, regionPages.Plan))).
 		WithActingDrawers(actingService).
 		WithCoachingDrawers(ccelead.Coaching{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger, Now: time.Now, Kampala: kampalaLocation()}).

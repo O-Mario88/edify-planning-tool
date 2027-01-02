@@ -218,6 +218,15 @@ func (t Totals) Collected() (percent int, ok bool) {
 	return int(int64(t.PaidOfDue) * 100 / int64(t.DueSoFar)), true
 }
 
+// UseChecked is how many of the use checks that fell due are confirmed. UseDue
+// already holds the confirmed ones.
+func (t Totals) UseChecked() string {
+	if t.UseDue == 0 {
+		return "—"
+	}
+	return strconv.Itoa(t.UseSeen) + " of " + strconv.Itoa(t.UseDue)
+}
+
 // Sum adds loans up.
 func Sum(list []Loan, on time.Time) Totals {
 	var t Totals

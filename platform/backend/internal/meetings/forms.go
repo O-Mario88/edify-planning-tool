@@ -228,8 +228,8 @@ func (s *Service) planForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 		kind = ""
 	}
 	at, _ := a.Position(r.ID)
-	if at.Position.Key == orgstructure.RPL || at.Position.Key == orgstructure.RVP {
-		return s.scheduleForm(c, at.Position.Key, in)
+	if f, ok := forms[at.Position.Key]; ok {
+		return s.scheduleForm(c, in, at.Position.Key, f)
 	}
 	list, err := items(c, at.Position.Key, kind, c.Query.Get("activity"))
 	if err != nil {

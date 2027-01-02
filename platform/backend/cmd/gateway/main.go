@@ -124,7 +124,7 @@ func run(logger *slog.Logger) error {
 	startWorker(func() { actions.RunFollowUp(ctx, noticeSender, 30*time.Minute, clusterReady, logger) })
 
 	// The front door learns whom this copy can sign in, and its totals.
-	door := doorlink.New(cfg.Door, pool, logger).WithProgram(server.ProgramFigures(pool)).WithLending(server.LendingFigures(pool))
+	door := doorlink.New(cfg.Door, pool, logger).WithProgram(server.ProgramFigures(pool)).WithLending(server.LendingFigures(pool)).WithEdTech(server.EdTechFigures(pool))
 	startWorker(func() { door.Run(ctx) })
 	// Meetings and cohorts planned for several countries reach each one's copy.
 	if shared := server.SharedWork(cfg, pool, door, logger); shared != nil {

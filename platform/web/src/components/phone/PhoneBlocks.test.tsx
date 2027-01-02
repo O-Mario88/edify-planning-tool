@@ -131,7 +131,7 @@ describe('a page on a phone', () => {
         { list: { title: 'Do next', count: '2 open', items: [{ title: 'Chase delivery', lines: ['Kyampisi Primary'], tone: 'caution', keys: { cat: 'Partner' }, actions: [{ label: 'Open', enabled: true, href: '/todos/1/' }] }] } },
       ],
     });
-    expect(html).toContain('Cluster: <a href="/clusters/4/">Kira</a>');
+    expect(html).toContain('data-pair="true"><span>Cluster<span data-ph="panel-colon">: </span></span><a href="/clusters/4/">Kira</a>');
     expect(html).toContain('<span data-ph="data-value" data-ph-tone="good">12</span>');
     expect(html).toContain('data-list-row="{&quot;cat&quot;:&quot;Partner&quot;}"');
     expect(html).toContain('<span data-ph="list-icon" data-ph-tone="caution" aria-hidden="true">');

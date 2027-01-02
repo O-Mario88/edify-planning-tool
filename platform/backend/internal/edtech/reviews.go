@@ -229,7 +229,7 @@ func (s *Service) picture(ctx context.Context, countries []place, fy string, tod
 		return f, err
 	}
 	core := []regional.Journey{}
-	for _, j := range schools {
+	for _, j := range regional.AssignedOnly(schools) {
 		if j.Type == "core" && j.Step() < regional.InUse {
 			core = append(core, j)
 		}
