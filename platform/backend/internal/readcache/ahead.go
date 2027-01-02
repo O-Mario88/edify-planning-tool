@@ -67,6 +67,7 @@ var firstOpens = map[string][]string{
 	"RegionalVicePresident":         {"/dashboard", "/todos"},
 	"HumanResources":                {"/dashboard", "/todos"},
 	"Accountant":                    {"/dashboard", "/todos"},
+	"OnlineTrainingCoordinator":     {"/dashboard", "/my-plan", "/todos", "/calendar"},
 }
 
 // habit is a page and how often a role opened it lately.

@@ -57,6 +57,7 @@ type world struct {
 	hostKey   string
 	hostPort  int
 	uganda    string
+	doorDB    string
 	doorEnv   []string
 	hostEnv   []string
 	hostCmd   *exec.Cmd
@@ -176,7 +177,7 @@ func newWorld(t *testing.T) *world {
 
 	tag := random(10)
 	doorDB, ugandaDB := "edify_door_"+tag+"_test", "edify_uganda_"+tag+"_test"
-	w.uganda = ugandaDB
+	w.uganda, w.doorDB = ugandaDB, doorDB
 	w.clearCountries()
 	w.exec("postgres", "CREATE DATABASE "+doorDB)
 	w.exec("postgres", "CREATE DATABASE "+ugandaDB+" TEMPLATE "+w.blank)
@@ -232,12 +233,13 @@ CREATE ROLE edify_uganda_test LOGIN; END IF; END $$; GRANT edify_gateway TO edif
 	u, _ := url.Parse(w.at(ugandaDB))
 	u.User = url.UserPassword("edify_uganda_test", "uganda-test-only")
 	w.start([]string{"EDIFY_ENV=test", "EDIFY_DATABASE_URL=" + u.String(), "EDIFY_JWT_SECRET=" + random(47), fmt.Sprintf("EDIFY_HTTP_ADDR=127.0.0.1:%d", ugPort),
-		"EDIFY_DOOR_URL=" + w.door, "EDIFY_DOOR_KEY=" + ugandaKey, "EDIFY_DOOR_MANAGER_KEY=" + w.manager, "EDIFY_APP_BASE_URL=" + w.door}, "gateway")
+		"EDIFY_DOOR_URL=" + w.door, "EDIFY_DOOR_KEY=" + ugandaKey, "EDIFY_DOOR_MANAGER_KEY=" + w.manager, "EDIFY_APP_BASE_URL=" + w.door + "/c/UG", "EDIFY_SHARE_EVERY=1s"}, "gateway")
 	w.hostPort = 20000 + int(time.Now().UnixNano()%20000)
 	w.hostEnv = []string{"EDIFY_ENV=test", "EDIFY_DOOR_URL=" + w.door, "EDIFY_DOOR_PLACE_KEY=" + w.placeKey, "EDIFY_PUBLIC_URL=" + w.door, "EDIFY_HOST_KEY=" + w.hostKey,
 		"EDIFY_HOST_DATABASE_URL=" + w.admin, "EDIFY_HOST_BLANK_DATABASE=" + w.blank, "EDIFY_HOST_GATEWAY=" + filepath.Join(w.bin, "gateway"),
 		"EDIFY_HOST_SCHEDULER=" + filepath.Join(w.bin, "scheduler"), "EDIFY_HOST_WEB=" + os.Getenv("EDIFY_TEST_WEB"), fmt.Sprintf("EDIFY_HOST_FIRST_PORT=%d", w.hostPort),
 		"EDIFY_COPY_EDIFY_EVIDENCE_STORAGE_DIR=" + filepath.Join(w.bin, "files", "{country}"),
+		"EDIFY_COPY_EDIFY_SHARE_EVERY=1s",
 		"EDIFY_COPY_EDIFY_GO_SAVES=" + os.Getenv("EDIFY_GO_SAVES")}
 	if os.Getenv("EDIFY_TEST_WEB") != "" {
 		// The web build runs as development or staging only.

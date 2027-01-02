@@ -47,19 +47,20 @@ class CatalogueSeedContractTests(TestCase):
         seed_activity_catalogue(actor_id="test")
         seed_activity_catalogue(actor_id="test")
 
-        self.assertEqual(ActivityCatalogueItem.objects.count(), 65)
+        self.assertEqual(ActivityCatalogueItem.objects.count(), 103)
         self.assertEqual(
             ActivityCatalogueItem.objects.values("stable_code").distinct().count(),
-            65,
+            103,
         )
         # The programme's 28 source interventions, five governed training
         # catalogue additions, sixteen Uganda Business
         # Transformation workflows plus four field-event titles (district
-        # meeting, boot camp, workshop, conference). Standard field support is
+        # meeting, boot camp, workshop, conference) and the regional roles' 38
+        # meetings and reviews. Standard field support is
         # counted separately because it is not a curriculum title.
         self.assertEqual(
             ActivityCatalogueItem.objects.filter(standard_support=False).count(),
-            53,
+            91,
         )
         self.assertEqual(
             ActivityCatalogueItem.objects.filter(standard_support=True).count(),
@@ -69,7 +70,7 @@ class CatalogueSeedContractTests(TestCase):
             ActivityCatalogueItem.objects.filter(
                 non_school_allowed=True, standard_support=False
             ).count(),
-            38,
+            76,
             "The general programme titles remain available for dated central "
             "budgeting — plus the Monthly MFI Review and the four field-event "
             "titles, venue work that belongs to no single school.",

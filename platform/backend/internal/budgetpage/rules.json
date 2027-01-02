@@ -309,7 +309,7 @@
     "CountryDirector": "Country Directors",
     "HumanResources": "HR",
     "ImpactAssessment": "Impact Assessment",
-    "OnlineTrainingCoordinator": "Online Training Coordinators",
+    "OnlineTrainingCoordinator": "Teacher Online Learning Managers",
     "PartnerAdmin": "Partner Admins",
     "PartnerFieldOfficer": "Partner Officers",
     "Program Lead": "Program Leads",
@@ -399,8 +399,8 @@
     "OnlineTrainingCoordinator": {
       "country": false,
       "data_export": true,
-      "export": false,
-      "page": false,
+      "export": true,
+      "page": true,
       "strip": false
     },
     "PartnerAdmin": {

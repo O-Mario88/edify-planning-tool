@@ -121,6 +121,9 @@ const clearRegional = `DO $$ DECLARE mine uuid[] := ARRAY(SELECT id FROM org_str
  DELETE FROM org_structure.goal_milestone WHERE goal_id IN (SELECT id FROM org_structure.goal WHERE region_id = ANY(mine));
  DELETE FROM org_structure.goal_share WHERE goal_id IN (SELECT id FROM org_structure.goal WHERE region_id = ANY(mine));
  DELETE FROM org_structure.goal WHERE region_id = ANY(mine);
+ DELETE FROM org_structure.meeting_message WHERE person_id IN (SELECT p.id FROM org_structure.meeting_person p JOIN org_structure.online_session s ON s.id = p.session_id WHERE s.region_id = ANY(mine));
+ DELETE FROM org_structure.meeting_action WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
+ DELETE FROM org_structure.meeting_person WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
  DELETE FROM org_structure.online_session_school WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
  DELETE FROM org_structure.online_session_country WHERE session_id IN (SELECT id FROM org_structure.online_session WHERE region_id = ANY(mine));
  DELETE FROM org_structure.online_session WHERE region_id = ANY(mine);
@@ -207,11 +210,11 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 			t.Fatal(err)
 		}
 		queue, seen := []string{"/regional/workspace"}, map[string]bool{}
-		if p.position == "rvp" {
+		if p.position == "rvp" || p.position == "otc" {
 			queue = []string{"/dashboard"}
 		}
 		for _, section := range menu.GetSections() {
-			if section.GetLabel() == "REGION" {
+			if section.GetLabel() == "REGION" || p.position == "otc" && slices.Contains([]string{"ONLINE LEARNING", "PARTICIPANTS", "LEARNING RESULTS"}, section.GetLabel()) {
 				for _, item := range section.GetItems() {
 					queue = append(queue, item.GetUrl())
 				}
@@ -336,7 +339,7 @@ func TestTheRegionalStructureHolds(t *testing.T) {
 	r.refuses("admin", structure+"/appoint", appoint("position", "hr_director", "person", r.ids["hrd"]), "already holds")
 	r.refuses("admin", structure+"/appoint", appoint("position", "online_training_coordinator", "person", r.ids["hrd"]), "does not hold")
 	r.refuses("admin", structure+"/appoint", appoint("position", "regional_program_lead", "person", r.ids["rpl"], "kind", "acting"), "last day")
-	r.shows("rvp", "/regional/direct-reports", "HR Director", "Country Director", "Online Training Coordinator")
+	r.shows("rvp", "/regional/direct-reports", "HR Director", "Country Director", "Teacher Online Learning Manager")
 	r.shows("rvp", structure, "Test Region")
 	r.refuses("cceo", structure+"/appoint", appoint("position", "hr_director", "person", r.ids["hrd"]), "")
 
@@ -358,7 +361,7 @@ func TestRegionalPagesRefuseEveryoneElse(t *testing.T) {
 		"bto":  {"business-transformation"},
 		"rpl":  {"programs"},
 		"retl": {"edtech"},
-		"otc":  {"online-training"},
+		"otc":  {"online-training", "reports", "tasks"},
 	}
 	never := map[string][]string{
 		"hrd": {"direct-reports", "budget", "business-transformation"}, "bto": {"direct-reports", "hr"}, "rpl": {"direct-reports", "hr", "business-transformation"},

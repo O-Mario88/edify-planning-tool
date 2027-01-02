@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/bulkcompletion"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/extrawork"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/importbatch"
 	"log/slog"
@@ -53,7 +54,7 @@ import (
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
-func pageDesk(countries importbatch.Countries, pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service) *desk.Desk {
+func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service) *desk.Desk {
 	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		zone = homecountry.Zone()
@@ -106,6 +107,13 @@ func pageDesk(countries importbatch.Countries, pool *pgxpool.Pool, save *activit
 	technology := edtech.NewService(pool, time.Now, region)
 	technology.Files, technology.Plans, technology.Partners, technology.Notices = files, save, partners.Work, partners.Notices
 	d.Add(technology.Routes()...)
+	gatherings := meetingService(cfg, save, files)
+	gatherings.Offer(d)
+	gatherings.Draw(d)
+	d.Add(gatherings.Routes()...)
+	learners := learningService(cfg, pool, gatherings, files)
+	learners.Draw(d)
+	d.Add(learners.Routes()...)
 	d.Add(helpdesk.Service{}.Routes()...)
 	forms.Programs, verifying.Programs = technology, technology
 	return d.Add(actiondesk.Routes()...).Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(programmes.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(country.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)

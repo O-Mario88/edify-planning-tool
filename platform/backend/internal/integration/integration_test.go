@@ -55,6 +55,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	routeschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/routeplan/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/server"
+	teacherschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teacherlearning/schema"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -77,6 +78,8 @@ const (
 	orgRolesFile = "../../../deploy/db/org_roles.sql"
 	// The EdTech records' schema and roles.
 	edtechRolesFile = "../../../deploy/db/edtech_roles.sql"
+	// Teacher online learning (docs/migration/210-teacher-online-learning-manager.md).
+	teacherRolesFile = "../../../deploy/db/teacher_learning_roles.sql"
 	// Signing in, which Go owns: exactly the existing sign-in's columns.
 	identityRolesFile = "../../../deploy/db/identity_roles.sql"
 	// The Decision Log's narrow view of the audit chain.
@@ -377,6 +380,16 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := edtechschema.Spec.Apply(ctx, conn.Conn(), conn.Conn().Config().Database); err != nil {
+		return "", err
+	}
+	teacherRoles, err := os.ReadFile(filepath.FromSlash(teacherRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(teacherRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	if _, err := teacherschema.Spec.Apply(ctx, conn.Conn(), conn.Conn().Config().Database); err != nil {
 		return "", err
 	}
 	identityRoles, err := os.ReadFile(filepath.FromSlash(identityRolesFile))

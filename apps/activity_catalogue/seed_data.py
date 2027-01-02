@@ -1081,11 +1081,155 @@ FIELD_EVENT_ITEMS = [
 ]
 
 
+# Work the regional roles plan for themselves (2026-12-28): meetings,
+# orientations, workshops and reviews, online or in person, in one country or
+# several (docs/migration/210-teacher-online-learning-manager.md). Priced as a
+# field event is; one held online costs only what the catalogue links to it.
+# REGIONAL_ACTIVITY keeps them out of country staff's non-school picker.
+REGIONAL_ACTIVITY = "REGIONAL_ACTIVITY"
+
+
+def _regional(stable_code, name, category, audience="Teachers"):
+    return _item(
+        stable_code,
+        name,
+        Type.FIELD_EVENT,
+        Delivery.GROUP,
+        ActivityType.FIELD_EVENT,
+        mapping_mode=MappingMode.ADMINISTRATIVE,
+        intervention=None,
+        target_audience=audience,
+        evidence_profile="ADMIN_NONE",
+        salesforce_record_type="NONE",
+        salesforce_expected_prefix="",
+        costing_profile="FIELD_TRAVEL",
+        partner=False,
+        school=False,
+        cluster=False,
+        project=False,
+        requires_ssa=False,
+        support_objective=REGIONAL_ACTIVITY,
+        non_school=True,
+        multi_day=True,
+        programme_category=category,
+    )
+
+
+REGIONAL_ACTIVITY_ITEMS = [
+    _regional("REGIONAL_TEACHER_MEETING", "Teacher Meeting", "Teacher Engagement"),
+    _regional(
+        "REGIONAL_TEACHER_CONSULTATION", "Teacher Consultation", "Teacher Engagement"
+    ),
+    _regional(
+        "REGIONAL_TEACHER_FOLLOW_UP", "Teacher Follow-up Meeting", "Teacher Engagement"
+    ),
+    _regional("REGIONAL_ONLINE_ORIENTATION", "Online Orientation", "Orientation"),
+    _regional("REGIONAL_COURSE_INDUCTION", "Course Induction", "Orientation"),
+    _regional("REGIONAL_LMS_ONBOARDING", "TalentLMS Onboarding Session", "Orientation"),
+    _regional("REGIONAL_VIRTUAL_WORKSHOP", "Virtual Workshop", "Online Training"),
+    _regional("REGIONAL_WEBINAR", "Webinar", "Online Training"),
+    _regional("REGIONAL_REFRESHER_TRAINING", "Refresher Training", "Online Training"),
+    _regional("REGIONAL_TEACHER_COACHING", "Teacher Coaching", "Teacher Support"),
+    _regional("REGIONAL_TEACHER_MENTORING", "Teacher Mentoring", "Teacher Support"),
+    _regional(
+        "REGIONAL_TECHNICAL_SUPPORT", "Technical Support Session", "Teacher Support"
+    ),
+    _regional(
+        "REGIONAL_CURRICULUM_REVIEW", "Curriculum Review", "Course Management", "Staff"
+    ),
+    _regional(
+        "REGIONAL_COURSE_DEVELOPMENT",
+        "Course Development",
+        "Course Management",
+        "Staff",
+    ),
+    _regional(
+        "REGIONAL_RESOURCE_PREPARATION",
+        "Resource Preparation",
+        "Course Management",
+        "Staff",
+    ),
+    _regional(
+        "REGIONAL_PROPRIETOR_MEETING",
+        "Proprietor Meeting",
+        "School Engagement",
+        "School leaders",
+    ),
+    _regional(
+        "REGIONAL_SCHOOL_LEADER_MEETING",
+        "School Leader Meeting",
+        "School Engagement",
+        "School leaders",
+    ),
+    _regional(
+        "REGIONAL_CD_MEETING",
+        "Country Director Meeting",
+        "Country Coordination",
+        "Staff",
+    ),
+    _regional(
+        "REGIONAL_PL_MEETING", "Program Lead Meeting", "Country Coordination", "Staff"
+    ),
+    _regional("REGIONAL_CCEO_MEETING", "CCEO Meeting", "Country Coordination", "Staff"),
+    _regional(
+        "REGIONAL_MULTI_COUNTRY_WORKSHOP",
+        "Multi-country Workshop",
+        "Regional Coordination",
+        "Staff",
+    ),
+    _regional("REGIONAL_REVIEW", "Regional Review", "Regional Coordination", "Staff"),
+    _regional(
+        "REGIONAL_FACILITATOR_MEETING",
+        "Facilitator Meeting",
+        "Partner Coordination",
+        "Partners",
+    ),
+    _regional(
+        "REGIONAL_TECHNICAL_PARTNER_MEETING",
+        "Technical Partner Meeting",
+        "Partner Coordination",
+        "Partners",
+    ),
+    _regional("REGIONAL_CLUB_MENTOR_TRAINING", "Club Mentor Training", "EdTech Clubs"),
+    _regional("REGIONAL_CLUB_SUPPORT", "Club Support Session", "EdTech Clubs"),
+    _regional("REGIONAL_INNOVATION_SESSION", "Innovation Session", "EdTech Clubs"),
+    _regional("REGIONAL_SCHOOL_VISIT", "Regional School Visit", "Field Implementation"),
+    _regional(
+        "REGIONAL_CLASSROOM_OBSERVATION",
+        "Classroom Observation",
+        "Field Implementation",
+    ),
+    _regional(
+        "REGIONAL_TRAINING_VERIFICATION",
+        "Training Verification",
+        "Field Implementation",
+    ),
+    _regional(
+        "REGIONAL_PROGRESS_REVIEW", "Learning Progress Review", "Monitoring", "Staff"
+    ),
+    _regional(
+        "REGIONAL_IMPLEMENTATION_ASSESSMENT",
+        "Implementation Assessment",
+        "Monitoring",
+        "Staff",
+    ),
+    _regional("REGIONAL_TEACHER_FEEDBACK", "Teacher Feedback Session", "Evaluation"),
+    _regional("REGIONAL_IMPACT_ASSESSMENT", "Impact Assessment", "Evaluation", "Staff"),
+    _regional(
+        "REGIONAL_LEARNING_EVALUATION", "Learning Evaluation", "Evaluation", "Staff"
+    ),
+    _regional("REGIONAL_WEEKLY_UPDATE", "Weekly Update", "Reporting", "Staff"),
+    _regional("REGIONAL_QUARTERLY_REVIEW", "Quarterly Review", "Reporting", "Staff"),
+    _regional("REGIONAL_ANNUAL_REPORT", "Annual Reporting", "Reporting", "Staff"),
+]
+
+
 CATALOGUE_ITEMS = [
     *SOURCE_CATALOGUE_ITEMS,
     *TRAINING_CATALOGUE_ADDITIONS,
     *STANDARD_SUPPORT_ITEMS,
     *FIELD_EVENT_ITEMS,
+    *REGIONAL_ACTIVITY_ITEMS,
 ]
 
 
@@ -1107,8 +1251,9 @@ assert len(SOURCE_CATALOGUE_ITEMS) == 28
 assert len(TRAINING_CATALOGUE_ADDITIONS) == 5
 assert len(STANDARD_SUPPORT_ITEMS) == 12
 assert len(FIELD_EVENT_ITEMS) == 4
-assert len(CATALOGUE_ITEMS) == 49
-assert len({row["stable_code"] for row in CATALOGUE_ITEMS}) == 49
+assert len(REGIONAL_ACTIVITY_ITEMS) == 38
+assert len(CATALOGUE_ITEMS) == 87
+assert len({row["stable_code"] for row in CATALOGUE_ITEMS}) == 87
 assert sum(bool(row["is_training_course"]) for row in CATALOGUE_ITEMS) == 21
 
 # One standard-support item per workflow kind (mirrored by a database

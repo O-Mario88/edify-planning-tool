@@ -7,7 +7,7 @@ export function ExportLinks({ actions, only = [] }: { readonly actions: readonly
   return actions
     .filter((action) => action.key.startsWith('export_') && (!only.length || only.includes(action.key)))
     .map((action) => (
-      <a key={action.key} href={action.href} download className={EDIFY_BTN_OUTLINE}>
+      <a key={`${action.key}:${action.label}`} href={action.href} download className={EDIFY_BTN_OUTLINE}>
         <span>{action.label}</span>
       </a>
     ));

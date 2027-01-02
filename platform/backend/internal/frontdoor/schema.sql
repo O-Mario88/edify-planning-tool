@@ -74,3 +74,26 @@ CREATE TABLE IF NOT EXISTS door.total (
   received_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (code, day)
 );
+
+-- What one country's copy has for another's: a meeting or a cohort they
+-- share, and the counts that come back. The newest of each thing stands in
+-- for the ones before it, and stays until something newer replaces it, so a
+-- copy that was away gets it later, once. Its shape is fixed
+-- (internal/parcels) and has no place for a participant's name.
+CREATE SEQUENCE IF NOT EXISTS door.parcel_seq;
+CREATE TABLE IF NOT EXISTS door.parcel (
+  from_code varchar(2) NOT NULL REFERENCES door.country (code),
+  to_code varchar(2) NOT NULL REFERENCES door.country (code),
+  kind varchar(16) NOT NULL,
+  id varchar(64) NOT NULL,
+  body jsonb NOT NULL,
+  seq bigint NOT NULL DEFAULT nextval('door.parcel_seq'),
+  -- The newest version the other copy has taken, and what kept it from
+  -- taking this one.
+  taken bigint NOT NULL DEFAULT 0,
+  problem varchar(300) NOT NULL DEFAULT '',
+  at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (from_code, to_code, kind, id),
+  CHECK (from_code <> to_code)
+);
+CREATE INDEX IF NOT EXISTS parcel_to ON door.parcel (to_code, seq) WHERE taken < seq;

@@ -183,6 +183,7 @@
     },
     "OnlineTrainingCoordinator": {
       "opens": [
+        "/documents/",
         "/my-professional-development/request",
         "/performance-conversation"
       ],

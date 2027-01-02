@@ -33,6 +33,7 @@ from edify_analytics.insights import (
     compute_predictive_insights,
     generate_global_report,
 )
+from edify_analytics.learning import CourseFact, analyze_teacher_learning
 from edify_analytics.portfolio import SchoolFact, summarize
 
 DEFAULT_ADDRESS = "127.0.0.1:50061"
@@ -292,6 +293,38 @@ class PortfolioAnalyticsService(portfolio_pb2_grpc.PortfolioAnalyticsServiceServ
                 )
                 for row in res.countries
             ],
+        )
+
+    def AnalyzeTeacherLearning(  # noqa: N802
+        self,
+        request: portfolio_pb2.AnalyzeTeacherLearningRequest,
+        context: grpc.ServicerContext,
+    ) -> portfolio_pb2.AnalyzeTeacherLearningResponse:
+        if len(request.courses) > MAX_SCHOOLS:
+            context.abort(
+                grpc.StatusCode.INVALID_ARGUMENT, f"at most {MAX_SCHOOLS} courses per request"
+            )
+        return portfolio_pb2.AnalyzeTeacherLearningResponse(
+            courses=[
+                portfolio_pb2.CourseOutlook(
+                    course=o.course,
+                    trend=o.trend,
+                    expected_completion_pct=o.expected_completion_pct,
+                    at_risk=o.at_risk,
+                    reason=o.reason,
+                )
+                for o in analyze_teacher_learning(
+                    CourseFact(
+                        course=c.course,
+                        onboarded=c.onboarded,
+                        completed=c.completed,
+                        quiet=c.quiet,
+                        elapsed=c.elapsed,
+                        monthly_registrations=list(c.monthly_registrations),
+                    )
+                    for c in request.courses
+                )
+            ]
         )
 
 

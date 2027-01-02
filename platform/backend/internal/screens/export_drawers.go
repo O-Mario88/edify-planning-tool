@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -39,7 +40,9 @@ const (
 )
 
 // exportPages is PAGE_PERMISSIONS for the pages these forms belong to.
-var exportPages = map[string][]string{
+// Regional staff who plan their own work (REGIONAL_PLANNERS) take it with
+// them as everybody else who plans does.
+var exportPages = withPlanners(map[string][]string{
 	"monthly_budget":               {rbac.CCEO, rbac.ProgramLead, roleCD, roleIA, roleAccountant, rbac.Admin, roleRVP, rolePC},
 	"consolidated_fund_allocation": {roleCD, roleAccountant, roleIA, roleRVP, rbac.Admin},
 	"fund_requests":                {rbac.CCEO, rbac.ProgramLead, roleCD, roleIA, roleAccountant, rolePC, rbac.Admin},
@@ -48,6 +51,13 @@ var exportPages = map[string][]string{
 	"country_planning_oversight":   {roleCD, roleRVP, roleRPL, roleIA, rbac.Admin},
 	"my_plan": {roleAccountant, rbac.Admin, rbac.CCEO, roleCD, roleIA, "PartnerAdmin", "PartnerFieldOfficer", rbac.ProgramLead,
 		rolePC},
+}, "monthly_budget", "fund_requests", "my_plan")
+
+func withPlanners(of map[string][]string, pages ...string) map[string][]string {
+	for _, page := range pages {
+		of[page] = append(of[page], orgstructure.Planners...)
+	}
+	return of
 }
 
 // oversightCountryRoles read the whole country on Planning Oversight (_lens_roles).

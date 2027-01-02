@@ -195,6 +195,25 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return "/regional/workspace", "Open My Workspace"
 	case event == "regional.authority_lent":
 		return "/notifications", "Open Notifications"
+	case event == "meeting.action", event == "meeting.action_late":
+		return "/todos", "Open To-Do"
+	case begins("meeting."):
+		return under("/regional/meetings", orgstructure.LongID(id)), "Open Meeting"
+	case event == "teacher_learning.prospect_assigned":
+		return under("/teacher-learning/prospects", orgstructure.LongID(id)), "Open School"
+	case event == "teacher_learning.cohort_created":
+		return under("/teacher-learning/cohorts", orgstructure.LongID(id)), "Open Cohort"
+	case event == "teacher_learning.schools_unmatched":
+		return "/teacher-learning/schools?tab=prospects", "Open Schools"
+	case event == "teacher_learning.few_schools":
+		return "/teacher-learning/schools", "Open Schools"
+	case event == "teacher_learning.look_wanted", event == "teacher_learning.look_late":
+		return "/teacher-learning/monitoring?tab=classroom", "Open Classroom Application"
+	case event == "teacher_learning.report_sent":
+		if period, start, ok := strings.Cut(id, ":"); ok {
+			return "/teacher-learning/reports?tab=" + url.QueryEscape(period) + "&start=" + url.QueryEscape(start), "Open Report"
+		}
+		return "/teacher-learning/reports", "Open Reports"
 	case event == "online_training.scheduled":
 		return "/calendar", "Open Calendar"
 	case event == "daily_plan_today":

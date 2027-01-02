@@ -401,7 +401,7 @@ func (w *SMSWorker) Run(ctx context.Context, ready func(context.Context) error) 
 
 // DeliveryReports takes the SMS gateway's delivery reports at
 // /sms/delivery-report/{secret}. Only a report marks a message delivered.
-func (s *Store) DeliveryReports(secret string, logger *slog.Logger) http.HandlerFunc {
+func (s *Store) DeliveryReports(secret string, logger *slog.Logger, also ...func(ctx context.Context, id string, delivered bool, problem string) error) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		if secret == "" || subtle.ConstantTimeCompare([]byte(request.PathValue("secret")), []byte(secret)) != 1 {
 			http.NotFound(writer, request)
@@ -427,6 +427,15 @@ WHERE provider_message_id = $1 AND status IN ('submitted', 'delivered', 'failed'
 			}
 			return noteDeliveryReport(request.Context(), tx, id, next, status)
 		})
+		problem := ""
+		if next == "failed" {
+			problem = "Delivery report: " + status
+		}
+		for _, tell := range also {
+			if err == nil {
+				err = tell(request.Context(), id, next == "delivered", problem)
+			}
+		}
 		if err != nil {
 			logger.Error("loans: recording an SMS delivery report", slog.String("error", err.Error()))
 			writer.WriteHeader(http.StatusServiceUnavailable)

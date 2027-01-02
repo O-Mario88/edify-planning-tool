@@ -56,7 +56,7 @@ SINGULAR_ROLE_LABELS = {
     "RegionalProgramLead": "Regional Programme Lead",
     "AssociateCountryDirector": "Associate Country Director",
     "RegionalEducationTechnologyLead": "Regional Education Technology Lead",
-    "OnlineTrainingCoordinator": "Online Training Coordinator",
+    "OnlineTrainingCoordinator": "Teacher Online Learning Manager",
     "CountryDirector": "Country Director",
     "RegionalVicePresident": "Regional Vice President",
     "ImpactAssessment": "Impact Assessment",

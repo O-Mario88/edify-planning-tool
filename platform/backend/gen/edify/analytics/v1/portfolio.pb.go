@@ -1645,6 +1645,261 @@ func (x *GenerateGlobalReportResponse) GetCountries() []*CountryGlobalRow {
 	return nil
 }
 
+// How far one course's teachers are: counts, and never a name.
+type CourseProgress struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Course    string                 `protobuf:"bytes,1,opt,name=course,proto3" json:"course,omitempty"`
+	Onboarded int32                  `protobuf:"varint,2,opt,name=onboarded,proto3" json:"onboarded,omitempty"`
+	Completed int32                  `protobuf:"varint,3,opt,name=completed,proto3" json:"completed,omitempty"`
+	// Onboarded teachers a current report shows to have stopped.
+	Quiet int32 `protobuf:"varint,4,opt,name=quiet,proto3" json:"quiet,omitempty"`
+	// How much of its cohorts' time is over, from 0 to 1.
+	Elapsed float64 `protobuf:"fixed64,5,opt,name=elapsed,proto3" json:"elapsed,omitempty"`
+	// Registrations by month, oldest first; the last month is still going on.
+	MonthlyRegistrations []int32 `protobuf:"varint,6,rep,packed,name=monthly_registrations,json=monthlyRegistrations,proto3" json:"monthly_registrations,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *CourseProgress) Reset() {
+	*x = CourseProgress{}
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CourseProgress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CourseProgress) ProtoMessage() {}
+
+func (x *CourseProgress) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CourseProgress.ProtoReflect.Descriptor instead.
+func (*CourseProgress) Descriptor() ([]byte, []int) {
+	return file_edify_analytics_v1_portfolio_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *CourseProgress) GetCourse() string {
+	if x != nil {
+		return x.Course
+	}
+	return ""
+}
+
+func (x *CourseProgress) GetOnboarded() int32 {
+	if x != nil {
+		return x.Onboarded
+	}
+	return 0
+}
+
+func (x *CourseProgress) GetCompleted() int32 {
+	if x != nil {
+		return x.Completed
+	}
+	return 0
+}
+
+func (x *CourseProgress) GetQuiet() int32 {
+	if x != nil {
+		return x.Quiet
+	}
+	return 0
+}
+
+func (x *CourseProgress) GetElapsed() float64 {
+	if x != nil {
+		return x.Elapsed
+	}
+	return 0
+}
+
+func (x *CourseProgress) GetMonthlyRegistrations() []int32 {
+	if x != nil {
+		return x.MonthlyRegistrations
+	}
+	return nil
+}
+
+type CourseOutlook struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Course string                 `protobuf:"bytes,1,opt,name=course,proto3" json:"course,omitempty"`
+	// rising, falling, steady or unknown.
+	Trend string `protobuf:"bytes,2,opt,name=trend,proto3" json:"trend,omitempty"`
+	// The share, from 0 to 100, that will complete at this pace; absent while
+	// it is too early to say.
+	ExpectedCompletionPct *float64 `protobuf:"fixed64,3,opt,name=expected_completion_pct,json=expectedCompletionPct,proto3,oneof" json:"expected_completion_pct,omitempty"`
+	AtRisk                bool     `protobuf:"varint,4,opt,name=at_risk,json=atRisk,proto3" json:"at_risk,omitempty"`
+	Reason                string   `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *CourseOutlook) Reset() {
+	*x = CourseOutlook{}
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CourseOutlook) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CourseOutlook) ProtoMessage() {}
+
+func (x *CourseOutlook) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CourseOutlook.ProtoReflect.Descriptor instead.
+func (*CourseOutlook) Descriptor() ([]byte, []int) {
+	return file_edify_analytics_v1_portfolio_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *CourseOutlook) GetCourse() string {
+	if x != nil {
+		return x.Course
+	}
+	return ""
+}
+
+func (x *CourseOutlook) GetTrend() string {
+	if x != nil {
+		return x.Trend
+	}
+	return ""
+}
+
+func (x *CourseOutlook) GetExpectedCompletionPct() float64 {
+	if x != nil && x.ExpectedCompletionPct != nil {
+		return *x.ExpectedCompletionPct
+	}
+	return 0
+}
+
+func (x *CourseOutlook) GetAtRisk() bool {
+	if x != nil {
+		return x.AtRisk
+	}
+	return false
+}
+
+func (x *CourseOutlook) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type AnalyzeTeacherLearningRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Courses       []*CourseProgress      `protobuf:"bytes,1,rep,name=courses,proto3" json:"courses,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AnalyzeTeacherLearningRequest) Reset() {
+	*x = AnalyzeTeacherLearningRequest{}
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnalyzeTeacherLearningRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnalyzeTeacherLearningRequest) ProtoMessage() {}
+
+func (x *AnalyzeTeacherLearningRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnalyzeTeacherLearningRequest.ProtoReflect.Descriptor instead.
+func (*AnalyzeTeacherLearningRequest) Descriptor() ([]byte, []int) {
+	return file_edify_analytics_v1_portfolio_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *AnalyzeTeacherLearningRequest) GetCourses() []*CourseProgress {
+	if x != nil {
+		return x.Courses
+	}
+	return nil
+}
+
+type AnalyzeTeacherLearningResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Courses       []*CourseOutlook       `protobuf:"bytes,1,rep,name=courses,proto3" json:"courses,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AnalyzeTeacherLearningResponse) Reset() {
+	*x = AnalyzeTeacherLearningResponse{}
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnalyzeTeacherLearningResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnalyzeTeacherLearningResponse) ProtoMessage() {}
+
+func (x *AnalyzeTeacherLearningResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_analytics_v1_portfolio_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnalyzeTeacherLearningResponse.ProtoReflect.Descriptor instead.
+func (*AnalyzeTeacherLearningResponse) Descriptor() ([]byte, []int) {
+	return file_edify_analytics_v1_portfolio_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *AnalyzeTeacherLearningResponse) GetCourses() []*CourseOutlook {
+	if x != nil {
+		return x.Courses
+	}
+	return nil
+}
+
 var File_edify_analytics_v1_portfolio_proto protoreflect.FileDescriptor
 
 const file_edify_analytics_v1_portfolio_proto_rawDesc = "" +
@@ -1804,7 +2059,25 @@ const file_edify_analytics_v1_portfolio_proto_rawDesc = "" +
 	"\x14weighted_average_ssa\x18\x04 \x01(\x01R\x12weightedAverageSsa\x127\n" +
 	"\x18overall_ssa_coverage_pct\x18\x05 \x01(\x01R\x15overallSsaCoveragePct\x12;\n" +
 	"\x1aoverall_visit_coverage_pct\x18\x06 \x01(\x01R\x17overallVisitCoveragePct\x12B\n" +
-	"\tcountries\x18\a \x03(\v2$.edify.analytics.v1.CountryGlobalRowR\tcountries2\xec\x05\n" +
+	"\tcountries\x18\a \x03(\v2$.edify.analytics.v1.CountryGlobalRowR\tcountries\"\xc9\x01\n" +
+	"\x0eCourseProgress\x12\x16\n" +
+	"\x06course\x18\x01 \x01(\tR\x06course\x12\x1c\n" +
+	"\tonboarded\x18\x02 \x01(\x05R\tonboarded\x12\x1c\n" +
+	"\tcompleted\x18\x03 \x01(\x05R\tcompleted\x12\x14\n" +
+	"\x05quiet\x18\x04 \x01(\x05R\x05quiet\x12\x18\n" +
+	"\aelapsed\x18\x05 \x01(\x01R\aelapsed\x123\n" +
+	"\x15monthly_registrations\x18\x06 \x03(\x05R\x14monthlyRegistrations\"\xc7\x01\n" +
+	"\rCourseOutlook\x12\x16\n" +
+	"\x06course\x18\x01 \x01(\tR\x06course\x12\x14\n" +
+	"\x05trend\x18\x02 \x01(\tR\x05trend\x12;\n" +
+	"\x17expected_completion_pct\x18\x03 \x01(\x01H\x00R\x15expectedCompletionPct\x88\x01\x01\x12\x17\n" +
+	"\aat_risk\x18\x04 \x01(\bR\x06atRisk\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reasonB\x1a\n" +
+	"\x18_expected_completion_pct\"]\n" +
+	"\x1dAnalyzeTeacherLearningRequest\x12<\n" +
+	"\acourses\x18\x01 \x03(\v2\".edify.analytics.v1.CourseProgressR\acourses\"]\n" +
+	"\x1eAnalyzeTeacherLearningResponse\x12;\n" +
+	"\acourses\x18\x01 \x03(\v2!.edify.analytics.v1.CourseOutlookR\acourses2\xed\x06\n" +
 	"\x19PortfolioAnalyticsService\x12s\n" +
 	"\x12SummarizePortfolio\x12-.edify.analytics.v1.SummarizePortfolioRequest\x1a..edify.analytics.v1.SummarizePortfolioResponse\x12[\n" +
 	"\n" +
@@ -1812,7 +2085,8 @@ const file_edify_analytics_v1_portfolio_proto_rawDesc = "" +
 	"\x13AnalyzeCoverageGaps\x12..edify.analytics.v1.AnalyzeCoverageGapsRequest\x1a/.edify.analytics.v1.AnalyzeCoverageGapsResponse\x12\x7f\n" +
 	"\x16AnalyzeRouteEfficiency\x121.edify.analytics.v1.AnalyzeRouteEfficiencyRequest\x1a2.edify.analytics.v1.AnalyzeRouteEfficiencyResponse\x12\x88\x01\n" +
 	"\x19ComputePredictiveInsights\x124.edify.analytics.v1.ComputePredictiveInsightsRequest\x1a5.edify.analytics.v1.ComputePredictiveInsightsResponse\x12y\n" +
-	"\x14GenerateGlobalReport\x12/.edify.analytics.v1.GenerateGlobalReportRequest\x1a0.edify.analytics.v1.GenerateGlobalReportResponseB\xf0\x01\n" +
+	"\x14GenerateGlobalReport\x12/.edify.analytics.v1.GenerateGlobalReportRequest\x1a0.edify.analytics.v1.GenerateGlobalReportResponse\x12\x7f\n" +
+	"\x16AnalyzeTeacherLearning\x121.edify.analytics.v1.AnalyzeTeacherLearningRequest\x1a2.edify.analytics.v1.AnalyzeTeacherLearningResponseB\xf0\x01\n" +
 	"\x16com.edify.analytics.v1B\x0ePortfolioProtoP\x01Z\\github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/analytics/v1;analyticsv1\xa2\x02\x03EAX\xaa\x02\x12Edify.Analytics.V1\xca\x02\x12Edify\\Analytics\\V1\xe2\x02\x1eEdify\\Analytics\\V1\\GPBMetadata\xea\x02\x14Edify::Analytics::V1b\x06proto3"
 
 var (
@@ -1827,7 +2101,7 @@ func file_edify_analytics_v1_portfolio_proto_rawDescGZIP() []byte {
 	return file_edify_analytics_v1_portfolio_proto_rawDescData
 }
 
-var file_edify_analytics_v1_portfolio_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_edify_analytics_v1_portfolio_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_edify_analytics_v1_portfolio_proto_goTypes = []any{
 	(*PortfolioSchool)(nil),                   // 0: edify.analytics.v1.PortfolioSchool
 	(*SummarizePortfolioRequest)(nil),         // 1: edify.analytics.v1.SummarizePortfolioRequest
@@ -1851,13 +2125,17 @@ var file_edify_analytics_v1_portfolio_proto_goTypes = []any{
 	(*CountryGlobalRow)(nil),                  // 19: edify.analytics.v1.CountryGlobalRow
 	(*GenerateGlobalReportRequest)(nil),       // 20: edify.analytics.v1.GenerateGlobalReportRequest
 	(*GenerateGlobalReportResponse)(nil),      // 21: edify.analytics.v1.GenerateGlobalReportResponse
-	nil,                                       // 22: edify.analytics.v1.SummarizePortfolioResponse.SchoolsByTypeEntry
-	nil,                                       // 23: edify.analytics.v1.SsaSchoolRecord.InterventionScoresEntry
+	(*CourseProgress)(nil),                    // 22: edify.analytics.v1.CourseProgress
+	(*CourseOutlook)(nil),                     // 23: edify.analytics.v1.CourseOutlook
+	(*AnalyzeTeacherLearningRequest)(nil),     // 24: edify.analytics.v1.AnalyzeTeacherLearningRequest
+	(*AnalyzeTeacherLearningResponse)(nil),    // 25: edify.analytics.v1.AnalyzeTeacherLearningResponse
+	nil,                                       // 26: edify.analytics.v1.SummarizePortfolioResponse.SchoolsByTypeEntry
+	nil,                                       // 27: edify.analytics.v1.SsaSchoolRecord.InterventionScoresEntry
 }
 var file_edify_analytics_v1_portfolio_proto_depIdxs = []int32{
 	0,  // 0: edify.analytics.v1.SummarizePortfolioRequest.schools:type_name -> edify.analytics.v1.PortfolioSchool
-	22, // 1: edify.analytics.v1.SummarizePortfolioResponse.schools_by_type:type_name -> edify.analytics.v1.SummarizePortfolioResponse.SchoolsByTypeEntry
-	23, // 2: edify.analytics.v1.SsaSchoolRecord.intervention_scores:type_name -> edify.analytics.v1.SsaSchoolRecord.InterventionScoresEntry
+	26, // 1: edify.analytics.v1.SummarizePortfolioResponse.schools_by_type:type_name -> edify.analytics.v1.SummarizePortfolioResponse.SchoolsByTypeEntry
+	27, // 2: edify.analytics.v1.SsaSchoolRecord.intervention_scores:type_name -> edify.analytics.v1.SsaSchoolRecord.InterventionScoresEntry
 	3,  // 3: edify.analytics.v1.AnalyzeSsaRequest.records:type_name -> edify.analytics.v1.SsaSchoolRecord
 	4,  // 4: edify.analytics.v1.AnalyzeSsaResponse.interventions:type_name -> edify.analytics.v1.InterventionSummary
 	7,  // 5: edify.analytics.v1.AnalyzeCoverageGapsRequest.records:type_name -> edify.analytics.v1.CoverageSchoolRecord
@@ -1867,23 +2145,27 @@ var file_edify_analytics_v1_portfolio_proto_depIdxs = []int32{
 	15, // 9: edify.analytics.v1.ComputePredictiveInsightsResponse.predictions:type_name -> edify.analytics.v1.SchoolRiskPrediction
 	18, // 10: edify.analytics.v1.GenerateGlobalReportRequest.countries:type_name -> edify.analytics.v1.CountryMetricInput
 	19, // 11: edify.analytics.v1.GenerateGlobalReportResponse.countries:type_name -> edify.analytics.v1.CountryGlobalRow
-	1,  // 12: edify.analytics.v1.PortfolioAnalyticsService.SummarizePortfolio:input_type -> edify.analytics.v1.SummarizePortfolioRequest
-	5,  // 13: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeSsa:input_type -> edify.analytics.v1.AnalyzeSsaRequest
-	9,  // 14: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeCoverageGaps:input_type -> edify.analytics.v1.AnalyzeCoverageGapsRequest
-	12, // 15: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeRouteEfficiency:input_type -> edify.analytics.v1.AnalyzeRouteEfficiencyRequest
-	16, // 16: edify.analytics.v1.PortfolioAnalyticsService.ComputePredictiveInsights:input_type -> edify.analytics.v1.ComputePredictiveInsightsRequest
-	20, // 17: edify.analytics.v1.PortfolioAnalyticsService.GenerateGlobalReport:input_type -> edify.analytics.v1.GenerateGlobalReportRequest
-	2,  // 18: edify.analytics.v1.PortfolioAnalyticsService.SummarizePortfolio:output_type -> edify.analytics.v1.SummarizePortfolioResponse
-	6,  // 19: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeSsa:output_type -> edify.analytics.v1.AnalyzeSsaResponse
-	10, // 20: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeCoverageGaps:output_type -> edify.analytics.v1.AnalyzeCoverageGapsResponse
-	13, // 21: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeRouteEfficiency:output_type -> edify.analytics.v1.AnalyzeRouteEfficiencyResponse
-	17, // 22: edify.analytics.v1.PortfolioAnalyticsService.ComputePredictiveInsights:output_type -> edify.analytics.v1.ComputePredictiveInsightsResponse
-	21, // 23: edify.analytics.v1.PortfolioAnalyticsService.GenerateGlobalReport:output_type -> edify.analytics.v1.GenerateGlobalReportResponse
-	18, // [18:24] is the sub-list for method output_type
-	12, // [12:18] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	22, // 12: edify.analytics.v1.AnalyzeTeacherLearningRequest.courses:type_name -> edify.analytics.v1.CourseProgress
+	23, // 13: edify.analytics.v1.AnalyzeTeacherLearningResponse.courses:type_name -> edify.analytics.v1.CourseOutlook
+	1,  // 14: edify.analytics.v1.PortfolioAnalyticsService.SummarizePortfolio:input_type -> edify.analytics.v1.SummarizePortfolioRequest
+	5,  // 15: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeSsa:input_type -> edify.analytics.v1.AnalyzeSsaRequest
+	9,  // 16: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeCoverageGaps:input_type -> edify.analytics.v1.AnalyzeCoverageGapsRequest
+	12, // 17: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeRouteEfficiency:input_type -> edify.analytics.v1.AnalyzeRouteEfficiencyRequest
+	16, // 18: edify.analytics.v1.PortfolioAnalyticsService.ComputePredictiveInsights:input_type -> edify.analytics.v1.ComputePredictiveInsightsRequest
+	20, // 19: edify.analytics.v1.PortfolioAnalyticsService.GenerateGlobalReport:input_type -> edify.analytics.v1.GenerateGlobalReportRequest
+	24, // 20: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeTeacherLearning:input_type -> edify.analytics.v1.AnalyzeTeacherLearningRequest
+	2,  // 21: edify.analytics.v1.PortfolioAnalyticsService.SummarizePortfolio:output_type -> edify.analytics.v1.SummarizePortfolioResponse
+	6,  // 22: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeSsa:output_type -> edify.analytics.v1.AnalyzeSsaResponse
+	10, // 23: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeCoverageGaps:output_type -> edify.analytics.v1.AnalyzeCoverageGapsResponse
+	13, // 24: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeRouteEfficiency:output_type -> edify.analytics.v1.AnalyzeRouteEfficiencyResponse
+	17, // 25: edify.analytics.v1.PortfolioAnalyticsService.ComputePredictiveInsights:output_type -> edify.analytics.v1.ComputePredictiveInsightsResponse
+	21, // 26: edify.analytics.v1.PortfolioAnalyticsService.GenerateGlobalReport:output_type -> edify.analytics.v1.GenerateGlobalReportResponse
+	25, // 27: edify.analytics.v1.PortfolioAnalyticsService.AnalyzeTeacherLearning:output_type -> edify.analytics.v1.AnalyzeTeacherLearningResponse
+	21, // [21:28] is the sub-list for method output_type
+	14, // [14:21] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_edify_analytics_v1_portfolio_proto_init() }
@@ -1894,13 +2176,14 @@ func file_edify_analytics_v1_portfolio_proto_init() {
 	file_edify_analytics_v1_portfolio_proto_msgTypes[0].OneofWrappers = []any{}
 	file_edify_analytics_v1_portfolio_proto_msgTypes[3].OneofWrappers = []any{}
 	file_edify_analytics_v1_portfolio_proto_msgTypes[14].OneofWrappers = []any{}
+	file_edify_analytics_v1_portfolio_proto_msgTypes[23].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_edify_analytics_v1_portfolio_proto_rawDesc), len(file_edify_analytics_v1_portfolio_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

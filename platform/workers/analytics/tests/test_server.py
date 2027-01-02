@@ -59,6 +59,33 @@ def test_an_explicit_zero_enrollment_survives_the_wire(channel):
     assert response.schools_with_enrollment == 1
 
 
+def test_teacher_learning_over_grpc(channel):
+    stub = portfolio_pb2_grpc.PortfolioAnalyticsServiceStub(channel)
+    response = stub.AnalyzeTeacherLearning(
+        portfolio_pb2.AnalyzeTeacherLearningRequest(
+            courses=[
+                portfolio_pb2.CourseProgress(
+                    course="Reading",
+                    onboarded=100,
+                    completed=20,
+                    elapsed=0.5,
+                    monthly_registrations=[10, 10, 5, 5, 1],
+                ),
+                portfolio_pb2.CourseProgress(course="New", onboarded=3),
+            ]
+        ),
+        timeout=5,
+    )
+    reading, new = response.courses
+    assert (reading.trend, reading.expected_completion_pct, reading.at_risk) == (
+        "falling",
+        40.0,
+        True,
+    )
+    assert not new.HasField("expected_completion_pct")
+    assert new.trend == "unknown"
+
+
 def test_oversized_requests_are_refused(channel, monkeypatch):
     monkeypatch.setattr(worker, "MAX_SCHOOLS", 2)
     stub = portfolio_pb2_grpc.PortfolioAnalyticsServiceStub(channel)

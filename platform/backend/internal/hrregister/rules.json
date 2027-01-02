@@ -2012,7 +2012,9 @@
         },
         "OnlineTrainingCoordinator": {
           "drawers": [],
-          "links": [],
+          "links": [
+            "/uploads/new"
+          ],
           "page": false,
           "strip": null
         },
