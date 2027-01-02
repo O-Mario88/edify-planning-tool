@@ -19,6 +19,7 @@ type ClusterCard struct {
 	Sessions                                             int
 	Rate                                                 *int
 	Invited, Attended                                    int
+	Kept, SchoolsInvited, SchoolsRepresented             int
 	Teachers, Leaders, Absent                            int
 	Health, Impact                                       *int
 	HealthBand, ImpactBand                               string
@@ -116,14 +117,14 @@ func (pr *scopeProfile) clustersBlocks(l lens, lines []clusterLine, d doors, ale
 	for _, c := range lines {
 		k := c.card
 		sessions, invited, attended, teachers, leaders, absent =
-			sessions+k.Sessions, invited+k.Invited, attended+k.Attended, teachers+k.Teachers, leaders+k.Leaders, absent+k.Absent
+			sessions+k.Sessions, invited+k.Invited, attended+k.Kept, teachers+k.Teachers, leaders+k.Leaders, absent+k.Absent
 		enrolmentCompared, enrolmentBefore, enrolmentAfter = enrolmentCompared+k.EnrolmentCompared, enrolmentBefore+k.EnrolmentBefore, enrolmentAfter+k.EnrolmentAfter
 		learningCompared, learningImproved, learningDeclined = learningCompared+k.LearningCompared, learningImproved+k.LearningImproved, learningDeclined+k.LearningDeclined
 		stories += k.StoriesApproved
 	}
-	rate := 0
+	rate := notMeasured
 	if invited > 0 {
-		rate = pyRoundHalfEven(float64(100*attended) / float64(invited))
+		rate = strconv.Itoa(pyRoundHalfEven(float64(100*attended)/float64(invited))) + "%"
 	}
 	coverage := 0
 	if len(pr.schools) > 0 {
@@ -133,21 +134,14 @@ func (pr *scopeProfile) clustersBlocks(l lens, lines []clusterLine, d doors, ale
 		kpi{label: "Clusters", value: intcomma(len(pr.clusters)), link: "#profile-clusters-table",
 			helper: intcomma(pr.clustered) + " of " + intcomma(len(pr.schools)) + " schools · " + intcomma(coverage) + "%"},
 		kpi{label: "Sessions Held", value: intcomma(sessions), link: records + "cluster_sessions", helper: "cluster meetings and trainings, " + yearLabel},
-		kpi{label: "Attendance", value: strconv.Itoa(rate) + "%", link: records + "cluster_attendance",
+		kpi{label: "Attendance", value: rate, link: records + "cluster_attendance",
 			helper: intcomma(attended) + " of " + intcomma(invited) + " invitations attended"},
 		kpi{label: "Absent " + strconv.Itoa(alert) + "+ Sessions", value: intcomma(absent), link: records + "cluster_absent", helper: "schools missing sessions in a row"},
 		kpi{label: "Teachers Reached", value: intcomma(teachers), link: records + "cluster_attendance", helper: "recorded at cluster sessions"},
 		kpi{label: "School Leaders Reached", value: intcomma(leaders), link: records + "cluster_attendance", helper: "recorded at cluster sessions"},
 	)}
 	if len(lines) > 0 {
-		growth := "0%"
-		if enrolmentBefore != 0 {
-			g := pyRound(float64(enrolmentAfter-enrolmentBefore)*100/float64(enrolmentBefore), 1)
-			growth = pyFloat(g) + "%"
-			if g > 0 {
-				growth = "+" + growth
-			}
-		}
+		growth := growthText(enrolmentBefore, enrolmentAfter, enrolmentCompared > 0)
 		blocks = append(blocks, strip("Cluster Impact",
 			kpi{label: "Enrolment Growth", value: growth, link: records + "enrolment_growth",
 				helper: intcomma(enrolmentCompared) + " cluster schools with a figure in both years"},

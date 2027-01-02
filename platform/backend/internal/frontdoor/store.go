@@ -365,6 +365,92 @@ type Figures struct {
 	// Lending is what Business Transformation reads; absent from a copy that
 	// does not send it yet.
 	Lending *Lending `json:"lending,omitempty"`
+	// EdTech is what the Regional EdTech Lead reads; absent from a copy that
+	// does not send it yet.
+	EdTech *EdTech `json:"edtech,omitempty"`
+}
+
+// EdTech is where education technology stands in a country's schools: counts,
+// and sums in whole units of its own currency. No school or vendor is named.
+type EdTech struct {
+	// FY is the year that everything called "this year" is of.
+	FY string `json:"fy"`
+	// Schools open today. Reached are all those with confirmed support this year,
+	// each once, and Learners their enrollment.
+	Open int64 `json:"open"`
+	Core int64 `json:"core"`
+	// Assigned are the open schools a CCEO or a Program Lead assigned for
+	// EdTech, those of them that are core, and those supported this year. The
+	// stages and the issues below count only them.
+	Assigned        int64 `json:"assigned"`
+	CoreAssigned    int64 `json:"coreAssigned"`
+	AssignedReached int64 `json:"assignedReached"`
+	Reached         int64 `json:"reached"`
+	Learners        int64 `json:"learners"`
+	// Trained are the schools with a verified training this year, Attendances
+	// teachers' places at one.
+	Trained     int64 `json:"trained"`
+	Attendances int64 `json:"attendances"`
+	// Each stage counts every school that has it, whatever else it has.
+	Assessed      int64 `json:"assessed"`
+	Equipped      int64 `json:"equipped"`
+	Ready         int64 `json:"ready"`
+	EverTrained   int64 `json:"everTrained"`
+	Seen          int64 `json:"seen"`
+	Using         int64 `json:"using"`
+	UsingLearners int64 `json:"usingLearners"`
+	CoreUsing     int64 `json:"coreUsing"`
+	CoreFull      int64 `json:"coreFull"`
+	CoreNever     int64 `json:"coreNever"`
+	Sustained     int64 `json:"sustained"`
+	Unsafe        int64 `json:"unsafe"`
+	// Devices, those a report of the last six months speaks for, and those it
+	// found working.
+	Units        int64 `json:"units"`
+	UnitsChecked int64 `json:"unitsChecked"`
+	UnitsWorking int64 `json:"unitsWorking"`
+	CheckDue     int64 `json:"checkDue"`
+	Faults       int64 `json:"faults"`
+	// Teachers observed in a year, and those applying what they learned.
+	Observed int64 `json:"observed"`
+	Applying int64 `json:"applying"`
+	// EdTech loans, this year and ever, and what else paid for technology this
+	// year. Other is what a purchase paid in another way, by that way.
+	Loans     int64            `json:"loans"`
+	LoansEver int64            `json:"loansEver"`
+	Lent      int64            `json:"lent"`
+	LentEver  int64            `json:"lentEver"`
+	Other     map[string]int64 `json:"other,omitempty"`
+	// Change is the sum of the Learning Environment changes, in hundredths,
+	// of the Compared schools.
+	Compared int64 `json:"compared"`
+	Change   int64 `json:"change"`
+	// Issues are how many schools each thing to follow up is about.
+	Issues   map[string]int64 `json:"issues"`
+	Programs []EdTechProgram  `json:"programs"`
+	Numbers  []EdTechNumber   `json:"numbers"`
+}
+
+// EdTechProgram is one training program this year. Each count but Submitted
+// is the schools that reached that step or went further.
+type EdTechProgram struct {
+	Code      string `json:"code"`
+	Submitted int64  `json:"submitted"`
+	Accepted  int64  `json:"accepted"`
+	Assigned  int64  `json:"assigned"`
+	Scheduled int64  `json:"scheduled"`
+	Completed int64  `json:"completed"`
+	Followed  int64  `json:"followed"`
+	Using     int64  `json:"using"`
+}
+
+// EdTechNumber is a priority's number for the year, what is done, and what is
+// due by today in tenths.
+type EdTechNumber struct {
+	Code   string `json:"code"`
+	Target int64  `json:"target"`
+	Done   int64  `json:"done"`
+	Due    int64  `json:"due"`
 }
 
 // Lending is a country's school loans and the support beside them: counts,

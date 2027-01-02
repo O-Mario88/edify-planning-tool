@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // exception is one line of the Operational Exception Ledger: what is wrong
@@ -27,6 +29,18 @@ const (
 
 	// dayMembers are a visit day's activities still on it.
 	dayMembers = `(SELECT count(*) FROM activity a WHERE a.daily_visit_batch_id = b.id AND a.deleted_at IS NULL AND a.status <> 'cancelled')`
+
+	// visitDay is a visit day (b) with a school visit on it. The daily
+	// target is a number of schools to visit, so a day of trainings or
+	// meetings alone has none to fall short of.
+	visitDay = `EXISTS (SELECT 1 FROM activity a WHERE a.daily_visit_batch_id = b.id AND a.deleted_at IS NULL AND a.status <> 'cancelled'
+      AND a.activity_type = ANY(@day_types))`
+
+	// routedSchools are the schools a visit day's route is drawn through
+	// (apps.routes.engine): each school once, by staff school visits alone.
+	// The day's own count also holds its trainings, meetings and other visits.
+	routedSchools = `(SELECT count(DISTINCT a.school_id) FROM activity a WHERE a.daily_visit_batch_id = b.id AND a.deleted_at IS NULL
+      AND a.status <> 'cancelled' AND a.activity_type = 'school_visit' AND a.delivery_type = 'staff')`
 
 	// liveWeek is what a week's fundable lines come to now
 	// (apps.fund_requests.fundable.fundable_lines).
@@ -113,12 +127,12 @@ var ledger = []exception{
 		schoolsWhere(`s.cluster_status = 'clustered' AND s.planning_readiness <> ALL(@plannable)`)},
 	{"Clustered schools missing a cluster link", "Schools marked clustered with no cluster reference or no cluster assignment row.", "School", "",
 		schoolsWhere(`s.cluster_status = 'clustered' AND NOT EXISTS (SELECT 1 FROM cluster c WHERE c.id = s.cluster_id AND c.deleted_at IS NULL AND c.status = 'active')`)},
-	{"Partner-assigned schools still in Staff Planning", "Pending partner assignments whose school still renders actionable in Staff Planning.", "Item", "",
-		`SELECT count(*) FROM partner_assignment p JOIN school s ON s.id = p.school_id
-      WHERE s.deleted_at IS NULL AND s.planning_readiness = ANY(@plannable) AND p.status = ANY(@partner_pending)`},
-	{"Partner work invisible to any partner", "Active assignments whose partner has no user account, plus partner activities with no partner set.", "Item", "",
+	// A school a Partner supports stays on Staff Planning (owner, 2026-09-23),
+	// so that it does is no longer counted as an exception.
+	{"Partner work invisible to any partner", "Active assignments whose partner has no account to sign in with, its own or a team member's, plus partner activities with no partner set.", "Item", "",
 		`SELECT (SELECT count(*) FROM partner_assignment p JOIN partner o ON o.id = p.partner_id
-          WHERE o.user_id IS NULL AND (p.status = ANY(@partner_pending) OR p.status = 'partner_scheduled'))
+          WHERE o.user_id IS NULL AND NOT EXISTS (SELECT 1 FROM partner_member m WHERE m.partner_id = o.id AND m.active AND m.user_id IS NOT NULL)
+            AND (p.status = ANY(@partner_pending) OR p.status = 'partner_scheduled'))
       + (` + activitiesWhere(`a.delivery_type = 'partner' AND COALESCE(a.assigned_partner_id, '') = ''`) + `)`},
 	{"Partner-scheduled work missing from Partner Plan", "Partner-scheduled activities whose assigned partner has no user link to view them.", "Item", "",
 		activitiesWhere(`a.delivery_type = 'partner' AND a.status = 'partner_scheduled' AND a.assigned_partner_id <> ''
@@ -156,7 +170,7 @@ var ledger = []exception{
 	{"Daily Visit Batch school count out of sync", "The batch's stored school count no longer matches its live active members, so a recalculation was skipped.", "Item", "",
 		`SELECT count(*) FROM daily_visit_batch b, LATERAL ` + dayMembers + ` m(n) WHERE m.n > 0 AND m.n <> b.school_count`},
 	{"Under-target Daily Visit Batch missing a reason", "A batch scheduled below the Country Director's daily school-visit target should always carry the staff member's reason.", "Item", "",
-		`SELECT count(*) FROM daily_visit_batch b WHERE b.school_count < b.required_target_snapshot AND COALESCE(b.reason, '') = ''`},
+		`SELECT count(*) FROM daily_visit_batch b WHERE b.school_count < b.required_target_snapshot AND COALESCE(b.reason, '') = '' AND ` + visitDay},
 	{"Daily Visit Batch changed after approval", "A batch whose weekly fund request has already left draft status should never have its member schools change. It needs reconciliation.", "Item", "",
 		`SELECT count(*) FROM daily_visit_batch b, LATERAL ` + dayMembers + ` m(n) WHERE m.n > 0 AND m.n <> b.school_count
       AND EXISTS (SELECT 1 FROM weekly_fund_request w WHERE w.responsible_user = b.responsible_user
@@ -164,8 +178,10 @@ var ledger = []exception{
 	{"Cost Catalogue missing Daily Visit Batch rates", "The active catalogue must define every primary/secondary daily rate (transport, lunch, accommodation, overnight dinner) used for shared visit-day pricing.", "Item", "",
 		`SELECT count(*) FROM unnest(@day_rates::text[]) k WHERE k NOT IN (SELECT c.key FROM cost_setting c WHERE c.catalogue_id = (SELECT id FROM cost_catalogue
       WHERE country = @country AND kind = 'operational' AND status = 'published' AND is_active ORDER BY fy DESC, version DESC LIMIT 1))`},
-	{"Districts missing primary/secondary classification", "School visits cannot be scheduled in an unclassified district. Classify each district at Region & District Setup.", "Item", "/admin-panel/region-district-setup",
-		`SELECT count(*) FROM district WHERE district_type IS NULL`},
+	{"Districts missing primary/secondary classification", "A visit is priced by where its traveller is based. The district's own mark is used only for field staff with no primary district on their profile, and only while there are any does an unmarked district matter.", "Item", "/admin-panel/region-district-setup",
+		`SELECT count(*) FROM district WHERE district_type IS NULL AND EXISTS (SELECT 1 FROM staff_profile p JOIN "user" u ON u.id = p.user_id
+      WHERE p.deleted_at IS NULL AND u.deleted_at IS NULL AND u.is_active AND COALESCE(p.primary_district_id, '') = ''
+        AND CASE WHEN cardinality(u.roles) > 0 THEN u.roles && @home_roles ELSE u.active_role = ANY(@home_roles) END)`},
 	{"Planned visit days without a route batch", "Upcoming staff visit days whose cost batch has no Route Intelligence twin.", "Day", "",
 		`SELECT count(*) FROM (SELECT DISTINCT b.responsible_user, b.visit_date FROM activity a JOIN daily_visit_batch b ON b.id = a.daily_visit_batch_id
         WHERE ` + liveActivity + ` AND a.activity_type = 'school_visit' AND a.delivery_type = 'staff' AND a.status NOT IN ('cancelled', 'not_planned', 'rejected')
@@ -179,14 +195,40 @@ var ledger = []exception{
 	{"Route load exceeds the working day", "Estimated travel + visit + buffer time is more than the 8h field day. Reduce schools or split the day.", "Day", "", daysWhere(`NOT r.feasible`)},
 	{"Days below the CD daily target without a reason", "Fewer schools than the Country Director's required visits per day and no recorded justification.", "Day", "",
 		daysWhere(`r.school_count < r.target_snapshot AND btrim(COALESCE(b.reason, '')) = ''`)},
-	{"Cost batch and route batch school counts differ", "The costing twin and the route twin of the same visit day disagree on the school set.", "Batch", "",
-		`SELECT count(*) FROM daily_visit_route_batch r JOIN daily_visit_batch b ON b.id = r.cost_batch_id WHERE r.school_count <> b.school_count`},
+	{"Cost batch and route batch school counts differ", "The route of a visit day was drawn through another number of schools than the day's school visits now have.", "Batch", "",
+		`SELECT count(*) FROM daily_visit_route_batch r JOIN daily_visit_batch b ON b.id = r.cost_batch_id WHERE r.school_count <> ` + routedSchools},
 	{"Scheduled visit days with low location confidence", "Route estimate may be inaccurate. Verify sub-county or coordinates before route approval.", "Day", "", daysWhere(`r.confidence IN ('low', 'needs_cleanup')`)},
 	{"Schools in another staff member's cluster", "A school belongs to a cluster owned by the person responsible for the school. Moving it across portfolios needs a transfer.", "School", "",
 		`SELECT count(*) FROM school s JOIN cluster c ON c.id = s.cluster_id AND c.deleted_at IS NULL WHERE ` + operatingSchool + `
       AND btrim(COALESCE(c.responsible_staff_id, '')) NOT IN ('', btrim(COALESCE(s.account_owner_id, '')))
       AND NOT EXISTS (SELECT 1 FROM staff_profile p WHERE p.deleted_at IS NULL AND btrim(s.account_owner_id) IN (p.id, p.user_id)
         AND btrim(c.responsible_staff_id) IN (p.id, p.user_id))`},
+	// Records that make a figure wrong wherever it shows. They are counted
+	// here and corrected by the person who owns them, never by the platform.
+	{"Finished work without a date", "Work with no date is in no month, quarter or plan, so its totals leave it out.", "Item", "",
+		activitiesWhere(workcount.HandedIn("a") + ` AND NOT ` + workcount.Dated("a"))},
+	{"Work filed under another fiscal year than its date", "The year runs from 1 October to 30 September. Such work counts in a year it was not done in.", "Item", "",
+		activitiesWhere(workcount.Planned("a") + ` AND a.fy <> ` + fiscalYear(workDay))},
+	{"Work filed under another month than its date", "Monthly totals and lists disagree about such work.", "Item", "",
+		activitiesWhere(workcount.Planned("a") + ` AND a.month <> extract(month FROM ` + workDay + `)`)},
+	{"Activities in a state no page knows", "Work in an unknown state is in no total: not planned, done or called off.", "Item", "",
+		activitiesWhere(`NOT (a.status = ANY(@known_states))`)},
+	{"SSA filed under another fiscal year than its date", "Such an assessment is compared with the wrong year.", "Record", "",
+		`SELECT count(*) FROM ssa_record r WHERE r.deleted_at IS NULL AND r.date_of_ssa IS NOT NULL AND r.fy <> ` + fiscalYear(`(r.date_of_ssa AT TIME ZONE @zone)::date`)},
+	{"SSA scores outside 0 to 10", "One such score moves every average it is part of.", "Record", "",
+		`SELECT count(*) FROM ssa_record r WHERE r.deleted_at IS NULL AND r.average_score NOT BETWEEN 0 AND 10`},
+	{"Advances returned beyond what was left", "Money was returned although the receipts and the return together come to more than was paid out. An over-spend is repaid, never returned.", "Item", "",
+		`SELECT count(*) FROM advance_request r WHERE COALESCE(r.returned_amount, 0) > 0 AND COALESCE(r.accounted_amount, 0) + r.returned_amount > COALESCE(r.disbursed_amount, 0)`},
+}
+
+// workDay is the day an activity counts on: the one it is planned for, else
+// the one it was scheduled on.
+const workDay = `COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE @zone)::date)`
+
+// fiscalYear is SQL: the name of the fiscal year day is in. The year that
+// ends on 30 September 2027 is 2027.
+func fiscalYear(day string) string {
+	return `(extract(year FROM ` + day + `) + CASE WHEN extract(month FROM ` + day + `) >= 10 THEN 1 ELSE 0 END)::int::text`
 }
 
 // counts reads every one of list's counts in one statement; an entry that is

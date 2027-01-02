@@ -59,12 +59,15 @@ type Service struct {
 	// Waiting is what a reader's To-Do holds for their own decision. Nil
 	// leaves Home with the warnings alone.
 	Waiting func(context.Context, auth.Principal) ([]Matter, error)
+	// TechnologyAbroad reads what they sent about education technology.
+	TechnologyAbroad func(context.Context) (map[string]Abroad, error)
 }
 
-// Abroad is what a country kept in its own copy sent about its loans, or why
-// it sent nothing.
+// Abroad is what a country kept in its own copy sent about its loans or its
+// education technology, or why it sent nothing.
 type Abroad struct {
 	Lending            *frontdoor.Lending
+	EdTech             *frontdoor.EdTech
 	Currency, Standing string
 }
 

@@ -7,7 +7,7 @@
 export const MY_DAY_KEY = 'edify_my_day';
 
 /** The roles whose work is mostly planned meetings and visits. */
-const KEEPS = new Set(['RegionalProgramLead']);
+const KEEPS = new Set(['RegionalProgramLead', 'RegionalEducationTechnologyLead']);
 /** How long a kept plan is not asked for again. */
 const FRESH_MS = 2 * 60 * 1000;
 

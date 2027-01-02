@@ -15,6 +15,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 var closureTypes = desk.Choices{{"temporary", "Temporarily closed"}, {"permanent", "Permanently closed"}}
@@ -78,7 +79,7 @@ func futureWork(c *desk.Call, id string, from time.Time) ([]work, error) {
     OR EXISTS (SELECT 1 FROM advance_request r WHERE r.activity_id = a.id AND r.status = ANY ($3)),
   COALESCE((SELECT sum(l.amount) FROM activity_schedule_cost_line l WHERE l.activity_id = a.id), 0)::bigint
  FROM activity a WHERE a.school_id = $1 AND a.deleted_at IS NULL AND a.planned_date >= $2
-  AND a.status NOT IN ('cancelled', 'deferred', 'rejected', 'completed', 'closed') ORDER BY a.planned_date, a.id`, id, from, movedMoney)
+  AND `+workcount.Unfinished("a")+` ORDER BY a.planned_date, a.id`, id, from, movedMoney)
 }
 
 func (s *Service) closeDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {

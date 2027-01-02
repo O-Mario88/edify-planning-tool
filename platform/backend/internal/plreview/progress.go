@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/milestonefigures"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -270,7 +271,7 @@ func writeProgress(ctx context.Context, tx pgx.Tx, activityID string, plan progr
 		}
 	}
 	for _, milestone := range plan.refresh {
-		if err := refreshPeriodTargets(ctx, tx, milestone, now); err != nil {
+		if err := milestonefigures.Refresh(ctx, tx, milestone, now); err != nil {
 			return err
 		}
 	}

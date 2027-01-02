@@ -62,6 +62,13 @@ func NewService(db schooldirectory.Querier, now func() time.Time) *Service {
 	return &Service{db: db, now: now, todos: todos.NewService(db, now)}
 }
 
+// WithTechnology adds what the other parts of the app ask of a reader, so
+// that Home counts and lists the same work as the To-Do page.
+func (s *Service) WithTechnology(asks todos.Outside) *Service {
+	s.todos = s.todos.WithTechnology(asks)
+	return s
+}
+
 // roleOf is the reader's Home rules, and whether Go answers their Home: a
 // role it has rules for that may open Home, working in its own capacity.
 func roleOf(p auth.Principal) (Role, bool) {

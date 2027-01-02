@@ -16,6 +16,12 @@ type WorkItem struct {
 	it                                 *item
 }
 
+// Reached says the work is done, so its school or cluster was reached.
+func (w WorkItem) Reached() bool { return w.it != nil && w.it.completed() }
+
+// Planned says the work has a day and stands in the plan.
+func (w WorkItem) Planned() bool { return w.it != nil && w.it.planned() }
+
 // Figures are a group of work's headline figures. Execution is the share of
 // the work due by today that is done, nil when nothing is due yet.
 type Figures struct {

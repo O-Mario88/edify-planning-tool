@@ -25,10 +25,7 @@ func (s *Service) ssaTab(ctx context.Context, sc school, l lens) ([]*screensv1.P
 	if err != nil {
 		return nil, err
 	}
-	for i := range cmp.rows {
-		cmp.rows[i].verdict = book.interventionChange(cmp.rows[i].key, cmp.rows[i].previous, cmp.rows[i].current)
-	}
-	overall := book.overallChange(cmp.previous, cmp.current)
+	overall := cmp.judge(book)
 	scores, err := s.schoolYearScores(ctx, []string{sc.ID}, l.fy)
 	if err != nil {
 		return nil, err

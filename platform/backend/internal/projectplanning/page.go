@@ -602,12 +602,12 @@ func (pg *page) strip() *screensv1.PageBlock {
 			followup++
 		}
 	}
-	completion := 0
+	done := "N/A"
 	if len(pg.assignments) > 0 {
-		completion = int(math.RoundToEven(float64(len(pairs)) / float64(len(pg.assignments)) * 100))
+		done = fmt.Sprintf("%d%%", int(math.RoundToEven(float64(len(pairs))/float64(len(pg.assignments))*100)))
 	}
 	values := []string{strconv.Itoa(len(pg.assignments)), strconv.Itoa(baseline), strconv.Itoa(week),
-		fmt.Sprintf("%d%%", completion), strconv.Itoa(risk), strconv.Itoa(followup)}
+		done, strconv.Itoa(risk), strconv.Itoa(followup)}
 	helpers := []string{"school–project assignments", "FY " + pg.f.fy, "project activities", "project pairs with an activity",
 		"SSA average below 5.0", "returned, overdue or rescheduled"}
 	return fundworkspace.Strip("Project planning context", rules.MetricLabels[:6], values, helpers)

@@ -258,6 +258,7 @@
     ],
     "verified_statuses": [
       "ia_verified",
+      "accountant_confirmed",
       "closed"
     ],
     "view_aliases": {

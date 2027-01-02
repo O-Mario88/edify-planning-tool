@@ -384,7 +384,7 @@ func Do[T any](ctx context.Context, key string, fn func(context.Context) (T, err
 		outer.add(copied.tables)
 	}
 	if !joined {
-		c.memory.put(full, copied, 64<<10)
+		c.memory.put(full, copied, weigh(value))
 	}
 	return valueAs[T](value)
 }

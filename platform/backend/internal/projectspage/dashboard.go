@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // errUnpriced is work the existing page cannot tally (a delivered activity
@@ -49,6 +51,7 @@ type act struct {
 	school                                                                      *string
 	teachers, leaders                                                           *int
 	scheduled                                                                   *time.Time
+	dated                                                                       bool // it has a planned or a scheduled day
 }
 
 type line struct {
@@ -178,7 +181,7 @@ func (d *dashboard) readActs(ctx context.Context, q schooldirectory.Querier, ids
 	rows, err := q.Query(ctx, `
 		SELECT id, project_id, COALESCE(status, ''), COALESCE(activity_type, ''), COALESCE(delivery_type, ''),
 		       COALESCE(evidence_status, ''), COALESCE(ia_verification_status, ''), COALESCE(assigned_partner_id, ''),
-		       COALESCE(focus_intervention, ''), school_id, teachers_attended, leaders_attended, scheduled_date
+		       COALESCE(focus_intervention, ''), school_id, teachers_attended, leaders_attended, scheduled_date, `+workcount.Dated("")+`
 		FROM activity
 		WHERE deleted_at IS NULL AND project_id = ANY($1) AND (fy = $2 OR fiscal_year = $2)
 		ORDER BY created_at DESC`, ids, d.fy)
@@ -188,7 +191,7 @@ func (d *dashboard) readActs(ctx context.Context, q schooldirectory.Querier, ids
 	d.acts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (act, error) {
 		var a act
 		return a, row.Scan(&a.id, &a.projectID, &a.status, &a.activityType, &a.delivery, &a.evidence, &a.ia,
-			&a.partner, &a.focus, &a.school, &a.teachers, &a.leaders, &a.scheduled)
+			&a.partner, &a.focus, &a.school, &a.teachers, &a.leaders, &a.scheduled, &a.dated)
 	})
 	if err != nil {
 		return dbErr("the project work", err)
@@ -196,13 +199,13 @@ func (d *dashboard) readActs(ctx context.Context, q schooldirectory.Querier, ids
 	return nil
 }
 
-// readLines is the cost lines of the projects' work in the year (any
-// activity, deleted or not: the lines are asked through the activity).
+// readLines is the cost lines of the projects' work in the year: deleted
+// work and work called off ask for no money.
 func (d *dashboard) readLines(ctx context.Context, q schooldirectory.Querier, ids []string) error {
 	rows, err := q.Query(ctx, `
 		SELECT a.project_id, COALESCE(a.activity_type, ''), COALESCE(a.payment_status, ''), COALESCE(l.amount, 0)
 		FROM activity_schedule_cost_line l INNER JOIN activity a ON (l.activity_id = a.id)
-		WHERE a.project_id = ANY($1) AND a.fy = $2`, ids, d.fy)
+		WHERE a.project_id = ANY($1) AND a.fy = $2 AND a.deleted_at IS NULL AND `+workcount.Standing("a"), ids, d.fy)
 	if err != nil {
 		return dbErr("the project costs", err)
 	}
@@ -293,7 +296,7 @@ func coordinatorName(ctx context.Context, q schooldirectory.Querier, staffID str
 var gone = []string{"closed", "cancelled", "rejected"}
 
 func (a act) delivered() bool { return in(rules.DeliveredStatuses, a.status) }
-func (a act) inPlan() bool    { return !in(rules.NotInPlanStatuses, a.status) }
+func (a act) inPlan() bool    { return workcount.IsPlanned(a.status, a.dated) }
 func (a act) training() bool  { return in(rules.TrainingTypes, a.activityType) }
 func (a act) closedOut() bool { return a.status != "" && in(gone, a.status) }
 func (a act) evidenceDue() bool {
@@ -306,6 +309,14 @@ func (a act) iaDue() bool {
 
 // pyRound is Python's round() of a float to an int (half to even).
 func pyRound(v float64) int { return int(math.RoundToEven(v)) }
+
+// shareText is percent as a figure: N/A where there is nothing to be a share of.
+func shareText(part, whole int64) string {
+	if whole == 0 {
+		return "N/A"
+	}
+	return strconv.Itoa(percent(part, whole)) + "%"
+}
 
 func percent(part, whole int64) int {
 	if whole == 0 {
@@ -332,6 +343,9 @@ type counts struct{ total, closed int }
 func (d *dashboard) countsBy() map[string]counts {
 	out := map[string]counts{}
 	for _, a := range d.acts {
+		if workcount.IsCalledOff(a.status) {
+			continue // Work called off is not work left to finish.
+		}
 		c := out[a.projectID]
 		c.total++
 		if a.status == "closed" {

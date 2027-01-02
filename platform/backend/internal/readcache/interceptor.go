@@ -253,12 +253,7 @@ func (c *Cache) leave(ctx context.Context, key string, copied *kept, policy Poli
 }
 
 func size(copied *kept) int64 {
-	message, ok := copied.value.(proto.Message)
-	if !ok {
-		return 0
-	}
-	// A message in memory takes a few times its bytes on the wire.
-	return int64(proto.Size(message)) * 4
+	return weigh(copied.value)
 }
 
 // key is where one person's answer to one question is kept: readable up to

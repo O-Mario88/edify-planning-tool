@@ -183,7 +183,7 @@ func (s *Service) Overview(ctx context.Context, p auth.Principal, query url.Valu
 		metric("Regional priorities", count(len(goals)), "FY"+v.fy, v.at(Root+"/priorities")),
 		metric("Overall performance", percent(result.Pct), fmt.Sprintf("From %d of %d direct reports", result.Counted, len(result.Results)), v.at(Root+"/performance")),
 		metric("Pending follow-ups", count(open), plural(late, "overdue", "overdue"), v.at(Root+"/tasks", "state", "open")),
-		metric("Budget used", percent(used), "Paid out of what was approved", v.at(Root+"/budget")))
+		metric("Budget used", percent(used), outOf(purse, v.countries), v.at(Root+"/budget")))
 	blocks = []*screensv1.PageBlock{v.filters(false), top, {Kind: &screensv1.PageBlock_Section{Section: "Oversight"}}}
 	for _, c := range cards {
 		if !v.may(c.Permission) {

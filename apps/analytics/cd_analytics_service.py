@@ -139,8 +139,15 @@ FINANCE_PENDING_STATUSES = (
     "submitted_to_pl",
     "submitted_to_cd",
 )
-FINANCE_CONFIRMED_STATUSES = ("confirmed_for_advance",)
-FINANCE_DISBURSED_STATUSES = ("disbursed", "accountability_pending", "accounted")
+FINANCE_CONFIRMED_STATUSES = ("confirmed_for_advance", "submitted_to_accountant")
+#: Money that left the bank stays paid out while the Programme Lead and the
+#: Accountant look at its accounts.
+FINANCE_DISBURSED_STATUSES = (
+    "disbursed",
+    "accountability_pl_pending",
+    "accountability_pending",
+    "accounted",
+)
 FINANCE_ACCOUNTED_STATUSES = ("accounted",)
 
 

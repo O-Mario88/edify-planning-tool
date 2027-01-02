@@ -727,7 +727,7 @@ GRANT SELECT (uploaded_by, returned_by_user_id, return_reason) ON ssa_record TO 
 
 -- Programme Output Reports (internal/reports): each target type's approved
 -- value for a year and whether it is active. Not who set it or its scope.
-GRANT SELECT (fy, target_type, target_value, is_active) ON target_setting TO edify_gateway_ro;
+GRANT SELECT (fy, target_type, target_value, is_active, scope_type, scope_id) ON target_setting TO edify_gateway_ro;
 
 -- Leave Tracker (internal/leavetracker): the working days a booked leave
 -- charges and its handover note, each person's remaining balance by type and

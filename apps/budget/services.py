@@ -1928,6 +1928,7 @@ _REQUESTED_ADVANCE_STATUSES = [
     "confirmed_for_advance",
     "submitted_to_accountant",
     "disbursed",
+    "accountability_pl_pending",
     "accountability_pending",
     "accounted",
 ]
@@ -1935,11 +1936,13 @@ _APPROVED_ADVANCE_STATUSES = [
     "confirmed_for_advance",
     "submitted_to_accountant",
     "disbursed",
+    "accountability_pl_pending",
     "accountability_pending",
     "accounted",
 ]
 _DISBURSED_ADVANCE_STATUSES = [
     "disbursed",
+    "accountability_pl_pending",
     "accountability_pending",
     "accounted",
     "reimbursement_submitted",

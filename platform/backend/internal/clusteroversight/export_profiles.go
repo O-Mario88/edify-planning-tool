@@ -16,9 +16,11 @@ type ClusterCard struct {
 	// Sessions are the year's delivered sessions with a register.
 	Sessions int
 	// Rate is the year's attendance out of 100, nil with no invitation.
-	Rate                      *int
-	Invited, Attended         int
-	Teachers, Leaders, Absent int
+	Rate              *int
+	Invited, Attended int
+	// Kept is the invitations kept; the schools are counted once each.
+	Kept, SchoolsInvited, SchoolsRepresented int
+	Teachers, Leaders, Absent                int
 	// Health and Impact are the composite scores, nil with too few parts.
 	Health, Impact         *int
 	HealthBand, ImpactBand string
@@ -63,6 +65,7 @@ func Cards(ctx context.Context, q schooldirectory.Querier, clusterIDs []string, 
 		impactBand, _ := band(card.impact.score())
 		out[c.ID] = ClusterCard{
 			Sessions: len(a.sessions), Rate: a.rate, Invited: a.invitedTotal, Attended: a.attendedTotal,
+			Kept: a.keptTotal, SchoolsInvited: a.asked, SchoolsRepresented: a.represented,
 			Teachers: a.teachers, Leaders: a.leaders, Absent: a.drifting,
 			Health: card.health.score(), Impact: card.impact.score(), HealthBand: healthBand, ImpactBand: impactBand,
 			Maturity: card.maturity, MaturityLabel: maturityLabel(card.maturity),

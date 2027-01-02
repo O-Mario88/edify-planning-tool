@@ -22,6 +22,7 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand
 
+from apps.core.activity_types import COMPLETED_WORK_STATUSES
 from apps.schools.management.commands.export_school_directory_rules import (
     _role_user,
 )
@@ -29,7 +30,7 @@ from apps.schools.management.commands.export_school_directory_rules import (
 EXPORT_PATH = Path("platform/backend/internal/partnerworkspace/rules.json")
 
 #: _partner_workspace's complete_statuses: a row reads Completed.
-COMPLETE_STATUSES = ["closed", "completed", "ia_verified", "payment_approved"]
+COMPLETE_STATUSES = sorted(str(s) for s in COMPLETED_WORK_STATUSES)
 
 #: The six tiles, in the page's order.
 KPI_KEYS = [

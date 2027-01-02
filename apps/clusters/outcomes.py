@@ -311,6 +311,8 @@ def loans_by_cluster(cluster_ids, principal, *, members=None) -> dict[str, LoanS
         summary.schools.add(loan.school_id)
         if funded:
             summary.funded_schools.add(loan.school_id)
+        if funded or loan.status == "defaulted":
+            # A loan in default was paid out all the same.
             summary.disbursed += loan.disbursed_amount or Decimal("0")
         label = loan.get_status_display()
         summary.by_status[label] = summary.by_status.get(label, 0) + 1

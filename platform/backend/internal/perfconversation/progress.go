@@ -10,6 +10,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // Subject is the person whose priorities are measured.
@@ -153,11 +154,11 @@ func (g *Gauge) Live(ctx context.Context, m Measure) (Progress, error) {
 	case "ssa_verification_sla":
 		n, err = g.count(ctx, `SELECT count(*) FROM ssa_record WHERE verified_by_user_id = ANY($1) AND fy = $2 AND verification_status = 'confirmed' AND deleted_at IS NULL`, g.owners, g.who.FY)
 	case "direct_visits":
-		n, err = g.delivered(ctx, "school_visit", "core_visit")
+		n, err = g.delivered(ctx, workcount.Rules.Visits...)
 	case "trainings":
-		n, err = g.delivered(ctx, "training", "in_school_training", "school_improvement_training", "core_training", "cluster_training")
+		n, err = g.delivered(ctx, workcount.Rules.Trainings...)
 	case "cluster_meetings":
-		n, err = g.delivered(ctx, "cluster_meeting")
+		n, err = g.delivered(ctx, workcount.Rules.Meetings...)
 	case "core_slots":
 		where, arg := g.covered("sc.id")
 		n, err = g.count(ctx, `SELECT count(*) FROM core_activity_slot cs JOIN core_plan cp ON cp.id = cs.core_plan_id

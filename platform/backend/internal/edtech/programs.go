@@ -193,7 +193,7 @@ func membersOf(ctx context.Context, q orgstructure.Querier, projects []string, s
  LEFT JOIN staff_profile o ON o.id = s.account_owner_id LEFT JOIN "user" ou ON ou.id = o.user_id LEFT JOIN "user" bu ON bu.id = a.assigned_by
  LEFT JOIN done w ON w.project_id = a.project_id AND w.school = a.school_id LEFT JOIN given v ON v.project_id = a.project_id AND v.school_id = a.school_id
  LEFT JOIN back b ON b.project_id = a.project_id AND b.school_id = a.school_id AND (v.created_at IS NULL OR b.created_at > v.created_at)
- WHERE a.project_id = ANY($1) AND ($2 = '' OR a.school_id = $2) ORDER BY s.name, s.id`, projects, school, regional.NotInPlanStatuses(), regional.DeliveredStatuses(), handedIn, regional.VerifiedStatuses(), regional.NotStartedStatuses())
+ WHERE a.project_id = ANY($1) AND ($2 = '' OR a.school_id = $2) ORDER BY s.name, s.id`, projects, school, regional.CalledOffStatuses(), regional.DeliveredStatuses(), handedIn, regional.VerifiedStatuses(), regional.NotStartedStatuses())
 }
 
 // request is a school put forward for a program.

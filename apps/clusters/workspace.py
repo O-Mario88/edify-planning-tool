@@ -324,7 +324,7 @@ def _command(ws: Workspace, clusters, *, name: str, title: str) -> Table:
         funded = ws.facts["funded_schools"].get(c.id, 0)
         school_count = len(ws.facts["members"].get(c.id, []))
         invited += att["invited_total"]
-        attended += att["attended_total"]
+        attended += att["kept_total"]
         absent += len(att["drifting"])
         schools += school_count
         now = ssa_now[c.id]

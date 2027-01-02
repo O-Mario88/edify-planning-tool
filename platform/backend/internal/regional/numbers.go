@@ -13,6 +13,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The region's numbers of one month, quarter or year beside its plan and the
@@ -116,9 +117,9 @@ func (s *Service) tallies(ctx context.Context, countries []string, fy string, to
  acts AS (SELECT country, `+periodOf+`, count(*) AS planned, count(*) FILTER (WHERE done) AS done,
    count(*) FILTER (WHERE activity_type = ANY($6::text[])) AS visits_planned, count(*) FILTER (WHERE done AND activity_type = ANY($6::text[])) AS visits,
    count(*) FILTER (WHERE activity_type = ANY($5::text[])) AS trainings_planned, count(*) FILTER (WHERE done AND activity_type = ANY($5::text[])) AS trainings,
-   count(*) FILTER (WHERE activity_type = 'cluster_meeting') AS meetings_planned, count(*) FILTER (WHERE done AND activity_type = 'cluster_meeting') AS meetings,
+   count(*) FILTER (WHERE `+workcount.Meeting("")+`) AS meetings_planned, count(*) FILTER (WHERE done AND `+workcount.Meeting("")+`) AS meetings,
    count(*) FILTER (WHERE due AND activity_type = ANY($6::text[])) AS visits_due, count(*) FILTER (WHERE due AND activity_type = ANY($5::text[])) AS trainings_due,
-   count(*) FILTER (WHERE due AND activity_type = 'cluster_meeting') AS meetings_due, count(*) FILTER (WHERE due) AS due, count(DISTINCT school_id) FILTER (WHERE done) AS schools, count(*) FILTER (WHERE status = ANY($7::text[])) AS verified,
+   count(*) FILTER (WHERE due AND `+workcount.Meeting("")+`) AS meetings_due, count(*) FILTER (WHERE due) AS due, count(DISTINCT school_id) FILTER (WHERE done) AS schools, count(*) FILTER (WHERE status = ANY($7::text[])) AS verified,
    count(DISTINCT school_id) AS schools_planned, count(DISTINCT school_id) FILTER (WHERE due) AS schools_due,
    count(DISTINCT assessed) + sum(assessed_together) AS assess_planned, count(DISTINCT assessed) FILTER (WHERE due) + COALESCE(sum(assessed_together) FILTER (WHERE due), 0) AS assess_due,
    sum(CASE WHEN split THEN teachers_asked ELSE people END) FILTER (WHERE activity_type = ANY($5::text[])) AS teachers_planned, sum(CASE WHEN split THEN teachers_asked ELSE people END) FILTER (WHERE due AND activity_type = ANY($5::text[])) AS teachers_due,

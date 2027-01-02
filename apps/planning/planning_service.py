@@ -2,6 +2,7 @@ from apps.core.metrics import PresentationKpi, render_precomputed_metric_item
 from apps.core.activity_types import (
     COMPLETED_WORK_STATUSES,
     NOT_IN_PLAN_ACTIVITY_STATUSES,
+    VISIT_TYPES,
 )
 from apps.planning.owner_groups import group_label as _group_label
 from apps.planning.visit_gate import OWN_TABLE_SCHOOL_TYPES
@@ -9,6 +10,7 @@ from django.db.models import Count, Q
 from apps.core.fy import get_operational_fy
 from apps.core.enums import ActivityStatus, SsaIntervention
 from apps.clusters.models import Cluster
+from apps.activities.cluster_attendance import training_counts
 from apps.activities.models import Activity
 from apps.partners.models import PartnerAssignment
 from apps.accounts.models import StaffProfile
@@ -39,10 +41,8 @@ PARTNER_LIVE_STATUSES = (*PARTNER_PENDING_STATUSES, "partner_scheduled")
 CLIENT_TAB_TYPES = ("client", "core_trained", "core_graduate")
 #: Work that leaves a school free to plan when the support rule is off.
 NOT_ACTIVE_WORK_STATUSES = ("cancelled", "deferred", "not_planned", "planned")
-#: A row's Visit and Training counts, and the cluster sessions it attended.
-ROW_VISIT_COUNT_TYPES = ("school_visit", "core_visit", "baseline_ssa_visit")
-ROW_TRAINING_COUNT_TYPES = ("training", "core_training")
-ROW_ATTENDANCE_TYPES = ("cluster_training", "cluster_meeting")
+#: A row's Visits count: every kind of visit.
+ROW_VISIT_COUNT_TYPES = tuple(str(t) for t in VISIT_TYPES)
 #: The live plans SSA-Informed Plans judges.
 LIVE_PLAN_STATUSES = (
     "planned",
@@ -683,34 +683,10 @@ class PlanningDashboardService:
                 .annotate(count=Count("id"))
                 .values_list("school_id", "count")
             )
-            completed_trainings_by_school = dict(
-                Activity.objects.filter(
-                    school_id__in=school_ids,
-                    activity_type__in=list(ROW_TRAINING_COUNT_TYPES),
-                    status__in=COMPLETED_WORK_STATUSES,
-                    deleted_at__isnull=True,
-                )
-                .values("school_id")
-                .annotate(count=Count("id"))
-                .values_list("school_id", "count")
-            )
-
-            # Cluster delivery stores attendance as a school-id array, so it
-            # needs one bounded query and a small in-memory tally instead of
-            # a query for every school row.
-            wanted_school_ids = set(school_ids)
-            cluster_attendance = Activity.objects.filter(
-                activity_type__in=list(ROW_ATTENDANCE_TYPES),
-                status__in=COMPLETED_WORK_STATUSES,
-                deleted_at__isnull=True,
-                attended_school_ids__overlap=list(wanted_school_ids),
-            ).values_list("attended_school_ids", flat=True)
-            for attended_school_ids in cluster_attendance:
-                for attended_school_id in attended_school_ids or []:
-                    if attended_school_id in wanted_school_ids:
-                        completed_trainings_by_school[attended_school_id] = (
-                            completed_trainings_by_school.get(attended_school_id, 0) + 1
-                        )
+            # One definition of a school's completed trainings, shared with
+            # the school directory: its own, and the group trainings it
+            # attended. A cluster meeting is not a training.
+            completed_trainings_by_school = training_counts(school_ids)
 
             # Who supports each school and what is already planned there, from
             # the two shared read services the Cluster School List also reads,

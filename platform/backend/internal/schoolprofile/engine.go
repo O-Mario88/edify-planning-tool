@@ -54,6 +54,45 @@ func pyMean(values []*float64) *float64 {
 	return &m
 }
 
+// matched are the means, before and now, of the readings that have both: a
+// change is told only over the same schools, so that schools assessed for the
+// first time neither raise nor lower it.
+func matched(previous, current []*float64) (was, now *float64, n int) {
+	before, after := []float64{}, []float64{}
+	for i := range current {
+		if previous[i] != nil && current[i] != nil {
+			before, after = append(before, *previous[i]), append(after, *current[i])
+		}
+	}
+	if n = len(before); n == 0 {
+		return nil, nil, 0
+	}
+	b, a := pySum(before)/float64(n), pySum(after)/float64(n)
+	return &b, &a, n
+}
+
+// notMeasured stands where a figure has nothing to be worked out from. It is
+// never a zero, which would read as a result.
+const notMeasured = "N/A"
+
+// noPrevious stands where there is no earlier figure to compare with.
+const noPrevious = "no comparison available"
+
+// growthText is a share grown or lost, "+4.2%", or notMeasured.
+func growthText(before, after int, compared bool) string {
+	if !compared || before == 0 {
+		return notMeasured
+	}
+	return signedShare(pyRound(100*float64(after-before)/float64(before), 1))
+}
+
+func signedShare(g float64) string {
+	if g > 0 {
+		return "+" + pyFloat(g) + "%"
+	}
+	return pyFloat(g) + "%"
+}
+
 // fyLabel is year_comparison.fy_label: "FY 2025/26" for the year ending 2026.
 func fyLabel(fy string) string {
 	end, err := strconv.Atoi(fy)

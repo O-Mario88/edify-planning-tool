@@ -140,7 +140,7 @@ var Positions = []Position{
 	{Key: CD, Title: "Country Director", Short: "CD", Role: "CountryDirector", Department: "Country Leadership", Scope: ScopeCountry,
 		Grants: []string{Countries, Recommend}, Page: "/country-planning-oversight/"},
 	{Key: RETL, Title: "Regional Education Technology Lead", Short: "RETL", Role: "RegionalEducationTechnologyLead", Department: "Education Technology",
-		Scope: ScopeRegion, Seats: 1, Grants: []string{EdTech, EdTechManage, Reports, Recommend}, Page: "/regional/edtech"},
+		Scope: ScopeRegion, Seats: 1, Grants: []string{EdTech, EdTechManage, Meetings, Reports, Recommend}, Page: "/regional/edtech"},
 	{Key: OTC, Title: "Teacher Online Learning Manager", Short: "TOLM", Role: "OnlineTrainingCoordinator", Department: "Teacher Online Learning",
 		Scope: ScopeRegion, Seats: 1, Grants: []string{OnlineTraining, OnlineManage, Meetings, Reports, Recommend}, Page: "/dashboard"},
 }
@@ -148,7 +148,7 @@ var Positions = []Position{
 // Planners are the regional account roles that plan, cost and account for
 // their own work as country staff do (REGIONAL_PLANNERS in
 // apps/core/navigation.py).
-var Planners = []string{"OnlineTrainingCoordinator", "RegionalProgramLead"}
+var Planners = []string{"OnlineTrainingCoordinator", "RegionalProgramLead", "RegionalEducationTechnologyLead"}
 
 // PositionOf is a position by key.
 func PositionOf(key string) (Position, bool) {

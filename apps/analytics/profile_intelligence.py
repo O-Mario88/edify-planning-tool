@@ -1433,7 +1433,7 @@ def cluster_management(profile: dict) -> dict:
         )
         totals["sessions"] += len(attended["sessions"])
         totals["invited"] += attended["invited_total"]
-        totals["attended"] += attended["attended_total"]
+        totals["attended"] += attended["kept_total"]
         totals["teachers"] += attended["teachers"]
         totals["leaders"] += attended["leaders"]
         totals["absent"] += len(attended["drifting"])

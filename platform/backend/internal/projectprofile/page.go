@@ -301,8 +301,12 @@ func overview(pr project, work delivery) *screensv1.PageBlock {
 	if pr.ceiling != nil && *pr.ceiling != 0 {
 		left = projectspage.UGX(max(*pr.ceiling-work.planned, 0))
 	}
+	progress := "N/A"
+	if work.total > 0 {
+		progress = fmt.Sprintf("%d%%", percent(work.closed, work.total))
+	}
 	return strip("Delivery overview", or(pr.code, "No project code")+" · "+rules.Categories.label(pr.category)+" · "+rules.SchoolFocuses.label(pr.focus),
-		&screensv1.PageMetric{Label: "Delivery progress", Value: fmt.Sprintf("%d%%", percent(work.closed, work.total)),
+		&screensv1.PageMetric{Label: "Delivery progress", Value: progress,
 			Helper: fmt.Sprintf("%d of %d activities closed", work.closed, work.total)},
 		&screensv1.PageMetric{Label: "Planned budget", Value: projectspage.UGX(work.planned)},
 		&screensv1.PageMetric{Label: "Budget remaining", Value: left})

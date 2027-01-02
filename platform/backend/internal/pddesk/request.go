@@ -223,7 +223,7 @@ var committed = []string{toSupervisor, toHR, exception, toDirector, pendingFundi
 func conflict(c *desk.Call, r *request) (string, error) {
 	var planned, leave, blocks int
 	if _, err := c.One(`SELECT (SELECT count(*) FROM activity a WHERE a.responsible_staff_id IN ($1, $2) AND a.deleted_at IS NULL AND a.planned_date >= $3::date
-      AND a.planned_date < $4::date AND a.status NOT IN ('cancelled', 'rejected', 'not_planned')),
+      AND a.planned_date < $4::date AND a.status NOT IN ('cancelled', 'rejected', 'deferred', 'not_planned')),
     (SELECT count(*) FROM leave l WHERE l.staff_id = $1 AND l.status = 'approved' AND l.start_date::text < $5 AND l.end_date::text >= $6),
     (SELECT count(*) FROM calendar_block b WHERE b.is_active AND b.start_date < $4::date AND b.end_date >= $3::date)`,
 		[]any{r.Staff, r.Owner, r.Start, r.End, r.End.Format(time.DateOnly), r.Start.Format(time.DateOnly)}, &planned, &leave, &blocks); err != nil {

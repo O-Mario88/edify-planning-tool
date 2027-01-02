@@ -43,7 +43,7 @@ SELECT sp.title, sp.sequence,
        count(DISTINCT m.id),
        count(DISTINCT m.id) FILTER (WHERE m.active AND NOT m.requires_definition AND m.definition_status = 'approved'
                                     AND m.metric_definition_id IS NOT NULL),
-       count(DISTINCT a.id) FILTER (WHERE a.status = 'approved' AND a.employee_id = ANY($2))
+       count(DISTINCT m.id) FILTER (WHERE a.status = 'approved' AND (a.employee_id = ANY($2) OR a.team_id = ANY($2)))
 FROM hr_strategic_priority sp
 LEFT JOIN hr_priority_milestone m ON m.priority_id = sp.id
 LEFT JOIN hr_milestone_allocation a ON a.milestone_id = m.id

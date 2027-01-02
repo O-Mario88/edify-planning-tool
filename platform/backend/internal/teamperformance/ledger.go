@@ -10,6 +10,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // noHolder is the ledger's None: a school nobody holds, or work credited to
@@ -451,15 +452,18 @@ func (l *ledger) schoolIDs() []string {
 	return ids
 }
 
+// inPlan leaves out work with no day that nobody has done: it is not planned.
+var inPlan = " AND (" + workcount.Dated("a") + " OR " + workcount.HandedIn("a") + ")"
+
 func (l *ledger) loadWork(ctx context.Context, db schooldirectory.Querier) error {
-	args := []any{l.fy, rules.Statuses.Planned}
+	args := []any{l.fy, workcount.Rules.Planned}
 	narrow := ""
 	if l.narrowed {
 		narrow = " AND a.school_id = ANY($3::varchar[])"
 		args = append(args, l.schoolIDs())
 	}
 	rows, err := db.Query(ctx, `SELECT a.school_id, a.status, `+workColumns+` FROM activity a`+workJoins+`
-		WHERE a.deleted_at IS NULL AND a.fy = $1 AND a.status = ANY($2::varchar[]) AND a.school_id IS NOT NULL`+narrow+`
+		WHERE a.deleted_at IS NULL AND a.fy = $1 AND a.status = ANY($2::varchar[])`+inPlan+` AND a.school_id IS NOT NULL`+narrow+`
 		ORDER BY a.created_at DESC`, args...)
 	if err != nil {
 		return fmt.Errorf("teamperformance: work: %w", err)
@@ -497,7 +501,7 @@ func (l *ledger) loadWork(ctx context.Context, db schooldirectory.Querier) error
 	}
 	rows, err = db.Query(ctx, `SELECT c.school_id, c.attended, a.status, `+workColumns+`
 		FROM cluster_activity_attendance c JOIN activity a ON c.activity_id = a.id JOIN school sc ON c.school_id = sc.id`+workJoins+`
-		WHERE (c.invited OR c.attended)`+narrow+` AND a.deleted_at IS NULL AND a.fy = $1 AND a.status = ANY($2::varchar[])
+		WHERE (c.invited OR c.attended)`+narrow+` AND a.deleted_at IS NULL AND a.fy = $1 AND a.status = ANY($2::varchar[])`+inPlan+`
 		AND a.activity_type = ANY($3::varchar[]) ORDER BY sc.name ASC`, args...)
 	if err != nil {
 		return fmt.Errorf("teamperformance: register: %w", err)
@@ -535,7 +539,7 @@ func (l *ledger) loadWork(ctx context.Context, db schooldirectory.Querier) error
 	}
 	sort.Strings(ids)
 	rows, err = db.Query(ctx, `SELECT a.attended_school_ids, a.status, `+workColumns+` FROM activity a`+workJoins+`
-		WHERE a.deleted_at IS NULL AND a.fy = $1 AND a.status = ANY($2::varchar[]) AND a.activity_type = ANY($3::varchar[])
+		WHERE a.deleted_at IS NULL AND a.fy = $1 AND a.status = ANY($2::varchar[])`+inPlan+` AND a.activity_type = ANY($3::varchar[])
 		AND NOT (a.attended_school_ids = '{}'::varchar[]) AND NOT (a.id = ANY($4::varchar[]))
 		ORDER BY a.created_at DESC`, l.fy, rules.Statuses.Planned, sessionTypes, ids)
 	if err != nil {
@@ -590,7 +594,7 @@ func (l *ledger) loadUnattached(ctx context.Context, db schooldirectory.Querier,
 		return err
 	}
 	rows, err = db.Query(ctx, `SELECT COALESCE(a.responsible_staff_id, ''), a.status, `+workColumns+` FROM activity a`+workJoins+`
-		WHERE a.deleted_at IS NULL AND a.fy = $1 AND a.school_id IS NULL AND a.status = ANY($2::varchar[])
+		WHERE a.deleted_at IS NULL AND a.fy = $1 AND a.school_id IS NULL AND a.status = ANY($2::varchar[])`+inPlan+`
 		AND NOT (a.activity_type = ANY($3::varchar[]) AND NOT (a.attended_school_ids = '{}'::varchar[]))
 		AND NOT (a.id IN (SELECT u0.activity_id FROM cluster_activity_attendance u0 JOIN activity u1 ON u0.activity_id = u1.id
 			WHERE (u0.invited OR u0.attended) AND u1.fy = $1 AND u1.school_id IS NULL AND u0.attended))
@@ -971,13 +975,14 @@ func (l *ledger) loadLoans(ctx context.Context, db schooldirectory.Querier) erro
 			key = "edtech_loans"
 		}
 		l.Add(l.events, key, s, d, id, 1, "")
+		l.reached(id, s)
 	}
 	return rows.Err()
 }
 
 // ── Reading ─────────────────────────────────────────────────────────────────
 
-// reached is Ledger._reached: a session or a story reached this school.
+// reached is Ledger._reached: a session, a story or a loan reached this school.
 func (l *ledger) reached(unit string, s *school) {
 	for _, level := range []string{"region", "district"} {
 		places := l.unitPlaces[level][unit]

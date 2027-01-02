@@ -60,6 +60,15 @@ func startTechnology(t *testing.T) *technology {
 	return r
 }
 
+// assigned puts schools forward for EdTech, as the CCEO's form does.
+func (r *technology) assigned(schools ...string) {
+	r.t.Helper()
+	r.exec(`INSERT INTO edtech.program (project_id, code, country_id, set_by, set_at) SELECT id, 'eft', $1::uuid, $2, now() FROM project ORDER BY code LIKE '%EDTECH%' DESC, id LIMIT 1 ON CONFLICT DO NOTHING`, r.uganda, r.ids["pc"])
+	for _, school := range schools {
+		r.exec(`INSERT INTO edtech.request (project_id, school_id, fy, reason, added_by, added_at) SELECT project_id, $1, $2, 'asked', $3, now() FROM edtech.program LIMIT 1`, school, r.fy, r.ids["cceo"])
+	}
+}
+
 func (r *technology) day(n int) string { return r.today.AddDate(0, 0, n).Format(time.DateOnly) }
 
 func f(pairs ...string) map[string]string {
@@ -281,6 +290,7 @@ func ready(mark string, more ...string) map[string]string {
 func TestSchoolTechnologyIsRecordedByTheCoordinatorAndConfirmed(t *testing.T) {
 	r := startTechnology(t)
 	at := "/edtech/schools/" + r.core
+	r.assigned(r.core)
 	assessed := ready("2", "on", r.day(-5), "note", "Lab open", "maintainer", "ICT teacher")
 	for _, who := range []string{"retl", "cd", "ia", "pl", "cceo", "rvp", "acd"} {
 		r.refuses(who, at+"/assess", assessed, "not open to you")
@@ -329,7 +339,7 @@ func TestSchoolTechnologyIsRecordedByTheCoordinatorAndConfirmed(t *testing.T) {
 	r.refuses("pc", at+"/observe", f("on", r.day(-1), "round", "1", "observed", "3", "applying", "2", "lesson", "P5 English"), "no EdTech training")
 
 	r.shows("retl", at, "10", "Confirmed")
-	profile, err := profileClient().GetSchoolProfile(r.ctx, authed(&screensv1.GetSchoolProfileRequest{SchoolId: r.core, Tab: "activities"}, r.tokens["cd"]))
+	profile, err := profileClient().GetSchoolProfile(r.ctx, authed(&screensv1.GetSchoolProfileRequest{SchoolId: r.core, Tab: "edtech"}, r.tokens["cd"]))
 	if err != nil || !strings.Contains(protojson.Format(profile.Msg), "Working at the last report") {
 		t.Errorf("the school's profile does not say where its technology stands: %v", err)
 	}
@@ -576,7 +586,7 @@ func TestEdTechReportsAreFilledInSentAndAccepted(t *testing.T) {
 	if r.text(`SELECT (figures IS NOT NULL)::text FROM edtech.document WHERE kind = 'report'`) != "true" {
 		t.Fatal("the report kept no figures")
 	}
-	r.shows("rvp", at, "Confirmed in the period", "Priorities")
+	r.shows("rvp", at, "Confirmed in the period", "Training programs this year", "Countries", "Technology paid for this year", "Follow-ups in the period")
 	r.saves("rvp", at+"/approve", nil)
 	r.shows("retl", "/edtech/reports?tab=submitted", "Monthly report")
 	r.shows("retl", "/edtech/workspace", "The Regional EdTech Lead's result")
@@ -632,11 +642,14 @@ func TestEveryEdTechPageOpensForThePeopleItIsFor(t *testing.T) {
 		queue, seen := []string{}, map[string]bool{}
 		for _, section := range menu.GetSections() {
 			for _, item := range section.GetItems() {
-				if strings.HasPrefix(item.GetUrl(), "/edtech/") {
-					if item.GetIconSvg() == "" {
-						t.Errorf("%s has no drawing in the menu", item.GetUrl())
+				if strings.HasPrefix(item.GetUrl(), "/edtech/") && item.GetIconSvg() == "" {
+					t.Errorf("%s has no drawing in the menu", item.GetUrl())
+				}
+				// An entry of a grouped menu leads to several pages.
+				for _, x := range append([]*screensv1.NavItem{item}, item.GetPages()...) {
+					if strings.HasPrefix(x.GetUrl(), "/edtech/") && !slices.Contains(queue, x.GetUrl()) {
+						queue = append(queue, x.GetUrl())
 					}
-					queue = append(queue, item.GetUrl())
 				}
 			}
 		}
@@ -701,6 +714,7 @@ func (r *technology) taughtAt(school, course, on, status string) {
 func TestASchoolClimbsOnlyOnConfirmedEdTechWork(t *testing.T) {
 	r := startTechnology(t)
 	at := "/edtech/schools/" + r.core
+	r.assigned(r.core)
 	step := func(want string) {
 		t.Helper()
 		// The figures are kept a minute, or until a save: this one is a save.
@@ -727,7 +741,7 @@ func TestASchoolClimbsOnlyOnConfirmedEdTechWork(t *testing.T) {
 	r.saves("ia", "/edtech/checks/"+r.text(`SELECT id FROM impact_edtech_check`)+"/confirm", nil)
 	step("In use")
 	r.shows("retl", "/edtech/oversight?tab=core", "1 of ")
-	r.shows("rvp", "/edtech/oversight?tab=training", "33")
+	r.shows("rvp", "/edtech/oversight?tab=training", "From training to use", "1 of 3")
 	r.shows("retl", "/regional/edtech", "EdTech")
 
 	// A loan paid out with nothing recorded is followed up by Business

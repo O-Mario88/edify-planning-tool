@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/milestonefigures"
 )
 
 // delivered are the states whose save may be the one that judges a
@@ -51,20 +52,7 @@ func RaiseSaved(ctx context.Context, tx pgx.Tx, activityID string, savedAt time.
 // ReverseProgress is reverse_activity_progress: the milestone progress
 // invalidated work had earned is given back, and the figures follow.
 func ReverseProgress(ctx context.Context, tx pgx.Tx, activityID, reason string, now time.Time) error {
-	rows, err := tx.Query(ctx, `SELECT milestone_id FROM gateway_money_desk.reverse_credits($1, $2, $3)`, activityID, reason, now)
-	if err != nil {
-		return fmt.Errorf("plreview: giving back the work's progress: %w", err)
-	}
-	milestones, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return fmt.Errorf("plreview: giving back the work's progress: %w", err)
-	}
-	for _, m := range milestones {
-		if err := refreshPeriodTargets(ctx, tx, m, now); err != nil {
-			return err
-		}
-	}
-	return nil
+	return milestonefigures.Reverse(ctx, tx, activityID, reason, now)
 }
 
 // Verified is what follows verified work beside its row, in the save's own

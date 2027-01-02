@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The page's words, as templates/pages/partners/index.html writes them.
@@ -123,17 +124,21 @@ func activityRow(a activity, today day) row {
 		when = &d
 	}
 	complete := slices.Contains(rules.CompleteStatuses, a.status)
-	overdue := when != nil && when.before(today) && !complete
+	// Finished work that waits for a check is not late: the Partner did it.
+	handedIn := !complete && slices.Contains(workcount.Rules.HandedIn, a.status)
+	overdue := when != nil && when.before(today) && !complete && !handedIn
 	status := "Awaiting schedule"
 	switch {
 	case complete:
 		status = "Completed"
+	case handedIn:
+		status = "Awaiting verification"
 	case overdue:
 		status = "Overdue"
 	case when != nil:
 		status = "Scheduled"
 	}
-	tone := map[string]string{"Completed": "success", "Overdue": "danger", "Scheduled": "info"}[status]
+	tone := map[string]string{"Completed": "success", "Overdue": "danger", "Scheduled": "info", "Awaiting verification": "info"}[status]
 	if tone == "" {
 		tone = "warning"
 	}
@@ -177,6 +182,14 @@ func assignmentRow(a assignment, today day) row {
 	}
 }
 
+// kind is the work a hand-over asks for: a school visit unless it says.
+func (a assignment) kind() string {
+	if a.expected == "" {
+		return "school_visit"
+	}
+	return a.expected
+}
+
 // build is _partner_workspace's cards and totals.
 func build(partners []partner, activities []activity, assignments []assignment, f filters, today day) workspace {
 	byPartnerActs := map[string][]activity{}
@@ -189,18 +202,32 @@ func build(partners []partner, activities []activity, assignments []assignment, 
 	for _, a := range assignments {
 		byPartnerAsg[a.partnerID] = append(byPartnerAsg[a.partnerID], a)
 	}
+	// Work handed over without a day is one hand-over yet to schedule. It is
+	// written twice, as the hand-over and as its undated activity, and counts
+	// once: as the hand-over.
+	waiting := map[string]int{}
+	for _, a := range assignments {
+		if a.scheduled == nil {
+			waiting[keyOf(a.partnerID, a.target, a.kind(), nil)]++
+		}
+	}
 	w := workspace{}
 	for _, pa := range partners {
 		rows := []row{}
 		for _, a := range byPartnerActs[pa.id] {
-			rows = append(rows, activityRow(a, today))
+			r := activityRow(a, today)
+			if a.status == "assigned_to_partner" && r.date == nil {
+				key := keyOf(a.partnerID, a.target, a.activityType, nil)
+				if waiting[key] > 0 {
+					waiting[key]--
+					continue
+				}
+				r.pending, r.status = true, "Yet to schedule"
+			}
+			rows = append(rows, r)
 		}
 		for _, a := range byPartnerAsg[pa.id] {
-			kind := a.expected
-			if kind == "" {
-				kind = "school_visit"
-			}
-			if a.scheduled != nil && keys[keyOf(pa.id, a.target, kind, a.scheduled)] {
+			if a.scheduled != nil && keys[keyOf(pa.id, a.target, a.kind(), a.scheduled)] {
 				continue
 			}
 			rows = append(rows, assignmentRow(a, today))

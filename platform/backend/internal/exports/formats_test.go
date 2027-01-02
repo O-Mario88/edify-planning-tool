@@ -90,3 +90,15 @@ func TestAWorkbookOfSeveralSheetsCountsEach(t *testing.T) {
 		t.Errorf("the description says %v", said)
 	}
 }
+
+// A list longer than a file holds is cut, and the file says that it is.
+func TestAFileThatIsCutSaysSo(t *testing.T) {
+	rows := [][]workbook.Cell{workbook.Texts("UG-1"), workbook.Texts("UG-2"), workbook.Texts("UG-3")}
+	for most, want := range map[int]bool{2: true, 3: false} {
+		got := cutAt(most, table{headers: []string{"School ID"}, rows: rows})
+		csv, err := write("Schools", FormatCSV, aboutfile.About{Title: "Schools", At: time.Now(), Cut: got.cut}, got)
+		if err != nil || len(got.rows) != most || strings.Contains(string(csv), "Not complete,") != want {
+			t.Errorf("%d rows at most: %d rows, %v\n%s", most, len(got.rows), err, csv)
+		}
+	}
+}

@@ -15,6 +15,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1/screensv1connect"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 const (
@@ -147,8 +148,17 @@ func TestPlanningOversightCountryLensIsGos(t *testing.T) {
 	}
 	tabs := page.GetBlocks()[strip+1].GetLinkTabs().GetTabs()
 	leads = len(tabs)
-	if leads == 0 || !strings.HasSuffix(tabs[0].GetLabel(), " "+strings.ReplaceAll(total, ",", "")) {
-		t.Fatalf("%d Lead tabs %v, the tile %q", leads, tabs, total)
+	if leads == 0 {
+		t.Fatal("no Lead tabs")
+	}
+	// The tiles are the whole country's, the Partners' work among it, and not
+	// those of the Lead whose tab is open.
+	var planned string
+	if err := admin.QueryRow(context.Background(), `SELECT count(*)::text FROM activity a WHERE a.deleted_at IS NULL AND a.fy = '2026' AND `+workcount.Planned("a")).Scan(&planned); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.ReplaceAll(total, ",", ""); got != planned {
+		t.Fatalf("the tile says %s planned in the country, the records %s", got, planned)
 	}
 	if switches == 0 {
 		t.Fatal("no officer switches")

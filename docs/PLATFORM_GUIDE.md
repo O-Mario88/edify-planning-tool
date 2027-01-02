@@ -396,7 +396,7 @@ The laws the engine (`apps/hr/target_distribution.py`) enforces:
   to the gap when cancelled) / verified actual. Insufficient planning
   widens a reported gap; it never lowers the target.
 - **Classification** (monthly, quarterly, annual): <80% Behind ·
-  80–99% Near · =100% Achieved · 100–150% Exceeded · ≥150% Far exceeded;
+  80–99% Near · =100% Achieved · 100–130% Exceeded · above 130% Far exceeded;
   coverage-style percentages are capped at 100% and classified Achieved.
 
 Surfaces: **`/target-distribution`** (IA distribution command + CD

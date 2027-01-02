@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // partnerRow is one Partner contribution row (_partner_rows).
@@ -23,7 +24,7 @@ func (d *data) partners(ctx context.Context, db schooldirectory.Querier) ([]part
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	rows, err := db.Query(ctx, `SELECT assigned_partner_id, status, planned_date IS NOT NULL, COALESCE(btrim(salesforce_activity_id), '') <> '',
+	rows, err := db.Query(ctx, `SELECT assigned_partner_id, status, `+workcount.Dated("")+`, COALESCE(btrim(salesforce_activity_id), '') <> '',
 		COALESCE(activity_type, '') FROM activity WHERE fy = $1 AND deleted_at IS NULL AND delivery_type = 'partner'
 		AND (monitored_by_staff_id = ANY($2) OR responsible_staff_id = ANY($2))
 		AND assigned_partner_id IS NOT NULL AND assigned_partner_id <> '' AND status <> ALL($3) ORDER BY created_at DESC, id`, d.fy, ids, rules.NotInPlan)
@@ -54,7 +55,7 @@ func (d *data) partners(ctx context.Context, db schooldirectory.Querier) ([]part
 			if sf {
 				a.sfOK++
 			}
-			if status == "ia_verified" || status == "verified" || status == "closed" {
+			if slices.Contains(workcount.Rules.Approved, status) {
 				a.iaOK++
 			}
 			if sf && status != "awaiting_ia_verification" {

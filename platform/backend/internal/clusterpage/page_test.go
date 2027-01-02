@@ -183,10 +183,10 @@ func TestAnEmptyListHasNoneForItsWeakestAndAnAverageOfNothing(t *testing.T) {
 	for _, m := range metrics {
 		byLabel[m.GetLabel()] = m
 	}
-	if m := byLabel["Weakest Intervention"]; m.GetValue() != "None" || m.GetNote() != "Avg 0.0" {
+	if m := byLabel["Weakest Intervention"]; m.GetValue() != "None" || m.GetNote() != "No school assessed" {
 		t.Errorf("weakest %q note %q", m.GetValue(), m.GetNote())
 	}
-	if m := byLabel["Average Cluster SSA"]; m.GetValue() != "0.0" || m.GetNote() != "Out of 10.0" {
+	if m := byLabel["Average Cluster SSA"]; m.GetValue() != "N/A" || m.GetNote() != "No school assessed" {
 		t.Errorf("average %q note %q", m.GetValue(), m.GetNote())
 	}
 	if m := byLabel["Without Current SSA"]; m.GetHelper() != "0% of total" {

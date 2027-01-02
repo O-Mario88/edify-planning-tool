@@ -18,7 +18,8 @@ const Fair, Low = 80.0, 50.0
 
 // Bands are how a region rates an achievement (the owner, 30 December 2026).
 type Bands struct {
-	// MetSome is where Met Some Targets begins and Far where Far Exceeded does.
+	// MetSome is where Met Some Targets begins. Above Far is Far Exceeded: more
+	// than 30% over what was expected (the owner, 31 December 2026).
 	MetSome, Far float64
 	// Credit is the most one priority counts towards a total. What was
 	// achieved always shows whole; the limit is only on the total, so that one
@@ -27,7 +28,7 @@ type Bands struct {
 }
 
 // UsualBands are used until the region sets its own.
-var UsualBands = Bands{MetSome: 90, Far: 120, Credit: 100}
+var UsualBands = Bands{MetSome: 90, Far: 130, Credit: 100}
 
 // ReadBands are a region's.
 func ReadBands(ctx context.Context, q orgstructure.Querier, regionID string) (Bands, error) {
@@ -51,7 +52,7 @@ func (b Bands) Rate(pct *float64) (label, tone string) {
 		return "Met Some Targets", "warning"
 	case v == 100:
 		return "Met Target", "success"
-	case v < b.Far:
+	case v <= b.Far:
 		return "Exceeded", "success"
 	}
 	return "Far Exceeded", "info"
@@ -59,7 +60,7 @@ func (b Bands) Rate(pct *float64) (label, tone string) {
 
 // Words say the bands under a table that uses them.
 func (b Bands) Words() string {
-	return fmt.Sprintf("Rated against what should be done by today: under %s Not Met, up to 99.99%% Met Some Targets, 100%% Met Target, above it Exceeded, from %s Far Exceeded. One priority counts at most %s towards a total.",
+	return fmt.Sprintf("Rated against what should be done by today: under %s Not Met, up to 99.99%% Met Some Targets, 100%% Met Target, above it Exceeded, above %s Far Exceeded. One priority counts at most %s towards a total.",
 		percent(&b.MetSome), percent(&b.Far), percent(&b.Credit))
 }
 

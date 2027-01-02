@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // kind is one export: its title and what it lists. Every list is read
@@ -33,6 +34,7 @@ type kind struct {
 type table struct {
 	headers []string
 	rows    [][]workbook.Cell
+	cut     bool // there were more rows than a file holds
 }
 
 // reading is one request for a list.
@@ -91,9 +93,10 @@ func (r reading) reach(ctx context.Context, s *statement) (string, error) {
 	return where, nil
 }
 
-// list runs the query for text columns, cut at the export's largest size.
+// list runs the query for text columns. A list longer than the largest file
+// is cut there, and the file says so.
 func (r reading) list(ctx context.Context, s *statement, headers []string, sql string) (table, error) {
-	rows, err := r.m.pool.Query(ctx, sql+fmt.Sprintf(" LIMIT %d", maxExportRows), s.args...)
+	rows, err := r.m.pool.Query(ctx, sql+fmt.Sprintf(" LIMIT %d", maxExportRows+1), s.args...)
 	if err != nil {
 		return table{}, err
 	}
@@ -119,7 +122,15 @@ func (r reading) list(ctx context.Context, s *statement, headers []string, sql s
 		}
 		return line, nil
 	})
-	return table{headers: headers, rows: out}, err
+	return cutAt(maxExportRows, table{headers: headers, rows: out}), err
+}
+
+// cutAt is the table with at most so many rows, marked when there were more.
+func cutAt(most int, t table) table {
+	if len(t.rows) > most {
+		t.rows, t.cut = t.rows[:most], true
+	}
+	return t
 }
 
 const schoolPlaces = `
@@ -204,7 +215,7 @@ func completedWork(ctx context.Context, r reading) (table, error) {
 SELECT a.id, s.school_id, s.name, d.name, initcap(replace(a.activity_type, '_', ' ')), initcap(replace(a.status, '_', ' ')), a.fy,
   to_char(a.planned_date, 'YYYY-MM-DD')
 FROM activity a JOIN school s ON s.id = a.school_id`+schoolPlaces+`
-WHERE a.deleted_at IS NULL AND a.status IN ('completed','submitted','pl_approved','ia_verified','confirmed','closed')
+WHERE a.deleted_at IS NULL AND `+workcount.Completed("a")+`
   AND (`+reach+`)`+year+` ORDER BY a.planned_date DESC NULLS LAST, a.id`)
 }
 

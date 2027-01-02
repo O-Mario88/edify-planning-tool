@@ -189,7 +189,7 @@ func (v *view) home(p auth.Principal) (*screensv1.GetPageResponse, error) {
 		metric("Strategic priorities achieved", percent(pct), words, v.at(Root+"/priorities")),
 		metric("Implementation progress", percent(t.progress()), percent(t.expected())+" of the year's work was due by today", v.at(Root+"/work-plan")),
 		metric("SSA improvement", signed(t.change()), compared, v.at(Root+"/impact")),
-		metric("Budget utilization", percent(used), "Paid out of what was approved", v.at(Root+"/budget")))
+		metric("Budget utilization", percent(used), outOf(purse, v.countries), v.at(Root+"/budget")))
 	h := v.header("Home", "How the region stands today, and what needs you.")
 	h.Actions = []*screensv1.PageAction{desk.Button("Follow up", v.at(Root+"/tasks/follow-up"), true)}
 	more := &screensv1.PageLinks{Links: []*screensv1.PageLink{{Text: "Every warning", Href: v.at(Root + "/warnings")}, {Text: "Seven fields of work", Href: v.at("/dashboard", "view", "operations")}, {Text: "Country map", Href: v.at("/dashboard", "view", "map")}, {Text: "Region's reports", Href: v.at(Root + "/briefings")}}}

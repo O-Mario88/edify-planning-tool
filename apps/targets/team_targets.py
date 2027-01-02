@@ -45,6 +45,7 @@ from apps.targets.my_targets import (
     active_target_areas,
     agreed_target_areas,
     priority_target_areas_for_users,
+    weighted_period_exact,
     weighted_period_pct,
 )
 
@@ -664,12 +665,11 @@ class PLTeamTargetsService:
             pcts = []
             total_achieved = total_target = 0
             for member in members:
-                pct, achieved, target = weighted_period_pct(
+                pct, achieved, target = weighted_period_exact(
                     member["metric_areas"],
                     member["targets"],
                     member["achieved"],
                     month_list,
-                    none_if_unassigned=True,
                 )
                 total_achieved += achieved
                 total_target += target
@@ -681,22 +681,12 @@ class PLTeamTargetsService:
                 total_target,
             )
 
-        def raw_pct(month_list):
-            t = sum(
-                sum(t_targets[a.key][mm - 1] for mm in month_list) for a in metric_areas
-            )
-            ach = sum(
-                sum(t_achieved[a.key][mm - 1] for mm in month_list)
-                for a in metric_areas
-            )
-            return (round(ach / t * 100) if t else 0), ach, t
-
         cur_quarter = Cal.quarter_of_month(month_of_fy)
         q_months = Cal.months_of_quarter(cur_quarter)
 
         team_w_pct, team_m_a, team_m_t = team_wpct([month_of_fy])
-        month_pct, _, _ = raw_pct([month_of_fy])
-        quarter_pct, q_a, q_t = raw_pct(q_months)
+        month_pct = team_w_pct
+        quarter_pct, q_a, q_t = team_wpct(q_months)
         fy_w_pct, fy_a, fy_t = team_wpct(list(range(1, 13)))
 
         prev_w_pct = None
@@ -770,7 +760,7 @@ class PLTeamTargetsService:
                 core_rows.append(
                     {
                         "school": school_names.get(plan.school_id, plan.school_id),
-                        "pct": pkg_pct,
+                        "pct": done / 9 * 100,
                         "on_track": ok_flag,
                         "visits": min(4, plan.visits_completed or 0),
                         "trainings": min(4, plan.trainings_completed or 0),
@@ -977,7 +967,10 @@ class PLTeamTargetsService:
                 row = by_district.setdefault(
                     d, {"district": d, "pcts": [], "staff": 0, "gap": 0, "schools": 0}
                 )
-                row["pcts"].append(m["month_pct"] or 0)
+                exact, _, _ = weighted_period_exact(
+                    m["metric_areas"], m["targets"], m["achieved"], [month_of_fy]
+                )
+                row["pcts"].append(exact or 0)
                 row["staff"] += 1
                 row["gap"] += m["remaining"]
         seen_schools = set()

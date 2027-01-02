@@ -45,7 +45,8 @@ type Service struct {
 	online func(ctx context.Context, schoolID string) (*screensv1.PageBlock, error)
 	// technology is where the school stands with education technology; nil
 	// leaves it out.
-	technology func(ctx context.Context, p auth.Principal, schoolID string) (*screensv1.PageBlock, error)
+	technology    func(ctx context.Context, p auth.Principal, schoolID string) (*screensv1.PageBlock, error)
+	technologyTab func(ctx context.Context, p auth.Principal, schoolID string, full bool) (bool, []*screensv1.PageAction, []*screensv1.PageBlock, error)
 }
 
 // WithTechnology adds a school's education technology to its activities.
@@ -59,6 +60,16 @@ func (s *Service) WithOnlineTraining(read func(ctx context.Context, schoolID str
 	s.online = read
 	return s
 }
+
+// WithTechnologyTab adds the EdTech tab, for a reader who works on or watches
+// the school's technology.
+func (s *Service) WithTechnologyTab(read func(ctx context.Context, p auth.Principal, schoolID string, full bool) (bool, []*screensv1.PageAction, []*screensv1.PageBlock, error)) *Service {
+	s.technologyTab = read
+	return s
+}
+
+// technologyTab is the EdTech tab's address.
+const technologyTab = "edtech"
 
 // NewService reads db; now is the clock (time.Now).
 func NewService(db Querier, now func() time.Time) *Service {
@@ -189,23 +200,45 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, req *screensv1.Ge
 	if err != nil {
 		return nil, true, err
 	}
+	strip := tabs(sc, "")
+	var acts []*screensv1.PageAction
+	var tech []*screensv1.PageBlock
+	if s.technologyTab != nil {
+		var opens bool
+		if opens, acts, tech, err = s.technologyTab(ctx, p, sc.ID, tab == technologyTab); err != nil {
+			return nil, true, err
+		}
+		if opens {
+			strip = slices.Insert(strip, len(strip)-1, &screensv1.PageTab{Key: technologyTab, Label: "EdTech"})
+		}
+	}
 	// A tab the school's profile does not have is its first, the Overview
 	// (profile_views.profile_context).
 	known := false
-	for _, t := range tabs(sc, "") {
+	for _, t := range strip {
 		known = known || t.GetKey() == tab
 	}
 	if !known {
 		tab = "overview"
 	}
-	if !servedTabs[tab] {
+	for _, t := range strip {
+		t.Active = t.GetKey() == tab
+	}
+	if !servedTabs[tab] && tab != technologyTab {
 		return nil, false, nil
 	}
 	header, err := s.header(ctx, p, scope, sc, now)
 	if err != nil {
 		return nil, true, err
 	}
-	blocks, selection, err := s.section(ctx, p, scope, sc, tab, req, now)
+	var blocks []*screensv1.PageBlock
+	var selection *screensv1.PageSelection
+	if tab == technologyTab {
+		// What may be done here is the technology's, in place of the rest.
+		header.Actions, blocks = acts, tech
+	} else {
+		blocks, selection, err = s.section(ctx, p, scope, sc, tab, req, now)
+	}
 	if errors.Is(err, errTooLong) {
 		return nil, false, nil
 	}
@@ -221,7 +254,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, req *screensv1.Ge
 	}
 	return &screensv1.GetSchoolProfileResponse{
 		Header:    header,
-		Tabs:      tabs(sc, tab),
+		Tabs:      strip,
 		Blocks:    blocks,
 		WebPath:   "/schools/" + key,
 		Dialogs:   []*screensv1.PageDialog{},

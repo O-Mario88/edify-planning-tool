@@ -22,6 +22,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1/screensv1connect"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // regionalPeople are the seeded accounts of the eight positions.
@@ -251,6 +252,8 @@ func entries(menu *screensv1.GetNavigationResponse) (out []*screensv1.NavItem) {
 	return out
 }
 
+var linkedActivity = regexp.MustCompile(`activity(?:-|:|%3A)([a-z0-9]+)`)
+
 var regionalLink = regexp.MustCompile(`"(/regional/[^"]*)"`)
 
 // Every regional page a person's position opens answers, and so does every
@@ -269,7 +272,7 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 			queue = []string{"/dashboard"}
 		}
 		for _, section := range menu.GetSections() {
-			if p.position == "rvp" || p.position == "rpl" || p.position == "bto" {
+			if p.position == "rvp" || p.position == "rpl" || p.position == "bto" || p.position == "retl" {
 				// This menu is in groups of its own.
 				for _, item := range section.GetItems() {
 					for _, x := range append([]*screensv1.NavItem{item}, item.GetPages()...) {
@@ -286,7 +289,9 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 				}
 			}
 		}
-		if len(queue) < 4 {
+		// The Regional EdTech Lead's are meetings and downloads: the rest is
+		// EdTech's own.
+		if len(queue) < 4 && p.position != "retl" || len(queue) < 3 {
 			t.Errorf("%s has %d regional pages in the menu", p.position, len(queue)-1)
 		}
 		pages, forms := 0, 0
@@ -305,6 +310,17 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 			}
 			got := r.page(p.position, at)
 			if strings.HasPrefix(got, "refused") || strings.HasPrefix(got, "redirect") {
+				// The program's readings are kept for a minute, and the test
+				// before this one took its own work away in that minute.
+				if m := linkedActivity.FindStringSubmatch(at); m != nil {
+					there := true
+					if err := admin.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM activity WHERE id = $1)`, m[1]).Scan(&there); err != nil {
+						t.Fatal(err)
+					}
+					if !there {
+						continue
+					}
+				}
 				if form, err := r.drawers.GetDrawer(r.ctx, authed(&screensv1.GetDrawerRequest{Path: at}, r.tokens[p.position])); err != nil || form.Msg.GetRefusal() != "" {
 					t.Errorf("%s: %s is linked but opens neither as a page (%s) nor as a form (%v)", p.position, at, shorten(got), firstOf(form, err))
 				} else {
@@ -382,7 +398,7 @@ func TestTheRegionsNumbersReadByMonthQuarterAndYear(t *testing.T) {
 	r := startRegion(t)
 	const at = "/regional/numbers"
 	visits := `SELECT count(*)::text || ' ' || count(*) FILTER (WHERE a.status IN ('completed', 'ia_verified', 'closed', 'accountant_confirmed'))::text || ' (' || regexp_replace(round(100.0 * count(*) FILTER (WHERE a.status IN ('completed', 'ia_verified', 'closed', 'accountant_confirmed')) / GREATEST(count(*), 1), 1)::text, '\.0$', '') || '%)' FROM activity a JOIN school s ON s.id = a.school_id AND s.deleted_at IS NULL
- WHERE a.fy = '2027' AND a.deleted_at IS NULL AND a.activity_type = ANY($1::text[]) AND a.status NOT IN ('cancelled', 'deferred', 'not_planned', 'rejected') AND EXTRACT(month FROM a.planned_date) = ANY($2::int[])`
+ WHERE a.fy = '2027' AND a.deleted_at IS NULL AND a.activity_type = ANY($1::text[]) AND ` + workcount.Planned("a") + ` AND EXTRACT(month FROM a.planned_date) = ANY($2::int[])`
 	for query, months := range map[string][]int{"?fy=2027&month=11": {11}, "?fy=2027&period=quarter&quarter=1": {10, 11, 12}, "?fy=2027&period=year": {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}} {
 		planned, done, _ := strings.Cut(r.text(visits, regional.VisitTypes(), months), " ")
 		if planned == "0" {

@@ -543,7 +543,8 @@ def _weekly_items(fy, month, names_out):
 
 
 def _partner_items():
-    """IA-verified partner activities awaiting payment — due now, month-agnostic."""
+    """IA-verified partner activities awaiting payment — due now, month-agnostic.
+    All of them: the page adds them up."""
     from apps.activities.models import Activity
 
     from .finance_services import PARTNER_PAYABLE_STATUSES
@@ -554,7 +555,7 @@ def _partner_items():
             delivery_type="partner",
             status="ia_verified",
             payment_status__in=PARTNER_PAYABLE_STATUSES,
-        ).select_related("school")[:200]
+        ).select_related("school")
     )
     if not acts:
         return []
@@ -602,7 +603,7 @@ def _reimbursement_items(names_out):
     advs = list(
         AdvanceRequest.objects.filter(status="reimbursement_submitted").select_related(
             "activity"
-        )[:25]
+        )
     )
     names = _user_names([a.responsible_user_id for a in advs])
     names_out.update(names)

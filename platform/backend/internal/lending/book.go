@@ -200,7 +200,9 @@ func (l Loan) settled(on time.Time) Loan {
 // Totals are the figures of many loans: the same on the web, the phone and in
 // every table.
 type Totals struct {
-	Loans, Active, Late, Schools              int
+	// Loans are all of them, also those not paid out or canceled; Lent are
+	// the ones paid out, which every other figure here is about.
+	Loans, Lent, Active, Late, Schools        int
 	ForSalesforce, ToVerify, UseDue, UseSeen  int
 	Disbursed, Outstanding, Overdue, PaidBack ledger.Money
 	DueSoFar, PaidOfDue, DueThisMonth         ledger.Money
@@ -218,6 +220,15 @@ func (t Totals) Collected() (percent int, ok bool) {
 	return int(int64(t.PaidOfDue) * 100 / int64(t.DueSoFar)), true
 }
 
+// UseChecked is how many of the use checks that fell due are confirmed. UseDue
+// already holds the confirmed ones.
+func (t Totals) UseChecked() string {
+	if t.UseDue == 0 {
+		return "—"
+	}
+	return strconv.Itoa(t.UseSeen) + " of " + strconv.Itoa(t.UseDue)
+}
+
 // Sum adds loans up.
 func Sum(list []Loan, on time.Time) Totals {
 	var t Totals
@@ -230,6 +241,7 @@ func Sum(list []Loan, on time.Time) Totals {
 		if !l.PaidOut() {
 			continue
 		}
+		t.Lent++
 		schools[l.SchoolPK] = true
 		if l.Status == active {
 			t.Active++

@@ -9,8 +9,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
-func TestNotHeldIsWhatTheRegionLeavesOut(t *testing.T) {
-	want := regional.NotInPlanStatuses()
+func TestNotHeldIsCalledOffWork(t *testing.T) {
+	want := regional.CalledOffStatuses()
 	if got := slices.Sorted(slices.Values(programroom.NotHeld)); !slices.Equal(got, slices.Sorted(slices.Values(want))) {
 		t.Errorf("%v, not %v", got, want)
 	}

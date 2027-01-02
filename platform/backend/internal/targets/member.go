@@ -98,6 +98,18 @@ func (r *Roster) Achieved(p Person) Series {
 // averaged by weight over the areas with a target (none: nil); and the
 // achieved and target totals.
 func WeightedPct(areas []Area, targets, achieved Series, months []int) (*int, int, int) {
+	exact, totA, totT := WeightedExact(areas, targets, achieved, months)
+	if exact == nil {
+		return nil, totA, totT
+	}
+	pct := int(math.RoundToEven(*exact))
+	return &pct, totA, totT
+}
+
+// WeightedExact is WeightedPct before it is rounded for display. Averages of
+// several people are made from this one: rounding each person first can move
+// the team's figure by a point (50% and 16.7% are 33% together, not 34%).
+func WeightedExact(areas []Area, targets, achieved Series, months []int) (*float64, int, int) {
 	wsum, psum, totA, totT := 0, 0.0, 0, 0
 	for _, a := range areas {
 		t, ach := 0, 0
@@ -115,7 +127,7 @@ func WeightedPct(areas []Area, targets, achieved Series, months []int) (*int, in
 	if wsum == 0 {
 		return nil, totA, totT
 	}
-	pct := int(math.RoundToEven(psum / float64(wsum)))
+	pct := psum / float64(wsum)
 	return &pct, totA, totT
 }
 
@@ -144,10 +156,10 @@ func (r *Roster) TeamWeightedPct(people []Person, areas []Area, months []int) (p
 	for i, a := range areas {
 		keys[i] = a.Key
 	}
-	sum, n := 0, 0
+	sum, n := 0.0, 0
 	for _, p := range people {
 		t, a := r.SeriesOver(p, keys)
-		one, got, want := WeightedPct(areas, t, a, months)
+		one, got, want := WeightedExact(areas, t, a, months)
 		achieved += got
 		target += want
 		if one != nil {
@@ -156,7 +168,7 @@ func (r *Roster) TeamWeightedPct(people []Person, areas []Area, months []int) (p
 		}
 	}
 	if n > 0 {
-		pct = int(math.RoundToEven(float64(sum) / float64(n)))
+		pct = int(math.RoundToEven(sum / float64(n)))
 	}
 	return pct, achieved, target
 }

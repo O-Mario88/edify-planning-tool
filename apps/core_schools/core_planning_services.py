@@ -1619,10 +1619,12 @@ def _scope_key(queryset) -> str:
 class CoreAssessmentService:
     @staticmethod
     def _latest_records(core_schools_qs):
-        """Each scoped school's latest live SSA record, as a DISTINCT ON query."""
+        """Each scoped school's latest confirmed SSA record, as a DISTINCT ON query."""
         return (
             SsaRecord.objects.filter(
-                school__in=core_schools_qs, deleted_at__isnull=True
+                school__in=core_schools_qs,
+                deleted_at__isnull=True,
+                verification_status="confirmed",
             )
             .order_by("school_id", "-date_of_ssa")
             .distinct("school_id")
@@ -1699,6 +1701,7 @@ class CoreInterventionImpactService:
             lambda: list(
                 SsaScore.objects.filter(
                     ssa_record__deleted_at__isnull=True,
+                    ssa_record__verification_status="confirmed",
                     ssa_record__school__school_id__in=core_schools_qs.values(
                         "school_id"
                     ),
@@ -1803,11 +1806,13 @@ class CoreInterventionImpactService:
         staff_avg = SsaScore.objects.filter(
             ssa_record__school__school_id__in=staff_school_ids,
             ssa_record__deleted_at__isnull=True,
+            ssa_record__verification_status="confirmed",
             intervention=code,
         ).aggregate(avg=Avg("score"))["avg"]
         partner_avg = SsaScore.objects.filter(
             ssa_record__school__school_id__in=partner_school_ids,
             ssa_record__deleted_at__isnull=True,
+            ssa_record__verification_status="confirmed",
             intervention=code,
         ).aggregate(avg=Avg("score"))["avg"]
 
@@ -1826,6 +1831,7 @@ class CoreInterventionImpactService:
             SsaScore.objects.filter(
                 ssa_record__school__in=core_schools_qs,
                 ssa_record__deleted_at__isnull=True,
+                ssa_record__verification_status="confirmed",
                 intervention=code,
             )
             .annotate(month=TruncMonth("ssa_record__date_of_ssa"))
@@ -1917,6 +1923,7 @@ class CoreInterventionImpactService:
             SsaScore.objects.filter(
                 ssa_record__school__school_id__in=school_ids,
                 ssa_record__deleted_at__isnull=True,
+                ssa_record__verification_status="confirmed",
             )
             .annotate(month=TruncMonth("ssa_record__date_of_ssa"))
             .values("intervention", "month")
@@ -2020,7 +2027,9 @@ class CoreStaffPartnerPerformanceService:
         # measured yet, so the delta stays None and the KPI says so.
         avg_staff = sum(staff_deltas) / len(staff_deltas) if staff_deltas else 0
         avg_partner = sum(partner_deltas) / len(partner_deltas) if partner_deltas else 0
-        delta = (avg_staff - avg_partner) if (staff_deltas or partner_deltas) else None
+        # With only one side measured there is nothing to compare either: the
+        # side that is missing is not a change of 0.
+        delta = (avg_staff - avg_partner) if (staff_deltas and partner_deltas) else None
 
         # Organization benchmark: the average verified core score across the
         # whole scoped cohort — every row compares against this one number.
@@ -2138,10 +2147,9 @@ class CoreStaffPartnerPerformanceService:
         # Regions: scoped to THIS cohort's schools and verified records only
         # (the previous version averaged every SSA in the region, scoped or
         # not). Regions with no scored core schools read as insufficient.
-        # Confirmed records only, and EVERY confirmed record rather than the
-        # latest per school — different from the staff/partner figure above
-        # on purpose, so it is aggregated separately. One grouped query
-        # replaces a count plus an average per region.
+        # The latest confirmed record per school, as the organisation average
+        # each region is compared with: a school assessed every year counts
+        # once. One grouped query replaces a count plus an average per region.
         region_schools: dict[str, list[str]] = {}
         for school_id, _owner_id, region_id in cohort:
             if region_id:
@@ -2150,9 +2158,9 @@ class CoreStaffPartnerPerformanceService:
         region_averages = {
             row["school__region_id"]: row["avg"]
             for row in SsaRecord.objects.filter(
-                school_id__in=cohort_ids,
-                deleted_at__isnull=True,
-                verification_status="confirmed",
+                id__in=CoreAssessmentService._latest_records(core_schools_qs).values(
+                    "id"
+                )
             )
             .values("school__region_id")
             .annotate(avg=Avg("average_score"))

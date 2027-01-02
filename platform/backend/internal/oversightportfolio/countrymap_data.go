@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 const mapDataCacheTTL = 30 * time.Second
@@ -62,19 +63,19 @@ type MapSchoolTotals struct {
 
 // MapSubRegionRow is one sub-region row in the Performance by Sub-Region table and donut.
 type MapSubRegionRow struct {
-	Name                string  `json:"name"`
-	Districts           int     `json:"districts"`
-	Schools             int     `json:"schools"`
-	Clients             int     `json:"clients"`
-	Core                int     `json:"core"`
-	Champions           int     `json:"champions"`
-	CoreTrained         int     `json:"core_trained"`
-	CoreGraduates       int     `json:"core_graduates"`
-	ActivitiesPlanned   int     `json:"activities_planned"`
-	ActivitiesCompleted int     `json:"activities_completed"`
-	CoveredSchools      int     `json:"covered_schools"`
-	CoveragePct         int     `json:"coverage_pct"`
-	AvgSSA              float64 `json:"avg_ssa"`
+	Name                string   `json:"name"`
+	Districts           int      `json:"districts"`
+	Schools             int      `json:"schools"`
+	Clients             int      `json:"clients"`
+	Core                int      `json:"core"`
+	Champions           int      `json:"champions"`
+	CoreTrained         int      `json:"core_trained"`
+	CoreGraduates       int      `json:"core_graduates"`
+	ActivitiesPlanned   int      `json:"activities_planned"`
+	ActivitiesCompleted int      `json:"activities_completed"`
+	CoveredSchools      int      `json:"covered_schools"`
+	CoveragePct         int      `json:"coverage_pct"`
+	AvgSSA              *float64 `json:"avg_ssa,omitempty"`
 }
 
 // MapDistrictRow is one district entry for Top Districts, search, and choropleth tooltips.
@@ -204,7 +205,7 @@ fy_act AS (
          count(a.id) AS planned,
          count(a.id) FILTER (WHERE a.status = ANY($3)) AS completed
   FROM activity a
-  WHERE a.deleted_at IS NULL AND a.fy = $2 AND NOT (a.status = ANY($4))
+  WHERE a.deleted_at IS NULL AND a.fy = $2 AND a.status = ANY($4) AND `+workcount.Dated("a")+`
     AND a.school_id IS NOT NULL
   GROUP BY a.school_id
 ),
@@ -226,7 +227,7 @@ SELECT sr.name,
        COALESCE(sum(fa.planned), 0)::int AS planned_act,
        COALESCE(sum(fa.completed), 0)::int AS completed_act,
        count(DISTINCT sc.id) FILTER (WHERE COALESCE(fa.planned, 0) > 0 OR fs.school_id IS NOT NULL) AS covered_schools,
-       COALESCE(round(avg(fs.avg_score)::numeric, 2), 0)::double precision AS avg_ssa
+       round(avg(fs.avg_score)::numeric, 2)::double precision AS avg_ssa
 FROM sub_region sr
 LEFT JOIN district d ON d.sub_region_id = sr.id
 LEFT JOIN active_schools sc ON sc.district_id = d.id
@@ -234,7 +235,7 @@ LEFT JOIN fy_act fa ON fa.school_id = sc.id
 LEFT JOIN fy_ssa fs ON fs.school_id = sc.id
 GROUP BY sr.id, sr.name
 ORDER BY schools DESC, districts DESC, sr.name ASC`,
-		rules.OperatingStatuses, fy, completedActivityStatuses, rules.DeadStatuses)
+		rules.OperatingStatuses, fy, completedActivityStatuses, workcount.Rules.Planned)
 	if err != nil {
 		return nil, fmt.Errorf("oversightportfolio: reading sub-region rollup: %w", err)
 	}

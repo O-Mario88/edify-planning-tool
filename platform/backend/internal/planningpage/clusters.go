@@ -10,6 +10,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // clustersTab is the Clusters tab: the reader's clusters (a supervisor's
@@ -56,7 +57,7 @@ func (s *Service) clustersWhere(ctx context.Context, scope schooldirectory.Scope
 	where := "c.deleted_at IS NULL AND " + scoped
 	if f.readiness == "not_scheduled" {
 		where += fmt.Sprintf(` AND c.id NOT IN (SELECT a.cluster_id FROM activity a WHERE a.deleted_at IS NULL AND a.fy = %s
-  AND a.activity_type IN ('cluster_meeting', 'cluster_training') AND a.cluster_id IS NOT NULL AND a.status <> 'cancelled')`, b.arg(f.dataFY))
+  AND (`+workcount.Meeting("a")+` OR `+workcount.Training("a")+`) AND a.cluster_id IS NOT NULL AND `+workcount.Planned("a")+`)`, b.arg(f.dataFY))
 	}
 	if f.q != "" {
 		where += " AND UPPER(c.name::text) LIKE UPPER(" + b.arg(likeContains(f.q)) + ")"

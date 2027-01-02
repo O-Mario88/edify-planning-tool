@@ -32,6 +32,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/installation"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/memroom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/poolgate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schools"
@@ -66,6 +67,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	memroom.Process().Log(logger)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -124,7 +126,7 @@ func run(logger *slog.Logger) error {
 	startWorker(func() { actions.RunFollowUp(ctx, noticeSender, 30*time.Minute, clusterReady, logger) })
 
 	// The front door learns whom this copy can sign in, and its totals.
-	door := doorlink.New(cfg.Door, pool, logger).WithProgram(server.ProgramFigures(pool)).WithLending(server.LendingFigures(pool))
+	door := doorlink.New(cfg.Door, pool, logger).WithProgram(server.ProgramFigures(pool)).WithLending(server.LendingFigures(pool)).WithEdTech(server.EdTechFigures(pool))
 	startWorker(func() { door.Run(ctx) })
 	// Meetings and cohorts planned for several countries reach each one's copy.
 	if shared := server.SharedWork(cfg, pool, door, logger); shared != nil {

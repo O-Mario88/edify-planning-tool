@@ -39,7 +39,9 @@ type target struct{ target, core, beyond, held int }
 type workView struct {
 	w workspace
 	// alone: nothing else draws what this page leaves out.
-	alone    bool
+	alone bool
+	// every is what the tiles are over when nothing was asked for.
+	every    []*item
 	today    time.Time
 	leads    []leadTab
 	requests []request
@@ -304,7 +306,11 @@ func summarize(items []*item) summary {
 
 // tiles is _partner_kpis over the rows shown, as the strip draws them.
 func (v *workView) tiles() *screensv1.PageBlock {
-	s := summarize(v.shown)
+	of := v.shown
+	if v.every != nil {
+		of = v.every
+	}
+	s := summarize(of)
 	helper := intcomma(int64(s.schools)) + " schools assigned"
 	first := &screensv1.PageMetric{Label: rules.ZeroTiles[0].Label, Value: intcomma(int64(s.activePartners)), Helper: helper, Tone: "neutral"}
 	if t := v.target; t != nil {

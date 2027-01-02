@@ -151,7 +151,7 @@ func (c *call) candidates(p running, fy string, districts []string) ([]candidate
  FROM partner p LEFT JOIN LATERAL (SELECT count(*)::int AS due, count(*) FILTER (WHERE a.status = ANY($3::text[]))::int AS done FROM activity a
    WHERE a.assigned_partner_id = p.id AND a.deleted_at IS NULL AND NOT a.status = ANY($4::text[]) AND a.planned_date < $2::date AND a.planned_date >= $2::date - 730) k ON true
  WHERE p.deleted_at IS NULL AND p.active_status AND p.partner_role <> 'loan' AND NOT EXISTS (SELECT 1 FROM partner_hold h WHERE h.partner_id = p.id AND h.lifted_at IS NULL) ORDER BY p.name, p.id`,
-		districts, c.Today(), regional.DeliveredStatuses(), regional.NotInPlanStatuses())
+		districts, c.Today(), regional.DeliveredStatuses(), regional.CalledOffStatuses())
 	if err != nil {
 		return nil, err
 	}

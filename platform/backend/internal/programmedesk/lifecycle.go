@@ -12,6 +12,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrforms"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 const (
@@ -456,7 +457,7 @@ func (a attached) String() string {
 func (o *offboarding) outstanding(c *desk.Call) ([]attached, error) {
 	var schools, open, reports int
 	if _, err := c.One(`SELECT (SELECT count(*) FROM school WHERE account_owner_id = ANY($1) AND deleted_at IS NULL),
-  (SELECT count(*) FROM activity WHERE responsible_staff_id = ANY($1) AND deleted_at IS NULL AND status NOT IN ('closed', 'cancelled', 'completed')),
+  (SELECT count(*) FROM activity WHERE responsible_staff_id = ANY($1) AND deleted_at IS NULL AND `+workcount.Unfinished("")+`),
   (SELECT count(*) FROM staff_supervisor_assignment l JOIN staff_profile r ON r.id = l.supervisee_id WHERE l.supervisor_id = $2 AND r.deleted_at IS NULL)`,
 		[]any{[]string{o.Staff, o.User}, o.Staff}, &schools, &open, &reports); err != nil {
 		return nil, err

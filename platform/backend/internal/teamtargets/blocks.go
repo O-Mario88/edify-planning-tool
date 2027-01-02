@@ -78,16 +78,24 @@ func (d *data) filtersBlock() *screensv1.PageBlock {
 	}}}
 }
 
+// against is a share of something, N/A where there is nothing to be a share of:
+// a team with no target has not achieved nought of it.
+func against(pct, of int) string {
+	if of == 0 {
+		return "N/A"
+	}
+	return strconv.Itoa(pct) + "%"
+}
+
 // stripBlock is the "Team target progress" figures (summary_kpis through
 // components/context_metrics.html) as the feed reads them: label and value.
-func stripBlock(teamPct, onTrackRate, atRisk, quarterPct, fyPct, plans int) *screensv1.PageBlock {
+func stripBlock(teamPct, onTrackRate string, atRisk int, quarterPct, fyPct string, plans int) *screensv1.PageBlock {
 	label := func(key string) string { return rules.MetricLabels["targets_team_targets_"+key] }
-	pct := func(v int) string { return strconv.Itoa(v) + "%" }
 	metric := func(key, value string) *screensv1.PageMetric {
 		return &screensv1.PageMetric{Label: label(key), Value: value}
 	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{Title: "Team target progress",
-		Metrics: []*screensv1.PageMetric{metric("team_achievement", pct(teamPct)), metric("monthly_on_track", pct(onTrackRate)),
-			metric("at_risk_staff", strconv.Itoa(atRisk)), metric("current_quarter", pct(quarterPct)),
-			metric("fy_achievement", pct(fyPct)), metric("recovery_plans", strconv.Itoa(plans))}}}}
+		Metrics: []*screensv1.PageMetric{metric("team_achievement", teamPct), metric("monthly_on_track", onTrackRate),
+			metric("at_risk_staff", strconv.Itoa(atRisk)), metric("current_quarter", quarterPct),
+			metric("fy_achievement", fyPct), metric("recovery_plans", strconv.Itoa(plans))}}}}
 }

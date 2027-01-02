@@ -24,6 +24,7 @@ import type { RowCard, RowFact } from '@/lib/rowCard';
 
 import { Explanation } from '../page/Explanation';
 import { CellActions, stableRowKey } from '../page/FeedTable';
+import Link from '../page/FeedLink';
 import { FigureLine } from '../page/FigureLine';
 import { PhonePanel } from './PhonePanel';
 import { PhoneEmpty, PhonePager } from './PhoneParts';
@@ -75,6 +76,7 @@ export function PhoneTable({ table, pagePath, drawerHref, selectable, bare = fal
               {table.count}
             </span>
           ) : null}
+          {table.footerLink && resolve(table.footerLink.href) ? <Link href={resolve(table.footerLink.href)} data-ph="table-link">{table.footerLink.text}</Link> : null}
         </div>
       ) : null}
       {table.rows.length === 0 && table.emptyMessage ? (
@@ -87,7 +89,7 @@ export function PhoneTable({ table, pagePath, drawerHref, selectable, bare = fal
             <Cards table={table} resolve={resolve} hrefOf={hrefOf} selectable={selectable} />
           )
         ) : (
-          <Grid table={table} resolve={resolve} hrefOf={hrefOf} selectable={selectable} />
+          <Grid table={table} title={hasTitle ? table.title.length : 0} resolve={resolve} hrefOf={hrefOf} selectable={selectable} />
         )
       )}
       {table.pager ? <PhonePager pager={table.pager} resolve={resolve} /> : null}
@@ -98,14 +100,21 @@ export function PhoneTable({ table, pagePath, drawerHref, selectable, bare = fal
   return bare ? body : <section data-ph="card" aria-label={table.title || undefined}>{body}</section>;
 }
 
+/** A few columns that end in buttons: the words wrap, so that the buttons stay in view without a swipe. */
+function shortTable(table: PageTable, columns: number): boolean {
+  return columns <= 4 && table.rows.some((row) => row.cells.some(isActionsCell));
+}
+
 interface GridProps {
   readonly table: PageTable;
+  /** How long the title is: the hint shows in its line, clear of a column's name, when both fit. */
+  readonly title?: number;
   readonly resolve: (href: string) => string;
   readonly hrefOf: (action: PageAction) => string;
   readonly selectable: boolean;
 }
 
-function Grid({ table, resolve, hrefOf, selectable }: GridProps) {
+function Grid({ table, title = 0, resolve, hrefOf, selectable }: GridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const [hint, setHint] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -113,22 +122,31 @@ function Grid({ table, resolve, hrefOf, selectable }: GridProps) {
   const ticks = selectable && table.rows.some((row) => row.pickId);
   useEffect(() => {
     const node = scroller.current;
-    if (!node || hintSeen || node.scrollWidth <= node.clientWidth + 2) return undefined;
-    hintSeen = true;
-    setHint(true);
-    const timer = window.setTimeout(() => setHint(false), 4300);
-    return () => window.clearTimeout(timer);
+    if (!node || node.scrollWidth <= node.clientWidth + 2) return undefined;
+    // Its first column stays while the rest scrolls, so a row keeps its name.
+    node.dataset.wide = 'true';
+    if (hintSeen) return undefined;
+    const show = window.setTimeout(() => {
+      hintSeen = true;
+      setHint(true);
+    }, 0);
+    const hide = window.setTimeout(() => setHint(false), 4300);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
   }, []);
   const columnCount = table.columns.length + (ticks ? 1 : 0);
   return (
-    // A region a keyboard can reach and scroll (WCAG: scrollable-region-focusable).
-    <div data-ph="scroller" ref={scroller} onScroll={() => setHint(false)} tabIndex={0} role="region" aria-label={`${table.title || 'Table'}, scrolls sideways`}>
+    <div data-ph="grid-frame">
       {hint ? (
-        <span data-ph="hint" aria-hidden="true">
-          Swipe to view more columns
+        <span data-ph="hint" data-over-title={(title > 0 && title <= 26) || undefined} aria-hidden="true">
+          {title === 0 || (title > 14 && title <= 26) ? 'Swipe for more' : 'Swipe to view more columns'}
         </span>
       ) : null}
-      <table data-ph="grid">
+      {/* A region a keyboard can reach and scroll (WCAG: scrollable-region-focusable). */}
+      <div data-ph="scroller" data-ticks={ticks || undefined} ref={scroller} onScroll={() => setHint(false)} tabIndex={0} role="region" aria-label={`${table.title || 'Table'}, scrolls sideways`}>
+      <table data-ph="grid" data-short={shortTable(table, columnCount) || undefined}>
         {table.columns.length > 0 ? (
           <thead>
             {table.groups.length > 0 ? (
@@ -282,6 +300,7 @@ function Grid({ table, resolve, hrefOf, selectable }: GridProps) {
           })}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }

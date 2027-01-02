@@ -1076,7 +1076,13 @@ func (d *leadPage) countryRows(score map[string]string) []*screensv1.PageDataRow
 	for _, name := range names[:min(len(names), countriesShown)] {
 		leads, officers, schools := map[string]bool{}, map[string]bool{}, map[string]bool{}
 		for _, w := range by[name] {
-			leads[w.Lead], officers[w.Owner], schools[w.School] = true, true, true
+			leads[w.Lead] = true
+			if w.Planned() {
+				officers[w.Owner] = true
+			}
+			if w.Reached() {
+				schools[w.School] = true
+			}
 		}
 		for _, set := range []map[string]bool{leads, officers, schools} {
 			delete(set, "")

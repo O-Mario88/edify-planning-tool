@@ -133,7 +133,9 @@ ACHIEVEMENT_BANDS = (
     (Decimal("90"), False, "not_met", "Not Met the Target", "danger"),
     (Decimal("100"), False, "met_some", "Met Some of the Target", "warning"),
     (Decimal("100"), True, "met", "Met the Target", "success"),
-    (Decimal("150"), False, "exceeded", "Exceeded", "success"),
+    # Far Exceeded is more than 30% over the target (owner, 2026-12-31): 130.00
+    # is still Exceeded. The region's own bands start from the same limit.
+    (Decimal("130"), True, "exceeded", "Exceeded", "success"),
 )
 FAR_EXCEEDED = ("far_exceeded", "Far Exceeded", "info")
 

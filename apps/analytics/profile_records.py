@@ -1235,10 +1235,12 @@ def channels(profile: dict) -> list[dict]:
     ).aggregate(
         group_invited=Count("id", filter=~online & Q(invited=True)),
         group_attended=Count("id", filter=~online & Q(attended=True)),
+        group_kept=Count("id", filter=~online & Q(invited=True, attended=True)),
         group_teachers=Sum("teachers", filter=~online & Q(attended=True)),
         group_leaders=Sum("leaders", filter=~online & Q(attended=True)),
         online_invited=Count("id", filter=online & Q(invited=True)),
         online_attended=Count("id", filter=online & Q(attended=True)),
+        online_kept=Count("id", filter=online & Q(invited=True, attended=True)),
         online_teachers=Sum("teachers", filter=online & Q(attended=True)),
         online_leaders=Sum("leaders", filter=online & Q(attended=True)),
     )
@@ -1284,8 +1286,8 @@ def channels(profile: dict) -> list[dict]:
             "schools": register["group_attended"],
             "people": people("group"),
             "invited": register["group_invited"],
-            "attended": register["group_attended"],
-            "rate": rate(register["group_attended"], register["group_invited"]),
+            "attended": register["group_kept"],
+            "rate": rate(register["group_kept"], register["group_invited"]),
         },
         {
             "key": "online",
@@ -1297,8 +1299,8 @@ def channels(profile: dict) -> list[dict]:
             "schools": register["online_attended"],
             "people": people("online"),
             "invited": register["online_invited"],
-            "attended": register["online_attended"],
-            "rate": rate(register["online_attended"], register["online_invited"]),
+            "attended": register["online_kept"],
+            "rate": rate(register["online_kept"], register["online_invited"]),
         },
     ]
 
@@ -1333,7 +1335,7 @@ def meetings(profile: dict) -> dict:
         .values("id"),
     ).aggregate(
         n_invited=Count("id", filter=Q(invited=True)),
-        n_attended=Count("id", filter=Q(attended=True)),
+        n_attended=Count("id", filter=Q(invited=True, attended=True)),
         n_schools=Count("school_id", filter=Q(attended=True), distinct=True),
     )
     upcoming = list(

@@ -1,12 +1,12 @@
 {
   "achieved_statuses": [
-    "completed",
     "ia_verified",
-    "accountant_confirmed",
-    "closed"
+    "closed",
+    "accountant_confirmed"
   ],
   "areas": [
     {
+      "counts": "activities",
       "label": "School Visits",
       "target_type": "SCHOOL_VISIT",
       "types": [
@@ -14,20 +14,34 @@
         "follow_up_visit",
         "coaching_visit",
         "in_school_support",
-        "core_visit"
+        "donor_visit",
+        "story_gathering_visit",
+        "school_invitation",
+        "social_visit",
+        "training_follow_up_visit",
+        "in_school_coaching_visit",
+        "core_visit",
+        "core_assessment_visit",
+        "baseline_ssa_visit",
+        "school_visit_ssa_collection",
+        "partner_ssa_collection"
       ]
     },
     {
+      "counts": "activities",
       "label": "Trainings Delivered",
       "target_type": "TRAINING",
       "types": [
         "training",
+        "in_school_training",
         "school_improvement_training",
         "cluster_training",
-        "core_training"
+        "core_training",
+        "cluster_training_ssa_collection"
       ]
     },
     {
+      "counts": "assessments",
       "label": "SSA Activities",
       "target_type": "SSA",
       "types": [
@@ -35,18 +49,19 @@
       ]
     },
     {
+      "counts": "activities",
       "label": "Cluster Meetings",
       "target_type": "",
       "types": [
-        "cluster_meeting"
+        "cluster_meeting",
+        "cluster_meeting_ssa_review"
       ]
     },
     {
+      "counts": "partner",
       "label": "Partner Activities",
       "target_type": "PARTNER_SUPPORT",
-      "types": [
-        "partner_activity"
-      ]
+      "types": []
     }
   ],
   "page_roles": [
@@ -223,5 +238,16 @@
     },
     "ProjectCoordinator": null,
     "RegionalVicePresident": null
-  }
+  },
+  "target_levels": [
+    "country",
+    "region",
+    "district",
+    "cluster",
+    "staff",
+    "pl_team",
+    "partner",
+    "project",
+    "school_type"
+  ]
 }

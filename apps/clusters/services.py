@@ -1480,7 +1480,7 @@ PLANNING_SCHOOL_TRAINING_KINDS = (
     "project_activity",
 )
 #: The trainings a cluster card's Last Training reads.
-CARD_TRAINING_KINDS = ("training", "school_improvement_training", "cluster_training")
+CARD_TRAINING_KINDS = tuple(str(t) for t in TRAINING_TYPES)
 
 
 def cluster_planning(principal) -> list[dict]:
@@ -1753,11 +1753,11 @@ class ClusterDashboardService:
             .distinct("school_id")
             .values_list("id", flat=True)
         )
-        ssa_avg_by_cluster = {
-            row["school__cluster_id"]: row["avg"]
+        ssa_by_cluster = {
+            row["school__cluster_id"]: row
             for row in SsaRecord.objects.filter(id__in=latest_ssa_ids)
             .values("school__cluster_id")
-            .annotate(avg=Avg("average_score"))
+            .annotate(avg=Avg("average_score"), n=Count("average_score"))
         }
         stats_by_cluster: dict[str, dict[str, dict]] = {}
         for row in (
@@ -1765,11 +1765,19 @@ class ClusterDashboardService:
                 ssa_record_id__in=latest_ssa_ids, score__isnull=False
             )
             .values("ssa_record__school__cluster_id", "intervention")
-            .annotate(avg=Avg("score"), below=Count("id", filter=Q(score__lt=5.5)))
+            .annotate(
+                avg=Avg("score"),
+                below=Count("id", filter=Q(score__lt=5.5)),
+                n=Count("id"),
+            )
         ):
             stats_by_cluster.setdefault(row["ssa_record__school__cluster_id"], {})[
                 row["intervention"]
-            ] = {"avg": row["avg"], "below": row["below"]}
+            ] = {
+                "avg": row["avg"],
+                "below": row["below"],
+                "n": row["n"],
+            }
 
         cluster_acts = Activity.objects.filter(
             cluster_id__in=cluster_ids,
@@ -1794,7 +1802,8 @@ class ClusterDashboardService:
             schools_count = schools_count_by_cluster.get(c.id, 0)
             staff_count = len(staff_by_cluster.get(c.id, ()))
 
-            cluster_avg = ssa_avg_by_cluster.get(c.id)
+            ssa_row = ssa_by_cluster.get(c.id) or {}
+            cluster_avg = ssa_row.get("avg")
             avg_ssa = round(cluster_avg, 1) if cluster_avg is not None else None
 
             meeting_row = meetings_by_cluster.get(c.id)
@@ -1878,6 +1887,11 @@ class ClusterDashboardService:
                     "last_meeting_date": last_meeting_date,
                     "last_training_date": last_training_date,
                     "weakest_interventions": weakest,
+                    "ssa_mean": cluster_avg,
+                    "ssa_schools": ssa_row.get("n", 0)
+                    if cluster_avg is not None
+                    else 0,
+                    "intervention_stats": stats_by_cluster.get(c.id, {}),
                     "has_ssa_scores": ssa_summary["has_scores"],
                     "ssa_groups": ssa_summary["groups"],
                     "risk": risk,
@@ -1988,24 +2002,34 @@ class ClusterDashboardService:
             1 for c in cards if not c["planning"].get("metThisQuarter", True)
         )
 
-        ssas = [c["avg_ssa"] for c in cards if c["avg_ssa"] is not None]
-        avg_cluster_ssa = round(sum(ssas) / len(ssas), 1) if ssas else 0.0
+        # Every assessed school weighs the same, whatever cluster it is in.
+        assessed = sum(c["ssa_schools"] for c in cards)
+        avg_cluster_ssa = (
+            round(
+                sum(c["ssa_mean"] * c["ssa_schools"] for c in cards if c["ssa_schools"])
+                / assessed,
+                1,
+            )
+            if assessed
+            else 0.0
+        )
 
         from apps.core.enums import SsaIntervention
 
-        interv_totals = {key.value: [] for key in SsaIntervention}
+        interv_totals = {key.value: [0.0, 0] for key in SsaIntervention}
         for c in cards:
-            for item in c["weakest_interventions"]:
-                if item["avg"] is not None:
-                    interv_totals[item["intervention"]].append(item["avg"])
+            for code, stat in c["intervention_stats"].items():
+                if code in interv_totals:
+                    interv_totals[code][0] += stat["avg"] * stat["n"]
+                    interv_totals[code][1] += stat["n"]
 
         weakest_name = "None"
         weakest_avg = 0.0
         lowest_val = 99.0
         for key in SsaIntervention:
-            vals = interv_totals[key.value]
-            if vals:
-                avg = sum(vals) / len(vals)
+            total, scored = interv_totals[key.value]
+            if scored:
+                avg = total / scored
                 if avg < lowest_val:
                     lowest_val = avg
                     weakest_name = key.label

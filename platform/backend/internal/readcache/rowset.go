@@ -31,11 +31,37 @@ func (s *rowset) rows() int {
 
 var errTooBig = errors.New("readcache: an answer is too big to keep")
 
-// gather reads rows to their end. After the limit the answer is still whole,
-// but says that it is not to be kept.
+// arena holds many short values in few pieces of memory: a piece of its own
+// for each would take more than the values do.
+type arena struct {
+	free []byte
+	took int64
+}
+
+func (a *arena) keep(value []byte) []byte {
+	if value == nil {
+		return nil // NULL
+	}
+	if len(value) == 0 {
+		return []byte{} // an empty text, which is not NULL
+	}
+	if len(value) > len(a.free) {
+		size := max(len(value), min(64<<10, max(512, int(a.took))))
+		a.free = make([]byte, size)
+		a.took += int64(size)
+	}
+	own := a.free[:len(value):len(value)]
+	a.free = a.free[len(value):]
+	copy(own, value)
+	return own
+}
+
+// gather reads rows to their end. An answer over the limit is let go of at
+// once, however long it is: a whole country's work is read by the page row by
+// row, and a second copy of it here would be larger than the page.
 func gather(rows pgx.Rows, limit int64) (*rowset, error) {
 	defer rows.Close()
-	set := &rowset{}
+	set, own := &rowset{}, arena{}
 	for rows.Next() {
 		if set.fields == nil {
 			// While the connection is still this query's: it describes the
@@ -45,18 +71,25 @@ func gather(rows pgx.Rows, limit int64) (*rowset, error) {
 		}
 		for _, cell := range rows.RawValues() {
 			// The connection uses its buffer again for the next row.
-			set.cells = append(set.cells, slices.Clone(cell))
-			set.bytes += int64(len(cell)) + 24
+			set.cells = append(set.cells, own.keep(cell))
+			set.bytes += int64(len(cell)) + cellBytes
+		}
+		if set.bytes > limit {
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return nil, err
+			}
+			return nil, errTooBig
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if set.bytes > limit {
-		return set, errTooBig
-	}
 	return set, nil
 }
+
+// cellBytes is what holding a value takes beside its own bytes.
+const cellBytes = 32
 
 const rowsetVersion = 1
 
@@ -108,7 +141,7 @@ func unpack(raw []byte) (*rowset, error) {
 		return nil, errors.New("readcache: a summary is in another form")
 	}
 	at = 1
-	set := &rowset{bytes: int64(len(raw))}
+	set := &rowset{}
 	for n := number(); n > 0 && !broken; n-- {
 		f := pgconn.FieldDescription{Name: string(take(number()))}
 		f.DataTypeOID = uint32(number()) //nolint:gosec // written from one
@@ -139,6 +172,7 @@ func unpack(raw []byte) (*rowset, error) {
 		}
 		set.cells = append(set.cells, cell)
 	}
+	set.bytes = int64(len(raw)) + cellBytes*int64(len(set.cells))
 	if broken || at != len(raw) {
 		return nil, errors.New("readcache: a summary is cut short")
 	}

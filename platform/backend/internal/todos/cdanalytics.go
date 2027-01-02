@@ -14,8 +14,10 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The Country Director's oversight rows (todo_service._cd_analytics_todos
@@ -139,9 +141,13 @@ func (s *Service) cdTodos(ctx context.Context, r *reader) ([]cdRow, error) {
 			description: o.lead.name + "'s team is " + o.risk + " — " + strconv.Itoa(o.atRisk) + " schools at risk.",
 			category:    "PL Oversight", priority: "high", action: "Review PL", url: "/staff/" + o.lead.id})
 	}
-	used, err := s.cdBudgetUse(ctx, fy)
+	spent, err := s.cdBudgetUse(ctx, r.scope.Country, fy)
 	if err != nil {
 		return nil, err
+	}
+	used := 0
+	if spent != nil {
+		used = *spent
 	}
 	recommended, err := s.cdRecommended(ctx, cd, underperforming, used)
 	if err != nil {
@@ -572,23 +578,25 @@ func pyRound(v float64, n int) float64 {
 // cdBudgetUse is budget_utilisation_detail's pct with no filter: the year's
 // disbursed advances against the RVP-approved envelope, or against the
 // advances requested while no envelope is approved (percentage_or_zero).
-func (s *Service) cdBudgetUse(ctx context.Context, fy string) (int, error) {
+func (s *Service) cdBudgetUse(ctx context.Context, country, fy string) (*int, error) {
 	var requested, disbursed, approved int64
 	if err := s.db.QueryRow(ctx, `SELECT COALESCE(SUM(ar.amount), 0), COALESCE(SUM(ar.disbursed_amount), 0)
-FROM advance_request ar JOIN activity a ON a.id = ar.activity_id WHERE a.fy = $1 AND a.deleted_at IS NULL`, fy).
+FROM advance_request ar JOIN activity a ON a.id = ar.activity_id LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster cl ON cl.id = a.cluster_id
+WHERE a.fy = $1 AND a.deleted_at IS NULL AND `+workcount.Asked("ar")+` AND ($2 = '' OR `+registry.ActivityHeldIn("a", "s", "cl", "ARRAY(SELECT country_id::text FROM country_registry.country_alias WHERE alias = $2)")+`)`, fy, country).
 		Scan(&requested, &disbursed); err != nil {
-		return 0, err
+		return nil, err
 	}
 	if err := s.db.QueryRow(ctx, `SELECT COALESCE(SUM(total_amount), 0) FROM monthly_work_plan_budget
-WHERE fy = $1 AND status = ANY($2)`, fy, cdApprovedEnvelope).Scan(&approved); err != nil {
-		return 0, err
+WHERE fy = $1 AND status = ANY($2) AND ($3 = '' OR country_id = $3)`, fy, cdApprovedEnvelope, country).Scan(&approved); err != nil {
+		return nil, err
 	}
 	base := requested
 	if approved != 0 {
 		base = approved
 	}
 	if base == 0 {
-		return 0, nil
+		return nil, nil
 	}
-	return int(math.RoundToEven(float64(disbursed) / float64(base) * 100)), nil
+	used := int(math.RoundToEven(float64(disbursed) / float64(base) * 100))
+	return &used, nil
 }

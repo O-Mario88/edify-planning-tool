@@ -34,7 +34,7 @@ func scoreTotals(ctx context.Context, db schooldirectory.Querier, pks []string) 
 	rows, err := db.Query(ctx, `
 SELECT s.school_id, sc.intervention, sum(sc.score), count(sc.id) FROM ssa_score sc
 JOIN ssa_record r ON r.id = sc.ssa_record_id JOIN school s ON s.id = r.school_id
-WHERE r.deleted_at IS NULL AND s.id = ANY($1) GROUP BY s.school_id, sc.intervention`, pks)
+WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND s.id = ANY($1) GROUP BY s.school_id, sc.intervention`, pks)
 	if err != nil {
 		return nil, fmt.Errorf("coreschools: reading the score totals: %w", err)
 	}
@@ -146,7 +146,7 @@ WHERE school_id = ANY($1) AND fy = $2 AND baseline_average IS NOT NULL AND follo
 	trends := map[string][]float64{}
 	trows, err := db.Query(ctx, `
 SELECT sc.intervention, avg(sc.score) FROM ssa_score sc JOIN ssa_record r ON r.id = sc.ssa_record_id JOIN school s ON s.id = r.school_id
-WHERE s.school_id = ANY($1) AND r.deleted_at IS NULL
+WHERE s.school_id = ANY($1) AND r.deleted_at IS NULL AND r.verification_status = 'confirmed'
 GROUP BY sc.intervention, date_trunc('month', r.date_of_ssa AT TIME ZONE '`+homecountry.ZoneName+`')
 ORDER BY sc.intervention, date_trunc('month', r.date_of_ssa AT TIME ZONE '`+homecountry.ZoneName+`')`, codes)
 	if err != nil {

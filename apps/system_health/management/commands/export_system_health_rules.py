@@ -25,7 +25,8 @@ def rules() -> dict:
         REQUIRED_STANDARD_KINDS,
     )
     from apps.activity_catalogue.services import COSTED_AS
-    from apps.core.enums import PlanningReadiness
+    from apps.core.enums import ActivityStatus, PlanningReadiness
+    from apps.daily_visit_batches.districts import FIELD_ROLES as HOME_ROLES
     from apps.daily_visit_batches.pricing import (
         ACCOMMODATION_KEYS,
         DAILY_BATCH_ELIGIBLE_TYPES,
@@ -56,11 +57,14 @@ def rules() -> dict:
             ),
             "day_types": sorted(DAILY_BATCH_ELIGIBLE_TYPES),
             "funded": sorted(FUNDED_TYPES),
+            # Field staff, priced from the primary district on their profile.
+            "home_roles": sorted(HOME_ROLES),
             "idle": ["not_planned", "cancelled", "deferred", "rejected"],
             "in_feed": sorted(
                 {"closed", "cancelled", "rejected"}
                 - set(ACTIVE_MY_PLAN_EXCLUDED_STATUSES)
             ),
+            "known_states": sorted(ActivityStatus.values),
             "live": sorted(LIVE_STATUSES),
             "moved": sorted(NON_REQUESTABLE_ADVANCE_STATUSES),
             "operating": sorted(OPERATING_STATUSES),

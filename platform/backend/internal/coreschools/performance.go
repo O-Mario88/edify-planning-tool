@@ -75,7 +75,9 @@ FROM core_plan p WHERE p.school_id = ANY($1) AND p.fy = $2 AND p.baseline_averag
 		}
 		return schooldirectory.PySum(xs) / float64(len(xs))
 	}
-	if len(staffDeltas)+len(partnerDeltas) > 0 {
+	// With only one side measured there is nothing to compare: the side that
+	// is missing is not a change of 0.
+	if len(staffDeltas) > 0 && len(partnerDeltas) > 0 {
 		d := pyRound(mean(staffDeltas)-mean(partnerDeltas), 1)
 		f.delta = &d
 	}
@@ -83,8 +85,8 @@ FROM core_plan p WHERE p.school_id = ANY($1) AND p.fy = $2 AND p.baseline_averag
 	if err != nil {
 		return nil, err
 	}
-	if avg != 0 {
-		o := pyRound(avg, 1)
+	if avg != nil {
+		o := pyRound(*avg, 1)
 		f.orgAverage = &o
 	}
 	vs := func(score *float64) *float64 {
@@ -96,7 +98,7 @@ FROM core_plan p WHERE p.school_id = ANY($1) AND p.fy = $2 AND p.baseline_averag
 	}
 	latest := map[string]*float64{}
 	lrows, err := db.Query(ctx, `SELECT DISTINCT ON (school_id) school_id, average_score FROM ssa_record
-WHERE school_id = ANY($1) AND deleted_at IS NULL ORDER BY school_id, date_of_ssa DESC`, pks)
+WHERE school_id = ANY($1) AND deleted_at IS NULL AND verification_status = 'confirmed' ORDER BY school_id, date_of_ssa DESC`, pks)
 	if err != nil {
 		return nil, fmt.Errorf("coreschools: reading the latest assessments: %w", err)
 	}
@@ -199,8 +201,12 @@ WHERE s.school_type = 'core' AND NOT (pa.status = ANY($1))`, rules.PartnerReleas
 		}
 	}
 	averages := map[string]*float64{}
-	rrows, err := db.Query(ctx, `SELECT s.region_id, avg(r.average_score) FROM ssa_record r JOIN school s ON s.id = r.school_id
-WHERE r.school_id = ANY($1) AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' GROUP BY s.region_id`, pks)
+	// The latest confirmed assessment of each school, as the average the
+	// region is compared with: a school assessed every year counts once.
+	rrows, err := db.Query(ctx, `SELECT s.region_id, avg(r.average_score) FROM (
+  SELECT DISTINCT ON (school_id) school_id, average_score FROM ssa_record
+  WHERE school_id = ANY($1) AND deleted_at IS NULL AND verification_status = 'confirmed'
+  ORDER BY school_id, date_of_ssa DESC) r JOIN school s ON s.id = r.school_id GROUP BY s.region_id`, pks)
 	if err != nil {
 		return nil, fmt.Errorf("coreschools: reading the regions' averages: %w", err)
 	}

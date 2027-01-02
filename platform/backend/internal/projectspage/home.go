@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // Concern is one thing on the Project Coordinator's queue. Priority is 0 for
@@ -89,7 +90,7 @@ func (d *dashboard) readWork(ctx context.Context, db schooldirectory.Querier) ([
 	rows, err := db.Query(ctx, `SELECT a.id, a.project_id, a.status, COALESCE(a.evidence_status, ''), COALESCE(a.delivery_type, ''),
   COALESCE(a.activity_purpose_text, ''), COALESCE(a.activity_type, ''), s.name, a.planned_date
   FROM activity a LEFT JOIN school s ON s.id = a.school_id WHERE a.deleted_at IS NULL AND a.project_id = ANY($1) AND (a.fy = $2 OR a.fiscal_year = $2)
-   AND a.status <> ALL('{closed,cancelled,rejected,deferred}') ORDER BY a.planned_date NULLS LAST, a.created_at, a.id LIMIT $3`,
+   AND NOT (`+workcount.Completed("a")+`) AND a.status <> ALL('{cancelled,rejected,deferred,not_planned}') ORDER BY a.planned_date NULLS LAST, a.created_at, a.id LIMIT $3`,
 		d.projectIDs(), d.fy, workRead)
 	if err != nil {
 		return nil, dbErr("the projects' work", err)

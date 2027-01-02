@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // countryRules are the country Budget's rules (rules.json "country").
@@ -174,7 +175,7 @@ func (s *Service) reconcile(ctx context.Context, countryIDs []string, key string
 	end := start.AddDate(0, 1, 0)
 	var r reconciliation
 	err := s.db.QueryRow(ctx, `
-		SELECT COALESCE(sum(amount), 0),
+		SELECT COALESCE(sum(amount) FILTER (WHERE `+workcount.Asked("ar")+`), 0),
 		       COALESCE(sum(disbursed_amount) FILTER (WHERE status = ANY($3)), 0),
 		       COALESCE(sum(accounted_amount) FILTER (WHERE status = ANY($3)), 0),
 		       COALESCE(sum(returned_amount) FILTER (WHERE status = ANY($3)), 0),
@@ -209,7 +210,7 @@ func (s *Service) financeHealth(ctx context.Context, fy int, countryIDs []string
 		       COALESCE(sum(r.amount) FILTER (WHERE a.quarter = 'Q4'), 0)
 		FROM advance_request r JOIN activity a ON a.id = r.activity_id
 		LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster cl ON cl.id = a.cluster_id
-		WHERE a.fy = $1 AND a.deleted_at IS NULL AND ($6::text[] IS NULL OR `+registry.ActivityHeldIn("a", "s", "cl", "$6")+`)`,
+		WHERE a.fy = $1 AND a.deleted_at IS NULL AND `+workcount.Asked("r")+` AND ($6::text[] IS NULL OR `+registry.ActivityHeldIn("a", "s", "cl", "$6")+`)`,
 		fmt.Sprint(fy), c.Pending, c.Confirmed, c.Disbursed, c.Accounted, countryIDs,
 	).Scan(&f.requested, &f.pending, &f.confirmed, &f.disbursed, &f.accounted, &f.returned,
 		&f.quarters[0], &f.quarters[1], &f.quarters[2], &f.quarters[3])

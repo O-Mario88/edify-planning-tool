@@ -594,6 +594,7 @@ func (v *view) document(args []string) (*screensv1.GetPageResponse, error) {
 		}
 		h.Actions = append(h.Actions, desk.Button("Return", d.page()+"/return", false), desk.Button(label, d.page()+"/approve", true))
 	}
+	h.Actions = append(h.Actions, &screensv1.PageAction{Key: "print", Label: "Print", Enabled: true})
 	decided, err := v.decisions("document", d.ID)
 	if err != nil {
 		return nil, err

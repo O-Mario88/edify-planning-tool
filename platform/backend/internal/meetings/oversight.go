@@ -13,15 +13,38 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
-// The Regional Program Lead's Planning page plans oversight alone: their own
+// A regional lead's Planning page holds their own work and lists no school.
+// The Regional Program Lead's plans oversight alone: their own
 // coaching, trainings, visits, reviews and meetings. It lists no school; the
 // schools are read under Planning oversight (the owner, 2026-12-28).
 
 const (
-	planningPath  = "/planning"
-	oversightRole = "RegionalProgramLead"
-	schoolsPath   = "/regional/program/oversight?tab=planning"
+	planningPath = "/planning"
+	schoolsPath  = "/regional/program/oversight?tab=planning"
 )
+
+// plan is how a role that plans here reads its own work.
+type plan struct {
+	areas                      desk.Choices
+	area                       func(Brief) string
+	kind, all, about, title    string
+	none, openLabel, openWhere string
+}
+
+var plansFor = map[string]plan{
+	"RegionalProgramLead": {areas, Brief.area, "Kind of oversight", "All oversight", "Plan your oversight: coach Program Leads, train Program Leads and CCEOs, and follow how each country carries out its work.",
+		"Planned oversight", "Nothing is planned for this year and these filters. Schedule coaching, a training or a visit to start.", "Open planning oversight", schoolsPath},
+	"RegionalEducationTechnologyLead": {desk.Choices{{"visit", "Visits"}, {"meeting", "Meetings"}, {"training", "Workshops and training"}, {"other", "Other"}}, func(b Brief) string {
+		switch b.Kind {
+		case "visit", "meeting":
+			return b.Kind
+		case "training", "workshop", "orientation":
+			return "training"
+		}
+		return "other"
+	}, "Kind of work", "All work", "Your own visits, meetings and workshops, in one country or several. The Regional Vice President approves the money.",
+		"Planned", "Nothing is planned for this year and these filters.", "", ""},
+}
 
 // areas are what a Regional Program Lead's plan is made of, in the order the
 // role puts them.
@@ -44,6 +67,7 @@ func (b Brief) area() string {
 }
 
 func (v *view) planning() (*screensv1.GetPageResponse, error) {
+	own := plansFor[v.p.ActiveRole]
 	list, err := Briefs(v.ctx, v.s.DB, v.allowed(), `s.owner_user_id = $2 AND s.fy = $3 ORDER BY s.starts_at, s.id`, v.p.UserID, v.fy)
 	if err != nil {
 		return nil, err
@@ -53,7 +77,7 @@ func (v *view) planning() (*screensv1.GetPageResponse, error) {
 		year.Options = append(year.Options, &screensv1.PageFilterOption{Value: y, Label: "FY" + y})
 	}
 	area, in := v.query.Get("area"), v.query.Get("country")
-	kinds := &screensv1.PageFilter{Name: "area", Label: "Kind of oversight", Value: area, Options: []*screensv1.PageFilterOption{{Label: "All oversight"}}}
+	kinds := &screensv1.PageFilter{Name: "area", Label: own.kind, Value: area, Options: []*screensv1.PageFilterOption{{Label: own.all}}}
 	where := &screensv1.PageFilter{Name: "country", Label: "Country", Value: in, Options: []*screensv1.PageFilterOption{{Label: "Every country"}}}
 	for _, r := range v.regions {
 		for _, c := range v.countries(r.ID) {
@@ -61,13 +85,13 @@ func (v *view) planning() (*screensv1.GetPageResponse, error) {
 		}
 	}
 	metrics := []*screensv1.PageMetric{}
-	for _, a := range areas {
+	for _, a := range own.areas {
 		kinds.Options = append(kinds.Options, &screensv1.PageFilterOption{Value: a[0], Label: a[1]})
 		planned, held := 0, 0
 		for _, x := range list {
-			if x.area() == a[0] && x.Status == Planned {
+			if own.area(x) == a[0] && x.Status == Planned {
 				planned++
-			} else if x.area() == a[0] && x.Status == Completed {
+			} else if own.area(x) == a[0] && x.Status == Completed {
 				held++
 			}
 		}
@@ -82,7 +106,7 @@ func (v *view) planning() (*screensv1.GetPageResponse, error) {
 	}
 	next, past := []*screensv1.PageRow{}, []*screensv1.PageRow{}
 	for _, x := range list {
-		if area != "" && x.area() != area || in != "" && !slices.Contains(x.Countries, in) || find != "" && !strings.Contains(strings.ToLower(x.Title+" "+x.Item), find) {
+		if area != "" && own.area(x) != area || in != "" && !slices.Contains(x.Countries, in) || find != "" && !strings.Contains(strings.ToLower(x.Title+" "+x.Item), find) {
 			continue
 		}
 		text, tone := x.State(v.now)
@@ -105,11 +129,13 @@ func (v *view) planning() (*screensv1.GetPageResponse, error) {
 		return []*screensv1.PageColumn{regional.Col("When (" + homecountry.ClockName() + ")"), regional.Col("Title"), regional.Col("Activity"), regional.Col("Countries"), regional.Num("People"), regional.Col("Mode"), regional.Col("Status")}
 	}
 	slices.Reverse(past)
-	out := &screensv1.GetPageResponse{Header: &screensv1.PageHeader{Eyebrow: v.regions[0].Name, Title: "Planning", Description: "Plan your oversight: coach Program Leads, train Program Leads and CCEOs, and follow how each country carries out its work.",
-		Actions: []*screensv1.PageAction{desk.Button("Open planning oversight", schoolsPath, false)}}}
-	out.Header.Actions[0].Drawer = false
+	out := &screensv1.GetPageResponse{Header: &screensv1.PageHeader{Eyebrow: v.regions[0].Name, Title: "Planning", Description: own.about}}
+	if own.openWhere != "" {
+		out.Header.Actions = []*screensv1.PageAction{desk.Button(own.openLabel, own.openWhere, false)}
+		out.Header.Actions[0].Drawer = false
+	}
 	out.Blocks = []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Filters{Filters: &screensv1.PageFilters{Filters: []*screensv1.PageFilter{year, kinds, where}}}}, regional.Strip("", metrics...),
-		regional.Paged("Planned oversight", "Nothing is planned for this year and these filters. Schedule coaching, a training or a visit to start.", columns(), next, v.query, "planned_page")}
+		regional.Paged(own.title, own.none, columns(), next, v.query, "planned_page")}
 	if len(past) > 0 {
 		out.Blocks = append(out.Blocks, regional.Paged("Held or cancelled", "", columns(), past, v.query, "past_page"))
 	}

@@ -34,8 +34,11 @@ function Item({ item, resolve }: { item: PagePanelItem; resolve: (href: string) 
       return (
         <div>
           {kind.value.facts.map((field, index) => (
-            <p key={`${field.label}-${index}`} data-ph="panel-field">
-              {field.label}: {field.href ? <a href={resolve(field.href)}>{field.value}</a> : <b>{field.value}</b>}
+            <p key={`${field.label}-${index}`} data-ph="panel-field" data-pair={kind.value.facts.every(({ value }) => value.length <= 24) || undefined}>
+              <span>
+                {field.label}<span data-ph="panel-colon">: </span>
+              </span>
+              {field.href ? <a href={resolve(field.href)}>{field.value}</a> : <b>{field.value}</b>}
             </p>
           ))}
         </div>

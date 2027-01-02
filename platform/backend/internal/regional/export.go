@@ -69,11 +69,16 @@ func Whole(q url.Values) bool { return q.Has(wholeTables) }
 func (s *Service) Today() time.Time { return s.today() }
 
 // DeliveredStatuses and NotInPlanStatuses are an activity's states the
-// region counts as done, and as no longer planned.
+// region counts as done, and as not planned.
 func DeliveredStatuses() []string { return rules.Delivered }
 
-// NotInPlanStatuses are those no longer planned.
+// NotInPlanStatuses are those no figure of planned work counts.
 func NotInPlanStatuses() []string { return rules.NotInPlan }
+
+// CalledOffStatuses are those called off or never planned: work a list of
+// what is still under way leaves out. Work a partner holds without a date is
+// not among them.
+func CalledOffStatuses() []string { return rules.CalledOff }
 
 // VerifiedStatuses are those Impact Assessment has verified, and
 // NotStartedStatuses those planned and not begun.

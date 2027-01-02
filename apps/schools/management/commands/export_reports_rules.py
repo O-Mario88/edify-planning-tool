@@ -34,6 +34,7 @@ def rules() -> dict:
     from apps.core.permissions import RolePermissionService, can_open_url
     from apps.core.rbac import EdifyRole
     from apps.frontend.views import extended_views as v
+    from apps.targets.models import TargetScopeType
 
     def opens(role) -> bool:
         user = _role_user(role.value)
@@ -53,6 +54,7 @@ def rules() -> dict:
         },
         "areas": [
             {
+                "counts": a.get("counts", "activities"),
                 "label": a["label"],
                 "types": list(a["types"]),
                 "target_type": str(a["target_type"]) if a.get("target_type") else "",
@@ -60,6 +62,7 @@ def rules() -> dict:
             for a in v._REPORTS_AREA_DEFS
         ],
         "achieved_statuses": list(v._REPORTS_ACHIEVED_STATUSES),
+        "target_levels": [str(v) for v in TargetScopeType.values],
         "quarters": [
             {"key": key, "code": code, "label": label, "order": order}
             for key, code, label, order in v._REPORTS_QUARTER_PERIODS

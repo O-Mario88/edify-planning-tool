@@ -29,7 +29,7 @@ func analyticsPage(d analyticsData, query url.Values) *screensv1.GetPageResponse
 		{Kind: &screensv1.PageBlock_Strip{Strip: &screensv1.PageStrip{Title: "Verification quality", Metrics: []*screensv1.PageMetric{
 			{Label: "Decisions", Value: strconv.Itoa(d.decisions), Note: "verified or returned"},
 			{Label: "Returned", Value: strconv.Itoa(d.returned), Note: "sent back for correction"},
-			{Label: "Return rate", Value: percent(d.rate), Note: "of decisions"},
+			{Label: "Return rate", Value: rateOf(d.rate, d.decisions), Note: "of decisions"},
 			{Label: "Verifiers active", Value: strconv.Itoa(len(d.verifiers)), Note: "in this window"},
 		}}}},
 	}
@@ -122,4 +122,12 @@ func pagedTable(columns []string, rows [][]string, param string, query url.Value
 		out = append(out, closedschools.PagerPanel(param, number, pages, len(rows), size, query, rules.QueryKeysNotPassed))
 	}
 	return out
+}
+
+// rateOf is a rate over a number of decisions, N/A before the first one.
+func rateOf(rate, of int) string {
+	if of == 0 {
+		return "N/A"
+	}
+	return percent(rate)
 }

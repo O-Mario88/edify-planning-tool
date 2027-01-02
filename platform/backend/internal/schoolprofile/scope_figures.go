@@ -341,7 +341,7 @@ FROM activity a WHERE `+where, k-2, k-1, k), args...).Scan(&o.planned, &o.comple
 	sessions := sessionsIn(fy, w, &args)
 	var invited, attended int
 	if err := s.db.QueryRow(ctx, `
-SELECT count(c.activity_id) FILTER (WHERE c.invited), count(c.activity_id) FILTER (WHERE c.attended)
+SELECT count(c.activity_id) FILTER (WHERE c.invited), count(c.activity_id) FILTER (WHERE c.invited AND c.attended)
 FROM cluster_activity_attendance c JOIN activity a ON a.id = c.activity_id
 WHERE c.school_id = ANY($1) AND a.activity_type = ANY($2) AND a.programme_delivery_mode = $3 AND `+sessions,
 		args...).Scan(&invited, &attended); err != nil {

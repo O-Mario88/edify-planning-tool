@@ -15,6 +15,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusteroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectplanning"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // filters is the query as get_analytics cleans it.
@@ -31,6 +32,7 @@ type act struct {
 	id, project, school, partner, status, evidence, ia, focus string
 	attended                                                  []string
 	planned                                                   *time.Time
+	dated                                                     bool // it has a planned or a scheduled day
 	teachers, leaders, moved                                  int
 	costMissing                                               bool
 	budget                                                    int64
@@ -118,15 +120,15 @@ func yearRange(fy int) (time.Time, time.Time) {
 	return time.Date(fy-1, 10, 1, 0, 0, 0, 0, time.UTC), time.Date(fy, 10, 1, 0, 0, 0, 0, time.UTC)
 }
 
-const actColumns = `a.id, a.project_id, COALESCE(a.school_id, ''), COALESCE(a.assigned_partner_id, ''), a.status, a.evidence_status,
+var actColumns = `a.id, a.project_id, COALESCE(a.school_id, ''), COALESCE(a.assigned_partner_id, ''), a.status, a.evidence_status,
   a.ia_verification_status, COALESCE(a.focus_intervention, ''), a.attended_school_ids, a.planned_date,
   COALESCE(a.teachers_attended, 0), COALESCE(a.leaders_attended, 0), COALESCE(a.reschedule_count, 0), a.cost_missing,
-  COALESCE((SELECT SUM(l.amount) FROM activity_schedule_cost_line l WHERE l.activity_id = a.id), 0)::bigint`
+  COALESCE((SELECT SUM(l.amount) FROM activity_schedule_cost_line l WHERE l.activity_id = a.id), 0)::bigint, ` + workcount.Dated("a")
 
 func scanAct(rows pgx.Rows) (act, error) {
 	var a act
 	err := rows.Scan(&a.id, &a.project, &a.school, &a.partner, &a.status, &a.evidence, &a.ia, &a.focus, &a.attended,
-		&a.planned, &a.teachers, &a.leaders, &a.moved, &a.costMissing, &a.budget)
+		&a.planned, &a.teachers, &a.leaders, &a.moved, &a.costMissing, &a.budget, &a.dated)
 	return a, err
 }
 

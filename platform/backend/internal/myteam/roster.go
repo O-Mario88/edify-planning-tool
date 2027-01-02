@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/escalations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // member is one officer the lead line-manages (team_members).
@@ -157,11 +158,11 @@ func readDelivery(ctx context.Context, db schooldirectory.Querier, members []mem
 	rows, err := db.Query(ctx, `
 SELECT COALESCE(responsible_staff_id, ''), COALESCE(monitored_by_staff_id, ''), COALESCE(school_id, ''), status, count(*)
 FROM activity
-WHERE fy = $1 AND deleted_at IS NULL AND status <> ALL($2)
+WHERE fy = $1 AND deleted_at IS NULL AND status = ANY($2) AND `+workcount.Dated("")+`
   AND (responsible_staff_id = ANY($3)
        OR (responsible_staff_id IS NULL AND monitored_by_staff_id = ANY($3))
        OR school_id IN (SELECT school_id FROM staff_school_assignment WHERE staff_id = ANY($4)))
-GROUP BY 1, 2, 3, 4`, fy, rules.NotInPlanStatuses, keys, ids(members, func(m member) string { return m.staffID }))
+GROUP BY 1, 2, 3, 4`, fy, workcount.Rules.Planned, keys, ids(members, func(m member) string { return m.staffID }))
 	if err != nil {
 		return nil, nil, fmt.Errorf("myteam: reading the delivery: %w", err)
 	}

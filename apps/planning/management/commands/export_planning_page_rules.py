@@ -124,8 +124,6 @@ def rules() -> dict:
         "partner_live_statuses": list(service.PARTNER_LIVE_STATUSES),
         "not_active_work_statuses": list(service.NOT_ACTIVE_WORK_STATUSES),
         "row_visit_count_types": list(service.ROW_VISIT_COUNT_TYPES),
-        "row_training_count_types": list(service.ROW_TRAINING_COUNT_TYPES),
-        "row_attendance_types": list(service.ROW_ATTENDANCE_TYPES),
         "live_plan_statuses": list(service.LIVE_PLAN_STATUSES),
         "not_scheduled_statuses": list(service.NOT_SCHEDULED_STATUSES),
         "not_in_the_plan": [str(s) for s in service._NOT_IN_THE_PLAN],

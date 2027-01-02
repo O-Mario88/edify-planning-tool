@@ -13,7 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/milestonefigures"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
@@ -473,7 +473,7 @@ func lock(c *desk.Call, m *milestone, id string) error {
 		a.ID, c.Person.UserID, c.Now); err != nil {
 		return err
 	}
-	return plreview.RefreshPeriodTargets(c, c.Tx(), m.ID, c.Now)
+	return milestonefigures.Refresh(c, c.Tx(), m.ID, c.Now)
 }
 
 // daysOf is the holder's calendar for the year: a person's approved leave
@@ -729,7 +729,7 @@ func approveQuarters(c *desk.Call) (desk.Answer, error) {
 	if err != nil {
 		return desk.Answer{}, err
 	}
-	if err := plreview.RefreshPeriodTargets(c, c.Tx(), m.ID, c.Now); err != nil {
+	if err := milestonefigures.Refresh(c, c.Tx(), m.ID, c.Now); err != nil {
 		return desk.Answer{}, err
 	}
 	holder := a.Employee

@@ -247,13 +247,13 @@ func pyTitle(s string) string {
 }
 
 func (pg *page) strip() *screensv1.PageBlock {
-	completion := 0
+	done := "N/A"
 	if pg.total > 0 {
-		completion = int(math.RoundToEven(float64(pg.completed) / float64(pg.total) * 100))
+		done = fmt.Sprintf("%d%%", int(math.RoundToEven(float64(pg.completed)/float64(pg.total)*100)))
 	}
 	values := []string{strconv.Itoa(pg.breakdown[0]), strconv.Itoa(pg.breakdown[1]), strconv.Itoa(pg.breakdown[2]),
 		strconv.Itoa(pg.breakdown[3]), strconv.Itoa(len(pg.visits)), strconv.Itoa(len(pg.partnerWork)),
-		strconv.Itoa(len(pg.trainings)), fmt.Sprintf("%d%%", completion)}
+		strconv.Itoa(len(pg.trainings)), done}
 	helpers := []string{"activities", "activities", "activities", "activities", "visits in period", "monitoring only",
 		"trainings in period", "workflow complete"}
 	return fundworkspace.Strip("Special project plan context", rules.MetricLabels[:8], values, helpers)

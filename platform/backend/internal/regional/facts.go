@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 //go:embed rules.json
@@ -27,6 +28,8 @@ var rulesJSON []byte
 var rules = func() (r struct {
 	Approved   []string `json:"approved_budget_statuses"`
 	Delivered  []string `json:"delivered_statuses"`
+	CalledOff  []string `json:"called_off_statuses"`
+	Meetings   []string `json:"meeting_types"`
 	NotInPlan  []string `json:"not_in_plan_statuses"`
 	NotStarted []string `json:"not_started_statuses"`
 	Training   []string `json:"training_types"`
@@ -57,14 +60,18 @@ const PlacedSchools = placed
 
 // work is the year's activities in those countries: by the school, else the
 // cluster's region, else the responsible person's country. $2 is the year.
-const work = placed + `, work AS MATERIALIZED (
- SELECT a.id, a.status, a.activity_type, a.school_id, a.cluster_id, a.teachers_attended, a.leaders_attended, a.planned_date, a.project_id,
+// Work with no date is not planned yet, whatever its state says
+// (workcount.Planned), so it reads as not planned. The person may be named by
+// their staff record or by their account.
+var work = placed + `, work AS MATERIALIZED (
+ SELECT a.id, ` + workcount.Status("a") + ` AS status, a.activity_type, a.school_id, a.cluster_id, a.teachers_attended, a.leaders_attended, a.planned_date, a.project_id,
    a.responsible_staff_id, a.catalogue_item_id, a.delivery_method_snapshot, a.month, a.fy,
    COALESCE(p.country, CASE WHEN a.school_id IS NULL THEN CASE WHEN a.cluster_id IS NULL THEN ha.country_id ELSE ca.country_id END::text END) AS country
  FROM activity a LEFT JOIN placed p ON p.id = a.school_id
  LEFT JOIN cluster cl ON cl.id = a.cluster_id LEFT JOIN district d ON d.id = cl.district_id
  LEFT JOIN region r ON r.id = COALESCE(cl.region_id, d.region_id) LEFT JOIN country_registry.country_alias ca ON ca.alias = btrim(r.country)
- LEFT JOIN staff_profile h ON h.id = a.responsible_staff_id
+ LEFT JOIN LATERAL (SELECT sp.country FROM staff_profile sp WHERE a.school_id IS NULL AND a.cluster_id IS NULL AND a.responsible_staff_id IN (sp.id, sp.user_id)
+   ORDER BY sp.id = a.responsible_staff_id DESC, sp.deleted_at IS NULL DESC, sp.id LIMIT 1) h ON true
  LEFT JOIN country_registry.country_alias ha ON ha.alias = h.country
  WHERE a.fy = $2 AND a.deleted_at IS NULL)`
 
@@ -107,9 +114,9 @@ func (s *Service) programme(ctx context.Context, countries []string, fy string, 
    WHERE r.fy = $2 AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' ORDER BY r.school_id, r.date_of_ssa DESC, r.id),
  schools AS (SELECT p.country, count(*) FILTER (WHERE NOT p.closed) AS schools, count(*) FILTER (WHERE p.school_type = 'core' AND NOT p.closed) AS core,
    count(*) FILTER (WHERE p.school_type = 'client' AND NOT p.closed) AS client, count(*) FILTER (WHERE p.school_type = 'champion' AND NOT p.closed) AS champion,
-   count(DISTINCT p.cluster_id) AS clusters, count(sc.school_id) FILTER (WHERE NOT p.closed) AS assessed, avg(sc.average_score) FILTER (WHERE NOT p.closed) AS ssa,
+   count(DISTINCT p.cluster_id) FILTER (WHERE NOT p.closed) AS clusters, count(sc.school_id) FILTER (WHERE NOT p.closed) AS assessed, avg(sc.average_score) FILTER (WHERE NOT p.closed) AS ssa,
    count(*) FILTER (WHERE re.visited AND NOT p.closed) AS visited, count(*) FILTER (WHERE re.trained AND NOT p.closed) AS trained,
-   COALESCE(sum(p.enrollment) FILTER (WHERE re.school_id IS NOT NULL), 0) AS students,
+   COALESCE(sum(p.enrollment) FILTER (WHERE re.school_id IS NOT NULL AND NOT p.closed), 0) AS students,
    count(*) FILTER (WHERE p.school_type = 'core' AND sc.school_id IS NOT NULL AND NOT p.closed) AS core_assessed,
    count(*) FILTER (WHERE p.school_type = 'core' AND re.visited AND NOT p.closed) AS core_visited,
    count(*) FILTER (WHERE p.school_type = 'core' AND re.trained AND NOT p.closed) AS core_trained,
@@ -200,6 +207,7 @@ func total(list map[string]Programme, countries []orgstructure.Country) Programm
 		t.LowSSA += p.LowSSA
 		t.ProjectActivities += p.ProjectActivities
 		t.ProjectDelivered += p.ProjectDelivered
+		t.Projects += p.Projects
 		if p.SSA != nil {
 			sum += *p.SSA * float64(p.Assessed)
 			n += p.Assessed
@@ -239,14 +247,38 @@ type Money struct {
 	MonthsApproved, MonthsWaiting                 int
 }
 
-// Use is what was paid out of the approved envelope, or of the advances
+// base is what use is measured against.
+func (m Money) base() int64 {
+	if m.Envelope == 0 {
+		return m.Requested
+	}
+	return m.Envelope
+}
+
+const approvedWords = "Paid out of what was approved"
+
+// outOf says what use is measured against, as the figure's note.
+func outOf(list map[string]Money, countries []orgstructure.Country) string {
+	approved, asked := false, false
+	for _, c := range countries {
+		m := list[c.ID]
+		approved = approved || m.Envelope > 0
+		asked = asked || (m.Envelope == 0 && m.Requested > 0)
+	}
+	switch {
+	case !asked:
+		return approvedWords
+	case approved:
+		return "Paid out of what was approved, or requested where no budget is approved yet"
+	}
+	return "Paid out of what was requested. No budget is approved yet"
+}
+
+// use is what was paid out of the approved envelope, or of the advances
 // asked for while no envelope is approved (the Country Director's own
 // budget use).
 func (m Money) use() *float64 {
-	base := m.Envelope
-	if base == 0 {
-		base = m.Requested
-	}
+	base := m.base()
 	if base <= 0 {
 		return nil
 	}
@@ -259,7 +291,7 @@ func (s *Service) money(ctx context.Context, countries []string, fy string) (map
 		out := map[string]Money{}
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
  paid AS (SELECT w.country, sum(ar.amount) AS requested, sum(ar.disbursed_amount) AS paid, sum(ar.accounted_amount) AS accounted
-   FROM advance_request ar JOIN work w ON w.id = ar.activity_id GROUP BY w.country)
+   FROM advance_request ar JOIN work w ON w.id = ar.activity_id WHERE `+workcount.Asked("ar")+` GROUP BY w.country)
  SELECT c.id::text, COALESCE((SELECT v.currency_code FROM country_registry.country_config_version v WHERE v.country_id = c.id AND v.effective_from <= current_date
      ORDER BY v.effective_from DESC, v.version DESC LIMIT 1), ''),
   COALESCE(sum(b.total_amount) FILTER (WHERE b.status = ANY($3::text[])), 0)::bigint, COALESCE(sum(b.total_amount) FILTER (WHERE b.status = 'submitted_to_rvp'), 0)::bigint,
@@ -383,11 +415,12 @@ type Technology struct {
 	Schools, Units, Working, Teachers, Learners, Waiting, Checked int
 	// UnitsChecked are the devices a check or a partner's count of the last
 	// six months speaks for, and Due the schools with devices without one.
-	// Working devices come from those only. Learners are the enrollment of the
-	// schools where one of them found a working device. Teachers and hours are
+	// Working devices come from those only. Using are the schools a check found
+	// using devices InUseHours a week or more, the same schools every other
+	// page counts, and Learners their enrollment. Teachers and hours are
 	// asked for in the checks. Routers, licences and laboratories are not
 	// devices (Gear).
-	UnitsChecked, Due int
+	UnitsChecked, Due, Using int
 	// Attendances are teachers' places at EdTech trainings: one teacher at
 	// two trainings is two. Sessions are the online ones among the
 	// trainings: one held for two countries is each one's, and once in a sum.
@@ -402,9 +435,9 @@ func (s *Service) technology(ctx context.Context, countries []string, fy string)
 		out := map[string]Technology{}
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
  kit AS MATERIALIZED (SELECT d.*, p.country AS held FROM impact_edtech_deployment d JOIN placed p ON p.id = d.school_id WHERE d.deleted_at IS NULL),
- `+Gear("gear", inPlaced, "current_date - "+strconv.Itoa(CheckDays), false)+`,
- there AS (SELECT p.country AS held, p.id, p.enrollment, sum(g.units) AS units, sum(g.spoken) AS spoken, sum(g.working) AS working FROM gear g JOIN placed p ON p.id = g.school_id WHERE g.kind IN `+DevicesSQL+` GROUP BY 1, 2, 3),
- held AS (SELECT held, count(*) AS schools, sum(units) AS units, sum(spoken) AS spoken, sum(working) AS working, count(*) FILTER (WHERE spoken < units) AS due, COALESCE(sum(enrollment) FILTER (WHERE working > 0), 0) AS learners FROM there GROUP BY 1),
+ `+Gear("gear", inPlaced, "current_date - "+strconv.Itoa(CheckDays), false)+`, `+used("gear", inPlaced, "current_date - "+strconv.Itoa(CheckDays), strconv.Itoa(InUseHours))+`,
+ there AS (SELECT p.country AS held, p.id, p.enrollment, COALESCE((SELECT u.used FROM now_used u WHERE u.school_id = p.id), false) AS used, sum(g.units) AS units, sum(g.spoken) AS spoken, sum(g.working) AS working FROM gear g JOIN placed p ON p.id = g.school_id WHERE g.kind IN `+DevicesSQL+` GROUP BY 1, 2, 3, 4),
+ held AS (SELECT held, count(*) AS schools, sum(units) AS units, sum(spoken) AS spoken, sum(working) AS working, count(*) FILTER (WHERE spoken < units) AS due, count(*) FILTER (WHERE used) AS in_use, COALESCE(sum(enrollment) FILTER (WHERE used), 0) AS learners FROM there GROUP BY 1),
  looked AS (SELECT DISTINCT ON (k.deployment_id) k.deployment_id, k.units_functional, k.teachers_using, k.weekly_use_hours
    FROM impact_edtech_check k JOIN kit ON kit.id = k.deployment_id WHERE k.deleted_at IS NULL AND k.verification_status = 'confirmed' AND k.checked_on > current_date - `+strconv.Itoa(CheckDays)+` ORDER BY k.deployment_id, k.checked_on DESC, k.id),
  online AS (SELECT x.country_id::text AS country, array_agg(DISTINCT s.id::text) AS sessions FROM org_structure.online_session s JOIN org_structure.online_session_country x ON x.session_id = s.id
@@ -420,7 +453,7 @@ func (s *Service) technology(ctx context.Context, countries []string, fy string)
   COALESCE(max(h.working), 0)::int, COALESCE(sum(l.teachers_using), 0), COALESCE(max(h.learners), 0)::int, count(*) FILTER (WHERE k.verification_status = 'pending'),
   count(l.deployment_id), COALESCE(max(t.teachers), 0) + COALESCE(max(e.teachers), 0), COALESCE(max(t.trainings), 0), COALESCE(max(r.projects), 0), COALESCE(max(r.delivered), 0),
   count(DISTINCT k.loan_id) FILTER (WHERE k.verification_status = 'confirmed'), avg(l.weekly_use_hours)::float8,
-  COALESCE(max(h.spoken), 0)::int, COALESCE(max(h.due), 0), COALESCE((SELECT o.sessions FROM online o WHERE o.country = c.id::text), '{}')
+  COALESCE(max(h.spoken), 0)::int, COALESCE(max(h.due), 0), COALESCE(max(h.in_use), 0), COALESCE((SELECT o.sessions FROM online o WHERE o.country = c.id::text), '{}')
  FROM country_registry.country c LEFT JOIN kit k ON k.held = c.id::text LEFT JOIN looked l ON l.deployment_id = k.id LEFT JOIN held h ON h.held = c.id::text
  LEFT JOIN taught t ON t.country = c.id::text LEFT JOIN ran r ON r.country = c.id::text LEFT JOIN came e ON e.country = c.id::text WHERE c.id::text = ANY($1::text[]) GROUP BY c.id`, countries, fy, rules.Delivered)
 		if err != nil {
@@ -429,7 +462,7 @@ func (s *Service) technology(ctx context.Context, countries []string, fy string)
 		var id string
 		var t Technology
 		_, err = pgx.ForEachRow(rows, []any{&id, &t.Schools, &t.Units, &t.Working, &t.Teachers, &t.Learners, &t.Waiting, &t.Checked, &t.Attendances, &t.Trainings,
-			&t.Projects, &t.Delivered, &t.Financed, &t.Hours, &t.UnitsChecked, &t.Due, &t.Sessions}, func() error {
+			&t.Projects, &t.Delivered, &t.Financed, &t.Hours, &t.UnitsChecked, &t.Due, &t.Using, &t.Sessions}, func() error {
 			t.Trainings += len(t.Sessions)
 			out[id] = t
 			return nil

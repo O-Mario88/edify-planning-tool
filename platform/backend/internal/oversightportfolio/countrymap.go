@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The Country Map (/country-map/: oversight_views.country_map_view,
@@ -101,7 +102,7 @@ WITH place AS (
   FROM activity a
     LEFT JOIN school s ON s.id = a.school_id AND s.deleted_at IS NULL AND s.operational_status = ANY($1)
     LEFT JOIN cluster c ON c.id = a.cluster_id AND a.school_id IS NULL AND c.deleted_at IS NULL
-  WHERE a.deleted_at IS NULL AND a.fy = $2 AND NOT (a.status = ANY($3))
+  WHERE a.deleted_at IS NULL AND a.fy = $2 AND a.status = ANY($3) AND `+workcount.Dated("a")+`
 ), counted AS (
   SELECT district,
     count(*) FILTER (WHERE activity_type = ANY($5)) AS visits,
@@ -122,7 +123,7 @@ SELECT p.name, COALESCE(sum(s.n), 0)::int, COALESCE(sum(c.n), 0)::int, COALESCE(
   COALESCE(sum(w.trainings_done), 0)::int, COALESCE(sum(w.partner), 0)::int
 FROM place p LEFT JOIN schools s ON s.district_id = p.id LEFT JOIN clusters c ON c.district_id = p.id LEFT JOIN counted w ON w.district = p.id
 GROUP BY p.name ORDER BY 2 DESC, p.name`,
-		rules.OperatingStatuses, fy, rules.DeadStatuses, rowAchieved, rowVisitTypes, rowMeetingTypes, rowTrainingTypes)
+		rules.OperatingStatuses, fy, workcount.Rules.Planned, rowAchieved, rowVisitTypes, rowMeetingTypes, rowTrainingTypes)
 	if err != nil {
 		return nil, fmt.Errorf("oversightportfolio: reading the sub-region table: %w", err)
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 const (
@@ -262,15 +263,15 @@ FROM school WHERE deleted_at IS NULL AND operational_status IN ('active', 'reope
 	}
 	month := time.Date(d.today.Year(), d.today.Month(), 1, 0, 0, 0, 0, time.UTC)
 	quarter := "Q" + strconv.Itoa((int(d.today.Month())+2)/3%4+1)
-	on := `(scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date`
+	on := `COALESCE((scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date, planned_date)`
 	w := &d.work
 	if err := d.db.QueryRow(ctx, `SELECT count(*) FILTER (WHERE `+on+` BETWEEN $2 AND $3), count(*) FILTER (WHERE `+on+` BETWEEN $4 AND $5),
   count(*) FILTER (WHERE status = ANY($6) AND evidence_status = 'none'),
   count(*) FILTER (WHERE planned_month = $7), count(*) FILTER (WHERE planned_month = $7 AND status = ANY($6)),
   count(*) FILTER (WHERE quarter = $8), count(*) FILTER (WHERE quarter = $8 AND status = ANY($6)),
   count(*), count(*) FILTER (WHERE status = ANY($6))
-FROM activity WHERE deleted_at IS NULL AND fy = $1 AND NOT status = ANY($9)`,
-		d.fy, d.monday, d.monday.AddDate(0, 0, 6), month, month.AddDate(0, 1, -1), r.CompletedStatuses, int(d.today.Month()), quarter, r.NotInPlanStatuses).
+FROM activity WHERE deleted_at IS NULL AND fy = $1 AND status = ANY($9) AND `+workcount.Dated(""),
+		d.fy, d.monday, d.monday.AddDate(0, 0, 6), month, month.AddDate(0, 1, -1), r.CompletedStatuses, int(d.today.Month()), quarter, workcount.Rules.Planned).
 		Scan(&w.week, &w.month, &w.evidence, &w.monthPlan, &w.monthDone, &w.quarter, &w.qDone, &w.year, &w.yearDone); err != nil {
 		return nil, fmt.Errorf("adminops: the dashboard's work: %w", err)
 	}
@@ -442,7 +443,7 @@ func (d *deskRead) clusters(ctx context.Context) (*screensv1.PageBlock, error) {
 	t := pagedraw.Table("Cluster Performance", "No clusters configured yet.", "Cluster", "Avg SSA", "Trend", "Status")
 	t.HeaderLink = &screensv1.PageLink{Text: "View All", Href: "/clusters"}
 	return pagedraw.Block(t), d.each(ctx, "clusters", `SELECT c.id, c.name, (SELECT avg(r.average_score)::float8 FROM school_cluster_assignment a
-   JOIN ssa_record r ON r.school_id = a.school_id AND r.fy = $1 AND r.deleted_at IS NULL WHERE a.cluster_id = c.id)
+   JOIN ssa_record r ON r.school_id = a.school_id AND r.fy = $1 AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' WHERE a.cluster_id = c.id)
 FROM cluster c WHERE c.deleted_at IS NULL ORDER BY c.name, c.id LIMIT $2`, []any{d.fy, deskRows}, func(row pgx.Rows) error {
 		var id, name string
 		var average *float64
@@ -683,7 +684,11 @@ func (d *deskRead) targets() *screensv1.PageBlock {
 		} else if share >= 40 {
 			state, tone = "At risk", "warning"
 		}
-		list.Rows = append(list.Rows, &screensv1.PageDataRow{Label: h.name, Meta: state, Value: fmt.Sprintf("%d%%", share), Tone: tone})
+		value := fmt.Sprintf("%d%%", share)
+		if h.total == 0 {
+			state, tone, value = "Nothing planned", "neutral", "N/A"
+		}
+		list.Rows = append(list.Rows, &screensv1.PageDataRow{Label: h.name, Meta: state, Value: value, Tone: tone})
 	}
 	return pagedraw.Card("Team Target Progress", "", &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Rows{Rows: list}})
 }

@@ -11,9 +11,11 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/identity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/lending"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/memroom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
@@ -62,6 +64,7 @@ func metrics(mux *http.ServeMux, token string, kept *readcache.Cache, pool *pgxp
 		_, _ = fmt.Fprintf(w, "# TYPE edify_db_connections gauge\nedify_db_connections{state=\"used\"} %d\nedify_db_connections{state=\"idle\"} %d\n"+
 			"# TYPE edify_db_connections_max gauge\nedify_db_connections_max %d\n# TYPE edify_db_wait_seconds_total counter\nedify_db_wait_seconds_total %g\n",
 			st.AcquiredConns(), st.IdleConns(), st.MaxConns(), st.AcquireDuration().Seconds())
+		_ = memroom.Process().WriteMetrics(w)
 		_ = kept.WriteMetrics(w)
 	})
 }
@@ -74,4 +77,9 @@ func ProgramFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.Progra
 // LendingFigures are what this copy tells the region of its school loans.
 func LendingFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.Lending, error) {
 	return lending.NewService(pool, time.Now).CountryFigures
+}
+
+// EdTechFigures are what this copy tells the region of its schools' technology.
+func EdTechFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.EdTech, error) {
+	return edtech.NewService(pool, time.Now, regional.NewService(pool, time.Now)).CountryFigures
 }

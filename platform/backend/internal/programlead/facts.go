@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // Every figure on these pages is counted from one reading: the countries'
@@ -323,11 +324,11 @@ const holders = `holders AS MATERIALIZED (SELECT id AS key, id FROM staff_profil
 
 // An activity belongs to its school's country, else to its cluster's
 // region's, else to the country of whoever is responsible.
-const workSQL = `WITH ` + regional.PlacedSchools + `, ` + holders + `,
+var workSQL = `WITH ` + regional.PlacedSchools + `, ` + holders + `,
  leads AS (SELECT DISTINCT ON (a.supervisee_id) a.supervisee_id, sp.id, u.name FROM staff_supervisor_assignment a JOIN staff_profile sp ON sp.id = a.supervisor_id AND sp.deleted_at IS NULL
    JOIN "user" u ON u.id = sp.user_id AND u.active_role = '` + roleLead + `' ORDER BY a.supervisee_id, a.id),
  moved AS (SELECT DISTINCT ON (m.activity_id) m.activity_id, m.from_day FROM activity_schedule_change m WHERE m.from_day IS NOT NULL ORDER BY m.activity_id, m.changed_at)
- SELECT * FROM (SELECT a.id, a.activity_type, a.status, COALESCE(p.country, CASE WHEN a.school_id IS NULL THEN CASE WHEN a.cluster_id IS NULL THEN ha.country_id ELSE ca.country_id END::text END, '') AS country,
+ SELECT * FROM (SELECT a.id, a.activity_type, ` + workcount.Status("a") + `, COALESCE(p.country, CASE WHEN a.school_id IS NULL THEN CASE WHEN a.cluster_id IS NULL THEN ha.country_id ELSE ca.country_id END::text END, '') AS country,
   COALESCE(a.school_id, ''), COALESCE(a.cluster_id, ''), COALESCE(h.id, ''), COALESCE(hu.name, ''), COALESCE(CASE WHEN hu.active_role = '` + roleLead + `' THEN h.id ELSE l.id END, ''), COALESCE(CASE WHEN hu.active_role = '` + roleLead + `' THEN hu.name ELSE l.name END, ''),
   COALESCE(a.assigned_partner_id, ''), COALESCE(pt.name, ''), COALESCE(a.project_id, ''), COALESCE(a.catalogue_item_id, ''), COALESCE(NULLIF(a.focus_intervention, ''), a.purpose_intervention, ''), COALESCE(a.activity_name_snapshot, ''),
   COALESCE(i.programme_category, ''), COALESCE(a.planned_date_before_completion, a.planned_date), COALESCE(mv.from_day, a.planned_date_before_completion, a.planned_date), a.actual_delivery_date,

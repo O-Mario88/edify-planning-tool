@@ -13,7 +13,7 @@ send → approve → accountant.
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from apps.accounts.models import StaffProfile, StaffSupervisorAssignment
@@ -24,6 +24,7 @@ from apps.core.enums import ActivityType
 from apps.core.exceptions import BadRequest, Forbidden
 from apps.fund_requests import pl_approval_service as svc
 from apps.fund_requests import weekly_service
+from apps.fund_requests.fund_workspace import month_bounds
 from apps.fund_requests.models import AdvanceRequest, WeeklyFundRequest
 
 FY = "2026"
@@ -555,3 +556,14 @@ class PLFundApprovalTest(TestCase):
             "Fix Fund Request",
             [t["title"] for t in get_todos(self.cceo_a_principal)["todos"]],
         )
+
+
+class MonthBoundsTest(SimpleTestCase):
+    def test_october_to_december_fall_in_the_year_before_the_financial_years(self):
+        self.assertEqual(
+            month_bounds(2027, 12), (date(2026, 12, 1), date(2026, 12, 31))
+        )
+        self.assertEqual(
+            month_bounds(2027, 10), (date(2026, 10, 1), date(2026, 10, 31))
+        )
+        self.assertEqual(month_bounds(2027, 3), (date(2027, 3, 1), date(2027, 3, 31)))

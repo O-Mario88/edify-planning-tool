@@ -11,6 +11,7 @@ from apps.core.activity_types import (
     COMPLETED_WORK_STATUSES,
     NOT_IN_PLAN_ACTIVITY_STATUSES,
     PROGRAMME_EVENT_TYPES,
+    SSA_TYPES,
     TRAINING_TYPES,
     VISIT_TYPES,
 )
@@ -43,6 +44,7 @@ from apps.ssa.models import SsaRecord
 from apps.schools.lifecycle_service import active_schools
 from apps.schools.models import School
 from apps.activities.completion_columns import OFFICER_COMPLETED_STATUSES
+from apps.activities.closure_services import IA_VERIFIED_STATUSES
 from apps.activities.day_off import day_off_marks
 from apps.activities.models import Activity
 from apps.geography.models import District, Region
@@ -58,7 +60,7 @@ from apps.audit.models import AuditLog
 from apps.clusters.models import Cluster
 from apps.core.fy import get_operational_fy, get_quarter_for_date, fy_options
 from apps.core.public_holidays import holidays_between
-from apps.targets.models import TargetSetting, TargetType
+from apps.targets.models import TargetScopeType, TargetSetting, TargetType
 from apps.core.rbac import EdifyRole
 
 
@@ -1150,55 +1152,44 @@ def _reports_pct_colour(pct):
 # model (apps.core.enums.ActivityType), and (where one exists) a real
 # apps.targets.models.TargetType so the "target" side of the page can be
 # backed by real TargetSetting rows instead of invented numbers.
-_REPORTS_VISIT_TYPES = (
-    "school_visit",
-    "follow_up_visit",
-    "coaching_visit",
-    "in_school_support",
-    "core_visit",
-)
-_REPORTS_TRAINING_TYPES = (
-    "training",
-    "school_improvement_training",
-    "cluster_training",
-    "core_training",
-)
-_REPORTS_ACHIEVED_STATUSES = (
-    "completed",
-    "ia_verified",
-    "accountant_confirmed",
-    "closed",
-)
+#: The report says "verified", so it counts approved work only.
+_REPORTS_ACHIEVED_STATUSES = IA_VERIFIED_STATUSES
 
 _REPORTS_AREA_DEFS = [
     {
         "key": "school_visits",
         "label": "School Visits",
-        "types": _REPORTS_VISIT_TYPES,
+        "types": VISIT_TYPES,
         "target_type": TargetType.SCHOOL_VISIT,
     },
     {
         "key": "trainings",
         "label": "Trainings Delivered",
-        "types": _REPORTS_TRAINING_TYPES,
+        "types": TRAINING_TYPES,
         "target_type": TargetType.TRAINING,
     },
     {
         "key": "ssa_activities",
         "label": "SSA Activities",
-        "types": ("ssa_activity",),
+        # The confirmed assessments themselves: most are filed without an
+        # ssa_activity of their own.
+        "counts": "assessments",
+        "types": SSA_TYPES,
         "target_type": TargetType.SSA,
     },
     {
         "key": "cluster_meetings",
         "label": "Cluster Meetings",
-        "types": ("cluster_meeting",),
+        "types": CLUSTER_MEETING_TYPES,
         "target_type": None,
     },
     {
         "key": "partner_activities",
         "label": "Partner Activities",
-        "types": ("partner_activity",),
+        # Partners deliver visits and trainings, which the areas above hold
+        # too, so this area stays out of the overall total.
+        "counts": "partner",
+        "types": (),
         "target_type": TargetType.PARTNER_SUPPORT,
     },
 ]
@@ -1210,6 +1201,36 @@ _REPORTS_QUARTER_PERIODS = [
     ("q3", "Q3", "Q3 (Apr - Jun)", 3),
     ("q4", "Q4", "Q4 (Jul - Sep)", 4),
 ]
+
+
+def _reports_target_totals(fy, target_types, scope) -> dict:
+    """Each type's target for the year.
+
+    A country's target may also be shared out by region, team or person, and
+    every share is a row of its own. Adding all of them counts one target
+    several times, so only the widest level that sets one is added up."""
+    levels = [str(level) for level in TargetScopeType.values]
+    found: dict[str, dict[str, float]] = {}
+    rows = TargetSetting.objects.filter(
+        fy=fy, target_type__in=target_types, is_active=True, target_value__isnull=False
+    )
+    country = getattr(scope, "country", "") or ""
+    if getattr(scope, "country_scope", False) and country:
+        rows = rows.exclude(
+            Q(scope_type="country", scope_id__isnull=False)
+            & ~Q(scope_id="")
+            & ~Q(scope_id__iexact=country)
+        )
+    for kind, level, total in (
+        rows.values("target_type", "scope_type")
+        .annotate(s=Sum("target_value"))
+        .values_list("target_type", "scope_type", "s")
+    ):
+        found.setdefault(kind, {})[level] = total
+    return {
+        kind: next(by[level] for level in levels if level in by)
+        for kind, by in found.items()
+    }
 
 
 @require_page_permission("reports")
@@ -1292,27 +1313,48 @@ def reports_view(request):
     target_types = [
         area["target_type"] for area in _REPORTS_AREA_DEFS if area.get("target_type")
     ]
-    target_totals = dict(
-        TargetSetting.objects.filter(
-            fy=fy, target_type__in=target_types, is_active=True
-        )
-        .values("target_type")
-        .annotate(s=Sum("target_value"))
-        .values_list("target_type", "s")
-    )
+    target_totals = _reports_target_totals(fy, target_types, scope)
 
     aggregations = {}
     for i, area in enumerate(_REPORTS_AREA_DEFS):
         for j, p in enumerate(periods):
+            counts = area.get("counts", "activities")
+            if counts == "assessments":
+                continue
+            kind = (
+                Q(delivery_type="partner")
+                if counts == "partner"
+                else Q(activity_type__in=area["types"])
+            )
             aggregations[f"c_{i}_{j}"] = Count(
                 "id",
-                filter=Q(
-                    activity_type__in=area["types"],
-                    status__in=_REPORTS_ACHIEVED_STATUSES,
-                )
-                & p["filter"],
+                filter=kind & Q(status__in=_REPORTS_ACHIEVED_STATUSES) & p["filter"],
             )
     achieved_counts = activities_fy.aggregate(**aggregations)
+    assessments = SsaRecord.objects.filter(
+        fy=fy,
+        deleted_at__isnull=True,
+        verification_status="confirmed",
+        school__in=scoped_school_queryset(scope, School.objects.all()),
+    )
+    assessed = assessments.aggregate(
+        **{
+            f"p_{j}": Count(
+                "id",
+                filter=(
+                    Q(date_of_ssa__month=today.month)
+                    if p["key"] == "month"
+                    else p["filter"]
+                ),
+            )
+            for j, p in enumerate(periods)
+        }
+    )
+    for i, area in enumerate(_REPORTS_AREA_DEFS):
+        if area.get("counts") == "assessments":
+            for j in range(len(periods)):
+                achieved_counts[f"c_{i}_{j}"] = assessed[f"p_{j}"]
+    any_target = any(target_totals.values())
 
     matrix_rows = []
     # Running totals across all areas, per period — backs the chevron row and
@@ -1336,6 +1378,10 @@ def reports_view(request):
                     "pct_class": _reports_pct_class(pct),
                 }
             )
+            # Like is compared with like: an area without a target adds
+            # nothing to a total that is a share of targets.
+            if area.get("counts") == "partner" or (any_target and not target_total):
+                continue
             period_totals[p["key"]]["achieved"] += achieved
             if target_total:
                 period_totals[p["key"]]["target"] += target_total
@@ -3427,7 +3473,7 @@ def project_detail_view(request, project_id):
     completion = round(activity_closed / activity_total * 100) if activity_total else 0
     planned_budget = (
         ActivityScheduleCostLine.objects.filter(
-            activity__project_id=project.id
+            activity__in=project_activities
         ).aggregate(total=Sum("amount"))["total"]
         or 0
     )

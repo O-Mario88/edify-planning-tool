@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
@@ -129,6 +130,21 @@ ORDER BY a.planned_date, a.id`, fy, start, end, rules.TeamPlan.NotPlannedStatuse
 	if err != nil {
 		return flaggedSchools{}, err
 	}
+	// Everything owed is in: the problem is the weakest intervention.
+	settled := []string{}
+	for _, pk := range order {
+		if _, owed := facts.owes(pk, firstOf[pk].schoolType); !owed {
+			settled = append(settled, pk)
+		}
+	}
+	weakest := map[string]activities.RankedIntervention{}
+	if err := activities.RankedInterventionsFor(ctx, s.db, settled, 1, func(pk string, ranked []activities.RankedIntervention) {
+		if len(ranked) > 0 {
+			weakest[pk] = ranked[0]
+		}
+	}); err != nil {
+		return flaggedSchools{}, err
+	}
 	out := flaggedSchools{}
 	index := map[[2]string]int{}
 	for _, pk := range order {
@@ -139,15 +155,11 @@ ORDER BY a.planned_date, a.id`, fy, start, end, rules.TeamPlan.NotPlannedStatuse
 		case owed:
 			row.key, row.label, row.severity = issue.Key, issue.Label, issue.Severity
 		default:
-			// Everything owed is in: the problem is the weakest intervention.
-			ranked, err := activities.RankedInterventions(ctx, s.db, pk, 1)
-			if err != nil {
-				return flaggedSchools{}, err
-			}
-			if len(ranked) == 0 {
+			top, any := weakest[pk]
+			if !any {
 				continue // "Support complete" is not a flag
 			}
-			row.key, row.label, row.severity = interventionIssue(ranked[0])
+			row.key, row.label, row.severity = interventionIssue(top)
 		}
 		owner := sc.owner
 		name := first(names[owner].name, "Unassigned")
@@ -287,15 +299,7 @@ func (s *Service) Weakest(ctx context.Context, school string) (UrgentIssue, erro
 }
 
 // compareText is Python's str ordering (by code point).
-func compareText(a, b string) int {
-	ra, rb := []rune(a), []rune(b)
-	for i := 0; i < len(ra) && i < len(rb); i++ {
-		if ra[i] != rb[i] {
-			return int(ra[i]) - int(rb[i])
-		}
-	}
-	return len(ra) - len(rb)
-}
+func compareText(a, b string) int { return strings.Compare(a, b) }
 
 func (s *Service) idSet(ctx context.Context, sql string, args ...any) (map[string]bool, error) {
 	out := map[string]bool{}

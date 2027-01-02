@@ -12125,7 +12125,7 @@
   "RegionalEducationTechnologyLead": {
    "add_event": false,
    "leave": true,
-   "my_plan": false,
+   "my_plan": true,
    "page": true,
    "strip": null
   },

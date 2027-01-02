@@ -12,6 +12,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The Programme Lead dashboard's Priorities, Team and Coaching views
@@ -244,7 +245,7 @@ func (s *Service) informedPlans(ctx context.Context, c *leadCtx, query url.Value
 	judged, informed := map[string]int{}, map[string]int{}
 	list, err := s.db.Query(ctx, `SELECT a.responsible_staff_id, a.monitored_by_staff_id, count(*), count(*) FILTER (WHERE a.ssa_alignment = ANY($4))
 FROM activity a WHERE a.fy = $1 AND a.deleted_at IS NULL AND `+ownedBy("$2")+` AND COALESCE(a.ssa_alignment, '') <> ''
-AND NOT COALESCE(a.status = ANY($3), false) GROUP BY 1, 2`, c.fy, c.teamIDs, rules.Lead.ReleasedStatuses, rules.Lead.InformedAlignments)
+AND NOT COALESCE(a.status = ANY($3), false) GROUP BY 1, 2`, c.fy, c.teamIDs, workcount.Rules.Planned, rules.Lead.InformedAlignments)
 	if err != nil {
 		return nil, fmt.Errorf("dashboard: the plans the SSA informed: %w", err)
 	}
@@ -301,8 +302,8 @@ func (s *Service) withDelivery(ctx context.Context, c *leadCtx, list []officerFi
 	owners := c.owners()
 	work, err := s.db.Query(ctx, `SELECT a.responsible_staff_id, a.monitored_by_staff_id, count(*), count(*) FILTER (WHERE a.status = ANY($4)),
   count(*) FILTER (WHERE a.status = ANY($5) AND a.activity_type = ANY($6) AND COALESCE(a.salesforce_activity_id, '') = '')
-FROM activity a WHERE a.fy = $1 AND a.deleted_at IS NULL AND `+ownedBy("$2")+` AND NOT COALESCE(a.status = ANY($3), false) GROUP BY 1, 2`,
-		c.fy, c.teamIDs, rules.Lead.ReleasedStatuses, rules.Lead.VerifiedStatuses, rules.Lead.CompletedStatuses,
+FROM activity a WHERE a.fy = $1 AND a.deleted_at IS NULL AND `+ownedBy("$2")+` AND a.status = ANY($3) AND `+workcount.Dated("a")+` GROUP BY 1, 2`,
+		c.fy, c.teamIDs, workcount.Rules.Planned, rules.Lead.VerifiedStatuses, rules.Lead.CompletedStatuses,
 		slices.Concat(rules.Lead.VisitTypes, rules.Lead.TrainingTypes))
 	if err != nil {
 		return fmt.Errorf("dashboard: the officers' delivery: %w", err)

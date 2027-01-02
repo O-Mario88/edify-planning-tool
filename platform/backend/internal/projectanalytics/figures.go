@@ -10,6 +10,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusteroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 type pair struct {
@@ -266,7 +267,7 @@ func (d *data) reached(acts []act, project string) set {
 }
 
 func accepted(a act) bool { return a.evidence == "accepted" }
-func inPlan(a act) bool   { return a.status != "not_planned" }
+func inPlan(a act) bool   { return workcount.IsPlanned(a.status, a.dated) }
 
 // figures is get_analytics over what was read.
 func (d *data) figures() *figures {

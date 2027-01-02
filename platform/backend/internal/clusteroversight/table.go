@@ -181,9 +181,7 @@ func load(r *records, fy, today string, readerIDs []string) workspace {
 		}
 		ls.loanCount++
 		ls.bySchool[l.SchoolID]++
-		if in(rules.FundedLoanStatuses, l.Status) {
-			ls.disbursed += l.DisbursedAmount
-		}
+		ls.disbursed += l.DisbursedAmount
 	}
 	told := map[string]stories{}
 	for _, story := range r.Stories {
@@ -280,7 +278,7 @@ func (ws workspace) commandFor(clusters []clusterRow, title, empty string, mayRe
 		f, card, now := ws.facts[c.ID], ws.cards[c.ID], ws.now[c.ID]
 		att, moved := f.attendance, f.movement[overall]
 		invited += att.invitedTotal
-		attended += att.attendedTotal
+		attended += att.keptTotal
 		absent += att.drifting
 		schools += len(f.members)
 		attendanceTab := "?tab=attendance&fy=" + ws.fy

@@ -136,6 +136,14 @@ func share(n, of int) int {
 	return int(math.RoundToEven(float64(n) * 100 / float64(of)))
 }
 
+// shareOf is share as a figure: N/A where there is nothing to be a share of.
+func shareOf(n, of int) string {
+	if of == 0 {
+		return "N/A"
+	}
+	return strconv.Itoa(share(n, of)) + "%"
+}
+
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return strconv.Itoa(n) + " " + one

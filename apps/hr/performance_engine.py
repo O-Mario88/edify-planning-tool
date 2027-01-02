@@ -23,6 +23,11 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.activity_types import (
+    CLUSTER_MEETING_TYPES,
+    TRAINING_TYPES,
+    VISIT_TYPES,
+)
 from apps.core.exceptions import BadRequest, Forbidden
 from apps.targets.my_targets import IA_VERIFIED_STATUSES, PERFORMANCE_METRIC_TO_AREA
 
@@ -165,21 +170,11 @@ def live_progress(priority) -> dict:
             deleted_at__isnull=True,
         ).count()
     elif key == "direct_visits":
-        actual = delivery.filter(
-            activity_type__in=["school_visit", "core_visit"]
-        ).count()
+        actual = delivery.filter(activity_type__in=VISIT_TYPES).count()
     elif key == "trainings":
-        actual = delivery.filter(
-            activity_type__in=[
-                "training",
-                "in_school_training",
-                "school_improvement_training",
-                "core_training",
-                "cluster_training",
-            ]
-        ).count()
+        actual = delivery.filter(activity_type__in=TRAINING_TYPES).count()
     elif key == "cluster_meetings":
-        actual = delivery.filter(activity_type="cluster_meeting").count()
+        actual = delivery.filter(activity_type__in=CLUSTER_MEETING_TYPES).count()
     elif key == "core_slots":
         from apps.core_schools.models import CoreActivitySlot
 
@@ -297,7 +292,6 @@ def milestone_metrics(priority) -> list[dict]:
         return []
     staff = priority.review.staff
     fy = priority.review.fy
-    from apps.core.activity_types import TRAINING_TYPES, VISIT_TYPES
     from apps.ssa.models import SsaRecord
 
     school_ids = _assigned_school_ids(staff)

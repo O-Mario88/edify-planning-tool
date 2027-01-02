@@ -585,28 +585,28 @@ func saveOfferTaken(c *call, f *sheet) (desk.Answer, error) {
 // The pages.
 
 func (v *view) partners([]string) (*screensv1.GetPageResponse, error) {
-	h := v.header("Partners and Financing", "Who supplies technology, on what terms, how schools pay and what each purchase came to.")
+	about := "Who supplies technology, on what terms, how schools pay and what each purchase came to."
+	if v.anywhere(v.watches) {
+		about = "What partners plan and have done in schools, who supplies technology, and how schools pay."
+	}
+	h := v.header("Partners and Financing", about)
 	var blocks []*screensv1.PageBlock
+	var pick *screensv1.PageSelection
 	var err error
 	switch v.tab {
+	case plansTab:
+		blocks, pick, err = v.partnerPlansTab(h)
 	case "solutions":
-		blocks, err = v.solutionsTab()
-	case "agreements":
-		blocks, err = v.agreementsTab()
+		if blocks, err = v.solutionsTab(); err == nil {
+			var more []*screensv1.PageBlock
+			more, err = v.agreementsTab()
+			blocks = append(blocks, more...)
+		}
 	case "financing":
 		if v.anywhere(v.keepsFinancing) {
 			h.Actions = append(h.Actions, desk.Button("Add a way to pay", Root+"/financing/new", true))
 		}
-		blocks, err = v.financingTab()
-	case "purchases":
-		var list []purchase
-		if list, err = v.purchases(`p.country_id::text = ANY($1)`, v.ids()); err == nil {
-			blocks = []*screensv1.PageBlock{v.purchaseTable("Schools getting technology", "No school has recorded a need yet.", list)}
-		}
-	case "loans":
-		blocks, err = v.loansTab()
-	case "equipment":
-		blocks, err = v.equipmentTab()
+		blocks, err = v.moneyTab()
 	case "events":
 		if v.anywhere(v.holdsEvents) {
 			h.Actions = append(h.Actions, desk.Button("Plan an event", Root+"/events/new", !v.plans(v.home.ID)))
@@ -625,7 +625,59 @@ func (v *view) partners([]string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	h.Actions = append(h.Actions, v.download("partners"))
-	return answer(h, append([]*screensv1.PageBlock{v.filters()}, blocks...)...), nil
+	if v.tab != plansTab {
+		blocks = append([]*screensv1.PageBlock{v.filters()}, blocks...)
+	}
+	out := answer(h, blocks...)
+	out.Selection = pick
+	return out, nil
+}
+
+// moneyTab is what technology cost, then the loans, the purchases, the
+// equipment they came to and the ways to pay, one open at a time. A download
+// of one of them holds that one.
+func (v *view) moneyTab() ([]*screensv1.PageBlock, error) {
+	type part struct {
+		key, label string
+		build      func() ([]*screensv1.PageBlock, error)
+	}
+	parts := []part{{"loans", "EdTech loans", v.loansTab}}
+	if v.tradesOnly() {
+		parts = append(parts, part{"purchases", "Purchases", func() ([]*screensv1.PageBlock, error) {
+			list, err := v.purchases(`p.country_id::text = ANY($1)`, v.ids())
+			return []*screensv1.PageBlock{v.purchaseTable("Schools getting technology", "No school has recorded a need yet.", list)}, err
+		}}, part{"equipment", "Equipment", v.equipmentTab})
+	}
+	parts = append(parts, part{"ways", "Ways to pay", v.waysTab})
+	whole := regional.Whole(v.query)
+	paid, err := v.paidTable()
+	if err != nil {
+		return nil, err
+	}
+	out := []*screensv1.PageBlock{}
+	if v.part == "" || !whole {
+		out = append(out, paid)
+	}
+	sections := &screensv1.PageSegments{}
+	for i, p := range parts {
+		if whole && v.part != "" && p.key != v.part {
+			continue
+		}
+		blocks, err := p.build()
+		if err != nil {
+			return nil, err
+		}
+		if whole {
+			// A workbook has a sheet for each table and no sections.
+			out = append(out, blocks...)
+			continue
+		}
+		sections.Segments = append(sections.Segments, &screensv1.PageSegment{Label: p.label, Active: p.key == v.part || v.part == "" && i == 0, Blocks: blocks})
+	}
+	if whole {
+		return out, nil
+	}
+	return append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Segments{Segments: sections}}), nil
 }
 
 func (v *view) vendorsTab() ([]*screensv1.PageBlock, error) {
@@ -682,7 +734,62 @@ func (v *view) vendor(args []string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	return answer(h, panel("About", "", facts("Countries", v.namesOf(x.Countries), "Contact", x.Contact, "Phone", x.Phone, "Email", x.Email, "Rating", x.rating())), solutions, waiting, agreements, ratings, v.purchaseTable("Schools buying from them", "No school yet.", bought)), nil
+	now, err := v.openWith(x, leads)
+	if err != nil {
+		return nil, err
+	}
+	return answer(h, now, panel("About", "", facts("Countries", v.namesOf(x.Countries), "Contact", x.Contact, "Phone", x.Phone, "Email", x.Email, "Rating", x.rating())), solutions, waiting, agreements, ratings, v.purchaseTable("Schools buying from them", "No school yet.", bought)), nil
+}
+
+// openWith is what is open with a vendor: the repairs it was asked for, the
+// oldest first, and its agreements that end within 90 days.
+func (v *view) openWith(x vendor, leads bool) (*screensv1.PageBlock, error) {
+	rows, err := v.s.db.Query(v.ctx, agreementSQL+`a.vendor_id = $1::uuid AND a.status = 'active' ORDER BY a.ends_on, a.id`, x.ID)
+	if err != nil {
+		return nil, fail("reading the vendor's agreements", err)
+	}
+	terms, err := pgx.CollectRows(rows, pgx.RowToStructByPos[agreement])
+	if err != nil {
+		return nil, fail("reading the vendor's agreements", err)
+	}
+	broken, err := v.faults(`f.vendor_id = $1::uuid AND f.status = 'vendor' AND f.country_id::text = ANY($2)`, x.ID, v.ids())
+	if err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(broken, func(a, b fault) int { return compareDays(a.Sent, b.Sent) })
+	out := []*screensv1.PageRow{}
+	for _, f := range broken {
+		sent := f.Reported
+		if f.Sent != nil {
+			sent = *f.Sent
+		}
+		days := int(v.now.Sub(sent).Hours() / 24)
+		standing := regional.Cell(regional.Plural(days, "day", "days") + " with the vendor")
+		if i := slices.IndexFunc(terms, func(a agreement) bool { return slices.Contains(a.Countries, f.Country) }); i >= 0 {
+			if late := days - terms[i].Repair; late > 0 {
+				standing = regional.Badge(regional.Plural(late, "day", "days")+" later than agreed", "danger")
+			} else {
+				standing = regional.Cell(standing.Text + ", " + strconv.Itoa(terms[i].Repair) + " agreed")
+			}
+		}
+		out = append(out, regional.RowOf(&screensv1.PageCell{Text: "Repair: " + short(f.What, 80), Strong: true}, regional.Link(f.SchoolName, schoolPage(f.School)), regional.Cell(regional.When(&sent)), standing))
+	}
+	for _, a := range terms {
+		left := int(math.Ceil(a.To.Sub(v.today).Hours() / 24))
+		if left > 90 {
+			continue
+		}
+		standing := regional.Badge("Ends in "+regional.Plural(left, "day", "days"), "warning")
+		if left < 0 {
+			standing = regional.Badge("Past its end", "danger")
+		}
+		row := regional.RowOf(&screensv1.PageCell{Text: "Agreement: " + a.Title, Strong: true}, regional.Cell(v.namesOf(a.Countries)), regional.Cell(dayWords(a.To)), standing)
+		if leads {
+			desk.Act(row, desk.Button("Renew", Root+"/agreements/"+a.ID+"/renew", false))
+		}
+		out = append(out, row)
+	}
+	return regional.Table("Open now", "No repair is waiting and no agreement ends soon.", cols("What", "Where", "Day", "Standing"), out), nil
 }
 
 func (v *view) ratingTable(x vendor) (*screensv1.PageBlock, error) {
@@ -829,7 +936,7 @@ func (v *view) agreementTable(where string, args ...any) (*screensv1.PageBlock, 
 	return regional.Table("Agreements", "No agreement yet.", cols("Agreement", "Vendor", "Countries", "Term", "#Days to deliver", "#Days to repair", "State", "Document"), out), nil
 }
 
-func (v *view) financingTab() ([]*screensv1.PageBlock, error) {
+func (v *view) waysTab() ([]*screensv1.PageBlock, error) {
 	rows, err := v.s.db.Query(v.ctx, offerSQL+`o.country_id::text = ANY($1) ORDER BY o.active DESC, o.way, o.provider, o.id`, v.ids())
 	if err != nil {
 		return nil, fail("reading the ways to pay", err)
@@ -872,15 +979,11 @@ func (v *view) financingTab() ([]*screensv1.PageBlock, error) {
 		}
 		out = append(out, row)
 	}
-	paid, err := v.paidTable()
-	if err != nil {
-		return nil, err
-	}
-	return []*screensv1.PageBlock{paid, regional.Table("Ways to pay", "None recorded yet.", cols("Who offers it", "Kind", "Country", "#Yearly cost", "#Months", "Amount", "Terms", "State"), out)}, nil
+	return []*screensv1.PageBlock{regional.Table("Ways to pay", "None recorded yet.", cols("Who offers it", "Kind", "Country", "#Yearly cost", "#Months", "Amount", "Terms", "State"), out)}, nil
 }
 
-// paidTable is what confirmed purchases of the year were paid with. Each
-// currency stays by itself.
+// paidTable is what the year's technology was paid with: the EdTech loans
+// beside the schools' own purchases. Each currency stays by itself.
 func (v *view) paidTable() (*screensv1.PageBlock, error) {
 	rows := []*screensv1.PageRow{}
 	for _, p := range v.countries {
@@ -888,16 +991,27 @@ func (v *view) paidTable() (*screensv1.PageBlock, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, currency := range sorted(m.Financed) {
+		currencies := sorted(m.LentEver)
+		for _, c := range sorted(m.Financed) {
+			if !slices.Contains(currencies, c) {
+				currencies = append(currencies, c)
+			}
+		}
+		for _, currency := range currencies {
 			by := m.Financed[currency]
-			cells := []*screensv1.PageCell{regional.Cell(p.Name), regional.Cell(currency)}
-			var sum int64
+			lent := m.Lent[currency] + by["loan"]
+			cells, sum := []*screensv1.PageCell{regional.Cell(p.Name), regional.Cell(currency), regional.Cell(regional.Big(lent))}, lent
 			for _, w := range payWays {
+				if w[0] == "loan" {
+					continue
+				}
 				cells = append(cells, regional.Cell(regional.Big(by[w[0]])))
 				sum += by[w[0]]
 			}
-			rows = append(rows, regional.RowOf(append(cells, regional.Cell(regional.Big(sum)))...))
+			rows = append(rows, regional.RowOf(append(cells, regional.Cell(regional.Big(sum)), regional.Cell(regional.Big(m.LentEver[currency])))...))
 		}
 	}
-	return regional.Table("Technology paid for this year", "No confirmed purchase this year.", cols("Country", "Currency", "#Loans", "#Instalments", "#Own money", "#Grants and projects", "#Together"), rows), nil
+	t := regional.Table("Technology paid for this year", "No EdTech loan or confirmed purchase yet.", cols("Country", "Currency", "#EdTech loans", "#Instalments", "#Own money", "#Grants and projects", "#Together", "#EdTech loans, all years"), rows)
+	t.GetTable().Footnote = "Loans count in the year they were paid out, and purchases once their delivery is confirmed. A purchase paid with one of these loans is counted once."
+	return t, nil
 }

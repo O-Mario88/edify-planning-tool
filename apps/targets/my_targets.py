@@ -342,6 +342,26 @@ def _user_ids(user) -> list[str]:
     return ids
 
 
+def weighted_period_exact(
+    areas, targets: dict, achieved: dict, month_list
+) -> tuple[float | None, int, int]:
+    """:func:`weighted_period_pct` before it is rounded for display, None with
+    no target. Averages of several people are made from this one: rounding each
+    person first can move the team's figure by a point (50% and 16.7% are 33%
+    together, not 34%)."""
+    wsum = psum = 0
+    tot_a = tot_t = 0
+    for a in areas:
+        t = sum(targets[a.key][m - 1] for m in month_list)
+        ach = sum(achieved[a.key][m - 1] for m in month_list)
+        tot_a += ach
+        tot_t += t
+        if t > 0:
+            wsum += a.weight
+            psum += (ach / t * 100) * a.weight
+    return (psum / wsum if wsum else None), tot_a, tot_t
+
+
 def weighted_period_pct(
     areas,
     targets: dict,
@@ -364,19 +384,10 @@ def weighted_period_pct(
     rollup) — this is the single place the math lives; nothing else should
     reimplement it. Returns (weighted_pct, total_achieved, total_target).
     """
-    wsum = psum = 0
-    tot_a = tot_t = 0
-    for a in areas:
-        t = sum(targets[a.key][m - 1] for m in month_list)
-        ach = sum(achieved[a.key][m - 1] for m in month_list)
-        tot_a += ach
-        tot_t += t
-        if t > 0:
-            wsum += a.weight
-            psum += (ach / t * 100) * a.weight
-    if not wsum:
+    exact, tot_a, tot_t = weighted_period_exact(areas, targets, achieved, month_list)
+    if exact is None:
         return (None if none_if_unassigned else 0), tot_a, tot_t
-    return round(psum / wsum), tot_a, tot_t
+    return round(exact), tot_a, tot_t
 
 
 def agreed_target_areas(users, fy: str) -> list:
@@ -415,7 +426,7 @@ def team_weighted_pct(user_ids, per_user_series, month_list, areas_for) -> tuple
 
     Each person's own weighted percentage is computed first, then those are
     averaged. Someone with no target in the period contributes nothing to the
-    average — ``none_if_unassigned`` marks them, and they are skipped.
+    average: their percentage is None, and they are skipped.
 
     The alternative, summing everyone's targets and everyone's achievements
     and dividing once, is what CONFLICT-001 turned out to be. It lets a person
@@ -430,19 +441,15 @@ def team_weighted_pct(user_ids, per_user_series, month_list, areas_for) -> tuple
     Returns ``(weighted_pct, total_achieved, total_target)`` — the same triple
     ``weighted_period_pct`` returns, so callers are interchangeable.
     """
-    pcts: list[int] = []
+    pcts: list[float] = []
     total_achieved = total_target = 0
     for user_id in user_ids:
         series = per_user_series.get(user_id)
         if series is None:
             continue
         targets, achieved = series
-        pct, achieved_total, target_total = weighted_period_pct(
-            areas_for(user_id),
-            targets,
-            achieved,
-            month_list,
-            none_if_unassigned=True,
+        pct, achieved_total, target_total = weighted_period_exact(
+            areas_for(user_id), targets, achieved, month_list
         )
         total_achieved += achieved_total
         total_target += target_total

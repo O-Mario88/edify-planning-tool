@@ -51,8 +51,11 @@ LINE_TYPE_LABELS = {
 
 
 def month_bounds(fy_year: int | None, month: int) -> tuple[date, date]:
-    """First and last day of `month` in the calendar year it falls in."""
+    """First and last day of `month` in the calendar year it falls in: October
+    to December come before the year a financial year is named after."""
     year = fy_year or timezone.localdate().year
+    if fy_year and month >= 10:
+        year -= 1
     start = date(year, month, 1)
     end = (
         date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)

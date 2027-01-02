@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // project is the record.
@@ -61,10 +62,11 @@ type delivery struct {
 func readDelivery(ctx context.Context, db schooldirectory.Querier, pr project) (delivery, error) {
 	var d delivery
 	err := db.QueryRow(ctx, `SELECT
-  (SELECT count(*) FROM activity WHERE project_id = $1 AND deleted_at IS NULL AND status NOT IN ('not_planned', 'cancelled', 'rejected', 'deferred')),
+  (SELECT count(*) FROM activity WHERE project_id = $1 AND deleted_at IS NULL AND `+workcount.Planned("")+`),
   (SELECT count(*) FROM activity WHERE project_id = $1 AND deleted_at IS NULL AND status = 'closed'),
   (SELECT count(*) FROM activity WHERE project_id = $1 AND deleted_at IS NULL),
-  (SELECT COALESCE(sum(l.amount), 0)::bigint FROM activity_schedule_cost_line l JOIN activity a ON a.id = l.activity_id WHERE a.project_id = $1),
+  (SELECT COALESCE(sum(l.amount), 0)::bigint FROM activity_schedule_cost_line l JOIN activity a ON a.id = l.activity_id
+    WHERE a.project_id = $1 AND a.deleted_at IS NULL AND `+workcount.Standing("a")+`),
   COALESCE((SELECT u.name FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id WHERE sp.id = $2 AND sp.deleted_at IS NULL),
            (SELECT name FROM "user" WHERE id = $2), '')`, pr.id, pr.decidedBy).Scan(&d.total, &d.closed, &d.filed, &d.planned, &d.decider)
 	if err != nil {

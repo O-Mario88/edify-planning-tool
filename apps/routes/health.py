@@ -5,7 +5,36 @@ from __future__ import annotations
 
 from datetime import date
 
-from django.db.models import Q
+from django.db.models import Count, F, Q
+
+
+def routes_out_of_step():
+    """Route batches drawn through another number of schools than their day has.
+
+    Like with like: the route is drawn through each school once, by staff
+    school visits alone (``DailyVisitRouteBatchService.rebuild_for``), while the day's
+    own count also holds its trainings, meetings and other visits."""
+    from apps.routes.models import DailyVisitRouteBatch
+
+    members = "cost_batch__activities"
+    return (
+        DailyVisitRouteBatch.objects.exclude(cost_batch__isnull=True)
+        .annotate(
+            routed=Count(
+                f"{members}__school",
+                filter=Q(
+                    **{
+                        f"{members}__deleted_at__isnull": True,
+                        f"{members}__activity_type": "school_visit",
+                        f"{members}__delivery_type": "staff",
+                    }
+                )
+                & ~Q(**{f"{members}__status": "cancelled"}),
+                distinct=True,
+            )
+        )
+        .exclude(school_count=F("routed"))
+    )
 
 
 def route_intelligence_checks() -> dict:
@@ -63,13 +92,8 @@ def route_intelligence_checks() -> dict:
             reason = rb.cost_batch.reason if rb.cost_batch else None
             if not (reason or "").strip():
                 below_target_no_reason += 1
-    # 6. Cost batch and route batch school counts do not match.
-    count_mismatch = 0
-    for rb in DailyVisitRouteBatch.objects.exclude(
-        cost_batch__isnull=True
-    ).select_related("cost_batch"):
-        if rb.cost_batch and rb.school_count != rb.cost_batch.school_count:
-            count_mismatch += 1
+    # 6. The route and the day's school visits do not match.
+    count_mismatch = routes_out_of_step().count()
     # 7. Low location confidence on a scheduled visit day.
     low_confidence_days = batches.filter(
         confidence__in=["low", "needs_cleanup"]
@@ -86,4 +110,4 @@ def route_intelligence_checks() -> dict:
     }
 
 
-__all__ = ["route_intelligence_checks"]
+__all__ = ["route_intelligence_checks", "routes_out_of_step"]

@@ -12,6 +12,7 @@ import (
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 func count(ctx context.Context, q schooldirectory.Querier, what, sql string, args ...any) (int, error) {
@@ -79,8 +80,8 @@ FROM clean c WHERE c.id NOT IN (SELECT id FROM busy WHERE id IS NOT NULL)`,
 	scopedClusters := fmt.Sprintf("SELECT DISTINCT s.cluster_id FROM school s WHERE %s AND %s", base, clustered)
 	inScope := fmt.Sprintf("(a.school_id IN (%s) OR (a.school_id IS NULL AND a.cluster_id IN (%s)))", portfolio, scopedClusters)
 	inPlan, err := count(ctx, q, "in my plan", fmt.Sprintf(
-		"SELECT count(*) FROM activity a WHERE a.deleted_at IS NULL AND a.fy = %s AND NOT (a.status = ANY(%s)) AND %s",
-		p(1), p(2), inScope), with(fy, rules.NotInThePlan)...)
+		"SELECT count(*) FROM activity a WHERE a.deleted_at IS NULL AND a.fy = %s AND a.status = ANY(%s) AND "+workcount.Dated("a")+" AND %s",
+		p(1), p(2), inScope), with(fy, workcount.Rules.Planned)...)
 	if err != nil {
 		return nil, err
 	}

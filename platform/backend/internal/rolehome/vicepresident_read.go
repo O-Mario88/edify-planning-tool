@@ -11,40 +11,37 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
-// The states and kinds of work the figures count (pl_analytics_service and
-// apps.core.activity_types).
+// The states and kinds of work the figures count: work handed in, work
+// approved, and the plan (package workcount).
 var (
-	completedWork = []string{"completed", "closed", "ia_verified", "accountant_confirmed", "salesforce_id_required", "awaiting_ia_verification",
-		"submitted_to_pl", "evidence_accepted"}
-	verifiedWork = []string{"ia_verified", "verified", "closed"}
-	calledOff    = []string{"cancelled", "rejected", "deferred", "not_planned"}
-	visitKinds   = []string{"school_visit", "follow_up_visit", "coaching_visit", "in_school_support", "donor_visit", "story_gathering_visit",
-		"school_invitation", "social_visit", "training_follow_up_visit", "in_school_coaching_visit", "core_visit", "core_assessment_visit",
-		"baseline_ssa_visit", "school_visit_ssa_collection", "partner_ssa_collection"}
-	trainingKinds = []string{"training", "in_school_training", "school_improvement_training", "cluster_training", "core_training",
-		"cluster_training_ssa_collection"}
+	completedWork    = workcount.Rules.HandedIn
+	verifiedWork     = workcount.Rules.Approved
+	visitKinds       = workcount.Rules.Visits
+	trainingKinds    = workcount.Rules.Trainings
 	clusterTrainings = []string{"cluster_training", "cluster_training_ssa_collection"}
-	plannedWork      = []string{"planned", "scheduled", "in_progress", "completion_started", "evidence_uploaded", "rescheduled", "returned_by_pl",
-		"assigned_to_partner", "partner_scheduled"}
-	meetingKinds   = []string{"cluster_meeting", "cluster_meeting_ssa_review"}
-	operatingState = []string{"active", "reopened"}
+	meetingKinds     = workcount.Rules.Meetings
+	operatingState   = []string{"active", "reopened"}
 )
+
+// unaccounted are the states of money paid out whose accounts are not closed.
+var unaccounted = []string{"disbursed", "accountability_pl_pending", "accountability_pending"}
 
 // acts is the year's planned work in the country: of its schools, of its
 // clusters, or, with neither, of its staff (_country_activities). $1 is the
-// year, $2 the called-off states and $3 the country, empty for every one.
-const acts = `WITH acts AS (SELECT a.id, a.status, a.school_id, a.activity_type, a.planned_date, a.salesforce_activity_id, a.evidence_status,
+// year, $2 the states of the plan and $3 the country, empty for every one.
+var acts = `WITH acts AS (SELECT a.id, a.status, a.school_id, a.activity_type, a.planned_date, a.salesforce_activity_id, a.evidence_status,
    a.teachers_attended, a.project_id FROM activity a
  LEFT JOIN school s ON s.id = a.school_id LEFT JOIN region rg ON rg.id = s.region_id
  LEFT JOIN cluster c ON c.id = a.cluster_id LEFT JOIN district d ON d.id = c.district_id LEFT JOIN region crg ON crg.id = d.region_id
- WHERE a.fy = $1 AND a.deleted_at IS NULL AND NOT (a.status = ANY($2))
+ WHERE a.fy = $1 AND a.deleted_at IS NULL AND a.status = ANY($2) AND ` + workcount.Dated("a") + `
    AND ($3 = '' OR rg.country = $3 OR crg.country = $3 OR (a.school_id IS NULL AND a.cluster_id IS NULL
      AND a.responsible_staff_id IN (SELECT id FROM staff_profile WHERE country = $3))))`
 
 func (d *vpFigures) args(more ...any) []any {
-	return append([]any{d.fy, calledOff, d.country}, more...)
+	return append([]any{d.fy, workcount.Rules.Planned, d.country}, more...)
 }
 
 // operating are the country's working schools with their district's region.
@@ -183,7 +180,7 @@ func (v VicePresident) read(ctx context.Context, p auth.Principal, d *vpFigures,
 	if d.overall, d.overallSet, err = v.Measures.CountryAchievement(ctx, p, d.country, d.fy, now); err != nil {
 		return err
 	}
-	d.budgetUse, err = v.Measures.BudgetUse(ctx, d.fy)
+	d.budgetUse, err = v.Measures.BudgetUse(ctx, d.country, d.fy)
 	return err
 }
 
@@ -213,21 +210,24 @@ func (v VicePresident) readWork(ctx context.Context, d *vpFigures, now time.Time
 	today := dayOf(now)
 	month := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
 	w := &d.work
-	if err := v.DB.QueryRow(ctx, acts+`, done AS (SELECT * FROM acts WHERE status = ANY($4))
+	if err := v.DB.QueryRow(ctx, acts+`, done AS (SELECT * FROM acts WHERE status = ANY($4)), checked AS (SELECT * FROM acts WHERE status = ANY($5)),
+reached AS (SELECT school_id, planned_date FROM checked WHERE school_id IS NOT NULL
+  UNION ALL SELECT t.school_id, c.planned_date FROM checked c JOIN cluster_activity_attendance t ON t.activity_id = c.id AND t.attended)
 SELECT (SELECT count(*) FROM done), (SELECT count(*) FROM acts WHERE status = ANY($5)),
  (SELECT count(*) FROM done WHERE COALESCE(salesforce_activity_id, '') <> ''), (SELECT count(*) FROM acts WHERE status = 'awaiting_ia_verification'),
- (SELECT count(DISTINCT school_id) FROM done), (SELECT count(DISTINCT school_id) FROM done WHERE planned_date >= $6),
- (SELECT COALESCE(SUM(teachers_attended), 0) FROM done WHERE activity_type = ANY($8)),
+ (SELECT count(DISTINCT school_id) FROM reached), (SELECT count(DISTINCT school_id) FROM reached WHERE planned_date >= $6),
+ (SELECT COALESCE(SUM(teachers_attended), 0) FROM checked WHERE activity_type = ANY($8)),
  (SELECT count(*) FROM done WHERE activity_type = ANY($7 || $8::text[]) AND evidence_status IS DISTINCT FROM 'accepted'),
  (SELECT count(*) FROM done WHERE activity_type = ANY($7 || $8::text[] || $9::text[]) AND COALESCE(salesforce_activity_id, '') = ''),
  (SELECT count(*) FROM acts WHERE NOT (status = ANY($4)) AND EXISTS (SELECT 1 FROM advance_request r
-    WHERE r.activity_id = acts.id AND r.status IN ('disbursed', 'accountability_pending')))`,
-		d.args(completedWork, verifiedWork, month, visitKinds, trainingKinds, meetingKinds)...).
+    WHERE r.activity_id = acts.id AND r.status = ANY($10)))`,
+		d.args(completedWork, verifiedWork, month, visitKinds, trainingKinds, meetingKinds, unaccounted)...).
 		Scan(&w.done, &w.verified, &w.recorded, &w.awaitingIA, &w.reached, &w.thisMonth, &w.teachers, &w.evidence, &w.unrecorded, &w.unspent); err != nil {
 		return err
 	}
 	return v.DB.QueryRow(ctx, acts+` SELECT COALESCE(SUM(enrollment), 0) FROM school WHERE deleted_at IS NULL
- AND id IN (SELECT school_id FROM acts WHERE status = ANY($4))`, d.args(completedWork)...).Scan(&d.learners)
+ AND id IN (SELECT school_id FROM acts WHERE status = ANY($4)
+   UNION SELECT t.school_id FROM acts JOIN cluster_activity_attendance t ON t.activity_id = acts.id AND t.attended WHERE acts.status = ANY($4))`, d.args(verifiedWork)...).Scan(&d.learners)
 }
 
 func (v VicePresident) readRegions(ctx context.Context, d *vpFigures, _ time.Time) error {
@@ -283,8 +283,9 @@ work AS (SELECT k.project_id, count(*) AS planned, count(*) FILTER (WHERE a.stat
 held AS (SELECT project_id, school_id FROM project_school_assignment
   UNION SELECT k.project_id, a.school_id FROM linked k JOIN acts a ON a.id = k.id WHERE a.school_id IS NOT NULL
     AND k.project_id NOT IN (SELECT project_id FROM project_school_assignment)),
-ssa AS (SELECT h.project_id, avg(r.average_score) FILTER (WHERE r.fy = $6) AS cur, avg(r.average_score) FILTER (WHERE r.fy = $7) AS old
-  FROM held h JOIN ssa_record r ON r.school_id = h.school_id WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND $7 <> '' GROUP BY 1)
+ssa AS (SELECT h.project_id, avg(r.average_score) AS cur, avg(o.average_score) AS old
+  FROM held h JOIN ssa_record r ON r.school_id = h.school_id AND r.fy = $6 AND r.deleted_at IS NULL AND r.verification_status = 'confirmed'
+  JOIN ssa_record o ON o.school_id = h.school_id AND o.fy = $7 AND o.deleted_at IS NULL AND o.verification_status = 'confirmed' GROUP BY 1)
 SELECT p.id, p.name, COALESCE(p.code, ''), p.category, COALESCE(p.intervention, ''), COALESCE(w.planned, 0), COALESCE(w.done, 0), COALESCE(w.ver, 0),
   COALESCE(w.budget, 0), (SELECT count(*) FROM held h WHERE h.project_id = p.id), ssa.cur, ssa.old
  FROM project p LEFT JOIN work w ON w.project_id = p.id LEFT JOIN ssa ON ssa.project_id = p.id WHERE p.deleted_at IS NULL
@@ -359,14 +360,15 @@ func (v VicePresident) readDirectors(ctx context.Context, d *vpFigures, _ time.T
 // risks are the country's gaps with something in them, eight at most
 // (operational_risks).
 func (v VicePresident) risks(ctx context.Context, d *vpFigures) (*screensv1.PageBlock, error) {
-	var noSSA, noVisit, noTraining, lowSSA, unaccounted int
+	var noSSA, noVisit, noTraining, lowSSA, open int
 	if err := v.DB.QueryRow(ctx, strings.Replace(acts, "WITH acts", operatingAs4+", acts", 1)+`
 SELECT (SELECT count(*) FROM op WHERE NOT EXISTS (SELECT 1 FROM ssa_record r WHERE r.school_id = op.id AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND r.fy = $1)),
  (SELECT count(*) FROM op WHERE NOT EXISTS (SELECT 1 FROM acts WHERE acts.school_id = op.id AND acts.status = ANY($5) AND acts.activity_type = ANY($6))),
- (SELECT count(*) FROM op WHERE NOT EXISTS (SELECT 1 FROM acts WHERE acts.school_id = op.id AND acts.status = ANY($5) AND acts.activity_type = ANY($7))),
+ (SELECT count(*) FROM op WHERE NOT EXISTS (SELECT 1 FROM acts WHERE acts.school_id = op.id AND acts.status = ANY($5) AND acts.activity_type = ANY($7))
+   AND NOT EXISTS (SELECT 1 FROM acts JOIN cluster_activity_attendance t ON t.activity_id = acts.id AND t.attended WHERE t.school_id = op.id AND acts.status = ANY($5) AND acts.activity_type = ANY($7))),
  (SELECT count(DISTINCT r.school_id) FROM ssa_record r JOIN op ON op.id = r.school_id WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND r.fy = $8 AND r.average_score < 5),
- (SELECT count(*) FROM advance_request WHERE fy = $1 AND status IN ('disbursed', 'accountability_pending') AND accounted_amount = 0)`,
-		d.args(operatingState, completedWork, visitKinds, trainingKinds, d.latest)...).Scan(&noSSA, &noVisit, &noTraining, &lowSSA, &unaccounted); err != nil {
+ (SELECT count(*) FROM advance_request r JOIN acts ON acts.id = r.activity_id WHERE r.status = ANY($9) AND COALESCE(r.accounted_amount, 0) = 0)`,
+		d.args(operatingState, completedWork, visitKinds, trainingKinds, d.latest, unaccounted)...).Scan(&noSSA, &noVisit, &noTraining, &lowSSA, &open); err != nil {
 		return nil, err
 	}
 	weak := 0
@@ -382,7 +384,7 @@ SELECT (SELECT count(*) FROM op WHERE NOT EXISTS (SELECT 1 FROM ssa_record r WHE
 		tone       string
 	}{{"No SSA Schools", "", noSSA, "alert"}, {"No Visit", "60+ days", noVisit, "caution"}, {"No Training", "90+ days", noTraining, "caution"},
 		{"Low SSA (<5.0/10)", "", lowSSA, "caution"}, {"Evidence Pending", "", d.work.evidence, ""}, {"Activity SF ID Pending", "7+ days", d.work.unrecorded, "caution"},
-		{"Verification Pending", "30+ days", d.work.awaitingIA, ""}, {"Finance Pending", "", d.work.unspent, ""}, {"Accountability Pending", "14+ days", unaccounted, ""},
+		{"Verification Pending", "30+ days", d.work.awaitingIA, ""}, {"Finance Pending", "", d.work.unspent, ""}, {"Accountability Pending", "14+ days", open, ""},
 		{"General Budget Approval Delayed", "7+ days", d.budgets.late, "alert"}, {"Projects Underperforming", "", weak, "caution"}} {
 		if r.n == 0 || len(list.Items) == 8 {
 			continue

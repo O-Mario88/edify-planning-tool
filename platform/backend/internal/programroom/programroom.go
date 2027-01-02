@@ -23,8 +23,8 @@ type Querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// NotHeld are the states of an activity that no longer stands, as the
-// regional figures leave it out (regional.NotInPlanStatuses).
+// NotHeld are the states of an activity that no longer stands: it was
+// called off (regional.CalledOffStatuses).
 var NotHeld = []string{"cancelled", "deferred", "not_planned", "rejected"}
 
 // fyOf is the fiscal year of a moment, which starts in October.

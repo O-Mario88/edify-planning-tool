@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // school is one row of country_portfolio: the eight facts it is built from,
@@ -231,8 +232,8 @@ func readPlanning(ctx context.Context, q schooldirectory.Querier, rows []school,
 SELECT school_id, COUNT(id), COUNT(id) FILTER (WHERE activity_type = ANY($3)),
        COUNT(id) FILTER (WHERE activity_type = ANY($4)), MIN(planned_date)
 FROM activity
-WHERE deleted_at IS NULL AND fy = ANY($2) AND school_id = ANY($1) AND NOT (status = ANY($5))
-GROUP BY school_id`, ids, years, rules.VisitTypes, rules.TrainingTypes, rules.DeadStatuses)
+WHERE deleted_at IS NULL AND fy = ANY($2) AND school_id = ANY($1) AND status = ANY($5) AND `+workcount.Dated("")+`
+GROUP BY school_id`, ids, years, rules.VisitTypes, rules.TrainingTypes, workcount.Rules.Planned)
 	if err != nil {
 		return fmt.Errorf("oversightportfolio: reading the plans: %w", err)
 	}
@@ -255,8 +256,8 @@ GROUP BY school_id`, ids, years, rules.VisitTypes, rules.TrainingTypes, rules.De
 	costs, err := q.Query(ctx, `
 SELECT a.school_id, COALESCE(SUM(c.amount), 0)::bigint
 FROM activity_schedule_cost_line c INNER JOIN activity a ON (c.activity_id = a.id)
-WHERE a.deleted_at IS NULL AND a.fy = ANY($2) AND a.school_id = ANY($1) AND NOT (a.status = ANY($3))
-GROUP BY 1`, ids, years, rules.DeadStatuses)
+WHERE a.deleted_at IS NULL AND a.fy = ANY($2) AND a.school_id = ANY($1) AND a.status = ANY($3) AND `+workcount.Dated("a")+`
+GROUP BY 1`, ids, years, workcount.Rules.Planned)
 	if err != nil {
 		return fmt.Errorf("oversightportfolio: reading the costs: %w", err)
 	}

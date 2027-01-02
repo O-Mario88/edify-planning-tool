@@ -14,7 +14,7 @@ import { Fragment, useId, useState, useTransition } from 'react';
 import type { ReactNode } from 'react';
 
 import { transitionTeamAction } from '@/app/(app)/actions/transition';
-import type { PageAction, PageCell, PageRow, PageTable } from '@/gen/edify/screens/v1/page_pb';
+import type { PageAction, PageCell, PageLink, PageRow, PageTable } from '@/gen/edify/screens/v1/page_pb';
 import { actionHref, isActionsCell, isHeadingRow, resolveHref, splitActions } from '@/lib/feedPage';
 import { titleCase } from '@/lib/titleCase';
 
@@ -27,6 +27,7 @@ import Link from './FeedLink';
 import { Explanation } from './Explanation';
 import { FeedPanel } from './FeedPanel';
 import { Pager } from '../blocks/Pager';
+import { Icon } from '../shell/icons';
 
 export interface FeedTableProps {
   readonly table: PageTable;
@@ -72,6 +73,17 @@ export function stableRowKey(row: PageRow, fallbackIndex: number): string {
     .slice(0, 3)
     .join('|');
   return signature ? `sig:${signature}` : `row:${fallbackIndex}`;
+}
+
+/** The way to the rest of a shortened table, at the end of its title line. */
+function TableLink({ link, resolve }: { link: PageLink; resolve: (href: string) => string }) {
+  const href = resolve(link.href);
+  return href ? (
+    <Link href={href} data-table-link="" className="ml-auto inline-flex items-center gap-1 text-[13px] font-semibold no-underline hover:underline edify-primary-text">
+      {link.text}
+      <Icon name="chevronRight" className="h-4 w-4 shrink-0" />
+    </Link>
+  ) : null;
 }
 
 function profileLinkLabel(subject: string, href: string): string {
@@ -327,6 +339,7 @@ export function FeedTable({ table, pagePath, drawerHref, selectable, footer, hea
               {table.count ? <span data-count>{table.count}</span> : null}
             </span>
           ) : null}
+          {table.footerLink ? <TableLink link={table.footerLink} resolve={resolve} /> : null}
         </header>
       ) : null}
       {table.rows.length ? (

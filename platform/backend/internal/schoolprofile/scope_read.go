@@ -7,6 +7,8 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The profile of many schools (apps.analytics.profile_intelligence.build
@@ -73,7 +75,7 @@ func idsOf(schools []scopeSchool) []string {
 func (s *Service) scopeComparison(ctx context.Context, ids []string, fy string) (comparison, error) {
 	before := previousFY(fy)
 	rows, err := s.db.Query(ctx, `
-SELECT DISTINCT ON (r.school_id, r.fy) r.id, r.fy, r.average_score
+SELECT DISTINCT ON (r.school_id, r.fy) r.id, r.fy, r.school_id, r.average_score
 FROM ssa_record r
 WHERE r.school_id = ANY($1) AND r.fy = ANY($2) AND r.deleted_at IS NULL AND r.verification_status = ANY($3)
 ORDER BY r.school_id, r.fy, r.date_of_ssa DESC, r.created_at DESC, r.id DESC`, ids, []string{fy, before}, rules.SSACurrentStatuses)
@@ -81,15 +83,16 @@ ORDER BY r.school_id, r.fy, r.date_of_ssa DESC, r.created_at DESC, r.id DESC`, i
 		return comparison{}, fmt.Errorf("schoolprofile: reading SSA records: %w", err)
 	}
 	type record struct {
-		year    string
-		average *float64
+		year, school string
+		average      *float64
+		scores       map[string]*float64
 	}
 	records := map[string]record{}
 	order := []string{}
 	for rows.Next() {
 		var id string
-		var r record
-		if err := rows.Scan(&id, &r.year, &r.average); err != nil {
+		r := record{scores: map[string]*float64{}}
+		if err := rows.Scan(&id, &r.year, &r.school, &r.average); err != nil {
 			rows.Close()
 			return comparison{}, err
 		}
@@ -119,6 +122,7 @@ ORDER BY r.school_id, r.fy, r.date_of_ssa DESC, r.created_at DESC, r.id DESC`, i
 			}
 			v := *score
 			byYear[records[id].year][intervention] = append(byYear[records[id].year][intervention], &v)
+			records[id].scores[intervention] = &v
 			perRecord[id] = append(perRecord[id], &v)
 		}
 		rows.Close()
@@ -149,10 +153,37 @@ ORDER BY r.school_id, r.fy, r.date_of_ssa DESC, r.created_at DESC, r.id DESC`, i
 			out.previousSchools++
 		}
 	}
+	// The schools with a record of both years, each with both.
+	both := map[string][2]string{}
+	for _, id := range order {
+		r := records[id]
+		pair := both[r.school]
+		if r.year == fy {
+			pair[1] = id
+		} else {
+			pair[0] = id
+		}
+		both[r.school] = pair
+	}
+	readings := func(of func(string) *float64) (was, now []*float64) {
+		for _, id := range order {
+			if pair := both[records[id].school]; pair[0] != "" && pair[1] == id {
+				was, now = append(was, of(pair[0])), append(now, of(pair[1]))
+			}
+		}
+		return was, now
+	}
+	out.was, out.now, out.bothAssessed = matched(readings(func(id string) *float64 {
+		if records[id].average != nil {
+			return records[id].average
+		}
+		return pyMean(perRecord[id])
+	}))
 	for _, key := range rules.Engine.InterventionOrder {
+		was, now, _ := matched(readings(func(id string) *float64 { return records[id].scores[key] }))
 		out.rows = append(out.rows, ivRow{
 			key: key, label: rules.SSAInterventions[key],
-			current: pyMean(byYear[fy][key]), previous: pyMean(byYear[before][key]),
+			current: pyMean(byYear[fy][key]), previous: pyMean(byYear[before][key]), was: was, now: now,
 		})
 	}
 	return out, nil
@@ -169,10 +200,10 @@ type placeWork struct {
 // appended to args: the year's work in somebody's plan at the scope's
 // schools, or a session of one of its clusters, in the window.
 func scopeWork(ids, clusters []string, fy string, w window, args *[]any) string {
-	*args = append(*args, ids, clusters, fy, rules.Engine.NotInPlanStatuses)
+	*args = append(*args, ids, clusters, fy, workcount.Rules.Planned)
 	n := len(*args)
 	return fmt.Sprintf(`(a.school_id = ANY($%d) OR (a.school_id IS NULL AND a.cluster_id = ANY($%d))) AND a.fy = $%d
-  AND a.deleted_at IS NULL AND NOT (a.status = ANY($%d)) AND %s AND %s`, n-3, n-2, n-1, n, w.sql(args), w.whose.sql(args))
+  AND a.deleted_at IS NULL AND a.status = ANY($%d) AND `+workcount.Dated("a")+` AND %s AND %s`, n-3, n-2, n-1, n, w.sql(args), w.whose.sql(args))
 }
 
 // workByPlace is engine._work_by_place: each school's visits and trainings

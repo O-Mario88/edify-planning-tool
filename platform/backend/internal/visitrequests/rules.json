@@ -98,7 +98,7 @@
       "requester": false
     },
     "RegionalEducationTechnologyLead": {
-      "open_district": false,
+      "open_district": true,
       "open_school": true,
       "page": false,
       "requester": false

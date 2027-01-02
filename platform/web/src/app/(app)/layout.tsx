@@ -90,7 +90,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
           <EntryTabs sections={sections} path={path} />
           {children}
         </main>
-        <BottomNav items={navigation.bottom} path={path} more={<PhoneMenu asTab />} />
+        <BottomNav items={navigation.bottom} path={path} more={<PhoneMenu asTab unread={notifications} />} />
         <ViewportSync served={view} />
         <RealtimeBridge />
         <LoadAhead usual={[...navigation.bottom, ...sections.flatMap((section) => section.items)].map((item) => item.url)} />

@@ -92,7 +92,7 @@ type district struct {
 
 func (d *data) districtsBehind() []district {
 	type acc struct {
-		pcts           []int
+		pcts           []float64
 		staff, schools int
 	}
 	by := map[string]*acc{}
@@ -105,9 +105,9 @@ func (d *data) districtsBehind() []district {
 				by[name] = a
 				order = append(order, name)
 			}
-			v := 0
-			if r.MonthPct != nil {
-				v = *r.MonthPct
+			v := 0.0
+			if exact, _, _ := targets.WeightedExact(r.MetricAreas, r.Targets, r.Achieved, []int{d.month}); exact != nil {
+				v = *exact
 			}
 			a.pcts = append(a.pcts, v)
 			a.staff++
@@ -128,11 +128,11 @@ func (d *data) districtsBehind() []district {
 	out := []district{}
 	for _, name := range order {
 		a := by[name]
-		sum := 0
+		sum := 0.0
 		for _, p := range a.pcts {
 			sum += p
 		}
-		out = append(out, district{name, a.staff, a.schools, pyRound(float64(sum) / float64(len(a.pcts)))})
+		out = append(out, district{name, a.staff, a.schools, pyRound(sum / float64(len(a.pcts)))})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].pct < out[j].pct })
 	if len(out) > 6 {

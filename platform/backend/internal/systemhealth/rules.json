@@ -209,6 +209,10 @@
       "fully_funded",
       "partially_funded"
     ],
+    "home_roles": [
+      "CCEO",
+      "Program Lead"
+    ],
     "idle": [
       "not_planned",
       "cancelled",
@@ -216,6 +220,32 @@
       "rejected"
     ],
     "in_feed": [],
+    "known_states": [
+      "accountant_confirmed",
+      "assigned_to_partner",
+      "awaiting_ia_verification",
+      "awaiting_owner_approval",
+      "cancelled",
+      "closed",
+      "completed",
+      "completion_started",
+      "deferred",
+      "evidence_accepted",
+      "evidence_uploaded",
+      "ia_verified",
+      "in_progress",
+      "not_planned",
+      "partner_scheduled",
+      "planned",
+      "rejected",
+      "rescheduled",
+      "returned",
+      "returned_by_ia",
+      "returned_by_pl",
+      "salesforce_id_required",
+      "scheduled",
+      "submitted_to_pl"
+    ],
     "live": [
       "assigned_to_partner",
       "completion_started",

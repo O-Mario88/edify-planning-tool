@@ -234,6 +234,14 @@ def _bucket(status: str) -> str:
     return "inactive"
 
 
+def _certificate_word(status: str) -> str:
+    """Whether a course's certificate is in: only for a course finished. One
+    refused, withdrawn or never sent has none to wait for."""
+    if status in EMPLOYEE_DONE_STATUSES + SIGNED_OFF_STATUSES:
+        return "Uploaded"
+    return "—" if status in NOT_APPLIED_REQUEST_STATUSES else "Pending"
+
+
 def _scoped_staff_ids(principal):
     """Resolve which StaffProfile ids this principal may see PD data for.
     Returns (queryset_of_ids_or_None, locked_country_or_None). None means
@@ -505,12 +513,7 @@ class HRPDDashboardService:
                     "remaining": f"{r.currency} {max(0, r.requested_amount_cents - (r.accounted_amount or 0)) / 100:,.0f}",
                     "status": r.get_status_display(),
                     "bucket": bucket,
-                    "certificate_status": "Uploaded"
-                    if r.status
-                    not in NOT_STARTED_STATUSES
-                    + IN_PROGRESS_STATUSES
-                    + PENDING_CERT_STATUSES
-                    else "Pending",
+                    "certificate_status": _certificate_word(r.status),
                     "accountability_status": (
                         "N/A"
                         if r.funding_type not in FUNDED_TYPES

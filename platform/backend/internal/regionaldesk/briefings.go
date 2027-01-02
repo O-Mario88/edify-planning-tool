@@ -215,7 +215,7 @@ func ratingsForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	}
 	return desk.Form("Rating bands", r.Name, "Save bands",
 		quantity("met_some", "Met Some Targets starts at (%)", amount(b.MetSome), true, "Under it is Not Met. 100% is always Met Target, and above it Exceeded."),
-		quantity("far", "Far Exceeded starts at (%)", amount(b.Far), true, ""),
+		quantity("far", "Far Exceeded is above (%)", amount(b.Far), true, ""),
 		quantity("credit", "The most one priority counts towards a total (%)", amount(b.Credit), true, "From 100 to 200. What was achieved always shows whole; only the total is limited.")), nil
 }
 
@@ -229,7 +229,7 @@ func saveRatings(c *desk.Call) (desk.Answer, error) {
 	for i, x := range []struct {
 		name, refusal string
 		from, to      float64
-	}{{"met_some", "Met Some Targets starts between 1 and 99%.", 1, 99}, {"far", "Far Exceeded starts between 101 and 1000%.", 101, 1000}, {"credit", "One priority counts between 100 and 200%.", 100, 200}} {
+	}{{"met_some", "Met Some Targets starts between 1 and 99%.", 1, 99}, {"far", "Far Exceeded is above a figure between 101 and 1000%.", 101, 1000}, {"credit", "One priority counts between 100 and 200%.", 100, 200}} {
 		if v[i], err = number(c, x.name, x.refusal); err != nil {
 			return none, err
 		}

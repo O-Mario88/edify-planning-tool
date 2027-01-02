@@ -26,25 +26,16 @@ func (s *Service) academicTab(ctx context.Context, sc school, l lens) ([]*screen
 	if sc.Enrollment != nil {
 		enrolment = *sc.Enrollment
 	}
-	growth := "0%"
-	growthHelper := "0 to 0"
+	growth, growthHelper := growthText(was, now, hasWas && hasNow), noPrevious
 	if hasWas && hasNow {
 		growthHelper = intcomma(was) + " to " + intcomma(now)
-		if was != 0 {
-			g := pyRound(100*float64(now-was)/float64(was), 1)
-			growth = pyFloat(g) + "%"
-			if g > 0 {
-				growth = "+" + growth
-			}
-		}
 	}
 
 	learning, err := s.learning(ctx, sc.ID, l.fy, before)
 	if err != nil {
 		return nil, err
 	}
-	results := "0%"
-	helper := "previous 0%"
+	results, helper := notMeasured, noPrevious
 	if learning.after != nil {
 		results = pyFloat(*learning.after) + "%"
 	}

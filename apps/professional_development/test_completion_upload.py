@@ -11,13 +11,14 @@ from __future__ import annotations
 import datetime as dt
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase
+from django.test import Client, SimpleTestCase, TestCase
 
 from apps.accounts.models import StaffProfile, User
 from apps.core.exceptions import BadRequest
 from apps.core.rbac import EdifyRole
 from apps.core.fy import get_operational_fy
 from apps.professional_development.completion_service import PDCourseTrackingService
+from apps.professional_development.hr_dashboard_service import _certificate_word
 from apps.professional_development.models import (
     PDStatus,
     ProfessionalDevelopmentRequest,
@@ -158,3 +159,21 @@ class CompletionUploadSurfaceTest(TestCase):
         self._request(PDStatus.IN_PROGRESS)
         body = self.client.get("/my-professional-development").content.decode()
         self.assertNotIn("Proof of completion", body)
+
+
+class CertificateWordTest(SimpleTestCase):
+    def test_only_a_finished_course_has_its_certificate(self):
+        words = {
+            status: _certificate_word(status)
+            for status in (
+                "completed",
+                "in_progress",
+                "rejected",
+                "cancelled",
+                "deferred",
+                "draft",
+            )
+        }
+        self.assertNotIn("Uploaded", [w for s, w in words.items() if s != "completed"])
+        self.assertEqual(words["rejected"], "—")
+        self.assertEqual(words["in_progress"], "Pending")

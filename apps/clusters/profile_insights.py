@@ -71,7 +71,13 @@ class SessionRow:
     def rate(self) -> int | None:
         if not self.invited:
             return None
-        return round(100 * min(self.attended, self.invited) / self.invited)
+        return round(100 * self.kept / self.invited)
+
+    @property
+    def kept(self) -> int:
+        """The invited schools that came. One that came without an invitation
+        is attendance, never an invitation kept."""
+        return len(self.invited_ids & self.attended_ids)
 
 
 @dataclass
@@ -84,6 +90,8 @@ class SchoolAttendanceRow:
     cluster_id: str = ""
     invited: int = 0
     attended: int = 0
+    #: The invitations the school came to.
+    kept: int = 0
     last_attended: date | None = None
     missed_in_a_row: int = 0
     teachers: int = 0
@@ -93,7 +101,7 @@ class SchoolAttendanceRow:
     def rate(self) -> int | None:
         if not self.invited:
             return None
-        return round(100 * self.attended / self.invited)
+        return round(100 * self.kept / self.invited)
 
     @property
     def is_drifting(self) -> bool:
@@ -190,7 +198,9 @@ def _attendance_of(cluster_id, schools, activities, register, fy: str) -> dict:
         # The older record of who came, kept on the activity itself.
         named = set(activity.attended_school_ids or [])
         came = {sid for sid, row in rows.items() if row["attended"]} | named
-        asked = {sid for sid, row in rows.items() if row["invited"]} | came
+        # A session from before invitations were recorded has no list; those
+        # who came are the only ones known to have been asked.
+        asked = {sid for sid, row in rows.items() if row["invited"]} or came
         if not came:
             # Delivered, and nobody ticked: the register was not taken. That
             # is not the same as an empty room, so it is counted against no
@@ -220,13 +230,15 @@ def _attendance_of(cluster_id, schools, activities, register, fy: str) -> dict:
         sessions.append(session)
 
         for school_id, school in members.items():
-            if school_id not in asked:
+            if school_id not in asked and school_id not in came:
                 continue
             attended = school_id in came
             timeline[school_id].append((held_on, attended))
             if session.fy != fy:
                 continue
-            school.invited += 1
+            if school_id in asked:
+                school.invited += 1
+                school.kept += 1 if attended else 0
             if attended:
                 school.attended += 1
                 row = rows.get(school_id) or {}
@@ -248,6 +260,7 @@ def _attendance_of(cluster_id, schools, activities, register, fy: str) -> dict:
     rows = list(members.values())
     invited_total = sum(s.invited for s in rows)
     attended_total = sum(s.attended for s in rows)
+    kept_total = sum(s.kept for s in rows)
     return {
         "fy": fy,
         "schools": rows,
@@ -263,9 +276,8 @@ def _attendance_of(cluster_id, schools, activities, register, fy: str) -> dict:
         "represented": sum(1 for s in rows if s.attended),
         "invited_total": invited_total,
         "attended_total": attended_total,
-        "rate": (
-            round(100 * attended_total / invited_total) if invited_total else None
-        ),
+        "kept_total": kept_total,
+        "rate": (round(100 * kept_total / invited_total) if invited_total else None),
         "teachers": sum(s.teachers for s in rows),
         "leaders": sum(s.leaders for s in rows),
         "alert_after": MISSED_IN_A_ROW_ALERT,

@@ -21,6 +21,7 @@ import (
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/memroom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -57,6 +58,9 @@ const (
 	// may name every school of a country.
 	mostAsked = 64 << 20
 )
+
+// tooBig marks the questions whose answers are not kept for their size.
+const tooBig = "too big:"
 
 // exact is for answers that nothing but the database changes.
 var exact = Policy{Keep: hold}
@@ -113,9 +117,13 @@ func (s *summaries) Query(ctx context.Context, sql string, args ...any) (pgx.Row
 		return s.pool.Query(ctx, sql, args...)
 	}
 	set, err := s.answer(ctx, key, sql, args)
+	if errors.Is(err, errTooBig) {
+		return s.pool.Query(ctx, sql, args...)
+	}
 	if err != nil {
 		return nil, err
 	}
+	memroom.Rows(ctx, int64(set.rows()))
 	return newReplay(set), nil
 }
 
@@ -125,6 +133,9 @@ func (s *summaries) QueryRow(ctx context.Context, sql string, args ...any) pgx.R
 		return s.pool.QueryRow(ctx, sql, args...)
 	}
 	set, err := s.answer(ctx, key, sql, args)
+	if errors.Is(err, errTooBig) {
+		return s.pool.QueryRow(ctx, sql, args...)
+	}
 	if err != nil {
 		return failedRow{err}
 	}
@@ -143,6 +154,9 @@ func (s *summaries) answer(ctx context.Context, key, sql string, args []any) (*r
 		return copied.value.(*rowset), nil //nolint:forcetypeassert // nothing else is kept under these keys
 	}
 	c.counts.figureMisses.Add(1)
+	if c.memory.get(tooBig+key) != nil {
+		return nil, errTooBig
+	}
 	var took time.Duration
 	copied, value, joined, err := c.flights.do(ctx, key, func(ctx context.Context) (*kept, any, error) {
 		copied, set, spent, err := s.make(ctx, key, sql, args)
@@ -166,8 +180,7 @@ func (s *summaries) answer(ctx context.Context, key, sql string, args []any) (*r
 		if err != nil {
 			return nil, err
 		}
-		set, err := gather(rows, math.MaxInt64)
-		return set, err
+		return gather(rows, largestShared)
 	}
 	if outer != nil {
 		if copied != nil {
@@ -177,7 +190,7 @@ func (s *summaries) answer(ctx context.Context, key, sql string, args []any) (*r
 		}
 	}
 	if !joined && copied != nil && took >= shares {
-		c.questions.note(ctx, key, s.name, sql, args, copied, took, c.opts.Now())
+		c.questions.note(ctx, c.opts.MemoryBytes, key, s.name, sql, args, copied, took, c.opts.Now())
 	}
 	return value.(*rowset), nil //nolint:forcetypeassert // make gives nothing else
 }
@@ -218,19 +231,19 @@ func (s *summaries) make(ctx context.Context, key, sql string, args []any) (*kep
 		}
 	}
 	began := time.Now()
-	limited := false
 	copied, value, err := c.make(ctx, func(ctx context.Context) (any, bool, error) {
-		rows, err := s.pool.Query(ctx, sql, args...)
+		rows, err := s.pool.Query(memroom.Uncounted(ctx), sql, args...)
 		if err != nil {
 			return nil, false, err
 		}
 		set, err := gather(rows, largestShared)
-		if errors.Is(err, errTooBig) {
-			limited, err = true, nil
-		}
-		return set, !limited, err
+		return set, true, err
 	})
 	took := time.Since(began)
+	if errors.Is(err, errTooBig) {
+		// The next one who asks reads it from the database straight away.
+		c.memory.put(tooBig+key, &kept{}, 0)
+	}
 	if err != nil {
 		return nil, nil, took, err
 	}
@@ -238,7 +251,7 @@ func (s *summaries) make(ctx context.Context, key, sql string, args []any) (*kep
 	if took >= shares || !isKnown {
 		c.questions.heavy.Store(sql, took >= shares)
 	}
-	if snapshot != "" && !limited && took >= stays && set.bytes <= largestStays {
+	if snapshot != "" && took >= stays && set.bytes <= largestStays {
 		c.keepStanding(key, s.name, set, c.tables.Load().of(sql).reads, snapshot, took)
 	}
 	if copied == nil || took < noticed {
@@ -339,6 +352,13 @@ func (c *Cache) keepStanding(key, name string, set *rowset, tables []string, sna
 	}()
 }
 
+// mark is a copy without what it holds: enough to tell whether it is still
+// current. The questions in use keep only this, so that the memory's limit is
+// the limit.
+func (k *kept) mark() *kept {
+	return &kept{era: k.era, count: k.count, tables: k.tables, made: k.made}
+}
+
 func (a *asking) used(key string, now time.Time) {
 	a.mu.Lock()
 	if q := a.in[key]; q != nil {
@@ -348,11 +368,11 @@ func (a *asking) used(key string, now time.Time) {
 }
 
 // note remembers a slow question, to work it out again when it changes.
-func (a *asking) note(ctx context.Context, key, name, sql string, args []any, copied *kept, took time.Duration, now time.Time) {
+func (a *asking) note(ctx context.Context, limit int64, key, name, sql string, args []any, copied *kept, took time.Duration, now time.Time) {
 	weight := int64(256)
 	for _, arg := range args {
 		if v := reflect.ValueOf(arg); v.IsValid() && v.Kind() == reflect.Slice {
-			weight += int64(v.Len()) * 32
+			weight += int64(v.Len()) * 48
 		}
 	}
 	a.mu.Lock()
@@ -362,7 +382,7 @@ func (a *asking) note(ctx context.Context, key, name, sql string, args []any, co
 	}
 	q := a.in[key]
 	if q == nil {
-		if len(a.in) >= mostInUse || a.weight+weight > mostAsked {
+		if len(a.in) >= mostInUse || a.weight+weight > min(mostAsked, limit/2) {
 			return
 		}
 		q = &question{name: name, sql: sql, args: ownArgs(args), weight: weight, country: context.WithoutCancel(ctx)}
@@ -371,7 +391,7 @@ func (a *asking) note(ctx context.Context, key, name, sql string, args []any, co
 	}
 	q.asked.Store(now.UnixNano())
 	q.took.Store(int64(took))
-	q.answer.Store(copied)
+	q.answer.Store(copied.mark())
 }
 
 // ownArgs copies the lists in args: their owner may use them again.
@@ -464,7 +484,7 @@ func (c *Cache) readEarlier(ctx context.Context) {
 // renew works a question out again without counting as somebody's asking.
 func (s *summaries) renew(ctx context.Context, key string, q *question) (*rowset, error) {
 	if copied := s.c.memory.get(key); s.c.judge(copied, exact, "") == usable {
-		q.answer.Store(copied)
+		q.answer.Store(copied.mark())
 		return copied.value.(*rowset), nil //nolint:forcetypeassert // as in answer
 	}
 	copied, value, _, err := s.c.flights.do(ctx, key, func(ctx context.Context) (*kept, any, error) {
@@ -472,10 +492,10 @@ func (s *summaries) renew(ctx context.Context, key string, q *question) (*rowset
 		return copied, set, err
 	})
 	if err != nil {
-		return nil, err
+		return nil, err // too big now, for one: it leaves when nobody asks
 	}
 	if copied != nil {
-		q.answer.Store(copied)
+		q.answer.Store(copied.mark())
 	}
 	return value.(*rowset), nil //nolint:forcetypeassert // as in answer
 }

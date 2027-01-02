@@ -6,6 +6,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workcount"
 )
 
 // The Projects tab of a profile of many schools (profile_intelligence.
@@ -99,12 +100,12 @@ SELECT project_id, sum(max_schools) FROM project_staff_capacity WHERE project_id
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	args := []any{projectIDs, ids, l.fy, rules.Engine.NotInPlanStatuses, rules.Engine.CompletedWorkStatuses}
+	args := []any{projectIDs, ids, l.fy, workcount.Rules.Planned, rules.Engine.CompletedWorkStatuses}
 	inWindow := l.window.sql(&args)
 	rows, err = s.db.Query(ctx, `
 SELECT a.project_id, count(a.id), count(a.id) FILTER (WHERE a.status = ANY($5))
 FROM activity a WHERE a.project_id = ANY($1) AND a.school_id = ANY($2) AND a.fy = $3 AND a.deleted_at IS NULL
-  AND NOT (a.status = ANY($4)) AND `+inWindow+` GROUP BY 1`, args...)
+  AND a.status = ANY($4) AND `+workcount.Dated("a")+` AND `+inWindow+` GROUP BY 1`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("schoolprofile: reading the projects' work: %w", err)
 	}
@@ -135,7 +136,8 @@ FROM activity a WHERE a.project_id = ANY($1) AND a.school_id = ANY($2) AND a.fy 
 			}
 		}
 		p.current, p.previous = pyMean(current), pyMean(previous)
-		p.verdict = pr.book.overallChange(p.previous, p.current)
+		was, now, _ := matched(previous, current)
+		p.verdict = pr.book.overallChange(was, now)
 	}
 	return out, nil
 }

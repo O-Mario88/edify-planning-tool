@@ -29,13 +29,26 @@ var oversightGroups = desk.Choices{{"directors", "Country Directors"}, {"leads",
 // the people who report to them, never field work.
 var directorMeetings = []string{"REGIONAL_CD_MEETING", "REGIONAL_STRATEGY_MEETING", "REGIONAL_COUNTRY_REVIEW", "REGIONAL_QUARTERLY_REVIEW"}
 
-// scheduleForm is the Regional Program Lead's one form for every kind of
-// oversight: what, when, which countries and who. A field shows only when the
+// form is what differs in the one Schedule form of the positions that have
+// it: whom they meet, and the usual activity of a kind of work.
+type form struct {
+	groups desk.Choices
+	usual  map[string]string
+}
+
+var forms = map[string]form{
+	orgstructure.RPL: {oversightGroups, map[string]string{"visit": "REGIONAL_JOINT_FIELD_VISIT", "meeting": "REGIONAL_CD_MEETING", "training": "REGIONAL_PL_TRAINING"}},
+	orgstructure.RVP: {oversightGroups, map[string]string{"visit": "REGIONAL_JOINT_FIELD_VISIT", "meeting": "REGIONAL_CD_MEETING", "training": "REGIONAL_PL_TRAINING"}},
+	orgstructure.RETL: {desk.Choices{{"coordinators", "Project Coordinators"}, {"directors", "Country Directors"}, {"leads", "Program Leads"}, {"assessors", "Impact Assessment"}, {groupPartners, "Training partners"}},
+		map[string]string{"visit": "REGIONAL_COUNTRY_SUPPORT", "meeting": "REGIONAL_PLANNING_MEETING", "training": "REGIONAL_TRAINING_OF_TRAINERS", "workshop": "REGIONAL_MULTI_COUNTRY_WORKSHOP"}},
+}
+
+// scheduleForm is a regional lead's one form for every kind of work: what, when, which countries and who. A field shows only when the
 // activity chosen needs it, and the rest waits under More choices.
-func (s *Service) scheduleForm(c *desk.Call, position string, in []orgstructure.Country) (*screensv1.PageDrawer, error) {
+func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country, position string, f form) (*screensv1.PageDrawer, error) {
 	q := c.Query
 	type line struct{ ID, Name, Code, Category string }
-	list, err := desk.Rows[line](c, `SELECT i.id, i.display_name, i.stable_code, i.programme_category FROM activity_catalogue_item i WHERE i.status = 'active' AND i.workflow_kind = 'field_event' AND i.non_school_allowed AND i.stable_code LIKE 'REGIONAL%' AND i.stable_code <> ALL($1) ORDER BY i.display_name, i.id`, orgstructure.ClosedActivities(orgstructure.RPL))
+	list, err := desk.Rows[line](c, `SELECT i.id, i.display_name, i.stable_code, i.programme_category FROM activity_catalogue_item i WHERE i.status = 'active' AND i.workflow_kind = 'field_event' AND i.non_school_allowed AND i.stable_code LIKE 'REGIONAL%' AND i.stable_code <> ALL($1) ORDER BY i.display_name, i.id`, orgstructure.ClosedActivities(position))
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +72,7 @@ func (s *Service) scheduleForm(c *desk.Call, position string, in []orgstructure.
 	}
 	// A link may name a kind of work: its usual activity is chosen, and can
 	// be changed.
-	usual := map[string]string{"visit": "REGIONAL_JOINT_FIELD_VISIT", "meeting": "REGIONAL_CD_MEETING", "training": "REGIONAL_PL_TRAINING"}[q.Get("kind")]
+	usual := f.usual[q.Get("kind")]
 	for _, x := range list {
 		if item == "" && x.Code == usual {
 			item = x.ID
@@ -76,10 +89,10 @@ func (s *Service) scheduleForm(c *desk.Call, position string, in []orgstructure.
 		ticked = ids
 	}
 	groups := []string{}
-	if g := q.Get("group"); oversightGroups.Has(g) && q.Get("person") == "" {
+	if g := q.Get("group"); f.groups.Has(g) && q.Get("person") == "" {
 		groups = []string{g}
 	} else if q.Get("country") != "" && q.Get("person") == "" {
-		groups = []string{"directors"}
+		groups = []string{f.groups[0][0]}
 	}
 	staff, err := s.Assignees(c, in)
 	if err != nil {
@@ -118,7 +131,7 @@ func (s *Service) scheduleForm(c *desk.Call, position string, in []orgstructure.
 		desk.Select("item", "What", item, true, activities.Options("Choose the activity")),
 		desk.Checks("countries", "Countries", ticked, countryChoices(in).Options("")),
 		day, clock("time", "Start time", "", true, "24 hours."), number("minutes", "Length in minutes", "60", 10, 720, true, ""),
-		when(help(desk.Checks("groups", "Who", groups, oversightGroups.Options("")), "Everybody in that post, in the countries ticked."), "item", others...),
+		when(help(desk.Checks("groups", "Who", groups, f.groups.Options("")), "Everybody in that post, in the countries ticked."), "item", others...),
 		when(desk.Checks("required", "Or name people", picked(staff), staff.Options("")), "item", others...),
 		// Coaching is for Program Leads alone, so it offers nobody else.
 		when(help(desk.Checks(coachedGroup, "Who", everyLead, desk.Choices{{"leads", "Program Leads"}}.Options("")), "Every Program Lead of the countries ticked."), "item", coach...),
