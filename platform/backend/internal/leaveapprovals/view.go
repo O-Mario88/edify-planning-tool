@@ -2,6 +2,7 @@ package leaveapprovals
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/decisionlog"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/peopledirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
 
@@ -180,7 +182,7 @@ func page(strip *decisionlog.Strip, q, kind, status string, f figures, queue []l
 	blocks = append(blocks, panel("Approval Queue ("+strconv.Itoa(len(queue))+")", text("Sort: Oldest First")))
 	items := []*screensv1.PagePanelItem{}
 	for _, l := range queue {
-		items = append(items, text(initials(l.staffName)), text(l.staffName), text(l.status), text(l.staffRole+" · "+country(l.staffCountry)),
+		items = append(items, text(initials(l.staffName)), text(l.staffName), text(l.status), text(peopledirectory.RoleLabel(l.staffRole)+" · "+country(l.staffCountry)),
 			text(title(l.kind)), text(tail(l.start)+" → "+tail(l.end)), text("Days: "+charged(l.charged)+" working"))
 	}
 	blocks = append(blocks, panel("", items...), detail(*chosen))
@@ -198,6 +200,15 @@ func tail(s string) string {
 	return string(r[min(5, len(r)):])
 }
 
+// counted is a list of labels, each with the words or the count beside it.
+func counted(pairs ...string) *screensv1.PagePanelItem {
+	rows := []*screensv1.PageDataRow{}
+	for i := 0; i+1 < len(pairs); i += 2 {
+		rows = append(rows, &screensv1.PageDataRow{Label: pairs[i], Value: pairs[i+1]})
+	}
+	return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Rows{Rows: &screensv1.PageDataRows{Rows: rows}}}
+}
+
 // detail is the Leave Request Details card.
 func detail(c selected) *screensv1.PageBlock {
 	l, im := c.leave, c.impact
@@ -209,7 +220,7 @@ func detail(c selected) *screensv1.PageBlock {
 	if reason == "" {
 		reason = "No description notes provided."
 	}
-	items := []*screensv1.PagePanelItem{text(initials(l.staffName)), heading(l.staffName), text(l.staffRole + " · " + l.staffEmail),
+	items := []*screensv1.PagePanelItem{text(initials(l.staffName)), heading(l.staffName), text(peopledirectory.RoleLabel(l.staffRole) + " · " + l.staffEmail),
 		text(title(l.kind)), text(strings.ToUpper(l.status)),
 		text("Start Date"), text(l.start), text("End Date"), text(l.end), text("Working Days"), text(charged(l.charged) + " days"),
 		text("Remaining Balance"), text(balance), text("Reason / Notes"), text(reason), text("Coverage Assignee")}
@@ -221,15 +232,23 @@ func detail(c selected) *screensv1.PageBlock {
 	if len(c.cover) > 0 {
 		items = append(items, text("Change Assignee"))
 	}
-	items = append(items, text("Auto-Access Transfer"), text("Will Transfer"), text("Will Transfer"), text("Will Transfer"), text("Will Transfer"),
-		text("Conflict Check Summary"), text("Holiday Overlap Check"), text("Blackout Overlap Check"), text("Activities Impacted"),
-		text("Team Capacity Safe"), text("Affected Work Items"),
-		// Each count is read beside the label before it.
-		&screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Rows{Rows: &screensv1.PageDataRows{Rows: []*screensv1.PageDataRow{
-			{Label: "Live impact analysis", Value: strconv.Itoa(im.activities)}, {Label: "Activities", Value: strconv.Itoa(im.planning)},
-			{Label: "Plan Items", Value: strconv.Itoa(im.partner)}, {Label: "Partner Work", Value: strconv.Itoa(im.funds)},
-			{Label: "Fund Requests", Value: strconv.Itoa(im.due)}}}}},
-		text("My Plan Due"))
+	found := func(kinds ...string) string {
+		for _, x := range c.conflicts {
+			if slices.Contains(kinds, x.kind) {
+				return "Check"
+			}
+		}
+		return "Clear"
+	}
+	// The old template says each check's result with a dot's colour, and
+	// writes each count above its label; here each is a row of words.
+	items = append(items,
+		text("Auto-Access Transfer"), counted("Dashboards", "Will Transfer", "Planning", "Will Transfer", "My Plan", "Will Transfer",
+			"Clusters", "Will Transfer"),
+		text("Conflict Check Summary"), counted("Holiday Overlap Check", found("public_holiday"), "Blackout Overlap Check", found("blackout_date"),
+			"Activities Impacted", found("activity_during_leave")),
+		text("Affected Work Items"), counted("Activities", strconv.Itoa(im.activities), "Plan Items", strconv.Itoa(im.planning),
+			"Partner Work", strconv.Itoa(im.partner), "Fund Requests", strconv.Itoa(im.funds), "My Plan Due", strconv.Itoa(im.due)))
 	if l.status == "pending" {
 		items = append(items, text("Return for Clarification"), text("Reject"))
 	}

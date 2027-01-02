@@ -436,10 +436,10 @@ export function GpsCaptureModal({
               <LocateFixed className="h-5 w-5 text-sky-300" aria-hidden="true" />
             </span>
             <div>
-              <h2 className="text-[17px] font-bold leading-snug text-white" style={{ color: '#ffffff' }}>
+              <h2 className="text-[17px] font-bold leading-snug !text-white">
                 {isUpdate ? 'Update GPS Coordinates' : 'Capture School GPS Coordinates'}
               </h2>
-              <p className="text-[12px] text-sky-200" style={{ color: '#bae6fd' }}>
+              <p className="text-[12px] !text-sky-200">
                 {schoolName} · School ID {schoolCode || '—'}
               </p>
             </div>

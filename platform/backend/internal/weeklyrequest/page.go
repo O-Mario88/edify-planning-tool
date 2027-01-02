@@ -236,7 +236,7 @@ func (v *view) card() []*screensv1.PageBlock {
 	if w == nil {
 		head.Items = []*screensv1.PagePanelItem{text(title), text("No activities scheduled for this week."),
 			text("The fund request populates automatically the moment an activity is scheduled in My Plan — nothing to generate manually."),
-			links(link("Open My Plan", "/my-plan")), text(helpLine + " Learn more")}
+			links(link("Open My Plan", "/my-plan")), text(helpLine), links(link("Learn more", "/help"))}
 		return []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Panel{Panel: head}}}
 	}
 	head.Items = []*screensv1.PagePanelItem{text(chip(w)), text(title)}

@@ -32,6 +32,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todos"
@@ -101,7 +102,7 @@ var rules = func() (r struct {
 }()
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("todaypage: " + err.Error())
 	}
@@ -151,7 +152,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, _ ur
 	}
 	var cleared int
 	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM command_center_today_action
-WHERE user_id = $1 AND (created_at AT TIME ZONE 'Africa/Nairobi')::date = $2::date`, p.UserID, day).Scan(&cleared); err != nil {
+WHERE user_id = $1 AND (created_at AT TIME ZONE '`+homecountry.ZoneName+`')::date = $2::date`, p.UserID, day).Scan(&cleared); err != nil {
 		return nil, true, fmt.Errorf("todaypage: counting what was cleared today: %w", err)
 	}
 	var waiting []todos.Row

@@ -332,7 +332,7 @@ func (s *Service) ExportFile(ctx context.Context, p auth.Principal, query url.Va
 		return "", nil, true, err
 	}
 	var buf bytes.Buffer
-	if err := workbook.Write(&buf, append(sheets, budget)); err != nil {
+	if err := workbook.WriteIn(ctx, &buf, append(sheets, budget)); err != nil {
 		return "", nil, true, err
 	}
 	return "my_plan_export.xlsx", buf.Bytes(), true, nil

@@ -11,22 +11,24 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 const (
-	planningGate   = "/planning"
-	clusterGate    = "/clusters/x"
-	scoringPath    = "/cluster-oversight/scoring"
-	mayServe       = "cluster.catchmentManage"
-	notServing     = "Only a Country Director or Admin approves the districts a cluster serves."
-	notEnding      = "Only a Country Director or Admin changes the districts a cluster serves."
-	othersCluster  = "That cluster belongs to another staff member. Ask them, or transfer it through the cluster-transfer workflow."
-	noCluster      = "Cluster not found"
-	oversightOnly  = "You have read-only supervisory oversight of this record. Operational planning must be completed by the responsible CCEO."
-	updateRefused  = "Failed to update cluster: "
-	defaultCountry = "Uganda"
+	planningGate  = "/planning"
+	clusterGate   = "/clusters/x"
+	scoringPath   = "/cluster-oversight/scoring"
+	mayServe      = "cluster.catchmentManage"
+	notServing    = "Only a Country Director or Admin approves the districts a cluster serves."
+	notEnding     = "Only a Country Director or Admin changes the districts a cluster serves."
+	othersCluster = "That cluster belongs to another staff member. Ask them, or transfer it through the cluster-transfer workflow."
+	noCluster     = "Cluster not found"
+	oversightOnly = "You have read-only supervisory oversight of this record. Operational planning must be completed by the responsible CCEO."
+	updateRefused = "Failed to update cluster: "
 )
+
+var defaultCountry = homecountry.Name
 
 var clusterTypes = desk.Choices{{"mixed", "Mixed (default)"}, {"primary", "Primary only"}, {"secondary", "Secondary only"}}
 

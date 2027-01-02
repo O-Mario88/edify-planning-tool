@@ -178,7 +178,7 @@ func (s *Service) export(ctx context.Context, p auth.Principal, name string, que
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	var buf bytes.Buffer
-	if err := workbook.Write(&buf, sheets); err != nil {
+	if err := workbook.WriteIn(ctx, &buf, sheets); err != nil {
 		return "", nil, true, fail("writing the workbook", err)
 	}
 	tab, fy := q.Get("tab"), q.Get("fy")

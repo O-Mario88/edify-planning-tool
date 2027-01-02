@@ -16,6 +16,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teams"
 )
 
@@ -129,7 +130,7 @@ func saveDistricts(c *desk.Call, user, role string) error {
 	} else {
 		staff = cuid.New()
 		_, err = c.Exec(`INSERT INTO staff_profile (id, user_id, title, country, primary_district_id, onboarding_state, environment, source, created_at, updated_at)
-VALUES ($1, $2, $3, 'Uganda', $4, 'pending', 'production', 'manual_upload', $5, $5)`, staff, user, role, home, c.Now)
+VALUES ($1, $2, $3, '`+homecountry.SQLName+`', $4, 'pending', 'production', 'manual_upload', $5, $5)`, staff, user, role, home, c.Now)
 	}
 	if err != nil {
 		return fmt.Errorf("admindesk: the staff profile: %w", err)

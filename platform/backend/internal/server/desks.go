@@ -20,8 +20,10 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/debriefdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/edtech"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/findingdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/formdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/helpdesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrdesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iadesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iaframework"
@@ -51,16 +53,16 @@ import (
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
-func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service) *desk.Desk {
-	zone, err := time.LoadLocation("Africa/Kampala")
+func pageDesk(countries importbatch.Countries, pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service) *desk.Desk {
+	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		zone = time.FixedZone("EAT", 3*60*60)
+		zone = homecountry.Zone()
 	}
 	d := &desk.Desk{Pool: pool, Push: push, Live: live, Logger: logger, Now: time.Now, Zone: zone}
 	schools := schooldesk.New(save, partneroversight.NewService(pool, time.Now), notificationcenter.NewWriter(pool, time.Now), clusterStaff(pool, logger), joins)
 	schools.Offer(d)
 	schools.Draw(d)
-	d.Add((&importbatch.Desk{Files: files, Places: schools}).Routes()...)
+	d.Add((&importbatch.Desk{Files: files, Places: schools, Countries: countries}).Routes()...)
 	scores := &ssadesk.Service{Schools: schools}
 	scores.Draw(d)
 	scores.Offer(d)
@@ -72,7 +74,8 @@ func pageDesk(pool *pgxpool.Pool, save *activities.Service, push activities.Noti
 	learning := &pddesk.Service{Files: files}
 	aims := &targetdesk.Service{Files: files, Save: save, Reviews: iaframework.Framework{DB: pool, Push: push, Logger: logger, Now: time.Now}}
 	aims.Draw(d)
-	verifying := &iadesk.Service{Scores: scores}
+	d.Add((&findingdesk.Service{Reviews: aims.Reviews}).Routes()...)
+	verifying := &iadesk.Service{Scores: scores, Reviews: aims.Reviews}
 	verifying.Draw(d)
 	d.Add((&bulkcompletion.Desk{Files: files, Work: save, Verifies: verifying}).Routes()...)
 	plans := &plandesk.Service{Plans: save, Joins: joins}

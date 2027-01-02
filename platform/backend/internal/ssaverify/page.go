@@ -29,6 +29,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/decisionlog"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -64,7 +65,7 @@ var rules = func() (r struct {
 }()
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Kampala")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic(fmt.Sprintf("ssaverify: loading the zone: %v", err))
 	}

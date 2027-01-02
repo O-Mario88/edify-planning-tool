@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolplanning"
@@ -19,7 +20,7 @@ import (
 // thing planned, else a hand-over still with its Partner, else one handed
 // back, else the latest work done.
 
-var kampala = time.FixedZone("EAT", 3*60*60)
+var kampala = homecountry.Zone()
 
 // projectActivity is one project activity at a school.
 type projectActivity struct {

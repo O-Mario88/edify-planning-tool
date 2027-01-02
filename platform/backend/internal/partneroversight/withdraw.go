@@ -17,6 +17,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -340,8 +341,8 @@ func withdrawForm(pv preview, request bool, partners []*screensv1.DrawerOption) 
 		[2]string{"Scheduled for", scheduled},
 		[2]string{"Current state", djangoTitle(strings.ReplaceAll(first(pv.activityStatus, pv.assignmentStatus), "_", " "))},
 	), dHeading("Impact"),
-		dText("Planned cost on this work UGX "+intcomma(pv.plannedCost)),
-		dText("Leaves the live budget UGX "+intcomma(pv.budgetRemoved)))
+		dText("Planned cost on this work "+homecountry.Currency+" "+intcomma(pv.plannedCost)),
+		dText("Leaves the live budget "+homecountry.Currency+" "+intcomma(pv.budgetRemoved)))
 	if pv.cancelled {
 		whose := "The partner's scheduled activity"
 		if !pv.dated {

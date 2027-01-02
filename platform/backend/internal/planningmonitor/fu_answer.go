@@ -2,6 +2,7 @@ package planningmonitor
 
 import (
 	"context"
+	"math"
 	"slices"
 	"time"
 
@@ -54,7 +55,8 @@ type FollowUpGap struct {
 	Lead, Officer, School      string
 }
 
-// Schools are the schools still in the gap, worst first.
+// Schools are the schools still in the gap, worst first; only the school a
+// follow-up names, when it names one.
 func (g FollowUpGap) Schools(ctx context.Context, db schooldirectory.Querier, now time.Time, limit int) ([]string, error) {
 	issue, ok := cpoIssueOf(g.Issue)
 	if !ok {
@@ -74,6 +76,14 @@ func (g FollowUpGap) Schools(ctx context.Context, db schooldirectory.Querier, no
 		date(local.Year(), local.Month(), local.Day()))
 	if err != nil {
 		return nil, err
+	}
+	if g.School != "" {
+		// A follow-up about one school asks about that school alone.
+		schools, _ := figures.affected(issue, math.MaxInt)
+		if slices.Contains(schools, g.School) {
+			return []string{g.School}, nil
+		}
+		return nil, nil
 	}
 	schools, _ := figures.affected(issue, limit)
 	return schools, nil

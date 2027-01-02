@@ -319,6 +319,258 @@
   "returned"
  ],
  "group_min": 3,
+ "handoffs": {
+  "invoice_labels": {
+   "advance": "50% Advance Invoice",
+   "clearance": "Completed Work Invoice"
+  },
+  "lead_categories": [
+   [
+    "wfr-appr-",
+    "Finance & Budget"
+   ],
+   [
+    "adv-plakt-",
+    "Finance & Budget"
+   ],
+   [
+    "plrev-",
+    "Programme Implementation"
+   ],
+   [
+    "pl-analytics-",
+    "Programme Implementation"
+   ],
+   [
+    "core-team-",
+    "Programme Implementation"
+   ],
+   [
+    "team-sfid-backlog",
+    "Programme Implementation"
+   ],
+   [
+    "leave-",
+    "Team Leadership"
+   ],
+   [
+    "debrief-escalated-",
+    "Team Leadership"
+   ],
+   [
+    "debrief-recommendation-",
+    "Team Leadership"
+   ],
+   [
+    "debrief-support-",
+    "Team Leadership"
+   ],
+   [
+    "debrief-restricted-",
+    "Team Leadership"
+   ],
+   [
+    "team-risk-",
+    "Performance & Coaching"
+   ],
+   [
+    "team-catchup-queue",
+    "Performance & Coaching"
+   ],
+   [
+    "pd-review-",
+    "Performance & Coaching"
+   ],
+   [
+    "cdflag-",
+    "Collaboration"
+   ],
+   [
+    "cpofu-",
+    "Team Leadership"
+   ],
+   [
+    "cce-feedback-",
+    "Collaboration"
+   ],
+   [
+    "visitreq-",
+    "Collaboration"
+   ],
+   [
+    "pinv-",
+    "Finance & Budget"
+   ]
+  ],
+  "pd_funded_types": [
+   "fully_funded",
+   "partially_funded"
+  ],
+  "pd_own": {
+   "approved_unfunded": [
+    "Confirm PD Enrollment",
+    "Your request was approved for",
+    "Confirm Enrollment",
+    "medium"
+   ],
+   "bamboohr_confirmed": [
+    "Submit PD Accountability",
+    "Submit receipts and NetSuite Expense ID for",
+    "Submit",
+    "high"
+   ],
+   "certificate_uploaded": [
+    "Confirm BambooHR Upload",
+    "Confirm the BambooHR upload for",
+    "Confirm",
+    "medium"
+   ],
+   "disbursed": [
+    "Confirm PD Enrollment",
+    "Funds were disbursed for",
+    "Confirm Enrollment",
+    "medium"
+   ],
+   "ended": [
+    "Mark PD Course Complete",
+    "The course period has ended for",
+    "Mark Complete",
+    "high"
+   ],
+   "enrollment_pending": [
+    "Confirm PD Enrollment",
+    "Enrollment is pending for",
+    "Confirm Enrollment",
+    "medium"
+   ],
+   "marked_complete": [
+    "Upload PD Certificate",
+    "Upload your completion certificate for",
+    "Upload",
+    "high"
+   ],
+   "returned_by_hr": [
+    "Fix Returned PD Request",
+    "HR returned",
+    "Fix & Resubmit",
+    "high"
+   ],
+   "returned_by_supervisor": [
+    "Fix Returned PD Request",
+    "Your supervisor returned",
+    "Fix & Resubmit",
+    "high"
+   ]
+  },
+  "pd_review": {
+   "accountability_submitted": [
+    "Clear PD Accountability",
+    "Accountability awaits clearance for",
+    "Clear",
+    "medium"
+   ],
+   "approved_pending_funding": [
+    "Disburse PD Funds",
+    "Disbursement is due for",
+    "Disburse",
+    "high"
+   ],
+   "awaiting_hr_signoff": [
+    "Sign Off PD Completion",
+    "Ready for HR sign-off:",
+    "Sign Off",
+    "medium"
+   ],
+   "pending_exception": [
+    "Review PD Funding Exception",
+    "Exception approval needed for",
+    "Review",
+    "critical"
+   ],
+   "submitted_to_cd": [
+    "Authorize PD Request (Country Director)",
+    "Country Director authorization needed for",
+    "Review",
+    "high"
+   ],
+   "submitted_to_hr": [
+    "Review PD Request (HR)",
+    "HR approval needed for",
+    "Review",
+    "high"
+   ],
+   "submitted_to_supervisor": [
+    "Review PD Request",
+    "Approve or return",
+    "Review",
+    "high"
+   ]
+  },
+  "recommended_labels": {
+   "baseline_ssa": "SSA Visit",
+   "cluster_meeting": "Cluster Meeting",
+   "cluster_training": "Cluster Training",
+   "core_training": "Core Training",
+   "core_visit": "Core Visit",
+   "data_cleanup": "Data Cleanup",
+   "finance_follow_up": "Finance Follow-Up",
+   "follow_up_visit": "Follow-Up Visit",
+   "leadership_follow_up": "Leadership Follow-Up",
+   "no_further_action": "No Further Action",
+   "partner_coaching": "Partner Coaching",
+   "school_visit": "School Visit",
+   "ssa_refresh": "SSA Refresh"
+  },
+  "restricted_labels": {
+   "data_integrity": "Serious Data Integrity Issue",
+   "fraud": "Fraud or Misuse of Funds",
+   "other": "Other",
+   "partner_misconduct": "Major Partner Misconduct",
+   "safeguarding": "Safeguarding",
+   "school_complaint": "Severe School Complaint",
+   "staff_safety": "Serious Staff Safety Issue"
+  },
+  "restricted_routing": {
+   "data_integrity": [
+    "ImpactAssessment",
+    "CountryDirector"
+   ],
+   "fraud": [
+    "CountryDirector",
+    "Accountant"
+   ],
+   "other": [
+    "CountryDirector"
+   ],
+   "partner_misconduct": [
+    "CountryDirector"
+   ],
+   "safeguarding": [
+    "HumanResources",
+    "CountryDirector"
+   ],
+   "school_complaint": [
+    "CountryDirector"
+   ],
+   "staff_safety": [
+    "HumanResources",
+    "CountryDirector"
+   ]
+  },
+  "support_labels": {
+   "budget": "Budget Support",
+   "hr_support": "HR Support",
+   "intervention_guidance": "Intervention Guidance",
+   "leadership_decision": "Leadership Decision",
+   "partner": "Partner Support",
+   "policy_clarification": "Policy Clarification",
+   "ssa_data": "SSA/Data Support",
+   "technical": "Technical Support",
+   "training_materials": "Training Materials",
+   "transport": "Transport Support",
+   "workload": "Workload Support"
+  }
+ },
  "ia": {
   "category": "Data Quality & Verification",
   "collection_blocked_rows_days": 30,
@@ -425,6 +677,13 @@
   ],
   "coaching_category": "Performance & Coaching",
   "coaching_row_limit": 8,
+  "conversation_window_labels": {
+   "mid_year": "mid-year",
+   "priority_setting": "FY priority setting",
+   "q1": "Q1",
+   "q3": "Q3",
+   "year_end": "end-of-year"
+  },
   "conversation_windows": [
    "q1",
    "mid_year",

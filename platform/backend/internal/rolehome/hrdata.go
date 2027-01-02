@@ -16,6 +16,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/debriefs"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrregister"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrtoday"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -23,7 +24,7 @@ import (
 
 const (
 	// localDay reads a moment as a day where the work is.
-	localDay = " AT TIME ZONE 'Africa/Kampala')::date"
+
 	// A pulse result stays hidden under this many answers, so that no one's
 	// own can be worked out from a small group.
 	pulseFloor    = 5
@@ -38,6 +39,8 @@ const (
 	deadlinesShown  = 8
 	ratedCountries  = 5
 )
+
+var localDay = " AT TIME ZONE '" + homecountry.ZoneName + "')::date"
 
 type named struct {
 	key, label string
@@ -742,7 +745,7 @@ func (d *people) readLeave(ctx context.Context) error {
 	if err := d.db.QueryRow(ctx, `SELECT count(*) FROM leave l JOIN staff_profile sp ON sp.id = l.staff_id
  WHERE l.staff_id = ANY($1) AND l.status = 'approved' AND l.start_date <= $3 AND l.end_date >= $2 AND EXISTS (SELECT 1 FROM activity a
   WHERE a.responsible_staff_id IN (sp.id, sp.user_id) AND a.deleted_at IS NULL AND a.status <> ALL('{cancelled,completed,closed}')
-   AND to_char(a.scheduled_date AT TIME ZONE 'Africa/Kampala', 'YYYY-MM-DD') BETWEEN l.start_date AND l.end_date)`,
+   AND to_char(a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`', 'YYYY-MM-DD') BETWEEN l.start_date AND l.end_date)`,
 		d.ids, iso(d.today), iso(d.today.AddDate(0, 0, 7))).Scan(&d.clashes); err != nil {
 		return fmt.Errorf("rolehome: counting the leave over booked work: %w", err)
 	}

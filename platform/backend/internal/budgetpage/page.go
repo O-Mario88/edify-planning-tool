@@ -9,6 +9,7 @@ import (
 	"time"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -40,7 +41,7 @@ func (v view) amountCompact(n int64) string { return compactIn(v.code(), n) }
 
 func (v view) code() string {
 	if v.currency == "" {
-		return "UGX"
+		return homecountry.Currency
 	}
 	return v.currency
 }

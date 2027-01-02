@@ -13,7 +13,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 )
 
 //go:embed rules.json
@@ -87,7 +89,7 @@ func share(n, total int) *float64 {
 }
 
 func (s *Service) programme(ctx context.Context, countries []string, fy string, today time.Time) (map[string]Programme, error) {
-	return cached(s, "programme/"+fy+"/"+strings.Join(countries, ","), func() (map[string]Programme, error) {
+	return cached(ctx, s, "programme/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) (map[string]Programme, error) {
 		out := map[string]Programme{}
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
  done AS MATERIALIZED (SELECT DISTINCT school_id, activity_type = ANY($5::text[]) AS trains, activity_type = ANY($6::text[]) AS visits FROM work
@@ -195,7 +197,7 @@ type Month struct {
 }
 
 func (s *Service) months(ctx context.Context, countries []string, fy string, today time.Time) ([]Month, error) {
-	return cached(s, "months/"+fy+"/"+strings.Join(countries, ","), func() ([]Month, error) {
+	return cached(ctx, s, "months/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) ([]Month, error) {
 		rows, err := s.db.Query(ctx, `WITH `+work+` SELECT w.country, COALESCE(EXTRACT(month FROM w.planned_date)::int, w.month), count(*) FILTER (WHERE w.status <> ALL($4::text[])),
   count(*) FILTER (WHERE w.status = ANY($3::text[])), count(*) FILTER (WHERE w.status = ANY($5::text[]) AND w.planned_date < $6::date)
  FROM work w WHERE w.country = ANY($1::text[]) AND COALESCE(EXTRACT(month FROM w.planned_date)::int, w.month) BETWEEN 1 AND 12 GROUP BY 1, 2`,
@@ -230,7 +232,7 @@ func (m Money) use() *float64 {
 }
 
 func (s *Service) money(ctx context.Context, countries []string, fy string) (map[string]Money, error) {
-	return cached(s, "money/"+fy+"/"+strings.Join(countries, ","), func() (map[string]Money, error) {
+	return cached(ctx, s, "money/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) (map[string]Money, error) {
 		out := map[string]Money{}
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
  paid AS (SELECT w.country, sum(ar.amount) AS requested, sum(ar.disbursed_amount) AS paid, sum(ar.accounted_amount) AS accounted
@@ -266,7 +268,7 @@ type People struct {
 }
 
 func (s *Service) people(ctx context.Context, countries []string, fy string, today time.Time) (map[string]People, error) {
-	return cached(s, "people/"+fy+"/"+strings.Join(countries, ","), func() (map[string]People, error) {
+	return cached(ctx, s, "people/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) (map[string]People, error) {
 		out := map[string]People{}
 		// A leave's days are kept as text, so they compare as text.
 		rows, err := s.db.Query(ctx, `WITH staff AS MATERIALIZED (SELECT sp.id, al.country_id::text AS country FROM staff_profile sp
@@ -313,7 +315,7 @@ type Lending struct {
 }
 
 func (s *Service) lending(ctx context.Context, countries []string, fy string, now time.Time) (map[string]Lending, error) {
-	return cached(s, "lending/"+fy+"/"+strings.Join(countries, ","), func() (map[string]Lending, error) {
+	return cached(ctx, s, "lending/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) (map[string]Lending, error) {
 		rows, err := s.db.Query(ctx, `WITH `+placed+` SELECT p.country, l.id, l.status, l.ia_validation_status = 'pending' AND l.status IN ('disbursed', 'active', 'repaid')
  FROM bt_mfi_loan l JOIN placed p ON p.id = l.school_id WHERE l.deleted_at IS NULL AND $2::text <> ''`, countries, fy)
 		if err != nil {
@@ -373,7 +375,7 @@ type Technology struct {
 }
 
 func (s *Service) technology(ctx context.Context, countries []string, fy string) (map[string]Technology, error) {
-	return cached(s, "technology/"+fy+"/"+strings.Join(countries, ","), func() (map[string]Technology, error) {
+	return cached(ctx, s, "technology/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) (map[string]Technology, error) {
 		out := map[string]Technology{}
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
  kit AS MATERIALIZED (SELECT d.*, p.country AS held FROM impact_edtech_deployment d JOIN placed p ON p.id = d.school_id WHERE d.deleted_at IS NULL),
@@ -432,7 +434,11 @@ type slot struct {
 	value any
 }
 
-func cached[T any](s *Service, key string, read func() (T, error)) (T, error) {
+func cached[T any](ctx context.Context, s *Service, key string, read func(context.Context) (T, error)) (T, error) {
+	// With pages kept, a figure holds until a record under it changes.
+	if readcache.On(ctx) {
+		return readcache.Do(ctx, "regional:"+countryctx.Wanted(ctx)+":"+key, read)
+	}
 	s.memo.Lock()
 	if s.memo.list == nil || len(s.memo.list) > 500 {
 		s.memo.list = map[string]*slot{}
@@ -449,7 +455,7 @@ func cached[T any](s *Service, key string, read func() (T, error)) (T, error) {
 	if v, ok := x.value.(T); ok && s.now().Sub(x.at) < kept {
 		return v, nil
 	}
-	v, err := read()
+	v, err := read(ctx)
 	if err != nil {
 		var none T
 		return none, err

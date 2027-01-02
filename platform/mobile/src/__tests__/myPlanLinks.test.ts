@@ -1,11 +1,18 @@
 import { create } from '@bufbuild/protobuf';
 
 import { PageLinkTabSchema } from '../gen/edify/screens/v1/page_pb';
-import { asksForFile, drawerOf, isShownFor, onwardFrom, railTabs, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
+import { asksForFile, drawerOf, isDrawerOnly, isShownFor, onwardFrom, railTabs, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
 
 const tab = (label: string, active = false) => create(PageLinkTabSchema, { label, href: `?period=${label}`, active });
 
 describe('railTabs', () => {
+  it('shows the open one alone where two would be cut', () => {
+    const tabs = [{ ...tab('client'), label: 'Client Schools' }, { ...tab('core', true), label: 'Core Schools' }, tab('all')];
+    expect(railTabs(tabs, 180).shown.map((t) => t.label)).toEqual(['Core Schools']);
+    expect(railTabs(tabs, 250).shown).toHaveLength(2);
+  });
+
+
   test('a phone shows the first tab and the open one, the rest under More', () => {
     const { shown, rest } = railTabs([tab('week'), tab('month'), tab('quarter'), tab('fy', true)]);
 
@@ -17,6 +24,14 @@ describe('railTabs', () => {
     const { shown } = railTabs([tab('week', true), tab('month'), tab('quarter')]);
 
     expect(shown.map((t) => t.label)).toEqual(['week', 'month']);
+  });
+});
+
+describe('isDrawerOnly', () => {
+  test('a priority of My Targets opens over the page, not in the browser', () => {
+    expect(isDrawerOnly('/my-targets/area-drawer')).toBe(true);
+    expect(isDrawerOnly('/my-professional-development/request')).toBe(true);
+    expect(isDrawerOnly('/my-targets')).toBe(false);
   });
 });
 

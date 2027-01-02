@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/coreschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
@@ -24,9 +25,9 @@ const (
 	rolePC         = "ProjectCoordinator"
 	roleAccountant = "Accountant"
 
-	recordDenied = "Access Denied: Your active role or assigned portfolio scope does not permit accessing this record."
-	// oversightOnly is OVERSIGHT_ONLY_MESSAGE.
-	oversightOnly = "You have read-only supervisory oversight of this record. Operational planning must be completed by the responsible CCEO."
+	RecordDenied = "Access Denied: Your active role or assigned portfolio scope does not permit accessing this record."
+	// OversightOnly is OVERSIGHT_ONLY_MESSAGE.
+	OversightOnly = "You have read-only supervisory oversight of this record. Operational planning must be completed by the responsible CCEO."
 	// schoolClosed is CLOSED_SCHOOL_MESSAGE.
 	schoolClosed = "This school is closed, so it takes no new activities. Its history is on the Closed Schools page; reopen the school before planning work there."
 	// TrainingRefused is CORE_TRAINING_REFUSED.
@@ -40,8 +41,6 @@ var (
 	schoolVisitRoles = []string{roleCCEO, rolePL, roleCD, roleIA, rolePC}
 	// countrySchedulingRoles is COUNTRY_SCHEDULING_ROLES.
 	countrySchedulingRoles = []string{roleCD, roleIA, roleAdmin}
-	// visitsOnlyRoles is VISIT_ONLY_ROLES.
-	visitsOnlyRoles = []string{roleCD, roleIA, roleAccountant}
 	// assignRoles is can_assign_to_partner: those who schedule, and the
 	// operational admins.
 	assignRoles = []string{roleCCEO, rolePL, rolePC, roleAdmin, roleIA}
@@ -84,7 +83,7 @@ func NewService(db Querier, now func() time.Time) *Service {
 }
 
 // SchedulesVisitsOnly is schedules_visits_only: these roles plan no Core training.
-func SchedulesVisitsOnly(role string) bool { return slices.Contains(visitsOnlyRoles, role) }
+func SchedulesVisitsOnly(role string) bool { return coreschools.SchedulesVisitsOnly(role) }
 
 // MayAssign is can_assign_to_partner.
 func MayAssign(role string) bool { return slices.Contains(assignRoles, role) }
@@ -160,10 +159,10 @@ func (s *Service) mayVisit(ctx context.Context, p auth.Principal, sc School) err
 			return err
 		}
 		if !visible {
-			return &Refusal{Message: recordDenied}
+			return &Refusal{Message: RecordDenied}
 		}
 		if !mayPlanSchool(p.ActiveRole, scope, sc.ID) && p.ActiveRole != roleAccountant {
-			return &Refusal{Message: oversightOnly}
+			return &Refusal{Message: OversightOnly}
 		}
 	}
 	if sc.closed {
@@ -187,10 +186,10 @@ func (s *Service) Operational(ctx context.Context, p auth.Principal, code string
 		return School{}, err
 	}
 	if !visible {
-		return School{}, &Refusal{Message: recordDenied}
+		return School{}, &Refusal{Message: RecordDenied}
 	}
 	if !mayPlanSchool(p.ActiveRole, scope, sc.ID) {
-		return School{}, &Refusal{Message: oversightOnly}
+		return School{}, &Refusal{Message: OversightOnly}
 	}
 	if sc.closed {
 		return School{}, &Refusal{Message: schoolClosed}

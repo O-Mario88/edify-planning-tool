@@ -28,9 +28,10 @@ from apps.activities.models import (
 )
 from apps.budget.models import ActivityCostSnapshot
 from apps.clusters.models import Cluster
-from apps.core.exceptions import BadRequest
 from apps.core.enums import SsaIntervention
+from apps.core.exceptions import BadRequest
 from apps.core.fy import get_operational_fy
+from apps.core.tests.days import takes_no_work
 from apps.fund_requests.models import FundRequestItem
 from apps.geography.models import District, Region, SubCounty
 from apps.planning.school_planning_badges import (
@@ -564,7 +565,7 @@ class FurtherPlanningIsNeverBlockedTest(StandardSupportBase):
 
     def _next_day(self, day):
         day += datetime.timedelta(days=1)
-        while day.weekday() == 6:
+        while takes_no_work(day):
             day += datetime.timedelta(days=1)
         return day
 

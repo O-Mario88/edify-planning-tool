@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Querier reads the settings, from the pool or inside a caller's save.
@@ -39,7 +41,7 @@ type Settings struct {
 // Defaults are the settings of a person who has chosen nothing.
 func Defaults() Settings {
 	return Settings{PushOn: true, EmailOn: true, Sound: true, Vibration: true, DailySummary: true,
-		QuietFrom: 21 * 60, QuietTo: 6 * 60, Zone: "Africa/Kampala",
+		QuietFrom: 21 * 60, QuietTo: 6 * 60, Zone: homecountry.ZoneName,
 		choices: map[string]map[Channel]bool{}, muted: map[string]bool{}}
 }
 
@@ -69,7 +71,7 @@ func (s Settings) QuietUntil(now time.Time) (time.Time, bool) {
 	}
 	zone, err := time.LoadLocation(s.Zone)
 	if err != nil {
-		if zone, err = time.LoadLocation("Africa/Kampala"); err != nil {
+		if zone, err = time.LoadLocation(homecountry.ZoneName); err != nil {
 			zone = time.FixedZone("EAT", 3*3600)
 		}
 	}

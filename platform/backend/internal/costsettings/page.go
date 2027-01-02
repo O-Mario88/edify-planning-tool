@@ -7,9 +7,10 @@ import (
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/costing"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
 // covered is one row of activity_cost_coverage.
@@ -21,25 +22,28 @@ type covered struct {
 
 // coverageOf is activity_cost_coverage over a published card: each
 // activity priced as one staff day in a primary district for one
-// participant, with the costs linked to it. ok is false when an activity
-// carries a costing profile the engine does not know (the existing page
-// refuses the request).
-func coverageOf(items []item, card *pricing.Card) ([]covered, bool) {
+// participant, with the costs linked to it. An activity whose costing
+// profile the engine does not know cannot be priced, and needs its rates
+// set up (the existing page fails for everyone instead).
+func coverageOf(items []item, card *pricing.Card) []covered {
 	out := make([]covered, 0, len(items))
 	for _, it := range items {
 		a := costing.Activity{
 			ActivityType: it.workflowKind, DeliveryType: "staff", DistrictType: "primary",
 			ExpectedParticipants: intp(1), Days: 1,
 		}
+		known := true
 		if it.profile != "" {
-			resolved, known := rules.CostingProfiles[it.profile]
-			if !known {
-				return nil, false
+			var resolved [2]string
+			if resolved, known = rules.CostingProfiles[it.profile]; known {
+				a.ActivityType, a.CostingKind = resolved[0], resolved[1]
 			}
-			a.ActivityType, a.CostingKind = resolved[0], resolved[1]
 		}
-		a.LinkedRates = card.LinkedRates(it.id)
-		cost := costing.CostForActivity(a, card.Rates)
+		cost := costing.Cost{CostMissing: true}
+		if known {
+			a.LinkedRates = card.LinkedRates(it.id)
+			cost = costing.CostForActivity(a, card.Rates)
+		}
 		c := covered{
 			name:         it.name,
 			activityType: display(rules.ActivityTypes, &it.activityType),
@@ -61,7 +65,7 @@ func coverageOf(items []item, card *pricing.Card) ([]covered, bool) {
 		}
 		out = append(out, c)
 	}
-	return out, true
+	return out
 }
 
 func contains(list []string, s string) bool {
@@ -143,9 +147,8 @@ func (v view) intro() []*screensv1.PageBlock {
 	}
 }
 
-// blocks is the page as the feed reads it; ok is false when a table has
-// more pages than the pager draws without a gap.
-func (v view) blocks() ([]*screensv1.PageBlock, bool) {
+// blocks is the page as the feed reads it, its two registers a page at a time.
+func (v view) blocks() []*screensv1.PageBlock {
 	out := v.intro()
 	if len(v.reviews) > 0 {
 		out = append(out,
@@ -163,28 +166,15 @@ func (v view) blocks() ([]*screensv1.PageBlock, bool) {
 	))
 
 	ordered := v.orderedRates()
-	number, pages := pageOf(v.query.Get(ratesPageParam), len(ordered))
-	if pages > 7 {
-		return nil, false
-	}
-	start := (number - 1) * rules.TablePageSize
 	rateRows := []*screensv1.PageRow{}
-	for _, r := range ordered[start:min(start+rules.TablePageSize, len(ordered))] {
+	for _, r := range ordered {
 		rateRows = append(rateRows, v.rateRow(r))
 	}
-	out = append(out, table(columns("Item", "#Country operational (UGX)", "#Minimum viable (UGX)", ""), rateRows))
-	if pages > 1 {
-		out = append(out, v.pager(ratesPageParam, number, pages, len(ordered), len(rateRows)))
-	}
+	out = append(out, tablepager.CutBlock(table(columns("Item", "#Country operational ("+homecountry.Currency+")", "#Minimum viable ("+homecountry.Currency+")", ""), rateRows), rules.TablePageSize, v.query, ratesPageParam))
 
 	out = append(out, panel("All approved budget activities", "Activity coverage", text(strconv.Itoa(len(v.coverage))+" activities")))
-	number, pages = pageOf(v.query.Get(coveragePageParam), len(v.coverage))
-	if pages > 7 {
-		return nil, false
-	}
-	start = (number - 1) * rules.TablePageSize
 	coverRows := []*screensv1.PageRow{}
-	for _, a := range v.coverage[start:min(start+rules.TablePageSize, len(v.coverage))] {
+	for _, a := range v.coverage {
 		status := "Needs rate setup"
 		if a.ready {
 			status = "Ready"
@@ -196,11 +186,8 @@ func (v view) blocks() ([]*screensv1.PageBlock, bool) {
 			cell(a.profile + " " + strings.Join(a.components, ", ")), cell(status),
 		}})
 	}
-	out = append(out, table(columns("Activity", "Type", "Delivery", "Intervention", "Cost recipe", "Status"), coverRows))
-	if pages > 1 {
-		out = append(out, v.pager(coveragePageParam, number, pages, len(v.coverage), len(coverRows)))
-	}
-	return out, true
+	out = append(out, tablepager.CutBlock(table(columns("Activity", "Type", "Delivery", "Intervention", "Cost recipe", "Status"), coverRows), rules.TablePageSize, v.query, coveragePageParam))
+	return out
 }
 
 func (v view) reviewRows() []*screensv1.PageRow {
@@ -210,7 +197,7 @@ func (v view) reviewRows() []*screensv1.PageRow {
 		reason := r.reason
 		rows = append(rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
 			cell(r.activity), cell(display(rules.ReviewReasons, &reason)),
-			cell("UGX " + currency(&current)), cell("UGX " + currency(r.proposed)), cell(pyTitle(r.status)),
+			cell(homecountry.Currency + " " + currency(&current)), cell(homecountry.Currency + " " + currency(r.proposed)), cell(pyTitle(r.status)),
 		}})
 	}
 	return rows
@@ -253,7 +240,7 @@ func (v view) rateRow(r rate) *screensv1.PageRow {
 	name += " Key: " + r.key + " · Ver: " + strconv.Itoa(r.version)
 	minimum := "Not set"
 	if r.minimum != nil {
-		minimum = "UGX " + currency(r.minimum)
+		minimum = homecountry.Currency + " " + currency(r.minimum)
 	}
 	cost := r.unitCost
 	action := &screensv1.PageCell{}
@@ -263,66 +250,5 @@ func (v view) rateRow(r rate) *screensv1.PageRow {
 			Href: "/cost-settings/row/" + r.key + "?mode=edit", Drawer: true,
 		}}
 	}
-	return &screensv1.PageRow{Cells: []*screensv1.PageCell{cell(name), cell("UGX " + currency(&cost)), cell(minimum), action}}
-}
-
-// pageOf is {% paginate %}: a number from one up (the first for anything
-// else), clamped to the pages there are.
-func pageOf(requested string, total int) (number, pages int) {
-	size := rules.TablePageSize
-	pages = max(1, (total+size-1)/size)
-	number = 1
-	if n, ok := clusterpage.PyInt(requested); ok && requested != "" {
-		number = max(1, n)
-	}
-	return min(number, pages), pages
-}
-
-// carried is {% pager_query %}: every query value but the table's own page,
-// in the key order the gateway hands the existing application its query.
-func (v view) carried(param string) string {
-	keys := []string{}
-	for key, values := range v.query {
-		if key != param && len(values) > 0 && values[0] != "" {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	b := strings.Builder{}
-	for _, key := range keys {
-		b.WriteString(url.QueryEscape(key) + "=" + url.QueryEscape(v.query.Get(key)) + "&")
-	}
-	return b.String()
-}
-
-// pager is components/table_pager.html as the feed reads it when it stands
-// apart from its table: the summary, then the controls in order, the links
-// side by side grouped, the current page as its text. Seven pages or fewer
-// show every number.
-func (v view) pager(param string, number, pages, total, shown int) *screensv1.PageBlock {
-	first := (number-1)*rules.TablePageSize + 1
-	items := []*screensv1.PagePanelItem{text("Showing " + strconv.Itoa(first) + "–" + strconv.Itoa(first+shown-1) + " of " + strconv.Itoa(total))}
-	var links *screensv1.PageLinks
-	link := func(label, caption string, page int) {
-		if links == nil {
-			links = &screensv1.PageLinks{}
-			items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: links}})
-		}
-		links.Links = append(links.Links, &screensv1.PageLink{Text: label, Caption: caption, Href: "?" + v.carried(param) + param + "=" + strconv.Itoa(page)})
-	}
-	if number > 1 {
-		link("Prev", "‹", number-1)
-	}
-	for n := 1; n <= pages; n++ {
-		if n == number {
-			items = append(items, text(strconv.Itoa(n)))
-			links = nil
-			continue
-		}
-		link(strconv.Itoa(n), "", n)
-	}
-	if number < pages {
-		link("Next", "›", number+1)
-	}
-	return panel("", "", items...)
+	return &screensv1.PageRow{Cells: []*screensv1.PageCell{cell(name), cell(homecountry.Currency + " " + currency(&cost)), cell(minimum), action}}
 }

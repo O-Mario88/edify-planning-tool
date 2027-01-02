@@ -13,6 +13,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 
 from apps.accounts.models import (
     Leave,
@@ -680,24 +681,29 @@ class AutoRephaseTests(DistributionFixture):
         approve_allocation(team, principal=self.ia)
         child = self._employee_allocation(milestone, self.cceo_a_sp, 21, parent=team)
         child = approve_allocation(child, principal=self.pl)
-        november = child.period_targets.get(
-            period_type="month", period_start=date(2026, 11, 1)
+        # A month still to come: one already begun keeps what it was given.
+        ahead = (
+            child.period_targets.filter(
+                period_type="month", period_start__gt=timezone.localdate()
+            )
+            .order_by("period_start")
+            .first()
         )
-        self.assertGreater(november.planned_value, 0)
+        self.assertGreater(ahead.planned_value, 0)
 
         leave = Leave.objects.create(
             staff=self.cceo_a_sp,
             type="personal_time_off",
-            start_date="2026-11-01",
-            end_date="2026-11-30",
+            start_date=ahead.period_start.isoformat(),
+            end_date=ahead.period_end.isoformat(),
             days=21,
             status="pending",
         )
         with self.captureOnCommitCallbacks(execute=True):
             LeaveApprovalService.approve_request(leave.id, self.pl)
 
-        november.refresh_from_db()
-        self.assertEqual(november.planned_value, Decimal("0"))
+        ahead.refresh_from_db()
+        self.assertEqual(ahead.planned_value, Decimal("0"))
         months = child.period_targets.filter(period_type="month")
         self.assertEqual(sum(row.planned_value for row in months), Decimal("21"))
 
@@ -1115,14 +1121,14 @@ class UniqueSchoolRollupTests(DistributionFixture):
         self._verify_visit(item, school, date(2026, 10, 14), "VS-UNIQ-OCT")
         self._verify_visit(item, school, date(2026, 11, 18), "VS-UNIQ-NOV")
 
-        october, november = list(
+        october, ahead = list(
             allocation.period_targets.filter(period_type="month").order_by(
                 "period_start"
             )
         )[:2]
         # Each month is honestly 1 — the month view is unaffected.
         self.assertEqual(october.actual_value, Decimal("1"))
-        self.assertEqual(november.actual_value, Decimal("1"))
+        self.assertEqual(ahead.actual_value, Decimal("1"))
 
         projection, scored = self._figures(allocation)
         self.assertEqual(projection["fyActual"], Decimal("1"))

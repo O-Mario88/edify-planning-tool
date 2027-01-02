@@ -14,8 +14,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -313,17 +315,10 @@ func (s *Service) edit(c *desk.Call) (desk.Answer, error) {
 	if err != nil {
 		return desk.Answer{}, err
 	}
-	if !c.Is("Admin", "CountryDirector") && !slices.Contains(scope.OwnSchoolIDs, sc.ID) {
-		// A school nobody holds has no owner to ask (data_gaps.open_to).
-		held := scope
-		held.CountryScope, held.SchoolIDs = false, nil
-		free, err := schooldirectory.RecordVisible(c, c.Pool, c.Person, held, sc.ID, schoolprofile.MayTakeSchools(c.Person.ActiveRole))
-		if err != nil {
-			return desk.Answer{}, err
-		}
-		if !free {
-			return desk.Answer{}, desk.Refuse(notYours)
-		}
+	if yours, err := schoolprofile.MayEdit(c, c.Pool, c.Person, scope, sc.ID); err != nil {
+		return desk.Answer{}, err
+	} else if !yours {
+		return desk.Answer{}, desk.Refuse(notYours)
 	}
 	e, err := s.judge(c, sc)
 	if err != nil {
@@ -652,7 +647,7 @@ func (s *Service) addDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	return desk.Form("Onboard new school", "", "Create school",
 		field("text", "school_id", "Official school ID", true, 64, "e.g. 9999", "Exactly as assigned. No S- prefix is added."),
 		field("text", "salesforce_account_id", "Salesforce school ID", true, 128, "e.g. 0011a00000ABCDEfgh", "Add the school in Salesforce first, then type its ID here."),
-		field("text", "name", "School name", true, 255, "e.g. Kampala Hope Academy", ""), district,
+		field("text", "name", "School name", true, 255, homecountry.Example("e.g. Kampala Hope Academy", "e.g. Hope Academy"), ""), district,
 		desk.Select("sub_county_id", "Sub-county", "", false, []*screensv1.DrawerOption{{Label: "Choose a district first"}}), owner,
 		desk.Select("school_type", "Current partner type", "client", false, types.Options("")), pupils, cluster,
 		desk.Tick("confirm_distinct", "It is a different school from any with a similar name in this district", false, "Tick this only when you are told a similar name is already there.")), nil
@@ -788,6 +783,9 @@ func (s *Service) add(c *desk.Call) (desk.Answer, error) {
 		if errors.As(err, &pg) && pg.Code == "23505" {
 			return desk.Answer{}, desk.Refuse("School ID %s already exists. Open the existing directory record instead.", code)
 		}
+		return desk.Answer{}, err
+	}
+	if err := country.PlaceSchools(c, c.Tx(), []string{id}, "assignment", c.Person.UserID); err != nil {
 		return desk.Answer{}, err
 	}
 	brings, err := covering(c, district, sub)

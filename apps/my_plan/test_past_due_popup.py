@@ -15,6 +15,7 @@ from django.utils import timezone
 from apps.accounts.models import StaffSupervisorAssignment
 from apps.activities.models import Activity
 from apps.core.rbac import EdifyRole
+from apps.core.tests.days import takes_no_work
 from apps.my_plan import past_due_service
 from apps.my_plan import test_past_due_service as base_fixture
 from apps.notifications.models import Notification
@@ -170,7 +171,7 @@ class WorkingOnItClosesItTest(_Fixture):
             source_event_type=past_due_service.OVERDUE_REMINDER_EVENT,
         )
         ahead = timezone.localdate() + timedelta(days=1)
-        if ahead.weekday() == 6:  # the calendar policy blocks Sundays
+        if takes_no_work(ahead):  # the calendar policy blocks Sundays
             ahead += timedelta(days=1)
         with self.captureOnCommitCallbacks(execute=True):
             reschedule(

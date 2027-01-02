@@ -25,6 +25,7 @@ from apps.budget.models import CostCatalogue, RateCardKind, RateCardStatus
 from apps.budget.reference import ensure_active_catalogue, ensure_cost_reference
 from apps.clusters.models import Cluster
 from apps.core.fy import get_operational_fy
+from apps.core.tests.days import takes_no_work
 from apps.planning.test_standard_support_scheduling import (
     StandardSupportBase,
     _schedulable_date,
@@ -121,7 +122,7 @@ class ClusterMeetingInMyPlanTest(StandardSupportBase):
         _response, meeting = self._schedule(day)
         lines_before = ActivityScheduleCostLine.objects.filter(activity=meeting).count()
         later = day + datetime.timedelta(days=35)
-        if later.weekday() == 6:
+        if takes_no_work(later):
             later += datetime.timedelta(days=1)
         reschedule(
             meeting.id,

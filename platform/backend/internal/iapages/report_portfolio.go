@@ -39,7 +39,10 @@ var fallbackMeasurementRule = measurementRule{direction: "improve", label: fallb
 
 type measurementBook map[[2]string]measurementRule
 
-func pyRound2(x float64) float64 { return math.RoundToEven(x*100) / 100 }
+func pyRound2(x float64) float64 {
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(x, 'f', 2, 64), 64)
+	return r
+}
 
 func pyG(x float64) string { return strconv.FormatFloat(x, 'g', -1, 64) }
 
@@ -318,6 +321,36 @@ func rawMedian(values []float64) float64 {
 
 // classifiedPairs is improvement_rows then classify_pairs.
 func (s *Service) classifiedPairs(ctx context.Context, ids []string, fy, prev string, book measurementBook, countries map[string]string) ([]classifiedPair, error) {
+	readings, _, err := s.pairedReadings(ctx, ids, fy, prev)
+	if err != nil {
+		return nil, err
+	}
+	return classify(readings, book, countries), nil
+}
+
+// classify judges each pair by the rule in force for its domain in its
+// school's country.
+func classify(readings []pairedReading, book measurementBook, countries map[string]string) []classifiedPair {
+	out := make([]classifiedPair, 0, len(readings))
+	for _, r := range readings {
+		rule := book.rule(r.domain, countries[r.school])
+		classification, delta := changeBetween(r.was, r.is, rule)
+		out = append(out, classifiedPair{school: r.school, intervention: r.domain, delta: delta, classification: classification,
+			ruleLabel: rule.label, start: r.start, end: r.end})
+	}
+	return out
+}
+
+// pairedReading is one domain of one school read in both years.
+type pairedReading struct {
+	school, domain string
+	was, is        float64
+	start, end     time.Time // the days of the two assessments
+}
+
+// pairedReadings is improvement_rows without the pairs taken too close
+// together to be a before and an after; tooClose counts their schools.
+func (s *Service) pairedReadings(ctx context.Context, ids []string, fy, prev string) (list []pairedReading, tooClose int, err error) {
 	type reading struct {
 		record string
 		on     time.Time
@@ -344,11 +377,11 @@ ORDER BY school_id, date_of_ssa DESC, created_at DESC`, schools, year)
 	}
 	curr, order, err := latest(ids, fy)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	before, _, err := latest(order, prev)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	paired := []string{}
 	records := []string{}
@@ -359,11 +392,11 @@ ORDER BY school_id, date_of_ssa DESC, created_at DESC`, schools, year)
 		}
 	}
 	if len(paired) == 0 {
-		return nil, nil
+		return nil, 0, nil
 	}
 	rows, err := s.db.Query(ctx, `SELECT ssa_record_id, intervention, score::float8 FROM ssa_score WHERE ssa_record_id = ANY($1)`, records)
 	if err != nil {
-		return nil, fmt.Errorf("iapages: the SSA scores: %w", err)
+		return nil, 0, fmt.Errorf("iapages: the SSA scores: %w", err)
 	}
 	scores := map[string]map[string]float64{}
 	for rows.Next() {
@@ -371,7 +404,7 @@ ORDER BY school_id, date_of_ssa DESC, created_at DESC`, schools, year)
 		var score float64
 		if err := rows.Scan(&record, &intervention, &score); err != nil {
 			rows.Close()
-			return nil, fmt.Errorf("iapages: an SSA score: %w", err)
+			return nil, 0, fmt.Errorf("iapages: an SSA score: %w", err)
 		}
 		if scores[record] == nil {
 			scores[record] = map[string]float64{}
@@ -379,25 +412,28 @@ ORDER BY school_id, date_of_ssa DESC, created_at DESC`, schools, year)
 		scores[record][intervention] = score
 	}
 	rows.Close()
-	out := []classifiedPair{}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("iapages: the SSA scores: %w", err)
+	}
 	for _, school := range paired {
 		then, now := before[school], curr[school]
-		if int(now.on.Sub(then.on).Hours()/24) < rules.Dashboard.Outcomes.MinIntervalDays {
-			continue
-		}
+		close, read := int(now.on.Sub(then.on).Hours()/24) < rules.Dashboard.Outcomes.MinIntervalDays, false
 		for _, iv := range rules.Dashboard.Outcomes.Interventions {
 			was, ok1 := scores[then.record][iv[0]]
 			is, ok2 := scores[now.record][iv[0]]
 			if !ok1 || !ok2 {
 				continue
 			}
-			rule := book.rule(iv[0], countries[school])
-			classification, delta := changeBetween(was, is, rule)
-			out = append(out, classifiedPair{school: school, intervention: iv[0], delta: delta, classification: classification,
-				ruleLabel: rule.label, start: then.on, end: now.on})
+			read = true
+			if !close {
+				list = append(list, pairedReading{school: school, domain: iv[0], was: was, is: is, start: then.on, end: now.on})
+			}
+		}
+		if close && read {
+			tooClose++
 		}
 	}
-	return out, nil
+	return list, tooClose, nil
 }
 
 // schoolVerdicts is change_rules.school_verdicts.

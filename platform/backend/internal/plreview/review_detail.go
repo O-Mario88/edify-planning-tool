@@ -75,6 +75,10 @@ func ssaBasis(alignment, reason string) string {
 	if !ok {
 		label = alignment
 	}
+	// The reason may already open with the label's own sentence.
+	if strings.HasPrefix(reason, label) {
+		return reason
+	}
 	return strings.TrimSpace(label + ". " + reason)
 }
 

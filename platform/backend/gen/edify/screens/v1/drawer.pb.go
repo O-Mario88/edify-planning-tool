@@ -458,7 +458,10 @@ type PageDrawer struct {
 	SubmitLabel string        `protobuf:"bytes,5,opt,name=submit_label,json=submitLabel,proto3" json:"submit_label,omitempty"`
 	CancelLabel string        `protobuf:"bytes,6,opt,name=cancel_label,json=cancelLabel,proto3" json:"cancel_label,omitempty"`
 	// False when the drawer only informs (the year's SSA is already entered).
-	CanSubmit     bool `protobuf:"varint,7,opt,name=can_submit,json=canSubmit,proto3" json:"can_submit,omitempty"`
+	CanSubmit bool `protobuf:"varint,7,opt,name=can_submit,json=canSubmit,proto3" json:"can_submit,omitempty"`
+	// The other decision the reader may take, drawn beside the save where it is
+	// seen without scrolling (Return, beside Verified). Opens its own drawer.
+	OtherAction   *PageLink `protobuf:"bytes,8,opt,name=other_action,json=otherAction,proto3" json:"other_action,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -540,6 +543,13 @@ func (x *PageDrawer) GetCanSubmit() bool {
 		return x.CanSubmit
 	}
 	return false
+}
+
+func (x *PageDrawer) GetOtherAction() *PageLink {
+	if x != nil {
+		return x.OtherAction
+	}
+	return nil
 }
 
 type GetSchoolDrawerRequest struct {
@@ -923,7 +933,7 @@ const file_edify_screens_v1_drawer_proto_rawDesc = "" +
 	"\x05field\x18\x06 \x01(\v2\x1d.edify.screens.v1.DrawerFieldH\x00R\x05field\x123\n" +
 	"\x05block\x18\b \x01(\v2\x1b.edify.screens.v1.PageBlockH\x00R\x05block\x12>\n" +
 	"\tshow_when\x18\a \x03(\v2!.edify.screens.v1.DrawerConditionR\bshowWhenB\x06\n" +
-	"\x04kind\"\xfa\x01\n" +
+	"\x04kind\"\xb9\x02\n" +
 	"\n" +
 	"PageDrawer\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +
@@ -933,7 +943,8 @@ const file_edify_screens_v1_drawer_proto_rawDesc = "" +
 	"\fsubmit_label\x18\x05 \x01(\tR\vsubmitLabel\x12!\n" +
 	"\fcancel_label\x18\x06 \x01(\tR\vcancelLabel\x12\x1d\n" +
 	"\n" +
-	"can_submit\x18\a \x01(\bR\tcanSubmit\"I\n" +
+	"can_submit\x18\a \x01(\bR\tcanSubmit\x12=\n" +
+	"\fother_action\x18\b \x01(\v2\x1a.edify.screens.v1.PageLinkR\votherAction\"I\n" +
 	"\x16GetSchoolDrawerRequest\x12\x1b\n" +
 	"\tschool_id\x18\x01 \x01(\tR\bschoolId\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\"O\n" +
@@ -1001,7 +1012,8 @@ var file_edify_screens_v1_drawer_proto_goTypes = []any{
 	(*DrawerField)(nil),              // 16: edify.screens.v1.DrawerField
 	(*PageBlock)(nil),                // 17: edify.screens.v1.PageBlock
 	(*DrawerCondition)(nil),          // 18: edify.screens.v1.DrawerCondition
-	(*DrawerOption)(nil),             // 19: edify.screens.v1.DrawerOption
+	(*PageLink)(nil),                 // 19: edify.screens.v1.PageLink
+	(*DrawerOption)(nil),             // 20: edify.screens.v1.DrawerOption
 }
 var file_edify_screens_v1_drawer_proto_depIdxs = []int32{
 	5,  // 0: edify.screens.v1.GetDrawerResponse.drawer:type_name -> edify.screens.v1.PageDrawer
@@ -1014,25 +1026,26 @@ var file_edify_screens_v1_drawer_proto_depIdxs = []int32{
 	17, // 7: edify.screens.v1.DrawerItem.block:type_name -> edify.screens.v1.PageBlock
 	18, // 8: edify.screens.v1.DrawerItem.show_when:type_name -> edify.screens.v1.DrawerCondition
 	4,  // 9: edify.screens.v1.PageDrawer.items:type_name -> edify.screens.v1.DrawerItem
-	5,  // 10: edify.screens.v1.GetSchoolDrawerResponse.drawer:type_name -> edify.screens.v1.PageDrawer
-	13, // 11: edify.screens.v1.SaveSchoolDrawerRequest.values:type_name -> edify.screens.v1.SaveSchoolDrawerRequest.ValuesEntry
-	5,  // 12: edify.screens.v1.SaveSchoolDrawerResponse.drawer:type_name -> edify.screens.v1.PageDrawer
-	19, // 13: edify.screens.v1.GetDrawerOptionsResponse.options:type_name -> edify.screens.v1.DrawerOption
-	6,  // 14: edify.screens.v1.SchoolDrawerService.GetSchoolDrawer:input_type -> edify.screens.v1.GetSchoolDrawerRequest
-	8,  // 15: edify.screens.v1.SchoolDrawerService.SaveSchoolDrawer:input_type -> edify.screens.v1.SaveSchoolDrawerRequest
-	10, // 16: edify.screens.v1.SchoolDrawerService.GetDrawerOptions:input_type -> edify.screens.v1.GetDrawerOptionsRequest
-	0,  // 17: edify.screens.v1.PageDrawerService.GetDrawer:input_type -> edify.screens.v1.GetDrawerRequest
-	2,  // 18: edify.screens.v1.PageDrawerService.SaveDrawer:input_type -> edify.screens.v1.SaveDrawerRequest
-	7,  // 19: edify.screens.v1.SchoolDrawerService.GetSchoolDrawer:output_type -> edify.screens.v1.GetSchoolDrawerResponse
-	9,  // 20: edify.screens.v1.SchoolDrawerService.SaveSchoolDrawer:output_type -> edify.screens.v1.SaveSchoolDrawerResponse
-	11, // 21: edify.screens.v1.SchoolDrawerService.GetDrawerOptions:output_type -> edify.screens.v1.GetDrawerOptionsResponse
-	1,  // 22: edify.screens.v1.PageDrawerService.GetDrawer:output_type -> edify.screens.v1.GetDrawerResponse
-	3,  // 23: edify.screens.v1.PageDrawerService.SaveDrawer:output_type -> edify.screens.v1.SaveDrawerResponse
-	19, // [19:24] is the sub-list for method output_type
-	14, // [14:19] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	19, // 10: edify.screens.v1.PageDrawer.other_action:type_name -> edify.screens.v1.PageLink
+	5,  // 11: edify.screens.v1.GetSchoolDrawerResponse.drawer:type_name -> edify.screens.v1.PageDrawer
+	13, // 12: edify.screens.v1.SaveSchoolDrawerRequest.values:type_name -> edify.screens.v1.SaveSchoolDrawerRequest.ValuesEntry
+	5,  // 13: edify.screens.v1.SaveSchoolDrawerResponse.drawer:type_name -> edify.screens.v1.PageDrawer
+	20, // 14: edify.screens.v1.GetDrawerOptionsResponse.options:type_name -> edify.screens.v1.DrawerOption
+	6,  // 15: edify.screens.v1.SchoolDrawerService.GetSchoolDrawer:input_type -> edify.screens.v1.GetSchoolDrawerRequest
+	8,  // 16: edify.screens.v1.SchoolDrawerService.SaveSchoolDrawer:input_type -> edify.screens.v1.SaveSchoolDrawerRequest
+	10, // 17: edify.screens.v1.SchoolDrawerService.GetDrawerOptions:input_type -> edify.screens.v1.GetDrawerOptionsRequest
+	0,  // 18: edify.screens.v1.PageDrawerService.GetDrawer:input_type -> edify.screens.v1.GetDrawerRequest
+	2,  // 19: edify.screens.v1.PageDrawerService.SaveDrawer:input_type -> edify.screens.v1.SaveDrawerRequest
+	7,  // 20: edify.screens.v1.SchoolDrawerService.GetSchoolDrawer:output_type -> edify.screens.v1.GetSchoolDrawerResponse
+	9,  // 21: edify.screens.v1.SchoolDrawerService.SaveSchoolDrawer:output_type -> edify.screens.v1.SaveSchoolDrawerResponse
+	11, // 22: edify.screens.v1.SchoolDrawerService.GetDrawerOptions:output_type -> edify.screens.v1.GetDrawerOptionsResponse
+	1,  // 23: edify.screens.v1.PageDrawerService.GetDrawer:output_type -> edify.screens.v1.GetDrawerResponse
+	3,  // 24: edify.screens.v1.PageDrawerService.SaveDrawer:output_type -> edify.screens.v1.SaveDrawerResponse
+	20, // [20:25] is the sub-list for method output_type
+	15, // [15:20] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_edify_screens_v1_drawer_proto_init() }

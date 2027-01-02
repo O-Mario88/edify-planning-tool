@@ -155,8 +155,8 @@ func TestThePageAndItsFigures(t *testing.T) {
 	if len(table.GetRows()) != 20 || table.GetColumns()[6].GetLabel() != "Visits FY2027" || !table.GetColumns()[9].GetNumeric() || table.GetColumns()[8].GetNumeric() {
 		t.Errorf("the table: %d rows, %v", len(table.GetRows()), table.GetColumns())
 	}
-	pager := p.GetBlocks()[3].GetPanel().GetItems()
-	if pager[0].GetText() != "Showing 101–120 of 120" || pager[1].GetLinks().GetLinks()[0].GetHref() != "?school_type=champion&programme_page=2" {
+	pager := p.GetBlocks()[3].GetPager()
+	if pager.GetSummary() != "Showing 101–120 of 120" || pager.GetPages()[0].GetHref() != "?school_type=champion&programme_page=2" {
 		t.Errorf("the pager: %v", pager)
 	}
 	if note := p.GetBlocks()[4].GetPanel().GetItems()[0].GetText(); !strings.HasPrefix(note, "Partner delivery is closed") {

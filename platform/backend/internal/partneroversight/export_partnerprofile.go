@@ -39,11 +39,14 @@ func FollowUpState(due *time.Time, done bool, today time.Time) (words, tone stri
 // OpenObservation is a Regional Lead observation waiting on the Partner.
 type OpenObservation struct {
 	ID, Partner, PartnerName, Label string
-	Held                            time.Time
+	// Recommendation is what it asks, in words; Said the feedback given, or
+	// else what the observation was about.
+	Recommendation, Said string
+	Held                 time.Time
 }
 
-// OpenObservations is open_observation_follow_ups for one Partner: a
-// Programme Lead's, and nobody else's.
+// OpenObservations is open_observation_follow_ups for one Partner ("" for
+// every Partner): a Programme Lead's, and nobody else's.
 func OpenObservations(ctx context.Context, db schooldirectory.Querier, p auth.Principal, partner string) ([]OpenObservation, error) {
 	if p.ActiveRole != rules.PlanningLeadRole {
 		return nil, nil
@@ -51,7 +54,7 @@ func OpenObservations(ctx context.Context, db schooldirectory.Querier, p auth.Pr
 	list, err := readObservations(ctx, db, p, partner)
 	out := make([]OpenObservation, len(list))
 	for i, o := range list {
-		out[i] = OpenObservation{o.id, o.partner, o.partnerName, o.label, o.held}
+		out[i] = OpenObservation{o.id, o.partner, o.partnerName, o.label, o.recommendation, o.said, o.held}
 	}
 	return out, err
 }

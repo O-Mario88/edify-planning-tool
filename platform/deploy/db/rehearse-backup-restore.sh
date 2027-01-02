@@ -16,7 +16,7 @@ trap 'rm -f "$dump_file"' EXIT
 
 # Guardrail: local only, never production.
 case "$source_url" in
-  *edify-production-db*|*edifyplanning.app*)
+  *edify-production*|*edifyplanning.app*)
     echo "refused: production marker in source URL" >&2
     exit 2
     ;;

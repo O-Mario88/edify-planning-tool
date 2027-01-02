@@ -1,0 +1,271 @@
+{
+  "assessment_costed_as": "school_visit",
+  "ceiling_seconds": 900,
+  "field_roles": [
+    "CCEO",
+    "PartnerFieldOfficer",
+    "Program Lead",
+    "ProjectCoordinator"
+  ],
+  "jobs": {
+    "acting_lifecycle": {
+      "does": "Records each acting leadership appointment's life in the audit log and tells the appointee: a reminder three days before it begins, its start and its end. Access itself follows the dates and never waits for this job.",
+      "runs": "hourly at :05"
+    },
+    "activity_reminders": {
+      "does": "'Starts tomorrow' reminder to each responsible person for every planned activity (incl. non-school programme events).",
+      "runs": "daily 07:00 Africa/Nairobi"
+    },
+    "admin_maintenance_generation": {
+      "does": "Materialises due MaintenanceTemplates into scheduled Admin work items.",
+      "runs": "daily 05:30 Africa/Nairobi"
+    },
+    "analytics_report_delivery": {
+      "does": "Delivers due user-configured analytics CSV digests by email.",
+      "runs": "every 15 min Africa/Nairobi"
+    },
+    "audit_chain_seal": {
+      "does": "Chains committed audit rows whose commit-time seal did not run (a process that stopped between commit and seal).",
+      "runs": "every 5 minutes Africa/Nairobi"
+    },
+    "autopilot_weekly_proposals": {
+      "does": "Drafts next week's proposed schedule for every active CCEO — the platform prepares; staff accept or adjust (roadmap Phase 4).",
+      "runs": "Fri 05:00 Africa/Nairobi"
+    },
+    "bulk_completion": {
+      "does": "Completes the large bulk-completion uploads people confirmed in the Upload Center, as the person who confirmed them (apps.bulk_completion.worker); a stretch at a time, every minute.",
+      "runs": "every minute Africa/Nairobi"
+    },
+    "closure_checklist_refresh": {
+      "does": "Persists the closure checklist and blockers of every open activity, so the Blocked Closures page and System Health read current facts while the readiness queue itself stays read-only.",
+      "runs": "every 30 minutes at :10 and :40"
+    },
+    "cost_reprice_sweep": {
+      "does": "Re-prices planned, unpaid activities whose saved cost lines carry a rate the Cost Catalogue has since changed or removed, and rebuilds their draft weekly and monthly requests.",
+      "runs": "every 10 min"
+    },
+    "daily_debrief_reminders": {
+      "does": "End-of-day (and next-morning catch-up) reminders for field staff with scheduled activities but no Daily Debrief.",
+      "runs": "daily 18:00 + 08:00 Africa/Nairobi"
+    },
+    "daily_digest": {
+      "does": "One digest notification per user with unread notifications.",
+      "runs": "daily 07:30 Africa/Nairobi"
+    },
+    "daily_plan_notifications": {
+      "does": "Each CCEO's activities for the day, and each Programme Lead's team plans to monitor (today's work, past due, completions waiting). Also tells a Programme Lead or CCEO who holds too few schools to reach their visit target to recruit more, once, until they do.",
+      "runs": "daily 06:45 Africa/Nairobi"
+    },
+    "data_quality_scan": {
+      "does": "Proposes duplicate-school candidates, then reconciles every operating school's data-quality issues (coordinates, ownership, clustering, SSA) as durable, self-closing queues.",
+      "runs": "daily 03:00 Africa/Nairobi"
+    },
+    "day_off_alerts": {
+      "does": "Tells each person which of their coming activities are planned on a public holiday or on their own approved leave day, so they reschedule them; closes the notice once the day is clear.",
+      "runs": "daily 06:40 Africa/Nairobi"
+    },
+    "document_lifecycle": {
+      "does": "Activates effective documents, expires lapsed ones, retries failed previews, sends acknowledgement reminders and closes idle viewer sessions.",
+      "runs": "daily 06:15 Africa/Nairobi"
+    },
+    "escalation_sla_sweep": {
+      "does": "Re-notifies the RVP about CD escalations past their severity SLA.",
+      "runs": "daily 07:00 Africa/Nairobi"
+    },
+    "execution_period_snapshots": {
+      "does": "Locks the Country Execution & Completion Oversight figures of each week, month, quarter and financial year that has just ended, so a later correction never silently rewrites a closed period.",
+      "runs": "daily 00:20 Africa/Nairobi"
+    },
+    "export_jobs": {
+      "does": "Builds the exports people queued from the export drawer, one at a time, as the person who asked (apps.reports.export_jobs); looks for new ones every few seconds while its run lasts.",
+      "runs": "every minute Africa/Nairobi"
+    },
+    "field_debrief_recurring_issues": {
+      "does": "Scans recent Field Debriefs for recurring cross-team/cross-country issues.",
+      "runs": "daily 05:30 Africa/Nairobi"
+    },
+    "fiscal_year_rollover": {
+      "does": "Ensures the Oct-Sep fiscal year has fresh priority cycles and draft agreements while preserving prior-year history.",
+      "runs": "daily 00:10 Africa/Nairobi"
+    },
+    "hand_in_entered_work": {
+      "does": "Hands a CCEO's or a lead's completed work that holds its Salesforce ID, and was never handed in, to the Programme Lead to approve (owner, 2026-10-19), so the Execution & Completion table and the counts never miss it.",
+      "runs": "every 30 min at :25 and :55 Africa/Nairobi"
+    },
+    "ia_verification_digest": {
+      "does": "Morning line per Impact Assessment officer: work waiting for verification and what is past the 24h SLA.",
+      "runs": "daily 07:15 Africa/Nairobi"
+    },
+    "interaction_rollup": {
+      "does": "Sessionises yesterday's interaction events into per-person-day aggregates for the Staff Time Standard and prunes raw events past retention.",
+      "runs": "daily 02:40 Africa/Nairobi"
+    },
+    "loan_tracking_notifications": {
+      "does": "Reminds staff about due loan applications and repayments, and delivers the prior-month report to RVPs.",
+      "runs": "daily 07:15 Africa/Nairobi"
+    },
+    "mfa_challenge_purge": {
+      "does": "Deletes spent second-factor challenges past their retention window.",
+      "runs": "daily 03:20 Africa/Nairobi"
+    },
+    "monthly_work_plan": {
+      "does": "Generates next month's MonthlyWorkPlanBudget draft envelope.",
+      "runs": "25th 06:00 Africa/Nairobi"
+    },
+    "notification_escalation": {
+      "does": "Escalates stale action-required notifications past a 48h SLA.",
+      "runs": "hourly :00 Africa/Nairobi"
+    },
+    "outbox_drain": {
+      "does": "Drains due durable-outbox events to their handlers with per-event retry, backoff and dead-lettering.",
+      "runs": "every minute Africa/Nairobi"
+    },
+    "pd_reminders": {
+      "does": "Sends due Professional Development pre-course/in-progress/overdue reminders.",
+      "runs": "daily 06:30 Africa/Nairobi"
+    },
+    "performance_readiness": {
+      "does": "Daily performance-cycle readiness; notifies HR 7 days before quarter end.",
+      "runs": "daily 06:45 Africa/Nairobi"
+    },
+    "planning_followup_sweep": {
+      "does": "Closes the Country Director's planning follow-ups whose gap has reached zero, re-read through the Country Planning Oversight coverage service.",
+      "runs": "hourly :35 Africa/Nairobi"
+    },
+    "planning_oversight_warm": {
+      "does": "Rebuilds the Country Planning Oversight figures for each Country Director's country (the year, and windows read in the last hour) so the page is served from a snapshot rather than built on open.",
+      "runs": "every 4 min"
+    },
+    "scheduler_history_prune": {
+      "does": "Deletes scheduled-job run history past its retention: successes after 90 days, failures after 365, never a job's latest success.",
+      "runs": "daily 03:40 Africa/Nairobi"
+    },
+    "scheduler_watchdog": {
+      "does": "Notifies Admins when a scheduled job has failed, never run or gone overdue, and closes the notice when it recovers.",
+      "runs": "every 30 minutes"
+    },
+    "school_action_sweep": {
+      "does": "Closes delegated school actions whose underlying condition has cleared, and marks past-due ones overdue.",
+      "runs": "hourly :20 Africa/Nairobi"
+    },
+    "ssa_recommendation_sync": {
+      "does": "Records SSA recommendations for schools whose latest confirmed assessment has none, judges live plans that carry no SSA verdict, and links live plans to the needs they answer.",
+      "runs": "daily 03:30 Africa/Nairobi"
+    },
+    "target_ledger_sync": {
+      "does": "Rebuilds TargetAchievementLedger for every active CCEO/PL so My Targets/Team Targets/CD Analytics never show a stale ledger between page visits (the audit's 'ledger staleness' finding).",
+      "runs": "every 30 min Africa/Nairobi"
+    },
+    "verification_reminders": {
+      "does": "Tells each Programme Lead, at the end of the day, how many of their officers' completed activities wait on them to verify; closes the notice from the day before.",
+      "runs": "daily 17:00 Africa/Nairobi"
+    },
+    "verification_sampling": {
+      "does": "Weekly draw of a share of last week's verified activities for a second-verifier sample check.",
+      "runs": "weekly Mon 06:30 Africa/Nairobi"
+    },
+    "weekly_debrief_reports": {
+      "does": "Generates Monday-morning PL Weekly Team Debrief Report drafts for the closed Mon-Sun week.",
+      "runs": "weekly Mon 06:00 Africa/Nairobi"
+    },
+    "weekly_fund_request": {
+      "does": "Upserts weekly draft FundRequest for the upcoming Mon-Sun.",
+      "runs": "Fri 06:00 Africa/Nairobi"
+    }
+  },
+  "lists": {
+    "achieved": [
+      "accountant_confirmed",
+      "closed",
+      "ia_verified"
+    ],
+    "day_rates": [
+      "lunch_per_day",
+      "management_accommodation_per_night",
+      "primary_transport_per_day",
+      "secondary_accommodation_per_night",
+      "secondary_breakfast_per_day",
+      "secondary_overnight_dinner_per_day",
+      "secondary_transport_per_day"
+    ],
+    "day_types": [
+      "baseline_ssa_visit",
+      "coaching_visit",
+      "core_assessment_visit",
+      "core_visit",
+      "donor_visit",
+      "follow_up_visit",
+      "in_school_coaching_visit",
+      "in_school_support",
+      "partner_ssa_collection",
+      "school_invitation",
+      "school_visit",
+      "school_visit_ssa_collection",
+      "social_visit",
+      "story_gathering_visit",
+      "training_follow_up_visit"
+    ],
+    "funded": [
+      "fully_funded",
+      "partially_funded"
+    ],
+    "idle": [
+      "not_planned",
+      "cancelled",
+      "deferred",
+      "rejected"
+    ],
+    "in_feed": [],
+    "live": [
+      "assigned_to_partner",
+      "completion_started",
+      "in_progress",
+      "partner_scheduled",
+      "planned",
+      "rescheduled",
+      "scheduled"
+    ],
+    "moved": [
+      "accountability_pending",
+      "accountability_pl_pending",
+      "accounted",
+      "cancelled",
+      "disbursed",
+      "not_requested",
+      "reimbursed",
+      "reimbursement_disbursed",
+      "reimbursement_pl_pending",
+      "reimbursement_submitted",
+      "self_funded_pending_reimbursement"
+    ],
+    "operating": [
+      "active",
+      "reopened"
+    ],
+    "partner_pending": [
+      "assigned",
+      "pending_scheduling",
+      "partner_pending_schedule",
+      "assigned_to_partner_pending_scheduling"
+    ],
+    "plannable": [
+      "ready_for_baseline_ssa",
+      "ready_for_support_planning"
+    ],
+    "standard_kinds": [
+      "cluster_meeting",
+      "cluster_training",
+      "in_school_training",
+      "school_visit"
+    ],
+    "unfundable": [
+      "awaiting_owner_approval",
+      "cancelled",
+      "deferred",
+      "rejected"
+    ]
+  },
+  "page_roles": [
+    "Admin"
+  ]
+}

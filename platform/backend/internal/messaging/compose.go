@@ -13,6 +13,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnerassigned"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -137,7 +138,7 @@ func (c *Composer) Records(ctx context.Context, contextType, words string) ([]Re
 		if err != nil {
 			return nil, err
 		}
-		statement = `SELECT COALESCE(NULLIF(s.school_id, ''), s.id), s.name, COALESCE(d.name, '—'), COALESCE(NULLIF(s.planning_readiness, ''), 'pending')
+		statement = `SELECT COALESCE(NULLIF(s.school_id, ''), s.id), s.name, COALESCE('School ID ' || NULLIF(s.school_id, '') || ' · ', '') || COALESCE(d.name, '—'), COALESCE(NULLIF(s.planning_readiness, ''), 'pending')
  FROM school s LEFT JOIN district d ON d.id = s.district_id WHERE $1 <> '' AND s.name ILIKE $2 AND ` + schooldirectory.ReadScope(scope, arg) + ` ORDER BY s.name, s.id`
 	case "cluster":
 		scope, err := g.readerScope(ctx)
@@ -165,7 +166,7 @@ func (c *Composer) Records(ctx context.Context, contextType, words string) ([]Re
  FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster cl ON cl.id = a.cluster_id
 WHERE $1 <> '' AND a.deleted_at IS NULL AND (s.name ILIKE $2 OR cl.name ILIKE $2 OR replace(a.activity_type, '_', ' ') ILIKE $2) AND ` + mine + ` ORDER BY a.created_at DESC, a.id`
 	case "fund_request":
-		statement = `SELECT w.id, COALESCE(u.name || ', w', 'W') || 'eek of ' || w.week_start_date, 'UGX ' || trim(to_char(w.total_amount, '999,999,999,999,990')), w.status
+		statement = `SELECT w.id, COALESCE(u.name || ', w', 'W') || 'eek of ' || w.week_start_date, '` + homecountry.Currency + ` ' || trim(to_char(w.total_amount, '999,999,999,999,990')), w.status
  FROM weekly_fund_request w LEFT JOIN "user" u ON u.id = w.responsible_user
 WHERE (COALESCE(u.name, '') ILIKE $2 OR w.week_start_date::text ILIKE $2) AND (w.responsible_user = $1 OR ` + fmt.Sprintf(sameCountry, "w.responsible_user") + `) ORDER BY w.week_start_date DESC, w.id`
 	case "leave":

@@ -37,6 +37,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/decisionlog"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leaveapprovals"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leavetracker"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
@@ -76,7 +77,7 @@ var rules = func() (r struct {
 }()
 
 // kampala is the page's local day.
-var kampala = time.FixedZone("EAT", 3*60*60)
+var kampala = homecountry.Zone()
 
 // Service builds the page.
 type Service struct {
@@ -114,7 +115,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	for key := range query {
-		if key != "tab" {
+		if !pagegate.DjangoAbsent(ctx) && key != "tab" {
 			return nil, false, nil
 		}
 	}
@@ -215,7 +216,7 @@ func (s *Service) build(ctx context.Context, p auth.Principal, r role) (*screens
 		return nil, err
 	}
 	if len(v.leaves) > 0 {
-		if v.impact, err = s.preview(ctx, p, staffID, v.leaves[0]); err != nil {
+		if v.impact, err = s.preview(ctx, v, p, staffID, v.leaves[0]); err != nil {
 			return nil, err
 		}
 	}
@@ -522,11 +523,11 @@ ORDER BY start_date LIMIT 5`, v.today)
 func (s *Service) conflicts(ctx context.Context, p auth.Principal, staffID string) (int, error) {
 	rows, err := s.db.Query(ctx, `
 SELECT a.id, a.status, COALESCE(a.responsible_staff_id, ''),
-  COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date),
-  GREATEST(COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date), COALESCE(a.end_date, '0001-01-01'::date))
+  COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date),
+  GREATEST(COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date), COALESCE(a.end_date, '0001-01-01'::date))
 FROM activity a
 WHERE a.responsible_staff_id = ANY($1) AND a.status = ANY($2) AND a.deleted_at IS NULL
-  AND (a.planned_date >= $3 OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date >= $3))`,
+  AND (a.planned_date >= $3 OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date >= $3))`,
 		[]string{p.UserID, staffID}, rules.AwaitingDelivery, day(s.now().In(kampala)))
 	if err != nil {
 		return 0, fmt.Errorf("personaltimeoff: reading the reader's planned work: %w", err)
@@ -555,10 +556,13 @@ WHERE a.responsible_staff_id = ANY($1) AND a.status = ANY($2) AND a.deleted_at I
 
 // preview is LeaveImpactPreviewService.preview_impact over the latest
 // request.
-func (s *Service) preview(ctx context.Context, p auth.Principal, staffID string, l leave) (*impact, error) {
+func (s *Service) preview(ctx context.Context, v *view, p auth.Principal, staffID string, l leave) (*impact, error) {
 	start, err1 := time.Parse(time.DateOnly, l.start)
 	end, err2 := time.Parse(time.DateOnly, l.end)
 	if err1 != nil || err2 != nil {
+		if v.alone {
+			return nil, nil // dates nobody can read have no impact to work out
+		}
 		return nil, errPassOn
 	}
 	im := &impact{start: l.start, end: l.end}

@@ -55,7 +55,7 @@ func (s *Service) drawOne(c *desk.Call, page *screensv1.GetPageResponse) error {
 	add := func(label, to string, primary bool) {
 		header.Actions = append(header.Actions, desk.Button(label, to, primary))
 	}
-	if access.Runnable && own && myplan.Tickable(status) && !slices.Contains(waiting, status) {
+	if access.Runnable && own && myplan.Tickable(status) && status != myplan.AwaitingOwner && !slices.Contains(waiting, status) {
 		add("Complete Activity", path+"/complete-drawer", true)
 	}
 	var no *desk.Refused
@@ -68,7 +68,7 @@ func (s *Service) drawOne(c *desk.Call, page *screensv1.GetPageResponse) error {
 	case !errors.As(err, &no):
 		return err
 	}
-	if access.Runnable && own && myplan.Tickable(status) && !slices.Contains(executed, status) {
+	if access.Runnable && own && myplan.Tickable(status) && status != myplan.AwaitingOwner && !slices.Contains(executed, status) {
 		add("Reschedule", path+"/reschedule-drawer", false)
 	}
 	if pageaccess.CanOpen(c.Person.RoleKey(), false, debriefPage) {

@@ -23,6 +23,7 @@ from apps.activity_catalogue.services import resolve_item_for_workflow_kind
 from apps.budget.models import CostCatalogue, CostSetting
 from apps.budget.services import get_budget_rollup
 from apps.core.fy import get_operational_fy
+from apps.core.tests.days import takes_no_work
 from apps.fund_requests.models import (
     AdvanceRequest,
     FundRequest,
@@ -66,7 +67,7 @@ ADVANCE_POOL = LUNCH
 def _schedulable_date():
     """The next date the calendar policy will accept (Sundays are blocked)."""
     day = timezone.localdate() + datetime.timedelta(days=3)
-    while day.weekday() == 6:
+    while takes_no_work(day):
         day += datetime.timedelta(days=1)
     return day
 
@@ -280,7 +281,9 @@ class WeeklyAdvanceCompilesThePlanTest(TestCase):
 
         # Two schedulable days in the SAME week (skip Sunday; stay in-week).
         first = _schedulable_date()
-        while first.weekday() >= 4:  # land on Mon–Thu so day+1 stays in-week
+        while first.weekday() >= 4 or takes_no_work(
+            first
+        ):  # land on Mon–Thu so day+1 stays in-week
             first += datetime.timedelta(days=1)
         cls.day_one = first
         cls.day_two = first + datetime.timedelta(days=1)
@@ -303,12 +306,12 @@ class WeeklyAdvanceCompilesThePlanTest(TestCase):
             )
 
     def test_the_week_compiles_routes_approves_and_disburses_as_one(self):
-        from apps.planning.services import schedule_school_visit
         from apps.fund_requests.weekly_service import (
             approve_weekly_request,
             disburse,
             request_advance,
         )
+        from apps.planning.services import schedule_school_visit
 
         item = resolve_item_for_workflow_kind("school_visit")
         for day, school in (

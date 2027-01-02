@@ -20,6 +20,7 @@ from io import StringIO
 from django.core.management import call_command
 
 from apps.activities.models import Activity
+from apps.core.tests.days import takes_no_work
 from apps.core_schools.models import CoreActivitySlot, CorePlan
 from apps.core_schools.test_core_visit_purposes import _CoreFixture
 from apps.planning.services import schedule_school_visit
@@ -29,7 +30,7 @@ TODAY = date.today()
 
 
 def _weekday(day: date) -> date:
-    while day.weekday() == 6:
+    while takes_no_work(day):
         day += timedelta(days=1)
     return day
 

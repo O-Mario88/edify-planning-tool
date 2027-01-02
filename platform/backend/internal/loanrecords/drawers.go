@@ -18,6 +18,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 )
 
@@ -124,7 +125,7 @@ func Shillings(raw *string) (string, error) {
 	for i := len(digits) - 3; i > 0; i -= 3 {
 		digits = digits[:i] + "," + digits[i:]
 	}
-	return "UGX " + digits, nil
+	return homecountry.Currency + " " + digits, nil
 }
 
 func dayWords(t *time.Time) string {
@@ -178,7 +179,7 @@ WHERE `+where+` AND l.id = `+args.Add(id), *args...).Scan(&school, &schoolCode, 
 		Items: []*screensv1.DrawerItem{heading("Loan summary"), facts(name, fact("MFI", mfi), fact("MFI loan reference", reference),
 			fact("Loan purpose", purpose), fact("Approved amount", approvedText), fact("Disbursed amount", disbursedText),
 			fact("Loan status", btportfolio.Label(rules.LoanStatuses, status)), fact("Disbursement date", dayWords(disbursedOn)),
-			fact("Country", "Uganda"), fact("IA validation", btportfolio.Label(rules.IAStatuses, ia)))}}
+			fact("Country", homecountry.Name), fact("IA validation", btportfolio.Label(rules.IAStatuses, ia)))}}
 	if edtech {
 		drawer.Items = append(drawer.Items, desk.Link("What the loan bought", "/edtech/loans/"+id))
 	}

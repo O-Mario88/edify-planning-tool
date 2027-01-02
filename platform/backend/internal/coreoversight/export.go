@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -118,7 +119,7 @@ func csvRows(rows []*school) [][]workbook.Cell {
 }
 
 // planMoney is a Cost cell as table_export.shown writes an amount.
-var planMoney = regexp.MustCompile(`^UGX (\d{1,3}(?:,\d{3})*)$`)
+var planMoney = regexp.MustCompile(`^` + homecountry.Currency + ` (\d{1,3}(?:,\d{3})*)$`)
 
 // typedPlan is the sheet as table_export._framed hands it to the workbook:
 // a date column's days as dates ("d mmm yyyy"), an amount as a number
@@ -131,7 +132,7 @@ func typedPlan(sheet myplan.Sheet) workbook.Sheet {
 		case strings.HasSuffix(strings.ToLower(h), "date"):
 			formats[i+1] = "d mmm yyyy"
 		case h == "Cost":
-			formats[i+1] = `"UGX "#,##0`
+			formats[i+1] = `"` + homecountry.Currency + ` "#,##0`
 		}
 	}
 	rows := make([][]workbook.Cell, 0, len(sheet.Rows))
@@ -144,7 +145,7 @@ func typedPlan(sheet myplan.Sheet) workbook.Sheet {
 				if t, err := time.Parse("2 Jan 2006", v); err == nil {
 					cells[i] = workbook.Date(t)
 				}
-			case `"UGX "#,##0`:
+			case `"` + homecountry.Currency + ` "#,##0`:
 				if m := planMoney.FindStringSubmatch(v); m != nil {
 					n, _ := strconv.ParseInt(strings.ReplaceAll(m[1], ",", ""), 10, 64)
 					cells[i] = workbook.Int(n)

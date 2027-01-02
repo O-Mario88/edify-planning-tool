@@ -47,6 +47,20 @@ SUBREGION_COLOURS = {
     "Teso": "#a8e6cf",
     "West Nile": "#f5a3b8",
     "Western": "#a8cbe8",
+    # The 2024 census groups that the ten above do not have. A database holds
+    # one grouping or the other (apps/geography/subregions.py), never both.
+    "Ankole": "#f7c5e0",
+    "Buganda": "#b5e6a8",
+    "Bugisu": "#b8ecf5",
+    "Bukedi": "#d9c2f0",
+    "Bunyoro": "#a8cbe8",
+    "Busoga": "#f4a582",
+    "Kampala": "#e58a8a",
+    "Kigezi": "#c9d98a",
+    "Madi": "#f7d58b",
+    "Rwenzori": "#9fd9d0",
+    "Sebei": "#e3c9a8",
+    "Tooro": "#ffcfa3",
 }
 
 

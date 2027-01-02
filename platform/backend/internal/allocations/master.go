@@ -39,6 +39,45 @@ func HolderActual(ctx context.Context, db schooldirectory.Querier, milestone, ho
 	return rangeActual(ctx, db, milestone, bases, owners, []periodRow{{start: start, end: end}})
 }
 
+// PlannedOutput is planned_output for one person's allocation: what their
+// scheduled work of the year promises towards the milestone's active rules,
+// in the unit the rules count. It rises when work is scheduled and falls
+// back when it is cancelled.
+func PlannedOutput(ctx context.Context, db schooldirectory.Querier, milestone, staffID, fy string) (int64, error) {
+	rulesOf, err := readRules(ctx, db, []string{milestone})
+	if err != nil {
+		return 0, err
+	}
+	rs := rulesOf[milestone]
+	if len(rs) == 0 || staffID == "" {
+		return 0, nil
+	}
+	owners, err := ownerIDs(ctx, db, staffID, false)
+	if err != nil {
+		return 0, err
+	}
+	args := []any{owners, rules.PlannedStatuses}
+	match := matchOf(rs, fy, &args)
+	bases := map[string]bool{}
+	for _, r := range rs {
+		bases[r.basis] = true
+	}
+	count := "COUNT(*)"
+	switch {
+	case anyIn(bases, rules.SchoolBases):
+		count = "COUNT(DISTINCT a.school_id)"
+	case anyIn(bases, rules.TeacherBases) || anyIn(bases, rules.LeaderBases):
+		count = "COALESCE(SUM(a.expected_participants), 0)"
+	}
+	var planned int64
+	if err := db.QueryRow(ctx, `SELECT `+count+` FROM activity a WHERE a.deleted_at IS NULL AND a.status = ANY($2) AND (`+match+`)
+ AND ((a.responsible_staff_id = ANY($1) AND a.delivery_type IS DISTINCT FROM 'partner') OR (a.delivery_type = 'partner' AND a.monitored_by_staff_id = ANY($1)))`,
+		args...).Scan(&planned); err != nil {
+		return 0, fmt.Errorf("allocations: reading a person's planned output: %w", err)
+	}
+	return planned, nil
+}
+
 // SharedActual is HolderActual for what a project holds, or, with no
 // project, what the milestone's whole country does.
 func SharedActual(ctx context.Context, db schooldirectory.Querier, milestone, project string, start, end time.Time) (pydecimal.Decimal, error) {

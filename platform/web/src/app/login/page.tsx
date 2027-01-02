@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { AUTH_BUTTON, AuthAlert } from '@/components/auth/AuthCard';
 import { SignInService } from '@/gen/edify/identity/v1/sign_in_pb';
 import { gatewayClient } from '@/lib/gateway';
+import { countriesHere } from '@/lib/onboarding';
 import { ACCESS_COOKIE, safeNext } from '@/lib/session';
 import { signInMessage, signInNotice } from '@/lib/signInErrors';
 
@@ -165,10 +166,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
               <input type="hidden" name="next" value={next} />
               <Field label="Email address" name="email" type="email" autoComplete="username" required />
               <Field label="Password" id="current-password" name="password" type="password" autoComplete="current-password" required />
-              <Link href="/login?step=forgot" className="block text-right text-[0.875rem] font-semibold text-[#0b55a0] hover:underline">Forgot password?</Link>
+              <Link href="/login?step=forgot" className="ml-auto block w-fit py-1.5 text-right text-[0.875rem] font-semibold text-[#0b55a0] hover:underline">Forgot password?</Link>
               <button type="submit" className="h-14 w-full rounded-[10px] bg-[#0b55a0] text-[1rem] font-semibold text-white shadow-[0_10px_24px_-14px_rgba(11,85,160,0.9)] hover:bg-[#0a4d86]">
                 Access workspace
               </button>
+              {/* The front door's own page (backend/internal/frontdoor), for somebody who works in several countries. */}
+              {countriesHere() ? (
+                // eslint-disable-next-line @next/next/no-html-link-for-pages -- another program answers it
+                <a href="/door/choose?next=/login" className="block text-center text-[0.875rem] font-semibold text-[#0b55a0] hover:underline">Sign in to another country</a>
+              ) : null}
             </form>
           )}
           <div className="mt-6 flex items-start gap-4 border-t border-[#e3e9ee] pt-6">

@@ -15,7 +15,9 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
@@ -189,7 +191,7 @@ func (s *Service) Record(ctx context.Context, p auth.Principal, query url.Values
 		return nil, "", err
 	}
 	risks := risksFor(it, today)
-	if hasRisk(it, today) != (len(risks) > 0) {
+	if !pagegate.DjangoAbsent(ctx) && hasRisk(it, today) != (len(risks) > 0) {
 		return nil, "", ErrDetailHandOn
 	}
 	handover, err := s.handoverOf(ctx, a.id)
@@ -199,9 +201,6 @@ func (s *Service) Record(ctx context.Context, p auth.Principal, query url.Values
 	lines, err := s.costLines(ctx, a.id)
 	if err != nil {
 		return nil, "", err
-	}
-	if len(lines) > costPageSize {
-		return nil, "", ErrDetailHandOn
 	}
 	d, err := s.detailDrawer(ctx, it, lines, handover, reader.OpenActivity && p.ActiveRole != "Accountant")
 	if err != nil {
@@ -397,7 +396,7 @@ func (s *Service) detailDrawer(ctx context.Context, it *item, lines []costLine, 
 				label += " v" + strconv.FormatInt(l.version, 10)
 			}
 			row := &screensv1.PageRow{}
-			for _, t := range []string{label, "UGX " + intcomma(l.unit), strconv.FormatInt(l.quantity, 10), "UGX " + intcomma(l.amount)} {
+			for _, t := range []string{label, homecountry.Currency + " " + intcomma(l.unit), strconv.FormatInt(l.quantity, 10), homecountry.Currency + " " + intcomma(l.amount)} {
 				row.Cells = append(row.Cells, &screensv1.PageCell{Text: t})
 			}
 			table.Rows = append(table.Rows, row)

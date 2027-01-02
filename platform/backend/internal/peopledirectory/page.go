@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -27,6 +28,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/hrregister"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -60,7 +62,7 @@ var rules = func() (r struct {
 }()
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Kampala")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic(fmt.Sprintf("peopledirectory: loading the zone: %v", err))
 	}
@@ -296,8 +298,11 @@ func roleLabel(role string) string {
 	if l, ok := rules.RoleLabels[role]; ok {
 		return l
 	}
-	return role
+	// A role with no name of its own reads by its words (ClusterLeader → Cluster Leader).
+	return joinedWord.ReplaceAllString(role, "$1 $2")
 }
+
+var joinedWord = regexp.MustCompile(`([a-z])([A-Z])`)
 
 // initials is the name's first two characters, upper-cased.
 func initials(name string) string {

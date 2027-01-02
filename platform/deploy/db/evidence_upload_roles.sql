@@ -132,7 +132,9 @@ CREATE OR REPLACE FUNCTION gateway_evidence.retire(p_activity varchar, p_kept va
      WHERE k.id = p_kept AND k.activity_id = p_activity AND NOT k.quarantined
        AND e.activity_id = p_activity AND e.kind = k.kind AND e.id <> k.id AND NOT e.quarantined AND e.id = ANY(p_ids)
     RETURNING e.uri, e.pdf_rendition_storage_key)
-  SELECT uri FROM gone UNION ALL SELECT pdf_rendition_storage_key FROM gone WHERE COALESCE(pdf_rendition_storage_key, '') <> ''
+  -- One SELECT, not a UNION: PostgreSQL loses its place in a union over a
+  -- DELETE inside an SQL function once the table has a trigger.
+  SELECT f FROM gone, unnest(ARRAY[uri, NULLIF(pdf_rendition_storage_key, '')]) AS f WHERE f IS NOT NULL
 $fn$;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA gateway_evidence FROM PUBLIC;

@@ -106,7 +106,7 @@ func TestAnalyticsTablesPageAtTheTablePageSize(t *testing.T) {
 	}
 	r := analyticsPage(analyticsData{window: 90, submitters: rows}, url.Values{"submitters_page": {"2"}})
 	got := blockKinds(r)
-	if got[5] != "table:1" || got[6] != "panel:" {
+	if got[5] != "table:1" || r.Blocks[6].GetPager().GetSummary() == "" {
 		t.Errorf("second page: %v", got)
 	}
 }

@@ -6,6 +6,11 @@ import { NavItemSchema, NavSectionSchema } from '@/gen/edify/screens/v1/navigati
 import { RouteLegSchema, RouteTotalsSchema, SavedFieldDaySchema, SchoolPinSchema } from '@/gen/edify/routes/v1/routes_pb';
 
 import {
+  askedDate,
+  dayProblem,
+  directionsOver,
+  stillLeftOut,
+  usualImpact,
   ROUTE_PLANNER_PATH,
   withRoutePlanner,
   withRouteShortcut,
@@ -16,11 +21,15 @@ import {
   hoursMinutes,
   hrMin,
   km,
+  leftOutOf,
   legFigures,
   measureLabel,
   pinTone,
+  schoolsToRoute,
   totalFigures,
+  withPlanChanges,
 } from './routePlanner';
+import type { SmartRouteResultData } from './routePlanner';
 
 describe('route figures say what they are', () => {
   it('formats distance and time as the web and mobile designs write them', () => {
@@ -105,5 +114,88 @@ describe('Smart Route Planner menu and home links', () => {
     const shortcuts = [create(HomeShortcutSchema, { label: 'My Plan', url: '/my-plan' })];
     expect(withRouteShortcut(shortcuts, 'CCEO')[0]).toMatchObject({ label: 'Smart Route', url: ROUTE_PLANNER_PATH });
     expect(withRouteShortcut(shortcuts, 'HR')[0]).toMatchObject({ label: 'My Plan', url: '/my-plan' });
+  });
+});
+
+describe('a saved route and what it goes without', () => {
+  const result = {
+    stops: [{ school_id: 'a' }, { school_id: 'b' }],
+    excluded: [
+      { school_id: 'late', reason_code: 'exceeds_working_hours' },
+      { school_id: 'off', reason_code: 'left_out' },
+    ],
+  } as unknown as SmartRouteResultData;
+
+  it('routes the day again without the schools the person took off it', () => {
+    expect(schoolsToRoute(result)).toEqual(['a', 'b', 'late']);
+  });
+
+  it('says why each planned school it knows of is not on the route', () => {
+    expect(leftOutOf(result, ['a', 'removed'])).toEqual([
+      { school_id: 'removed', reason_code: 'left_out' },
+      { school_id: 'late', reason_code: 'exceeds_working_hours' },
+      { school_id: 'off', reason_code: 'left_out' },
+    ]);
+  });
+
+  it("takes My Plan's changes in: cancelled visits off, new ones on, once each", () => {
+    expect(withPlanChanges(['a', 'b'], { gone_school_ids: ['a'], added_school_ids: ['b', 'c'] })).toEqual(['b', 'c']);
+  });
+});
+
+describe('changing a route', () => {
+  const result = {
+    stops: [{ school_id: 'a', planned_activity_id: 'v1' }, { school_id: 'b' }],
+    excluded: [{ school_id: 'c', reason_code: 'outside_hours' }, { school_id: 'd', reason_code: 'missing_gps' }],
+  } as unknown as SmartRouteResultData;
+
+  it('keeps every school it goes without listed', () => {
+    expect(stillLeftOut(result, ['b', 'a', 'd']).map((x) => x.school_id)).toEqual(['c']);
+    expect(stillLeftOut(result, ['a', 'b', 'c', 'd'])).toEqual([]);
+    expect(stillLeftOut(null, ['a'])).toEqual([]);
+  });
+  it('lists a planned school taken off, not one that was never planned', () => {
+    expect(stillLeftOut(result, ['b', 'd'], 'a')).toEqual([{ school_id: 'c', reason_code: 'outside_hours' }, { school_id: 'a', reason_code: 'left_out' }]);
+    expect(stillLeftOut(result, ['a', 'd'], 'b').map((x) => x.school_id)).toEqual(['c']);
+  });
+});
+
+describe('dayProblem', () => {
+  it('refuses what the gateway refuses', () => {
+    expect(dayProblem('08:00', '17:00', 60)).toBe('');
+    expect(dayProblem('08:00', '09:00', 15)).toBe('');
+    expect(dayProblem('17:00', '08:00', 60)).toMatch(/at least an hour/);
+    expect(dayProblem('', '17:00', 60)).toMatch(/work start/);
+    expect(dayProblem('08:00', '17:00', 100000)).toMatch(/between 15 and 240/);
+    expect(dayProblem('08:00', '17:00', 0)).toMatch(/between 15 and 240/);
+  });
+});
+
+describe('askedDate', () => {
+  it('is a real day or nothing', () => {
+    expect(askedDate('2026-12-29')).toBe('2026-12-29');
+    for (const raw of ['', 'banana', '2026-13-45', '2026-02-30', '29/12/2026']) expect(askedDate(raw)).toBeNull();
+  });
+});
+
+describe('usualImpact', () => {
+  it('blocks a road only where the report says it is blocked', () => {
+    expect(['road_closed', 'road_flooded', 'bridge_damaged'].map(usualImpact)).toEqual(['impassable', 'impassable', 'impassable']);
+    expect(['poor_condition', 'under_construction', 'severe_congestion'].map(usualImpact)).toEqual(['delay', 'delay', 'delay']);
+    expect(usualImpact('road_reopened')).toBe('advisory');
+  });
+});
+
+describe('directionsOver', () => {
+  const stop = (id: string, status = 'planned') => ({ school_id: id, school_name: `School ${id}`, status, point: { lat: 1, lng: Number(id) } }) as SmartRouteResultData['stops'][number];
+  const stops = [stop('1'), stop('2'), stop('3'), stop('4', 'completed')];
+
+  it('covers the whole route before the day starts', () => {
+    expect(directionsOver(stops, [], false)).toEqual({ ids: ['1', '2', '3', '4'], from: null });
+  });
+  it('goes on from the last school reached', () => {
+    const reached = [{ schoolId: '2', arrivedAt: '2026-12-29T07:00:00Z' }, { schoolId: '1', arrivedAt: '2026-12-29T05:00:00Z' }, { schoolId: '3', arrivedAt: '' }];
+    expect(directionsOver(stops, reached, true)).toEqual({ ids: ['3'], from: { point: { lat: 1, lng: 2 }, label: 'School 2' } });
+    expect(directionsOver(stops, [], true)).toEqual({ ids: ['1', '2', '3'], from: null });
   });
 });

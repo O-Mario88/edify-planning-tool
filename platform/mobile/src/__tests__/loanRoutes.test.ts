@@ -2,11 +2,11 @@ import {
   LENDER_CHANNELS_URL,
   LOANS_URL,
   MY_REFERRALS_URL,
-  formatUGX,
+  formatMoney,
   isLoansUrl,
   loanStatusTone,
   loansSection,
-  parseUGX,
+  parseMoney,
   LENDER_CASES_URL,
   SHARE_URL,
   STAFF_LOANS_URL,
@@ -46,18 +46,18 @@ describe('loan referral routes', () => {
   });
 
   it('writes UGX grouped, from the contract’s 64-bit integers', () => {
-    expect(formatUGX(BigInt(45000000))).toBe('UGX 45,000,000');
-    expect(formatUGX(0)).toBe('UGX 0');
-    expect(formatUGX(BigInt(950))).toBe('UGX 950');
+    expect(formatMoney(BigInt(45000000))).toBe('UGX 45,000,000');
+    expect(formatMoney(0)).toBe('UGX 0');
+    expect(formatMoney(BigInt(950))).toBe('UGX 950');
   });
 
   it('reads UGX as typed on a phone, and refuses anything unclear', () => {
-    expect(parseUGX('38,500,000')).toBe(BigInt(38500000));
-    expect(parseUGX('UGX 1 500 000')).toBe(BigInt(1500000));
-    expect(parseUGX('')).toBeNull();
-    expect(parseUGX('1.5m')).toBeNull();
-    expect(parseUGX('12,34,5')).toBeNull();
-    expect(parseUGX('-5')).toBeNull();
+    expect(parseMoney('38,500,000')).toBe(BigInt(38500000));
+    expect(parseMoney('UGX 1 500 000')).toBe(BigInt(1500000));
+    expect(parseMoney('')).toBeNull();
+    expect(parseMoney('1.5m')).toBeNull();
+    expect(parseMoney('12,34,5')).toBeNull();
+    expect(parseMoney('-5')).toBeNull();
   });
 
   it('colours finished, refused and waiting statuses apart', () => {

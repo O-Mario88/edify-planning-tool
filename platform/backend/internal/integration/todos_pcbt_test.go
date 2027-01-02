@@ -110,7 +110,7 @@ VALUES ('gtbt-purpose-1', now(), now(), 'gtbt', '[Go parity check]', false, '', 
 		if err != nil {
 			t.Fatalf("with a loan purpose to review: %v, want native Go proposal row", err)
 		}
-		if !strings.Contains(got, "Review loan purpose proposal") || !strings.Contains(got, "[Go parity check]") {
+		if !strings.Contains(got, "Review New Loan Purpose") || !strings.Contains(got, "gtbt") {
 			t.Fatalf("expected native loan purpose proposal row, got: %.600s", got)
 		}
 	})

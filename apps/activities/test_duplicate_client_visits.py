@@ -29,6 +29,7 @@ from apps.activities.duplicate_visits import (
 from apps.activities.models import Activity, ActivityScheduleCostLine
 from apps.core.exceptions import BadRequest
 from apps.core.fy import get_operational_fy
+from apps.core.tests.days import takes_no_work
 from apps.evidence.models import EvidenceRecord
 from apps.fund_requests.models import AdvanceRequest
 from apps.geography.models import District, Region
@@ -388,7 +389,7 @@ class SameDayVisitGuardTest(StandardSupportBase):
         day = _schedulable_date(room=10)
         self._plan(self.user, day)
         next_day = day + datetime.timedelta(days=1)
-        if next_day.weekday() == 6:
+        if takes_no_work(next_day):
             next_day += datetime.timedelta(days=1)
 
         with self.assertRaisesMessage(BadRequest, "staff support visit"):
@@ -400,7 +401,7 @@ class SameDayVisitGuardTest(StandardSupportBase):
         day = _schedulable_date(room=10)
         first = self._plan(self.user, day)
         other_day = day + datetime.timedelta(days=1)
-        if other_day.weekday() == 6:
+        if takes_no_work(other_day):
             other_day += datetime.timedelta(days=1)
         # A second copy the one-visit rule would now refuse, as older data
         # still holds: rescheduling it onto the first one's day is refused.

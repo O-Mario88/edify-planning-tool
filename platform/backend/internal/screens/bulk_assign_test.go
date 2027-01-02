@@ -12,7 +12,7 @@ func TestTheBulkAssignDrawerNamesEverySchoolAndWhatItIsClosedTo(t *testing.T) {
 		{School: activities.TickedSchool{Name: "Kito", Code: "1442"}, OK: true, ClosedTo: []string{"No SSA Support: done"}},
 		{School: activities.TickedSchool{Name: "Goma", Code: "1599"}, Reason: "a Champion school"},
 	}
-	d := bulkAssignDrawer(rows, 1, []coreforms.Partner{{ID: "p1", Name: "Build Africa"}}, false)
+	d := bulkAssignDrawer(rows, 1, []coreforms.Partner{{ID: "p1", Name: "Build Africa"}}, false, []activities.Training{{ID: "t1", Label: "Budgeting"}})
 	if d.GetTitle() != "Assign to partner" || d.GetSubtitle() != "1 school" || d.GetSubmitLabel() != "Assign 1 school" || !d.GetCanSubmit() {
 		t.Fatalf("head: %v", d)
 	}
@@ -36,7 +36,11 @@ func TestTheBulkAssignDrawerNamesEverySchoolAndWhatItIsClosedTo(t *testing.T) {
 	if partner.GetName() != "partner_id" || len(partner.GetOptions()) != 2 || partner.GetOptions()[1].GetLabel() != "Build Africa" {
 		t.Fatalf("partner %v", partner)
 	}
-	none := bulkAssignDrawer(rows[1:], 0, nil, false)
+	training := d.GetItems()[7].GetField()
+	if training.GetName() != "training_course_id" || len(training.GetOptions()) != 2 || training.GetShowWhen()[0].GetField() != "purpose_of_visit" {
+		t.Fatalf("training %v", training)
+	}
+	none := bulkAssignDrawer(rows[1:], 0, nil, false, nil)
 	if none.GetCanSubmit() || none.GetSubmitLabel() != "" || none.GetSubtitle() != "0 schools" {
 		t.Fatalf("none: %v", none)
 	}

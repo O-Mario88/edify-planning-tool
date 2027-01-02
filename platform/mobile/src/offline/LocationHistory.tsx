@@ -13,7 +13,9 @@ import { describe, useSession } from '../auth/SessionContext';
 import { RoutePlannerService } from '../gen/edify/routes/v1/routes_pb';
 import type { LocationReport } from '../gen/edify/routes/v1/routes_pb';
 import { fonts, radius, spacing, useTheme } from '../theme';
+import { useOverPage } from '../ui/overPage';
 import { dayOf } from './LocationPanel';
+import { sheetTop } from './sheetTop';
 
 const DECISION: Record<string, string> = {
   accepted: 'Accepted at once (first location, good GPS)',
@@ -46,6 +48,7 @@ export function LocationHistory({ schoolId, onClose }: { readonly schoolId: stri
   const insets = useSafeAreaInsets();
   const [entries, setEntries] = useState<readonly LocationReport[] | null>(null);
   const [error, setError] = useState('');
+  useOverPage();
 
   useEffect(() => {
     let isCurrent = true;
@@ -60,7 +63,7 @@ export function LocationHistory({ schoolId, onClose }: { readonly schoolId: stri
 
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={[styles.sheet, { backgroundColor: colors.bg, paddingBottom: insets.bottom }]}>
+      <View style={[styles.sheet, { backgroundColor: colors.bg, paddingTop: sheetTop(insets.top), paddingBottom: insets.bottom }]}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
             Location history

@@ -205,9 +205,9 @@ func (s *Service) pairWithTraining(ctx context.Context, tx pgx.Tx, pl *workPlan,
 	if c == nil {
 		return nil, refuse(notOffered)
 	}
-	focus, taken := c.focus()
-	if !taken {
-		return nil, handOn("a course whose intervention Go does not read")
+	focus, err := c.focus("")
+	if err != nil {
+		return nil, err
 	}
 	trainingItem, err := resolveForKind(ctx, tx, inSchoolTrainingType, day)
 	if err != nil {
@@ -257,7 +257,7 @@ func (s *Service) pairWithTraining(ctx context.Context, tx pgx.Tx, pl *workPlan,
 	if err != nil {
 		return nil, err
 	}
-	t.row.pairedVisitID = w.id
+	t.row.pairedVisitID, t.row.done = w.id, true
 	if err := insertActivity(ctx, tx, t.row); err != nil {
 		return nil, err
 	}

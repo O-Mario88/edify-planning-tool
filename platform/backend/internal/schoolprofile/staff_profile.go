@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -196,6 +197,54 @@ func (sp *ScopePages) mayRead(ctx context.Context, p auth.Principal, m staffMemb
 		return pagegate.ErrForbidden
 	}
 	return nil
+}
+
+// StaffOpenableOf is which of ids (account or People record) p may open a
+// profile of, as staffProfile gates it.
+func (sp *ScopePages) StaffOpenableOf(ctx context.Context, p auth.Principal, ids []string) (map[string]bool, error) {
+	open := map[string]bool{}
+	for _, id := range ids {
+		if id == p.UserID || (p.StaffProfileID != "" && id == p.StaffProfileID) {
+			open[id] = true
+		}
+	}
+	if !rules.Doors[p.ActiveRole].OpenStaff {
+		return open, nil
+	}
+	where, args := "true", []any{ids}
+	if sp.people.Reach != nil {
+		var err error
+		if where, args, err = sp.people.Reach(ctx, p, args); err != nil {
+			return nil, err
+		}
+	}
+	team := []string{}
+	if p.ActiveRole == programmeLead && sp.people.Team != nil && p.StaffProfileID != "" {
+		var err error
+		if team, err = sp.people.Team(ctx, p.StaffProfileID); err != nil {
+			return nil, err
+		}
+	}
+	args = append(args, team)
+	rows, err := sp.s.db.Query(ctx, `SELECT u.id, COALESCE(sp.id, '') FROM "user" u
+LEFT JOIN staff_profile sp ON sp.user_id = u.id AND sp.deleted_at IS NULL
+WHERE (u.id = ANY($1) OR sp.id = ANY($1)) AND u.deleted_at IS NULL
+  AND ((`+where+`) OR sp.id = ANY($`+strconv.Itoa(len(args))+`))`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("schoolprofile: reading whose staff profiles may be opened: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var user, staff string
+		if err := rows.Scan(&user, &staff); err != nil {
+			return nil, err
+		}
+		open[user] = true
+		if staff != "" {
+			open[staff] = true
+		}
+	}
+	return open, rows.Err()
 }
 
 // ownTab is the page's first tab: who they are, the work they finished and

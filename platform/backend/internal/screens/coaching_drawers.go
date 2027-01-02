@@ -19,6 +19,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ccelead"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // CoachingDrawers is internal/ccelead.Coaching.
@@ -221,7 +222,7 @@ func (s *Service) coachingFields(ctx context.Context, team []ccelead.Officer, me
 }
 
 func kampalaZone() *time.Location {
-	if loc, err := time.LoadLocation("Africa/Kampala"); err == nil {
+	if loc, err := time.LoadLocation(homecountry.ZoneName); err == nil {
 		return loc
 	}
 	return time.UTC

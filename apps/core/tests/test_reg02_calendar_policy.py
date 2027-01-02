@@ -121,8 +121,8 @@ class _CalendarFixture:
 class CalendarRestrictionsLiftedTest(_CalendarFixture, TestCase):
     """Owner, 2026-09-30: "Just lift all the scheduling restrictions".
 
-    A Sunday, a public holiday and the staff member's approved leave are
-    still worked out and said, as warnings; none of them refuses the date.
+    A Sunday and the staff member's approved leave are still worked out and
+    said, as warnings; neither refuses the date. A public holiday does again.
     """
 
     def test_a_sunday_is_scheduled_and_named_as_a_warning(self):
@@ -133,9 +133,13 @@ class CalendarRestrictionsLiftedTest(_CalendarFixture, TestCase):
         self.assertIn("This date is a Sunday.", check["warnings"])
         self.assertIn("This date is a Sunday.", check["calendarConflicts"])
 
-    def test_a_public_holiday_is_scheduled(self):
-        PublicHoliday.objects.create(name="Lifted Holiday", date=HOLIDAY)
-        self.assertEqual(self._create(HOLIDAY)["status"], "scheduled")
+    def test_a_public_holiday_is_refused(self):
+        """Owner, 2026-12-26: "but block public holidays completely"."""
+        PublicHoliday.objects.create(name="Kept Holiday", date=HOLIDAY)
+        with self.assertRaises(BadRequest) as caught:
+            self._create(HOLIDAY)
+        self.assertIn("public holiday: Kept Holiday", str(caught.exception))
+        self.assertFalse(Activity.objects.filter(school=self.school).exists())
 
     def test_work_on_an_approved_leave_day_is_scheduled(self):
         Leave.objects.create(
@@ -151,8 +155,8 @@ class CalendarRestrictionsLiftedTest(_CalendarFixture, TestCase):
         self.assertTrue(any("approved leave" in w for w in check["warnings"]), check)
 
 
-# The owner lifted the calendar restrictions (2026-09-30); they refuse
-# nothing by default. These tests prove the refusal still works when
+# The owner lifted the calendar restrictions (2026-09-30); but for a public
+# holiday they refuse nothing by default. These tests prove the refusal still works when
 # calendar_policy.CALENDAR_BLOCKS_REFUSE is switched back on.
 @patch("apps.core.calendar_policy.CALENDAR_BLOCKS_REFUSE", True)
 @freeze_time("2026-08-08")

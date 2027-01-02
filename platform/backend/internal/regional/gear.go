@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolevidence"
 )
 
@@ -49,9 +50,9 @@ func Gear(name, schools, since string, waiting bool) string {
 	return strings.NewReplacer("@", name, "#schools", schools, "#since", since, "#records", records, "#counts", counts).Replace(`@_rec AS MATERIALIZED (
   SELECT d.id, d.school_id, d.asset_type AS kind, d.loan_id IS NOT NULL OR d.funding = 'loan' AS on_loan, d.quantity, d.deployed_on, k.checked_on, LEAST(k.units_functional, d.quantity) AS working
    FROM (SELECT * FROM impact_edtech_deployment WHERE deleted_at IS NULL AND verification_status IN #records AND quantity > 0 AND #schools) d
-   LEFT JOIN LATERAL (SELECT x.checked_on, x.units_functional FROM impact_edtech_check x WHERE x.deployment_id = d.id AND x.deleted_at IS NULL AND x.verification_status = 'confirmed' ORDER BY x.checked_on DESC, x.id LIMIT 1) k ON true),
+   LEFT JOIN LATERAL (SELECT x.checked_on, x.units_functional FROM impact_edtech_check x WHERE x.deployment_id = d.id AND x.deleted_at IS NULL AND x.verification_status = 'confirmed' ORDER BY x.checked_on DESC, x.created_at DESC, x.id LIMIT 1) k ON true),
  @_said AS MATERIALIZED (
-  SELECT r.school_id, r.activity_id, r.kind, COALESCE(a.actual_delivery_date, (r.sent_at AT TIME ZONE 'Africa/Kampala')::date) AS day, sum(r.found) AS found, sum(r.working) AS working, sum(r.in_use) AS in_use, sum(r.damaged) AS damaged
+  SELECT r.school_id, r.activity_id, r.kind, COALESCE(a.actual_delivery_date, (r.sent_at AT TIME ZONE '` + homecountry.ZoneName + `')::date) AS day, sum(r.found) AS found, sum(r.working) AS working, sum(r.in_use) AS in_use, sum(r.damaged) AS damaged
    FROM (SELECT * FROM edtech.device_report WHERE status IN #counts AND #schools) r JOIN activity a ON a.id = r.activity_id AND a.deleted_at IS NULL GROUP BY 1, 2, 3, 4),
  @_all AS (SELECT school_id, activity_id, kind, day, found, working, in_use, damaged FROM @_said WHERE kind <> 'none'
   UNION ALL SELECT n.school_id, n.activity_id, k.kind, n.day, 0, 0, 0, 0 FROM @_said n JOIN (SELECT school_id, kind FROM @_rec UNION SELECT school_id, kind FROM @_said WHERE kind <> 'none') k ON k.school_id = n.school_id WHERE n.kind = 'none'),
@@ -76,7 +77,7 @@ func Gear(name, schools, since string, waiting bool) string {
 // least weekly use, and since as in Gear.
 func used(of, schools, since, hours string) string {
 	return strings.NewReplacer("@", of, "#schools", schools, "#since", since, "#hours", hours, "#devices", DevicesSQL).Replace(`uses AS MATERIALIZED (
-  SELECT k.school_id, k.checked_on AS day, k.units_functional >= 1 AND COALESCE(k.teachers_using, 0) >= 1 AND COALESCE(k.weekly_use_hours, 0) >= #hours AS used, row_number() OVER (PARTITION BY k.deployment_id ORDER BY k.checked_on DESC, k.id) = 1 AS current, false AS visit
+  SELECT k.school_id, k.checked_on AS day, k.units_functional >= 1 AND COALESCE(k.teachers_using, 0) >= 1 AND COALESCE(k.weekly_use_hours, 0) >= #hours AS used, row_number() OVER (PARTITION BY k.deployment_id ORDER BY k.checked_on DESC, k.created_at DESC, k.id) = 1 AS current, false AS visit
    FROM impact_edtech_check k JOIN impact_edtech_deployment d ON d.id = k.deployment_id AND d.deleted_at IS NULL AND d.verification_status = 'confirmed' AND d.asset_type IN #devices WHERE k.deleted_at IS NULL AND k.verification_status = 'confirmed' AND k.#schools
   UNION ALL SELECT v.school_id, v.day, v.in_use >= 1 AND COALESCE(v.hours, 0) >= #hours, row_number() OVER (PARTITION BY v.school_id ORDER BY v.day DESC, v.activity_id DESC) = 1, true
    FROM (SELECT s.school_id, s.activity_id, s.day, sum(s.in_use) AS in_use, max(NULLIF(w.answers->>'p_hours', '')::numeric) AS hours FROM @_said s LEFT JOIN edtech.answer w ON w.activity_id = s.activity_id AND w.status = 'confirmed'

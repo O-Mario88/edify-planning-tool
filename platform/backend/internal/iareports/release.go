@@ -20,6 +20,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iapages"
 )
 
@@ -219,9 +220,9 @@ func (r Reports) releaseDrawer(ctx context.Context, p auth.Principal, reportID, 
 }
 
 var kampala = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Kampala")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		return time.FixedZone("EAT", 3*60*60)
+		return homecountry.Zone()
 	}
 	return z
 }()

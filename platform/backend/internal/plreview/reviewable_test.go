@@ -107,6 +107,9 @@ func TestSSABasisNamesTheVerdictAndItsReason(t *testing.T) {
 	if got := ssaBasis("off_priority", "The SSA prioritises Leadership."); got != "Targets an intervention the SSA does not prioritise. The SSA prioritises Leadership." {
 		t.Errorf("verdict: %q", got)
 	}
+	if got := ssaBasis("ssa_collection", "Collects the SSA this school's support will be planned from."); got != "Collects the SSA this school's support will be planned from." {
+		t.Errorf("said twice: %q", got)
+	}
 	if got := ssaBasis("a_new_verdict", ""); got != "a_new_verdict." {
 		t.Errorf("unknown verdict with no reason: %q", got)
 	}

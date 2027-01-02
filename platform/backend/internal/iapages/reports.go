@@ -146,19 +146,9 @@ func (s *Service) reports(ctx context.Context, p auth.Principal, role Role, quer
 	}
 	size := rules.ReportPageSize
 	number, pages := closedschools.PageOf(query.Get("register_page"), total, size)
-	pargs := append(slices.Clone(largs), size, (number-1)*size)
-	rows, err = s.db.Query(ctx, fmt.Sprintf(`SELECT r.id, r.title, r.status, COALESCE(r.author_id, ''), COALESCE(r.reviewed_by_id, ''), COALESCE(r.review_note, ''),
-  COALESCE(r.country, ''), COALESCE(r.fy, ''), r.period_start, r.period_end, COALESCE(r.programme_areas, '{}'), r.version, r.updated_at
-FROM impact_report r WHERE %s ORDER BY r.updated_at DESC, r.created_at DESC LIMIT $%d OFFSET $%d`, listed, len(pargs)-1, len(pargs)), pargs...)
+	list, err := s.registerPage(ctx, listed, largs, size, (number-1)*size)
 	if err != nil {
-		return nil, true, fmt.Errorf("iapages: reading the reports: %w", err)
-	}
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (report, error) {
-		var x report
-		return x, row.Scan(&x.id, &x.title, &x.status, &x.author, &x.reviewer, &x.note, &x.country, &x.fy, &x.start, &x.end, &x.programmes, &x.version, &x.updated)
-	})
-	if err != nil {
-		return nil, true, fmt.Errorf("iapages: reading the reports: %w", err)
+		return nil, true, err
 	}
 	cells, err := s.reportRows(ctx, p, list)
 	if err != nil {
@@ -215,6 +205,49 @@ FROM impact_report r WHERE %s ORDER BY r.updated_at DESC, r.created_at DESC LIMI
 		blocks = append(blocks, closedschools.PagerPanel("register_page", number, pages, total, size, query, rules.QueryKeysNotPassed))
 	}
 	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: ReportsPath}, true, nil
+}
+
+// registerPage is register(): a page of the reports where names, the newest
+// change first.
+func (s *Service) registerPage(ctx context.Context, where string, args []any, limit, offset int) ([]report, error) {
+	args = append(slices.Clone(args), limit, offset)
+	rows, err := s.db.Query(ctx, fmt.Sprintf(`SELECT r.id, r.title, r.status, COALESCE(r.author_id, ''), COALESCE(r.reviewed_by_id, ''), COALESCE(r.review_note, ''),
+  COALESCE(r.country, ''), COALESCE(r.fy, ''), r.period_start, r.period_end, COALESCE(r.programme_areas, '{}'), r.version, r.updated_at
+FROM impact_report r WHERE %s ORDER BY r.updated_at DESC, r.created_at DESC LIMIT $%d OFFSET $%d`, where, len(args)-1, len(args)), args...)
+	if err != nil {
+		return nil, fmt.Errorf("iapages: reading the reports: %w", err)
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (report, error) {
+		var x report
+		return x, row.Scan(&x.id, &x.title, &x.status, &x.author, &x.reviewer, &x.note, &x.country, &x.fy, &x.start, &x.end, &x.programmes, &x.version, &x.updated)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("iapages: reading the reports: %w", err)
+	}
+	return list, nil
+}
+
+// latestReports is the dashboard's table of the eight latest reports in
+// reach: the register's rows without their programmes and change times.
+func (s *Service) latestReports(ctx context.Context, p auth.Principal, reach string, args []any) (*screensv1.PageTable, error) {
+	list, err := s.registerPage(ctx, reach, args, 8, 0)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.reportRows(ctx, p, list)
+	if err != nil {
+		return nil, err
+	}
+	t := &screensv1.PageTable{Columns: columns("Report", "Period", "Version", "Author", "Status", "")}
+	for i, r := range rows {
+		// The dashboard's status leaves a returned report's note to its page.
+		t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{r[0], r[1], r[3], r[4], cell(reportStatusLabel(list[i].status)), r[7]}})
+	}
+	if len(rows) == 0 {
+		t.EmptyMessage = "No impact reports yet"
+		t.Rows = []*screensv1.PageRow{{Cells: []*screensv1.PageCell{cell("No impact reports yet Start a report: its evidence is frozen when you submit it for review.")}}}
+	}
+	return t, nil
 }
 
 // periodLabel is reports.period_label: the report's own dates, filled from

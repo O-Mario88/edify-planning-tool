@@ -622,6 +622,6 @@ func (h HumanResources) Export(ctx context.Context, p auth.Principal, query url.
 		return name + ".csv", body, true, err
 	}
 	var file bytes.Buffer
-	err = workbook.Write(&file, []workbook.Sheet{sheet})
+	err = workbook.WriteIn(ctx, &file, []workbook.Sheet{sheet})
 	return name + ".xlsx", file.Bytes(), true, err
 }

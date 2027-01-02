@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
@@ -1101,15 +1102,28 @@ func (v *view) recordTable(title, none string, list []record, named bool) *scree
 
 // Panel is a school's technology for its profile, below its activities. The
 // profile decides who opens the school.
-func (s *Service) Panel(ctx context.Context, schoolID string) (*screensv1.PageBlock, error) {
+func (s *Service) Panel(ctx context.Context, p auth.Principal, schoolID string) (*screensv1.PageBlock, error) {
 	of, found, err := readSchool(ctx, s.db, schoolID)
 	if err != nil || !found {
 		return nil, err
+	}
+	r, err := open(ctx, s.db, p, s.region.Today())
+	if err != nil {
+		return nil, err
+	}
+	opens := r.watches(of.Country)
+	if !opens {
+		if opens, err = r.visits(ctx, of, s.now()); err != nil {
+			return nil, err
+		}
 	}
 	j, err := s.journey(ctx, of, s.region.Today())
 	if err != nil {
 		return nil, err
 	}
-	return panel("Education technology", "", facts("Step", regional.StepNames[j.Step()], "Needs next", j.Need(), "Devices", regional.Count(j.Units), "Working at the last report", working(j), "Teachers applying it", applying(j)),
-		links(&screensv1.PageLink{Text: "Open the school's technology page", Href: schoolPage(of.ID), Caption: "Report a fault there"})), nil
+	items := []*screensv1.PagePanelItem{facts("Step", regional.StepNames[j.Step()], "Needs next", j.Need(), "Devices", regional.Count(j.Units), "Working at the last report", working(j), "Teachers applying it", applying(j))}
+	if opens && !p.InActingAppointment {
+		items = append(items, links(&screensv1.PageLink{Text: "Open the school's technology page", Href: schoolPage(of.ID), Caption: "Report a fault there"}))
+	}
+	return panel("Education technology", "", items...), nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
 	"regexp"
@@ -20,9 +21,11 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolcode"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
 // PagePath is the page's path.
@@ -33,7 +36,7 @@ var ownQuery = []string{"fy", "tab", "page", "district_id", "staff_id", "partner
 var plainNumber = regexp.MustCompile(`^\d+$`)
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("debriefs: " + err.Error())
 	}
@@ -89,7 +92,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	for key := range query {
-		if !slices.Contains(ownQuery, key) {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(ownQuery, key) {
 			return nil, false, nil
 		}
 	}
@@ -174,7 +177,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	table, ok, err := r.table(ctx, p, a)
+	table, ok, err := r.table(ctx, p, a, query)
 	if err != nil {
 		return nil, true, err
 	}
@@ -226,7 +229,7 @@ func (r *reader) debriefs(ctx context.Context, start, end time.Time, extra strin
 		       (SELECT COUNT(*) FROM daily_debrief_peer_solution ps WHERE ps.debrief_id = d.id)
 		FROM daily_debrief d
 		WHERE d.deleted_at IS NULL AND %s
-		  AND (d.date AT TIME ZONE 'Africa/Nairobi')::date BETWEEN $%d AND $%d %s
+		  AND (d.date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $%d AND $%d %s
 		ORDER BY d.date DESC`, r.sc.where, n-1, n, extra)
 	return r.collect(ctx, sql, args...)
 }
@@ -632,9 +635,12 @@ var tabs = [][2]string{
 	{"escalated", "Escalated"}, {"peer_solutions", "Peer Solutions"},
 }
 
+// tablePageParam is the table's own page in the address.
+const tablePageParam = "table_rows_page"
+
 // table is the team and partner table: every tab with its own rows, the
-// asked tab open. ok is false when a tab runs past one page.
-func (r *reader) table(ctx context.Context, p auth.Principal, a ask) (*screensv1.PageBlock, bool, error) {
+// asked tab open, a page of rows at a time.
+func (r *reader) table(ctx context.Context, p auth.Principal, a ask, query url.Values) (*screensv1.PageBlock, bool, error) {
 	lead := p.ActiveRole == "Program Lead"
 	awaiting := []debrief{}
 	if lead && len(r.sc.team) > 0 {
@@ -666,14 +672,18 @@ func (r *reader) table(ctx context.Context, p auth.Principal, a ask) (*screensv1
 				return nil, false, err
 			}
 		}
-		if len(rows) > rules.PageSize {
-			return nil, false, nil
-		}
 		t, err := r.tableBlock(ctx, rows, l[0])
 		if err != nil {
 			return nil, false, err
 		}
-		tables[l[0]] = t
+		// Every tab pages by the same word: the asked page is the open tab's,
+		// and another tab's pager opens that tab.
+		paging := maps.Clone(query)
+		paging.Set("tab", l[0])
+		if l[0] != a.tab {
+			paging.Del(tablePageParam)
+		}
+		tables[l[0]] = tablepager.CutBlock(t, rules.PageSize, paging, tablePageParam)
 	}
 	return tabSegments(labels, a.tab, tables), true, nil
 }

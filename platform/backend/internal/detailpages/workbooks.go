@@ -9,6 +9,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/aboutfile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/origin"
@@ -81,7 +82,11 @@ func (s *Service) serveWorkbook(w http.ResponseWriter, r *http.Request, p auth.P
 		http.Error(w, "This export could not be made with these choices.", http.StatusServiceUnavailable)
 	default:
 		w.Header().Set("Cache-Control", "no-store")
-		if werr := workbook.Download(w, r, stem, sheets); werr != nil {
+		title := titleOf(stem)
+		if len(sheets) > 0 && sheets[0].Title != "" {
+			title = sheets[0].Title
+		}
+		if werr := download(w, r, stem, sheets, aboutfile.About{Title: title, Query: query, By: p, At: s.now()}); werr != nil {
 			http.Error(w, "This export could not be made.", http.StatusInternalServerError)
 		}
 	}
@@ -159,7 +164,12 @@ func (s *Service) serveFile(w http.ResponseWriter, r *http.Request, p auth.Princ
 	}
 	query := r.URL.Query()
 	query.Del("target")
-	name, body, handled, err := export(r.Context(), p, query)
+	about := aboutfile.About{Query: query, By: p, At: s.now()}
+	name, body, handled, err := export(describing(r.Context(), target, about), p, query)
+	if err == nil && handled && strings.EqualFold(path.Ext(name), ".csv") && !filledIn(target) {
+		about.Title = titleOf(strings.TrimSuffix(name, path.Ext(name)))
+		body, err = about.Whole(body)
+	}
 	if err != nil {
 		s.exportFailed(w, r, p, target, err)
 		return true
@@ -232,4 +242,50 @@ func (s *Service) auditRefusal(r *http.Request, p auth.Principal, target string)
 	if err != nil && s.logger != nil {
 		s.logger.ErrorContext(r.Context(), "detailpages: the refused export was not audited", "target", target, "err", err)
 	}
+}
+
+// filledIn says a file is a form its reader fills in and uploads again, so
+// nothing may follow its rows.
+func filledIn(target string) bool {
+	return strings.Contains(target, "/template") || strings.HasSuffix(target, "template.csv") || strings.Contains(target, "/upload/") ||
+		strings.Contains(target, "/import/")
+}
+
+// describing has a workbook a file export writes itself say what it is.
+func describing(ctx context.Context, target string, about aboutfile.About) context.Context {
+	if filledIn(target) {
+		return ctx
+	}
+	return workbook.WithDescription(ctx, func(sheets []workbook.Sheet) []workbook.Sheet {
+		if len(sheets) > 0 {
+			about.Title = sheets[0].Title
+		}
+		return about.Sheets(sheets)
+	})
+}
+
+var fileWords = strings.NewReplacer("_", " ", "-", " ")
+
+// titleOf is a file's name as a report's title: planning_export, "Planning export".
+func titleOf(stem string) string {
+	words := strings.TrimSpace(fileWords.Replace(stem))
+	if words == "" {
+		return stem
+	}
+	return strings.ToUpper(words[:1]) + words[1:]
+}
+
+// download is workbook.Download with the file's own description in it.
+func download(w http.ResponseWriter, r *http.Request, stem string, sheets []workbook.Sheet, about aboutfile.About) error {
+	if !strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("format")), "csv") {
+		return workbook.Response(w, stem+".xlsx", about.Sheets(sheets))
+	}
+	body, err := about.SheetCSV(sheets)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+stem+`.csv"`)
+	_, err = w.Write(body)
+	return err
 }

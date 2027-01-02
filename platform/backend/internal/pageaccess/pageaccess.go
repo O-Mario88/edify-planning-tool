@@ -23,6 +23,7 @@ var routesJSON []byte
 var pagesJSON []byte
 
 type route struct {
+	start  string
 	match  *regexp.Regexp
 	pages  []string
 	export bool
@@ -52,7 +53,7 @@ func init() {
 	}
 	for _, r := range raw {
 		// Python's \Z is RE2's \z: the very end of the path.
-		routes = append(routes, route{match: regexp.MustCompile(strings.ReplaceAll(r.Regex, `\Z`, `\z`)), pages: r.Pages,
+		routes = append(routes, route{start: plainStart(r.Regex), match: regexp.MustCompile(strings.ReplaceAll(r.Regex, `\Z`, `\z`)), pages: r.Pages,
 			export: r.Export, view: r.View})
 	}
 	var p struct {
@@ -65,12 +66,31 @@ func init() {
 	roles, memberWithheld = p.Roles, p.MemberWithheld
 }
 
+// plainStart is the plain text every match of an anchored pattern begins
+// with: a page asks about hundreds of links, and comparing it first spares
+// most patterns.
+func plainStart(pattern string) string {
+	rest, anchored := strings.CutPrefix(pattern, "^")
+	if !anchored || strings.Contains(pattern, "|") {
+		return ""
+	}
+	end := strings.IndexAny(rest, `\.+*?()[]{}$`)
+	if end < 0 {
+		return rest
+	}
+	// A letter before ?, * or { may be left out.
+	if end > 0 && strings.ContainsRune("?*{", rune(rest[end])) {
+		end--
+	}
+	return rest[:end]
+}
+
 // resolve is resolve(path).func's gates: the first pattern the path (less
 // its leading slash) matches.
 func resolve(path string) (route, bool) {
 	rest := strings.TrimPrefix(path, "/")
 	for _, r := range routes {
-		if r.match.MatchString(rest) {
+		if strings.HasPrefix(rest, r.start) && r.match.MatchString(rest) {
 			return r, true
 		}
 	}

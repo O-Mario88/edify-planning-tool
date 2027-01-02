@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/dataquality"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
@@ -64,5 +65,8 @@ func (s *Service) Register(c *desk.Call, code, name, district, region string) (s
 	if errors.As(err, &pg) && pg.Code == "23505" {
 		return "", desk.Refuse("School ID %s already exists. Link the row to that school instead.", code)
 	}
-	return id, err
+	if err != nil {
+		return "", err
+	}
+	return id, country.PlaceSchools(c, c.Tx(), []string{id}, "import", c.Person.UserID)
 }

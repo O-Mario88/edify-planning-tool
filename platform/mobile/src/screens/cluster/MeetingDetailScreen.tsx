@@ -7,7 +7,7 @@
  * carry-forward) and raises new ones as Cluster Actions.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CalendarDays, ChevronDown, ChevronRight, FileText, MapPin, Pencil, Plus, Trash2, Users } from 'lucide-react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
@@ -22,6 +22,7 @@ import { channelLabel, planStatus } from './clusterData';
 import { longDate } from './clusterRoutes';
 import { MeetingForm } from './MeetingForm';
 import { Field, Notice } from './opsParts';
+import { FormScroll } from '../../ui/FormScroll';
 
 const METHOD = ClusterMobilizationService.method;
 
@@ -101,7 +102,7 @@ export function MeetingDetailScreen({ planId, clusterId, clusterName, onOpenActi
   const noun = plan?.category === 'training' ? 'Training' : 'Meeting';
   const card = [styles.card, { backgroundColor: colors.raised, borderColor: colors.raisedBorder }];
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.page}>
       <LoanHero eyebrow={clusterName} title={plan?.category === 'training' ? 'Cluster Training' : 'Cluster Meeting'} onBack={onBack} />
       <LoanSheet>
         {error ? <Notice text={error} isError /> : null}
@@ -191,7 +192,7 @@ export function MeetingDetailScreen({ planId, clusterId, clusterName, onOpenActi
           </>
         ) : null}
       </LoanSheet>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

@@ -39,10 +39,9 @@ func TestASalesforceConfirmationsPriorityFollowsItsAge(t *testing.T) {
 }
 
 // learning_todos._row: the oldest item sets the due day; more than a week
-// old makes the row critical and overdue. The seed's conclusions are not
-// due yet.
-func TestALoanConclusionRowTurnsCriticalAfterAWeek(t *testing.T) {
-	today := ymd(2026, 11, 13)
+// old makes the row critical and overdue.
+func TestAWaitingRowTurnsCriticalAfterAWeek(t *testing.T) {
+	r := &reader{today: ymd(2026, 11, 13)}
 	for _, tt := range []struct {
 		oldest           time.Time
 		priority, status string
@@ -50,11 +49,15 @@ func TestALoanConclusionRowTurnsCriticalAfterAWeek(t *testing.T) {
 		{ymd(2026, 11, 6), "high", "waiting_me"},
 		{ymd(2026, 11, 5), "critical", "overdue"},
 	} {
-		got := learningRow("bt-impact-conclusions-prepare", "Prepare 2 loan impact conclusions", "Prepare Conclusions",
-			[]time.Time{ymd(2026, 11, 10), tt.oldest}, today)
+		got := waitingRow(r, "bt-impact-conclusions-prepare", "Prepare 2 loan impact conclusions", "", btCategory, "high", "Prepare Conclusions",
+			"/business-transformation/impact-reports", 2, &tt.oldest, lateDays)
 		if got.Priority != tt.priority || got.StatusKey != tt.status || !got.Due.Equal(tt.oldest) || got.Linked != "2 waiting" {
 			t.Errorf("oldest %v: got %+v", tt.oldest, got)
 		}
+	}
+	undated := waitingRow(r, "x", "", "", "", "medium", "", "", 1, nil, lateDays)
+	if undated.DueLabel != "—" || !undated.Due.Equal(r.today) || undated.StatusKey != "waiting_me" {
+		t.Errorf("with no date: got %+v", undated)
 	}
 	if got := plural(1, "loan impact conclusion"); got != "1 loan impact conclusion" {
 		t.Errorf("plural: %q", got)

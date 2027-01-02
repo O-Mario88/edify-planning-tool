@@ -90,6 +90,9 @@ message PageDrawer {
   string cancel_label = 6;
   // False when the drawer only informs (the year's SSA is already entered).
   bool can_submit = 7;
+  // The other decision the reader may take, drawn beside the save where it is
+  // seen without scrolling (Return, beside Verified). Opens its own drawer.
+  PageLink other_action = 8;
 }
 
 message GetSchoolDrawerRequest {

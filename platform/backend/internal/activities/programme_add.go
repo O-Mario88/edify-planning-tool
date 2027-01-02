@@ -444,6 +444,13 @@ func nilIfZero(n int) any {
 // insertProgramme is create()'s row and apply_catalogue_snapshot for a
 // non-school administrative item.
 func insertProgramme(ctx context.Context, tx pgx.Tx, id string, pl *programmePlan) error {
+	last := pl.day
+	if pl.end != nil {
+		last = *pl.end
+	}
+	if err := openDays(ctx, tx, pl.day, last); err != nil {
+		return err
+	}
 	it := pl.item
 	var sfType any
 	switch it.SalesforceRecordType {

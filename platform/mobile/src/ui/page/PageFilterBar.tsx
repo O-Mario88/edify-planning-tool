@@ -43,7 +43,12 @@ export function PageFilterBar({ filters, onFilter, isRaised = false }: PageFilte
     <View style={[styles.row, rest.length === 0 && styles.roomy]}>
       {shown.map((filter) => (
         <View key={filter.name} style={styles.filter}>
-          <Text style={[styles.label, { color: colors.textMuted }]} numberOfLines={1}>
+          <Text
+            style={[styles.label, { color: colors.textMuted }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
             {filter.label}
           </Text>
           <FilterSelect filter={filter} isRaised={isRaised} onChange={(value) => change(filter, value)} />

@@ -12,6 +12,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -204,6 +205,6 @@ func scheduleForm(a scheduleAsk, schoolCode string, clusters [][2]string) *scree
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Form{Form: form}},
 		&screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Live Costing Breakdown",
 			Badges: []*screensv1.PageBadge{}, Items: []*screensv1.PagePanelItem{
-				text("Fill out target, date, and participants to see itemized UGX rates fetch live from CD catalogue."),
+				text("Fill out target, date, and participants to see itemized " + homecountry.Currency + " rates fetch live from CD catalogue."),
 			}}}})
 }

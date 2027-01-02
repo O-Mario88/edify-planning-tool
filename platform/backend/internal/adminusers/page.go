@@ -99,7 +99,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, false, nil
 	}
 	for key, values := range query {
-		if !known[key] || len(values) != 1 {
+		if !pagegate.DjangoAbsent(ctx) && (!known[key] || len(values) != 1) {
 			return nil, false, nil
 		}
 	}

@@ -16,6 +16,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -30,7 +31,7 @@ var ownQuery = []string{"fy", "country", "role", "status", "reminder", "q", "pag
 var plainNumber = regexp.MustCompile(`^\d+$`)
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("cpdlearning: " + err.Error())
 	}
@@ -94,6 +95,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, false, nil
 	}
 	now := s.now()
+	query = pagegate.OnlyKnown(ctx, query, func(key string) bool { return slices.Contains(ownQuery, key) })
 	a, ok := readAsk(query, now)
 	if !ok {
 		return nil, false, nil

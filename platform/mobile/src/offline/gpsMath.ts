@@ -6,6 +6,7 @@
  * accuracy shown is what the phone reported; it is never claimed to be
  * guaranteed.
  */
+import { home } from '../config/homeCountry';
 
 export interface GpsSample {
   readonly lat: number;
@@ -47,6 +48,16 @@ export const BAND_TEXT: Record<AccuracyBand, string> = {
   confirm: 'Fair: check it before saving',
   recapture: 'Poor: capture again in the open',
 };
+
+/**
+ * How good a fix is, by its accuracy and by how well its readings agree, as
+ * the server judges it: readings far apart are not Good however sure each was.
+ */
+export function gradeOf(fix: Pick<GpsFix, 'accuracy' | 'spread'>, policy: GpsPolicy = DEFAULT_POLICY): { readonly band: AccuracyBand; readonly text: string } {
+  const band = bandOf(Math.max(fix.accuracy, fix.spread), policy);
+  const isApart = band === 'recapture' && bandOf(fix.accuracy, policy) !== 'recapture';
+  return { band, text: isApart ? 'Poor: the readings are far apart, capture again' : BAND_TEXT[band] };
+}
 
 const EARTH_M = 6_371_000;
 
@@ -112,7 +123,8 @@ export function isSettled(samples: readonly GpsSample[], startedAt: number, poli
   return fix !== null && fix.sampleCount >= 3 && freshSamples(samples, startedAt).length >= SAMPLES_WANTED && fix.accuracy <= policy.goodM && fix.spread <= policy.goodM;
 }
 
-/** Uganda's extent with a margin, as the gateway checks it. */
-export function inUganda(lat: number, lng: number): boolean {
-  return !(lat === 0 && lng === 0) && lat >= -1.6 && lat <= 4.4 && lng >= 29.4 && lng <= 35.2;
+/** The country's extent with a margin, as the gateway checks it. */
+export function inCountry(lat: number, lng: number): boolean {
+  const { minLat, maxLat, minLng, maxLng } = home().bounds;
+  return !(lat === 0 && lng === 0) && lat >= minLat && lat <= maxLat && lng >= minLng && lng <= maxLng;
 }

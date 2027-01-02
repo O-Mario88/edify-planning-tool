@@ -6,7 +6,7 @@
  * a word suggesting the server has the change when only the phone does.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Check, Crosshair, MapPin, RefreshCw, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,11 +15,15 @@ import type { MapScene } from '../screens/route/routeMapHtml';
 import { fonts, radius, spacing, useTheme } from '../theme';
 import { captureGps, prepareGps, PROBLEM_TEXT } from './gps';
 import type { GpsCapture, GpsProblem } from './gps';
-import { BAND_TEXT, bandOf, metersBetween, summarize } from './gpsMath';
+import { gradeOf, metersBetween, summarize } from './gpsMath';
 import type { GpsFix, GpsSample } from './gpsMath';
 import { useOffline } from './OfflineContext';
 import { STATUS_TEXT } from './queueLogic';
+import { sheetTop } from './sheetTop';
 import type { CachedSchool, CaptureKind, CaptureTarget, QueuedCapture } from './store';
+import { DiscardPrompt } from '../ui/drawerParts';
+import { FormScroll } from '../ui/FormScroll';
+import { useOverPage } from '../ui/overPage';
 
 const BLUE = '#1d6fe0';
 const BAND_COLOR = { good: '#15803d', confirm: '#b45309', recapture: '#b91c1c' } as const;
@@ -41,6 +45,15 @@ export interface CaptureFlowProps {
   readonly onClose: (saved: QueuedCapture | null) => void;
 }
 
+const DISCARD_WORDS = {
+  title: 'Discard this location?',
+  text: 'The location read here has not been saved and will be lost.',
+  keep: 'Keep it',
+  discard: 'Discard location',
+};
+/** Room for the zoom buttons above the legend. */
+const PREVIEW_HEIGHT = 250;
+
 /** Whether a capture of this target is a first location or a correction. */
 export function kindFor(school: CachedSchool, target: CaptureTarget): CaptureKind {
   const has = target === 'entrance' ? school.entranceLat !== null : school.lat !== null;
@@ -53,11 +66,13 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
   const { policy, saveCapture, isSignedIn } = useOffline();
   const kind = kindFor(school, target);
   const [step, setStep] = useState<Step>({ name: 'start' });
+  useOverPage();
   const [reason, setReason] = useState('');
   const [other, setOther] = useState('');
   const [access, setAccess] = useState(target === 'school' ? '' : school.accessNote);
   const [confirmedAtSchool, setConfirmedAtSchool] = useState(false);
   const [error, setError] = useState('');
+  const [isAsking, setIsAsking] = useState(false);
   const gps = useRef<GpsCapture | null>(null);
 
   // Leaving the screen stops the readings.
@@ -90,6 +105,13 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
     gps.current?.stop();
     gps.current = null;
     onClose(null);
+  };
+
+  // A reading taken is not dropped by one touch, and one already saved is what the page behind is told of.
+  const leave = () => {
+    if (step.name === 'result') setIsAsking(true);
+    else if (step.name === 'saved') onClose(step.capture);
+    else if (step.name !== 'saving') cancel();
   };
 
   const save = async (fix: GpsFix) => {
@@ -130,8 +152,8 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
   const previous = target === 'entrance' ? (school.entranceLat !== null ? { lat: school.entranceLat, lng: school.entranceLng! } : null) : school.lat !== null ? { lat: school.lat, lng: school.lng! } : null;
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={cancel}>
-      <View style={[styles.sheet, { backgroundColor: colors.bg, paddingBottom: insets.bottom + spacing.md }]}>
+    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={leave}>
+      <View style={[styles.sheet, { backgroundColor: colors.bg, paddingTop: sheetTop(insets.top), paddingBottom: insets.bottom + spacing.md }]}>
         <View style={styles.header}>
           <View style={styles.flex}>
             <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
@@ -141,11 +163,11 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
               {school.name} · School ID {school.code || '—'}
             </Text>
           </View>
-          <Pressable onPress={cancel} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={styles.close}>
+          <Pressable onPress={leave} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={styles.close}>
             <X size={24} color={colors.text} />
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <FormScroll isInSheet contentContainerStyle={styles.body}>
           {step.name === 'start' ? (
             <>
               <Text style={[styles.lead, { color: colors.text }]}>
@@ -164,7 +186,7 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
               <ActivityIndicator size="large" color={BLUE} />
               <Text style={[styles.lead, { color: colors.text }]}>Capturing GPS…</Text>
               <Text style={[styles.hint, { color: colors.textMuted }]}>
-                {step.best === null ? 'Waiting for satellites' : `Best so far: ${Math.round(step.best)} m (${step.samples} readings)`}
+                {step.best === null ? 'Waiting for satellites' : `Best so far: ${Math.round(step.best)} m (${readings(step.samples)})`}
               </Text>
               <Pressable onPress={cancel} accessibilityRole="button" style={styles.plain}>
                 <Text style={[styles.plainText, { color: colors.textMuted }]}>Cancel</Text>
@@ -205,7 +227,8 @@ export function CaptureFlow({ school, target, onClose }: CaptureFlowProps) {
             />
           ) : null}
           {step.name === 'saved' ? <Saved capture={step.capture} isSignedIn={isSignedIn} onDone={() => onClose(step.capture)} /> : null}
-        </ScrollView>
+        </FormScroll>
+        {isAsking ? <DiscardPrompt words={DISCARD_WORDS} onKeep={() => setIsAsking(false)} onDiscard={cancel} /> : null}
       </View>
     </Modal>
   );
@@ -270,13 +293,13 @@ function Result({
     return { pins, path: [], legend, join: false, primaryId: 'proposed-new' };
   }, [shown, previous]);
   if (!shown) return null;
-  const band = bandOf(shown.accuracy, policy);
+  const { band, text: bandText } = gradeOf(shown, policy);
   const moved = previous ? metersBetween(previous, shown) : null;
   const largeMove = moved !== null && moved > 1000;
   return (
     <>
       <View style={[styles.previewMap, { borderColor: colors.border }]}>
-        <RouteMapView scene={previewScene} onSelect={() => undefined} />
+        <RouteMapView height={PREVIEW_HEIGHT} scene={previewScene} onSelect={() => undefined} />
       </View>
       <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <View style={styles.row}>
@@ -286,7 +309,7 @@ function Result({
           </Text>
         </View>
         <Text style={[styles.band, { color: BAND_COLOR[band] }]}>
-          GPS accuracy ±{Math.round(shown.accuracy)} m · {BAND_TEXT[band]}
+          GPS accuracy ±{Math.round(shown.accuracy)} m · {bandText}
         </Text>
         <Text style={[styles.hint, { color: colors.textMuted }]}>
           School: {school.name} (ID {school.code || '—'})
@@ -295,7 +318,7 @@ function Result({
           Captured: {new Date(shown.at).toLocaleString()} · Source: Device location services
         </Text>
         <Text style={[styles.hint, { color: colors.textMuted }]}>
-          {shown.sampleCount} readings, {Math.round(shown.spread)} m spread.
+          {readings(shown.sampleCount)}, {Math.round(shown.spread)} m spread.
         </Text>
         {moved !== null ? (
           <Text style={[styles.hint, { color: largeMove ? '#b91c1c' : colors.text }]}>
@@ -405,13 +428,17 @@ function Saved({ capture, isSignedIn, onDone }: { readonly capture: QueuedCaptur
       <Text style={[styles.hint, { color: colors.textMuted, textAlign: 'center' }]}>
         {local
           ? isSignedIn
-            ? 'Not saved to PostgreSQL yet. Edify will sync automatically once internet connectivity returns.'
+            ? 'Not sent yet. It is sent by itself when there is a connection.'
             : 'You are offline. Marked Pending Sync — will upload automatically when back online.'
           : capture.note}
       </Text>
       <BigButton label="Done" onPress={onDone} />
     </View>
   );
+}
+
+function readings(count: number): string {
+  return `${count} reading${count === 1 ? '' : 's'}`;
 }
 
 function BigButton({ label, icon, onPress, isDisabled = false }: { readonly label: string; readonly icon?: React.ReactNode; onPress(): void; readonly isDisabled?: boolean }) {
@@ -436,7 +463,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
   problem: { fontFamily: fonts.medium, fontSize: 15, borderRadius: radius.sm, padding: spacing.md, lineHeight: 21 },
   card: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: 6 },
-  previewMap: { height: 180, borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
+  previewMap: { borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
   confirmRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: radius.md, padding: spacing.md },
   checkbox: { width: 22, height: 22, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   confirmText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14 },

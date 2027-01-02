@@ -195,7 +195,7 @@ func TestTeamTargetsStaffDrawerIsGos(t *testing.T) {
 		return answer.Msg
 	}
 	d := open("/team-targets/staff-drawer?staff=" + member + "&fy=2026&month=7").GetDrawer()
-	if d.GetTitle() == "" || d.GetSubtitle() != "April 2026" || len(d.GetItems()) != 5 || len(d.GetItems()[0].GetFacts().GetFacts()) != 4 ||
+	if d.GetTitle() == "" || d.GetSubtitle() != "April 2026" || len(d.GetItems()) != 6 || len(d.GetItems()[0].GetFacts().GetFacts()) != 4 ||
 		!strings.HasPrefix(d.GetItems()[4].GetText(), "Districts: ") {
 		t.Fatalf("the member's drawer %v", d)
 	}

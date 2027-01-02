@@ -170,6 +170,9 @@ func (s *Service) approveInTx(ctx context.Context, tx pgx.Tx, p auth.Principal, 
 	if v.otherShape || v.delivery != "staff" || !v.scheduled || v.planned == nil {
 		return 0, handOn("a request Go does not approve (its shape, its school or its delivery)")
 	}
+	if err := openDays(ctx, tx, *v.planned, *v.planned); err != nil {
+		return 0, err
+	}
 	if err := clientPoolOpen(ctx, tx, v, now); err != nil {
 		return 0, err
 	}
@@ -320,6 +323,9 @@ func declineInTx(ctx context.Context, tx pgx.Tx, p auth.Principal, v *decidedVis
 	if _, err := tx.Exec(ctx, `UPDATE activity SET status = 'rejected', owner_decided_at = $2, owner_decided_by = $3,
   owner_decision_note = $4, last_reason = $4, updated_at = $2 WHERE id = $1`, v.id, now, p.UserID, clipped); err != nil {
 		return fmt.Errorf("activities: declining the visit: %w", err)
+	}
+	if err := releaseNeeds(ctx, tx, v.id, "rejected", "The planned activity was rejected; the need is back in the queue.", now); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE core_activity_slot SET status = 'Planned', activity_id = NULL, scheduled_for = NULL,
   scheduled_month = NULL, scheduled_week = NULL, assigned_staff_id = NULL, assigned_staff_name = NULL,

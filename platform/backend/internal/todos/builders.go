@@ -38,7 +38,7 @@ func init() {
 		"apps.staff_activity.todos:follow_up_todos":         followUpTodos,
 		"apps.cce_leadership.todos:coaching_todos":          coachingTodos,
 		"apps.cce_leadership.guidance_todos:guidance_todos": guidanceTodos,
-		"apps.ssa.collection_todos:collection_todos":        byRole(cdOr(directorSSATodos, returnedSSATodos), collectionIA),
+		"apps.ssa.collection_todos:collection_todos":        byRole(cdOr(ssaConfirmTodos, returnedSSATodos), collectionIA),
 		"apps.impact.evidence_todos:evidence_todos":         byRole(cdOr(evidenceTodosIA, evidenceTodos), evidenceTodosIA),
 		"apps.planning.fy_todos:fy_planning_todos":          fyPlanningTodos,
 		"apps.clusters.followups:attendance_todos":          attendanceTodos,
@@ -84,16 +84,6 @@ func (s *Service) exists(ctx context.Context, sql string, args ...any) (bool, er
 		return false, err
 	}
 	return found, nil
-}
-
-func passOnIf(found bool, err error) ([]todo, error) {
-	if err != nil {
-		return nil, err
-	}
-	if found {
-		return nil, errPassOn
-	}
-	return nil, nil
 }
 
 // activityTodos is _activity_todos: the reader's live activities this year
@@ -222,13 +212,6 @@ FROM advance_request WHERE budget_line_id = ANY($1) ORDER BY created_at DESC`, l
 		out[l.activity] = append(out[l.activity], byLine[l.id]...)
 	}
 	return out, nil
-}
-
-// schoolActionGuard stands for _school_action_todos: a school action handed
-// to the reader opens the route recorded with it, which Go cannot gate yet.
-func schoolActionGuard(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM team_action WHERE recipient_id = $1 AND state = ANY($2)`,
-		r.p.UserID, rules.TeamActionActiveStates))
 }
 
 // visitRequestTodos is _visit_request_todos: visits into the reader's
@@ -488,13 +471,6 @@ ORDER BY pa.returned_at DESC LIMIT 10`, rules.ReturnedToStaffStatus, r.owners)
 // fix, returned monthly plans, and disbursed funds to confirm.
 func fundRequestTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 	var out []todo
-	if status, approves := rules.WeeklyApproverStatus[r.role]; approves {
-		approvals, err := leadApprovalsTodos(ctx, s, r, status)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, approvals...)
-	}
 	uid := r.p.UserID
 	rows, err := s.db.Query(ctx, `SELECT id, status, week_start_date FROM weekly_fund_request
 WHERE responsible_user = $1 AND status = ANY($2) ORDER BY week_start_date DESC LIMIT 10`,
@@ -519,6 +495,13 @@ WHERE responsible_user = $1 AND status = ANY($2) ORDER BY week_start_date DESC L
 		return nil, err
 	}
 	out = append(out, got...)
+	if status, approves := rules.WeeklyApproverStatus[r.role]; approves {
+		approvals, err := approvalTodos(ctx, s, r, status)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, approvals...)
+	}
 	monthly := func(key, sql, title, priority, status, label string, args ...any) error {
 		word, tone := "Waiting on Me", "info"
 		if status == "returned" {
@@ -650,36 +633,6 @@ FROM daily_visit_route_batch WHERE responsible_user = $1 AND visit_date >= $2 OR
 		}
 	}
 	return out, nil
-}
-
-// myTargetGuard stands for _my_target_todos, whose focus list is drawn from
-// the reader's agreed priorities or legacy monthly targets: with neither it
-// is empty (and the achievement rebuild it runs first writes nothing that
-// the list reads).
-func myTargetGuard(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	found, err := s.exists(ctx, `SELECT 1 FROM hr_performance_review WHERE staff_id = $1 AND review_type = $2 AND NOT (stage = ANY($3))
-UNION ALL SELECT 1 FROM monthly_personal_target WHERE user_id = $4 AND target > 0`,
-		r.p.StaffProfileID, rules.TargetReviewType, rules.TargetReviewStagesNotAgreed, r.p.UserID)
-	return passOnIf(found, err)
-}
-
-// pdGuard stands for _pd_todos: any Professional Development request.
-func pdGuard(ctx context.Context, s *Service, _ *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM pd_request`))
-}
-
-// fieldDebriefGuard stands for _field_debrief_todos: any live debrief, or a
-// debrief action the reader owns.
-func fieldDebriefGuard(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM daily_debrief WHERE deleted_at IS NULL
-UNION ALL SELECT 1 FROM daily_debrief_action WHERE owner_user_id = $1`, r.p.UserID))
-}
-
-// followUpGuard stands for follow_up_todos: a Staff Activity follow-up sent
-// to the reader or by them (whose listing also resolves those the record
-// shows were met, a write Go does not make).
-func followUpGuard(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM staff_usage_follow_up WHERE assignee_id = $1 OR created_by_id = $1`, r.p.UserID))
 }
 
 var coachingKindLabels = map[string]string{
@@ -1100,7 +1053,7 @@ ORDER BY r.due_date ASC LIMIT 30`, r.scope.SchoolIDs, rules.LoanFieldVerificatio
 func returnedSSATodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 	var out []todo
 	if r.role == leadRole {
-		confirm, err := leadSSAConfirmTodos(ctx, s, r)
+		confirm, err := ssaConfirmTodos(ctx, s, r)
 		if err != nil {
 			return nil, err
 		}
@@ -1112,7 +1065,7 @@ func returnedSSATodos(ctx context.Context, s *Service, r *reader) ([]todo, error
 		}
 		out = append(out, blocked...)
 	} else if !contains(rules.SSAKeyingRoles, r.role) {
-		return nil, errPassOn
+		return nil, nil
 	}
 	returned, err := returnedSSARows(ctx, s, r)
 	if err != nil {
@@ -1158,28 +1111,9 @@ func evidenceTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 	if !contains(rules.PCBT.EvidenceFieldRoles, r.role) {
 		return nil, errPassOn
 	}
-	var out []todo
-	var parts []string
-	for _, table := range rules.EvidenceTables {
-		parts = append(parts, `SELECT COUNT(*) AS n FROM `+pgx.Identifier{table}.Sanitize()+` WHERE verification_status = $1 AND recorded_by_user_id = $2`)
-	}
-	if len(parts) > 0 {
-		var returnedCount int
-		if err := s.db.QueryRow(ctx, `SELECT COALESCE(SUM(n), 0) FROM (`+strings.Join(parts, " UNION ALL ")+`) t`,
-			rules.EvidenceReturned, r.p.UserID).Scan(&returnedCount); err != nil {
-			return nil, err
-		}
-		if returnedCount > 0 {
-			out = append(out, todo{
-				ID: "evidence-returned-mine", Title: "Correct " + plural(returnedCount, "returned evidence record"),
-				Category: "Evidence", Priority: "high",
-				StatusKey: "returned", StatusLabel: "Returned", StatusTone: "danger",
-				DueLabel: "—", DueTone: "neutral",
-				Linked: plural(returnedCount, "record"), ActionLabel: "Open My Plan",
-				ActionURL: "/my-plan", Shape: "/my-plan",
-				Actionable: true, Due: &r.today,
-			})
-		}
+	out, err := schoolEvidenceTodos(ctx, s, r)
+	if err != nil {
+		return nil, err
 	}
 	if len(r.owners) == 0 {
 		return out, nil

@@ -5,11 +5,11 @@ import { PageDrawerSchema } from '../gen/edify/screens/v1/drawer_pb';
 import type { PageDrawer } from '../gen/edify/screens/v1/drawer_pb';
 import { GetPageResponseSchema } from '../gen/edify/screens/v1/page_screen_pb';
 import { isEdTechPage } from '../nativePages';
-import { canWait, formPaths, isUnsent, keptForm, openKept, queuedForm, schoolOfPage, sendForms } from '../offline/forms';
+import { canWait, completionPath, formPaths, isUnsent, keptForm, openKept, queuedForm, schoolOfPage, sendForms } from '../offline/forms';
 import type { FormApi } from '../offline/forms';
 import { memoryStore } from '../offline/memoryStore';
 import type { FormFile, OfflineStore } from '../offline/store';
-import { initialValues } from '../ui/drawerLogic';
+import { fieldsOf, initialValues } from '../ui/drawerLogic';
 
 const PATH = '/edtech/schools/abc123/assess';
 const field = (name: string, kind: string, value = '') => ({ kind: { case: 'field' as const, value: { name, kind, value } } });
@@ -54,8 +54,8 @@ const waiting = (id: string, now: number, values: Record<string, string> = {}) =
 
 describe('which forms wait on the phone', () => {
   it('takes what is recorded at a school, and nothing that decides', () => {
-    for (const path of [PATH, '/edtech/schools/a_b-c/fault', '/edtech/equipment/x1/check', `${PATH}?from=visit`]) expect(canWait(path)).toBe(true);
-    for (const path of ['/edtech/readiness/x/confirm', '/edtech/plans/x/approve', '/fund-requests/weekly/new', '/edtech/schools/a/assess/more']) {
+    for (const path of [PATH, '/edtech/schools/a_b-c/fault', '/edtech/equipment/x1/check', `${PATH}?from=visit`, completionPath('act1')]) expect(canWait(path)).toBe(true);
+    for (const path of ['/edtech/readiness/x/confirm', '/edtech/plans/x/approve', '/fund-requests/weekly/new', '/edtech/schools/a/assess/more', '/my-plan/act1/cancel-drawer', '/my-plan/act1/complete-drawer/x']) {
       expect(canWait(path)).toBe(false);
     }
   });
@@ -92,6 +92,21 @@ describe('a kept form', () => {
 
   it('keeps a date that is not the day it was kept', () => {
     expect(initialValues(openKept(keptForm(PATH, 'abc123', drawer(), '2026-12-22'), 'k', '2026-12-25')).on).toBe('2026-12-20');
+  });
+
+  it('lets a visit’s completion be dated the day it is made, not only the day the form was kept', () => {
+    const kept = keptForm(
+      completionPath('act1'),
+      'abc123',
+      create(PageDrawerSchema, {
+        title: 'Complete school visit at Kasana',
+        canSubmit: true,
+        items: [{ kind: { case: 'field', value: { name: 'actual_delivery_date', label: 'Date', kind: 'date', value: '2026-12-26', maxDate: '2026-12-23' } } }],
+      }),
+      '2026-12-23',
+    );
+    const [field] = fieldsOf(openKept(kept, 'k', '2026-12-26'));
+    expect([field?.value, field?.maxDate]).toEqual(['2026-12-26', '2026-12-26']);
   });
 });
 

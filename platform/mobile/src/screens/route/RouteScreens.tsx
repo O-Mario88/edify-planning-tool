@@ -13,7 +13,7 @@ import {
   ChevronRight,
   Clock,
   List,
-  Lock,
+  TriangleAlert,
   Map as MapIcon,
   MapPin,
   Navigation,
@@ -32,14 +32,18 @@ import type { GetFieldDayResponse, Itinerary, ItineraryStop, SavedFieldDay, Stop
 import { fonts, radius, spacing, useTheme } from '../../theme';
 import { DateField } from '../../ui/DateField';
 import { Select } from '../../ui/Select';
-import { PIN_TONES, dayClock, hrMin, km, legFigures, totalFigures } from './routeData';
+import { PIN_TONES, dayClock, hrMin, km, legFigures, legText, totalFigures } from './routeData';
 import type { FieldDayState } from './routeData';
 import type { MapScene } from './routeMapHtml';
 import { RouteMapView } from './RouteMapView';
+import { DaySettingsForm, OrderList } from './RouteOptions';
+import { LEFT_BY_CHOICE, dayProblem, hasPlace } from './smartRoute';
+import type { DaySettings, SmartResult } from './smartRoute';
 
 interface Common {
   readonly day: GetFieldDayResponse;
   readonly itinerary: Itinerary | undefined;
+  readonly result: SmartResult | null;
   readonly scene: MapScene;
   readonly date: string;
   readonly areaLabel: string;
@@ -107,7 +111,7 @@ function StopList({ stops, onSelect }: { stops: readonly ItineraryStop[]; onSele
           <View style={styles.flex}>
             <Text style={[styles.rowTitle, { color: colors.text }]}>{s.school?.name}</Text>
             <Text style={[styles.rowSub, { color: colors.textMuted }]}>
-              Arrive {s.arrival} · {legFigures(s.leg) ? `${km(legFigures(s.leg)!.meters)} • ${hrMin(legFigures(s.leg)!.seconds)}` : 'First stop'}
+              Arrive {s.arrival} · {legFigures(s.leg) ? legText(s.leg) : 'First stop'}
             </Text>
           </View>
         </Pressable>
@@ -119,6 +123,7 @@ function StopList({ stops, onSelect }: { stops: readonly ItineraryStop[]; onSele
 export function RoutePlannerScreen({
   day,
   itinerary,
+  result,
   scene,
   date,
   district,
@@ -131,6 +136,8 @@ export function RoutePlannerScreen({
   onSelectSchool,
   onClearNear,
   onAddToPlan,
+  roadReportCount,
+  onRoads,
 }: Common & {
   readonly district: string;
   readonly onDate: (v: string) => void;
@@ -139,12 +146,13 @@ export function RoutePlannerScreen({
   readonly onOpenDetails: () => void;
   readonly onClearNear: () => void;
   readonly onAddToPlan: (schoolId: string) => void;
+  readonly roadReportCount: number;
+  readonly onRoads: () => void;
 }) {
   const { colors } = useTheme();
   const [view, setView] = useState<'map' | 'list'>('map');
   const total = totalFigures(itinerary?.totals);
   const stops = itinerary?.stops ?? [];
-  const recommended = stops.filter((s) => s.kind === 'recommended').length;
   return (
     <ScrollView contentContainerStyle={styles.page} style={{ backgroundColor: colors.bg }}>
       <View style={styles.titleRow}>
@@ -198,14 +206,15 @@ export function RoutePlannerScreen({
       <Notice text={notice} />
       {view === 'map' ? (
         <View style={[styles.mapCard, { borderColor: colors.border }]}>
-          <RouteMapView scene={scene} onSelect={onSelectSchool} />
+          <RouteMapView scene={scene} onSelect={onSelectSchool} otherwise="Your route is in List View." />
           {stops.length && !day.focus ? (
-            <Pressable onPress={onOpenDetails} style={styles.routeCard} accessibilityRole="button" accessibilityLabel="Open the recommended route">
+            <Pressable onPress={onOpenDetails} style={styles.routeCard} accessibilityRole="button" accessibilityLabel="Open the day's route">
               <CheckCircle2 size={26} color="#ffffff" fill={colors.primary} />
               <View>
-                <Text style={[styles.routeCardTitle, { color: colors.primary }]}>Recommended Route</Text>
+                <Text style={[styles.routeCardTitle, { color: colors.primary }]}>{result?.is_recommended ? 'Recommended Route' : 'Your Route'}</Text>
                 <Text style={styles.routeCardSub}>
-                  {km(total.meters)} • {hrMin(total.seconds)}
+                  {km(total.meters)}
+                  {total.road ? ` • ${hrMin(total.seconds)}` : ''}
                 </Text>
               </View>
               <ChevronRight size={20} color="#0f172a" />
@@ -237,9 +246,9 @@ export function RoutePlannerScreen({
       ) : null}
       <View style={[styles.figures, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Figure icon={<Car size={26} color={colors.text} />} value={km(total.meters)} label="Distance" />
-        <Figure icon={<Clock size={24} color={colors.text} />} value={hrMin(total.seconds)} label="Travel Time" />
+        <Figure icon={<Clock size={24} color={colors.text} />} value={total.road ? hrMin(total.seconds) : '—'} label="Travel Time" />
         <Figure icon={<School size={24} color={colors.text} />} value={String(itinerary?.totals?.selected ?? 0)} label="Schools" />
-        <Figure icon={<Star size={24} color="#f59e0b" fill="#f59e0b" />} value={String(recommended)} label="Recommended" />
+        <Figure icon={<Star size={24} color="#f59e0b" fill="#f59e0b" />} value={String(day.suggestions.length)} label="Recommended" />
       </View>
       {!total.road && stops.length > 1 ? (
         <Text style={[styles.measure, { color: colors.textMuted }]}>Straight-line distances: road distances are unavailable just now.</Text>
@@ -253,11 +262,15 @@ export function RoutePlannerScreen({
         <Sparkles size={22} color="#fff" />
         <Text style={styles.primaryText}>{isBusy ? 'Working…' : 'Optimise Route'}</Text>
       </Pressable>
+      <Pressable onPress={onRoads} style={styles.outlineWide} accessibilityRole="button">
+        <TriangleAlert size={20} color="#0f172a" />
+        <Text style={[styles.outlineText, { color: colors.primary }]}>Road Reports ({roadReportCount})</Text>
+      </Pressable>
     </ScrollView>
   );
 }
 
-function SuggestionRow({ s, onAdd, onSelect, isAround = false }: { s: Suggestion; onAdd: () => void; onSelect: () => void; isAround?: boolean }) {
+function SuggestionRow({ s, onAdd, onRoute, onSelect, isAround = false }: { s: Suggestion; onAdd: () => void; onRoute?: () => void; onSelect: () => void; isAround?: boolean }) {
   const { colors } = useTheme();
   const high = s.label === 'High Priority';
   return (
@@ -284,9 +297,16 @@ function SuggestionRow({ s, onAdd, onSelect, isAround = false }: { s: Suggestion
           <Text style={[styles.rowSub, styles.inlineText, { color: colors.text }]}>{high ? 'Needs SSA support' : 'Support visit open'}</Text>
         </View>
       </View>
-      <Pressable onPress={onAdd} style={[styles.outline, { borderColor: colors.primary }]} accessibilityRole="button">
-        <Text style={[styles.outlineText, { color: colors.primary }]}>Add to Plan</Text>
-      </Pressable>
+      <View style={styles.suggestionActions}>
+        <Pressable onPress={onAdd} style={[styles.outline, { borderColor: colors.primary }]} accessibilityRole="button">
+          <Text style={[styles.outlineText, { color: colors.primary }]}>Add to Plan</Text>
+        </Pressable>
+        {onRoute ? (
+          <Pressable onPress={onRoute} style={[styles.outline, { borderColor: colors.primary }]} accessibilityRole="button" accessibilityLabel={`Add ${s.school?.name} to the route`}>
+            <Text style={[styles.outlineText, { color: colors.primary }]}>Add to Route</Text>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -294,6 +314,7 @@ function SuggestionRow({ s, onAdd, onSelect, isAround = false }: { s: Suggestion
 export function RouteDetailsScreen({
   day,
   itinerary,
+  result,
   scene,
   date,
   areaLabel,
@@ -306,8 +327,18 @@ export function RouteDetailsScreen({
   onRecord,
   onBack,
   onToggleLock,
+  settings,
+  onSettings,
+  onStartHere,
   onRecalculate,
   onKeepOrder,
+  onMove,
+  onRemove,
+  onAddToRoute,
+  planChanges,
+  onTakePlanChanges,
+  roadReportCount,
+  onRoads,
   onAddToPlan,
   onDirections,
   onRefresh,
@@ -322,6 +353,17 @@ export function RouteDetailsScreen({
   readonly onToggleLock: (id: string) => void;
   readonly onRecalculate: () => void;
   readonly onKeepOrder: () => void;
+  readonly settings: DaySettings;
+  readonly onSettings: (settings: DaySettings) => void;
+  readonly onStartHere: () => void;
+  readonly onMove: (schoolId: string, by: -1 | 1) => void;
+  readonly onRemove: (schoolId: string) => void;
+  readonly onAddToRoute: (schoolId: string) => void;
+  /** What My Plan has changed since the route was saved. */
+  readonly planChanges: readonly string[];
+  readonly onTakePlanChanges: () => void;
+  readonly roadReportCount: number;
+  readonly onRoads: () => void;
   readonly onAddToPlan: (id: string) => void;
   readonly onDirections: () => void;
   readonly onRefresh: () => void;
@@ -333,6 +375,9 @@ export function RouteDetailsScreen({
   const stops = itinerary?.stops ?? [];
   const conflicts = itinerary?.conflicts ?? [];
   const isFieldDay = fieldDay.running;
+  const alerts = result?.road_alerts ?? [];
+  const settingsProblem = dayProblem(settings);
+  const leftOut = (result?.excluded ?? []).filter(hasPlace);
   const checkIns = new Map((saved?.stops ?? []).map((c) => [c.schoolId, c]));
   const next = stops.find((s) => s.school?.status !== 'completed' && !checkIns.get(s.school?.schoolId ?? '')?.leftAt);
   const nearby = allNearby ? day.suggestions : day.suggestions.slice(0, 1);
@@ -366,16 +411,39 @@ export function RouteDetailsScreen({
           <View style={[styles.banner, styles.bannerOk]}>
             <CheckCircle2 size={40} color="#ffffff" fill="#16a34a" />
             <View style={styles.flex}>
-              <Text style={styles.bannerTitle}>{bannerTitle(fieldDay, saved)}</Text>
+              <Text style={styles.bannerTitle}>{bannerTitle(fieldDay, saved, Boolean(result?.is_recommended))}</Text>
               <Text style={styles.bannerText}>
                 {isFieldDay && next
                   ? `Next: ${next.school?.name}. Mark each school as you arrive and leave; complete each visit through its usual workflow.`
                   : fieldDay.phase === 'ended'
                     ? 'Your arrival and departure times are kept with this day.'
-                    : 'An efficient and feasible route based on your planned schools, school priorities and travel time.'}
+                    : (result?.path_is_road && !result.is_recommended && result.recommendation_note) || 'An efficient and feasible route based on your planned schools, school priorities and travel time.'}
               </Text>
             </View>
           </View>
+        ) : null}
+        {planChanges.length > 0 && fieldDay.canSave ? (
+          <View style={[styles.banner, styles.bannerWarn]}>
+            <Text style={styles.bannerTitleWarn}>My Plan has changed</Text>
+            {planChanges.map((c) => (
+              <Text key={c} style={styles.bannerTextWarn}>
+                {c}
+              </Text>
+            ))}
+            <Pressable onPress={onTakePlanChanges} disabled={isBusy} style={[styles.outline, { borderColor: '#92400e' }]} accessibilityRole="button">
+              <Text style={[styles.outlineText, { color: '#92400e' }]}>Update the Route</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {alerts.length > 0 ? (
+          <Pressable onPress={onRoads} style={[styles.banner, styles.bannerWarn]} accessibilityRole="button" accessibilityLabel="Open road reports">
+            <Text style={styles.bannerTitleWarn}>Reported on this road</Text>
+            {alerts.map((a) => (
+              <Text key={a.id} style={styles.bannerTextWarn}>
+                {a.road_name}: {a.category.replace(/_/g, ' ')} ({a.verification_status})
+              </Text>
+            ))}
+          </Pressable>
         ) : null}
         <Segment
           value={tab}
@@ -389,21 +457,26 @@ export function RouteDetailsScreen({
         <Notice text={notice} />
         <View style={[styles.figures, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Figure icon={<Car size={26} color={colors.text} />} value={km(total.meters)} label="Total Distance" />
-          <Figure icon={<Clock size={24} color={colors.text} />} value={hrMin(total.seconds)} label="Total Travel" />
+          <Figure icon={<Clock size={24} color={colors.text} />} value={total.road ? hrMin(total.seconds) : '—'} label="Total Travel" />
           <Figure icon={<School size={24} color={colors.text} />} value={hrMin((itinerary?.totals?.visitMinutes ?? 0) * 60).replace(' min', ' min')} label="Visit Time" />
           <Figure icon={<CalendarDays size={24} color={colors.text} />} value={String(itinerary?.totals?.selected ?? 0)} label="Visits" />
         </View>
         {tab === 'map' ? (
           <View style={[styles.mapCard, { borderColor: colors.border }]}>
-            <RouteMapView scene={scene} onSelect={onSelectSchool} />
+            <RouteMapView scene={scene} onSelect={onSelectSchool} otherwise="Your route is in List View." />
           </View>
         ) : null}
         {tab === 'itinerary' ? (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={styles.inline}>
               <ArrowDownUp size={22} color={colors.text} />
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>{fieldDay.phase === 'unsaved' ? 'Visit Sequence (Recommended)' : 'Visit Sequence'}</Text>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>{fieldDay.phase === 'unsaved' && result?.is_recommended ? 'Visit Sequence (Recommended)' : 'Visit Sequence'}</Text>
             </View>
+            {result?.start_label ? (
+              <Text style={[styles.rowSub, { color: colors.text }]}>
+                Leave {result.start_label} at {result.work_start}
+              </Text>
+            ) : null}
             {stops.map((s, i) => {
               const f = legFigures(s.leg);
               const from = i === 0 ? 'From Start' : `From ${i}`;
@@ -433,7 +506,7 @@ export function RouteDetailsScreen({
                     <View style={styles.inline}>
                       <Car size={16} color={colors.textMuted} />
                       <Text style={[styles.rowSub, { color: colors.text }]}>
-                        {f ? `${from}: ${km(f.meters)} • ${hrMin(f.seconds)}${f.road ? '' : ' (straight line)'}` : 'First stop of the day'}
+                        {f ? `${from}: ${km(f.meters)}${f.road ? ` • ${hrMin(f.seconds)}` : ' (straight line)'}` : 'First stop of the day'}
                       </Text>
                     </View>
                     {s.conflict ? <Text style={[styles.rowSub, { color: '#b91c1c' }]}>{s.conflict}</Text> : null}
@@ -451,6 +524,32 @@ export function RouteDetailsScreen({
                 </Pressable>
               );
             })}
+            {result?.return_arrival ? (
+              <View>
+                <Text style={[styles.rowTitle, { color: colors.text }]}>
+                  Back at {result.end_label || 'the start'} {result.return_arrival}
+                </Text>
+                {result.return_leg_meters ? (
+                  <Text style={[styles.rowSub, { color: colors.text }]}>
+                    {km(result.return_leg_meters)} • {hrMin(result.return_leg_seconds ?? 0)}
+                  </Text>
+                ) : null}
+                {result.return_conflict ? <Text style={[styles.rowSub, { color: '#b91c1c' }]}>{result.return_conflict}</Text> : null}
+              </View>
+            ) : null}
+            {leftOut.map((x) => (
+              <View key={x.school_id} style={[styles.listRow, { borderColor: colors.border }]}>
+                <View style={styles.flex}>
+                  <Text style={[styles.rowTitle, { color: colors.text }]}>{x.school_name}</Text>
+                  <Text style={[styles.rowSub, { color: '#92400e' }]}>Not on the route: {x.reason}</Text>
+                </View>
+                {fieldDay.canSave && x.reason_code === LEFT_BY_CHOICE ? (
+                  <Pressable onPress={() => onAddToRoute(x.school_id)} disabled={isBusy} style={[styles.outline, { borderColor: colors.primary }]} accessibilityRole="button" accessibilityLabel={`Add ${x.school_name} back`}>
+                    <Text style={[styles.outlineText, { color: colors.primary }]}>Add Back</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ))}
             {(itinerary?.unplaced ?? []).map((p) => (
               <Text key={p.schoolId} style={[styles.rowSub, { color: '#92400e' }]}>
                 {p.name} has no usable location and is not on the route; it stays on your plan.
@@ -460,27 +559,26 @@ export function RouteDetailsScreen({
         ) : null}
         {tab === 'options' ? (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Keep a school in its place</Text>
-            <Text style={[styles.rowSub, { color: colors.textMuted }]}>A kept school stays where it is when the route is worked out again.</Text>
-            {stops.map((s) => {
-              const id = s.school?.schoolId ?? '';
-              const isLocked = locked.has(id);
-              return (
-                <Pressable key={id} onPress={() => onToggleLock(id)} style={[styles.listRow, { borderColor: colors.border }]} accessibilityRole="switch" accessibilityState={{ checked: isLocked }}>
-                  <Lock size={18} color={isLocked ? colors.primary : colors.textMuted} />
-                  <Text style={[styles.rowTitle, styles.flex, { color: colors.text }]}>
-                    {s.order}. {s.school?.name}
-                  </Text>
-                  <Text style={[styles.rowSub, { color: isLocked ? colors.primary : colors.textMuted }]}>{isLocked ? 'Kept' : 'Free'}</Text>
-                </Pressable>
-              );
-            })}
+            {fieldDay.canSave ? (
+              <>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>Plan the day</Text>
+                <DaySettingsForm settings={settings} result={result} isBusy={isBusy} onChange={onSettings} onStartHere={onStartHere} />
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>Order of the schools</Text>
+                <Text style={[styles.rowSub, { color: colors.textMuted }]}>Move a school, keep it in its place, or take it off the route. It stays on your plan.</Text>
+                <OrderList result={result} locked={locked} isBusy={isBusy} onMove={onMove} onToggleLock={onToggleLock} onRemove={onRemove} />
+              </>
+            ) : (
+              <Text style={[styles.rowSub, { color: colors.textMuted }]}>The saved route is kept as it was when the field day started.</Text>
+            )}
+            {settingsProblem ? <Text style={[styles.rowSub, { color: '#b91c1c' }]}>{settingsProblem}</Text> : null}
             <View style={styles.buttons}>
-              <Pressable onPress={onKeepOrder} disabled={isBusy} style={[styles.outlineWide, styles.flex]} accessibilityRole="button">
-                <Text style={[styles.outlineText, { color: colors.primary }]}>Time my order</Text>
-              </Pressable>
+              {fieldDay.canSave ? (
+                <Pressable onPress={onKeepOrder} disabled={isBusy} style={[styles.outlineWide, styles.flex]} accessibilityRole="button">
+                  <Text style={[styles.outlineText, { color: colors.primary }]}>Time My Order</Text>
+                </Pressable>
+              ) : null}
               <Pressable onPress={onRecalculate} disabled={isBusy} style={[styles.primarySmall, styles.flex, { backgroundColor: colors.primary }]} accessibilityRole="button">
-                <Text style={styles.primaryText}>{isBusy ? 'Working…' : 'Recalculate'}</Text>
+                <Text style={styles.primaryText}>{isBusy ? 'Working…' : isFieldDay ? 'Re-order What Is Left' : 'Optimise Route'}</Text>
               </Pressable>
             </View>
             {fieldDay.canSave ? (
@@ -489,6 +587,10 @@ export function RouteDetailsScreen({
                 <Text style={[styles.outlineText, { color: colors.primary }]}>{fieldDay.phase === 'saved' ? `Save Plan (saved ${dayClock(saved?.savedAt ?? '')})` : 'Save Plan'}</Text>
               </Pressable>
             ) : null}
+            <Pressable onPress={onRoads} style={styles.outlineWide} accessibilityRole="button">
+              <TriangleAlert size={20} color="#0f172a" />
+              <Text style={[styles.outlineText, { color: colors.primary }]}>Road Reports ({roadReportCount})</Text>
+            </Pressable>
             {isFieldDay ? (
               <Pressable onPress={onRefresh} style={styles.outlineWide} accessibilityRole="button">
                 <Text style={[styles.outlineText, { color: colors.primary }]}>Refresh completed visits</Text>
@@ -510,7 +612,7 @@ export function RouteDetailsScreen({
           </View>
           {nearby.length === 0 ? <Text style={[styles.rowSub, { color: colors.textMuted }]}>No eligible schools near this route.</Text> : null}
           {nearby.map((s) => (
-            <SuggestionRow key={s.school?.schoolId} s={s} onAdd={() => s.school && onAddToPlan(s.school.schoolId)} onSelect={() => s.school && onSelectSchool(s.school.schoolId)} />
+            <SuggestionRow key={s.school?.schoolId} s={s} onAdd={() => s.school && onAddToPlan(s.school.schoolId)} onRoute={fieldDay.canSave && stops.length > 0 ? () => s.school && onAddToRoute(s.school.schoolId) : undefined} onSelect={() => s.school && onSelectSchool(s.school.schoolId)} />
           ))}
         </View>
       </ScrollView>
@@ -589,6 +691,7 @@ const styles = StyleSheet.create({
   inlineText: { flexShrink: 1 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1 },
   bannerOk: { backgroundColor: '#dcfce7', borderColor: '#bbf7d0' },
+  suggestionActions: { gap: 6 },
   bannerWarn: { backgroundColor: '#fffbeb', borderColor: '#fcd34d', flexDirection: 'column', alignItems: 'flex-start' },
   bannerTitle: { fontFamily: fonts.semibold, fontSize: 19, color: '#166534' },
   bannerText: { fontFamily: fonts.regular, fontSize: 14, color: '#0f172a', marginTop: 2 },
@@ -610,11 +713,11 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, borderTopWidth: 1 },
 });
 
-function bannerTitle(fieldDay: FieldDayState, saved: SavedFieldDay | undefined): string {
+function bannerTitle(fieldDay: FieldDayState, saved: SavedFieldDay | undefined, isRecommended: boolean): string {
   if (fieldDay.phase === 'started') return `Field day started ${dayClock(saved?.startedAt ?? '')}`;
   if (fieldDay.phase === 'ended') return `Field day ended ${dayClock(saved?.endedAt ?? '')}`;
   if (fieldDay.phase === 'saved') return `Your saved field day (${dayClock(saved?.savedAt ?? '')})`;
-  return 'Recommended Field Day';
+  return isRecommended ? 'Recommended Field Day' : 'Your Field Day';
 }
 
 /** The footer's field-day button: Start (today), Save Plan (another day), End, or the day's end. */

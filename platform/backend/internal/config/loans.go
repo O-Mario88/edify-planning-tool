@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 const (
@@ -113,7 +115,7 @@ func loadLoans(env Environment, getenv func(string) string) (Loans, error) {
 	}
 	if loans.PublicBaseURL != "" {
 		parsed, err := url.Parse(loans.PublicBaseURL)
-		if err != nil || parsed.Host == "" || parsed.Path != "" {
+		if err != nil || parsed.Host == "" || (parsed.Path != "" && !isCountryPath(parsed.Path)) {
 			return Loans{}, fmt.Errorf("config: %s must be a base URL such as https://host", envPublicBaseURL)
 		}
 		host := strings.ToLower(parsed.Hostname())
@@ -134,4 +136,10 @@ func loadLoans(env Environment, getenv func(string) string) (Loans, error) {
 		return Loans{}, fmt.Errorf("config: %s is required when mail is configured", envMailFrom)
 	}
 	return loans, nil
+}
+
+// isCountryPath: a link made by a country's own copy begins with its
+// country, so the front door takes whoever opens it there.
+func isCountryPath(path string) bool {
+	return homecountry.Set() && path == "/c/"+homecountry.Code
 }

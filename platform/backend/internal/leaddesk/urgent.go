@@ -158,7 +158,7 @@ ORDER BY s.name, s.id`, orEmpty(scope.OwnSchoolIDs), orEmpty(within), operating)
 	}
 	slices.SortStableFunc(schools, func(a, b school) int { return rank(a) - rank(b) })
 	cut := tablepager.Paginate(len(schools), urgentPageSize, c.Query, "urgent_page")
-	t := &screensv1.PageTable{Title: "Urgent schools", Subtitle: "Your own to plan, and your team's to send to the officer who holds them",
+	t := &screensv1.PageTable{Title: "Schools Needing Urgent Attention", Subtitle: "Your schools and your officers' schools, most urgent first. Schedule your own; send an officer's to them.",
 		EmptyMessage: "No school in your team needs you now."}
 	for _, l := range []string{"School ID", "School", "Needs", "Held by", "Action"} {
 		t.Columns = append(t.Columns, &screensv1.PageColumn{Label: l})
@@ -186,9 +186,11 @@ ORDER BY s.name, s.id`, orEmpty(scope.OwnSchoolIDs), orEmpty(within), operating)
 	}
 	for _, x := range shown {
 		issue := issues[x.ID]
+		// The Lead's own school: do it, or hand it to a partner.
 		holder, action := "You", desk.Button("Schedule", "/planning/schedule-modal?school_id="+url.QueryEscape(x.ID), true)
+		others := []*screensv1.PageAction{desk.Button("Assign", "/planning/assign-partner-modal?school_id="+url.QueryEscape(x.ID), true)}
 		if !x.Own {
-			holder = x.Officer
+			holder, others = x.Officer, nil
 			action = desk.Button("Send to "+firstName(x.Officer), urgentPath+"?"+url.Values{"school_id": {x.ID}, "fy": {fy}}.Encode(), true)
 			if id := open[key(x)]; id != "" {
 				action = &screensv1.PageAction{Key: "button", Label: "View Action", Enabled: true, Href: "/actions/sent"}
@@ -196,7 +198,7 @@ ORDER BY s.name, s.id`, orEmpty(scope.OwnSchoolIDs), orEmpty(within), operating)
 		}
 		row := &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: x.Code}, {Text: x.Name + " · " + x.District, Href: "/schools/" + x.Code},
 			{Text: issue.Label, Badge: true, Tone: tone(issue.Severity)}, {Text: holder}, {}}}
-		row.Cells[len(row.Cells)-1].Actions = []*screensv1.PageAction{action}
+		row.Cells[len(row.Cells)-1].Actions = append([]*screensv1.PageAction{action}, others...)
 		t.Rows = append(t.Rows, row)
 	}
 	page.Blocks = append(page.Blocks, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}})

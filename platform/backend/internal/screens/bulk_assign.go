@@ -32,6 +32,7 @@ const (
 // BulkAssigner is the bulk hand-over's read and save (internal/activities.Service).
 type BulkAssigner interface {
 	BulkAssignRows(ctx context.Context, p auth.Principal, values []string) ([]activities.BulkAssignRow, int, error)
+	PartnerTrainings(ctx context.Context, projects []string) ([]activities.Training, error)
 	BulkAssignPartner(ctx context.Context, p auth.Principal, req activities.BulkAssignRequest, origin activities.Origin) (activities.Answer, error)
 }
 
@@ -81,13 +82,17 @@ func (s *Service) bulkAssignDrawerInGo(ctx context.Context, p auth.Principal, pa
 	if err != nil {
 		return nil, true, fmt.Errorf("screens: reading the year's follow-up rule: %w", err)
 	}
-	return &screensv1.GetDrawerResponse{Drawer: bulkAssignDrawer(rows, outside, partners, followUpNamed)}, true, nil
+	trainings, err := s.bulkAssign.PartnerTrainings(ctx, nil)
+	if err != nil {
+		return nil, true, err
+	}
+	return &screensv1.GetDrawerResponse{Drawer: bulkAssignDrawer(rows, outside, partners, followUpNamed, trainings)}, true, nil
 }
 
 // bulkAssignDrawer is bulk_assign_partner_drawer.html. Each school is its
 // name and code, its notes beside it (the feed ran them together, and read a
 // lone school as a fact without its name).
-func bulkAssignDrawer(rows []activities.BulkAssignRow, outside int, partners []coreforms.Partner, followUpNamed bool) *screensv1.PageDrawer {
+func bulkAssignDrawer(rows []activities.BulkAssignRow, outside int, partners []coreforms.Partner, followUpNamed bool, trainings []activities.Training) *screensv1.PageDrawer {
 	assignable := 0
 	var items []*screensv1.DrawerItem
 	for _, row := range rows {
@@ -126,9 +131,25 @@ func bulkAssignDrawer(rows []activities.BulkAssignRow, outside int, partners []c
 	if followUpNamed {
 		purpose.Help = "A Training Follow Up names the training it follows, so it is assigned from each school's own Assign."
 	}
-	d.Items = append(d.Items, drawerField(partner), drawerField(purpose), drawerText(bulkAssignEvery), drawerText(bulkAssignDay))
+	d.Items = append(d.Items, drawerField(partner), drawerField(purpose), drawerField(trainingChoice(trainings)), drawerText(bulkAssignEvery), drawerText(bulkAssignDay))
 	d.SubmitLabel, d.CanSubmit = "Assign "+count, true
 	return d
+}
+
+// trainingChoice is the training an In-school Training delivers, asked for
+// only with that purpose.
+func trainingChoice(trainings []activities.Training) *screensv1.DrawerField {
+	f := &screensv1.DrawerField{Name: "training_course_id", Label: "Training", Kind: "select", Required: true,
+		Options:  []*screensv1.DrawerOption{{Label: "Select a training…"}},
+		ShowWhen: []*screensv1.DrawerCondition{{Field: "purpose_of_visit", Values: activities.PairPurposes()}}}
+	for _, t := range trainings {
+		label := t.Label
+		if t.Own {
+			label += " (this project's)"
+		}
+		f.Options = append(f.Options, &screensv1.DrawerOption{Value: t.ID, Label: label})
+	}
+	return f
 }
 
 // bulkAssignInGo is bulk_action_view's "partner", posted from the drawer.

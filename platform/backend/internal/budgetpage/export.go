@@ -50,15 +50,10 @@ type ExportLine struct {
 
 // ExportLines is services.export_lines before the drawer's kind and status:
 // the cost lines the reader's Budget reads for [start, end], by planned
-// day. ok is false for a request the export does not read here yet (a
-// district or staff narrowing, a reader whose scope the page hands on).
+// day, narrowed to the district or the person asked for. ok is false for a
+// reader whose scope the page hands on.
 func ExportLines(ctx context.Context, db schooldirectory.Querier, p auth.Principal, query url.Values, start, end time.Time,
 	now time.Time) ([]ExportLine, bool, error) {
-	for _, key := range []string{"district", "staff"} {
-		if strings.TrimSpace(query.Get(key)) != "" {
-			return nil, false, nil
-		}
-	}
 	years := []string{schooldirectory.OperationalFY(start)}
 	if y := schooldirectory.OperationalFY(end); y != years[0] {
 		years = append(years, y)
@@ -72,7 +67,8 @@ func ExportLines(ctx context.Context, db schooldirectory.Querier, p auth.Princip
 	if err != nil {
 		return nil, false, nil
 	}
-	a := ask{fy: fy, isProgramLead: p.ActiveRole == "Program Lead", weekYears: years}
+	a := ask{fy: fy, isProgramLead: p.ActiveRole == "Program Lead", weekYears: years,
+		district: strings.TrimSpace(query.Get("district"))}
 	scope, err := schooldirectory.ResolveScope(ctx, db, p, now)
 	if err != nil {
 		return nil, true, fmt.Errorf("budgetpage: resolving the reader's scope: %w", err)
@@ -98,6 +94,15 @@ func ExportLines(ctx context.Context, db schooldirectory.Querier, p auth.Princip
 	default:
 		if owners, err = s.owners(ctx, p, scope, a.isProgramLead && requested == "team"); err != nil {
 			return nil, true, err
+		}
+	}
+	if staff := strings.TrimSpace(query.Get("staff")); staff != "" && (owners == nil || len(owners) > 0) {
+		narrowed, err := s.oneOwner(ctx, p, scope, staff)
+		if err != nil {
+			return nil, true, err
+		}
+		if len(narrowed) > 0 {
+			owners = narrowed
 		}
 	}
 	where, args := a.lineWhere(owners, start, end)
@@ -289,4 +294,29 @@ func orWord(s, fallback string) string {
 		return fallback
 	}
 	return s
+}
+
+// oneOwner is scoped_budget_lines' `staff` narrowing: the person asked for,
+// under both their ids, where the reader may read the country's money or the
+// person is themselves or on their team; none otherwise, so that the address
+// never widens a personal budget.
+func (s *Service) oneOwner(ctx context.Context, p auth.Principal, scope schooldirectory.Scope, staff string) ([]string, error) {
+	if !scope.CountryScope && !in(rules.CountryLedgerRoles, p.ActiveRole) {
+		team, err := s.owners(ctx, p, scope, true)
+		if err != nil {
+			return nil, err
+		}
+		if !in(team, staff) {
+			return nil, nil
+		}
+	}
+	rows, err := s.db.Query(ctx, `SELECT id FROM staff_profile WHERE user_id = $1`, staff)
+	if err != nil {
+		return nil, fmt.Errorf("budgetpage: reading the person's profile: %w", err)
+	}
+	profiles, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("budgetpage: reading the person's profile: %w", err)
+	}
+	return append([]string{staff}, profiles...), nil
 }

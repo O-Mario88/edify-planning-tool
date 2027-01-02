@@ -171,7 +171,13 @@ func (r *partnering) dated(program, school string) string {
 	r.t.Helper()
 	id := r.handOver(program, school)
 	name := r.text(`SELECT name FROM "user" WHERE id = $1`, r.ids["partner"])
-	r.saves("partner", "/partner/assignments/"+id+"/schedule-drawer", f("scheduled_date", r.day(0), "delivery_contact_name", name))
+	// Today when it is open; on a public holiday the next open day, then as if
+	// that day had come.
+	on := openDay(r.today).Format(time.DateOnly)
+	r.saves("partner", "/partner/assignments/"+id+"/schedule-drawer", f("scheduled_date", on, "delivery_contact_name", name))
+	if on != r.day(0) {
+		r.exec(`UPDATE activity SET planned_date = $2::date, scheduled_date = $2::date WHERE id = (SELECT scheduled_activity_id FROM partner_assignment WHERE id = $1)`, id, r.day(0))
+	}
 	return r.text(`SELECT scheduled_activity_id FROM partner_assignment WHERE id = $1`, id)
 }
 

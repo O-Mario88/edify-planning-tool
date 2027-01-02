@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/privatestore"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -106,7 +107,7 @@ type Service struct {
 
 // NewService builds the save over the gateway's pool.
 func NewService(db *pgxpool.Pool, pricing Pricing, logger *slog.Logger, now func() time.Time) (*Service, error) {
-	loc, err := time.LoadLocation("Africa/Kampala")
+	loc, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		return nil, fmt.Errorf("activities: loading the time zone: %w", err)
 	}
@@ -229,11 +230,11 @@ func (s *Service) prepare(ctx context.Context, p auth.Principal, req Request, or
 					otherPurpose = p
 				}
 			}
-			if !in(rules.Purposes.InterventionFree, purpose) && (otherPurpose == "" || otherPurpose == purpose) {
+			if !in(rules.Purposes.InterventionFree, purpose) && (otherPurpose == "" || otherPurpose == purpose) &&
+				s.governed != nil && pinned.WorkflowKind == governedVisitKind {
 				// The pin stands, and `_create` takes the type from the item.
-				if s.governed == nil || pinned.WorkflowKind != governedVisitKind {
-					return nil, handOn("the SSA recommendation's pinned item stands")
-				}
+				// A recommended training does not: a follow-up visit is saved
+				// and costed as the visit the planner chose.
 				activityType = pinned.WorkflowKind
 			} else {
 				resolved, err := resolveForKind(ctx, s.db, activityType, today)

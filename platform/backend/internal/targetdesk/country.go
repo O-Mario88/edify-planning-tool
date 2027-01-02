@@ -9,6 +9,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/teamperformance"
 )
@@ -47,7 +48,7 @@ func countryTargetsDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 			return nil, desk.Refuse("This report row was not found.")
 		}
 		x := set[key]
-		items := []*desk.Item{desk.Line("Leave everything blank to use the Uganda Master Priority Plan figure. Months are optional and must add up to the annual target."),
+		items := []*desk.Item{desk.Line("Leave everything blank to use the " + homecountry.Name + " Master Priority Plan figure. Months are optional and must add up to the annual target."),
 			figureInput(annualField(0), "Annual target", x.Annual)}
 		for m, name := range names {
 			value := ""
@@ -58,7 +59,7 @@ func countryTargetsDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		}
 		return desk.Form(r.Name(), "Country target, FY "+fy, "Save Target", items...), nil
 	}
-	items := []*desk.Item{desk.Line("Leave a row blank to use the Uganda Master Priority Plan figure. Months are optional: type or paste the twelve figures from " +
+	items := []*desk.Item{desk.Line("Leave a row blank to use the " + homecountry.Name + " Master Priority Plan figure. Months are optional: type or paste the twelve figures from " +
 		names[0] + " to " + names[11] + ", separated by spaces. They must add up to the annual target.")}
 	n := 0
 	for _, section := range teamperformance.TargetSections() {

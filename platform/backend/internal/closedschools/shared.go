@@ -84,43 +84,31 @@ func carriedQuery(param string, query url.Values, notPassed []string) string {
 	return strings.Join(parts, "&") + "&"
 }
 
-// PagerPanel is components/table_pager.html as the feed reads it under a
-// card with no heading. Such a card is not read as a table card, so the feed
-// reads its table on its own and the pager as a plain panel: the summary
-// line, the current page and each gap as text, and the runs of page links
-// between them (Prev and Next with their arrows as captions). param is the
-// table's page parameter and size its page size.
+// PagerPanel is the pager under a table that stands on its own: the count
+// line, Prev, the pages with their gaps, and Next. param is the table's page
+// parameter and size its page size. (The feed read it as a plain panel, one
+// link to a line; both apps draw a pager block as the pager it is.)
 func PagerPanel(param string, number, pages, total, size int, query url.Values, notPassed []string) *screensv1.PageBlock {
-	first := (number-1)*size + 1
-	last := min(number*size, total)
-	text := func(t string) *screensv1.PagePanelItem {
-		return &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Text{Text: t}}
-	}
-	items := []*screensv1.PagePanelItem{text(fmt.Sprintf("Showing %d–%d of %d", first, last, total))}
 	base := "?" + carriedQuery(param, query, notPassed) + param + "="
-	link := func(label, caption string, page int) {
-		l := &screensv1.PageLink{Text: label, Href: base + strconv.Itoa(page), Caption: caption}
-		if n := len(items); n > 0 && items[n-1].GetLinks() != nil {
-			items[n-1].GetLinks().Links = append(items[n-1].GetLinks().Links, l)
-			return
-		}
-		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{l}}}})
+	pager := &screensv1.PagePager{Summary: fmt.Sprintf("Showing %d–%d of %d", (number-1)*size+1, min(number*size, total), total)}
+	link := func(label string, page int) {
+		pager.Pages = append(pager.Pages, &screensv1.PagePagerPage{Label: label, Href: base + strconv.Itoa(page)})
 	}
 	if number > 1 {
-		link("Prev", "‹", number-1)
+		link("Prev", number-1)
 	}
 	for _, n := range window(number, pages) {
 		switch {
 		case n == 0:
-			items = append(items, text("…"))
+			pager.Pages = append(pager.Pages, &screensv1.PagePagerPage{Label: "…"})
 		case n == number:
-			items = append(items, text(strconv.Itoa(n)))
+			pager.Pages = append(pager.Pages, &screensv1.PagePagerPage{Label: strconv.Itoa(n), Current: true})
 		default:
-			link(strconv.Itoa(n), "", n)
+			link(strconv.Itoa(n), n)
 		}
 	}
 	if number < pages {
-		link("Next", "›", number+1)
+		link("Next", number+1)
 	}
-	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Items: items}}}
+	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Pager{Pager: pager}}
 }

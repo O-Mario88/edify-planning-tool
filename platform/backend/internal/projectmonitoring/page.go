@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -301,7 +302,7 @@ func schoolLine(v view, r schoolRow, selectable bool) *screensv1.PageRow {
 	}
 	cost := "—"
 	if r.Cost != nil {
-		cost = "UGX " + intcomma(*r.Cost)
+		cost = homecountry.Currency + " " + intcomma(*r.Cost)
 	}
 	status := w.rowStatus()
 	if r.Overdue {

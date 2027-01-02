@@ -10,6 +10,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -80,6 +81,8 @@ type workspace struct {
 	// query is the page's query, which a table's pager reads its page from
 	// and carries on.
 	query url.Values
+	// exports is whether the reader may download the page (data.export).
+	exports bool
 	// engagements is the partnership register, for the readers who see it.
 	engagements *engagementRegister
 }
@@ -146,7 +149,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	w := workspace{role: role, period: per, status: query.Get("status"), fyOptions: schooldirectory.FYOptions(now),
+	w := workspace{role: role, exports: rbac.Grants(p.RoleKey(), "data.export"), period: per, status: query.Get("status"), fyOptions: schooldirectory.FYOptions(now),
 		query: query}
 	w.programLead = strings.TrimSpace(query.Get("program_lead"))
 	if w.members, err = roster(ctx, s.db, p.TeamUserID()); err != nil {

@@ -7,6 +7,8 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/budgetpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneynotice"
 )
 
 func ptr(n float64) *float64 { return &n }
@@ -73,7 +75,7 @@ func (s *Service) monthDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		if p.Role == "ProjectCoordinator" {
 			kind = "Special Project Fund Plan"
 		}
-		amount := desk.Input("number", "amount", "Amount (UGX)", itoa(p.Total), true)
+		amount := desk.Input("number", "amount", "Amount ("+homecountry.Currency+")", itoa(p.Total), true)
 		amount.GetField().Min, amount.GetField().Max = ptr(1), ptr(float64(p.Total))
 		return desk.Form("Disburse "+p.OwnerName, kind+" · "+p.Key+" · Approved "+ugx(p.Total), "Disburse funds", amount,
 			desk.Select("method", "Payment method", "", true, methods.Options("Select…")),
@@ -173,6 +175,7 @@ func (s *Service) month(c *desk.Call) (desk.Answer, error) {
 		if _, err := c.Exec(`SELECT gateway_money_desk.pause_month($1, NULL, $2)`, p.ID, c.Now); err != nil {
 			return desk.Answer{}, err
 		}
+		closes(c, moneynotice.PlanReleased, "FundRequest", p.ID)
 		return desk.Answer{Message: p.Key + " released back to the disbursement queue."}, audited("release_hold", nil)
 	}
 	if _, err := c.Exec(`SELECT gateway_money_desk.return_month($1, $2, $3, $4)`, p.ID, cut(full, 512), c.Person.UserID, c.Now); err != nil {

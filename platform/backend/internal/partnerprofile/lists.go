@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -32,7 +33,7 @@ func nameOf(id string) string {
   (SELECT nu.name FROM "user" nu WHERE nu.id = %[1]s), '')`, id)
 }
 
-const dayOfActivity = `COALESCE((a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date, a.planned_date)`
+var dayOfActivity = `COALESCE((a.scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date, a.planned_date)`
 
 func stageOf(status string) (label, tone string) {
 	if status == "" {

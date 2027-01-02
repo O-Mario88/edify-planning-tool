@@ -74,7 +74,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	for key := range query {
-		if !slices.Contains(ownQuery, key) {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(ownQuery, key) {
 			return nil, false, nil
 		}
 	}
@@ -107,13 +107,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if err != nil {
 		return nil, true, err
 	}
-	if len(shown) == 0 || len(items) == 0 {
-		return nil, false, nil
-	}
-	coverage, ok := coverageOf(items, priced)
-	if !ok {
-		return nil, false, nil
-	}
+	coverage := coverageOf(items, priced)
 	var reviews []review
 	if rules.Roles[p.ActiveRole].Reference {
 		if reviews, err = s.reviews(ctx); err != nil {
@@ -124,11 +118,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		path: path, fy: fy, years: schooldirectory.FYOptions(now), role: rules.Roles[p.ActiveRole],
 		card: *card, rates: shown, coverage: coverage, reviews: reviews, query: query,
 	}
-	blocks, ok := v.blocks()
-	if !ok {
-		return nil, false, nil
-	}
-	return &screensv1.GetPageResponse{Header: v.header(), Blocks: blocks, WebPath: path}, true, nil
+	return &screensv1.GetPageResponse{Header: v.header(), Blocks: v.blocks(), WebPath: path}, true, nil
 }
 
 // unpriced is the page of a year with no rate card: the Country Director

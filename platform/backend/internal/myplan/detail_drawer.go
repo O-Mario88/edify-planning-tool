@@ -100,11 +100,10 @@ func (s *Service) DetailDrawer(ctx context.Context, p auth.Principal, id string)
 	}
 	purpose := caption(a)
 	d := &screensv1.PageDrawer{
-		Title:       detailTitle(a.kind),
-		HasRequired: true,
+		Title:       typeLabel(a.kind),
 		CancelLabel: "Close",
 		Items: []*screensv1.DrawerItem{
-			{Kind: &screensv1.DrawerItem_Facts{Facts: &screensv1.PageFacts{Facts: detailFacts(a)}}},
+			{Kind: &screensv1.DrawerItem_Facts{Facts: &screensv1.PageFacts{Facts: detailFacts(a, staff)}}},
 			{Kind: &screensv1.DrawerItem_Block{Block: &screensv1.PageBlock{Kind: &screensv1.PageBlock_Segments{Segments: &screensv1.PageSegments{
 				Title:    "Budget breakdown",
 				Subtitle: subtitle,
@@ -166,7 +165,7 @@ func orText(v, fallback string) string {
 }
 
 // detailFacts are the drawer's four facts.
-func detailFacts(a *detailActivity) []*screensv1.PageFact {
+func detailFacts(a *detailActivity, staff string) []*screensv1.PageFact {
 	place := "—"
 	switch {
 	case a.schoolID != "" && a.hasSchool:
@@ -177,10 +176,7 @@ func detailFacts(a *detailActivity) []*screensv1.PageFact {
 	facts := []*screensv1.PageFact{
 		{Label: "School or cluster", Value: place},
 		{Label: "Planned date", Value: plannedWords(date(a.planned))},
-		// {{ act.responsible_staff_name|default:"CCEO User" }}: the activity
-		// has no such attribute (the view's name is in the context, not on
-		// act), so the drawer always reads the default.
-		{Label: "Responsible", Value: responsible(a)},
+		{Label: "Responsible", Value: responsible(a, staff)},
 	}
 	if training := a.trainingFact(); training != "" {
 		facts = append(facts, &screensv1.PageFact{Label: "Training", Value: training})
@@ -188,13 +184,14 @@ func detailFacts(a *detailActivity) []*screensv1.PageFact {
 	return append(facts, &screensv1.PageFact{Label: "Intervention focus", Value: strings.ReplaceAll(orText(a.focus, "General"), "_", " ")})
 }
 
-// responsible is the Responsible fact; a partner's work says the officer
+// responsible is the Responsible fact, the officer by name (the existing
+// page reads "CCEO User" for everyone); a partner's work says the officer
 // monitors it.
-func responsible(a *detailActivity) string {
+func responsible(a *detailActivity, staff string) string {
 	if a.delivery == "partner" {
-		return "CCEO User (partner monitored)"
+		return staff + " (partner monitored)"
 	}
-	return "CCEO User"
+	return staff
 }
 
 // overview is the Overview tab: purpose, expected outcome, the workflow
@@ -207,7 +204,7 @@ func (s *Service) overview(ctx context.Context, p auth.Principal, scope schooldi
 	label := detailStatus(a, s.now())
 	ia := "None"
 	if a.ia != nil {
-		ia = *a.ia
+		ia = stateWords(*a.ia)
 	}
 	blocks := []*screensv1.PageBlock{
 		panel("", heading("Purpose"), text(orText(a.purpose, "No purpose description text entered."))),

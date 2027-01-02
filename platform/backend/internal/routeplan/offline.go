@@ -12,6 +12,7 @@ import (
 	routesv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/routes/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // What the device keeps for working without a connection, the feed of
@@ -166,12 +167,12 @@ func (s *Service) plannedVisits(ctx context.Context, ids []string, today time.Ti
 	from := today.Format(time.DateOnly)
 	to := today.AddDate(0, 0, days).Format(time.DateOnly)
 	rows, err := s.db.Query(ctx, `
-SELECT to_char((a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date, 'YYYY-MM-DD'), a.school_id, a.id
+SELECT to_char((a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date, 'YYYY-MM-DD'), a.school_id, a.id
 FROM activity a
 WHERE a.deleted_at IS NULL AND a.school_id IS NOT NULL AND a.responsible_staff_id = ANY($1)
   AND a.activity_type = ANY($2) AND a.status <> ALL($3)
-  AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date >= $4::date
-  AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date < $5::date
+  AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date >= $4::date
+  AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date < $5::date
 ORDER BY a.scheduled_date, a.id`, ids, Rules.VisitTypes, Rules.NotLiveStatuses, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("routeplan: reading planned visits: %w", err)

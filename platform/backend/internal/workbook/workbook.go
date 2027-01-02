@@ -9,6 +9,7 @@ package workbook
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/csv"
 	"fmt"
 	"io"
@@ -217,6 +218,12 @@ func Texts(values ...string) []Cell {
 // DateValue is the cell's day when it holds a date.
 func (c Cell) DateValue() (time.Time, bool) { return c.when, c.kind == kindDate }
 
+// NumberValue is the cell's number when it holds one.
+func (c Cell) NumberValue() (float64, bool) { return c.num, c.kind == kindNumber }
+
+// String is the cell's value as a CSV writes it.
+func (c Cell) String() string { return safeRow([]Cell{c})[0] }
+
 // safeRow is _SafeCsvWriter.writerow: each value as csv.writer writes it,
 // formula-shaped text given a leading apostrophe (spreadsheet_text).
 func safeRow(row []Cell) []string {
@@ -360,6 +367,23 @@ func Write(w io.Writer, sheets []Sheet) error {
 
 // uniqueTitle is openpyxl's create_sheet for a title already taken: the
 // title with 1, 2 … added.
+type descriptionKey struct{}
+
+// WithDescription has the workbooks written in ctx (WriteIn) carry what
+// describe adds to their sheets.
+func WithDescription(ctx context.Context, describe func([]Sheet) []Sheet) context.Context {
+	return context.WithValue(ctx, descriptionKey{}, describe)
+}
+
+// WriteIn is Write for a file a person downloads: with the description its
+// request asks for, if any.
+func WriteIn(ctx context.Context, w io.Writer, sheets []Sheet) error {
+	if describe, ok := ctx.Value(descriptionKey{}).(func([]Sheet) []Sheet); ok {
+		sheets = describe(sheets)
+	}
+	return Write(w, sheets)
+}
+
 func uniqueTitle(title string, taken []string) string {
 	has := func(t string) bool {
 		for _, x := range taken {

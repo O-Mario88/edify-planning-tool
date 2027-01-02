@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // cpoZone is TIME_ZONE: the day an activity's scheduled moment falls on
 // (TruncDate) and a hand-over's local day.
-const cpoZone = "Africa/Nairobi"
+var cpoZone = homecountry.ZoneName
 
 var cpoLocation = func() *time.Location {
 	l, err := time.LoadLocation(cpoZone)

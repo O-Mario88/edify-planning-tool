@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
@@ -13,18 +14,21 @@ import (
 // The page's words, as templates/pages/team_performance/index.html and its
 // partials write them.
 const (
-	eyebrow       = "Performance & Coaching"
-	stripTitle    = "Performance overview"
-	noOfficers    = "No officer holds schools in your scope yet."
-	notTracked    = "Not tracked in the system"
-	scoreLine     = "Average SSA score this year (latest per school)"
-	weeklyNote    = "Achieved counts distinct schools unless the row says otherwise: work once the officer completes and submits it, and records once uploaded, read each time the page opens. Planned is the work in the training and visit plans for the same window (the annual band: the whole year); a row nobody plans, such as an SSA or an upload, has none. A quarter is cumulative from October to its end; the annual figure is the year to date. Targets are the approved Uganda Master Priority Plan allocations and their monthly phasing; a coverage row with no milestone takes its eligible schools. A dash is a figure with no target or no record, never a zero."
-	chartsNote    = `Each region's and district's figure counts where the school is; a session counts where most of the schools it reached are, and participants are summed. A region's (or district's) target is each CCEO's target shared across the places their eligible schools are in (client schools for a client area and for recruitment, Core schools for a Core one, else all their schools); a target nobody there holds is "Not placed", so the places add up to the total's target. A Programme Lead's and a CCEO's figures are their own.`
-	milestoneNote = `The live sheet's milestones. Achieved is read from the platform's records; the target is the matching Uganda Master Priority Plan milestone, its monthly figures the approved phasing. "Not tracked" is a milestone the platform keeps no record for.`
-	gridNote      = "Core (1–4) adds the Core schools at each package step, as the summary's visit columns do; Client/Other trainings add client schools trained, schools trained online, TAM / Biblical Integration online and Early Childhood Education."
-	monthNote     = "Targets are the approved allocations; a coverage group with no milestone takes the schools it covers (the Core schools for the Core visit and training groups, the non-core schools for non-core visits)."
-	coreNote      = "Expected is four of each a Core school a year; achieved counts each school's package visits or trainings done, up to four. A Core school counts under the number it has reached."
+	eyebrow    = "Performance & Coaching"
+	stripTitle = "Performance overview"
+	noOfficers = "No officer holds schools in your scope yet."
+	notTracked = "Not tracked in the system"
+	scoreLine  = "Average SSA score this year (latest per school)"
+
+	chartsNote = `Each region's and district's figure counts where the school is; a session counts where most of the schools it reached are, and participants are summed. A region's (or district's) target is each CCEO's target shared across the places their eligible schools are in (client schools for a client area and for recruitment, Core schools for a Core one, else all their schools); a target nobody there holds is "Not placed", so the places add up to the total's target. A Programme Lead's and a CCEO's figures are their own.`
+
+	gridNote  = "Core (1–4) adds the Core schools at each package step, as the summary's visit columns do; Client/Other trainings add client schools trained, schools trained online, TAM / Biblical Integration online and Early Childhood Education."
+	monthNote = "Targets are the approved allocations; a coverage group with no milestone takes the schools it covers (the Core schools for the Core visit and training groups, the non-core schools for non-core visits)."
+	coreNote  = "Expected is four of each a Core school a year; achieved counts each school's package visits or trainings done, up to four. A Core school counts under the number it has reached."
 )
+
+var weeklyNote = "Achieved counts distinct schools unless the row says otherwise: work once the officer completes and submits it, and records once uploaded, read each time the page opens. Planned is the work in the training and visit plans for the same window (the annual band: the whole year); a row nobody plans, such as an SSA or an upload, has none. A quarter is cumulative from October to its end; the annual figure is the year to date. Targets are the approved " + homecountry.Name + " Master Priority Plan allocations and their monthly phasing; a coverage row with no milestone takes its eligible schools. A dash is a figure with no target or no record, never a zero."
+var milestoneNote = `The live sheet's milestones. Achieved is read from the platform's records; the target is the matching ` + homecountry.Name + ` Master Priority Plan milestone, its monthly figures the approved phasing. "Not tracked" is a milestone the platform keeps no record for.`
 
 func plural(n int) string {
 	if n == 1 {

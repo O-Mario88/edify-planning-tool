@@ -15,20 +15,29 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
 
-// planSourcesDrawerInGo is the General Budget's View Plan Sources drawer
-// (budgetpage.PlanSources).
+// planSourcesDrawerInGo is the budget pages' two read-only drawers: the
+// General Budget's View Plan Sources (budgetpage.PlanSources) and Fund
+// Allocation's Admin Budget Breakdown (budgetpage.AdminBudget).
 func (s *Service) planSourcesDrawerInGo(ctx context.Context, p auth.Principal, rawPath string) (*screensv1.GetDrawerResponse, bool, error) {
 	path, rawQuery, _ := strings.Cut(rawPath, "?")
-	if strings.TrimSuffix(path, "/") != budgetpage.PlanSourcesPath || s.db == nil {
+	if s.db == nil {
+		return nil, false, nil
+	}
+	read, denied := budgetpage.PlanSources, planSourcesDenied
+	switch strings.TrimSuffix(path, "/") {
+	case budgetpage.PlanSourcesPath:
+	case budgetpage.AdminBudgetPath:
+		read, denied = budgetpage.AdminBudget, adminBudgetDenied
+	default:
 		return nil, false, nil
 	}
 	query, err := url.ParseQuery(rawQuery)
 	if err != nil {
 		return nil, true, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "This link is not valid.")
 	}
-	resp, served, err := budgetpage.PlanSources(ctx, s.db, p, query, s.clock())
+	resp, served, err := read(ctx, s.db, p, query, s.clock())
 	if errors.Is(err, pagegate.ErrNotAvailable) {
-		return &screensv1.GetDrawerResponse{Refusal: planSourcesDenied}, true, nil
+		return &screensv1.GetDrawerResponse{Refusal: denied}, true, nil
 	}
 	if err != nil {
 		return nil, true, apierr.Internal(ctx, s.logger, err)
@@ -36,5 +45,9 @@ func (s *Service) planSourcesDrawerInGo(ctx context.Context, p auth.Principal, r
 	return resp, served, nil
 }
 
-// planSourcesDenied is require_page_permission("country_budget")'s refusal.
-const planSourcesDenied = "Access Denied: Your active role does not have permission to view Country Budget."
+// What require_page_permission refuses with, for "country_budget" and
+// "consolidated_fund_allocation".
+const (
+	planSourcesDenied = "Access Denied: Your active role does not have permission to view Country Budget."
+	adminBudgetDenied = "Access Denied: Your active role does not have permission to view Consolidated Fund Allocation."
+)

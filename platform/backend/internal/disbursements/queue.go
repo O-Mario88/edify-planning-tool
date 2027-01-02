@@ -27,6 +27,8 @@ type item struct {
 	// pendingAccountability: a weekly advance with an advance whose
 	// accountability waits for review.
 	pendingAccountability bool
+	// schoolCode is the School ID of the school the money's work is at.
+	schoolCode string
 }
 
 const (
@@ -215,7 +217,7 @@ func (q *queue) weekly(ctx context.Context, fy string, month int) ([]item, error
 // first, at most 200, whatever the month.
 func (q *queue) partner(ctx context.Context) ([]item, error) {
 	rows, err := q.db.Query(ctx, `
-		SELECT a.id, COALESCE(p.name, ''), p.id IS NOT NULL, a.school_id IS NOT NULL, COALESCE(s.name, ''),
+		SELECT a.id, COALESCE(p.name, ''), p.id IS NOT NULL, a.school_id IS NOT NULL, COALESCE(s.name, ''), COALESCE(s.school_id, ''),
 		       COALESCE(a.activity_type, ''), COALESCE(a.responsible_staff_id, ''),
 		       COALESCE((SELECT SUM(l.amount) FROM activity_schedule_cost_line l WHERE l.activity_id = a.id), 0)
 		FROM activity a
@@ -233,7 +235,7 @@ func (q *queue) partner(ctx context.Context) ([]item, error) {
 		var it item
 		var partnerName, schoolName, activityType string
 		var known, atSchool bool
-		if err := r.Scan(&it.id, &partnerName, &known, &atSchool, &schoolName, &activityType, &it.staffID, &it.amount); err != nil {
+		if err := r.Scan(&it.id, &partnerName, &known, &atSchool, &schoolName, &it.schoolCode, &activityType, &it.staffID, &it.amount); err != nil {
 			return it, err
 		}
 		it.key, it.kind, it.kindLabel, it.status = "act:"+it.id, kindPartner, "Partner Payment", pendingDisbursement
@@ -253,7 +255,8 @@ func (q *queue) partner(ctx context.Context) ([]item, error) {
 // newest first, at most 25.
 func (q *queue) reimbursements(ctx context.Context) ([]item, error) {
 	rows, err := q.db.Query(ctx, `
-		SELECT r.id, COALESCE(r.responsible_user_id, ''), r.amount, COALESCE(a.activity_type, '')
+		SELECT r.id, COALESCE(r.responsible_user_id, ''), r.amount, COALESCE(a.activity_type, ''),
+		       COALESCE((SELECT s.school_id FROM school s WHERE s.id = a.school_id), '')
 		FROM advance_request r
 		JOIN activity a ON a.id = r.activity_id
 		WHERE r.status = 'reimbursement_submitted'
@@ -264,12 +267,12 @@ func (q *queue) reimbursements(ctx context.Context) ([]item, error) {
 		return nil, fmt.Errorf("disbursements: reading the reimbursement claims: %w", err)
 	}
 	type claim struct {
-		id, owner, activityType string
-		amount                  int64
+		id, owner, activityType, school string
+		amount                          int64
 	}
 	claims, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (claim, error) {
 		var c claim
-		err := r.Scan(&c.id, &c.owner, &c.amount, &c.activityType)
+		err := r.Scan(&c.id, &c.owner, &c.amount, &c.activityType, &c.school)
 		return c, err
 	})
 	if err != nil {
@@ -287,6 +290,7 @@ func (q *queue) reimbursements(ctx context.Context) ([]item, error) {
 		out = append(out, item{
 			key: "adv:" + c.id, kind: kindReimbursement, kindLabel: "Reimbursement", name: q.name(c.owner, "Staff"),
 			subtitle: activityTypeLabel(c.activityType), amount: c.amount, status: pendingDisbursement, id: c.id,
+			schoolCode: c.school,
 		})
 	}
 	return out, nil

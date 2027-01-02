@@ -9,7 +9,6 @@ package iapages
 import (
 	"context"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -30,7 +29,10 @@ func percentage(part, whole float64) any {
 	return pyRoundInt(part / whole * 100)
 }
 
-func pyRound1(x float64) float64 { return math.RoundToEven(x*10) / 10 }
+func pyRound1(x float64) float64 {
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(x, 'f', 1, 64), 64)
+	return r
+}
 
 type learningRow struct {
 	school, fy, kind, grade, subject, status string

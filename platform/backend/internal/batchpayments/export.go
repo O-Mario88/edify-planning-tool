@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
@@ -54,7 +55,7 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 		}
 	}
 	slices.SortFunc(list, func(a, b payment) int { return strings.Compare(a.id, b.id) })
-	rows := [][]workbook.Cell{workbook.Texts("Activity ID", "Activity Type", "School ID", "School Name", who, "Amount (UGX)")}
+	rows := [][]workbook.Cell{workbook.Texts("Activity ID", "Activity Type", "School ID", "School Name", who, "Amount ("+homecountry.Currency+")")}
 	for _, x := range list {
 		school, person := x.school, x.partner
 		if !x.hasSchool {

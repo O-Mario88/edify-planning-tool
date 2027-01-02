@@ -34,6 +34,7 @@ PAGES = {
     "/ia/partner-evidence/": "ia_partner_evidence",
     "/ia/samples/": "ia_samples",
     "/ia/analytics/": "ia_verification_analytics",
+    "/ia/learning/": "ia_learning",
     "/ia/stories/": "ia_stories",
     "/ia/compare/": "ia_compare",
     "/ia/impact-reports/": "impact_reports",
@@ -50,6 +51,7 @@ PAGES = {
 #: The pages that draw the IA workspace strip (partials/_section_nav.html).
 STRIP_PAGES = (
     "/ia/samples/",
+    "/ia/learning/",
     "/ia/stories/",
     "/ia/impact-reports/",
     "/ia/lending-evidence/",
@@ -133,6 +135,77 @@ def _lending() -> dict:
     }
 
 
+def _learning() -> dict:
+    """Programme Learning (apps.frontend.views.ia_learning_views over
+    apps.analytics.programme_effectiveness and apps.impact.findings): the
+    words the page is written in and the governed values it reads by."""
+    from apps.analytics import evidence_strength as es
+    from apps.analytics import impact_engine as engine
+    from apps.analytics import programme_effectiveness as pe
+    from apps.analytics import visit_effectiveness_engine as visits
+    from apps.cce_leadership.models import (
+        OBSERVATION_CRITERIA,
+        ObservationRecommendation,
+    )
+    from apps.core.activity_types import (
+        COMPLETED_WORK_STATUSES,
+        TRAINING_TYPES,
+        VISIT_TYPES,
+    )
+    from apps.debriefs.models import DailyDebriefChallenge
+    from apps.frontend.views import ia_learning_views as views
+    from apps.impact import findings
+    from apps.targets.my_targets import IA_VERIFIED_STATUSES
+
+    return {
+        "tabs": [list(t) for t in pe.TABS],
+        "descriptions": dict(views._DESCRIPTIONS),
+        "outputs_note": pe.OUTPUTS_NOTE,
+        "association_caveat": pe.ASSOCIATION_CAVEAT,
+        "edtech_caveat": pe.EDTECH_CAVEAT,
+        "lending_caveat": pe.LENDING_CAVEAT,
+        "observation_note": pe.OBSERVATION_NOTE,
+        "design": pe.COMPARISON_DESIGN,
+        "delivery_modes": dict(pe.DELIVERY_MODE_LABELS),
+        "cluster_delivery_types": sorted(engine.CLUSTER_DELIVERY_TYPES),
+        "visit_types": [str(t) for t in VISIT_TYPES],
+        "training_types": [str(t) for t in TRAINING_TYPES],
+        "verified_statuses": list(IA_VERIFIED_STATUSES),
+        "delivered_statuses": [str(t) for t in COMPLETED_WORK_STATUSES],
+        "weak_baseline": engine.WEAK_BASELINE,
+        "min_group": engine.MIN_GROUP_N,
+        "significant_p": engine.SIGNIFICANT_P,
+        "suggestive_p": engine.SUGGESTIVE_P,
+        "learning_environment": pe.LEARNING_ENVIRONMENT,
+        "lending_domains": list(pe.LENDING_DOMAINS),
+        "edtech_category": pe.EDTECH_PROGRAMME_CATEGORY,
+        "edtech_project": pe.EDTECH_PROJECT_CODE,
+        "page_size": pe.PAGE_SIZE,
+        "grade_labels": dict(es.LABELS),
+        "grade_tones": dict(es.TONES),
+        "flag_text": dict(es.FLAG_TEXT),
+        "challenge_labels": {
+            str(k): str(v)
+            for k, v in DailyDebriefChallenge._meta.get_field("challenge_type").choices
+        },
+        "observation_ratings": [name for name, _l, _h in OBSERVATION_CRITERIA],
+        "observation_recommendations": {
+            str(k): str(v) for k, v in ObservationRecommendation.choices
+        },
+        "effectiveness_baseline": visits.DEFAULT_BASELINE_FY,
+        "effectiveness_follow_up": visits.DEFAULT_FOLLOWUP_FY,
+        "effectiveness_excluded": list(visits.EXCLUDED_ASSESSMENT_FYS),
+        "effectiveness_min": visits.MIN_CORR_N,
+        "finding_statuses": [[k, str(v)] for k, v in findings.STATUS_LABELS.items()],
+        "finding_tones": dict(findings.STATUS_TONES),
+        "finding_programmes": [
+            [k, str(v)] for k, v in findings.PROGRAMME_LABELS.items()
+        ],
+        "finding_owners": [list(t) for t in findings.ACTION_OWNER_ROLES],
+        "snapshot_keys": list(findings.SNAPSHOT_KEYS),
+    }
+
+
 def _collection() -> dict:
     """The dashboard's Collection view (apps.analytics.ia_collection): each
     state's label, next step and order, the statuses it is read from, the
@@ -190,6 +263,7 @@ def _dashboard() -> dict:
     drill-downs, who may open a record's review (the primary action), and the
     thresholds and states its exceptions count."""
     from apps.activities.ia_todos import DUPLICATE_OPEN_STATUS, UNMATCHED_OPEN_STATUSES
+    from apps.core.enums import EvidenceKind
     from apps.core.metrics import MetricValue, render_metric
     from apps.core.rbac import EdifyRole
     from apps.frontend.views import ia_views as views
@@ -226,6 +300,8 @@ def _dashboard() -> dict:
         # The Map view's roll-ups: the plans left out, and the done-states.
         "performance_excluded_statuses": list(views.IA_PERFORMANCE_EXCLUDED_STATUSES),
         "achieved_statuses": list(ACHIEVED_STATUSES),
+        # Operations' Evidence quality: each kind in words.
+        "evidence_kinds": {str(v): str(lb) for v, lb in EvidenceKind.choices},
     }
 
 
@@ -292,6 +368,7 @@ def rules() -> dict:
         # Verification Notifications: the categories it lists.
         "notification_categories": list(IA_NOTIFICATION_CATEGORIES),
         "lending": _lending(),
+        "learning": _learning(),
         "dashboard": _dashboard(),
         # Add SSA Score: the eight interventions its score fields key, in
         # order (ssa.forms._add_score_fields).

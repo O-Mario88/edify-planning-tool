@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -286,7 +287,7 @@ func (m *master) blocks(role door, acts *controls) []*screensv1.PageBlock {
 	case role.Scoped:
 		heads = append(heads, "My Target")
 	default:
-		heads = append(heads, "Uganda's Targets")
+		heads = append(heads, homecountry.Name+"'s Targets")
 	}
 	heads = append(heads, "Progress")
 	cols := []*screensv1.PageColumn{}

@@ -7,17 +7,17 @@
  * phone and not yet accepted shows as its own pin, labelled as such, until
  * the server's answer comes back.
  */
-import { create } from '@bufbuild/protobuf';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Crosshair, DoorOpen, MapPin, MapPinOff, Navigation } from 'lucide-react-native';
 
-import { SchoolPinSchema } from '../gen/edify/routes/v1/routes_pb';
 import { fonts, radius, spacing, useTheme } from '../theme';
 import { InAppNavigationModal } from '../screens/route/InAppNavigationModal';
+import type { Destination } from '../screens/route/InAppNavigationModal';
 import { PIN_TONES, shortName } from '../screens/route/routeData';
 import { RouteMapView } from '../screens/route/RouteMapView';
+import { USUAL_DAY } from '../screens/route/smartRoute';
 import type { MapScene } from '../screens/route/routeMapHtml';
 import { useOffline } from './OfflineContext';
 import { STATUS_TEXT } from './queueLogic';
@@ -85,12 +85,12 @@ export function LocationPanel({ school, verifiedByName = '', footer, onCaptured,
 
   const setCapturing = (target: CaptureTarget) => openCapture({ school, target, onDone: (saved) => saved && onCaptured?.() });
 
-  const [navStops, setNavStops] = useState<readonly ReturnType<typeof create<typeof SchoolPinSchema>>[]>([]);
+  const [navStops, setNavStops] = useState<readonly Destination[]>([]);
 
   // In-app directions inside Edify (Section 6 — never opens external maps).
   const directions = () => {
     const at = school.entranceLat !== null ? { lat: school.entranceLat, lng: school.entranceLng! } : { lat: school.lat!, lng: school.lng! };
-    setNavStops([create(SchoolPinSchema, { schoolId: school.schoolId, name: school.name, code: school.code, point: at, locationStatus: 'verified' })]);
+    setNavStops([{ id: school.schoolId, name: school.name, point: at }]);
   };
 
   return (
@@ -118,7 +118,7 @@ export function LocationPanel({ school, verifiedByName = '', footer, onCaptured,
       </View>
       {scene.pins.length ? (
         <View style={[styles.map, { borderColor: colors.border }]}>
-          <RouteMapView scene={scene} onSelect={() => undefined} />
+          <RouteMapView height={220} scene={scene} onSelect={() => undefined} />
         </View>
       ) : null}
       {hasPoint ? (
@@ -156,13 +156,17 @@ export function LocationPanel({ school, verifiedByName = '', footer, onCaptured,
         <View style={styles.none}>
           <View style={styles.noneHeader}>
             <MapPinOff size={22} color="#92400e" />
-            <Text style={styles.noneTitle}>No verified GPS location has been recorded for this school.</Text>
+            <Text style={styles.noneTitle}>
+              {waiting ? 'A location was captured on this phone and is not accepted yet.' : 'No verified GPS location has been recorded for this school.'}
+            </Text>
           </View>
-          <Text style={styles.noneText}>Capture the school&apos;s location while physically at the premises.</Text>
+          <Text style={styles.noneText}>
+            {waiting ? 'Capture again only if you were not at the school.' : 'Capture the school\u2019s location while physically at the premises.'}
+          </Text>
           {canCapture ? (
             <Pressable onPress={() => setCapturing('school')} style={[styles.primary, styles.wide]} accessibilityRole="button">
               <Crosshair size={20} color="#fff" />
-              <Text style={styles.primaryText}>Tap to Add GPS Coordinates</Text>
+              <Text style={styles.primaryText}>{waiting ? 'Capture again' : 'Tap to Add GPS Coordinates'}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -179,7 +183,7 @@ export function LocationPanel({ school, verifiedByName = '', footer, onCaptured,
         </View>
       ) : null}
       {footer}
-      {navStops.length > 0 ? <InAppNavigationModal stops={navStops} onClose={() => setNavStops([])} /> : null}
+      {navStops.length > 0 ? <InAppNavigationModal stops={navStops} from={null} date="" settings={USUAL_DAY} isToday isRunning onClose={() => setNavStops([])} /> : null}
     </View>
   );
 }
@@ -206,7 +210,7 @@ const styles = StyleSheet.create({
   badgeMissingText: { fontFamily: fonts.semibold, fontSize: 12, color: '#92400e' },
   badgePending: { backgroundColor: '#ffedd5' },
   badgePendingText: { fontFamily: fonts.semibold, fontSize: 12, color: '#9a3412' },
-  map: { height: 220, borderRadius: radius.sm, borderWidth: 1, overflow: 'hidden', marginBottom: spacing.sm },
+  map: { borderRadius: radius.sm, borderWidth: 1, overflow: 'hidden', marginBottom: spacing.sm },
   label: { fontFamily: fonts.regular, fontSize: 13, marginTop: spacing.xs },
   value: { fontFamily: fonts.medium, fontSize: 14 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md, alignItems: 'center' },

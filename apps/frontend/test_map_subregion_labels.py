@@ -119,3 +119,10 @@ class MapSubRegionLabelTest(SimpleTestCase):
             source,
         )
         self.assertNotIn(">Click a district to zoom</p>", source)
+
+    def test_an_outline_takes_its_sub_region_from_the_database(self):
+        """The file has the surveys' grouping; a database may use the census's."""
+        self.assertIn(
+            "properties.s = this.metrics[properties.d]?.subregion || properties.s;",
+            _regional_source(),
+        )

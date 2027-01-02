@@ -6,6 +6,7 @@ import { ACCESS_COOKIE } from '@/lib/session';
 
 const ALLOWED_KINDS = new Set([
   'school_directory',
+  'country_map_schools',
   'core_schools',
   'clusters',
   'cluster_schools',
@@ -18,7 +19,9 @@ const ALLOWED_KINDS = new Set([
   'decision_log',
 ]);
 
-const ALLOWED_FILTER_KEYS = new Set(['fy', 'district', 'school_type', 'status', 'q', 'cluster_id']);
+const ALLOWED_FILTER_KEYS = new Set([
+  'fy', 'district', 'sub_county', 'school_type', 'cluster_status', 'project_status', 'gap', 'tab', 'q', 'cluster_id',
+]);
 const ALLOWED_FORMATS = new Set(['csv', 'xlsx', 'pdf']);
 
 /**
@@ -49,53 +52,28 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
   }
 
   const gatewayUrl = environment().gatewayUrl;
-  const createRes = await fetch(`${gatewayUrl}/api/v1/exports`, {
+  const fileRes = await fetch(`${gatewayUrl}/api/v1/exports`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ kind, format, filters }),
+    body: JSON.stringify({ kind, format, filters, inline: true }),
     cache: 'no-store',
   });
-  if (!createRes.ok) {
-    const body = await createRes.text();
+  if (!fileRes.ok) {
+    const body = await fileRes.text();
     return new NextResponse(body || 'Could not generate export.', {
-      status: createRes.status,
-      headers: { 'Content-Type': createRes.headers.get('Content-Type') ?? 'application/json' },
+      status: fileRes.status,
+      headers: { 'Content-Type': fileRes.headers.get('Content-Type') ?? 'application/json' },
     });
   }
-  const created = (await createRes.json()) as {
-    id: string;
-    filename?: string;
-    content_type?: string;
-    download_url?: string;
-  };
-  const downloadPath = created.download_url || `/api/v1/exports/${created.id}/download`;
-  const downloadRes = await fetch(`${gatewayUrl}${downloadPath}`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-    cache: 'no-store',
-  });
-  if (!downloadRes.ok) {
-    const body = await downloadRes.text();
-    return new NextResponse(body || 'Could not download export.', { status: downloadRes.status });
-  }
-  const payload = await downloadRes.arrayBuffer();
-  const filename = created.filename || `${kind}.${format}`;
-  const contentType =
-    downloadRes.headers.get('Content-Type') ||
-    created.content_type ||
-    (format === 'xlsx'
-      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      : format === 'pdf'
-        ? 'application/pdf'
-        : 'text/csv; charset=utf-8');
+  const payload = await fileRes.arrayBuffer();
   return new NextResponse(payload, {
     status: 200,
     headers: {
-      'Content-Type': contentType,
-      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Type': fileRes.headers.get('Content-Type') ?? 'application/octet-stream',
+      'Content-Disposition': fileRes.headers.get('Content-Disposition') ?? `attachment; filename="${kind}.${format}"`,
       'Cache-Control': 'no-store',
     },
   });

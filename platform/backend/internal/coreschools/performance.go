@@ -11,6 +11,8 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -307,11 +309,20 @@ func (pg *page) performance(ctx context.Context) ([]*screensv1.PageBlock, error)
 		return []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{
 			Links: []*screensv1.PageLink{{Text: "Core School Oversight →", Href: "/core-schools-oversight/"}}}}}}
 	}
+	// With Go alone each person or partner is one line; the old page's marks,
+	// initials and figures were separate pieces.
+	whole := pagegate.DjangoAbsent(ctx)
 	org := ""
 	if f.orgAverage != nil {
 		org = pyFloat(*f.orgAverage) + "/10"
 	}
 	ranked := func(items []*screensv1.PagePanelItem, rows []insight, insufficient string) []*screensv1.PagePanelItem {
+		if whole {
+			for i, r := range rows {
+				items = append(items, text(rankLine(i+1, r, insufficient)))
+			}
+			return items
+		}
 		for i, r := range rows {
 			items = append(items, text(strconv.Itoa(i+1)), text(r.initials), text(r.name))
 			if r.score == nil {
@@ -343,7 +354,7 @@ func (pg *page) performance(ctx context.Context) ([]*screensv1.PageBlock, error)
 	if len(f.staff) > 0 {
 		staff = ranked(staff, f.staff, "Insufficient comparable data")
 		if org != "" {
-			staff = append(staff, text("Organization average: "+org+" · ▲▼ vs average, in score points"))
+			staff = append(staff, text(average(org, whole)))
 		}
 	} else {
 		staff = append(staff, text("No staff portfolios in scope. Rows appear when staff own core schools with verified assessments."))
@@ -397,6 +408,36 @@ func (pg *page) performance(ctx context.Context) ([]*screensv1.PageBlock, error)
 	}
 	blocks = append(blocks, comparison(panel, oversight(), rows)...)
 	return append(blocks, trendBlocks(panel, oversight(), trend)...), nil
+}
+
+func average(org string, whole bool) string {
+	if whole {
+		return "Organization average: " + org
+	}
+	return "Organization average: " + org + " · ▲▼ vs average, in score points"
+}
+
+// rankLine is one person or partner of a ranking.
+func rankLine(place int, r insight, insufficient string) string {
+	line := fmt.Sprintf("%d. %s: ", place, r.name)
+	if r.score == nil {
+		return line + insufficient
+	}
+	word := "schools"
+	if r.schools == 1 {
+		word = "school"
+	}
+	line += fmt.Sprintf("%s/10 from %d %s", allocations.FloatFormatFloat(*r.score, 1), r.schools, word)
+	if r.vsAvg == nil {
+		return line
+	}
+	switch v := *r.vsAvg; {
+	case v > 0:
+		return line + ", " + pyFloat(v) + " above average"
+	case v < 0:
+		return line + ", " + pyFloat(-v) + " below average"
+	}
+	return line + ", the same as the average"
 }
 
 type panelOf func(title, subtitle string, items []*screensv1.PagePanelItem) *screensv1.PageBlock
@@ -476,7 +517,7 @@ func trendBlocks(panel panelOf, head []*screensv1.PagePanelItem, trend []trendMo
 // month with one.
 func (pg *page) verifiedTrend(ctx context.Context) ([]trendMonth, error) {
 	pks, _ := ids(pg.all)
-	rows, err := pg.db.Query(ctx, `SELECT date_trunc('month', date_of_ssa AT TIME ZONE 'Africa/Nairobi') AS month, avg(average_score) FROM ssa_record
+	rows, err := pg.db.Query(ctx, `SELECT date_trunc('month', date_of_ssa AT TIME ZONE '`+homecountry.ZoneName+`') AS month, avg(average_score) FROM ssa_record
 WHERE school_id = ANY($1) AND deleted_at IS NULL AND verification_status = 'confirmed' AND average_score IS NOT NULL
   AND date_of_ssa IS NOT NULL GROUP BY 1 ORDER BY 1`, pks)
 	if err != nil {

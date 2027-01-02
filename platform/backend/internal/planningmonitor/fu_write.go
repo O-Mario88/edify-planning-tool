@@ -209,21 +209,27 @@ func (a *fuAsk) historyLine(action string) map[string]any {
 
 // teamOversightLink is team_oversight_link: where the Lead acts.
 func (a *fuAsk) teamOversightLink(id string) string {
-	v := []string{"followup=" + url.QueryEscape(id), "fy=" + url.QueryEscape(a.fy)}
-	if a.w.period != "fy" {
-		v = append(v, "period="+a.w.period)
-		switch a.w.period {
+	return TeamOversightLink(id, a.fy, a.w.period, a.w.start, a.cceo)
+}
+
+// TeamOversightLink is team_oversight_link: Team Oversight opened on a
+// follow-up, its period and its officer ("" for none).
+func TeamOversightLink(id, fy, period string, start time.Time, officer string) string {
+	v := []string{"followup=" + url.QueryEscape(id), "fy=" + url.QueryEscape(fy)}
+	if period != "" && period != "fy" {
+		v = append(v, "period="+period)
+		switch period {
 		case "quarter":
-			v = append(v, "quarter="+cexQuarterOf(a.w.start))
+			v = append(v, "quarter="+cexQuarterOf(start))
 		case "month":
-			v = append(v, "month="+strconv.Itoa(int(a.w.start.Month())))
+			v = append(v, "month="+strconv.Itoa(int(start.Month())))
 		case "week":
-			y, wk := a.w.start.ISOWeek()
+			y, wk := start.ISOWeek()
 			v = append(v, fmt.Sprintf("week=%04d-W%02d", y, wk))
 		}
 	}
-	if a.cceo != "" {
-		v = append(v, "owner="+url.QueryEscape(a.cceo))
+	if officer != "" {
+		v = append(v, "owner="+url.QueryEscape(officer))
 	}
 	return cexTeamOversight + "?" + strings.Join(v, "&")
 }

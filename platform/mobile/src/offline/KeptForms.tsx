@@ -1,6 +1,6 @@
 /**
- * The EdTech forms a Project Coordinator's phone keeps for a school, and the
- * ones filled in and waiting. Each opens and saves with no signal.
+ * The forms a phone keeps for a school (a planned visit's completion, a
+ * Project Coordinator's EdTech records), and the ones filled in and waiting. Each opens and saves with no signal.
  */
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,10 +9,12 @@ import { ChevronRight } from 'lucide-react-native';
 import { fonts, radius, spacing, useTheme } from '../theme';
 import { WebDrawer } from '../ui/WebDrawer';
 import type { DrawerSource } from '../ui/WebDrawer';
+import { savedWords } from '../ui/page/savedWords';
 import { RECORDER } from './forms';
 import { useOffline } from './OfflineContext';
 import { FORM_STATUS_TEXT } from './queueLogic';
 import type { QueuedForm, SavedForm } from './store';
+import { stillToFill } from './stillToFill';
 
 const TIME = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -20,26 +22,32 @@ export function KeptForms({ schoolId }: { readonly schoolId: string }) {
   const { colors } = useTheme();
   const { store, account, revision } = useOffline();
   const [forms, setForms] = useState<SavedForm[]>([]);
+  const [filled, setFilled] = useState<QueuedForm[]>([]);
   const [open, setOpen] = useState<DrawerSource | null>(null);
   const [said, setSaid] = useState('');
   useEffect(() => {
     if (!store || !account) return;
     let isCurrent = true;
-    void store.keptForms(account.userId, schoolId).then((list) => {
-      if (isCurrent) setForms(list);
+    void Promise.all([store.keptForms(account.userId, schoolId), store.forms(account.userId)]).then(([kept, queued]) => {
+      if (!isCurrent) return;
+      // An EdTech form can be filled in as often as there is something to record.
+      const left = account.role === RECORDER ? { forms: kept, filled: [] } : stillToFill(kept, queued);
+      setForms(left.forms);
+      setFilled(left.filled);
     });
     return () => {
       isCurrent = false;
     };
   }, [store, account, revision, schoolId]);
-  if (account?.role !== RECORDER) return null;
+  const isRecorder = account?.role === RECORDER;
+  if (!isRecorder && forms.length === 0 && filled.length === 0 && !said) return null;
   return (
     <View style={styles.gap}>
       <Text style={[styles.strong, { color: colors.text }]} accessibilityRole="header">
-        Record education technology
+        {isRecorder ? 'Record education technology' : 'Complete a planned visit'}
       </Text>
       {said ? <Text style={[styles.text, { color: colors.success }]} accessibilityRole="alert">{said}</Text> : null}
-      {forms.length === 0 ? (
+      {isRecorder && forms.length === 0 ? (
         <Text style={[styles.text, { color: colors.textMuted }]}>
           No forms are kept for this school. Forms are kept for schools you plan to visit in the next two weeks, and for any school whose EdTech page you open while you have signal.
         </Text>
@@ -60,6 +68,14 @@ export function KeptForms({ schoolId }: { readonly schoolId: string }) {
           </View>
           <ChevronRight size={20} color={colors.textMuted} />
         </Pressable>
+      ))}
+      {filled.map((form) => (
+        <View key={form.id} style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surfaceMuted }]}>
+          <View style={styles.flex}>
+            <Text style={[styles.strong, { color: colors.text }]}>{form.title}</Text>
+            <Text style={[styles.meta, { color: form.status === 'failed' ? colors.danger : colors.textMuted }]}>{FORM_STATUS_TEXT[form.status]}</Text>
+          </View>
+        </View>
       ))}
       {open ? (
         <WebDrawer
@@ -114,7 +130,7 @@ export function FormQueue() {
           <Text style={[styles.text, { color: form.status === 'failed' ? colors.danger : form.status === 'synced' ? colors.success : colors.warning }]}>
             {FORM_STATUS_TEXT[form.status]}
           </Text>
-          {form.note ? <Text style={[styles.meta, { color: colors.textMuted }]}>{form.note}</Text> : null}
+          {form.note ? <Text style={[styles.meta, { color: colors.textMuted }]}>{savedWords(form.note)}</Text> : null}
           <Text style={[styles.meta, { color: colors.textMuted }]}>Filled in {TIME.format(new Date(form.createdAt))}</Text>
           {form.status === 'failed' ? (
             <View style={styles.buttons}>

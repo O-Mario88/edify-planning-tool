@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
@@ -210,7 +211,7 @@ func (w teamPlan) countryLeads(asked string) []*screensv1.PageBlock {
 	}
 	items := []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Rows{Rows: &screensv1.PageDataRows{Rows: []*screensv1.PageDataRow{
 		row("Planned", strconv.Itoa(f.total)), row("Staff", strconv.Itoa(f.staff)), row("Partner", strconv.Itoa(f.partner)),
-		row("Budget", "UGX "+intcomma(f.budget)), row("At Risk", strconv.Itoa(f.atRisk)), row("Execution", execution),
+		row("Budget", homecountry.Currency+" "+intcomma(f.budget)), row("At Risk", strconv.Itoa(f.atRisk)), row("Execution", execution),
 	}}}}}
 	if w.owner != unassignedKey {
 		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{

@@ -184,6 +184,9 @@ func (s *Service) moveMixed(ctx context.Context, p auth.Principal, ids []string,
 	if reason == "" {
 		return GroupAnswer{}, refuse("%s", groupMoveReason)
 	}
+	if err := openDays(ctx, s.db, day, day); err != nil {
+		return GroupAnswer{}, err
+	}
 	picks, err := s.mixedPicks(ctx, p, ids, false)
 	if err != nil {
 		return GroupAnswer{}, err

@@ -28,6 +28,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { OFF_ROUTE_METERS, progressOf } from '@/lib/navigation';
+import type { Progress } from '@/lib/navigation';
 import { hoursMinutes, km } from '@/lib/routePlanner';
 import type { AlternativeRouteData, InAppDirectionsData, LatLngPoint, RouteStep } from '@/lib/routePlanner';
 
@@ -40,17 +42,6 @@ function haversineMeters(a: LatLngPoint, b: LatLngPoint): number {
   const sinLng = Math.sin(dLng / 2);
   const x = sinLat * sinLat + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLng * sinLng;
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(x)));
-}
-
-function minDistanceToPath(pt: LatLngPoint, path: readonly LatLngPoint[]): number {
-  if (path.length === 0) return 0;
-  const stride = Math.max(1, Math.floor(path.length / 120));
-  let best = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < path.length; i += stride) {
-    const d = haversineMeters(pt, path[i]!);
-    if (d < best) best = d;
-  }
-  return best;
 }
 
 export interface InAppNavigationPanelProps {
@@ -77,7 +68,7 @@ export function InAppNavigationPanel({
   const [tracking, setTracking] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<string>('');
   const [userPos, setUserPos] = useState<LatLngPoint | null>(null);
-  const [offRoute, setOffRoute] = useState(false);
+  const [progress, setProgress] = useState<Progress | null>(null);
   const [activeLegIdx, setActiveLegIdx] = useState(0);
   const lastUpdateRef = useRef<{ at: number; pos: LatLngPoint | null }>({ at: 0, pos: null });
   const watchIdRef = useRef<number | null>(null);
@@ -119,10 +110,6 @@ export function InAppNavigationPanel({
         setUserPos(next);
         onUserLocationChange(next);
         setGpsStatus(`Live GPS active (±${Math.round(coords.accuracy)} m)`);
-        if (directions?.path && directions.path.length >= 2) {
-          const drift = minDistanceToPath(next, directions.path);
-          setOffRoute(drift > 180);
-        }
       },
       (err) => {
         setTracking(false);
@@ -141,8 +128,24 @@ export function InAppNavigationPanel({
   const displaySeconds = selectedAlt ? selectedAlt.seconds : (directions?.total_seconds ?? 0);
   const displayTraffic = selectedAlt ? selectedAlt.traffic_state : (directions?.traffic_state ?? 'unavailable');
   const activeLeg = directions?.legs[activeLegIdx] ?? directions?.legs[0];
-  const legSteps: RouteStep[] = selectedAlt?.leg_steps?.[activeLegIdx] ?? activeLeg?.steps ?? [];
-  const nextStep = legSteps[0];
+  const allSteps: RouteStep[][] = selectedAlt?.leg_steps ?? directions?.legs.map((leg) => leg.steps ?? []) ?? [];
+  const legSteps = allSteps[activeLegIdx] ?? [];
+  const path = selectedAlt?.path ?? directions?.path ?? [];
+
+  // Each new position moves the next turn on, and opens the leg it is on.
+  const lineRef = useRef<{ path: readonly LatLngPoint[]; progress: Progress | null }>({ path: [], progress: null });
+  useEffect(() => {
+    const before = lineRef.current.path === path ? lineRef.current.progress : null;
+    const now = userPos && path.length ? progressOf(path, allSteps, userPos, before ?? undefined) : null;
+    lineRef.current = { path, progress: now };
+    setProgress(now);
+    if (now && now.leg !== before?.leg) setActiveLegIdx(now.leg);
+    // The steps belong to the line, so a new line is what brings new steps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userPos, path]);
+  const offRoute = Boolean(progress && progress.off > OFF_ROUTE_METERS);
+  const nextIdx = progress?.leg === activeLegIdx ? progress.step : 0;
+  const nextStep = legSteps[nextIdx];
 
   const trafficBadge = (state: string) => {
     switch (state) {
@@ -198,10 +201,10 @@ export function InAppNavigationPanel({
           <div className="rounded-[14px] bg-[#0f2942] p-4 text-white shadow-sm">
             <div className="flex items-start gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-white/15">
-                <CornerUpRight className="h-5 w-5 text-sky-300" aria-hidden="true" />
+                <CornerUpRight className="h-5 w-5 !text-sky-300" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-300">
+                <p className="text-[11px] font-semibold uppercase tracking-wider !text-sky-300">
                   {directions.road_available ? 'Next Road Maneuver' : 'Navigation Notice'}
                 </p>
                 <p className="mt-0.5 text-[15px] font-bold leading-snug">
@@ -211,8 +214,11 @@ export function InAppNavigationPanel({
                       ? `Follow highlighted road to ${activeLeg?.to_label ?? directions.stops[0]?.school_name ?? 'destination'}`
                       : directions.message || 'Road access requires verification'}
                 </p>
+                {progress && nextStep && progress.leg === activeLegIdx && progress.metersToTurn > 0 ? (
+                  <p className="mt-1 text-[12px] font-semibold !text-sky-200">In {km(progress.metersToTurn)}</p>
+                ) : null}
                 {nextStep?.road_name ? (
-                  <p className="mt-1 text-[12px] text-slate-300">
+                  <p className="mt-1 text-[12px] !text-slate-300">
                     {nextStep.road_name} · {km(nextStep.distance_meters)} ({hoursMinutes(nextStep.duration_seconds)})
                   </p>
                 ) : null}
@@ -222,8 +228,14 @@ export function InAppNavigationPanel({
               <span className="font-semibold">
                 {directions.road_available ? `${km(displayMeters)} · ${hoursMinutes(displaySeconds)}` : 'Road access requires verification'}
               </span>
-              {directions.eta_final ? <span className="text-sky-200">ETA {directions.eta_final}</span> : null}
+              {directions.eta_final ? <span className="!text-sky-200">ETA {directions.eta_final}</span> : null}
             </div>
+            {directions.road_available && directions.leaving_at ? (
+              <p className="mt-1 text-[11.5px] !text-slate-300" data-leaving>
+                Leaving {directions.leaving_at} on {directions.leaving_day}
+                {directions.legs.length > 1 && directions.visit_minutes ? `, with ${directions.visit_minutes} minutes at each school on the way` : ''}
+              </p>
+            ) : null}
           </div>
 
           {/* Live GPS Controls & Route Deviation Rerouting */}
@@ -253,10 +265,7 @@ export function InAppNavigationPanel({
               {userPos ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setOffRoute(false);
-                    onRecalculateFromGps(userPos);
-                  }}
+                  onClick={() => onRecalculateFromGps(userPos)}
                   className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--brand-primary)] bg-white px-2.5 py-1 text-[12px] font-semibold text-[var(--brand-primary)] hover:bg-blue-50"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Reroute
@@ -270,11 +279,8 @@ export function InAppNavigationPanel({
               <span className="font-semibold">You appear off the planned road route.</span>
               <button
                 type="button"
-                onClick={() => {
-                  setOffRoute(false);
-                  onRecalculateFromGps(userPos);
-                }}
-                className="rounded-[7px] bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700"
+                onClick={() => onRecalculateFromGps(userPos)}
+                className="rounded-[7px] bg-[#b45309] px-2.5 py-1 font-semibold text-white hover:bg-[#92400e]"
               >
                 Recalculate now
               </button>
@@ -288,6 +294,7 @@ export function InAppNavigationPanel({
               Provider: {directions.provider === 'none' ? 'Not configured' : directions.provider.toUpperCase()}
             </span>
           </div>
+          {directions.transport_note ? <p className="text-[12px] text-[var(--edify-text-muted)]">{directions.transport_note}</p> : null}
 
           {/* Alternative Routes Comparison */}
           {directions.alternatives.length > 0 ? (
@@ -385,7 +392,8 @@ export function InAppNavigationPanel({
                   {legSteps.map((st, idx) => (
                     <li
                       key={`${idx}-${st.instruction}`}
-                      className="flex items-start gap-2.5 rounded-[10px] border border-slate-100 bg-slate-50/70 px-3 py-2 text-[13px]"
+                      aria-current={progress && nextIdx === idx && progress.leg === activeLegIdx ? 'step' : undefined}
+                      className="flex items-start gap-2.5 rounded-[10px] border border-slate-100 bg-slate-50/70 px-3 py-2 text-[13px] aria-[current=step]:border-[var(--brand-primary)] aria-[current=step]:bg-blue-50"
                     >
                       <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[var(--brand-primary)]/12 text-[11px] font-bold text-[var(--brand-primary)]">
                         {idx + 1}

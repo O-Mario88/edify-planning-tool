@@ -46,11 +46,9 @@ func TestTodosIAMatchTheExistingFeedOverSyntheticRecords(t *testing.T) {
 	compareGolden(t, "/todos", golden.Answers)
 }
 
-// A record only a guarded builder reads (here an SSA record awaiting a
-// verifier, which ia_queue_todos counts; an existing record is set pending
-// and put back) passes Impact Assessment on to the
-// existing application; without one the queue is Go's.
-func TestTodosIAPassedOnWhenAGuardedRecordExists(t *testing.T) {
+// An SSA record awaiting a verifier (an existing record is set pending and
+// put back) stands in Impact Assessment's queue.
+func TestTodosIAListAWaitingSSARecord(t *testing.T) {
 	ctx := context.Background()
 	borrowAccount(t, "ia@edify.org")
 	token := sessionOf(t, "ia@edify.org", seededPassword).GetAccessToken()
@@ -78,7 +76,7 @@ WHERE deleted_at IS NULL AND verification_status <> 'pending' ORDER BY id LIMIT 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if body := string(raw); !strings.Contains(body, "SSA record") || !strings.Contains(body, "/ia/verification/") {
+	if body := string(raw); !strings.Contains(body, "SSA record") || !strings.Contains(body, "/ssa/verification/") {
 		t.Fatalf("with a pending SSA record: expected native SSA verification row, got: %.600s", body)
 	}
 }

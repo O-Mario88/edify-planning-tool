@@ -1,8 +1,10 @@
 /**
- * The top bar's date chip: Kampala's day (the existing web reads
+ * The top bar's date chip: the country's own day (the existing web reads
  * timezone.localdate(), Africa/Kampala) and its ISO week.
  */
-const ZONE = 'Africa/Kampala';
+import { home } from './home';
+
+const ZONE = home().timeZone;
 
 export interface DateChip {
   readonly weekday: string;

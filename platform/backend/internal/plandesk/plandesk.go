@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clustermembership"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 )
 
@@ -61,7 +62,7 @@ func (s *Service) read(c *desk.Call, id string) (*plan, error) {
   COALESCE(a.cluster_id, ''), COALESCE(k.name, ''), COALESCE(k.responsible_staff_id, ''), COALESCE(a.delivery_type, ''),
   COALESCE(a.activity_purpose_text, ''), COALESCE(a.expected_outcome, ''), COALESCE(a.facilitating_partner_id, ''),
   COALESCE(a.paired_school_visit_id, (SELECT o.id FROM activity o WHERE o.paired_school_visit_id = a.id AND o.deleted_at IS NULL LIMIT 1), ''),
-  COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date), a.end_date, a.cluster_id IS NOT NULL AND a.school_id IS NULL
+  COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date), a.end_date, a.cluster_id IS NOT NULL AND a.school_id IS NULL
  FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster k ON k.id = a.cluster_id
  WHERE a.id = $1 AND a.deleted_at IS NULL`, []any{id}, &a.ID, &a.Kind, &a.Status, &a.Name, &a.Where, &a.Cluster, &a.ClusterName, &a.Holder,
 		&a.Delivery, &a.Purpose, &a.Outcome, &a.Facilitator, &a.Pair, &a.Day, &a.End, &a.Session)
@@ -286,8 +287,9 @@ func (s *Service) Draw(d *desk.Desk) {
 		if len(ids) == 0 {
 			return nil
 		}
-		// A partner's work is moved and handed on, never edited.
-		own, err := desk.Column[string](c, `SELECT id FROM activity WHERE id = ANY ($1) AND COALESCE(delivery_type, '') <> 'partner'`, ids)
+		// A partner's work is moved and handed on, never edited, and work
+		// carried out or called off is no longer a plan (read).
+		own, err := desk.Column[string](c, `SELECT id FROM activity WHERE id = ANY ($1) AND COALESCE(delivery_type, '') <> 'partner' AND status = ANY ($2)`, ids, editable)
 		if err != nil {
 			return err
 		}

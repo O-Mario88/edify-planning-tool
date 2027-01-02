@@ -21,6 +21,96 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type GetOpenableRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most 40 addresses, each with its query: "/schools?tab=core".
+	Links         []string `protobuf:"bytes,1,rep,name=links,proto3" json:"links,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOpenableRequest) Reset() {
+	*x = GetOpenableRequest{}
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOpenableRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOpenableRequest) ProtoMessage() {}
+
+func (x *GetOpenableRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOpenableRequest.ProtoReflect.Descriptor instead.
+func (*GetOpenableRequest) Descriptor() ([]byte, []int) {
+	return file_edify_screens_v1_navigation_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *GetOpenableRequest) GetLinks() []string {
+	if x != nil {
+		return x.Links
+	}
+	return nil
+}
+
+type GetOpenableResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Those of the links that open, as they were asked.
+	Open          []string `protobuf:"bytes,1,rep,name=open,proto3" json:"open,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOpenableResponse) Reset() {
+	*x = GetOpenableResponse{}
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOpenableResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOpenableResponse) ProtoMessage() {}
+
+func (x *GetOpenableResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOpenableResponse.ProtoReflect.Descriptor instead.
+func (*GetOpenableResponse) Descriptor() ([]byte, []int) {
+	return file_edify_screens_v1_navigation_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GetOpenableResponse) GetOpen() []string {
+	if x != nil {
+		return x.Open
+	}
+	return nil
+}
+
 type GetNavigationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -29,7 +119,7 @@ type GetNavigationRequest struct {
 
 func (x *GetNavigationRequest) Reset() {
 	*x = GetNavigationRequest{}
-	mi := &file_edify_screens_v1_navigation_proto_msgTypes[0]
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -41,7 +131,7 @@ func (x *GetNavigationRequest) String() string {
 func (*GetNavigationRequest) ProtoMessage() {}
 
 func (x *GetNavigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_navigation_proto_msgTypes[0]
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -54,7 +144,7 @@ func (x *GetNavigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNavigationRequest.ProtoReflect.Descriptor instead.
 func (*GetNavigationRequest) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_navigation_proto_rawDescGZIP(), []int{0}
+	return file_edify_screens_v1_navigation_proto_rawDescGZIP(), []int{2}
 }
 
 type GetNavigationResponse struct {
@@ -69,7 +159,7 @@ type GetNavigationResponse struct {
 
 func (x *GetNavigationResponse) Reset() {
 	*x = GetNavigationResponse{}
-	mi := &file_edify_screens_v1_navigation_proto_msgTypes[1]
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -81,7 +171,7 @@ func (x *GetNavigationResponse) String() string {
 func (*GetNavigationResponse) ProtoMessage() {}
 
 func (x *GetNavigationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_navigation_proto_msgTypes[1]
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -94,7 +184,7 @@ func (x *GetNavigationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNavigationResponse.ProtoReflect.Descriptor instead.
 func (*GetNavigationResponse) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_navigation_proto_rawDescGZIP(), []int{1}
+	return file_edify_screens_v1_navigation_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetNavigationResponse) GetBottom() []*NavItem {
@@ -121,7 +211,7 @@ type NavSection struct {
 
 func (x *NavSection) Reset() {
 	*x = NavSection{}
-	mi := &file_edify_screens_v1_navigation_proto_msgTypes[2]
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -133,7 +223,7 @@ func (x *NavSection) String() string {
 func (*NavSection) ProtoMessage() {}
 
 func (x *NavSection) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_navigation_proto_msgTypes[2]
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -146,7 +236,7 @@ func (x *NavSection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NavSection.ProtoReflect.Descriptor instead.
 func (*NavSection) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_navigation_proto_rawDescGZIP(), []int{2}
+	return file_edify_screens_v1_navigation_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *NavSection) GetLabel() string {
@@ -181,7 +271,7 @@ type NavItem struct {
 
 func (x *NavItem) Reset() {
 	*x = NavItem{}
-	mi := &file_edify_screens_v1_navigation_proto_msgTypes[3]
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -193,7 +283,7 @@ func (x *NavItem) String() string {
 func (*NavItem) ProtoMessage() {}
 
 func (x *NavItem) ProtoReflect() protoreflect.Message {
-	mi := &file_edify_screens_v1_navigation_proto_msgTypes[3]
+	mi := &file_edify_screens_v1_navigation_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -206,7 +296,7 @@ func (x *NavItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NavItem.ProtoReflect.Descriptor instead.
 func (*NavItem) Descriptor() ([]byte, []int) {
-	return file_edify_screens_v1_navigation_proto_rawDescGZIP(), []int{3}
+	return file_edify_screens_v1_navigation_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *NavItem) GetLabel() string {
@@ -248,7 +338,11 @@ var File_edify_screens_v1_navigation_proto protoreflect.FileDescriptor
 
 const file_edify_screens_v1_navigation_proto_rawDesc = "" +
 	"\n" +
-	"!edify/screens/v1/navigation.proto\x12\x10edify.screens.v1\"\x16\n" +
+	"!edify/screens/v1/navigation.proto\x12\x10edify.screens.v1\"*\n" +
+	"\x12GetOpenableRequest\x12\x14\n" +
+	"\x05links\x18\x01 \x03(\tR\x05links\")\n" +
+	"\x13GetOpenableResponse\x12\x12\n" +
+	"\x04open\x18\x01 \x03(\tR\x04open\"\x16\n" +
 	"\x14GetNavigationRequest\"\x84\x01\n" +
 	"\x15GetNavigationResponse\x121\n" +
 	"\x06bottom\x18\x01 \x03(\v2\x19.edify.screens.v1.NavItemR\x06bottom\x128\n" +
@@ -262,9 +356,10 @@ const file_edify_screens_v1_navigation_proto_rawDesc = "" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x19\n" +
 	"\bicon_svg\x18\x03 \x01(\tR\aiconSvg\x12\x19\n" +
 	"\bpage_key\x18\x04 \x01(\tR\apageKey\x12\x16\n" +
-	"\x06native\x18\x05 \x01(\bR\x06native2u\n" +
+	"\x06native\x18\x05 \x01(\bR\x06native2\xd1\x01\n" +
 	"\x11NavigationService\x12`\n" +
-	"\rGetNavigation\x12&.edify.screens.v1.GetNavigationRequest\x1a'.edify.screens.v1.GetNavigationResponseB\xe3\x01\n" +
+	"\rGetNavigation\x12&.edify.screens.v1.GetNavigationRequest\x1a'.edify.screens.v1.GetNavigationResponse\x12Z\n" +
+	"\vGetOpenable\x12$.edify.screens.v1.GetOpenableRequest\x1a%.edify.screens.v1.GetOpenableResponseB\xe3\x01\n" +
 	"\x14com.edify.screens.v1B\x0fNavigationProtoP\x01ZXgithub.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1;screensv1\xa2\x02\x03ESX\xaa\x02\x10Edify.Screens.V1\xca\x02\x10Edify\\Screens\\V1\xe2\x02\x1cEdify\\Screens\\V1\\GPBMetadata\xea\x02\x12Edify::Screens::V1b\x06proto3"
 
 var (
@@ -279,21 +374,25 @@ func file_edify_screens_v1_navigation_proto_rawDescGZIP() []byte {
 	return file_edify_screens_v1_navigation_proto_rawDescData
 }
 
-var file_edify_screens_v1_navigation_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_edify_screens_v1_navigation_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_edify_screens_v1_navigation_proto_goTypes = []any{
-	(*GetNavigationRequest)(nil),  // 0: edify.screens.v1.GetNavigationRequest
-	(*GetNavigationResponse)(nil), // 1: edify.screens.v1.GetNavigationResponse
-	(*NavSection)(nil),            // 2: edify.screens.v1.NavSection
-	(*NavItem)(nil),               // 3: edify.screens.v1.NavItem
+	(*GetOpenableRequest)(nil),    // 0: edify.screens.v1.GetOpenableRequest
+	(*GetOpenableResponse)(nil),   // 1: edify.screens.v1.GetOpenableResponse
+	(*GetNavigationRequest)(nil),  // 2: edify.screens.v1.GetNavigationRequest
+	(*GetNavigationResponse)(nil), // 3: edify.screens.v1.GetNavigationResponse
+	(*NavSection)(nil),            // 4: edify.screens.v1.NavSection
+	(*NavItem)(nil),               // 5: edify.screens.v1.NavItem
 }
 var file_edify_screens_v1_navigation_proto_depIdxs = []int32{
-	3, // 0: edify.screens.v1.GetNavigationResponse.bottom:type_name -> edify.screens.v1.NavItem
-	2, // 1: edify.screens.v1.GetNavigationResponse.sections:type_name -> edify.screens.v1.NavSection
-	3, // 2: edify.screens.v1.NavSection.items:type_name -> edify.screens.v1.NavItem
-	0, // 3: edify.screens.v1.NavigationService.GetNavigation:input_type -> edify.screens.v1.GetNavigationRequest
-	1, // 4: edify.screens.v1.NavigationService.GetNavigation:output_type -> edify.screens.v1.GetNavigationResponse
-	4, // [4:5] is the sub-list for method output_type
-	3, // [3:4] is the sub-list for method input_type
+	5, // 0: edify.screens.v1.GetNavigationResponse.bottom:type_name -> edify.screens.v1.NavItem
+	4, // 1: edify.screens.v1.GetNavigationResponse.sections:type_name -> edify.screens.v1.NavSection
+	5, // 2: edify.screens.v1.NavSection.items:type_name -> edify.screens.v1.NavItem
+	2, // 3: edify.screens.v1.NavigationService.GetNavigation:input_type -> edify.screens.v1.GetNavigationRequest
+	0, // 4: edify.screens.v1.NavigationService.GetOpenable:input_type -> edify.screens.v1.GetOpenableRequest
+	3, // 5: edify.screens.v1.NavigationService.GetNavigation:output_type -> edify.screens.v1.GetNavigationResponse
+	1, // 6: edify.screens.v1.NavigationService.GetOpenable:output_type -> edify.screens.v1.GetOpenableResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
 	3, // [3:3] is the sub-list for extension type_name
 	3, // [3:3] is the sub-list for extension extendee
 	0, // [0:3] is the sub-list for field type_name
@@ -310,7 +409,7 @@ func file_edify_screens_v1_navigation_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_edify_screens_v1_navigation_proto_rawDesc), len(file_edify_screens_v1_navigation_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Filter narrows the staff's lists, dashboard and export.
@@ -236,7 +237,7 @@ type Group struct {
 var breakdowns = map[string][2]string{
 	"lender":   {`a.partner_id`, `max(a.lender_name)`},
 	"district": {`lower(a.district_name)`, `max(a.district_name)`},
-	"month":    {`to_char(a.submitted_at AT TIME ZONE 'Africa/Kampala', 'YYYY-MM')`, `to_char(min(a.submitted_at AT TIME ZONE 'Africa/Kampala'), 'Mon YYYY')`},
+	"month":    {`to_char(a.submitted_at AT TIME ZONE '` + homecountry.ZoneName + `', 'YYYY-MM')`, `to_char(min(a.submitted_at AT TIME ZONE '` + homecountry.ZoneName + `'), 'Mon YYYY')`},
 	"quarter":  {`fy_quarter`, `max(fy_quarter)`},
 	"year":     {`fy`, `max(fy)`},
 	"purpose":  {`a.purpose_code`, `max(a.purpose_label)`},
@@ -257,11 +258,11 @@ func (s *Store) Breakdown(ctx context.Context, by string, filter Filter, today t
 	query := `
 WITH a AS (
   SELECT a.*, s.school_id AS edify_school_id,
-    'FY' || (extract(year FROM a.submitted_at AT TIME ZONE 'Africa/Kampala')::int
-      + CASE WHEN extract(month FROM a.submitted_at AT TIME ZONE 'Africa/Kampala') >= 10 THEN 1 ELSE 0 END) AS fy,
-    'FY' || (extract(year FROM a.submitted_at AT TIME ZONE 'Africa/Kampala')::int
-      + CASE WHEN extract(month FROM a.submitted_at AT TIME ZONE 'Africa/Kampala') >= 10 THEN 1 ELSE 0 END)
-      || ' Q' || (((extract(month FROM a.submitted_at AT TIME ZONE 'Africa/Kampala')::int + 2) % 12) / 3 + 1) AS fy_quarter
+    'FY' || (extract(year FROM a.submitted_at AT TIME ZONE '` + homecountry.ZoneName + `')::int
+      + CASE WHEN extract(month FROM a.submitted_at AT TIME ZONE '` + homecountry.ZoneName + `') >= 10 THEN 1 ELSE 0 END) AS fy,
+    'FY' || (extract(year FROM a.submitted_at AT TIME ZONE '` + homecountry.ZoneName + `')::int
+      + CASE WHEN extract(month FROM a.submitted_at AT TIME ZONE '` + homecountry.ZoneName + `') >= 10 THEN 1 ELSE 0 END)
+      || ' Q' || (((extract(month FROM a.submitted_at AT TIME ZONE '` + homecountry.ZoneName + `')::int + 2) % 12) / 3 + 1) AS fy_quarter
   ` + fromApplications + ` WHERE ` + where + `
 )
 SELECT ` + spec[0] + `, ` + spec[1] + `, count(*),

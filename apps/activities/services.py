@@ -18,14 +18,29 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.activity_types import COMPLETED_WORK_STATUSES, VISIT_TYPES
+
+# The canonical REG-02 scheduling-calendar policy, plus its identity helpers.
+# 23e3bfba removed this module's whole scheduling governance at once; the owner's
+# decision of 2026-09-22 — "keep the calendar and leave blocks, drop the
+# frequency caps" — restores the calendar half only. Frequency caps and
+# client/partner annual entitlements stay removed by that same decision.
+from apps.core.calendar_policy import (
+    SchedulingPolicyService as _SchedulingPolicyService,
+)
+from apps.core.calendar_policy import (
+    canonical_staff_identity as _canonical_staff_identity,
+)
+from apps.core.calendar_policy import (
+    resolve_scheduling_user as _user_for_staff_identity,
+)
 from apps.core.clock import local_day
 from apps.core.enums import (
+    PARTNER_EXECUTOR_TYPES,
     ActivityType,
     ExecutorType,
-    PARTNER_EXECUTOR_TYPES,
     SsaIntervention,
 )
-from apps.core.activity_types import COMPLETED_WORK_STATUSES, VISIT_TYPES
 from apps.core.exceptions import BadRequest, Forbidden, NotFoundError
 from apps.core.fy import get_operational_fy, get_quarter_for_date
 from apps.core.scoping import (
@@ -39,17 +54,6 @@ from apps.core.scoping import (
     resolve_user_scope,
 )
 from apps.schools.models import School
-
-# The canonical REG-02 scheduling-calendar policy, plus its identity helpers.
-# 23e3bfba removed this module's whole scheduling governance at once; the owner's
-# decision of 2026-09-22 — "keep the calendar and leave blocks, drop the
-# frequency caps" — restores the calendar half only. Frequency caps and
-# client/partner annual entitlements stay removed by that same decision.
-from apps.core.calendar_policy import (
-    SchedulingPolicyService as _SchedulingPolicyService,
-    canonical_staff_identity as _canonical_staff_identity,
-    resolve_scheduling_user as _user_for_staff_identity,
-)
 
 from .models import Activity, ActivityCompletionVerification, SchoolVisitFeedback
 from .salesforce import (
@@ -1143,8 +1147,8 @@ def _price_activity(activity: Activity, data: dict, principal=None) -> None:
     est_cost_cents + cost_missing. Idempotent.  Finance ownership follows the
     activity's responsible staff member, not necessarily the person clicking
     Save (for example, an admin scheduling work for a CCEO)."""
-    from apps.budget.costing_service import apply_to_activity
     from apps.activities.models import ActivityScheduleCostLine
+    from apps.budget.costing_service import apply_to_activity
     from apps.fund_requests.monthly_service import sync_monthly_drafts_for_activities
     from apps.fund_requests.weekly_service import sync_weekly_requests_for_activities
 
@@ -1163,13 +1167,13 @@ def _price_activity(activity: Activity, data: dict, principal=None) -> None:
     ):
         activity.expected_participants = data["expectedParticipants"]
         activity.save(update_fields=["expected_participants", "updated_at"])
+    from apps.activities.online_training import is_online_training
+    from apps.activities.pair_costing import is_uncosted_pair_training
     from apps.daily_visit_batches.services import (
         attach_activity_to_batch,
         batch_poolable,
         remove_school,
     )
-    from apps.activities.online_training import is_online_training
-    from apps.activities.pair_costing import is_uncosted_pair_training
 
     if is_online_training(activity):
         # Free, and outside every day pool: nobody travels to it
@@ -2739,7 +2743,10 @@ def _create(
     # The responsible-or-monitor fallback matters: partner-delivered activities
     # carry responsible_staff_id=None, and without it the partner path skips
     # the leave check entirely.
-    if scheduled_date:
+    #
+    # A training that joins a visit already on its day is asked nothing: the
+    # visit was, and a visit being completed records the day it was made.
+    if scheduled_date and not joins_planned_visit:
         check_staff_id = responsible_staff_id or monitored_by_staff_id
         refused = _SchedulingPolicyService.refusal(check_staff_id, scheduled_date)
         if refused:
@@ -4379,7 +4386,6 @@ def submit_for_review(activity_id: str, principal, data: dict | None = None) -> 
     # A partner's work only: staff work asks for no file (_verified_from_upload).
     if _verified_from_upload(a):
         from apps.evidence.models import EvidenceRecord
-
         from apps.evidence.requirements import evidence_optional
 
         if not EvidenceRecord.objects.filter(
@@ -5452,12 +5458,11 @@ def _reprice_moved_activity(a, data: dict, principal) -> None:
     completed on another day than planned (``apps.activities.completed_day``,
     owner, 2026-10-16). Inside the caller's transaction, after the
     activity's new dates are saved."""
-    from apps.daily_visit_batches.pricing import DAILY_BATCH_ELIGIBLE_TYPES
-
     # Where the money currently sits, captured before anything reprices.
     # Both branches below move cost lines to the new week; only one of them
     # used to tell finance about the week being vacated.
     from apps.activities.models import ActivityScheduleCostLine
+    from apps.daily_visit_batches.pricing import DAILY_BATCH_ELIGIBLE_TYPES
 
     prior_buckets = list(
         ActivityScheduleCostLine.objects.filter(activity=a).values_list(
@@ -5999,7 +6004,6 @@ def _partner_schedule_from_assignment(activity_id: str, data: dict, principal) -
             # the count it is checked against.
             from apps.core_schools.package_credit import package_kind_for
             from apps.core_schools.package_split import PARTNER, assert_side_open
-
             from apps.planning.training_entitlement import is_universal
 
             # A universal training is on top of the package (owner,
@@ -6134,7 +6138,6 @@ def _partner_schedule_from_assignment(activity_id: str, data: dict, principal) -
                 )
         if catalogue_item:
             from apps.activity_catalogue.services import apply_catalogue_snapshot
-
             from apps.partners.purposes import INTERVENTION_FREE_PURPOSES
 
             apply_catalogue_snapshot(
@@ -6336,8 +6339,8 @@ def _partner_schedule_from_assignment(activity_id: str, data: dict, principal) -
 
 
 def partner_schedule(activity_id: str, data: dict, principal) -> dict:
-    from apps.partners.models import PartnerAssignment
     from apps.core_schools.models import CoreActivitySlot
+    from apps.partners.models import PartnerAssignment
 
     if PartnerAssignment.objects.filter(id=activity_id).exists():
         return _partner_schedule_from_assignment(activity_id, data, principal)
@@ -6482,7 +6485,7 @@ def _detach_from_daily_visit_batch(a: Activity) -> None:
     reschedule/cancel escape hatch, not silent batch recompute."""
     if not a.daily_visit_batch_id:
         return
-    from apps.daily_visit_batches.services import remove_school, _is_locked
+    from apps.daily_visit_batches.services import _is_locked, remove_school
 
     try:
         remove_school(activity_id=a.id)
@@ -6916,8 +6919,8 @@ def calculate_activity_impact(activity: Activity) -> dict:
     )
 
     focus = activity.focus_intervention
-    from apps.ssa.models import SsaRecord
     from apps.schools.models import School
+    from apps.ssa.models import SsaRecord
 
     # If it's a school visit (associated with a specific school)
     if activity.school_id:

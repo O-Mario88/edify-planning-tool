@@ -17,6 +17,7 @@ from django.utils import timezone
 from apps.core.exceptions import BadRequest
 from apps.core.navigation import build_sidebar_for_user
 from apps.core.rbac import EdifyRole
+from apps.core.tests.days import takes_no_work
 from apps.core_schools import test_core_visit_purposes as _purposes
 from apps.schools import lifecycle_service
 from apps.schools.models import School
@@ -29,7 +30,7 @@ def _today():
     "today" as a day that had passed. Sundays take no scheduling, so a run on a
     Sunday plans for the Monday (every test here failed on 2026-09-27)."""
     day = timezone.localdate()
-    while day.weekday() == 6:
+    while takes_no_work(day):
         day += timedelta(days=1)
     return day
 

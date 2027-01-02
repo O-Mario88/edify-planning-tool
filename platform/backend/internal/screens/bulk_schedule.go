@@ -113,12 +113,6 @@ func bulkScheduleDrawer(schools []activities.TickedSchool, outside int, followUp
 	if followUpNamed {
 		purpose.Help = "A Training Follow Up names the training it follows, so it is scheduled from each school's own Schedule."
 	}
-	training := &screensv1.DrawerField{Name: "training_course_id", Label: "Training", Kind: "select", Required: true,
-		Options:  []*screensv1.DrawerOption{{Label: "Select a training…"}},
-		ShowWhen: []*screensv1.DrawerCondition{{Field: "purpose_of_visit", Values: activities.PairPurposes()}}}
-	for _, t := range trainings {
-		training.Options = append(training.Options, &screensv1.DrawerOption{Value: t.ID, Label: t.Label})
-	}
 	focus := &screensv1.DrawerField{Name: "focus_intervention", Label: "SSA intervention", Kind: "select",
 		Help:     "Choose one and every school ticked is planned against it.",
 		Options:  []*screensv1.DrawerOption{{Label: "Each school's own weakest area"}},
@@ -126,7 +120,7 @@ func bulkScheduleDrawer(schools []activities.TickedSchool, outside int, followUp
 	for _, choice := range activities.Interventions() {
 		focus.Options = append(focus.Options, &screensv1.DrawerOption{Value: choice[0], Label: choice[1]})
 	}
-	d.Items = append(d.Items, drawerField(purpose), drawerField(training), drawerField(focus),
+	d.Items = append(d.Items, drawerField(purpose), drawerField(trainingChoice(trainings)), drawerField(focus),
 		drawerField(&screensv1.DrawerField{Name: "scheduled_date", Label: "Delivery date", Kind: "date", Required: true}),
 		&screensv1.DrawerItem{Kind: &screensv1.DrawerItem_Note{Note: &screensv1.DrawerNote{Text: bulkScheduleNote, Tone: "warning"}}})
 	d.SubmitLabel, d.CanSubmit = label, true

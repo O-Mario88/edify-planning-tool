@@ -36,6 +36,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -44,7 +45,7 @@ import (
 const Path = "/target-distribution"
 
 // country is the master's country (country_distribution_workspace's default).
-const country = "Uganda"
+var country = homecountry.Name
 
 //go:embed rules.json
 var rulesJSON []byte
@@ -97,7 +98,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	if !ok {
 		return nil, true, pagegate.ErrNotAvailable
 	}
-	resp, err := s.build(ctx, role, query)
+	resp, err := s.build(ctx, p, role, query)
 	if errors.Is(err, errPassOn) {
 		return nil, false, nil
 	}
@@ -107,7 +108,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	return resp, true, nil
 }
 
-func (s *Service) build(ctx context.Context, role door, query url.Values) (*screensv1.GetPageResponse, error) {
+func (s *Service) build(ctx context.Context, p auth.Principal, role door, query url.Values) (*screensv1.GetPageResponse, error) {
 	alone, asked := pagegate.DjangoAbsent(ctx), ""
 	if alone {
 		// The staged import asked for is this page's own; the table never reads it.
@@ -120,6 +121,7 @@ func (s *Service) build(ctx context.Context, role door, query url.Values) (*scre
 		return nil, err
 	}
 	sel.role, sel.acts = role, alone
+	sel.divides, sel.publishes = p.RoleKey() == "ImpactAssessment", p.RoleKey() == "CountryDirector"
 	// One tab is not a rail: the view is drawn on its own.
 	if len(role.Tabs) < 2 {
 		return nil, fmt.Errorf("one view: %w", errPassOn)
@@ -169,6 +171,13 @@ func (s *Service) build(ctx context.Context, role door, query url.Values) (*scre
 		if err != nil {
 			return nil, err
 		}
+		if alone {
+			waiting, err := s.waitingChanges(ctx, p, fy, nil, Path, sel.divides)
+			if err != nil {
+				return nil, err
+			}
+			view = append(view, waiting...)
+		}
 		view = append(view, master...)
 	}
 	// The feed reads the rail's panel under each of its tabs.
@@ -178,13 +187,13 @@ func (s *Service) build(ctx context.Context, role door, query url.Values) (*scre
 	}
 	var actions []*screensv1.PageAction
 	if alone {
-		actions = headerActions(role, ws, fy)
+		actions = headerActions(sel, ws, fy)
 	}
 	return &screensv1.GetPageResponse{
 		Header: &screensv1.PageHeader{
 			Actions: actions,
-			Eyebrow: "Impact Assessment · Uganda Target Distribution",
-			Title:   "Uganda Master Priority Plan",
+			Eyebrow: "Impact Assessment · " + homecountry.Name + " Target Distribution",
+			Title:   homecountry.Name + " Master Priority Plan",
 			Description: "The governed country plan for moving every confirmed field target from Impact Assessment to " +
 				"Program Leads and onward to accountable CCEOs.",
 		},

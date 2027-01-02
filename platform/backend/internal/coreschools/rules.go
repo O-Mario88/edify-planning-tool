@@ -20,6 +20,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 )
 
 //go:embed rules.json
@@ -33,6 +34,13 @@ type door struct {
 	OpenClusters  bool `json:"open_clusters"`
 	OpenOversight bool `json:"open_oversight"`
 }
+
+// SchedulesVisitsOnly is schedules_visits_only: a country role plans visits
+// at a Core school and leaves its trainings to whoever is responsible for it.
+func SchedulesVisitsOnly(role string) bool { return slices.Contains(visitsOnlyRoles, role) }
+
+// visitsOnlyRoles is VISIT_ONLY_ROLES.
+var visitsOnlyRoles = []string{"CountryDirector", "ImpactAssessment", "Accountant"}
 
 // tick is whether the reader's list carries tick boxes (the direct lens).
 func (d door) tick() bool { return d.AssignPartner || d.BulkSchedule || d.AssignProject }

@@ -412,19 +412,32 @@ AND verification_status = ANY($3)`
 // takes.
 func (m *monitor) countCorePackages(ctx context.Context, _ []string) error {
 	gate := schoolprofile.GateRules()
+	core := []*School{}
 	for _, s := range m.schoolOrder {
-		if !s.isCore() || s.Code == "" {
-			continue
+		if s.isCore() && s.Code != "" {
+			core = append(core, s)
 		}
-		split, err := visitgate.SplitOf(ctx, m.db, gate, visitgate.School{ID: s.ID, Code: s.Code, Name: s.Name, Type: s.Type}, m.fy, m.operational)
-		if err != nil {
-			return err
-		}
+	}
+	splits, err := visitgate.SplitsOf(ctx, m.db, gate, gateSchools(core), m.fy, m.operational)
+	if err != nil {
+		return err
+	}
+	for _, s := range core {
+		split := splits[s.ID]
 		s.CorePartnerVisits = min(split.PartnerHeldVisits(), rules.CorePartner)
 		s.CorePartnerTrn = min(split.PartnerHeldTrainings(), rules.CorePartner)
 		s.CoreStaffTrainings = min(split.StaffTrainings, rules.CoreStaffVisits)
 	}
 	return nil
+}
+
+// gateSchools are the schools as their visit gate reads them.
+func gateSchools(list []*School) []visitgate.School {
+	out := make([]visitgate.School, len(list))
+	for i, s := range list {
+		out[i] = visitgate.School{ID: s.ID, Code: s.Code, Name: s.Name, Type: s.Type}
+	}
+	return out
 }
 
 // each runs q and hands each row's scan to read.

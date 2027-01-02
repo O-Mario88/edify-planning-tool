@@ -10,6 +10,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { RailMore } from '@/components/blocks/RailMore';
+
 export interface SegmentView {
   readonly label: string;
   readonly count: string;
@@ -46,6 +48,7 @@ export function FeedSegments({ title, subtitle, caption, segments }: { title: st
               ) : null}
             </button>
           ))}
+          <RailMore watch={String(chosen)} />
         </nav>
         {caption ? <p className="mt-2 edify-text-caption edify-text-muted">{caption}</p> : null}
       </div>

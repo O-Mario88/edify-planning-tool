@@ -16,12 +16,12 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.accounts.models import User, StaffProfile, StaffSchoolAssignment
+from apps.accounts.models import StaffProfile, StaffSchoolAssignment, User
 from apps.activities.models import Activity
 from apps.budget.models import CostCatalogue, CostSetting
-from apps.fund_requests.models import FundRequest, WeeklyFundRequest
 from apps.core.fy import get_operational_fy
-from apps.geography.models import Region, District
+from apps.fund_requests.models import FundRequest, WeeklyFundRequest
+from apps.geography.models import District, Region
 from apps.my_plan.services import get_frontend_context
 from apps.schools.models import School
 
@@ -64,9 +64,11 @@ def _schedulable_date():
 
     from django.utils import timezone as _tz
 
+    from apps.core.tests.days import takes_no_work
+
     day = _tz.localdate()
     for _ in range(10):
-        if day.weekday() != 6:
+        if not takes_no_work(day):
             return day
         day += datetime.timedelta(days=1)
     return day

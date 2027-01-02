@@ -50,7 +50,7 @@ func TestTheGoGroupSavesAreOffByDefaultAndRefusedInProduction(t *testing.T) {
 	if cfg.GoSaves.GroupReschedule || cfg.GoSaves.GroupCancel {
 		t.Fatal("the Go group saves must be off unless EDIFY_GO_SAVES names them")
 	}
-	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
+	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
 	defer gatewayServer.Close()
 	var userID string
 	if err := admin.QueryRow(ctx, `SELECT id FROM "user" WHERE email = 'cceo@edify.org'`).Scan(&userID); err != nil {

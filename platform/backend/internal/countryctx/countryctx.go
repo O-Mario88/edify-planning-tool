@@ -31,6 +31,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Setting is the session setting the guarded tables' policies read.
@@ -46,6 +47,9 @@ const customKey = "edify.read_countries"
 func Wanted(ctx context.Context) string {
 	p, ok := auth.PrincipalFrom(ctx)
 	switch {
+	case homecountry.Set() && (!ok || p.Country != nil || p.ActiveRole == "Admin" || country.IsRegional(p.ActiveRole)):
+		// A country's own copy holds that country and never asks for more.
+		return homecountry.Code
 	case !ok:
 		return Every
 	case p.ActiveRole == "Admin" || country.IsRegional(p.ActiveRole):

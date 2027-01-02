@@ -10,6 +10,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 )
@@ -27,7 +28,7 @@ type Online struct {
 }
 
 func (s *Service) online(ctx context.Context, countries []string, fy string) (map[string]Online, error) {
-	return cached(s, "online/"+fy+"/"+strings.Join(countries, ","), func() (map[string]Online, error) {
+	return cached(ctx, s, "online/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) (map[string]Online, error) {
 		out := map[string]Online{}
 		rows, err := s.db.Query(ctx, `WITH `+work+`,
  held AS (SELECT x.*, s.status FROM org_structure.online_session_school x JOIN org_structure.online_session s ON s.id = x.session_id WHERE s.fy = $2 AND s.status <> 'cancelled'),
@@ -149,7 +150,7 @@ func (v *view) onlineTraining(args []string) (*screensv1.GetPageResponse, error)
 		metric("Participants", count(t.Teachers+t.Leaders), count(t.Teachers)+" teachers, "+count(t.Leaders)+" leaders", ""),
 		metric("Completion", percent(share(t.Completed, t.Teachers+t.Leaders)), "Of those who attended", ""),
 		metric("Follow-ups owed", count(t.FollowUps), plural(late, "overdue", "overdue"), "")),
-		paged("Sessions", "No online session this year.", []*screensv1.PageColumn{col("Session"), col("Course"), col("When (Kampala)"), col("Countries"), num("Schools attended"), num("Participants"), col("State")}, meetings, v.query, "sessions_page"),
+		paged("Sessions", "No online session this year.", []*screensv1.PageColumn{col("Session"), col("Course"), col("When (" + homecountry.ClockName() + ")"), col("Countries"), num("Schools attended"), num("Participants"), col("State")}, meetings, v.query, "sessions_page"),
 		table("By country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Sessions held"), num("Schools attended"), num("Teachers"), num("Leaders"), num("Completion"), num("Evaluation (1–5)"), num("Follow-ups"), num("Online activities on plans")}, rows),
 		courses), nil
 }
@@ -233,7 +234,7 @@ func (v *view) session(id string) (*screensv1.GetPageResponse, error) {
 	}); err != nil {
 		return nil, fmt.Errorf("regional: reading a session's schools: %w", err)
 	}
-	facts := []*screensv1.PageFact{{Label: "Starts", Value: x.Starts.In(zone).Format("Monday 2 January 2006, 15:04") + " (Kampala)"}, {Label: "Length", Value: fmt.Sprintf("%d minutes", x.Minutes)},
+	facts := []*screensv1.PageFact{{Label: "Starts", Value: x.Starts.In(zone).Format("Monday 2 January 2006, 15:04") + " (" + homecountry.ClockName() + ")"}, {Label: "Length", Value: fmt.Sprintf("%d minutes", x.Minutes)},
 		{Label: "Countries", Value: strings.Join(x.Countries, ", ")}, {Label: "Facilitator", Value: orNone(x.Facilitator)}, {Label: "SSA area", Value: orNone(x.Intervention)}}
 	if strings.HasPrefix(x.Link, "https://") {
 		facts = append(facts, &screensv1.PageFact{Label: "Join link", Value: "Open the meeting", Href: x.Link})

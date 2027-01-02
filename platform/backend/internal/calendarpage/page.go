@@ -8,6 +8,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The page as the feed reads pages/calendar/index.html and its partials
@@ -91,7 +92,7 @@ func linkItem(lines []string, whole, href string) *screensv1.PageLink {
 }
 
 // figure is page_blocks.FIGURE: a figure on its own.
-var figure = regexp.MustCompile(`^(?:—|[-+−]?(?:UGX\s+)?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMB])?(?:\s*/\s*\d[\d,]*(?:\.\d+)?)?)$`)
+var figure = regexp.MustCompile(`^(?:—|[-+−]?(?:` + homecountry.Currency + `\s+)?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMB])?(?:\s*/\s*\d[\d,]*(?:\.\d+)?)?)$`)
 
 var pagerCaption = regexp.MustCompile(`^Showing\s+\d`)
 

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Actor is whoever moves an application on.
@@ -64,12 +66,12 @@ func checkDetails(action string, actor Actor, details ActDetails, submitted, tod
 		}
 	case ActionApprove:
 		if details.ApprovedAmount <= 0 {
-			return need("approved_amount", "Enter the approved amount in UGX.")
+			return need("approved_amount", "Enter the approved amount in "+homecountry.Currency+".")
 		}
 	case ActionDisburse:
 		switch {
 		case details.DisbursedAmount <= 0:
-			return need("disbursed_amount", "Enter the amount actually disbursed in UGX.")
+			return need("disbursed_amount", "Enter the amount actually disbursed in "+homecountry.Currency+".")
 		case details.DisbursementDate.IsZero():
 			return need("disbursement_date", "Enter the date the money was disbursed.")
 		case details.DisbursementDate.After(today):

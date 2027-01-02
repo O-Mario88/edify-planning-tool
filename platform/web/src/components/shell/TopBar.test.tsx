@@ -19,6 +19,12 @@ describe('the top bar’s badges', () => {
     expect(html).toMatch(/aria-label="Messages"/);
   });
 
+  it('draws neither for a role whose work is only in the app', () => {
+    const only = { ...account, activeRole: 'ClusterLeader' };
+    const html = renderToStaticMarkup(<TopBar search={search} account={only} counts={{ messages: 0, notifications: 0 }} />);
+    expect(html).not.toMatch(/href="\/(messages|notifications)"/);
+  });
+
   it('caps a long figure at 99+', () => {
     expect(draw({ messages: 138, notifications: 0 })).toMatch(/aria-label="Messages, 99\+ unread"[^]*?data-count-badge[^>]*aria-hidden="true"[^>]*>99\+<\/span>/);
   });

@@ -25,10 +25,10 @@ interface SignInFiguresProps {
 
 export function SignInFigures({ figures, layout, micro }: SignInFiguresProps) {
   const facts = [
-    { label: 'Schools reached', value: figures.schoolsReached, note: 'Operating schools', isNote: true },
-    { label: 'Schools visited', value: figures.schoolsVisited, note: `of ${figures.portfolio}`, isNote: false },
-    { label: 'Schools trained', value: figures.schoolsTrained, note: `of ${figures.portfolio}`, isNote: false },
-    { label: 'SSA completed', value: figures.ssaCompleted, note: `of ${figures.portfolio}`, isNote: false },
+    { label: 'Schools reached', value: figures.schoolsReached, note: 'Operating schools' },
+    { label: 'Schools visited', value: figures.schoolsVisited, note: `of ${figures.portfolio}` },
+    { label: 'Schools trained', value: figures.schoolsTrained, note: `of ${figures.portfolio}` },
+    { label: 'SSA completed', value: figures.ssaCompleted, note: `of ${figures.portfolio}` },
   ];
   const isGrid = layout === 'grid';
   const small = { fontSize: micro, lineHeight: micro * 1.35 };
@@ -50,7 +50,7 @@ export function SignInFigures({ figures, layout, micro }: SignInFiguresProps) {
                 {fact.label}
               </Text>
               <Text style={[styles.value, isGrid && styles.centred]}>{fact.value}</Text>
-              <Text style={[fact.isNote ? styles.note : [styles.helper, small], isGrid && styles.centred]}>{fact.note}</Text>
+              <Text style={[styles.helper, small, isGrid && styles.centred]}>{fact.note}</Text>
             </View>
           );
         })}
@@ -77,6 +77,5 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.semibold, color: panel.label },
   value: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 23, color: '#ffffff' },
   helper: { fontFamily: fonts.medium, color: panel.label },
-  note: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 24, color: '#ffffff' },
   centred: { textAlign: 'center' },
 });

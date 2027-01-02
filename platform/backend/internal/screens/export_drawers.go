@@ -15,6 +15,8 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -41,6 +43,7 @@ var exportPages = map[string][]string{
 	"monthly_budget":               {rbac.CCEO, rbac.ProgramLead, roleCD, roleIA, roleAccountant, rbac.Admin, roleRVP, rolePC},
 	"consolidated_fund_allocation": {roleCD, roleAccountant, roleIA, roleRVP, rbac.Admin},
 	"fund_requests":                {rbac.CCEO, rbac.ProgramLead, roleCD, roleIA, roleAccountant, rolePC, rbac.Admin},
+	"partner_oversight":            {rbac.CCEO, rbac.ProgramLead, roleCD, roleRPL, roleRVP, roleIA, roleAccountant, rbac.Admin},
 	"team_planning_oversight":      {rbac.ProgramLead, roleCD, roleRVP, roleRPL, roleIA, roleAccountant, rbac.Admin},
 	"country_planning_oversight":   {roleCD, roleRVP, roleRPL, roleIA, rbac.Admin},
 	"my_plan": {roleAccountant, rbac.Admin, rbac.CCEO, roleCD, roleIA, "PartnerAdmin", "PartnerFieldOfficer", rbac.ProgramLead,
@@ -65,7 +68,7 @@ var (
 	exportTabKinds = map[string]string{"visits": "visits", "meetings": "meetings", "trainings": "trainings"}
 	exportQuarters = map[string][2]int{"Q1": {10, 12}, "Q2": {1, 3}, "Q3": {4, 6}, "Q4": {7, 9}}
 	isoWeek        = regexp.MustCompile(`^(\d{4})-W(\d{1,2})$`)
-	exportDayZone  = time.FixedZone("EAT", 3*60*60)
+	exportDayZone  = homecountry.Zone()
 )
 
 const planningSubtitle = "Choose the period, then download the planned visits, trainings and cluster meetings in it"
@@ -74,7 +77,7 @@ const planningSubtitle = "Choose the period, then download the planned visits, t
 type exportForm struct {
 	path, title, subtitle, pageName, whoseName, whoseLabel, statusLabel string
 	pages                                                               []string
-	needsExport, finance, planning, country, requests                   bool
+	needsExport, finance, planning, country, requests, partners         bool
 	// file is the address of the workbook the form downloads; kept are the
 	// page's own query keys the form carries to it.
 	file string
@@ -97,6 +100,9 @@ var exportForms = []exportForm{
 	{path: "/country-planning-oversight/export-drawer", file: "/country-planning-oversight/export", kept: oversightKept, title: "Export Country Planning Oversight", pageName: "Team Planning Oversight", subtitle: planningSubtitle,
 		pages: []string{"team_planning_oversight", "country_planning_oversight"}, needsExport: true, planning: true, country: true,
 		whoseName: "program_lead", whoseLabel: "Whose Plans"},
+	{path: "/partner-oversight/export-drawer", file: "/partner-oversight/export?format=xlsx", kept: []string{"member", "partner", "program_lead"},
+		title: "Export Partner Oversight", pageName: "Partner Oversight", subtitle: "Choose the period and download the partners' work in it",
+		pages: []string{"partner_oversight"}, needsExport: true, partners: true, whoseName: "program_lead", whoseLabel: "Whose Plans"},
 	// My Plan's (my_plan_views.my_plan_export_drawer_view): the page gate
 	// only, and the kind always opens on the first.
 	{path: myPlanExportPath, title: "Export My Plan", pageName: "My Plan", pages: []string{"my_plan"},
@@ -146,7 +152,7 @@ func (s *Service) exportDrawerSave(ctx context.Context, request *screensv1.SaveD
 		}
 	}
 	for _, name := range []string{"period_type", "from_month", "to_month", "start_date", "end_date", "fy", "status", "activity_type", "export_mode",
-		"staff", "program_lead"} {
+		"staff", "program_lead", "partner"} {
 		if v := strings.TrimSpace(values[name]); v != "" {
 			query.Set(name, v)
 		}
@@ -394,34 +400,63 @@ func (s *Service) exportDrawerInGo(ctx context.Context, p auth.Principal, rawPat
 	if err != nil {
 		return nil, true, apierr.Internal(ctx, s.logger, err)
 	}
-	return &screensv1.GetDrawerResponse{Drawer: form.drawer(query, day, whose)}, true, nil
+	drawer := form.drawer(query, day, whose)
+	if form.partners && len(whose) > 0 {
+		scope, err := schooldirectory.ResolveScope(ctx, s.db, p, day)
+		if err != nil {
+			return nil, true, apierr.Internal(ctx, s.logger, err)
+		}
+		within, scopeArgs := exportCountry(scope)
+		partners, err := s.exportWhoseRows(ctx, `SELECT id, name FROM partner p WHERE p.deleted_at IS NULL`+within(country.PartnerIn("p", "ARRAY[$1]::text[]"))+` ORDER BY name, id`, scopeArgs,
+			[2]string{everyone, "All partners"}, func(name string) string { return name })
+		if err != nil {
+			return nil, true, apierr.Internal(ctx, s.logger, err)
+		}
+		drawer.Items = append(drawer.Items, exportChoice("partner", "Partner", "select", everyone, partners))
+	}
+	return &screensv1.GetDrawerResponse{Drawer: drawer}, true, nil
 }
 
 // exportWhose is the "Whose" list: every officer for a country reader of the
 // Weekly Advance Request, each Programme Lead's team on Planning Oversight.
 func (s *Service) exportWhose(ctx context.Context, p auth.Principal, form exportForm, now time.Time) ([][2]string, error) {
 	var sql string
-	var args []any
 	label := func(name string) string { return name }
+	leads := form.country || slices.Contains(oversightCountryRoles, p.ActiveRole)
+	if !form.requests && (!leads || (!form.planning && !form.partners)) {
+		return nil, nil
+	}
+	scope, err := schooldirectory.ResolveScope(ctx, s.db, p, now)
+	if err != nil {
+		return nil, fmt.Errorf("screens: reading the export reader's scope: %w", err)
+	}
+	within, args := exportCountry(scope)
 	switch {
 	case form.requests:
-		scope, err := schooldirectory.ResolveScope(ctx, s.db, p, now)
-		if err != nil {
-			return nil, fmt.Errorf("screens: reading the export reader's scope: %w", err)
-		}
 		if !scope.CountryScope {
 			return nil, nil
 		}
 		sql = `SELECT sp.user_id, COALESCE(u.name, '') FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
-WHERE sp.deleted_at IS NULL ORDER BY u.name, sp.id`
+WHERE sp.deleted_at IS NULL` + within("sp.user_id IN "+country.UsersIn("$1")) + ` ORDER BY u.name, sp.id`
 		return s.exportWhoseRows(ctx, sql, args, [2]string{everyone, "Everyone"}, label)
-	case form.planning && (form.country || slices.Contains(oversightCountryRoles, p.ActiveRole)):
+	default:
+		args = append(args, rbac.ProgramLead)
+		role := "$" + strconv.Itoa(len(args))
 		sql = `SELECT sp.id, COALESCE(NULLIF(u.name, ''), u.email, '') FROM staff_profile sp JOIN "user" u ON u.id = sp.user_id
-WHERE sp.deleted_at IS NULL AND (u.active_role = $1 OR $1 = ANY(COALESCE(u.roles, '{}'))) ORDER BY u.name, sp.id`
-		args = []any{rbac.ProgramLead}
+WHERE sp.deleted_at IS NULL AND (u.active_role = ` + role + ` OR ` + role + ` = ANY(COALESCE(u.roles, '{}')))` +
+			within("sp.user_id IN "+country.UsersIn("$1")) + ` ORDER BY u.name, sp.id`
 		return s.exportWhoseRows(ctx, sql, args, [2]string{everyone, "Everyone"}, func(name string) string { return name + "'s team" })
 	}
-	return nil, nil
+}
+
+// exportCountry bounds a list to the reader's country: within wraps a
+// condition on the first argument, the country's id. A reader of every
+// country gets no bound and no argument.
+func exportCountry(scope schooldirectory.Scope) (within func(string) string, args []any) {
+	if scope.Country == "" {
+		return func(string) string { return "" }, nil
+	}
+	return func(condition string) string { return " AND " + condition }, []any{scope.CountryID}
 }
 
 func (s *Service) exportWhoseRows(ctx context.Context, sql string, args []any, first [2]string, label func(string) string) ([][2]string, error) {

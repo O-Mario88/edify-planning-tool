@@ -36,11 +36,18 @@ const (
 	// NavigationServiceGetNavigationProcedure is the fully-qualified name of the NavigationService's
 	// GetNavigation RPC.
 	NavigationServiceGetNavigationProcedure = "/edify.screens.v1.NavigationService/GetNavigation"
+	// NavigationServiceGetOpenableProcedure is the fully-qualified name of the NavigationService's
+	// GetOpenable RPC.
+	NavigationServiceGetOpenableProcedure = "/edify.screens.v1.NavigationService/GetOpenable"
 )
 
 // NavigationServiceClient is a client for the edify.screens.v1.NavigationService service.
 type NavigationServiceClient interface {
 	GetNavigation(context.Context, *connect.Request[v1.GetNavigationRequest]) (*connect.Response[v1.GetNavigationResponse], error)
+	// Which of these addresses the caller's role opens, for a page the web app
+	// draws from its own components: it leaves out a link that would only be
+	// refused. It decides nothing; every page still asks for itself.
+	GetOpenable(context.Context, *connect.Request[v1.GetOpenableRequest]) (*connect.Response[v1.GetOpenableResponse], error)
 }
 
 // NewNavigationServiceClient constructs a client for the edify.screens.v1.NavigationService
@@ -60,12 +67,19 @@ func NewNavigationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(navigationServiceMethods.ByName("GetNavigation")),
 			connect.WithClientOptions(opts...),
 		),
+		getOpenable: connect.NewClient[v1.GetOpenableRequest, v1.GetOpenableResponse](
+			httpClient,
+			baseURL+NavigationServiceGetOpenableProcedure,
+			connect.WithSchema(navigationServiceMethods.ByName("GetOpenable")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // navigationServiceClient implements NavigationServiceClient.
 type navigationServiceClient struct {
 	getNavigation *connect.Client[v1.GetNavigationRequest, v1.GetNavigationResponse]
+	getOpenable   *connect.Client[v1.GetOpenableRequest, v1.GetOpenableResponse]
 }
 
 // GetNavigation calls edify.screens.v1.NavigationService.GetNavigation.
@@ -73,9 +87,18 @@ func (c *navigationServiceClient) GetNavigation(ctx context.Context, req *connec
 	return c.getNavigation.CallUnary(ctx, req)
 }
 
+// GetOpenable calls edify.screens.v1.NavigationService.GetOpenable.
+func (c *navigationServiceClient) GetOpenable(ctx context.Context, req *connect.Request[v1.GetOpenableRequest]) (*connect.Response[v1.GetOpenableResponse], error) {
+	return c.getOpenable.CallUnary(ctx, req)
+}
+
 // NavigationServiceHandler is an implementation of the edify.screens.v1.NavigationService service.
 type NavigationServiceHandler interface {
 	GetNavigation(context.Context, *connect.Request[v1.GetNavigationRequest]) (*connect.Response[v1.GetNavigationResponse], error)
+	// Which of these addresses the caller's role opens, for a page the web app
+	// draws from its own components: it leaves out a link that would only be
+	// refused. It decides nothing; every page still asks for itself.
+	GetOpenable(context.Context, *connect.Request[v1.GetOpenableRequest]) (*connect.Response[v1.GetOpenableResponse], error)
 }
 
 // NewNavigationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -91,10 +114,18 @@ func NewNavigationServiceHandler(svc NavigationServiceHandler, opts ...connect.H
 		connect.WithSchema(navigationServiceMethods.ByName("GetNavigation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	navigationServiceGetOpenableHandler := connect.NewUnaryHandler(
+		NavigationServiceGetOpenableProcedure,
+		svc.GetOpenable,
+		connect.WithSchema(navigationServiceMethods.ByName("GetOpenable")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/edify.screens.v1.NavigationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case NavigationServiceGetNavigationProcedure:
 			navigationServiceGetNavigationHandler.ServeHTTP(w, r)
+		case NavigationServiceGetOpenableProcedure:
+			navigationServiceGetOpenableHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -106,4 +137,8 @@ type UnimplementedNavigationServiceHandler struct{}
 
 func (UnimplementedNavigationServiceHandler) GetNavigation(context.Context, *connect.Request[v1.GetNavigationRequest]) (*connect.Response[v1.GetNavigationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("edify.screens.v1.NavigationService.GetNavigation is not implemented"))
+}
+
+func (UnimplementedNavigationServiceHandler) GetOpenable(context.Context, *connect.Request[v1.GetOpenableRequest]) (*connect.Response[v1.GetOpenableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("edify.screens.v1.NavigationService.GetOpenable is not implemented"))
 }

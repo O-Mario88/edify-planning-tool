@@ -30,6 +30,7 @@ import {
   Zap,
 } from 'lucide-react';
 
+import { home, isUganda } from '@/lib/home';
 import type {
   CountryMapData,
   MapDistrictRow,
@@ -54,6 +55,20 @@ const SUB_REGION_COLORS: Readonly<Record<string, { fill: string; swatch: string;
   'East Central': { fill: '#fab884', swatch: '#f7a161', donut: '#34d399' },
   Central: { fill: '#c4f177', swatch: '#a7e649', donut: '#0e5da3' },
   'South Western': { fill: '#f7b3e0', swatch: '#f094d1', donut: '#a855f7' },
+  // The 2024 census groups that the ten above do not have. Uganda's database
+  // holds one grouping or the other (apps/geography/subregions.py), never both.
+  Ankole: { fill: '#f7b3e0', swatch: '#f094d1', donut: '#a855f7' },
+  Buganda: { fill: '#c4f177', swatch: '#a7e649', donut: '#0e5da3' },
+  Bugisu: { fill: '#fbcfe8', swatch: '#f4a8d4', donut: '#f472b6' },
+  Bukedi: { fill: '#d4c4fb', swatch: '#bda5f8', donut: '#7c3aed' },
+  Bunyoro: { fill: '#9bc7fb', swatch: '#7bb5f9', donut: '#38bdf8' },
+  Busoga: { fill: '#fab884', swatch: '#f7a161', donut: '#34d399' },
+  Kampala: { fill: '#f08a8a', swatch: '#ea6a6a', donut: '#dc2626' },
+  Kigezi: { fill: '#c9d98a', swatch: '#b0c55f', donut: '#84a019' },
+  Madi: { fill: '#fcd48b', swatch: '#f9c15c', donut: '#d97706' },
+  Rwenzori: { fill: '#9fd9d0', swatch: '#75c7ba', donut: '#0d9488' },
+  Sebei: { fill: '#e3c9a8', swatch: '#d3ae80', donut: '#a16207' },
+  Tooro: { fill: '#ffcfa3', swatch: '#fdb473', donut: '#ea580c' },
 };
 
 const DEFAULT_SR_COLOR = { fill: '#cbd5e1', swatch: '#94a3b8', donut: '#94a3b8' };
@@ -85,13 +100,14 @@ const SCHOOL_PIN_COLORS: Readonly<Record<string, string>> = {
   core_graduate: '#7c3aed',
 };
 
-// Uganda geographic bounding box (matches UBOS uganda_districts.geojson)
+// The country's extent: Uganda's matches its outlines (UBOS uganda_districts.geojson).
+const EXTENT = isUganda() ? { minLng: 29.45, maxLng: 35.15, minLat: -1.58, maxLat: 4.35 } : home().bounds;
 const MAP_W = 650;
 const MAP_H = 490;
-const LON_MIN = 29.45;
-const LON_MAX = 35.15;
-const LAT_MIN = -1.58;
-const LAT_MAX = 4.35;
+const LON_MIN = EXTENT.minLng;
+const LON_MAX = EXTENT.maxLng;
+const LAT_MIN = EXTENT.minLat;
+const LAT_MAX = EXTENT.maxLat;
 const PAD_L = 28;
 const PAD_R = 200; // leaves clean room on right for floating Legend / Map Layers card
 const PAD_T = 20;
@@ -159,6 +175,16 @@ const LABEL_NUDGE: Readonly<Record<string, [number, number]>> = {
   'East Central': [16, 16],
   Central: [-4, 16],
   'South Western': [-4, 8],
+  // The census groups. Kampala's name stands clear of so small a district.
+  Buganda: [-4, -28],
+  Bugisu: [22, 0],
+  Bukedi: [-4, 10],
+  Busoga: [-10, 10],
+  Kampala: [0, 22],
+  Kigezi: [4, 4],
+  Rwenzori: [-12, -10],
+  Sebei: [20, -6],
+  Tooro: [14, 4],
 };
 
 /* ── Tab Icons ────────────────────────────────────────────────────────── */
@@ -191,13 +217,15 @@ function TabIcon({ kind }: { readonly kind: MapNavTab['icon'] }) {
 
 export function CountryMapView({
   data,
-  geo,
+  geo: outlines,
   mode = 'country-map',
   eyebrow,
   title,
   description,
   basePath,
   tabs,
+  mayOpenDirectory = true,
+  mayExportDirectory = true,
 }: {
   readonly data: CountryMapData;
   readonly geo: UgandaDistrictGeoJSON;
@@ -207,6 +235,9 @@ export function CountryMapView({
   readonly description: string;
   readonly basePath: string;
   readonly tabs: readonly MapNavTab[];
+  /** Whether the School Directory, and its files, open for the reader. */
+  readonly mayOpenDirectory?: boolean;
+  readonly mayExportDirectory?: boolean;
 }) {
   const router = useRouter();
   const mapCardRef = useRef<HTMLDivElement | null>(null);
@@ -253,6 +284,16 @@ export function CountryMapView({
   for (const d of data.districts) {
     districtByName.set(normalizeName(d.name), d);
   }
+
+  // The outlines file gives each district the surveys' sub-region. The database
+  // says which one it is in, and may use the census's.
+  const geo: UgandaDistrictGeoJSON = {
+    ...outlines,
+    features: outlines.features.map((ft) => {
+      const s = districtByName.get(normalizeName(ft.properties.d))?.sub_region || ft.properties.s;
+      return { ...ft, properties: { ...ft.properties, s } };
+    }),
+  };
 
   const visibleSRSet = new Set(visibleSubRegions.map(normalizeName));
   const visibleTypeSet = new Set(visibleSchoolTypes);
@@ -622,7 +663,7 @@ export function CountryMapView({
                   </span>
                 </div>
                 <p className="text-[12px] text-[var(--edify-text-muted)]">
-                  UBOS boundaries · sub-county detail on district zoom ·{' '}
+                  {isUganda() ? 'UBOS boundaries · sub-county detail on district zoom' : 'Schools at their recorded places'} ·{' '}
                   <strong className="font-semibold text-[var(--edify-text)]">{data.scope_label}</strong>
                 </p>
               </div>
@@ -760,7 +801,7 @@ export function CountryMapView({
                 viewBox={`0 0 ${MAP_W} ${MAP_H}`}
                 className="h-[340px] w-full select-none sm:h-[488px]"
                 role="img"
-                aria-label="Interactive Uganda sub-region performance map"
+                aria-label={`Interactive ${home().name} sub-region performance map`}
               >
                 <g
                   style={{
@@ -884,7 +925,7 @@ export function CountryMapView({
                     {hoveredDistrict}
                   </div>
                   <div className="text-[11px] text-[var(--edify-text-muted)]">
-                    {hoveredInfo ? `${hoveredInfo.sub_region} Sub-Region` : 'Uganda UBOS District'} ·{' '}
+                    {hoveredInfo ? `${hoveredInfo.sub_region} Sub-Region` : `${home().name} ${isUganda() ? 'UBOS ' : ''}District`} ·{' '}
                     <strong className="font-semibold text-[var(--edify-text)]">
                       {formatNumber(hoveredInfo?.schools ?? 0)} schools
                     </strong>
@@ -897,12 +938,16 @@ export function CountryMapView({
                 <div className="absolute bottom-3.5 left-3.5 z-30 max-w-[270px] rounded-[12px] border border-[var(--brand-primary-border)] bg-[var(--edify-card-surface)] p-3 shadow-lg">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <Link
-                        href={selectedPin.href}
-                        className="block truncate text-[13px] font-bold text-[var(--brand-primary)] hover:underline"
-                      >
-                        {selectedPin.name}
-                      </Link>
+                      {selectedPin.href ? (
+                        <Link
+                          href={selectedPin.href}
+                          className="block truncate text-[13px] font-bold text-[var(--brand-primary)] hover:underline"
+                        >
+                          {selectedPin.name}
+                        </Link>
+                      ) : (
+                        <span className="block truncate text-[13px] font-bold">{selectedPin.name}</span>
+                      )}
                       <p className="mt-0.5 text-[11.5px] text-[var(--edify-text-muted)]">
                         {selectedPin.district} · {selectedPin.sub_region}
                       </p>
@@ -924,9 +969,11 @@ export function CountryMapView({
                       />
                       {selectedPin.school_type.replace('_', ' ')}
                     </span>
-                    <Link href={selectedPin.href} className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline">
-                      Profile <ArrowRight className="h-3 w-3" />
-                    </Link>
+                    {selectedPin.href ? (
+                      <Link href={selectedPin.href} className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline">
+                        Profile <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -1098,7 +1145,8 @@ export function CountryMapView({
               {formatNumber(data.totals.schools)} schools
             </p>
 
-            <div className="mt-4 flex items-center justify-between gap-4">
+            {/* Beside the ring where there is room for a whole name, else under it. */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
               <DonutChart
                 slices={donutSlices}
                 centerValue={formatNumber(data.totals.schools)}
@@ -1106,7 +1154,7 @@ export function CountryMapView({
                 size={128}
                 strokeWidth={19}
               />
-              <ul className="min-w-0 flex-1 space-y-2 text-[12.5px]">
+              <ul className="min-w-[150px] flex-1 space-y-2 text-[12.5px]">
                 {donutSlices.map((slice) => (
                   <li key={slice.label} className="flex items-center justify-between gap-2">
                     <span className="flex min-w-0 items-center gap-2">
@@ -1325,16 +1373,18 @@ export function CountryMapView({
             </div>
 
             <div className="mt-3.5 space-y-2.5">
-              <Link
-                href="/schools"
-                className="flex w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
-              >
-                <span className="flex items-center gap-2.5">
-                  <BookOpen className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
-                  <span>View School Directory</span>
-                </span>
-                <ChevronRight className="h-4 w-4 text-[var(--edify-text-muted)]" aria-hidden="true" />
-              </Link>
+              {mayOpenDirectory ? (
+                <Link
+                  href="/schools"
+                  className="flex w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <BookOpen className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
+                    <span>View School Directory</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-[var(--edify-text-muted)]" aria-hidden="true" />
+                </Link>
+              ) : null}
 
               <button
                 type="button"
@@ -1364,24 +1414,26 @@ export function CountryMapView({
                 <ChevronRight className="h-4 w-4 text-[var(--edify-text-muted)]" aria-hidden="true" />
               </button>
 
-              <div className="grid grid-cols-2 gap-2 pt-0.5">
-                <a
-                  href={`/exports/school_directory?format=xlsx&fy=${encodeURIComponent(data.fy)}`}
-                  download
-                  className="flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
-                >
-                  <Download className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
-                  <span>Excel (.xlsx)</span>
-                </a>
-                <a
-                  href={`/exports/school_directory?format=pdf&fy=${encodeURIComponent(data.fy)}`}
-                  download
-                  className="flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
-                >
-                  <Download className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
-                  <span>PDF Report</span>
-                </a>
-              </div>
+              {mayExportDirectory ? (
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <a
+                    href={`/exports/country_map_schools?format=xlsx&fy=${encodeURIComponent(data.fy)}`}
+                    download
+                    className="flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
+                    <span>Excel (.xlsx)</span>
+                  </a>
+                  <a
+                    href={`/exports/country_map_schools?format=pdf&fy=${encodeURIComponent(data.fy)}`}
+                    download
+                    className="flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--edify-border)] bg-[var(--edify-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--edify-navy-950,#001d39)] transition-colors hover:border-[var(--brand-primary-border)] hover:bg-[var(--brand-primary-soft)] hover:text-[var(--brand-primary-text)] dark:text-[var(--edify-text)]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
+                    <span>PDF Report</span>
+                  </a>
+                </div>
+              ) : null}
             </div>
           </div>
         </section>

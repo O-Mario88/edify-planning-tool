@@ -1,16 +1,19 @@
 package todos
 
 import (
+	"cmp"
 	"context"
-	"errors"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
@@ -97,8 +100,8 @@ type cdSchool struct {
 
 // cdLead is one Programme Lead's team (_pl_cceos_batch).
 type cdLead struct {
-	id, name, staff string
-	members         []cdMember
+	id, name, staff, role string
+	members               []cdMember
 }
 
 type cdMember struct {
@@ -109,33 +112,19 @@ type cdMember struct {
 // cdLeadRow is one pl_oversight row, as cd_todos reads it.
 type cdLeadRow struct {
 	lead         cdLead
-	pct, atRisk  int
+	pct          float64
+	atRisk       int
 	risk         string
 	highOrHigher bool
 }
 
 func (s *Service) cdTodos(ctx context.Context, r *reader) ([]cdRow, error) {
 	fy := r.fy
-	if contract, err := allocations.Exist(ctx, s.db, fy); err != nil || contract {
-		return nil, passOnErr(contract, err)
-	}
 	cd, err := s.cdScope(ctx, r.scope.Country, fy)
 	if err != nil {
 		return nil, err
 	}
-	if len(cd.cceos) == 0 {
-		// cd_todos then weighs each team against its own agreed areas.
-		return nil, errPassOn
-	}
-	roster, err := targets.Prepare(ctx, s.db, cd.cceos, fy, nil)
-	if errors.Is(err, targets.ErrHandOn) {
-		return nil, errPassOn
-	}
-	if err != nil {
-		return nil, err
-	}
-	areas := agreedAreas(roster, cd.cceos)
-	leads, err := s.cdOversight(ctx, cd, roster, areas)
+	leads, err := s.cdOversight(ctx, cd, r.now)
 	if err != nil {
 		return nil, err
 	}
@@ -178,8 +167,11 @@ func (s *Service) cdTodos(ctx context.Context, r *reader) ([]cdRow, error) {
 }
 
 // cdOversight is pl_oversight's rows, lowest achievement first: each lead's
-// team achievement, schools without this year's SSA, backlog and risk.
-func (s *Service) cdOversight(ctx context.Context, cd cdScope, roster *targets.Roster, areas []targets.Area) ([]cdLeadRow, error) {
+// team achievement, schools without this year's SSA, backlog and risk. A lead
+// with approved allocations this year is read from them. The others are
+// weighed over the areas the country's officers agreed, or, where none did,
+// over the areas their own team agreed.
+func (s *Service) cdOversight(ctx context.Context, cd cdScope, now time.Time) ([]cdLeadRow, error) {
 	leads, err := s.cdLeads(ctx, cd)
 	if err != nil {
 		return nil, err
@@ -192,17 +184,28 @@ func (s *Service) cdOversight(ctx context.Context, cd cdScope, roster *targets.R
 	if err != nil {
 		return nil, err
 	}
-	inRoster := map[string]targets.Person{}
-	for _, p := range cd.cceos {
-		inRoster[p.UserID] = p
+	people, byUser := append([]targets.Person{}, cd.cceos...), map[string]targets.Person{}
+	for _, l := range leads {
+		people = append(people, targets.Person{UserID: l.id, StaffID: l.staff})
+		for _, m := range l.members {
+			people = append(people, targets.Person{UserID: cmp.Or(m.userID, staffUsers[m.staffID]), StaffID: m.staffID})
+		}
 	}
-	if len(areas) == 0 {
-		// With no CCEO agreement the existing service weighs each team over
-		// its own agreed areas against CCEO series that carry none, which
-		// fails on any team that has some; with none, every team reads 0
-		// of 0.
-		if found, err := s.teamsAgreeAreas(ctx, cd.fy, leads, staffUsers); err != nil || found {
-			return nil, passOnErr(found, err)
+	people = slices.DeleteFunc(people, func(p targets.Person) bool {
+		_, twice := byUser[p.UserID]
+		byUser[p.UserID] = p
+		return twice || p.UserID == ""
+	})
+	delete(byUser, "")
+	roster, err := targets.Prepare(ctx, s.db, people, cd.fy, nil)
+	if err != nil {
+		return nil, err
+	}
+	areas := roster.AgreedAreas(cd.cceos)
+	if len(areas) > 0 {
+		byUser = map[string]targets.Person{}
+		for _, p := range cd.cceos {
+			byUser[p.UserID] = p
 		}
 	}
 	out := make([]cdLeadRow, 0, len(leads))
@@ -222,7 +225,15 @@ func (s *Service) cdOversight(ctx context.Context, cd cdScope, roster *targets.R
 				schools[id] = true
 			}
 		}
-		pct, target := teamWeightedPct(roster, inRoster, users, areas)
+		contract, err := allocations.ReadWindow(ctx, s.db, auth.Principal{Account: auth.Account{UserID: l.id, ActiveRole: l.role, StaffProfileID: l.staff}},
+			cd.fy, allocations.Year(cd.fy), now)
+		if err != nil {
+			return nil, err
+		}
+		pct, _, target, agreed := contract.Achievement()
+		if !agreed {
+			pct, target = teamWeightedPct(roster, byUser, users, areas)
+		}
 		atRisk := 0
 		for id := range schools {
 			if !cd.schools[id].ssaDone {
@@ -241,44 +252,6 @@ func (s *Service) cdOversight(ctx context.Context, cd cdScope, roster *targets.R
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].pct < out[j].pct })
 	return out, nil
-}
-
-// teamsAgreeAreas is whether anyone on a lead's team (the lead, their
-// supervisees and those profiles' accounts) has agreed target areas.
-func (s *Service) teamsAgreeAreas(ctx context.Context, fy string, leads []cdLead, staffUsers map[string]string) (bool, error) {
-	var people []targets.Person
-	for _, l := range leads {
-		people = append(people, targets.Person{UserID: l.id, StaffID: l.staff})
-		for _, m := range l.members {
-			user := m.userID
-			if user == "" {
-				user = staffUsers[m.staffID]
-			}
-			people = append(people, targets.Person{UserID: user, StaffID: m.staffID})
-		}
-	}
-	if len(people) == 0 {
-		return false, nil
-	}
-	roster, err := targets.Prepare(ctx, s.db, people, fy, nil)
-	if errors.Is(err, targets.ErrHandOn) {
-		return true, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return len(agreedAreas(roster, people)) > 0, nil
-}
-
-// passOnErr is errPassOn when found, else err.
-func passOnErr(found bool, err error) error {
-	if err != nil {
-		return err
-	}
-	if found {
-		return errPassOn
-	}
-	return nil
 }
 
 // cdScope reads the country's operating schools (active_schools in the
@@ -320,29 +293,27 @@ ORDER BY u.created_at DESC, u.id`, country)
 	return cd, err
 }
 
-// agreedAreas is agreed_target_areas over the CCEOs.
-func agreedAreas(roster *targets.Roster, people []targets.Person) []targets.Area {
-	return roster.AgreedAreas(people)
-}
-
 // teamWeightedPct is _weighted_achievement over the primed CCEO series
 // (team_weighted_pct): each team member with a series is weighted over the
 // country's agreed areas for the whole year. The second answer is the
 // team's total target.
 func teamWeightedPct(roster *targets.Roster, inRoster map[string]targets.Person, users map[string]bool,
-	areas []targets.Area) (int, int) {
+	areas []targets.Area) (float64, float64) {
 	people := []targets.Person{}
 	for id := range users {
 		if p, ok := inRoster[id]; ok {
 			people = append(people, p)
 		}
 	}
+	if len(areas) == 0 {
+		areas = roster.AgreedAreas(people)
+	}
 	pct, _, target := roster.TeamWeightedPct(people, areas, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
-	return pct, target
+	return float64(pct), float64(target)
 }
 
 // plRisk is CDAnalyticsService._pl_risk's label.
-func plRisk(pct, target, atRisk, schools, backlog int) string {
+func plRisk(pct, target float64, atRisk, schools, backlog int) string {
 	score := 0
 	switch {
 	case target != 0 && pct < 40:
@@ -378,22 +349,22 @@ func plRisk(pct, target, atRisk, schools, backlog int) string {
 // member's assigned schools that are in the country's operating set.
 func (s *Service) cdLeads(ctx context.Context, cd cdScope) ([]cdLead, error) {
 	rows, err := s.db.Query(ctx, `SELECT u.id, COALESCE(u.name, ''), COALESCE((SELECT sp.id FROM staff_profile sp
-    WHERE sp.user_id = u.id AND sp.deleted_at IS NULL ORDER BY sp.id LIMIT 1), '')
+    WHERE sp.user_id = u.id AND sp.deleted_at IS NULL ORDER BY sp.id LIMIT 1), ''), COALESCE(u.active_role, '')
 FROM "user" u WHERE 'Program Lead' = ANY(u.roles) AND u.deleted_at IS NULL ORDER BY u.name`)
 	if err != nil {
 		return nil, err
 	}
-	type lead struct{ id, name, staff string }
+	type lead struct{ id, name, staff, role string }
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (lead, error) {
 		var l lead
-		return l, row.Scan(&l.id, &l.name, &l.staff)
+		return l, row.Scan(&l.id, &l.name, &l.staff, &l.role)
 	})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]cdLead, len(list))
 	for i, l := range list {
-		out[i] = cdLead{id: l.id, name: l.name, staff: l.staff}
+		out[i] = cdLead{id: l.id, name: l.name, staff: l.staff, role: l.role}
 		if l.staff == "" {
 			continue
 		}
@@ -592,10 +563,10 @@ func ssaScore(v float64) float64 {
 	return pyRound(pyRound(v, 6), 1)
 }
 
-// pyRound is round(x, n) on the scaled value, half to even.
+// pyRound is round(x, n), which rounds the number as stored: 4.55 is 4.5.
 func pyRound(v float64, n int) float64 {
-	scale := math.Pow(10, float64(n))
-	return math.RoundToEven(v*scale) / scale
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'f', n, 64), 64)
+	return r
 }
 
 // cdBudgetUse is budget_utilisation_detail's pct with no filter: the year's

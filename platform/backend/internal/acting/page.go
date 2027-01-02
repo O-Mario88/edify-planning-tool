@@ -15,6 +15,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
 )
 
 // PagePath is Acting Leadership (acting_views.acting_leadership_view).
@@ -56,16 +57,13 @@ func (pg *Page) Build(ctx context.Context, p auth.Principal, path string, query 
 		return nil, true, pagegate.ErrNotAvailable
 	}
 	for key := range query {
-		if !slices.Contains(pageKeys, key) {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(pageKeys, key) {
 			return nil, false, nil
 		}
 	}
 	board, err := pg.service.Board(ctx, p)
 	if err != nil {
 		return nil, true, err
-	}
-	if len(board.Current) > pageSize || len(board.Upcoming) > pageSize || len(board.History) > pageSize {
-		return nil, false, nil
 	}
 	header := &screensv1.PageHeader{
 		Title: "Acting Leadership",
@@ -78,9 +76,9 @@ func (pg *Page) Build(ctx context.Context, p auth.Principal, path string, query 
 			Primary: true, Enabled: true, Href: PagePath + "/appoint", Drawer: true}}
 	}
 	return &screensv1.GetPageResponse{Header: header, WebPath: PagePath, Blocks: []*screensv1.PageBlock{
-		appointmentTable("Current", "active", "Nobody is acting this month.", "Period", false, board.Current),
-		appointmentTable("Upcoming", "scheduled", "No appointment is scheduled.", "Month", false, board.Upcoming),
-		appointmentTable("History", "ended or cancelled", "No acting appointment has ended yet.", "Period", true, board.History),
+		tablepager.CutBlock(appointmentTable("Current", "active", "Nobody is acting this month.", "Period", false, board.Current), pageSize, query, "current_page"),
+		tablepager.CutBlock(appointmentTable("Upcoming", "scheduled", "No appointment is scheduled.", "Month", false, board.Upcoming), pageSize, query, "upcoming_page"),
+		tablepager.CutBlock(appointmentTable("History", "ended or cancelled", "No acting appointment has ended yet.", "Period", true, board.History), pageSize, query, "history_page"),
 	}}, true, nil
 }
 

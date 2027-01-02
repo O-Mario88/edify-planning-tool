@@ -1,5 +1,24 @@
 {
   "lead": {
+    "action_states": {
+      "acknowledged": "Acknowledged",
+      "blocked": "Blocked",
+      "cancelled": "Cancelled",
+      "escalated": "Escalated",
+      "in_progress": "In progress",
+      "open": "Open",
+      "overdue": "Overdue",
+      "resolved": "Resolved",
+      "returned": "Returned to sender"
+    },
+    "active_action_states": [
+      "acknowledged",
+      "blocked",
+      "escalated",
+      "in_progress",
+      "open",
+      "overdue"
+    ],
     "approver_seniority": {
       "cceo": 1,
       "cd": 3,
@@ -28,6 +47,15 @@
       "cluster_meeting",
       "cluster_meeting_ssa_review"
     ],
+    "coaching_kinds": {
+      "debrief_feedback": "Field debrief feedback",
+      "field_observation": "School visit observation",
+      "one_to_one": "Monthly one-to-one",
+      "performance_checkin": "Performance check-in",
+      "recognition": "Recognition",
+      "regional_feedback": "Regional Lead feedback passed on",
+      "training_observation": "Training observation"
+    },
     "completed_statuses": [
       "completed",
       "closed",
@@ -40,13 +68,99 @@
     ],
     "default_view": "week",
     "delegated_back_days": 14,
+    "delivery_families": [
+      {
+        "hint": "Structured training delivered to teachers and school leaders.",
+        "label": "Teacher training",
+        "types": [
+          "cluster_training",
+          "cluster_training_ssa_collection",
+          "core_training",
+          "in_school_training",
+          "school_improvement_training",
+          "training"
+        ]
+      },
+      {
+        "hint": "Visits that return to a school to coach and follow up on training.",
+        "label": "Coaching and follow-up",
+        "types": [
+          "coaching_visit",
+          "follow_up_visit",
+          "in_school_coaching_visit",
+          "in_school_support",
+          "training_follow_up_visit"
+        ]
+      },
+      {
+        "hint": "Every other school visit, including SSA collection visits.",
+        "label": "School visits",
+        "types": [
+          "baseline_ssa_visit",
+          "core_assessment_visit",
+          "core_visit",
+          "donor_visit",
+          "partner_ssa_collection",
+          "school_invitation",
+          "school_visit",
+          "school_visit_ssa_collection",
+          "social_visit",
+          "story_gathering_visit"
+        ]
+      },
+      {
+        "hint": "Convening a cluster of schools rather than visiting one.",
+        "label": "Cluster meetings",
+        "types": [
+          "cluster_meeting",
+          "cluster_meeting_ssa_review"
+        ]
+      },
+      {
+        "hint": "School self-assessment work that is not itself a visit.",
+        "label": "SSA assessment",
+        "types": [
+          "ssa_activity"
+        ]
+      },
+      {
+        "hint": "Partner activities, programme events and any other planned work.",
+        "label": "Partner and other work",
+        "types": []
+      }
+    ],
+    "escalation_statuses": {
+      "acknowledged": "Acknowledged",
+      "open": "Open",
+      "resolved": "Resolved"
+    },
+    "flag_statuses": {
+      "acknowledged": "Acknowledged",
+      "open": "Open",
+      "resolved": "Resolved"
+    },
+    "informed_alignments": [
+      "priority",
+      "ssa_collection",
+      "not_applicable"
+    ],
     "leave_lookahead_days": 7,
     "list_rows": 6,
+    "manager_review_stages": [
+      "priorities_manager_review",
+      "manager_assessment"
+    ],
     "not_in_plan_statuses": [
       "cancelled",
       "rejected",
       "deferred",
       "not_planned"
+    ],
+    "open_recovery_statuses": [
+      "draft",
+      "active",
+      "progress_review",
+      "extended"
     ],
     "opens": {
       "/cce-leadership/coaching": true,
@@ -62,6 +176,13 @@
       "active",
       "reopened"
     ],
+    "partner_engagement_kinds": {
+      "capacity_building": "Capacity-building session",
+      "framework_orientation": "Orientation on Edify's CCE framework",
+      "joint_planning": "Joint planning",
+      "quality_follow_up": "Training quality follow-up",
+      "review_meeting": "Partner review meeting"
+    },
     "partner_settled_statuses": [
       "cancelled",
       "rejected",
@@ -72,12 +193,50 @@
       "awaiting_ia_verification",
       "submitted_to_pl"
     ],
+    "recommendations": {
+      "continue": "Continue as delivered",
+      "economize": "Economize the delivery",
+      "replace": "Replace the training",
+      "strengthen": "Strengthen with the training partner"
+    },
+    "recovery_statuses": {
+      "active": "Active",
+      "closed": "Closed",
+      "completed": "Successfully completed",
+      "draft": "Draft",
+      "escalated": "Escalated to a conduct case",
+      "extended": "Extended",
+      "progress_review": "Progress review"
+    },
+    "recovery_types": {
+      "formal": "Formal performance improvement plan",
+      "informal": "Informal recovery plan"
+    },
     "released_statuses": [
       "cancelled",
       "rejected",
       "deferred",
       "not_planned"
     ],
+    "review_stages": {
+      "awaiting_acknowledgement": "Awaiting employee acknowledgement",
+      "calibration": "Calibration",
+      "closed": "Closed",
+      "employee_acknowledged": "Employee acknowledged",
+      "employee_reflection": "Employee reflection",
+      "final_rating_confirmed": "Final rating confirmed",
+      "functional_manager_complete": "Functional manager complete",
+      "hr_quality_review": "HR quality review",
+      "manager_assessment": "Manager assessment",
+      "manager_review_complete": "Manager review complete",
+      "not_started": "Not started",
+      "priorities_agreed": "Priorities agreed",
+      "priorities_draft": "Employee drafting priorities",
+      "priorities_manager_review": "Manager reviewing priorities",
+      "ready_for_slt_calibration": "Ready for SLT calibration",
+      "signed_and_archived": "Signed and archived",
+      "slt_calibrated": "SLT calibrated"
+    },
     "role": "Program Lead",
     "ssa_collection_types": [
       "ssa_activity",
@@ -96,6 +255,10 @@
       "cluster_training",
       "core_training",
       "cluster_training_ssa_collection"
+    ],
+    "verified_statuses": [
+      "ia_verified",
+      "closed"
     ],
     "view_aliases": {
       "operations": "team",

@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/origin"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/trace"
@@ -136,7 +137,7 @@ const pathPageDrawer = "/api/mobile/v1/drawer"
 // A segment may carry a colon: a cost added for one activity is keyed
 // "activity:<code>:<name>" (/cost-settings/row/<key>). A school may be named by
 // its own ID, which may hold capitals, spaces and dots.
-var drawerPathShape = regexp.MustCompile(`^(/schools/[A-Za-z0-9][A-Za-z0-9_:. -]{0,127}(/[a-z0-9][a-z0-9_:-]{0,127}){0,4}|(/[a-z0-9][a-z0-9_:-]{0,127}){1,6})/?$`)
+var drawerPathShape = regexp.MustCompile(`^(/(schools|core-schools)/[A-Za-z0-9][A-Za-z0-9_:. -]{0,127}(/[a-z0-9][a-z0-9_:-]{0,127}){0,4}|(/[a-z0-9][a-z0-9_:-]{0,127}){1,6})/?$`)
 
 func drawerPath(ctx context.Context, raw string) (string, error) {
 	parsed, err := url.Parse(raw)
@@ -190,7 +191,27 @@ func (s *Service) GetDrawer(
 			return connect.NewResponse(resp), nil
 		}
 	}
+	if closed, err := s.closedTo(ctx, path); err != nil {
+		return nil, err
+	} else if closed {
+		return connect.NewResponse(&screensv1.GetDrawerResponse{Refusal: desk.NoPage}), nil
+	}
 	return fetch[screensv1.GetDrawerResponse](ctx, s, pathPageDrawer+"?"+url.Values{"path": {path}}.Encode())
+}
+
+// closedTo is whether the reader's role may not open path, so that a drawer
+// Go hands on is refused in those words rather than called unavailable. With
+// the existing application present its own gate answers.
+func (s *Service) closedTo(ctx context.Context, path string) (bool, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok || s.existingApp != nil {
+		return false, nil
+	}
+	opens, err := s.opens(ctx, p)
+	if err != nil {
+		return false, err
+	}
+	return !opens(path), nil
 }
 
 // SaveDrawer saves a drawer through the view its form posts to.
@@ -645,6 +666,11 @@ func (s *Service) SaveDrawer(
 			}
 			return connect.NewResponse(answer), nil
 		}
+	}
+	if closed, err := s.closedTo(ctx, path); err != nil {
+		return nil, err
+	} else if closed {
+		return connect.NewResponse(&screensv1.SaveDrawerResponse{Error: desk.NoPage}), nil
 	}
 	handedOn = true
 	return send[screensv1.SaveDrawerResponse](ctx, s, pathPageDrawer, forwarded)

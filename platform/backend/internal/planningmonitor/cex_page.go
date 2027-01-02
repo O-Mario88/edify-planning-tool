@@ -17,7 +17,6 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/clusterpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
 
 // The Execution & Completion tab (country_execution_views.execution_page,
@@ -75,9 +74,6 @@ func CountryExecutionPage(ctx context.Context, db schooldirectory.Querier, p aut
 	}
 	position, err := s.targetPosition(ctx, db)
 	if err != nil {
-		if errors.Is(err, targets.ErrHandOn) {
-			err = errCEXHandOn
-		}
 		return nil, err
 	}
 	blocks := []*screensv1.PageBlock{lensTabsAt("execution"), s.filterBlock(table)}
@@ -142,12 +138,6 @@ func CountryExecutionPage(ctx context.Context, db schooldirectory.Querier, p aut
 			Href: cexBase + "/snapshots", Drawer: true}}}
 	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: cpoPath}, nil
 }
-
-// errCEXHandOn is a view of the tab Go does not draw yet.
-var errCEXHandOn = errors.New("planningmonitor: the execution view is handed on")
-
-// ErrCountryExecutionHandOn is errCEXHandOn for the gateway.
-var ErrCountryExecutionHandOn = errCEXHandOn
 
 // cexOpenCounts is followups.open_counts for the execution stage.
 func cexOpenCounts(ctx context.Context, db schooldirectory.Querier, fy string) (map[[2]string]int, error) {
@@ -327,7 +317,7 @@ func (s *cexSnapshot) chartBlocks() []*screensv1.PageBlock {
 			}
 			t.Rows = append(t.Rows, row)
 		}
-		out = append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: title}}, textPanel("Chart data"),
+		out = append(out, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Section{Section: title}},
 			&screensv1.PageBlock{Kind: &screensv1.PageBlock_Table{Table: t}})
 	}
 	funnel := [][]string{}

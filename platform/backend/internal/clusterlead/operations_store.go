@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 )
 
@@ -228,11 +229,22 @@ ORDER BY display_name, id`)
 	})
 }
 
+// closedDay is why the day a plan names is refused: a public holiday.
+type closedDay string
+
+func (d closedDay) Error() string { return string(d) }
+
 // SavePlan writes p as a new or edited plan with its event.
 func (s *Store) SavePlan(ctx context.Context, p Plan, isNew bool, actorID, event string) error {
 	return s.inWrite(ctx, func(tx pgx.Tx) error {
+		said, err := calendarpage.HolidayRefusal(ctx, tx, p.PlannedOn, p.PlannedOn)
+		if err != nil {
+			return err
+		}
+		if said != "" {
+			return closedDay(said)
+		}
 		course := nullable(p.TrainingCourseID)
-		var err error
 		if isNew {
 			_, err = tx.Exec(ctx, `
 INSERT INTO cluster_leadership.meeting_plan

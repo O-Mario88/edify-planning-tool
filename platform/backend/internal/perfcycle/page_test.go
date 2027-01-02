@@ -52,7 +52,7 @@ func TestTheControlsReadAsTheFeedReadsThem(t *testing.T) {
 }
 
 func TestTheAgreementsTableKeepsOnlyTheConversationLink(t *testing.T) {
-	r := page("2027", true, "year_end", readiness{quarter: "Q1", daysLeft: 47}, []agreement{{"r1", "sp1", "Grace  Alimo", "slt_calibrated"}}, url.Values{}, false)
+	r := page("2027", true, "year_end", readiness{quarter: "Q1", daysLeft: 47}, []agreement{{"r1", "sp1", "Grace  Alimo", "slt_calibrated", false}}, url.Values{}, false)
 	if p := r.Blocks[4].GetPanel(); p.Items[1].GetText() != "year_end" || p.Items[2].GetText() != "form open" {
 		t.Errorf("window panel: %v", p)
 	}
@@ -78,11 +78,11 @@ func TestTheConsoleAloneOffersEachStep(t *testing.T) {
 		}
 		return strings.Join(out, "; ")
 	}
-	r := page("2027", true, "year_end", readiness{}, []agreement{{"r1", "sp1", "Grace Alimo", "slt_calibrated"}}, url.Values{}, true)
+	r := page("2027", true, "year_end", readiness{}, []agreement{{"r1", "sp1", "Grace Alimo", "slt_calibrated", false}}, url.Values{}, true)
 	if got, want := labels(r.Header.Actions), "Activate window /hr/performance-cycle/activate?fy=2027; Draft missing agreements /hr/performance-cycle/open?fy=2027; Close window /hr/performance-cycle/close?fy=2027"; got != want {
 		t.Errorf("header: %s", got)
 	}
-	if got, want := labels(r.Blocks[6].GetTable().Rows[0].Cells[2].Actions), "Open conversation /performance-conversation?staff=sp1; Approve & lock /hr/performance-cycle/r1/approve; "+
+	if got, want := labels(r.Blocks[6].GetTable().Rows[0].Cells[2].Actions), "Open conversation /performance-conversation?staff=sp1; "+
 		"Return for correction /hr/performance-cycle/r1/return; Confirm rating /hr/performance-cycle/r1/confirm_rating; Recommend PIP /hr/performance-cycle/r1/recommend_pip"; got != want {
 		t.Errorf("row: %s", got)
 	}

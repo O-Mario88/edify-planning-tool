@@ -257,7 +257,7 @@ func TestALeadsRiskIsTheExistingScore(t *testing.T) {
 		{80, 0, 0, 0, 12, "Medium Risk"},     // only the backlog
 		{20, 0, 3, 10, 0, "Low Risk"},        // no target: achievement is not read; 30% is not more than 0.3
 	} {
-		if got := plRisk(c.pct, c.target, c.atRisk, c.schools, c.backlog); got != c.want {
+		if got := plRisk(float64(c.pct), float64(c.target), c.atRisk, c.schools, c.backlog); got != c.want {
 			t.Errorf("%+v: %s", c, got)
 		}
 	}

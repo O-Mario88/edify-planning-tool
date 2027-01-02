@@ -2,6 +2,7 @@ package teamtargets
 
 import (
 	"context"
+	"net/url"
 	"slices"
 	"strconv"
 	"time"
@@ -9,18 +10,20 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/mytargets"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
 
 // kampala is where the platform's days are counted.
 var kampala = func() *time.Location {
-	if l, err := time.LoadLocation("Africa/Kampala"); err == nil {
+	if l, err := time.LoadLocation(homecountry.ZoneName); err == nil {
 		return l
 	}
-	return time.FixedZone("EAT", 3*3600)
+	return homecountry.Zone()
 }()
 
 // maxPartners is TABLE_PAGE_SIZE: more Partners page, which Go does not draw yet.
@@ -59,8 +62,22 @@ func Page(ctx context.Context, db schooldirectory.Querier, p auth.Principal, raw
 		}
 		blocks = append(blocks, held...)
 	}
-	return &screensv1.GetPageResponse{Header: &screensv1.PageHeader{Title: "Planning Oversight",
-		Description: "Track validated team performance across the selected month, quarters, and full fiscal year."}, Blocks: blocks}, nil
+	header := &screensv1.PageHeader{Title: "Planning Oversight",
+		Description: "Track validated team performance across the selected month, quarters, and full fiscal year."}
+	if len(d.all) > 0 {
+		header.Actions = append(header.Actions, pageheader.Drawer("Create catch-up plan", catchUpHref(d.fy, d.month, ""), false))
+	}
+	if slices.Contains(rules.ExportRoles, p.ActiveRole) {
+		header.Actions = append(header.Actions, pageheader.Download("Export", pageheader.Href("/team-targets/export", url.Values{"fy": {d.fy},
+			"month": {strconv.Itoa(d.month)}, "category": {d.category}, "district": {d.district}, "team_member": {d.member}})))
+	}
+	return &screensv1.GetPageResponse{Header: header, Blocks: blocks}, nil
+}
+
+// catchUpHref is the catch-up plan's form for a month, about one of the team
+// when staff names them.
+func catchUpHref(fy string, month int, staff string) string {
+	return pageheader.Href("/team-targets/catchup", url.Values{"fy": {fy}, "month": {strconv.Itoa(month)}, "staff": {staff}})
 }
 
 func handOnOr(err error) error {
@@ -72,7 +89,7 @@ func handOnOr(err error) error {
 
 // blocks draws the workspace.
 func (d *data) blocks(ctx context.Context, db schooldirectory.Querier, p auth.Principal, now time.Time) ([]*screensv1.PageBlock, error) {
-	strategic, err := mytargets.StrategicPriorityBlocks(ctx, db, d.fy, d.t.staffIDs(), "the selected supervised-team target ledger")
+	strategic, err := mytargets.StrategicPriorityBlocks(ctx, db, p, d.fy, d.t.staffIDs(), "the selected supervised-team target ledger")
 	if err != nil {
 		return nil, err
 	}
@@ -104,9 +121,6 @@ func (d *data) blocks(ctx context.Context, db schooldirectory.Querier, p auth.Pr
 	partners, err := d.partners(ctx, db)
 	if err != nil {
 		return nil, err
-	}
-	if len(partners) > maxPartners {
-		return nil, ErrHandOn
 	}
 	teamPct, _, _ := d.t.weighted([]int{d.month})
 	quarterPct, _, _ := d.t.raw(targets.MonthsOfQuarter(targets.QuarterOfMonth(d.month)))

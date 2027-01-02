@@ -5,12 +5,58 @@
  * opens is the screen's to decide (PageLinkContext).
  */
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { StyleProp, TextStyle } from 'react-native';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 
 import type { PageAction } from '../../gen/edify/screens/v1/page_pb';
 import { fonts, radius, useTheme } from '../../theme';
 import { Dropdown, MenuList, menuHeight, useDropdown } from '../Dropdown';
 import { usePageLink } from './shared';
+import type { OpenLink } from './shared';
+
+/**
+ * A row's name that opens the row's own actions, for a row whose name leads
+ * nowhere else: the Actions column is the last one, often off the side of a
+ * phone, and the name is what the person sees and taps first.
+ */
+export function NameActions({ actions, label, style }: { readonly actions: readonly PageAction[]; readonly label: string; readonly style: StyleProp<TextStyle> }) {
+  const openLink = usePageLink();
+  const menu = useDropdown(menuHeight(actions.length));
+  return (
+    <>
+      <Pressable
+        ref={menu.triggerRef}
+        onPress={menu.toggle}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={`Opens ${actions.map((action) => action.label).join(', ')}`}
+        accessibilityState={{ expanded: menu.isOpen }}
+        hitSlop={10}
+      >
+        <Text style={style}>{label}</Text>
+      </Pressable>
+      <Dropdown anchor={menu.anchor} onClose={menu.close} align="start" width={200} contentStyle={styles.menu} accessibilityLabel={`Actions for ${label}`}>
+        <ActionList actions={actions} onClose={menu.close} openLink={openLink} />
+      </Dropdown>
+    </>
+  );
+}
+
+function ActionList({ actions, onClose, openLink }: { readonly actions: readonly PageAction[]; readonly onClose: () => void; readonly openLink: OpenLink }) {
+  return (
+    <MenuList
+      onClose={onClose}
+      items={actions.map((action) => ({
+        key: action.href,
+        label: action.label,
+        isDisabled: !action.enabled,
+        reason: action.reason || undefined,
+        isDanger: action.key === 'danger',
+        onPress: () => openLink(action.href, action.drawer),
+      }))}
+    />
+  );
+}
 
 export function RowActions({ actions, label }: { readonly actions: readonly PageAction[]; readonly label: string }) {
   const { colors } = useTheme();
@@ -59,17 +105,7 @@ export function RowActions({ actions, label }: { readonly actions: readonly Page
         contentStyle={styles.menu}
         accessibilityLabel={`Actions for ${label}`}
       >
-        <MenuList
-          onClose={menu.close}
-          items={items.map((action) => ({
-            key: action.href,
-            label: action.label,
-            isDisabled: !action.enabled,
-            reason: action.reason || undefined,
-            isDanger: action.key === 'danger',
-            onPress: () => openLink(action.href, action.drawer),
-          }))}
-        />
+        <ActionList actions={items} onClose={menu.close} openLink={openLink} />
       </Dropdown>
     </View>
   );

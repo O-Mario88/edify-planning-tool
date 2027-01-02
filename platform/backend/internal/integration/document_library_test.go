@@ -37,7 +37,8 @@ func TestAPolicyGoesFromItsFileToItsReadersAnswers(t *testing.T) {
 	clear := func() {
 		for _, sql := range []string{
 			`DELETE FROM notification WHERE context_type LIKE 'document%'`,
-			`DELETE FROM document_comment`, `DELETE FROM document_engagement_session`, `DELETE FROM document_acknowledgement`,
+			`DELETE FROM document_comment WHERE document_id = 'dl-doc'`, `DELETE FROM document_engagement_session WHERE document_id = 'dl-doc'`,
+			`DELETE FROM document_acknowledgement WHERE document_id = 'dl-doc'`,
 			`UPDATE document_asset SET current_version_id = NULL, help_article_id = NULL WHERE id = 'dl-doc'`,
 			`DELETE FROM document_version WHERE document_id = 'dl-doc'`, `DELETE FROM document_audience_rule WHERE document_id = 'dl-doc'`,
 			`DELETE FROM document_asset WHERE id = 'dl-doc'`,
@@ -47,10 +48,6 @@ func TestAPolicyGoesFromItsFileToItsReadersAnswers(t *testing.T) {
 				t.Errorf("%s: %v", sql, err)
 			}
 		}
-	}
-	var answers int
-	if err := admin.QueryRow(ctx, `SELECT count(*) FROM document_acknowledgement`).Scan(&answers); err != nil || answers != 0 {
-		t.Fatalf("the seed has %d answers of its own (%v): this test would remove them", answers, err)
 	}
 	clear()
 	t.Cleanup(clear)

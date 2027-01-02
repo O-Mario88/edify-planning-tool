@@ -9,6 +9,7 @@ import { notFound } from 'next/navigation';
 import { IdentityService } from '@/gen/edify/identity/v1/identity_pb';
 import { HomeScreenService } from '@/gen/edify/screens/v1/home_pb';
 import type { GetHomeQueueResponse, GetHomeResponse, HomeFigure } from '@/gen/edify/screens/v1/home_pb';
+import { appOnlyRole } from '@/lib/appOnly';
 import { asReader } from '@/lib/auth';
 import { gatewayClient, isNotFound, isUnavailable } from '@/lib/gateway';
 import { withRouteShortcut } from '@/lib/routePlanner';
@@ -22,9 +23,6 @@ export type HomeParts = {
   role: string;
 };
 export type HomeAnswer = { kind: 'home'; parts: HomeParts } | { kind: 'elsewhere'; url: string } | { kind: 'notMoved' } | { kind: 'appOnly' };
-
-/** Roles whose work lives only in the Edify app: Home is not theirs on the web. */
-const APP_ONLY_ROLES: ReadonlySet<string> = new Set(['ClusterLeader']);
 
 /** Each part of Home; where the reader starts instead; or not moved yet. */
 export async function askHome(): Promise<HomeAnswer> {
@@ -45,7 +43,7 @@ export async function askHome(): Promise<HomeAnswer> {
     } catch (error) {
       if (isNotFound(error)) {
         const session = await gatewayClient(IdentityService, token).getSession({});
-        if (APP_ONLY_ROLES.has(session.session?.activeRole ?? '')) return { kind: 'appOnly' };
+        if (appOnlyRole(session.session?.activeRole)) return { kind: 'appOnly' };
         notFound();
       }
       if (isUnavailable(error)) return { kind: 'notMoved' };

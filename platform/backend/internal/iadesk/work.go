@@ -13,6 +13,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iaframework"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -53,6 +55,8 @@ type Programs interface {
 type Service struct {
 	Scores   *ssadesk.Service
 	Programs Programs
+	// Reviews says who may judge what a colleague wrote.
+	Reviews iaframework.Framework
 }
 
 func (s *Service) shown(c *desk.Call, w *work) ([]*desk.Item, error) {
@@ -179,7 +183,12 @@ func mayConfirmPartner(c *desk.Call, w *work) (may, verifier bool, err error) {
 	if verifier, err = mayVerify(c, w); err != nil || verifier {
 		return verifier, verifier, err
 	}
-	return c.Is("CCEO", "Program Lead", "ProjectCoordinator") && own(c, w.Monitor), false, nil
+	return monitors(c, w.Monitor), false, nil
+}
+
+// monitors is whether the reader is the staff member partner work names.
+func monitors(c *desk.Call, monitor string) bool {
+	return c.Is("CCEO", "Program Lead", "ProjectCoordinator") && own(c, monitor)
 }
 
 // ConfirmsPartner is whether the reader may confirm partner work whose
@@ -230,9 +239,9 @@ func scoresEntered(c *desk.Call, w *work) error {
 	var entered bool
 	if _, err := c.One(`SELECT EXISTS (SELECT 1 FROM ssa_record r JOIN activity a ON a.id = $1
   WHERE r.deleted_at IS NULL AND ((r.source_activity_id = a.id AND r.verification_status IN ('pending', 'confirmed'))
-    OR (r.school_id = a.school_id AND r.verification_status = 'confirmed' AND ((r.date_of_ssa AT TIME ZONE 'Africa/Kampala')::date >=
-      LEAST(a.planned_date, a.actual_delivery_date, (a.execution_started_at AT TIME ZONE 'Africa/Kampala')::date)
-      OR LEAST(a.planned_date, a.actual_delivery_date, (a.execution_started_at AT TIME ZONE 'Africa/Kampala')::date) IS NULL))))`,
+    OR (r.school_id = a.school_id AND r.verification_status = 'confirmed' AND ((r.date_of_ssa AT TIME ZONE '`+homecountry.ZoneName+`')::date >=
+      LEAST(a.planned_date, a.actual_delivery_date, (a.execution_started_at AT TIME ZONE '`+homecountry.ZoneName+`')::date)
+      OR LEAST(a.planned_date, a.actual_delivery_date, (a.execution_started_at AT TIME ZONE '`+homecountry.ZoneName+`')::date) IS NULL))))`,
 		[]any{w.ID}, &entered); err != nil || entered {
 		return err
 	}

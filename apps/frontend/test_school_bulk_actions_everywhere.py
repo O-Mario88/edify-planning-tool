@@ -43,6 +43,7 @@ from apps.clusters.models import Cluster
 from apps.core.enums import SsaIntervention
 from apps.core.fy import get_operational_fy
 from apps.core.rbac import EdifyRole
+from apps.core.tests.days import takes_no_work
 from apps.core_schools.models import CoreActivitySlot, CorePlan, cplan_id
 from apps.core_schools.services import create_package_slots
 from apps.geography.models import District, Region, SubCounty
@@ -59,7 +60,7 @@ PROJECT_SAVE = "/schools/bulk-assign-project"
 def _delivery_day():
     """A weekday a fortnight out, never a Sunday."""
     day = timezone.localdate() + timedelta(days=14)
-    while day.weekday() == 6:
+    while takes_no_work(day):
         day += timedelta(days=1)
     return day
 

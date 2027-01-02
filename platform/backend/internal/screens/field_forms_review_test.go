@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
@@ -58,7 +59,7 @@ func TestVerifyDrawerStandsOnTheSalesforceID(t *testing.T) {
 	review := plreview.Review{Officer: "Paul N.", Activity: "School Visit", Where: "Goma Primary", Delivered: "3 Apr 2026"}
 	const decisionNote = "Verified confirms the completion against Salesforce and marks it complete. Return sends it back to the officer with your reason — for example, participants not entered in Salesforce."
 
-	withID := plReviewDrawer(review, plreview.ReviewDetail{SalesforceKind: "training", SalesforceID: "TR-1"}, "")
+	withID := plReviewDrawer("a1", review, plreview.ReviewDetail{SalesforceKind: "training", SalesforceID: "TR-1"}, "")
 	if !withID.GetCanSubmit() || withID.GetSubmitLabel() != "Verified" {
 		t.Fatalf("an ID lets the lead verify: %v", withID)
 	}
@@ -71,30 +72,45 @@ func TestVerifyDrawerStandsOnTheSalesforceID(t *testing.T) {
 	if got := withID.GetItems()[len(withID.GetItems())-1].GetNote().GetText(); got != decisionNote {
 		t.Fatalf("decision note %q", got)
 	}
+	wantReturn(t, withID)
 
-	missing := plReviewDrawer(review, plreview.ReviewDetail{SalesforceKind: "visit"}, "")
+	missing := plReviewDrawer("a1", review, plreview.ReviewDetail{SalesforceKind: "visit"}, "")
 	if missing.GetCanSubmit() || missing.GetSubmitLabel() != "" {
 		t.Fatalf("no ID, nothing to confirm: %v", missing)
 	}
+	wantReturn(t, missing)
 	if got := missing.GetItems()[2].GetNote(); got.GetTone() != "warning" ||
 		got.GetText() != "No visit ID was entered with this completion. Return it to the officer with the reason." {
 		t.Fatalf("missing id note: %v", got)
 	}
 
-	noRecord := plReviewDrawer(review, plreview.ReviewDetail{}, "")
+	noRecord := plReviewDrawer("a1", review, plreview.ReviewDetail{}, "")
 	if !noRecord.GetCanSubmit() || noRecord.GetItems()[1].GetHeading() != "Salesforce ID" ||
 		noRecord.GetItems()[2].GetText() != "This activity has no Salesforce record, so it carries no ID." {
 		t.Fatalf("no Salesforce record: %v", noRecord)
 	}
 
-	partner := plReviewDrawer(review, plreview.ReviewDetail{SalesforceKind: "training", SalesforceID: "TR-1"}, "partner-trainings")
+	partner := plReviewDrawer("a1", review, plreview.ReviewDetail{SalesforceKind: "training", SalesforceID: "TR-1"}, "partner-trainings")
 	if partner.GetSubmitLabel() != "Confirm Verification" {
 		t.Fatalf("partner trainings wording: %q", partner.GetSubmitLabel())
 	}
 }
 
+// wantReturn holds the form to its buttons: the note names Return, so the way to
+// it stands beside them whether or not the lead may verify.
+func wantReturn(t *testing.T, drawer *screensv1.PageDrawer) {
+	t.Helper()
+	link := drawer.GetOtherAction()
+	if link.GetText() != "Return" || !link.GetDrawer() || link.GetHref() != "/pl/review-queue/a1/return-drawer" {
+		t.Fatalf("return: %v", link)
+	}
+	if !plReturnPath.MatchString(link.GetHref()) {
+		t.Fatalf("%s is not a return this service saves", link.GetHref())
+	}
+}
+
 func TestVerifyDrawerFactsKeepTheirOrder(t *testing.T) {
-	drawer := plReviewDrawer(plreview.Review{Officer: "Paul N."}, plreview.ReviewDetail{
+	drawer := plReviewDrawer("a1", plreview.Review{Officer: "Paul N."}, plreview.ReviewDetail{
 		SSABasis: "Off priority. Reason.", SSADeparture: "Asked for first.",
 	}, "")
 	want := []string{"Officer", "Activity", "School or cluster", "Delivered", "Intervention", "SSA basis",

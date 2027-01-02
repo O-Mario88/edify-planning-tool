@@ -8,6 +8,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
@@ -17,11 +18,14 @@ import (
 // target between the Program Leads, and each lead within their own team.
 
 const (
-	masterPage   = "/target-distribution"
-	teamPage     = "/target-distribution/team"
-	masterReason = "Uganda master annual distribution."
-	iaOnly       = "Impact Assessment distributes Uganda targets to Program Leads."
-	ownTeamOnly  = "Program Leads distribute only their own team target."
+	masterPage  = "/target-distribution"
+	teamPage    = "/target-distribution/team"
+	ownTeamOnly = "Program Leads distribute only their own team target."
+)
+
+var (
+	masterReason = homecountry.Name + " master annual distribution."
+	iaOnly       = "Impact Assessment distributes " + homecountry.Name + " targets to Program Leads."
 )
 
 func distributionRoutes() []desk.Route {
@@ -110,7 +114,7 @@ func backToMaster(message, fy string) desk.Answer {
 
 func publishDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if !c.Is(director) {
-		return nil, desk.Refuse("The Uganda master is published by the Country Director.")
+		return nil, desk.Refuse("The %s master is published by the Country Director.", homecountry.Name)
 	}
 	return desk.Confirm("Publish FY"+c.Args[0]+" master", "", "The master is locked once it is published: its figures then change only with a recorded reason, and Impact Assessment can distribute them to the Program Leads.",
 		"Publish FY"+c.Args[0]+" master")(c)
@@ -120,7 +124,7 @@ func publishDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 func publish(c *desk.Call) (desk.Answer, error) {
 	fy := c.Args[0]
 	if !c.Is(director) {
-		return desk.Answer{}, desk.Refuse("The Uganda master is published by the Country Director.")
+		return desk.Answer{}, desk.Refuse("The %s master is published by the Country Director.", homecountry.Name)
 	}
 	groups, err := desk.Column[string](c, `SELECT id FROM hr_strategic_priority WHERE fy = $1 AND level = 'country' AND country_id = $2 AND cycle_id IS NOT NULL
  ORDER BY sequence, title FOR UPDATE`, fy, homeCountry)
@@ -128,7 +132,7 @@ func publish(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	if len(groups) == 0 {
-		return desk.Answer{}, desk.Refuse("There is no Uganda master to publish for this year.")
+		return desk.Answer{}, desk.Refuse("There is no %s master to publish for this year.", homecountry.Name)
 	}
 	list, err := milestones(c, "m.priority_id = ANY($1) ORDER BY m.id FOR UPDATE OF m", groups)
 	if err != nil {
@@ -174,7 +178,7 @@ func publish(c *desk.Call) (desk.Answer, error) {
 		groups, c.Now, c.Person.UserID); err != nil {
 		return desk.Answer{}, err
 	}
-	return backToMaster("Uganda master published and locked — "+strconv.FormatInt(activated, 10)+" milestones are now allocatable.", fy),
+	return backToMaster(homecountry.Name+" master published and locked — "+strconv.FormatInt(activated, 10)+" milestones are now allocatable.", fy),
 		c.Audit("hr.uganda_master_published", "StrategicPriority", groups[0], map[string]any{"fy": fy, "activatedMilestones": activated})
 }
 
@@ -367,14 +371,10 @@ func plainly(d *pydecimal.Decimal) string {
 
 // divideDrawer is the distribution form: a figure for each holder, the
 // suggested split filled in until someone has saved one.
-func divideDrawer(m *milestone, b *balance, rows []*holder, title, subtitle, reason string, core, client *string) *screensv1.PageDrawer {
+func divideDrawer(c *desk.Call, m *milestone, b *balance, rows []*holder, title, subtitle, reason string, core, client *string) *screensv1.PageDrawer {
 	if b.locked() {
 		items := []*desk.Item{desk.Note("Approved and locked. A figure changes only by a formal amendment.", "success")}
-		list := []string{}
-		for _, a := range b.rows {
-			list = append(list, a.Holder, strings.TrimSpace(figure(&a.Target)+" "+m.Unit))
-		}
-		return desk.Informs(title, subtitle, append(items, desk.Lines(list...))...)
+		return desk.Informs(title, subtitle, append(items, lockedFigures(c, m, b)...)...)
 	}
 	expected := b.expected.String()
 	facts := []string{"To distribute", strings.TrimSpace(figure(&expected) + " " + m.Unit)}
@@ -392,6 +392,9 @@ func divideDrawer(m *milestone, b *balance, rows []*holder, title, subtitle, rea
 	items := []*desk.Item{desk.Facts(facts...)}
 	if len(rows) == 0 {
 		return desk.Informs(title, subtitle, append(items, desk.Note("Nobody can receive this target yet.", "warning"))...)
+	}
+	if slices.ContainsFunc(b.rows, func(a allocation) bool { return a.Status == approved }) {
+		items = append(items, lockedFigures(c, m, b)...)
 	}
 	fresh := len(b.rows) == 0
 	if fresh && b.summable {
@@ -435,14 +438,14 @@ func hold(rows []*holder, b *balance, of func(allocation) string) {
 // masterMilestone is a milestone Impact Assessment may distribute.
 func masterMilestone(c *desk.Call, lock bool) (*milestone, error) {
 	if !c.Is(ia) || !c.May(allocateRight) {
-		return nil, desk.Refuse(iaOnly)
+		return nil, desk.Refuse("%s", iaOnly)
 	}
 	m, err := milestoneOf(c, c.Args[0], lock)
 	switch {
 	case err != nil:
 		return nil, err
 	case m.Level != countryScope || m.Country == nil || *m.Country != homeCountry:
-		return nil, desk.Refuse("Choose a valid Uganda master milestone.")
+		return nil, desk.Refuse("Choose a valid %s master milestone.", homecountry.Name)
 	case !m.published() || m.Unconfirmed:
 		return nil, desk.Refuse("This milestone must be confirmed and published before distribution.")
 	case m.Method != fieldCascade:
@@ -469,7 +472,7 @@ func teamsDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	}
 	suggest(m, rows, teamModel, m.Target, m.Core, m.Client)
 	hold(rows, b, func(a allocation) string { return a.Team })
-	return divideDrawer(m, b, rows, "Distribute to Program Leads", m.Title, "Balanced against portfolio, team capacity and availability", m.Core, m.Client), nil
+	return divideDrawer(c, m, b, rows, "Distribute to Program Leads", m.Title, "Balanced against portfolio, team capacity and availability", m.Core, m.Client), nil
 }
 
 // saveRows is _save_allocation_rows: a figure for each holder; a cleared
@@ -596,6 +599,15 @@ func lockAll(c *desk.Call, m *milestone, b *balance, none string) (newly int, er
 	return newly, nil
 }
 
+// settled is what an approval says: when it locked nothing new, that the
+// locked figures someone retyped stayed as they were.
+func settled(said string, newly int, done string) string {
+	if newly == 0 && said != "" {
+		return said
+	}
+	return done
+}
+
 func heldBy(b *balance, of func(allocation) string) []string {
 	out := []string{}
 	for _, a := range b.rows {
@@ -638,7 +650,7 @@ func distributeToTeams(c *desk.Call) (desk.Answer, error) {
 	}
 	tellHolders(c, m, heldBy(b, func(a allocation) string { return a.Team }), "Your team's FY"+m.FY+" annual target for “"+m.Title+
 		"” is approved. Distribute only this received figure once across yourself and your supervised CCEOs.")
-	return backToMaster("Target distributed to Program Leads and locked at a zero balance.", m.FY),
+	return backToMaster(settled(said, newly, "Target distributed to Program Leads and locked at a zero balance."), m.FY),
 		c.Audit("hr.uganda_master_team_distribution_approved", milestoneKind, m.ID, map[string]any{"allocations": len(b.rows), "newlyApproved": newly})
 }
 
@@ -676,7 +688,7 @@ func membersDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	}
 	suggest(m, rows, memberModel, &team.Target, team.Core, team.Client)
 	hold(rows, b, func(a allocation) string { return a.Employee })
-	return divideDrawer(m, b, rows, "Distribute within the team", m.Title, "Balanced against each person's schools and availability", team.Core, team.Client), nil
+	return divideDrawer(c, m, b, rows, "Distribute within the team", m.Title, "Balanced against each person's schools and availability", team.Core, team.Client), nil
 }
 
 // distributeInTeam saves the team members' figures, and approves them
@@ -718,7 +730,7 @@ func distributeInTeam(c *desk.Call) (desk.Answer, error) {
 	}
 	tellHolders(c, m, heldBy(b, func(a allocation) string { return a.Employee }), "Your FY"+m.FY+" target for “"+m.Title+
 		"” is approved and now appears under My Priorities. Plan activities against your monthly and quarterly targets.")
-	return desk.Answer{Message: "Received priority distributed within the team and locked at a zero balance.", Redirect: back},
+	return desk.Answer{Message: settled(said, newly, "Received priority distributed within the team and locked at a zero balance."), Redirect: back},
 		c.Audit("hr.uganda_master_employee_distribution_approved", allocationKind, team.ID, map[string]any{"allocations": len(b.rows), "newlyApproved": newly})
 }
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PageActionSchema, PageColumnSchema, PageRowSchema } from '@/gen/edify/screens/v1/page_pb';
 
 import { actionHref,
-  drawerFromHash, drawerPageHref, isHeadingRow, namesRecord, pageQuery, queryString, redirectOf, resolveHref, splitActions } from './feedPage';
+  drawerFromHash, drawerPageHref, drawerParent, isHeadingRow, namesRecord, pageQuery, queryString, redirectOf, resolveHref, splitActions } from './feedPage';
 
 describe('pageQuery', () => {
   it('keeps the first value of each key and drops empty values and path', () => {
@@ -64,6 +64,15 @@ describe('links to the existing web', () => {
     expect(drawerFromHash('/planning#drawer=%2Fplanning%2Fx')).toEqual({ path: '/planning/x', fallback: '' });
     expect(drawerFromHash('/planning#drawer=https%3A%2F%2Fevil.test')).toBeNull();
     expect(actionHref(link, '/my-plan', 'http://x/my-plan')).toBe('/calendar');
+  });
+});
+
+describe('addresses that are only a drawer', () => {
+  it('opens a priority of My Targets over the page', () => {
+    const at = '/my-targets/area-drawer?area=school_visits&fy=2027&month=3';
+    expect(resolveHref('/my-targets', at)).toBe(`#drawer=${encodeURIComponent(at)}`);
+    expect(drawerParent('/my-targets/area-drawer')).toBe('/my-targets');
+    expect(resolveHref('/my-targets', '/my-targets?fy=2027')).toBe('/my-targets?fy=2027');
   });
 });
 

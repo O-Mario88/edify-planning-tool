@@ -128,3 +128,14 @@ func TestSeveralTogether(t *testing.T) {
 		t.Fatal(title)
 	}
 }
+
+func TestASumInAnyCountrysMoneyIsPrivate(t *testing.T) {
+	for _, text := range []string{"UGX 450,000 was sent", "RWF 5,000", "BIF 90,000", "ETB 1,200.50", "1,200 birr", "XOF 700", "sent 700 xof"} {
+		if !amountIn("XOF").MatchString(text) {
+			t.Errorf("%q is a sum", text)
+		}
+	}
+	if amountIn("XOF").MatchString("Visit 3 schools on 4 May") {
+		t.Error("a count is no sum")
+	}
+}

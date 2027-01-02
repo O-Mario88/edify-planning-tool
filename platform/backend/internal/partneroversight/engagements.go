@@ -267,7 +267,10 @@ func paged(t *screensv1.PageTable, query url.Values, param string) *screensv1.Pa
 // its Partner (open_observation_follow_ups).
 type observation struct {
 	id, partner, partnerName, label string
-	held                            time.Time
+	// recommendation is what it asks, in words; said the feedback given, or
+	// else what the observation was about.
+	recommendation, said string
+	held                 time.Time
 }
 
 // observationsShown is how many open observations the register lists.
@@ -291,7 +294,7 @@ func readObservations(ctx context.Context, db schooldirectory.Querier, p auth.Pr
 	}
 	rows, err := db.Query(ctx, `
 WITH obs AS (
-  SELECT r.id, r.held_on, r.created_at, r.recommendation, a.assigned_partner_id AS partner, a.planned_date,
+  SELECT r.id, r.held_on, r.created_at, r.recommendation, COALESCE(NULLIF(r.feedback, ''), r.subject, '') AS said, a.assigned_partner_id AS partner, a.planned_date,
     COALESCE(a.activity_name_snapshot, '') AS snapshot, COALESCE(a.activity_type, '') AS kind,
     COALESCE(sc.name, cl.name, '') AS place
   FROM cce_regional_engagement r
@@ -304,7 +307,7 @@ WITH obs AS (
   SELECT e.partner_id, e.held_on, e.source_engagement_id FROM partner_engagement e
   WHERE e.partner_id IN (SELECT partner FROM obs)
 )
-SELECT o.id, o.partner, COALESCE(pt.name, 'the partner'), o.held_on, o.recommendation, o.planned_date, o.snapshot, o.kind, o.place
+SELECT o.id, o.partner, COALESCE(pt.name, 'the partner'), o.held_on, o.recommendation, o.planned_date, o.snapshot, o.kind, o.place, o.said
 FROM obs o
 LEFT JOIN partner pt ON pt.id = o.partner AND pt.deleted_at IS NULL
 WHERE ($4 = '' OR o.partner = $4)
@@ -320,9 +323,10 @@ ORDER BY o.held_on, o.created_at, o.id`, staff, rules.PartnerDelivery, rules.Par
 		var o observation
 		var recommendation, snapshot, kind, place string
 		var planned *time.Time
-		if err := rows.Scan(&o.id, &o.partner, &o.partnerName, &o.held, &recommendation, &planned, &snapshot, &kind, &place); err != nil {
+		if err := rows.Scan(&o.id, &o.partner, &o.partnerName, &o.held, &recommendation, &planned, &snapshot, &kind, &place, &o.said); err != nil {
 			return nil, fmt.Errorf("partneroversight: reading the Regional Lead observations: %w", err)
 		}
+		o.recommendation = rules.ObservationRecommendations[recommendation]
 		// cce_leadership.services.training_label, then the recommendation.
 		when := "Undated"
 		if planned != nil {

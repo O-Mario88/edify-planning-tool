@@ -11,7 +11,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
   const targetUrl = new URL('/api/v1/quick-export', environment().gatewayUrl);
-  quickExportQuery(request.nextUrl).forEach((v, k) => targetUrl.searchParams.set(k, v));
+  // Whole, so a ticked list (one key given several times) keeps every tick.
+  targetUrl.search = quickExportQuery(request.nextUrl).toString();
 
   const res = await fetch(targetUrl.toString(), {
     headers: { Authorization: `Bearer ${token}` },

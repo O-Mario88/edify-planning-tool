@@ -5,6 +5,8 @@
  */
 import type { LocationReport } from '@/gen/edify/routes/v1/routes_pb';
 
+import { home, isUganda } from './home';
+
 export type ReportKind = 'wrong' | 'missing';
 
 /** A school with no usable point is reported missing; one with a point, wrong. */
@@ -17,18 +19,20 @@ export interface TypedPoint {
   readonly lng: number;
 }
 
-/** Uganda's extent with a margin, as the gateway checks it. */
-const BOUNDS = { minLat: -1.6, maxLat: 4.4, minLng: 29.4, maxLng: 35.2 };
+/** The country's extent with a margin, as the gateway checks it. */
+const BOUNDS = home().bounds;
 
 /** A typed latitude and longitude, or why they will not do. */
 export function parsePoint(latText: string, lngText: string): TypedPoint | string {
   const lat = Number(latText.trim());
   const lng = Number(lngText.trim());
   if (latText.trim() === '' || lngText.trim() === '' || Number.isNaN(lat) || Number.isNaN(lng)) {
-    return 'Type the latitude and longitude as numbers, like 0.347600 and 32.582500.';
+    return isUganda()
+      ? 'Type the latitude and longitude as numbers, like 0.347600 and 32.582500.'
+      : `Type the latitude and longitude as numbers, like ${((BOUNDS.minLat + BOUNDS.maxLat) / 2).toFixed(6)} and ${((BOUNDS.minLng + BOUNDS.maxLng) / 2).toFixed(6)}.`;
   }
   if ((lat === 0 && lng === 0) || lat < BOUNDS.minLat || lat > BOUNDS.maxLat || lng < BOUNDS.minLng || lng > BOUNDS.maxLng) {
-    return 'That point is not in Uganda. Check the latitude and longitude.';
+    return `That point is not in ${home().name}. Check the latitude and longitude.`;
   }
   return { lat, lng };
 }
@@ -53,7 +57,7 @@ export function sourceText(report: Pick<LocationReport, 'pointSource' | 'accurac
   return 'No point given';
 }
 
-const DATE = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Kampala' });
+const DATE = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: home().timeZone });
 
 /** "Paul N. on 14 Nov 2026". */
 export function reportedText(report: Pick<LocationReport, 'reportedByName' | 'reportedAt'>): string {

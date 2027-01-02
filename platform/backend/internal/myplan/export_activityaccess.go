@@ -55,15 +55,16 @@ func ReadActivityAccess(ctx context.Context, db schooldirectory.Querier, p auth.
 	return access, nil
 }
 
-// TitleWords is |title of a key's words ("in_progress": "In Progress").
-func TitleWords(key string) string { return detailTitle(key) }
+// TitleWords is a key as a heading: an activity type's own name, or the key's
+// words ("in_progress": "In Progress").
+func TitleWords(key string) string { return titled(key) }
 
 // ActivityVisible is can_view_record for a member of staff and one activity:
 // the Admin reads every one, the Country Director and the Regional Vice
 // President none (unless the country's settings let the Director), a country
 // reader the country's, the rest their own schools' and work.
 func ActivityVisible(ctx context.Context, db schooldirectory.Querier, p auth.Principal, id string, now time.Time) (bool, error) {
-	if p.ActiveRole == "RegionalVicePresident" || (p.ActiveRole == "CountryDirector" && !schooldirectory.DirectorReadsRecords()) {
+	if readsNoRecords(p) {
 		return false, nil
 	}
 	scope, err := schooldirectory.ResolveScope(ctx, db, p, now)
@@ -75,6 +76,24 @@ func ActivityVisible(ctx context.Context, db schooldirectory.Querier, p auth.Pri
 		return false, err
 	}
 	return mayView(ctx, db, p, scope, a, now)
+}
+
+// VisibleOf is ActivityVisible for many activities at once.
+func VisibleOf(ctx context.Context, db schooldirectory.Querier, p auth.Principal, scope schooldirectory.Scope, ids []string, now time.Time) (map[string]bool, error) {
+	open := map[string]bool{}
+	for _, id := range ids {
+		a, err := readDetailActivity(ctx, db, id, scope)
+		if err != nil {
+			return nil, err
+		}
+		if a == nil {
+			continue
+		}
+		if open[id], err = mayView(ctx, db, p, scope, a, now); err != nil {
+			return nil, err
+		}
+	}
+	return open, nil
 }
 
 // ActivityHolder is the partner an activity is given to and its school.

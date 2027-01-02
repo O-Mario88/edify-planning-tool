@@ -7,6 +7,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { KeptNote } from '../offline/KeptNote';
+import { useOffline } from '../offline/OfflineContext';
+import { GetHomeQueueResponseSchema, GetHomeResponseSchema, GetHomeTodoFiguresResponseSchema } from '../gen/edify/screens/v1/home_pb';
 import { ApiError } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
 import type {
@@ -54,6 +57,8 @@ export function HomeScreen({ onOpen }: HomeScreenProps) {
   const [queue, setQueue] = useState<QueueState | null>(null);
   const [queueError, setQueueError] = useState(false);
   const [error, setError] = useState('');
+  const { askKept } = useOffline();
+  const [keptAt, setKeptAt] = useState(0);
 
   const guard = useCallback(
     async (cause: unknown): Promise<boolean> => {
@@ -73,39 +78,58 @@ export function HomeScreen({ onOpen }: HomeScreenProps) {
 
   const loadQueue = useCallback(async () => {
     setQueueError(false);
-    try {
-      const answer = await api.getHomeQueue();
-      mergeFigures(answer.queueFigures);
-      setQueue({ rows: answer.priorityRows, total: answer.priorityTotal ?? null, hasPlan: answer.hasPlan });
-      if (answer.todoFiguresLater) {
-        const later = await api.getHomeTodoFigures();
+    let isShown = false;
+    let isLater = false;
+    const figuresLater = () =>
+      askKept('home-todos', GetHomeTodoFiguresResponseSchema, () => api.getHomeTodoFigures(), (later) => {
         mergeFigures(later.queueFigures);
         setQueue((current) => (current ? { ...current, total: later.priorityTotal } : current));
+      });
+    try {
+      await askKept('home-queue', GetHomeQueueResponseSchema, () => api.getHomeQueue(), (answer) => {
+        mergeFigures(answer.queueFigures);
+        setQueue({ rows: answer.priorityRows, total: answer.priorityTotal ?? null, hasPlan: answer.hasPlan });
+        isShown = true;
+        isLater = answer.todoFiguresLater;
+      });
+      if (isLater) {
+        await figuresLater();
       }
     } catch (cause) {
-      if (!(await guard(cause))) {
-        setQueueError(true);
+      if (await guard(cause)) {
+        return;
+      }
+      // What the phone kept stays on screen; only an empty card says it failed.
+      setQueueError(!isShown);
+      if (isLater) {
+        await figuresLater().catch(() => undefined);
       }
     }
-  }, [api, guard, mergeFigures]);
+  }, [api, askKept, guard, mergeFigures]);
 
   const load = useCallback(async () => {
     setError('');
     try {
-      const answer = await api.getHome();
-      if (answer.redirectUrl) {
-        onOpen(answer.redirectUrl, 'Schools');
-        return;
-      }
-      setHome(answer);
-      setFigures(answer.figures);
-      void loadQueue();
+      let isElsewhere = false;
+      await askKept('home', GetHomeResponseSchema, () => api.getHome(), (answer, at) => {
+        if (answer.redirectUrl) {
+          isElsewhere = true;
+          onOpen(answer.redirectUrl, 'Schools');
+          return;
+        }
+        setHome(answer);
+        setKeptAt(at);
+        // Figures the queue brings keep what they show until it brings them again.
+        setFigures((shown) => answer.figures.map((figure) => (figure.loading ? (shown.find((f) => f.key === figure.key) ?? figure) : figure)));
+      }, { isKeepable: (answer) => !answer.redirectUrl });
+      if (!isElsewhere) void loadQueue();
     } catch (cause) {
       if (!(await guard(cause))) {
         setError(describe(cause));
+        void loadQueue();
       }
     }
-  }, [api, guard, loadQueue, onOpen]);
+  }, [api, askKept, guard, loadQueue, onOpen]);
 
   useEffect(() => {
     void load();
@@ -133,6 +157,7 @@ export function HomeScreen({ onOpen }: HomeScreenProps) {
         queueError={queueError}
         onRetryQueue={() => void loadQueue()}
         onOpen={onOpen}
+        note={<KeptNote at={home ? keptAt : 0} isFailed={error !== ''} />}
       />
     );
   }
@@ -153,9 +178,10 @@ export function HomeScreen({ onOpen }: HomeScreenProps) {
           {greetingNow()}
           {home?.firstName ? `, ${home.firstName}` : ''}
         </Text>
+        <KeptNote at={home ? keptAt : 0} isFailed={error !== ''} />
       </View>
 
-      {error ? (
+      {error && !home ? (
         <View style={cardStyle}>
           <Empty title="Home did not load" copy={error} cta="Try again" onPress={() => void load()} />
         </View>

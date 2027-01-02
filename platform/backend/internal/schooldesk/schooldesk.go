@@ -58,6 +58,7 @@ func (s *Service) Routes() []desk.Route {
 		{Path: id + "/close-drawer", Gate: profileGate, Drawer: s.closeDrawer, Save: s.close},
 		{Path: id + "/close", Gate: profileGate, Drawer: s.closeDrawer, Save: s.close},
 		{Path: id + "/reopen", Gate: profileGate, Drawer: s.reopenDrawer, Save: s.reopen},
+		{Path: id + "/delete", Gate: profileGate, Roles: []string{"Admin"}, Denied: "Only an Admin can delete schools.", Drawer: s.removeSchoolDrawer, Save: s.removeSchool},
 		{Path: id + "/change-type", Gate: directoryGate, Drawer: s.typeDrawer, Save: s.changeType},
 		{Path: id + "/edit-drawer", Gate: directoryGate, Drawer: s.editDrawer, Save: s.edit},
 		{Path: "/clusters/([^/]+)/schools/([^/]+)/remove", Gate: planningGate, Drawer: s.removeDrawer, Save: s.remove},

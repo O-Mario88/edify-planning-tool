@@ -1,0 +1,230 @@
+[
+ {
+  "role": "CCEO",
+  "page": "/home",
+  "ms": [
+   237,
+   227,
+   246
+  ],
+  "median_ms": 237,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "CCEO",
+  "page": "/my-plan",
+  "ms": [
+   314,
+   276,
+   238
+  ],
+  "median_ms": 276,
+  "limit_ms": 1500,
+  "result": "PASS"
+ },
+ {
+  "role": "CCEO",
+  "page": "/planning",
+  "ms": [
+   252,
+   219,
+   209
+  ],
+  "median_ms": 219,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "CCEO",
+  "page": "/schools",
+  "ms": [
+   260,
+   195,
+   229
+  ],
+  "median_ms": 229,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "CCEO",
+  "page": "/my-targets",
+  "ms": [
+   220,
+   243,
+   287
+  ],
+  "median_ms": 243,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "CCEO",
+  "page": "/todos",
+  "ms": [
+   274,
+   271,
+   236
+  ],
+  "median_ms": 271,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "Program Lead",
+  "page": "/dashboard",
+  "ms": [
+   598,
+   610,
+   623
+  ],
+  "median_ms": 610,
+  "limit_ms": 2000,
+  "result": "PASS"
+ },
+ {
+  "role": "Program Lead",
+  "page": "/fund-approvals",
+  "ms": [
+   220,
+   241,
+   209
+  ],
+  "median_ms": 220,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "Program Lead",
+  "page": "/team-planning-oversight",
+  "ms": [
+   304,
+   322,
+   332
+  ],
+  "median_ms": 322,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "CountryDirector",
+  "page": "/country-planning-oversight",
+  "ms": [
+   368,
+   340,
+   466
+  ],
+  "median_ms": 368,
+  "limit_ms": 2000,
+  "result": "PASS"
+ },
+ {
+  "role": "CountryDirector",
+  "page": "/budget",
+  "ms": [
+   268,
+   241,
+   259
+  ],
+  "median_ms": 259,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "CountryDirector",
+  "page": "/reports",
+  "ms": [
+   288,
+   218,
+   256
+  ],
+  "median_ms": 256,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "RegionalVicePresident",
+  "page": "/dashboard",
+  "ms": [
+   241,
+   286,
+   332
+  ],
+  "median_ms": 286,
+  "limit_ms": 2000,
+  "result": "PASS"
+ },
+ {
+  "role": "Accountant",
+  "page": "/disbursements",
+  "ms": [
+   259,
+   220,
+   203
+  ],
+  "median_ms": 220,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "Accountant",
+  "page": "/accounts/batch-payments",
+  "ms": [
+   225,
+   230,
+   195
+  ],
+  "median_ms": 225,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "ImpactAssessment",
+  "page": "/ia/dashboard",
+  "ms": [
+   531,
+   546,
+   498
+  ],
+  "median_ms": 531,
+  "limit_ms": 2000,
+  "result": "PASS"
+ },
+ {
+  "role": "ImpactAssessment",
+  "page": "/ia/verification",
+  "ms": [
+   239,
+   218,
+   208
+  ],
+  "median_ms": 218,
+  "limit_ms": 1000,
+  "result": "PASS"
+ },
+ {
+  "role": "HumanResources",
+  "page": "/dashboard",
+  "ms": [
+   246,
+   328,
+   317
+  ],
+  "median_ms": 317,
+  "limit_ms": 2000,
+  "result": "PASS"
+ },
+ {
+  "role": "HumanResources",
+  "page": "/leave/approvals",
+  "ms": [
+   212,
+   218,
+   271
+  ],
+  "median_ms": 218,
+  "limit_ms": 1000,
+  "result": "PASS"
+ }
+]

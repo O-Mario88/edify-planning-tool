@@ -1,0 +1,44 @@
+[
+ {
+  "check": "The server is killed in the middle of saves",
+  "did": "400 saves, 16 at a time; the process killed (SIGKILL) after 60 answers, then started again",
+  "saw": "62 saves were confirmed and 62 of them are kept; 0 more were kept whose answer was lost; 0 kept twice; 0 kept without their audit line; ready again 0.43 s after starting",
+  "result": "PASS"
+ },
+ {
+  "check": "The country's database restarts under readers",
+  "did": "4 people reading and 2 saving while PostgreSQL restarted (2.3 s)",
+  "saw": "263 pages asked, 96 refused with ['Something went wrong on our side. Please try again.']; pages answered again 0.09 s after the database came back, with no restart of the server; 1783 saves confirmed, 0 of them missing",
+  "result": "PASS"
+ },
+ {
+  "check": "Redis stops and comes back empty",
+  "did": "Redis killed under a running server, five pages opened, Redis started again with nothing in it",
+  "saw": "page before 200; five pages without Redis [200, 200, 200, 200, 200] in 0.8 s together; page after 200",
+  "result": "PASS"
+ },
+ {
+  "check": "The analytics helper is off",
+  "did": "Ten pages opened with nothing at its address",
+  "saw": "{'CCEO /my-plan': 200, 'CCEO /planning': 200, 'CCEO /my-targets': 200, 'Program Lead /dashboard': 200, 'Program Lead /fund-approvals': 200, 'Accountant /disbursements': 200, 'CountryDirector /country-planning-oversight/': 200, 'CountryDirector /reports': 200, 'ImpactAssessment /ia/dashboard/': 200, 'ImpactAssessment /ia/verification/': 200}",
+  "result": "PASS"
+ },
+ {
+  "check": "An upload is cut half way",
+  "did": "200 KB of a 900 KB photo sent, then the line dropped",
+  "saw": "files waiting before 0, after 0; the next page answers 200",
+  "result": "PASS"
+ },
+ {
+  "check": "A session has ended",
+  "did": "A page opened with a session one minute over, and with a changed one",
+  "saw": "401 “Your session has expired. Please sign in again.”; 401",
+  "result": "PASS"
+ },
+ {
+  "check": "The server is stopped for a new release",
+  "did": "Asked to stop (SIGTERM) while four slow pages were being read",
+  "saw": "the four answered [200, 200, 200, 200]",
+  "result": "PASS"
+ }
+]

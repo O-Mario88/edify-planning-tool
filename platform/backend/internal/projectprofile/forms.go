@@ -11,6 +11,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -107,7 +108,7 @@ func (s *Service) editDrawer(ctx context.Context, pr project) (*screensv1.PageDr
 			item(&screensv1.DrawerField{Name: "code", Label: "Stable project code", Kind: "text", Value: pr.code, Placeholder: "SP-…", MaxLength: proto.Int32(64)}),
 			item(&screensv1.DrawerField{Name: "category", Label: "Category", Kind: "select", Value: pr.category, Required: true, Options: options(rules.Categories)}),
 			item(&screensv1.DrawerField{Name: "schoolFocus", Label: "School focus", Kind: "select", Value: pr.focus, Required: true, Options: options(rules.SchoolFocuses)}),
-			item(&screensv1.DrawerField{Name: "budgetCeilingUgx", Label: "Budget ceiling (UGX)", Kind: "number", Value: ceiling, Min: proto.Float64(0), Step: proto.Float64(1)}),
+			item(&screensv1.DrawerField{Name: "budgetCeilingUgx", Label: "Budget ceiling (" + homecountry.Currency + ")", Kind: "number", Value: ceiling, Min: proto.Float64(0), Step: proto.Float64(1)}),
 			item(&screensv1.DrawerField{Name: "measurementStartFy", Label: "Measurement start FY", Kind: "text", Value: pr.startFY, Placeholder: "2027"}),
 			item(&screensv1.DrawerField{Name: "measurementEndFy", Label: "Measurement end FY", Kind: "text", Value: pr.endFY, Placeholder: "2028"}),
 			item(&screensv1.DrawerField{Name: "targetInterventions", Label: "Target interventions", Kind: "checklist", Required: true,

@@ -61,6 +61,8 @@ func TestAnOldAddressLeadsToAPageThatOpens(t *testing.T) {
 		{"cceo", "/analytics/school-closures", "refused"},
 		{"partner", "/partner/today", "/partner/assigned-schools"},
 		{"cceo", "/partners/create", "/partners"},
+		{"mfi-admin", "/mfi-portal", "/mfi-portal/dashboard"},
+		{"rvp", "/rvp/approvals", "/budget"},
 	} {
 		if got := r.leadsTo(c.who, c.address); got != c.to {
 			t.Errorf("%s at %s is sent to %q; want %q", c.who, c.address, got, c.to)

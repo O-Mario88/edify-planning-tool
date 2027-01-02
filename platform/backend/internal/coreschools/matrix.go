@@ -171,6 +171,14 @@ WHERE school_id = ANY($1) AND status IS DISTINCT FROM $2 GROUP BY school_id`, pk
 	}
 	gateRules := schoolprofile.GateRules()
 	core := gateRules.Core
+	asked := make([]visitgate.School, len(list))
+	for i, sc := range list {
+		asked[i] = visitgate.School{ID: sc.id, Code: sc.code, Name: sc.name, Type: sc.schoolType}
+	}
+	gates, err := visitgate.OfMany(ctx, db, gateRules, asked, fy, pg.operational)
+	if err != nil {
+		return nil, err
+	}
 	out := []row{}
 	for _, sc := range list {
 		r := row{school: sc, assessment: cells[sc.id], partnerCount: partners[sc.id], extraGroupTrainings: extra[sc.id]}
@@ -232,10 +240,7 @@ WHERE school_id = ANY($1) AND status IS DISTINCT FROM $2 GROUP BY school_id`, pk
 				break
 			}
 		}
-		if r.gate, err = visitgate.Of(ctx, db, gateRules, visitgate.School{ID: sc.id, Code: sc.code, Name: sc.name, Type: sc.schoolType},
-			fy, pg.operational); err != nil {
-			return nil, err
-		}
+		r.gate = gates[sc.id]
 		out = append(out, r)
 	}
 	return out, nil
@@ -432,7 +437,7 @@ func (pg *page) record(r row) *screensv1.PageBlock {
 		Href: "/core-schools/schedule-activity?school_id=" + r.code}}
 	split := r.gate.Split
 	caps := schoolprofile.GateRules().Core.Caps
-	if r.available && split.StaffTrainings < caps.StaffTrainings {
+	if r.available && split.StaffTrainings < caps.StaffTrainings && !SchedulesVisitsOnly(pg.p.ActiveRole) {
 		actions = append(actions, &screensv1.PageAction{Key: "menu", Label: "Training", Enabled: true, Drawer: true,
 			Href: "/core-schools/schedule-training?school_id=" + r.code})
 	}

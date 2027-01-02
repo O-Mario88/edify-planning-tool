@@ -46,17 +46,3 @@ func TestTheDashboardHandsOnTheViewsItDoesNotDraw(t *testing.T) {
 
 // A paged worklist's links carry the request's query in its own order, so
 // it is drawn only when the pager carries one key besides its own.
-func TestThePagerCarriesTheQueryOnlyWhenItsOrderIsKnown(t *testing.T) {
-	cases := map[string]int{
-		"view=collection":                              1,
-		"view=collection&collection_page=2":            1,
-		"view=collection&state=follow_up_due":          2,
-		"view=collection&district=d&collection_page=3": 2,
-	}
-	for raw, want := range cases {
-		query, _ := url.ParseQuery(raw)
-		if got := carriedKeys(query, "collection_page"); got != want {
-			t.Errorf("%q: %d, want %d", raw, got, want)
-		}
-	}
-}

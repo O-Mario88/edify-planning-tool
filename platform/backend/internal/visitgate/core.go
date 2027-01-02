@@ -94,53 +94,49 @@ func (s *CoreSplit) add(kind, delivery string) {
 	}
 }
 
-// splitOf is package_splits for one Core school, the hand-over leftOut
-// (exclude_assignment_id) not counted.
-func splitOf(ctx context.Context, q Querier, r Rules, school School, fy, operational string, outside []string,
-	leftOut string) (CoreSplit, error) {
+// splitsOf is package_splits: each Core school's split by its id, the
+// hand-over leftOut (exclude_assignment_id) not counted.
+func splitsOf(ctx context.Context, q Querier, r Rules, schools []School, fy, operational string, outside []string,
+	leftOut string) (map[string]*CoreSplit, error) {
 	c := r.Core
-	var split CoreSplit
-	rows, err := q.Query(ctx, `
-SELECT id, fy FROM core_plan WHERE school_id = $1 AND NOT (status = ANY($2)) ORDER BY id`, school.Code, c.PlanClosedStatuses)
+	splits, codes := make(map[string]*CoreSplit, len(schools)), make([]string, 0, len(schools))
+	for _, school := range schools {
+		splits[school.ID] = &CoreSplit{}
+		codes = append(codes, school.Code)
+	}
+	plans, hasPlans, err := readPlans(ctx, q, codes, c.PlanClosedStatuses, fy)
 	if err != nil {
-		return split, fmt.Errorf("visitgate: reading the Core plans: %w", err)
+		return nil, err
 	}
-	planID, hasPlans := "", false
-	for rows.Next() {
-		var id, planFY string
-		if err := rows.Scan(&id, &planFY); err != nil {
-			rows.Close()
-			return split, err
-		}
-		hasPlans = true
-		if planFY == fy && planID == "" {
-			planID = id
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return split, err
-	}
-	switch {
-	case planID != "":
-	case hasPlans && fy >= operational:
+	packaged, planned, schoolOf := []string{}, []string{}, map[string]string{}
+	for _, school := range schools {
+		plan := plans[school.Code]
 		// PACKAGE_NOT_MADE_YET: the split applies; there are no slots yet.
-	default:
-		return split, nil
+		if plan == "" && (!hasPlans[school.Code] || fy < operational) {
+			continue
+		}
+		splits[school.ID].HasPackage = true
+		packaged = append(packaged, school.ID)
+		if plan != "" {
+			planned = append(planned, plan)
+			schoolOf[plan] = school.ID
+		}
 	}
-	split.HasPackage = true
+	if len(packaged) == 0 {
+		return splits, nil
+	}
 
 	// 1. The visits and trainings at the school dated in the year, with the
 	//    existing query's joins (a visit paired with two trainings is two
 	//    rows there, and so here).
 	work, err := q.Query(ctx, `
-SELECT COALESCE(a.activity_type, ''), COALESCE(a.purpose_type, ''), COALESCE(a.delivery_type, '')
+SELECT a.school_id, COALESCE(a.activity_type, ''), COALESCE(a.purpose_type, ''), COALESCE(NULLIF(a.delivery_type, ''), 'staff')
 FROM activity a
 LEFT JOIN activity_catalogue_item t5 ON t5.id = a.training_course_id
 LEFT JOIN activity_catalogue_item ci ON ci.id = a.catalogue_item_id
 LEFT JOIN activity t6 ON t6.paired_school_visit_id = a.id
 LEFT JOIN activity_catalogue_item t7 ON t7.id = t6.training_course_id
-WHERE a.deleted_at IS NULL AND a.fy = $1 AND a.school_id = $2
+WHERE a.deleted_at IS NULL AND a.fy = $1 AND a.school_id = ANY($2)
   AND ((a.activity_type = ANY($3) AND a.cluster_id IS NULL
         AND NOT (a.purpose_type = ANY($4) AND a.purpose_type IS NOT NULL))
     OR ((a.activity_type = ANY($5) OR a.purpose_type = ANY($6))
@@ -153,95 +149,114 @@ WHERE a.deleted_at IS NULL AND a.fy = $1 AND a.school_id = $2
         OR (ci.universal_training AND ci.universal_training IS NOT NULL)
         OR (t7.universal_training AND t7.universal_training IS NOT NULL))
   AND NOT (a.status = ANY($11))`,
-		fy, school.ID,
+		fy, packaged,
 		append(append([]string{}, c.PackageVisitTypes...), c.PackageTrainingTypes...),
 		append([]string{r.CompanionPurpose}, c.NonPackageVisitPurposes...),
 		c.DataCollectionVisitTypes, c.DataCollectionVisitPurposes, c.OutreachVisitTypes,
 		append([]string{r.CompanionPurpose}, c.OutreachVisitPurposes...),
 		r.CompanionPurpose, outside, c.UncreditedStatuses)
 	if err != nil {
-		return split, fmt.Errorf("visitgate: reading the package's work: %w", err)
+		return nil, fmt.Errorf("visitgate: reading the package's work: %w", err)
 	}
+	defer work.Close()
 	for work.Next() {
-		var kind, purpose, delivery string
-		if err := work.Scan(&kind, &purpose, &delivery); err != nil {
-			work.Close()
-			return split, err
+		var school, kind, purpose, delivery string
+		if err := work.Scan(&school, &kind, &purpose, &delivery); err != nil {
+			return nil, fmt.Errorf("visitgate: reading the package's work: %w", err)
 		}
-		if delivery == "" {
-			delivery = "staff"
-		}
-		split.add(slotKind(r, kind, purpose, delivery), delivery)
+		splits[school].add(slotKind(r, kind, purpose, delivery), delivery)
 	}
 	work.Close()
 	if err := work.Err(); err != nil {
-		return split, err
+		return nil, fmt.Errorf("visitgate: reading the package's work: %w", err)
 	}
 
 	// 2. Group trainings in the package's training slots: what a session
 	//    holds is what it counts.
-	if planID != "" {
+	if len(planned) > 0 {
 		held, err := q.Query(ctx, `
-SELECT COALESCE(a.delivery_type, '')
+SELECT sl.core_plan_id, COALESCE(a.delivery_type, '')
 FROM core_activity_slot sl
 JOIN activity a ON a.id = sl.activity_id
 LEFT JOIN activity_catalogue_item t5 ON t5.id = a.training_course_id
 LEFT JOIN activity_catalogue_item ci ON ci.id = a.catalogue_item_id
-WHERE sl.core_plan_id = $1 AND sl.activity_type = 'training' AND sl.activity_id IS NOT NULL AND sl.activity_id <> ''
+WHERE sl.core_plan_id = ANY($1) AND sl.activity_type = 'training' AND sl.activity_id IS NOT NULL AND sl.activity_id <> ''
   AND a.cluster_id IS NOT NULL AND a.activity_type = ANY($2) AND a.deleted_at IS NULL
   AND NOT (a.project_id = ANY($3) AND a.project_id IS NOT NULL)
   AND NOT ((t5.universal_training AND t5.universal_training IS NOT NULL)
         OR (ci.universal_training AND ci.universal_training IS NOT NULL)
         OR EXISTS (SELECT 1 FROM activity t6 JOIN activity_catalogue_item t7 ON t7.id = t6.training_course_id
                    WHERE t6.paired_school_visit_id = a.id AND t7.universal_training))
-  AND NOT (a.status = ANY($4))`, planID, c.ClusterTrainingTypes, outside, c.UncreditedStatuses)
+  AND NOT (a.status = ANY($4))`, planned, c.ClusterTrainingTypes, outside, c.UncreditedStatuses)
 		if err != nil {
-			return split, fmt.Errorf("visitgate: reading the package's group trainings: %w", err)
+			return nil, fmt.Errorf("visitgate: reading the package's group trainings: %w", err)
 		}
+		defer held.Close()
 		for held.Next() {
-			var delivery string
-			if err := held.Scan(&delivery); err != nil {
-				held.Close()
-				return split, err
+			var plan, delivery string
+			if err := held.Scan(&plan, &delivery); err != nil {
+				return nil, fmt.Errorf("visitgate: reading the package's group trainings: %w", err)
 			}
-			split.add(kindTraining, delivery)
+			splits[schoolOf[plan]].add(kindTraining, delivery)
 		}
 		held.Close()
 		if err := held.Err(); err != nil {
-			return split, err
+			return nil, fmt.Errorf("visitgate: reading the package's group trainings: %w", err)
 		}
 	}
 
 	// 3. Hand-overs waiting to be dated: the running year's.
-	if fy == operational {
-		handovers, err := q.Query(ctx, `
-SELECT COALESCE(pa.project_id, ''), COALESCE(pa.support_type, ''), COALESCE(pa.visit_number, '') <> '',
+	if fy != operational {
+		return splits, nil
+	}
+	handovers, err := q.Query(ctx, `
+SELECT pa.school_id, COALESCE(pa.project_id, ''), COALESCE(pa.support_type, ''), COALESCE(pa.visit_number, '') <> '',
   COALESCE(pa.training_number, '') <> '', COALESCE(pa.purpose_of_visit, ''), COALESCE(pa.expected_activity_type, ''),
   COALESCE(ci.is_training_course AND ci.universal_training, false)
 FROM partner_assignment pa
 LEFT JOIN activity_catalogue_item ci ON ci.id = pa.training_course_id
-WHERE pa.school_id = $1 AND pa.status = ANY($2) AND pa.id <> $3`, school.ID, r.UnscheduledHandoverStatuses, leftOut)
-		if err != nil {
-			return split, fmt.Errorf("visitgate: reading the package's hand-overs: %w", err)
+WHERE pa.school_id = ANY($1) AND pa.status = ANY($2) AND pa.id <> $3`, packaged, r.UnscheduledHandoverStatuses, leftOut)
+	if err != nil {
+		return nil, fmt.Errorf("visitgate: reading the package's hand-overs: %w", err)
+	}
+	defer handovers.Close()
+	for handovers.Next() {
+		var school string
+		var h handover
+		if err := handovers.Scan(&school, &h.project, &h.support, &h.visitNumber, &h.trainingNumber, &h.purpose, &h.expected, &h.universal); err != nil {
+			return nil, fmt.Errorf("visitgate: reading the package's hand-overs: %w", err)
 		}
-		defer handovers.Close()
-		for handovers.Next() {
-			var h handover
-			if err := handovers.Scan(&h.project, &h.support, &h.visitNumber, &h.trainingNumber, &h.purpose, &h.expected, &h.universal); err != nil {
-				return split, err
-			}
-			switch assignmentKind(r, h, outside) {
-			case kindVisit:
-				split.PartnerPendingVisits++
-			case kindTraining:
-				split.PartnerPendingTrainings++
-			}
-		}
-		if err := handovers.Err(); err != nil {
-			return split, err
+		switch assignmentKind(r, h, outside) {
+		case kindVisit:
+			splits[school].PartnerPendingVisits++
+		case kindTraining:
+			splits[school].PartnerPendingTrainings++
 		}
 	}
-	return split, nil
+	return splits, handovers.Err()
+}
+
+// readPlans is each School ID's live plan of the year (the first), and
+// whether the school has a live plan of any year.
+func readPlans(ctx context.Context, q Querier, codes, closed []string, fy string) (map[string]string, map[string]bool, error) {
+	rows, err := q.Query(ctx, `
+SELECT school_id, id, fy FROM core_plan WHERE school_id = ANY($1) AND NOT (status = ANY($2)) ORDER BY id`, codes, closed)
+	if err != nil {
+		return nil, nil, fmt.Errorf("visitgate: reading the Core plans: %w", err)
+	}
+	defer rows.Close()
+	plans, has := map[string]string{}, map[string]bool{}
+	for rows.Next() {
+		var code, id, year string
+		if err := rows.Scan(&code, &id, &year); err != nil {
+			return nil, nil, fmt.Errorf("visitgate: reading the Core plans: %w", err)
+		}
+		has[code] = true
+		if year == fy && plans[code] == "" {
+			plans[code] = id
+		}
+	}
+	return plans, has, rows.Err()
 }
 
 // slotKind is package_credit.slot_kind_for at a school (no cluster).
@@ -351,12 +366,41 @@ func SplitOf(ctx context.Context, q Querier, r Rules, school School, fy, operati
 // SplitWithout is SplitOf with one hand-over left out: the one being dated,
 // which already holds its place in the split it is checked against.
 func SplitWithout(ctx context.Context, q Querier, r Rules, school School, fy, operational, handOver string) (CoreSplit, error) {
-	if ruleFor(r, school.Type) != "core" {
-		return CoreSplit{}, nil
-	}
-	outside, err := projectsOutsideSSA(ctx, q, r)
+	splits, err := splitsWithout(ctx, q, r, []School{school}, fy, operational, handOver)
 	if err != nil {
 		return CoreSplit{}, err
 	}
-	return splitOf(ctx, q, r, school, fy, operational, outside, handOver)
+	return splits[school.ID], nil
+}
+
+// SplitsOf is package_splits(schools, fy): each Core school's split by its
+// id, in the same few reads whatever the number of schools. Any other
+// school's is empty.
+func SplitsOf(ctx context.Context, q Querier, r Rules, schools []School, fy, operational string) (map[string]CoreSplit, error) {
+	return splitsWithout(ctx, q, r, schools, fy, operational, "")
+}
+
+func splitsWithout(ctx context.Context, q Querier, r Rules, schools []School, fy, operational, handOver string) (map[string]CoreSplit, error) {
+	core := []School{}
+	for _, s := range schools {
+		if ruleFor(r, s.Type) == "core" {
+			core = append(core, s)
+		}
+	}
+	out := make(map[string]CoreSplit, len(core))
+	if len(core) == 0 {
+		return out, nil
+	}
+	outside, err := projectsOutsideSSA(ctx, q, r)
+	if err != nil {
+		return nil, err
+	}
+	splits, err := splitsOf(ctx, q, r, core, fy, operational, outside, handOver)
+	if err != nil {
+		return nil, err
+	}
+	for id, s := range splits {
+		out[id] = *s
+	}
+	return out, nil
 }

@@ -15,13 +15,27 @@ import type { GpsFix, GpsPolicy, GpsSample } from './gpsMath';
 
 export type GpsProblem = 'denied' | 'blocked' | 'services_off' | 'approximate' | 'no_fix' | 'error';
 
+/**
+ * Android's Google Location Accuracy finds a position from Wi-Fi and phone
+ * masts. With it off, expo-location would show Google's own dialog and refuse
+ * to read anything until it was accepted; without the dialog it reads the
+ * satellites, which is all a school's point needs.
+ */
+export const WITHOUT_ACCURACY_PROMPT = { mayShowUserSettingsDialog: false } as const;
+
+/** What to change on an Android phone when the satellites alone do not answer. */
+const TURN_ON_ACCURACY =
+  Platform.OS === 'android'
+    ? ' If it still fails, turn on Location Accuracy: Settings, Location, Location services, Google Location Accuracy.'
+    : '';
+
 export const PROBLEM_TEXT: Record<GpsProblem, string> = {
   denied: 'Location was not allowed. Edify needs it only while you capture a school’s location.',
   blocked: 'Location is turned off for Edify. Allow it in Settings, then try again.',
   services_off: 'Location services are off on this phone. Turn them on, then try again.',
   approximate: 'Only approximate location is allowed for Edify. Allow precise location in Settings to capture a school.',
-  no_fix: 'No GPS reading came. Move into the open, away from buildings and trees, and try again.',
-  error: 'The phone’s GPS could not be read. Please try again.',
+  no_fix: 'No GPS reading came. Move into the open, away from buildings and trees, and try again.' + TURN_ON_ACCURACY,
+  error: 'The phone’s GPS could not be read. Please try again.' + TURN_ON_ACCURACY,
 };
 
 /** Checks, and asks for, what a capture needs; null when all is well. */
@@ -74,7 +88,7 @@ export function captureGps(policy: GpsPolicy, onProgress: (samples: readonly Gps
     finish = resolve;
     timer = setTimeout(end, CAPTURE_TIMEOUT_MS);
     Location.watchPositionAsync(
-      { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0, mayShowUserSettingsDialog: true },
+      { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0, ...WITHOUT_ACCURACY_PROMPT },
       (location) => {
         samples.push({
           lat: location.coords.latitude,

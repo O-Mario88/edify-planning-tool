@@ -1,6 +1,10 @@
 package routeplan
 
-import "math"
+import (
+	"math"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+)
 
 // LatLng is a point on the map.
 type LatLng struct {
@@ -8,11 +12,11 @@ type LatLng struct {
 	Lng float64 `json:"lng"`
 }
 
-// Uganda's extent with a margin: a stored point outside it, or at 0,0, is
+// The country's extent with a margin: a stored point outside it, or at 0,0, is
 // taken as a data-entry error and the school is flagged, never placed.
-const (
-	minLat, maxLat = -1.6, 4.4
-	minLng, maxLng = 29.4, 35.2
+var (
+	minLat, maxLat = homecountry.Current().Bounds.MinLat, homecountry.Current().Bounds.MaxLat
+	minLng, maxLng = homecountry.Current().Bounds.MinLng, homecountry.Current().Bounds.MaxLng
 )
 
 // Location statuses a pin carries.
@@ -67,21 +71,28 @@ func StraightMeters(a, b LatLng) int64 {
 // Bounds is a geographic bounding box (degrees).
 type Bounds struct{ MinLat, MaxLat, MinLng, MaxLng float64 }
 
-// CountryBounds holds the geographic envelopes for Edify Global's four
-// registered countries (UG, KE, RW, ET) with a small border margin.
-var CountryBounds = map[string]Bounds{
-	"UG": {MinLat: -1.6, MaxLat: 4.4, MinLng: 29.4, MaxLng: 35.2},
-	"KE": {MinLat: -4.8, MaxLat: 5.2, MinLng: 33.8, MaxLng: 42.0},
-	"RW": {MinLat: -2.9, MaxLat: -1.0, MinLng: 28.8, MaxLng: 31.0},
-	"ET": {MinLat: 3.3, MaxLat: 15.0, MinLng: 32.9, MaxLng: 48.1},
+// CountryBounds holds the geographic envelopes a point is checked against,
+// with a small border margin: the four countries first registered, and this
+// copy's own country from its settings, whatever it is.
+var CountryBounds = countryBounds()
+
+func countryBounds() map[string]Bounds {
+	all := map[string]Bounds{
+		"UG": {MinLat: -1.6, MaxLat: 4.4, MinLng: 29.4, MaxLng: 35.2},
+		"KE": {MinLat: -4.8, MaxLat: 5.2, MinLng: 33.8, MaxLng: 42.0},
+		"RW": {MinLat: -2.9, MaxLat: -1.0, MinLng: 28.8, MaxLng: 31.0},
+		"ET": {MinLat: 3.3, MaxLat: 15.0, MinLng: 32.9, MaxLng: 48.1},
+	}
+	all[homecountry.Code] = Bounds(homecountry.Current().Bounds)
+	return all
 }
 
 // CheckForCountry validates a point against countryCode's bounding box (falling
-// back to Uganda if countryCode is empty or unknown).
+// back to the home country if countryCode is empty or unknown).
 func CheckForCountry(countryCode string, lat, lng float64, status string) (LatLng, string) {
 	b, ok := CountryBounds[countryCode]
 	if !ok {
-		b = CountryBounds["UG"]
+		b = CountryBounds[homecountry.Code]
 	}
 	if math.IsNaN(lat) || math.IsNaN(lng) || (lat == 0 && lng == 0) ||
 		lat < b.MinLat || lat > b.MaxLat || lng < b.MinLng || lng > b.MaxLng {

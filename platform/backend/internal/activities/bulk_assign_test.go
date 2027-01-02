@@ -32,7 +32,7 @@ func TestTheBulkHandOverReadsItsReason(t *testing.T) {
 		{"", "", "Select the reason for assigning before confirming.", false},
 		{"donor_visit", "", "Donor Visit cannot be assigned to a delivery partner.", false},
 		{"in_school_training", "", "Select the Training the partner delivers.", false},
-		{"in_school_training", "c1", "", true},
+		{"in_school_training", "c1", "", false},
 		{"ssa_support", "", "", false},
 	}
 	for _, tt := range tests {

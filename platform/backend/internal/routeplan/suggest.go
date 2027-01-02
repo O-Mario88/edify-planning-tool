@@ -94,13 +94,17 @@ func (s *Service) suggestAround(ctx context.Context, p auth.Principal, pts []Lat
 	fy := schooldirectory.OperationalFY(now)
 	rules := schoolprofile.GateRules()
 	eligible := []candidate{}
-	for _, c := range cands[:min(len(cands), shortlist)] {
-		g, err := visitgate.Of(ctx, s.db, rules, visitgate.School{ID: c.sc.pin.SchoolId, Code: c.sc.pin.Code, Name: c.sc.pin.Name,
-			Type: typeOf(c.sc)}, fy, fy)
-		if err != nil {
-			return nil, err
-		}
-		if g.StaffCanSchedule {
+	cands = cands[:min(len(cands), shortlist)]
+	asked := make([]visitgate.School, len(cands))
+	for i, c := range cands {
+		asked[i] = visitgate.School{ID: c.sc.pin.SchoolId, Code: c.sc.pin.Code, Name: c.sc.pin.Name, Type: typeOf(c.sc)}
+	}
+	gates, err := visitgate.OfMany(ctx, s.db, rules, asked, fy, fy)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range cands {
+		if g := gates[c.sc.pin.SchoolId]; g.StaffCanSchedule {
 			c.gate = g
 			eligible = append(eligible, c)
 		}
@@ -124,7 +128,7 @@ func (s *Service) suggestAround(ctx context.Context, p auth.Principal, pts []Lat
 		if !c.gate.HasSSA {
 			label, reason = "High Priority", "No confirmed SSA for FY"+fy+"; eligible for a support visit, near "+nearWhat+"."
 		}
-		fits := int64(used)+c.addedSec/60+int64(Rules.Day.VisitMinutes) <= int64(Rules.Day.AvailableMinutes-Rules.Day.BufferMinutes)
+		fits := int64(used)+c.addedSec/60+int64(Rules.Day.VisitMinutes) <= int64(Rules.Day.WorkMinutes-Rules.Day.BufferMinutes)
 		if !fits {
 			reason += " Adding it would run past the working day."
 		}

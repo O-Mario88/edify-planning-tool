@@ -30,6 +30,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -81,7 +83,7 @@ var rules = func() (r struct {
 	// FundAllocationRoles open the Consolidated Fund Allocation.
 	FundAllocationRoles []string `json:"fund_allocation_roles"`
 }) {
-	if err := json.Unmarshal(rulesJSON, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &r); err != nil {
 		panic(fmt.Sprintf("budgetpage: rules.json: %v", err))
 	}
 	if len(r.Roles) == 0 || len(r.NonFundableStatuses) == 0 || len(r.FundAllocationRoles) == 0 {
@@ -132,7 +134,7 @@ func pyTitle(s string) string {
 }
 
 // ugx is the template's ugx filter over a whole number of shillings.
-func ugx(n int64) string { return inCurrency("UGX", n) }
+func ugx(n int64) string { return inCurrency(homecountry.Currency, n) }
 
 // inCurrency is the ugx filter for any currency: its ISO code, then the
 // whole amount with thousands separators (docs/migration/80, §18).
@@ -158,7 +160,7 @@ func activities(n int) string {
 
 // ugxCompact is apps.core.metrics.format_ugx_compact: UGX 1.2M, UGX 850K,
 // UGX 640, to Python's float formatting.
-func ugxCompact(n int64) string { return compactIn("UGX", n) }
+func ugxCompact(n int64) string { return compactIn(homecountry.Currency, n) }
 
 // compactIn is format_ugx_compact for any currency.
 func compactIn(code string, n int64) string {

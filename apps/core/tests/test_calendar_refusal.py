@@ -1,12 +1,12 @@
 """A door that only asks the calendar in order to refuse does not read it
-while the calendar cannot refuse.
+while the calendar cannot refuse, but for a public holiday.
 
 Since the owner lifted the calendar restrictions (2026-09-30) a Sunday, a
 holiday, a blackout date and a staff member's leave are warnings
 (`CALENDAR_BLOCKS_REFUSE` off). Create, reschedule, a partner's date and a
 visit joining a day still read all of it, seven statements a time and two to
-four times a save, to learn that nothing was refused. `refusal` answers them
-without reading; with the switch on it is `check`, as before.
+four times a save, to learn that nothing was refused. `refusal` reads the
+holidays alone, the one thing that still refuses (owner, 2026-12-26); with the switch on it is `check`, as before.
 """
 
 from __future__ import annotations
@@ -16,13 +16,14 @@ from unittest import mock
 
 from django.test import TestCase
 
-from apps.accounts.models import StaffProfile, User
+from apps.accounts.models import CalendarBlock, StaffProfile, User
 from apps.core import calendar_policy
 from apps.core.calendar_policy import SchedulingPolicyService
 from apps.core.rbac import EdifyRole
 
 SUNDAY = date(2026, 8, 2)
 MONDAY = date(2026, 8, 3)
+INDEPENDENCE_DAY = date(2026, 10, 9)
 
 
 class RefusalTest(TestCase):
@@ -42,9 +43,32 @@ class RefusalTest(TestCase):
 
     def test_while_the_calendar_only_warns_nothing_is_read(self):
         self.assertFalse(calendar_policy.CALENDAR_BLOCKS_REFUSE)
-        with self.assertNumQueries(0):
+        # Only the public holidays are read: three statements, not the person,
+        # the leave and the week's work as well.
+        with self.assertNumQueries(3):
             self.assertEqual(SchedulingPolicyService.refusal(self.staff.id, SUNDAY), [])
-            self.assertEqual(SchedulingPolicyService.refusal(None, SUNDAY), [])
+
+    def test_a_public_holiday_is_refused_while_the_rest_only_warns(self):
+        """Owner, 2026-12-26: "but block public holidays completely"."""
+        said = "This date is a public holiday: Independence Day."
+        self.assertEqual(
+            SchedulingPolicyService.refusal(self.staff.id, INDEPENDENCE_DAY), [said]
+        )
+        verdict = SchedulingPolicyService.check(self.user, INDEPENDENCE_DAY)
+        self.assertEqual((verdict["status"], verdict["blockers"]), ("blocked", [said]))
+        self.assertEqual(
+            SchedulingPolicyService.check(self.user, SUNDAY)["status"], "warning"
+        )
+        CalendarBlock.objects.create(
+            title="Day of mourning",
+            block_type="PUBLIC_HOLIDAY",
+            start_date=MONDAY,
+            end_date=MONDAY,
+            country="Uganda",
+        )
+        self.assertIn(
+            "Day of mourning", SchedulingPolicyService.refusal(None, MONDAY)[0]
+        )
 
     def test_when_the_calendar_refuses_it_says_what_check_says(self):
         with mock.patch.object(calendar_policy, "CALENDAR_BLOCKS_REFUSE", True):

@@ -1,3 +1,5 @@
+import { home } from '@/lib/home';
+
 /** A person's notification settings, as the gateway keeps them (GET and POST /api/v1/notifications/settings). */
 export type NotificationKind = { key: string; label: string; phone: boolean; desktop: boolean; email: boolean };
 
@@ -55,7 +57,7 @@ export function settingsFrom(form: FormData, kinds: readonly string[]): Notifica
 }
 
 export function deviceLine(device: NotificationDevice): string {
-  const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Kampala' });
+  const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: home().timeZone });
   if (device.trouble) return `Added ${day(device.added)}. The last notification did not get through.`;
   return device.lastTold ? `Added ${day(device.added)}. Last told ${day(device.lastTold)}.` : `Added ${day(device.added)}. Not told yet.`;
 }

@@ -55,7 +55,7 @@ SELECT s.id, s.school_id, s.name, p.country, COALESCE(p.school_type, ''), h.day,
 
 // Supported is the same, kept a minute.
 func (s *Service) Supported(ctx context.Context, countries []string, fy string) ([]Support, error) {
-	return cached(s, "supported/"+fy+"/"+strings.Join(countries, ","), func() ([]Support, error) { return Supported(ctx, s.db, countries, fy) })
+	return cached(ctx, s, "supported/"+fy+"/"+strings.Join(countries, ","), func(ctx context.Context) ([]Support, error) { return Supported(ctx, s.db, countries, fy) })
 }
 
 // Movement is how one open school changed: its Learning Environment score
@@ -69,7 +69,7 @@ type Movement struct {
 
 // Movements are every open school's.
 func (s *Service) Movements(ctx context.Context, countries []string) (map[string]Movement, error) {
-	return cached(s, "movements/"+strings.Join(countries, ","), func() (map[string]Movement, error) {
+	return cached(ctx, s, "movements/"+strings.Join(countries, ","), func(ctx context.Context) (map[string]Movement, error) {
 		rows, err := s.db.Query(ctx, `WITH `+placed+`, score AS (SELECT r.school_id, x.score, r.date_of_ssa, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa, r.id) AS up, row_number() OVER (PARTITION BY r.school_id ORDER BY r.date_of_ssa DESC, r.id DESC) AS down
    FROM ssa_record r JOIN ssa_score x ON x.ssa_record_id = r.id AND x.intervention = 'learning_environment' WHERE r.deleted_at IS NULL AND r.verification_status = 'confirmed' AND r.`+inPlaced+`),
  moved AS (SELECT a.school_id, (b.score - a.score)::float8 AS change FROM score a JOIN score b ON b.school_id = a.school_id AND b.down = 1 WHERE a.up = 1 AND b.date_of_ssa > a.date_of_ssa),
@@ -119,7 +119,7 @@ type Equipment struct {
 
 // Equipment is what the schools of some countries have, or one school's.
 func (s *Service) Equipment(ctx context.Context, countries []string, school string) ([]Equipment, error) {
-	return cached(s, "equipment/"+school+"/"+strings.Join(countries, ","), func() ([]Equipment, error) {
+	return cached(ctx, s, "equipment/"+school+"/"+strings.Join(countries, ","), func(ctx context.Context) ([]Equipment, error) {
 		const where = `($2::text = '' OR school_id = $2) AND ` + inPlaced
 		rows, err := s.db.Query(ctx, `WITH `+placed+`, `+Gear("told", where, "'-infinity'::date", true)+`, `+Gear("gear", where, "'-infinity'::date", false)+`
 SELECT s.id, s.name, s.school_id, p.country, t.kind, t.loaned, t.counted IS NOT NULL, t.units, COALESCE(g.units, 0), COALESCE(g.spoken, 0), COALESCE(g.working, 0), g.in_use, g.damaged, GREATEST(g.last, t.last)

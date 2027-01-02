@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, radius, spacing, useTheme } from '../theme';
 import { FormQueue, KeptForms } from './KeptForms';
 import { LocationPanel, dayOf } from './LocationPanel';
+import { locationWords, waitingSchools } from './locationWords';
 import { todayLocal, useOffline } from './OfflineContext';
 import { STATUS_TEXT } from './queueLogic';
 import type { CachedSchool, QueuedCapture } from './store';
@@ -29,18 +30,20 @@ const SAVED_SHOWN = 30;
  * The phone's saved schools, today's visits first, searchable: a school
  * opens from the phone's copy when there is no connection.
  */
-function SavedSchools({ onOpenSchool }: { readonly onOpenSchool: (schoolId: string) => void }) {
+export function SavedSchools({ onOpenSchool }: { readonly onOpenSchool: (schoolId: string) => void }) {
   const { colors } = useTheme();
   const { store, account, revision } = useOffline();
   const [schools, setSchools] = useState<CachedSchool[]>([]);
   const [todayIds, setTodayIds] = useState<string[]>([]);
+  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState('');
   useEffect(() => {
     if (!store || !account) return;
     let isCurrent = true;
-    void Promise.all([store.schools(account.userId), store.plannedOn(account.userId, todayLocal())]).then(([all, planned]) => {
+    void Promise.all([store.schools(account.userId), store.plannedOn(account.userId, todayLocal()), store.captures(account.userId)]).then(([all, planned, captures]) => {
       if (!isCurrent) return;
       setSchools(all);
+      setWaiting(waitingSchools(captures));
       setTodayIds(planned.map((p) => p.schoolId));
     });
     return () => {
@@ -72,7 +75,7 @@ function SavedSchools({ onOpenSchool }: { readonly onOpenSchool: (schoolId: stri
               {item.name}
             </Text>
             <Text style={[styles.meta, { color: item.lat === null ? '#b45309' : colors.textMuted }]}>
-              {item.code} · {item.lat === null ? 'GPS location not captured' : item.locationStatus === 'verified' ? 'Verified location' : 'Location not yet verified'}
+              {item.code} · {locationWords(item, waiting.has(item.schoolId))}
             </Text>
           </View>
           <ChevronRight size={20} color={colors.textMuted} />
@@ -172,7 +175,7 @@ type Tab = 'today' | 'schools' | 'sync';
 
 export interface OfflineFieldAppProps {
   readonly notice: string;
-  onRetry(): void;
+  onRetry(): Promise<void>;
   onSignOut(): void;
 }
 
@@ -182,17 +185,24 @@ export function OfflineFieldApp({ notice, onRetry, onSignOut }: OfflineFieldAppP
   const insets = useSafeAreaInsets();
   const { store, account, revision, pendingCount, packAt } = useOffline();
   const [tab, setTab] = useState<Tab>('today');
+  const [isTrying, setIsTrying] = useState(false);
+  const tryAgain = () => {
+    setIsTrying(true);
+    void onRetry().finally(() => setIsTrying(false));
+  };
   const [schools, setSchools] = useState<CachedSchool[]>([]);
   const [todayIds, setTodayIds] = useState<string[]>([]);
+  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState('');
 
   useEffect(() => {
     if (!store || !account) return;
     let isCurrent = true;
-    void Promise.all([store.schools(account.userId), store.plannedOn(account.userId, todayLocal())]).then(([all, planned]) => {
+    void Promise.all([store.schools(account.userId), store.plannedOn(account.userId, todayLocal()), store.captures(account.userId)]).then(([all, planned, captures]) => {
       if (!isCurrent) return;
       setSchools(all);
+      setWaiting(waitingSchools(captures));
       setTodayIds(planned.map((p) => p.schoolId));
     });
     return () => {
@@ -214,12 +224,12 @@ export function OfflineFieldApp({ notice, onRetry, onSignOut }: OfflineFieldAppP
         <CloudOff size={18} color="#fff" />
         <View style={styles.flex}>
           <Text style={styles.bannerText}>Offline · your saved schools</Text>
-          <Text style={styles.bannerSub} numberOfLines={2}>
+          <Text style={styles.bannerSub}>
             {notice || 'Edify cannot be reached.'} What you record is kept on this phone and sent by itself.
           </Text>
         </View>
-        <Pressable onPress={onRetry} accessibilityRole="button" style={styles.bannerButton}>
-          <Text style={styles.bannerButtonText}>Try again</Text>
+        <Pressable onPress={tryAgain} disabled={isTrying} accessibilityRole="button" style={styles.bannerButton}>
+          <Text style={styles.bannerButtonText}>{isTrying ? 'Trying…' : 'Try again'}</Text>
         </Pressable>
       </View>
       {open ? (
@@ -295,7 +305,7 @@ export function OfflineFieldApp({ notice, onRetry, onSignOut }: OfflineFieldAppP
                       {item.name}
                     </Text>
                     <Text style={[styles.meta, { color: item.lat === null ? '#b45309' : colors.textMuted }]}>
-                      {item.code} · {item.lat === null ? 'GPS location not captured' : item.locationStatus === 'verified' ? 'Verified location' : 'Location not yet verified'}
+                      {item.code} · {locationWords(item, waiting.has(item.schoolId))}
                     </Text>
                   </View>
                   <ChevronRight size={20} color={colors.textMuted} />

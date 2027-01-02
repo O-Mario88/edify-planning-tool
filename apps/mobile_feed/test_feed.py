@@ -7,6 +7,7 @@ from apps.accounts.jwt import issue_access_token
 from apps.accounts.models import StaffProfile, User
 from apps.command_center.home_service import build_home, build_home_queue
 from apps.core.navigation import build_mobile_nav_for_user, build_sidebar_for_user
+from apps.core.tests.days import takes_no_work
 
 
 class ScreenFeedTest(TestCase):
@@ -775,7 +776,7 @@ class PlanningDrawerFeedTest(SchoolActionFeedTest):
         from apps.activities.models import Activity
 
         day = timezone.localdate() + timedelta(days=14)
-        while day.weekday() >= 5:
+        while day.weekday() >= 5 or takes_no_work(day):
             day += timedelta(days=1)
 
         body = self.save(

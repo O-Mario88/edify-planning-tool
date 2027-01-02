@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
+import { home } from '../../config/homeCountry';
 import { describe, useSession } from '../../auth/SessionContext';
 import type { Choice, SchoolOption } from '../../gen/edify/loans/v1/loans_pb';
 import { LoanReferralService } from '../../gen/edify/loans/v1/loans_pb';
@@ -16,7 +17,7 @@ import { DateField } from '../../ui/DateField';
 import { DrawerButton } from '../../ui/drawerParts';
 import { Select } from '../../ui/Select';
 import { ChoiceRow, Field, Muted, Notice, OpsCard, SectionLabel, opsStyles } from '../cluster/opsParts';
-import { parseUGX, todayISO } from './loanRoutes';
+import { parseMoney, todayISO } from './loanRoutes';
 
 const METHOD = LoanReferralService.method;
 
@@ -203,8 +204,8 @@ export function CorrectionForm({ applicationId, actions, onDone }: CorrectionPro
   }
   const isPlain = action === 'withdraw' || action === 'close';
   const save = () => {
-    const approvedUgx = approved ? parseUGX(approved) : BigInt(0);
-    const disbursedUgx = disbursed ? parseUGX(disbursed) : BigInt(0);
+    const approvedUgx = approved ? parseMoney(approved) : BigInt(0);
+    const disbursedUgx = disbursed ? parseMoney(disbursed) : BigInt(0);
     if (approvedUgx === null || disbursedUgx === null) {
       setError('Write amounts in whole shillings, such as 38,500,000.');
       return;
@@ -222,10 +223,10 @@ export function CorrectionForm({ applicationId, actions, onDone }: CorrectionPro
       <SectionLabel>Record for the lender, or withdraw</SectionLabel>
       <Muted>Use this only when the lender cannot record it themselves, and name their evidence. Withdraw only at the school's request.</Muted>
       <Select label="What happened" value={action} choices={actions.map((choice) => ({ value: choice.value, label: choice.label }))} placeholder="Choose" onChange={setAction} variant="form" />
-      {action === 'approve' ? <Field label="Approved amount (UGX)" value={approved} onChange={setApproved} isNumeric /> : null}
+      {action === 'approve' ? <Field label={`Approved amount (${home().currency})`} value={approved} onChange={setApproved} isNumeric /> : null}
       {action === 'disburse' ? (
         <>
-          <Field label="Amount actually disbursed (UGX)" value={disbursed} onChange={setDisbursed} isNumeric />
+          <Field label={`Amount actually disbursed (${home().currency})`} value={disbursed} onChange={setDisbursed} isNumeric />
           <DateField label="Disbursement date" value={disbursedOn} onChange={setDisbursedOn} max={todayISO()} />
           <Field label="Loan or transaction reference" value={reference} onChange={setReference} />
         </>

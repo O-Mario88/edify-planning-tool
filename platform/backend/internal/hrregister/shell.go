@@ -44,6 +44,8 @@ type register struct {
 	// teamView is a Programme Lead's team register, which sits under My Team
 	// rather than Human Capital.
 	teamView bool
+	// notice is said over the records.
+	notice string
 }
 
 const (
@@ -272,6 +274,9 @@ func render(reg register, role Role, manages bool, query url.Values) *screensv1.
 		blocks = append(blocks, strip(role))
 	}
 	blocks = append(blocks, figures(reg.title, reg.metrics))
+	if reg.notice != "" {
+		blocks = append(blocks, panel("", text(reg.notice)))
+	}
 	blocks = append(blocks, records(reg, query)...)
 	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: reg.path}
 }

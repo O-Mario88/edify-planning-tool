@@ -49,7 +49,8 @@ class AccommodationRateByRoleTest(SimpleTestCase):
     def test_every_member_of_staff_but_a_cceo_fetches_the_second_rate(self):
         """The four roles the owner named, and the six asked about the same
         day ("Yes"): HR, Project Coordinator, Business Transformation
-        Officer, Regional Vice President, Regional Program Lead, Admin."""
+        Officer, Regional Vice President, Regional Program Lead, Admin. The
+        regional structure's three later roles are not CCEOs either."""
         self.assertEqual(
             MANAGEMENT_ACCOMMODATION_ROLES,
             {
@@ -62,6 +63,9 @@ class AccommodationRateByRoleTest(SimpleTestCase):
                 EdifyRole.BUSINESS_TRANSFORMATION_OFFICER.value,
                 EdifyRole.REGIONAL_VICE_PRESIDENT.value,
                 EdifyRole.REGIONAL_PROGRAM_LEAD.value,
+                EdifyRole.ASSOCIATE_COUNTRY_DIRECTOR.value,
+                EdifyRole.REGIONAL_EDTECH_LEAD.value,
+                EdifyRole.ONLINE_TRAINING_COORDINATOR.value,
                 EdifyRole.ADMIN.value,
             },
         )

@@ -9,30 +9,38 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 )
 
-func TestTheCourseDecidesTheInterventionOnlyWhereGoTakesIt(t *testing.T) {
+func TestTheCourseDecidesTheInterventionItIsPlannedUnder(t *testing.T) {
 	fixed := func(intervention string) courseMapping {
 		return courseMapping{Mode: "fixed", Intervention: intervention, Primary: true}
 	}
+	open := courseMapping{Mode: "any_ssa_intervention", Primary: true}
 	tests := []struct {
-		name      string
-		mappings  []courseMapping
-		wantFocus string
-		wantTaken bool
+		name, planned string
+		mappings      []courseMapping
+		want, refused string
 	}{
-		{"fixed to one intervention", []courseMapping{fixed("leadership")}, "leadership", true},
-		{"an orientation, linked to none", []courseMapping{{Mode: "administrative", Primary: true}}, "", true},
-		{"fixed to a name outside the eight", []courseMapping{fixed("school_improvement")}, "school_improvement", false},
-		{"the planner chooses", []courseMapping{{Mode: "any_ssa_intervention", Primary: true}}, "", false},
-		{"no mapping", nil, "", false},
-		{"two mappings", []courseMapping{fixed("leadership"), fixed("enrolment")}, "", false},
-		{"not primary", []courseMapping{{Mode: "fixed", Intervention: "leadership"}}, "", false},
-		{"administrative naming one", []courseMapping{{Mode: "administrative", Intervention: "leadership", Primary: true}}, "", false},
+		{"fixed to one intervention", "", []courseMapping{fixed("leadership")}, "leadership", ""},
+		{"fixed, whatever the planner names", "enrolment", []courseMapping{fixed("leadership")}, "leadership", ""},
+		{"an orientation, linked to none", "enrolment", []courseMapping{{Mode: "administrative", Primary: true}}, "", ""},
+		{"fixed to a name outside the eight", "", []courseMapping{fixed("school_improvement")}, "", notCanonical},
+		{"open, and the planner names one", "enrolment", []courseMapping{open}, "enrolment", ""},
+		{"open, and none named", "", []courseMapping{open}, "", ""},
+		{"open, and a name outside the eight", "school_improvement", []courseMapping{open}, "", notCanonical},
+		{"no mapping", "", nil, "", noMapping},
+		{"two mappings: the first", "", []courseMapping{fixed("leadership"), {Mode: "fixed", Intervention: "enrolment"}}, "leadership", ""},
+		{"a second one IA has added", "", []courseMapping{fixed("financial_health"), {Mode: "any_ssa_intervention", Intervention: "leadership"}}, "financial_health", ""},
+		{"several allowed", "", []courseMapping{{Mode: "multiple_allowed", Intervention: "leadership"}, {Mode: "multiple_allowed", Intervention: "enrolment"}}, "enrolment", ""},
+		{"not primary", "", []courseMapping{{Mode: "fixed", Intervention: "leadership"}}, "leadership", ""},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			focus, taken := course{Mappings: test.mappings}.focus()
-			if taken != test.wantTaken || (taken && focus != test.wantFocus) {
-				t.Fatalf("focus() = %q, %v; want %q, %v", focus, taken, test.wantFocus, test.wantTaken)
+			got, err := course{Mappings: test.mappings}.focus(test.planned)
+			said := ""
+			if err != nil {
+				said = err.Error()
+			}
+			if got != test.want || said != test.refused {
+				t.Fatalf("focus(%q) = %q, %q; want %q, %q", test.planned, got, said, test.want, test.refused)
 			}
 		})
 	}

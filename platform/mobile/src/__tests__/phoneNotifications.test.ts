@@ -28,7 +28,7 @@ function mockStore() {
 function gateway(answers: Record<string, unknown> = {}) {
   const calls: { path: string; body: unknown }[] = [];
   const api = {
-    json: async (_method: string, path: string, body: unknown) => {
+    json: async (path: string, body?: unknown) => {
       calls.push({ path: path.replace('/api/v1/notifications/', ''), body });
       return answers[path.replace('/api/v1/notifications/', '')] ?? { apps: { android: false, ios: true }, unread: [], count: 0 };
     },

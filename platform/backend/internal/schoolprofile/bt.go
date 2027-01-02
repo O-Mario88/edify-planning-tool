@@ -16,6 +16,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -187,7 +188,7 @@ func (s *Service) businessTransformation(ctx context.Context, r btReader, sc sch
 	items = append(items, compliance...)
 	return &screensv1.PagePanel{
 		Title:    "Business Transformation",
-		Subtitle: "Uganda financial-health, compliance, and responsible-finance journey.",
+		Subtitle: homecountry.Name + " financial-health, compliance, and responsible-finance journey.",
 		Badges:   []*screensv1.PageBadge{},
 		Items:    pairedItems(items),
 	}, nil
@@ -481,7 +482,7 @@ func (f btFinance) strip(records string) *screensv1.PageBlock {
 		kpi{label: "School Loans", value: intcomma(f.loans), link: records + "loans",
 			helper: intcomma(f.loanSchools) + " school" + plural(f.loanSchools) + " · " + intcomma(f.edtech) + " for EdTech"},
 		kpi{label: "Schools Funded", value: intcomma(f.fundedSchools), link: records + "loans", helper: "with a loan disbursed, active or repaid"},
-		kpi{label: "Disbursed", value: "UGX " + intcomma(int(math.Trunc(whole))), link: records + "loans"},
+		kpi{label: "Disbursed", value: homecountry.Currency + " " + intcomma(int(math.Trunc(whole))), link: records + "loans"},
 		kpi{label: "Business Transformation Cases", value: intcomma(f.openCases), link: records + "cases",
 			helper: "open, of " + intcomma(f.cases) + " in " + intcomma(f.caseSchools) + " school" + plural(f.caseSchools)},
 	)

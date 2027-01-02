@@ -20,6 +20,7 @@ from apps.accounts.models import StaffProfile
 from apps.activities.models import Activity
 from apps.core.fy import get_operational_fy
 from apps.core.rbac import EdifyRole
+from apps.core.tests.days import takes_no_work
 from apps.core_schools.models import CorePlan, cplan_id
 from apps.core_schools.services import create_package_slots
 from apps.geography.models import District, Region
@@ -31,7 +32,7 @@ User = get_user_model()
 
 def _weekday_ahead(days: int) -> date:
     day = timezone.localdate() + timedelta(days=days)
-    while day.weekday() == 6:
+    while takes_no_work(day):
         day += timedelta(days=1)
     return day
 

@@ -106,15 +106,23 @@ WHERE a.id = $1 AND a.deleted_at IS NULL`, args...).Scan(
 }
 
 // detailReaderHandedOn are the readers whose drawer Go does not decide:
-// a partner's team (member_scope and the partner's own money), and the
-// Country Director and Regional Vice President, whom can_view_record
-// refuses raw activities (an audit row Go never writes on a read).
-var detailReaderHandedOn = []string{"PartnerAdmin", "PartnerFieldOfficer", "CountryDirector", "RegionalVicePresident"}
+// a partner's team (member_scope and the partner's own money).
+var detailReaderHandedOn = []string{"PartnerAdmin", "PartnerFieldOfficer"}
+
+// readsNoRecords is can_view_record's refusal of raw activities whatever
+// the reach: the Regional Vice President's always, the Country Director's
+// when the country's settings keep the Director to the totals.
+func readsNoRecords(p auth.Principal) bool {
+	return p.ActiveRole == "RegionalVicePresident" || (p.ActiveRole == "CountryDirector" && !schooldirectory.DirectorReadsRecords())
+}
 
 // mayView is RolePermissionService.can_view_record for the activity.
 func mayView(ctx context.Context, db schooldirectory.Querier, p auth.Principal, scope schooldirectory.Scope, a *detailActivity, now time.Time) (bool, error) {
 	if p.ActiveRole == "Admin" {
 		return true, nil
+	}
+	if readsNoRecords(p) {
+		return false, nil
 	}
 	if scope.CountryScope {
 		// The country lens: a reader bounded to a country opens its own

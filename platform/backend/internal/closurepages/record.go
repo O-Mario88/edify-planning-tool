@@ -17,6 +17,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/coreschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
@@ -289,7 +290,7 @@ func (s *Service) record(ctx context.Context, p auth.Principal, id string) (*scr
 FROM completed_activity_snapshot WHERE activity_id = $1`, id).Scan(&b, &d, &sp, &ns)
 	switch {
 	case err == nil:
-		money := func(n int64) string { return closedschools.Comma(n) + " UGX" }
+		money := func(n int64) string { return closedschools.Comma(n) + " " + homecountry.Currency }
 		budget, paid, spent = money(b), money(d), money(sp)
 		if ns != "" {
 			netsuite = ns

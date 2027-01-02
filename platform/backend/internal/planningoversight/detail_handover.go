@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
 )
@@ -109,7 +110,7 @@ WHERE pa.id = $1 AND pa.status = ANY($2) AND NOT (pa.status = ANY($3) OR (pa.sta
 				[2]string{"Intervention", first(djangoTitle(strings.ReplaceAll(intervention, "_", " ")), "—")},
 				[2]string{"Rationale", first(h.purpose, "—")}),
 			drawerHeading("Cost lineage"),
-			drawerText("Nothing is scheduled yet, so this handover carries no cost line and contributes UGX 0 to the plan. A cost appears when the partner schedules."),
+			drawerText("Nothing is scheduled yet, so this handover carries no cost line and contributes " + homecountry.Currency + " 0 to the plan. A cost appears when the partner schedules."),
 			drawerHeading("Workflow state"),
 			drawerFacts([2]string{"Activity", "—"}, [2]string{"Salesforce", ""}, [2]string{"Impact Assessment", "—"},
 				[2]string{"Finance", "—"}, [2]string{"Reschedules", "0"}),

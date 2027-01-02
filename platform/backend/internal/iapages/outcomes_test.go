@@ -7,7 +7,7 @@ import (
 
 func f64(v float64) *float64 { return &v }
 
-func at(day int) *time.Time {
+func onDay(day int) *time.Time {
 	t := time.Date(2026, time.November, day, 0, 0, 0, 0, time.UTC)
 	return &t
 }
@@ -17,18 +17,18 @@ func at(day int) *time.Time {
 // follow-up window.
 func TestAnEnrolmentsStateIsTheEvidenceRowsState(t *testing.T) {
 	today := time.Date(2026, time.November, 17, 0, 0, 0, 0, time.UTC)
-	measured := enrolment{baselineSet: true, baselineOK: true, baselineScore: f64(4.5), baselineAt: at(1),
-		followUpSet: true, followUpOK: true, followUpScore: f64(7.25), followUpAt: at(10), classification: "improved",
+	measured := enrolment{baselineSet: true, baselineOK: true, baselineScore: f64(4.5), baselineAt: onDay(1),
+		followUpSet: true, followUpOK: true, followUpScore: f64(7.25), followUpAt: onDay(10), classification: "improved",
 		intervention: "leadership"}
 	review := measured
 	review.classification = "not_yet_measurable"
 	sameDay := measured
-	sameDay.followUpAt = at(1)
+	sameDay.followUpAt = onDay(1)
 	outOfRange := measured
 	outOfRange.baselineScore = f64(11)
-	waiting := enrolment{baselineSet: true, baselineOK: true, baselineScore: f64(5), baselineAt: at(1)}
+	waiting := enrolment{baselineSet: true, baselineOK: true, baselineScore: f64(5), baselineAt: onDay(1)}
 	overdue, due, upcoming := waiting, waiting, waiting
-	overdue.due, due.due, upcoming.due = at(14), at(17), at(26)
+	overdue.due, due.due, upcoming.due = onDay(14), onDay(17), onDay(26)
 	cases := []struct {
 		name   string
 		e      enrolment

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -139,7 +140,7 @@ func (m *districtMarks) typeFor(ctx context.Context, person, districtID string) 
 			}
 		default:
 			t = secondaryDay
-			for _, name := range rules.Rows.HQPrimaryDistricts {
+			for _, name := range homecountry.Current().HeadOfficeDistricts {
 				if casefold(d.name) == casefold(name) {
 					t = primaryDay
 				}

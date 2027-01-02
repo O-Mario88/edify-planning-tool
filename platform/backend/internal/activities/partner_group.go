@@ -185,6 +185,9 @@ func (s *Service) PartnerGroupReschedule(ctx context.Context, p auth.Principal, 
 	if reason == "" {
 		return GroupAnswer{}, refuse("%s", groupMoveReason)
 	}
+	if err := openDays(ctx, s.db, day, day); err != nil {
+		return GroupAnswer{}, err
+	}
 	ticks, err := s.partnerTicks(ctx, p, ids, reach, false)
 	if err != nil {
 		return GroupAnswer{}, err

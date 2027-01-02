@@ -13,6 +13,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -158,7 +159,7 @@ func (s *Service) verificationScope(ctx context.Context, p auth.Principal, query
 
 func (s *Service) verification(ctx context.Context, p auth.Principal, role Role, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	for key := range query {
-		if !slices.Contains(verificationQuery, key) {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(verificationQuery, key) {
 			return nil, false, nil
 		}
 	}

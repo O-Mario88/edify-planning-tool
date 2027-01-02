@@ -16,6 +16,7 @@ import { asReader } from '@/lib/auth';
 import { environment } from '@/lib/environment';
 import { gatewayClient, isNotFound, isUnavailable, messageOf } from '@/lib/gateway';
 import { withDrawer } from '@/lib/feedPage';
+import { home } from '@/lib/home';
 import { GatewayHttpError, gatewayJson } from '@/lib/gatewayJson';
 import {
   MESSAGES_PATH,
@@ -323,7 +324,7 @@ function OpenConversation({ detail, errorMessage }: { detail: ThreadDetail | nul
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[13px] font-bold text-[var(--edify-text)]">{m.senderName}</span>
                 <time dateTime={m.createdAt} className="text-[11px] text-[var(--edify-text-muted)]">
-                  {new Date(m.createdAt).toLocaleString()}
+                  {new Date(m.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: home().timeZone })}
                 </time>
               </div>
               <p className="mt-1 whitespace-pre-wrap text-[13px] text-[var(--edify-text)]">{m.body}</p>

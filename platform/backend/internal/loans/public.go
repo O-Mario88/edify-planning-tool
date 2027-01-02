@@ -21,6 +21,8 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed web
@@ -658,6 +660,7 @@ var pageFuncs = template.FuncMap{
 		}
 		return FormatUGX(*value)
 	},
+	"currency":    func() string { return homecountry.Currency },
 	"day":         longDay,
 	"moment":      longMoment,
 	"money":       moneyText,
@@ -709,7 +712,7 @@ func eventLabel(kind string) string {
 
 func longDay(at time.Time) string { return at.In(kampala).Format("2 January 2006") }
 
-func longMoment(at time.Time) string { return at.In(kampala).Format("2 January 2006, 15:04") + " EAT" }
+func longMoment(at time.Time) string { return at.In(kampala).Format("2 January 2006, 15:04 MST") }
 
 // moneyText formats a stored decimal amount, such as "1500000.00", as UGX.
 func moneyText(raw string) string {

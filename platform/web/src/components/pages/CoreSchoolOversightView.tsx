@@ -95,10 +95,14 @@ export function CoreSchoolOversightView({
   answer,
   pagePath,
   drawerHref,
+  mayOpenCoreSchools = true,
+  mayExport = true,
 }: {
   readonly answer: GetPageResponse;
   readonly pagePath: string;
   readonly drawerHref: string;
+  readonly mayOpenCoreSchools?: boolean;
+  readonly mayExport?: boolean;
 }) {
   const router = useRouter();
   const filters = findFilters(answer.blocks);
@@ -256,16 +260,20 @@ export function CoreSchoolOversightView({
         icon={<Shield className="h-5 w-5" />}
         actions={
           <>
-            <button type="button" onClick={handleExportCsv} className={EDIFY_BTN_OUTLINE}>
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Export</span>
-            </button>
-            <a href="/exports/core_schools?format=xlsx" download className={EDIFY_BTN_OUTLINE}>
-              <span>Excel</span>
-            </a>
-            <a href="/exports/core_schools?format=pdf" download className={EDIFY_BTN_OUTLINE}>
-              <span>PDF</span>
-            </a>
+            {mayExport ? (
+              <>
+                <button type="button" onClick={handleExportCsv} className={EDIFY_BTN_OUTLINE}>
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Export</span>
+                </button>
+                <a href="/exports/core_schools?format=xlsx" download className={EDIFY_BTN_OUTLINE}>
+                  <span>Excel</span>
+                </a>
+                <a href="/exports/core_schools?format=pdf" download className={EDIFY_BTN_OUTLINE}>
+                  <span>PDF</span>
+                </a>
+              </>
+            ) : null}
             {primaryHeaderAction ? (
               <a
                 href={resolveActionHref(primaryHeaderAction, pagePath, drawerHref)}
@@ -274,12 +282,12 @@ export function CoreSchoolOversightView({
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{primaryHeaderAction.label}</span>
               </a>
-            ) : (
+            ) : mayOpenCoreSchools ? (
               <Link href="/core-schools" className={EDIFY_BTN_PRIMARY}>
                 <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Core Schools</span>
               </Link>
-            )}
+            ) : null}
           </>
         }
       />

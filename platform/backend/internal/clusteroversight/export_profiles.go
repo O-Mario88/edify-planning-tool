@@ -90,6 +90,7 @@ type (
 		Rate                    *int
 		Teachers, Leaders       int
 		LastAttended            string
+		MissedInARow            int
 		Drifting                bool
 		Standing, Tone          string
 	}
@@ -118,7 +119,7 @@ func (c CardReader) Attendance(ctx context.Context, clusterIDs []string, fy, tod
 		for _, x := range a.schools {
 			words, tone := x.standing()
 			schools = append(schools, SchoolAt{ID: x.id, Code: x.code, Name: x.name, Cluster: id, Invited: x.invited, Attended: x.attended, Rate: x.rate(),
-				Teachers: x.teachers, Leaders: x.leaders, LastAttended: x.lastAttended, Drifting: x.isDrifting(), Standing: words, Tone: tone})
+				Teachers: x.teachers, Leaders: x.leaders, LastAttended: x.lastAttended, MissedInARow: x.missedInARow, Drifting: x.isDrifting(), Standing: words, Tone: tone})
 		}
 	}
 	return held, schools, nil

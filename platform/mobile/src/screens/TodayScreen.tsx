@@ -6,6 +6,7 @@
  * ds/todayView's choice, the same as the web's. HomeScreen loads Home and
  * hands it here for the roles already redesigned.
  */
+import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, EmptyState, KpiStat, SectionHeader, Skeleton, StatusBadge, Surface, TaskList, TaskRow, useDs } from '../ds/components';
@@ -28,6 +29,8 @@ interface TodayScreenProps {
   readonly queueError: boolean;
   readonly onRetryQueue: () => void;
   readonly onOpen: Open;
+  /** Says how old the page is, while it is the phone's own copy. */
+  readonly note?: ReactNode;
 }
 
 function NextUp({ next, onOpen }: { readonly next: HomeUpcoming | undefined; readonly onOpen: Open }) {
@@ -55,7 +58,7 @@ function NextUp({ next, onOpen }: { readonly next: HomeUpcoming | undefined; rea
   );
 }
 
-function Waiting({ queue, queueError, onRetryQueue, onOpen }: Omit<TodayScreenProps, 'home' | 'figures'>) {
+function Waiting({ queue, queueError, onRetryQueue, onOpen }: Omit<TodayScreenProps, 'home' | 'figures' | 'note'>) {
   if (queueError) {
     return (
       <EmptyState
@@ -90,11 +93,12 @@ function Waiting({ queue, queueError, onRetryQueue, onOpen }: Omit<TodayScreenPr
   );
 }
 
-export function TodayScreen({ home, figures, queue, queueError, onRetryQueue, onOpen }: TodayScreenProps) {
+export function TodayScreen({ home, figures, queue, queueError, onRetryQueue, onOpen, note }: TodayScreenProps) {
   const c = useDs();
   const counted = countedFigures(figures);
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={s.page} testID="today">
+      {note}
       <View>
         <Text style={[s.caption, { color: c['text-subtle'] }]}>
           {home.todayLabel} · FY{home.fy}

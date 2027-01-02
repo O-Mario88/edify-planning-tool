@@ -1394,10 +1394,10 @@ main :is([role="tablist"], .edify-tab-container, [data-edify-tablist],
 @media (max-width: 47.999rem) {
   main :is(#edify-filter-row, .edify-filter-row).edify-filter-row[data-edify-filter-row] {
     display: grid !important;
-    grid-template-columns: repeat(var(--edify-filter-cols, 3), minmax(0, 1fr)) auto !important;
+    grid-template-columns: repeat(var(--edify-filter-cols, 3), minmax(auto, 1fr)) auto !important;
     align-items: end !important;
     justify-content: stretch !important;
-    gap: 0.5rem !important;
+    gap: 0.5rem var(--edify-filter-gap, 0.5rem) !important;
     inline-size: 100% !important;
     min-inline-size: 0 !important;
     padding: 0 !important;
@@ -1410,7 +1410,7 @@ main :is([role="tablist"], .edify-tab-container, [data-edify-tablist],
     align-items: stretch !important;
     gap: 0.25rem !important;
     inline-size: auto !important;
-    min-inline-size: 0 !important;
+    min-inline-size: var(--edify-filter-year, 0px) !important;
     max-inline-size: none !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -1427,17 +1427,21 @@ main :is([role="tablist"], .edify-tab-container, [data-edify-tablist],
     min-block-size: 2rem !important;
     /* A 12px chevron in an 18px lane: three fields share a phone's row, and
        the 24px lane a 16px chevron needs cut "FY 2027" to "FY 202". */
-    padding-inline: 0.5rem 1.125rem !important;
+    padding-inline: var(--edify-filter-pad, 0.5rem 1.125rem) !important;
     /* The 2rem field holds its text whatever its size: the 8px padding and
        24px line a page's own form styles gave it cut 16px text in half
        (Field Debrief's filters, 2026-10-21). */
     padding-block: 0 !important;
     line-height: 1.25 !important;
-    background-position: right 0.25rem center !important;
+    background-position: right var(--edify-filter-chevron, 0.25rem) center !important;
     background-size: 0.75rem 0.75rem;
     font-size: var(--edify-text-micro-size) !important;
     text-overflow: ellipsis;
   }
+
+  /* The financial year is always read whole ("FY 2027"): its field keeps
+     that width on a narrow phone and the others share what is left. */
+  .edify-filter-row > .edify-filter-row__field:has(select[name="fy"]) { --edify-filter-year: 5.125rem; }
 
   /* More is the last slot: as wide as its label, never a field's share. */
   main :is(#edify-filter-row, .edify-filter-row).edify-filter-row > :is(#edify-filter-field, .edify-filter-more, .edify-filter-more-slot):is(.edify-filter-more, .edify-filter-more-slot) {
@@ -1453,7 +1457,7 @@ main :is([role="tablist"], .edify-tab-container, [data-edify-tablist],
   main .edify-filter-row > button.edify-filter-more-slot {
     block-size: 2rem !important;
     min-block-size: 2rem !important;
-    padding-inline: 0.625rem !important;
+    padding-inline: var(--edify-filter-more-pad, 0.625rem) !important;
     font-size: var(--edify-text-micro-size) !important;
   }
 
@@ -1472,6 +1476,17 @@ main :is([role="tablist"], .edify-tab-container, [data-edify-tablist],
   }
 
   .edify-filter-more__panel { inline-size: min(17rem, calc(100vw - 2rem)); }
+}
+
+/* The narrowest phones: the same row, closer together. */
+@media (max-width: 22.4rem) {
+  .edify-filter-row {
+    --edify-filter-gap: 0.25rem;
+    --edify-filter-pad: 0.125rem 0.625rem;
+    --edify-filter-chevron: 0rem;
+    --edify-filter-more-pad: 0.375rem;
+  }
+  .edify-filter-row > .edify-filter-row__field:has(select[name="fy"]) { --edify-filter-year: 4rem; }
 }
 
 /* Filter labels read one way everywhere: the Directory's sentence-case
@@ -1967,7 +1982,7 @@ main [data-edify-filter-clear][data-edify-filter-clear]:not(#edify-filter-none):
 
 @media (max-width: 47.999rem) {
   main :is(#edify-filter-row, .edify-filter-row).edify-filter-row[data-edify-filter-row]:has(> [data-edify-filter-clear]) {
-    grid-template-columns: repeat(var(--edify-filter-cols, 3), minmax(0, 1fr)) auto auto !important;
+    grid-template-columns: repeat(var(--edify-filter-cols, 3), minmax(auto, 1fr)) auto auto !important;
   }
 
   main :is(#edify-filter-row, .edify-filter-row).edify-filter-row[data-edify-filter-row]:has(> [data-edify-filter-clear]) > :is(.edify-filter-more, .edify-filter-more-slot):not(#edify-filter-none) {

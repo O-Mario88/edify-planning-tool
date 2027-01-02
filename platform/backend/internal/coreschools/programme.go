@@ -174,12 +174,16 @@ func (pg *page) programme(ctx context.Context) ([]*screensv1.PageBlock, error) {
 			cols = append(cols, &screensv1.PageColumn{Label: h})
 		}
 		table := &screensv1.PageTable{Title: fmt.Sprintf("%s Schools (%d)", label, total), Columns: cols}
+		asked := make([]visitgate.School, len(shown))
+		for i, sc := range shown {
+			asked[i] = visitgate.School{ID: sc.id, Code: sc.code, Name: sc.name, Type: sc.schoolType}
+		}
+		found, err := visitgate.OfMany(ctx, pg.db, gates, asked, pg.fy, pg.operational)
+		if err != nil {
+			return nil, err
+		}
 		for _, sc := range shown {
-			gate, err := visitgate.Of(ctx, pg.db, gates, visitgate.School{ID: sc.id, Code: sc.code, Name: sc.name, Type: sc.schoolType},
-				pg.fy, pg.operational)
-			if err != nil {
-				return nil, err
-			}
+			gate := found[sc.id]
 			b := badges[sc.id]
 			if b == nil {
 				b = &schoolplanning.Badges{}

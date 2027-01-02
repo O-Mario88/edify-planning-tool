@@ -36,6 +36,10 @@ func (m *Manager) RegisterHTTP(mux *http.ServeMux, auther Authenticator) {
 			Kind    string            `json:"kind"`
 			Format  string            `json:"format,omitempty"`
 			Filters map[string]string `json:"filters,omitempty"`
+			// Inline asks for the file itself in the answer. The list is
+			// kept in this process only, so a second request that another
+			// process answers would not find it.
+			Inline bool `json:"inline,omitempty"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req); err != nil {
 			writeExportJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON body."})
@@ -57,6 +61,10 @@ func (m *Manager) RegisterHTTP(mux *http.ServeMux, auther Authenticator) {
 			default:
 				writeExportJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not generate export."})
 			}
+			return
+		}
+		if req.Inline {
+			job.serve(w)
 			return
 		}
 		writeExportJSON(w, http.StatusCreated, map[string]any{
@@ -91,13 +99,18 @@ func (m *Manager) RegisterHTTP(mux *http.ServeMux, auther Authenticator) {
 			}
 			return
 		}
-		w.Header().Set("Content-Type", job.Format.ContentType())
-		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, job.Filename()))
-		w.Header().Set("X-Content-SHA256", job.SHA256)
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(job.Payload)
+		job.serve(w)
 	})
+}
+
+// serve writes the finished file as a download.
+func (job *Job) serve(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", job.Format.ContentType())
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, job.Filename()))
+	w.Header().Set("X-Content-SHA256", job.SHA256)
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(job.Payload)
 }
 
 func writeExportJSON(w http.ResponseWriter, status int, body any) {

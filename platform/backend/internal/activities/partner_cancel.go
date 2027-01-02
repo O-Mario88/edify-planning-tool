@@ -121,8 +121,9 @@ func (s *Service) CancelPartnerWork(ctx context.Context, p auth.Principal, req P
 }
 
 // cancelOwnersPartnerWork is staff cancelling a partner's work they answer
-// for (_get_for_execution: its responsible officer, or its monitor): the same cancel,
-// its hand-over undone and the partner told. Handed on for any other.
+// for or may run (_get_for_execution: its responsible officer, its monitor,
+// the officer who holds its school, the country's schedulers): the same
+// cancel, its hand-over undone and the partner told.
 func (s *Service) cancelOwnersPartnerWork(ctx context.Context, p auth.Principal, req CancelRequest, origin Origin) (CancelAnswer, error) {
 	if p.InActingAppointment || p.StaffProfileID == "" || in(rules.Doors.Requesters, p.ActiveRole) {
 		return CancelAnswer{}, handOn("not the owner cancelling a partner's work")
@@ -138,8 +139,13 @@ func (s *Service) cancelOwnersPartnerWork(ctx context.Context, p auth.Principal,
 	if err != nil {
 		return CancelAnswer{}, fmt.Errorf("activities: reading the partner's work: %w", err)
 	}
-	if partner == "" || !(ownsVisit(p, responsible) || ownsVisit(p, monitor)) {
-		return CancelAnswer{}, handOn("a partner's work the person does not own")
+	if partner == "" {
+		return CancelAnswer{}, handOn("a partner's work with no partner")
+	}
+	if !ownsVisit(p, responsible) && !ownsVisit(p, monitor) {
+		if err := s.MayChangePlan(ctx, p, id); err != nil {
+			return CancelAnswer{}, err
+		}
 	}
 	w, err := readPartnerWork(ctx, s.db, id, []string{partner})
 	if err != nil {

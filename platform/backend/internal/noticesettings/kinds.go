@@ -9,6 +9,8 @@ package noticesettings
 import (
 	"regexp"
 	"strings"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Channel is where a copy of a notice goes. The notification centre itself
@@ -192,4 +194,11 @@ func openHR(event string) bool {
 }
 
 // amount is a sum of money in words a notice uses.
-var amount = regexp.MustCompile(`(?i)(\b(ugx|usd|kes|rwf|tzs|eur|gbp|shs?|ush)\.?\s*[\d,.]*\d)|([$€£]\s*\d)|(\b\d[\d,.]*\s*(ugx|usd|kes|rwf|tzs|shillings|dollars|/=))`)
+var amount = amountIn(homecountry.Currency)
+
+// amountIn finds a sum in the currencies Edify's countries use, and in this
+// copy's own.
+func amountIn(own string) *regexp.Regexp {
+	codes := `ugx|usd|kes|rwf|tzs|bif|etb|ssp|sos|cdf|djf|ern|eur|gbp|` + regexp.QuoteMeta(own)
+	return regexp.MustCompile(`(?i)(\b(` + codes + `|shs?|ush)\.?\s*[\d,.]*\d)|([$€£]\s*\d)|(\b\d[\d,.]*\s*(` + codes + `|shillings|dollars|francs|birr|/=))`)
+}

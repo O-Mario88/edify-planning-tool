@@ -13,6 +13,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/ssaverify"
@@ -169,7 +170,7 @@ UNION ALL SELECT id, COALESCE(total_amount, 0)::bigint FROM fund_request WHERE i
 func drawn(row todos.Row, amount int64) *screensv1.PageRow {
 	cells := cellsOf(row)
 	if amount > 0 {
-		cells[0].Text = strings.Replace(cells[0].Text, row.Title, row.Title+" · UGX "+thousands(amount), 1)
+		cells[0].Text = strings.Replace(cells[0].Text, row.Title, row.Title+" · "+homecountry.Currency+" "+thousands(amount), 1)
 	}
 	last := cells[len(cells)-1]
 	last.Text = ""
@@ -279,7 +280,7 @@ func (s *Service) Workbench(ctx context.Context, p auth.Principal) ([]*screensv1
 	}
 	var cleared int
 	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM command_center_today_action
-WHERE user_id = $1 AND (created_at AT TIME ZONE 'Africa/Nairobi')::date = $2::date`, p.UserID, day).Scan(&cleared); err != nil {
+WHERE user_id = $1 AND (created_at AT TIME ZONE '`+homecountry.ZoneName+`')::date = $2::date`, p.UserID, day).Scan(&cleared); err != nil {
 		return nil, fmt.Errorf("todaypage: counting what was cleared today: %w", err)
 	}
 	var waiting, exceptions []todos.Row
@@ -399,7 +400,7 @@ func (s *Service) ownDay(ctx context.Context, p auth.Principal, day time.Time) (
 FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN sub_county sc ON sc.id = s.sub_county_id LEFT JOIN district d ON d.id = s.district_id
 WHERE a.deleted_at IS NULL AND a.responsible_staff_id = ANY($1) AND a.delivery_type <> 'partner'
   AND a.status <> ALL('{closed,cancelled,rejected,awaiting_owner_approval,deferred,not_planned}')
-  AND COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date) = $2::date
+  AND COALESCE(a.planned_date, (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date) = $2::date
 ORDER BY COALESCE(sc.name, '`+unlocated+`'), a.scheduled_date, a.id`, []string{p.UserID, p.StaffProfileID}, day)
 	if err != nil {
 		return nil, fmt.Errorf("todaypage: reading the day: %w", err)
@@ -431,7 +432,7 @@ ORDER BY COALESCE(sc.name, '`+unlocated+`'), a.scheduled_date, a.id`, []string{p
 	}
 	var submitted bool
 	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM daily_debrief WHERE submitted_by_user_id = $1
-  AND (date AT TIME ZONE 'Africa/Nairobi')::date = $2::date)`, p.UserID, day).Scan(&submitted); err != nil {
+  AND (date AT TIME ZONE '`+homecountry.ZoneName+`')::date = $2::date)`, p.UserID, day).Scan(&submitted); err != nil {
 		return nil, fmt.Errorf("todaypage: reading the day's debrief: %w", err)
 	}
 	debrief := &screensv1.PagePanel{Title: debriefTitle}

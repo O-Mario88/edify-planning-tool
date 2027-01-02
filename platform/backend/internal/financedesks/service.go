@@ -11,6 +11,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
@@ -183,7 +184,7 @@ func whole(v float64) string {
 }
 
 // ugx is frontend_filters.ugx.
-func ugx(v float64) string { return "UGX " + whole(v) }
+func ugx(v float64) string { return homecountry.Currency + " " + whole(v) }
 
 // local is a moment in the deployment's time zone, as Django's date
 // filter prints it.

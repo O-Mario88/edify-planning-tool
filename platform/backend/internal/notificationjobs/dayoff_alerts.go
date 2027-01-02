@@ -19,6 +19,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -68,9 +69,9 @@ SELECT a.id, a.status, COALESCE(a.responsible_staff_id, ''), COALESCE(a.assigned
   COALESCE(a.venue, '')
 FROM activity a LEFT JOIN school s ON s.id = a.school_id LEFT JOIN cluster c ON c.id = a.cluster_id
 WHERE a.deleted_at IS NULL AND a.status = ANY($1)
-  AND (a.planned_date <= $2 OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date <= $2))
+  AND (a.planned_date <= $2 OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date <= $2))
   AND (a.end_date >= $3 OR a.planned_date >= $3
-       OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date >= $3))
+       OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date >= $3))
   AND ($4 = '' OR a.responsible_staff_id = $4 OR a.responsible_staff_id IN (SELECT id FROM staff_profile WHERE user_id = $4)
        OR a.assigned_partner_id IN (SELECT id FROM partner WHERE user_id = $4))
 ORDER BY a.planned_date, a.created_at`, calendarpage.AwaitingDelivery(), until.Format(time.DateOnly), today.Format(time.DateOnly), person)

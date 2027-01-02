@@ -16,7 +16,9 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/oversightfollowup"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partneroversight"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/planningmonitor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -37,8 +39,10 @@ const (
 	myWorkKey    = "mine"
 	allActivity  = "all"
 	// kampala is the application's TIME_ZONE (a date is read in it).
-	kampala = "Africa/Kampala"
+
 )
+
+var kampala = homecountry.ZoneName
 
 var zone = mustZone(kampala)
 
@@ -68,6 +72,7 @@ type teamPlan struct {
 	activity    string
 	tabs        []Tab // Whole team, My Work, one per officer
 	panelName   string
+	panelID     string // the one person's, "" for everyone together
 	ownLabel    string
 	// The reader's lens: what its role draws, and whether it reads many
 	// Programme Leads (the country and region lenses).
@@ -115,7 +120,7 @@ func (s *Service) buildTeamLens(ctx context.Context, p auth.Principal, query url
 	if to := movedLens(reader, query); to != "" {
 		return &screensv1.GetPageResponse{Redirect: to}, true, nil
 	}
-	if !plainTeamQuery(query) {
+	if !pagegate.DjangoAbsent(ctx) && !plainTeamQuery(query) {
 		return nil, false, nil
 	}
 	switch activeLens(reader, query) {
@@ -269,7 +274,7 @@ func (s *Service) buildLeadPlan(ctx context.Context, p auth.Principal, reader Re
 	}
 	w.panelName, w.panelSummary = tabLabel(w.tabs, w.owner), w.summary
 	if single != nil {
-		w.panelName, w.panelSummary = single.name, summarize(panelItems, today)
+		w.panelName, w.panelSummary, w.panelID = single.name, summarize(panelItems, today), single.id
 	}
 	group := person{name: w.panelName}
 	if single != nil {

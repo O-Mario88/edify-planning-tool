@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 )
 
@@ -265,7 +266,7 @@ func monthlyReport(ctx context.Context, tx pgx.Tx, today, now time.Time, n Notic
 		}
 		if err := n.tell(ctx, tx, now, to, activities.Notice{
 			Title: "Monthly loan report ready · " + start.Format("January 2006"),
-			Body: fmt.Sprintf("%d application(s), %d loan(s) disbursed worth UGX %s, and UGX %s in repayments. "+
+			Body: fmt.Sprintf("%d application(s), %d loan(s) disbursed worth "+homecountry.Currency+" %s, and "+homecountry.Currency+" %s in repayments. "+
 				"Export CSV or Excel from the loan dashboard.", s.applications, s.loans, s.disbursed, s.repaid),
 			Event: "bt.loan_report.monthly", Category: "business_transformation", ContextType: "loan_report_month",
 			Priority: "normal",
@@ -290,7 +291,7 @@ func reportSummary(ctx context.Context, tx pgx.Tx, start, end time.Time) (summar
 	var disbursed, payments, reversals string
 	err := tx.QueryRow(ctx, `SELECT
   (SELECT count(*)::int FROM bt_loan_application a JOIN school sc ON sc.id = a.school_id
-    WHERE a.deleted_at IS NULL AND sc.deleted_at IS NULL AND (a.submitted_at AT TIME ZONE 'Africa/Kampala')::date >= $1 AND (a.submitted_at AT TIME ZONE 'Africa/Kampala')::date < $2),
+    WHERE a.deleted_at IS NULL AND sc.deleted_at IS NULL AND (a.submitted_at AT TIME ZONE '`+homecountry.ZoneName+`')::date >= $1 AND (a.submitted_at AT TIME ZONE '`+homecountry.ZoneName+`')::date < $2),
   (SELECT count(*)::int FROM bt_mfi_loan WHERE deleted_at IS NULL AND disbursement_date >= $1 AND disbursement_date < $2),
   (SELECT COALESCE(sum(disbursed_amount), 0)::text FROM bt_mfi_loan WHERE deleted_at IS NULL AND disbursement_date >= $1
      AND disbursement_date < $2),

@@ -14,6 +14,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationjobs"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 )
@@ -22,7 +23,7 @@ import (
 const PDPath = "/my-professional-development"
 
 // PDCurrencies are SDF_CURRENCIES.
-var PDCurrencies = []string{"USD", "UGX", "KES", "RWF", "TZS", "ZMW", "GHS", "NGN"}
+var PDCurrencies = []string{"USD", homecountry.Currency, "KES", "RWF", "TZS", "ZMW", "GHS", "NGN"}
 
 // pdCommitted are COMMITTED_STATUSES.
 var pdCommitted = []string{"submitted_to_supervisor", "submitted_to_hr", "pending_exception", "submitted_to_cd",

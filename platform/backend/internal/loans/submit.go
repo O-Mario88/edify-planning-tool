@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // ConsentVersion names the declaration and privacy notice the applicant
@@ -289,12 +290,12 @@ FROM school_loans.application WHERE receipt_token_hash = $1 AND receipt_expires_
 	return receipt, nil
 }
 
-var kampala = mustZone("Africa/Kampala")
+var kampala = mustZone(homecountry.ZoneName)
 
 func mustZone(name string) *time.Location {
 	zone, err := time.LoadLocation(name)
 	if err != nil {
-		return time.FixedZone("EAT", 3*60*60)
+		return homecountry.Zone()
 	}
 	return zone
 }

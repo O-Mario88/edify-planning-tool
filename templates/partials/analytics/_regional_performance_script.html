@@ -270,7 +270,13 @@ window.subregionMap = function (){
         if (!res.ok) throw new Error('boundaries HTTP ' + res.status);
         // Static coordinates never change. Keeping them out of Alpine's
         // deep reactive proxies makes path generation substantially cheaper.
-        this.geo = Object.freeze(await res.json());
+        // The file gives each outline the surveys' sub-region. The database
+        // says which one the district is in, and may use the census's.
+        const boundaries = await res.json();
+        boundaries.features.forEach(({properties}) => {
+          properties.s = this.metrics[properties.d]?.subregion || properties.s;
+        });
+        this.geo = Object.freeze(boundaries);
         if (this.$refs.svg) this.$refs.svg.replaceChildren();
         this.draw();
         this.ready = true;
@@ -443,9 +449,17 @@ window.subregionMap = function (){
       });
       const subLabels = document.createElementNS(NS,'g');
       subLabels.setAttribute('class','sr-sublabels');
+      // The census has small neighbours whose names meet at their centres, and
+      // Kampala's would cover Kampala. Degrees east and north.
+      const shift = {
+        Buganda:[0,0.4], Bugisu:[0.25,0.02], Bukedi:[-0.05,-0.21],
+        Busoga:[-0.1,-0.24], Kampala:[0,-0.3], Rwenzori:[0,0.15],
+        Sebei:[0.05,0.09], Tooro:[0.1,-0.12],
+      };
       Object.entries(groups).forEach(([name, pts]) => {
-        const lo = pts.reduce((a,[x]) => a+x, 0) / pts.length;
-        const la = pts.reduce((a,[,y]) => a+y, 0) / pts.length;
+        const [east, north] = shift[name] || [0, 0];
+        const lo = pts.reduce((a,[x]) => a+x, 0) / pts.length + east;
+        const la = pts.reduce((a,[,y]) => a+y, 0) / pts.length + north;
         const t = document.createElementNS(NS,'text');
         // The centroid is where the name WANTS to sit; keepSubRegionLabelsOnCanvas
         // moves it only as far as the canvas edge forces. Keeping the home

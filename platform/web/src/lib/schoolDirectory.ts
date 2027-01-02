@@ -20,6 +20,9 @@ import { withDrawer } from './feedPage';
 import { elidedPageNumbers, hrefWith, showingSummary } from './pager';
 
 export const DIRECTORY_PATH = '/schools';
+export const DIRECTORY_EXPORT = '/exports/school_directory';
+/** The map's schools: the reader's whole reach, a Program Lead's team's included. */
+export const MAP_EXPORT = '/exports/country_map_schools';
 
 /** The page's own query parameters (GetSchoolDirectoryRequest). */
 export const DIRECTORY_KEYS = [
@@ -57,12 +60,12 @@ export function directoryRequest(query: DirectoryQuery) {
   };
 }
 
-export function directoryHeader(answer: GetSchoolDirectoryResponse): PageHeader {
+export function directoryHeader(answer: GetSchoolDirectoryResponse, mayExport = true): PageHeader {
   const actions = [];
   if (answer.canAddSchool) {
     actions.push({ key: 'add_school', label: 'Add School', primary: true, enabled: true, drawer: true });
   }
-  actions.push({ key: 'export', label: 'Export', enabled: true });
+  if (mayExport) actions.push({ key: 'export', label: 'Export', enabled: true });
   return create(PageHeaderSchema, {
     eyebrow: 'Schools & Field',
     title: 'School Directory',

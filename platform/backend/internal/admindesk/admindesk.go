@@ -168,6 +168,9 @@ func (s *Service) schedule(c *desk.Call) (desk.Answer, error) {
 	if !desk.Among(w.Status, "backlog", "scheduled") {
 		return none, desk.Refuse("A %s work item cannot be (re)scheduled.", w.Status)
 	}
+	if err := c.OpenDay(on); err != nil {
+		return none, err
+	}
 	if _, err := c.Exec(`UPDATE admin_ops_work_item SET scheduled_date = $2, status = 'scheduled', owner_id = COALESCE(NULLIF(owner_id, ''), $3), updated_at = $4 WHERE id = $1`,
 		w.ID, on, c.Person.UserID, c.Now); err != nil {
 		return none, err
@@ -302,6 +305,9 @@ func (s *Service) triage(c *desk.Call) (desk.Answer, error) {
 		d, ok := desk.ISODay(day)
 		if !ok {
 			return none, desk.Refuse("Choose a valid date to schedule this work.")
+		}
+		if err := c.OpenDay(d); err != nil {
+			return none, err
 		}
 		on = &d
 	} else if severity == critical {

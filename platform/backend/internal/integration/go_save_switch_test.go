@@ -51,7 +51,7 @@ func TestTheGoVisitSaveIsOffByDefaultAndRefusedInProduction(t *testing.T) {
 	if cfg.GoSaves.ScheduleVisit {
 		t.Fatal("the Go visit save must be off unless EDIFY_GO_SAVES names it")
 	}
-	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
+	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
 	defer gatewayServer.Close()
 
 	var userID, schoolID string
@@ -68,7 +68,7 @@ WHERE u.email = 'cceo@edify.org' LIMIT 1`).Scan(&userID, &schoolID); err != nil 
 	drawers := screensv1connect.NewPlanningDrawerServiceClient(http.DefaultClient, gatewayServer.URL)
 	answer, err := drawers.SavePlanningDrawer(ctx, authed(&screensv1.SavePlanningDrawerRequest{
 		SchoolId: schoolID, Kind: "schedule", Values: map[string]string{
-			"purpose_of_visit": "donor_visit", "scheduled_date": time.Now().AddDate(0, 0, 14).Format(time.DateOnly),
+			"purpose_of_visit": "donor_visit", "scheduled_date": openDay(time.Now().AddDate(0, 0, 14)).Format(time.DateOnly),
 			"executor_type": "staff", "delivery_type": "staff",
 		},
 	}, token(t, userID, "CCEO", time.Minute)))
@@ -134,7 +134,7 @@ func TestTheGoCancelIsOffByDefaultAndRefusedInProduction(t *testing.T) {
 	if cfg.GoSaves.CancelVisit {
 		t.Fatal("the Go cancel must be off unless EDIFY_GO_SAVES names it")
 	}
-	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
+	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
 	defer gatewayServer.Close()
 	var userID string
 	if err := admin.QueryRow(ctx, `SELECT id FROM "user" WHERE email = 'cceo@edify.org'`).Scan(&userID); err != nil {
@@ -195,7 +195,7 @@ func TestTheGoEditIsOffByDefaultAndRefusedInProduction(t *testing.T) {
 	if cfg.GoSaves.EditVisit {
 		t.Fatal("the Go edit must be off unless EDIFY_GO_SAVES names it")
 	}
-	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
+	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
 	defer gatewayServer.Close()
 	var userID string
 	if err := admin.QueryRow(ctx, `SELECT id FROM "user" WHERE email = 'cceo@edify.org'`).Scan(&userID); err != nil {

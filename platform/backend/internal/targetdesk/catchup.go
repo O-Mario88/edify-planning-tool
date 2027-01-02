@@ -135,8 +135,12 @@ func submitCatchUp(c *desk.Call) (desk.Answer, error) {
 	fy, month := period(c)
 	schools, dates := listed(c.Values.Text("school_ids")), listed(c.Values.Text("dates"))
 	for _, d := range dates {
-		if _, ok := desk.ISODay(d); !ok {
+		on, ok := desk.ISODay(d)
+		if !ok {
 			return desk.Answer{}, desk.Refuse("%s is not a date. Write each planned date as YYYY-MM-DD.", d)
+		}
+		if err := c.OpenDay(on); err != nil {
+			return desk.Answer{}, err
 		}
 	}
 	count := len(schools)

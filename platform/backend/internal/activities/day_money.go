@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/costing/daypool"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -419,7 +420,7 @@ func groupThousands(amount int64) string {
 }
 
 func monthFollowedBody(what, periodKey string, after, before int64) string {
-	return fmt.Sprintf("%s changed, so the %s request now totals UGX %s (it was UGX %s). It stays where it is; nothing needs sending again.",
+	return fmt.Sprintf("%s changed, so the %s request now totals "+homecountry.Currency+" %s (it was "+homecountry.Currency+" %s). It stays where it is; nothing needs sending again.",
 		what, monthLabel(periodKey), groupThousands(after), groupThousands(before))
 }
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -26,8 +27,11 @@ var (
 // person's name, period, type code or stage code holds the search, by due
 // day and name. HR and Admin also see the manager's rating.
 func performanceReviews(ctx context.Context, in input) (register, error) {
-	if in.principal.ActiveRole == "Program Lead" && !pagegate.DjangoAbsent(ctx) {
-		return register{}, errPassOn
+	if in.principal.ActiveRole == rbac.ProgramLead {
+		if !pagegate.DjangoAbsent(ctx) {
+			return register{}, errPassOn
+		}
+		return teamReviews(ctx, in)
 	}
 	hr := in.principal.ActiveRole == "HumanResources" || in.principal.ActiveRole == "Admin"
 	fy := closedschools.StripSpace(in.query.Get("fy"))

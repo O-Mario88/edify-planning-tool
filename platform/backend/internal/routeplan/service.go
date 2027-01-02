@@ -10,6 +10,7 @@ import (
 	routesv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/routes/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -104,8 +105,8 @@ func (s *Service) mark(p auth.Principal, list []school) {
 	}
 }
 
-// GetFieldDay is the reader's day: planned schools in the recommended order
-// and, where one fits, the best nearby eligible school added to it.
+// GetFieldDay is the reader's day: planned schools in the recommended order,
+// and beside it the nearby eligible schools they could add.
 func (s *Service) GetFieldDay(ctx context.Context, req *connect.Request[routesv1.GetFieldDayRequest]) (*connect.Response[routesv1.GetFieldDayResponse], error) {
 	p, err := s.reader(ctx)
 	if err != nil {
@@ -127,7 +128,12 @@ func (s *Service) GetFieldDay(ctx context.Context, req *connect.Request[routesv1
 	}
 	t := trip{schools: planned, kinds: map[string]string{}, mode: ModeFastest}
 	if len(saved.order) > 0 {
-		if t, err = s.savedTrip(ctx, p, now, planned, saved.order); err != nil {
+		plan, _ := s.loadSavedRoutePlan(ctx, p.UserID, day)
+		gone, err := s.dropped(ctx, p, day, planned, saved, plan)
+		if err != nil {
+			return nil, s.fail(ctx, err)
+		}
+		if t, err = s.savedTrip(ctx, p, now, planned, saved.order, gone); err != nil {
 			return nil, s.fail(ctx, err)
 		}
 	}
@@ -163,22 +169,7 @@ func (s *Service) GetFieldDay(ctx context.Context, req *connect.Request[routesv1
 	for _, sg := range suggestions {
 		sg.School.CanOpenProfile = MayOpenProfile(p.ActiveRole)
 	}
-	// The best nearby school joins the day as a suggestion; not when the reader
-	// asked about one school's surroundings, nor once they saved their order.
-	if focus == nil && len(saved.order) == 0 && len(suggestions) > 0 && suggestions[0].FitsDay && len(route.GetStops()) > 0 {
-		top := suggestions[0]
-		add, err := schoolsByID(ctx, s.db, p, now, []string{top.School.SchoolId})
-		if err != nil {
-			return nil, s.fail(ctx, err)
-		}
-		if sc, ok := add[top.School.SchoolId]; ok {
-			sc.pin = top.School
-			t.schools = append(append([]school(nil), planned...), sc)
-			t.kinds[sc.pin.SchoolId] = "recommended"
-			t.mode = ModeRecommended
-			route, note = s.build(ctx, t)
-		}
-	}
+	// A nearby school is offered, never put on the route: the person adds it.
 	districts, clusters, err := areaOptions(ctx, s.db, p, now)
 	if err != nil {
 		return nil, s.fail(ctx, err)
@@ -266,7 +257,7 @@ func (s *Service) PlanRoute(ctx context.Context, req *connect.Request[routesv1.P
 	if pt := req.Msg.GetStart(); pt != nil {
 		at, status := Locate(nil, nil, &pt.Lat, &pt.Lng)
 		if !Placed(status) {
-			return nil, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "the start is not a point in Uganda")
+			return nil, apierr.New(ctx, connect.CodeInvalidArgument, apierr.ReasonInvalidArgument, "the start is not a point in "+homecountry.Name)
 		}
 		t.start = &at
 		if t.startLabel == "" {

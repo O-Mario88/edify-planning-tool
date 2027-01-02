@@ -58,7 +58,7 @@ JOIN "user" u ON u.email = v.who || '@edify.org' ON CONFLICT DO NOTHING;
 -- on a partner and on Impact Assessment; and a visit over the CCEO's leave.
 CREATE TEMP TABLE db_project AS SELECT p.id FROM project p WHERE p.manager_staff_id = pg_temp.staff('coordinator') AND p.deleted_at IS NULL ORDER BY p.name LIMIT 1;
 INSERT INTO activity SELECT (jsonb_populate_record(NULL::activity, to_jsonb(a) || jsonb_build_object('id', v.id, 'status', v.status, 'planned_date', current_date + v.days,
-   'scheduled_date', current_date + v.days + time '10:00', 'fy', y.fy, 'fiscal_year', y.fy, 'evidence_status', 'none', 'ia_verification_status', 'pending', 'salesforce_activity_id', NULL,
+   'scheduled_date', current_date + v.days + time '10:00', 'fy', y.fy, 'fiscal_year', y.fy, 'evidence_status', 'none', 'ia_verification_status', 'pending', 'salesforce_activity_id', NULL, 'salesforce_record_type_snapshot', 'NONE',
    'delivery_type', v.delivery, 'activity_purpose_text', 'Quagga purpose', 'project_id', CASE WHEN v.id = 'dbclash' THEN NULL ELSE (SELECT id FROM db_project) END,
    'responsible_staff_id', CASE WHEN v.id = 'dbclash' THEN pg_temp.staff('cceo') ELSE pg_temp.staff('coordinator') END))).*
 FROM (SELECT * FROM activity WHERE delivery_type = 'staff' AND activity_type = 'school_visit' AND school_id IS NOT NULL AND id !~ '^(rp|rv|up|db)' ORDER BY id LIMIT 1) a, db_year y,

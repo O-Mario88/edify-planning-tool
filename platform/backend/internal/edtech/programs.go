@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -185,7 +186,7 @@ func membersOf(ctx context.Context, q orgstructure.Querier, projects []string, s
  back AS (SELECT DISTINCT ON (h.project_id, h.school_id) h.project_id, h.school_id, h.created_at, t.name, COALESCE(h.return_reason_category, '') AS category, COALESCE(h.return_reason, '') AS why FROM partner_assignment h JOIN partner t ON t.id = h.partner_id
    WHERE h.project_id = ANY($1) AND h.school_id IS NOT NULL AND h.status = 'returned_to_staff' AND NOT EXISTS (SELECT 1 FROM partner_assignment_withdrawal w WHERE w.assignment_id = h.id) ORDER BY h.project_id, h.school_id, h.created_at DESC, h.id)
  SELECT a.id, a.project_id, g.code, s.id, COALESCE(s.school_id, ''), s.name, COALESCE(s.school_type, ''), COALESCE(d.name, ''), g.country_id::text, COALESCE(s.enrollment, 0), COALESCE(a.assigned_staff_id, ''), COALESCE(ou.name, ''),
-  COALESCE(a.assigned_by, ''), COALESCE(bu.name, ''), to_char((a.created_at AT TIME ZONE 'Africa/Kampala') + interval '3 months', 'YYYY'), COALESCE(v.name, ''), w.school IS NOT NULL, COALESCE(w.scheduled, false), COALESCE(w.delivered, false),
+  COALESCE(a.assigned_by, ''), COALESCE(bu.name, ''), to_char((a.created_at AT TIME ZONE '`+homecountry.ZoneName+`') + interval '3 months', 'YYYY'), COALESCE(v.name, ''), w.school IS NOT NULL, COALESCE(w.scheduled, false), COALESCE(w.delivered, false),
   COALESCE(w.verified, ''), w.scheduled_on, w.verified_on, w.next,
   COALESCE(v.undated, ''), v.created_at, COALESCE(v.asked, false), COALESCE(b.name, ''), COALESCE(b.category, ''), COALESCE(b.why, '')
  FROM project_school_assignment a JOIN edtech.program g ON g.project_id = a.project_id JOIN school s ON s.id = a.school_id AND s.deleted_at IS NULL LEFT JOIN district d ON d.id = s.district_id

@@ -8,6 +8,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
@@ -125,8 +126,8 @@ type innovation struct {
 	Event, EventTitle string
 }
 
-const innovationSQL = `SELECT i.id::text, i.project_id, i.country_id::text, s.id, s.school_id, s.name, COALESCE(d.name, ''), COALESCE(s.enrollment, 0), i.fy, i.title, i.category, i.about, i.mentor, i.mentor_user_id, i.stage, i.support, i.ended_why,
-  COALESCE(to_char((i.ended_at AT TIME ZONE 'Africa/Kampala') + interval '3 months', 'YYYY'), ''), COALESCE(n.id::text, ''), COALESCE(n.title, '')
+var innovationSQL = `SELECT i.id::text, i.project_id, i.country_id::text, s.id, s.school_id, s.name, COALESCE(d.name, ''), COALESCE(s.enrollment, 0), i.fy, i.title, i.category, i.about, i.mentor, i.mentor_user_id, i.stage, i.support, i.ended_why,
+  COALESCE(to_char((i.ended_at AT TIME ZONE '` + homecountry.ZoneName + `') + interval '3 months', 'YYYY'), ''), COALESCE(n.id::text, ''), COALESCE(n.title, '')
  FROM edtech.innovation i JOIN school s ON s.id = i.school_id LEFT JOIN district d ON d.id = s.district_id
  LEFT JOIN LATERAL (SELECT v.id, v.title FROM edtech.exhibition_project e JOIN edtech.event v ON v.id = e.event_id WHERE e.innovation_id = i.id ORDER BY v.held_on DESC, v.id LIMIT 1) n ON true WHERE `
 
@@ -184,7 +185,7 @@ func (v *view) innovationTables(list []running, members []member, kind string) (
 			schools = append(schools, m.School)
 		}
 	}
-	found, err := readInnovations(v.ctx, v.s.db, `i.project_id = ANY($1) AND i.school_id = ANY($2) AND i.fy <= $3 AND (i.ended_at IS NULL OR to_char((i.ended_at AT TIME ZONE 'Africa/Kampala') + interval '3 months', 'YYYY') >= $3) ORDER BY i.registered_at DESC, i.id`, projectsOf(list), schools, v.fy)
+	found, err := readInnovations(v.ctx, v.s.db, `i.project_id = ANY($1) AND i.school_id = ANY($2) AND i.fy <= $3 AND (i.ended_at IS NULL OR to_char((i.ended_at AT TIME ZONE '`+homecountry.ZoneName+`') + interval '3 months', 'YYYY') >= $3) ORDER BY i.registered_at DESC, i.id`, projectsOf(list), schools, v.fy)
 	if err != nil {
 		return nil, err
 	}

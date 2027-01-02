@@ -23,13 +23,13 @@ import datetime
 
 from django.utils import timezone
 
-from apps.activities import editing
-from apps.activities import profile_activities as profile_acts
-from apps.activities import services
-from apps.activities.models import Activity, ClusterActivityAttendance
 from apps.accounts.models import StaffSchoolAssignment
+from apps.activities import editing, services
+from apps.activities import profile_activities as profile_acts
+from apps.activities.models import Activity, ClusterActivityAttendance
 from apps.activities.test_profile_activities import PASSWORD, ProfileActivitiesFixture
 from apps.core.exceptions import BadRequest, Forbidden
+from apps.core.tests.days import takes_no_work
 from apps.planning.services import schedule_school_visit
 from apps.schools.models import School
 
@@ -37,7 +37,7 @@ from apps.schools.models import School
 def _weekday(days: int) -> datetime.date:
     """A day ``days`` ahead that the calendar policy accepts (not a Sunday)."""
     day = timezone.localdate() + datetime.timedelta(days=days)
-    while day.weekday() == 6:
+    while takes_no_work(day):
         day += datetime.timedelta(days=1)
     return day
 

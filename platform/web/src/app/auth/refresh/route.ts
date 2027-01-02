@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 
 import { SignInService } from '@/gen/edify/identity/v1/sign_in_pb';
 import { gatewayClient } from '@/lib/gateway';
-import { clearSession, setSession } from '@/lib/routes';
+import { clearSession, externalOrigin, setSession } from '@/lib/routes';
 import { REFRESH_COOKIE, safeNext } from '@/lib/session';
 
 /**
@@ -15,7 +15,7 @@ import { REFRESH_COOKIE, safeNext } from '@/lib/session';
 export async function GET(request: NextRequest) {
   const next = safeNext(request.nextUrl.searchParams.get('next'));
   const signIn = () => {
-    const response = NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(next)}`, request.url));
+    const response = NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(next)}`, externalOrigin(request)));
     clearSession(response);
     return response;
   };
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   try {
     const answer = await gatewayClient(SignInService).refreshSession({ refreshToken });
     if (!answer.accessToken || !answer.refreshToken) return signIn();
-    const response = NextResponse.redirect(new URL(next, request.url));
+    const response = NextResponse.redirect(new URL(next, externalOrigin(request)));
     setSession(response, request, answer.accessToken, answer.refreshToken);
     return response;
   } catch (error) {

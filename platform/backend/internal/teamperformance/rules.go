@@ -7,6 +7,8 @@ package teamperformance
 import (
 	_ "embed"
 	"encoding/json"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -166,7 +168,7 @@ func (d *deliveryRow) UnmarshalJSON(b []byte) error {
 
 var rules = func() pageRules {
 	var r pageRules
-	if err := json.Unmarshal(rulesJSON, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &r); err != nil {
 		panic("teamperformance: rules.json: " + err.Error())
 	}
 	return r

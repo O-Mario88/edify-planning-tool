@@ -170,7 +170,7 @@ func row(x *person, l *theLog, today func(*person) (string, string, string)) *sc
 	}
 	active := &screensv1.PageCell{Text: minutes(float64(x.seconds)), Strong: true}
 	return &screensv1.PageRow{Cells: []*screensv1.PageCell{
-		cell(status), cell(initials(x.name) + " " + x.name), cell(x.title), cell(orDash(x.supervisor)), cell(orDash(x.region)),
+		cell(status), cell(x.name), cell(x.title), cell(orDash(x.supervisor)), cell(orDash(x.region)),
 		cell(fmt.Sprint(x.logins)), cell(first), cell(last), active, cell(actions), cell(fmt.Sprint(x.schools)),
 		cell(x.lastPage), cell(lastAction), cell(x.usageLabel), cell(follow), {Actions: menu},
 	}}

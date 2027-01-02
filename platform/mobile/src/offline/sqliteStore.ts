@@ -47,6 +47,9 @@ CREATE INDEX IF NOT EXISTS form_due ON form (user_id, status, next_try_at);
 CREATE TABLE IF NOT EXISTS form_file (
   form_id TEXT NOT NULL, field TEXT NOT NULL, name TEXT NOT NULL, mime_type TEXT NOT NULL, purpose TEXT NOT NULL,
   bytes BLOB NOT NULL, PRIMARY KEY (form_id, field));
+CREATE TABLE IF NOT EXISTS kept_answer (
+  user_id TEXT NOT NULL, capacity TEXT NOT NULL, name TEXT NOT NULL, body BLOB NOT NULL, at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, capacity, name));
 CREATE TABLE IF NOT EXISTS prompt (user_id TEXT NOT NULL, school_id TEXT NOT NULL, date TEXT NOT NULL, PRIMARY KEY (user_id, school_id, date));
 `;
 
@@ -286,6 +289,7 @@ async function openOnce(): Promise<OfflineStore> {
         await db.runAsync('DELETE FROM school WHERE user_id <> ?', userId);
         await db.runAsync('DELETE FROM planned WHERE user_id <> ?', userId);
         await db.runAsync('DELETE FROM kept_form WHERE user_id <> ?', userId);
+        await db.runAsync('DELETE FROM kept_answer WHERE user_id <> ?', userId);
       });
     },
     async schools(userId) {
@@ -444,6 +448,33 @@ async function openOnce(): Promise<OfflineStore> {
     },
     async dropFiles(id) {
       await db.runAsync('DELETE FROM form_file WHERE form_id = ?', id);
+    },
+    async keepAnswer(userId, capacity, name, body, at, oldest, most) {
+      await db.withTransactionAsync(async () => {
+        await db.runAsync('INSERT OR REPLACE INTO kept_answer (user_id, capacity, name, body, at) VALUES (?, ?, ?, ?, ?)', userId, capacity, name, body, at);
+        await db.runAsync(
+          `DELETE FROM kept_answer WHERE user_id = ? AND (at < ? OR rowid NOT IN
+             (SELECT rowid FROM kept_answer WHERE user_id = ? ORDER BY at DESC, rowid DESC LIMIT ?))`,
+          userId,
+          oldest,
+          userId,
+          most,
+        );
+      });
+    },
+    async keptAnswer(userId, capacity, name) {
+      return db.getFirstAsync<{ body: Uint8Array; at: number }>(
+        'SELECT body, at FROM kept_answer WHERE user_id = ? AND capacity = ? AND name = ?',
+        userId,
+        capacity,
+        name,
+      );
+    },
+    async dropAnswer(userId, capacity, name) {
+      await db.runAsync('DELETE FROM kept_answer WHERE user_id = ? AND capacity = ? AND name = ?', userId, capacity, name);
+    },
+    async forgetAnswers() {
+      await db.runAsync('DELETE FROM kept_answer');
     },
     async wasPrompted(userId, schoolId, date) {
       const row = await db.getFirstAsync('SELECT 1 FROM prompt WHERE user_id = ? AND school_id = ? AND date = ?', userId, schoolId, date);

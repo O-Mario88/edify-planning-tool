@@ -47,7 +47,7 @@ export function resolveHref(pagePath: string, href: string): string {
 }
 
 /** Addresses that are only ever a drawer over the page that links them: they have no page of their own. */
-const DRAWER_PATH = /^\/(?:my-professional-development\/request|programme-rollout\/schools|training-summary\/schools|activities\/[^/?#]+\/complete)\/?(?:[?#]|$)/;
+const DRAWER_PATH = /^\/(?:my-targets\/area-drawer|my-professional-development\/request|programme-rollout\/schools|training-summary\/schools|activities\/[^/?#]+\/complete)\/?(?:[?#]|$)/;
 
 /**
  * The page a drawer's address opens over when it is reached on its own (a
@@ -109,7 +109,7 @@ export function withDrawer(pageHref: string, drawerPath: string): string {
 
 /** Whether a link names the record its page opens on top (?open=<id>), which the gateway answers with the page and the record's drawer. */
 export function namesRecord(href: string): boolean {
-  return /[?&](?:open|resolve|engagement|record|pm)=./.test(href);
+  return /[?&](?:open|resolve|engagement|record|guidance|pm)=./.test(href);
 }
 
 /** The drawer a link names, and the existing web's page to fall back to, if that is where the link leads. */

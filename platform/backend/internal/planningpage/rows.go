@@ -237,13 +237,16 @@ SELECT COALESCE(attended_school_ids, '{}') FROM activity WHERE activity_type = A
 		}
 	}
 	gates := schoolprofile.GateRules()
+	asked := make([]visitgate.School, len(list))
+	for i, s := range list {
+		asked[i] = visitgate.School{ID: s.ID, Code: s.Code, Name: s.Name, Type: s.Type}
+	}
+	found, err := visitgate.OfMany(ctx, q, gates, asked, fy, operational)
+	if err != nil {
+		return err
+	}
 	for i := range list {
-		s := &list[i]
-		g, err := visitgate.Of(ctx, q, gates, visitgate.School{ID: s.ID, Code: s.Code, Name: s.Name, Type: s.Type}, fy, operational)
-		if err != nil {
-			return err
-		}
-		s.gate = g
+		list[i].gate = found[list[i].ID]
 	}
 	return nil
 }

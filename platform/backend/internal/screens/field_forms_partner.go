@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/partnercapabilities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
@@ -62,7 +63,7 @@ func partnerCreateDrawer(regions []string, groups []partnercapabilities.Group, m
 	items = append(items,
 		text("contact_person", "Contact person", "text", "e.g. Jane Doe"),
 		text("email", "Organisation email", "email", "contact@partner.org"),
-		text("phone", "Phone number", "tel", "+256 700 000 000"),
+		text("phone", "Phone number", "tel", homecountry.DialCode+" 700 000 000"),
 		text("expertise", "Expertise", "text", "e.g. Literacy, leadership training"),
 		text("notes", "Notes", "textarea", "Anything the team should know"),
 		reviewNote(login, "info"),

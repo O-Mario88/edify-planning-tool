@@ -10,6 +10,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btcases"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/integrationsync"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notifymail"
@@ -25,7 +26,7 @@ const outboxBudget = 45 * time.Second
 // outboxWorker is apps.outbox's drain with the handlers Go has: an event
 // type without one stays queued.
 func outboxWorker(pool *pgxpool.Pool, writer *notificationcenter.Writer, now func() time.Time, runner string) *outbox.Worker {
-	kampala, err := time.LoadLocation("Africa/Kampala")
+	kampala, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		kampala = time.UTC
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -232,7 +233,7 @@ func (b builder) leaveOverdue(ctx context.Context) ([]exception, error) {
 	cutoff := b.today.AddDate(0, 0, -rules.LeaveDecisionDays)
 	rows, err := b.db.Query(ctx, `SELECT l.id, l.created_at, COALESCE(u.name, ''), COALESCE(u.email, '')
 FROM leave l JOIN staff_profile sp ON sp.id = l.staff_id JOIN "user" u ON u.id = sp.user_id
-WHERE l.status = 'pending' AND l.staff_id = ANY($1) AND (l.created_at AT TIME ZONE 'Africa/Kampala')::date <= $2::date
+WHERE l.status = 'pending' AND l.staff_id = ANY($1) AND (l.created_at AT TIME ZONE '`+homecountry.ZoneName+`')::date <= $2::date
 ORDER BY l.created_at LIMIT $3`, b.ids, cutoff.Format(time.DateOnly), queueCap)
 	if err != nil {
 		return nil, fmt.Errorf("hrtoday: reading undecided leave: %w", err)

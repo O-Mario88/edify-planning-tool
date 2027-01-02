@@ -3,6 +3,7 @@ package leaveapprovals
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -10,11 +11,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // blackoutCountry is get_blackout_dates_in_range's default country.
-const blackoutCountry = "Uganda"
+var blackoutCountry = homecountry.Name
 
 // coverWorkload is "cover_acts_count > 5": a cover this busy is a warning.
 const coverWorkload = 5
@@ -60,7 +62,10 @@ func detect(ctx context.Context, db schooldirectory.Querier, l leave, full bool)
 	s, ok1 := parseDay(l.start)
 	e, ok2 := parseDay(l.end)
 	if !ok1 || !ok2 {
-		return nil, fmt.Errorf("leaveapprovals: leave %s has unreadable dates", l.id)
+		// One request with dates nobody can read must not close the queue on
+		// every other: it is shown, and cannot be approved as it stands.
+		return []conflict{{kind: "unreadable_dates", action: "The dates cannot be read. Return the request so they are entered again.",
+			dates: l.start + " to " + l.end, critical: true}}, nil
 	}
 	from, to := window(s, e)
 	owners, err := ownerIDs(ctx, db, l.staffID)
@@ -247,6 +252,12 @@ type candidate struct{ id, name, role string }
 func eligibleCover(ctx context.Context, db schooldirectory.Querier, l leave) ([]candidate, error) {
 	base := `sp.deleted_at IS NULL AND sp.onboarding_state = 'active' AND NOT (sp.id = $1)
   AND NOT (sp.id IN (SELECT staff_id FROM leave WHERE status = 'approved' AND start_date <= $2 AND end_date >= $3 AND staff_id IS NOT NULL))`
+	if slices.Contains([]string{"CCEO", "Program Lead", "CountryDirector", "ImpactAssessment", "Accountant"}, l.staffRole) {
+		// A country's own staff are covered from their country, or by the
+		// Regional Vice President, who reaches every one.
+		base += ` AND (COALESCE(sp.country, '') = '' OR u.active_role = 'RegionalVicePresident'
+  OR EXISTS (SELECT 1 FROM staff_profile own WHERE own.id = $1 AND COALESCE(own.country, '') IN ('', sp.country)))`
+	}
 	args := []any{l.staffID, l.end, l.start}
 	var supervisor string
 	if err := db.QueryRow(ctx, `SELECT supervisor_id FROM staff_supervisor_assignment WHERE supervisee_id = $1 ORDER BY id LIMIT 1`, l.staffID).Scan(&supervisor); err != nil && err != pgx.ErrNoRows {

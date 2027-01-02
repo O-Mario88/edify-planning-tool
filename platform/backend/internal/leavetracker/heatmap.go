@@ -208,5 +208,7 @@ func heatPanel(heat []HeatRow) *screensv1.PageBlock {
 			}
 		}
 	}
+	items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{
+		{Text: "View full report →", Href: "/leave/team-availability"}}}}})
 	return panel("Team Availability Matrix (Heatmap)", items...)
 }

@@ -78,6 +78,8 @@ export function Select({
             { color: isDisabled ? colors.textSubtle : colors.text },
           ]}
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
         >
           {selected?.label ?? placeholder}
         </Text>

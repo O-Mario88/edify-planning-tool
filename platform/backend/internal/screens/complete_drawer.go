@@ -9,7 +9,9 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/calendarpage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/coreforms"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
 
@@ -75,7 +77,7 @@ func completionDrawer(f activities.CompleteFacts, canAddSchool bool, followUps [
 	if f.Pair {
 		return pairCompletionDrawer(f)
 	}
-	title := "Complete " + strings.ReplaceAll(f.ActivityType, "_", " ")
+	title := "Complete " + calendarpage.ActivityTypeLabel(f.ActivityType)
 	if f.SchoolName != "" {
 		title += " at " + f.SchoolName
 	}
@@ -115,9 +117,18 @@ func completionDrawer(f activities.CompleteFacts, canAddSchool bool, followUps [
 		drawerField(&screensv1.DrawerField{Name: "follow_up_note", Label: "Follow-up needed (optional)", Kind: "text", Value: f.FollowUp, MaxLength: length(followUpMax)}),
 	)
 	return &screensv1.PageDrawer{
-		Title: title, HasRequired: true, Items: items,
+		Title: title, Subtitle: plannedFor(f), HasRequired: true, Items: items,
 		SubmitLabel: "Submit completion", CancelLabel: "Cancel", CanSubmit: true,
 	}
+}
+
+// plannedFor tells two visits of one kind to one school apart, in the list a
+// phone keeps too.
+func plannedFor(f activities.CompleteFacts) string {
+	if f.Planned.IsZero() {
+		return ""
+	}
+	return "Planned for " + f.Planned.Format("2 Jan 2006")
 }
 
 func completedOnLabel(activityType string) string {
@@ -194,15 +205,15 @@ func accountabilityItems(f activities.CompleteFacts) []*screensv1.DrawerItem {
 	}
 	zero, given := 0.0, ""
 	if f.Disbursed > 0 {
-		given = " (UGX " + strconv.FormatInt(f.Disbursed, 10) + ")"
+		given = " (" + homecountry.Currency + " " + strconv.FormatInt(f.Disbursed, 10) + ")"
 	}
 	return []*screensv1.DrawerItem{
 		{Kind: &screensv1.DrawerItem_Heading{Heading: "Accountability"}},
 		drawerText("This activity was disbursed" + given + ". The Accountant clears it once you account for it."),
 		drawerField(&screensv1.DrawerField{Name: "netsuite_id", Label: "NetSuite expense ID", Kind: "text", Required: true, Placeholder: "e.g. EXP-2026-00889"}),
-		drawerField(&screensv1.DrawerField{Name: "amount_spent", Label: "Amount spent (UGX)", Kind: "number", Required: true, Min: &zero,
+		drawerField(&screensv1.DrawerField{Name: "amount_spent", Label: "Amount spent (" + homecountry.Currency + ")", Kind: "number", Required: true, Min: &zero,
 			Placeholder: strconv.FormatInt(f.Disbursed, 10)}),
-		drawerField(&screensv1.DrawerField{Name: "amount_returned", Label: "Amount returned (UGX)", Kind: "number", Min: &zero, Placeholder: "0"}),
+		drawerField(&screensv1.DrawerField{Name: "amount_returned", Label: "Amount returned (" + homecountry.Currency + ")", Kind: "number", Min: &zero, Placeholder: "0"}),
 		drawerField(&screensv1.DrawerField{Name: "variance_note", Label: "Variance explanation", Kind: "textarea", Placeholder: "Why the amounts differ",
 			Help: "Needed when the amount spent and the amount returned do not add up to the amount given."}),
 	}
@@ -281,7 +292,6 @@ func ssaItems() []*screensv1.DrawerItem {
 	zero, ten, tenth := 0.0, 10.0, 0.1
 	collected := []*screensv1.DrawerCondition{{Field: "ssa_collected", Values: []string{"yes"}}}
 	items := []*screensv1.DrawerItem{
-		{Kind: &screensv1.DrawerItem_Heading{Heading: asked}},
 		{Kind: &screensv1.DrawerItem_Heading{Heading: "SSA scores (optional)"}},
 		drawerText("Enter all eight scores if they were collected, or leave them blank. The Salesforce ID below is what completes the visit."),
 		drawerField(&screensv1.DrawerField{Name: "ssa_collected", Label: asked, Kind: "radio", Value: "yes",
@@ -353,7 +363,7 @@ func pairCompletionDrawer(f activities.CompleteFacts) *screensv1.PageDrawer {
 		drawerField(&screensv1.DrawerField{Name: "follow_up_note", Label: "Follow-up needed (optional)", Kind: "text", Value: f.FollowUp, MaxLength: length(followUpMax)}),
 	)
 	return &screensv1.PageDrawer{
-		Title: title, Subtitle: f.Name, HasRequired: true, Items: items,
+		Title: title, Subtitle: strings.Trim(f.Name+" · "+plannedFor(f), " ·"), HasRequired: true, Items: items,
 		SubmitLabel: "Submit training + visit", CancelLabel: "Cancel", CanSubmit: true,
 	}
 }
@@ -369,7 +379,6 @@ func pairSSAItems(collects bool) []*screensv1.DrawerItem {
 		answer = "yes"
 	}
 	items := []*screensv1.DrawerItem{
-		{Kind: &screensv1.DrawerItem_Heading{Heading: asked}},
 		{Kind: &screensv1.DrawerItem_Heading{Heading: "SSA scores (optional)"}},
 		drawerText("If the school's SSA was collected at this training, enter all eight scores. They are recorded on the school visit. The Salesforce IDs below are what complete the training and the visit."),
 		drawerField(&screensv1.DrawerField{Name: "ssa_collected", Label: asked, Kind: "radio", Value: answer,

@@ -107,7 +107,7 @@ func TestMyPDMatchesTheExistingFeedAndWritesWhatItsReadWrites(t *testing.T) {
 	cfg := config.Config{Env: config.Test, Release: "integration", JWTSecret: signingSecret,
 		SignIn:     config.SignIn{AppBaseURL: publicBaseURL},
 		PageWrites: config.PageWrites{MyProfessionalDevelopment: true}}
-	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
+	gatewayServer := httptest.NewServer(server.New(cfg, gateway, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
 	t.Cleanup(gatewayServer.Close)
 	pages := screensv1connect.NewPageScreenServiceClient(http.DefaultClient, gatewayServer.URL)
 

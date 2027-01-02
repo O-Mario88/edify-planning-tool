@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myteam"
 )
@@ -41,9 +42,9 @@ var (
 // myPlanToday is staff_my_plan_q with _today_q and _open_work: work the ids
 // own and deliver, dated today (a planned day, else the planned time's
 // Kampala day), not released and not already delivered.
-const myPlanToday = `a.deleted_at IS NULL AND a.responsible_staff_id = ANY($1)
+var myPlanToday = `a.deleted_at IS NULL AND a.responsible_staff_id = ANY($1)
   AND a.delivery_type IS DISTINCT FROM 'partner' AND NOT (a.status = ANY($2))
-  AND (a.planned_date = $3 OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date = $3))
+  AND (a.planned_date = $3 OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date = $3))
   AND NOT (a.status = ANY($4))`
 
 // DailyPlan is the day's plan notices for today in Kampala; it says how many
@@ -272,7 +273,7 @@ WHERE `+myPlanToday, teamIDs, partnerOnlyStatuses, today, openWorkExcluded)
 	var pastDue, waiting int
 	err = tx.QueryRow(ctx, `SELECT
   (SELECT count(*)::int FROM activity a WHERE a.deleted_at IS NULL AND NOT (a.status = ANY($4))
-     AND (a.planned_date < $3 OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date < $3))
+     AND (a.planned_date < $3 OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date < $3))
      AND a.responsible_staff_id = ANY($1) AND a.delivery_type IS DISTINCT FROM 'partner' AND NOT (a.status = ANY($2))),
   (SELECT count(*)::int FROM activity a WHERE a.deleted_at IS NULL AND a.status = 'submitted_to_pl'
      AND a.responsible_staff_id = ANY($1))`, teamIDs, partnerOnlyStatuses, today, terminalOrCompleted).Scan(&pastDue, &waiting)

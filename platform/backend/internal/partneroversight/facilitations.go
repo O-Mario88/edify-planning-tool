@@ -21,7 +21,7 @@ var clearedForBalance = []string{"ia_verified", "closed", "accountant_confirmed"
 
 var invoiceStatus = map[string]string{
 	"submitted_to_pl": "With Program Lead", "confirmed_by_pl": "PL-confirmed — awaiting payment",
-	"returned_by_pl": "Returned by Program Lead", "paid": "Paid",
+	"returned_by_pl": "Returned by Program Lead", "paid": "Paid", "voided": "Voided — work cancelled",
 }
 
 // PartnerFacilitations is partner_facilitations: the trainings and meetings

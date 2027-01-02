@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
@@ -32,7 +33,7 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 	if err != nil || v == nil {
 		return "", nil, err != nil, err
 	}
-	rows := [][]workbook.Cell{workbook.Texts("CCEO", "District", "Region", "Week", "Requested (UGX)", "Status",
+	rows := [][]workbook.Cell{workbook.Texts("CCEO", "District", "Region", "Week", "Requested ("+homecountry.Currency+")", "Status",
 		"Visits", "Partner visits", "Clusters", "Trainings")}
 	n := func(v int) workbook.Cell { return workbook.Int(int64(v)) }
 	for _, pl := range v.queue {

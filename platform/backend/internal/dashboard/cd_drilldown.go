@@ -9,6 +9,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -127,7 +128,7 @@ LIMIT 24`, fy)
 			return nil, true, fmt.Errorf("dashboard: cd drilldown budget: %w", err)
 		}
 		defer rows.Close()
-		tbl = &screensv1.PageTable{Columns: []*screensv1.PageColumn{{Label: "Month"}, {Label: "Status"}, {Label: "Activities"}, {Label: "Total (UGX)"}}}
+		tbl = &screensv1.PageTable{Columns: []*screensv1.PageColumn{{Label: "Month"}, {Label: "Status"}, {Label: "Activities"}, {Label: "Total (" + homecountry.Currency + ")"}}}
 		for rows.Next() {
 			var monthKey, status string
 			var acts int

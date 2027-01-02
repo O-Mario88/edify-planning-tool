@@ -109,9 +109,12 @@ func (s *Service) ScheduleCoreTraining(ctx context.Context, p auth.Principal, re
 	if c == nil {
 		return Answer{}, refuse(notOffered)
 	}
-	focus, taken := c.focus()
-	if !taken || c.conflicts() {
-		return Answer{}, handOn("a course Go does not take (its intervention mapping or kind)")
+	if c.conflicts() {
+		return Answer{}, handOn("a course of another purpose's kind")
+	}
+	focus, err := c.focus(req.Focus)
+	if err != nil {
+		return Answer{}, err
 	}
 	profile, err := resolveForKind(ctx, s.db, rules.Pair.TrainingKind, today)
 	if err != nil {

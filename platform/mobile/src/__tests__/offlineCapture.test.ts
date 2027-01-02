@@ -1,4 +1,4 @@
-import { bandOf, inUganda, isSettled, metersBetween, summarize } from '../offline/gpsMath';
+import { bandOf, gradeOf, inCountry, isSettled, metersBetween, summarize } from '../offline/gpsMath';
 import type { GpsSample } from '../offline/gpsMath';
 import { actionForError, repeatOf, retryDelayMs, statusForOutcome } from '../offline/queueLogic';
 
@@ -39,10 +39,16 @@ describe('reading a school position from GPS', () => {
     expect(bandOf(51)).toBe('recapture');
   });
 
+  it('does not call readings that disagree Good', () => {
+    expect(gradeOf({ accuracy: 6, spread: 4 }).band).toBe('good');
+    expect(gradeOf({ accuracy: 6, spread: 57_857 })).toEqual({ band: 'recapture', text: 'Poor: the readings are far apart, capture again' });
+    expect(gradeOf({ accuracy: 80, spread: 4 }).text).toContain('in the open');
+  });
+
   it('knows Uganda', () => {
-    expect(inUganda(0.3476, 32.5825)).toBe(true);
-    expect(inUganda(0, 0)).toBe(false);
-    expect(inUganda(51.5, -0.12)).toBe(false);
+    expect(inCountry(0.3476, 32.5825)).toBe(true);
+    expect(inCountry(0, 0)).toBe(false);
+    expect(inCountry(51.5, -0.12)).toBe(false);
   });
 });
 

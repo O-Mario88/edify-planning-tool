@@ -46,7 +46,7 @@ const (
 
 // partnerPurposes are PARTNER_VISIT_PURPOSES.
 var (
-	coreAssignRoles  = []string{"CCEO", "Program Lead", "ProjectCoordinator", "Admin"}
+	coreAssignRoles  = []string{"CCEO", "Program Lead", "ProjectCoordinator", "Admin", "ImpactAssessment"}
 	partnerPurposes  = []string{"in_school_training", followUpPurpose, ssaSupportPurpose}
 	coreAssignFields = map[string]bool{
 		"csrfmiddlewaretoken": true, "school_id": true, "partner_id": true, "purpose_of_visit": true, "notes": true,
@@ -350,12 +350,9 @@ func (s *Service) handOverTraining(ctx context.Context, req CoreAssignRequest, h
 	if !allowed {
 		return nil, nil, refuse(assignCourseClosed)
 	}
-	focus, taken := c.focus()
-	if !taken {
-		return nil, nil, handOn("a course Go does not take (its intervention mapping)")
-	}
-	if focus == "" && req.Focus != "" && canonicalFocus(req.Focus) {
-		focus = req.Focus
+	focus, err := c.focus(req.Focus)
+	if err != nil {
+		return nil, nil, err
 	}
 	rows, err := s.db.Query(ctx, `SELECT m.title FROM hr_milestone_activity_rule r
 JOIN hr_priority_milestone m ON m.id = r.milestone_id WHERE r.catalogue_item_id = $1 AND r.active`, c.ID)

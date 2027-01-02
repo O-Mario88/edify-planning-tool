@@ -20,6 +20,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -119,7 +121,7 @@ var (
 
 func mustRules() Rules {
 	var r Rules
-	if err := json.Unmarshal(rulesJSON, &r); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &r); err != nil {
 		panic(fmt.Sprintf("calendarpage: rules.json: %v", err))
 	}
 	r.Holidays.national = map[int][]holiday{}
@@ -127,6 +129,10 @@ func mustRules() Rules {
 		var y int
 		if _, err := fmt.Sscan(year, &y); err != nil {
 			panic(fmt.Sprintf("calendarpage: rules.json: holiday year %q", year))
+		}
+		r.Holidays.national[y] = nil
+		if !homecountry.HasBuiltInHolidays() {
+			continue
 		}
 		for _, d := range days {
 			day, err := time.Parse(time.DateOnly, d[0].(string))

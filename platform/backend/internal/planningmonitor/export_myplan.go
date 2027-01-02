@@ -70,12 +70,12 @@ func OwnList(ctx context.Context, db schooldirectory.Querier, p auth.Principal, 
 	lo, hi := page(len(found))
 	gateRules, operational := schoolprofile.GateRules(), schooldirectory.OperationalFY(now)
 	out := make([]myplan.ListSchool, 0, hi-lo)
+	gates, err := visitgate.OfMany(ctx, db, gateRules, gateSchools(found[lo:hi]), fy, operational)
+	if err != nil {
+		return nil, 0, true, err
+	}
 	for _, s := range found[lo:hi] {
-		g, err := visitgate.Of(ctx, db, gateRules, visitgate.School{ID: s.ID, Code: s.Code, Name: s.Name, Type: s.Type}, fy, operational)
-		if err != nil {
-			return nil, 0, true, err
-		}
-		out = append(out, s.listed(g.CanAssignPartner))
+		out = append(out, s.listed(gates[s.ID].CanAssignPartner))
 	}
 	return out, len(found), true, nil
 }

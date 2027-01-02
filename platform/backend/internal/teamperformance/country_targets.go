@@ -11,6 +11,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -125,7 +126,7 @@ func (s *Service) countryTargets(ctx context.Context, p auth.Principal, query ur
 	}
 	link := SetCountryTargetsPath + "?fy=" + url.QueryEscape(fy)
 	page := &screensv1.GetPageResponse{WebPath: CountryTargetsPath, Header: &screensv1.PageHeader{Eyebrow: eyebrow, Title: "Country Targets",
-		Description: "The country's targets on every Team Performance tab, set by Impact Assessment or Admin. Leave a row blank to use the Uganda Master Priority Plan figure; months are optional and must add up to the annual target.",
+		Description: "The country's targets on every Team Performance tab, set by Impact Assessment or Admin. Leave a row blank to use the " + homecountry.Name + " Master Priority Plan figure; months are optional and must add up to the annual target.",
 		Actions: []*screensv1.PageAction{
 			{Key: "button", Label: "Set All Targets", Primary: true, Enabled: true, Drawer: true, Href: link},
 			pageheader.Link("Back to the report", Path+"?fy="+fy)}}}

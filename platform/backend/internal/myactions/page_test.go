@@ -126,7 +126,7 @@ func TestTheQueuePagesAndTheProvenanceLine(t *testing.T) {
 	if got := len(p.GetBlocks()[2].GetTable().GetRows()); got != 10 {
 		t.Errorf("the second page holds %d", got)
 	}
-	links := p.GetBlocks()[3].GetPanel().GetItems()[1].GetLinks().GetLinks()
+	links := p.GetBlocks()[3].GetPager().GetPages()
 	if links[0].GetHref() != "?tab=all&table_rows_page=1" {
 		t.Errorf("the pager carries the tab: %v", links)
 	}

@@ -57,10 +57,68 @@ func registryJobs() ([]registryJob, error) {
 	return out, nil
 }
 
+// rowReader is what a job's runs are read with: the watchdog's own
+// transaction, or the connections of a page that shows them.
+type rowReader interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// JobHealth is one registry job as System Health shows it.
+type JobHealth struct {
+	Name, Status, Severity string
+	LastSuccess, FirstDue  *time.Time
+	LastError              string
+}
+
+// JobsHealth is every registry job's health, in the registry's order
+// (SchedulerHealthService.all_jobs_health).
+func JobsHealth(ctx context.Context, db rowReader, now time.Time, zone *time.Location) ([]JobHealth, error) {
+	jobs, err := registryJobs()
+	if err != nil {
+		return nil, err
+	}
+	schedules, err := djangoSchedules(zone)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, len(jobs))
+	for i, j := range jobs {
+		names[i] = j.name
+	}
+	out := make([]JobHealth, len(jobs))
+	for i, j := range jobs {
+		h, err := readJobHealth(ctx, db, j, schedules, names, now)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = JobHealth{Name: j.name, Status: h.status, Severity: h.severity, LastSuccess: h.lastSuccess, FirstDue: h.firstDue, LastError: h.lastError}
+	}
+	return out, nil
+}
+
+// auditRowsPerCheck is how many rows of the audit chain one check reads.
+const auditRowsPerCheck = 100_000
+
+// checkAuditChain verifies the rows sealed since the last check. A break is
+// kept beside the mark, where System Health reads it.
+func checkAuditChain(ctx context.Context, tx pgx.Tx, now time.Time) error {
+	var broken *int64
+	var checked int
+	if err := tx.QueryRow(ctx, `SELECT broken_at, checked FROM gateway_scheduler.check_audit_chain($1, $2)`, auditRowsPerCheck, now).
+		Scan(&broken, &checked); err != nil {
+		return fmt.Errorf("scheduler: checking the audit chain: %w", err)
+	}
+	if broken != nil {
+		slog.Error("the audit chain is broken", slog.Int64("row", *broken))
+	}
+	return nil
+}
+
 // jobHealth is job_health's reading of one job.
 type jobHealth struct {
 	status, severity string
 	lastSuccess      *time.Time
+	firstDue         *time.Time
 	failures         int
 	lastError        string
 }
@@ -68,7 +126,7 @@ type jobHealth struct {
 // healthOf is job_health's rule over what the runs table says.
 func healthOf(job registryJob, latestStatus *string, latestError *string, lastSuccess *time.Time, failures int,
 	firstDue *time.Time, now time.Time) jobHealth {
-	h := jobHealth{lastSuccess: lastSuccess, failures: failures}
+	h := jobHealth{lastSuccess: lastSuccess, firstDue: firstDue, failures: failures}
 	neverRun := latestStatus == nil
 	notDueYet := neverRun && firstDue != nil && firstDue.After(now)
 	overdue := false
@@ -100,7 +158,7 @@ func healthOf(job registryJob, latestStatus *string, latestError *string, lastSu
 // readJobHealth reads one job's runs. Django records its own run as running
 // before the body starts, so job_health sees the watchdog's run in flight:
 // it is that job's latest run, and the scheduler started no later than it.
-func readJobHealth(ctx context.Context, tx pgx.Tx, job registryJob, schedules map[string]Cron, names []string,
+func readJobHealth(ctx context.Context, tx rowReader, job registryJob, schedules map[string]Cron, names []string,
 	now time.Time) (jobHealth, error) {
 	var latestStatus, latestError *string
 	err := tx.QueryRow(ctx, `SELECT status, error_message FROM scheduled_job_execution WHERE job_name = $1
@@ -108,7 +166,7 @@ ORDER BY started_at DESC LIMIT 1`, job.name).Scan(&latestStatus, &latestError)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return jobHealth{}, fmt.Errorf("scheduler: reading %s's last run: %w", job.name, err)
 	}
-	if job.name == watchdogJob {
+	if _, own := tx.(pgx.Tx); own && job.name == watchdogJob {
 		running := "running"
 		latestStatus, latestError = &running, nil
 	}
@@ -192,6 +250,9 @@ func activeAdmins(ctx context.Context, tx pgx.Tx) ([]activities.NoticeTo, error)
 
 // Watchdog is _do_scheduler_watchdog; it says how many notices it raised.
 func Watchdog(ctx context.Context, tx pgx.Tx, now time.Time, kampala *time.Location, push activities.NoticePush) (int, error) {
+	if err := checkAuditChain(ctx, tx, now); err != nil {
+		return 0, err
+	}
 	jobs, err := registryJobs()
 	if err != nil {
 		return 0, err

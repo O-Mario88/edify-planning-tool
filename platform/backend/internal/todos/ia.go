@@ -14,9 +14,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -77,24 +76,24 @@ func byRole(base, ia builder) builder {
 func onlyRole(role string, b builder) builder {
 	return func(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 		if r.role != role {
-			return nil, errPassOn
+			return nil, nil
 		}
 		return b(ctx, s, r)
 	}
 }
 
 // onlyIA is a builder Go has for Impact Assessment alone; any other role
-// that reaches it is passed on.
+// that reaches it has nothing there.
 func onlyIA(ia builder) builder {
-	return byRole(func(context.Context, *Service, *reader) ([]todo, error) { return nil, errPassOn }, ia)
+	return byRole(func(context.Context, *Service, *reader) ([]todo, error) { return nil, nil }, ia)
 }
 
 func init() {
 	for name, build := range map[string]builder{
-		"_ia_todos": byRole(onlyRole(adminRole, plReviewTodos), iaVerificationTodos),
+		"_ia_todos": iaVerificationTodos,
 		"apps.activities.ia_todos:ia_queue_todos":             onlyIA(iaQueueTodos),
 		"apps.impact.framework_todos:framework_todos":         byRole(onlyRole(cdRole, frameworkReviewTodos), frameworkTodos),
-		"apps.impact.learning_todos:learning_todos":           byRole(cdOr(learningReviewTodos, learningTodos), learningReviewTodos),
+		"apps.impact.learning_todos:learning_todos":           learningTodos,
 		"apps.impact.report_todos:report_todos":               byRole(cdOr(reportTodos, onlyRole(rvpRole, donorReleaseTodos)), reportTodos),
 		"apps.planning.coverage_todos:missing_training_todos": missingTrainingTodos,
 	} {
@@ -104,9 +103,12 @@ func init() {
 
 // iaVerificationTodos is _ia_todos: work in the reader's country awaiting
 // IA verification (partner work, or staff work with a Salesforce ID), never
-// the reader's own, the twenty first submitted, each a row whose due day is
+// an IA reader's own, the twenty first submitted, each a row whose due day is
 // a day after submission.
 func iaVerificationTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
+	if r.role != roleIA && r.role != adminRole {
+		return nil, nil
+	}
 	args := []any{rules.IA.WaitingStatus}
 	where := `a.deleted_at IS NULL AND a.status = $1
   AND (a.delivery_type = 'partner' OR NOT (a.salesforce_activity_id IS NULL OR a.salesforce_activity_id = ''))`
@@ -114,7 +116,7 @@ func iaVerificationTodos(ctx context.Context, s *Service, r *reader) ([]todo, er
 		args = append(args, r.scope.CountryIDs())
 		where += " AND " + activityInCountry(len(args))
 	}
-	if len(r.owners) > 0 {
+	if r.role == roleIA && len(r.owners) > 0 {
 		args = append(args, r.owners)
 		where += fmt.Sprintf(" AND NOT (a.responsible_staff_id = ANY($%d) AND a.responsible_staff_id IS NOT NULL)", len(args))
 	}
@@ -178,74 +180,6 @@ func iaVerificationRow(r *reader, id, kind, delivery string, submitted *time.Tim
 	return withDue(t, r.today)
 }
 
-// iaQueueGuard is ia_queue_todos: any SSA record awaiting verification,
-// unmatched import row, potential duplicate or pending verification sample
-// passes the reader on.
-func iaQueueGuard(ctx context.Context, s *Service, _ *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `
-SELECT 1 FROM ssa_record WHERE deleted_at IS NULL AND verification_status = $1
-UNION ALL SELECT 1 FROM unmatched_ssa_record WHERE status = ANY($2)
-UNION ALL SELECT 1 FROM ia_duplicate_activity WHERE status = $3
-UNION ALL SELECT 1 FROM ia_verification_sample WHERE status = $4`,
-		rules.IA.QueueSSAPending, rules.IA.QueueUnmatchedOpen, rules.IA.QueueDuplicateOpen, rules.IA.QueueSamplePending))
-}
-
-// learningGuard is learning_todos for IA and the Country Director: a loan
-// impact conclusion not yet verified that is due or prepared (the lending
-// rows' records), or any impact finding, passes the reader on.
-func learningGuard(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM bt_loan_impact_assessment
-WHERE ia_status <> 'verified' AND (due_date <= $1 OR prepared_at IS NOT NULL)
-UNION ALL SELECT 1 FROM impact_finding`, r.today))
-}
-
-// reportGuard is report_todos: any impact report passes the reader on.
-func reportGuard(ctx context.Context, s *Service, _ *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM impact_report`))
-}
-
-// donorReleaseGuard is report_todos for the RVP: its one row is the donor
-// versions of impact reports awaiting their approval, so any such release
-// passes the reader on.
-func donorReleaseGuard(ctx context.Context, s *Service, _ *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM impact_report_release WHERE audience = 'donor' AND status = 'pending_approval'`))
-}
-
-// loanGuardIA is _business_transformation_todos for IA: a loan confirmed in
-// Salesforce awaiting IA validation, loan-use evidence awaiting
-// verification, or a reported enrolment snapshot (the records its rows are
-// drawn from) passes the reader on.
-func loanGuardIA(ctx context.Context, s *Service, _ *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM bt_mfi_loan
-WHERE deleted_at IS NULL AND salesforce_status = 'confirmed' AND ia_validation_status = 'pending'
-UNION ALL SELECT 1 FROM bt_loan_verification_requirement WHERE status = 'awaiting_verification'
-UNION ALL SELECT 1 FROM bt_enrolment_snapshot WHERE status = 'reported'`))
-}
-
-// evidenceGuardIA is evidence_todos for IA: school evidence awaiting a
-// verifier, evidence returned to the reader, or a submitted change story
-// passes the reader on.
-func evidenceGuardIA(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	sql := `SELECT 1 FROM mscs_story WHERE status = $3`
-	for _, table := range rules.EvidenceTables {
-		sql += ` UNION ALL SELECT 1 FROM ` + pgx.Identifier{table}.Sanitize() +
-			` WHERE verification_status = $1 OR (verification_status = $2 AND recorded_by_user_id = $4)`
-	}
-	return passOnIf(s.exists(ctx, sql, rules.IA.EvidencePending, rules.EvidenceReturned, rules.IA.StorySubmitted, r.p.UserID))
-}
-
-// frameworkReviewGuard is framework_todos' review rows, which the Country
-// Director has too: any rule or definition awaiting a reviewer, or returned
-// to its author, passes the reader on.
-func frameworkReviewGuard(ctx context.Context, s *Service, _ *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `
-SELECT 1 FROM activity_intervention_mapping WHERE active = false
-  AND (status = $1 OR (status = $2 AND reviewed_at IS NOT NULL))
-UNION ALL SELECT 1 FROM impact_outcome_area WHERE status = ANY($3)
-UNION ALL SELECT 1 FROM impact_indicator_definition WHERE status = ANY($3)`,
-		rules.IA.FrameworkInReview, rules.IA.FrameworkDraft, []string{rules.IA.DefinitionInReview, rules.IA.DefinitionReturned}))
-}
-
 // frameworkTodos is framework_todos for IA: rules or definitions awaiting a
 // reviewer, or returned to their author, plus school-outcome catalogue items
 // with no live primary rule.
@@ -302,7 +236,7 @@ func missingTrainingTodos(ctx context.Context, s *Service, r *reader) ([]todo, e
 	from, to := arg(start), arg(end)
 	sessions, inSchool := arg(rules.IA.CoverageSessionTypes), arg(rules.IA.CoverageSchoolTrainingTypes)
 	inPeriod := `(a.planned_date BETWEEN ` + from + `::date AND ` + to + `::date
-    OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date BETWEEN ` + from + `::date AND ` + to + `::date))`
+    OR (a.planned_date IS NULL AND (a.scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date BETWEEN ` + from + `::date AND ` + to + `::date))`
 	var missing int
 	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM school s
 WHERE `+reach+` AND s.operational_status = ANY(`+ops+`) AND s.school_type = ANY(`+trained+`)

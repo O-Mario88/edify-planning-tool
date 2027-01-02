@@ -24,6 +24,9 @@ export interface PageFormHost {
 }
 export const PageFormContext = createContext<PageFormHost | null>(null);
 
+/** Whether the block is drawn inside a form: a link there that opens another form is one of the form's buttons. */
+export const InFormContext = createContext(false);
+
 export function usePageLink(): OpenLink {
   return useContext(PageLinkContext);
 }

@@ -12,7 +12,11 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/countryctx"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 )
 
 const mapDataCacheTTL = 30 * time.Second
@@ -146,6 +150,12 @@ func (c *CountryMap) MapData(ctx context.Context, fy string) (*MapDataResponse, 
 		fy = schooldirectory.OperationalFY(now)
 	}
 
+	// The same for everyone who may open the map, so it is worked out once and
+	// kept until a school, an activity or a score changes.
+	if readcache.On(ctx) {
+		key := "country-map:" + countryctx.Wanted(ctx) + ":" + fy + ":" + now.Format(time.DateOnly)
+		return readcache.Do(ctx, key, func(ctx context.Context) (*MapDataResponse, error) { return c.mapData(ctx, fy, options) })
+	}
 	if c.cache != nil {
 		c.cache.mu.RLock()
 		if entry, ok := c.cache.entries[fy]; ok && now.Before(entry.expiresAt) {
@@ -154,7 +164,16 @@ func (c *CountryMap) MapData(ctx context.Context, fy string) (*MapDataResponse, 
 		}
 		c.cache.mu.RUnlock()
 	}
+	resp, err := c.mapData(ctx, fy, options)
+	if err == nil && c.cache != nil {
+		c.cache.mu.Lock()
+		c.cache.entries[fy] = cachedMapEntry{data: resp, expiresAt: now.Add(mapDataCacheTTL)}
+		c.cache.mu.Unlock()
+	}
+	return resp, err
+}
 
+func (c *CountryMap) mapData(ctx context.Context, fy string, options []string) (*MapDataResponse, error) {
 	resp := &MapDataResponse{
 		FY:         fy,
 		FYOptions:  options,
@@ -338,13 +357,37 @@ LIMIT 1500`, rules.OperatingStatuses)
 		resp.MissingCoordinatesCount = resp.Totals.Schools - len(resp.Pins)
 	}
 
-	if c.cache != nil {
-		c.cache.mu.Lock()
-		c.cache.entries[fy] = cachedMapEntry{data: resp, expiresAt: now.Add(mapDataCacheTTL)}
-		c.cache.mu.Unlock()
-	}
-
 	return resp, nil
+}
+
+// linked is the map with a pin opening only a school p may open: every
+// school is plotted for every reader of the map, and its profile is its
+// own readers'.
+func (c *CountryMap) linked(ctx context.Context, p auth.Principal, data *MapDataResponse) (*MapDataResponse, error) {
+	open := func(string) bool { return false }
+	if pageaccess.CanOpen(p.RoleKey(), false, "/schools/any") && len(data.Pins) > 0 {
+		scope, err := schooldirectory.ResolveScope(ctx, c.s.db, p, c.s.now())
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]string, len(data.Pins))
+		for i, pin := range data.Pins {
+			ids[i] = pin.ID
+		}
+		theirs, err := schoolprofile.OpenableOf(ctx, c.s.db, p, scope, ids)
+		if err != nil {
+			return nil, err
+		}
+		open = func(id string) bool { return theirs[id] }
+	}
+	out := *data // The cached answer is every reader's.
+	out.Pins = slices.Clone(data.Pins)
+	for i := range out.Pins {
+		if !open(out.Pins[i].ID) {
+			out.Pins[i].Href = ""
+		}
+	}
+	return &out, nil
 }
 
 // RegisterMapHTTP mounts the read-only country map analytics JSON endpoint on mux.
@@ -364,6 +407,9 @@ func (c *CountryMap) RegisterMapHTTP(mux *http.ServeMux, auther MapAuthenticator
 			return
 		}
 		data, err := c.MapData(r.Context(), r.URL.Query().Get("fy"))
+		if err == nil {
+			data, err = c.linked(r.Context(), p, data)
+		}
 		if err != nil {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)

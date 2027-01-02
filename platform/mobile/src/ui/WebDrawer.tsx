@@ -26,6 +26,7 @@ import { DiscardPrompt, DrawerButton, DrawerNote } from './drawerParts';
 import { DrawerItemView } from './drawerFields';
 import { FileContext, withFile } from './fileField';
 import { ExportProgress } from './ExportProgress';
+import { usePageLink } from './page/shared';
 import { clearedBy, initialValues, isShown, missingField, redrawPath, redrawnValues, valuesToSend, withHiddenReset } from './drawerLogic';
 import type { Reloaded } from './drawerLogic';
 import { savedWords } from './page/savedWords';
@@ -46,6 +47,7 @@ interface WebDrawerProps {
 
 export function WebDrawer({ source, onClose, onSaved, onUnavailable }: WebDrawerProps) {
   const { api } = useSession();
+  const openLink = usePageLink();
   const { colors } = useTheme();
   const { store, account, saveForm } = useOffline();
   const [files, setFiles] = useState<readonly FormFile[]>([]);
@@ -223,11 +225,13 @@ export function WebDrawer({ source, onClose, onSaved, onUnavailable }: WebDrawer
     }
   }
 
+  const otherAction = drawer?.otherAction;
   const footer = exportJob ? (
     <DrawerButton label="Close" onPress={onClose} />
   ) : drawer ? (
     <>
       <DrawerButton label={drawer.cancelLabel || 'Cancel'} onPress={requestClose} />
+      {otherAction ? <DrawerButton label={otherAction.text} onPress={() => openLink(otherAction.href, otherAction.drawer)} /> : null}
       {drawer.canSubmit ? (
         <DrawerButton label={drawer.submitLabel} onPress={() => void save()} isPrimary isBusy={isBusy} />
       ) : null}

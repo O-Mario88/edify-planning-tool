@@ -6,6 +6,8 @@ import (
 	"math/big"
 	"net/url"
 	"testing"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 )
 
 // An asked year is read as asked only when the view would read it so (four
@@ -27,13 +29,13 @@ func TestTheAskedYearAndQueryAreReadAsTheViewReadsThem(t *testing.T) {
 	role := door{Import: true, Distributor: true,
 		Tabs: [][2]string{{"Priority Setting", "/strategic-priorities"}, {"Target Distribution", Path}}}
 	for _, q := range []url.Values{{"import": {"b1"}}, {"other": {"x"}}, {"q": {"écoles"}}} {
-		if _, err := s.build(context.Background(), role, q); !errors.Is(err, errPassOn) {
+		if _, err := s.build(context.Background(), auth.Principal{}, role, q); !errors.Is(err, errPassOn) {
 			t.Errorf("%v: %v, want handed on", q, err)
 		}
 	}
 	single := role
 	single.Tabs = role.Tabs[:1]
-	if _, err := s.build(context.Background(), single, url.Values{}); !errors.Is(err, errPassOn) {
+	if _, err := s.build(context.Background(), auth.Principal{}, single, url.Values{}); !errors.Is(err, errPassOn) {
 		t.Errorf("one view: %v, want handed on", err)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -92,7 +93,7 @@ func (v *workView) requestBlocks() []*screensv1.PageBlock {
 		}
 		next := "Proposed next: " + r.disposition
 		if r.plannedCost != 0 {
-			next += " · UGX " + intcomma(r.plannedCost) + " planned"
+			next += " · " + homecountry.Currency + " " + intcomma(r.plannedCost) + " planned"
 		}
 		if r.locked {
 			next += " · Committed money"

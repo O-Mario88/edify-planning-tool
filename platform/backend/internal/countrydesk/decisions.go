@@ -9,6 +9,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/tablepager"
@@ -139,7 +140,7 @@ func (i insight) facts() []string {
 		out = append(out, "Financial impact", i.Implication)
 	}
 	if i.Amount != nil && *i.Amount != 0 {
-		out = append(out, "Amount affected", "UGX "+desk.Thousands(int64(*i.Amount)))
+		out = append(out, "Amount affected", homecountry.Currency+" "+desk.Thousands(int64(*i.Amount)))
 	}
 	out = append(out, "Confidence", fmt.Sprintf("%.0f%% (%s)", i.Confidence*100, i.Level))
 	if i.Note != "" {

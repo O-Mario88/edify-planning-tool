@@ -84,24 +84,23 @@ FROM activity_intervention_mapping WHERE catalogue_item_id = $1 AND active ORDER
 	return &c, nil
 }
 
-// focus is the intervention the course carries, and whether Go takes the
-// course: one active primary mapping, fixed to one of the canonical
-// interventions (intervention_for, resolve_activity_intervention) or
-// administrative (an orientation: none). The picker's ssaIntervention, the
-// training's focus and the visit's are then the same value.
-func (c course) focus() (string, bool) {
-	if len(c.Mappings) != 1 || !c.Mappings[0].Primary {
-		return "", false
+// focus is the intervention the course is planned under
+// (training_intervention.intervention_for, then resolve_activity_intervention
+// with planned as what the planner named): the one it is fixed to, whatever
+// was named; the planner's for a course open to any; none for an orientation.
+func (c course) focus(planned string) (string, error) {
+	mappings := make([]mapping, len(c.Mappings))
+	fixed := ""
+	for i, m := range c.Mappings {
+		mappings[i] = mapping(m)
+		if fixed == "" && m.Mode == rules.Pair.FixedMode {
+			fixed = m.Intervention
+		}
 	}
-	m := c.Mappings[0]
-	switch m.Mode {
-	case rules.Pair.FixedMode:
-		_, canonical := rules.labels[m.Intervention]
-		return m.Intervention, canonical
-	case rules.Pair.AdministrativeMode:
-		return "", m.Intervention == ""
+	if fixed != "" {
+		planned = fixed
 	}
-	return "", false
+	return mappedIntervention(mappings, planned, nil)
 }
 
 func (c course) modes() []string {
@@ -222,9 +221,12 @@ func (s *Service) preparePair(ctx context.Context, p auth.Principal, req Request
 	if c == nil {
 		return nil, refuse(notOffered)
 	}
-	focus, taken := c.focus()
-	if !taken || c.conflicts() {
-		return nil, handOn("a course Go does not take (its intervention mapping or kind)")
+	if c.conflicts() {
+		return nil, handOn("a course of another purpose's kind")
+	}
+	focus, err := c.focus(strings.TrimSpace(req.Focus))
+	if err != nil {
+		return nil, err
 	}
 	var target visitTarget
 	if requester {

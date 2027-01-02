@@ -29,6 +29,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -46,7 +47,7 @@ var rules = func() (r struct {
 	} `json:"roles"`
 	DefaultCountry string `json:"default_country"`
 }) {
-	if err := json.Unmarshal(rulesJSON, &r); err != nil || len(r.Roles) == 0 || r.DefaultCountry == "" {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &r); err != nil || len(r.Roles) == 0 || r.DefaultCountry == "" {
 		panic(fmt.Sprintf("fyplanning: the embedded rules are unreadable: %v", err))
 	}
 	return r
@@ -54,7 +55,7 @@ var rules = func() (r struct {
 
 // zone is settings.TIME_ZONE, the zone |date writes a moment in.
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("fyplanning: " + err.Error())
 	}

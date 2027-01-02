@@ -18,7 +18,12 @@ const config: NextConfig = {
   reactStrictMode: true,
   // A Document Library file may be 40 MB (the gateway's own limit); the proxy
   // otherwise cuts a request's body at 10 MB.
-  experimental: { proxyClientMaxBodySize: '42mb' },
+  experimental: {
+    proxyClientMaxBodySize: '42mb',
+    // A page loaded ahead (LoadAhead.tsx) is used for this many seconds; a
+    // page that was opened is asked for again each time.
+    staleTimes: { dynamic: 0, static: 30 },
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

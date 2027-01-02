@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // kpi is one figure of a strip as the page's {% kpi_metric %} writes it.
@@ -19,8 +20,8 @@ type kpi struct {
 // second figure, or nothing; the whole sentence goes to the note.
 var (
 	helperClauses  = regexp.MustCompile(`\s+[·—–|]\s+|;\s+`)
-	helperFigure   = regexp.MustCompile(`(?i)^(?:of\s+|about\s+|≈\s*|~\s*|UGX\s+)?[+\-−]?\d`)
-	helperQuantity = regexp.MustCompile(`(?i)^(?:of\s+|about\s+|≈\s*|~\s*|UGX\s+)?[+\-−]?\d[\d,.]*%?(?:\s+of\s+\d[\d,.]*)?(?:\s+[A-Za-z][\w'’-]*)?`)
+	helperFigure   = regexp.MustCompile(`(?i)^(?:of\s+|about\s+|≈\s*|~\s*|` + homecountry.Currency + `\s+)?[+\-−]?\d`)
+	helperQuantity = regexp.MustCompile(`(?i)^(?:of\s+|about\s+|≈\s*|~\s*|` + homecountry.Currency + `\s+)?[+\-−]?\d[\d,.]*%?(?:\s+of\s+\d[\d,.]*)?(?:\s+[A-Za-z][\w'’-]*)?`)
 	helperBrackets = regexp.MustCompile(`\s*\([^)]*\)`)
 )
 
@@ -192,7 +193,7 @@ func score(v *float64) string {
 }
 
 // moneyValue is a figure in a currency, as kpi_metrics.kpi_value reads one.
-var moneyValue = regexp.MustCompile(`^(UGX|USD|EUR|GBP|KES|TZS|RWF)\s+(-?\d[\d,]*(?:\.\d+)?)$`)
+var moneyValue = regexp.MustCompile(`^(` + homecountry.Currency + `|USD|EUR|GBP|KES|TZS|RWF)\s+(-?\d[\d,]*(?:\.\d+)?)$`)
 
 // compactMoney is kpi_metrics.kpi_value: a currency figure of a million or
 // more shown in millions (billions, trillions) to two places, trailing zeros

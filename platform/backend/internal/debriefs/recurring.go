@@ -21,6 +21,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 const (
@@ -124,7 +125,7 @@ func ScanRecurringIssues(ctx context.Context, tx pgx.Tx, now time.Time, kampala 
 func readChallenges(ctx context.Context, tx pgx.Tx, start, end time.Time, withStaff bool) ([]recurringChallenge, error) {
 	rows, err := tx.Query(ctx, `SELECT c.challenge_type, d.id, d.staff_id, d.partner_id, COALESCE(d.linked_school_ids, '{}')
 FROM daily_debrief_challenge c JOIN daily_debrief d ON d.id = c.debrief_id
-WHERE (d.date AT TIME ZONE 'Africa/Kampala')::date BETWEEN $1 AND $2
+WHERE (d.date AT TIME ZONE '`+homecountry.ZoneName+`')::date BETWEEN $1 AND $2
   AND d.deleted_at IS NULL AND NOT d.is_restricted_incident AND ($3 = false OR d.staff_id IS NOT NULL)
 ORDER BY c.created_at, c.id`, start.Format(time.DateOnly), end.Format(time.DateOnly), withStaff)
 	if err != nil {

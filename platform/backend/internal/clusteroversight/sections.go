@@ -15,6 +15,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -689,7 +690,7 @@ func (ws workspace) loansTable(mayReadLoans bool) table {
 	if mayReadLoans {
 		cols = append(cols,
 			Column{Label: "Loans", Numeric: true},
-			Column{Label: "Disbursed (UGX)", Numeric: true},
+			Column{Label: "Disbursed (" + homecountry.Currency + ")", Numeric: true},
 		)
 	}
 	cols = append(cols,

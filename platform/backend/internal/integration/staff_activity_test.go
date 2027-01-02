@@ -103,16 +103,10 @@ func TestTheStaffActivityLogCountsAnOfficersDay(t *testing.T) {
 	}
 	cells := officerRow(t, page)
 	want := map[int]string{
-		1: "", 5: "1", 6: "10/06 09:00", 8: "15m", 9: "1 · 1 failed", 10: "1",
+		1: name, 5: "1", 6: "10/06 09:00", 8: "15m", 9: "1 · 1 failed", 10: "1",
 		12: "Scheduled a core school visit · 10/06 10:00", 13: "Normal",
 	}
 	for i, w := range want {
-		if i == 1 {
-			if !strings.HasSuffix(cells[1], " "+name) {
-				t.Errorf("the name cell %q", cells[1])
-			}
-			continue
-		}
 		if cells[i] != w {
 			t.Errorf("cell %d: %q, want %q (%v)", i, cells[i], w, cells)
 		}

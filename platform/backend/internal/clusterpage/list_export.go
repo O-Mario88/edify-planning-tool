@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
 )
 
@@ -33,6 +34,24 @@ func (s *Service) ListExport(ctx context.Context, p auth.Principal, query url.Va
 	if err != nil {
 		return "", nil, true, err
 	}
+	return listCSV(l.cards)
+}
+
+// ClustersCSV is the same file for the clusters ids, in their order (the
+// Planning page's Clusters tab).
+func ClustersCSV(ctx context.Context, q schooldirectory.Querier, ids []string, fy string) (string, []byte, bool, error) {
+	list, err := clustersOf(ctx, q, ids)
+	if err != nil {
+		return "", nil, true, err
+	}
+	all, err := cards(ctx, q, list, fy)
+	if err != nil {
+		return "", nil, true, err
+	}
+	return listCSV(all)
+}
+
+func listCSV(list []card) (string, []byte, bool, error) {
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
 	w.UseCRLF = true
@@ -56,7 +75,7 @@ func (s *Service) ListExport(ctx context.Context, p auth.Principal, query url.Va
 		}
 		return t.Format("02 Jan 2006")
 	}
-	for _, c := range l.cards {
+	for _, c := range list {
 		avg := workbook.Empty()
 		if c.avgSSA != nil {
 			avg = workbook.Number(*c.avgSSA)

@@ -6,6 +6,7 @@ import (
 	"net/url"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
@@ -19,7 +20,7 @@ const exportRefusal = "You do not have permission to export."
 // exportHeaders are the export's columns: the Detailed Activity Plan's, in
 // its order, then the planning detail the page leaves to the record.
 var exportHeaders = []string{"Activity Date", "Activity", "School ID", "School Name", "District", "District Type", "Cluster Name",
-	"Activity Purpose", "SSA Intervention", "Previous SSA Score", "Delivery Mode", "Person Responsible", "Cost (UGX)",
+	"Activity Purpose", "SSA Intervention", "Previous SSA Score", "Delivery Mode", "Person Responsible", "Cost (" + homecountry.Currency + ")",
 	"Planned Period", "Status", "Activity Title", "Number of Schools", "Number of Participants", "Venue"}
 
 var exportWidths = []float64{20, 16, 12, 34, 18, 20, 26, 26, 26, 14, 20, 28, 18, 18, 14, 38, 18, 21, 28}
@@ -159,7 +160,7 @@ func (v *view) exportSummary() workbook.Sheet {
 		rows = append(rows, []workbook.Cell{txt("Cost setup required"), workbook.Int(int64(v.missingTotal)),
 			txt("Totals include recorded costs only; no rates estimated.")})
 	}
-	return workbook.Sheet{Title: "Plan Summary", Headers: []string{"Activity", "Number of Activities", "Unit Cost (UGX)", "Total Cost (UGX)"},
+	return workbook.Sheet{Title: "Plan Summary", Headers: []string{"Activity", "Number of Activities", "Unit Cost (" + homecountry.Currency + ")", "Total Cost (" + homecountry.Currency + ")"},
 		Rows: rows, Widths: []float64{36, 22, 20, 22}, NoFilter: true, HeadingOnly: true, FormatThrough: through, Bold: bold,
 		NumberFormats: map[int]string{2: "#,##0", 3: "#,##0.##", 4: "#,##0"}}
 }

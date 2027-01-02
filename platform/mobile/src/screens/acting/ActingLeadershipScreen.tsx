@@ -158,10 +158,10 @@ function AppointmentRow({ appointment, showsAppointer, onAct }: {
     <View style={[styles.card, { backgroundColor: colors.raised, borderColor: colors.raisedBorder }]}>
       <View style={styles.cardTop}>
         <View style={styles.grow}>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+          <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
             {appointment.appointeeName}
           </Text>
-          <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
+          <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={2}>
             {appointment.appointeeRole} · {appointment.label}
           </Text>
         </View>
@@ -192,7 +192,7 @@ function AppointmentRow({ appointment, showsAppointer, onAct }: {
         <View style={[styles.badge, { backgroundColor: tone.soft }]}>
           <Text style={[styles.badgeText, { color: tone.fg }]}>{appointment.stateLabel}</Text>
         </View>
-        <Text style={[styles.meta, { color: colors.textSubtle }]} numberOfLines={1}>
+        <Text style={[styles.meta, { color: colors.textSubtle }]} numberOfLines={2}>
           {where}
         </Text>
       </View>

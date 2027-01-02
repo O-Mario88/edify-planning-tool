@@ -284,7 +284,8 @@ func (v *view) ssaByIntervention() (*screensv1.PageBlock, error) {
 		Average         float64
 		Schools, Below5 int
 	}
-	list, err := cached(v.s, "ssa/"+v.fy+"/"+strings.Join(v.ids(), ","), func() ([]line, error) {
+	list, err := cached(v.ctx, v.s, "ssa/"+v.fy+"/"+strings.Join(v.ids(), ","), func(ctx context.Context) ([]line, error) {
+		v := v.under(ctx)
 		rows, err := v.s.db.Query(v.ctx, `WITH `+placed+`, latest AS (SELECT DISTINCT ON (r.school_id) r.id FROM ssa_record r JOIN placed p ON p.id = r.school_id
    WHERE r.fy = $2 AND r.deleted_at IS NULL AND r.verification_status = 'confirmed' ORDER BY r.school_id, r.date_of_ssa DESC, r.id)
  SELECT x.intervention, avg(x.score)::float8, count(*), count(*) FILTER (WHERE x.score < 5) FROM ssa_score x JOIN latest l ON l.id = x.ssa_record_id GROUP BY 1 ORDER BY 2, 1`, v.ids(), v.fy)
@@ -303,10 +304,19 @@ func (v *view) ssaByIntervention() (*screensv1.PageBlock, error) {
 	return table("SSA by area, weakest first", "No confirmed SSA this year.", []*screensv1.PageColumn{col("Area"), num("Average"), num("Schools"), num("Schools under 5")}, rows), nil
 }
 
+// under is the page read under ctx: what a kept figure reads is noted there.
+func (v *view) under(ctx context.Context) *view {
+	out := *v
+	out.ctx = ctx
+	return &out
+}
+
 // keptRows are a table's rows for the page's countries and year, kept as the
 // figures are; each page draws its own copy.
-func (v *view) keptRows(key string, read func() ([]*screensv1.PageRow, error)) ([]*screensv1.PageRow, error) {
-	list, err := cached(v.s, "rows/"+key+"/"+v.fy+"/"+strings.Join(v.ids(), ","), read)
+func (v *view) keptRows(key string, read func(*view) ([]*screensv1.PageRow, error)) ([]*screensv1.PageRow, error) {
+	list, err := cached(v.ctx, v.s, "rows/"+key+"/"+v.fy+"/"+strings.Join(v.ids(), ","), func(ctx context.Context) ([]*screensv1.PageRow, error) {
+		return read(v.under(ctx))
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -320,7 +330,7 @@ func (v *view) keptRows(key string, read func() ([]*screensv1.PageRow, error)) (
 // leadsTable is the countries' Program Leads: the Regional Program Lead's
 // functional oversight, not their line management.
 func (v *view) leadsTable() (*screensv1.PageBlock, error) {
-	out, err := v.keptRows("leads", func() ([]*screensv1.PageRow, error) {
+	out, err := v.keptRows("leads", func(v *view) ([]*screensv1.PageRow, error) {
 		rows, err := v.s.db.Query(v.ctx, `SELECT u.name, c.name, count(DISTINCT ssa.supervisee_id), count(DISTINCT s.id)
 	 FROM "user" u JOIN staff_profile sp ON sp.user_id = u.id AND sp.deleted_at IS NULL JOIN country_registry.country_alias al ON al.alias = sp.country JOIN country_registry.country c ON c.id = al.country_id
 	 LEFT JOIN staff_supervisor_assignment ssa ON ssa.supervisor_id = sp.id LEFT JOIN school s ON s.account_owner_id IN (ssa.supervisee_id, sp.id) AND s.deleted_at IS NULL
@@ -479,7 +489,7 @@ func ratio(n, d int64) *float64 {
 }
 
 func (v *view) lenders() (*screensv1.PageBlock, error) {
-	out, err := v.keptRows("lenders", func() ([]*screensv1.PageRow, error) {
+	out, err := v.keptRows("lenders", func(v *view) ([]*screensv1.PageRow, error) {
 		rows, err := v.s.db.Query(v.ctx, `WITH `+placed+` SELECT m.name, COALESCE(c.name, m.country_code), m.active, m.data_sharing_agreement_active, count(l.id), count(l.id) FILTER (WHERE l.status IN ('active', 'disbursed'))
 	 FROM bt_mfi_organization m LEFT JOIN country_registry.country c ON c.code = m.country_code
 	 LEFT JOIN bt_mfi_loan l ON l.mfi_id = m.id AND l.deleted_at IS NULL AND l.school_id IN (SELECT id FROM placed)
@@ -512,7 +522,7 @@ func (v *view) lenders() (*screensv1.PageBlock, error) {
 // financialTraining is the year's financial-management and accountants'
 // trainings, by the catalogue's own category.
 func (v *view) financialTraining() (*screensv1.PageBlock, error) {
-	out, err := v.keptRows("finance-training", func() ([]*screensv1.PageRow, error) {
+	out, err := v.keptRows("finance-training", func(v *view) ([]*screensv1.PageRow, error) {
 		rows, err := v.s.db.Query(v.ctx, `WITH `+work+` SELECT i.display_name, count(*), count(*) FILTER (WHERE w.status = ANY($3::text[])), count(DISTINCT w.school_id) FILTER (WHERE w.status = ANY($3::text[])),
 	  COALESCE(sum(COALESCE(w.teachers_attended, 0) + COALESCE(w.leaders_attended, 0)) FILTER (WHERE w.status = ANY($3::text[])), 0)::int
 	 FROM work w JOIN activity_catalogue_item i ON i.id = w.catalogue_item_id WHERE w.country = ANY($1::text[]) AND w.status <> ALL($4::text[])
@@ -567,7 +577,7 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 		return nil, err
 	}
 	first, last := yearDays(v.fy)
-	devices, err := v.keptRows("devices", func() ([]*screensv1.PageRow, error) {
+	devices, err := v.keptRows("devices", func(v *view) ([]*screensv1.PageRow, error) {
 		kit, err := v.s.db.Query(v.ctx, `WITH `+placed+`, `+Gear("gear", inPlaced, "current_date", false)+`
  SELECT g.kind, count(*), sum(g.units)::int, sum(p.enrollment)::int, count(*) FILTER (WHERE g.equipped BETWEEN $2::date AND $3::date) FROM gear g JOIN placed p ON p.id = g.school_id GROUP BY 1 ORDER BY g.kind IN `+DevicesSQL+` DESC, 3 DESC, 1`, v.ids(), first, last)
 		if err != nil {
@@ -619,7 +629,7 @@ func worksOf(t Technology) string {
 // edtechCourses is the year's EdTech Foundation, Integration and
 // Employability work, by the catalogue's own items.
 func (v *view) edtechCourses() (*screensv1.PageBlock, error) {
-	out, err := v.keptRows("edtech-courses", func() ([]*screensv1.PageRow, error) {
+	out, err := v.keptRows("edtech-courses", func(v *view) ([]*screensv1.PageRow, error) {
 		rows, err := v.s.db.Query(v.ctx, `WITH `+work+` SELECT i.display_name, count(w.id) FILTER (WHERE w.status <> ALL($4::text[])), count(w.id) FILTER (WHERE w.status = ANY($3::text[])),
 	  count(DISTINCT w.school_id) FILTER (WHERE w.status = ANY($3::text[])), COALESCE(sum(w.teachers_attended) FILTER (WHERE w.status = ANY($3::text[])), 0)::int
 	 FROM activity_catalogue_item i LEFT JOIN work w ON w.catalogue_item_id = i.id AND w.country = ANY($1::text[]) WHERE i.training_category = 'EdTech' AND i.status = 'active'

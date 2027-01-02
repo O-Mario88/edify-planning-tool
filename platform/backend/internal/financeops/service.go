@@ -16,6 +16,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
 )
 
@@ -145,7 +146,7 @@ func (s *Service) SubmitWeeklyRequest(ctx context.Context, p auth.Principal, req
 	})
 	if err == nil {
 		s.publishEvent(p, "finance.weekly_request.submitted", "weekly_fund_request", id,
-			fmt.Sprintf("Weekly fund request submitted (%d UGX)", req.TotalAmount))
+			fmt.Sprintf("Weekly fund request submitted (%d "+homecountry.Currency+")", req.TotalAmount))
 	}
 	return id, err
 }

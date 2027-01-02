@@ -247,6 +247,7 @@ func (c stateCounts) confirmedText() string {
 
 // matrixRow is one cluster of the SSA intervention heatmap.
 type matrixRow struct {
+	id      string
 	name    string
 	cells   []*float64
 	overall *float64
@@ -349,7 +350,7 @@ GROUP BY 1, 2`, portfolio, rules.SSA.ConfirmedStatus, latest)
 		if !ok {
 			name = "Cluster"
 		}
-		row := matrixRow{name: name, overall: ssaScore(overall[id])}
+		row := matrixRow{id: id, name: name, overall: ssaScore(overall[id])}
 		for _, col := range rules.SSA.MatrixInterventions {
 			row.cells = append(row.cells, ssaScore(scores[id][col[0]]))
 		}

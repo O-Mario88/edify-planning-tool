@@ -32,7 +32,7 @@ GRANT SELECT, INSERT ON disbursement, partner_payment, finance_audit_log, activi
 GRANT SELECT, UPDATE, DELETE ON partner_invoice_item TO edify_money_desk_owner;
 GRANT SELECT, INSERT, UPDATE ON activity_closure, completed_activity_snapshot, analytics_publish_record
   TO edify_money_desk_owner;
-GRANT SELECT (id, status, payment_status, ia_verification_status),
+GRANT SELECT (id, status, payment_status, ia_verification_status, deleted_at),
   UPDATE (status, payment_status, ia_verification_status, updated_at) ON activity TO edify_money_desk_owner;
 GRANT SELECT (id, rule_id, activity_id, reversed_at), UPDATE (reversed_at, reversed_reason)
   ON hr_milestone_progress_credit TO edify_money_desk_owner;
@@ -58,6 +58,8 @@ GRANT SELECT (activity_id, is_current, reference_cost, operational_cost, referen
   ON activity_cost_snapshot TO edify_activities_rw;
 GRANT INSERT (source_note) ON cost_catalogue TO edify_activities_rw;
 GRANT SELECT (source_note) ON cost_catalogue TO edify_gateway_ro;
+-- Who agreed to an explained shortfall, before the accountant accepts it.
+GRANT SELECT (accountability_pl_approved_by) ON advance_request TO edify_gateway_ro;
 GRANT SELECT ON weekly_fund_request, weekly_fund_request_line, fund_request, fund_request_item, advance_request,
   partner_invoice, partner_invoice_item, partner_payment, activity_closure, activity_reopen_request,
   completed_activity_snapshot, analytics_publish_record TO edify_activities_rw;
@@ -286,6 +288,7 @@ DECLARE
   v_key varchar;
   v_lines varchar[];
   v_barred integer;
+  v_activities varchar[];
 BEGIN
   SELECT total_amount, period_key INTO v_total, v_key FROM public.fund_request
    WHERE id = p_id AND period = 'monthly' AND status = 'sent_to_accountant' FOR UPDATE;
@@ -305,15 +308,35 @@ BEGIN
      SET status = 'disbursed', disbursed_amount = p_amount, disbursed_at = p_now, disbursed_by_user_id = p_user,
          disburse_method = NULLIF(p_method, ''), disburse_reference = NULLIF(p_reference, ''), updated_at = p_now
    WHERE id = p_id;
-  UPDATE public.advance_request
-     SET status = 'disbursed', disbursed_amount = amount, disbursed_at = p_now, disbursed_by_user_id = p_user,
-         disburse_method = NULLIF(p_method, ''), disburse_reference = NULLIF(p_reference, ''), updated_at = p_now
-   WHERE budget_line_id = ANY (v_lines);
-  INSERT INTO public.disbursement (id, created_at, updated_at, amount_disbursed, disbursed_at, disbursed_by,
-      payment_method, payment_reference, notes, activity_id, fund_request_id)
-  SELECT gateway_day_money.new_id(), p_now, p_now, round(i.amount * (p_amount::double precision / v_total::double precision))::bigint,
-         p_now, p_user, p_method, p_reference, 'Monthly fund plan ' || v_key, i.activity_id, p_id
-    FROM public.fund_request_item i WHERE i.fund_request_id = p_id AND i.activity_schedule_cost_line_id IS NOT NULL;
+  -- What was paid is shared over the lines by largest remainder, as a week's
+  -- is: each officer accounts for what they received, and the advances and the
+  -- disbursement records both sum to exactly the amount paid.
+  WITH exact AS (
+    SELECT i.id AS item, i.ctid AS place, i.activity_id, i.activity_schedule_cost_line_id AS line,
+           i.amount * (p_amount::double precision / v_total::double precision) AS part
+      FROM public.fund_request_item i
+     WHERE i.fund_request_id = p_id AND i.activity_schedule_cost_line_id IS NOT NULL
+  ), ranked AS (
+    SELECT item, activity_id, line, floor(part)::bigint AS whole,
+           row_number() OVER (ORDER BY part - floor(part) DESC, place) AS turn,
+           round(sum(part) OVER ())::bigint - sum(floor(part)::bigint) OVER () AS short
+      FROM exact
+  ), shared AS (
+    SELECT item, activity_id, line, whole + CASE WHEN turn <= short THEN 1 ELSE 0 END AS paid FROM ranked
+  ), advanced AS (
+    UPDATE public.advance_request r
+       SET status = 'disbursed', disbursed_amount = k.paid, disbursed_at = p_now, disbursed_by_user_id = p_user,
+           disburse_method = NULLIF(p_method, ''), disburse_reference = NULLIF(p_reference, ''), updated_at = p_now
+      FROM (SELECT line, sum(paid)::bigint AS paid FROM shared GROUP BY line) k WHERE r.budget_line_id = k.line
+    RETURNING r.activity_id
+  ), recorded AS (
+    INSERT INTO public.disbursement (id, created_at, updated_at, amount_disbursed, disbursed_at, disbursed_by,
+        payment_method, payment_reference, notes, activity_id, fund_request_id)
+    SELECT gateway_day_money.new_id(), p_now, p_now, k.paid, p_now, p_user, p_method, p_reference,
+           'Monthly fund plan ' || v_key, k.activity_id, p_id FROM shared k
+    RETURNING activity_id)
+  SELECT array_agg(DISTINCT activity_id) INTO v_activities FROM advanced;
+  PERFORM gateway_day_money.project_actuals(v_activities, p_now);
   RETURN 0;
 END
 $fn$;
@@ -456,6 +479,25 @@ BEGIN
   IF p_reason IS NOT NULL THEN
     DELETE FROM public.partner_invoice_item WHERE invoice_id = p_id;
   END IF;
+END
+$fn$;
+
+-- An invoice whose work was cancelled after the lead confirmed it, taken off
+-- the payable list by the accountant. Its pieces are freed, so work that was
+-- done can go on a new invoice. An invoice with any payment on it, or with no
+-- cancelled work, is left as it is.
+CREATE OR REPLACE FUNCTION gateway_money_desk.void_invoice(p_id varchar, p_reason text, p_now timestamptz) RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE n bigint;
+BEGIN
+  UPDATE public.partner_invoice i SET status = 'voided', pl_note = p_reason, updated_at = p_now
+   WHERE i.id = p_id AND i.status = 'confirmed_by_pl' AND btrim(p_reason) <> ''
+     AND NOT EXISTS (SELECT 1 FROM public.partner_invoice_item it WHERE it.invoice_id = i.id AND it.payment_id IS NOT NULL)
+     AND EXISTS (SELECT 1 FROM public.partner_invoice_item it JOIN public.activity a ON a.id = it.activity_id
+                  WHERE it.invoice_id = i.id AND (a.status IN ('cancelled', 'rejected') OR a.deleted_at IS NOT NULL));
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM gateway_money_desk.moved(n, 'the invoice');
+  DELETE FROM public.partner_invoice_item WHERE invoice_id = p_id;
 END
 $fn$;
 

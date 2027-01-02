@@ -24,6 +24,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -93,9 +95,11 @@ const (
 	tablePageSize       = 50
 	queueSample         = 3
 	listSample          = 8
-	defaultCountry      = "Uganda"
-	defaultCurrency     = "USD"
+
+	defaultCurrency = "USD"
 )
+
+var defaultCountry = homecountry.Name
 
 // The fund statuses, Not Applied first: who table 2b is for.
 var fundOrder = []string{"not_applied", "applied", "processing", "in_progress", "completed"}
@@ -117,6 +121,9 @@ func roleLabel(role string) string {
 	}
 	return role
 }
+
+// EligibleRoles are PD_ELIGIBLE_ROLES and their names.
+func EligibleRoles() [][2]string { return slices.Clone(rules.EligibleRoles) }
 
 func eligibleRoles() []string {
 	out := make([]string, len(rules.EligibleRoles))

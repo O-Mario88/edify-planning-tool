@@ -316,7 +316,7 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 		return "", nil, true, pagegate.ErrNotAvailable
 	}
 	var buf bytes.Buffer
-	if err := workbook.Write(&buf, sheets); err != nil {
+	if err := workbook.WriteIn(ctx, &buf, sheets); err != nil {
 		return "", nil, true, fmt.Errorf("regional: writing the workbook: %w", err)
 	}
 	return fmt.Sprintf("regional-%s-fy%s.xlsx", r.Key, v.fy), buf.Bytes(), true, nil

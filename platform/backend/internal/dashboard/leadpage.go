@@ -177,7 +177,7 @@ func (s *Service) buildLead(ctx context.Context, p auth.Principal, query url.Val
 	fy, options := leadFY(query, now)
 	activeView := normalizeLeadView(query.Get("view"))
 	if activeView != rules.Lead.DefaultView {
-		return s.buildLeadSecondaryView(ctx, p, activeView, fy, options, now)
+		return s.buildLeadSecondaryView(ctx, p, activeView, fy, options, now, query)
 	}
 	week, served, err := leadWeek(ctx, s.db, p, query, fy, now)
 	if err != nil || !served {

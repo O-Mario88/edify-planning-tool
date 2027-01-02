@@ -6,7 +6,7 @@
  * coordinates are never changed.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
 import { RoutePlannerService } from '../../gen/edify/routes/v1/routes_pb';
@@ -15,6 +15,7 @@ import { fonts, radius, spacing, useTheme } from '../../theme';
 import { LoanHero, LoanSheet, SegmentTabs } from '../loans/loanUi';
 import { ReportDetails, ReviewControls } from './LocationReportParts';
 import { PIN_TONES } from './routeData';
+import { FormScroll } from '../../ui/FormScroll';
 
 type Status = 'pending' | 'approved' | 'rejected';
 
@@ -45,7 +46,7 @@ export function LocationReportsScreen({ onOpenSchool }: LocationReportsScreenPro
   useEffect(load, [load]);
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.page}>
       <LoanHero eyebrow="Field routes" title="Location Reports" subtitle="Corrections to school locations sent from the field. An approved point becomes the verified location." />
       <LoanSheet>
         <SegmentTabs<Status>
@@ -97,7 +98,7 @@ export function LocationReportsScreen({ onOpenSchool }: LocationReportsScreenPro
           </View>
         ))}
       </LoanSheet>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

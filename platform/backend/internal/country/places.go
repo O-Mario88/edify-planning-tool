@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Phase 3, SSA (docs/migration/80-multi-country-phase-0.md §14): the
@@ -145,8 +147,8 @@ func SchoolHeldIn(school, ids string) string {
 // heldCode is the code of the country that holds what no country's registry
 // places: the country whose roles are the existing profile's (Uganda), as
 // everything the existing application holds is (owner decision 2), and
-// Uganda's code itself before the registry is seeded.
-var heldCode = `(SELECT hcc.code FROM country_registry.country hcc WHERE hcc.roles_source = '` + RolesFromProfile + `' ORDER BY hcc.code LIMIT 1), 'UG'`
+// the home country's code itself before the registry is seeded.
+var heldCode = `(SELECT hcc.code FROM country_registry.country hcc WHERE hcc.roles_source = '` + RolesFromProfile + `' ORDER BY hcc.code LIMIT 1), '` + homecountry.Code + `'`
 
 // HeldCode is the SQL for the holding country's code.
 var HeldCode = `COALESCE(` + heldCode + `)`

@@ -83,13 +83,7 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 		return nil, true, err
 	}
 	w := build(partners, activities, assignments, f, today)
-	for _, card := range w.cards {
-		if len(card.rows) > rules.PageSize {
-			// The card's table has pages of its own (card_rows_page<n>).
-			return nil, false, nil
-		}
-	}
-	view := view{w: w, f: f, fyOptions: options, partners: partners, role: p.ActiveRole, today: today}
+	view := view{query: query, w: w, f: f, fyOptions: options, partners: partners, role: p.ActiveRole, today: today}
 	return &screensv1.GetPageResponse{Header: header(), Blocks: view.blocks(), WebPath: Path}, true, nil
 }
 

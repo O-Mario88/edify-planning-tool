@@ -159,3 +159,21 @@ func Panel(total, size int, query url.Values, param string) *screensv1.PageBlock
 	}
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Items: items}}}
 }
+
+// Cut keeps a drawn table to the page of rows asked for in query[param],
+// its pager under it. A table that fits on one page is left as it is.
+func Cut(t *screensv1.PageTable, size int, query url.Values, param string) {
+	page := Paginate(len(t.GetRows()), size, query, param)
+	if page.Pager == nil {
+		return
+	}
+	t.Rows, t.Pager = t.Rows[page.Start:page.End], page.Pager
+}
+
+// CutBlock is Cut for a block; one that is not a table is left alone.
+func CutBlock(b *screensv1.PageBlock, size int, query url.Values, param string) *screensv1.PageBlock {
+	if t := b.GetTable(); t != nil {
+		Cut(t, size, query, param)
+	}
+	return b
+}

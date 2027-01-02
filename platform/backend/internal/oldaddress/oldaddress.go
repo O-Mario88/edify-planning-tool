@@ -25,6 +25,7 @@ import (
 
 const (
 	dashboard     = "/dashboard"
+	leadDashboard = "/dashboard/pl"
 	countryReader = "country_planning_oversight"
 	createPartner = "partnerOrganisation.create"
 )
@@ -157,10 +158,12 @@ var addresses = map[string]answer{
 	"/fund-requests":                   at("/fund-requests/weekly"),
 	"/ia/attribution":                  func(a ask) string { return a.to("/ia/learning/?view=training", "fy") },
 	"/lander":                          at("/"),
+	"/mfi-portal":                      func(a ask) string { return a.whole("/mfi-portal/dashboard") },
 	"/leave-requests":                  at("/personal-time-off/"),
 	"/notifications/settings":          at("/notifications/#delivery-settings"),
 	"/partner/my-plan":                 at("/my-plan"),
 	"/partner/today":                   at("/partner/assigned-schools"),
+	"/rvp/approvals":                   func(a ask) string { return a.to("/budget", "fy") },
 	"/priority-dashboard":              func(a ask) string { return a.whole("/priorities") },
 	"/projects/filter":                 func(a ask) string { return a.whole("/projects") },
 	"/cluster-oversight/export-drawer": at("/team-planning-oversight/"),
@@ -264,6 +267,14 @@ func NewPages(now func() time.Time) *Pages { return &Pages{now: now} }
 // Build sends an old address on, for a reader its page admitted.
 func (s *Pages) Build(_ context.Context, p auth.Principal, path string, query url.Values) (*screensv1.GetPageResponse, bool, error) {
 	to := To(p, path, query, s.now())
+	if strings.TrimSuffix(path, "/") == leadDashboard {
+		// The existing application draws the dashboard at this address too;
+		// here there is one address for it.
+		if p.ActiveRole != "Program Lead" && p.ActiveRole != "Admin" {
+			return nil, true, pagegate.ErrForbidden
+		}
+		to = join(dashboard, query)
+	}
 	if to == "" {
 		return nil, false, nil
 	}

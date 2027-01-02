@@ -1,15 +1,11 @@
 package cache
 
 import (
-	"bufio"
 	"context"
-	"fmt"
-	"net"
-	"strconv"
-	"strings"
-	"sync"
 	"testing"
 	"time"
+
+	"github.com/alicebob/miniredis/v2"
 )
 
 func TestMemoryStoreCacheAndRateLimit(t *testing.T) {
@@ -40,71 +36,10 @@ func TestMemoryStoreCacheAndRateLimit(t *testing.T) {
 	}
 }
 
-func TestRedisStoreAgainstMockRESPServer(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	defer func() { _ = ln.Close() }()
-
-	var mu sync.Mutex
-	kv := map[string]string{}
-	counters := map[string]int64{}
-
-	go func() {
-		for {
-			conn, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			go func(c net.Conn) {
-				defer func() { _ = c.Close() }()
-				r := bufio.NewReader(c)
-				for {
-					hdr, err := r.ReadString('\n')
-					if err != nil {
-						return
-					}
-					n, _ := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(hdr, "*")))
-					args := make([]string, 0, n)
-					for i := 0; i < n; i++ {
-						_, _ = r.ReadString('\n')
-						val, _ := r.ReadString('\n')
-						args = append(args, strings.TrimSuffix(val, "\r\n"))
-					}
-					if len(args) == 0 {
-						return
-					}
-					cmd := strings.ToUpper(args[0])
-					mu.Lock()
-					switch cmd {
-					case "PING":
-						_, _ = fmt.Fprint(c, "+PONG\r\n")
-					case "AUTH", "SELECT", "EXPIRE":
-						_, _ = fmt.Fprint(c, "+OK\r\n")
-					case "SET":
-						kv[args[1]] = args[2]
-						_, _ = fmt.Fprint(c, "+OK\r\n")
-					case "GET":
-						if v, ok := kv[args[1]]; ok {
-							_, _ = fmt.Fprintf(c, "$%d\r\n%s\r\n", len(v), v)
-						} else {
-							_, _ = fmt.Fprint(c, "$-1\r\n")
-						}
-					case "DEL":
-						delete(kv, args[1])
-						_, _ = fmt.Fprint(c, ":1\r\n")
-					case "INCR":
-						counters[args[1]]++
-						_, _ = fmt.Fprintf(c, ":%d\r\n", counters[args[1]])
-					}
-					mu.Unlock()
-				}
-			}(conn)
-		}
-	}()
-
-	store, err := NewRedis("redis://:secret@"+ln.Addr().String()+"/2", nil)
+func TestRedisStore(t *testing.T) {
+	server := miniredis.RunT(t)
+	server.RequireAuth("secret")
+	store, err := NewRedis("redis://:secret@"+server.Addr()+"/2", nil)
 	if err != nil {
 		t.Fatalf("NewRedis: %v", err)
 	}
@@ -129,5 +64,13 @@ func TestRedisStoreAgainstMockRESPServer(t *testing.T) {
 	}
 	if store.Allow("login|1.2.3.4", 2, time.Minute) {
 		t.Fatal("third redis rate-limit hit should be blocked")
+	}
+	if ttl := server.DB(2).TTL("edify:UG:rl:login|1.2.3.4"); ttl <= 0 || ttl > time.Minute {
+		t.Fatalf("the count must be this country's own and end with its period, ends in %v", ttl)
+	}
+	// Without Redis the limit is still kept, by this process alone.
+	server.Close()
+	if !store.Allow("login|5.6.7.8", 1, time.Minute) || store.Allow("login|5.6.7.8", 1, time.Minute) {
+		t.Fatal("the limit must hold while Redis is away")
 	}
 }

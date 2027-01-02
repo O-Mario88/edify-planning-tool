@@ -287,7 +287,8 @@ func (s *Service) AssignProjectPartner(ctx context.Context, p auth.Principal, re
 	if partner == nil {
 		return Answer{}, partnerRefusal(ctx, s.db, strings.TrimSpace(req.PartnerID))
 	}
-	purpose, it, err := s.bulkHandOverPlan(ctx, p, BulkAssignRequest{Purpose: req.Purpose, Course: req.CourseID})
+	asked := BulkAssignRequest{Purpose: req.Purpose, Course: req.CourseID, Focus: req.Focus}
+	purpose, it, err := s.bulkHandOverPlan(ctx, p, asked, *partner)
 	var refusal *Refusal
 	if errors.As(err, &refusal) {
 		return Answer{}, refuse("%s%s", projectAssignAction, refusal.Message)
@@ -305,7 +306,7 @@ func (s *Service) AssignProjectPartner(ctx context.Context, p auth.Principal, re
 	}
 	planned := make([]projectHandOver, len(included))
 	for i, r := range included {
-		if planned[i], err = s.planProjectHandOver(ctx, p, r, *partner, purpose, focus, it, mappings, strings.TrimSpace(req.OverrideReason)); err != nil {
+		if planned[i], err = s.planProjectHandOver(ctx, p, r, *partner, purpose, focus, it, mappings, asked, strings.TrimSpace(req.OverrideReason)); err != nil {
 			return Answer{}, err
 		}
 	}
@@ -362,7 +363,7 @@ func projectAssignedMessage(count int, partner string, skipped int, refused []st
 // hand-over skipped, then the row the door would write. A school whose
 // hand-over Go does not make hands the whole selection on.
 func (s *Service) planProjectHandOver(ctx context.Context, p auth.Principal, r ProjectAssignRow, partner assignPartner, purpose, focus string,
-	it *item, mappings []mapping, override string) (projectHandOver, error) {
+	it *item, mappings []mapping, asked BulkAssignRequest, override string) (projectHandOver, error) {
 	sc, err := schoolByIDOrCode(ctx, s.db, r.SchoolID)
 	if err != nil {
 		return projectHandOver{}, err
@@ -392,6 +393,12 @@ func (s *Service) planProjectHandOver(ctx context.Context, p auth.Principal, r P
 	need, err := schoolNeedOf(ctx, pgNeed{s.db}, sc.ID, sc.ClusterID, s.now())
 	if err != nil {
 		return projectHandOver{}, err
+	}
+	if purpose == rules.Pair.TrainingPurpose {
+		if _, _, err := s.bulkTraining(ctx, asked, h, partner); err != nil {
+			return projectHandOver{}, err
+		}
+		focus = h.focus
 	}
 	if h.focus, err = mappedIntervention(mappings, r.projectFocus(focus, purpose), nil); err != nil {
 		var refusal *Refusal

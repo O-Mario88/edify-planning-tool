@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/myplan"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -28,7 +29,7 @@ const exportRefusal = "Your role does not include data export."
 // exportHeader is partner_oversight_service.EXPORT_HEADER.
 var exportHeader = []string{"Partner", "School ID", "School", "District", "District Type", "Cluster", "Managing CCEO",
 	"Program Lead", "Support Type", "Training", "Purpose of Assignment", "Focus Intervention", "Stage", "Assigned On",
-	"Scheduled For", "Activity Status", "Evidence", "Salesforce", "Payment", "Planned Cost (UGX)", "Next Action Owner",
+	"Scheduled For", "Activity Status", "Evidence", "Salesforce", "Payment", "Planned Cost (" + homecountry.Currency + ")", "Next Action Owner",
 	"Next Action", "Risks"}
 
 // Export answers the export, or handled false for a query Go does not read.
@@ -118,14 +119,14 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 			body, err := workbook.FirstSheetCSV(sheets)
 			return stem + ".csv", body, true, err
 		}
-		return workbookFile(stem, sheets)
+		return workbookFile(ctx, stem, sheets)
 	}
 	rows, err := s.exportRows(ctx, items, trainings, dateOf(now.In(zone)))
 	if err != nil {
 		return "", nil, true, err
 	}
 	if excel {
-		return workbookFile(stem, []workbook.Sheet{{Title: "Partner monitoring", Headers: exportHeader, Rows: rows}})
+		return workbookFile(ctx, stem, []workbook.Sheet{{Title: "Partner monitoring", Headers: exportHeader, Rows: rows}})
 	}
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
@@ -146,9 +147,9 @@ func (s *Service) Export(ctx context.Context, p auth.Principal, query url.Values
 	return stem + ".csv", buf.Bytes(), true, w.Error()
 }
 
-func workbookFile(stem string, sheets []workbook.Sheet) (string, []byte, bool, error) {
+func workbookFile(ctx context.Context, stem string, sheets []workbook.Sheet) (string, []byte, bool, error) {
 	var buf bytes.Buffer
-	if err := workbook.Write(&buf, sheets); err != nil {
+	if err := workbook.WriteIn(ctx, &buf, sheets); err != nil {
 		return "", nil, true, err
 	}
 	return stem + ".xlsx", buf.Bytes(), true, nil

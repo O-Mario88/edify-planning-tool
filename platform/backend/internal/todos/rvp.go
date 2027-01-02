@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The RVP's and the Country Director's executive rows (todo_service
@@ -58,7 +60,7 @@ WHERE fy = $1 AND status = $2 ORDER BY month_key ASC`, r.fy, rvpPending)
 	}
 	var out []todo
 	for _, b := range budgets {
-		out = append(out, approval("rvp-mwpb-"+b.id, "Review General Budget "+b.month, "UGX "+thousands(int(b.total))+" across "+
+		out = append(out, approval("rvp-mwpb-"+b.id, "Review General Budget "+b.month, homecountry.Currency+" "+thousands(int(b.total))+" across "+
 			strconv.Itoa(b.activities)+" plan-backed activities awaits your approval.", "General Budget · "+b.month, "/country-budget/"))
 	}
 	// An unordered queryset in the existing builder: the order rows were
@@ -74,7 +76,7 @@ WHERE fy = $1 AND status = $2 ORDER BY created_at ASC, id ASC`, r.fy, rvpPending
 		if err := row.Scan(&id, &fy, &total); err != nil {
 			return todo{}, err
 		}
-		return approval("rvp-annual-"+id, "Review Country Annual Budget FY "+fy, "UGX "+thousands(int(total))+
+		return approval("rvp-annual-"+id, "Review Country Annual Budget FY "+fy, homecountry.Currency+" "+thousands(int(total))+
 			" annual baseline awaiting approval — approval locks the baseline.", "Annual Budget · FY "+fy, "/dashboard"), nil
 	})
 	if err != nil {
@@ -132,12 +134,4 @@ func cdOr(cd, other builder) builder {
 		}
 		return other(ctx, s, r)
 	}
-}
-
-// directorSSAGuard is collection_todos for the Country Director, the
-// fallback verifier of SSA scores an Impact Assessment officer keyed: any
-// record awaiting verification passes the reader on.
-func directorSSAGuard(ctx context.Context, s *Service, _ *reader) ([]todo, error) {
-	return passOnIf(s.exists(ctx, `SELECT 1 FROM ssa_record WHERE deleted_at IS NULL AND verification_status = $1`,
-		rules.IA.CollectionRecordPending))
 }

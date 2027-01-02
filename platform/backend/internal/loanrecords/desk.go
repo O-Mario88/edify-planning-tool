@@ -29,6 +29,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 )
 
@@ -130,7 +131,7 @@ func route(role string) (string, string) {
 	if strings.EqualFold(role, "Program Lead") {
 		return "/schools", "Open School Support"
 	}
-	return "/business-transformation", "Open Uganda Portfolio"
+	return "/business-transformation", "Open " + homecountry.Name + " Portfolio"
 }
 
 // tell sends the notice to the active accounts working in roles and, with

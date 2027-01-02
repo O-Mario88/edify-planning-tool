@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
@@ -68,7 +69,7 @@ func (c contract) distributedSummary() []*screensv1.PageBlock {
 func (c contract) milestoneRows() []*screensv1.PageRow {
 	out := []*screensv1.PageRow{}
 	for _, m := range c.milestones {
-		cells := []*screensv1.PageCell{{Text: m.Title + " " + m.Priority}}
+		cells := []*screensv1.PageCell{{Text: strings.TrimSuffix(m.Title+" · "+m.Priority, " · ")}}
 		for _, cell := range m.Cells {
 			cells = append(cells, &screensv1.PageCell{Text: allocations.FloatFormat(cell.Target.Rat(), -2)},
 				&screensv1.PageCell{Text: allocations.FloatFormat(cell.Actual.Rat(), -2)}, &screensv1.PageCell{Text: pctText(cell.Pct)})
@@ -151,7 +152,7 @@ func (c contract) table() []*screensv1.PageBlock {
 			progress = floatText(m.Progress)
 		}
 		rows = append(rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{
-			{Text: m.Title + m.Priority}, {Text: "Approved Milestone Allocation"},
+			{Text: strings.TrimSuffix(m.Title+" · "+m.Priority, " · ")}, {Text: "Approved Milestone Allocation"},
 			{Text: m.MonthPlan.String() + " / " + m.MonthActual.String()},
 			{Text: m.QuarterPlan.String() + " / " + m.QuarterActual.String()},
 			{Text: m.FYPlan.String() + " / " + m.FYActual.String()},

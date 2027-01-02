@@ -32,7 +32,7 @@ type Service struct {
 
 // Routes are the actions the service saves.
 func (s *Service) Routes() []desk.Route {
-	return slices.Concat(ceilingRoutes(), yearRoutes(), s.ruleRoutes(), priorityRoutes(), distributionRoutes(), s.importRoutes(), guidanceRoutes(), s.catchUpRoutes(), countryTargetRoutes())
+	return slices.Concat(ceilingRoutes(), yearRoutes(), s.ruleRoutes(), priorityRoutes(), amendRoutes(), distributionRoutes(), s.importRoutes(), guidanceRoutes(), s.catchUpRoutes(), countryTargetRoutes())
 }
 
 // clip keeps the first n characters.

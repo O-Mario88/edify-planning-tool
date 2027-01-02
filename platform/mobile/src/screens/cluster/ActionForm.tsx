@@ -8,7 +8,7 @@
  * submission key, so a lost answer never makes a second action.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Save, Send } from 'lucide-react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
@@ -22,6 +22,7 @@ import { LoanHero, LoanSheet, PrimaryButton } from '../loans/loanUi';
 import { PRIORITIES, newSubmissionKey } from './clusterData';
 import { SchoolTick } from './MeetingForm';
 import { ChoiceRow, Field, FieldLabel, Notice } from './opsParts';
+import { FormScroll } from '../../ui/FormScroll';
 
 const METHOD = ClusterActionService.method;
 
@@ -124,7 +125,7 @@ export function ActionForm({ clusterId, clusterName, draft, fromMeeting = '', on
   const box = [styles.card, { backgroundColor: colors.raised, borderColor: colors.raisedBorder }];
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.page}>
       <LoanHero eyebrow={clusterName} title={draft ? 'Edit Action' : 'New Action'} onBack={onBack} />
       <LoanSheet>
         {!options && !error ? <ActivityIndicator color={colors.primary} accessibilityLabel="Loading" /> : null}
@@ -183,7 +184,7 @@ export function ActionForm({ clusterId, clusterName, draft, fromMeeting = '', on
           Each school goes to the CCEO who holds it. They accept and plan the support in Edify; you follow its progress here.
         </Text>
       </LoanSheet>
-    </ScrollView>
+    </FormScroll>
   );
 }
 

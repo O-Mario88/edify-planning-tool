@@ -309,6 +309,8 @@ def rules() -> dict:
         SafetyIncidentCategory,
         SafetyIncidentStatus,
     )
+    from apps.hr.performance_engine import WINDOW_LABELS
+    from apps.hr.review_authority import LIVE_STATES
     from apps.core.pagination import TABLE_PAGE_SIZE
     from apps.hr.employee_relations_service import _HR_ROLES
     from apps.hr.models import Vacancy
@@ -334,6 +336,10 @@ def rules() -> dict:
         "recovery_causes": dict(RecoveryCause.choices),
         "recovery_statuses": dict(RecoveryStatus.choices),
         "review_stages": dict(ReviewStage.choices),
+        # The conversation windows' names, and the onboarding states of
+        # someone who can review.
+        "review_windows": dict(WINDOW_LABELS),
+        "live_states": list(LIVE_STATES),
         "compensation_statuses": dict(CompensationStatus.choices),
         "pulse_statuses": dict(PulseSurveyStatus.choices),
         # The statements a pulse survey asks, in order, and the fewest

@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The Participation tab's last two panels (partials/schools/_participation.html):
@@ -252,7 +253,7 @@ ORDER BY pa.created_at DESC`, sc.ID, pr.HandoverLeftStatuses, pr.HandoverReturne
 		items = append(items, text(collapse("Next: "+action+" — "+owner)))
 		// Cost is the activity's, whatever the hand-over's stage.
 		if h.hasActivity {
-			items = append(items, text("UGX "+intcomma(int(h.cost))))
+			items = append(items, text(homecountry.Currency+" "+intcomma(int(h.cost))))
 		}
 		switch {
 		case scheduled:
@@ -378,7 +379,7 @@ var (
 // ── The page reader's pairing (page_blocks._paired) ─────────────────────────
 
 var (
-	figure       = regexp.MustCompile(`^(?:—|[-+−]?(?:UGX\s+)?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMB])?(?:\s*/\s*\d[\d,]*(?:\.\d+)?)?)$`)
+	figure       = regexp.MustCompile(`^(?:—|[-+−]?(?:` + homecountry.Currency + `\s+)?\d[\d,]*(?:\.\d+)?\s*(?:%|[KMB])?(?:\s*/\s*\d[\d,]*(?:\.\d+)?)?)$`)
 	pagerCaption = regexp.MustCompile(`^Showing\s+\d`)
 )
 

@@ -18,6 +18,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -155,7 +156,7 @@ func create(c *desk.Call) (desk.Answer, error) {
 	if raw := v.Text("budgetCeilingUgx"); raw != "" {
 		n, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
-			return desk.Answer{}, desk.Refuse("Budget ceiling must be a whole number of UGX.")
+			return desk.Answer{}, desk.Refuse("Budget ceiling must be a whole number of %s.", homecountry.Currency)
 		}
 		if n < 0 {
 			return desk.Answer{}, desk.Refuse("Budget ceiling cannot be negative.")
@@ -403,7 +404,7 @@ func (s *Service) bulkDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	}
 	items = append(items, desk.Select("purpose_of_visit", "Purpose of visit", "", true, purposes.Options("Select purpose…")),
 		TrainingField(trainings),
-		desk.Day("scheduled_date", "Delivery date", "", true, "Sundays are blocked for scheduling."),
+		desk.Day("scheduled_date", "Delivery date", "", true, "A public holiday cannot be chosen."),
 		desk.Note("Each school gets its own costed activity under its project, on your plan. A school the scheduling rules refuse is named and left out.", "warning"))
 	return desk.Form(fmt.Sprintf("Schedule %d project %s", n, noun), "", fmt.Sprintf("Schedule %d %s", n, noun), items...), nil
 }

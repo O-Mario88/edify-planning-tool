@@ -5,7 +5,7 @@
  * gateway decides which cases each team member sees and what they may do.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AlertTriangle, CheckCircle2, ChevronRight, FileText, School, Search, Share2, UserCheck } from 'lucide-react-native';
 
 import { describe, useSession } from '../../auth/SessionContext';
@@ -15,6 +15,7 @@ import { fonts, radius, useTheme } from '../../theme';
 import { Select } from '../../ui/Select';
 import { CaseScreen } from './CaseScreen';
 import { CounterGrid, CounterTile, LoanHero, LoanSheet, PrimaryButton, SegmentTabs, StatusChip } from './loanUi';
+import { FormScroll } from '../../ui/FormScroll';
 
 type Tab = 'cases' | 'repayments' | 'tasks';
 
@@ -81,7 +82,7 @@ export function LenderCasesScreen({ onShare }: { readonly onShare: () => void })
 
   const kpi = (key: string) => home?.kpis.find((item) => item.key === key);
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={styles.page}>
       <LoanHero eyebrow={home?.roles.join(' · ')} title="Lender Cases" subtitle={home?.lenderName} />
       <LoanSheet>
         <SegmentTabs
@@ -178,7 +179,7 @@ export function LenderCasesScreen({ onShare }: { readonly onShare: () => void })
         {isLoading ? <ActivityIndicator color={colors.primary} accessibilityLabel="Loading" /> : null}
         <PrimaryButton label="Share Application Link" icon={Share2} isOutline onPress={onShare} />
       </LoanSheet>
-    </ScrollView>
+    </FormScroll>
   );
 }
 
@@ -197,7 +198,7 @@ function CaseCard({ row, onOpen }: { readonly row: CaseRow; readonly onOpen: (id
       <School size={22} color={colors.link} />
       <View style={styles.caseBody}>
         <View style={styles.caseHead}>
-          <Text style={[styles.caseTitle, { color: colors.text }]} numberOfLines={1}>
+          <Text style={[styles.caseTitle, { color: colors.text }]} numberOfLines={2}>
             {row.schoolName}
           </Text>
           <StatusChip label={row.isOverdue ? 'Overdue' : row.servicingLabel || row.stageLabel} tone={row.isOverdue ? 'alert' : STAGE_TONES[row.stage] ?? 'info'} />

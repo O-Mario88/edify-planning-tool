@@ -16,12 +16,15 @@ from apps.activities.models import (
 )
 from apps.activities.services import (
     _apply_schedule_cost_snapshot as apply_real_cost_snapshot,
+)
+from apps.activities.services import (
     complete_in_school_training_pair,
     start_in_school_training_pair,
 )
 from apps.activity_catalogue.availability import in_school_training_course_options
 from apps.core.enums import EvidenceKind, SsaIntervention
 from apps.core.exceptions import BadRequest
+from apps.core.tests.days import takes_no_work
 from apps.evidence.models import EvidenceRecord
 from apps.planning.services import schedule_in_school_training_pair
 from apps.system_health.services import missing_cost_lines_count
@@ -253,7 +256,7 @@ class InSchoolTrainingPairTest(StandardSupportBase):
         # second is the day the officer comes home, and costs less.
         first = _schedulable_date(room=4)
         second = first + datetime.timedelta(days=2)
-        while second.weekday() == 6:
+        while takes_no_work(second):
             second += datetime.timedelta(days=1)
 
         result = schedule_in_school_training_pair(

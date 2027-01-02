@@ -10,6 +10,7 @@ import (
 	"time"
 
 	loansv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/loans/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 )
 
@@ -187,15 +188,15 @@ func recommendationAction() caseAction {
 				return ""
 			}
 			return []*loansv1.ActionField{
-				field("amount", "Recommended amount (UGX)", "money", true, fmt.Sprintf("The school asked for %s.", FormatUGX(c.record.Referral.Requested)),
+				field("amount", "Recommended amount ("+homecountry.Currency+")", "money", true, fmt.Sprintf("The school asked for %s.", FormatUGX(c.record.Referral.Requested)),
 					fmt.Sprint(c.record.Referral.Requested)),
 				field("rate", "Interest rate per term (%)", "percent", true, "0 for no interest.", ""),
 				field("method", "Interest calculation", "choice", true, "", string(ledger.MethodDeclining), interestMethods...),
-				field("fee", "Fee per installment (UGX)", "money", false, "Only charges in your product.", "0"),
+				field("fee", "Fee per installment ("+homecountry.Currency+")", "money", false, "Only charges in your product.", "0"),
 				field("due_dates", "Repayment dates", "dates", true, "One date per school term, e.g. 2027-02-15, 2027-06-01.", ""),
-				field("collections", "Verified fees collected per term (UGX)", "money", true, "From the assessment.", moneyFact("fees_collected_per_term")),
-				field("expenses", "Necessary operating expenses per term (UGX)", "money", true, "", moneyFact("operating_expenses_per_term")),
-				field("debt", "Existing debt repayments per term (UGX)", "money", false, "", moneyFact("debt_service_per_term")),
+				field("collections", "Verified fees collected per term ("+homecountry.Currency+")", "money", true, "From the assessment.", moneyFact("fees_collected_per_term")),
+				field("expenses", "Necessary operating expenses per term ("+homecountry.Currency+")", "money", true, "", moneyFact("operating_expenses_per_term")),
+				field("debt", "Existing debt repayments per term ("+homecountry.Currency+")", "money", false, "", moneyFact("debt_service_per_term")),
 				field("cushion", "Cushion for variability (%)", "number", true, "Your lending policy's assumption.", "20"),
 				field("collateral_summary", "Proposed collateral or security", "multiline", false, "", ""),
 				field("rationale", "Recommendation rationale", "multiline", true, "", ""),
@@ -358,7 +359,7 @@ func collateralAddAction() caseAction {
 				field("description", "Description", "multiline", true, "", ""),
 				field("owner", "Declared owner", "text", false, "", ""),
 				field("identification", "Identification or reference", "text", false, "Title number, serial number, logbook number.", ""),
-				field("value", "Estimated or verified value (UGX)", "money", false, "", ""),
+				field("value", "Estimated or verified value ("+homecountry.Currency+")", "money", false, "", ""),
 				field("value_date", "Valuation date", "date", false, "", ""),
 				field("value_source", "Valuation source", "text", false, "", ""),
 				field("document_type", "Document type", "text", false, "", ""),
@@ -509,7 +510,7 @@ func decisionAction() caseAction {
 			principal, _ := ledger.ParseMoney(a.Terms.Principal)
 			return []*loansv1.ActionField{
 				field("decision", "Decision", "choice", true, "", "", decisions...),
-				field("approved_amount", "Approved amount (UGX)", "money", false,
+				field("approved_amount", "Approved amount ("+homecountry.Currency+")", "money", false,
 					"Must be the amount the school agreed to; to change it, return the case for new terms.", fmt.Sprint(int64(principal)/100)),
 				field("conditions", "Approval conditions are satisfied", "check", false, "Required to approve.", ""),
 				field("rationale", "Decision rationale", "multiline", true, "", ""),
@@ -603,7 +604,7 @@ func disbursementAction() caseAction {
 				}
 			}
 			return []*loansv1.ActionField{
-				field("amount", "Amount actually disbursed (UGX)", "money", true, help, amount),
+				field("amount", "Amount actually disbursed ("+homecountry.Currency+")", "money", true, help, amount),
 				field("disbursed_on", "Disbursement date", "date", true, help, on),
 				field("method", "Disbursement method", "choice", true, "", "bank", disbursementMethods...),
 				field("reference", "Disbursement reference", "text", true, "", ""),
@@ -618,7 +619,7 @@ func disbursementAction() caseAction {
 				return "", err
 			}
 			if amount <= 0 || amount > c.loan.Approved {
-				return "", need("amount", "The amount must be above UGX 0 and no more than the approved "+ledger.FormatUGX(c.loan.Approved)+".")
+				return "", need("amount", "The amount must be above "+homecountry.Currency+" 0 and no more than the approved "+ledger.FormatUGX(c.loan.Approved)+".")
 			}
 			on, err := in.date("disbursed_on", "The disbursement date", true, true)
 			if err != nil {

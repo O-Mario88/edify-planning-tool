@@ -255,9 +255,6 @@ func breakdown(ctx context.Context, db schooldirectory.Querier, it item, code st
 			out = append(out, breakdownRow(code, "Actual spend (claimed)", 1, *accounted, *accounted))
 		}
 	}
-	if len(out) > breakdownPageSize {
-		return nil, false, nil
-	}
 	if len(out) == 0 {
 		out = append(out, row("No budget lines behind this item."))
 	}

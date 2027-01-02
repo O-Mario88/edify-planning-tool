@@ -16,12 +16,13 @@ import (
 	clustersv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/clusters/v1"
 	commonv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/common/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 const (
 	// zoneName is the existing application's day (settings TIME_ZONE): an
 	// assignment is live, and an activity upcoming, by the local date.
-	zoneName        = "Africa/Kampala"
+
 	defaultPageSize = 50
 	maxPageSize     = 200
 	maxSearchLength = 100
@@ -30,6 +31,8 @@ const (
 	upcomingLimit   = 10
 	isoDate         = "2006-01-02"
 )
+
+var zoneName = homecountry.ZoneName
 
 // Data is what the service reads and writes; *Store implements it.
 type Data interface {
@@ -79,7 +82,7 @@ func NewService(data Data, now func() time.Time, ready func(context.Context) err
 	location, err := time.LoadLocation(zoneName)
 	if err != nil {
 		// No zone database on the host: Uganda keeps UTC+3 all year.
-		location = time.FixedZone(zoneName, 3*60*60)
+		location = homecountry.Zone()
 	}
 	return &Service{data: data, now: now, location: location, ready: ready, logger: logger}
 }

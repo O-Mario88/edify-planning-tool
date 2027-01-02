@@ -21,6 +21,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 //go:embed rules.json
@@ -58,7 +60,7 @@ var (
 )
 
 func init() {
-	if err := json.Unmarshal(rulesJSON, &rules); err != nil {
+	if err := json.Unmarshal(homecountry.Localize(rulesJSON), &rules); err != nil {
 		panic(fmt.Sprintf("presence: reading rules.json: %v", err))
 	}
 	for _, pair := range rules.ActionPatterns {

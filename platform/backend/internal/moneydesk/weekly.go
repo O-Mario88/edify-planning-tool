@@ -7,6 +7,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/disbursements"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // weekly is a weekly fund request as its decisions read it.
@@ -16,7 +17,7 @@ type weekly struct {
 	Start, End                   time.Time
 }
 
-const weeklySQL = `SELECT w.id, COALESCE(w.status, ''), w.responsible_user, COALESCE(NULLIF(u.name, ''), 'a staff member'), w.total_amount,
+var weeklySQL = `SELECT w.id, COALESCE(w.status, ''), w.responsible_user, COALESCE(NULLIF(u.name, ''), 'a staff member'), w.total_amount,
   w.week_start_date, w.week_end_date FROM weekly_fund_request w LEFT JOIN "user" u ON u.id = w.responsible_user WHERE w.id = $1`
 
 func week(c *desk.Call, id string) (*weekly, error) {
@@ -211,7 +212,7 @@ func payWeek(c *desk.Call, id string) error {
 	}
 	amount, given, ok := whole(c.Values.Text("amount"))
 	if !ok {
-		return desk.Refuse("Enter the amount as a whole number of UGX.")
+		return desk.Refuse("Enter the amount as a whole number of %s.", homecountry.Currency)
 	}
 	if !given || amount == 0 {
 		amount = w.Total

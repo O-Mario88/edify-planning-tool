@@ -743,7 +743,7 @@ func approveQuarters(c *desk.Call) (desk.Answer, error) {
 	for _, w := range warnings {
 		message += " Capacity warning — " + w
 	}
-	return desk.Answer{Message: message, Redirect: teamPage + "?fy=" + m.FY},
+	return desk.Answer{Message: message, Redirect: homePage(c) + "?fy=" + m.FY},
 		c.Audit("hr.milestone_allocation_quarters_approved", allocationKind, a.ID, map[string]any{"quarters": spread, "warnings": warnings})
 }
 

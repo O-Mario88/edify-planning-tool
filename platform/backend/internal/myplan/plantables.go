@@ -510,7 +510,7 @@ func (r *planRow) actions() *screensv1.PageCell {
 		// Not the reader's to deliver: read-only monitoring.
 		cell.Text = "Monitoring — partner-owned"
 	} else {
-		if a.status != "completed" {
+		if a.status != "completed" && a.status != AwaitingOwner {
 			cell.Actions = append(cell.Actions, drawer("menu", "Reschedule Activity", "/my-plan/"+a.id+"/reschedule-drawer", false))
 		}
 		if in(rules.Tables.FacilitatorTypes, a.activityType) && in(rules.Tables.FacilitatorEditableStatuses, a.status) {
@@ -519,7 +519,7 @@ func (r *planRow) actions() *screensv1.PageCell {
 		if a.status == "scheduled" || a.status == "partner_scheduled" || a.status == "assigned_to_partner" {
 			cell.Actions = append(cell.Actions, drawer("menu", "Start Activity", "/activities/"+a.id+"/start", false))
 		}
-		if a.status != "completed" {
+		if a.status != "completed" && a.status != AwaitingOwner {
 			cell.Actions = append(cell.Actions, drawer("menu", "Complete Activity", "/my-plan/"+a.id+"/complete-drawer", false))
 		}
 		if r.next.action == "submit" {

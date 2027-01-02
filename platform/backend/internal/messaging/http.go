@@ -110,6 +110,13 @@ SELECT t.id, t.subject, COALESCE(t.priority, 'normal'), t.is_system_generated,
 		threadID, p.UserID, s.now().UTC()).Scan(&marked); err != nil {
 		return ThreadDetail{}, err
 	}
+	// Its notices are read with it, however it was opened: the bell must not
+	// go on announcing a message the person has read.
+	if _, err := tx.Exec(ctx, `SELECT gateway_notifications.mark_read(n.id, $2, $3) FROM notification n
+ WHERE n.recipient_id = $2 AND n.context_type = 'Message' AND n.status = 'unread' AND gateway_messaging.thread_of(n.context_id, $2) = $1`,
+		threadID, p.UserID, s.now().UTC()); err != nil {
+		return ThreadDetail{}, fmt.Errorf("messaging: reading the conversation's notices: %w", err)
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return ThreadDetail{}, err
 	}

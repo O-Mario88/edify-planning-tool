@@ -19,6 +19,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pricing"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -54,7 +55,7 @@ func paymentNote(preview *pricing.PartnerPreview) *screensv1.DrawerItem {
 		tone = "warning"
 	}
 	if preview.Amount != 0 && !preview.Missing {
-		words = "Payment for this work: UGX " + ugx(preview.Amount)
+		words = "Payment for this work: " + homecountry.Currency + " " + ugx(preview.Amount)
 		if len(preview.Labels) > 0 {
 			words += " · " + strings.Join(preview.Labels, ", ")
 		}

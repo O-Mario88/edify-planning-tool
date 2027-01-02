@@ -11,14 +11,15 @@ import (
 
 	routesv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/routes/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
 // kampala is the day the plan is read in.
 var kampala = func() *time.Location {
-	loc, err := time.LoadLocation("Africa/Kampala")
+	loc, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
-		return time.FixedZone("EAT", 3*60*60)
+		return homecountry.Zone()
 	}
 	return loc
 }()
@@ -150,7 +151,7 @@ func plannedDay(ctx context.Context, db schooldirectory.Querier, owners []string
 FROM activity a JOIN `+schoolFrom()+` ON s.id = a.school_id
 WHERE a.deleted_at IS NULL AND a.responsible_staff_id = ANY(`+a.add(owners)+`)
   AND a.activity_type = ANY(`+a.add(Rules.VisitTypes)+`) AND a.status <> ALL(`+a.add(Rules.NotLiveStatuses)+`)
-  AND (a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date = `+a.add(day.Format(time.DateOnly))+`::date
+  AND (a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date = `+a.add(day.Format(time.DateOnly))+`::date
 ORDER BY a.scheduled_date, a.id`, *a...)
 	if err != nil {
 		return nil, fmt.Errorf("routeplan: reading the day's visits: %w", err)

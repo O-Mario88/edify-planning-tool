@@ -34,6 +34,7 @@ from apps.activities.models import Activity, ActivityScheduleCostLine
 from apps.activities.test_activity_editing import EditingFixture
 from apps.activities.test_profile_activities import PASSWORD
 from apps.core.exceptions import BadRequest
+from apps.core.tests.days import takes_no_work
 from apps.fund_requests import weekly_service
 from apps.fund_requests.fundable import fundable_lines
 from apps.fund_requests.models import AdvanceRequest, FundRequest, WeeklyFundRequest
@@ -45,9 +46,12 @@ DRAFT = "pending_responsible_confirmation"
 
 def _tuesday(weeks_ahead: int) -> datetime.date:
     """A Tuesday: the day after it is in the same week, and neither is a
-    Sunday the calendar policy would refuse."""
+    Sunday or a public holiday."""
     day = timezone.localdate() + datetime.timedelta(weeks=weeks_ahead)
-    return day + datetime.timedelta(days=(1 - day.weekday()) % 7)
+    day += datetime.timedelta(days=(1 - day.weekday()) % 7)
+    while takes_no_work(day) or takes_no_work(day + datetime.timedelta(days=1)):
+        day += datetime.timedelta(days=7)
+    return day
 
 
 class SentRequestFixture(EditingFixture):

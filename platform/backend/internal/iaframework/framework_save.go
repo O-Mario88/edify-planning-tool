@@ -27,6 +27,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Refusal is a framework rule saying no, in the existing words.
@@ -73,7 +74,7 @@ func (f Framework) now() time.Time {
 
 // localDay is timezone.localdate() (settings.TIME_ZONE).
 func (f Framework) localDay() time.Time {
-	loc, err := time.LoadLocation("Africa/Nairobi")
+	loc, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		loc = time.UTC
 	}

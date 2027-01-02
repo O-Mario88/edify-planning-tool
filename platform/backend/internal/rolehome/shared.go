@@ -15,6 +15,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -25,7 +26,7 @@ const Path = "/dashboard"
 type Builder func(ctx context.Context, p auth.Principal, query url.Values) (*screensv1.GetPageResponse, error)
 
 // zone is the application's TIME_ZONE.
-var zone = time.FixedZone("EAT", 3*60*60)
+var zone = homecountry.Zone()
 
 func dayOf(now time.Time) time.Time {
 	local := now.In(zone)

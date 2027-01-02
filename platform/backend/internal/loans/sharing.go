@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"rsc.io/qr"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Sharing the public application: its links, the approved messages that
@@ -36,12 +38,12 @@ const (
 var defaultTemplates = map[string]ShareTemplate{
 	"whatsapp": {Body: "Dear School Director,\nYou can now submit a school loan application through Edify's participating lending partners.\n" +
 		"Open the link below, fill in your school details, select your preferred lender, and submit.\nApply: {application_link}\n" +
-		"No signup or login is required.\nApplications are subject to the selected lender's assessment and approval.\nEdify Uganda."},
-	"sms": {Body: "Edify Uganda: Apply for a school development loan through a participating lending partner. No signup required. Apply: {application_link}"},
+		"No signup or login is required.\nApplications are subject to the selected lender's assessment and approval.\nEdify " + homecountry.Name + "."},
+	"sms": {Body: "Edify " + homecountry.Name + ": Apply for a school development loan through a participating lending partner. No signup required. Apply: {application_link}"},
 	"email": {Subject: "Apply for a school loan through Edify",
 		Body: "Dear School Director,\n\nYou can now submit a school loan application through Edify's participating lending partners.\n\n" +
 			"Open the link below, fill in your school details, select your preferred lender, and submit.\n\nApply: {application_link}\n\n" +
-			"No signup or login is required. Applications are subject to the selected lender's assessment and approval.\n\nEdify Uganda"},
+			"No signup or login is required. Applications are subject to the selected lender's assessment and approval.\n\nEdify " + homecountry.Name},
 }
 
 // lenderTemplates carry a lender's link when it fixes the lender: the
@@ -49,12 +51,12 @@ var defaultTemplates = map[string]ShareTemplate{
 var lenderTemplates = map[string]ShareTemplate{
 	"whatsapp": {Body: "Dear School Director,\nYou can now apply for a school loan from {lender_name} through Edify.\n" +
 		"Open the link below, fill in your school details and submit. Your application goes to {lender_name}.\n" +
-		"Apply: {application_link}\nNo signup or login is required.\nApplications are subject to {lender_name}'s assessment and approval.\nEdify Uganda."},
-	"sms": {Body: "Edify Uganda: Apply for a school loan from {lender_name}. No signup required. Apply: {application_link}"},
+		"Apply: {application_link}\nNo signup or login is required.\nApplications are subject to {lender_name}'s assessment and approval.\nEdify " + homecountry.Name + "."},
+	"sms": {Body: "Edify " + homecountry.Name + ": Apply for a school loan from {lender_name}. No signup required. Apply: {application_link}"},
 	"email": {Subject: "Apply for a school loan from {lender_name}",
 		Body: "Dear School Director,\n\nYou can now apply for a school loan from {lender_name} through Edify.\n\n" +
 			"Open the link below, fill in your school details and submit. Your application goes to {lender_name}.\n\n" +
-			"Apply: {application_link}\n\nNo signup or login is required. Applications are subject to {lender_name}'s assessment and approval.\n\nEdify Uganda"},
+			"Apply: {application_link}\n\nNo signup or login is required. Applications are subject to {lender_name}'s assessment and approval.\n\nEdify " + homecountry.Name},
 }
 
 // Template limits.

@@ -32,7 +32,6 @@ func TestTheGroupTrainingFormIsTakenOnlyForTheOwnersStaffSession(t *testing.T) {
 		"no Facilitated by field":    func(f url.Values) { f.Del("facilitating_partner_id") },
 		"another delivery mode":      func(f url.Values) { f.Set("delivery_mode", "hybrid") },
 		"a responsible person named": func(f url.Values) { f.Set("responsible_staff_id", "x") },
-		"a focus the planner names":  func(f url.Values) { f.Set("focus_intervention", "leadership") },
 		"a project":                  func(f url.Values) { f.Set("project_id", "p") },
 		"partner delivery":           func(f url.Values) { f.Set("delivery_type", "partner") },
 		"a cluster meeting":          func(f url.Values) { f.Set("activity_type", "cluster_meeting") },

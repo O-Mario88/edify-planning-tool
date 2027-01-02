@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/peopledirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/realtime"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
@@ -88,6 +91,14 @@ type SavedRouteSummary struct {
 	SchoolIDs        []string `json:"school_ids"`
 	CalculatedAt     string   `json:"calculated_at"`
 	UpdatedAt        string   `json:"updated_at"`
+	Start            *LatLng  `json:"start,omitempty"`
+	StartLabel       string   `json:"start_label"`
+	End              *LatLng  `json:"end,omitempty"`
+	EndLabel         string   `json:"end_label"`
+	// Settings is nil for a route saved before they were kept.
+	Settings *routeSettings `json:"settings,omitempty"`
+	// visits is each stop's planned visit when it was saved, "" for none.
+	visits map[string]string
 }
 
 func (s *Service) loadSavedRoutePlan(ctx context.Context, userID string, day time.Time) (*SavedRouteSummary, error) {
@@ -96,14 +107,18 @@ func (s *Service) loadSavedRoutePlan(ctx context.Context, userID string, day tim
 	}
 	var out SavedRouteSummary
 	var calcAt, updAt time.Time
+	var startLat, startLng, endLat, endLng *float64
+	var metadata []byte
 	err := s.db.QueryRow(ctx, `
 SELECT route_id::text, day::text, optimization_mode, transport_mode, route_status, route_version,
-       estimated_meters, estimated_seconds, visit_minutes, field_minutes, provider, calculated_at, updated_at
+       estimated_meters, estimated_seconds, visit_minutes, field_minutes, provider, calculated_at, updated_at,
+       start_lat, start_lng, start_label, end_lat, end_lng, end_label, routing_metadata
 FROM field_routes.route_plan
 WHERE user_id = $1 AND day = $2`, userID, day.Format(time.DateOnly)).Scan(
 		&out.RouteID, &out.Day, &out.Mode, &out.TransportMode, &out.Status, &out.Version,
 		&out.EstimatedMeters, &out.EstimatedSeconds, &out.VisitMinutes, &out.FieldMinutes,
 		&out.Provider, &calcAt, &updAt,
+		&startLat, &startLng, &out.StartLabel, &endLat, &endLng, &out.EndLabel, &metadata,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -114,13 +129,22 @@ WHERE user_id = $1 AND day = $2`, userID, day.Format(time.DateOnly)).Scan(
 	}
 	out.CalculatedAt = calcAt.UTC().Format(time.RFC3339)
 	out.UpdatedAt = updAt.UTC().Format(time.RFC3339)
-	rows, err := s.db.Query(ctx, `SELECT school_id FROM field_routes.route_stop WHERE route_id = $1::uuid AND route_version = $2 ORDER BY stop_sequence`, out.RouteID, out.Version)
+	if startLat != nil && startLng != nil {
+		out.Start = &LatLng{Lat: *startLat, Lng: *startLng}
+	}
+	if endLat != nil && endLng != nil {
+		out.End = &LatLng{Lat: *endLat, Lng: *endLng}
+	}
+	out.Settings = readSettings(metadata)
+	out.visits = map[string]string{}
+	rows, err := s.db.Query(ctx, `SELECT school_id, planned_activity_id FROM field_routes.route_stop WHERE route_id = $1::uuid AND route_version = $2 ORDER BY stop_sequence`, out.RouteID, out.Version)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
-			var sid string
-			if rows.Scan(&sid) == nil {
+			var sid, visit string
+			if rows.Scan(&sid, &visit) == nil {
 				out.SchoolIDs = append(out.SchoolIDs, sid)
+				out.visits[sid] = visit
 			}
 		}
 	}
@@ -165,7 +189,7 @@ func (s *Service) httpGetDay(w http.ResponseWriter, r *http.Request, p auth.Prin
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "date must be YYYY-MM-DD"})
 		return
 	}
-	mode := normalizeSmartMode(r.URL.Query().Get("mode"))
+	asked := r.URL.Query().Get("mode")
 	planned, err := plannedDay(r.Context(), s.db, owners(p), day)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load planned schools"})
@@ -173,52 +197,82 @@ func (s *Service) httpGetDay(w http.ResponseWriter, r *http.Request, p auth.Prin
 	}
 	s.mark(p, planned)
 	savedPlan, _ := s.loadSavedRoutePlan(r.Context(), p.UserID, day)
-	savedFD, _ := s.savedDay(r.Context(), p, day)
+	savedFD, err := s.savedDay(r.Context(), p, day)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load the saved field day"})
+		return
+	}
+	saved, isSaved, err := s.reopen(r.Context(), p, day, planned, savedFD, savedPlan)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load the saved route"})
+		return
+	}
 	roadConds := s.loadActiveRoadConditions(r.Context())
 
+	in := SmartOptimizeInput{
+		Date:           day.Format(time.DateOnly),
+		Mode:           normalizeSmartMode(asked),
+		WorkStart:      Rules.Day.Start,
+		WorkEnd:        clock(workEndMinutes(startMinutes())),
+		BreakMinutes:   Rules.Day.BufferMinutes,
+		RoadConditions: roadConds,
+	}
+	visitMin, locked := Rules.Day.VisitMinutes, []string{}
 	orderedSchools := planned
-	if savedPlan != nil && len(savedPlan.SchoolIDs) > 0 {
-		if t, err := s.savedTrip(r.Context(), p, s.now(), planned, savedPlan.SchoolIDs); err == nil && len(t.schools) > 0 {
-			orderedSchools = t.schools
+	if isSaved {
+		orderedSchools = saved.stops
+		if savedPlan != nil {
+			in.TransportMode = savedPlan.TransportMode
+			in.Start, in.StartLabel, in.End, in.EndLabel = savedPlan.Start, savedPlan.StartLabel, savedPlan.End, savedPlan.EndLabel
+			if st := savedPlan.Settings; st != nil {
+				in.WorkStart, in.WorkEnd, visitMin, locked = st.WorkStart, st.WorkEnd, st.VisitMinutes, st.Locked
+			}
 		}
-	} else if len(savedFD.order) > 0 {
-		if t, err := s.savedTrip(r.Context(), p, s.now(), planned, savedFD.order); err == nil && len(t.schools) > 0 {
-			orderedSchools = t.schools
+		if asked == "" {
+			in.KeepOrder, in.Mode = true, SmartModeAsGiven
+			// The order is still the one its mode chose.
+			if savedPlan != nil && slices.EqualFunc(saved.stops, savedPlan.SchoolIDs, func(sc school, id string) bool { return sc.pin.SchoolId == id }) {
+				in.Mode = savedPlan.Mode
+			}
+		}
+		// The optimizer lists a school with no usable point as left out.
+		for _, sc := range planned {
+			if !sc.placed() && !slices.ContainsFunc(saved.stops, func(x school) bool { return x.pin.SchoolId == sc.pin.SchoolId }) {
+				orderedSchools = append(orderedSchools, sc)
+			}
 		}
 	}
 
-	prios := loadSchoolPriorities(r.Context(), s.db, s.now(), orderedSchools)
-	inputs := make([]SmartStopInput, 0, len(orderedSchools))
+	prios := loadSchoolPriorities(r.Context(), s.db, s.now(), append(slices.Clone(orderedSchools), planned...))
 	for _, sc := range orderedSchools {
-		inputs = append(inputs, SmartStopInput{
+		in.Stops = append(in.Stops, SmartStopInput{
 			School:            sc,
 			PlannedActivityID: sc.pin.ActivityId,
-			VisitMinutes:      Rules.Day.VisitMinutes,
+			VisitMinutes:      visitMin,
 			AppointmentMin:    -1,
+			Locked:            slices.Contains(locked, sc.pin.SchoolId),
 			Priority:          prios[sc.pin.SchoolId],
 		})
 	}
-	result := s.OptimizeSmart(r.Context(), SmartOptimizeInput{
-		Date:           day.Format(time.DateOnly),
-		Mode:           mode,
-		WorkStart:      Rules.Day.Start,
-		WorkEnd:        clock(startMinutes() + Rules.Day.AvailableMinutes),
-		BreakMinutes:   Rules.Day.BufferMinutes,
-		Stops:          inputs,
-		RoadConditions: roadConds,
-	})
+	result := s.OptimizeSmart(r.Context(), in)
+	if isSaved {
+		result.addLeft(saved.left, planned, prios, savedFD.started != nil)
+	}
 	calRules := s.loadCalendarRules(r.Context(), p)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"date":            day.Format(time.DateOnly),
 		"date_label":      day.Format("Mon, 02 Jan 2006"),
 		"owner_name":      p.Name,
-		"owner_role":      p.ActiveRole,
+		"owner_role":      peopledirectory.RoleLabel(p.ActiveRole),
 		"result":          result,
 		"saved_plan":      savedPlan,
+		"reopened":        isSaved && in.KeepOrder,
 		"road_conditions": roadConds,
-		"calendar_rules":  calRules,
-		"quota":           s.quotaSnapshot(),
+		// Whether the reader confirms and clears road reports.
+		"may_review_roads": MayReview(p.ActiveRole),
+		"calendar_rules":   calRules,
+		"quota":            s.quotaSnapshot(),
 	})
 }
 
@@ -236,7 +290,48 @@ type optimizeHTTPRequest struct {
 	EndLabel      string   `json:"end_label"`
 	SchoolIDs     []string `json:"school_ids"`
 	LockedIDs     []string `json:"locked_school_ids"`
+	// LeftOut is the planned schools the route on screen goes without. One
+	// that is not among SchoolIDs stays listed as left out.
+	LeftOut []leftOut `json:"left_out"`
+	// KeepOrder works the route on screen out again in its own order: a road
+	// report was filed or cleared, and nobody asked for another order.
+	KeepOrder bool `json:"keep_order"`
 }
+
+// checkDay is why a day's settings cannot be planned with, or "". An empty
+// time and a visit length of 0 take the usual ones.
+func checkDay(workStart, workEnd string, visitMinutes, breakMinutes int) string {
+	start, end := startMinutes(), 0
+	for _, t := range []struct {
+		name, raw string
+		into      *int
+	}{{"start", workStart, &start}, {"end", workEnd, &end}} {
+		if strings.TrimSpace(t.raw) == "" {
+			continue
+		}
+		if *t.into = parseHHMM(t.raw, -1); *t.into < 0 {
+			return "The work " + t.name + " must be a time, such as 08:00."
+		}
+	}
+	if strings.TrimSpace(workEnd) == "" {
+		end = workEndMinutes(start)
+	}
+	switch {
+	case end < start+minWorkMinutes:
+		return "The work end must be at least an hour after the work start."
+	case visitMinutes != 0 && (visitMinutes < minVisitMinutes || visitMinutes > maxVisitMinutes):
+		return fmt.Sprintf("A visit must be between %d and %d minutes.", minVisitMinutes, maxVisitMinutes)
+	case breakMinutes < 0 || breakMinutes > maxVisitMinutes:
+		return fmt.Sprintf("The break must be between 0 and %d minutes.", maxVisitMinutes)
+	}
+	return ""
+}
+
+// The shortest and longest visit a route is planned with, as the screens offer.
+const (
+	minVisitMinutes = 15
+	maxVisitMinutes = 240
+)
 
 // httpOptimize runs the 5-mode Smart Route Optimization Engine and logs a
 // route_calculation audit record when field_routes is ready.
@@ -259,7 +354,18 @@ func (s *Service) httpOptimize(w http.ResponseWriter, r *http.Request, p auth.Pr
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "date must be YYYY-MM-DD"})
 		return
 	}
-	found, err := schoolsByID(r.Context(), s.db, p, s.now(), req.SchoolIDs)
+	if why := checkDay(req.WorkStart, req.WorkEnd, req.VisitMinutes, req.BreakMinutes); why != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": why})
+		return
+	}
+	if len(req.LeftOut) > maxDayStops {
+		req.LeftOut = req.LeftOut[:maxDayStops]
+	}
+	wanted := slices.Clone(req.SchoolIDs)
+	for _, x := range req.LeftOut {
+		wanted = append(wanted, x.SchoolID)
+	}
+	found, err := schoolsByID(r.Context(), s.db, p, s.now(), wanted)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load selected schools"})
 		return
@@ -291,7 +397,22 @@ func (s *Service) httpOptimize(w http.ResponseWriter, r *http.Request, p auth.Pr
 		ordered = append(ordered, sc)
 	}
 	s.mark(p, ordered)
-	prios := loadSchoolPriorities(r.Context(), s.db, s.now(), ordered)
+	// The schools the route already goes without stay listed: the planned
+	// ones, and one the person added that did not fit.
+	left, leftSchools := []leftOut{}, map[string]school{}
+	considered := slices.Clone(ordered)
+	for _, x := range req.LeftOut {
+		sc, ok := plannedBySchool[x.SchoolID]
+		if !ok && x.ReasonCode == leftForHours {
+			sc, ok = found[x.SchoolID]
+		}
+		if ok && !seen[x.SchoolID] {
+			seen[x.SchoolID], leftSchools[x.SchoolID] = true, sc
+			left = append(left, x)
+			considered = append(considered, sc)
+		}
+	}
+	prios := loadSchoolPriorities(r.Context(), s.db, s.now(), considered)
 	visitMin := req.VisitMinutes
 	if visitMin <= 0 {
 		visitMin = Rules.Day.VisitMinutes
@@ -309,13 +430,13 @@ func (s *Service) httpOptimize(w http.ResponseWriter, r *http.Request, p auth.Pr
 	}
 	if req.Start != nil {
 		if _, st := Locate(nil, nil, &req.Start.Lat, &req.Start.Lng); !Placed(st) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "start location must be a valid point in Uganda"})
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "start location must be a valid point in " + homecountry.Name})
 			return
 		}
 	}
 	if req.End != nil {
 		if _, st := Locate(nil, nil, &req.End.Lat, &req.End.Lng); !Placed(st) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "end location must be a valid point in Uganda"})
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "end location must be a valid point in " + homecountry.Name})
 			return
 		}
 	}
@@ -333,7 +454,16 @@ func (s *Service) httpOptimize(w http.ResponseWriter, r *http.Request, p auth.Pr
 		EndLabel:       req.EndLabel,
 		Stops:          inputs,
 		RoadConditions: roadConds,
+		KeepOrder:      req.KeepOrder,
 	})
+	for _, x := range left {
+		sc := leftSchools[x.SchoolID]
+		code, reason := x.ReasonCode, stillLeftReason(x.ReasonCode)
+		if !sc.placed() {
+			code, reason = unplaced(sc)
+		}
+		result.exclude(sc, code, reason, prios[x.SchoolID])
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"result": result,
 		"quota":  s.quotaSnapshot(),
@@ -345,6 +475,23 @@ type directionsHTTPRequest struct {
 	OriginLabel   string   `json:"origin_label"`
 	SchoolIDs     []string `json:"school_ids"`
 	TransportMode string   `json:"transport_mode"`
+	// The day the directions are for and how it is planned, for arrival times
+	// that match the route. LeavingNow is a person setting off, today only.
+	Date         string `json:"date"`
+	WorkStart    string `json:"work_start"`
+	VisitMinutes int    `json:"visit_minutes"`
+	LeavingNow   bool   `json:"leaving_now"`
+}
+
+// leaving is when the travel of a day's directions starts: now for a person
+// setting off today, and otherwise the day's work start, or now once that has
+// passed today.
+func leaving(day, now time.Time, workStart int, settingOff bool) time.Time {
+	at := time.Date(day.Year(), day.Month(), day.Day(), 0, workStart, 0, 0, day.Location())
+	if day.Format(time.DateOnly) == now.Format(time.DateOnly) && (settingOff || now.After(at)) {
+		return now
+	}
+	return at
 }
 
 // httpDirections powers Edify's 100% in-app "Get Directions" experience (Section 6)
@@ -362,6 +509,15 @@ func (s *Service) httpDirections(w http.ResponseWriter, r *http.Request, p auth.
 	}
 	if len(req.SchoolIDs) == 0 || len(req.SchoolIDs) > maxChosen {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "provide 1 to 20 destination schools"})
+		return
+	}
+	day, err := s.day(r.Context(), req.Date)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "date must be YYYY-MM-DD"})
+		return
+	}
+	if why := checkDay(req.WorkStart, "", req.VisitMinutes, 0); why != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": why})
 		return
 	}
 	found, err := schoolsByID(r.Context(), s.db, p, s.now(), req.SchoolIDs)
@@ -463,8 +619,18 @@ func (s *Service) httpDirections(w http.ResponseWriter, r *http.Request, p auth.
 
 	legsOut := make([]map[string]any, 0, len(route.Legs))
 	var totalMeters, totalSec int64
-	eta := s.now().In(kampala)
+	from := leaving(day, s.now().In(kampala), parseHHMM(req.WorkStart, startMinutes()), req.LeavingNow)
+	eta := from
+	visit := req.VisitMinutes
+	if visit == 0 {
+		visit = Rules.Day.VisitMinutes
+	}
 	for i, l := range route.Legs {
+		// Each school is visited before the next leg. The first point is one
+		// only when the day starts there and nobody is setting off from it.
+		if i > 0 || (req.Origin == nil && !req.LeavingNow) {
+			eta = eta.Add(time.Duration(visit) * time.Minute)
+		}
 		totalMeters += l.Meters
 		totalSec += l.Seconds
 		eta = eta.Add(time.Duration(l.Seconds) * time.Second)
@@ -504,6 +670,10 @@ func (s *Service) httpDirections(w http.ResponseWriter, r *http.Request, p auth.
 		"traffic_delay_seconds": route.TrafficDelaySec,
 		"traffic_intervals":     route.TrafficIntervals,
 		"eta_final":             eta.Format("15:04"),
+		"leaving_at":            from.Format("15:04"),
+		"leaving_day":           from.Format("Mon, 02 Jan"),
+		"visit_minutes":         visit,
+		"transport_note":        transportNote(strings.ToUpper(strings.TrimSpace(req.TransportMode)), s.name),
 		"path":                  Simplify(route.Path, lineTolerance),
 		"stops":                 stopsMeta,
 		"legs":                  legsOut,
@@ -512,6 +682,13 @@ func (s *Service) httpDirections(w http.ResponseWriter, r *http.Request, p auth.
 		"warnings":              route.Warnings,
 		"calculated_at":         s.now().UTC().Format(time.RFC3339),
 	})
+}
+
+// timeOnly is a clock time without what clock adds past midnight: the stored
+// estimate holds the time alone.
+func timeOnly(at string) string {
+	t, _, _ := strings.Cut(at, " ")
+	return t[:min(len(t), 5)]
 }
 
 type saveRouteHTTPRequest struct {
@@ -529,6 +706,14 @@ type saveRouteHTTPRequest struct {
 	InputHash        string            `json:"input_hash"`
 	AlternativesCnt  int               `json:"alternatives_count"`
 	Stops            []SmartStopOutput `json:"stops"`
+	// The settings the route opens with again. VisitMinutes above is the
+	// day's total; VisitLength is one visit's.
+	WorkStart   string   `json:"work_start"`
+	WorkEnd     string   `json:"work_end"`
+	VisitLength int      `json:"visit_length_minutes"`
+	LockedIDs   []string `json:"locked_school_ids"`
+	// LeftOut is the planned schools the page knew of and did not route.
+	LeftOut []leftOut `json:"left_out"`
 }
 
 // httpSaveRoute persists Route Plan, Route Stops (with planned_activity_id),
@@ -557,13 +742,39 @@ func (s *Service) httpSaveRoute(w http.ResponseWriter, r *http.Request, p auth.P
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "date must be YYYY-MM-DD"})
 		return
 	}
+	if why := checkDay(req.WorkStart, req.WorkEnd, req.VisitLength, 0); why != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": why})
+		return
+	}
+	if min(req.EstimatedMeters, req.EstimatedSeconds, int64(req.VisitMinutes), int64(req.FieldMinutes)) < 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the route's figures cannot be negative"})
+		return
+	}
 	schoolIDs := make([]string, 0, len(req.Stops))
 	for _, st := range req.Stops {
+		if st.VisitMinutes < 0 || st.VisitMinutes > maxVisitMinutes || st.RoadMeters < 0 || st.RoadSeconds < 0 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": fmt.Sprintf("a stop's visit must be at most %d minutes, and its road figures cannot be negative", maxVisitMinutes)})
+			return
+		}
 		schoolIDs = append(schoolIDs, st.SchoolID)
 	}
 	ok, err := mayVisit(r.Context(), s.db, p, s.now(), schoolIDs)
 	if err != nil || !ok {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "one or more schools are outside your scope"})
+		return
+	}
+	planned, err := plannedDay(r.Context(), s.db, owners(p), day)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not inspect planned activities"})
+		return
+	}
+	if err := s.setVisits(r.Context(), p, planned, req.Stops); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not inspect planned activities"})
+		return
+	}
+	settings, err := json.Marshal(settingsOf(req, planned))
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not keep the route's settings"})
 		return
 	}
 	mode := normalizeSmartMode(req.Mode)
@@ -573,7 +784,7 @@ func (s *Service) httpSaveRoute(w http.ResponseWriter, r *http.Request, p auth.P
 	}
 	country := workingCode(p)
 	if country == "" {
-		country = "UG"
+		country = homecountry.Code
 	}
 	fy := "FY" + schooldirectory.OperationalFY(day)
 	now := s.now().UTC()
@@ -601,16 +812,15 @@ func (s *Service) httpSaveRoute(w http.ResponseWriter, r *http.Request, p auth.P
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load field day"})
 		return
 	}
-	if d.started == nil {
-		next, refused := d.apply(dayEvent{kind: "save", order: schoolIDs}, now)
-		if refused != "" {
-			writeJSON(w, http.StatusConflict, map[string]string{"error": refused})
-			return
-		}
-		if err := storeDay(r.Context(), tx, p.UserID, country, day, next); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not save field day"})
-			return
-		}
+	// A day that has started keeps its order, so its saved route is kept too.
+	next, refused := d.apply(dayEvent{kind: "save", order: schoolIDs}, now)
+	if refused != "" {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": refused})
+		return
+	}
+	if err := storeDay(r.Context(), tx, p.UserID, country, day, next); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not save field day"})
+		return
 	}
 
 	var startLat, startLng, endLat, endLng *float64
@@ -628,13 +838,13 @@ INSERT INTO field_routes.route_plan (
   start_lat, start_lng, start_label, end_lat, end_lng, end_label,
   transport_mode, optimization_mode, route_status,
   estimated_meters, estimated_seconds, visit_minutes, field_minutes,
-  provider, route_version, calculated_at, updated_at
+  provider, route_version, calculated_at, updated_at, routing_metadata
 ) VALUES (
   $1::uuid, $2, $3, COALESCE(NULLIF($4, ''), `+registry.HeldCode+`), $5,
   $6, $7, $8, $9, $10, $11,
   $12, $13, 'saved',
   $14, $15, $16, $17,
-  $18, 1, $19, $19
+  $18, 1, $19, $19, $20::jsonb
 )
 ON CONFLICT (user_id, day) DO UPDATE SET
   start_lat = EXCLUDED.start_lat,
@@ -653,13 +863,14 @@ ON CONFLICT (user_id, day) DO UPDATE SET
   provider = EXCLUDED.provider,
   route_version = field_routes.route_plan.route_version + 1,
   calculated_at = EXCLUDED.calculated_at,
-  updated_at = EXCLUDED.updated_at
+  updated_at = EXCLUDED.updated_at,
+  routing_metadata = EXCLUDED.routing_metadata
 RETURNING route_id::text, route_version`,
 		routeUUID, p.UserID, day.Format(time.DateOnly), country, fy,
 		startLat, startLng, req.StartLabel, endLat, endLng, req.EndLabel,
 		transport, mode,
 		req.EstimatedMeters, req.EstimatedSeconds, req.VisitMinutes, req.FieldMinutes,
-		s.name, now,
+		s.name, now, string(settings),
 	).Scan(&savedID, &version)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("could not persist route plan: %v", err)})
@@ -680,7 +891,7 @@ INSERT INTO field_routes.route_stop (
   $13, $14, COALESCE(NULLIF($15, ''), `+registry.HeldCode+`)
 )`,
 			savedID, version, i+1, st.PlannedActivityID, st.SchoolID,
-			st.Arrival, st.Departure, st.VisitMinutes,
+			timeOnly(st.Arrival), timeOnly(st.Departure), st.VisitMinutes,
 			st.RoadMeters, st.RoadSeconds, st.RoadAvailable, st.Status,
 			st.Priority.Band, st.Priority.Score, country,
 		)
@@ -748,24 +959,21 @@ func (s *Service) httpValidateRoute(w http.ResponseWriter, r *http.Request, p au
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not inspect planned activities"})
 		return
 	}
-	reasons := []string{}
-	plannedSet := map[string]school{}
-	for _, sc := range planned {
-		plannedSet[sc.pin.SchoolId] = sc
+	savedFD, err := s.savedDay(r.Context(), p, day)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load the saved field day"})
+		return
 	}
-	if savedPlan != nil {
-		savedSet := map[string]bool{}
-		for _, sid := range savedPlan.SchoolIDs {
-			savedSet[sid] = true
-			if _, stillPlanned := plannedSet[sid]; !stillPlanned {
-				reasons = append(reasons, fmt.Sprintf("School %s was rescheduled or cancelled in My Plan.", sid))
-			}
-		}
-		for sid, sc := range plannedSet {
-			if !savedSet[sid] {
-				reasons = append(reasons, fmt.Sprintf("New planned visit added in My Plan: %s.", sc.pin.Name))
-			}
-		}
+	saved, _, err := s.reopen(r.Context(), p, day, planned, savedFD, savedPlan)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not load the saved route"})
+		return
+	}
+	changes := saved.planChanges()
+	reasons := slices.Clone(changes)
+	addedIDs, goneIDs := []string{}, append([]string{}, saved.goneIDs...)
+	for _, sc := range saved.since {
+		addedIDs = append(addedIDs, sc.pin.SchoolId)
 	}
 	// Check if date falls on Sunday, public holiday, or approved leave.
 	calRules := s.loadCalendarRules(r.Context(), p)
@@ -785,12 +993,16 @@ func (s *Service) httpValidateRoute(w http.ResponseWriter, r *http.Request, p au
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"date":          iso,
-		"stale":         len(reasons) > 0,
-		"reasons":       reasons,
-		"planned_count": len(planned),
-		"saved_plan":    savedPlan,
-		"checked_at":    s.now().UTC().Format(time.RFC3339),
+		"date":    iso,
+		"stale":   len(reasons) > 0,
+		"reasons": reasons,
+		// The reasons that re-optimizing answers, and the schools they are about.
+		"plan_changes":     changes,
+		"added_school_ids": addedIDs,
+		"gone_school_ids":  goneIDs,
+		"planned_count":    len(planned),
+		"saved_plan":       savedPlan,
+		"checked_at":       s.now().UTC().Format(time.RFC3339),
 	})
 }
 
@@ -800,7 +1012,8 @@ func (s *Service) httpListRoadConditions(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"reports": s.loadActiveRoadConditions(r.Context()),
+		"reports":    s.loadActiveRoadConditions(r.Context()),
+		"may_review": MayReview(p.ActiveRole),
 	})
 }
 
@@ -833,7 +1046,7 @@ func (s *Service) httpReportRoadCondition(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if _, st := Locate(nil, nil, &req.Lat, &req.Lng); !Placed(st) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "coordinates must be a valid location inside Uganda"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "coordinates must be a valid location inside " + homecountry.Name})
 		return
 	}
 	validCats := map[string]bool{
@@ -866,7 +1079,7 @@ func (s *Service) httpReportRoadCondition(w http.ResponseWriter, r *http.Request
 	exp := now.Add(time.Duration(req.ExpiresHours) * time.Hour)
 	country := workingCode(p)
 	if country == "" {
-		country = "UG"
+		country = homecountry.Code
 	}
 
 	tx, err := s.verify.db.BeginTx(r.Context(), pgx.TxOptions{AccessMode: pgx.ReadWrite, IsoLevel: pgx.ReadCommitted})
@@ -1009,11 +1222,11 @@ func (s *Service) loadCalendarRules(ctx context.Context, p auth.Principal) Calen
 	}
 	country := workingCode(p)
 	if country == "" {
-		country = "UG"
+		country = homecountry.Code
 	}
 	out := CalendarRulesPayload{
 		CountryCode:        country,
-		Timezone:           "Africa/Kampala",
+		Timezone:           homecountry.ZoneName,
 		Today:              nowK.Format(time.DateOnly),
 		CurrentFY:          fmt.Sprintf("FY%d", fyYear),
 		FYStart:            fmt.Sprintf("%04d-10-01", fyYear-1),

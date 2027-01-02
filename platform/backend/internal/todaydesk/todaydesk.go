@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/autopilotjobs"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todaypage"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/todosnooze"
@@ -259,7 +260,7 @@ func (s *Service) stepOf(c *desk.Call, op *todaypage.Operation, reason, field st
 		if !found {
 			return nil, desk.Refuse("Fund request not found.")
 		}
-		return &step{"/fund-requests/weekly/" + id + "/approve", nil, fmt.Sprintf("Approved UGX %s for the week of %s; the Accountant can now disburse it.",
+		return &step{"/fund-requests/weekly/" + id + "/approve", nil, fmt.Sprintf("Approved "+homecountry.Currency+" %s for the week of %s; the Accountant can now disburse it.",
 			desk.Thousands(total), from.Format("2 Jan"))}, nil
 	case "weekly_receipt":
 		return &step{"/fund-requests/weekly/" + id + "/confirm-receipt", map[string]string{"bank_message_received": "yes"},

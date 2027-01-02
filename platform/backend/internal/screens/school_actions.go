@@ -18,6 +18,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/audit"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageaccess"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/projectcapacity"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
@@ -245,7 +246,7 @@ func (s *Service) getAddToProjectInGo(ctx context.Context, p auth.Principal, sch
 	if p.InActingAppointment {
 		return refused("This form is not available while you are acting in another role.")
 	}
-	if !slices.Contains(fieldFormPages["school_directory"], p.ActiveRole) {
+	if !pageaccess.Holds(p.ActiveRole, "school_directory") {
 		return nil, true, apierr.New(ctx, connect.CodePermissionDenied, apierr.ReasonPermissionDenied,
 			"Your active role does not have permission to view this page.")
 	}

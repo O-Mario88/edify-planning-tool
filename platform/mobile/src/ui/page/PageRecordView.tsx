@@ -12,7 +12,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { describe, useSession } from '../../auth/SessionContext';
 import type { PageBlock, PageRecord } from '../../gen/edify/screens/v1/page_pb';
 import { fonts, radius, toneColors, useTheme } from '../../theme';
-import { PageBlockView } from './PageBlocksView';
+import { NestedBlock } from './nestedBlock';
 import { TickBox } from './PageTableView';
 import { RowActions } from './RowActions';
 import { cardStyles, toneColor, usePageLink, usePicks } from './shared';
@@ -110,7 +110,7 @@ export function PageRecordView({ record }: { readonly record: PageRecord }) {
             </Text>
           ) : null}
           {record.details.map((block, index) => (
-            <PageBlockView key={index} block={block} />
+            <NestedBlock key={index} block={block} />
           ))}
           <OpenedPart part={opened} />
         </View>
@@ -170,7 +170,7 @@ function OpenedPart({ part }: { readonly part: Opened }) {
   return (
     <>
       {part.blocks.map((block, index) => (
-        <PageBlockView key={index} block={block} />
+        <NestedBlock key={index} block={block} />
       ))}
     </>
   );

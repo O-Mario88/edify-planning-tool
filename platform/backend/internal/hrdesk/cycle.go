@@ -40,9 +40,10 @@ var values = []string{"Christ like Service", "Devoted to Prayer", "Transformatio
 	"All things done with excellence & high Integrity", "Applaud entrepreneurial spirit", "Best Idea Wins"}
 
 const (
-	noCycle  = "No cycle exists for that year yet — create it first."
-	noReview = "That agreement no longer exists."
-	noRecord = "That record could not be found."
+	noCycle   = "No cycle exists for that year yet — create it first."
+	noReview  = "That agreement no longer exists."
+	noRecord  = "That record could not be found."
+	notSigned = "The conversation for the open window is not signed off, so there is nothing to reopen."
 
 	annual      = "annual_priorities"
 	noticeNames = 4
@@ -294,12 +295,7 @@ FROM hr_performance_review r WHERE r.fy = $1 AND r.review_type = $2 ORDER BY r.i
 		if r.Frozen {
 			continue
 		}
-		data, err := perfconversation.Freeze(c, c.Q, r.ID, c.Now)
-		if err != nil {
-			return desk.Answer{}, err
-		}
-		if _, err := c.Exec(`INSERT INTO hr_performance_snapshot (id, created_at, updated_at, review_id, "window", data, taken_at) VALUES ($1, $2, $2, $3, $4, $5, $2)`,
-			cuid.New(), c.Now, r.ID, window, data); err != nil {
+		if err := freeze(c, r.ID, window); err != nil {
 			return desk.Answer{}, err
 		}
 	}
@@ -405,6 +401,29 @@ func ratingOptions(blank string) []*screensv1.DrawerOption {
 	return desk.Choices(perfconversation.Ratings()).Options(blank)
 }
 
+// Agreed is whether an agreement at that stage is locked already: approving
+// it again would undo the steps taken since.
+func Agreed(stage string) bool {
+	return desk.Among(stage, "priorities_agreed", "ready_for_slt_calibration", "slt_calibrated", "final_rating_confirmed", "employee_acknowledged", "signed_and_archived", "closed")
+}
+
+// calibrates is whether an agreement can be sent for calibration now.
+func calibrates(stage string) bool {
+	return desk.Among(stage, "priorities_agreed", "hr_quality_review", "manager_assessment")
+}
+
+const cannotCalibrate = "Only an agreed review that has not been calibrated yet can be sent for calibration."
+
+// signedOff reads the open window and its conversation's snapshot, when that
+// conversation is signed off.
+func signedOff(c *desk.Call, a *agreement) (window, snapshot string, err error) {
+	if window, err = openWindow(c, a); err != nil || window == "" {
+		return window, "", err
+	}
+	_, err = c.One(`SELECT id FROM hr_performance_snapshot WHERE review_id = $1 AND "window" = $2 AND signed_off_at IS NOT NULL`, []any{a.ID, window}, &snapshot)
+	return window, snapshot, err
+}
+
 func (s *Service) agreementDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	a, err := review(c, c.Args[0], true)
 	if err != nil {
@@ -416,8 +435,29 @@ func (s *Service) agreementDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		return desk.Confirm("Approve & lock agreement", who, "The agreed numbers become this person's monthly targets for the year, replacing what My Targets holds for the same areas.", "Approve & lock")(c)
 	case "return":
 		return desk.Form("Return for correction", who, "Return for correction", desk.Area("reason", "Reason", "", true, 0, "")), nil
+	case "reopen":
+		window, snapshot, err := signedOff(c, a)
+		if err != nil {
+			return nil, err
+		}
+		if snapshot == "" {
+			return nil, desk.Refuse(notSigned)
+		}
+		return desk.Form("Reopen the "+spoken(window)+" conversation", who, "Reopen conversation",
+			desk.Line("People can correct their words. The figures stay as they were when the window opened."), desk.Area("reason", "Reason", "", true, 2000, "")), nil
 	case "submit_calibration":
-		return desk.Confirm("Send for calibration", who, "The leadership team can then calibrate this review.", "Ready for calibration")(c)
+		if !calibrates(a.Stage) {
+			return nil, desk.Refuse(cannotCalibrate)
+		}
+		_, snapshot, err := signedOff(c, a)
+		if err != nil {
+			return nil, err
+		}
+		held := "The conversation for the open window is not signed off yet. "
+		if snapshot != "" {
+			held = "The conversation for the open window is signed off. "
+		}
+		return desk.Confirm("Send for calibration", who, held+"The leadership team can then calibrate this review.", "Ready for calibration")(c)
 	case "calibrate":
 		return desk.Form("Record calibration", who, "Record calibration", desk.Line("Records that the leadership team confirmed the assessment."), desk.Area("note", "Note", "", false, 0, "")), nil
 	case "confirm_rating":
@@ -442,6 +482,9 @@ func (s *Service) saveAgreement(c *desk.Call) (desk.Answer, error) {
 	audit := func(action string, payload map[string]any) error { return c.Audit(action, reviewKind, a.ID, payload) }
 	switch c.Args[1] {
 	case "approve":
+		if Agreed(a.Stage) {
+			return desk.Answer{}, desk.Refuse("This agreement is approved and locked already. Return it for correction to change it.")
+		}
 		if err := move("priorities_agreed", ""); err != nil {
 			return desk.Answer{}, err
 		}
@@ -455,7 +498,28 @@ func (s *Service) saveAgreement(c *desk.Call) (desk.Answer, error) {
 			return desk.Answer{}, err
 		}
 		return desk.Answer{Message: "Returned for correction."}, audit("hr.performance_returned", map[string]any{"reason": reason})
+	case "reopen":
+		if reason == "" {
+			return desk.Answer{}, desk.Refuse("Reopening a conversation requires a reason.")
+		}
+		window, snapshot, err := signedOff(c, a)
+		if err != nil {
+			return desk.Answer{}, err
+		}
+		if snapshot == "" {
+			return desk.Answer{}, desk.Refuse(notSigned)
+		}
+		if _, err := c.Exec(`UPDATE hr_performance_snapshot SET signed_off_at = NULL, signed_off_by_id = NULL, updated_at = $2 WHERE id = $1`, snapshot, c.Now); err != nil {
+			return desk.Answer{}, err
+		}
+		if _, err := c.Exec(`UPDATE hr_performance_cycle SET reopened_by_id = $2, reopened_at = $3, reopening_reason = $4, updated_at = $3 WHERE fy = $1`, a.FY, c.Person.UserID, c.Now, reason); err != nil {
+			return desk.Answer{}, err
+		}
+		return desk.Answer{Message: "Conversation reopened for correction."}, audit("hr.performance_reopened", map[string]any{"window": window, "reason": reason})
 	case "submit_calibration":
+		if !calibrates(a.Stage) {
+			return desk.Answer{}, desk.Refuse(cannotCalibrate)
+		}
 		if err := move("ready_for_slt_calibration", ""); err != nil {
 			return desk.Answer{}, err
 		}

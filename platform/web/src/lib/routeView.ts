@@ -4,6 +4,7 @@
  * what was reported on the road. Nothing is estimated here: a figure the
  * provider did not confirm is said to be unconfirmed.
  */
+import { home } from './home';
 import { hoursMinutes, km } from './routePlanner';
 import type { RoadConditionReportData, SmartOptimizationMode, SmartRouteResultData } from './routePlanner';
 
@@ -131,6 +132,13 @@ export interface RoadSummary {
   readonly advisory: number;
   readonly unverified: number;
   readonly total: number;
+}
+
+/** "29 Dec, 14:05": when a road report was filed or ends, on the country's clock. */
+export function reportedAt(rfc3339: string): string {
+  const at = Date.parse(rfc3339);
+  if (Number.isNaN(at)) return '';
+  return new Intl.DateTimeFormat('en-GB', { timeZone: home().timeZone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
 }
 
 /** What staff or a provider reported on the route; an empty list is "nothing reported", not "clear". */

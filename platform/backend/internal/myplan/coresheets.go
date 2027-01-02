@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The cells table_export writes and table_export.shown formats: a date as
@@ -55,9 +57,9 @@ func money(n int64) string {
 		b.WriteRune(c)
 	}
 	if neg {
-		return "UGX -" + b.String()
+		return homecountry.Currency + " -" + b.String()
 	}
-	return "UGX " + b.String()
+	return homecountry.Currency + " " + b.String()
 }
 
 // cost is _cost: the estimate (none reads 0), with an in-school pair's note.

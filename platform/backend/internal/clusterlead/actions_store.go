@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // The Cluster Action Register's records (migration 0004). Every write runs in
@@ -116,13 +117,13 @@ func scanAction(row pgx.CollectableRow) (ActionRecord, error) {
 	return a, err
 }
 
-const selectActionSchool = `
+var selectActionSchool = `
 SELECT s.id::text, s.school_id, COALESCE(sc.school_id, ''), COALESCE(sc.name, ''),
        COALESCE(s.responsible_staff_id, ''), COALESCE(ru.name, ''), COALESCE(rsp.user_id, ''),
        COALESCE(s.supervisor_staff_id, ''), COALESCE(ssp.user_id, ''),
        COALESCE(s.routed_to, ''), s.status, s.status_note,
        COALESCE(s.activity_id, ''), COALESCE(act.activity_name_snapshot, ''), COALESCE(act.status, ''),
-       COALESCE((act.scheduled_date AT TIME ZONE 'Africa/Kampala')::date, act.planned_date),
+       COALESCE((act.scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date, act.planned_date),
        s.reminded_at, s.escalated_at, s.updated_at, s.action_id::text
 FROM cluster_leadership.cluster_action_school s
 LEFT JOIN school sc ON sc.id = s.school_id
@@ -435,11 +436,11 @@ type LinkableActivity struct {
 func (s *Store) LinkableActivities(ctx context.Context, schoolID, clusterID string, since time.Time) ([]LinkableActivity, error) {
 	rows, err := s.db.Query(ctx, `
 SELECT a.id, COALESCE(a.activity_name_snapshot, a.activity_type, ''), a.status,
-       COALESCE((a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date, a.planned_date)
+       COALESCE((a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date, a.planned_date)
 FROM activity a
 WHERE a.deleted_at IS NULL AND (a.school_id = $1 OR a.cluster_id = $2)
   AND a.status <> ALL($3)
-  AND COALESCE((a.scheduled_date AT TIME ZONE 'Africa/Kampala')::date, a.planned_date, $4) >= $4
+  AND COALESCE((a.scheduled_date AT TIME ZONE '`+homecountry.ZoneName+`')::date, a.planned_date, $4) >= $4
 ORDER BY 4 NULLS LAST, a.id
 LIMIT 100`, schoolID, clusterID, activityEnded, since)
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
@@ -105,8 +106,8 @@ FROM reach r WHERE r.disbursement_date >= `+from+`::date AND r.disbursement_date
 		sheet.Rows = [][]workbook.Cell{
 			{workbook.Text("Applications submitted"), workbook.Int(submitted)},
 			{workbook.Text("Loans disbursed"), workbook.Int(disbursed)},
-			{workbook.Text("Disbursed value (UGX)"), workbook.Number(value)},
-			{workbook.Text("Net repayments (UGX)"), workbook.Number(repaid)},
+			{workbook.Text("Disbursed value (" + homecountry.Currency + ")"), workbook.Number(value)},
+			{workbook.Text("Net repayments (" + homecountry.Currency + ")"), workbook.Number(repaid)},
 		}
 	}
 	sheet.Rows = append(sheet.Rows, []workbook.Cell{workbook.Text("Generated"), workbook.Text(e.at.Format(time.RFC3339))})
@@ -115,7 +116,7 @@ FROM reach r WHERE r.disbursement_date >= `+from+`::date AND r.disbursement_date
 
 func (e loanExport) applications(ctx context.Context) (workbook.Sheet, error) {
 	sheet := workbook.Sheet{Title: "Applications", Headers: []string{"Reference", "Submitted", "School ID", "School", "District", "Portfolio owner",
-		"Applicant", "Phone", "Purpose", "Preferred lender", "Requested amount (UGX)", "Term months", "Frequency", "Status", "Next follow-up"}}
+		"Applicant", "Phone", "Purpose", "Preferred lender", "Requested amount (" + homecountry.Currency + ")", "Term months", "Frequency", "Status", "Next follow-up"}}
 	a := &btportfolio.Args{}
 	where, err := btportfolio.ApplicationsWhere(ctx, e.db, e.p, e.at, a)
 	if err != nil {
@@ -157,7 +158,7 @@ WHERE `+where+` ORDER BY a.submitted_at DESC, s.name`, *a...)
 
 func (e loanExport) loans(ctx context.Context) (workbook.Sheet, error) {
 	sheet := workbook.Sheet{Title: "Processed loans", Headers: []string{"Lending partner", "School ID", "School", "Purpose", "Loan reference", "Status",
-		"Approved amount (UGX)", "Disbursed amount (UGX)", "Disbursement date", "Term months", "Repayment frequency", "Last repayment update"}}
+		"Approved amount (" + homecountry.Currency + ")", "Disbursed amount (" + homecountry.Currency + ")", "Disbursement date", "Term months", "Repayment frequency", "Last repayment update"}}
 	a := &btportfolio.Args{}
 	where, err := btportfolio.LoansWhere(ctx, e.db, e.p, e.at, a)
 	if err != nil {
@@ -191,7 +192,7 @@ WHERE `+where+` ORDER BY m.name, s.name, l.external_loan_reference`, *a...)
 // only by the report month, as the existing workbook's are.
 func (e loanExport) repayments(ctx context.Context) (workbook.Sheet, error) {
 	sheet := workbook.Sheet{Title: "Repayments", Headers: []string{"Value date", "Received on", "School ID", "School", "Lending partner", "Loan reference",
-		"Transaction reference", "Type", "Signed amount (UGX)", "Evidence reference", "Reason"}}
+		"Transaction reference", "Type", "Signed amount (" + homecountry.Currency + ")", "Evidence reference", "Reason"}}
 	a := &btportfolio.Args{}
 	where, err := btportfolio.LoansWhere(ctx, e.db, e.p, e.at, a)
 	if err != nil {

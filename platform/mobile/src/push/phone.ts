@@ -54,7 +54,7 @@ export function offerDue(held: Kept, now: number): boolean {
   return now - (held.later ?? 0) > WEEK;
 }
 
-const config = (api: EdifyApi) => api.json<Config>('GET', '/api/v1/notifications/push/config');
+const config = (api: EdifyApi) => api.json<Config>('/api/v1/notifications/push/config');
 const isSetUp = ({ apps }: Config) => (Platform.OS === 'ios' ? apps.ios : apps.android);
 
 /**
@@ -102,9 +102,9 @@ async function register(api: EdifyApi, userId: string, token: string, asked = fa
   const before = (await kept()).token;
   if (before && before !== token) {
     // The phone was given a new address: the old one is dead.
-    await api.json('POST', '/api/v1/notifications/push/unsubscribe', { endpoint: before, reason: 'replaced' }).catch(() => undefined);
+    await api.json('/api/v1/notifications/push/unsubscribe', { endpoint: before, reason: 'replaced' }).catch(() => undefined);
   }
-  await api.json('POST', '/api/v1/notifications/push/app', { token, platform: Platform.OS, model: modelOf(), asked });
+  await api.json('/api/v1/notifications/push/app', { token, platform: Platform.OS, model: modelOf(), asked });
   await keep({ on: userId, token });
 }
 
@@ -126,7 +126,7 @@ export async function turnOn(api: EdifyApi, userId: string): Promise<PhoneState>
 export async function turnOff(api: EdifyApi, reason: 'turned_off' | 'signed_out' = 'turned_off'): Promise<void> {
   const { token } = await kept();
   await keep(reason === 'turned_off' ? { on: '', token: '' } : { token: '' });
-  if (token) await api.json('POST', '/api/v1/notifications/push/unsubscribe', { endpoint: token, reason });
+  if (token) await api.json('/api/v1/notifications/push/unsubscribe', { endpoint: token, reason });
 }
 
 /** Signing out: the next person on this phone must not be told the last one's work. It never waits long. */
@@ -178,6 +178,6 @@ export function pressed(request: unknown): { id: string; open: string } {
 export async function openPressed(api: EdifyApi, request: unknown): Promise<string> {
   const { open } = pressed(request);
   if (!open) return '/notifications';
-  const { url } = await api.json<{ url: string }>('POST', `/api/v1${open}`, {});
+  const { url } = await api.json<{ url: string }>(`/api/v1${open}`, {});
   return url.startsWith('/') && !url.startsWith('//') ? url : '/notifications';
 }

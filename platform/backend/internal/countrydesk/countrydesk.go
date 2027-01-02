@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/btportfolio"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 )
 
@@ -104,7 +105,7 @@ func addEvent(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	if country == "" {
-		country = "Uganda"
+		country = homecountry.Name
 	}
 	var there bool
 	if _, err := c.One(`SELECT EXISTS (SELECT 1 FROM calendar_block WHERE title = $1 AND block_type = 'ORG_EVENT' AND start_date = $2 AND end_date = $3 AND country = $4)`,

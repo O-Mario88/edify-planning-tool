@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workbook"
 )
@@ -23,7 +24,7 @@ var queueExportHeaders = []string{"Activity ID", "Activity Type", "Activity", "D
 	"Sent for Verification", "Days Waiting", "Purpose of Visit", "Focus Intervention", "SSA Expected",
 	"SSA Not Collected Reason", "Teachers Attended", "Leaders Attended", "Other Participants", "Salesforce ID",
 	"Evidence", "Status", "Verification", "Verified By", "Verified On", "Return Reasons", "Payment Status",
-	"Planned Cost (UGX)"}
+	"Planned Cost (" + homecountry.Currency + ")"}
 
 // queueExportFormats are the sheet's date and money columns.
 var queueExportFormats = map[int]string{11: "d mmm yyyy", 12: "d mmm yyyy", 13: "d mmm yyyy", 27: "d mmm yyyy", 30: "#,##0"}
@@ -104,7 +105,7 @@ func (s *Service) verificationExport(ctx context.Context, p auth.Principal, quer
 		return "", nil, handled, err
 	}
 	for key := range query {
-		if !slices.Contains(verificationQuery, key) && key != "export" && key != "format" {
+		if !pagegate.DjangoAbsent(ctx) && !slices.Contains(verificationQuery, key) && key != "export" && key != "format" {
 			return "", nil, false, nil
 		}
 	}

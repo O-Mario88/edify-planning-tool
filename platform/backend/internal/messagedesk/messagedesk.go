@@ -19,6 +19,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/evidence"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/messaging"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/peopledirectory"
 )
 
 const (
@@ -183,7 +184,7 @@ func recipients(people []messaging.Person, near []string) []*screensv1.DrawerOpt
 		if slices.Contains(near, p.ID) {
 			detail = strings.Trim("Suggested for this record · "+p.Place, " ·")
 		}
-		out = append(out, &screensv1.DrawerOption{Value: p.ID, Label: p.Name + " (" + p.Role + ")", Detail: detail})
+		out = append(out, &screensv1.DrawerOption{Value: p.ID, Label: p.Name + " (" + peopledirectory.RoleLabel(p.Role) + ")", Detail: detail})
 	}
 	return out
 }

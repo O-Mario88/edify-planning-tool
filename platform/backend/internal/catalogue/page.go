@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +30,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/feeddom"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/workplan"
@@ -60,7 +62,7 @@ var rules = func() (r struct {
 }()
 
 var zone = func() *time.Location {
-	z, err := time.LoadLocation("Africa/Nairobi")
+	z, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic("catalogue: " + err.Error())
 	}
@@ -117,6 +119,9 @@ func orNone(s *string) string {
 	}
 	return *s
 }
+
+// MayView is whether a role reads the catalogue.
+func MayView(role string) bool { r := rules.Roles[role]; return r.Page && r.View }
 
 // Build answers Path; a reader without the catalogue's view permission is
 // refused (403), and a request that opens the New activity drawer (?new=)
@@ -417,8 +422,7 @@ FROM activity_catalogue_review_queue WHERE status = 'needs_review' ORDER BY crea
 		t := &screensv1.PageTable{Title: "Catalogue Mapping Review", Columns: []*screensv1.PageColumn{{Label: "Record"}, {Label: "Source"}, {Label: "Candidates"}, {Label: "Action"}}}
 		for _, rv := range reviews {
 			t.Rows = append(t.Rows, &screensv1.PageRow{Cells: []*screensv1.PageCell{{Text: rv.kind + " · " + rv.model + " #" + rv.record}, {Text: rv.value},
-				{Text: strings.Join(rv.candidates, ", ")}, {Actions: []*screensv1.PageAction{{Key: "button", Label: "Resolve", Primary: true, Enabled: true,
-					Href: "/settings/activity-catalogue/reviews/" + rv.id + "/resolve", Drawer: true}}}}})
+				{Text: strings.Join(rv.candidates, ", ")}, resolves(rv.id, rv.model)}})
 		}
 		return []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Table{Table: t}}}, nil
 	}
@@ -469,4 +473,16 @@ FROM activity_catalogue_review_queue WHERE status = 'needs_review' ORDER BY crea
 		return []*screensv1.PageBlock{{Kind: &screensv1.PageBlock_Form{Form: f}}}, nil
 	}
 	return feeddom.Walk(el("div", "", section), nil), nil
+}
+
+// Resolvable are the records a mapping review is settled on here.
+var Resolvable = []string{"activities.Activity", "partners.PartnerAssignment"}
+
+// resolves is a review's one action, or, for a record corrected elsewhere, the words saying so.
+func resolves(id, model string) *screensv1.PageCell {
+	if !slices.Contains(Resolvable, model) {
+		return &screensv1.PageCell{Text: "Needs its own correction"}
+	}
+	return &screensv1.PageCell{Actions: []*screensv1.PageAction{{Key: "button", Label: "Resolve", Primary: true, Enabled: true,
+		Href: "/settings/activity-catalogue/reviews/" + id + "/resolve", Drawer: true}}}
 }

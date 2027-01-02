@@ -1,10 +1,12 @@
 package partneroversight
 
 import (
+	"net/url"
 	"strconv"
 	"strings"
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pageheader"
 )
 
 // Words the templates hold.
@@ -39,12 +41,37 @@ func page(w workspace) *screensv1.GetPageResponse {
 			Enabled: true, Href: "/partners/create", Drawer: true,
 		}}
 	}
+	header.Actions = append(header.Actions, exportAction(w)...)
+	header.Actions = append(header.Actions, recordAction(w.role, w.query.Get("partner"))...)
 	blocks := []*screensv1.PageBlock{filters(w), memberTabs(w), tiles(w),
 		{Kind: &screensv1.PageBlock_Empty{Empty: emptyWork}}}
 	if w.role.EngagementRegister {
 		blocks = append(blocks, register(w, w.engagements)...)
 	}
 	return &screensv1.GetPageResponse{Header: header, Blocks: blocks, WebPath: Path}
+}
+
+// exportAction is the filter row's Export to Excel, for a role with data
+// export: its form opens on what the page shows.
+func exportAction(w workspace) []*screensv1.PageAction {
+	if !w.exports {
+		return nil
+	}
+	return []*screensv1.PageAction{pageheader.Drawer("Export to Excel", pageheader.Href(ExportPath+"-drawer", url.Values{
+		"member": {w.member}, "period": {w.period.kind}, "fy": {w.period.fy}, "week": {w.period.week}, "month": {strconv.Itoa(w.period.month)},
+		"quarter": {w.period.quarter}, "program_lead": {w.programLead}, "partner": {w.partnerAsked}, "status": {w.status}}), false)}
+}
+
+// recordAction is the register's Record engagement, about the Partner in
+// view, for the roles that record them.
+func recordAction(role Role, partner string) []*screensv1.PageAction {
+	if !role.EngagementRegister || !role.RecordsEngagements {
+		return nil
+	}
+	if partner == "all" {
+		partner = ""
+	}
+	return []*screensv1.PageAction{pageheader.Drawer("Record engagement", pageheader.Href("/partner-engagements/new", url.Values{"partner": {partner}}), false)}
 }
 
 // filters is period_filter_bar.html with partner_filter_fields.html: the

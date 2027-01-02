@@ -416,7 +416,7 @@ func (w teamPlan) officers(base string) []*screensv1.PageBlock {
 		seg := &screensv1.PageSegment{Label: strings.Join(parts, " ")}
 		if i == w.shown {
 			seg.Active = true
-			seg.Blocks = []*screensv1.PageBlock{fieldPlan(g.name, g.name+" Field Plan", f, w.streams)}
+			seg.Blocks = []*screensv1.PageBlock{fieldPlan(g.name, g.id, g.name+" Field Plan", f, w.streams)}
 			param := "g" + strconv.Itoa(i+1) + "_page"
 			for t := range sections {
 				seg.Blocks = append(seg.Blocks, streamBlocks(t, w.streams[t], g.name, w.query, w.reader, param)...)

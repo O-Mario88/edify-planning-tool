@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	loansv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/loans/v1"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 )
 
@@ -37,11 +38,11 @@ func existingTermsAction() caseAction {
 			}
 			return []*loansv1.ActionField{
 				field("external_reference", "Your loan number", "text", true, "The reference your own loan system gives this loan.", ""),
-				field("amount", "Approved amount (UGX)", "money", true, "As in the signed agreement.", approved),
+				field("amount", "Approved amount ("+homecountry.Currency+")", "money", true, "As in the signed agreement.", approved),
 				field("approved_on", "Approval date", "date", true, "", ""),
 				field("rate", "Interest rate per term (%)", "percent", true, "As in the signed agreement. 0 for no interest.", r.InterestRate),
 				field("method", "Interest calculation", "choice", true, "", string(ledger.MethodDeclining), interestMethods...),
-				field("fee", "Fee per installment (UGX)", "money", false, "Only charges in the signed agreement.", "0"),
+				field("fee", "Fee per installment ("+homecountry.Currency+")", "money", false, "Only charges in the signed agreement.", "0"),
 				field("due_dates", "Repayment dates", "dates", true, "Every date in the signed agreement, e.g. 2027-02-15, 2027-06-01.", ""),
 				field("file", "Signed loan agreement", "file", true, "", ""),
 			}, nil
@@ -78,7 +79,7 @@ func readExistingTerms(c *caseData, in actionInput) (ExistingTerms, error) {
 		return ExistingTerms{}, err
 	}
 	if amount <= 0 {
-		return ExistingTerms{}, need("amount", "The approved amount must be more than UGX 0.")
+		return ExistingTerms{}, need("amount", "The approved amount must be more than "+homecountry.Currency+" 0.")
 	}
 	approvedOn, err := in.date("approved_on", "The approval date", true, true)
 	if err != nil {

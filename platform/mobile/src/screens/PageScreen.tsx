@@ -15,8 +15,9 @@ import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View 
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { ChevronLeft, Download } from 'lucide-react-native';
 
-import { ApiError } from '../api/connect';
+import { ApiError, isUnreached } from '../api/connect';
 import { describe, useSession } from '../auth/SessionContext';
+import { GetPageResponseSchema } from '../gen/edify/screens/v1/page_screen_pb';
 import type { GetPageResponse } from '../gen/edify/screens/v1/page_screen_pb';
 import type { PageAction } from '../gen/edify/screens/v1/page_pb';
 import { fonts, radius, useTheme } from '../theme';
@@ -24,55 +25,89 @@ import { MakeRoomContext } from '../ui/Dropdown';
 import { PageBlocksView } from '../ui/page/PageBlocksView';
 import { PageSkeleton } from '../ui/page/PageSkeleton';
 import { ActionButton, Badge, Description, TabRail } from '../ui/page/PageHeaderParts';
-import { asksForFile, onwardFrom, schoolOf, selectionPath, webPageFor } from '../ui/page/pageLinks';
+import {
+  asksForFile,
+  isDrawerOnly,
+  keepAnchor,
+  onwardFrom,
+  overItsPage,
+  planningDrawerOf,
+  schoolOf,
+  selectionPath,
+  webPageFor,
+} from '../ui/page/pageLinks';
+import type { PlanningDrawerLink } from '../ui/page/pageLinks';
 import { PageFormContext, PageLinkContext, PickContext } from '../ui/page/shared';
 import { SelectionBar } from '../ui/page/SelectionBar';
 import { Drawer } from '../ui/Drawer';
+import { KeptNote } from '../offline/KeptNote';
+import { pageName } from '../offline/keptAnswers';
 import { KeptForms } from '../offline/KeptForms';
 import { useOffline } from '../offline/OfflineContext';
+import { SavedSchools } from '../offline/OfflineScreens';
 import { schoolOfPage } from '../offline/forms';
+import { isNotDrawn } from '../webOnly';
+import { WebOnlyScreen } from './MoreScreen';
 import { WebDrawer } from '../ui/WebDrawer';
 import { PlanningDrawer } from '../ui/planning/PlanningDrawer';
+import { FormScroll } from '../ui/FormScroll';
 
 type Query = Readonly<Record<string, string>>;
 
 const TOAST_MS = 4000;
 /** A link that opens one of the page's own dialogs ("#dialog=showMscs"). */
 const DIALOG_HREF = '#dialog=';
-/** The planning drawers the app draws natively, by the path that opens them. */
-const PLANNING_DRAWERS: Readonly<Record<string, 'schedule' | 'assign'>> = {
-  '/planning/schedule-modal': 'schedule',
-  '/planning/assign-partner-modal': 'assign',
-};
+const MY_PLAN = '/my-plan';
 
 interface PageScreenProps {
   /** The page's web path ("/my-plan"). */
   readonly path: string;
+  /** What the link that opened it was called, for a page the app does not draw. */
+  readonly label?: string;
   /** The query the page opened with ("?fy=2026"). */
   readonly initialQuery?: Query;
   /** The drawer the page opened with on top, by its path (a link to one record). */
   readonly initialDrawer?: string;
+  /** The part of the page it opened at ("completion-reviews"). */
+  readonly initialAnchor?: string;
   /** Whether the app draws a web path itself. */
   readonly isNative: (path: string) => boolean;
   /** Open a path the app draws (another page, a tab). */
   readonly onOpen: (url: string) => void;
+  /** Open a path in this page's place: this address only led there, so going back does not return to it. */
+  readonly onReplace: (url: string) => void;
   /** Open a school's profile. */
   readonly onOpenSchool: (schoolId: string) => void;
 }
 
-export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNative, onOpen, onOpenSchool }: PageScreenProps) {
+export function PageScreen({
+  path,
+  label = '',
+  initialQuery = {},
+  initialDrawer = '',
+  initialAnchor = '',
+  isNative,
+  onOpen,
+  onReplace,
+  onOpenSchool,
+}: PageScreenProps) {
   const { api, environment, signOut } = useSession();
   const { colors } = useTheme();
-  const { keepSchoolForms } = useOffline();
+  const { keepSchoolForms, askKept, account } = useOffline();
   /** The school whose EdTech page this is, or ''. */
   const school = schoolOfPage(path);
   const [query, setQuery] = useState<Query>(initialQuery);
   const [data, setData] = useState<GetPageResponse | null>(null);
   const [error, setError] = useState('');
+  /** When what is shown was read, while it is the phone's own copy; 0 for the server's answer. */
+  const [keptAt, setKeptAt] = useState(0);
+  /** Counts what was asked, so that a slow answer never replaces a later one. */
+  const asked = useRef(0);
   const [isBusy, setIsBusy] = useState(false);
+  const [isWebOnly, setIsWebOnly] = useState(false);
   /** The drawer open on this page: any drawer by its path, or a school's planning drawer. */
-  const [drawer, setDrawer] = useState<string | null>(initialDrawer || null);
-  const [planning, setPlanning] = useState<{ readonly schoolId: string; readonly kind: 'schedule' | 'assign' } | null>(null);
+  const [drawer, setDrawer] = useState<string | null>(planningDrawerOf(initialDrawer) ? null : initialDrawer || null);
+  const [planning, setPlanning] = useState<PlanningDrawerLink | null>(() => planningDrawerOf(initialDrawer));
   /** The page's own dialog open as a sheet, by its key. */
   const [dialogKey, setDialogKey] = useState<string | null>(null);
   /** The rows ticked for the page's bar (PageSelection). */
@@ -80,32 +115,56 @@ export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNati
   const [toast, setToast] = useState('');
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
+  /** Where the page's blocks start, under its header. */
+  const blocksTop = useRef(0);
 
   const load = useCallback(async () => {
+    const turn = ++asked.current;
     setIsBusy(true);
     setError('');
-    try {
-      const answer = await api.getPage(path, query);
+    const show = (answer: GetPageResponse, at: number) => {
+      if (turn !== asked.current) return;
       if (answer.redirect) {
-        onOpen(answer.redirect);
+        onReplace(keepAnchor(answer.redirect, initialAnchor));
         return;
       }
       setData(answer);
+      setKeptAt(at);
       setPicked([]);
-      if (school) {
+      if (school && at === 0) {
         // Kept for the visit; a failure only means they are not kept today.
         void keepSchoolForms(school, answer).catch(() => undefined);
       }
+    };
+    try {
+      await askKept(pageName(path, query), GetPageResponseSchema, () => api.getPage(path, query), show, {
+        refused: () => {
+          if (turn === asked.current) setData(null);
+        },
+        isKeepable: (answer) => !answer.redirect && !answer.error,
+      });
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'unauthenticated') {
         await signOut();
         return;
       }
-      setError(describe(cause));
+      if (cause instanceof ApiError && isNotDrawn(cause)) {
+        // A form's address has no page of its own: it opens over the page it belongs to.
+        const asked = new URLSearchParams(query).toString();
+        const address = asked ? `${path}?${asked}` : path;
+        const form = await api.getDrawer(address).catch(() => null);
+        if (form?.drawer || form?.refusal) {
+          onReplace(overItsPage(address));
+        } else {
+          setIsWebOnly(true);
+        }
+        return;
+      }
+      if (turn === asked.current) setError(describe(cause));
     } finally {
-      setIsBusy(false);
+      if (turn === asked.current) setIsBusy(false);
     }
-  }, [api, keepSchoolForms, onOpen, path, query, school, signOut]);
+  }, [api, askKept, initialAnchor, keepSchoolForms, onReplace, path, query, school, signOut]);
 
   useEffect(() => {
     void load();
@@ -123,14 +182,11 @@ export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNati
         return;
       }
       const url = new URL(href, `http://edify.local${path}`);
-      if (isDrawer) {
-        const planningKind = PLANNING_DRAWERS[url.pathname];
-        const school = url.searchParams.get('school_id');
-        if (planningKind && school) {
-          setPlanning({ schoolId: school, kind: planningKind });
-          return;
-        }
-        setDrawer(url.pathname + url.search);
+      if (isDrawer || isDrawerOnly(url.pathname)) {
+        // A link inside an open drawer puts the new one in its place.
+        const planned = planningDrawerOf(url.pathname + url.search);
+        setPlanning(planned);
+        setDrawer(planned ? null : url.pathname + url.search);
         return;
       }
       if (asksForFile(url.searchParams)) {
@@ -178,6 +234,17 @@ export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNati
 
   const makeRoom = useCallback((pixels: number) => {
     scroller.current?.scrollTo({ y: offset.current + pixels, animated: false });
+  }, []);
+
+  const heldAnchor = useRef(initialAnchor);
+  /** The page opens at the part its link named, and keeps to it while the page fills in, until it is touched. */
+  const showAnchor = useCallback((y: number) => {
+    // After this layout, when the blocks' own place is known too.
+    requestAnimationFrame(() => {
+      if (heldAnchor.current) {
+        scroller.current?.scrollTo({ y: Math.max(0, blocksTop.current + y), animated: false });
+      }
+    });
   }, []);
 
   function trackScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -229,10 +296,14 @@ export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNati
   );
   // A form the page shows itself saves with the page's path, then the page reloads.
   const formHost = useMemo(
-    () => ({ path, onSaved: savedThen, onOpenWeb: () => openWeb(webPageFor(path)) }),
-    [openWeb, path, savedThen],
+    () => ({ path: data?.webPath || path, onSaved: savedThen, onOpenWeb: () => openWeb(webPageFor(path)) }),
+    [data?.webPath, openWeb, path, savedThen],
   );
 
+  if (isWebOnly) {
+    const asked = new URLSearchParams(query).toString();
+    return <WebOnlyScreen title={label || 'This page'} webPath={asked ? `${path}?${asked}` : path} />;
+  }
   const openDialog = dialogKey ? data?.dialogs.find((dialog) => dialog.key === dialogKey) : undefined;
   const header = data?.header;
   // Export sits beside the title, as the page header's control does on a phone.
@@ -244,12 +315,14 @@ export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNati
       <PageFormContext.Provider value={formHost}>
         <PickContext.Provider value={picks}>
           <MakeRoomContext.Provider value={makeRoom}>
-            <ScrollView
+            <FormScroll
               ref={scroller}
               onScroll={trackScroll}
+              onTouchStart={() => {
+                heldAnchor.current = '';
+              }}
               scrollEventThrottle={16}
               contentContainerStyle={styles.page}
-              keyboardShouldPersistTaps="handled"
               refreshControl={<RefreshControl refreshing={isBusy && data !== null} onRefresh={() => void load()} />}
             >
               {header?.backLabel ? (
@@ -282,23 +355,30 @@ export function PageScreen({ path, initialQuery = {}, initialDrawer = '', isNati
                   onPick={(tab) => setQuery((current) => ({ ...current, tab }))}
                 />
               ) : null}
-              {error ? (
+              {error && !(data && keptAt > 0 && isUnreached(error)) ? (
                 <Text style={[styles.error, { color: colors.danger }]} accessibilityRole="alert">
                   {error}
                 </Text>
               ) : null}
+              <KeptNote at={data ? keptAt : 0} isFailed={error !== ''} />
               {data ? (
-                <View style={{ opacity: isBusy ? 0.6 : 1 }}>
-                  <PageBlocksView blocks={data.blocks} onFilter={filter} isRaised={false} pagePath={path} />
+                <View
+                  onLayout={(event) => {
+                    blocksTop.current = event.nativeEvent.layout.y;
+                  }}
+                  style={{ opacity: isBusy && keptAt === 0 ? 0.6 : 1 }}
+                >
+                  <PageBlocksView blocks={data.blocks} onFilter={filter} isRaised={false} pagePath={path} anchor={initialAnchor} onAnchor={showAnchor} />
                 </View>
               ) : error ? (
-                school ? <KeptForms schoolId={school} /> : null
+                school ? <KeptForms schoolId={school} /> : path === MY_PLAN && account ? <SavedSchools onOpenSchool={onOpenSchool} /> : null
               ) : (
                 <PageSkeleton />
               )}
-            </ScrollView>
+            </FormScroll>
             {drawer ? (
               <WebDrawer
+                key={drawer}
                 source={{ path: drawer }}
                 onClose={() => setDrawer(null)}
                 onSaved={(message, redirect) => {

@@ -1,0 +1,984 @@
+route	name	view	answer in Go	opened by	drawer opened by	saved by	refused to
+/admin-ops/team-plans	admin_team_plans	apps.admin_ops.views.team_plans_view	opened in the role walks	Admin			
+/admin-ops/planning	admin_planning	apps.admin_ops.views.admin_planning_view	opened in the role walks	Admin			
+/admin-ops/my-plan	admin_my_plan	apps.admin_ops.views.admin_my_plan_view	opened in the role walks	Admin			
+/admin-ops/support	admin_support_queue	apps.admin_ops.views.support_queue_view	opened in the role walks	Admin			
+/admin-ops/incidents	admin_incidents	apps.admin_ops.views.incidents_view	opened in the role walks	Admin			
+/admin-ops/incidents/<str:incident_id>	admin_incident_detail	apps.admin_ops.views.incident_detail_view					
+/admin-ops/maintenance	admin_maintenance	apps.admin_ops.views.maintenance_view	opened in the role walks	Admin			
+/admin-ops/work-items/<str:item_id>/schedule	admin_schedule_work_item	apps.admin_ops.views.schedule_work_item_view	answers when asked				
+/admin-ops/work-items/<str:item_id>/start	admin_start_work_item	apps.admin_ops.views.start_work_item_view	opened in the role walks			Admin	
+/admin-ops/work-items/<str:item_id>/complete	admin_complete_work_item	apps.admin_ops.views.complete_work_item_view	opened in the role walks			Admin	
+/admin-ops/tickets/<str:ticket_id>/triage	admin_triage_ticket	apps.admin_ops.views.triage_ticket_view	opened in the role walks			Admin	
+/admin-ops/tickets/<str:ticket_id>/resolve	admin_resolve_ticket	apps.admin_ops.views.resolve_ticket_view	answers when asked				
+/admin-ops/incidents/<str:incident_id>/acknowledge	admin_acknowledge_incident	apps.admin_ops.views.acknowledge_incident_view	answers when asked				
+/admin-ops/incidents/<str:incident_id>/resolve	admin_resolve_incident	apps.admin_ops.views.resolve_incident_view	answers when asked				
+/data-repair	data_repair	apps.admin_ops.views.data_repair_view	opened in the role walks	Admin			
+/data-repair/<str:key>/apply	apply_data_repair	apps.admin_ops.views.apply_repair_view	opened in the role walks		Admin		
+/support	report_problem	apps.admin_ops.views.report_problem_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, ClusterLeader, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident		Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident	
+/support/client-defect	client_defect_beacon	apps.admin_ops.views.client_defect_view					
+/uploads	upload_center	apps.documents.views.upload_center_view	opened in the role walks	Admin, CountryDirector, HumanResources, ImpactAssessment, RegionalVicePresident			
+/uploads/new	new_document	apps.documents.views.new_document_view	opened in the role walks	Admin, CountryDirector, HumanResources, ImpactAssessment, RegionalVicePresident		Admin, CountryDirector, HumanResources, ImpactAssessment, RegionalVicePresident	
+/documents/<slug:slug>/	document_viewer	apps.documents.views.document_viewer_view	opened in the role walks	Admin, CountryDirector, HumanResources, ImpactAssessment, RegionalVicePresident			
+/documents/<slug:slug>/preview	document_preview	apps.documents.views.document_preview_view					
+/documents/<slug:slug>/download	document_download	apps.documents.views.document_download_view					
+/documents/<slug:slug>/print	document_print	apps.documents.views.document_print_view					
+/documents/<slug:slug>/manage	manage_document	apps.documents.views.manage_document_view	opened in the role walks	Admin, HumanResources		Admin, HumanResources	
+/documents/<slug:slug>/versions/new	new_document_version	apps.documents.views.new_version_view					
+/documents/<slug:slug>/<str:action>	document_action	apps.documents.views.document_action_view	opened in the role walks	Admin, HumanResources		Admin, HumanResources	
+/policy-agreement	policy_agreement	apps.documents.views.agreement_center_view	answers when asked				
+/policy-agreement/restricted	policy_restricted	apps.documents.views.restricted_view	answers when asked				
+/policy-compliance	policy_compliance	apps.documents.views.compliance_view	opened in the role walks	Admin, CountryDirector, HumanResources, Program Lead, RegionalVicePresident			
+/policy-compliance/comments/<str:comment_id>	respond_comment	apps.documents.views.respond_comment_view	answers when asked				
+/uploads/bulk-completion/batch/<str:batch_id>	bulk_completion_batch	apps.bulk_completion.views.batch_view					
+/uploads/bulk-completion/batch/<str:batch_id>/confirm	bulk_completion_confirm	apps.bulk_completion.views.confirm_view	answers when asked				
+/uploads/bulk-completion/batch/<str:batch_id>/cancel	bulk_completion_cancel	apps.bulk_completion.views.cancel_view	answers when asked				
+/uploads/bulk-completion/batch/<str:batch_id>/report	bulk_completion_report	apps.bulk_completion.views.error_report_view					
+/uploads/bulk-completion/<str:kind>	bulk_completion_upload	apps.bulk_completion.views.upload_view	opened in the role walks	Admin, ImpactAssessment			Admin, ImpactAssessment
+/uploads/bulk-completion/<str:kind>/template	bulk_completion_template	apps.bulk_completion.views.template_view					
+/loan-applications/apply	public_loan_application	apps.business_transformation.frontend_views.public_loan_application_page	found in the Go code				
+/loan-applications/export.csv	loan_application_export	apps.business_transformation.frontend_views.loan_application_export_action					
+/loan-applications/<str:application_id>/follow-up	loan_application_follow_up	apps.business_transformation.frontend_views.loan_application_follow_up_action	answers when asked				
+/mfi-portal	mfi_portal	apps.business_transformation.frontend_views.mfi_portal_page	found in the Go code				
+/mfi-portal/<str:section>	mfi_portal_section	apps.business_transformation.frontend_views.mfi_portal_page	opened in the role walks	MfiLoanOfficer, MfiPartnerAdmin			
+/loans	loans	apps.business_transformation.frontend_views.loan_page	opened in the role walks	BusinessTransformationOfficer, CCEO, CountryDirector, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, RegionalVicePresident			MfiLoanOfficer, MfiPartnerAdmin
+/loans/<str:loan_id>/drawer	loan_drawer	apps.business_transformation.frontend_views.loan_drawer	answers when asked				
+/loans/export.csv	loan_export	apps.business_transformation.frontend_views.loan_export_action					
+/loans/export.xlsx	loan_excel_export	apps.business_transformation.frontend_views.loan_excel_export_action	opened in the role walks	BusinessTransformationOfficer, CountryDirector, ImpactAssessment, RegionalVicePresident			
+/loans/save	loan_save	apps.business_transformation.frontend_views.loan_save_action	found in the Go code				
+/loans/<str:loan_id>/salesforce-confirmation	loan_salesforce_confirmation	apps.business_transformation.frontend_views.salesforce_confirmation_action					
+/loans/<str:loan_id>/salesforce-return	loan_salesforce_return	apps.business_transformation.frontend_views.salesforce_return_action					
+/loans/<str:loan_id>/ia-validation	loan_ia_validation	apps.business_transformation.frontend_views.ia_validation_action					
+/loans/repayment-snapshots	loan_repayment_snapshot_save	apps.business_transformation.frontend_views.repayment_snapshot_save_action	found in the Go code				
+/loans/<str:loan_id>/repayment-snapshots	loan_repayment_snapshot	apps.business_transformation.frontend_views.repayment_snapshot_action					
+/business-transformation	business_transformation	apps.business_transformation.frontend_views.workspace_page	opened in the role walks	BusinessTransformationOfficer, CountryDirector			
+/business-transformation/overview	business_transformation_overview	apps.business_transformation.frontend_views.workspace_page	opened in the role walks	BusinessTransformationOfficer			
+/business-transformation/business-accounting-finance	business_transformation_finance	apps.business_transformation.frontend_views.financial_health_page	opened in the role walks	BusinessTransformationOfficer			
+/business-transformation/government-requirements	business_transformation_government	apps.business_transformation.frontend_views.government_requirements_page	opened in the role walks	BusinessTransformationOfficer			
+/business-transformation/impact-reports	business_transformation_reports	apps.business_transformation.frontend_views.impact_reports_page	opened in the role walks	BusinessTransformationOfficer			
+/business-transformation/portfolio	business_transformation_portfolio	apps.business_transformation.frontend_views.portfolio_partial					
+/business-transformation/cases/<str:case_id>/triage	business_transformation_triage	apps.business_transformation.frontend_views.triage_action	answers when asked				
+/lander/?$	lander-legacy	django.views.generic.base.RedirectView	answers when asked				
+/manifest.webmanifest	webmanifest	apps.frontend.views.pwa_views.manifest					
+/sw.js	service_worker	apps.frontend.views.pwa_views.service_worker	found in the Go code				
+/offline	offline	apps.frontend.views.pwa_views.offline	found in the Go code				
+/offline/evidence-drawer	offline_evidence_drawer	apps.frontend.views.pwa_views.offline_evidence_drawer					
+/login	login	apps.frontend.views.auth_views.login_view	found in the Go code				
+/reset-password	reset_password	apps.frontend.views.auth_views.reset_password_view					
+/login/verify	mfa_verify	apps.frontend.views.auth_views.mfa_verify_view					
+/login/state	session_state	apps.frontend.views.auth_views.session_state_view					
+/login/resend-code	mfa_resend	apps.frontend.views.auth_views.mfa_resend_view					
+/settings/two-step	mfa_settings	apps.frontend.views.auth_views.mfa_settings_view	found in the Go code				
+/settings/two-step/app	mfa_app_setup	apps.frontend.views.auth_views.mfa_app_setup_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/settings/two-step/app/remove	mfa_app_remove	apps.frontend.views.auth_views.mfa_app_remove_view					
+/settings/activity-catalogue/	activity_catalogue	apps.frontend.views.catalogue_views.activity_catalogue_page	opened in the role walks	Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, ImpactAssessment, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead			
+/settings/activity-catalogue/new	activity_catalogue_create	apps.frontend.views.catalogue_views.activity_catalogue_create_action	opened in the role walks		Admin, CountryDirector	CountryDirector	Admin
+/settings/activity-catalogue/<str:item_id>/lifecycle	activity_catalogue_lifecycle	apps.frontend.views.catalogue_views.activity_catalogue_lifecycle_action	opened in the role walks		Admin, CountryDirector	Admin, CountryDirector	
+/settings/activity-catalogue/<str:item_id>/edit	activity_catalogue_edit	apps.frontend.views.catalogue_views.activity_catalogue_edit_action	opened in the role walks		Admin, CountryDirector	CountryDirector	Admin
+/settings/activity-catalogue/reviews/<str:review_id>/resolve	activity_catalogue_review_resolve	apps.frontend.views.catalogue_views.activity_catalogue_review_resolve_action	opened in the role walks		Admin, CountryDirector		
+/planning/training-capacity	training_capacity	apps.frontend.views.training_ceiling_views.training_capacity_view					
+/training-ceilings/country/set	training_country_ceiling_set	apps.frontend.views.training_ceiling_views.training_country_ceiling_set_view	opened in the role walks		Admin, ImpactAssessment	Admin, ImpactAssessment	
+/training-ceilings/country/<str:ceiling_id>/edit	training_country_ceiling_edit	apps.frontend.views.training_ceiling_views.training_country_ceiling_edit_view	answers when asked				
+/training-ceilings/country/<str:ceiling_id>/remove	training_country_ceiling_remove	apps.frontend.views.training_ceiling_views.training_country_ceiling_remove_view	answers when asked				
+/training-ceilings/set	training_ceiling_set	apps.frontend.views.training_ceiling_views.training_ceiling_set_view	opened in the role walks		Program Lead	Program Lead	
+/training-ceilings/<str:ceiling_id>/edit	training_ceiling_edit	apps.frontend.views.training_ceiling_views.training_ceiling_edit_view	answers when asked				
+/training-ceilings/<str:ceiling_id>/remove	training_ceiling_remove	apps.frontend.views.training_ceiling_views.training_ceiling_remove_view	answers when asked				
+/training-summary/schools	training_summary_schools	apps.frontend.views.training_ceiling_views.training_summary_schools_drawer	answers when asked				
+/strategic-priorities	strategic_priorities	apps.frontend.views.priority_views.priority_configuration_page	opened in the role walks	Admin, CountryDirector, HumanResources, ImpactAssessment, Program Lead, RegionalVicePresident			
+/strategic-priorities/milestones/<str:milestone_id>/define	milestone_define	apps.frontend.views.priority_views.milestone_define_action	answers when asked				
+/strategic-priorities/milestones/<str:milestone_id>/approve	milestone_approve	apps.frontend.views.priority_views.milestone_approve_action	answers when asked				
+/strategic-priorities/milestones/<str:milestone_id>/allocate	milestone_allocate	apps.frontend.views.priority_views.milestone_allocate_action	answers when asked				
+/strategic-priorities/milestones/<str:milestone_id>/edit	milestone_edit	apps.frontend.views.priority_views.milestone_edit_action	answers when asked				
+/strategic-priorities/milestones/<str:milestone_id>/remove	milestone_remove	apps.frontend.views.priority_views.milestone_remove_action	answers when asked				
+/strategic-priorities/priorities/<str:priority_id>/remove	priority_remove	apps.frontend.views.priority_views.priority_remove_action	answers when asked				
+/strategic-priorities/cycles/<str:cycle_id>/approve	priority_cycle_approve	apps.frontend.views.priority_views.cycle_approve_action	opened in the role walks		CountryDirector, RegionalVicePresident	CountryDirector, RegionalVicePresident	
+/priorities	priorities_master	apps.frontend.views.target_distribution_views.priorities_workspace_page	opened in the role walks	AssociateCountryDirector, CCEO, OnlineTrainingCoordinator, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalVicePresident			
+/priorities/master	priorities_master_register	apps.frontend.views.target_distribution_views.priorities_master_page	opened in the role walks	Admin, HumanResources, Program Lead, RegionalProgramLead, RegionalVicePresident			
+/priorities/ssa-mapping	ssa_mapping	apps.frontend.views.ssa_mapping_views.ssa_mapping_page	answers when asked				
+/priorities/ssa-mapping/<str:item_id>/drawer	ssa_mapping_drawer	apps.frontend.views.ssa_mapping_views.ssa_mapping_drawer	opened in the role walks		ImpactAssessment	ImpactAssessment	
+/priorities/ssa-mapping/<str:item_id>/save	ssa_mapping_action	apps.frontend.views.ssa_mapping_views.ssa_mapping_action					
+/priority-dashboard	priority_dashboard_redirect	apps.frontend.views.target_distribution_views.priority_dashboard_redirect	answers when asked				
+/extra-work	extra_work	apps.frontend.views.extra_work_views.extra_work_page	opened in the role walks	Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, OnlineTrainingCoordinator, Program Lead, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/hr-today	hr_today	apps.frontend.views.hr_today_views.hr_today_page	opened in the role walks	Admin, CountryDirector, HumanResources, RegionalVicePresident			
+/extra-work/assign-drawer	extra_work_assign_drawer	apps.frontend.views.extra_work_views.extra_work_assign_drawer	opened in the role walks		CountryDirector, Program Lead	CountryDirector, Program Lead	
+/extra-work/assign	extra_work_assign	apps.frontend.views.extra_work_views.extra_work_assign_action					
+/extra-work/<str:assignment_id>/submit-drawer	extra_work_submit_drawer	apps.frontend.views.extra_work_views.extra_work_submit_drawer	same as /extra-work/<>/submit				
+/extra-work/<str:assignment_id>/<str:action>	extra_work_action	apps.frontend.views.extra_work_views.extra_work_action					
+/target-distribution	target_distribution	apps.frontend.views.target_distribution_views.target_distribution_page	opened in the role walks	Admin, CountryDirector, ImpactAssessment			
+/target-distribution/action	target_distribution_action	apps.frontend.views.target_distribution_views.target_distribution_action	same as /target-distribution				
+/target-distribution/form	target_distribution_form	apps.frontend.views.target_distribution_views.target_distribution_form					
+/target-distribution/import	target_distribution_import	apps.frontend.views.target_distribution_views.target_distribution_import	opened in the role walks		Admin, ImpactAssessment		Admin, ImpactAssessment
+/target-distribution/import/template	target_distribution_import_template	apps.frontend.views.target_distribution_views.target_distribution_import_template	opened in the role walks	Admin, ImpactAssessment			
+/target-distribution/import/<str:batch_id>/commit	target_distribution_import_commit	apps.frontend.views.target_distribution_views.target_distribution_import_commit	answers when asked				
+/target-distribution/team	team_target_distribution	apps.frontend.views.target_distribution_views.team_distribution_page	opened in the role walks	Admin, Program Lead			
+/target-distribution/team/action	team_target_distribution_action	apps.frontend.views.target_distribution_views.team_distribution_action	same as /target-distribution/team				
+/logout	logout	apps.frontend.views.auth_views.logout_view					
+/auth/switch-role	switch_role	apps.frontend.views.auth_views.switch_role_view	found in the Go code				
+/acting-leadership	acting_leadership	apps.frontend.views.acting_views.acting_leadership_view	opened in the role walks	Admin, CountryDirector, HumanResources, Program Lead			
+/acting-leadership/appoint	acting_appoint	apps.frontend.views.acting_views.acting_appoint_view	opened in the role walks		CountryDirector, Program Lead	CountryDirector, Program Lead	
+/acting-leadership/<str:assignment_id>	acting_record	apps.frontend.views.acting_views.acting_record_view	answers when asked				
+/acting-leadership/<str:assignment_id>/cancel	acting_cancel	apps.frontend.views.acting_views.acting_cancel_view	answers when asked				
+/acting-leadership/<str:assignment_id>/reschedule	acting_reschedule	apps.frontend.views.acting_views.acting_reschedule_view	answers when asked				
+/change-password	change_password	apps.frontend.views.auth_views.force_change_password_view	found in the Go code				
+/home	home	apps.frontend.views.home_views.home_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, ClusterLeader, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/home/queue	home_queue	apps.frontend.views.home_views.home_queue_view					
+/home/todo-figures	home_todo_figures	apps.frontend.views.home_views.home_todo_figures_view					
+/dashboard	dashboard	apps.frontend.views.dashboard_views.dashboard_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, CCEO, CountryDirector, HumanResources, OnlineTrainingCoordinator, PartnerAdmin, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/dashboard/pl	pl_dashboard	apps.frontend.views.dashboard_views.program_lead_dashboard_view					
+/staff-activity	staff_activity	apps.frontend.views.staff_activity_views.staff_activity_view	opened in the role walks	Admin, CountryDirector			
+/staff-activity/export	staff_activity_export	apps.frontend.views.staff_activity_views.staff_activity_export_view	opened in the role walks	Admin, CountryDirector, Program Lead			
+/staff-activity/beat	staff_activity_beat	apps.frontend.views.staff_activity_views.staff_activity_beat_view					
+/staff-activity/people/<str:person_id>	staff_activity_person	apps.frontend.views.staff_activity_views.staff_activity_person_view	found in the Go code				
+/staff-activity/people/<str:person_id>/follow-up	staff_activity_follow_up_new	apps.frontend.views.staff_activity_views.follow_up_new_view	opened in the role walks		CountryDirector, Program Lead	CountryDirector, Program Lead	
+/staff-activity/people/<str:person_id>/follow-up/send	staff_activity_follow_up_create	apps.frontend.views.staff_activity_views.follow_up_create_view	found in the Go code				
+/staff-activity/follow-ups	staff_activity_follow_ups	apps.frontend.views.staff_activity_views.follow_up_queue_view	opened in the role walks		CountryDirector, Program Lead		
+/staff-activity/follow-ups/<str:follow_up_id>	staff_activity_follow_up	apps.frontend.views.staff_activity_views.follow_up_detail_view	answers when asked				
+/staff-activity/follow-ups/<str:follow_up_id>/<slug:action>	staff_activity_follow_up_transition	apps.frontend.views.staff_activity_views.follow_up_transition_view	answers when asked				
+/dashboard/whos-online	whos_online	apps.frontend.views.dashboard_views.whos_online_view	answers when asked				
+/dashboard/pl-drilldown	pl_dashboard_drilldown	apps.frontend.views.dashboard_views.pl_dashboard_drilldown_view					
+/dashboard/pl-urgent-schools	pl_urgent_schools_page	apps.frontend.views.dashboard_views.pl_urgent_schools_page_view					
+/dashboard/pl-approve	pl_dashboard_approve	apps.frontend.views.dashboard_views.pl_dashboard_approve_view					
+/dashboard/pl-send-urgent-action	pl_send_urgent_action	apps.frontend.views.dashboard_views.pl_send_urgent_action_view	opened in the role walks		Program Lead	Program Lead	
+/dashboard/past-due-popup	pl_past_due_popup	apps.frontend.views.dashboard_views.pl_past_due_popup_view					
+/dashboard/notify-past-due/<str:activity_id>/	dashboard_notify_past_due	apps.frontend.views.dashboard_views.notify_past_due_activity	answers when asked				
+/dashboard/pl-week-send/<str:activity_id>/	dashboard_pl_week_send	apps.frontend.views.dashboard_views.pl_week_send_reminder	opened in the role walks			Program Lead	
+/actions/sent	actions_sent	apps.frontend.views.action_views.actions_sent_view	opened in the role walks	Admin, CountryDirector, Program Lead, RegionalProgramLead, RegionalVicePresident			
+/actions/mine	my_actions	apps.frontend.views.action_views.my_actions_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/actions/<str:action_id>/<str:transition>	action_transition	apps.frontend.views.action_views.action_transition_view	answers when asked				
+/dashboard/cd-approve	cd_dashboard_approve	apps.frontend.views.dashboard_views.cd_dashboard_approve_view					
+/dashboard/cd-return	cd_dashboard_return	apps.frontend.views.dashboard_views.cd_dashboard_return_view					
+/todos	todos	apps.frontend.views.extended_views.todos_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/fund-approvals	fund_approvals	apps.frontend.views.extended_views.pl_fund_approvals_view	opened in the role walks	Admin, CountryDirector, Program Lead			
+/fund-approvals/detail	fund_approvals_detail	apps.frontend.views.extended_views.pl_fund_detail_view					
+/fund-approvals/return	fund_approvals_return	apps.frontend.views.extended_views.pl_fund_return_modal_view	answers when asked				CountryDirector
+/fund-approvals/action	fund_approvals_action	apps.frontend.views.extended_views.pl_fund_action_view	same as /fund-approvals				
+/schools	schools_directory	apps.frontend.views.school_views.school_directory_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead			
+/schools/upload	schools_upload	apps.frontend.views.school_views.school_upload_view	opened in the role walks	Admin, ImpactAssessment			Admin, ImpactAssessment
+/schools/upload/template	school_template_download	apps.frontend.views.school_views.school_template_download_view	opened in the role walks	Admin, ImpactAssessment			
+/schools/upload/<str:batch_id>/preview	school_upload_preview	apps.frontend.views.school_views.school_upload_preview_view	found in the Go code				
+/schools/uploads/<str:batch_id>/result	school_import_result	apps.frontend.views.school_views.school_import_result_view	found in the Go code				
+/schools/bulk-assign-cluster	bulk_assign_cluster	apps.frontend.views.school_views.bulk_assign_cluster_view	answers when asked				
+/schools/bulk-assign-project	bulk_assign_project	apps.frontend.views.school_views.bulk_assign_project_view	answers when asked				
+/schools/bulk-assign-project-drawer	bulk_assign_project_drawer	apps.frontend.views.school_views.bulk_assign_project_drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment		
+/schools/bulk-match-staff	bulk_match_staff	apps.frontend.views.school_views.bulk_match_staff_view	answers when asked				
+/schools/bulk-transfer-owner	bulk_school_owner_transfer	apps.frontend.views.ownership_views.bulk_school_owner_transfer_view	answers when asked				
+/schools/add-school	add_school	apps.frontend.views.school_views.add_school_view	answers when asked				
+/schools/sub-counties	school_sub_county_options	apps.frontend.views.school_views.school_sub_county_options_view	found in the Go code				
+/schools/parishes	school_parish_options	apps.frontend.views.school_views.school_parish_options_view	found in the Go code				
+/schools/create-drawer	school_onboard_drawer	apps.frontend.views.school_views.school_onboard_drawer_view	opened in the role walks		Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead		
+/schools/cluster-options	school_onboard_cluster_options	apps.frontend.views.school_views.school_onboard_cluster_options_view					
+/schools/partial-intelligence/<str:school_id>	school_intelligence_partial	apps.frontend.views.school_views.school_intelligence_partial					
+/schools/closed	closed_schools	apps.frontend.views.school_views.closed_schools_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/programme-schools	programme_schools	apps.frontend.views.school_views.programme_schools_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/schools/<str:school_id>	school_detail	apps.frontend.views.school_views.school_detail_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead			
+/schools/<str:school_id>/close-drawer	school_close_drawer	apps.frontend.views.school_views.school_close_drawer	opened in the role walks		Admin, CountryDirector, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead	Admin, CountryDirector	
+/schools/<str:school_id>/close	school_close	apps.frontend.views.school_views.school_close_action	answers when asked				
+/schools/<str:school_id>/reopen	school_reopen	apps.frontend.views.school_views.school_reopen_action	answers when asked				
+/schools/<str:school_id>/delete	school_delete	apps.frontend.views.school_views.school_delete_view					
+/schools/<str:school_id>/change-type	school_change_type	apps.frontend.views.school_views.school_change_type_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment	Admin, CountryDirector, ImpactAssessment	
+/schools/<str:school_id>/add-to-cluster	add_to_cluster_drawer	apps.frontend.views.school_views.add_to_cluster_drawer_view	answers when asked				
+/schools/<str:school_id>/ssa-entry	school_ssa_entry	apps.frontend.views.school_views.school_ssa_entry_view	opened in the role walks		ImpactAssessment		
+/schools/<str:school_id>/edit-drawer	school_edit_drawer	apps.frontend.views.school_views.school_edit_drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead	Admin, CountryDirector, ProjectCoordinator	
+/schools/<str:school_id>/assign-to-project	assign_to_project_drawer	apps.frontend.views.school_views.assign_to_project_drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator		
+/clusters	cluster_list	apps.frontend.views.cluster_views.cluster_list_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/clusters/cost-preview	cluster_cost_preview	apps.frontend.views.cluster_views.cluster_cost_preview_partial					
+/clusters/schedule-activity	cluster_schedule_activity	apps.frontend.views.cluster_views.cluster_schedule_activity_view	answers when asked				
+/clusters/create	create_cluster	apps.frontend.views.cluster_views.create_cluster_view	answers when asked				
+/clusters/create-drawer	create_cluster_drawer	apps.frontend.views.cluster_views.create_cluster_drawer_view	opened in the role walks		Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead	CCEO	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead
+/clusters/eligible-staff	eligible_staff_options	apps.frontend.views.cluster_views.eligible_staff_options_view	found in the Go code				
+/clusters/<str:cluster_id>/edit-drawer	edit_cluster_drawer	apps.frontend.views.cluster_views.edit_cluster_drawer_view	answers when asked				
+/clusters/<str:cluster_id>/edit	edit_cluster	apps.frontend.views.cluster_views.edit_cluster_view	answers when asked				
+/clusters/<str:cluster_id>/schools/<str:school_id>/remove	remove_school_from_cluster	apps.frontend.views.cluster_views.remove_school_from_cluster_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment	Admin, CountryDirector	
+/clusters/<str:cluster_id>/delete	delete_cluster	apps.frontend.views.cluster_views.delete_cluster_view	answers when asked				
+/clusters/planner-drawer	cluster_planner_drawer	apps.frontend.views.cluster_views.planner_drawer_view					
+/clusters/schedule-training-drawer	schedule_training_drawer	apps.frontend.views.cluster_views.schedule_training_drawer_view	opened in the role walks		Program Lead, ProjectCoordinator	ProjectCoordinator	
+/clusters/schedule-meeting-drawer	schedule_meeting_drawer	apps.frontend.views.cluster_views.schedule_meeting_drawer_view	opened in the role walks		Program Lead, ProjectCoordinator	ProjectCoordinator	
+/clusters/detail-drawer/<str:cluster_id>	cluster_detail_drawer	apps.frontend.views.cluster_views.cluster_detail_drawer_view					
+/clusters/impact-drawer/<str:cluster_id>	cluster_impact_drawer	apps.frontend.views.cluster_views.intervention_impact_drawer_view					
+/clusters/impact/<str:cluster_id>	cluster_impact_partial	apps.frontend.views.cluster_views.cluster_impact_partial					
+/clusters/<str:cluster_id>/facilitator-drawer	cluster_facilitator_drawer	apps.frontend.views.cluster_views.cluster_facilitator_drawer_view	opened in the role walks		ProjectCoordinator	CCEO, ProjectCoordinator	
+/clusters/<str:cluster_id>/facilitator	cluster_facilitator	apps.frontend.views.cluster_views.cluster_facilitator_action					
+/clusters/<str:cluster_id>/catchment-drawer	cluster_catchment_drawer	apps.frontend.views.cluster_views.cluster_catchment_drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment	Admin, CountryDirector, ImpactAssessment	
+/clusters/<str:cluster_id>/catchment/<str:catchment_id>/end	cluster_catchment_end	apps.frontend.views.cluster_views.cluster_catchment_end_view	opened in the role walks			Admin, CountryDirector	
+/clusters/<str:cluster_id>	cluster_detail	apps.frontend.views.cluster_views.cluster_detail_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator			
+/clusters/<str:cluster_id>/profile	cluster_profile	apps.frontend.views.cluster_views.cluster_profile_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, Program Lead			
+/clusters/<str:cluster_id>/schools/export	cluster_schools_export	apps.frontend.views.cluster_views.cluster_schools_export_view	found in the Go code				
+/partials/clusters/<str:cluster_id>/schools	cluster_schools_partial	apps.frontend.views.cluster_views.cluster_schools_partial	found in the Go code				
+/clusters/<str:cluster_id>/bulk-assign-drawer	cluster_bulk_assign_drawer	apps.frontend.views.cluster_views.cluster_bulk_assign_drawer_view	opened in the role walks		Accountant, Admin, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator	Accountant, Admin, CCEO, CountryDirector, ImpactAssessment, ProjectCoordinator	Accountant, Admin, CCEO, CountryDirector, ImpactAssessment, ProjectCoordinator
+/clusters/<str:cluster_id>/bulk-schedule-drawer	cluster_bulk_schedule_drawer	apps.frontend.views.cluster_views.cluster_bulk_schedule_drawer_view					
+/team-planning-oversight/	team_planning_oversight	apps.frontend.views.oversight_views.team_planning_oversight_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, Program Lead, RegionalProgramLead, RegionalVicePresident			
+/country-planning-oversight/	country_planning_oversight	apps.frontend.views.oversight_views.country_planning_oversight_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, RegionalProgramLead, RegionalVicePresident			
+/country-planning-oversight/team/<str:staff_id>	country_planning_oversight_team	apps.frontend.views.oversight_views.country_planning_team_view					
+/team-planning-oversight/send	team_planning_oversight_send	apps.frontend.views.oversight_views.team_planning_send_action_view	answers when asked				
+/country-planning-oversight/send	country_planning_oversight_send	apps.frontend.views.oversight_views.country_planning_send_action_view	answers when asked				
+/team-planning-oversight/detail	team_planning_oversight_detail	apps.frontend.views.oversight_views.oversight_detail_view	answers when asked				
+/team-planning-oversight/export	team_planning_oversight_export	apps.frontend.views.oversight_views.team_planning_export_view	found in the Go code				
+/team-planning-oversight/export-drawer	team_planning_oversight_export_drawer	apps.frontend.views.oversight_views.planning_export_drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, Program Lead, RegionalProgramLead, RegionalVicePresident	Admin, CountryDirector, ImpactAssessment, Program Lead, RegionalProgramLead, RegionalVicePresident	
+/country-planning-oversight/export	country_planning_oversight_export	apps.frontend.views.oversight_views.country_planning_export_view	found in the Go code				
+/country-planning-oversight/export-drawer	country_planning_oversight_export_drawer	apps.frontend.views.oversight_views.planning_export_drawer_view	answers when asked				
+/team-planning-oversight/projects/export	special_projects_export_all	apps.frontend.views.oversight_views.special_project_export_view					
+/team-planning-oversight/projects/export-drawer	special_projects_export_drawer	apps.frontend.views.oversight_views.project_export_drawer_view					
+/team-planning-oversight/projects/<str:project_id>/export	special_project_export	apps.frontend.views.oversight_views.special_project_export_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, ProjectCoordinator			
+/country-map/	country_map	apps.frontend.views.oversight_views.country_map_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, RegionalProgramLead, RegionalVicePresident			
+/planning-monitor/	planning_monitor	apps.frontend.views.oversight_views.planning_monitor_view	opened in the role walks	Admin, CountryDirector, Program Lead, RegionalProgramLead, RegionalVicePresident			
+/planning-monitor/send	planning_monitor_send	apps.frontend.views.oversight_views.planning_monitor_send_view	answers when asked				
+/country-planning-oversight/execution/table	cpx_table	apps.frontend.views.country_execution_views.table_view					
+/country-planning-oversight/execution/rows	cpx_rows	apps.frontend.views.country_execution_views.rows_view					
+/country-planning-oversight/execution/drawer	cpx_drawer	apps.frontend.views.country_execution_views.drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, RegionalProgramLead, RegionalVicePresident		
+/country-planning-oversight/execution/follow-up	cpx_follow_up	apps.frontend.views.country_execution_views.follow_up_view	opened in the role walks		CountryDirector		CountryDirector
+/country-planning-oversight/execution/follow-ups-panel	cpx_followups_panel	apps.frontend.views.country_execution_views.followups_panel_view					
+/country-planning-oversight/execution/export	cpx_export	apps.frontend.views.country_execution_views.export_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, RegionalProgramLead, RegionalVicePresident			
+/country-planning-oversight/execution/records/<str:key>	cpx_records	apps.frontend.views.country_execution_views.records_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, RegionalProgramLead, RegionalVicePresident			
+/country-planning-oversight/execution/records-export/<str:key>	cpx_records_export	apps.frontend.views.country_execution_views.records_export_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, RegionalProgramLead			
+/country-planning-oversight/execution/snapshots	cpx_snapshots	apps.frontend.views.country_execution_views.snapshots_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, RegionalProgramLead, RegionalVicePresident		
+/country-planning-oversight/execution/snapshots/<str:snapshot_id>	cpx_snapshot	apps.frontend.views.country_execution_views.snapshot_view	answers when asked				
+/country-planning-oversight/rows	cpo_rows	apps.frontend.views.country_oversight_views.rows_view					
+/country-planning-oversight/drawer	cpo_drawer	apps.frontend.views.country_oversight_views.drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, RegionalProgramLead, RegionalVicePresident		
+/country-planning-oversight/schools	cpo_schools	apps.frontend.views.country_oversight_views.schools_view					
+/country-planning-oversight/slots	cpo_slots	apps.frontend.views.country_oversight_views.slots_view					
+/country-planning-oversight/follow-up	cpo_follow_up	apps.frontend.views.country_oversight_views.follow_up_view	answers when asked				
+/country-planning-oversight/follow-ups-panel	cpo_followups_panel	apps.frontend.views.country_oversight_views.followups_panel_view					
+/country-planning-oversight/follow-up/<str:followup_id>/<str:action>	cpo_follow_up_action	apps.frontend.views.country_oversight_views.follow_up_action_view					
+/country-planning-oversight/coverage-export	cpo_coverage_export	apps.frontend.views.country_oversight_views.coverage_export_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, RegionalProgramLead, RegionalVicePresident			
+/country-planning-oversight/table/<str:key>	cpo_table	apps.frontend.views.country_oversight_views.table_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, RegionalProgramLead, RegionalVicePresident			
+/country-planning-oversight/table-export/<str:key>	cpo_table_export	apps.frontend.views.country_oversight_views.table_export_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, RegionalProgramLead			
+/planning-follow-ups/<str:followup_id>	planning_followup_detail	apps.frontend.views.country_oversight_views.followup_detail_view					
+/planning-follow-ups/<str:followup_id>/<str:action>	planning_followup_action	apps.frontend.views.country_oversight_views.followup_lead_action_view					
+/cluster-oversight/	cluster_oversight	apps.frontend.views.cluster_management_views.cluster_oversight_view	opened in the role walks	Accountant, Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, RegionalProgramLead, RegionalVicePresident			
+/cluster-oversight/scoring	cluster_scoring	apps.frontend.views.cluster_management_views.cluster_scoring_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment	Admin, CountryDirector, ImpactAssessment	Admin, CountryDirector, ImpactAssessment	
+/cluster-oversight/export		django.views.generic.base.RedirectView	answers when asked				
+/cluster-oversight/export-drawer		django.views.generic.base.RedirectView	answers when asked				
+/cluster-oversight/<str:section>	cluster_oversight_section	apps.frontend.views.cluster_management_views.cluster_oversight_view	opened in the role walks	Accountant, Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, RegionalProgramLead, RegionalVicePresident			
+/cluster-management/		django.views.generic.base.RedirectView	answers when asked				
+/cluster-management/<str:section>		django.views.generic.base.RedirectView	answers when asked				
+/core-schools-oversight/	core_schools_oversight	apps.frontend.views.core_oversight_views.core_schools_oversight_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, RegionalProgramLead, RegionalVicePresident			
+/team-performance/	team_performance	apps.frontend.views.team_performance_views.team_performance_view	opened in the role walks	Admin, CCEO, CountryDirector, HumanResources, ImpactAssessment, Program Lead, RegionalProgramLead, RegionalVicePresident			
+/team-performance/country-targets/	team_performance_country_targets	apps.frontend.views.team_performance_views.country_targets_view	opened in the role walks	Admin, ImpactAssessment			
+/partner-oversight/	partner_oversight	apps.frontend.views.oversight_views.partner_oversight_view	opened in the role walks	Accountant, Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, RegionalProgramLead, RegionalVicePresident			
+/partner-oversight/allowance-drawer	partner_allowance_drawer	apps.frontend.views.oversight_views.partner_allowance_drawer					
+/partner-oversight/allowance-grant	partner_allowance_grant	apps.frontend.views.oversight_views.partner_allowance_grant_action					
+/partner-oversight/detail	partner_oversight_detail	apps.frontend.views.oversight_views.partner_oversight_detail_view	opened in the role walks			CCEO, Program Lead	CCEO
+/partner-oversight/send	partner_oversight_send	apps.frontend.views.oversight_views.partner_oversight_send_action_view	found in the Go code				
+/partner-oversight/export	partner_oversight_export	apps.frontend.views.oversight_views.partner_oversight_export_view	found in the Go code				
+/partner-oversight/export-drawer	partner_oversight_export_drawer	apps.frontend.views.oversight_views.partner_oversight_export_drawer_view	same as /partner-oversight/export				
+/partner-oversight/resolve	partner_return_resolve_drawer	apps.frontend.views.oversight_views.partner_return_resolve_drawer_view	answers when asked				
+/partner-oversight/resolve/submit	partner_return_resolve_submit	apps.frontend.views.oversight_views.partner_return_resolve_submit_view	same as /partner-oversight/resolve				
+/partner-oversight/withdraw	partner_withdrawal_preview	apps.frontend.views.oversight_views.partner_withdrawal_preview_view	opened in the role walks			Admin, CountryDirector, Program Lead	
+/partner-oversight/withdraw/submit	partner_withdrawal_submit	apps.frontend.views.oversight_views.partner_withdrawal_submit_view	same as /partner-oversight/withdraw				
+/partner-oversight/withdraw/bulk	partner_bulk_withdrawal	apps.frontend.views.oversight_views.partner_bulk_withdrawal_view	answers when asked				
+/partner-oversight/withdraw/review	partner_withdrawal_review	apps.frontend.views.oversight_views.partner_withdrawal_review_view					
+/partner-oversight/verify	partner_verify_drawer	apps.frontend.views.partner_review_views.partner_verify_drawer_view	answers when asked				
+/partner-oversight/verify/submit	partner_verify_submit	apps.frontend.views.partner_review_views.partner_verify_submit_view	same as /partner-oversight/verify				
+/partner-oversight/return	partner_work_return_drawer	apps.frontend.views.partner_review_views.partner_return_drawer_view	answers when asked				
+/partner-oversight/return/submit	partner_work_return_submit	apps.frontend.views.partner_review_views.partner_return_submit_view	same as /partner-oversight/return				
+/planning	planning_dashboard	apps.frontend.views.planning_views.planning_dashboard_view	opened in the role walks	Accountant, Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator			
+/planning/fiscal-years	fiscal_year_planning	apps.frontend.views.fy_planning_views.fiscal_year_planning_view	opened in the role walks	Admin, CountryDirector			Admin, CountryDirector
+/planning/schedule	planning_schedule	apps.frontend.views.planning_views.schedule_activity_form_view	answers when asked				
+/planning/schedule/schools	planning_schedule_school_options	apps.frontend.views.planning_views.schedule_school_options_view	found in the Go code				
+/planning/schedule-modal	planning_schedule_modal	apps.frontend.views.planning_views.schedule_modal_view	opened in the role walks		Accountant, Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator	CCEO	
+/planning/schedule-action	planning_schedule_action	apps.frontend.views.planning_views.schedule_action_view	same as /planning/schedule				
+/planning/visit-requests	visit_requests	apps.frontend.views.visit_request_views.visit_requests_page	answers when asked				
+/planning/visit-requests/<str:activity_id>/<str:decision>	visit_request_decide	apps.frontend.views.visit_request_views.visit_request_decide	answers when asked				
+/planning/assign-partner-modal	planning_assign_partner_modal	apps.frontend.views.planning_views.assign_partner_modal_view	opened in the role walks		Admin, ImpactAssessment, Program Lead, ProjectCoordinator		
+/planning/bulk-assign-partner-drawer	planning_bulk_assign_partner_drawer	apps.frontend.views.planning_views.bulk_assign_partner_drawer_view	opened in the role walks		Admin, CCEO, ImpactAssessment, Program Lead, ProjectCoordinator		
+/planning/bulk-schedule-drawer	planning_bulk_schedule_drawer	apps.frontend.views.planning_views.bulk_schedule_drawer_view	opened in the role walks		CCEO, Program Lead, ProjectCoordinator		
+/planning/bulk-schedule	planning_bulk_schedule	apps.frontend.views.planning_views.bulk_schedule_action_view					
+/planning/assign-partner-action	planning_assign_partner_action	apps.frontend.views.planning_views.assign_partner_action_view					
+/planning/bulk-action	planning_bulk_action	apps.frontend.views.planning_views.bulk_action_view					
+/planning/recent-changes	planning_recent_changes	apps.frontend.views.undo_views.recent_changes_drawer_view	opened in the role walks		Accountant, Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator	Accountant, Admin, CCEO, CountryDirector, ImpactAssessment, ProjectCoordinator	
+/planning/undo	planning_undo	apps.frontend.views.undo_views.undo_change_view	answers when asked				
+/planning/route-preview	planning_route_preview	apps.frontend.views.planning_views.route_preview_view					
+/partials/costing/preview	cost_preview	apps.frontend.views.planning_views.cost_preview_partial					
+/budget	budget	apps.frontend.views.budget_views.budget_view	opened in the role walks	Accountant, Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator, RegionalVicePresident			
+/budget/		apps.frontend.views.budget_views.budget_view	opened in the role walks	Accountant, Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator, RegionalVicePresident			
+/budget/export	budget_export	apps.frontend.views.budget_views.budget_export_view	found in the Go code				
+/exports/prepare	export_prepare	apps.frontend.views.export_job_views.export_prepare_view					
+/exports/<str:job_id>	export_status	apps.frontend.views.export_job_views.export_status_view	opened in the role walks	Accountant, Admin, CCEO, CountryDirector, HumanResources, ImpactAssessment, Program Lead, ProjectCoordinator, RegionalProgramLead, RegionalVicePresident			
+/exports/<str:job_id>/download	export_download	apps.frontend.views.export_job_views.export_download_view					
+/budget/export-drawer	budget_export_drawer	apps.frontend.views.budget_views.budget_export_drawer_view	opened in the role walks		Accountant, Admin, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator, RegionalVicePresident	Accountant, Admin, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator, RegionalVicePresident	
+/fund-requests/weekly/export-drawer	fund_requests_export_drawer	apps.frontend.views.budget_views.fund_requests_export_drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator	Admin, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator	
+/budgets/monthly	monthly_budget	apps.frontend.views.budget_views.monthly_budget_view	answers when asked				
+/fund-requests/weekly	weekly_fund_requests	apps.frontend.views.budget_views.weekly_fund_requests_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator			
+/fund-requests/weekly/<str:request_id>	weekly_fund_request_detail	apps.frontend.views.budget_views.weekly_fund_request_detail_view	opened in the role walks	CCEO			
+/fund-requests/weekly/<str:request_id>/confirm	weekly_fund_request_confirm	apps.frontend.views.budget_views.weekly_fund_request_confirm_action	opened in the role walks		CCEO	CCEO, Program Lead, ProjectCoordinator	Admin
+/fund-requests/weekly/<str:request_id>/confirm-receipt	weekly_fund_request_receipt	apps.frontend.views.budget_views.weekly_fund_request_receipt_action	opened in the role walks			Program Lead	
+/fund-requests/advances/<str:advance_id>/pl-approve	advance_pl_approve	apps.frontend.views.budget_views.advance_pl_approve_action	answers when asked				
+/fund-requests/advances/<str:advance_id>/pl-return	advance_pl_return	apps.frontend.views.budget_views.advance_pl_return_action	answers when asked				
+/fund-requests/weekly/<str:request_id>/not-requested	weekly_fund_request_not_requested	apps.frontend.views.budget_views.weekly_fund_request_not_requested_action	opened in the role walks		CCEO	CCEO, Program Lead, ProjectCoordinator	Admin
+/fund-requests/weekly/<str:request_id>/self-funded	weekly_fund_request_self_funded	apps.frontend.views.budget_views.weekly_fund_request_self_funded_action	opened in the role walks		CCEO		Admin, CCEO, Program Lead, ProjectCoordinator
+/fund-requests/weekly/<str:request_id>/approve	weekly_fund_request_approve	apps.frontend.views.budget_views.weekly_fund_request_approve_action	answers when asked				
+/fund-requests/weekly/<str:request_id>/return-drawer	weekly_fund_request_return_drawer	apps.frontend.views.budget_views.weekly_fund_request_return_drawer	answers when asked				
+/fund-requests/weekly/<str:request_id>/return	weekly_fund_request_return	apps.frontend.views.budget_views.weekly_fund_request_return_action	answers when asked				
+/fund-requests/weekly/<str:request_id>/disburse	weekly_fund_request_disburse	apps.frontend.views.budget_views.weekly_fund_request_disburse_action					
+/fund-requests/generate-request	generate_request_action	apps.frontend.views.budget_views.generate_request_action	answers when asked				
+/dashboard/planning-progress	planning_progress_fragment	apps.frontend.views.dashboard_views.planning_progress_fragment_view					
+/today	today	apps.frontend.views.today_views.today_page	answers when asked				
+/today/action	today_action	apps.frontend.views.today_views.today_action	same as /today				
+/today/panel	today_panel	apps.frontend.views.today_views.today_panel					
+/today/act	today_act	apps.frontend.views.today_views.today_act					
+/today/snooze	today_snooze	apps.frontend.views.today_views.today_snooze	found in the Go code				
+/today/unsnooze	today_unsnooze	apps.frontend.views.today_views.today_unsnooze	found in the Go code				
+/my-plan	my_plan	apps.frontend.views.my_plan_views.my_plan_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator			
+/my-plan/		apps.frontend.views.my_plan_views.my_plan_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator			
+/activity-selection/reschedule	activity_group_reschedule	apps.frontend.views.activity_group_views.group_reschedule_view	answers when asked				
+/activity-selection/cancel	activity_group_cancel	apps.frontend.views.activity_group_views.group_cancel_view	answers when asked				
+/my-plan/day-package	my_plan_day_package	apps.frontend.views.my_plan_views.day_package_view					
+/my-plan/export-drawer	my_plan_export_drawer	apps.frontend.views.my_plan_views.my_plan_export_drawer_view	opened in the role walks		Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator	
+/my-plan/readiness	my_plan_readiness	apps.frontend.views.my_plan_panel_views.my_plan_readiness_view	answers when asked				
+/my-plan/<str:activity_id>	activity_detail	apps.frontend.views.my_plan_views.activity_detail_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator		
+/my-plan/<str:activity_id>/complete-drawer	complete_drawer	apps.frontend.views.my_plan_views.complete_drawer_view	opened in the role walks			Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator	
+/my-plan/<str:activity_id>/register-school-search	register_school_search	apps.frontend.views.my_plan_views.register_school_search_view					
+/my-plan/<str:activity_id>/invite-school-search	invite_school_search	apps.frontend.views.my_plan_views.invite_school_search_view					
+/my-plan/<str:activity_id>/invite-school	invite_school	apps.frontend.views.my_plan_views.invite_school_action	answers when asked				
+/my-plan/<str:activity_id>/reschedule-drawer	reschedule_drawer	apps.frontend.views.my_plan_views.reschedule_drawer_view	opened in the role walks		CCEO	Admin, CCEO, CountryDirector, ImpactAssessment, PartnerFieldOfficer, Program Lead, ProjectCoordinator	CCEO
+/my-plan/<str:activity_id>/request-amendment	request_budget_amendment	apps.frontend.views.my_plan_views.request_budget_amendment_action	answers when asked				
+/my-plan/<str:activity_id>/reschedule	reschedule_activity	apps.frontend.views.my_plan_views.reschedule_activity_action	found in the Go code				
+/my-plan/<str:activity_id>/complete	complete_activity	apps.frontend.views.my_plan_views.complete_activity_action	found in the Go code				
+/my-plan/<str:activity_id>/edit-drawer	edit_activity_drawer	apps.frontend.views.my_plan_views.edit_activity_drawer_view	answers when asked				
+/my-plan/<str:activity_id>/edit	edit_activity	apps.frontend.views.my_plan_views.edit_activity_action	answers when asked				
+/my-plan/<str:activity_id>/cancel-drawer	cancel_activity_drawer	apps.frontend.views.my_plan_views.cancel_activity_drawer_view	opened in the role walks		CCEO	Admin, CCEO, CountryDirector, ImpactAssessment, PartnerFieldOfficer, Program Lead, ProjectCoordinator	CCEO, ImpactAssessment
+/my-plan/<str:activity_id>/cancel	cancel_activity	apps.frontend.views.my_plan_views.cancel_activity_action	found in the Go code				
+/my-plan/<str:activity_id>/accountability	accountability_action	apps.frontend.views.my_plan_views.accountability_action	answers when asked				
+/my-plan/<str:activity_id>/confirm-reimbursement-receipt	confirm_reimbursement_receipt_action	apps.frontend.views.my_plan_views.confirm_reimbursement_receipt_action	found in the Go code				
+/activities/closure	closure_readiness	apps.frontend.views.closure_views.closure_readiness_queue_view	answers when asked				
+/activities/closure/		apps.frontend.views.closure_views.closure_readiness_queue_view	answers when asked				
+/activities/<str:activity_id>	activity_detail_full	apps.frontend.views.my_plan_views.activity_detail_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, Program Lead			
+/activities/<str:activity_id>/start	start_activity_drawer	apps.frontend.views.my_plan_views.start_activity_drawer_view	opened in the role walks			Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator	CCEO, CountryDirector
+/activities/<str:activity_id>/facilitator	activity_facilitator_drawer	apps.frontend.views.my_plan_views.facilitator_drawer_view	opened in the role walks			Admin, CCEO, ImpactAssessment, Program Lead, ProjectCoordinator	Admin, CCEO, CountryDirector
+/activities/<str:activity_id>/start/action	start_activity_action	apps.frontend.views.my_plan_views.start_activity_action	answers when asked				
+/activities/<str:activity_id>/complete	complete_activity_drawer	apps.frontend.views.my_plan_views.complete_activity_drawer_view	found in the Go code				
+/activities/<str:activity_id>/complete/action	complete_activity_action	apps.frontend.views.my_plan_views.complete_activity_action	same as /activities/<>/complete				
+/activities/<str:activity_id>/partner-ssa-complete	partner_ssa_completion_drawer	apps.frontend.views.my_plan_views.partner_ssa_completion_drawer_view	answers when asked				
+/activities/<str:activity_id>/partner-ssa-complete/action	partner_ssa_completion_action	apps.frontend.views.my_plan_views.partner_ssa_completion_action	same as /activities/<>/partner-ssa-complete				
+/activities/<str:activity_id>/evidence	evidence_upload_drawer	apps.frontend.views.my_plan_views.evidence_upload_drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, PartnerAdmin, PartnerFieldOfficer, Program Lead	PartnerAdmin, PartnerFieldOfficer	
+/activities/<str:activity_id>/evidence/action	evidence_upload_action	apps.frontend.views.my_plan_views.evidence_upload_action	answers when asked				
+/activities/<str:activity_id>/evidence/detail	evidence_packet	apps.frontend.views.my_plan_views.evidence_packet_view	answers when asked				
+/activities/<str:activity_id>/salesforce-id	salesforce_id_drawer	apps.frontend.views.my_plan_views.salesforce_id_drawer_view	opened in the role walks		CCEO	CCEO	
+/activities/<str:activity_id>/salesforce-id/action	salesforce_id_action	apps.frontend.views.my_plan_views.salesforce_id_action	answers when asked				
+/activities/<str:activity_id>/submit	submit_for_review_drawer	apps.frontend.views.my_plan_views.submit_for_review_drawer_view	answers when asked				
+/activities/<str:activity_id>/submit/action	submit_for_review_action	apps.frontend.views.my_plan_views.submit_for_review_action	answers when asked				
+/activities/<str:activity_id>/timeline	activity_timeline_drawer	apps.frontend.views.my_plan_views.activity_timeline_drawer_view	answers when asked				
+/activities/<str:activity_id>/attendance	attendance_upload_drawer	apps.frontend.views.my_plan_views.attendance_upload_drawer_view					
+/activities/<str:activity_id>/attendance/action	attendance_upload_action	apps.frontend.views.my_plan_views.attendance_upload_action	found in the Go code				
+/activities/<str:activity_id>/ssa-upload	ssa_evidence_upload_drawer	apps.frontend.views.my_plan_views.ssa_evidence_upload_drawer_view					
+/activities/<str:activity_id>/ssa-upload/action	ssa_evidence_upload_action	apps.frontend.views.my_plan_views.ssa_evidence_upload_action	found in the Go code				
+/evidence/	evidence_center	apps.frontend.views.my_plan_views.evidence_center_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, Program Lead			
+/evidence/returned	returned_evidence	apps.frontend.views.my_plan_views.returned_evidence_view	answers when asked				
+/accounts/activity-evidence/<str:activity_id>	accounts_activity_evidence	apps.frontend.views.my_plan_views.accounts_activity_evidence_view	answers when asked				
+/pl/review-queue	pl_review_queue	apps.frontend.views.my_plan_views.pl_queue_view	opened in the role walks	Admin			
+/pl/review-queue/<str:activity_id>/confirm	pl_confirm	apps.frontend.views.my_plan_views.pl_confirm_action	answers when asked				
+/pl/review-queue/<str:activity_id>/return	pl_return	apps.frontend.views.my_plan_views.pl_return_action	answers when asked				
+/ia/verification/	ia_verification_queue	apps.frontend.views.ia_views.ia_verification_queue_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment			
+/ia/verification/<str:activity_id>/	ia_review_workspace	apps.frontend.views.ia_views.ia_review_workspace_view	opened in the role walks	ImpactAssessment			
+/ia/verification/<str:activity_id>/verify	ia_verify_action	apps.frontend.views.ia_views.ia_verify_action	opened in the role walks			ImpactAssessment	
+/ia/verification/<str:activity_id>/return	ia_return_action	apps.frontend.views.ia_views.ia_return_action	answers when asked				
+/ia/partner-evidence/	ia_partner_evidence	apps.frontend.views.ia_views.ia_partner_evidence_queue_view	opened in the role walks	Admin, ImpactAssessment			
+/ia/partner-evidence/<str:activity_id>/	ia_partner_review	apps.frontend.views.ia_views.ia_partner_review_view	found in the Go code				
+/ia/partner-evidence/<str:activity_id>/return-drawer	ia_partner_return_drawer	apps.frontend.views.ia_views.ia_partner_return_drawer	same as /ia/partner-evidence/<>/return				
+/ia/partner-evidence/<str:activity_id>/return-action	ia_partner_return_action	apps.frontend.views.ia_views.ia_partner_return_action	same as /ia/partner-evidence/<>/return				
+/ia/partner-evidence/<str:activity_id>/complete-drawer	ia_partner_complete_drawer	apps.frontend.views.ia_views.ia_partner_complete_drawer	same as /ia/partner-evidence/<>/complete				
+/ia/partner-evidence/<str:activity_id>/complete-action	ia_partner_complete_action	apps.frontend.views.ia_views.ia_partner_complete_action	same as /ia/partner-evidence/<>/complete				
+/ia/returned/	ia_returned	apps.frontend.views.ia_views.ia_returned_view	opened in the role walks	Admin, ImpactAssessment			
+/ia/history/	ia_history	apps.frontend.views.ia_views.ia_history_view	opened in the role walks	Admin, ImpactAssessment			
+/ia/duplicates/	ia_duplicates	apps.frontend.views.ia_views.ia_duplicates_view	opened in the role walks	Admin, ImpactAssessment			
+/ia/duplicates/<str:duplicate_id>/action	ia_duplicate_action	apps.frontend.views.ia_views.ia_duplicate_action	answers when asked				
+/ia/dashboard/	ia_dashboard	apps.frontend.views.ia_views.ia_dashboard_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment			
+/ia/impact-report/download	ia_impact_report_download	apps.frontend.views.ia_outcome_views.impact_report_download	found in the Go code				
+/ia/notifications/	ia_notifications	apps.frontend.views.ia_views.ia_notifications_view	answers when asked				
+/ia/compare/	ia_compare	apps.frontend.views.ia_views.ia_compare_view	opened in the role walks	Admin, ImpactAssessment			
+/ia/analytics/	ia_verification_analytics	apps.frontend.views.ia_views.ia_verification_analytics_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment			
+/ia/analytics/export	ia_verification_analytics_export	apps.frontend.views.ia_views.ia_verification_analytics_export_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment			
+/ia/samples/	ia_samples	apps.frontend.views.ia_views.ia_samples_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment			
+/ia/samples/draw	ia_sample_draw	apps.frontend.views.ia_views.ia_sample_draw_action	opened in the role walks		Admin, CountryDirector, ImpactAssessment	Admin, CountryDirector, ImpactAssessment	
+/ia/samples/<str:sample_id>/outcome	ia_sample_outcome	apps.frontend.views.ia_views.ia_sample_outcome_action	opened in the role walks			ImpactAssessment	
+/ia/attribution/	ia_attribution	apps.frontend.views.ia_views.ia_attribution_view	answers when asked				
+/activities/<str:activity_id>/timeline/	activity_timeline	apps.frontend.views.ia_views.activity_timeline_view	answers when asked				
+/analytics	analytics_dashboard	apps.frontend.views.analytics_retired.retired_overview	answers when asked				
+/analytics/		apps.frontend.views.analytics_retired.retired_overview	answers when asked				
+/analytics/program-lead	pl_analytics	apps.frontend.views.analytics_retired.retired_overview	answers when asked				
+/analytics/program-lead/drilldown	pl_analytics_drilldown	apps.frontend.views.analytics_views.pl_analytics_drilldown_view					
+/analytics/program-lead/export	pl_analytics_export	apps.frontend.views.analytics_views.pl_analytics_export_view					
+/analytics/country-director	cd_analytics	apps.frontend.views.analytics_retired.retired_overview	answers when asked				
+/analytics/country-director/drilldown	cd_analytics_drilldown	apps.frontend.views.analytics_views.cd_analytics_drilldown_view	opened in the role walks	CountryDirector			
+/analytics/country-director/ssa-heatmap	cd_ssa_heatmap	apps.frontend.views.analytics_views.cd_ssa_heatmap_view					
+/analytics/country-director/export	cd_analytics_export	apps.frontend.views.analytics_views.cd_analytics_export_view					
+/analytics/drilldown	analytics_drilldown	apps.frontend.views.analytics_views.analytics_drilldown_view					
+/analytics/export	analytics_export	apps.frontend.views.analytics_views.analytics_export_view					
+/analytics/schedule-report	analytics_schedule_report	apps.frontend.views.analytics_views.analytics_schedule_report_view					
+/analytics/customize-dashboard	analytics_customize_dashboard	apps.frontend.views.analytics_views.analytics_customize_dashboard_view					
+/system-health	system_health	apps.frontend.views.analytics_views.system_health_view	opened in the role walks	Admin			
+/system-health/notifications	notification_delivery_health	apps.frontend.views.notification_health_views.delivery_health_view	opened in the role walks	Admin			
+/system-health/notifications/test	notification_delivery_test	apps.frontend.views.notification_health_views.send_test_notification_view	opened in the role walks		Admin	Admin	
+/staff	staff_directory	apps.frontend.views.staff_views.staff_directory_view	opened in the role walks	Admin, CountryDirector, HumanResources, ImpactAssessment, RegionalVicePresident			
+/staff/<str:user_id>	staff_profile	apps.frontend.views.staff_views.staff_profile_view	opened in the role walks	Admin, CountryDirector, HumanResources, ImpactAssessment, Program Lead, RegionalVicePresident			
+/visits	visits_log	apps.frontend.views.staff_views.visits_log_view	answers when asked				
+/trainings	trainings_log	apps.frontend.views.staff_views.trainings_log_view	answers when asked				
+/evidence	evidence_gallery	apps.frontend.views.staff_views.evidence_gallery_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, Program Lead			
+/my-targets	my_targets	apps.frontend.views.staff_views.my_targets_view	opened in the role walks	Admin, CCEO, ImpactAssessment, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator		Admin, CCEO, ImpactAssessment, PartnerFieldOfficer, Program Lead, ProjectCoordinator	
+/my-targets/area-drawer	my_targets_area_drawer	apps.frontend.views.staff_views.my_targets_area_drawer_view					
+/my-targets/export	my_targets_export	apps.frontend.views.staff_views.my_targets_export_view	opened in the role walks	Admin, CCEO, ImpactAssessment, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator			
+/my-targets/mscs	my_targets_mscs	apps.frontend.views.staff_views.mscs_submit_view	answers when asked				
+/my-professional-development	my_professional_development	apps.frontend.views.pd_views.my_professional_development_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/my-professional-development/		apps.frontend.views.pd_views.my_professional_development_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/my-professional-development/request	pd_request	apps.frontend.views.pd_views.pd_request_view	opened in the role walks		Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident	
+/my-professional-development/request/<str:request_id>/evidence	pd_evidence_upload	apps.frontend.views.pd_views.pd_evidence_upload_view	answers when asked				
+/my-professional-development/request/<str:request_id>/certificate	pd_certificate_upload	apps.frontend.views.pd_views.pd_certificate_upload_view	answers when asked				
+/my-professional-development/request/<str:request_id>/form.pdf	pd_request_form_pdf	apps.frontend.views.pd_views.pd_request_form_pdf_view					
+/my-professional-development/request/<str:request_id>/action	pd_action	apps.frontend.views.pd_views.pd_action_view	answers when asked				
+/my-professional-development/fund/<str:fund_request_id>/action	pd_fund_action	apps.frontend.views.pd_views.pd_fund_action_view	answers when asked				
+/my-professional-development/export	pd_export	apps.frontend.views.pd_views.pd_export_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CountryDirector, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/my-professional-development/allocation-history	pd_allocation_history	apps.frontend.views.pd_views.pd_allocation_history_view	opened in the role walks		Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident		
+/my-professional-development/certificate/<str:file_id>/pdf	pd_certificate_pdf	apps.frontend.views.pd_views.pd_certificate_pdf_view					
+/my-professional-development/certificate/<str:file_id>	pd_certificate_file	apps.frontend.views.pd_views.pd_certificate_file_view					
+/my-professional-development/evidence/<str:file_id>	pd_evidence_file	apps.frontend.views.pd_views.pd_evidence_file_view					
+/team-targets	team_targets	apps.frontend.views.staff_views.team_targets_view	opened in the role walks	Program Lead			
+/team-targets/		apps.frontend.views.staff_views.team_targets_view	opened in the role walks	Program Lead			
+/team-targets/staff-drawer	team_targets_staff_drawer	apps.frontend.views.staff_views.team_targets_staff_drawer_view	opened in the role walks		Program Lead		
+/team-targets/matrix	team_targets_matrix	apps.frontend.views.staff_views.team_targets_matrix_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, Program Lead, RegionalProgramLead		
+/team-targets/day	team_targets_day	apps.frontend.views.staff_views.team_targets_day_view	answers when asked				
+/team-targets/recovery	team_targets_recovery	apps.frontend.views.staff_views.team_targets_recovery_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, Program Lead, RegionalProgramLead		
+/team-targets/sfid-backlog	team_targets_sfid_backlog	apps.frontend.views.staff_views.team_targets_sfid_backlog_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, Program Lead, RegionalProgramLead		
+/team-targets/validation-backlog	team_targets_validation_backlog	apps.frontend.views.staff_views.team_targets_validation_backlog_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, Program Lead, RegionalProgramLead		
+/team-targets/catchup	team_targets_catchup_create	apps.frontend.views.staff_views.team_targets_catchup_create_view	opened in the role walks		Program Lead	Program Lead	
+/team-targets/catchup/<str:plan_id>/action	team_targets_catchup_action	apps.frontend.views.staff_views.team_targets_catchup_action_view	answers when asked				
+/team-targets/export	team_targets_export	apps.frontend.views.staff_views.team_targets_export_view	found in the Go code				
+/personal-time-off	personal_time_off	apps.frontend.views.leave_views.personal_time_off_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/personal-time-off/		apps.frontend.views.leave_views.personal_time_off_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/personal-time-off/request	request_leave_drawer	apps.frontend.views.leave_views.request_leave_drawer_view	opened in the role walks		Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident	
+/personal-time-off/request/		apps.frontend.views.leave_views.request_leave_drawer_view	opened in the role walks		Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident	
+/personal-time-off/eligible-cover	eligible_cover_api	apps.frontend.views.leave_views.eligible_cover_api					
+/leave/tracker	leave_tracker	apps.frontend.views.leave_views.leave_tracker_view	opened in the role walks	Admin, CountryDirector, HumanResources, Program Lead, RegionalVicePresident			
+/leave/tracker/		apps.frontend.views.leave_views.leave_tracker_view	opened in the role walks	Admin, CountryDirector, HumanResources, Program Lead, RegionalVicePresident			
+/leave/approvals	leave_approvals	apps.frontend.views.leave_views.leave_approvals_view	opened in the role walks	Admin, CountryDirector, HumanResources, Program Lead, RegionalVicePresident			
+/leave/<str:leave_id>/attachment	leave_attachment	apps.frontend.views.leave_views.leave_attachment_view	found in the Go code				
+/leave/approvals/		apps.frontend.views.leave_views.leave_approvals_view	opened in the role walks	Admin, CountryDirector, HumanResources, Program Lead, RegionalVicePresident			
+/leave/approvals/<str:leave_id>/approve	leave_approve_action	apps.frontend.views.leave_views.leave_approve_action	opened in the role walks			CountryDirector	
+/leave/approvals/<str:leave_id>/reject	leave_reject_action	apps.frontend.views.leave_views.leave_reject_action	answers when asked				
+/leave/approvals/<str:leave_id>/return	leave_return_action	apps.frontend.views.leave_views.leave_return_action	answers when asked				
+/leave/coverage/<str:leave_id>/accept	leave_coverage_accept_action	apps.frontend.views.leave_views.leave_coverage_accept_action	opened in the role walks			CountryDirector, Program Lead	
+/leave/coverage/<str:leave_id>/decline	leave_coverage_decline_action	apps.frontend.views.leave_views.leave_coverage_decline_action	opened in the role walks			CountryDirector, Program Lead	
+/leave/approvals/<str:leave_id>/reassign	leave_reassign_coverage_action	apps.frontend.views.leave_views.leave_reassign_coverage_action	opened in the role walks			CountryDirector, Program Lead	
+/leave/approvals/<str:leave_id>/escalate	leave_escalate_action	apps.frontend.views.leave_views.leave_escalate_action	answers when asked				
+/leave/approvals/<str:leave_id>/impact	leave_impact_partial	apps.frontend.views.leave_views.leave_impact_partial					
+/leave/approvals/<str:leave_id>/impact/		apps.frontend.views.leave_views.leave_impact_partial					
+/leave/coverage	leave_coverage	apps.frontend.views.leave_views.leave_coverage_view	opened in the role walks	Accountant, Admin, CCEO, CountryDirector, HumanResources, ImpactAssessment, Program Lead, RegionalVicePresident			
+/leave/coverage/		apps.frontend.views.leave_views.leave_coverage_view	opened in the role walks	Accountant, Admin, CCEO, CountryDirector, HumanResources, ImpactAssessment, Program Lead, RegionalVicePresident			
+/leave/coverage/<str:assignment_id>/revoke	revoke_coverage_action	apps.frontend.views.leave_views.revoke_coverage_action	answers when asked				
+/leave/calendar	leave_calendar	apps.frontend.views.leave_views.leave_calendar_view	answers when asked				
+/leave/calendar/		apps.frontend.views.leave_views.leave_calendar_view	answers when asked				
+/leave/calendar/activities	leave_calendar_activities	apps.frontend.views.leave_views.leave_calendar_activities_partial					
+/leave/policies	leave_policies	apps.frontend.views.leave_views.leave_policies_view	opened in the role walks	Admin, HumanResources			
+/leave/policies/		apps.frontend.views.leave_views.leave_policies_view	opened in the role walks	Admin, HumanResources			
+/public-holidays	public_holidays	apps.frontend.views.leave_views.public_holidays_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/public-holidays/		apps.frontend.views.leave_views.public_holidays_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/leave/team-availability	team_availability	apps.frontend.views.leave_views.team_availability_view	opened in the role walks	Admin, CountryDirector, HumanResources, ImpactAssessment, Program Lead, RegionalVicePresident			
+/leave/team-availability/		apps.frontend.views.leave_views.team_availability_view	opened in the role walks	Admin, CountryDirector, HumanResources, ImpactAssessment, Program Lead, RegionalVicePresident			
+/rvp/annual/<str:budget_id>/action	rvp_annual_action	apps.frontend.views.rvp_views.rvp_annual_action_view					
+/rvp/project/<str:project_id>/decision	rvp_project_decision	apps.frontend.views.rvp_views.rvp_project_decision_view	opened in the role walks		RegionalVicePresident	RegionalVicePresident	
+/rvp/strategy-note	rvp_strategy_note	apps.frontend.views.rvp_views.rvp_strategy_note_view	opened in the role walks		RegionalVicePresident	RegionalVicePresident	
+/rvp/approvals	rvp_approvals	apps.frontend.views.rvp_views.rvp_approvals_drawer_view					
+/country-budget	country_budget	apps.frontend.views.finance_views.country_budget_view	opened in the role walks	Accountant, Admin, CountryDirector, ImpactAssessment, RegionalVicePresident			
+/country-budget/		apps.frontend.views.finance_views.country_budget_view	opened in the role walks	Accountant, Admin, CountryDirector, ImpactAssessment, RegionalVicePresident			
+/country-budget/plan-sources	country_budget_plan_sources	apps.frontend.views.finance_views.country_budget_plan_sources_view	opened in the role walks		Accountant, Admin, CountryDirector, ImpactAssessment, RegionalVicePresident		
+/country-budget/return	country_budget_return_drawer	apps.frontend.views.finance_views.country_budget_return_drawer_view	answers when asked				
+/country-budget/history	country_budget_history	apps.frontend.views.finance_views.country_budget_history_view	opened in the role walks	Accountant, Admin, CountryDirector, ImpactAssessment, RegionalVicePresident			
+/country-budget/history/<str:budget_id>	country_budget_submission_detail	apps.frontend.views.finance_views.country_budget_submission_detail_view					
+/country-budget/action	country_budget_action	apps.frontend.views.finance_views.country_budget_action_view	same as /country-budget				
+/my-team	my_team	apps.frontend.views.staff_views.my_team_view	opened in the role walks	Admin, Program Lead			
+/my-performance	my_performance	apps.frontend.views.hr_views.my_performance_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, OnlineTrainingCoordinator, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/my-performance/development	my_performance_development	apps.frontend.views.hr_views.my_performance_view	answers when asked				
+/my-performance/values	my_performance_values	apps.frontend.views.hr_views.my_performance_view	answers when asked				
+/my-performance/documents	my_performance_documents	apps.frontend.views.hr_views.my_performance_view	answers when asked				
+/performance-conversation	performance_conversation	apps.frontend.views.hr_views.performance_conversation_view	opened in the role walks	Program Lead			
+/performance-conversation/priority/<str:priority_id>/save	performance_input_save	apps.frontend.views.hr_views.performance_input_save_view					
+/performance-conversation/value/<str:commitment_id>/save	performance_value_save	apps.frontend.views.hr_views.performance_value_save_view					
+/performance-conversation/<str:review_id>/sign-off	performance_signoff	apps.frontend.views.hr_views.performance_signoff_view	answers when asked				
+/hr/performance-cycle	hr_performance_console	apps.frontend.views.hr_views.hr_performance_console_view	opened in the role walks	Admin, HumanResources			
+/hr/performance-cycle/action	hr_performance_action	apps.frontend.views.hr_views.hr_performance_action_view	same as /hr/performance-cycle				
+/performance-conversation/<str:review_id>/document/<str:window>	performance_document	apps.frontend.views.hr_views.performance_document_view	found in the Go code				
+/performance-conversation/<str:review_id>/acknowledge	performance_acknowledge	apps.frontend.views.hr_views.performance_acknowledge_view	answers when asked				
+/strategic-priorities/action	strategic_priority_action	apps.frontend.views.hr_views.strategic_priority_action_view	same as /strategic-priorities				
+/notifications	notifications	apps.frontend.views.staff_views.notifications_page_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/notifications/		apps.frontend.views.staff_views.notifications_page_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/notifications/settings	notification_settings	apps.frontend.views.staff_views.notification_settings_view	answers when asked				
+/notifications/drawer	notifications_drawer	apps.frontend.views.staff_views.notification_drawer_view					
+/notifications/mark-all-read	mark_all_notifications_read	apps.frontend.views.staff_views.mark_all_notifications_read					
+/notifications/<str:notif_id>/open	open_notification	apps.frontend.views.staff_views.open_notification					
+/notifications/<str:notif_id>/read	mark_notif_read	apps.frontend.views.staff_views.mark_notification_read					
+/profile	profile	apps.frontend.views.staff_views.profile_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident		Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident	
+/fund-requests	fund_requests_list	apps.frontend.views.finance_views.fund_requests_list_view	answers when asked				
+/disbursements	disbursements	apps.frontend.views.finance_views.disbursements_view	opened in the role walks	Accountant, Admin			
+/disbursements/detail	disbursements_detail	apps.frontend.views.finance_views.disbursement_detail_view					
+/disbursements/drawer	disbursements_drawer	apps.frontend.views.finance_views.disbursement_drawer_view	answers when asked				
+/disbursements/action	disbursements_action	apps.frontend.views.finance_views.disbursement_action_view	same as /disbursements				
+/fund-requests/receipt-confirm	fund_receipt_confirm	apps.frontend.views.finance_views.fund_receipt_confirm_action	answers when asked				
+/finance/actions/drawer	finance_action_drawer	apps.frontend.views.finance_views.finance_action_drawer_view	opened in the role walks			Accountant	
+/finance/actions/disburse_advance	disburse_advance_action	apps.frontend.views.finance_views.disburse_advance_action					
+/finance/actions/clear_partner_payment	clear_partner_payment_action	apps.frontend.views.finance_views.clear_partner_payment_action					
+/finance/actions/process_reimbursement	process_reimbursement_action	apps.frontend.views.finance_views.process_reimbursement_action					
+/finance/actions/confirm_accountability	confirm_accountability_action	apps.frontend.views.finance_views.confirm_accountability_action					
+/finance/actions/return_correction	finance_return_action	apps.frontend.views.finance_views.finance_return_action					
+/budgets/overview	budget_overview	apps.frontend.views.finance_views.budget_overview_view	opened in the role walks	Accountant, Admin			
+/cost-settings	cost_settings	apps.frontend.views.finance_views.cost_settings_view	opened in the role walks	Admin, CountryDirector			
+/cost-intelligence	cost_intelligence	apps.frontend.views.finance_views.cost_intelligence_view	opened in the role walks	Accountant, Admin, RegionalVicePresident			
+/finance/fund-allocation	fund_allocation	apps.frontend.views.finance_views.fund_allocation_view	answers when asked				
+/finance/fund-allocation/		apps.frontend.views.finance_views.fund_allocation_view	answers when asked				
+/finance/fund-allocation/admin-budget-drilldown	admin_budget_drilldown	apps.frontend.views.finance_views.admin_budget_drilldown_view					
+/finance/fund-allocation/drilldown	allocation_drilldown	apps.frontend.views.finance_views.allocation_drilldown_view					
+/finance/fund-allocation/export-drawer	export_drawer	apps.frontend.views.finance_views.export_drawer_view	answers when asked				
+/accounts	finance_dashboard	apps.frontend.views.finance_operating_views.accountant_dashboard_view	answers when asked				
+/accounts/		apps.frontend.views.finance_operating_views.accountant_dashboard_view	answers when asked				
+/accounts/advances	finance_ready_for_advance	apps.frontend.views.finance_operating_views.ready_for_advance_view	opened in the role walks	Accountant, Admin			
+/accounts/advances/		apps.frontend.views.finance_operating_views.ready_for_advance_view	opened in the role walks	Accountant, Admin			
+/accounts/activities/<str:activity_id>/disburse	finance_mark_disbursed	apps.frontend.views.finance_operating_views.mark_disbursed_action	answers when asked				
+/accounts/partner-payments	finance_partner_payments	apps.frontend.views.finance_operating_views.partner_payments_view	opened in the role walks	Accountant, Admin			
+/accounts/partner-payments/		apps.frontend.views.finance_operating_views.partner_payments_view	opened in the role walks	Accountant, Admin			
+/accounts/transport-payments/<str:payment_id>/pay	pay_transport	apps.frontend.views.finance_operating_views.pay_transport_action	answers when asked				
+/partner/invoices/new	partner_invoice_drawer	apps.frontend.views.partner_views.partner_invoice_drawer	opened in the role walks		PartnerAdmin, PartnerFieldOfficer	PartnerAdmin, PartnerFieldOfficer	
+/partner/invoices	partner_invoice_submit	apps.frontend.views.partner_views.partner_invoice_submit					
+/fund-approvals/invoices/<str:invoice_id>/action	pl_partner_invoice_action	apps.frontend.views.extended_views.pl_partner_invoice_action					
+/fund-approvals/invoices/<str:invoice_id>/download	pl_partner_invoice_download	apps.frontend.views.extended_views.pl_partner_invoice_download	found in the Go code				
+/accounts/partner-invoices/<str:invoice_id>/download	partner_invoice_download	apps.frontend.views.finance_operating_views.partner_invoice_download	found in the Go code				
+/accounts/partner-invoices/<str:invoice_id>/pay	partner_invoice_pay	apps.frontend.views.finance_operating_views.partner_invoice_pay_action	answers when asked				Accountant
+/accounts/partner-payments/<str:activity_id>/pay	finance_pay_partner	apps.frontend.views.finance_operating_views.pay_partner_action	answers when asked				
+/accounts/budget-amendments	budget_amendments	apps.frontend.views.finance_operating_views.budget_amendments_view	answers when asked				
+/accounts/budget-amendments/<str:amendment_id>/action	budget_amendment_action	apps.frontend.views.finance_operating_views.budget_amendment_action	answers when asked				
+/accounts/reimbursements	finance_reimbursements	apps.frontend.views.finance_operating_views.reimbursements_view	answers when asked				
+/accounts/reimbursements/		apps.frontend.views.finance_operating_views.reimbursements_view	answers when asked				
+/accounts/reimbursements/<str:claim_id>/pay	finance_pay_reimbursement	apps.frontend.views.finance_operating_views.pay_reimbursement_action	answers when asked				
+/accounts/accountability	finance_accountability	apps.frontend.views.finance_operating_views.accountability_view	answers when asked				
+/accounts/accountability/		apps.frontend.views.finance_operating_views.accountability_view	answers when asked				
+/accounts/activities/<str:activity_id>/netsuite-id	finance_netsuite_id	apps.frontend.views.finance_operating_views.netsuite_id_action	answers when asked				
+/accounts/blocked	finance_blocked	apps.frontend.views.finance_operating_views.blocked_view	answers when asked				
+/accounts/blocked/		apps.frontend.views.finance_operating_views.blocked_view	answers when asked				
+/accounts/variance-review	finance_variance_review	apps.frontend.views.finance_operating_views.variance_review_view	answers when asked				
+/accounts/variance-review/		apps.frontend.views.finance_operating_views.variance_review_view	answers when asked				
+/accounts/returned	finance_returned	apps.frontend.views.finance_operating_views.returned_view	answers when asked				
+/accounts/returned/		apps.frontend.views.finance_operating_views.returned_view	answers when asked				
+/accounts/cleared	finance_cleared	apps.frontend.views.finance_operating_views.cleared_view	answers when asked				
+/accounts/cleared/		apps.frontend.views.finance_operating_views.cleared_view	answers when asked				
+/accounts/activities/<str:activity_id>	finance_activity_detail	apps.frontend.views.finance_operating_views.activity_finance_detail_view	answers when asked				
+/accounts/activities/<str:activity_id>/		apps.frontend.views.finance_operating_views.activity_finance_detail_view	answers when asked				
+/accounts/batch-payments	finance_batch_payments	apps.frontend.views.finance_operating_views.batch_payments_view	opened in the role walks	Accountant, Admin			
+/accounts/batch-payments/		apps.frontend.views.finance_operating_views.batch_payments_view	opened in the role walks	Accountant, Admin			
+/accounts/approval-history	finance_approval_history	apps.frontend.views.finance_operating_views.approval_history_view	opened in the role walks	Accountant, Admin			
+/accounts/approval-history/		apps.frontend.views.finance_operating_views.approval_history_view	opened in the role walks	Accountant, Admin			
+/accounts/audit-log	finance_audit_log	apps.frontend.views.finance_operating_views.audit_log_view	opened in the role walks	Accountant, Admin			
+/accounts/audit-log/		apps.frontend.views.finance_operating_views.audit_log_view	opened in the role walks	Accountant, Admin			
+/accounts/monthly-request	finance_monthly_request	apps.frontend.views.finance_operating_views.monthly_request_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, ProjectCoordinator			
+/accounts/monthly-request/		apps.frontend.views.finance_operating_views.monthly_request_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, ProjectCoordinator			
+/accounts/monthly-request/action	finance_monthly_request_action	apps.frontend.views.finance_operating_views.monthly_request_action_view	same as /accounts/monthly-request				
+/accounts/weekly-requests	finance_weekly_requests	apps.frontend.views.finance_operating_views.weekly_requests_view	opened in the role walks	Accountant, Admin			
+/accounts/weekly-requests/		apps.frontend.views.finance_operating_views.weekly_requests_view	opened in the role walks	Accountant, Admin			
+/activities/<str:activity_id>/closure	activity_closure_detail	apps.frontend.views.closure_views.activity_closure_detail_view	answers when asked				
+/activities/<str:activity_id>/closure/		apps.frontend.views.closure_views.activity_closure_detail_view	answers when asked				
+/activities/<str:activity_id>/closure/close	close_activity	apps.frontend.views.closure_views.close_activity_action	answers when asked				
+/completed-activities/<str:activity_id>	completed_activity_detail	apps.frontend.views.closure_views.completed_activity_detail_view					
+/completed-activities/<str:activity_id>/		apps.frontend.views.closure_views.completed_activity_detail_view					
+/activities/closure/blocked	blocked_closure	apps.frontend.views.closure_views.blocked_closure_view	answers when asked				
+/activities/closure/blocked/		apps.frontend.views.closure_views.blocked_closure_view	answers when asked				
+/activities/<str:activity_id>/reopen	reopen_activity	apps.frontend.views.closure_views.reopen_activity_action	answers when asked				
+/activities/<str:activity_id>/timeline	activity_timeline	apps.frontend.views.closure_views.activity_timeline_view	answers when asked				
+/analytics/publishing	analytics_publishing_status	apps.frontend.views.closure_views.analytics_publishing_status_view	opened in the role walks	ImpactAssessment			
+/analytics/publishing/		apps.frontend.views.closure_views.analytics_publishing_status_view	opened in the role walks	ImpactAssessment			
+/partners	partners_list	apps.frontend.views.partner_views.partners_list_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator, RegionalVicePresident			
+/partners/create	create_partner	apps.frontend.views.partner_views.create_partner_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment	Admin, CountryDirector, ImpactAssessment	
+/partners/<str:partner_id>/user-setup	partner_user_setup	apps.frontend.views.partner_views.partner_user_setup_drawer_view	opened in the role walks		Admin	Admin	
+/partners/<str:partner_id>	partner_detail	apps.frontend.views.partner_views.partner_detail_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator, RegionalVicePresident			
+/partners/<str:partner_id>/edit-drawer	partner_edit_drawer	apps.frontend.views.partner_views.partner_edit_drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment	Admin, CountryDirector, ImpactAssessment	
+/partners/<str:partner_id>/status	partner_status	apps.frontend.views.partner_views.partner_status_action	opened in the role walks		Admin, CountryDirector	Admin, CountryDirector	
+/partners/<str:partner_id>/members/drawer	partner_member_drawer	apps.frontend.views.partner_views.partner_member_drawer	opened in the role walks		Admin, CountryDirector, ImpactAssessment, PartnerAdmin, PartnerFieldOfficer	Admin, CountryDirector, ImpactAssessment, PartnerAdmin, PartnerFieldOfficer	
+/partners/<str:partner_id>/members	partner_member_action	apps.frontend.views.partner_views.partner_member_action					
+/partners/<str:partner_id>/members/<str:member_id>/login	partner_member_login	apps.frontend.views.partner_views.partner_member_login_view	opened in the role walks			Admin, PartnerAdmin, PartnerFieldOfficer	
+/partners/<str:partner_id>/members/<str:member_id>/schools	partner_member_schools	apps.frontend.views.partner_views.partner_member_schools_view	opened in the role walks			Admin, PartnerAdmin, PartnerFieldOfficer	
+/partner/today	partner_today	apps.frontend.views.partner_views.partner_today_view	answers when asked				
+/partner/schools	partner_schools	apps.frontend.views.partner_views.partner_schools_view	answers when asked				
+/partner/activities	partner_activities	apps.frontend.views.partner_views.partner_activities_view	answers when asked				
+/partner/assignments	partner_assignments	apps.frontend.views.partner_views.partner_assignments_view	answers when asked				
+/partner/assigned-schools	partner_assigned_schools	apps.frontend.views.partner_views.partner_assigned_schools_view	opened in the role walks	Admin, PartnerAdmin, PartnerFieldOfficer			
+/partner/assigned-activities	partner_assigned_activities	apps.frontend.views.partner_views.partner_assigned_activities_view	opened in the role walks	Admin, PartnerAdmin, PartnerFieldOfficer			
+/partner/assignments/<str:assignment_id>	partner_assignment_detail	apps.frontend.views.partner_views.partner_assignment_detail_view	found in the Go code				
+/partner/completed	partner_completed_payments	apps.frontend.views.partner_views.partner_completed_payments_view	opened in the role walks	Admin, PartnerAdmin, PartnerFieldOfficer			
+/partner/assignments/<str:assignment_id>/schedule-drawer	partner_schedule_assignment_drawer	apps.frontend.views.partner_views.partner_schedule_assignment_drawer	opened in the role walks			PartnerAdmin, PartnerFieldOfficer	
+/partner/assignments/<str:assignment_id>/schedule-action	partner_schedule_assignment_action	apps.frontend.views.partner_views.partner_schedule_assignment_action	same as /partner/assignments/<>/schedule-drawer				
+/partner/assignments/<str:assignment_id>/return-drawer	partner_return_assignment_drawer	apps.frontend.views.partner_views.partner_return_assignment_drawer	answers when asked				
+/partner/assignments/<str:assignment_id>/return-action	partner_return_assignment_action	apps.frontend.views.partner_views.partner_return_assignment_action	same as /partner/assignments/<>/return-drawer				
+/partner/evidence	partner_evidence	apps.frontend.views.partner_views.partner_evidence_view	opened in the role walks	Admin, PartnerAdmin, PartnerFieldOfficer			
+/partner/activities/<str:activity_id>/evidence	partner_activity_workroom	apps.frontend.views.partner_views.partner_activity_workroom_view	found in the Go code				
+/partner/activities/<str:activity_id>/start-action	partner_activity_start	apps.frontend.views.partner_views.partner_activity_start_action	answers when asked				
+/partner/activities/<str:activity_id>/submit-action	partner_activity_submit	apps.frontend.views.partner_views.partner_activity_submit_action	answers when asked				
+/partner/my-plan	partner_my_plan	apps.frontend.views.partner_views.partner_my_plan_view	answers when asked				
+/partner/users	partner_users	apps.frontend.views.partner_views.partner_users_view	opened in the role walks	PartnerAdmin, PartnerFieldOfficer			
+/partner/activities/<str:activity_id>/delivered-by	partner_delivery_member	apps.frontend.views.partner_views.partner_delivery_member_view	opened in the role walks			PartnerFieldOfficer	
+/partner-invoices/<str:invoice_id>	partner_invoice_document	apps.frontend.views.partner_views.partner_invoice_document_view					
+/ssa	ssa_master	apps.frontend.views.analytics_retired.retired_ssa	answers when asked				
+/ssa/export	ssa_performance_export	apps.frontend.views.ssa_views.ssa_performance_export_view					
+/analytics/visit-effectiveness	visit_effectiveness	apps.frontend.views.analytics_retired.retired_visit_effectiveness	answers when asked				
+/analytics/closure-quality	closure_quality	apps.frontend.views.closure_quality_views.closure_quality_view	opened in the role walks	Admin, ImpactAssessment			
+/analytics/school-closures	closure_impact	apps.frontend.views.analytics_retired.retired_closures	answers when asked				
+/analytics/people	people_analytics	apps.frontend.views.analytics_retired.retired_people	answers when asked				
+/analytics/verification-quality	verification_quality	apps.frontend.views.analytics_retired.retired_verification_quality	answers when asked				
+/impact	impact_analytics	apps.frontend.views.analytics_retired.retired_impact	answers when asked				
+/fy	fy_overview	apps.frontend.views.extended_views.fy_overview_view	answers when asked				
+/calendar	calendar	apps.frontend.views.extended_views.calendar_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/calendar/events	calendar_event_create	apps.frontend.views.extended_views.calendar_event_create_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment	Admin, CountryDirector, ImpactAssessment	
+/work-plan	work_plan	apps.frontend.views.extended_views.work_plan_view	opened in the role walks	Accountant, Admin, CCEO, CountryDirector, Program Lead, ProjectCoordinator, RegionalVicePresident			
+/work-plan/	work_plan_alias	apps.frontend.views.extended_views.work_plan_view	opened in the role walks	Accountant, Admin, CCEO, CountryDirector, Program Lead, ProjectCoordinator, RegionalVicePresident			
+/work-plan/add	non_school_activity_drawer	apps.frontend.views.work_plan_views.non_school_activity_drawer	opened in the role walks		Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator	
+/work-plan/add/preview	non_school_activity_preview	apps.frontend.views.work_plan_views.non_school_activity_preview					
+/work-plan/add/action	non_school_activity_action	apps.frontend.views.work_plan_views.non_school_activity_action	same as /work-plan/add				
+/work-plan/export.xlsx	work_plan_export	apps.frontend.views.work_plan_views.work_plan_export	opened in the role walks	Accountant, Admin, CountryDirector, Program Lead, ProjectCoordinator, RegionalVicePresident			
+/work-plan/submit-to-rvp	work_plan_submit	apps.frontend.views.work_plan_views.work_plan_submit	opened in the role walks			CountryDirector	
+/work-plan/rvp-decision	work_plan_rvp_decision	apps.frontend.views.work_plan_views.work_plan_rvp_decision					
+/districts	districts_list	apps.frontend.views.extended_views.districts_list_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator			
+/districts/<str:district_id>	district_detail	apps.frontend.views.extended_views.district_detail_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator			
+/sub-regions/<str:sub_region_id>	sub_region_profile	apps.frontend.views.profile_views.sub_region_profile_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator			
+/country-profile	country_profile	apps.frontend.views.profile_views.country_profile_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, RegionalVicePresident			
+/country-profile/decisions	country_profile_decisions	apps.frontend.views.profile_decisions.country_profile_decisions_view	found in the Go code				
+/reports	reports	apps.frontend.views.extended_views.reports_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, ProjectCoordinator, RegionalVicePresident			
+/coverage	coverage	apps.frontend.views.extended_views.coverage_view	opened in the role walks	Admin, ProjectCoordinator			
+/admin-panel	admin_panel	apps.frontend.views.extended_views.admin_panel_view	answers when asked				
+/ownership-transfers/	ownership_transfers	apps.frontend.views.ownership_views.ownership_transfers_view	opened in the role walks	Admin, ImpactAssessment			
+/schools/<str:school_id>/take	school_take	apps.frontend.views.school_views.school_take_view	answers when asked				
+/schools/<str:school_id>/transfer-owner	school_owner_transfer	apps.frontend.views.ownership_views.school_owner_transfer_drawer	opened in the role walks		Admin, ImpactAssessment	Admin, ImpactAssessment	
+/admin-panel/users	admin_users	apps.frontend.views.extended_views.admin_users_view	opened in the role walks	Admin	Admin	Admin	
+/admin-panel/users/<str:user_id>	admin_user_detail	apps.frontend.views.extended_views.admin_user_detail_view	opened in the role walks	Admin	Admin	Admin	
+/admin-panel/audit-log	audit_log	apps.frontend.views.extended_views.audit_log_view	answers when asked				
+/admin-panel/roles-permissions	admin_roles_permissions	apps.frontend.views.extended_views.admin_roles_permissions_view	opened in the role walks	Admin			
+/admin-panel/staff-setup-queue	admin_staff_setup_queue	apps.frontend.views.extended_views.admin_staff_setup_queue_view	opened in the role walks	Admin, ImpactAssessment			
+/admin-panel/school-upload-history	admin_school_upload_history	apps.frontend.views.extended_views.admin_school_upload_history_view	answers when asked				
+/admin-panel/data-quality-center	admin_data_quality_center	apps.frontend.views.extended_views.admin_data_quality_center_view	opened in the role walks	Admin, ImpactAssessment			
+/data-quality/duplicates	duplicate_review	apps.frontend.views.extended_views.duplicate_review_view	opened in the role walks	Admin, ImpactAssessment			
+/data-quality/issue/<str:issue_id>/action	data_quality_issue_action	apps.frontend.views.extended_views.data_quality_issue_action_view					
+/ssa/manual/	ssa_manual_entry	apps.frontend.views.ssa_views.ssa_manual_entry_view	opened in the role walks	Admin, ImpactAssessment			Admin, ImpactAssessment
+/ssa/manual/schools	ssa_manual_school_options	apps.frontend.views.ssa_views.ssa_manual_school_options_view	found in the Go code				
+/ssa/upload/	ssa_upload_center	apps.frontend.views.ssa_views.ssa_upload_center_view	opened in the role walks	Admin, ImpactAssessment			Admin, ImpactAssessment
+/ssa/upload/template	ssa_template_download	apps.frontend.views.ssa_views.ssa_template_download_view	opened in the role walks	Admin, ImpactAssessment			
+/ssa/upload/<str:batch_id>/preview/	ssa_upload_preview	apps.frontend.views.ssa_views.ssa_upload_preview_view	found in the Go code				
+/ssa/upload/<str:batch_id>/result/	ssa_upload_result	apps.frontend.views.ssa_views.ssa_upload_result_view	found in the Go code				
+/ssa/verification/	ssa_verification_queue	apps.frontend.views.ssa_views.ssa_verification_queue_view	opened in the role walks	Admin, ImpactAssessment			
+/ssa/unmatched	unmatched_ssa_queue	apps.frontend.views.extended_views.unmatched_ssa_queue_view	opened in the role walks	Admin, ImpactAssessment			
+/admin-panel/workflow-rules	admin_workflow_rules	apps.frontend.views.extended_views.admin_workflow_rules_view	answers when asked				
+/admin-panel/page-access-matrix	admin_page_access_matrix	apps.frontend.views.extended_views.admin_page_access_matrix_view	answers when asked				
+/admin-panel/region-district-setup	admin_region_district_setup	apps.frontend.views.extended_views.admin_region_district_setup_view	answers when asked				
+/admin-panel/notifications-mgmt	admin_notifications_mgmt	apps.frontend.views.extended_views.admin_notifications_mgmt_view	answers when asked				
+/settings	settings	apps.frontend.views.extended_views.settings_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/search	search	apps.frontend.views.extended_views.search_view	answers when asked				
+/messages	messages_list	apps.frontend.views.message_views.messages_list_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/messages/		apps.frontend.views.message_views.messages_list_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/messages/drawer	messages_drawer	apps.frontend.views.message_views.message_drawer_view					
+/messages/new	message_compose	apps.frontend.views.message_views.message_compose_view	opened in the role walks		Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident		
+/messages/new/		apps.frontend.views.message_views.message_compose_view	opened in the role walks		Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident		
+/messages/new/records	message_compose_records	apps.frontend.views.message_views.compose_records_partial					
+/messages/new/suggestions	message_compose_suggestions	apps.frontend.views.message_views.compose_suggestions_partial					
+/messages/new/summary	message_compose_summary	apps.frontend.views.message_views.compose_summary_partial					
+/messages/thread/<str:thread_id>	message_thread	apps.frontend.views.message_views.thread_view					
+/messages/thread/<str:thread_id>/reply	message_thread_reply	apps.frontend.views.message_views.thread_reply_action	answers when asked				
+/messages/thread/<str:thread_id>/archive	message_thread_archive	apps.frontend.views.message_views.thread_archive_action					
+/messages/thread/<str:thread_id>/star	message_thread_star	apps.frontend.views.message_views.thread_star_action					
+/messages/attachments/<str:attachment_id>	message_attachment_download	apps.frontend.views.message_views.message_attachment_download_view	found in the Go code				
+/messages/<str:message_id>	message_detail	apps.frontend.views.message_views.message_deep_link_view					
+/leave-requests	leave_requests	apps.frontend.views.extended_views.leave_requests_view	answers when asked				
+/map	map	apps.frontend.views.extended_views.map_view	answers when asked				
+/core-schools	core_schools	apps.frontend.views.core_schools_views.core_schools_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/core-schools/oversight/send	core_oversight_send_action	apps.frontend.views.core_schools_views.core_oversight_send_action	opened in the role walks		Program Lead	Program Lead	Program Lead
+/core-schools/schedule-activity	core_schedule_activity_drawer	apps.frontend.views.core_schools_views.core_schedule_activity_drawer	opened in the role walks		Admin, CountryDirector, ImpactAssessment		
+/core-schools/schedule-visit	core_schedule_visit_drawer	apps.frontend.views.core_schools_views.core_schedule_visit_drawer	answers when asked				
+/core-schools/schedule-visit/action	core_schedule_visit_action	apps.frontend.views.core_schools_views.core_schedule_visit_action	same as /core-schools/schedule-visit				
+/core-schools/schedule-training	core_schedule_training_drawer	apps.frontend.views.core_schools_views.core_schedule_training_drawer	opened in the role walks		Admin, CountryDirector, ImpactAssessment	Admin, CCEO	
+/core-schools/schedule-training/action	core_schedule_training_action	apps.frontend.views.core_schools_views.core_schedule_training_action	same as /core-schools/schedule-training				
+/core-schools/assign-partner	core_assign_partner_drawer	apps.frontend.views.core_schools_views.core_assign_partner_drawer	opened in the role walks		Admin, ImpactAssessment	Admin, CCEO, ImpactAssessment	Admin, ImpactAssessment
+/core-schools/assign-partner/action	core_assign_partner_action	apps.frontend.views.core_schools_views.core_assign_partner_action	same as /core-schools/assign-partner				
+/core-schools/assessment	core_assessment_drawer	apps.frontend.views.core_schools_views.core_assessment_drawer					
+/core-schools/strategy-playbook	core_strategy_playbook_drawer	apps.frontend.views.core_schools_views.core_strategy_playbook_drawer	opened in the role walks		Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead		
+/core-schools/recommendations/<str:rec_id>/<str:action>	core_recommendation_action	apps.frontend.views.core_oversight_views.core_recommendation_action					
+/core-schools/champion-candidates	champion_candidates	apps.frontend.views.core_schools_views.champion_candidates_view	answers when asked				
+/core-schools/champions	champions_list	apps.frontend.views.core_schools_views.champions_list_view	answers when asked				
+/core-schools/<str:school_id>/champion-review	champion_review_drawer	apps.frontend.views.core_schools_views.champion_review_drawer	answers when asked				
+/core-schools/<str:school_id>/champion-approve	champion_approve_action	apps.frontend.views.core_schools_views.champion_approve_action	answers when asked				
+/core-schools/<str:school_id>/champion-reject	champion_reject_action	apps.frontend.views.core_schools_views.champion_reject_action	answers when asked				
+/core-schools/<str:plan_id>	core_school_detail	apps.frontend.views.extended_views.core_school_detail_view	found in the Go code				
+/projects	projects_list	apps.frontend.views.extended_views.projects_list_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, ProjectCoordinator			
+/projects/create	project_create_drawer	apps.frontend.views.extended_views.project_create_drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, ProjectCoordinator	Admin, CountryDirector, ImpactAssessment, ProjectCoordinator	
+/projects/create/action	project_create_action	apps.frontend.views.extended_views.project_create_action_view	same as /projects/create				
+/projects/filter	projects_filtered	apps.frontend.views.extended_views.projects_filtered_view	answers when asked				
+/projects/filters-drawer	projects_filters_drawer	apps.frontend.views.extended_views.projects_filters_drawer_view					
+/projects/analytics	special_projects_analytics	apps.frontend.views.extended_views.special_projects_analytics_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, ProjectCoordinator			
+/projects/planning	special_projects_planning	apps.frontend.views.extended_views.special_projects_planning_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, ProjectCoordinator			
+/projects/planning/bulk-partner	special_projects_bulk_partner	apps.frontend.views.planning_views.special_projects_bulk_partner_view	opened in the role walks		Admin, ImpactAssessment, ProjectCoordinator	ProjectCoordinator	
+/projects/planning/bulk-schedule	special_projects_bulk_schedule	apps.frontend.views.planning_views.special_projects_bulk_schedule_view	answers when asked				
+/projects/my-plan	special_projects_my_plan	apps.frontend.views.extended_views.special_projects_my_plan_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, ProjectCoordinator			
+/projects/export	project_monitoring_export_all	apps.frontend.views.oversight_views.special_project_export_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, ProjectCoordinator			
+/projects/<str:project_id>/export	project_monitoring_export	apps.frontend.views.oversight_views.special_project_export_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, ProjectCoordinator			
+/projects/monitoring	project_monitoring	apps.frontend.views.extended_views.project_monitoring_view	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead, ProjectCoordinator			
+/projects/monitoring/school	project_monitoring_school	apps.frontend.views.extended_views.project_monitoring_school_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, ProjectCoordinator		
+/projects/monitoring/withdraw	project_monitoring_withdraw	apps.frontend.views.extended_views.project_monitoring_withdraw_view	answers when asked				
+/projects/monitoring/withdraw/submit	project_monitoring_withdraw_submit	apps.frontend.views.extended_views.project_monitoring_withdraw_submit_view	same as /projects/monitoring/withdraw				
+/projects/monitoring/resolve	project_monitoring_resolve	apps.frontend.views.extended_views.project_monitoring_resolve_view	answers when asked				
+/projects/monitoring/resolve/submit	project_monitoring_resolve_submit	apps.frontend.views.extended_views.project_monitoring_resolve_submit_view	same as /projects/monitoring/resolve				
+/projects/capacity	project_capacity	apps.frontend.views.project_capacity_views.project_capacity_view	opened in the role walks	Admin, ProjectCoordinator			
+/projects/capacity/set	project_capacity_set	apps.frontend.views.project_capacity_views.project_capacity_set_view	opened in the role walks		Admin, ProjectCoordinator	Admin, ProjectCoordinator	Admin
+/projects/capacity/withdraw	project_withdraw_school	apps.frontend.views.project_capacity_views.project_withdraw_school_view	opened in the role walks		Admin, ImpactAssessment, ProjectCoordinator	ImpactAssessment	
+/projects/<str:project_id>/schools/bulk-withdraw	project_bulk_withdraw	apps.frontend.views.project_capacity_views.project_bulk_withdraw_view	opened in the role walks		Admin, ImpactAssessment, ProjectCoordinator		
+/projects/capacity/<str:capacity_id>/edit	project_capacity_edit	apps.frontend.views.project_capacity_views.project_capacity_edit_view	answers when asked				
+/projects/<str:project_id>/staff/assign	project_assign_staff_action	apps.frontend.views.extended_views.project_assign_staff_action_view					
+/projects/<str:project_id>/schools/assign	project_assign_school_action	apps.frontend.views.extended_views.project_assign_school_action_view					
+/partials/projects/<str:project_id>/schools	project_schools_partial	apps.frontend.views.extended_views.project_schools_partial					
+/projects/<str:project_id>/schools/bulk-assign-drawer	project_bulk_assign_drawer	apps.frontend.views.extended_views.project_bulk_assign_drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, ProjectCoordinator	CountryDirector, ProjectCoordinator	
+/projects/<str:project_id>/edit	project_edit_drawer	apps.frontend.views.extended_views.project_edit_drawer_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, ProjectCoordinator	CountryDirector, ProjectCoordinator	
+/projects/<str:project_id>/delete	project_delete_action	apps.frontend.views.extended_views.project_delete_action_view	opened in the role walks		Admin, CountryDirector, ImpactAssessment, ProjectCoordinator	CountryDirector, ProjectCoordinator	
+/projects/<str:project_id>	project_detail	apps.frontend.views.extended_views.project_detail_view	opened in the role walks	Admin, CountryDirector, ImpactAssessment, ProjectCoordinator			
+/debriefs	debriefs_list	apps.frontend.views.debrief_views.field_debrief_dashboard_view	opened in the role walks	Admin, CCEO, CountryDirector, HumanResources, ImpactAssessment, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalVicePresident			
+/debriefs/submit	debrief_submit	apps.frontend.views.debrief_views.field_debrief_submit_view	opened in the role walks	Admin, CCEO, CountryDirector, HumanResources, ImpactAssessment, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalVicePresident		Admin, CCEO, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator	
+/debriefs/weekly-report	debrief_weekly_report	apps.frontend.views.debrief_views.weekly_debrief_report_view	opened in the role walks	Admin, CCEO, CountryDirector, HumanResources, ImpactAssessment, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalVicePresident		CountryDirector, Program Lead, RegionalVicePresident	Admin, CountryDirector
+/debriefs/weekly-report/pdf	debrief_weekly_report_pdf	apps.frontend.views.debrief_views.weekly_debrief_report_pdf_view	opened in the role walks	Admin, CountryDirector, Program Lead			
+/debriefs/action	debrief_action	apps.frontend.views.debrief_views.field_debrief_action_view	same as /debriefs				
+/debriefs/activity-options	debrief_activity_options	apps.frontend.views.debrief_views.field_debrief_activity_options_view					
+/debriefs/<str:debrief_id>	debrief_detail	apps.frontend.views.debrief_views.field_debrief_detail_view	answers when asked				
+/completed-activities	completed_activities	apps.frontend.views.closure_views.completed_activities_view	answers when asked				
+/quality-checks	quality_checks	apps.frontend.views.extended_views.quality_checks_view	opened in the role walks	Admin, CountryDirector, Program Lead		Admin, CountryDirector	
+/escalations	escalations	apps.frontend.views.escalation_views.escalations_view	opened in the role walks	Admin, CCEO, CountryDirector, Program Lead, ProjectCoordinator, RegionalVicePresident		Admin, CCEO, CountryDirector, Program Lead, ProjectCoordinator	
+/decisions	decision_intelligence	apps.frontend.views.analytics_retired.retired_decisions	answers when asked				
+/declining-schools	declining_schools	apps.frontend.views.analytics_retired.retired_declining	answers when asked				
+/core-school-health	core_school_health	apps.frontend.views.analytics_retired.retired_core_school_health	answers when asked				
+/decision-log	decision_log	apps.frontend.views.decision_views.decision_log_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			
+/help	help	apps.help_center.views.home	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/help/search	help_search	apps.help_center.views.search	answers when asked				
+/help/getting-started	help_getting_started	apps.help_center.views.article	answers when asked				
+/help/roles/<slug:role_slug>	help_role	apps.help_center.views.role_guide	answers when asked				
+/help/workflows/<slug:workflow_slug>	help_workflow	apps.help_center.views.workflow	found in the Go code				
+/help/features/<slug:feature_slug>	help_feature	apps.help_center.views.feature	found in the Go code				
+/help/articles/<slug:slug>/print	help_print	apps.help_center.views.print_article	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/help/articles/<slug:slug>/feedback	help_feedback	apps.help_center.views.feedback	opened in the role walks		Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead	
+/help/articles/<slug:slug>	help_article	apps.help_center.views.article	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/help/categories/<slug:slug>	help_category	apps.help_center.views.category	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/help/troubleshooting	help_troubleshooting	apps.help_center.views.troubleshooting	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/help/glossary	help_glossary	apps.help_center.views.glossary	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/help/release-notes	help_release_notes	apps.help_center.views.release_notes	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/help/context	help_context	apps.help_center.views.contextual	answers when asked				
+/help/export/role/<slug:role_slug>	help_role_export	apps.help_center.views.role_manual_export	opened in the role walks	Admin, CCEO, CountryDirector, ImpactAssessment, Program Lead			
+/help/export/complete	help_complete_export	apps.help_center.views.complete_manual_export	opened in the role walks	Admin			
+/help/manage	help_manage	apps.help_center.views.manage	opened in the role walks	Admin			
+/help/manage/new	help_manage_new	apps.help_center.views.manage_article	opened in the role walks	Admin			Admin
+/help/manage/<slug:slug>	help_manage_article	apps.help_center.views.manage_article	opened in the role walks	Admin			
+/help/manage/<slug:slug>/revision	help_manage_revision	apps.help_center.views.manage_revision	opened in the role walks		Admin	Admin	
+/help/manage/<slug:slug>/<slug:action>	help_manage_transition	apps.help_center.views.manage_transition	opened in the role walks		Admin	Admin	
+/cost-settings/row/<str:key>	cost_setting_row	apps.frontend.views.finance_views.cost_setting_row_view	opened in the role walks		CountryDirector	CountryDirector	
+/cost-settings/add	cost_settings_add	apps.frontend.views.finance_views.add_linked_cost_view	opened in the role walks		CountryDirector	CountryDirector	
+/cost-settings/carry-forward	cost_settings_carry_forward	apps.frontend.views.finance_views.carry_forward_rate_card_view	answers when asked				
+/cost-settings/initialize-default	initialize_default_catalogue	apps.frontend.views.finance_views.initialize_default_catalogue_view	answers when asked				
+/org-structure	org_structure	apps.frontend.views.hr_views.org_structure_view	opened in the role walks	Admin, HumanResources			
+/workforce-planning	workforce_planning	apps.frontend.views.hr_views.workforce_planning_view	opened in the role walks	Admin, CountryDirector, HumanResources, RegionalVicePresident			
+/recruitment	recruitment	apps.frontend.views.hr_views.recruitment_view	opened in the role walks	Admin, CountryDirector, HumanResources			
+/candidate-pipeline	candidate_pipeline	apps.frontend.views.hr_views.candidate_pipeline_view	opened in the role walks	Admin, HumanResources			
+/onboarding	onboarding	apps.frontend.views.hr_views.onboarding_view	opened in the role walks	Admin, HumanResources			
+/cpd-learning	cpd_learning	apps.frontend.views.hr_views.cpd_learning_view	opened in the role walks	Admin, CountryDirector, HumanResources, Program Lead, RegionalVicePresident			
+/cpd-learning/adjust-allocation	pd_dashboard_adjust_allocation	apps.frontend.views.hr_views.pd_dashboard_adjust_allocation_view	opened in the role walks		Admin, HumanResources	Admin, HumanResources	
+/cpd-learning/action	pd_dashboard_action	apps.frontend.views.hr_views.pd_dashboard_action_view	opened in the role walks		Admin, CountryDirector, HumanResources, RegionalVicePresident	Admin, CountryDirector, HumanResources, RegionalVicePresident	
+/succession-planning	succession_planning	apps.frontend.views.hr_views.succession_planning_view	answers when asked				
+/performance-reviews	performance_reviews	apps.frontend.views.hr_views.performance_reviews_view	opened in the role walks	Admin, CountryDirector, HumanResources, Program Lead			
+/recovery-plans/new	recovery_new_drawer	apps.frontend.views.hr_programme_views.recovery_new_drawer	opened in the role walks		Admin, HumanResources, Program Lead	Admin, HumanResources, Program Lead	
+/recovery-plans/recommend	recovery_recommend	apps.frontend.views.hr_programme_views.recovery_recommend	answers when asked				
+/recovery-plans/<str:plan_id>/activate	recovery_activate	apps.frontend.views.hr_programme_views.recovery_activate					
+/recovery-plans/<str:plan_id>/outcome	recovery_outcome	apps.frontend.views.hr_programme_views.recovery_outcome					
+/recovery-plans/<str:plan_id>	recovery_drawer	apps.frontend.views.hr_programme_views.recovery_drawer	answers when asked				
+/recovery-plans	recovery_plans	apps.frontend.views.hr_views.recovery_plans_view	opened in the role walks	Admin, HumanResources, Program Lead			
+/cce-leadership/engagements/new	cce_engagement_new_drawer	apps.frontend.views.cce_leadership_views.engagement_new_drawer	opened in the role walks		RegionalProgramLead	RegionalProgramLead	
+/cce-leadership/engagements/record	cce_engagement_record	apps.frontend.views.cce_leadership_views.engagement_record	answers when asked				
+/cce-leadership/engagements/<str:engagement_id>/update	cce_engagement_update	apps.frontend.views.cce_leadership_views.engagement_update	answers when asked				
+/cce-leadership/engagements/<str:engagement_id>	cce_engagement_drawer	apps.frontend.views.cce_leadership_views.engagement_drawer	answers when asked				
+/cce-leadership/engagements	cce_engagements	apps.frontend.views.cce_leadership_views.engagements_view	opened in the role walks	Admin, RegionalProgramLead			
+/cce-leadership/feedback/<str:engagement_id>/acknowledge	cce_feedback_acknowledge	apps.frontend.views.cce_leadership_views.feedback_acknowledge	answers when asked				
+/cce-leadership/feedback/<str:engagement_id>	cce_feedback_drawer	apps.frontend.views.cce_leadership_views.feedback_drawer	answers when asked				
+/cce-leadership/feedback	cce_training_feedback	apps.frontend.views.cce_leadership_views.feedback_view	opened in the role walks	Admin, CountryDirector, Program Lead			
+/cce-leadership/reports/new	cce_report_new_drawer	apps.frontend.views.cce_leadership_views.report_new_drawer	opened in the role walks		RegionalProgramLead	RegionalProgramLead	
+/cce-leadership/reports/start	cce_report_start	apps.frontend.views.cce_leadership_views.report_start	answers when asked				
+/cce-leadership/reports/<str:report_id>/save	cce_report_save	apps.frontend.views.cce_leadership_views.report_save	answers when asked				
+/cce-leadership/reports/<str:report_id>/review	cce_report_review	apps.frontend.views.cce_leadership_views.report_review	answers when asked				
+/cce-leadership/reports/<str:report_id>	cce_report_drawer	apps.frontend.views.cce_leadership_views.report_drawer	answers when asked				
+/cce-leadership/reports	cce_reports	apps.frontend.views.cce_leadership_views.reports_view	opened in the role walks	Admin, RegionalProgramLead, RegionalVicePresident			
+/culture-engagement	culture_engagement	apps.frontend.views.hr_views.culture_engagement_view	answers when asked				
+/recruitment/new	vacancy_request_drawer	apps.frontend.views.hr_programme_views.vacancy_request_drawer	opened in the role walks		Admin, HumanResources	Admin, HumanResources	
+/recruitment/request	vacancy_request	apps.frontend.views.hr_programme_views.vacancy_request	answers when asked				
+/recruitment/<str:vacancy_id>	vacancy_drawer	apps.frontend.views.hr_programme_views.vacancy_drawer	answers when asked				
+/recruitment/<str:vacancy_id>/decide	vacancy_decide	apps.frontend.views.hr_programme_views.vacancy_decide					
+/candidate-pipeline/new	application_record_drawer	apps.frontend.views.hr_programme_views.application_record_drawer	opened in the role walks		Admin, HumanResources		Admin, HumanResources
+/candidate-pipeline/record	application_record	apps.frontend.views.hr_programme_views.application_record	answers when asked				
+/candidate-pipeline/<str:application_id>	application_drawer	apps.frontend.views.hr_programme_views.application_drawer	answers when asked				
+/candidate-pipeline/<str:application_id>/advance	application_advance	apps.frontend.views.hr_programme_views.application_advance					
+/candidate-pipeline/<str:application_id>/hire	application_hire	apps.frontend.views.hr_programme_views.application_hire					
+/onboarding/<str:plan_id>	onboarding_drawer	apps.frontend.views.hr_programme_views.onboarding_drawer	answers when asked				
+/onboarding/<str:plan_id>/record	onboarding_record	apps.frontend.views.hr_programme_views.onboarding_record	same as /onboarding/<>				
+/offboarding/new	offboarding_start_drawer	apps.frontend.views.hr_programme_views.offboarding_start_drawer	opened in the role walks		Admin, HumanResources	Admin, HumanResources	
+/offboarding/start	offboarding_start	apps.frontend.views.hr_programme_views.offboarding_start	answers when asked				
+/offboarding/<str:plan_id>	offboarding_drawer	apps.frontend.views.hr_programme_views.offboarding_drawer	answers when asked				
+/offboarding/<str:plan_id>/close	offboarding_close	apps.frontend.views.hr_programme_views.offboarding_close					
+/compensation-benefits/new	compensation_new_drawer	apps.frontend.views.hr_programme_views.compensation_new_drawer	opened in the role walks		Admin, HumanResources	Admin, HumanResources	
+/compensation-benefits/save	compensation_save	apps.frontend.views.hr_programme_views.compensation_save	answers when asked				
+/compensation-benefits/<str:staff_id>	compensation_drawer	apps.frontend.views.hr_programme_views.compensation_drawer	answers when asked				
+/health-safety	health_safety	apps.frontend.views.hr_views.health_safety_view	opened in the role walks	Admin, HumanResources			
+/health-safety/new	incident_new_drawer	apps.frontend.views.hr_programme_views.incident_new_drawer	opened in the role walks		Admin, HumanResources	Admin, HumanResources	
+/health-safety/report	incident_report	apps.frontend.views.hr_programme_views.incident_report	answers when asked				
+/health-safety/<str:incident_id>	incident_drawer	apps.frontend.views.hr_programme_views.incident_drawer	answers when asked				
+/health-safety/<str:incident_id>/advance	incident_advance	apps.frontend.views.hr_programme_views.incident_advance					
+/recognition	recognition	apps.frontend.views.hr_views.recognition_view	opened in the role walks	Admin, HumanResources			
+/recognition/new	recognition_new_drawer	apps.frontend.views.hr_programme_views.recognition_new_drawer	opened in the role walks		Admin, HumanResources	Admin, HumanResources	
+/recognition/award	recognition_award	apps.frontend.views.hr_programme_views.recognition_award					
+/pulse-surveys	pulse_surveys	apps.frontend.views.hr_views.pulse_surveys_view	opened in the role walks	Admin, HumanResources			
+/pulse-surveys/new	pulse_new_drawer	apps.frontend.views.hr_programme_views.pulse_new_drawer	opened in the role walks		Admin, HumanResources	Admin, HumanResources	
+/pulse-surveys/open	pulse_open	apps.frontend.views.hr_programme_views.pulse_open	answers when asked				
+/pulse-surveys/<str:survey_id>	pulse_results_drawer	apps.frontend.views.hr_programme_views.pulse_results_drawer	answers when asked				
+/pulse-surveys/<str:survey_id>/close	pulse_close	apps.frontend.views.hr_programme_views.pulse_close					
+/pulse/<str:survey_id>	pulse_respond	apps.frontend.views.hr_programme_views.pulse_respond	found in the Go code				
+/compliance-register/requirement	compliance_requirement_drawer	apps.frontend.views.hr_programme_views.compliance_requirement_drawer	opened in the role walks		Admin, HumanResources	Admin, HumanResources	
+/compliance-register/requirement/add	compliance_requirement_add	apps.frontend.views.hr_programme_views.compliance_requirement_add					
+/compliance-register/new	compliance_evidence_drawer	apps.frontend.views.hr_programme_views.compliance_evidence_drawer	opened in the role walks		Admin, HumanResources	Admin	HumanResources
+/compliance-register/save	compliance_evidence_save	apps.frontend.views.hr_programme_views.compliance_evidence_save	answers when asked				
+/compliance-register/<str:record_id>	compliance_record_drawer	apps.frontend.views.hr_programme_views.compliance_record_drawer	answers when asked				
+/employee-relations	employee_relations	apps.frontend.views.hr_views.employee_relations_view	opened in the role walks	Admin, HumanResources			
+/employee-relations/new	employee_relations_open_drawer	apps.frontend.views.hr_programme_views.er_open_drawer	opened in the role walks		Admin, HumanResources	Admin, HumanResources	
+/employee-relations/open	employee_relations_open	apps.frontend.views.hr_programme_views.er_open	answers when asked				
+/employee-relations/<str:case_id>	employee_relations_case	apps.frontend.views.hr_programme_views.er_case_drawer	answers when asked				
+/employee-relations/<str:case_id>/advance	employee_relations_advance	apps.frontend.views.hr_programme_views.er_advance					
+/wellness	wellness	apps.frontend.views.hr_views.wellness_view	answers when asked				
+/compensation-benefits	compensation_benefits	apps.frontend.views.hr_views.compensation_benefits_view	opened in the role walks	Admin, HumanResources			
+/payroll-readiness	payroll_readiness	apps.frontend.views.hr_views.payroll_readiness_view	answers when asked				
+/compliance-register	compliance_register	apps.frontend.views.hr_views.compliance_register_view	opened in the role walks	Admin, HumanResources			
+/policies	policies	apps.frontend.views.hr_views.policies_view	opened in the role walks	Admin, HumanResources			
+/offboarding	offboarding	apps.frontend.views.hr_views.offboarding_view	opened in the role walks	Admin, HumanResources			
+/hr-analytics	hr_analytics	apps.frontend.views.hr_views.hr_analytics_view	opened in the role walks	Admin, HumanResources			
+/hr-audit-log	hr_audit_log	apps.frontend.views.hr_views.hr_audit_log_view	opened in the role walks	Admin, HumanResources			
+/team/coaching/new	team_coaching_new_drawer	apps.frontend.views.coaching_views.coaching_new_drawer	opened in the role walks		Program Lead	Program Lead	
+/team/coaching/record	team_coaching_record	apps.frontend.views.coaching_views.coaching_record	answers when asked				
+/team/coaching/<str:record_id>/update	team_coaching_update	apps.frontend.views.coaching_views.coaching_update	same as /team/coaching/<>				
+/team/coaching/<str:record_id>/share/save	team_coaching_share	apps.frontend.views.coaching_views.coaching_share	same as /team/coaching/<>/share				
+/team/coaching/<str:record_id>/share	team_coaching_share_drawer	apps.frontend.views.coaching_views.coaching_share_drawer	answers when asked				
+/team/coaching/<str:record_id>/follow-up/save	team_coaching_follow_up	apps.frontend.views.coaching_views.coaching_follow_up	same as /team/coaching/<>/follow-up				
+/team/coaching/<str:record_id>/follow-up	team_coaching_follow_up_drawer	apps.frontend.views.coaching_views.coaching_follow_up_drawer	answers when asked				
+/team/coaching/<str:record_id>	team_coaching_drawer	apps.frontend.views.coaching_views.coaching_drawer	answers when asked				
+/team/coaching	team_coaching	apps.frontend.views.coaching_views.team_coaching_view	opened in the role walks	Admin, Program Lead			
+/my-coaching/<str:record_id>/acknowledge	my_coaching_acknowledge	apps.frontend.views.coaching_views.my_coaching_acknowledge					
+/my-coaching/<str:record_id>	my_coaching_drawer	apps.frontend.views.coaching_views.my_coaching_drawer	answers when asked				
+/my-coaching	my_coaching	apps.frontend.views.coaching_views.my_coaching_view	opened in the role walks	Admin, CCEO			
+/cce-leadership/coaching/<str:engagement_id>/acknowledge	cce_regional_coaching_acknowledge	apps.frontend.views.cce_leadership_views.regional_coaching_acknowledge	answers when asked				
+/cce-leadership/coaching/<str:engagement_id>	cce_regional_coaching_drawer	apps.frontend.views.cce_leadership_views.regional_coaching_drawer	answers when asked				
+/cce-leadership/coaching	cce_regional_coaching	apps.frontend.views.cce_leadership_views.regional_coaching_view	opened in the role walks	Program Lead			
+/cce-leadership/engagements/<str:engagement_id>/share/save	cce_engagement_share	apps.frontend.views.cce_leadership_views.engagement_share	answers when asked				
+/cce-leadership/engagements/<str:engagement_id>/share	cce_engagement_share_drawer	apps.frontend.views.cce_leadership_views.engagement_share_drawer	answers when asked				
+/cce-leadership/feedback/<str:engagement_id>/pass	cce_feedback_pass	apps.frontend.views.cce_leadership_views.feedback_pass	answers when asked				
+/performance-conversation/<str:review_id>/agree-priorities	performance_agree_priorities	apps.frontend.views.hr_views.performance_agree_priorities_view	answers when asked				
+/recovery-plans/<str:plan_id>/check-in	recovery_check_in	apps.frontend.views.hr_programme_views.recovery_check_in					
+/cpd-learning/return	pd_supervisor_return_drawer	apps.frontend.views.hr_views.pd_supervisor_return_drawer	answers when asked				
+/programme-rollout/schools	programme_rollout_schools	apps.frontend.views.programme_rollout_views.school_list_drawer	opened in the role walks		Admin, Program Lead		
+/programme-rollout	programme_rollout	apps.frontend.views.programme_rollout_views.programme_rollout_view	opened in the role walks	Admin, Program Lead			
+/pl/review-queue/<str:activity_id>/drawer	pl_review_drawer	apps.frontend.views.my_plan_views.pl_review_drawer	opened in the role walks			Admin	
+/pl/review-queue/<str:activity_id>/return-drawer	pl_return_drawer	apps.frontend.views.my_plan_views.pl_return_drawer	answers when asked				
+/priorities/guidance/new	team_guidance_new_drawer	apps.frontend.views.team_guidance_views.guidance_new_drawer	opened in the role walks		Program Lead	Program Lead	
+/priorities/guidance/record	team_guidance_record	apps.frontend.views.team_guidance_views.guidance_record	answers when asked				
+/priorities/guidance/inbox	team_guidance_inbox	apps.frontend.views.team_guidance_views.guidance_inbox_panel	answers when asked				
+/priorities/guidance/<str:guidance_id>/edit	team_guidance_edit_drawer	apps.frontend.views.team_guidance_views.guidance_edit_drawer	answers when asked				
+/priorities/guidance/<str:guidance_id>/update	team_guidance_update	apps.frontend.views.team_guidance_views.guidance_update	same as /priorities/guidance/<>				
+/priorities/guidance/<str:guidance_id>/issue/save	team_guidance_issue	apps.frontend.views.team_guidance_views.guidance_issue	same as /priorities/guidance/<>/issue				
+/priorities/guidance/<str:guidance_id>/issue	team_guidance_issue_drawer	apps.frontend.views.team_guidance_views.guidance_issue_drawer	answers when asked				
+/priorities/guidance/<str:guidance_id>/review/save	team_guidance_review	apps.frontend.views.team_guidance_views.guidance_review	same as /priorities/guidance/<>/review				
+/priorities/guidance/<str:guidance_id>/review	team_guidance_review_drawer	apps.frontend.views.team_guidance_views.guidance_review_drawer	answers when asked				
+/priorities/guidance/<str:guidance_id>/withdraw/save	team_guidance_withdraw	apps.frontend.views.team_guidance_views.guidance_withdraw	same as /priorities/guidance/<>/withdraw				
+/priorities/guidance/<str:guidance_id>/withdraw	team_guidance_withdraw_drawer	apps.frontend.views.team_guidance_views.guidance_withdraw_drawer	answers when asked				
+/priorities/guidance/<str:guidance_id>/acknowledge/save	team_guidance_acknowledge	apps.frontend.views.team_guidance_views.guidance_acknowledge	same as /priorities/guidance/<>/acknowledge				
+/priorities/guidance/<str:guidance_id>/acknowledge	team_guidance_acknowledge_drawer	apps.frontend.views.team_guidance_views.guidance_acknowledge_drawer	answers when asked				
+/priorities/guidance/<str:guidance_id>	team_guidance_drawer	apps.frontend.views.team_guidance_views.guidance_drawer	answers when asked				
+/priorities/guidance	team_guidance	apps.frontend.views.team_guidance_views.team_guidance_view	opened in the role walks	Admin, Program Lead			
+/partner-engagements/new	partner_engagement_new_drawer	apps.frontend.views.partner_engagement_views.engagement_new_drawer	opened in the role walks		CountryDirector, Program Lead	CountryDirector, Program Lead	
+/partner-engagements/record	partner_engagement_record	apps.frontend.views.partner_engagement_views.engagement_record	answers when asked				
+/partner-engagements/<str:engagement_id>/update	partner_engagement_update	apps.frontend.views.partner_engagement_views.engagement_update	same as /partner-engagements/<>				
+/partner-engagements/<str:engagement_id>/follow-up/save	partner_engagement_follow_up	apps.frontend.views.partner_engagement_views.engagement_follow_up	same as /partner-engagements/<>/follow-up				
+/partner-engagements/<str:engagement_id>/follow-up	partner_engagement_follow_up_drawer	apps.frontend.views.partner_engagement_views.engagement_follow_up_drawer	answers when asked				
+/partner-engagements/<str:engagement_id>/share/save	partner_engagement_share	apps.frontend.views.partner_engagement_views.engagement_share	same as /partner-engagements/<>/share				
+/partner-engagements/<str:engagement_id>/share	partner_engagement_share_drawer	apps.frontend.views.partner_engagement_views.engagement_share_drawer	answers when asked				
+/partner-engagements/<str:engagement_id>	partner_engagement_drawer	apps.frontend.views.partner_engagement_views.engagement_drawer	answers when asked				
+/ia/framework/	ia_framework	apps.frontend.views.ia_framework_views.framework_page	opened in the role walks	Admin, CountryDirector, ImpactAssessment		ImpactAssessment	
+/ia/framework/areas/propose	ia_framework_areas_propose	apps.frontend.views.ia_framework_views.areas_propose	answers when asked				
+/ia/framework/areas/new	ia_framework_area_new	apps.frontend.views.ia_framework_views.area_new_drawer	opened in the role walks		ImpactAssessment	ImpactAssessment	
+/ia/framework/areas/save	ia_framework_area_create	apps.frontend.views.ia_framework_views.area_save	answers when asked				
+/ia/framework/areas/<str:area_id>/	ia_framework_area_drawer	apps.frontend.views.ia_framework_views.area_drawer	opened in the role walks			ImpactAssessment	
+/ia/framework/areas/<str:area_id>/save	ia_framework_area_save	apps.frontend.views.ia_framework_views.area_save	answers when asked				
+/ia/framework/indicators/new	ia_framework_indicator_new	apps.frontend.views.ia_framework_views.indicator_new_drawer	opened in the role walks		ImpactAssessment	ImpactAssessment	
+/ia/framework/indicators/save	ia_framework_indicator_create	apps.frontend.views.ia_framework_views.indicator_save	answers when asked				
+/ia/framework/indicators/<str:indicator_id>/	ia_framework_indicator_drawer	apps.frontend.views.ia_framework_views.indicator_drawer	opened in the role walks			ImpactAssessment	
+/ia/framework/indicators/<str:indicator_id>/save	ia_framework_indicator_save	apps.frontend.views.ia_framework_views.indicator_save	answers when asked				
+/ia/framework/purposes/<str:purpose_id>/	ia_framework_purpose_drawer	apps.frontend.views.ia_framework_views.purpose_drawer	opened in the role walks		ImpactAssessment	ImpactAssessment	
+/ia/framework/purposes/<str:purpose_id>/save	ia_framework_purpose_save	apps.frontend.views.ia_framework_views.purpose_save	answers when asked				
+/ia/framework/<str:kind>/<str:record_id>/submit	ia_framework_submit_drawer	apps.frontend.views.ia_framework_views.submit_drawer	opened in the role walks			ImpactAssessment	
+/ia/framework/<str:kind>/<str:record_id>/submit/save	ia_framework_submit	apps.frontend.views.ia_framework_views.submit_action	same as /ia/framework/<>/<>/submit				
+/ia/framework/<str:kind>/<str:record_id>/review	ia_framework_review_drawer	apps.frontend.views.ia_framework_views.review_drawer	opened in the role walks			CountryDirector	
+/ia/framework/<str:kind>/<str:record_id>/review/save	ia_framework_review	apps.frontend.views.ia_framework_views.review_action	same as /ia/framework/<>/<>/review				
+/priorities/ssa-mapping/rules/<str:mapping_id>/review	ssa_mapping_rule_review_drawer	apps.frontend.views.ssa_mapping_views.rule_review_drawer	answers when asked				
+/priorities/ssa-mapping/rules/<str:mapping_id>/review/save	ssa_mapping_rule_review	apps.frontend.views.ssa_mapping_views.rule_review_action	same as /priorities/ssa-mapping/rules/<>/review				
+/priorities/ssa-mapping/<str:item_id>/history	ssa_mapping_history	apps.frontend.views.ssa_mapping_views.rule_history_drawer	opened in the role walks		Admin, CountryDirector, ImpactAssessment		
+/ssa/upload/history/	ssa_upload_history	apps.frontend.views.ssa_views.ssa_upload_history_view	opened in the role walks	Admin, ImpactAssessment			
+/ssa/verification/<str:record_id>/return-drawer	ssa_return_drawer	apps.frontend.views.ssa_views.ssa_return_drawer_view	answers when asked				
+/ia/collection/<str:school_pk>/ask-owner	ia_collection_ask_owner	apps.frontend.views.ssa_views.ia_collection_ask_owner_action	opened in the role walks		ImpactAssessment	ImpactAssessment	ImpactAssessment
+/ia/samples/<str:sample_id>/resolve	ia_sample_resolve	apps.frontend.views.ia_views.ia_sample_resolve_action	answers when asked				
+/ia/samples/<str:sample_id>/field-check	ia_sample_field_check	apps.frontend.views.ia_views.ia_sample_field_check_action	opened in the role walks			ImpactAssessment	ImpactAssessment
+/ia/school-evidence/	ia_school_evidence	apps.frontend.views.ia_school_evidence_views.school_evidence_page	opened in the role walks	Admin, CountryDirector, ImpactAssessment			ImpactAssessment
+/ia/school-evidence/learning/upload	ia_school_evidence_learning_upload	apps.frontend.views.ia_school_evidence_views.learning_upload_action					
+/ia/school-evidence/learning/template.csv	ia_school_evidence_learning_template	apps.frontend.views.ia_school_evidence_views.learning_template_csv	found in the Go code				
+/ia/school-evidence/edtech/<str:deployment_id>/check	ia_school_evidence_check_drawer	apps.frontend.views.ia_school_evidence_views.check_drawer	answers when asked				
+/ia/school-evidence/edtech/<str:deployment_id>/check/save	ia_school_evidence_check_create	apps.frontend.views.ia_school_evidence_views.check_create_action	answers when asked				
+/ia/school-evidence/<str:kind>/new	ia_school_evidence_new	apps.frontend.views.ia_school_evidence_views.new_drawer	opened in the role walks		ImpactAssessment	ImpactAssessment	
+/ia/school-evidence/<str:kind>/save	ia_school_evidence_create	apps.frontend.views.ia_school_evidence_views.create_action	same as /ia/school-evidence/<>/new				
+/ia/school-evidence/<str:kind>/<str:record_id>/	ia_school_evidence_record	apps.frontend.views.ia_school_evidence_views.record_drawer	opened in the role walks		ImpactAssessment	ImpactAssessment	
+/ia/school-evidence/<str:kind>/<str:record_id>/decide	ia_school_evidence_decide	apps.frontend.views.ia_school_evidence_views.decide_action					
+/ia/school-evidence/<str:kind>/<str:record_id>/correct	ia_school_evidence_correct	apps.frontend.views.ia_school_evidence_views.correct_action					
+/my-plan/<str:activity_id>/learning-results	onetest_results_drawer	apps.frontend.views.ia_school_evidence_views.onetest_results_drawer	answers when asked				
+/my-plan/<str:activity_id>/learning-results/save	onetest_results_save	apps.frontend.views.ia_school_evidence_views.onetest_results_save	answers when asked				
+/ia/stories/	ia_stories	apps.frontend.views.ia_stories_views.stories_page	opened in the role walks	Admin, CountryDirector, ImpactAssessment			
+/ia/stories/<str:story_id>/	ia_story_drawer	apps.frontend.views.ia_stories_views.story_drawer					
+/ia/stories/<str:story_id>/decide	ia_story_decide	apps.frontend.views.ia_stories_views.story_decide					
+/ia/learning/	ia_learning	apps.frontend.views.ia_learning_views.learning_page	opened in the role walks	Admin, CountryDirector, ImpactAssessment			
+/ia/learning/findings/new	ia_learning_finding_new	apps.frontend.views.ia_learning_views.finding_new_drawer					
+/ia/learning/findings/save	ia_learning_finding_create	apps.frontend.views.ia_learning_views.finding_create	same as /ia/learning/findings				
+/ia/learning/findings/<str:finding_id>/	ia_learning_finding	apps.frontend.views.ia_learning_views.finding_drawer					
+/ia/learning/findings/<str:finding_id>/update	ia_learning_finding_update	apps.frontend.views.ia_learning_views.finding_update					
+/ia/learning/findings/<str:finding_id>/review	ia_learning_finding_review	apps.frontend.views.ia_learning_views.finding_review					
+/ia/learning/findings/<str:finding_id>/revise	ia_learning_finding_revise	apps.frontend.views.ia_learning_views.finding_revise					
+/ia/lending-evidence/	ia_lending_evidence	apps.frontend.views.ia_lending_views.lending_evidence_page	opened in the role walks	Admin, CountryDirector, ImpactAssessment			
+/ia/lending-evidence/use/<str:allocation_id>/	ia_lending_use	apps.frontend.views.ia_lending_views.use_drawer					
+/ia/lending-evidence/use/<str:allocation_id>/verify	ia_lending_use_verify	apps.frontend.views.ia_lending_views.use_verify					
+/ia/lending-evidence/enrolment/<str:snapshot_id>/	ia_lending_enrolment	apps.frontend.views.ia_lending_views.enrolment_drawer					
+/ia/lending-evidence/enrolment/<str:snapshot_id>/verify	ia_lending_enrolment_verify	apps.frontend.views.ia_lending_views.enrolment_verify					
+/ia/lending-evidence/outputs/<str:output_id>/	ia_lending_output	apps.frontend.views.ia_lending_views.output_drawer					
+/ia/lending-evidence/outputs/<str:output_id>/verify	ia_lending_output_verify	apps.frontend.views.ia_lending_views.output_verify					
+/ia/lending-evidence/teachers/<str:beneficiary_id>/	ia_lending_teacher	apps.frontend.views.ia_lending_views.teacher_drawer					
+/ia/lending-evidence/teachers/<str:beneficiary_id>/verify	ia_lending_teacher_verify	apps.frontend.views.ia_lending_views.teacher_verify					
+/ia/lending-evidence/conclusions/<str:assessment_id>/	ia_lending_conclusion	apps.frontend.views.ia_lending_views.conclusion_drawer					
+/ia/lending-evidence/conclusions/<str:assessment_id>/prepare	ia_lending_conclusion_prepare	apps.frontend.views.ia_lending_views.conclusion_prepare					
+/ia/lending-evidence/conclusions/<str:assessment_id>/verify	ia_lending_conclusion_verify	apps.frontend.views.ia_lending_views.conclusion_verify					
+/ia/impact-reports/	ia_impact_reports	apps.frontend.views.impact_report_views.register_page	opened in the role walks	Admin, CountryDirector, ImpactAssessment, RegionalVicePresident			
+/ia/impact-reports/new	ia_impact_report_new	apps.frontend.views.impact_report_views.report_new_drawer	opened in the role walks		ImpactAssessment	ImpactAssessment	
+/ia/impact-reports/create	ia_impact_report_create	apps.frontend.views.impact_report_views.report_create	same as /ia/impact-reports				
+/ia/impact-reports/<str:report_id>/	ia_impact_report	apps.frontend.views.impact_report_views.report_detail	answers when asked				
+/ia/impact-reports/<str:report_id>/edit	ia_impact_report_edit	apps.frontend.views.impact_report_views.report_edit_drawer	answers when asked				
+/ia/impact-reports/<str:report_id>/update	ia_impact_report_update	apps.frontend.views.impact_report_views.report_update	same as /ia/impact-reports/<>				
+/ia/impact-reports/<str:report_id>/submit	ia_impact_report_submit	apps.frontend.views.impact_report_views.report_submit	same as /ia/impact-reports/<>				
+/ia/impact-reports/<str:report_id>/withdraw	ia_impact_report_withdraw	apps.frontend.views.impact_report_views.report_withdraw					
+/ia/impact-reports/<str:report_id>/correct	ia_impact_report_correct	apps.frontend.views.impact_report_views.report_correct					
+/ia/impact-reports/<str:report_id>/review	ia_impact_report_review	apps.frontend.views.impact_report_views.review_drawer	answers when asked				
+/ia/impact-reports/<str:report_id>/review/save	ia_impact_report_review_save	apps.frontend.views.impact_report_views.review_save	same as /ia/impact-reports/<>/review				
+/ia/impact-reports/<str:report_id>/recommendations/new	ia_impact_report_recommendation_new	apps.frontend.views.impact_report_views.recommendation_new_drawer	answers when asked				
+/ia/impact-reports/<str:report_id>/recommendations/create	ia_impact_report_recommendation_create	apps.frontend.views.impact_report_views.recommendation_create	answers when asked				
+/ia/impact-reports/<str:report_id>/recommendations/<str:recommendation_id>/	ia_impact_report_recommendation	apps.frontend.views.impact_report_views.recommendation_drawer	answers when asked				
+/ia/impact-reports/<str:report_id>/recommendations/<str:recommendation_id>/respond	ia_impact_report_recommendation_respond	apps.frontend.views.impact_report_views.recommendation_respond					
+/ia/impact-reports/<str:report_id>/recommendations/<str:recommendation_id>/remove	ia_impact_report_recommendation_remove	apps.frontend.views.impact_report_views.recommendation_remove	answers when asked				
+/ia/impact-reports/<str:report_id>/release/leadership	ia_impact_report_release_leadership	apps.frontend.views.impact_report_views.release_leadership					
+/ia/impact-reports/<str:report_id>/release/schools	ia_impact_report_release_schools	apps.frontend.views.impact_report_views.schools_drawer	answers when asked				
+/ia/impact-reports/<str:report_id>/release/schools/save	ia_impact_report_release_schools_save	apps.frontend.views.impact_report_views.schools_release	same as /ia/impact-reports/<>/release/schools				
+/ia/impact-reports/<str:report_id>/release/donor	ia_impact_report_release_donor	apps.frontend.views.impact_report_views.donor_drawer	answers when asked				
+/ia/impact-reports/<str:report_id>/release/donor/request	ia_impact_report_release_donor_request	apps.frontend.views.impact_report_views.donor_request					
+/ia/impact-reports/<str:report_id>/releases/<str:release_id>/	ia_impact_report_release	apps.frontend.views.impact_report_views.release_drawer	answers when asked				
+/ia/impact-reports/<str:report_id>/releases/<str:release_id>/decide	ia_impact_report_release_decide	apps.frontend.views.impact_report_views.release_decide					
+/ia/impact-reports/<str:report_id>/releases/<str:release_id>/download	ia_impact_report_release_download	apps.frontend.views.impact_report_views.release_download	found in the Go code				
+/ia/impact-reports/<str:report_id>/annex.csv	ia_impact_report_annex	apps.frontend.views.impact_report_views.annex_download					
+/impact-briefs/<str:release_id>/	impact_brief	apps.frontend.views.impact_report_views.brief_page	found in the Go code				
+/impact-briefs/<str:release_id>/shared	impact_brief_shared	apps.frontend.views.impact_report_views.brief_shared					
+/	index	apps.frontend.views.auth_views.login_view	opened in the role walks	Accountant, Admin, AssociateCountryDirector, BusinessTransformationOfficer, CCEO, ClusterLeader, CountryDirector, HumanResources, ImpactAssessment, MfiLoanOfficer, MfiPartnerAdmin, OnlineTrainingCoordinator, PartnerAdmin, PartnerFieldOfficer, Program Lead, ProjectCoordinator, RegionalEducationTechnologyLead, RegionalProgramLead, RegionalVicePresident			

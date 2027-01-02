@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -23,7 +24,7 @@ const (
 
 // enrolledZone is settings.TIME_ZONE, the zone an enrolment's day is read in.
 var enrolledZone = func() *time.Location {
-	zone, err := time.LoadLocation("Africa/Kampala")
+	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		panic(fmt.Sprintf("projectcapacity: loading the zone: %v", err))
 	}

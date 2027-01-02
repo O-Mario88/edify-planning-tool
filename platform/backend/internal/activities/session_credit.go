@@ -36,13 +36,16 @@ func (s *Service) sessionCredits(ctx context.Context, tx pgx.Tx, gp *groupPlan) 
 		return nil, fmt.Errorf("activities: reading the invited Core schools: %w", err)
 	}
 	open := []school{}
+	asked := make([]visitgate.School, len(core))
+	for i, sc := range core {
+		asked[i] = visitgate.School{ID: sc.ID, Code: sc.Code, Name: sc.Name, Type: sc.Type}
+	}
+	splits, err := visitgate.SplitsOf(ctx, tx, schoolprofile.GateRules(), asked, row.fy, schooldirectory.OperationalFY(gp.now))
+	if err != nil {
+		return nil, err
+	}
 	for _, sc := range core {
-		split, err := visitgate.SplitOf(ctx, tx, schoolprofile.GateRules(), visitgate.School{ID: sc.ID, Code: sc.Code, Name: sc.Name, Type: sc.Type},
-			row.fy, schooldirectory.OperationalFY(gp.plan.now))
-		if err != nil {
-			return nil, err
-		}
-		if !split.HasPackage || split.StaffTrainings < coreSideCap {
+		if split := splits[sc.ID]; !split.HasPackage || split.StaffTrainings < coreSideCap {
 			open = append(open, sc)
 		}
 	}

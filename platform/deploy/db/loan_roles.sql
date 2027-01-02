@@ -79,7 +79,7 @@ GRANT SELECT (id, transaction_id, installment_id, component, amount) ON bt_repay
 -- Handing an approved application over to the ledger: the school's open
 -- Business Transformation case, its referral, and the lender's facilities.
 GRANT SELECT (id, school_id, status, closed_at, deleted_at) ON bt_case TO edify_gateway_ro;
-GRANT SELECT (id, case_id, mfi_id, purpose_id, status, deleted_at) ON bt_finance_referral TO edify_gateway_ro;
+GRANT SELECT (id, case_id, mfi_id, purpose_id, status, deleted_at, requested_amount, created_at) ON bt_finance_referral TO edify_gateway_ro;
 GRANT SELECT (id, mfi_id, name, status, currency, approved_amount) ON bt_funding_facility TO edify_gateway_ro;
 GRANT SELECT (id, loan_id, facility_id, amount, status) ON bt_funding_facility_allocation TO edify_gateway_ro;
 GRANT SELECT (active) ON bt_loan_purpose TO edify_gateway_ro;

@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	registry "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/country"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -173,25 +174,6 @@ func btOfficerTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 	return append(out, gap...), err
 }
 
-// btOfficerGuard is whether the sections Go does not build have rows.
-func btOfficerGuard(ctx context.Context, s *Service, schools []string) (bool, error) {
-	if found, err := btRiskGuard(ctx, s, schools); err != nil || found {
-		return found, err
-	}
-	return s.exists(ctx, `SELECT 1 FROM bt_loan_purpose_proposal WHERE status = $1`, rules.PCBT.BTPurposeRequested)
-}
-
-// btRiskGuard is whether the repayment risks or loan-use concerns the
-// officer and the Country Director review (not built in Go) have rows.
-func btRiskGuard(ctx context.Context, s *Service, schools []string) (bool, error) {
-	pc := rules.PCBT
-	return s.exists(ctx, `
-SELECT 1 FROM bt_repayment_snapshot WHERE loan_id IN (`+btLoanScope+`) AND status = ANY($2)
-UNION ALL SELECT 1 FROM bt_loan_use_result u INNER JOIN bt_loan_verification_requirement q ON q.id = u.requirement_id
-  WHERE q.loan_id IN (`+btLoanScope+`) AND u.finding = ANY($3) AND u.concern_reviewed_at IS NULL`,
-		schools, pc.BTRepaymentRiskStatuses, pc.BTConcernFindings)
-}
-
 // btDirectorTodos is _business_transformation_todos for the Country
 // Director: repayment risks, loan-use concerns, loan-use verification visits
 // to schedule, and the geographic financing gap.
@@ -225,7 +207,8 @@ FROM district d INNER JOIN region g ON g.id = d.region_id
 WHERE EXISTS (SELECT 1 FROM school s WHERE s.district_id = d.id AND s.deleted_at IS NULL AND s.operational_status = ANY($1))
   AND NOT EXISTS (SELECT 1 FROM school s INNER JOIN bt_mfi_loan l ON l.school_id = s.id
     WHERE s.district_id = d.id AND s.deleted_at IS NULL AND l.status = ANY($2))
-ORDER BY g.name ASC, d.name ASC LIMIT $3`, pc.BTEligibleSchoolStatuses, pc.BTDisbursedLoanStatuses, btGapDistrictLimit)
+  AND ($4::text[] IS NULL OR g.id IN `+registry.RegionsIn("$4")+`)
+ORDER BY g.name ASC, d.name ASC LIMIT $3`, pc.BTEligibleSchoolStatuses, pc.BTDisbursedLoanStatuses, btGapDistrictLimit, r.theirCountry())
 	if err != nil {
 		return nil, err
 	}
@@ -340,88 +323,4 @@ ORDER BY q.due_date ASC LIMIT $3`, schools, rules.LoanFieldVerificationStates, b
 		}
 		return t, err
 	})
-}
-
-// learningTodos is learning_todos for a Business Transformation officer:
-// loan impact conclusions due for them to prepare, and those returned to
-// them. Anyone else passes on (IA and the Country Director review findings
-// and verify conclusions, which Go does not build; IA's guard dispatches
-// here for every other role, ia.go).
-func learningTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
-	if r.role != btRole {
-		return nil, errPassOn
-	}
-	pc := rules.PCBT
-	loans := `SELECT id FROM bt_mfi_loan WHERE deleted_at IS NULL`
-	args := []any{pc.BTIAVerified, r.today, learningRowScanLimit}
-	switch {
-	case contains(pc.BTImpactCountryBoundRoles, r.role):
-		if r.scope.CountryScope && r.scope.Country != "" {
-			loans += ` AND school_id IN (SELECT s.id FROM school s INNER JOIN region g ON g.id = s.region_id WHERE g.country = $4)`
-			args = append(args, r.scope.Country)
-		}
-	case !contains(pc.BTImpactCountryRoles, r.role):
-		return nil, errPassOn
-	}
-	rows, err := s.db.Query(ctx, `
-SELECT due_date, COALESCE(ia_status, ''), prepared_by, prepared_at, updated_at
-FROM bt_loan_impact_assessment
-WHERE loan_id IN (`+loans+`) AND ia_status IS DISTINCT FROM $1 AND (due_date <= $2 OR prepared_at IS NOT NULL)
-ORDER BY due_date ASC LIMIT $3`, args...)
-	if err != nil {
-		return nil, err
-	}
-	type conclusion struct {
-		due, updated time.Time
-		status       string
-		preparedBy   *string
-		preparedAt   *time.Time
-	}
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (conclusion, error) {
-		var c conclusion
-		return c, row.Scan(&c.due, &c.status, &c.preparedBy, &c.preparedAt, &c.updated)
-	})
-	if err != nil {
-		return nil, err
-	}
-	var prepare, returned []time.Time
-	for _, c := range list {
-		due := *dateOf(c.due)
-		unprepared := c.preparedAt == nil || c.preparedBy == nil || *c.preparedBy == "" || *c.preparedBy == pc.BTLegacyPreparer
-		switch {
-		case c.status == pc.BTIAPending && unprepared && !due.After(r.today):
-			prepare = append(prepare, due)
-		case c.status == pc.BTIAReturned && c.preparedBy != nil && *c.preparedBy == r.p.UserID:
-			local := c.updated.In(zone)
-			returned = append(returned, time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC))
-		}
-	}
-	var out []todo
-	if len(prepare) > 0 {
-		out = append(out, learningRow("bt-impact-conclusions-prepare", "Prepare "+plural(len(prepare), "loan impact conclusion"),
-			"Prepare Conclusions", prepare, r.today))
-	}
-	if len(returned) > 0 {
-		out = append(out, learningRow("bt-impact-conclusions-returned", "Correct "+plural(len(returned), "loan impact conclusion")+" returned to you",
-			"Correct Conclusions", returned, r.today))
-	}
-	return out, nil
-}
-
-// learningRow is learning_todos._row for one of the officer's queues.
-func learningRow(key, title, action string, days []time.Time, today time.Time) todo {
-	oldest := days[0]
-	for _, d := range days[1:] {
-		if d.Before(oldest) {
-			oldest = d
-		}
-	}
-	t := todo{ID: key, Title: title, Category: btCategory, Priority: "high", StatusKey: "waiting_me", Actionable: true,
-		Linked: strconv.Itoa(len(days)) + " waiting", ActionLabel: action,
-		ActionURL: "/business-transformation/impact-reports", Shape: "/business-transformation/impact-reports", Due: &oldest,
-		StatusLabel: "Waiting on Me", StatusTone: "warning", DueLabel: "Oldest " + dayMonth(oldest), DueTone: "neutral"}
-	if int(today.Sub(oldest)/(24*time.Hour)) > learningLateDays {
-		t.Priority, t.StatusKey, t.StatusLabel, t.StatusTone, t.DueTone = "critical", "overdue", "Overdue", "danger", "danger"
-	}
-	return t
 }

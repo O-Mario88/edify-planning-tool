@@ -60,7 +60,9 @@ func TestPageQueryTakesTheKeysTheFeedPasses(t *testing.T) {
 		{"g1_page", true},
 		{"1page", false},
 		{"Page", false},
-		{"page-2", false},
+		{"rec_intervention-schools", true}, // a profile's record table by its key
+		{"-page", false},
+		{"page 2", false},
 		{"a2345678901234567890123456789012345678901", false},
 	}
 	for _, c := range cases {

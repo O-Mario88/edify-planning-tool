@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/closedschools"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolprofile"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/visitgate"
@@ -80,7 +81,7 @@ func (b *sqlb) arg(v any) string {
 
 // localDay is a timestamp's day where the platform works (TIME_ZONE,
 // Africa/Nairobi: Django's __date).
-const localDay = `(a.scheduled_date AT TIME ZONE 'Africa/Nairobi')::date`
+var localDay = `(a.scheduled_date AT TIME ZONE '` + homecountry.ZoneName + `')::date`
 
 // inRange is _scheduled_in_range: the planned date, else the scheduled day.
 func inRange(b *sqlb, start, end time.Time) string {

@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/activities"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/cuid"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 )
 
@@ -21,7 +22,7 @@ const CompensationPath = "/compensation-benefits"
 
 // The compensation form's choices.
 var (
-	Currencies           = []Choice{{"UGX", "UGX"}, {"KES", "KES"}, {"RWF", "RWF"}, {"TZS", "TZS"}, {"USD", "USD"}}
+	Currencies           = []Choice{{homecountry.Currency, homecountry.Currency}, {"KES", "KES"}, {"RWF", "RWF"}, {"TZS", "TZS"}, {"USD", "USD"}}
 	MedicalCovers        = []Choice{{"none", "No medical cover"}, {"individual", "Individual"}, {"family", "Employee and family"}}
 	CompensationStatuses = []Choice{{"HR Review", "In HR review"}, {"Approved", "Approved"}}
 )
@@ -124,11 +125,11 @@ func (f Forms) SaveCompensation(ctx context.Context, p auth.Principal, values ma
 		switch {
 		case created:
 			// get_or_create: the model's defaults, written at once.
-			c = compensation{id: cuid.New(), currency: "UGX", medical: "none", status: "HR Review",
+			c = compensation{id: cuid.New(), currency: homecountry.Currency, medical: "none", status: "HR Review",
 				base: pydecimal.Zero(), allowances: pydecimal.Zero()}
 			if _, err := tx.Exec(ctx, `INSERT INTO hr_compensation (id, created_at, updated_at, salary_band, base_salary, allowances,
   benefits_tier, bank_name, account_number, status, staff_id, currency, effective_date, medical_cover, next_review_date, other_benefits,
-  pension_scheme) VALUES ($1, $2, $2, NULL, 0, 0, NULL, NULL, NULL, 'HR Review', $3, 'UGX', NULL, 'none', NULL, '', '')`,
+  pension_scheme) VALUES ($1, $2, $2, NULL, 0, 0, NULL, NULL, NULL, 'HR Review', $3, '`+homecountry.Currency+`', NULL, 'none', NULL, '', '')`,
 				c.id, now, s.id); err != nil {
 				return fmt.Errorf("hrforms: making the compensation record: %w", err)
 			}
@@ -148,7 +149,7 @@ func (f Forms) SaveCompensation(ctx context.Context, p auth.Principal, values ma
 		}
 		currency := values["currency"]
 		if currency == "" {
-			currency = "UGX"
+			currency = homecountry.Currency
 		}
 		currency = strings.ToUpper(strings.TrimSpace(currency))
 		if r := []rune(currency); len(r) > 8 {

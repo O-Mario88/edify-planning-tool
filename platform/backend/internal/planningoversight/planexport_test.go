@@ -15,14 +15,14 @@ func TestPlanExportReadsTheFormatAndFiltersAsTheView(t *testing.T) {
 			t.Errorf("wantsExcel(%q) = %v, want %v", query, got, want)
 		}
 	}
-	for query, want := range map[string]bool{
-		"": false, "status=completed": false, "activity_type=planned": false, "activity_type=all": false,
-		"activity_type=school_visit": true, "district_id=d1": true, "risk=any": true, "context=x": true,
-		"district_id=%20": false,
+	for query, want := range map[string]string{
+		"": "", "status=completed": "", "activity_type=planned": "", "activity_type=all": "",
+		"activity_type=school_visit": "&activity_type=school_visit", "district_id=d1": "&district_id=d1",
+		"risk=any&status=scheduled": "&risk=any", "district_id=%20": "",
 	} {
 		q, _ := url.ParseQuery(query)
-		if got := hasAdvancedFilter(q); got != want {
-			t.Errorf("hasAdvancedFilter(%q) = %v, want %v", query, got, want)
+		if got := exportFilters(q).query(); got != want {
+			t.Errorf("exportFilters(%q) = %q, want %q", query, got, want)
 		}
 	}
 }

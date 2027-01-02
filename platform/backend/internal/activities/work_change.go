@@ -294,6 +294,14 @@ func (s *Service) movePlanInTx(ctx context.Context, tx pgx.Tx, pl *movePlan, a *
 	if status != a.status || batch != a.batchID || count != a.count {
 		return refuse("This activity changed while you were moving it. Open it again.")
 	}
+	var end *string
+	if a.end != nil {
+		day := pl.newDay.AddDate(0, 0, int(dateOnly(*a.end).Sub(dateOnly(a.plannedDate)).Hours()/24)).Format(time.DateOnly)
+		end = &day
+	}
+	if err := openUntil(ctx, tx, pl.newDay, end); err != nil {
+		return err
+	}
 	if err := reserveForMove(ctx, tx, a.id, pl.fy, pl.now); err != nil {
 		return err
 	}
@@ -308,11 +316,6 @@ func (s *Service) movePlanInTx(ctx context.Context, tx pgx.Tx, pl *movePlan, a *
 			return err
 		}
 		pl.newBatch = joined
-	}
-	var end *string
-	if a.end != nil {
-		day := pl.newDay.AddDate(0, 0, int(dateOnly(*a.end).Sub(dateOnly(a.plannedDate)).Hours()/24)).Format(time.DateOnly)
-		end = &day
 	}
 	if _, err := tx.Exec(ctx, `UPDATE activity SET scheduled_date = $2, fy = $3, quarter = $4, planned_date = $5, planned_month = $6,
   planned_week = $7, reschedule_count = reschedule_count + 1, last_reason = $8, status = 'rescheduled',

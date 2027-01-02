@@ -7,6 +7,7 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/plreview"
 )
 
@@ -57,23 +58,27 @@ func readInvoice(c *desk.Call, locked bool) (*invoice, error) {
 
 // reviewer is the PL stage's gate: the state, then _pl_may_act.
 func (s *Service) reviewer(c *desk.Call, i *invoice) error {
+	var leads map[string][]string
+	if c.Is(lead) && i.Lead == "" {
+		var err error
+		if leads, err = s.visits.InvoiceLeads(c, i.ID); err != nil {
+			return err
+		}
+	}
+	return i.reviewed(c, leads[i.ID])
+}
+
+// reviewed is reviewer with the Leads of the invoice's schools at hand, for
+// one that names no Lead of its own.
+func (i *invoice) reviewed(c *desk.Call, leads []string) error {
 	if i.Status != "submitted_to_pl" {
 		return desk.Refuse("This invoice is not awaiting PL confirmation.")
 	}
-	if c.Is(accountant, director, "Admin") {
-		return nil
+	if i.Lead != "" {
+		leads = []string{i.LeadUser}
 	}
-	if c.Is(lead) {
-		leads := []string{i.LeadUser}
-		if i.Lead == "" {
-			var err error
-			if leads, err = s.visits.InvoiceLeads(c, i.ID); err != nil {
-				return err
-			}
-		}
-		if desk.Among(c.Person.UserID, leads...) {
-			return nil
-		}
+	if c.Is(accountant, director, "Admin") || c.Is(lead) && desk.Among(c.Person.UserID, leads...) {
+		return nil
 	}
 	return desk.Refuse("This invoice belongs to another Program Lead's team.")
 }
@@ -186,7 +191,88 @@ func (s *Service) payInvoice(c *desk.Call) (desk.Answer, error) {
 	}
 	i.tellPartner(c, "partner_invoice_paid", "Your invoice has been paid",
 		ugx(total)+" was paid against your invoice for "+i.period()+". Check your account.")
-	return desk.Answer{Message: fmt.Sprintf("Invoice paid — %d UGX to the partner.", total)}, nil
+	return desk.Answer{Message: fmt.Sprintf("Invoice paid — %d "+homecountry.Currency+" to the partner.", total)}, nil
+}
+
+// calledOff are the pieces of a confirmed invoice's work that were cancelled
+// or rejected after it was sent, and how many pieces it has.
+func (i *invoice) calledOff(c *desk.Call) (off []string, all int, err error) {
+	rows, err := desk.Rows[struct {
+		Name string
+		Off  bool
+	}](c, `SELECT COALESCE(NULLIF(a.activity_name_snapshot, ''), REPLACE(a.activity_type, '_', ' ')) || COALESCE(' · ' || sc.name, ''),
+  a.status IN ('cancelled', 'rejected') OR a.deleted_at IS NOT NULL
+  FROM partner_invoice_item it JOIN activity a ON a.id = it.activity_id LEFT JOIN school sc ON sc.id = a.school_id
+  WHERE it.invoice_id = $1 ORDER BY it.created_at, it.id`, i.ID)
+	for _, r := range rows {
+		if r.Off {
+			off = append(off, r.Name)
+		}
+	}
+	return off, len(rows), err
+}
+
+// voidable is why an invoice may not be voided, or its cancelled work.
+func (i *invoice) voidable(c *desk.Call) (off []string, all int, err error) {
+	if !c.May(payAct) {
+		return nil, 0, desk.Refuse(unauthorized)
+	}
+	if i.Status != "confirmed_by_pl" {
+		return nil, 0, desk.Refuse("Only an invoice waiting to be paid can be voided.")
+	}
+	if off, all, err = i.calledOff(c); err == nil && len(off) == 0 {
+		err = desk.Refuse("None of this invoice's work was cancelled. Pay it, or ask the Program Lead about it.")
+	}
+	return off, all, err
+}
+
+func (s *Service) voidInvoiceDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
+	i, err := readInvoice(c, false)
+	if err != nil {
+		return nil, err
+	}
+	off, all, err := i.voidable(c)
+	if err != nil {
+		return nil, err
+	}
+	said := "This invoice's work was cancelled: " + strings.Join(off, "; ") + "."
+	if len(off) < all {
+		said += fmt.Sprintf(" The other %d can go on a new invoice from the partner.", all-len(off))
+	}
+	return desk.Form("Void Invoice", i.Partner+" · "+i.period(), "Void Invoice", desk.Facts("Invoice", i.typeName(), "Payable", ugx(i.Payable)),
+		desk.Note(said+" Nothing is paid. The partner is told why, and this cannot be undone.", "warning"),
+		desk.Area("reason", "Reason", "", true, 512, "What the partner should know…")), nil
+}
+
+// voidInvoice takes an invoice whose work was cancelled off the payable list
+// (the owner's rule, 2026-12-26: the accountant does it, with a reason).
+func (s *Service) voidInvoice(c *desk.Call) (desk.Answer, error) {
+	reason := c.Values.Text("reason")
+	if reason == "" {
+		return desk.Answer{}, desk.Refuse(noReason)
+	}
+	i, err := readInvoice(c, true)
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	off, all, err := i.voidable(c)
+	if err != nil {
+		return desk.Answer{}, err
+	}
+	if _, err := c.Exec(`SELECT gateway_money_desk.void_invoice($1, $2, $3)`, i.ID, cut(reason, 512), c.Now); err != nil {
+		return desk.Answer{}, err
+	}
+	if err := c.Audit("partner_invoice.void", "PartnerInvoice", i.ID,
+		map[string]any{"reason": reason, "payable_amount": i.Payable, "cancelled_work": len(off), "work": all}); err != nil {
+		return desk.Answer{}, err
+	}
+	next := ""
+	if len(off) < all {
+		next = " Send a new invoice for the work that was done."
+	}
+	i.tellPartner(c, "partner_invoice_voided", "Your invoice was voided",
+		"Your "+i.typeName()+" for "+i.period()+" was voided because its work was cancelled: "+strings.TrimRight(reason, ". ")+"."+next)
+	return desk.Answer{Message: "Invoice voided. The partner was told why."}, nil
 }
 
 // work is an activity as its partner's payment reads it.
@@ -263,11 +349,11 @@ func (w *work) refusal(p payment) string {
 	case early && w.Planned/2 <= 0:
 		return "This activity has no planned budget to advance."
 	case early && p.Amount != w.Planned/2:
-		return fmt.Sprintf("The MOU advance is exactly 50%% of the planned activity cost — %d UGX for this activity.", w.Planned/2)
+		return fmt.Sprintf("The MOU advance is exactly 50%% of the planned activity cost — %d "+homecountry.Currency+" for this activity.", w.Planned/2)
 	case !early && left <= 0:
 		return "Nothing remains to clear on this activity — the planned budget is already fully paid."
 	case !early && (p.Amount <= 0 || p.Amount > left):
-		return fmt.Sprintf("Partner clearance must be positive and within the remaining balance of %d UGX (planned %d, already paid %d).", left, w.Planned, w.Paid)
+		return fmt.Sprintf("Partner clearance must be positive and within the remaining balance of %d "+homecountry.Currency+" (planned %d, already paid %d).", left, w.Planned, w.Paid)
 	case w.Clash:
 		return "This activity already has money released through the advance channel — settle that accountability instead of issuing a " +
 			"partner payment for the same cost lines."
@@ -302,7 +388,7 @@ func (s *Service) payPartner(c *desk.Call, p payment) (string, error) {
 	if p.Type == "advance" {
 		kind = "50% MOU Advance"
 	}
-	line := fmt.Sprintf("Paid partner %s %d UGX (%s) via %s (Ref: %s).", p.Partner, p.Amount, kind, p.Method, p.Reference)
+	line := fmt.Sprintf("Paid partner %s %d "+homecountry.Currency+" (%s) via %s (Ref: %s).", p.Partner, p.Amount, kind, p.Method, p.Reference)
 	var id string
 	if _, err := c.One(`SELECT gateway_money_desk.pay_partner($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 		[]any{p.Activity, p.Partner, p.Type, p.Amount, p.Method, p.Reference, c.Person.UserID, p.Notes, w.Facilitated, line, c.Now}, &id); err != nil {
@@ -343,7 +429,7 @@ func (s *Service) partnerDrawer(c *desk.Call, id string) (*screensv1.PageDrawer,
 	}
 	return desk.Form("Clear partner payment", w.PartnerName, "Clear payment",
 		hinted(desk.Input("text", "netsuite_id", "NetSuite expense or bill ID", "", true), "e.g. EXP-100458"),
-		desk.Input("number", "amount", "Amount paid (UGX)", itoa(max(w.Planned-w.Paid, 0)), true),
+		desk.Input("number", "amount", "Amount paid ("+homecountry.Currency+")", itoa(max(w.Planned-w.Paid, 0)), true),
 		hinted(desk.Input("text", "reference", "Payment or bank reference", "", true), "e.g. Bank transfer code")), nil
 }
 

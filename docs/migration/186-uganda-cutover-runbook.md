@@ -30,6 +30,19 @@ EDIFY_MIGRATE_DATABASE_URL="postgresql://<admin>@<staging-host>:25060/<db>?sslmo
   go run ./cmd/schemactl migrate --schema=field_routes --confirm-database=<db>
 EDIFY_MIGRATE_DATABASE_URL="postgresql://<admin>@<staging-host>:25060/<db>?sslmode=require" \
   go run ./cmd/clusterctl migrate --confirm-database=<db>
+EDIFY_MIGRATE_DATABASE_URL="postgresql://<admin>@<staging-host>:25060/<db>?sslmode=require" \
+  go run ./cmd/schemactl migrate --schema=org_structure --confirm-database=<db>
+EDIFY_MIGRATE_DATABASE_URL="postgresql://<admin>@<staging-host>:25060/<db>?sslmode=require" \
+  go run ./cmd/schemactl migrate --schema=edtech --confirm-database=<db>
+
+# 3. Uganda's census sub-regions (docs/migration/206; Edwin chose this for the launch).
+#    Before step 4: once the registry holds the sub-regions, this refuses.
+python manage.py regroup_sub_regions --to census          # read the list first
+python manage.py regroup_sub_regions --to census --apply
+
+# 4. Fill the country registry from the existing tables
+EDIFY_MIGRATE_DATABASE_URL="postgresql://<admin>@<staging-host>:25060/<db>?sslmode=require" \
+  go run ./cmd/countryctl seed-legacy --confirm-database=<db>
 ```
 
 ### 2.2 Candidate Artifacts & Verification

@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 )
 
 // Purpose is one loan purpose the form offers: a stable code stored with
@@ -218,7 +220,7 @@ func count(values url.Values, field, label string, problems Problems) int {
 func amount(values url.Values, field, label string, positive bool, problems Problems) int64 {
 	raw := strings.TrimSpace(values.Get(field))
 	if raw == "" {
-		problems[field] = "Enter the " + label + " in UGX."
+		problems[field] = "Enter the " + label + " in " + homecountry.Currency + "."
 		return 0
 	}
 	value, err := ParseUGX(raw)
@@ -226,7 +228,7 @@ func amount(values url.Values, field, label string, positive bool, problems Prob
 	case err != nil:
 		problems[field] = err.Error()
 	case positive && value == 0:
-		problems[field] = "Enter a " + label + " above UGX 0."
+		problems[field] = "Enter a " + label + " above " + homecountry.Currency + " 0."
 	}
 	return value
 }
@@ -249,7 +251,7 @@ func ParseUGX(raw string) (int64, error) {
 	value = strings.ReplaceAll(value, " ", "")
 	value = zeroFraction.ReplaceAllString(value, "")
 	if value == "" {
-		return 0, errors.New("Enter the amount in UGX, such as 1,500,000.")
+		return 0, errors.New("Enter the amount in " + homecountry.Currency + ", such as 1,500,000.")
 	}
 	if strings.Contains(value, ".") {
 		return 0, errors.New("Enter whole shillings, without cents.")
@@ -270,14 +272,15 @@ func ParseUGX(raw string) (int64, error) {
 	return number, nil
 }
 
-// NormalizePhone returns a phone number in E.164 form. A Ugandan number may
-// be written locally (0772 123456); any other needs its country code.
+// NormalizePhone returns a phone number in E.164 form. A number of
+// this copy's own country may be written locally (0772 123456); any other
+// needs its country code.
 func NormalizePhone(raw string) (string, error) {
 	value := phoneFiller.ReplaceAllString(strings.TrimSpace(raw), "")
 	if strings.HasPrefix(value, "00") {
 		value = "+" + value[2:]
 	}
-	invalid := errors.New("Enter a phone number such as 0772 123456, or with its country code, such as +256 772 123456.")
+	invalid := errors.New("Enter a phone number such as 0772 123456, or with its country code, such as " + homecountry.DialCode + " 772 123456.")
 	switch {
 	case strings.HasPrefix(value, "+"):
 		digits := value[1:]
@@ -288,11 +291,11 @@ func NormalizePhone(raw string) (string, error) {
 	case !digitsOnly.MatchString(value):
 		return "", invalid
 	case len(value) == 10 && value[0] == '0':
-		return "+256" + value[1:], nil
-	case len(value) == 12 && strings.HasPrefix(value, "256"):
+		return homecountry.DialCode + value[1:], nil
+	case len(value) == 8+len(homecountry.DialCode) && strings.HasPrefix("+"+value, homecountry.DialCode):
 		return "+" + value, nil
-	case len(value) == 9 && value[0] == '7':
-		return "+256" + value, nil
+	case len(value) == 9 && (value[0] == '7' || homecountry.Code != "UG" && value[0] != '0'):
+		return homecountry.DialCode + value, nil
 	default:
 		return "", invalid
 	}
@@ -312,7 +315,7 @@ func FormatUGX(value int64) string {
 		}
 		out.WriteRune(digit)
 	}
-	return "UGX " + sign + out.String()
+	return homecountry.Currency + " " + sign + out.String()
 }
 
 // Cleaned returns values with only the fields the form defines, so a

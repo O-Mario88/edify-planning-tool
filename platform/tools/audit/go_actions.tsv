@@ -1,0 +1,417 @@
+path	page form	opens a drawer	saves	only these roles	gated as
+/accounts/budget-amendments/([^/]+)/(approve|return|reject)		yes	yes		/accounts/budget-amendments
+/accounts/partner-invoices/([^/]+)/pay		yes	yes		/accounts/partner-payments/
+/actions/([^/]+)/(acknowledge|start|block|return|cancel|escalate|resolve)		yes	yes		/actions/mine
+/activities/([A-Za-z0-9]{1,30})/evidence(?:/action)?		yes	yes		/my-plan
+/activities/([^/]+)/closure/close		yes	yes		/planning
+/activities/([^/]+)/partner-ssa-complete		yes	yes		
+/activities/([^/]+)/reopen		yes	yes		/planning
+/activities/([^/]+)/salesforce-id(?:/action)?		yes	yes		/my-plan/
+/admin-ops/incidents/([^/]+)/acknowledge		yes	yes	Admin	/admin-ops/incidents
+/admin-ops/incidents/([^/]+)/resolve		yes	yes	Admin	/admin-ops/incidents
+/admin-ops/tickets/([^/]+)/resolve		yes	yes	Admin	/admin-ops/support
+/admin-ops/tickets/([^/]+)/triage		yes	yes	Admin	/admin-ops/support
+/admin-ops/work-items/([^/]+)/complete		yes	yes	Admin	/admin-ops/my-plan
+/admin-ops/work-items/([^/]+)/schedule		yes	yes	Admin	/admin-ops/planning
+/admin-ops/work-items/([^/]+)/start		yes	yes	Admin	/admin-ops/my-plan
+/admin-panel/region-district-setup	/admin/region-district-setup		yes		/admin-panel/region-district-setup
+/admin-panel/region-district-setup	create_group		yes		/admin-panel/region-district-setup
+/admin-panel/region-district-setup/districts/([^/]+)/classify		yes	yes		/admin-panel/region-district-setup
+/admin-panel/region-district-setup/groups/([^/]+)/add		yes	yes		/admin-panel/region-district-setup
+/admin-panel/region-district-setup/groups/([^/]+)/approve		yes	yes		/admin-panel/region-district-setup
+/admin-panel/region-district-setup/groups/([^/]+)/remove		yes	yes		/admin-panel/region-district-setup
+/admin-panel/region-district-setup/new-group		yes	yes		/admin-panel/region-district-setup
+/admin-panel/staff-setup-queue/([^/]+)/ignore		yes	yes		/admin-panel/staff-setup-queue
+/admin-panel/staff-setup-queue/([^/]+)/match		yes	yes		/admin-panel/staff-setup-queue
+/admin-panel/users/([A-Za-z0-9]{1,30})	configure_managed_people		yes	Admin	/admin-panel/users
+/admin-panel/users/([A-Za-z0-9]{1,30})	edit		yes	Admin	/admin-panel/users
+/admin-panel/users/([A-Za-z0-9]{1,30})/delete		yes	yes	Admin	/admin-panel/users
+/admin-panel/users/([A-Za-z0-9]{1,30})/invite		yes	yes	Admin	/admin-panel/users
+/admin-panel/users/([A-Za-z0-9]{1,30})/unlock		yes	yes	Admin	/admin-panel/users
+/admin-panel/users/([^/]+)/activate		yes	yes	Admin	/admin-panel/users
+/admin-panel/users/([^/]+)/deactivate		yes	yes	Admin	/admin-panel/users
+/admin-panel/users/partner-organisations/([^/]+)/delete		yes	yes	Admin	/admin-panel/users
+/business-transformation/cases/([^/]+)/triage		yes	yes		/business-transformation
+/calendar/events		yes	yes	CountryDirector,Admin,ImpactAssessment	/calendar/events
+/candidate-pipeline/([^/]+)		yes	yes		/candidate-pipeline
+/cluster-oversight/scoring		yes	yes		/cluster-oversight/scoring
+/clusters/([^/]+)/(?:edit-drawer|edit)		yes	yes		/planning
+/clusters/([^/]+)/catchment-drawer		yes	yes		/clusters/x
+/clusters/([^/]+)/catchment/([^/]+)/end		yes	yes		/clusters/x
+/clusters/([^/]+)/delete		yes	yes		/planning
+/clusters/([^/]+)/schools/([^/]+)/remove		yes	yes		/planning
+/clusters/schedule-(?:training|meeting)-drawer		yes	yes		/planning
+/compensation-benefits/([^/]+)		yes	yes	HumanResources,Admin	/compensation-benefits
+/compliance-register/([^/]+)		yes	yes	HumanResources,Admin	/compliance-register
+/core-schools/([^/]+)/champion-approve		yes	yes		/core-schools
+/core-schools/([^/]+)/champion-reject		yes	yes		/core-schools
+/core-schools/([^/]+)/champion-review		yes	yes		/core-schools
+/core-schools/oversight/send		yes	yes		/core-schools
+/core-schools/recommendations/([^/]+)/(accept|defer|reject)		yes	yes		/core-schools
+/cost-settings/carry-forward		yes	yes		/cost-settings
+/cost-settings/initialize-default		yes	yes		/cost-settings
+/country-budget/approve		yes	yes		/country-budget/
+/country-budget/return		yes	yes		/country-budget/
+/country-budget/submit		yes	yes		/country-budget/
+/country-planning-oversight/follow-up/([^/]+)/(close|cancel|escalate)		yes	yes		/country-planning-oversight/
+/country-profile/decisions/(leadership|budget)/([^/]+)		yes	yes		/country-profile/decisions
+/country-profile/decisions/rescan		yes	yes		/country-profile/decisions
+/cpd-learning/action		yes	yes		/cpd-learning
+/cpd-learning/adjust-allocation		yes	yes	HumanResources,Admin	/cpd-learning
+/cpd-learning/return		yes	yes		/cpd-learning
+/dashboard/notify-past-due/([^/]+)/?		yes	yes		/dashboard
+/dashboard/pl-send-urgent-action		yes	yes		/dashboard
+/dashboard/pl-week-send/([^/]+)/?		yes	yes		/dashboard
+/data-quality/duplicates/([^/]+)/unique		yes	yes		/data-quality/duplicates
+/data-quality/issue/([^/]+)/(assign|resolve)		yes	yes		/data-quality/issue/x/action
+/data-repair/([a-z_]+)/apply		yes	yes	Admin	/data-repair
+/debriefs/([^/]+)/(review|clarify|answer|accept|reject|action|solution)		yes	yes		/debriefs
+/debriefs/(commitments|support)/([^/]+)/resolve		yes	yes		/debriefs
+/debriefs/actions/([^/]+)/update		yes	yes		/debriefs
+/debriefs/insights/([^/]+)/(acknowledge|dismiss)		yes	yes		/debriefs
+/debriefs/solutions/([^/]+)/(endorse|classify)		yes	yes		/debriefs
+/disbursements/drawer		yes	yes		/disbursements
+/edtech/agreements/([0-9a-zA-Z-]{26,36})/end		yes	yes		
+/edtech/agreements/([0-9a-zA-Z-]{26,36})/renew		yes	yes		
+/edtech/checks/([0-9a-zA-Z_-]{4,36})/confirm		yes	yes		
+/edtech/checks/([0-9a-zA-Z_-]{4,36})/correct		yes	yes		
+/edtech/checks/([0-9a-zA-Z_-]{4,36})/return		yes	yes		
+/edtech/content/([0-9a-zA-Z-]{26,36})/(technical|local|mission)/approve		yes	yes		
+/edtech/content/([0-9a-zA-Z-]{26,36})/(technical|local|mission)/return		yes	yes		
+/edtech/content/new		yes	yes		
+/edtech/documents/([0-9a-zA-Z-]{26,36})/approve		yes	yes		
+/edtech/documents/([0-9a-zA-Z-]{26,36})/lines/([0-9a-zA-Z-]{26,36})/edit		yes	yes		
+/edtech/documents/([0-9a-zA-Z-]{26,36})/lines/([0-9a-zA-Z-]{26,36})/progress		yes	yes		
+/edtech/documents/([0-9a-zA-Z-]{26,36})/lines/([0-9a-zA-Z-]{26,36})/remove		yes	yes		
+/edtech/documents/([0-9a-zA-Z-]{26,36})/lines/new		yes	yes		
+/edtech/documents/([0-9a-zA-Z-]{26,36})/return		yes	yes		
+/edtech/documents/([0-9a-zA-Z-]{26,36})/revise		yes	yes		
+/edtech/documents/([0-9a-zA-Z-]{26,36})/submit		yes	yes		
+/edtech/documents/([0-9a-zA-Z-]{26,36})/write		yes	yes		
+/edtech/equipment/([0-9a-zA-Z_-]{4,36})/check		yes	yes		
+/edtech/equipment/([0-9a-zA-Z_-]{4,36})/confirm		yes	yes		
+/edtech/equipment/([0-9a-zA-Z_-]{4,36})/correct		yes	yes		
+/edtech/equipment/([0-9a-zA-Z_-]{4,36})/return		yes	yes		
+/edtech/events/([0-9a-zA-Z-]{26,36})/approve		yes	yes		
+/edtech/events/([0-9a-zA-Z-]{26,36})/award		yes	yes		
+/edtech/events/([0-9a-zA-Z-]{26,36})/cancel		yes	yes		
+/edtech/events/([0-9a-zA-Z-]{26,36})/change		yes	yes		
+/edtech/events/([0-9a-zA-Z-]{26,36})/document		yes	yes		
+/edtech/events/([0-9a-zA-Z-]{26,36})/held		yes	yes		
+/edtech/events/([0-9a-zA-Z-]{26,36})/invite		yes	yes		
+/edtech/events/([0-9a-zA-Z-]{26,36})/pledge		yes	yes		
+/edtech/events/([0-9a-zA-Z-]{26,36})/return		yes	yes		
+/edtech/events/([0-9a-zA-Z-]{26,36})/send		yes	yes		
+/edtech/events/exhibition		yes	yes		
+/edtech/events/new		yes	yes		
+/edtech/faults/([0-9a-zA-Z_-]{4,36})/close		yes	yes		
+/edtech/faults/([0-9a-zA-Z_-]{4,36})/fixed		yes	yes		
+/edtech/faults/([0-9a-zA-Z_-]{4,36})/reopen		yes	yes		
+/edtech/faults/([0-9a-zA-Z_-]{4,36})/vendor		yes	yes		
+/edtech/financing/([0-9a-zA-Z-]{26,36})/close		yes	yes		
+/edtech/financing/([0-9a-zA-Z-]{26,36})/taken		yes	yes		
+/edtech/financing/new		yes	yes		
+/edtech/innovations/([0-9a-zA-Z-]{26,36})/change		yes	yes		
+/edtech/innovations/([0-9a-zA-Z-]{26,36})/stop		yes	yes		
+/edtech/innovations/([0-9a-zA-Z-]{26,36})/support		yes	yes		
+/edtech/innovations/new		yes	yes		
+/edtech/loans/([0-9a-zA-Z_-]{4,36})/items/([0-9a-zA-Z_-]{4,36})/correct		yes	yes		
+/edtech/loans/([0-9a-zA-Z_-]{4,36})/plan		yes	yes		
+/edtech/loans/([0-9a-zA-Z_-]{4,36})/report		yes	yes		
+/edtech/milestones/([0-9a-zA-Z-]{26,36})/done		yes	yes		
+/edtech/milestones/new		yes	yes		
+/edtech/observations/([0-9a-zA-Z_-]{4,36})/confirm		yes	yes		
+/edtech/observations/([0-9a-zA-Z_-]{4,36})/correct		yes	yes		
+/edtech/observations/([0-9a-zA-Z_-]{4,36})/return		yes	yes		
+/edtech/online/([0-9a-zA-Z_-]{4,36})/confirm		yes	yes		
+/edtech/online/([0-9a-zA-Z_-]{4,36})/return		yes	yes		
+/edtech/plans/new		yes	yes		
+/edtech/pledges/([0-9a-zA-Z-]{26,36})/received		yes	yes		
+/edtech/programs/accept		yes	yes		
+/edtech/programs/add		yes	yes		
+/edtech/programs/asks/([0-9a-zA-Z-]{26,36})/decline		yes	yes		
+/edtech/programs/assign		yes	yes		
+/edtech/programs/back/([0-9a-zA-Z-]{26,36})/decline		yes	yes		
+/edtech/programs/limits/ask		yes	yes		
+/edtech/programs/limits/set		yes	yes		
+/edtech/programs/looks/([0-9a-zA-Z_-]{4,36})/add		yes	yes		
+/edtech/programs/looks/([0-9a-zA-Z_-]{4,36})/drop		yes	yes		
+/edtech/programs/members/([0-9a-zA-Z_-]{4,36})/ask-back		yes	yes		
+/edtech/programs/members/([0-9a-zA-Z_-]{4,36})/take-back		yes	yes		
+/edtech/programs/members/([0-9a-zA-Z_-]{4,36})/withdraw		yes	yes		
+/edtech/programs/move		yes	yes		
+/edtech/programs/new		yes	yes		
+/edtech/programs/online/confirm		yes	yes		
+/edtech/programs/online/month		yes	yes		
+/edtech/programs/partners/limit		yes	yes		
+/edtech/programs/return		yes	yes		
+/edtech/programs/sort		yes	yes		
+/edtech/programs/visits/([0-9a-zA-Z_-]{4,36})/devices		yes	yes		
+/edtech/programs/visits/([0-9a-zA-Z_-]{4,36})/say		yes	yes		
+/edtech/programs/withdraw		yes	yes		
+/edtech/projects/([0-9a-zA-Z_-]{4,36})/confirm		yes	yes		
+/edtech/projects/([0-9a-zA-Z_-]{4,36})/correct		yes	yes		
+/edtech/projects/([0-9a-zA-Z_-]{4,36})/return		yes	yes		
+/edtech/purchases/([0-9a-zA-Z-]{26,36})/choose		yes	yes		
+/edtech/purchases/([0-9a-zA-Z-]{26,36})/deliver		yes	yes		
+/edtech/purchases/([0-9a-zA-Z-]{26,36})/fund		yes	yes		
+/edtech/purchases/([0-9a-zA-Z-]{26,36})/order		yes	yes		
+/edtech/purchases/([0-9a-zA-Z-]{26,36})/rate		yes	yes		
+/edtech/purchases/([0-9a-zA-Z-]{26,36})/stop		yes	yes		
+/edtech/readiness/([0-9a-zA-Z_-]{4,36})/confirm		yes	yes		
+/edtech/readiness/([0-9a-zA-Z_-]{4,36})/correct		yes	yes		
+/edtech/readiness/([0-9a-zA-Z_-]{4,36})/return		yes	yes		
+/edtech/reports/new		yes	yes		
+/edtech/reviews/([0-9a-zA-Z-]{26,36})/hold		yes	yes		
+/edtech/reviews/([0-9a-zA-Z-]{26,36})/task		yes	yes		
+/edtech/reviews/new		yes	yes		
+/edtech/schools/([0-9a-zA-Z_-]{4,36})/assess		yes	yes		
+/edtech/schools/([0-9a-zA-Z_-]{4,36})/equip		yes	yes		
+/edtech/schools/([0-9a-zA-Z_-]{4,36})/fault		yes	yes		
+/edtech/schools/([0-9a-zA-Z_-]{4,36})/need		yes	yes		
+/edtech/schools/([0-9a-zA-Z_-]{4,36})/observe		yes	yes		
+/edtech/schools/([0-9a-zA-Z_-]{4,36})/project		yes	yes		
+/edtech/schools/([0-9a-zA-Z_-]{4,36})/story		yes	yes		
+/edtech/settings/approvers/([0-9a-zA-Z-]{26,36})/end		yes	yes		
+/edtech/settings/approvers/new		yes	yes		
+/edtech/settings/categories/([a-z0-9]+)/end		yes	yes		
+/edtech/settings/categories/new		yes	yes		
+/edtech/settings/projects/([0-9a-zA-Z_-]{4,36})		yes	yes		
+/edtech/settings/rules/([a-z]+)		yes	yes		
+/edtech/skills/new		yes	yes		
+/edtech/solutions/([0-9a-zA-Z-]{26,36})/countries/([0-9a-zA-Z-]{26,36})/approve		yes	yes		
+/edtech/solutions/([0-9a-zA-Z-]{26,36})/countries/([0-9a-zA-Z-]{26,36})/decline		yes	yes		
+/edtech/solutions/([0-9a-zA-Z-]{26,36})/edit		yes	yes		
+/edtech/solutions/([0-9a-zA-Z-]{26,36})/offer		yes	yes		
+/edtech/stories/([0-9a-zA-Z-]{26,36})/approve		yes	yes		
+/edtech/stories/([0-9a-zA-Z-]{26,36})/correct		yes	yes		
+/edtech/stories/([0-9a-zA-Z-]{26,36})/return		yes	yes		
+/edtech/stories/([0-9a-zA-Z-]{26,36})/withdraw		yes	yes		
+/edtech/strategy/new		yes	yes		
+/edtech/suggestions/([a-z_]+:[0-9a-zA-Z_:-]+)/dismiss		yes	yes		
+/edtech/suggestions/([a-z_]+:[0-9a-zA-Z_:-]+)/pass		yes	yes		
+/edtech/suggestions/([a-z_]+:[0-9a-zA-Z_:-]+)/plan		yes	yes		
+/edtech/targets/([0-9a-zA-Z-]{26,36})/agree		yes	yes		
+/edtech/targets/([0-9a-zA-Z-]{26,36})/decline		yes	yes		
+/edtech/targets/new		yes	yes		
+/edtech/tasks/new		yes	yes		
+/edtech/vendors/([0-9a-zA-Z-]{26,36})/agreements/new		yes	yes		
+/edtech/vendors/([0-9a-zA-Z-]{26,36})/edit		yes	yes		
+/edtech/vendors/([0-9a-zA-Z-]{26,36})/solutions/new		yes	yes		
+/edtech/vendors/new		yes	yes		
+/employee-relations/([^/]+)		yes	yes		/employee-relations
+/escalations	raise		yes		/escalations
+/escalations/([^/]+)/acknowledge		yes	yes		/escalations
+/escalations/([^/]+)/decide		yes	yes		/escalations
+/finance/actions/drawer		yes	yes		/disbursements
+/fund-approvals/approve		yes	yes		/fund-approvals
+/fund-approvals/approve-all		yes	yes		/fund-approvals
+/fund-approvals/invoices/([^/]+)/confirm		yes	yes		/fund-approvals
+/fund-approvals/invoices/([^/]+)/return		yes	yes		/fund-approvals
+/fund-approvals/return		yes	yes		/fund-approvals
+/fund-requests/advances/([^/]+)/pl-approve		yes	yes		/fund-requests/weekly
+/fund-requests/advances/([^/]+)/pl-return		yes	yes		/fund-requests/weekly
+/fund-requests/weekly/([^/]+)/(?:return|return-drawer)		yes	yes		/fund-requests/weekly
+/fund-requests/weekly/([^/]+)/approve		yes	yes		/fund-requests/weekly
+/health-safety/([^/]+)		yes	yes		/health-safety
+/help/articles/([^/]+)/feedback		yes	yes		/help/
+/help/manage/([-a-zA-Z0-9_]+)	article		yes		/help
+/help/manage/([-a-zA-Z0-9_]+)/(submit|technical_review|product_review|return|publish|archive|review_due)		yes	yes		/help
+/help/manage/([-a-zA-Z0-9_]+)/revision		yes	yes		/help
+/help/manage/new	article		yes		/help
+/hr/performance-cycle/([^/]+)/(approve|return|reopen|submit_calibration|calibrate|confirm_rating|archive|recommend_pip)		yes	yes	HumanResources,Admin	/hr/performance-cycle
+/hr/performance-cycle/(open|activate|close)		yes	yes	HumanResources,Admin	/hr/performance-cycle
+/ia/collection/([^/]+)/ask-owner/?		yes	yes	ImpactAssessment	/ia/dashboard
+/ia/duplicates/([^/]+)/(ignore|flag|return)		yes	yes		/ia/duplicates/
+/ia/learning/findings/([^/]+)		yes	yes		/ia/learning/
+/ia/learning/findings/new		yes	yes		/ia/learning/
+/ia/partner-evidence/([^/]+)/complete		yes	yes		/ia/partner-evidence/
+/ia/partner-evidence/([^/]+)/return		yes	yes		/ia/partner-evidence/
+/ia/samples/([^/]+)/field-check		yes	yes		/ia/samples/
+/ia/samples/([^/]+)/outcome		yes	yes		/ia/samples/
+/ia/samples/([^/]+)/resolve		yes	yes		/ia/samples/
+/ia/samples/draw		yes	yes		/ia/samples/
+/ia/school-evidence/	/ia/school-evidence/learning/upload		yes		/ia/school-evidence/
+/ia/verification/([^/]+)/return		yes	yes		/ia/verification/x/
+/ia/verification/([^/]+)/verify		yes	yes		/ia/verification/x/
+/leave/approvals/([^/]+)/(approve|reject|return|reassign|escalate)		yes	yes		/leave/approvals
+/leave/coverage/([^/]+)/(accept|decline)		yes	yes		/personal-time-off
+/leave/coverage/([^/]+)/revoke		yes	yes		/leave/coverage
+/leave/policies/([a-z0-9_-]+)/edit		yes	yes		/leave/policies
+/leave/policies/holidays/([^/]+)/remove		yes	yes		/leave/policies
+/leave/policies/holidays/add		yes	yes		/leave/policies
+/messages/new		yes	yes		/messages
+/messages/new/drafts/([^/]+)/delete		yes	yes		/messages
+/messages/thread/([^/]+)/reply		yes	yes		/messages
+/my-plan/([A-Za-z0-9]{1,30})/(?:edit-drawer|edit)		yes	yes		/my-plan
+/my-plan/([A-Za-z0-9]{1,30})/invite-school		yes	yes		/my-plan
+/my-plan/([^/]+)/learning-results(?:/save)?		yes	yes		/my-plan
+/my-professional-development/fund/([^/]+)/action			yes		/my-professional-development
+/my-professional-development/request		yes	yes		/my-professional-development
+/my-professional-development/request/([^/]+)/action			yes		/my-professional-development
+/my-professional-development/request/([^/]+)/certificate			yes		/my-professional-development
+/my-professional-development/request/([^/]+)/evidence			yes		/my-professional-development
+/offboarding/([^/]+)		yes	yes		/offboarding
+/onboarding/([^/]+)		yes	yes		/onboarding
+/ownership-transfers	resolve_targets		yes		
+/ownership-transfers	transfer_district		yes		
+/ownership-transfers/([^/]+)/reconcile		yes	yes		/ownership-transfers
+/ownership-transfers/transfer-district		yes	yes		/ownership-transfers
+/partner-oversight/resolve		yes	yes		/partner-oversight/
+/partner-oversight/return		yes	yes		/partner-oversight/
+/partner-oversight/verify		yes	yes		/partner-oversight/
+/partner/activities/([A-Za-z0-9]{1,30})/start(?:-action)?		yes	yes		/partner/evidence
+/partner/activities/([A-Za-z0-9]{1,30})/submit(?:-action)?		yes	yes		/partner/evidence
+/partner/assignments/([^/]+)/return-drawer		yes	yes		/partner/activities
+/partners/create			yes		/partners
+/performance-conversation/([^/]+)/(sign-off|agree-priorities|acknowledge)		yes	yes		/performance-conversation
+/performance-conversation/priority/([^/]+)/(employee|manager|functional)		yes	yes		/performance-conversation
+/performance-conversation/value/([^/]+)/(employee|manager|functional)		yes	yes		/performance-conversation
+/personal-time-off/([^/]+)/cancel		yes	yes		/personal-time-off
+/personal-time-off/request		yes	yes		/personal-time-off
+/planning-follow-ups/([^/]+)/(acknowledge|ask|waiting|return)		yes	yes		/team-planning-oversight/
+/planning/fiscal-years	open		yes		
+/planning/fiscal-years/(\d{4})/follow-up-rule		yes	yes		/planning/fiscal-years
+/planning/recent-changes		yes	yes		/planning
+/planning/schedule-modal		yes	yes		/planning
+/planning/undo			yes		/planning
+/planning/visit-requests/([^/]+)/(approve|decline)		yes			/planning/visit-requests
+/policy-compliance/comments/([^/]+)		yes	yes		/policy-compliance
+/priorities/guidance/([^/]+)		yes			/priorities/guidance
+/priorities/guidance/([^/]+)/acknowledge		yes	yes		/priorities/master
+/priorities/guidance/([^/]+)/edit		yes	yes		/priorities/guidance
+/priorities/guidance/([^/]+)/issue		yes	yes		/priorities/guidance
+/priorities/guidance/([^/]+)/review		yes	yes		/priorities/guidance
+/priorities/guidance/([^/]+)/withdraw		yes	yes		/priorities/guidance
+/priorities/guidance/new		yes	yes		/priorities/guidance
+/priorities/ssa-mapping/([^/]+)/drawer		yes	yes		/priorities/ssa-mapping
+/priorities/ssa-mapping/([^/]+)/history		yes			/priorities/ssa-mapping
+/priorities/ssa-mapping/rules/([^/]+)/review		yes	yes		/priorities/ssa-mapping
+/profile	/profile		yes		
+/projects/capacity/([^/]+)/edit		yes	yes		/projects/capacity
+/projects/capacity/set			yes		/projects/capacity
+/projects/create			yes		
+/projects/monitoring/resolve		yes	yes		/projects/monitoring
+/projects/monitoring/withdraw		yes	yes		/projects/monitoring
+/projects/planning/bulk-schedule		yes	yes		
+/public-holidays/([^/]+)/remove		yes	yes	HumanResources,CountryDirector,Admin	/public-holidays
+/public-holidays/add		yes	yes	HumanResources,CountryDirector,Admin	/public-holidays
+/public-holidays/seed		yes	yes	HumanResources,CountryDirector,Admin	/public-holidays
+/pulse-surveys/([^/]+)		yes	yes		/pulse-surveys
+/pulse/([A-Za-z0-9]{1,30})	answer		yes		
+/quality-checks		yes	yes		/quality-checks
+/quality-checks	raise		yes		/quality-checks
+/recovery-plans/([^/]+)		yes	yes		/recovery-plans
+/recruitment/([^/]+)		yes	yes		/recruitment
+/regional/online-training/attendance/([0-9a-zA-Z_-]{1,64})/([0-9a-zA-Z_-]{1,64})		yes	yes		
+/regional/online-training/followed-up/([0-9a-zA-Z_-]{1,64})/([0-9a-zA-Z_-]{1,64})		yes	yes		
+/regional/online-training/schedule		yes	yes		
+/regional/online-training/sessions/([0-9a-zA-Z_-]{1,64})/cancel		yes	yes		
+/regional/online-training/sessions/([0-9a-zA-Z_-]{1,64})/complete		yes	yes		
+/regional/online-training/sessions/([0-9a-zA-Z_-]{1,64})/invite		yes	yes		
+/regional/priorities/([0-9a-zA-Z_-]{1,64})/assign		yes	yes		
+/regional/priorities/([0-9a-zA-Z_-]{1,64})/milestone		yes	yes		
+/regional/priorities/([0-9a-zA-Z_-]{1,64})/milestone-done		yes	yes		
+/regional/priorities/([0-9a-zA-Z_-]{1,64})/report		yes	yes		
+/regional/priorities/([0-9a-zA-Z_-]{1,64})/review		yes	yes		
+/regional/priorities/([0-9a-zA-Z_-]{1,64})/share		yes	yes		
+/regional/priorities/([0-9a-zA-Z_-]{1,64})/unassign		yes	yes		
+/regional/priorities/([0-9a-zA-Z_-]{1,64})/withdraw		yes	yes		
+/regional/priorities/new		yes	yes		
+/regional/recommendations/([0-9a-zA-Z_-]{1,64})/answer		yes	yes		
+/regional/recommendations/new		yes	yes		
+/regional/structure/([0-9a-zA-Z_-]{1,64})/end		yes	yes	Admin	
+/regional/structure/([0-9a-zA-Z_-]{1,64})/permissions		yes	yes	Admin	
+/regional/structure/([0-9a-zA-Z_-]{1,64})/revoke		yes	yes	Admin	
+/regional/structure/(rvp|hr_director|associate_country_director|regional_program_lead|business_transformation_officer|country_director|regional_edtech_lead|online_training_coordinator)/position		yes	yes	Admin	
+/regional/structure/(rvp|hr_director|associate_country_director|regional_program_lead|business_transformation_officer|country_director|regional_edtech_lead|online_training_coordinator)/weight		yes	yes	Admin	
+/regional/structure/appoint		yes	yes	Admin	
+/regional/structure/countries		yes	yes	Admin	
+/regional/structure/delegate		yes	yes	Admin	
+/regional/structure/region		yes	yes	Admin	
+/regional/tasks/([0-9a-zA-Z_-]{1,64})/accept		yes	yes		
+/regional/tasks/([0-9a-zA-Z_-]{1,64})/acknowledge		yes	yes		
+/regional/tasks/([0-9a-zA-Z_-]{1,64})/cancel		yes	yes		
+/regional/tasks/([0-9a-zA-Z_-]{1,64})/follow-up		yes	yes		
+/regional/tasks/([0-9a-zA-Z_-]{1,64})/progress		yes	yes		
+/regional/tasks/([0-9a-zA-Z_-]{1,64})/remind		yes	yes		
+/regional/tasks/([0-9a-zA-Z_-]{1,64})/request-progress		yes	yes		
+/regional/tasks/([0-9a-zA-Z_-]{1,64})/return		yes	yes		
+/regional/tasks/([0-9a-zA-Z_-]{1,64})/start		yes	yes		
+/regional/tasks/([0-9a-zA-Z_-]{1,64})/submit		yes	yes		
+/regional/tasks/assign		yes	yes		
+/regional/tasks/follow-up		yes	yes		
+/rvp/annual/([^/]+)/(approve|return)		yes	yes	RegionalVicePresident,Admin	/rvp/annual/x/action
+/rvp/project/([^/]+)/decision		yes	yes	RegionalVicePresident,Admin	/rvp/project/x/decision
+/rvp/strategy-note		yes	yes	RegionalVicePresident,Admin	/rvp/strategy-note
+/schools/([^/]+)/add-to-cluster		yes	yes		/schools
+/schools/([^/]+)/change-type		yes	yes		/schools
+/schools/([^/]+)/close		yes	yes		/schools/x
+/schools/([^/]+)/close-drawer		yes	yes		/schools/x
+/schools/([^/]+)/edit-drawer		yes	yes		/schools
+/schools/([^/]+)/reopen		yes	yes		/schools/x
+/schools/([^/]+)/ssa-entry		yes	yes		/schools/x
+/schools/([^/]+)/take		yes			/schools
+/schools/([^/]+)/transfer-owner		yes	yes		/schools
+/schools/bulk-match-staff		yes	yes		/schools
+/schools/bulk-transfer-owner		yes	yes		/schools
+/schools/create-drawer		yes	yes		/schools
+/schools/upload	upload		yes	Admin,ImpactAssessment	/schools/upload
+/schools/upload/([A-Za-z0-9]{1,30})/cancel		yes	yes	Admin,ImpactAssessment	/schools/upload
+/schools/upload/([A-Za-z0-9]{1,30})/confirm		yes	yes	Admin,ImpactAssessment	/schools/upload
+/settings/activity-catalogue/([^/]+)/edit		yes	yes	Admin,CountryDirector	/settings/activity-catalogue/
+/settings/activity-catalogue/([^/]+)/lifecycle		yes	yes	CountryDirector,Admin	/settings/activity-catalogue/
+/settings/activity-catalogue/new		yes	yes	Admin,CountryDirector	/settings/activity-catalogue/
+/settings/activity-catalogue/reviews/([^/]+)/resolve		yes	yes	Admin,CountryDirector	/settings/activity-catalogue/
+/ssa/manual	/ssa/manual/		yes		
+/ssa/unmatched/([^/]+)/create-school		yes	yes		/ssa/unmatched
+/ssa/unmatched/([^/]+)/hold		yes	yes		/ssa/unmatched
+/ssa/unmatched/([^/]+)/ignore		yes	yes		/ssa/unmatched
+/ssa/unmatched/([^/]+)/link		yes	yes		/ssa/unmatched
+/ssa/upload	form		yes	Admin,ImpactAssessment	/ssa/upload/
+/ssa/upload/([A-Za-z0-9]{1,30})/cancel		yes	yes	Admin,ImpactAssessment	/ssa/upload/
+/ssa/upload/([A-Za-z0-9]{1,30})/confirm		yes	yes	Admin,ImpactAssessment	/ssa/upload/
+/ssa/verification/([^/]+)/return-drawer		yes	yes		/ssa/verification/
+/ssa/verification/([^/]+)/verify		yes	yes		/ssa/verification/
+/strategic-priorities/cycles/([^/]+)/approve		yes	yes		/strategic-priorities
+/strategic-priorities/milestones/([^/]+)/allocate		yes	yes		/strategic-priorities
+/strategic-priorities/milestones/([^/]+)/approve		yes	yes		/strategic-priorities
+/strategic-priorities/milestones/([^/]+)/define		yes	yes		/strategic-priorities
+/strategic-priorities/milestones/([^/]+)/edit		yes	yes		/strategic-priorities
+/strategic-priorities/milestones/([^/]+)/remove		yes	yes		/strategic-priorities
+/strategic-priorities/priorities/([^/]+)/remove		yes	yes		/strategic-priorities
+/support	/support		yes		
+/system-health/notifications/test		yes	yes		/system-health/notifications
+/target-distribution/allocations/([^/]+)/amend		yes	yes		/target-distribution
+/target-distribution/allocations/([^/]+)/quarters		yes	yes		/target-distribution
+/target-distribution/changes/([^/]+)		yes	yes		/target-distribution
+/target-distribution/import		yes	yes		/target-distribution
+/target-distribution/import/([^/]+)/commit		yes	yes		/target-distribution
+/target-distribution/milestones/([^/]+)/confirm		yes	yes		/target-distribution
+/target-distribution/milestones/([^/]+)/distribute		yes	yes		/target-distribution
+/target-distribution/milestones/([^/]+)/holders		yes			/target-distribution
+/target-distribution/publish/([0-9]{4})		yes	yes		/target-distribution
+/target-distribution/team/([^/]+)/distribute		yes	yes		/target-distribution/team
+/target-distribution/team/([^/]+)/quarters		yes	yes		/target-distribution/team
+/target-distribution/team/allocations/([^/]+)/amend		yes	yes		/target-distribution/team
+/target-distribution/team/changes/([^/]+)		yes	yes		/target-distribution/team
+/team-performance/country-targets/set		yes	yes	ImpactAssessment,Admin	/team-performance/country-targets/
+/team-planning-oversight/(?:detail|send)		yes	yes		
+/team-targets/catchup		yes	yes		/team-targets
+/team-targets/catchup/([^/]+)/action		yes	yes		/team-targets
+/today/decide/([^/]+)/([a-z_]+)		yes	yes		/today
+/today/snooze/([^/]+)/([a-z_]+)		yes	yes		/today
+/today/snoozed		yes	yes		/today
+/today/week/accept/([^/]+)		yes	yes		/today
+/today/week/dismiss/([^/]+)		yes	yes		/today
+/today/week/prepare		yes	yes		/today
+/training-ceilings/([^/]+)/(edit|remove)		yes	yes		/team-planning-oversight/
+/training-ceilings/country/([^/]+)/(edit|remove)		yes	yes		/team-planning-oversight/
+/training-ceilings/country/set		yes	yes		/team-planning-oversight/
+/training-ceilings/set		yes	yes		/team-planning-oversight/
+/uploads/bulk-completion/(visit|training)	dates		yes	Admin,ImpactAssessment	/uploads/bulk-completion/visit
+/uploads/bulk-completion/(visit|training)	file		yes	Admin,ImpactAssessment	/uploads/bulk-completion/visit
+/uploads/bulk-completion/batch/([A-Za-z0-9]{1,30})/cancel		yes	yes	Admin,ImpactAssessment	/uploads/bulk-completion/visit
+/uploads/bulk-completion/batch/([A-Za-z0-9]{1,30})/confirm		yes	yes	Admin,ImpactAssessment	/uploads/bulk-completion/visit
+/work-plan/rvp-decision/(approve|return)		yes	yes		/work-plan
+/work-plan/submit-to-rvp		yes	yes		/work-plan

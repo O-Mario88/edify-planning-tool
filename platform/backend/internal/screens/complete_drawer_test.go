@@ -27,7 +27,7 @@ func TestAMeetingsCompleteDrawerIsTheTemplates(t *testing.T) {
 		SalesforceKind: "training", Attendance: true, Cluster: true, Teachers: "0", Leaders: "2",
 		Register: []activities.RegisterSchool{{ID: "s1", Name: "A", Code: "1", Ticked: true}, {ID: "s2", Name: "B", Code: "2"}},
 	}, true, nil)
-	if d.GetTitle() != "Complete cluster meeting" || d.GetSubmitLabel() != "Submit completion" {
+	if d.GetTitle() != "Complete Cluster Meeting" || d.GetSubmitLabel() != "Submit completion" {
 		t.Fatalf("title %q submit %q", d.GetTitle(), d.GetSubmitLabel())
 	}
 	f := fieldsOf(d)
@@ -65,7 +65,7 @@ func TestAVisitsCompleteDrawerIsTheTemplates(t *testing.T) {
 		ActivityType: "school_visit", SchoolName: "Central Division Primary School", Delivered: "2026-11-25",
 		Today: "2026-11-25", SalesforceKind: "visit",
 	}, true, nil)
-	if d.GetTitle() != "Complete school visit at Central Division Primary School" {
+	if d.GetTitle() != "Complete School Visit at Central Division Primary School" {
 		t.Fatalf("title %q", d.GetTitle())
 	}
 	f := fieldsOf(d)

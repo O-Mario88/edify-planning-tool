@@ -60,11 +60,8 @@ func bulkHandOverPurpose(raw, course string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if purpose == rules.Pair.TrainingPurpose {
-		if strings.TrimSpace(course) == "" {
-			return "", refuse(assignNeedsCourse)
-		}
-		return "", handOn("a training handed over in bulk")
+	if purpose == rules.Pair.TrainingPurpose && strings.TrimSpace(course) == "" {
+		return "", refuse(assignNeedsCourse)
 	}
 	return purpose, nil
 }
@@ -163,7 +160,7 @@ func (s *Service) BulkAssignPartner(ctx context.Context, p auth.Principal, req B
 	if partner == nil {
 		return Answer{}, partnerRefusal(ctx, s.db, strings.TrimSpace(req.PartnerID))
 	}
-	plan, it, err := s.bulkHandOverPlan(ctx, p, req)
+	plan, it, err := s.bulkHandOverPlan(ctx, p, req, *partner)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -175,7 +172,7 @@ func (s *Service) BulkAssignPartner(ctx context.Context, p auth.Principal, req B
 	}
 	planned := make([]bulkHandOver, len(schools))
 	for i, t := range schools {
-		if planned[i], err = s.planBulkHandOver(ctx, p, t, *partner, plan, it, years); err != nil {
+		if planned[i], err = s.planBulkHandOver(ctx, p, t, *partner, plan, it, req, years); err != nil {
 			return Answer{}, err
 		}
 	}
@@ -209,12 +206,16 @@ func (s *Service) BulkAssignPartner(ctx context.Context, p auth.Principal, req B
 }
 
 // bulkHandOverPlan is _bulk_partner_handover's purpose and item.
-func (s *Service) bulkHandOverPlan(ctx context.Context, p auth.Principal, req BulkAssignRequest) (string, *item, error) {
+func (s *Service) bulkHandOverPlan(ctx context.Context, p auth.Principal, req BulkAssignRequest, partner assignPartner) (string, *item, error) {
 	purpose, err := bulkHandOverPurpose(req.Purpose, req.Course)
 	if err != nil {
 		return "", nil, err
 	}
 	now := s.now()
+	if purpose == rules.Pair.TrainingPurpose {
+		it, _, err := s.bulkTraining(ctx, req, &handOver{}, partner)
+		return purpose, it, err
+	}
 	if purpose == followUpPurpose {
 		needs, err := followUpNeedsTraining(ctx, s.db, p.Country, schooldirectory.OperationalFY(now))
 		if err != nil {
@@ -234,11 +235,25 @@ func (s *Service) bulkHandOverPlan(ctx context.Context, p auth.Principal, req Bu
 	return purpose, it, nil
 }
 
+// bulkTraining is the one training a bulk hand-over delivers, put on h, and
+// the item that costs it.
+func (s *Service) bulkTraining(ctx context.Context, req BulkAssignRequest, h *handOver, partner assignPartner) (*item, *course, error) {
+	it, c, err := s.handOverTraining(ctx, CoreAssignRequest{CourseID: strings.TrimSpace(req.Course), Focus: strings.TrimSpace(req.Focus)}, h, partner,
+		dateOnly(s.now().In(s.kampala)))
+	if err != nil {
+		return nil, nil, err
+	}
+	if it == nil {
+		return nil, nil, refuse(clientNoTrainingItem)
+	}
+	return it, c, nil
+}
+
 // planBulkHandOver is one school's turn of the loop up to create_assignment:
 // the open hand-over skipped, the gate, then the single Assign's doors. A
 // school Go does not take hands the whole selection on.
 func (s *Service) planBulkHandOver(ctx context.Context, p auth.Principal, t TickedSchool, partner assignPartner, purpose string, it *item,
-	years []string) (bulkHandOver, error) {
+	req BulkAssignRequest, years []string) (bulkHandOver, error) {
 	sc, err := schoolByIDOrCode(ctx, s.db, t.ID)
 	if err != nil {
 		return bulkHandOver{}, err
@@ -280,6 +295,13 @@ func (s *Service) planBulkHandOver(ctx context.Context, p auth.Principal, t Tick
 		h.sourceSSA = need.Record.ID
 	}
 	focus := ""
+	var crs *course
+	if purpose == rules.Pair.TrainingPurpose {
+		if _, crs, err = s.bulkTraining(ctx, req, h, partner); err != nil {
+			return bulkHandOver{}, err
+		}
+		focus, h.assignmentPurpose = h.focus, crs.Name
+	}
 	if purpose == followUpPurpose && len(need.Priorities) > 0 {
 		focus = need.Priorities[0]
 	}
@@ -294,7 +316,7 @@ func (s *Service) planBulkHandOver(ctx context.Context, p auth.Principal, t Tick
 		}
 		return bulkHandOver{}, err
 	}
-	c := &clientHandOver{h: h, sc: *sc, fy: fy, years: years, commitment: handOverCommitment(h.kind, purpose, false)}
+	c := &clientHandOver{h: h, sc: *sc, course: crs, fy: fy, years: years, commitment: handOverCommitment(h.kind, purpose, crs != nil && crs.Universal)}
 	if err := s.assertClientDoors(ctx, c, partner); err != nil {
 		var refusal *Refusal
 		if errors.As(err, &refusal) {
