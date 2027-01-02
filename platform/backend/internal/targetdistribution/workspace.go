@@ -14,6 +14,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pydecimal"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
 
 // The allocation methods (MilestoneAllocationMethod).
@@ -92,7 +93,10 @@ type workspace struct {
 	groups    []*priority
 	k         kpis
 	published bool
-	plan      map[string]*allocations.Progress
+	// agreed is the Regional Vice President's answer, read only where the
+	// page's own saves ask for it.
+	agreed *targets.Agreement
+	plan   map[string]*allocations.Progress
 }
 
 func zero() *big.Rat { return new(big.Rat) }

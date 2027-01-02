@@ -139,6 +139,6 @@ ORDER BY l.salesforce_returned_at ASC NULLS LAST LIMIT `+limit, []any(*a)...)
 		return todo{ID: "bt-returned-" + id, Title: "Correct returned loan record", Category: "Business Transformation", Priority: "high",
 			StatusKey: "returned", StatusLabel: "Returned", StatusTone: "danger", DueLabel: "Today", DueTone: "warning",
 			Actionable: true, Linked: pyStr(school) + " · " + reference, ActionLabel: "Correct",
-			ActionURL: "/loans#loan-record-title", Shape: "/loans#loan-record-title", Due: &r.today}, nil
+			ActionURL: loanPage(id), Shape: loanShape, Due: &r.today}, nil
 	})
 }

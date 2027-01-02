@@ -96,6 +96,7 @@ func (f Forms) RecommendPlan(ctx context.Context, p auth.Principal, values map[s
 		notFound = "Choose an employee you oversee."
 	}
 	var said string
+	word := func() {}
 	err := f.write(ctx, func(tx pgx.Tx) error {
 		s, err := f.staffInReach(ctx, tx, p, values["staff_id"])
 		if err != nil {
@@ -157,7 +158,19 @@ func (f Forms) RecommendPlan(ctx context.Context, p auth.Principal, values map[s
 			return fmt.Errorf("hrforms: recommending the plan: %w", err)
 		}
 		said = "Formal plan recommended for " + s.name + ". It waits for HR authorisation."
+		people, err := holders(ctx, tx, "HumanResources", p.UserID, "")
+		if err != nil {
+			return err
+		}
+		title, body := PlanWaits(p.Name, s.name)
+		if word, err = f.tell(ctx, tx, now, p.UserID, id, o, activities.Notice{Title: title, Body: body, Event: "hr.plan_waiting", Category: "hr",
+			ContextType: "PerformanceImprovementPlan", Priority: "high", Sender: p.UserID}, RecoveryPath, "Decide the Plan", people); err != nil {
+			return err
+		}
 		return auditRow(ctx, tx, "hr.pip_recommended", "PerformanceImprovementPlan", id, p, map[string]any{"reason": reason}, o, now)
 	})
+	if err == nil {
+		word()
+	}
 	return said, err
 }

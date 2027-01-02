@@ -5,7 +5,7 @@
  * micro-ux.js does with its filter toolbars. A change reports the select's
  * name and value; the form's hidden values go with every change.
  */
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 
 import type { PageFilter, PageFilters } from '../../gen/edify/screens/v1/page_pb';
@@ -102,6 +102,7 @@ function FilterSelect({ filter, onChange, isRaised = false }: {
   readonly onChange: (value: string) => void;
   readonly isRaised?: boolean;
 }) {
+  if (filter.name === 'q' && filter.options.length === 0) return <SearchBox filter={filter} onChange={onChange} />;
   const [first, ...rest] = filter.options;
   const empty = first?.value ?? '';
   return (
@@ -117,11 +118,31 @@ function FilterSelect({ filter, onChange, isRaised = false }: {
   );
 }
 
+/** A filter named `q` without choices is typed: it applies when the person
+ * presses Search on the keyboard. */
+function SearchBox({ filter, onChange }: { readonly filter: PageFilter; readonly onChange: (value: string) => void }) {
+  const { colors } = useTheme();
+  return (
+    <TextInput
+      key={filter.value}
+      defaultValue={filter.value}
+      placeholder={filter.label}
+      placeholderTextColor={colors.textMuted}
+      accessibilityLabel={filter.label}
+      returnKeyType="search"
+      autoCorrect={false}
+      onSubmitEditing={(event) => onChange(event.nativeEvent.text.trim())}
+      style={[styles.search, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
   roomy: { gap: 16 },
   filter: { flex: 1, gap: 4 },
   label: { fontFamily: fonts.medium, fontSize: 12 },
+  search: { height: 32, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 0, fontFamily: fonts.medium, fontSize: 13 },
   moreButton: { height: 32, flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 10 },
   moreText: { fontFamily: fonts.bold, fontSize: 12 },
   morePanel: { borderRadius: 16 },

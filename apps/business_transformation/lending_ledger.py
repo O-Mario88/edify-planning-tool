@@ -395,7 +395,10 @@ def post_facility_movement(data: dict, principal) -> FundingFacilityMovement:
         raise BadRequest(
             "Movement kind must be an authorized deduction or capital return."
         )
-    if source not in FacilityCapitalSource.values:
+    if source not in (
+        FacilityCapitalSource.ORIGINAL,
+        FacilityCapitalSource.RECOVERED,
+    ):
         raise BadRequest("Capital source must be original or recovered.")
     if source == FacilityCapitalSource.RECOVERED and not facility.revolving:
         raise BadRequest("A non-revolving facility has no recoverable relending pool.")
@@ -528,6 +531,9 @@ def facility_position(facility: FundingFacility) -> dict[str, Decimal]:
     receipts = (
         FundingFacilityTranche.objects.filter(
             facility=facility, reversal__isnull=True
+        ).exclude(
+            # Sent by Edify, and the lender has not said that it arrived.
+            reconciliation_status="awaiting_lender"
         ).aggregate(total=Sum("amount"))["total"]
         or ZERO
     )
@@ -720,7 +726,10 @@ def reserve_facility_for_loan(data: dict, principal) -> FundingFacilityAllocatio
     capital_source = str(
         data.get("capitalSource") or FacilityCapitalSource.ORIGINAL
     ).strip()
-    if capital_source not in FacilityCapitalSource.values:
+    if capital_source not in (
+        FacilityCapitalSource.ORIGINAL,
+        FacilityCapitalSource.RECOVERED,
+    ):
         raise BadRequest("Capital source must be original or recovered.")
     if capital_source == FacilityCapitalSource.RECOVERED and not facility.revolving:
         raise BadRequest(
@@ -974,7 +983,7 @@ def reverse_loan_disbursement(
     )
     posting = (
         LoanDisbursement.objects.select_related("loan", "allocation")
-        .select_for_update()
+        .select_for_update(of=("self",))
         .filter(id=disbursement_id)
         .first()
     )
@@ -1025,11 +1034,13 @@ def reverse_loan_disbursement(
             "updated_at",
         ]
     )
-    allocation = FundingFacilityAllocation.objects.select_for_update().get(
-        id=posting.allocation_id
-    )
-    allocation.status = FacilityAllocationStatus.RESERVED
-    allocation.save(update_fields=["status", "updated_at"])
+    # A payout from the lender's own money has no facility to give back to.
+    if posting.allocation_id:
+        allocation = FundingFacilityAllocation.objects.select_for_update().get(
+            id=posting.allocation_id
+        )
+        allocation.status = FacilityAllocationStatus.RESERVED
+        allocation.save(update_fields=["status", "updated_at"])
     _audit(
         "bt.loan.disbursement_reversed",
         reversal,
@@ -1582,7 +1593,7 @@ def portfolio_ratios(
         LoanRepaymentInstallment.objects.filter(
             loan_id__in=loan_ids,
             schedule_version=Subquery(latest_version),
-            due_date__lte=max(as_of, period_end),
+            due_date__lte=as_of,
         ).only(
             "id",
             "loan_id",
@@ -1616,8 +1627,6 @@ def portfolio_ratios(
     }
     earliest_unpaid = {}
     for installment in installments:
-        if installment.due_date > as_of:
-            continue
         scheduled = (
             installment.principal_due + installment.interest_due + installment.fee_due
         )
@@ -1644,7 +1653,8 @@ def portfolio_ratios(
     due_installments = [
         installment
         for installment in installments
-        if period_start <= installment.due_date <= period_end
+        # Only what has fallen due so far is owed or late.
+        if period_start <= installment.due_date <= min(as_of, period_end)
     ]
     due_total = sum(
         (

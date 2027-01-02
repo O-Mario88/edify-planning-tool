@@ -281,7 +281,7 @@ func TestATeacherFromRegistrationToClassroom(t *testing.T) {
 		}
 	}
 	r.shows("pl", "/team-planning-oversight?view=trainings", "Training")
-	r.shows("rvp", "/dashboard", "Teacher online learning by country")
+	r.shows("rvp", "/dashboard?view=operations", "Teacher online learning by country")
 	r.shows("pc", "/dashboard", "Teacher online learning by course")
 	r.shows("retl", "/edtech/workspace", "Teacher online learning by country")
 	for who, named := range map[string]bool{"cceo": true, "cd": true, "otc": true} {
@@ -327,11 +327,9 @@ func (r *learningRun) crawl() {
 			r.t.Fatal(err)
 		}
 		queue, seen := []string{}, map[string]bool{}
-		for _, section := range menu.GetSections() {
-			for _, item := range section.GetItems() {
-				if strings.HasPrefix(item.GetUrl(), learningRoot) {
-					queue = append(queue, item.GetUrl())
-				}
+		for _, item := range entries(menu) {
+			if strings.HasPrefix(item.GetUrl(), learningRoot) {
+				queue = append(queue, item.GetUrl())
 			}
 		}
 		if len(queue) == 0 {

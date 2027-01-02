@@ -166,6 +166,9 @@ func (ws *workspace) masterBlocks(role door, sel selection) ([]*screensv1.PageBl
 	if role.Director && !ws.published {
 		items := []*screensv1.PagePanelItem{text("Publication is the control point"),
 			text("Once every source figure is confirmed, publish and lock the " + homecountry.Name + " master so IA can distribute the approved field priorities.")}
+		if ws.agreed != nil {
+			items[1] = text("Once every source figure is confirmed, the Regional Vice President is asked to agree the priorities. You then publish and lock them, and Impact Assessment and the Program Leads set each lead's target.")
+		}
 		if k.needsConfirmation > 0 {
 			items = append(items, text(fmt.Sprintf("%d %s remaining", k.needsConfirmation, plural(k.needsConfirmation, "confirmation", "s"))))
 		}
@@ -259,10 +262,30 @@ func (ws *workspace) workflow(complete bool) *screensv1.PageBlock {
 		published = "Governed for FY" + ws.fy
 	}
 	step(k.needsConfirmation == 0, 1, "Source confirmed", fmt.Sprintf("%d unresolved", k.needsConfirmation))
-	step(ws.published, 2, "Master published", published)
-	step(complete, 3, "PL distribution", fmt.Sprintf("%d reconciled", k.balanced))
-	step(complete, 4, "Annual targets locked", fmt.Sprintf("%d of %d", k.locked, k.fieldCascade))
+	next := 2
+	if ws.agreed != nil {
+		step(ws.published || ws.agreed.Agreed(), next, "Agreed with the Regional Vice President", ws.agreement())
+		next++
+	}
+	step(ws.published, next, "Master published", published)
+	step(complete, next+1, "PL distribution", fmt.Sprintf("%d reconciled", k.balanced))
+	step(complete, next+2, "Annual targets locked", fmt.Sprintf("%d of %d", k.locked, k.fieldCascade))
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Panel{Panel: &screensv1.PagePanel{Title: "Steps this year", Items: []*screensv1.PagePanelItem{{Kind: &screensv1.PagePanelItem_Rows{Rows: steps}}}}}}
+}
+
+// agreement is where the year stands with the Regional Vice President.
+func (ws *workspace) agreement() string {
+	switch a := ws.agreed; {
+	case a.Agreed():
+		return "Agreed by " + a.By + " on " + a.On.In(homecountry.Zone()).Format("2 Jan 2006")
+	case ws.published:
+		return "Published"
+	case a.Open > 0:
+		return "Asked once every figure is confirmed"
+	case a.Action != "":
+		return a.By + " asked for changes on " + a.On.In(homecountry.Zone()).Format("2 Jan 2006")
+	}
+	return "Waiting for the Vice President's answer"
 }
 
 // insights is the four KPIs under the command.

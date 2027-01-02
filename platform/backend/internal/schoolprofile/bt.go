@@ -186,6 +186,9 @@ func (s *Service) businessTransformation(ctx context.Context, r btReader, sc sch
 	}
 	items = append(items, heading("Government Requirements"))
 	items = append(items, compliance...)
+	if slices.Contains([]string{"CCEO", "Program Lead", "CountryDirector"}, r.role()) && r.mayReadCases(sc) {
+		items = append(items, &screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{Links: []*screensv1.PageLink{{Text: "Record requirements", Href: "/business-transformation/government-requirements?q=" + url.QueryEscape(sc.SchoolID)}}}}})
+	}
 	return &screensv1.PagePanel{
 		Title:    "Business Transformation",
 		Subtitle: homecountry.Name + " financial-health, compliance, and responsible-finance journey.",
@@ -408,7 +411,7 @@ func jsonLength(raw []byte) int {
 // btCompliance are the school's government-requirement assessments.
 func (s *Service) btCompliance(ctx context.Context, sc school) ([]*screensv1.PagePanelItem, error) {
 	rows, err := s.db.Query(ctx, `
-SELECT COALESCE(q.label, ''), COALESCE(a.status, '') FROM bt_school_compliance_assessment a
+SELECT COALESCE(q.label, ''), COALESCE(a.status, ''), a.ia_status = 'verified' FROM bt_school_compliance_assessment a
 JOIN bt_compliance_requirement q ON q.id = a.requirement_id JOIN bt_case c ON c.id = a.case_id
 WHERE c.school_id = $1 ORDER BY q.label LIMIT 20`, sc.ID)
 	if err != nil {
@@ -417,7 +420,8 @@ WHERE c.school_id = $1 ORDER BY q.label LIMIT 20`, sc.ID)
 	items := []*screensv1.PagePanelItem{}
 	for rows.Next() {
 		var requirement, status string
-		if err := rows.Scan(&requirement, &status); err != nil {
+		var confirmed bool
+		if err := rows.Scan(&requirement, &status, &confirmed); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -425,6 +429,9 @@ WHERE c.school_id = $1 ORDER BY q.label LIMIT 20`, sc.ID)
 			items = append(items, text(requirement))
 		}
 		if st := collapse(label(rules.BT.ComplianceStatuses, status)); st != "" {
+			if !confirmed {
+				st += ", not confirmed yet"
+			}
 			items = append(items, text(st))
 		}
 	}

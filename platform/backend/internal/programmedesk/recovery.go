@@ -25,7 +25,9 @@ var (
 	planTypes    = desk.Choices{{"informal", "Informal recovery plan"}, {formal, "Formal performance improvement plan"}}
 	planStatuses = desk.Choices{{draft, "Draft"}, {"active", "Active"}, {"progress_review", "Progress review"}, {"completed", "Successfully completed"}, {"extended", "Extended"},
 		{"escalated", "Escalated to a conduct case"}, {statusClosed, "Closed"}}
-	livePlans = []string{"active", "progress_review", "extended"}
+	// planDecisions are what Human Resources decides about a recommended plan.
+	planDecisions = desk.Choices{{"authorise", "Authorise the plan"}, {"refuse", "Do not start this plan"}}
+	livePlans     = []string{"active", "progress_review", "extended"}
 )
 
 type plan struct {
@@ -34,7 +36,7 @@ type plan struct {
 	Agreed                           string
 	Start, End                       time.Time
 	Staff, User, Name, Role, Country string
-	Case, CaseStatus                 *string
+	Case, CaseStatus, Recommended    *string
 }
 
 type milestone struct {
@@ -58,7 +60,7 @@ func (s *Service) planOf(c *desk.Call) (*plan, []milestone, error) {
 		return nil, nil, err
 	}
 	rows, err := desk.Rows[plan](c, `SELECT p.id, p.plan_type, p.status, p.cause, p.cause_evidence, p.support_offered, p.action_plan, p.start_date, p.end_date, sp.id, sp.user_id, u.name,
-  COALESCE(u.active_role, ''), COALESCE(sp.country, ''), p.escalated_case_id, (SELECT x.status FROM hr_relations_case x WHERE x.id = p.escalated_case_id)
+  COALESCE(u.active_role, ''), COALESCE(sp.country, ''), p.escalated_case_id, (SELECT x.status FROM hr_relations_case x WHERE x.id = p.escalated_case_id), p.recommended_by_id
 FROM hr_pip_plan p JOIN staff_profile sp ON sp.id = p.staff_id JOIN "user" u ON u.id = sp.user_id WHERE p.id = $1 AND `+where+lock(c, "p"), args...)
 	if err != nil {
 		return nil, nil, err
@@ -159,8 +161,10 @@ func (s *Service) planDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		if strings.HasPrefix(agreed, "(") {
 			agreed = ""
 		}
-		return desk.Form(p.Name, under, "Authorise the plan", append(items, desk.Note("Authorising starts a 90-day plan with 30, 60 and 90-day reviews.", "info"),
-			desk.Area("action_plan", "Agreed action plan", agreed, true, 0, ""))...), nil
+		return desk.Form(p.Name, under, "Record decision", append(items, desk.Note("Authorising starts a 90-day plan with 30, 60 and 90-day reviews.", "info"),
+			desk.Select("decision", "Decision", "authorise", true, planDecisions.Options("")),
+			desk.Field(&desk.F{Name: "action_plan", Label: "Agreed action plan", Kind: "textarea", Value: agreed, Help: "Required to authorise. The employee reads it."}),
+			desk.Field(&desk.F{Name: "note", Label: "Why it does not start", Kind: "textarea", Help: "Required when the plan does not start. Only the person who recommended it is told."}))...), nil
 	case p.live():
 		return desk.Form(p.Name, under, "Record the outcome", append(items, desk.Select("outcome", "Outcome", "", true, p.outcomes().Options("Choose the outcome")),
 			desk.Area("note", "Decision note", "", true, 0, "What the review found and what happens next"))...), nil
@@ -189,6 +193,9 @@ func (s *Service) recordPlan(c *desk.Call) (desk.Answer, error) {
 	case !manages(c):
 		answer.Message = "Check-in recorded for " + p.Name + "."
 		return answer, p.checkIn(c, steps)
+	case p.Status == draft && p.Type == formal && c.Values.Text("decision") == "refuse":
+		answer.Message = "The plan for " + p.Name + " does not start."
+		return answer, p.refuse(c)
 	case p.Status == draft && p.Type == formal:
 		answer.Message = "Improvement plan authorised for " + p.Name + "."
 		return answer, p.authorise(c)
@@ -221,7 +228,47 @@ func (p *plan) authorise(c *desk.Call) error {
 			return err
 		}
 	}
+	day := func(days int) string { return p.Start.AddDate(0, 0, days).Format("2 January 2006") }
+	c.Tells(desk.Notice{Event: "hr.own_plan", Category: "hr", Priority: "high", Kind: planKind, ID: p.ID, Sender: c.Person.UserID, Title: "You have an improvement plan",
+		Body: "Human Resources and your manager agreed a plan to support your work. Read it on your performance conversation page. Reviews are due on " + day(30) + ", " + day(60) + " and " + day(90) + "."}, p.User)
+	if err := p.tellsManagers(c, "The improvement plan for "+p.Name+" has started", "Reviews are due on "+day(30)+", "+day(60)+" and "+day(90)+". "+p.Name+" has been told."); err != nil {
+		return err
+	}
 	return c.Audit("hr.pip_activated", planKind, p.ID, map[string]any{})
+}
+
+// refuse keeps a recommended plan from starting; the employee is not told,
+// because they never knew of it.
+func (p *plan) refuse(c *desk.Call) error {
+	note := c.Values.Text("note")
+	switch {
+	case note == "":
+		return desk.Refuse("Say why the plan does not start.")
+	case p.User == c.Person.UserID:
+		return desk.Refuse("You cannot decide a performance plan about yourself.")
+	}
+	if _, err := c.Exec(`UPDATE hr_pip_plan SET status = $2, outcome_note = $3, closed_at = $4, updated_at = $4 WHERE id = $1`, p.ID, statusClosed, note, c.Now); err != nil {
+		return err
+	}
+	if by := text(p.Recommended); by != "" && by != c.Person.UserID {
+		c.Tells(p.toManager(c, "The improvement plan for "+p.Name+" does not start", "Human Resources decided not to start it: "+note), by)
+	}
+	return c.Audit("hr.pip_not_started", planKind, p.ID, map[string]any{"reason": note})
+}
+
+// toManager is a notice about the plan for someone who reviews the employee.
+func (p *plan) toManager(c *desk.Call, title, body string) desk.Notice {
+	return desk.Notice{Event: "hr.team_plan", Category: "hr", Priority: "high", Kind: "staff", ID: p.Staff, Sender: c.Person.UserID, Title: title, Body: body}
+}
+
+// tellsManagers tells the employee's reviewers, and nobody else.
+func (p *plan) tellsManagers(c *desk.Call, title, body string) error {
+	who, err := perfconversation.Reviewers(c, c.Q, p.Staff, p.Role)
+	if err != nil {
+		return err
+	}
+	c.Tells(p.toManager(c, title, body), who...)
+	return nil
 }
 
 // conclude is pip_outcome: completed, extended, or escalated, which opens a
@@ -257,6 +304,14 @@ func (p *plan) conclude(c *desk.Call) error {
 	if _, err := c.Exec(`UPDATE hr_pip_plan SET status = $2::varchar, outcome = $2::varchar, outcome_note = $3, escalated_case_id = COALESCE($4, escalated_case_id),
   closed_at = CASE WHEN $2::text = 'extended' THEN closed_at ELSE $5 END, updated_at = $5 WHERE id = $1`, p.ID, outcome, note, raised, c.Now); err != nil {
 		return err
+	}
+	// An escalation opens a confidential case, which has its own steps.
+	if said := map[string][2]string{"completed": {"Your improvement plan is complete", "Human Resources recorded that you completed your improvement plan."},
+		"extended": {"Your improvement plan is extended", "Human Resources extended your improvement plan. Your manager will agree the next steps with you."}}[outcome]; said[0] != "" {
+		c.Tells(desk.Notice{Event: "hr.own_plan", Category: "hr", Priority: "high", Kind: planKind, ID: p.ID, Sender: c.Person.UserID, Title: said[0], Body: said[1]}, p.User)
+		if err := p.tellsManagers(c, "The improvement plan for "+p.Name+" is "+outcome, "Human Resources recorded the outcome. Note: "+note); err != nil {
+			return err
+		}
 	}
 	return c.Audit("hr.pip_outcome", planKind, p.ID, map[string]any{"outcome": outcome})
 }

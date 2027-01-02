@@ -338,6 +338,10 @@ WHERE `+q.where+` LIMIT 20`, q.args...)
 	return out, nil
 }
 
+// paperShape is the page about what the law asks of a school. It opens for
+// whoever records or confirms a paper.
+const paperShape = "/business-transformation/government-requirements"
+
 // extraWorkTodos is _extra_work_todos: the reader's open extra work, what
 // waits on their review, and what they assigned that is overdue.
 func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
@@ -352,7 +356,7 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 	var out []todo
 	read := func(sql string, args []any, each func(id string, due time.Time, status, title, urgency string)) error {
 		rows, err := s.db.Query(ctx, `SELECT id, due_date, status, title, urgency, EXISTS (SELECT 1 FROM org_structure.task t WHERE t.task_id = hr_extra_assignment.id),
-  EXISTS (SELECT 1 FROM program_lead.follow_up f WHERE f.task_id = hr_extra_assignment.id)
+  EXISTS (SELECT 1 FROM program_lead.follow_up f WHERE f.task_id = hr_extra_assignment.id), EXISTS (SELECT 1 FROM org_structure.school_ask k WHERE k.task_id = hr_extra_assignment.id AND k.about = 'requirement')
  FROM hr_extra_assignment WHERE `+sql, args...)
 		if err != nil {
 			return err
@@ -361,8 +365,8 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 		for rows.Next() {
 			var due time.Time
 			var id, status, title, urgency string
-			var regional, followUp bool
-			if err := rows.Scan(&id, &due, &status, &title, &urgency, &regional, &followUp); err != nil {
+			var regional, followUp, paper bool
+			if err := rows.Scan(&id, &due, &status, &title, &urgency, &regional, &followUp, &paper); err != nil {
 				return err
 			}
 			n := len(out)
@@ -376,6 +380,11 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 				t := &out[n]
 				t.Category, t.ActionURL, t.Shape = "Regional Task", "/regional/tasks/"+id, "/regional/tasks/{id}"
 				t.Title = strings.NewReplacer("Extra Work", "Task", "Extra Assignment", "Task").Replace(t.Title)
+			} else if paper {
+				// It ends by itself once Impact Assessment confirms each paper.
+				t := &out[n]
+				t.Category, t.ActionURL, t.Shape = "Business Transformation", paperShape, paperShape
+				t.Title = strings.NewReplacer("Extra Work", "Follow-up", "Extra Assignment", "Follow-up").Replace(t.Title)
 			}
 		}
 		return rows.Err()
@@ -418,7 +427,11 @@ func extraWorkTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) 
 		return nil, err
 	}
 	asked, err := technologyTodos(ctx, s, r)
-	return slices.Concat(out, more, asked), err
+	if err != nil {
+		return nil, err
+	}
+	people, err := peopleTodos(ctx, s, r)
+	return slices.Concat(out, more, asked, people), err
 }
 
 // returnedAssignmentTodos is _returned_assignment_todos: partner work handed
@@ -1028,7 +1041,7 @@ func loanVerificationTodos(ctx context.Context, s *Service, r *reader) ([]todo, 
 		return nil, nil
 	}
 	rows, err := s.db.Query(ctx, `
-SELECT r.id, r.due_date, s.name, s.school_id
+SELECT r.id, r.loan_id, r.due_date, s.name
 FROM bt_loan_verification_requirement r INNER JOIN bt_mfi_loan l ON l.id = r.loan_id INNER JOIN school s ON s.id = l.school_id
 WHERE r.loan_id IN (SELECT id FROM bt_mfi_loan WHERE deleted_at IS NULL AND school_id = ANY($1))
   AND r.activity_id IS NULL AND r.status = ANY($2)
@@ -1037,14 +1050,14 @@ ORDER BY r.due_date ASC LIMIT 30`, r.scope.SchoolIDs, rules.LoanFieldVerificatio
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (todo, error) {
-		var id string
+		var id, loan string
 		var due time.Time
-		var name, code *string
-		err := row.Scan(&id, &due, &name, &code)
-		t := todo{ID: "bt-field-verification-" + id, Title: "Complete Loan-Use Verification", Category: "Business Transformation", Priority: "high",
+		var name *string
+		err := row.Scan(&id, &loan, &due, &name)
+		t := todo{ID: "bt-field-verification-" + id, Title: "Check What a Loan Paid For", Category: "Business Transformation", Priority: "high",
 			StatusKey: "waiting_me", StatusLabel: "Waiting on Me", StatusTone: "info",
-			DueLabel: due.Format("Jan ") + strconv.Itoa(due.Day()), DueTone: "warning", Actionable: true, Linked: pyStr(name), ActionLabel: "Plan Visit",
-			ActionURL: "/schools/" + pyStr(code) + "#school-bt-title", Shape: "/schools/{code}#school-bt-title", Due: dateOf(due)}
+			DueLabel: due.Format("Jan ") + strconv.Itoa(due.Day()), DueTone: "warning", Actionable: true, Linked: pyStr(name), ActionLabel: "Record Check",
+			ActionURL: loanPage(loan), Shape: loanShape, Due: dateOf(due)}
 		if dateOf(due).Before(r.today) {
 			t.Priority, t.StatusKey, t.StatusLabel, t.StatusTone = "critical", "overdue", "Overdue", "danger"
 			t.DueLabel, t.DueTone = "Overdue", "danger"

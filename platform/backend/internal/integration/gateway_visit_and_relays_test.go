@@ -570,21 +570,28 @@ INSERT INTO partner (
 	_ = admin.QueryRow(ctx, `SELECT id FROM school WHERE deleted_at IS NULL LIMIT 1`).Scan(&loanSchoolID)
 	if facilityID == "" && mfiID != "" {
 		// A disbursement draws on a facility allocation; the demo seed has no
-		// facility, so the test files a draft one of its own.
+		// facility, so the test files one of its own with money received.
 		facilityID = "fac_" + cuid.New()[len(cuid.New())-18:]
 		if _, err := admin.Exec(ctx, `
 INSERT INTO bt_funding_facility (
   created_at, updated_at, id, external_reference, name, country_code, currency, commitment_amount,
   revolving, starts_on, status, agreement_reference, created_by, mfi_id, facility_type, funding_source,
   geographic_restrictions, interest_structure, permitted_purpose_codes, reporting_conditions,
-  school_eligibility_restrictions
+  school_eligibility_restrictions, approved_by, approved_at, approved_amount
 ) VALUES (NOW(), NOW(), $1, $1, 'Integration test facility', 'UG', 'UGX', 100000000,
-  false, CURRENT_DATE, 'draft', $1, 'integration-test', $2, 'term', 'test',
-  '{}', '{}', '[]', '{}', '{}')`, facilityID, mfiID); err != nil {
+  false, CURRENT_DATE, 'active', $1, 'integration-test', $2, 'term', 'test',
+  '{}', '{}', '[]', '{}', '{}', 'integration-test', NOW(), 100000000)`, facilityID, mfiID); err != nil {
 			t.Fatalf("inserting temp bt_funding_facility: %v", err)
+		}
+		if _, err := admin.Exec(ctx, `
+INSERT INTO bt_funding_facility_tranche (created_at, updated_at, id, external_reference, idempotency_key, amount, received_on, value_date,
+  evidence_reference, confirmed_by, confirmed_at, facility_id, currency, exchange_rate, payment_reference, reconciliation_status, source_account)
+VALUES (NOW(), NOW(), $1, $1, $1, 1000000, CURRENT_DATE, CURRENT_DATE, '', 'integration-test', NOW(), $1, 'UGX', 1, '', 'pending', '')`, facilityID); err != nil {
+			t.Fatalf("inserting temp money received: %v", err)
 		}
 		madeFacility := facilityID
 		t.Cleanup(func() {
+			_, _ = admin.Exec(context.Background(), `DELETE FROM bt_funding_facility_tranche WHERE facility_id = $1`, madeFacility)
 			_, _ = admin.Exec(context.Background(), `DELETE FROM bt_funding_facility WHERE id = $1`, madeFacility)
 		})
 	}
@@ -601,7 +608,9 @@ INSERT INTO bt_case (
 		var refID, loanID string
 		t.Cleanup(func() {
 			if loanID != "" {
-				_, _ = admin.Exec(ctx, `DELETE FROM bt_loan_disbursement WHERE loan_id = $1`, loanID)
+				for _, table := range []string{"bt_loan_disbursement", "bt_loan_status_history", "bt_loan_verification_requirement", "bt_loan_impact_assessment"} {
+					_, _ = admin.Exec(ctx, `DELETE FROM `+table+` WHERE loan_id = $1`, loanID)
+				}
 				_, _ = admin.Exec(ctx, `DELETE FROM bt_funding_facility_allocation WHERE loan_id = $1`, loanID)
 				_, _ = admin.Exec(ctx, `DELETE FROM bt_mfi_loan WHERE id = $1`, loanID)
 			}

@@ -2218,6 +2218,52 @@ def _rvp_todos(principal, role):
                     "_due_sort": _date.today(),
                 }
             )
+        from apps.hr.models import StrategicPriority
+        from apps.hr.priority_services import country_agreement
+
+        waiting_years = (
+            StrategicPriority.objects.filter(
+                level="country",
+                country_id="Uganda",
+                cycle__isnull=False,
+                fy__gte=fy,
+            )
+            .exclude(status="published")
+            .order_by("fy")
+            .values_list("fy", flat=True)
+            .distinct()
+        )
+        for year in waiting_years:
+            state = country_agreement(year)
+            if (
+                not state
+                or state["published"]
+                or state["open"]
+                or state["agreed"]
+                or state["returned"]
+            ):
+                continue
+            out.append(
+                {
+                    "id": f"rvp-priorities-{year}",
+                    "title": f"Agree Uganda's Priorities FY {year}",
+                    "description": "The Country Director has confirmed every "
+                    "figure and publishes them once you agree.",
+                    "category": "Approvals",
+                    "priority": "high",
+                    "status_key": "waiting_me",
+                    "status_label": "Waiting on Me",
+                    "status_tone": "warning",
+                    "due_label": "—",
+                    "due_tone": "neutral",
+                    "linked": f"Country Priorities · FY {year}",
+                    "action_label": "Review",
+                    "action_url": f"/strategic-priorities?fy={year}",
+                    "actionable": True,
+                    "source": "RVP approvals",
+                    "_due_sort": _date.today(),
+                }
+            )
         return out
     except Exception:  # noqa: BLE001
         return []

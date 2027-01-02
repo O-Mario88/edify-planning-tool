@@ -31,6 +31,6 @@ func (s *Service) Routes() []desk.Route {
 			Drawer: s.agreementDrawer, Save: s.saveAgreement},
 		{Path: conversationPage + "/priority/([^/]+)/(employee|manager|functional)", Gate: conversationPage, Drawer: s.priorityDrawer, Save: s.savePriority},
 		{Path: conversationPage + "/value/([^/]+)/(employee|manager|functional)", Gate: conversationPage, Drawer: s.valueDrawer, Save: s.saveValue},
-		{Path: conversationPage + "/([^/]+)/(sign-off|agree-priorities|acknowledge)", Gate: conversationPage, Drawer: s.stepDrawer, Save: s.saveStep},
+		{Path: conversationPage + "/([^/]+)/(sign-off|send-priorities|agree-priorities|acknowledge)", Gate: conversationPage, Drawer: s.stepDrawer, Save: s.saveStep},
 	}...)
 }

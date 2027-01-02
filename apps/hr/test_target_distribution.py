@@ -45,6 +45,7 @@ from .models import (
     StrategicPriority,
     StrategicPriorityCycle,
 )
+from .priority_services import answer_country_priorities, country_agreement
 from .uganda_master_seeding import seed_uganda_master
 
 FY = "2027"
@@ -61,6 +62,19 @@ def _user(role, email, name):
     )
     staff = StaffProfile.objects.create(user=user, title=role, country="Uganda")
     return user, staff
+
+
+def _vice_president_agrees():
+    """The Regional Vice President's agreement to the figures as they are."""
+    rvp = User.objects.filter(email="rvp@agreed.test").first()
+    if rvp is None:
+        rvp, _ = _user("RegionalVicePresident", "rvp@agreed.test", "Agreeing President")
+    answer_country_priorities(
+        FY,
+        principal=rvp,
+        agrees=True,
+        figures=country_agreement(FY)["figures"],
+    )
 
 
 class DistributionFixture(TestCase):
@@ -1242,6 +1256,76 @@ class MasterGovernanceTests(DistributionFixture):
         for milestone in flagged:
             engine.confirm_milestone(milestone, data={}, principal=self.cd)
 
+    def test_the_vice_president_agrees_before_the_director_publishes(self):
+        from apps.command_center.todo_service import _rvp_todos
+
+        rvp, _ = _user("RegionalVicePresident", "rvp@agree.test", "Vice President")
+        asked = f"rvp-priorities-{FY}"
+
+        def waiting():
+            return asked in [
+                row["id"] for row in _rvp_todos(rvp, "RegionalVicePresident")
+            ]
+
+        self.assertFalse(waiting())
+        self._confirm_all()
+        self.assertTrue(waiting())
+        with self.assertRaises(BadRequest) as ctx:
+            engine.publish_uganda_master(FY, principal=self.cd)
+        self.assertIn("has not agreed", str(ctx.exception))
+
+        # The Vice President asks for changes, then agrees, at the real door.
+        self.client.force_login(rvp)
+        page = self.client.get("/strategic-priorities", {"fy": FY})
+        self.assertContains(page, "Agree these priorities")
+
+        def answer(action, note=""):
+            self.client.post(
+                "/strategic-priorities/action",
+                {
+                    "action": action,
+                    "fy": FY,
+                    "figures": country_agreement(FY)["figures"],
+                    "note": note,
+                },
+            )
+
+        answer("return_country_priorities")
+        self.assertFalse(country_agreement(FY)["returned"], "a reason is needed")
+        answer("return_country_priorities", "Too many ECD teachers")
+        self.assertFalse(waiting())
+        with self.assertRaises(BadRequest) as ctx:
+            engine.publish_uganda_master(FY, principal=self.cd)
+        self.assertIn("asked for changes", str(ctx.exception))
+
+        # A changed figure is asked about again; an agreement covers no later one.
+        milestone = PriorityMilestone.objects.get(
+            code="ECD_TEACHERS", priority__level="country"
+        )
+        engine.confirm_milestone(
+            milestone, data={"targetValue": "300"}, principal=self.cd
+        )
+        self.assertTrue(waiting())
+        answer("agree_country_priorities")
+        self.assertTrue(country_agreement(FY)["agreed"])
+        engine.confirm_milestone(
+            milestone, data={"targetValue": "310"}, principal=self.cd
+        )
+        self.assertFalse(country_agreement(FY)["agreed"])
+        answer("agree_country_priorities")
+        self.assertGreater(engine.publish_uganda_master(FY, principal=self.cd), 40)
+
+    def test_only_the_vice_president_agrees(self):
+        self._confirm_all()
+        for person in (self.cd, self.ia):
+            with self.assertRaises(BadRequest):
+                answer_country_priorities(
+                    FY,
+                    principal=person,
+                    agrees=True,
+                    figures=country_agreement(FY)["figures"],
+                )
+
     def test_publish_refuses_while_source_figures_are_unconfirmed(self):
         with self.assertRaises(BadRequest) as ctx:
             engine.publish_uganda_master(FY, principal=self.cd)
@@ -1371,6 +1455,7 @@ class MasterGovernanceTests(DistributionFixture):
 
     def test_publication_locks_the_master_and_activates_scoreable_milestones(self):
         self._confirm_all()
+        _vice_president_agrees()
         activated = engine.publish_uganda_master(FY, principal=self.cd)
         self.assertGreater(activated, 40)
         dc = PriorityMilestone.objects.get(
@@ -1396,6 +1481,7 @@ class MasterGovernanceTests(DistributionFixture):
             principal=self.cd,
         )
         self._confirm_all()
+        _vice_president_agrees()
         engine.publish_uganda_master(FY, principal=self.cd)
 
         report = seed_uganda_master(actor_id="deployment-rerun")
@@ -1411,6 +1497,7 @@ class MasterGovernanceTests(DistributionFixture):
         item = ActivityCatalogueItem.objects.get(stable_code="DISCIPLESHIP_DYNAMICS")
         self.assertIsNone(engine.participant_guidance_for(item.id))
         self._confirm_all()
+        _vice_president_agrees()
         engine.publish_uganda_master(FY, principal=self.cd)
         # DC Training carries 1 participant per school in the source document.
         self.assertEqual(engine.participant_guidance_for(item.id), 1)
@@ -1449,6 +1536,7 @@ class WorkspacePageTests(DistributionFixture):
         ).exclude(allocation_method="non_scoreable")
         for milestone in flagged:
             engine.confirm_milestone(milestone, data={}, principal=self.cd)
+        _vice_president_agrees()
         engine.publish_uganda_master(FY, principal=self.cd)
 
     def test_the_ia_workspace_renders_with_reconciliation_state(self):

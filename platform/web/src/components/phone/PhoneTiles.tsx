@@ -41,6 +41,8 @@ export function figureTint(metric: PageMetric, icon: FigureIconName): FigureTint
   if (tone === 'alert') return 'danger';
   if (tone === 'caution') return 'warning';
   if (tone === 'info') return 'info';
+  // Nothing overdue is nothing to be alarmed about.
+  if (/^(0%?|—)$/.test(metric.value)) return 'primary';
   if (icon === 'alert') return 'danger';
   if (icon === 'check') return 'success';
   return 'primary';

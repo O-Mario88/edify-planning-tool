@@ -103,7 +103,7 @@ func (v *view) headlines(position string, countries []orgstructure.Country) ([]*
 			return nil, err
 		}
 		return []*screensv1.PageMetric{metric("SSA coverage", percent(share(t.Assessed, t.Schools)), "Average "+decimal(t.SSA), page), metric("Visit coverage", percent(share(t.Visited, t.Schools)), of(t.Visited, t.Schools)+" schools", page),
-			metric("Training coverage", percent(share(t.Trained, t.Schools)), of(t.Trained, t.Schools)+" schools", page), metric("Teachers and leaders", big(t.Teachers+t.Leaders), "Trained", page)}, nil
+			metric("Training coverage", percent(share(t.Trained, t.Schools)), of(t.Trained, t.Schools)+" schools", page), metric("Teachers and leaders", big(t.Attended()), "Trained, online included", page)}, nil
 	case orgstructure.BTO:
 		t, err := f.lending()
 		if err != nil {
@@ -252,11 +252,12 @@ func (v *view) holders(position string) string {
 type report struct{ Key, Title, About, Page string }
 
 var reportList = []report{
-	{"countries", "Country performance", "Programme, plan and budget by country", "countries"},
+	{"countries", "Country performance", "Program, plan and budget by country", "countries"},
 	{"direct-reports", "Direct reports", "Priorities, work plan, performance and tasks of each person", "direct-reports"},
 	{"performance", "Regional performance", "Each direct report's result and weight", "performance"},
 	{"priorities", "Regional priorities", "Targets, balances and progress", "priorities"},
 	{"work-plan", "Regional work plan", "Planned and delivered work by quarter", "work-plan"},
+	{"numbers", "Regional numbers", "Visits, trainings, SSA and people reached by month, quarter or year", "numbers"},
 	{"programs", "Program oversight", "Schools, SSA, training, visits and impact", "programs"},
 	{"hr", "HR indicators", "Counts by country, nobody named", "hr"},
 	{"business-transformation", "Business Transformation", "Loans, lenders and repayment", "business-transformation"},
@@ -281,6 +282,10 @@ func (v *view) reports([]string) (*screensv1.GetPageResponse, error) {
 		file := v.at(Root+"/reports/export", "report", r.Key, "fy", v.fy)
 		line := row(link(r.Title, v.at(Root+"/"+r.Page)), cell(r.About), &screensv1.PageCell{Text: "Excel", Href: file})
 		rows = append(rows, line)
+	}
+	if v.opens("business-transformation") && v.leads() {
+		const quarterly = "/business-transformation/quarterly-report"
+		rows = append(rows, row(link("Business Transformation, by quarter", quarterly), cell("The quarter's loans, repayment and school support, with the officer's summary"), &screensv1.PageCell{Text: "Excel", Href: quarterly + "/export"}))
 	}
 	b := table("Reports", "No report is open to you.", []*screensv1.PageColumn{col("Report"), col("What it holds"), col("Download")}, rows)
 	b.GetTable().Footnote = "A download holds what the page shows for the year and country chosen here, with every row."
@@ -353,7 +358,18 @@ func sheetOf(t *screensv1.PageTable, used map[string]bool) workbook.Sheet {
 	if n := len(columns); n > 0 && columns[n-1].Label == actionsColumn {
 		columns = columns[:n-1]
 	}
-	for _, c := range columns {
+	heads := []string{}
+	for _, g := range t.Groups {
+		for range g.Span {
+			heads = append(heads, g.Label)
+		}
+	}
+	for i, c := range columns {
+		// A sheet has one line of headings, so it says "Trainings: Planned".
+		if i < len(heads) && heads[i] != "" {
+			s.Headers = append(s.Headers, heads[i]+": "+c.Label)
+			continue
+		}
 		s.Headers = append(s.Headers, c.Label)
 	}
 	for _, r := range t.Rows {
@@ -417,6 +433,15 @@ func (v *view) structure(args []string) (*screensv1.GetPageResponse, error) {
 		r.Details = []*screensv1.PageFact{{Label: "Department", Value: a.Department}, {Label: "Functional supervisor", Value: orNone(v.nameOf(a.FunctionalID))}}
 		if admin && a.ID != "" {
 			desk.Act(r, desk.Menu("Permissions", Root+"/structure/"+a.ID+"/permissions"), desk.Menu("End appointment", Root+"/structure/"+a.ID+"/end"))
+		}
+		if len(a.Elsewhere) > 0 {
+			also := []string{}
+			for _, id := range a.Elsewhere {
+				if other, ok := v.Structure.Region(id); ok {
+					also = append(also, other.Name)
+				}
+			}
+			r.Details = append(r.Details, &screensv1.PageFact{Label: "Also reads", Value: strings.Join(also, ", ")})
 		}
 		if a.ID == "" {
 			r.Details = append(r.Details, &screensv1.PageFact{Label: "Appointment", Value: "Holds the country by their Country Director account"})

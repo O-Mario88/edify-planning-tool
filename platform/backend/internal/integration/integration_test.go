@@ -143,7 +143,8 @@ const (
 	// Native Go cluster leader account onboarding (Batch 10).
 	clusterOnboardRolesFile = "../../../deploy/db/cluster_onboard_roles.sql"
 	// Native Go loan ledger writer (Batch 10).
-	loansLedgerRolesFile = "../../../deploy/db/loans_ledger_roles.sql"
+	lendingPagesRolesFile = "../../../deploy/db/lending_pages_roles.sql"
+	loansLedgerRolesFile  = "../../../deploy/db/loans_ledger_roles.sql"
 	// Native Go field ops writers: evidence, IA verification, SSA, partners (Batch 11).
 	fieldOpsRolesFile = "../../../deploy/db/field_ops_roles.sql"
 	// Native Go finance & money writers (Batch 12).
@@ -592,6 +593,13 @@ func prepareGatewayRole(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := conn.Conn().PgConn().Exec(ctx, string(loansLedgerRoles)).ReadAll(); err != nil {
+		return "", err
+	}
+	lendingPagesRoles, err := os.ReadFile(filepath.FromSlash(lendingPagesRolesFile))
+	if err != nil {
+		return "", err
+	}
+	if _, err := conn.Conn().PgConn().Exec(ctx, string(lendingPagesRoles)).ReadAll(); err != nil {
 		return "", err
 	}
 	fieldOpsRoles, err := os.ReadFile(filepath.FromSlash(fieldOpsRolesFile))

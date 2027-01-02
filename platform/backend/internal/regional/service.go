@@ -24,6 +24,7 @@ import (
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
@@ -53,6 +54,18 @@ type Service struct {
 	// left blank and never drawn as zero. Nil where one database holds every
 	// country.
 	Elsewhere func(code string) bool
+	// LoansAbroad reads what those countries sent about their loans, by code.
+	LoansAbroad func(context.Context) (map[string]Abroad, error)
+	// Waiting is what a reader's To-Do holds for their own decision. Nil
+	// leaves Home with the warnings alone.
+	Waiting func(context.Context, auth.Principal) ([]Matter, error)
+}
+
+// Abroad is what a country kept in its own copy sent about its loans, or why
+// it sent nothing.
+type Abroad struct {
+	Lending            *frontdoor.Lending
+	Currency, Standing string
 }
 
 func (s *Service) elsewhere(c orgstructure.Country) bool {
@@ -138,6 +151,10 @@ func init() {
 		"reports":                 {permission: orgstructure.Reports, build: (*view).reports},
 		"structure":               {permission: orgstructure.StructureView, build: (*view).structure},
 		"tasks":                   {anyone: true, build: (*view).tasks},
+		"warnings":                {permission: orgstructure.DirectReports, build: (*view).warnings},
+		"impact":                  {permission: orgstructure.Countries, build: (*view).impact},
+		"numbers":                 {permission: orgstructure.Countries, build: (*view).numbersPage},
+		"briefings":               {anyone: true, build: (*view).briefings},
 		"workspace":               {anyone: true, build: (*view).workspace},
 	}
 }
@@ -160,6 +177,9 @@ func (s *Service) Build(ctx context.Context, p auth.Principal, path string, quer
 	out, err := pg.build(v, parts[1:])
 	if err != nil {
 		return nil, true, err
+	}
+	if more := v.further(); more != nil && len(parts) == 1 {
+		out.Blocks = append(out.Blocks, more)
 	}
 	if out.WebPath == "" {
 		out.WebPath = strings.TrimSuffix(path, "/")
@@ -235,6 +255,9 @@ func (v *view) at(path string, more ...string) string {
 	if v.country != "" {
 		q.Set("country", v.country)
 	}
+	if part := v.query.Get("part"); part != "" && path == v.path {
+		q.Set("part", part)
+	}
 	for i := 0; i+1 < len(more); i += 2 {
 		q.Set(more[i], more[i+1])
 	}
@@ -246,7 +269,12 @@ func (v *view) at(path string, more ...string) string {
 
 // filters are the year, the region when there are several and the country.
 func (v *view) filters(country bool, more ...*screensv1.PageFilter) *screensv1.PageBlock {
-	f := &screensv1.PageFilters{}
+	f := &screensv1.PageFilters{Hidden: map[string]string{}}
+	for _, k := range []string{"tab", "part"} {
+		if x := v.query.Get(k); x != "" {
+			f.Hidden[k] = x // the tab stays when a filter changes
+		}
+	}
 	year := &screensv1.PageFilter{Name: "fy", Label: "Fiscal year", Value: v.fy}
 	for _, y := range schooldirectory.FYOptions(v.s.now()) {
 		year.Options = append(year.Options, &screensv1.PageFilterOption{Value: y, Label: "FY" + y})
@@ -268,6 +296,30 @@ func (v *view) filters(country bool, more ...*screensv1.PageFilter) *screensv1.P
 	}
 	f.Filters = append(f.Filters, more...)
 	return &screensv1.PageBlock{Kind: &screensv1.PageBlock_Filters{Filters: f}}
+}
+
+// part is one tab of a page that answers several questions.
+type part struct {
+	key, label string
+	blocks     []*screensv1.PageBlock
+}
+
+// parts are a page's tabs and the open one's blocks. A download takes every
+// tab's tables.
+func (v *view) parts(list ...part) []*screensv1.PageBlock {
+	if v.query.Get(wholeTables) != "" {
+		out := []*screensv1.PageBlock{}
+		for _, p := range list {
+			out = append(out, p.blocks...)
+		}
+		return out
+	}
+	open := max(0, slices.IndexFunc(list, func(p part) bool { return p.key == v.query.Get("part") }))
+	links := &screensv1.PageLinkTabs{Scrolls: true}
+	for i, p := range list {
+		links.Tabs = append(links.Tabs, &screensv1.PageLinkTab{Label: p.label, Href: v.at(v.path, "part", p.key), Active: i == open})
+	}
+	return append([]*screensv1.PageBlock{{Kind: &screensv1.PageBlock_LinkTabs{LinkTabs: links}}}, list[open].blocks...)
 }
 
 func (v *view) header(title, description string, actions ...*screensv1.PageAction) *screensv1.PageHeader {
@@ -409,6 +461,19 @@ func money(currency string, n int64) string {
 		return desk.Thousands(n)
 	}
 	return currency + " " + desk.Thousands(n)
+}
+
+// withPart is what was done, with its part of the plan: "742 (91.6%)".
+func withPart(done, planned int) string {
+	if planned <= 0 {
+		return big(int64(done))
+	}
+	return big(int64(done)) + " (" + percent(share(done, planned)) + ")"
+}
+
+// reachedCell is withPart, coloured by how much of the plan it is.
+func reachedCell(done, planned int) *screensv1.PageCell {
+	return &screensv1.PageCell{Text: withPart(done, planned), Tone: tone(share(done, planned))}
 }
 
 func of(n, total int) string { return fmt.Sprintf("%s of %s", count(n), count(total)) }

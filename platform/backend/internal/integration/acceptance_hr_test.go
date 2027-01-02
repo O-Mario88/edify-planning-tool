@@ -136,6 +136,8 @@ func TestLeaveGoesFromTheRequestToThePlan(t *testing.T) {
 	refused := newest()
 	r.declined(r.press("cceo", refused+"/escalate", "", map[string]string{"reason": "Me"}))
 	r.kept(r.fills(lead, refused+"/escalate", map[string]string{"reason": "Needs the Country Director"}), "")
+	// Human Resources finds it without choosing a status.
+	r.shows("hr", "/leave/approvals", strings.TrimPrefix(refused, "/leave/approvals/"), "Waiting for a decision")
 	r.kept(r.fills("hr", refused+"/reject", map[string]string{"reason": "The week is full"}), "")
 	r.is(balance, "0/"+days+"/"+days)
 
@@ -144,6 +146,30 @@ func TestLeaveGoesFromTheRequestToThePlan(t *testing.T) {
 	r.declined(r.press("cceo", revoke, "", nil))
 	r.kept(r.fills("hr", revoke, map[string]string{"reason": "Back early"}), "")
 	r.is(`SELECT count(*) FROM temporary_coverage_assignment WHERE leave_request_id = '`+request+`' AND status = 'active'`, "0")
+}
+
+// The Regional Vice President has no manager in the platform: Human Resources
+// decides their leave, and nobody else (owner, 2026-12-30).
+func TestHumanResourcesDecidesTheVicePresidentsLeave(t *testing.T) {
+	r := asPeople(t)
+	day := nextWorkday(50)
+	cover := ""
+	for _, item := range r.drawer("rvp", "/personal-time-off/request").GetItems() {
+		if f := item.GetField(); f.GetName() == "covering_staff" {
+			for _, o := range f.GetOptions() {
+				if cover == "" {
+					cover = o.GetValue()
+				}
+			}
+		}
+	}
+	r.kept(r.fills("rvp", "/personal-time-off/request", map[string]string{"type": "personal_time_off", "start_date": day, "end_date": day, "covering_staff": cover,
+		"coverage_notes": "One meeting", "emergency_contact": "0700 000000"}), "submitted successfully")
+	at := "/leave/approvals/" + r.newest("leave", `staff_id = '`+r.staffOf("rvp")+`'`)
+	r.declined(r.press("rvp", at+"/approve", "", nil))
+	r.declined(r.press("cd", at+"/approve", "", nil))
+	r.shows("hr", "/leave/approvals", strings.TrimPrefix(at, "/leave/approvals/"))
+	r.kept(r.fills("hr", at+"/approve", nil), "Leave approved")
 }
 
 // Journey 13 of the acceptance list: Human Resources drafts the year's
@@ -177,11 +203,18 @@ func TestAPerformanceReviewGoesFromTheDraftToTheArchive(t *testing.T) {
 	agree := conversation + "/" + review + "/agree-priorities"
 	r.declined(r.press("cceo", agree, "", nil))
 	r.declined(r.press("pl2", agree, "", nil))
-	// No screen sends priorities to the lead yet, in either application.
-	if _, err := admin.Exec(context.Background(), `UPDATE hr_performance_review SET stage = 'priorities_manager_review' WHERE id = $1`, review); err != nil {
-		t.Fatal(err)
-	}
+	// The seed's agreement may be agreed already: this year starts again.
+	r.put(`UPDATE hr_performance_review SET stage = 'priorities_draft' WHERE id = '` + review + `'`)
+	send := conversation + "/" + review + "/send-priorities"
+	r.refused(r.press("pl1", send, "", nil), "Only the employee")
+	r.kept(r.fills("cceo", send, map[string]string{"note": "Two schools are far"}), "Your priorities are with")
+	r.told("pl1", "hr.priorities_sent", r.staffOf("cceo"), 1)
+	r.refused(r.press("cceo", send, "", nil), "with your manager already")
+	r.kept(r.fills("hr", at+"/return", map[string]string{"reason": "Add the training days"}), "")
+	r.told("cceo", "hr.priorities_returned", review, 1)
+	r.kept(r.fills("cceo", send, nil), "Your priorities are with")
 	r.kept(r.fills("pl1", agree, nil), "priorities are agreed")
+	r.told("cceo", "hr.priorities_agreed", review, 1)
 	r.kept(r.fills("hr", at+"/return", map[string]string{"reason": "One figure is wrong"}), "")
 	r.kept(r.fills("hr", at+"/approve", nil), "Agreement approved")
 	r.refused(r.press("hr", at+"/approve", "", nil), "approved and locked already")

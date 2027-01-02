@@ -277,6 +277,8 @@ class FundingFacilityStatus(models.TextChoices):
 class FacilityCapitalSource(models.TextChoices):
     ORIGINAL = "original", "Original funder capital"
     RECOVERED = "recovered", "Recovered principal"
+    # The lender's own money: a loan recorded without any Edify facility.
+    LENDER_OWN = "lender_own", "Lender's own money"
 
 
 class FacilityMovementKind(models.TextChoices):
@@ -998,6 +1000,8 @@ class LoanDisbursement(ImmutablePosting):
         FundingFacilityAllocation,
         on_delete=models.PROTECT,
         related_name="disbursements",
+        null=True,
+        blank=True,
     )
     sequence = models.PositiveSmallIntegerField()
     external_reference = models.CharField(max_length=128)
@@ -1032,6 +1036,10 @@ class LoanDisbursement(ImmutablePosting):
             ),
             models.CheckConstraint(
                 condition=Q(amount__gt=0), name="bt_loan_disbursement_amount_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(allocation__isnull=False) | Q(capital_source="lender_own"),
+                name="bt_loan_disbursement_has_source",
             ),
         ]
 

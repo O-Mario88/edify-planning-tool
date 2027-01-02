@@ -50,8 +50,20 @@ func TestAccessIsTheIntersection(t *testing.T) {
 			t.Errorf("%s has %s in %d countries, want %d", c.user, c.permission, got, c.want)
 		}
 	}
-	// Every position but the two Country Directors' reads its field in every
-	// country; nobody leads, assigns or reads people outside their region.
+	// Another region is closed until an administrator grants it to the person;
+	// then every position but the two Country Directors' reads its field there,
+	// and nobody leads, assigns or reads people outside their region.
+	for _, user := range []string{"vp", "hr", "cd", "gone"} {
+		if got := as(user).Regions(Countries, Budget, HumanResources, Business); len(got) > 1 || len(got) == 1 && got[0].ID != r.ID {
+			t.Errorf("%s reads %v without a grant", user, got)
+		}
+		if as(user).Reaches("GH") && user != "gone" {
+			t.Errorf("%s reaches a country of another region without a grant", user)
+		}
+	}
+	for i := range s.Appointments {
+		s.Appointments[i].Elsewhere = []string{"r2"}
+	}
 	for _, c := range []struct {
 		user, permission string
 		want             bool

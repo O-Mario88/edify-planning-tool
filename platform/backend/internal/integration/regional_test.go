@@ -20,6 +20,8 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1/screensv1connect"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 )
 
 // regionalPeople are the seeded accounts of the eight positions.
@@ -128,6 +130,10 @@ func (r *regionalRun) hides(who, path string) {
 
 const clearRegional = `DO $$ DECLARE mine uuid[] := ARRAY(SELECT id FROM org_structure.region WHERE code LIKE 'ZT%'); tasks varchar[]; BEGIN
  tasks := ARRAY(SELECT task_id FROM org_structure.task WHERE region_id = ANY(mine));
+ DELETE FROM org_structure.briefing_reader WHERE briefing_id IN (SELECT id FROM org_structure.briefing WHERE region_id = ANY(mine));
+ DELETE FROM org_structure.briefing WHERE region_id = ANY(mine);
+ DELETE FROM org_structure.rating_band WHERE region_id = ANY(mine);
+ DELETE FROM org_structure.gap WHERE task_id = ANY(tasks);
  DELETE FROM program_lead.follow_up WHERE region_id = ANY(mine);
  DELETE FROM program_lead.report_event WHERE report_id IN (SELECT id FROM program_lead.report WHERE region_id = ANY(mine));
  DELETE FROM program_lead.report WHERE region_id = ANY(mine);
@@ -167,6 +173,7 @@ const clearRegional = `DO $$ DECLARE mine uuid[] := ARRAY(SELECT id FROM org_str
  DELETE FROM org_structure.online_session WHERE region_id = ANY(mine);
  DELETE FROM org_structure.delegation WHERE region_id = ANY(mine);
  DELETE FROM org_structure.appointment_permission WHERE appointment_id IN (SELECT id FROM org_structure.appointment WHERE region_id = ANY(mine));
+ DELETE FROM org_structure.other_region WHERE region_id = ANY(mine) OR appointment_id IN (SELECT id FROM org_structure.appointment WHERE region_id = ANY(mine));
  DELETE FROM org_structure.appointment_country WHERE appointment_id IN (SELECT id FROM org_structure.appointment WHERE region_id = ANY(mine));
  DELETE FROM org_structure.appointment WHERE region_id = ANY(mine);
  DELETE FROM org_structure.region_country WHERE region_id = ANY(mine);
@@ -234,6 +241,16 @@ func startRegion(t *testing.T) *regionalRun {
 	return r
 }
 
+// entries are a menu's pages, the tabs of its entries among them.
+func entries(menu *screensv1.GetNavigationResponse) (out []*screensv1.NavItem) {
+	for _, section := range menu.GetSections() {
+		for _, item := range section.GetItems() {
+			out = append(append(out, item), item.GetPages()...)
+		}
+	}
+	return out
+}
+
 var regionalLink = regexp.MustCompile(`"(/regional/[^"]*)"`)
 
 // Every regional page a person's position opens answers, and so does every
@@ -252,11 +269,13 @@ func TestEveryRegionalPageOpensForThePeopleItIsFor(t *testing.T) {
 			queue = []string{"/dashboard"}
 		}
 		for _, section := range menu.GetSections() {
-			if p.position == "rpl" {
+			if p.position == "rvp" || p.position == "rpl" || p.position == "bto" {
 				// This menu is in groups of its own.
 				for _, item := range section.GetItems() {
-					if strings.HasPrefix(item.GetUrl(), "/regional/") {
-						queue = append(queue, item.GetUrl())
+					for _, x := range append([]*screensv1.NavItem{item}, item.GetPages()...) {
+						if strings.HasPrefix(x.GetUrl(), "/regional/") {
+							queue = append(queue, x.GetUrl())
+						}
 					}
 				}
 				continue
@@ -321,6 +340,10 @@ func (r *regionalRun) furnish() {
 	r.saves("rvp", "/regional/priorities/"+goal+"/assign", with("person", r.ids["rpl"], "target", "60", "weight", "1"))
 	r.refuses("rvp", "/regional/priorities/"+goal+"/assign", with("person", r.ids["otc"], "target", "50", "weight", "1"), "40")
 	r.saves("rvp", "/regional/priorities/"+goal+"/assign", with("person", r.ids["otc"], "target", "40", "weight", "1"))
+	// A country's targets are set in the country, not by the Regional Vice President.
+	for _, p := range []string{"cd", "acd"} {
+		r.refuses("rvp", "/regional/priorities/"+goal+"/assign", with("person", r.ids[p], "target", "1", "weight", "1"), "set in the country")
+	}
 	r.saves("rvp", "/regional/priorities/"+goal+"/milestone", with("title", "Schools chosen", "due_on", end))
 	for _, p := range []string{"hrd", "acd", "rpl", "bto", "cd", "retl", "otc"} {
 		r.saves("rvp", "/regional/tasks/assign", with("person", r.ids[p], "title", "Prepare "+p, "description", "What is asked", "deliverable", "A note", "due_date", end, "urgency", "high", "evidence", ""))
@@ -329,6 +352,71 @@ func (r *regionalRun) furnish() {
 	course := r.text(`SELECT id FROM activity_catalogue_item WHERE status = 'active' AND (is_training_course OR delivery_method = 'online') ORDER BY id LIMIT 1`)
 	r.saves("otc", "/regional/online-training/schedule", with("course", course, "title", "Reading online", "countries", r.text(`SELECT id::text FROM country_registry.country WHERE code = 'UG'`),
 		"day", openDay(time.Now().AddDate(0, 0, 3)).Format(time.DateOnly), "time", "14:30", "minutes", "60"))
+}
+
+// A country's targets are set by its Country Director, Impact Assessment,
+// Program Leads and Project Coordinators; the Regional Vice President reads
+// and approves them (Edwin, 2026-12-30).
+func TestTheVicePresidentSetsNoCountryTarget(t *testing.T) {
+	r := startRegion(t)
+	milestone := r.text(`SELECT m.id FROM hr_priority_milestone m JOIN hr_strategic_priority p ON p.id = m.priority_id WHERE m.active ORDER BY p.fy DESC, m.id LIMIT 1`)
+	at := "/strategic-priorities/milestones/" + milestone
+	values := map[string]string{"title": "Changed", "targetValue": "7", "targetUnit": "schools", "reason": "A test"}
+	for _, step := range []string{"/edit", "/remove", "/allocate", "/define"} {
+		r.refuses("rvp", at+step, values, "access denied")
+	}
+	fy := r.text(`SELECT p.fy FROM hr_priority_milestone m JOIN hr_strategic_priority p ON p.id = m.priority_id WHERE m.id = $1`, milestone)
+	page := r.page("rvp", "/strategic-priorities?fy="+fy)
+	if !strings.Contains(page, "Priority Setting Dashboard") || strings.Contains(page, "Edit targets") || strings.Contains(page, "Remove milestone") {
+		t.Errorf("the Regional Vice President's Priority Setting is wrong: %s", shorten(page))
+	}
+	if page := r.page("cd", "/strategic-priorities?fy="+fy); !strings.Contains(page, "Edit targets") {
+		t.Errorf("the Country Director cannot edit targets: %s", shorten(page))
+	}
+	r.saves("cd", at+"/edit", values)
+}
+
+// The region's numbers of a month, a quarter and a year are the records' own,
+// and a quarter's and a year's visits are their months' together.
+func TestTheRegionsNumbersReadByMonthQuarterAndYear(t *testing.T) {
+	r := startRegion(t)
+	const at = "/regional/numbers"
+	visits := `SELECT count(*)::text || ' ' || count(*) FILTER (WHERE a.status IN ('completed', 'ia_verified', 'closed', 'accountant_confirmed'))::text || ' (' || regexp_replace(round(100.0 * count(*) FILTER (WHERE a.status IN ('completed', 'ia_verified', 'closed', 'accountant_confirmed')) / GREATEST(count(*), 1), 1)::text, '\.0$', '') || '%)' FROM activity a JOIN school s ON s.id = a.school_id AND s.deleted_at IS NULL
+ WHERE a.fy = '2027' AND a.deleted_at IS NULL AND a.activity_type = ANY($1::text[]) AND a.status NOT IN ('cancelled', 'deferred', 'not_planned', 'rejected') AND EXTRACT(month FROM a.planned_date) = ANY($2::int[])`
+	for query, months := range map[string][]int{"?fy=2027&month=11": {11}, "?fy=2027&period=quarter&quarter=1": {10, 11, 12}, "?fy=2027&period=year": {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}} {
+		planned, done, _ := strings.Cut(r.text(visits, regional.VisitTypes(), months), " ")
+		if planned == "0" {
+			done = "0"
+		}
+		r.shows("rvp", at+query, "School visits", "Trainings", "Schools with a confirmed SSA", "Planned", "Achieved", "Loan amount disbursed", `"`+planned+`"`, `"`+done+`"`)
+	}
+	// The amount is what lenders paid out to schools, as the loans' own pages count it.
+	lent := r.text(`SELECT to_char(COALESCE(sum(d.amount), 0), 'FM999,999,999,999,990') FROM bt_loan_disbursement d JOIN bt_mfi_loan l ON l.id = d.loan_id AND l.deleted_at IS NULL
+ WHERE d.value_date BETWEEN '2026-10-01' AND '2026-12-31' AND NOT EXISTS (SELECT 1 FROM bt_loan_disbursement_reversal v WHERE v.disbursement_id = d.id)`)
+	r.shows("rvp", at+"?fy=2027&period=quarter&quarter=1", "UGX "+lent)
+	r.shows("rvp", at+"?fy=2027", "Activities month by month", "Schools, people and SSA by country", "September")
+	r.shows("rvp", at+"?fy=2027&period=quarter", "Activities quarter by quarter", "Q1 Oct–Dec")
+	r.shows("rvp", at+"?fy=2027&period=year", "FY2026")
+	r.shows("rpl", at, "School visits")
+	r.hides("hrd", at)
+	r.hides("cceo", at)
+
+	// A training plans its people for each school invited, or as one total.
+	for _, x := range [][2]string{{"ia_verified", "NULL, '2026-10-06', 5, 2, 3, NULL, 12, 3"}, {"scheduled", "NULL, '2026-10-07', NULL, NULL, NULL, 5, NULL, NULL"}} {
+		const columns = `deleted_at, planned_date, teachers_per_school, leaders_per_school, schools_invited, expected_participants, teachers_attended, leaders_attended`
+		id := r.text(`SELECT id FROM activity WHERE fy = '2027' AND activity_type = 'in_school_training' AND status = $1 ORDER BY id LIMIT 1`, x[0])
+		was := r.text(`SELECT concat_ws(', ', quote_nullable(deleted_at), quote_nullable(planned_date), quote_nullable(teachers_per_school), quote_nullable(leaders_per_school), quote_nullable(schools_invited), quote_nullable(expected_participants), quote_nullable(teachers_attended), quote_nullable(leaders_attended)) FROM activity WHERE id = $1`, id)
+		r.text(`UPDATE activity SET (`+columns+`) = (`+x[1]+`) WHERE id = $1 RETURNING id`, id)
+		t.Cleanup(func() { r.text(`UPDATE activity SET (`+columns+`) = (`+was+`) WHERE id = $1 RETURNING id`, id) })
+	}
+	// The figures are kept for a minute.
+	for range 65 {
+		if strings.Contains(r.page("rvp", at+"?fy=2027&month=10"), `"12 (60%)"`) {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	r.shows("rvp", at+"?fy=2027&month=10", `"20"`, `"12 (60%)"`, `"6"`, `"3 (50%)"`)
 }
 
 // A task goes from the Regional Vice President to a direct report and back,
@@ -443,12 +531,32 @@ func TestRegionalPagesRefuseEveryoneElse(t *testing.T) {
 	if slices.Contains(open["rvp"], "countries") && strings.Contains(r.page("rvp", "/regional/countries"), "Uganda") {
 		t.Error("Uganda is still listed after leaving the region")
 	}
-	// In another region it is still read by every regional position, not by
-	// those with assigned countries, and nobody assigns work there.
+	// In another region a regional role is kept out of the whole country, on
+	// every page and not only the regional ones, until an administrator grants
+	// the region to that person by name (owner, 30 December 2026).
 	r.saves("admin", "/regional/structure/region", map[string]string{"name": "Other Region", "code": "zt-2"})
 	other := r.text(`SELECT id::text FROM org_structure.region WHERE code = 'ZT-2'`)
 	r.saves("admin", "/regional/structure/countries", map[string]string{"region_id": other, "countries": uganda})
-	for who, p := range map[string]string{"rvp": "countries", "hrd": "hr", "rpl": "programs", "bto": "business-transformation", "retl": "edtech", "otc": "online-training"} {
+	field := map[string]string{"rvp": "countries", "hrd": "hr", "rpl": "programs", "bto": "business-transformation", "retl": "edtech", "otc": "online-training"}
+	for who, p := range field {
+		for _, page := range []string{"/regional/" + p + "?region=" + other, "/todos", "/dashboard"} {
+			if got := r.page(who, page); !strings.Contains(got, "in another region") {
+				t.Errorf("%s opens %s of another region: %s", who, page, shorten(got))
+			}
+		}
+		seat := r.text(`SELECT id::text FROM org_structure.appointment WHERE user_id = $1 AND region_id = $2::uuid AND ended_at IS NULL`, r.ids[who], r.region)
+		form := "/regional/structure/" + seat + "/permissions"
+		r.refuses("cd", form, map[string]string{"elsewhere": other}, "")
+		has := []string{}
+		for _, x := range orgstructure.Permissions {
+			position := r.text(`SELECT position_key FROM org_structure.appointment WHERE id = $1::uuid`, seat)
+			if at, _ := orgstructure.PositionOf(position); slices.Contains(at.Grants, x.Key) {
+				has = append(has, x.Key)
+			}
+		}
+		r.saves("admin", form, map[string]string{"permissions": strings.Join(has, ","), "elsewhere": other})
+	}
+	for who, p := range field {
 		r.shows(who, "/regional/"+p+"?region="+other, "Other Region", "Uganda")
 	}
 	if got := r.page("acd", "/regional/countries?region="+other); strings.Contains(got, "Other Region") || strings.Contains(got, "Uganda") {

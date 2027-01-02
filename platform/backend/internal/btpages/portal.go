@@ -94,7 +94,7 @@ func (s *Service) portalLoans(ctx context.Context, p auth.Principal, f btportfol
 	}
 	head := panel("Your MFI loans", "Core identity locks after Salesforce confirmation; repayment updates remain open.",
 		&screensv1.PagePanelItem{Kind: &screensv1.PagePanelItem_Links{Links: &screensv1.PageLinks{
-			Links: []*screensv1.PageLink{{Text: "Create or update loan", Href: "/loans#loan-record-title"}}}}})
+			Links: []*screensv1.PageLink{{Text: "My loans", Href: "/loans"}}}}})
 	columns := []string{"Reference", "School ID", "School", "Purpose", "Lifecycle", "Salesforce", "IA", "Action"}
 	if len(list) == 0 {
 		return []*screensv1.PageBlock{head, emptyTable(columns, "No loans submitted", "Use the governed loan entry workflow to submit the first record.")}, nil

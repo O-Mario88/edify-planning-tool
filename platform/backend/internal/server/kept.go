@@ -13,6 +13,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/config"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/identity"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/lending"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/programlead"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/readcache"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
@@ -37,7 +39,7 @@ func WithAdvice(engine programlead.Engine) Setting { return func(s *setup) { s.a
 // Admit is a person as their own request would find them, for the pages made
 // before the working day.
 func Admit(cfg config.Config, pool *pgxpool.Pool) func(context.Context, string) (context.Context, auth.Principal, error) {
-	who := auth.NewAuthenticator(auth.NewVerifier(cfg.JWTSecret, time.Now), identity.NewStore(pool))
+	who := auth.NewAuthenticator(auth.NewVerifier(cfg.JWTSecret, time.Now), identity.NewStore(pool)).WithRefusal(orgstructure.NewReach(pool, time.Now).Refusal)
 	return func(ctx context.Context, userID string) (context.Context, auth.Principal, error) {
 		p, err := who.Admit(ctx, userID)
 		return auth.WithPrincipal(ctx, p), p, err
@@ -67,4 +69,9 @@ func metrics(mux *http.ServeMux, token string, kept *readcache.Cache, pool *pgxp
 // ProgramFigures are what this copy tells the region of its program work.
 func ProgramFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.Program, error) {
 	return programlead.NewService(pool, time.Now, regional.NewService(pool, time.Now)).Figures
+}
+
+// LendingFigures are what this copy tells the region of its school loans.
+func LendingFigures(pool *pgxpool.Pool) func(context.Context) (*frontdoor.Lending, error) {
+	return lending.NewService(pool, time.Now).CountryFigures
 }

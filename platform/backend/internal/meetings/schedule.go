@@ -25,10 +25,14 @@ var usualReminders = []string{"10080", "4320", "1440", "60", "15"}
 // usually met.
 var oversightGroups = desk.Choices{{"directors", "Country Directors"}, {"leads", "Program Leads"}, {"officers", "CCEOs"}, {"assessors", "Impact Assessment"}, {"coordinators", "Project Coordinators"}, {groupPartners, "Training partners"}}
 
+// directorMeetings are what the Regional Vice President plans: meetings with
+// the people who report to them, never field work.
+var directorMeetings = []string{"REGIONAL_CD_MEETING", "REGIONAL_STRATEGY_MEETING", "REGIONAL_COUNTRY_REVIEW", "REGIONAL_QUARTERLY_REVIEW"}
+
 // scheduleForm is the Regional Program Lead's one form for every kind of
 // oversight: what, when, which countries and who. A field shows only when the
 // activity chosen needs it, and the rest waits under More choices.
-func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screensv1.PageDrawer, error) {
+func (s *Service) scheduleForm(c *desk.Call, position string, in []orgstructure.Country) (*screensv1.PageDrawer, error) {
 	q := c.Query
 	type line struct{ ID, Name, Code, Category string }
 	list, err := desk.Rows[line](c, `SELECT i.id, i.display_name, i.stable_code, i.programme_category FROM activity_catalogue_item i WHERE i.status = 'active' AND i.workflow_kind = 'field_event' AND i.non_school_allowed AND i.stable_code LIKE 'REGIONAL%' AND i.stable_code <> ALL($1) ORDER BY i.display_name, i.id`, orgstructure.ClosedActivities(orgstructure.RPL))
@@ -37,6 +41,9 @@ func (s *Service) scheduleForm(c *desk.Call, in []orgstructure.Country) (*screen
 	}
 	activities, item, title := desk.Choices{}, q.Get("item"), "Schedule"
 	of, coach, others := map[string][]string{}, []string{"-"}, []string{""}
+	if position == orgstructure.RVP {
+		list = slices.DeleteFunc(list, func(x line) bool { return !slices.Contains(directorMeetings, x.Code) })
+	}
 	for _, x := range list {
 		kind := KindOf(x.Code, x.Category)
 		of[kind] = append(of[kind], x.ID)
@@ -187,4 +194,33 @@ func fillShort(c *desk.Call, in []orgstructure.Country) error {
 		set("reminders", strings.Join(usualReminders, ","))
 	}
 	return nil
+}
+
+// lenderForm plans a meeting with a lender. What it is about and who comes is
+// known from their loans, so it asks for the day and how to meet.
+func (s *Service) lenderForm(c *desk.Call) (*screensv1.PageDrawer, error) {
+	a, r, err := regionOf(c)
+	if err != nil {
+		return nil, err
+	}
+	in, q := a.Countries(r.ID, orgstructure.Meetings), c.Query
+	ticked := []string{}
+	if len(in) == 1 {
+		ticked = orgstructure.IDs(in)
+	}
+	day := desk.Day("day", "Day", "", true, "")
+	day.GetField().MinDate = c.Today().Format(time.DateOnly)
+	out := []*desk.Item{hidden(shortForm, "1"), hidden("kind", "meeting"), hidden("item", q.Get("item")), hidden("title", q.Get("title")), hidden("purpose", q.Get("purpose"))}
+	countries := desk.Checks("countries", "Countries", ticked, countryChoices(in).Options(""))
+	if len(in) == 1 {
+		countries = hidden("countries", ticked[0])
+	}
+	out = append(out, countries, day, clock("time", "Start time", "", true, "24 hours."), number("minutes", "Length in minutes", "60", 10, 720, true, ""),
+		desk.Select("mode", "How", Online, true, Modes.Options("")),
+		when(desk.Field(&desk.F{Kind: "text", Name: "link", Label: "Meeting link", Placeholder: "https://", Help: "It can be added later, before the invitations go."}), "mode", Online, Hybrid),
+		when(desk.Input("text", "venue", "Where", "", false), "mode", Physical, Hybrid),
+		desk.Area("agenda", "Agenda", q.Get("agenda"), false, 4000, "Made from their loans as they stand today. Change it as you like."),
+		desk.Area("guests", "People from the lender", q.Get("guests"), false, 4000, "One on each line: name, email or phone"),
+		desk.Note("Nobody is written to when you save. Send the invitations from the meeting's page.", "info"))
+	return desk.Form(q.Get("title"), "", "Schedule", out...), nil
 }

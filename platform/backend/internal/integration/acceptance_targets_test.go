@@ -46,6 +46,24 @@ func TestACountryPriorityBecomesAnOfficersResult(t *testing.T) {
 	r.refused(r.fills("cd", publish, nil), "Confirm these source figures")
 	r.refused(r.press("ia", at+"/distribute", "", nil), "confirmed and published")
 	r.kept(r.fills("cd", at+"/confirm", map[string]string{"targetValue": "10", "confirmationNote": "Checked with the region"}), "confirmed")
+
+	// The Vice President agrees the figures as they stand before anything is
+	// published; a figure changed afterwards is asked about again.
+	answer := "/strategic-priorities/agree/" + fy
+	r.refused(r.fills("cd", publish, nil), "has not agreed these priorities yet")
+	r.lacks("cd", "/target-distribution?fy="+fy, publish)
+	r.refused(r.press("cd", answer, "", map[string]string{"answer": "agree"}), "Regional Vice President agrees")
+	r.shows("rvp", "/todos", "Agree Uganda's Priorities FY "+fy)
+	r.shows("rvp", "/strategic-priorities?fy="+fy, "Waiting for the Regional Vice President's answer")
+	r.refused(r.fills("rvp", answer, map[string]string{"answer": "return"}), "Say what should change")
+	r.kept(r.fills("rvp", answer, map[string]string{"answer": "return", "note": "Ten visits are too few"}), "sent to the Country Director")
+	r.refused(r.fills("cd", publish, nil), "asked for changes")
+	r.kept(r.fills("cd", at+"/confirm", map[string]string{"targetValue": "12", "confirmationNote": "Raised"}), "confirmed")
+	r.kept(r.fills("rvp", answer, map[string]string{"answer": "agree"}), "are agreed")
+	r.kept(r.fills("cd", at+"/confirm", map[string]string{"targetValue": "10", "confirmationNote": "Checked with the region"}), "confirmed")
+	r.refused(r.fills("cd", publish, nil), "has not agreed these priorities yet")
+	r.kept(r.fills("rvp", answer, map[string]string{"answer": "agree"}), "are agreed")
+	r.shows("cd", "/target-distribution?fy="+fy, "Agreed by")
 	r.kept(r.fills("cd", publish, nil), "published and locked")
 	r.refused(r.press("cd", at+"/confirm", "", map[string]string{"targetValue": "90"}), "published and locked")
 
@@ -129,7 +147,15 @@ func TestACountryPriorityBecomesAnOfficersResult(t *testing.T) {
 	asks := map[string]string{"kind": "amendment", "newTarget": "3", "reason": "Two schools closed"}
 	r.refused(r.press("cceo", change, "", asks), "do not have permission")
 	r.refused(r.press("pl2", change, "", asks), "supervising Program Lead")
-	r.refused(r.press("pl1", "/target-distribution/team/allocations/"+team1+"/amend", "", asks), "asks for a change to the target your team received")
+	// A lead has a say in the target their own team received; Impact
+	// Assessment decides it.
+	ofTeam := "/target-distribution/team/allocations/" + team1 + "/amend"
+	r.refused(r.press("pl2", ofTeam, "", asks), "their own team's target only")
+	r.link("pl1", "/target-distribution/team?fy="+fy, ofTeam)
+	r.kept(r.fills("pl1", ofTeam, asks), "sent for approval")
+	fromLead := r.one(`SELECT id FROM hr_milestone_allocation_amendment WHERE allocation_id = '` + team1 + `'`)
+	r.refused(r.press("pl1", "/target-distribution/team/changes/"+fromLead, "", map[string]string{"decision": "approve"}), "approved by Impact Assessment")
+	r.kept(r.fills("ia", r.link("ia", "/target-distribution?fy="+fy, "/target-distribution/changes/", fromLead), map[string]string{"decision": "decline"}), "approved figure stands")
 	r.refused(r.fills("pl1", change, map[string]string{"newTarget": "3"}), "requires a reason")
 	r.kept(r.fills("pl1", change, asks), "sent for approval")
 	r.refused(r.press("pl1", change, "", asks), "already waiting")

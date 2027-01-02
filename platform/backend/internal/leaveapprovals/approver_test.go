@@ -51,7 +51,7 @@ func TestTheReadHelpersFollowTheTemplate(t *testing.T) {
 	if normalizeRole("Program Lead") != "pl" || normalizeRole("CountryDirector") != "cd" || normalizeRole("Admin") != "admin" {
 		t.Error("normalizeRole")
 	}
-	if selectValue("cancelled", statusOptions) != "pending" || selectValue("", [][2]string{{"", ""}, {"a", "A"}}) != "" {
+	if selectValue("cancelled", statusOptions) != "waiting" || selectValue("", [][2]string{{"", ""}, {"a", "A"}}) != "" {
 		t.Error("selectValue")
 	}
 	if pyTitle("hr_review") != "Hr_Review" || title("personal_time_off") != "Personal Time Off" {

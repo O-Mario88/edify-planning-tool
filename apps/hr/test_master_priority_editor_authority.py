@@ -53,25 +53,18 @@ class MasterPriorityEditorAuthorityTest(SimpleTestCase):
                 f"the technical super-role must not hold {permission.value}",
             )
 
-    def test_rvp_authors_regional_strategy_but_not_country_source_figures(self):
-        self.assertTrue(
-            _holds(
-                EdifyRole.REGIONAL_VICE_PRESIDENT.value,
-                Permission.STRATEGIC_PRIORITIES_EDIT,
-            )
-        )
-        self.assertFalse(
-            _holds(
-                EdifyRole.REGIONAL_VICE_PRESIDENT.value,
-                Permission.MILESTONES_DEFINE,
-            )
-        )
-        self.assertFalse(
-            _holds(
-                EdifyRole.REGIONAL_VICE_PRESIDENT.value,
-                Permission.MILESTONES_ALLOCATE,
-            )
-        )
+    def test_rvp_approves_priorities_and_sets_no_target(self):
+        """Targets are set by the CD, IA, the PL and the Project Coordinator
+        (owner, 2026-12-30)."""
+        rvp = EdifyRole.REGIONAL_VICE_PRESIDENT.value
+        self.assertTrue(_holds(rvp, Permission.STRATEGIC_PRIORITIES_APPROVE))
+        for permission in (
+            Permission.STRATEGIC_PRIORITIES_EDIT,
+            Permission.STRATEGIC_PRIORITIES_ALLOCATE,
+            Permission.MILESTONES_DEFINE,
+            Permission.MILESTONES_ALLOCATE,
+        ):
+            self.assertFalse(_holds(rvp, permission), permission.value)
 
     def test_delivery_roles_may_not_edit(self):
         for role in (

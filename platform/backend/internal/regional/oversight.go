@@ -14,9 +14,10 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/allocations"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/frontdoor"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
-	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schoolevidence"
 )
 
@@ -30,11 +31,8 @@ func place(month int) int { return (month + 2) % 12 }
 // Countries.
 
 func (v *view) countryPages(args []string) (*screensv1.GetPageResponse, error) {
-	if len(args) == 1 && args[0] != "" {
-		return v.countryPage(strings.ToUpper(args[0]))
-	}
-	if len(args) > 1 {
-		return nil, pagegate.ErrNotAvailable
+	if len(args) > 0 && args[0] != "" {
+		return v.countryPage(strings.ToUpper(args[0]), args[1:])
 	}
 	list, err := v.s.programme(v.ctx, v.ids(), v.fy, v.today)
 	if err != nil {
@@ -47,26 +45,34 @@ func (v *view) countryPages(args []string) (*screensv1.GetPageResponse, error) {
 	rows := []*screensv1.PageRow{}
 	for _, c := range v.countries {
 		if v.s.elsewhere(c) {
-			rows = append(rows, blank(link(c.Name, v.at(Root+"/countries/"+strings.ToLower(c.Code))), 10))
+			rows = append(rows, blank(link(c.Name, v.at(Root+"/countries/"+strings.ToLower(c.Code))), 9))
 			continue
 		}
 		p := list[c.ID]
-		done := share(p.Delivered, p.Planned)
-		rows = append(rows, row(link(c.Name, v.at(Root+"/countries/"+strings.ToLower(c.Code))), cell(v.directorOf(c)), cell(count(p.Schools)), cell(percent(share(p.Assessed, p.Schools))), cell(decimal(p.SSA)),
-			cell(percent(share(p.Visited, p.Schools))), cell(percent(share(p.Trained, p.Schools))), &screensv1.PageCell{Text: percent(done), Tone: tone(done)}, cell(count(p.Overdue)), cell(percent(purse[c.ID].use()))))
+		rows = append(rows, row(link(c.Name, v.at(Root+"/countries/"+strings.ToLower(c.Code))), cell(v.directorOf(c)), cell(percent(share(p.Assessed, p.Schools))), cell(decimal(p.SSA)),
+			cell(percent(share(p.Visited, p.Schools))), cell(percent(share(p.Trained, p.Schools))), cell(count(p.Planned)), reachedCell(p.Delivered, p.Planned), cell(count(p.Overdue))))
+	}
+	pulses, err := v.s.pulses(v.ctx, v.ids(), v.fy, v.today)
+	if err != nil {
+		return nil, err
+	}
+	result, err := v.s.regionResult(v.ctx, v.Structure, v.region.ID, v.fy, v.today)
+	if err != nil {
+		return nil, err
 	}
 	t := total(list, v.countries)
-	h := v.header("Countries", "Each country's programme, plan and budget this year.")
+	h := v.header("Countries", "How each country stands this year. Open one for its people, schools, work and money.")
 	if v.may(orgstructure.Recommend) {
 		h.Actions = append(h.Actions, desk.Button("Add recommendation", v.at(Root+"/recommendations/new"), true))
 	}
 	return v.answer(h, v.filters(true), strip("",
-		metric("Countries", count(len(v.countries)), "", ""), metric("Schools", count(t.Schools), plural(t.Core, "core school", "core schools"), ""),
+		metric("Schools", count(t.Schools), "In "+plural(len(v.countries), "country", "countries")+", "+plural(t.Core, "core school", "core schools"), ""),
 		metric("Work delivered", percent(share(t.Delivered, t.Planned)), of(t.Delivered, t.Planned)+" activities", ""),
 		metric("Overdue activities", count(t.Overdue), "Planned day passed, not started", ""),
 		metric("SSA coverage", percent(share(t.Assessed, t.Schools)), "Average "+decimal(t.SSA), "")),
-		table("Country performance", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), col("Country Director"), num("Schools"), num("SSA coverage"), num("SSA average"), num("Visit coverage"),
-			num("Training coverage"), num("Work delivered"), num("Overdue"), num("Budget used")}, rows)), nil
+		v.countryTable(pulses, purse, result),
+		table("Coverage and work", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), col("Country Director"), num("SSA coverage"), num("SSA average"), num("Visit coverage"),
+			num("Training coverage"), num("Work planned"), num("Work achieved"), num("Overdue")}, rows)), nil
 }
 
 func (v *view) directorOf(c orgstructure.Country) string {
@@ -80,70 +86,6 @@ func (v *view) directorOf(c orgstructure.Country) string {
 		return "Vacant"
 	}
 	return strings.Join(names, ", ")
-}
-
-func (v *view) countryPage(code string) (*screensv1.GetPageResponse, error) {
-	i := slices.IndexFunc(v.allowed, func(c orgstructure.Country) bool { return c.Code == code })
-	if i < 0 {
-		return nil, pagegate.ErrNotAvailable
-	}
-	c := v.allowed[i]
-	v.countries, v.country = []orgstructure.Country{c}, ""
-	if v.s.elsewhere(c) {
-		return v.answer(&screensv1.PageHeader{Eyebrow: v.region.Name, Title: c.Name, Description: c.Name + ownWords, BackLabel: "Countries", BackHref: v.at(Root + "/countries")}, nil), nil
-	}
-	list, err := v.s.programme(v.ctx, v.ids(), v.fy, v.today)
-	if err != nil {
-		return nil, err
-	}
-	purse, err := v.s.money(v.ctx, v.ids(), v.fy)
-	if err != nil {
-		return nil, err
-	}
-	p, m := list[c.ID], purse[c.ID]
-	months, err := v.monthChart()
-	if err != nil {
-		return nil, err
-	}
-	priorities, err := v.countryPriorities(c)
-	if err != nil {
-		return nil, err
-	}
-	risks := []*screensv1.PageRow{}
-	risk := func(what, detail string, found bool, tone string) {
-		if found {
-			risks = append(risks, row(cell(what), cell(detail), badge(map[string]string{"danger": "High", "warning": "Watch"}[tone], tone)))
-		}
-	}
-	risk("Overdue work", plural(p.Overdue, "activity's planned day has passed", "activities' planned days have passed"), p.Overdue > 0, map[bool]string{true: "danger", false: "warning"}[p.Overdue*10 > p.Planned])
-	risk("Low SSA scores", plural(p.LowSSA, "school averages under 5", "schools average under 5"), p.LowSSA > 0, "warning")
-	risk("SSA not confirmed", plural(p.Schools-p.Assessed, "school has no confirmed SSA this year", "schools have no confirmed SSA this year"), p.Schools > p.Assessed, "warning")
-	risk("Budget waiting", plural(m.MonthsWaiting, "monthly budget waits for the RVP", "monthly budgets wait for the RVP"), m.MonthsWaiting > 0, "warning")
-	risk("No Country Director", "The position is vacant", v.directorOf(c) == "Vacant", "danger")
-	h := &screensv1.PageHeader{Eyebrow: v.region.Name, Title: c.Name, Description: "Country Director: " + v.directorOf(c), BackLabel: "Countries", BackHref: v.at(Root + "/countries")}
-	if v.may(orgstructure.Recommend) {
-		h.Actions = append(h.Actions, desk.Button("Add recommendation", Root+"/recommendations/new?country="+c.Code, true))
-	}
-	if v.may(orgstructure.TasksAssign) {
-		for _, a := range v.Structure.Reports(v.region.ID) {
-			if a.Position.Key == orgstructure.CD && slices.Contains(a.Countries, c) {
-				h.Actions = append(h.Actions, desk.Button("Assign task", Root+"/tasks/assign?person="+a.UserID, false))
-				break
-			}
-		}
-	}
-	return v.answer(h, v.filters(false), strip("Programme",
-		metric("Schools", count(p.Schools), fmt.Sprintf("%s core, %s client, %s champion", count(p.Core), count(p.Client), count(p.Champion)), ""),
-		metric("SSA coverage", percent(share(p.Assessed, p.Schools)), "Average "+decimal(p.SSA), ""),
-		metric("Visit coverage", percent(share(p.Visited, p.Schools)), of(p.Visited, p.Schools)+" schools", ""),
-		metric("Training coverage", percent(share(p.Trained, p.Schools)), of(p.Trained, p.Schools)+" schools", ""),
-		metric("Staff", count(p.Staff), "", "")),
-		strip("Work plan and budget",
-			metric("Planned", count(p.Planned), "Activities this year", ""), metric("Delivered", count(p.Delivered), percent(share(p.Delivered, p.Planned)), ""),
-			metric("Verified", count(p.Verified), "By Impact Assessment", ""), metric("Approved budget", money(m.Currency, m.Envelope), plural(m.MonthsApproved, "month approved", "months approved"), ""),
-			metric("Budget used", percent(m.use()), money(m.Currency, m.Paid)+" paid out", "")),
-		months, priorities,
-		table("Operational risks", "Nothing flagged.", []*screensv1.PageColumn{col("Risk"), col("Detail"), col("Level")}, risks)), nil
 }
 
 // countryPriorities is the country's approved priorities and their progress,
@@ -206,16 +148,15 @@ func (v *view) workPlan([]string) (*screensv1.GetPageResponse, error) {
 	rows := []*screensv1.PageRow{}
 	for _, c := range v.countries {
 		if v.s.elsewhere(c) {
-			rows = append(rows, blank(link(c.Name, v.at(Root+"/countries/"+strings.ToLower(c.Code))), 8))
+			rows = append(rows, blank(link(c.Name, v.at(Root+"/countries/"+strings.ToLower(c.Code))), 12))
 			continue
 		}
 		p := list[c.ID]
 		r := row(link(c.Name, v.at(Root+"/countries/"+strings.ToLower(c.Code))))
 		for _, q := range quarter[c.ID] {
-			r.Cells = append(r.Cells, cell(of(q[1], q[0])))
+			r.Cells = append(r.Cells, cell(count(q[0])), cell(withPart(q[1], q[0])))
 		}
-		done := share(p.Delivered, p.Planned)
-		r.Cells = append(r.Cells, cell(of(p.Delivered, p.Planned)), &screensv1.PageCell{Text: percent(done), Tone: tone(done)}, cell(count(p.Overdue)))
+		r.Cells = append(r.Cells, cell(count(p.Planned)), reachedCell(p.Delivered, p.Planned), cell(count(p.Overdue)))
 		rows = append(rows, r)
 	}
 	t := total(list, v.countries)
@@ -227,12 +168,18 @@ func (v *view) workPlan([]string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	columns, groups := []*screensv1.PageColumn{col("Country")}, []*screensv1.PageColumnGroup{{Span: 1}}
+	for _, name := range []string{"Q1 Oct–Dec", "Q2 Jan–Mar", "Q3 Apr–Jun", "Q4 Jul–Sep", "Year"} {
+		columns, groups = append(columns, num("Planned"), num("Achieved")), append(groups, &screensv1.PageColumnGroup{Label: name, Span: 2})
+	}
+	quarters := table("By country and quarter", "No country in this region yet.", append(columns, num("Overdue")), rows)
+	quarters.GetTable().Groups = append(groups, &screensv1.PageColumnGroup{Span: 1})
 	return v.answer(v.header("Regional Work Plan", "What the countries planned, what they delivered and what the region still owes."), v.filters(true), strip("",
 		metric("Planned", count(t.Planned), "Activities this year", ""), metric("Delivered", count(t.Delivered), percent(share(t.Delivered, t.Planned)), ""),
 		metric("Verified", count(t.Verified), "By Impact Assessment", ""), metric("Overdue", count(t.Overdue), "Planned day passed, not started", "")),
 		chart,
-		table("By country and quarter", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Q1 Oct–Dec"), num("Q2 Jan–Mar"), num("Q3 Apr–Jun"), num("Q4 Jul–Sep"), num("Year"), num("Delivered"), num("Overdue")}, rows),
-		milestones, v.taskTable("Open regional tasks", "No open task.", tasks, v.leads())), nil
+		quarters,
+		milestones, v.taskTable("Open regional tasks", "No open task.", tasks, v.leads(), nil)), nil
 }
 
 // Program oversight.
@@ -242,28 +189,21 @@ func (v *view) programs([]string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	main, core, reach := []*screensv1.PageRow{}, []*screensv1.PageRow{}, []*screensv1.PageRow{}
-	names, visited, trained, assessed := []string{}, []float64{}, []float64{}, []float64{}
-	or0 := func(p *float64) float64 {
-		if p == nil {
-			return 0
-		}
-		return float64(int(*p*10+0.5)) / 10
-	}
+	main, core, reach, ways := []*screensv1.PageRow{}, []*screensv1.PageRow{}, []*screensv1.PageRow{}, []*screensv1.PageRow{}
 	for _, c := range v.countries {
 		p := list[c.ID]
 		here := v.at(Root+"/programs", "country", c.Code)
 		if v.s.elsewhere(c) {
-			main, core, reach = append(main, blank(link(c.Name, here), 10)), append(core, blank(link(c.Name, here), 7)), append(reach, blank(link(c.Name, here), 7))
+			main, core, reach = append(main, blank(link(c.Name, here), 11)), append(core, blank(link(c.Name, here), 7)), append(reach, blank(link(c.Name, here), 8))
+			ways = append(ways, blank(link(c.Name, here), 5))
 			continue
 		}
 		main = append(main, row(link(c.Name, here), cell(count(p.Schools)), cell(count(p.Clusters)), cell(percent(share(p.Assessed, p.Schools))), cell(decimal(p.SSA)), cell(count(p.LowSSA)),
-			cell(percent(share(p.Visited, p.Schools))), cell(percent(share(p.Trained, p.Schools))), cell(of(p.Delivered, p.Planned)), cell(count(p.Overdue))))
+			cell(percent(share(p.Visited, p.Schools))), cell(percent(share(p.Trained, p.Schools))), cell(count(p.Planned)), reachedCell(p.Delivered, p.Planned), cell(count(p.Overdue))))
 		core = append(core, row(link(c.Name, here), cell(count(p.Core)), cell(percent(share(p.CoreAssessed, p.Core))), cell(percent(share(p.CoreVisited, p.Core))), cell(percent(share(p.CoreTrained, p.Core))),
 			cell(count(p.Champion)), cell(count(p.Client))))
-		reach = append(reach, row(link(c.Name, here), cell(count(p.Trainings)), cell(big(p.Teachers)), cell(big(p.Leaders)), cell(big(p.Students)), cell(count(p.Projects)), cell(of(p.ProjectDelivered, p.ProjectActivities))))
-		names = append(names, c.Name)
-		visited, trained, assessed = append(visited, or0(share(p.Visited, p.Schools))), append(trained, or0(share(p.Trained, p.Schools))), append(assessed, or0(share(p.Assessed, p.Schools)))
+		reach = append(reach, row(link(c.Name, here), cell(count(p.Trainings)), cell(big(p.Teachers)), cell(big(p.Leaders)), cell(big(p.Students)), cell(count(p.Projects)), cell(count(p.ProjectActivities)), reachedCell(p.ProjectDelivered, p.ProjectActivities)))
+		ways = append(ways, row(link(c.Name, here), cell(big(p.Teachers+p.Leaders-p.OnPlansOnline)), cell(big(p.OnPlansOnline)), cell(big(p.OnlineTeachers+p.OnlineLeaders)), cell(big(p.Attended()))))
 	}
 	t := total(list, v.countries)
 	leads, err := v.leadsTable()
@@ -274,17 +214,20 @@ func (v *view) programs([]string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	quality, err := v.programQuality(list)
+	if err != nil {
+		return nil, err
+	}
 	h := v.header("Program Oversight", "Schools, SSA, training, visits, projects and impact across the countries.")
 	v.advises(h)
-	return v.answer(h, v.filters(true), strip("",
+	return v.answer(h, append([]*screensv1.PageBlock{v.filters(true), strip("",
 		metric("Schools", count(t.Schools), plural(t.Clusters, "cluster", "clusters"), ""), metric("SSA coverage", percent(share(t.Assessed, t.Schools)), "Average "+decimal(t.SSA), ""),
 		metric("Visit coverage", percent(share(t.Visited, t.Schools)), of(t.Visited, t.Schools)+" schools", ""), metric("Training coverage", percent(share(t.Trained, t.Schools)), of(t.Trained, t.Schools)+" schools", ""),
-		metric("Teachers and leaders", big(t.Teachers+t.Leaders), "Attendances at delivered trainings", ""), metric("Students in schools served", big(t.Students), "Enrolment of visited or trained schools", "")),
-		bars("Coverage by country (%)", "Share of open schools reached this year.", names, series("SSA", assessed), series("Visits", visited), series("Training", trained)),
-		table("Country program performance", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools"), num("Clusters"), num("SSA coverage"), num("SSA average"), num("SSA under 5"), num("Visits"), num("Training"), num("Activities delivered"), num("Overdue")}, main),
-		table("Core and champion schools", "", []*screensv1.PageColumn{col("Country"), num("Core schools"), num("Core with SSA"), num("Core visited"), num("Core trained"), num("Champion schools"), num("Client schools")}, core),
-		table("People reached and Special Projects", "", []*screensv1.PageColumn{col("Country"), num("Trainings held"), num("Teachers"), num("Leaders"), num("Students"), num("Projects"), num("Project activities")}, reach),
-		interventions, leads), nil
+		metric("Teachers and leaders", big(t.Attended()), big(t.OnPlansOnline+t.OnlineTeachers+t.OnlineLeaders)+" of them online", ""), metric("Students in schools served", big(t.Students), "Enrollment of visited or trained schools", ""))}, v.parts(part{"results", "Results and Quality", []*screensv1.PageBlock{quality[0], quality[1],
+		table("Country program performance", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools"), num("Clusters"), num("SSA coverage"), num("SSA average"), num("SSA under 5"), num("Visits"), num("Training"), num("Activities planned"), num("Activities achieved"), num("Overdue")}, main)}}, part{"schools", "Schools and SSA", []*screensv1.PageBlock{interventions, table("Core and champion schools", "", []*screensv1.PageColumn{col("Country"), num("Core schools"), num("Core with SSA"), num("Core visited"), num("Core trained"), num("Champion schools"), num("Client schools")}, core)}}, part{"people", "Training and Projects", []*screensv1.PageBlock{table("People reached and Special Projects", "", []*screensv1.PageColumn{col("Country"), num("Trainings held"), num("Teachers"), num("Leaders"), num("Students"), num("Projects"), num("Project activities planned"), num("Project activities achieved")}, reach),
+		table("Training by channel", "", []*screensv1.PageColumn{col("Country"), num("In person"), num("Online, on staff plans"), num("Online sessions"), num("All attendances")}, ways),
+		note("A person who came twice counts twice. An online session that a staff plan also records for the same school and day counts once. Teachers who take courses on the learning platform are on Teacher Online Learning, and are not added here.")}},
+		part{"leads", "Program Leads", []*screensv1.PageBlock{leads}})...)...), nil
 }
 
 // advises offers a recommendation to whoever may make one here.
@@ -315,7 +258,7 @@ func (v *view) ssaByIntervention() (*screensv1.PageBlock, error) {
 	}
 	rows := []*screensv1.PageRow{}
 	for _, x := range list {
-		rows = append(rows, row(cell(desk.Upper1(strings.ReplaceAll(x.Name, "_", " "))), cell(decimal(&x.Average)), cell(count(x.Schools)), cell(count(x.Below5))))
+		rows = append(rows, row(cell(areaName(x.Name)), cell(decimal(&x.Average)), cell(count(x.Schools)), cell(count(x.Below5))))
 	}
 	return table("SSA by area, weakest first", "No confirmed SSA this year.", []*screensv1.PageColumn{col("Area"), num("Average"), num("Schools"), num("Schools under 5")}, rows), nil
 }
@@ -406,6 +349,11 @@ func (v *view) humanResources([]string) (*screensv1.GetPageResponse, error) {
 		metric("Heavy workload", count(t.Overloaded), "Staff with 10 or more overdue activities", "")),
 		table("People and performance", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Staff"), num("Agreements started"), num("Conversations held"), num("On leave"), num("Leave waiting"), num("Heavy workload"), num("Courses completed")}, rows),
 		table("Hiring, leaving and support", "", []*screensv1.PageColumn{col("Country"), num("Vacancies"), num("Joining"), num("Leaving"), num("Improvement plans"), num("Open staff cases")}, second)}
+	health, err := v.workforce(list)
+	if err != nil {
+		return nil, err
+	}
+	blocks = append(blocks, health)
 	if v.may(orgstructure.HRSensitive) {
 		b, err := v.plans()
 		if err != nil {
@@ -464,19 +412,58 @@ func (v *view) business([]string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, second := []*screensv1.PageRow{}, []*screensv1.PageRow{}
-	for _, c := range v.countries {
-		l, cur := list[c.ID], purse[c.ID].Currency
-		here := v.at(v.path, "country", c.Code)
-		rows = append(rows, row(link(c.Name, here), cell(count(l.Loans)), cell(count(l.LoansDisbursed)), cell(money(cur, int64(l.ValueDisbursed))), cell(money(cur, int64(l.Outstanding))),
-			cell(percent(ratio(int64(l.PAR30), int64(l.Outstanding)))), cell(percent(ratio(int64(l.AmountCollected), int64(l.AmountDue)))), cell(count(l.Defaulted))))
-		second = append(second, row(link(c.Name, here), cell(count(l.SchoolsImpacted)), cell(count(l.StudentsReached)), cell(count(l.EdtechLoans)), cell(of(l.VerificationDone, l.VerificationDue)), cell(count(l.UnverifiedUse)), cell(count(l.PositiveImpact))))
-	}
 	t, err := facts{s: v.s, ctx: v.ctx, countries: v.countries, fy: v.fy, today: v.today}.lending()
 	if err != nil {
 		return nil, err
 	}
+	var abroad map[string]Abroad
+	if v.s.LoansAbroad != nil && slices.ContainsFunc(v.countries, v.s.elsewhere) {
+		if abroad, err = v.s.LoansAbroad(v.ctx); err != nil {
+			return nil, err
+		}
+	}
+	rows, second, absent := []*screensv1.PageRow{}, []*screensv1.PageRow{}, []string{}
+	for _, c := range v.countries {
+		l, cur := list[c.ID], purse[c.ID].Currency
+		here := v.at(v.path, "country", c.Code)
+		if v.s.elsewhere(c) {
+			// Its records are in its own copy: what it sent stands here, and
+			// a country that sent nothing is named, never drawn as zero.
+			x, said := abroad[c.Code], ""
+			if said = x.Standing; said == "" {
+				said = ownCopy
+			}
+			if x.Lending == nil || x.Lending.Year.FY != v.fy {
+				if x.Lending != nil {
+					said = "No figures sent for FY" + v.fy
+				}
+				absent = append(absent, c.Name+" ("+strings.ToLower(said[:1])+said[1:]+")")
+				first, other := []*screensv1.PageCell{link(c.Name, here)}, []*screensv1.PageCell{link(c.Name, here)}
+				for range 7 {
+					first = append(first, cell("—"))
+				}
+				for range 6 {
+					other = append(other, cell("—"))
+				}
+				rows, second = append(rows, row(first...)), append(second, row(other...))
+				continue
+			}
+			l, cur = l.of(x.Lending), x.Currency
+			t.add(l)
+		}
+		rows = append(rows, row(link(c.Name, here), cell(count(l.Loans)), cell(count(l.LoansDisbursed)), cell(money(cur, l.ValueDisbursed.Whole())), cell(money(cur, l.Outstanding.Whole())),
+			cell(percent(ratio(int64(l.PAR30), int64(l.Outstanding)))), cell(percent(ratio(int64(l.AmountCollected), int64(l.AmountDue)))), cell(count(l.Defaulted))))
+		second = append(second, row(link(c.Name, here), cell(count(l.SchoolsImpacted)), cell(count(l.StudentsReached)), cell(count(l.EdtechLoans)), cell(of(l.VerificationDone, l.VerificationDue)), cell(count(l.UnverifiedUse)), cell(count(l.PositiveImpact))))
+	}
 	lenders, err := v.lenders()
+	if err != nil {
+		return nil, err
+	}
+	financing, err := v.lendersMoney()
+	if err != nil {
+		return nil, err
+	}
+	rest, err := v.pillars()
 	if err != nil {
 		return nil, err
 	}
@@ -486,14 +473,34 @@ func (v *view) business([]string) (*screensv1.GetPageResponse, error) {
 	}
 	h := v.header("Business Transformation", "School loans, lenders, repayment and the financial training behind them. Payments are approved and paid by the finance roles only.")
 	v.advises(h)
-	return v.answer(h, v.filters(true), strip("",
+	var left *screensv1.PageBlock
+	if len(absent) > 0 {
+		left = note("Not in these totals: " + strings.Join(absent, ", ") + ".")
+	}
+	return v.answer(h, append([]*screensv1.PageBlock{v.filters(true), left, strip("",
 		metric("Loans disbursed", count(t.LoansDisbursed), plural(t.Loans, "loan on record", "loans on record"), ""), metric("Schools financed", count(t.SchoolsImpacted), "This year", ""),
 		metric("Installments on time", percent(share(t.InstallmentsOnTime, t.InstallmentsDue)), of(t.InstallmentsOnTime, t.InstallmentsDue)+" due", ""),
 		metric("Loan use verified", percent(share(t.VerificationDone, t.VerificationDue)), of(t.VerificationDone, t.VerificationDue)+" checks due", ""),
-		metric("EdTech loans", count(t.EdtechLoans), "Disbursed this year", ""), metric("Students reached", count(t.StudentsReached), "In financed schools", "")),
-		table("Loan portfolio by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Loans"), num("Disbursed this year"), num("Value disbursed"), num("Outstanding"), num("Over 30 days late"), num("Collected of due"), num("Defaulted")}, rows),
-		table("Use and impact", "", []*screensv1.PageColumn{col("Country"), num("Schools financed"), num("Students reached"), num("EdTech loans"), num("Use verified"), num("Waiting for Impact Assessment"), num("Positive impact")}, second),
-		lenders, training), nil
+		metric("EdTech loans", count(t.EdtechLoans), "Disbursed this year", ""), metric("Students reached", count(t.StudentsReached), "In financed schools", ""))}, v.parts(part{"financing", "School Financing", []*screensv1.PageBlock{table("School financing, by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Loans"), num("Disbursed this year"), num("Value disbursed"), num("Outstanding"), num("Over 30 days late"), num("Collected of due this year"), num("Defaulted")}, rows),
+		financing, lenders, table("Loan use and students", "", []*screensv1.PageColumn{col("Country"), num("Schools financed"), num("Students reached"), num("EdTech loans"), num("Use verified"), num("Waiting for Impact Assessment"), num("Positive impact")}, second)}}, part{"health", "Financial Health", []*screensv1.PageBlock{rest[0], training}},
+		part{"requirements", "Government Requirements", []*screensv1.PageBlock{rest[1]}}, part{"impact", "What Loans Changed", []*screensv1.PageBlock{rest[2], rest[3]}})...)...), nil
+}
+
+// of are the figures a country kept elsewhere sent for the year.
+func (Lending) of(x *frontdoor.Lending) Lending {
+	y := x.Year
+	l := Lending{Loans: int(x.Loans), Active: int(x.Active), Defaulted: int(x.Defaulted), UnverifiedUse: int(x.ToValidate)}
+	l.LoansDisbursed, l.SchoolsImpacted, l.EdtechLoans, l.StudentsReached = int(y.Loans), int(y.Schools), int(y.EdTech), int(y.Students)
+	l.ValueDisbursed, l.Outstanding, l.PAR30 = ledger.Shillings(y.Value), ledger.Shillings(y.Left), ledger.Shillings(y.LongLate)
+	l.AmountDue, l.AmountCollected = ledger.Shillings(y.Due), ledger.Shillings(y.Collected)
+	l.InstallmentsDue, l.InstallmentsOnTime, l.VerificationDue, l.VerificationDone, l.PositiveImpact = int(y.Installments), int(y.OnTime), int(y.UseDue), int(y.UseVerified), int(y.Positive)
+	return l
+}
+
+// add puts a country's counts into the region's. Its money stays its own.
+func (t *Lending) add(l Lending) {
+	t.Loans, t.LoansDisbursed, t.SchoolsImpacted, t.EdtechLoans, t.StudentsReached = t.Loans+l.Loans, t.LoansDisbursed+l.LoansDisbursed, t.SchoolsImpacted+l.SchoolsImpacted, t.EdtechLoans+l.EdtechLoans, t.StudentsReached+l.StudentsReached
+	t.VerificationDue, t.VerificationDone, t.InstallmentsDue, t.InstallmentsOnTime = t.VerificationDue+l.VerificationDue, t.VerificationDone+l.VerificationDone, t.InstallmentsDue+l.InstallmentsDue, t.InstallmentsOnTime+l.InstallmentsOnTime
 }
 
 func ratio(n, d int64) *float64 {
@@ -551,7 +558,7 @@ func (v *view) financialTraining() (*screensv1.PageBlock, error) {
 		var planned, held, schools, people int
 		out := []*screensv1.PageRow{}
 		if _, err := pgx.ForEachRow(rows, []any{&name, &planned, &held, &schools, &people}, func() error {
-			out = append(out, row(cell(name), cell(count(planned)), cell(count(held)), cell(count(schools)), cell(count(people))))
+			out = append(out, row(cell(name), cell(count(planned)), reachedCell(held, planned), cell(count(schools)), cell(count(people))))
 			return nil
 		}); err != nil {
 			return nil, fmt.Errorf("regional: reading the financial training: %w", err)
@@ -561,7 +568,7 @@ func (v *view) financialTraining() (*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
-	return table("Financial management training", "None planned this year.", []*screensv1.PageColumn{col("Activity"), num("Planned"), num("Delivered"), num("Schools"), num("Participants")}, out), nil
+	return table("Financial training", "None planned this year.", []*screensv1.PageColumn{col("Activity"), num("Planned"), num("Achieved"), num("Schools"), num("Participants")}, out), nil
 }
 
 // Education technology.
@@ -621,16 +628,20 @@ func (v *view) edtech([]string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	stages, err := v.adoption()
+	if err != nil {
+		return nil, err
+	}
+	vendors, err := v.vendors()
+	if err != nil {
+		return nil, err
+	}
 	h := v.header("Education Technology", "Confirmed technology in schools, how it is used, and the training, projects and loans behind it.")
 	v.advises(h)
-	return v.answer(h, v.filters(true), strip("",
+	return v.answer(h, append([]*screensv1.PageBlock{v.filters(true), strip("",
 		metric("Schools with technology", count(t.Schools), percent(share(t.Schools, open))+" of open schools", ""), metric("Devices", count(t.Units), worksOf(t)+" working, of "+count(t.UnitsChecked)+" checked in the last six months", ""),
 		metric("Teachers using it", count(t.Teachers), "At checks of the last six months", ""), metric("Learners in schools using it", count(t.Learners), "Enrollment where a check found it working", ""),
-		metric("Teacher attendances", count(t.Attendances), plural(t.Trainings, "EdTech training held", "EdTech trainings held")+", "+count(len(t.Sessions))+" online", ""), metric("Checks due", count(t.Due), "Schools with devices not checked in six months. "+plural(t.Waiting, "record waits", "records wait")+" to be confirmed", "")),
-		table("Readiness and use by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools with technology"), num("Devices"), num("Working"), num("Checks due"), num("Teachers using"), num("Learners in those schools"), num("Hours a week"), num("To confirm")}, rows),
-		table("Equipment by kind", "No confirmed technology yet.", []*screensv1.PageColumn{col("Kind"), col("Counted as"), num("Schools"), num("Units"), num("Enrollment"), num("Schools new this year")}, devices),
-		table("Training, projects and financing", "", []*screensv1.PageColumn{col("Country"), num("Trainings held"), num("Of them online"), num("Teacher attendances"), num("EdTech projects"), num("Project activities delivered"), num("EdTech loans"), num("Loans with devices confirmed")}, second),
-		courses), nil
+		metric("Teacher attendances", count(t.Attendances), plural(t.Trainings, "EdTech training held", "EdTech trainings held")+", "+count(len(t.Sessions))+" online", ""), metric("Checks due", count(t.Due), "Schools with devices not checked in six months. "+plural(t.Waiting, "record waits", "records wait")+" to be confirmed", ""))}, v.parts(part{"journey", "From School to Lesson", []*screensv1.PageBlock{stages}}, part{"countries", "Countries", []*screensv1.PageBlock{table("Readiness and use by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Schools with technology"), num("Devices"), num("Working"), num("Checks due"), num("Teachers using"), num("Learners there"), num("Hours a week"), num("To confirm")}, rows)}}, part{"equipment", "Equipment and Vendors", []*screensv1.PageBlock{table("Equipment by kind", "No confirmed technology yet.", []*screensv1.PageColumn{col("Kind"), col("Counted as"), num("Schools"), num("Units"), num("Enrollment"), num("Schools new this year")}, devices), vendors}}, part{"training", "Training and Financing", []*screensv1.PageBlock{table("Training, projects and financing", "", []*screensv1.PageColumn{col("Country"), num("Trainings"), num("Online"), num("Teachers came"), num("Projects"), num("Project work done"), num("EdTech loans"), num("Devices confirmed")}, second), courses}})...)...), nil
 }
 
 // worksOf is the share of the devices checked in the last six months that
@@ -657,7 +668,7 @@ func (v *view) edtechCourses() (*screensv1.PageBlock, error) {
 		var planned, held, at, teachers int
 		out := []*screensv1.PageRow{}
 		if _, err := pgx.ForEachRow(rows, []any{&name, &planned, &held, &at, &teachers}, func() error {
-			out = append(out, row(cell(name), cell(count(planned)), cell(count(held)), cell(count(at)), cell(count(teachers))))
+			out = append(out, row(cell(name), cell(count(planned)), reachedCell(held, planned), cell(count(at)), cell(count(teachers))))
 			return nil
 		}); err != nil {
 			return nil, fmt.Errorf("regional: reading the EdTech courses: %w", err)
@@ -667,43 +678,16 @@ func (v *view) edtechCourses() (*screensv1.PageBlock, error) {
 	if err != nil {
 		return nil, err
 	}
-	return table("EdTech programmes", "No EdTech course is active in the catalogue.", []*screensv1.PageColumn{col("Programme"), num("Planned"), num("Delivered"), num("Schools"), num("Teacher attendances")}, out), nil
+	return table("EdTech programs", "No EdTech course is active in the catalogue.", []*screensv1.PageColumn{col("Program"), num("Planned"), num("Achieved"), num("Schools"), num("Teacher attendances")}, out), nil
 }
 
 // Budget.
 
-func (v *view) budget([]string) (*screensv1.GetPageResponse, error) {
-	list, err := v.s.money(v.ctx, v.ids(), v.fy)
-	if err != nil {
-		return nil, err
-	}
-	rows := []*screensv1.PageRow{}
-	waiting := 0
-	for _, c := range v.countries {
-		m := list[c.ID]
-		waiting += m.MonthsWaiting
-		rows = append(rows, row(link(c.Name, v.at(v.path, "country", c.Code)), cell(money(m.Currency, m.Envelope)), cell(money(m.Currency, m.Waiting)), cell(money(m.Currency, m.Requested)), cell(money(m.Currency, m.Paid)), cell(money(m.Currency, m.Accounted)), cell(percent(m.use()))))
-	}
-	envelope, paid, used := sums(list, v.countries)
-	h := v.header("Budget Oversight", "Each country's approved budget and what was paid out of it, in its own currency.")
-	if v.leads() {
-		h.Actions = append(h.Actions, &screensv1.PageAction{Key: "budget", Label: "Approve budgets", Enabled: true, Primary: waiting > 0, Href: "/dashboard"})
-	}
-	own, err := v.spending()
-	if err != nil {
-		return nil, err
-	}
-	blocks := append([]*screensv1.PageBlock{v.filters(true)}, own...)
-	return v.answer(h, append(blocks, strip("", metric("Approved budget", envelope, "FY"+v.fy, ""), metric("Paid out", paid, "Advances disbursed", ""), metric("Budget used", percent(used), "Mean of the countries' own shares when currencies differ", ""),
-		metric("Waiting for approval", count(waiting), "Monthly budgets with the RVP", "")),
-		table("Budgets by country", "No country in this region yet.", []*screensv1.PageColumn{col("Country"), num("Approved"), num("Waiting"), num("Requested"), num("Paid out"), num("Accounted for"), num("Used")}, rows))...), nil
-}
-
 // spending is what waits for the Regional Vice President of the regional
 // positions' own money; nothing for anyone else.
 func (v *view) spending() ([]*screensv1.PageBlock, error) {
-	if !v.leads() {
-		return nil, nil
+	if !v.leads() || v.path != Root+"/budget" {
+		return nil, nil // a country's own page is not about the region's staff
 	}
 	list, err := orgstructure.SpendingWaiting(v.ctx, v.s.db, v.Access)
 	if err != nil || len(list) == 0 {

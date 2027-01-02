@@ -3,14 +3,18 @@ package loans
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 )
 
@@ -21,9 +25,21 @@ func withLoanRW(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := fn(tx); err != nil {
-		return err
+		return refusalOf(err)
 	}
 	return tx.Commit(ctx)
+}
+
+// ruleRefused is what the ledger's functions raise when a money rule says no;
+// the words are the person's (loans_ledger_roles.sql).
+const ruleRefused = "LN001"
+
+func refusalOf(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == ruleRefused {
+		return &LedgerRefusal{Status: http.StatusConflict, Message: pg.Message}
+	}
+	return err
 }
 
 // NativeLedger writes loan referrals, disbursements, schedules, and repayments
@@ -53,8 +69,8 @@ func (n *NativeLedger) CreateReferral(ctx context.Context, r ReferralRequest) (s
 	var id string
 	err := withLoanRW(ctx, n.pool, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx,
-			`SELECT gateway_loans_ledger.create_referral($1, $2, $3, $4::numeric, $5, $6, $7)`,
-			r.CaseID, r.MFIID, r.PurposeID, r.Requested.String(), r.IntendedUse,
+			`SELECT gateway_loans_ledger.create_referral($1, $2, $3, $4::numeric, $5, $6, $7, $8)`,
+			r.CaseID, r.MFIID, r.PurposeID, r.Requested.String(), homecountry.Currency, r.IntendedUse,
 			r.ConsentRecordedAt.UTC(), actorFrom(ctx)).Scan(&id)
 	})
 	if err != nil {
@@ -70,9 +86,9 @@ func (n *NativeLedger) RegisterLoan(ctx context.Context, r LoanRegistration) (st
 	var id string
 	err := withLoanRW(ctx, n.pool, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx,
-			`SELECT gateway_loans_ledger.register_loan($1, $2, $3, $4::numeric, $5::numeric, $6, $7)`,
+			`SELECT gateway_loans_ledger.register_loan($1, $2, $3, $4::numeric, $5::numeric, $6, $7, 'termly', $8)`,
 			r.ReferralID, r.ExternalReference, r.OfficerReference,
-			r.Approved.String(), r.Requested.String(), r.TermMonths, actorFrom(ctx)).Scan(&id)
+			r.Approved.String(), r.Requested.String(), homecountry.Currency, r.TermMonths, actorFrom(ctx)).Scan(&id)
 	})
 	if err != nil {
 		return "", fmt.Errorf("loans: native register loan: %w", err)

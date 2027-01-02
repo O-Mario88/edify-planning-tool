@@ -48,6 +48,7 @@ from apps.hr.target_distribution import (
     program_lead_teams,
     publish_uganda_master,
 )
+from apps.hr.priority_services import answer_country_priorities, country_agreement
 from apps.hr.uganda_master_seeding import seed_uganda_master
 from apps.mobile_feed.views import read_page
 
@@ -147,6 +148,14 @@ def file_masters():
             else {"allocationMethod": "non_scoreable"}
         )
         confirm_milestone(milestone, data=data, principal=director)
+    vice_president = User.objects.get(email="rvp@edify.org")
+    vice_president.active_role = "RegionalVicePresident"
+    answer_country_priorities(
+        PUBLISHED,
+        principal=vice_president,
+        agrees=True,
+        figures=country_agreement(PUBLISHED)["figures"],
+    )
     publish_uganda_master(PUBLISHED, principal=director)
 
     leads = [team["staff"].id for team in program_lead_teams()]

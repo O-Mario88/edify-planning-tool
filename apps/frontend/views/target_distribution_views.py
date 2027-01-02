@@ -27,6 +27,7 @@ from apps.frontend.views.priority_workspace import (
     priority_workspace_tabs,
     wants_panel_only,
 )
+from apps.hr.priority_services import country_agreement
 from apps.hr.target_distribution import milestone_plan_progress
 from apps.core.pagination import TABLE_PAGE_SIZE
 
@@ -194,6 +195,7 @@ def target_distribution_page(request):
             fy=fy,
         ),
         "is_cd": _is_cd(request),
+        "agreement": country_agreement(fy) or {},
         "can_distribute": _is_ia_distributor(request),
         "can_import": can_import,
         "import_batches": import_batches,

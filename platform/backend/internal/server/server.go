@@ -10,6 +10,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/deliveryhealth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/importbatch"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loanrecords"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pulseanswer"
 	"log/slog"
 	"net"
@@ -107,6 +108,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leaveapprovals"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leavepolicies"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leavetracker"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/lending"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans"
 	loanschema "github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/schema"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/meetings"
@@ -217,7 +219,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	authenticator := auth.NewAuthenticator(
 		auth.NewVerifier(cfg.JWTSecret, time.Now),
 		identity.NewStore(pool),
-	)
+	).WithRefusal(orgstructure.NewReach(pool, time.Now).Refusal)
 	// A person working in an acting appointment is presented in the acting
 	// role, and refused what it leaves with the leader, before any module.
 	capacity := &acting.Gate{DB: pool, Logger: logger, Now: time.Now, TrustProxy: cfg.Loans.TrustProxyHeaders, Accounts: authenticator}
@@ -279,7 +281,10 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	meetingPages := &meetings.Pages{DB: pool, Now: time.Now, Service: meetingService(cfg, nil, nil)}
 	teacherLearning := learningService(cfg, pool, meetingPages.Service, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)))
 	teacherLearning.Trends, _ = summarizer.(teacherlearning.Forecaster)
-	outside := asks(technologyTodos(technology), meetingTodos(meetingPages), learningTodos(teacherLearning), programTodos(program))
+	loanPages := lending.NewService(pool, time.Now)
+	loanPages.Records = loanrecords.Desk{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
+		Logger: logger, Now: time.Now, SalesforceSync: cfg.SalesforceSync}
+	outside := asks(loanPages.Waiting, technologyTodos(technology), meetingTodos(meetingPages), learningTodos(teacherLearning), programTodos(program))
 	// Files people upload as evidence, kept where the existing application
 	// keeps them (local disk in development, private Spaces in production).
 	evidenceSvc := evidence.NewService(pool, privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)),
@@ -307,6 +312,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 		WithWorkbook("/staff-activity/export", staffActivity.Export).
 		WithFile(debriefs.WeeklyPDFPath, debriefPage.WeeklyPDF).
 		WithFile(regional.Root+"/reports/export", regionPages.Export).
+		WithFile(lending.QuarterPath+"/export", loanPages.QuarterExport).
 		WithFile(rolehome.Path, hrHome.Export).
 		WithFile("/my-targets/export", mytargets.NewService(pool, time.Now).Export).
 		WithFile("/my-professional-development/export", mypd.NewService(pool, time.Now, cfg.PageWrites.MyProfessionalDevelopment).Export).
@@ -411,6 +417,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	door := doorlink.New(cfg.Door, pool, logger)
 	if door != nil {
 		program.Others = door
+		loanPages.Others, regionPages.LoansAbroad = door, loanPages.Abroad
 		regionPages.Elsewhere = func(code string) bool { return !strings.EqualFold(code, homecountry.Code) }
 	}
 	openCountries := func(ctx context.Context) (out []importbatch.Country) {
@@ -424,7 +431,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 		WithDirectory(schooldirectory.NewService(figures("school_summary"), time.Now), logger).
 		WithProfile(schoolprofile.NewService(pool, time.Now).WithOnlineTraining(regionPages.SchoolSessions).WithTechnology(technology.Panel), logger).
 		WithHome(homePage, logger).
-		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, program.Menu, teacherLearning.Menu, meetingPages.Menu, technology.Menu), logger).WithPlan(programLeadMenu(pool))).
+		WithNavigation(navigation.NewService(pool).WithRegion(regionMenu(regionPages.Menu, program.Menu, teacherLearning.Menu, meetingPages.Menu, technology.Menu), logger).WithPlan(menus(lending.Menu, programLeadMenu(pool), regionPages.Plan))).
 		WithActingDrawers(actingService).
 		WithCoachingDrawers(ccelead.Coaching{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger, Now: time.Now, Kampala: kampalaLocation()}).
@@ -440,8 +447,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			Logger: logger}).
 		WithGapAsks(actionsweep.GapAsks{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
 			Logger: logger, Now: time.Now}).
-		WithLoanRecords(loanrecords.Desk{DB: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy,
-			Logger: logger, Now: time.Now, SalesforceSync: cfg.SalesforceSync}).
+		WithLoanRecords(loanPages.Records).
 		WithDocuments(documentsDesk).
 		WithTemporaryPasswords(accountService).
 		WithAccountCreation(accountService, staffService).
@@ -484,6 +490,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 			leavetracker.NewService(pool, time.Now),
 			leaveapprovals.NewService(pool, time.Now),
 			hrtoday.NewService(pool, time.Now),
+			loanPages, // It answers the lending pages before the older service does.
 			btpages.NewService(pool, time.Now),
 			partnerassigned.NewService(pool).WithFacilitated(partneroversight.PartnerFacilitations).WithPrograms(technology),
 			formdesk.Workroom{DB: pool, Programs: technology},
@@ -637,7 +644,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 				screenService.WithDesk(pageDesk(cfg, openCountries, pool, save, plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, realtimeBroker, logger, membership,
 					privatestore.FromEnv(os.Getenv, privateUploadsDir(os.Getenv)), &formdesk.Service{Work: save, Forms: evidenceSvc}, screenService,
 					&programmedesk.Service{Accounts: accountService, Teams: staffService, Forms: programmeForms},
-					&admindesk.Service{Tickets: tickets, Accounts: accountService, Teams: staffService}, regionPages, set.advice, program).
+					&admindesk.Service{Tickets: tickets, Accounts: accountService, Teams: staffService}, regionPages, set.advice, program, loanPages).
 					Add(pulse.Routes()...).Add(delivery.Routes()...).Add(batchpayments.NewService(pool, time.Now).Routes()...))
 				screenService.WithStories(mscs.New(pool, time.Now))
 				screenService.WithListDrawers(programmerollout.NewService(pool, time.Now), trainingsummary.NewService(pool, time.Now),
@@ -793,14 +800,14 @@ func New(cfg config.Config, pool *pgxpool.Pool, summarizer schools.Summarizer, r
 	if cfg.ExistingAppURL == "" {
 		loanLedger = loans.NewNativeLedger(pool)
 	}
-	lending := loans.NewLending(loanStore, loanLedger, loanKeys, cfg.Loans, mailer,
+	loanCases := loans.NewLending(loanStore, loanLedger, loanKeys, cfg.Loans, mailer,
 		loans.NewSMSProvider(cfg.Loans), LoansSchemaReady(pool), logger, time.Now)
-	public.RegisterSchool(mux, lending)
+	public.RegisterSchool(mux, loanCases)
 	public.RegisterShare(mux)
 	mux.Handle(loansv1connect.NewLoanShareServiceHandler(loans.NewShareService(loanStore,
 		loanLedger, cfg.Loans.PublicBaseURL, LoansSchemaReady(pool), logger, time.Now), options...))
-	mux.Handle(loansv1connect.NewLendingServiceHandler(loans.NewLendingService(lending), options...))
-	mux.Handle(loansv1connect.NewLoanFollowUpServiceHandler(loans.NewFollowUpService(lending), options...))
+	mux.Handle(loansv1connect.NewLendingServiceHandler(loans.NewLendingService(loanCases).WithFigures(loanPages.Figures), options...))
+	mux.Handle(loansv1connect.NewLoanFollowUpServiceHandler(loans.NewFollowUpService(loanCases), options...))
 	mux.Handle("POST /sms/delivery-report/{secret}", loanStore.DeliveryReports(cfg.Loans.SMSCallbackSecret, logger, func(ctx context.Context, ref string, delivered bool, problem string) error {
 		if err := meetings.Delivered(ctx, pool, ref, delivered, problem); err != nil {
 			return err

@@ -19,6 +19,7 @@ import type { Palette } from '../../theme';
 import { fonts, useTheme } from '../../theme';
 import { useOverPage } from '../overPage';
 import { FigureLine } from './FigureLine';
+import { groupWidths } from './groupWidths';
 import { NestedBlock } from './nestedBlock';
 import { NameActions, RowActions } from './RowActions';
 import { nameActions } from './rowName';
@@ -150,6 +151,16 @@ function Grid({ table }: { readonly table: PageTable }) {
     <View onLayout={(event) => setViewWidth(event.nativeEvent.layout.width)}>
       <ScrollView horizontal showsHorizontalScrollIndicator onScrollBeginDrag={() => (hintSeen = true)}>
         <View>
+          {table.groups.length > 0 ? (
+            <View style={[styles.row, { backgroundColor: colors.tableHead }]}>
+              {pickable.length > 0 ? <View style={{ width: PICK_WIDTH }} /> : null}
+              {groupWidths(table.groups, widths).map((width, index) => (
+                <Text key={index} numberOfLines={1} style={[styles.head, styles.groupHead, { width, color: colors.text, borderColor: colors.border }]}>
+                  {table.groups[index]!.label}
+                </Text>
+              ))}
+            </View>
+          ) : null}
           {table.columns.length > 0 ? (
             <View style={[styles.row, styles.headRow, { backgroundColor: colors.tableHead, borderBottomColor: colors.borderStrong }]}>
               {pickable.length > 0 ? (
@@ -868,6 +879,7 @@ const styles = StyleSheet.create({
     lineHeight: 32,
     paddingHorizontal: CELL_SIDE,
   },
+  groupHead: { textAlign: 'center', borderLeftWidth: StyleSheet.hairlineWidth },
   headWrapped: { lineHeight: 18, paddingVertical: 7, alignSelf: 'center' },
   close: { paddingHorizontal: CLOSE_SIDE },
   cellBox: { minHeight: 32, justifyContent: 'center', paddingHorizontal: CELL_SIDE, paddingVertical: 7 },

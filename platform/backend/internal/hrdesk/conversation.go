@@ -305,6 +305,14 @@ func (s *Service) stepDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	}
 	who := a.Name + " · FY" + a.FY
 	switch c.Args[1] {
+	case "send-priorities":
+		to, err := a.maySend(c)
+		if err != nil {
+			return nil, err
+		}
+		return desk.Form("Send my priorities to my manager", "FY"+a.FY, "Send to my manager",
+			desk.Line(to.spoken()+" reads them and agrees them with you. Once they are agreed, they are the year's agreement."),
+			desk.Area("note", "Note to my manager (optional)", "", false, 1000, "Anything you want to discuss before they are agreed")), nil
 	case "agree-priorities":
 		if err := a.mayAgree(c); err != nil {
 			return nil, err
@@ -322,6 +330,60 @@ func (s *Service) stepDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 		return nil, err
 	}
 	return desk.Confirm("Sign off this conversation", who, "Locks the snapshot permanently. Only HR can reopen it, with a reason.", "Sign off & lock")(c)
+}
+
+// recipients are who receives an employee's priorities: their managers, or
+// Human Resources when nobody reviews them.
+type recipients struct {
+	users []string
+	name  string
+}
+
+func (r recipients) spoken() string {
+	if r.name == "" {
+		return "Human Resources"
+	}
+	return r.name
+}
+
+// agreed tells the employee that their priorities are the year's agreement.
+func (a *agreement) agreed(c *desk.Call) {
+	if a.UserID != "" && a.UserID != c.Person.UserID {
+		c.Tells(desk.Notice{Event: "hr.priorities_agreed", Category: "hr", Priority: "normal", Title: "Your FY" + a.FY + " priorities are agreed", Body: c.Person.Name + " agreed them. They are the year's agreement, and their numbers are your monthly targets.",
+			Kind: reviewKind, ID: a.ID, Sender: c.Person.UserID}, a.UserID)
+	}
+}
+
+// Drafted is whether an agreement still waits for the employee to send it.
+func Drafted(stage string) bool { return desk.Among(stage, "priorities_draft", "not_started") }
+
+// maySend refuses anyone but the employee, and an agreement already sent or
+// with nothing in it.
+func (a *agreement) maySend(c *desk.Call) (to recipients, err error) {
+	switch {
+	case !a.own(c):
+		return to, desk.Refuse("Only the employee sends their own priorities.")
+	case a.Stage == "priorities_manager_review":
+		return to, desk.Refuse("Your priorities are with your manager already.")
+	case !Drafted(a.Stage):
+		return to, desk.Refuse("Your priorities are agreed already.")
+	}
+	var written int
+	if _, err := c.One(`SELECT count(*) FROM hr_performance_priority WHERE review_id = $1`, []any{a.ID}, &written); err != nil {
+		return to, err
+	}
+	if written == 0 {
+		return to, desk.Refuse("There are no priorities on your agreement yet. Human Resources adds them when leadership publishes the year's priorities.")
+	}
+	if to.users, err = perfconversation.Reviewers(c, c.Q, a.Staff, a.Role); err != nil {
+		return to, err
+	}
+	if len(to.users) == 0 {
+		to.users, err = c.RoleRecipients(humanResources, c.Person.UserID, "")
+		return to, err
+	}
+	_, err = c.One(`SELECT name FROM "user" WHERE id = $1`, []any{to.users[0]}, &to.name)
+	return to, err
 }
 
 func (a *agreement) mayAgree(c *desk.Call) error {
@@ -409,6 +471,21 @@ func (s *Service) saveStep(c *desk.Call) (desk.Answer, error) {
 		return desk.Answer{}, err
 	}
 	switch c.Args[1] {
+	case "send-priorities":
+		to, err := a.maySend(c)
+		if err != nil {
+			return desk.Answer{}, err
+		}
+		if _, err := c.Exec(`UPDATE hr_performance_review SET stage = 'priorities_manager_review', status = 'With the manager', updated_at = $2 WHERE id = $1`, a.ID, c.Now); err != nil {
+			return desk.Answer{}, err
+		}
+		body, note := a.Name+" sent their FY"+a.FY+" priorities. Read them and agree them together.", c.Values.Text("note")
+		if note != "" {
+			body += " Their note: " + note
+		}
+		c.Tells(desk.Notice{Event: "hr.priorities_sent", Category: "hr", Priority: "high", Title: a.Name + "'s priorities wait for you", Body: body, Kind: "staff", ID: a.Staff, Sender: c.Person.UserID}, to.users...)
+		return desk.Answer{Message: "Your priorities are with " + to.spoken() + ".", Redirect: conversationPage}, c.Audit("hr.priorities_sent", "performance_review", a.ID,
+			map[string]any{"staffId": a.Staff, "period": a.Period, "stage": "priorities_manager_review", "note": note})
 	case "agree-priorities":
 		if err := a.mayAgree(c); err != nil {
 			return desk.Answer{}, err
@@ -419,6 +496,7 @@ func (s *Service) saveStep(c *desk.Call) (desk.Answer, error) {
 		if _, err := syncTargets(c, a); err != nil {
 			return desk.Answer{}, err
 		}
+		a.agreed(c)
 		return back(c, a, a.Name+"'s priorities are agreed."), c.Audit("hr.priorities_agreed", "performance_review", a.ID,
 			map[string]any{"staffId": a.Staff, "period": a.Period, "stage": "priorities_agreed", "note": c.Values.Text("note")})
 	case "acknowledge":

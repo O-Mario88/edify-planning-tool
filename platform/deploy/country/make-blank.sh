@@ -28,7 +28,7 @@ migrate() {
   local name=$1 url; url=$(url_for "$name")
   (cd "$root" && DATABASE_URL="$url" "${PYTHON:-python3}" manage.py migrate --noinput)
   EDIFY_ADMIN_DATABASE_URL="$url" "$root/platform/deploy/db/apply-roles.sh"
-  for schema in country_registry cluster_leadership school_loans field_routes org_structure edtech program_lead teacher_learning notice_settings; do
+  for schema in country_registry cluster_leadership school_loans field_routes org_structure edtech teacher_learning program_lead notice_settings; do
     (cd "$root/platform/backend" && EDIFY_MIGRATE_DATABASE_URL="$url" go run ./cmd/schemactl migrate --schema="$schema" --confirm-database="$name")
   done
   # The setup files that grant on a schema need it to be there first.

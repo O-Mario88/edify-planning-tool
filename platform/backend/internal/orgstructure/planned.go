@@ -2,7 +2,7 @@ package orgstructure
 
 import "slices"
 
-// planned are the regional activities only one position plans, by their
+// planned are the regional activities only some positions plan, by their
 // catalogue codes. One that is not here, such as a refresher training or an
 // activity an administrator adds, is any planning position's.
 var planned = map[string][]string{
@@ -16,6 +16,8 @@ var planned = map[string][]string{
 		"REGIONAL_PL_TRAINING", "REGIONAL_CCEO_TRAINING", "REGIONAL_TRAINING_OF_TRAINERS", "REGIONAL_STAFF_ORIENTATION", "REGIONAL_STAFF_COACHING", "REGIONAL_LEADERSHIP_COACHING", "REGIONAL_CORE_SCHOOL_VISIT", "REGIONAL_CHAMPION_SCHOOL_VISIT",
 		"REGIONAL_JOINT_FIELD_VISIT", "REGIONAL_CLUSTER_SUPPORT", "REGIONAL_SSA_VERIFICATION", "REGIONAL_PARTNER_OBSERVATION", "REGIONAL_QUALITY_ASSESSMENT", "REGIONAL_RESEARCH", "REGIONAL_PROGRAM_DOCUMENTATION", "REGIONAL_DONOR_VISIT", "REGIONAL_CONFERENCE",
 	},
+	// A meeting with a lender is a partner review too.
+	BTO: {"REGIONAL_PARTNER_REVIEW"},
 }
 
 // notOversight are the regional activities the Regional Program Lead does not
@@ -39,12 +41,17 @@ func ClosedActivities(position string) []string {
 		out = append(out, notOversight...)
 	}
 	for key, codes := range planned {
-		if key != position {
-			out = append(out, codes...)
+		if key == position {
+			continue
+		}
+		for _, code := range codes {
+			if !slices.Contains(planned[position], code) {
+				out = append(out, code)
+			}
 		}
 	}
 	slices.Sort(out)
-	return out
+	return slices.Compact(out)
 }
 
 // LearningMeetings is the SQL of the meetings s that are teacher online

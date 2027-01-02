@@ -3,6 +3,7 @@ package moneydesk
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"net/url"
 	"strings"
 
@@ -62,6 +63,9 @@ func (s *Service) submitPlan(c *desk.Call) (desk.Answer, error) {
 		at := (x.Month + 2) % 12 // the year opens in October
 		months[at] = x.Total
 		quarters[at/3] += x.Total
+	}
+	if quarters[0]+quarters[1]+quarters[2]+quarters[3] <= 0 {
+		return desk.Answer{}, desk.Refuse("The Work Plan costs %s 0. Plan costed work before you send it.", homecountry.Currency)
 	}
 	monthly, err := json.Marshal(months)
 	if err != nil {

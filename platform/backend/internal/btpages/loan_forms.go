@@ -31,6 +31,11 @@ type applicationRow struct {
 	next                                                                                    *time.Time
 }
 
+// Applications is that card for a page that is not this service's own.
+func (s *Service) Applications(ctx context.Context, p auth.Principal, query url.Values) ([]*screensv1.PageBlock, error) {
+	return s.applications(ctx, p, btportfolio.ReadFilters(query, loanFilterKeys), s.now(), query)
+}
+
 // applications is the School loan applications card: the latest 200 under
 // the application status and report month, each with its follow-up.
 func (s *Service) applications(ctx context.Context, p auth.Principal, f btportfolio.Filters, now time.Time, query url.Values) ([]*screensv1.PageBlock, error) {

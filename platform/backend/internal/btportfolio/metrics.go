@@ -101,7 +101,7 @@ WHERE d.loan_id = ANY($1) AND NOT EXISTS (SELECT 1 FROM bt_loan_disbursement_rev
 	if periodEnd.Before(asOf) {
 		asOf = periodEnd
 	}
-	r, err := ratios(ctx, db, ledgerLoans, day(start), periodEnd, asOf)
+	r, err := ratios(ctx, db, ledgerLoans, day(start), asOf)
 	if err != nil {
 		return m, err
 	}
@@ -136,12 +136,12 @@ type ratioSet struct {
 }
 
 // ratios is lending_ledger.portfolio_ratios.
-func ratios(ctx context.Context, db schooldirectory.Querier, ids []string, periodStart, periodEnd, asOf time.Time) (ratioSet, error) {
+func ratios(ctx context.Context, db schooldirectory.Querier, ids []string, periodStart, asOf time.Time) (ratioSet, error) {
 	var r ratioSet
 	if len(ids) == 0 {
 		return r, nil
 	}
-	asOfText, startText, endText := asOf.Format(time.DateOnly), periodStart.Format(time.DateOnly), periodEnd.Format(time.DateOnly)
+	asOfText := asOf.Format(time.DateOnly)
 	outstanding := map[string]ledger.Money{}
 	rows, err := db.Query(ctx, `WITH ids AS (SELECT unnest($1::varchar[]) AS id),
 disbursed AS (SELECT loan_id, sum(amount) AS total FROM bt_loan_disbursement d
@@ -169,10 +169,6 @@ FROM ids LEFT JOIN disbursed d ON d.loan_id = ids.id LEFT JOIN repaid r ON r.loa
 		r.outstanding += outstanding[id]
 	}
 	rows.Close()
-	dueLimit := asOf
-	if periodEnd.After(dueLimit) {
-		dueLimit = periodEnd
-	}
 	rows, err = db.Query(ctx, `SELECT i.id, i.loan_id, i.due_date, (i.principal_due + i.interest_due + i.fee_due)::text,
   COALESCE((SELECT sum(a.amount) FILTER (WHERE t.kind = 'payment') - COALESCE(sum(a.amount) FILTER (WHERE t.kind = 'reversal'), 0)
      FROM bt_repayment_allocation a JOIN bt_repayment_transaction t ON t.id = a.transaction_id
@@ -181,9 +177,9 @@ FROM ids LEFT JOIN disbursed d ON d.loan_id = ids.id LEFT JOIN repaid r ON r.loa
      FROM bt_repayment_allocation a JOIN bt_repayment_transaction t ON t.id = a.transaction_id
      WHERE a.installment_id = i.id AND t.value_date <= i.due_date), 0)::text
 FROM bt_loan_repayment_installment i
-WHERE i.loan_id = ANY($1) AND i.due_date <= $3::date
+WHERE i.loan_id = ANY($1) AND i.due_date <= $2::date
   AND i.schedule_version = (SELECT max(schedule_version) FROM bt_loan_repayment_installment x WHERE x.loan_id = i.loan_id)`,
-		ids, asOfText, dueLimit.Format(time.DateOnly))
+		ids, asOfText)
 	if err != nil {
 		return r, fmt.Errorf("btportfolio: reading the installments: %w", err)
 	}
@@ -198,14 +194,19 @@ WHERE i.loan_id = ANY($1) AND i.due_date <= $3::date
 		s, _ := ledger.ParseMoney(scheduled)
 		al, _ := ledger.ParseMoney(allocated)
 		ot, _ := ledger.ParseMoney(onTime)
-		if !due.After(asOf) && al < s {
+		if al < s {
 			if e, ok := earliest[loan]; !ok || due.Before(e) {
 				earliest[loan] = due
 			}
 		}
-		if !due.Before(periodStart) && !due.After(periodEnd) {
+		// Only what has fallen due so far: an installment of next month is
+		// neither owed nor late today.
+		if !due.Before(periodStart) {
 			r.installmentsDue++
 			r.due += s
+			// What was paid of these installments. Money paid ahead for later
+			// ones is not counted, or late loans would look collected.
+			r.collected += min(al, s)
 			if ot >= s {
 				r.onTime++
 			}
@@ -220,15 +221,6 @@ WHERE i.loan_id = ANY($1) AND i.due_date <= $3::date
 		if late > 90 {
 			r.par90 += outstanding[loan]
 		}
-	}
-	var collected *string
-	if err := db.QueryRow(ctx, `SELECT (COALESCE(sum(a.amount) FILTER (WHERE t.kind = 'payment'), 0) - COALESCE(sum(a.amount) FILTER (WHERE t.kind = 'reversal'), 0))::text
-FROM bt_repayment_allocation a JOIN bt_repayment_transaction t ON t.id = a.transaction_id
-WHERE t.loan_id = ANY($1) AND t.value_date >= $2::date AND t.value_date <= $3::date`, ids, startText, endText).Scan(&collected); err != nil {
-		return r, fmt.Errorf("btportfolio: reading the collections: %w", err)
-	}
-	if r.collected, err = money(collected); err != nil {
-		return r, err
 	}
 	return r, nil
 }

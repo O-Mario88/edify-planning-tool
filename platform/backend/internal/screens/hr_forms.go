@@ -400,7 +400,7 @@ func staffingDrawer(ctx context.Context, f HRForms, p auth.Principal, path strin
 		return formDrawer(formSpec{title: "Request a vacancy", subtitle: "A staffing need for growth, or a replacement after someone leaves",
 			action: true, submit: "Submit for approval",
 			note: "A vacancy opens for applications once a Country Director or the Regional Vice President approves it. " +
-				"Whoever requests it cannot approve it.",
+				"Whoever requests it cannot approve it. They are told now, and you are told what they decide.",
 			fields: []*screensv1.DrawerField{
 				hrSelect("country", "Country", "Choose the country", true, countries),
 				{Name: "role", Label: "Role", Kind: "text", Required: true, MaxLength: length(64), Placeholder: "e.g. CCEO"},

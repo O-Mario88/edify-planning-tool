@@ -180,6 +180,14 @@ WHERE `+where+` AND l.id = `+args.Add(id), *args...).Scan(&school, &schoolCode, 
 			fact("Loan purpose", purpose), fact("Approved amount", approvedText), fact("Disbursed amount", disbursedText),
 			fact("Loan status", btportfolio.Label(rules.LoanStatuses, status)), fact("Disbursement date", dayWords(disbursedOn)),
 			fact("Country", homecountry.Name), fact("IA validation", btportfolio.Label(rules.IAStatuses, ia)))}}
+	if p.ActiveRole == "CCEO" {
+		// A school's officer follows what the loan was for, not what is owed.
+		for _, item := range drawer.Items {
+			if f := item.GetFacts(); f != nil {
+				f.Facts = slices.DeleteFunc(f.Facts, func(x *screensv1.PageFact) bool { return strings.HasSuffix(x.Label, " amount") })
+			}
+		}
+	}
 	if edtech {
 		drawer.Items = append(drawer.Items, desk.Link("What the loan bought", "/edtech/loans/"+id))
 	}

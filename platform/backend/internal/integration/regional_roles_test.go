@@ -71,6 +71,9 @@ func TestTheRegionalPlannersKeepTheirWorkApart(t *testing.T) {
 		for _, s := range menu.GetSections() {
 			for _, x := range s.GetItems() {
 				out = append(out, x.GetLabel())
+				for _, tab := range x.GetPages() {
+					out = append(out, tab.GetLabel())
+				}
 			}
 		}
 		return out
@@ -87,7 +90,7 @@ func TestTheRegionalPlannersKeepTheirWorkApart(t *testing.T) {
 		}
 	}
 	// The Vice President has it once, under one name.
-	if over := labels("rvp"); !slices.Contains(over, "Teacher Online Learning") || slices.Contains(over, "Online Training") {
+	if over := labels("rvp"); !slices.Contains(over, "Online Learning") || slices.Contains(over, "Online Training") || slices.Contains(over, "Teacher Online Learning") {
 		t.Errorf("the Vice President's menu: %v", over)
 	}
 	if i := slices.IndexFunc(theirs, func(x string) bool { return strings.Contains(x, "Teacher") || strings.Contains(x, "Courses") }); i >= 0 {

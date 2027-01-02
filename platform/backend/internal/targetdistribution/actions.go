@@ -46,7 +46,7 @@ func (sel selection) rowActions(ws *workspace, r *row) []*screensv1.PageAction {
 // headerActions are the page's: publishing the master, and staging a file.
 func headerActions(sel selection, ws *workspace, fy string) []*screensv1.PageAction {
 	out := []*screensv1.PageAction{}
-	if sel.publishes && ws != nil && !ws.published {
+	if sel.publishes && ws != nil && !ws.published && ws.agreed != nil && ws.agreed.Agreed() {
 		out = append(out, desk.Button("Publish and lock master", Path+"/publish/"+url.PathEscape(fy), true))
 	}
 	if sel.role.Import {

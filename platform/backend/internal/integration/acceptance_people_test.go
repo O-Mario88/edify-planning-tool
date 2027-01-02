@@ -75,9 +75,12 @@ SELECT gen_random_uuid(), u.id, c.id, true, current_date, u.id, 'Test' FROM "use
 	r.kept(r.fills("hr", "/recruitment/new", ask), "submitted for approval")
 	post := r.newest("hr_vacancy", `role = '`+job+`'`)
 	r.shows("hr", "/recruitment", job)
+	r.told("cd", "hr.vacancy_requested", post, 1)
+	r.told("rvp", "hr.vacancy_requested", post, 0)
 	r.refused(r.press("hr", "/recruitment/"+post, "", map[string]string{"decision": "approve"}), "Only country leadership")
 	r.refused(r.fills("hr", "/candidate-pipeline/new", map[string]string{"vacancy_id": post, "name": "Journey Candidate", "email": email}), "not open")
 	r.kept(r.fills("cd", "/recruitment/"+post, map[string]string{"decision": "approve", "reason": "Budgeted"}), "approved and open")
+	r.told("hr", "hr.vacancy_decided", post, 1)
 	r.refused(r.press("cd", "/recruitment/"+post, "", map[string]string{"decision": "approve"}), "not awaiting approval")
 	r.logged("hr", post, "hr.vacancy_requested")
 	r.logged("cd", post, "hr.vacancy_approved")
@@ -104,7 +107,8 @@ SELECT gen_random_uuid(), u.id, c.id, true, current_date, u.id, 'Test' FROM "use
 	r.kept(r.fills("hr", at, map[string]string{"to_stage": "offer", "reason": "Best of the panel"}), "moved to offer")
 	r.kept(r.fills("hr", at, map[string]string{"to_stage": "accepted"}), "offer accepted")
 	r.shows("hr", "/candidate-pipeline", "Journey Candidate")
-	r.kept(r.fills("hr", at, map[string]string{"role": "CCEO", "supervisor_staff_id": r.staffOf("pl1")}), "onboarding has started")
+	r.refused(r.fills("hr", at, map[string]string{"role": "CCEO", "supervisor_staff_id": r.staffOf("pl1"), "start_date": time.Now().AddDate(2, 0, 0).Format(time.DateOnly)}), "first working day is within")
+	r.kept(r.fills("hr", at, map[string]string{"role": "CCEO", "supervisor_staff_id": r.staffOf("pl1"), "start_date": time.Now().AddDate(0, 0, -45).Format(time.DateOnly)}), "onboarding has started")
 	r.refused(r.press("hr", at, "", map[string]string{"role": "CCEO"}), "cannot move")
 	user := r.one(`SELECT id FROM "user" WHERE email = '` + email + `'`)
 	staff := r.one(`SELECT id FROM staff_profile WHERE user_id = '` + user + `'`)
@@ -115,15 +119,30 @@ SELECT gen_random_uuid(), u.id, c.id, true, current_date, u.id, 'Test' FROM "use
 
 	plan := "/onboarding/" + r.one(`SELECT id FROM hr_onboarding_plan WHERE staff_id = '`+staff+`'`)
 	r.shows("hr", "/onboarding", "Journey Candidate")
-	r.refused(r.press("pl1", plan, "", map[string]string{"action": "close"}), "do not have permission")
+	r.refused(r.press("pl1", plan, "", map[string]string{"action": "close"}), "HR records that")
+	r.refused(r.press("pl2", plan, "", map[string]string{"action": "confirm_readiness"}), "not found")
 	r.refused(r.press("hr", plan, "", map[string]string{"action": "complete_tasks"}), "Tick the checklist")
 	r.refused(r.press("hr", plan, "", map[string]string{"action": "close"}), "10 onboarding task(s) are still open")
+	id := strings.TrimPrefix(plan, "/onboarding/")
 	ticks := map[string]string{"action": "complete_tasks"}
-	for _, id := range r.texts(`SELECT id FROM hr_onboarding_task WHERE plan_id = $1`, strings.TrimPrefix(plan, "/onboarding/")) {
-		ticks["task_"+id] = "on"
+	for _, item := range r.texts(`SELECT id FROM hr_onboarding_task WHERE plan_id = $1`, id) {
+		ticks["task_"+item] = "on"
 	}
+	// The later check-ins are still to come, so nobody can say it was held.
+	r.refused(r.press("hr", plan, "", ticks), "cannot be marked as held yet")
+	r.put(`UPDATE hr_onboarding_task SET due_date = current_date - 1 WHERE plan_id = '` + id + `' AND due_date >= current_date`)
 	r.kept(r.press("hr", plan, "", ticks), "10 checklist items marked done")
-	r.kept(r.press("hr", plan, "", map[string]string{"action": "confirm_readiness"}), "Readiness confirmed")
+	// The direct supervisor, not Human Resources, says the person is ready.
+	r.refused(r.press("hr", plan, "", map[string]string{"action": "confirm_readiness"}), "confirms this. Ask them first")
+	r.refused(r.press("hr", plan, "", map[string]string{"action": "close"}), "has not confirmed")
+	r.kept(r.press("hr", plan, "", map[string]string{"action": "ask_supervisor"}), "asked to confirm")
+	r.told("pl1", "hr.onboarding.asked", id, 1)
+	r.refused(r.press("pl1", plan, "", map[string]string{"action": "not_ready"}), "still missing")
+	r.kept(r.press("pl1", plan, "", map[string]string{"action": "not_ready", "reason": "Has not led a visit"}), "is told")
+	r.told("hr", "hr.onboarding.not_ready", id, 1)
+	r.kept(r.press("hr", plan, "", map[string]string{"action": "ask_supervisor"}), "asked to confirm")
+	r.kept(r.press("pl1", plan, "", map[string]string{"action": "confirm_readiness"}), "Readiness confirmed")
+	r.logged("pl1", id, "hr.onboarding_not_ready", "hr.onboarding_readiness_confirmed")
 	r.kept(r.press("hr", plan, "", map[string]string{"action": "close"}), "activated")
 	r.is(`SELECT onboarding_state FROM staff_profile WHERE id = '`+staff+`'`, "active")
 	r.refused(r.press("hr", plan, "", map[string]string{"action": "close"}), "already closed")
@@ -173,11 +192,16 @@ func TestAnImprovementPlanGoesToItsOutcome(t *testing.T) {
 	id := r.newest("hr_pip_plan", `staff_id = '`+staff+`'`)
 	at := "/recovery-plans/" + id
 	r.opensDrawer("pl1", at, "HR authorises this plan")
+	r.told("hr", "hr.plan_waiting", id, 1)
+	r.told("cceo", "hr.own_plan", id, 0)
 	r.refused(r.press("pl1", at, "", map[string]string{"note": "x", "held_on": start}), "while a plan is active")
 	r.refused(r.press("pl2", at, "", nil), "not found")
 	r.refused(r.press("cceo", at, "", nil), "do not have permission")
 	r.refused(r.fills("hr", at, nil), "Record the agreed action plan")
 	r.kept(r.fills("hr", at, map[string]string{"action_plan": "Two visits each week, agreed with the lead"}), "authorised")
+	r.told("cceo", "hr.own_plan", id, 1)
+	r.told("pl1", "hr.team_plan", staff, 1)
+	r.shows("cceo", "/performance-conversation", "Your improvement plan", "Two visits each week")
 	r.is(`SELECT count(*) FROM hr_recovery_milestone WHERE plan_id = '`+id+`'`, "3")
 	today, later := time.Now().Format(time.DateOnly), time.Now().AddDate(0, 0, 2).Format(time.DateOnly)
 	step := r.one(`SELECT id FROM hr_recovery_milestone WHERE plan_id = '` + id + `' ORDER BY due_date LIMIT 1`)
@@ -284,5 +308,44 @@ func TestTheHRRegistersKeepEveryStep(t *testing.T) {
 
 	r.refused(r.fills("hr", "/recognition/new", map[string]string{"staff_id": r.staffOf("hr"), "category": "teamwork", "citation": "Journey", "awarded_on": today}), "recognise yourself")
 	r.kept(r.fills("hr", "/recognition/new", map[string]string{"staff_id": staff, "category": "teamwork", "citation": "Journey: led the week", "awarded_on": today}), "")
+	r.told("cceo", "hr.staff_recognised", r.newest("hr_staff_recognition", `citation LIKE 'Journey%'`), 1)
 	r.shows("hr", "/recognition", "Journey: led the week")
+}
+
+// What leadership or Human Resources turns down says why, and only to the
+// people who asked.
+func TestWhatIsTurnedDownSaysWhy(t *testing.T) {
+	r := asPeople(t)
+	const job = "Journey Declined Post"
+	staff := r.staffOf("cceo")
+	clear(t, `DELETE FROM hr_vacancy WHERE role = '`+job+`'`, `DELETE FROM hr_pip_plan WHERE staff_id = '`+staff+`' AND cause_evidence LIKE 'Journey%'`)
+
+	r.kept(r.fills("hr", "/recruitment/new", map[string]string{"role": job, "department": "Programs", "country": "Uganda", "reason": "Growth", "replacement_or_new_role": "new_role"}), "submitted for approval")
+	post := r.newest("hr_vacancy", `role = '`+job+`'`)
+	r.refused(r.fills("cd", "/recruitment/"+post, map[string]string{"decision": "decline"}), "Say why")
+	r.kept(r.fills("cd", "/recruitment/"+post, map[string]string{"decision": "decline", "reason": "No budget this year"}), "declined")
+	r.told("hr", "hr.vacancy_decided", post, 1)
+	r.opensDrawer("hr", "/recruitment/"+post, "No budget this year")
+	r.refused(r.press("cd", "/recruitment/"+post, "", map[string]string{"decision": "approve"}), "not awaiting approval")
+	r.logged("cd", post, "hr.vacancy_declined")
+
+	r.kept(r.fills("pl1", "/recovery-plans/new", map[string]string{"staff_id": staff, "cause": "workload", "start_date": time.Now().Format(time.DateOnly), "reason": "Journey: late reports"}), "waits for HR authorisation")
+	id := r.newest("hr_pip_plan", `staff_id = '`+staff+`' AND cause_evidence LIKE 'Journey%'`)
+	at := "/recovery-plans/" + id
+	r.refused(r.fills("hr", at, map[string]string{"decision": "refuse"}), "Say why")
+	r.kept(r.fills("hr", at, map[string]string{"decision": "refuse", "note": "Coach first"}), "does not start")
+	r.told("cceo", "hr.own_plan", id, 0)
+	r.logged("hr", id, "hr.pip_not_started")
+}
+
+// Human Resources' records stay with Human Resources, administrators and the
+// person's managers: Impact Assessment is refused every one of them, and
+// keeps its own leave and conversation (owner, 2026-12-30).
+func TestImpactAssessmentOpensNoHumanResourcesRecord(t *testing.T) {
+	r := asPeople(t)
+	for _, page := range []string{"/hr-today", "/hr-analytics", "/onboarding", "/offboarding", "/recovery-plans", "/employee-relations", "/compensation-benefits",
+		"/compliance-register", "/recognition", "/recruitment", "/candidate-pipeline", "/leave/approvals", "/hr/performance-cycle"} {
+		r.refuses(page, "ia")
+	}
+	r.shows("ia", "/performance-conversation")
 }

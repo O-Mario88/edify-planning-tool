@@ -67,7 +67,7 @@ func achievement(r Result) *float64 {
 	sum, weights := 0.0, 0.0
 	for _, g := range r.Goals {
 		if g.Pct != nil {
-			sum += math.Min(*g.Pct, 100) * g.Weight
+			sum += math.Min(*g.Pct, max(r.credit, 100)) * g.Weight
 			weights += g.Weight
 		}
 	}
@@ -106,8 +106,7 @@ func (v *view) directReports(args []string) (*screensv1.GetPageResponse, error) 
 	if err != nil {
 		return nil, err
 	}
-	columns := []*screensv1.PageColumn{col("Staff member"), col("Position"), col("Scope"), num("Priorities"), num("Targets"), num("Work plan"),
-		num("Performance"), num("Pending"), num("Overdue"), col("Last activity")}
+	columns := []*screensv1.PageColumn{col("Staff member"), col("Position"), num("Performance"), num("Work plan"), num("Pending"), num("Overdue")}
 	type group struct {
 		title string
 		rows  []*screensv1.PageRow
@@ -121,8 +120,8 @@ func (v *view) directReports(args []string) (*screensv1.GetPageResponse, error) 
 		groups[i].rows = append(groups[i].rows, r)
 	}
 	by, department := v.query.Get("group"), v.query.Get("department")
-	if by != "country" {
-		by = "department"
+	if by != "country" && by != "department" {
+		by = ""
 	}
 	shown := func(a orgstructure.Appointment, d string) bool {
 		if department != "" && department != d {
@@ -149,8 +148,8 @@ func (v *view) directReports(args []string) (*screensv1.GetPageResponse, error) 
 			performance.Text = r.Why
 		}
 		priorities := len(r.Goals)
-		line := row(link(a.Name, v.at(Root+"/direct-reports/"+a.UserID)), cell(position), cell(a.Scope()), cell(count(priorities)), cell(percent(achievement(r))), cell(percent(share(p.Done, p.All))),
-			performance, cell(count(l.Open)), &screensv1.PageCell{Text: count(l.Overdue), Tone: map[bool]string{true: "danger", false: ""}[l.Overdue > 0]}, cell(when(seen[a.UserID])))
+		line := row(link(a.Name, v.at(Root+"/direct-reports/"+a.UserID)), cell(position), performance, cell(percent(share(p.Done, p.All))), cell(count(l.Open)), &screensv1.PageCell{Text: count(l.Overdue), Tone: map[bool]string{true: "danger", false: ""}[l.Overdue > 0]})
+		line.Details = []*screensv1.PageFact{{Label: "Scope", Value: a.Scope()}, {Label: "Priorities", Value: count(priorities)}, {Label: "Of the targets", Value: percent(achievement(r))}, {Label: "Due by today", Value: percent(r.Expected)}, {Label: "Last activity", Value: when(seen[a.UserID])}}
 		desk.Act(line, &screensv1.PageAction{Key: "profile", Label: "Profile", Enabled: true, Href: v.at(Root + "/direct-reports/" + a.UserID)})
 		if v.may(orgstructure.TasksAssign) && a.Working && a.UserID != v.Person.UserID {
 			desk.Act(line, desk.Menu("Assign task", Root+"/tasks/assign?person="+a.UserID+"&region="+v.region.ID), desk.Menu("Follow up", Root+"/tasks/follow-up?person="+a.UserID+"&region="+v.region.ID))
@@ -161,6 +160,9 @@ func (v *view) directReports(args []string) (*screensv1.GetPageResponse, error) 
 			if a.Position.Scope != orgstructure.ScopeRegion {
 				where = a.Scope()
 			}
+		}
+		if by == "" {
+			where = "Direct reports"
 		}
 		put(where, line)
 	}
@@ -173,10 +175,15 @@ func (v *view) directReports(args []string) (*screensv1.GetPageResponse, error) 
 		if by == "country" {
 			where = x.Scope
 		}
-		put(where, row(&screensv1.PageCell{Text: "Vacant", Tone: "warning"}, cell(x.Position.Title), cell(x.Scope), cell(none), cell(none), cell(none), cell("Not counted"), cell(none), cell(none), cell(none)))
+		if by == "" {
+			where = "Direct reports"
+		}
+		empty := row(&screensv1.PageCell{Text: "Vacant", Tone: "warning"}, cell(x.Position.Title), cell("Not counted"), cell(none), cell(none), cell(none))
+		empty.Details = []*screensv1.PageFact{{Label: "Scope", Value: x.Scope}}
+		put(where, empty)
 	}
 	blocks := []*screensv1.PageBlock{v.filters(true, &screensv1.PageFilter{Name: "department", Label: "Department", Value: department, Options: departments()},
-		&screensv1.PageFilter{Name: "group", Label: "Group by", Value: by, Options: []*screensv1.PageFilterOption{{Value: "department", Label: "Department"}, {Value: "country", Label: "Country"}}}),
+		&screensv1.PageFilter{Name: "group", Label: "Group by", Value: by, Options: []*screensv1.PageFilterOption{{Label: "One list"}, {Value: "department", Label: "Department"}, {Value: "country", Label: "Country"}}}),
 		strip("", metric("Direct reports", count(len(holders)), plural(len(vacancies), "position vacant", "positions vacant"), ""),
 			metric("Overall performance", percent(result.Pct), fmt.Sprintf("From %d of %d direct reports", result.Counted, len(result.Results)), v.at(Root+"/performance")),
 			metric("Pending tasks", count(pending), "Not yet accepted", v.at(Root+"/tasks", "state", "open")), metric("Overdue tasks", count(late), "Past the due date", v.at(Root+"/tasks", "state", "overdue")))}
@@ -330,7 +337,7 @@ func (v *view) person(a orgstructure.Appointment) ([]*screensv1.PageBlock, Resul
 	}
 	return []*screensv1.PageBlock{strip("", achieved, metric("Target achievement", percent(achievement(r)), plural(len(r.Goals), "priority", "priorities"), ""),
 		metric("Work plan execution", percent(share(p.Done, p.All)), of(p.Done, p.All)+" done", ""), metric("Pending tasks", count(open), plural(late, "overdue", "overdue"), "")),
-		held, milestones, v.taskTable("Tasks", "No task this year.", tasks, false), v.adviceTable("Achievements, challenges and recommendations", advice, false),
+		held, milestones, v.taskTable("Tasks", "No task this year.", tasks, false, nil), v.adviceTable("Achievements, challenges and recommendations", advice, false),
 		{Kind: &screensv1.PageBlock_Facts{Facts: facts}}}, r, nil
 }
 
@@ -466,11 +473,15 @@ func (v *view) performancePage([]string) (*screensv1.GetPageResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	bands, err := ReadBands(v.ctx, v.s.db, v.region.ID)
+	if err != nil {
+		return nil, err
+	}
 	rows, names, values := []*screensv1.PageRow{}, []string{}, []float64{}
 	held := 0
 	for _, r := range result.Results {
 		a := r.Holder
-		performance := &screensv1.PageCell{Text: percent(r.Pct), Tone: tone(r.Pct)}
+		performance, rating := &screensv1.PageCell{Text: percent(r.Pct), Strong: true}, badge(bands.Rate(r.Against()))
 		if r.Pct == nil {
 			performance = cell(r.Why)
 		} else {
@@ -484,16 +495,20 @@ func (v *view) performancePage([]string) (*screensv1.GetPageResponse, error) {
 		if v.leads() && a.StaffID != "" {
 			conversation = &screensv1.PageCell{Text: t.words(), Href: "/performance-conversation?staff=" + a.StaffID}
 		}
-		rows = append(rows, row(link(a.Name, v.at(Root+"/direct-reports/"+a.UserID)), cell(a.Position.Title), cell(a.Scope()), cell(percent(achievement(Result{Goals: r.Goals}))), cell(percent(r.Contract)), performance,
-			cell(amount(v.Structure.Weight(v.region.ID, a.Position.Key))), conversation))
+		rows = append(rows, row(link(a.Name, v.at(Root+"/direct-reports/"+a.UserID)), cell(a.Position.Title), performance, cell(percent(r.Expected)), rating, conversation))
+		rows[len(rows)-1].Details = []*screensv1.PageFact{{Label: "Scope", Value: a.Scope()}, {Label: "Regional targets", Value: percent(achievement(Result{Goals: r.Goals}))}, {Label: "Approved contract", Value: percent(r.Contract)}, {Label: "Weight in the region", Value: amount(v.Structure.Weight(v.region.ID, a.Position.Key))}}
 	}
-	list := table("Direct reports", "Nobody reports to the Regional Vice President yet.", []*screensv1.PageColumn{col("Staff member"), col("Position"), col("Scope"), num("Regional targets"), num("Approved contract"), num("Performance"), num("Weight"), col("Conversation")}, rows)
-	list.GetTable().Footnote = "The regional figure is each person's performance times their weight, divided by the weights of those with a result. Vacant positions and people without approved priorities are left out, never counted as zero. Country staff are counted once, inside their Country Director's result."
+	list := table("Direct reports", "Nobody reports to the Regional Vice President yet.", []*screensv1.PageColumn{col("Staff member"), col("Position"), num("Performance"), num("Due by today"), col("Rating"), col("Conversation")}, rows)
+	list.GetTable().Footnote = "The regional figure is each person's performance times their weight, divided by the weights of those with a result. Vacant positions and people without approved priorities are left out, never counted as zero. Country staff are counted once, inside their Country Director's result. " + bands.Words()
 	var chart *screensv1.PageBlock
 	if len(names) > 0 {
 		chart = bars("Performance by direct report (%)", "Achievement of approved targets this year.", names, series("Performance", values))
 	}
-	return v.answer(v.header("Regional Performance", "How far the region is with its approved priorities this year."), v.filters(false), strip("",
+	h := v.header("Regional Performance", "How far the region is with its approved priorities this year.")
+	if v.may(orgstructure.PrioritiesSet) {
+		h.Actions = append(h.Actions, desk.Button("Rating bands", v.at(Root+"/performance/ratings"), false))
+	}
+	return v.answer(h, v.filters(false), strip("",
 		metric("Regional performance", percent(result.Pct), "Weighted mean of the direct reports", ""), metric("Counted", fmt.Sprintf("%d of %d", result.Counted, len(result.Results)), "Direct reports with a result", v.at(Root+"/direct-reports")),
 		metric("Vacant positions", count(len(v.vacancies())), "Not counted", ""), metric("Conversations signed", fmt.Sprintf("%d of %d", held, len(result.Results)), "At least one this year", "")), chart, list), nil
 }
@@ -501,77 +516,47 @@ func (v *view) performancePage([]string) (*screensv1.GetPageResponse, error) {
 // Priorities.
 
 func (v *view) priorities(args []string) (*screensv1.GetPageResponse, error) {
-	goals, err := readGoals(v.ctx, v.s.db, v.region.ID, v.fy)
-	if err != nil {
-		return nil, err
-	}
-	shares, err := readShares(v.ctx, v.s.db, v.region.ID, v.fy)
-	if err != nil {
-		return nil, err
-	}
 	if len(args) == 1 && args[0] != "" {
 		return v.goal(args[0])
 	}
 	if len(args) > 1 {
 		return nil, pagegate.ErrNotAvailable
 	}
+	goals, err := v.goalStates()
+	if err != nil {
+		return nil, err
+	}
+	bands, err := ReadBands(v.ctx, v.s.db, v.region.ID)
+	if err != nil {
+		return nil, err
+	}
 	all := v.may(orgstructure.Priorities)
-	rows := []*screensv1.PageRow{}
-	achieved, measured, unassigned := 0.0, 0, 0
+	if !all {
+		goals = slices.DeleteFunc(goals, func(g GoalState) bool {
+			return !slices.ContainsFunc(g.Holders, func(x Share) bool { return x.UserID == v.Person.UserID })
+		})
+	}
+	rows, unassigned := []*screensv1.PageRow{}, 0
 	for _, g := range goals {
-		m, _ := measureOf(g.Measure)
-		given, people, reported := 0.0, 0, 0.0
-		mine := false
-		for _, x := range shares {
-			if x.GoalID == g.ID {
-				given += x.Target
-				reported += x.Reported
-				people++
-				mine = mine || x.UserID == v.Person.UserID
-			}
-		}
-		if !all && !mine {
-			continue
-		}
-		st, err := v.s.stand(v.ctx, m, v.region.Countries, reported, g.Target, v.fy, v.today)
-		if err != nil {
-			return nil, err
-		}
-		if st.Pct != nil {
-			achieved += math.Min(*st.Pct, 100)
-			measured++
-		}
-		left := g.Target - given
-		balance := cell(figure(&left, g.Unit))
-		switch {
-		case m.Rate:
-			balance = cell("Shared level")
-			if people == 0 {
-				balance, unassigned = badge("Nobody yet", "warning"), unassigned+1
-			}
-		case left > 0:
-			balance.Tone = "warning"
+		left := g.Target - g.Given
+		if g.Measured.Rate && len(g.Holders) == 0 || !g.Measured.Rate && left > 0 {
 			unassigned++
 		}
-		state := badge("On course", "success")
-		expected := (Share{Q1: g.Target / 4, Q2: g.Target / 4, Q3: g.Target / 4, Q4: g.Target / 4, Target: g.Target}).expected(m.Rate, v.fy, v.today)
-		switch {
-		case st.Pct == nil:
-			state = badge("Not measured", "neutral")
-		case *st.Pct >= 100:
-			state = badge("Reached", "success")
-		case g.Due.Before(v.today):
-			state = badge("Overdue", "danger")
-		case expected > 0 && *st.Actual < expected*0.8:
-			state = badge("Behind", "warning")
+		balance := figure(&left, g.Unit)
+		if g.Measured.Rate {
+			balance = "Shared level"
 		}
-		rows = append(rows, row(link(g.Title, v.at(Root+"/priorities/"+g.ID)), cell(orNone(g.Priority)), cell(measureWords(g, m)), cell(figure(&g.Target, g.Unit)), cell(count(people)), balance, cell(figure(st.Actual, g.Unit)),
-			&screensv1.PageCell{Text: percent(st.Pct), Tone: tone(st.Pct)}, cell(g.Due.Format("2 Jan 2006")), state))
+		label, tone := bands.Rate(g.Against())
+		if g.Pct != nil && *g.Pct < 100 && g.Due.Before(v.today) {
+			label, tone = "Overdue", "danger"
+		}
+		how, sort := g.known()
+		r := row(link(g.Title, v.at(Root+"/priorities/"+g.ID)), cell(figure(&g.Target, g.Unit)), cell(figure(g.Actual, g.Unit)), &screensv1.PageCell{Text: percent(g.Pct), Strong: true}, cell(percent(g.Expected)), badge(label, tone), badge(how, sort))
+		r.Details = []*screensv1.PageFact{{Label: "Strategic priority", Value: orNone(g.Priority)}, {Label: "Measured by", Value: measureWords(g.Goal, g.Measured)}, {Label: "Holders", Value: count(len(g.Holders))},
+			{Label: "Not assigned", Value: balance}, {Label: "Due", Value: g.Due.Format("2 Jan 2006")}, {Label: "Year's end at this pace", Value: percent(g.Forecast(v.today))}}
+		rows = append(rows, r)
 	}
-	var overall *float64
-	if measured > 0 {
-		overall = ptr(achieved / float64(measured))
-	}
+	pct, due, on, measured := achieved(goals, bands)
 	strategic, err := v.strategic()
 	if err != nil {
 		return nil, err
@@ -582,12 +567,13 @@ func (v *view) priorities(args []string) (*screensv1.GetPageResponse, error) {
 	}
 	h := v.header("Regional Priorities", "What the region set out to reach this year, who holds each target and how far it is.")
 	if v.may(orgstructure.PrioritiesSet) {
-		h.Actions = append(h.Actions, desk.Button("Add priority", v.at(Root+"/priorities/new"), true))
+		h.Actions = append(h.Actions, desk.Button("Add priority", v.at(Root+"/priorities/new"), true), desk.Button("Rating bands", v.at(Root+"/performance/ratings"), false))
 	}
-	return v.answer(h, v.filters(false), strip("", metric("Priorities", count(len(rows)), "FY"+v.fy, ""), metric("Average progress", percent(overall), "Of those that can be measured", ""),
-		metric("Still to assign", count(unassigned), "Priorities with a balance", "")),
-		paged("Priorities", "No regional priority set this year.", []*screensv1.PageColumn{col("Priority"), col("Strategic priority"), col("Measured by"), num("Target"), num("Holders"), num("Not assigned"), num("Achieved"), num("Progress"), col("Due"), col("State")}, rows, v.query, "goals_page"),
-		milestones, strategic), nil
+	list := paged("Priorities", "No regional priority set this year.", []*screensv1.PageColumn{col("Priority"), num("Target"), num("Achieved"), num("Of the target"), num("Due by today"), col("Rating"), col("How it is known")}, rows, v.query, "goals_page")
+	list.GetTable().Footnote = bands.Words()
+	return v.answer(h, v.filters(false), strip("", metric("Achieved so far", percent(pct), "Of the year's targets", ""), metric("Due by today", percent(due), "Of the year's targets", ""),
+		metric("On course", fmt.Sprintf("%d of %d", on, measured), "Of those measured", ""), metric("Still to assign", count(unassigned), "Priorities with a balance", "")),
+		list, milestones, strategic), nil
 }
 
 // strategic is the year's published strategic priorities, which the existing
@@ -670,7 +656,10 @@ func (v *view) goal(id string) (*screensv1.GetPageResponse, error) {
 			months = append(months, mo)
 		}
 		if sets {
-			desk.Act(line, desk.Menu("Change target", Root+"/priorities/"+x.ID+"/share"), desk.Menu("Withdraw target", Root+"/priorities/"+x.ID+"/unassign"))
+			if Changeable(x) {
+				desk.Act(line, desk.Menu("Change target", Root+"/priorities/"+x.ID+"/share"))
+			}
+			desk.Act(line, desk.Menu("Withdraw target", Root+"/priorities/"+x.ID+"/unassign"))
 		}
 		if x.UserID == v.Person.UserID && m.Key == Manual {
 			desk.Act(line, desk.Button("Report progress", Root+"/priorities/"+x.ID+"/report", true))
@@ -716,9 +705,18 @@ func (v *view) goal(id string) (*screensv1.GetPageResponse, error) {
 	}
 	counted := map[bool]string{true: "A level every holder keeps", false: "Divided between the holders"}[m.Rate]
 	return v.answer(h, strip("", metric("Target", figure(&g.Target, g.Unit), "FY"+g.FY+", due "+g.Due.Format("2 Jan 2006"), ""), metric("Not assigned", balance, counted, ""),
-		metric("Achieved", figure(whole.Actual, g.Unit), measureWords(g, m), ""), metric("Progress", percent(whole.Pct), "Of the annual target", "")),
+		metric("Achieved", figure(whole.Actual, g.Unit), measureWords(g, m), ""), metric("Progress", percent(whole.Pct), "Of the annual target. "+dueWords(g, m, v.today), "")),
 		table("Who holds it", "Nobody holds this priority yet.", []*screensv1.PageColumn{col("Holder"), col("Position"), col("Scope"), num("Annual target"), num("Q1"), num("Q2"), num("Q3"), num("Q4"), num("Achieved"), num("Progress")}, holders),
 		monthly, milestones, progress), nil
+}
+
+// dueWords is how much of a priority should be done by today.
+func dueWords(g Goal, m measure, today time.Time) string {
+	each := g.Target / 4
+	if g.Target <= 0 {
+		return ""
+	}
+	return percent(ptr((Share{Q1: each, Q2: each, Q3: each, Q4: each, Target: g.Target}).expected(m.Rate, g.FY, today)/g.Target*100)) + " was due by today"
 }
 
 // whole01 is whether a share counts whole things.

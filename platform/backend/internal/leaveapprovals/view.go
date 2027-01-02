@@ -153,7 +153,7 @@ func page(strip *decisionlog.Strip, q, kind, status string, f figures, queue []l
 	}
 	shown := status
 	if shown == "" {
-		shown = defaultStatus
+		shown = waitingStatus
 	}
 	statusFilter := &screensv1.PageFilter{Name: "status", Label: "Status", Value: selectValue(shown, statusOptions)}
 	for _, o := range statusOptions {
@@ -249,7 +249,7 @@ func detail(c selected) *screensv1.PageBlock {
 			"Activities Impacted", found("activity_during_leave")),
 		text("Affected Work Items"), counted("Activities", strconv.Itoa(im.activities), "Plan Items", strconv.Itoa(im.planning),
 			"Partner Work", strconv.Itoa(im.partner), "Fund Requests", strconv.Itoa(im.funds), "My Plan Due", strconv.Itoa(im.due)))
-	if l.status == "pending" {
+	if slices.Contains(undecided, l.status) {
 		items = append(items, text("Return for Clarification"), text("Reject"))
 	}
 	return panel("Leave Request Details", items...)
@@ -292,7 +292,9 @@ func sideCards(c selected, holidays []calendarpage.Holiday) []*screensv1.PageBlo
 	}
 	l := c.leave
 	review := "Awaiting authorized review"
-	if l.status != "pending" {
+	if l.status == "hr_review" {
+		review = "Escalated to Human Resources"
+	} else if l.status != "pending" {
 		review = title(l.status)
 	}
 	created := l.created.In(zone)

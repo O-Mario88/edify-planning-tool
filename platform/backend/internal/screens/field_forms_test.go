@@ -80,14 +80,17 @@ func TestPartnerMemberFormAddress(t *testing.T) {
 
 func TestPartnerMemberFormRefusals(t *testing.T) {
 	form, _ := fieldFormFor("/partners/partner-1/members/drawer")
-	for _, role := range []string{"CCEO", "HumanResources", "PartnerFieldOfficer", "MfiLoanOfficer", "BusinessTransformationOfficer"} {
+	for _, role := range []string{"CCEO", "HumanResources", "PartnerFieldOfficer", "BusinessTransformationOfficer"} {
 		if got := form.refusal(fieldPrincipal(role)); got != "" {
 			t.Fatalf("%s: %q", role, got)
 		}
 	}
 	const want = "Access Denied: Your active role does not have permission to view Partner Detail."
-	if got := form.refusal(fieldPrincipal("ClusterLeader")); got != want {
-		t.Fatalf("ClusterLeader: %q", got)
+	// A lender's officers no longer read the partner directory.
+	for _, role := range []string{"ClusterLeader", "MfiLoanOfficer", "MfiPartnerAdmin"} {
+		if got := form.refusal(fieldPrincipal(role)); got != want {
+			t.Fatalf("%s: %q", role, got)
+		}
 	}
 }
 

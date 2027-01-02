@@ -16,9 +16,13 @@ import (
 
 // ── Vacancies ───────────────────────────────────────────────────────────────
 
+// declined is how a vacancy leadership turned down is kept: the status the
+// record always had for one that never opened.
+const declined = "cancelled"
+
 var (
 	vacancyStatuses = desk.Choices{{"draft", "Draft"}, {"pending_approval", "Pending approval"}, {"approved", "Approved"}, {"open", "Open"},
-		{"closed", "Closed"}, {"cancelled", "Cancelled"}}
+		{"closed", "Closed"}, {declined, "Declined"}}
 	vacancyTypes = desk.Choices{{"replacement", "Replacement"}, {"new_role", "New role"}}
 	// approvers are _VACANCY_APPROVER_ROLES: never whoever requested it.
 	approvers = []string{countryDirector, "RegionalVicePresident", rbac.Admin}
@@ -51,7 +55,7 @@ FROM hr_vacancy v WHERE v.id = $1 AND `+where+lock(c, "v"), args...)
 func (v *vacancy) decisions(c *desk.Call) desk.Choices {
 	out := desk.Choices{}
 	if v.Status == "pending_approval" && c.Is(approvers...) && text(v.RequestedBy) != c.Person.UserID {
-		out = append(out, [2]string{"approve", "Approve and open for applications"})
+		out = append(out, [2]string{"approve", "Approve and open for applications"}, [2]string{"decline", "Decline (give the reason)"})
 	}
 	if desk.Among(v.Status, "pending_approval", "open") && manages(c) {
 		out = append(out, [2]string{"close", "Close the vacancy"})
@@ -68,6 +72,8 @@ func (v *vacancy) waits(c *desk.Call) string {
 		return "Country leadership approves this vacancy."
 	case v.Status == "open":
 		return "This vacancy is open. HR closes it."
+	case v.Status == declined:
+		return "This vacancy was declined, so it did not open. HR can request it again."
 	}
 	return "This vacancy is no longer open."
 }
@@ -79,17 +85,26 @@ func (s *Service) vacancyDrawer(c *desk.Call) (*screensv1.PageDrawer, error) {
 	}
 	title, under := v.Role+" vacancy", v.Country+" · "+vacancyStatuses.Label(v.Status)
 	facts := desk.Facts("Role", v.Role, "Department", v.Department, "Country", v.Country, "Type", vacancyTypes.Label(v.Kind), "Employment", v.Employment,
-		"Target start", iso(v.Start), "Salary band", text(v.Band), "Why it is needed", text(v.Reason), "Status", vacancyStatuses.Label(v.Status))
+		"Target start", iso(v.Start), "Salary band", text(v.Band), "Why it is needed", text(v.Reason), "Status", vacancyStatuses.Label(v.Status), "Reason for the decision", text(v.Decided))
 	open := v.decisions(c)
 	if len(open) == 0 {
 		return desk.Informs(title, under, facts, desk.Note(v.waits(c), "info")), nil
 	}
+	most := int32(shortNote)
 	return desk.Form(title, under, "Record decision", facts,
 		desk.Select("decision", "Decision", open[0][0], true, open.Options("")),
-		desk.Area("reason", "Reason", "", false, shortNote, "")), nil
+		desk.Field(&desk.F{Name: "reason", Label: "Reason", Kind: "textarea", MaxLength: &most, Help: "Required to decline."})), nil
 }
 
-// decideVacancy is vacancy_decide with approve_vacancy and close_vacancy.
+// decided tells whoever asked for the vacancy what leadership decided.
+func (v *vacancy) decided(c *desk.Call, title, body string) {
+	if asker := text(v.RequestedBy); asker != "" && asker != c.Person.UserID {
+		c.Tells(desk.Notice{Event: "hr.vacancy_decided", Category: "hr", Priority: "high", Title: title, Body: body, Kind: "vacancy", ID: v.ID, Sender: c.Person.UserID}, asker)
+	}
+}
+
+// decideVacancy is vacancy_decide with approve_vacancy and close_vacancy, and
+// a decline, which the existing application has no step for.
 func (s *Service) decideVacancy(c *desk.Call) (desk.Answer, error) {
 	none := desk.Answer{}
 	v, err := vacancyOf(c)
@@ -98,19 +113,30 @@ func (s *Service) decideVacancy(c *desk.Call) (desk.Answer, error) {
 	}
 	decision, reason := c.Values.Text("decision"), c.Values.Text("reason")
 	switch decision {
-	case "approve":
+	case "approve", "decline":
 		switch {
 		case !c.Is(approvers...):
-			return none, desk.Refuse("Only country leadership may approve a vacancy.")
+			return none, desk.Refuse("Only country leadership may %s a vacancy.", decision)
 		case text(v.RequestedBy) == c.Person.UserID:
-			return none, desk.Refuse("You cannot approve a vacancy you requested.")
+			return none, desk.Refuse("You cannot %s a vacancy you requested.", decision)
 		case v.Status != "pending_approval":
 			return none, desk.Refuse("This vacancy is not awaiting approval.")
+		case decision == "decline" && reason == "":
+			return none, desk.Refuse("Say why the vacancy is declined.")
+		}
+		if decision == "decline" {
+			if _, err := c.Exec(`UPDATE hr_vacancy SET status = $2, closed_at = $3, decision_reason = $4, updated_at = $3 WHERE id = $1`, v.ID, declined, c.Now, reason); err != nil {
+				return none, err
+			}
+			v.decided(c, v.Role+" vacancy declined", "The request for a "+v.Role+" in "+v.Country+" was declined: "+reason)
+			return desk.Answer{Message: v.Role + " vacancy declined.", Redirect: hrforms.RecruitmentPath},
+				c.Audit("hr.vacancy_declined", "vacancy", v.ID, map[string]any{"reason": reason})
 		}
 		if _, err := c.Exec(`UPDATE hr_vacancy SET status = 'open', approved_by_id = $2, approved_at = $3, decision_reason = $4, updated_at = $3 WHERE id = $1`,
 			v.ID, c.Person.UserID, c.Now, reason); err != nil {
 			return none, err
 		}
+		v.decided(c, v.Role+" vacancy approved", "The vacancy for a "+v.Role+" in "+v.Country+" is approved and open for applications.")
 		return desk.Answer{Message: v.Role + " vacancy approved and open.", Redirect: hrforms.RecruitmentPath},
 			c.Audit("hr.vacancy_approved", "vacancy", v.ID, map[string]any{"reason": reason})
 	case "close":
@@ -175,6 +201,7 @@ type application struct {
 	ID, Stage, Candidate, Name, Email                   string
 	Phone                                               *string
 	Vacancy, Role, Department, Country                  string
+	Start                                               *time.Time
 	Panel, Assessment, References, Decided, Provisioned *string
 }
 
@@ -183,7 +210,7 @@ func applicationOf(c *desk.Call) (*application, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := desk.Rows[application](c, `SELECT a.id, a.stage, n.id, n.name, n.email, n.phone, v.id, v.role, v.department, v.country, a.interview_panel,
+	rows, err := desk.Rows[application](c, `SELECT a.id, a.stage, n.id, n.name, n.email, n.phone, v.id, v.role, v.department, v.country, v.target_start_date, a.interview_panel,
   a.assessment_result, a.reference_check_note, a.decision_reason, a.provisioned_user_id
 FROM hr_application a JOIN hr_candidate n ON n.id = a.candidate_id JOIN hr_vacancy v ON v.id = a.vacancy_id WHERE a.id = $1 AND `+where+lock(c, "a"), args...)
 	if err != nil {
@@ -227,9 +254,14 @@ func (s *Service) applicationDrawer(c *desk.Call) (*screensv1.PageDrawer, error)
 		if !roles.Has(role) {
 			role = rbac.CCEO
 		}
+		start := c.Today()
+		if a.Start != nil && a.Start.After(start) {
+			start = *a.Start
+		}
 		return desk.Form("Hire "+a.Name, job, "Hire and invite", facts,
 			desk.Note("Hiring creates the employee's account from the candidate's details, sends them an invitation to set their own password, and opens their onboarding plan.", "info"),
 			desk.Select("role", "Platform role", role, true, roles.Options("")),
+			desk.Day("start_date", "First working day", iso(&start), true, "The onboarding checklist, the check-ins and the probation are dated from this day."),
 			desk.Select("supervisor_staff_id", "Reports to", "", false, choices(people).Options("Assign later"))), nil
 	case len(next) == 0:
 		return desk.Informs(a.Name, a.Role+" · "+stage, facts, desk.Note("This application has reached the end of the pipeline.", "info")), nil
@@ -290,6 +322,17 @@ func (s *Service) hire(c *desk.Call, a *application) (desk.Answer, error) {
 	if !hiredAs().Has(role) {
 		return none, desk.Refuse("Choose the platform role from the list.")
 	}
+	first, err := date(c.Values.Text("start_date"))
+	if err != nil {
+		return none, err
+	}
+	today := c.Today()
+	switch {
+	case first == nil:
+		return none, desk.Refuse("Choose the first working day.")
+	case first.Before(today.AddDate(0, 0, -onboardingDays)) || first.After(today.AddDate(1, 0, 0)):
+		return none, desk.Refuse("The first working day is within the last %d days or the coming year.", onboardingDays)
+	}
 	user, invitation, err := s.Accounts.CreateInTx(c, c.Tx(), c.Person, accounts.NewAccount{Name: a.Name, Email: a.Email, Phone: text(a.Phone), Role: role,
 		Country: a.Country, Department: a.Department})
 	if err != nil {
@@ -307,7 +350,7 @@ func (s *Service) hire(c *desk.Call, a *application) (desk.Answer, error) {
 	if _, err := c.One(`SELECT id FROM staff_profile WHERE user_id = $1 AND deleted_at IS NULL`, []any{user}, &staff); err != nil {
 		return none, err
 	}
-	plan, start := cuid.New(), c.Today()
+	plan, start := cuid.New(), *first
 	due := start.AddDate(0, 0, onboardingDays)
 	if _, err := c.Exec(`INSERT INTO hr_onboarding_plan (id, created_at, updated_at, staff_id, status, start_date, target_completion_date, probation_review_date, source_application_id)
 VALUES ($1, $2, $2, $3, 'in_progress', $4, $5, $5, $6)`, plan, c.Now, staff, start, due, a.ID); err != nil {

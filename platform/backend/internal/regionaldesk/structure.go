@@ -576,8 +576,32 @@ func holderForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 			on = append(on, o[0])
 		}
 	}
-	return desk.Form("Permissions", h.Name+", "+x.Position.Title, "Save permissions", desk.Checks("permissions", "May see and do", on, offered().Options("")),
-		desk.Note("This is for this person only. What you leave as the position has it keeps following the position.", "info")), nil
+	items := []*desk.Item{desk.Checks("permissions", "May see and do", on, offered().Options(""))}
+	if x := others(a.Structure, x); x != nil {
+		items = append(items, x)
+	}
+	return desk.Form("Permissions", h.Name+", "+x.Position.Title, "Save permissions", append(items,
+		desk.Note("This is for this person only. What you leave as the position has it keeps following the position. A region added here can be read, not managed.", "info"))...), nil
+}
+
+// others are the regions a regional role may be let read beside their own;
+// nil where there is no other, or for a position held in named countries.
+func others(s *orgstructure.Structure, x orgstructure.Appointment) *desk.Item {
+	list := otherRegions(s, x)
+	if len(list) == 0 {
+		return nil
+	}
+	return desk.Checks("elsewhere", "Other regions they may read", x.Elsewhere, list.Options(""))
+}
+
+func otherRegions(s *orgstructure.Structure, x orgstructure.Appointment) desk.Choices {
+	out := desk.Choices{}
+	for _, r := range s.Regions {
+		if r.ID != x.RegionID && x.Position.Scope == orgstructure.ScopeRegion {
+			out = append(out, [2]string{r.ID, r.Name})
+		}
+	}
+	return out
 }
 
 func saveHolder(c *desk.Call) (desk.Answer, error) {
@@ -607,6 +631,21 @@ func saveHolder(c *desk.Call) (desk.Answer, error) {
 			return desk.Answer{}, err
 		}
 		changed[o[0]] = want[o[0]]
+	}
+	asked, list := c.Values.List("elsewhere"), otherRegions(a.Structure, x)
+	if slices.ContainsFunc(asked, func(id string) bool { return !list.Has(id) }) {
+		return desk.Answer{}, desk.Refuse("Choose regions from the list.")
+	}
+	for _, o := range list {
+		read := slices.Contains(asked, o[0])
+		if slices.Contains(x.Elsewhere, o[0]) == read {
+			continue
+		}
+		if _, err := c.Exec(`INSERT INTO org_structure.other_region (appointment_id, region_id, granted, set_by, set_at) VALUES ($1::uuid, $2::uuid, $3, $4, $5)
+ ON CONFLICT (appointment_id, region_id) DO UPDATE SET granted = $3, set_by = $4, set_at = $5`, h.ID, o[0], read, c.Person.UserID, c.Now); err != nil {
+			return desk.Answer{}, err
+		}
+		changed["reads "+o[1]] = read
 	}
 	if len(changed) == 0 {
 		return desk.Answer{Message: "Nothing changed."}, nil

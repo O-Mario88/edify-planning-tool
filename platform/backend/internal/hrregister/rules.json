@@ -240,13 +240,9 @@
           "strip": null
         },
         "ImpactAssessment": {
-          "drawers": [
-            "/candidate-pipeline/new"
-          ],
-          "links": [
-            "/recruitment"
-          ],
-          "page": true,
+          "drawers": [],
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -305,7 +301,9 @@
         },
         "RegionalVicePresident": {
           "drawers": [],
-          "links": [],
+          "links": [
+            "/recruitment"
+          ],
           "page": false,
           "strip": null
         }
@@ -372,13 +370,11 @@
           "strip": null
         },
         "ImpactAssessment": {
-          "drawers": [
-            "/compensation-benefits/new"
-          ],
+          "drawers": [],
           "links": [
             "/staff"
           ],
-          "page": true,
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -508,14 +504,9 @@
           "strip": null
         },
         "ImpactAssessment": {
-          "drawers": [
-            "/compliance-register/new",
-            "/compliance-register/requirement"
-          ],
-          "links": [
-            "/policies"
-          ],
-          "page": true,
+          "drawers": [],
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -641,7 +632,7 @@
           "links": [
             "/staff"
           ],
-          "page": true,
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -771,13 +762,9 @@
           "strip": null
         },
         "ImpactAssessment": {
-          "drawers": [
-            "/employee-relations/new"
-          ],
-          "links": [
-            "/hr-today"
-          ],
-          "page": true,
+          "drawers": [],
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -905,13 +892,9 @@
           "strip": null
         },
         "ImpactAssessment": {
-          "drawers": [
-            "/health-safety/new"
-          ],
-          "links": [
-            "/hr-today"
-          ],
-          "page": true,
+          "drawers": [],
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -1047,7 +1030,7 @@
           "links": [
             "/dashboard"
           ],
-          "page": true,
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -1190,10 +1173,8 @@
         },
         "ImpactAssessment": {
           "drawers": [],
-          "links": [
-            "/hr-today"
-          ],
-          "page": true,
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -1321,13 +1302,9 @@
           "strip": null
         },
         "ImpactAssessment": {
-          "drawers": [
-            "/offboarding/new"
-          ],
-          "links": [
-            "/recruitment"
-          ],
-          "page": true,
+          "drawers": [],
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -1386,7 +1363,9 @@
         },
         "RegionalVicePresident": {
           "drawers": [],
-          "links": [],
+          "links": [
+            "/recruitment"
+          ],
           "page": false,
           "strip": null
         }
@@ -1435,7 +1414,7 @@
         "CountryDirector": {
           "drawers": [],
           "links": [],
-          "page": false,
+          "page": true,
           "strip": null
         },
         "HumanResources": {
@@ -1448,10 +1427,8 @@
         },
         "ImpactAssessment": {
           "drawers": [],
-          "links": [
-            "/candidate-pipeline"
-          ],
-          "page": true,
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -1487,7 +1464,7 @@
         "Program Lead": {
           "drawers": [],
           "links": [],
-          "page": false,
+          "page": true,
           "strip": null
         },
         "ProjectCoordinator": {
@@ -1511,7 +1488,7 @@
         "RegionalVicePresident": {
           "drawers": [],
           "links": [],
-          "page": false,
+          "page": true,
           "strip": null
         }
       }
@@ -1707,7 +1684,7 @@
           "links": [
             "/staff"
           ],
-          "page": true,
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -1832,10 +1809,8 @@
         },
         "ImpactAssessment": {
           "drawers": [],
-          "links": [
-            "/hr/performance-cycle"
-          ],
-          "page": true,
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -1992,10 +1967,9 @@
         "ImpactAssessment": {
           "drawers": [],
           "links": [
-            "/uploads/new",
-            "/policy-compliance"
+            "/uploads/new"
           ],
-          "page": true,
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -2126,13 +2100,9 @@
           "strip": null
         },
         "ImpactAssessment": {
-          "drawers": [
-            "/pulse-surveys/new"
-          ],
-          "links": [
-            "/recognition"
-          ],
-          "page": true,
+          "drawers": [],
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -2256,13 +2226,9 @@
           "strip": null
         },
         "ImpactAssessment": {
-          "drawers": [
-            "/recognition/new"
-          ],
-          "links": [
-            "/pulse-surveys"
-          ],
-          "page": true,
+          "drawers": [],
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -2386,13 +2352,9 @@
           "strip": null
         },
         "ImpactAssessment": {
-          "drawers": [
-            "/recovery-plans/new"
-          ],
-          "links": [
-            "/hr/performance-cycle"
-          ],
-          "page": true,
+          "drawers": [],
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -2549,10 +2511,8 @@
         },
         "ImpactAssessment": {
           "drawers": [],
-          "links": [
-            "/candidate-pipeline"
-          ],
-          "page": true,
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -2612,7 +2572,7 @@
         "RegionalVicePresident": {
           "drawers": [],
           "links": [],
-          "page": false,
+          "page": true,
           "strip": null
         }
       }
@@ -2675,10 +2635,8 @@
         },
         "ImpactAssessment": {
           "drawers": [],
-          "links": [
-            "/cpd-learning"
-          ],
-          "page": true,
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -2816,7 +2774,7 @@
           "links": [
             "/personal-time-off/"
           ],
-          "page": true,
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -2960,13 +2918,9 @@
           "strip": null
         },
         "ImpactAssessment": {
-          "drawers": [
-            "/recruitment/new"
-          ],
-          "links": [
-            "/recruitment"
-          ],
-          "page": true,
+          "drawers": [],
+          "links": [],
+          "page": false,
           "strip": null
         },
         "MfiLoanOfficer": {
@@ -3024,8 +2978,12 @@
           "strip": null
         },
         "RegionalVicePresident": {
-          "drawers": [],
-          "links": [],
+          "drawers": [
+            "/recruitment/new"
+          ],
+          "links": [
+            "/recruitment"
+          ],
           "page": true,
           "strip": null
         }

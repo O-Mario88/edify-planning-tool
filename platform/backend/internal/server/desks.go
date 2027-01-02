@@ -29,6 +29,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iadesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/iaframework"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/leaddesk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/lending"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/messagedesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/moneydesk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/notificationcenter"
@@ -55,7 +56,7 @@ import (
 )
 
 // pageDesk gathers the page actions of every domain (internal/desk).
-func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service, advice programlead.Engine, pages *programlead.Service) *desk.Desk {
+func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.Pool, save *activities.Service, push activities.NoticePush, live activities.NoticePublisher, logger *slog.Logger, joins *clustermembership.Service, files privatestore.Store, forms *formdesk.Service, decisions todaydesk.Saver, programmes *programmedesk.Service, platform *admindesk.Service, region *regional.Service, advice programlead.Engine, pages *programlead.Service, loanPages *lending.Service) *desk.Desk {
 	zone, err := time.LoadLocation(homecountry.ZoneName)
 	if err != nil {
 		zone = homecountry.Zone()
@@ -103,7 +104,7 @@ func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.
 	}
 	actiondesk.Draw(d)
 	d.Add((&messagedesk.Service{Files: files}).Routes()...)
-	d.Add((&regionaldesk.Service{Files: files, Work: extrawork.NewService(pool, time.Now)}).Routes()...)
+	d.Add((&regionaldesk.Service{Files: files, Work: extrawork.NewService(pool, time.Now), Region: region}).Routes()...)
 	region.Draw(d)
 	technology := edtech.NewService(pool, time.Now, region)
 	technology.Files, technology.Plans, technology.Partners, technology.Notices = files, save, partners.Work, partners.Notices
@@ -111,6 +112,7 @@ func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.
 	d.Add(pages.Saving(files, extrawork.NewService(pool, time.Now), advice).Routes()...)
 	pages.Draw(d)
 	gatherings := meetingService(cfg, save, files)
+	gatherings.Prepared = loanPages.Meeting
 	gatherings.Offer(d)
 	gatherings.Draw(d)
 	d.Add(gatherings.Routes()...)
@@ -118,6 +120,8 @@ func pageDesk(cfg config.Config, countries importbatch.Countries, pool *pgxpool.
 	learners.Draw(d)
 	d.Add(learners.Routes()...)
 	d.Add(helpdesk.Service{}.Routes()...)
+	loanPages.Offer(d)
+	d.Add(loanPages.Routes()...)
 	forms.Programs, verifying.Programs = technology, technology
 	return d.Add(actiondesk.Routes()...).Add(platform.Routes()...).Add(partners.Routes()...).Add(people.Routes()...).Add(programmes.Routes()...).Add(quality.Routes()...).Add(answers.Routes()...).Add(leads.Routes()...).Add(country.Routes()...).Add(forms.Routes()...).Add(plans.Routes()...).Add(verifying.Routes()...).Add(schools.Routes()...).Add(scores.Routes()...).Add(money.Routes()...).Add(projects.Routes()...).Add(learning.Routes()...).Add(aims.Routes()...)
 }

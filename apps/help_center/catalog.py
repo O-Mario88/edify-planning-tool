@@ -1178,7 +1178,7 @@ FEATURES = [
             "apps/frontend/views/priority_views.py",
         ],
         "Strategic Priorities carry the financial year's direction from the RVP and Country Director down to the staff whose work delivers it. A priority holds milestones; a milestone is defined with a metric and target, approved, and then allocated to the people or teams accountable for it. HR reaches the page to validate coverage — that published direction actually reached someone — but does not author strategy.",
-        "Open a cycle for the financial year. Define each milestone that requires definition (its metric source and target), approve it, then allocate it to an employee, team, country or project. Approving the cycle publishes the direction. The page shows only the years and actions your role may act on: authoring is the RVP's and CD's, and the allocate control appears only with the milestone allocation permission.",
+        "Open a cycle for the financial year. Define each milestone that requires definition (its metric source and target), approve it, then allocate it to an employee, team, country or project. Approving the cycle publishes the direction. The page shows only the years and actions your role may act on: setting targets is the Country Director's and Impact Assessment's, the RVP approves, and the allocate control appears only with the milestone allocation permission.",
     ),
     (
         "Special Project creation and assignment",

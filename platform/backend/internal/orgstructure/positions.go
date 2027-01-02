@@ -43,12 +43,13 @@ const (
 	StructureManage = "regional.structure_manage"
 )
 
-// everywhere are what a position over a whole region reads in every country,
-// other regions' included: the owner limits only the Country Director and
-// the Associate Country Director to their assigned countries (25 December
-// 2026). Setting priorities, tasks and sessions, people's own results and
-// named HR records stay in the region the person is appointed to.
-var everywhere = []string{Countries, WorkPlan, Programs, HumanResources, Business, EdTech, OnlineTraining, Budget, Reports}
+// elsewhere are what a position over a whole region reads in another region
+// an administrator granted the person. Without a grant a regional role reads
+// its own region only (owner, 30 December 2026: "Own region, exceptions by
+// grant", in place of the rule of 25 December). Setting priorities, tasks and
+// sessions, people's own results and named HR records never leave the region
+// the person is appointed to.
+var elsewhere = []string{Countries, WorkPlan, Programs, HumanResources, Business, EdTech, OnlineTraining, Budget, Reports}
 
 // Permission is one, and what it lets a person do.
 type Permission struct{ Key, Label, Help string }
@@ -127,7 +128,7 @@ type Position struct {
 var Positions = []Position{
 	{Key: RVP, Title: "Regional Vice President", Short: "RVP", Role: "RegionalVicePresident", Department: "Regional Leadership", Scope: ScopeRegion, Seats: 1,
 		Grants: []string{Overview, DirectReports, Countries, Priorities, PrioritiesSet, WorkPlan, Performance, Programs, HumanResources, Business,
-			EdTech, EdTechApprove, OnlineTraining, Budget, Reports, TasksAssign, StructureView}, Page: "/dashboard"},
+			EdTech, EdTechApprove, OnlineTraining, Budget, Reports, Meetings, TasksAssign, StructureView}, Page: "/dashboard"},
 	{Key: HRD, Title: "HR Director", Short: "HRD", Role: "HumanResources", Department: "Human Resources", Scope: ScopeRegion, Seats: 1,
 		Oversees: []string{"HumanResources"}, Grants: []string{HumanResources, StructureView, Reports, Recommend}, Page: "/regional/hr"},
 	{Key: ACD, Title: "Associate Country Director", Short: "ACD", Role: "AssociateCountryDirector", Department: "Country Operations", Scope: ScopeCountries,
@@ -135,7 +136,7 @@ var Positions = []Position{
 	{Key: RPL, Title: "Regional Program Lead", Short: "RPL", Role: "RegionalProgramLead", Department: "Program Implementation", Scope: ScopeRegion, Seats: 1,
 		Oversees: []string{"Program Lead"}, Grants: []string{Programs, ProgramsLead, Meetings, Countries, WorkPlan, Budget, Business, EdTech, Priorities, Reports, Recommend}, Page: "/regional/programs"},
 	{Key: BTO, Title: "Business Transformation Officer", Short: "BTO", Role: "BusinessTransformationOfficer", Department: "Business Transformation",
-		Scope: ScopeRegion, Seats: 1, Grants: []string{Business, Reports, Recommend}, Page: "/regional/business-transformation"},
+		Scope: ScopeRegion, Seats: 1, Grants: []string{Business, Meetings, Reports, Recommend}, Page: "/regional/business-transformation"},
 	{Key: CD, Title: "Country Director", Short: "CD", Role: "CountryDirector", Department: "Country Leadership", Scope: ScopeCountry,
 		Grants: []string{Countries, Recommend}, Page: "/country-planning-oversight/"},
 	{Key: RETL, Title: "Regional Education Technology Lead", Short: "RETL", Role: "RegionalEducationTechnologyLead", Department: "Education Technology",

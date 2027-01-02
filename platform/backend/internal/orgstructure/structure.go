@@ -52,6 +52,8 @@ type Appointment struct {
 	// role: a holder who lost the role keeps the seat and none of its access.
 	Working bool
 	extras  map[string]bool
+	// Elsewhere are the other regions an administrator lets this person read.
+	Elsewhere []string
 }
 
 // Scope says where the position applies.
@@ -167,7 +169,8 @@ func (s *Structure) readAppointments(ctx context.Context, q Querier, day time.Ti
   a.department, COALESCE(a.supervisor_user_id, ''), COALESCE(a.functional_supervisor_user_id, ''), a.starts_on, a.ends_on,
   COALESCE(u.is_active AND u.deleted_at IS NULL, false), COALESCE(u.roles, '{}')::text[],
   ARRAY(SELECT ac.country_id::text FROM org_structure.appointment_country ac WHERE ac.appointment_id = a.id),
-  ARRAY(SELECT CASE WHEN ap.granted THEN '+' ELSE '-' END || ap.permission FROM org_structure.appointment_permission ap WHERE ap.appointment_id = a.id)
+  ARRAY(SELECT CASE WHEN ap.granted THEN '+' ELSE '-' END || ap.permission FROM org_structure.appointment_permission ap WHERE ap.appointment_id = a.id),
+  ARRAY(SELECT ar.region_id::text FROM org_structure.other_region ar WHERE ar.appointment_id = a.id AND ar.granted)
  FROM org_structure.appointment a LEFT JOIN "user" u ON u.id = a.user_id LEFT JOIN staff_profile sp ON sp.user_id = a.user_id AND sp.deleted_at IS NULL
  WHERE a.ended_at IS NULL AND `+fmt.Sprintf(inForce, "a")+` ORDER BY a.starts_on, a.id`, day)
 	if err != nil {
@@ -180,7 +183,7 @@ func (s *Structure) readAppointments(ctx context.Context, q Querier, day time.Ti
 		var active bool
 		var roles, countries, extras []string
 		if err := rows.Scan(&a.ID, &key, &a.UserID, &a.StaffID, &a.Name, &a.Email, &a.RegionID, &a.Kind, &a.Department, &a.SupervisorID, &a.FunctionalID,
-			&a.StartsOn, &a.EndsOn, &active, &roles, &countries, &extras); err != nil {
+			&a.StartsOn, &a.EndsOn, &active, &roles, &countries, &extras, &a.Elsewhere); err != nil {
 			return fmt.Errorf("orgstructure: reading an appointment: %w", err)
 		}
 		region, known := s.Region(a.RegionID)
@@ -384,9 +387,9 @@ func (s *Structure) Access(p auth.Principal) *Access {
 }
 
 // Countries are where the person holds a permission in a region: every
-// position's own countries, every country for what a regional position reads
-// everywhere, and, for lent authority, those of the lender
-// while the lender still holds it.
+// position's own countries, every country of a region an administrator lets
+// them read, and, for lent authority, those of the lender while the lender
+// still holds it.
 func (a *Access) Countries(regionID, permission string) []Country {
 	region, ok := a.Structure.Region(regionID)
 	if !ok {
@@ -402,7 +405,7 @@ func (a *Access) Countries(regionID, permission string) []Country {
 	}
 	for _, x := range a.Held {
 		add(x)
-		if x.Position.Scope == ScopeRegion && slices.Contains(everywhere, permission) && a.Structure.May(x, permission) {
+		if slices.Contains(x.Elsewhere, regionID) && x.Position.Scope == ScopeRegion && slices.Contains(elsewhere, permission) && a.Structure.May(x, permission) {
 			return slices.Clone(region.Countries)
 		}
 	}
@@ -470,6 +473,20 @@ func (a *Access) Position(regionID string) (Appointment, bool) {
 		}
 	}
 	return Appointment{}, false
+}
+
+// Reaches is whether a country is in a region the person is appointed to or
+// was granted. A country no region holds is nobody's.
+func (a *Access) Reaches(code string) bool {
+	for _, r := range a.Structure.Regions {
+		if !slices.ContainsFunc(r.Countries, func(c Country) bool { return c.Code == code }) {
+			continue
+		}
+		if slices.ContainsFunc(a.Held, func(x Appointment) bool { return x.RegionID == r.ID || slices.Contains(x.Elsewhere, r.ID) }) {
+			return true
+		}
+	}
+	return false
 }
 
 // Leads is whether the person is the region's RVP today.

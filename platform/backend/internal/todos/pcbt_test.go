@@ -32,7 +32,7 @@ func TestASalesforceConfirmationsPriorityFollowsItsAge(t *testing.T) {
 			t.Errorf("%s: got %s/%s %q, want %s/%s %q", tt.today.Format("Jan 2"), got.Priority, got.StatusKey, got.Linked,
 				tt.priority, tt.status, tt.linked)
 		}
-		if !got.Due.Equal(ymd(2026, 11, 4)) || got.ActionURL != "/loans?open=l1#loan-register-title" {
+		if !got.Due.Equal(ymd(2026, 11, 4)) || got.ActionURL != "/loans/l1" {
 			t.Errorf("due %v, link %q", got.Due, got.ActionURL)
 		}
 	}

@@ -39,6 +39,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagegate"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
 
 // Path is the page Go answers.
@@ -167,6 +168,11 @@ func (s *Service) build(ctx context.Context, p auth.Principal, role door, query 
 		view = append(view, &screensv1.PageBlock{Kind: &screensv1.PageBlock_Empty{
 			Empty: "Import the confirmed country priorities into the database before opening distribution."}})
 	} else {
+		if alone {
+			if ws.agreed, err = targets.ReadAgreement(ctx, s.db, fy); err != nil {
+				return nil, err
+			}
+		}
 		master, err := ws.masterBlocks(role, sel)
 		if err != nil {
 			return nil, err

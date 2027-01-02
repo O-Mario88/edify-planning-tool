@@ -55,10 +55,19 @@ type Link struct {
 	openAt time.Time
 
 	program func(context.Context) (*frontdoor.Program, error)
+	lending func(context.Context) (*frontdoor.Lending, error)
 
 	region   sync.Mutex
 	totals   []frontdoor.Total
 	totalsAt time.Time
+}
+
+// WithLending adds what Business Transformation reads to the totals sent.
+func (l *Link) WithLending(lending func(context.Context) (*frontdoor.Lending, error)) *Link {
+	if l != nil {
+		l.lending = lending
+	}
+	return l
 }
 
 // WithProgram adds what the Regional Program Lead reads to the totals sent.
@@ -262,7 +271,9 @@ func (l *Link) people(ctx context.Context) ([]frontdoor.PersonDigest, [sha256.Si
 func (l *Link) written(ctx context.Context) (string, error) {
 	var n int64
 	err := l.db.QueryRow(ctx, `SELECT COALESCE(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::bigint FROM pg_stat_user_tables
-WHERE relname IN ('school', 'cluster', 'activity', 'ssa_record', 'ssa_score', 'core_plan', 'planning_rule', 'hr_milestone_allocation', 'hr_milestone_progress_credit', 'advance_request', 'user', 'staff_supervisor_assignment')`).Scan(&n)
+WHERE relname IN ('school', 'cluster', 'activity', 'ssa_record', 'ssa_score', 'core_plan', 'planning_rule', 'hr_milestone_allocation', 'hr_milestone_progress_credit', 'advance_request', 'user', 'staff_supervisor_assignment',
+  'bt_mfi_organization', 'bt_mfi_loan', 'bt_loan_disbursement', 'bt_loan_disbursement_reversal', 'bt_loan_repayment_installment', 'bt_repayment_transaction', 'bt_repayment_allocation',
+  'bt_loan_verification_requirement', 'bt_loan_impact_assessment', 'bt_enrolment_snapshot', 'bt_school_compliance_assessment')`).Scan(&n)
 	if err != nil {
 		return "", fmt.Errorf("doorlink: reading what was written: %w", err)
 	}
@@ -278,6 +289,11 @@ func (l *Link) SendTotals(ctx context.Context) error {
 	}
 	if l.program != nil {
 		if f.Program, err = l.program(ctx); err != nil {
+			return err
+		}
+	}
+	if l.lending != nil {
+		if f.Lending, err = l.lending(ctx); err != nil {
 			return err
 		}
 	}

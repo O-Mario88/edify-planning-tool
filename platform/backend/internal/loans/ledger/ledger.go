@@ -76,6 +76,15 @@ func (m Money) String() string {
 	return fmt.Sprintf("%s%d.%02d", sign, value/100, value%100)
 }
 
+// Whole is the amount in whole units of the currency, rounded half up, for a
+// page that writes no cents. Money itself counts hundredths.
+func (m Money) Whole() int64 {
+	if m < 0 {
+		return -(-m).Whole()
+	}
+	return (int64(m) + 50) / 100
+}
+
 // FormatUGX writes "UGX 38,500,000", keeping cents only when there are any.
 func FormatUGX(m Money) string {
 	sign := ""

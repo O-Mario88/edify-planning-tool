@@ -58,6 +58,18 @@ func programLeadMenu(q orgstructure.Querier) func(context.Context, auth.Principa
 	}
 }
 
+// menus is the first plan that answers for a reader.
+func menus(plans ...func(context.Context, auth.Principal) (*navigation.Plan, error)) func(context.Context, auth.Principal) (*navigation.Plan, error) {
+	return func(ctx context.Context, p auth.Principal) (*navigation.Plan, error) {
+		for _, plan := range plans {
+			if found, err := plan(ctx, p); found != nil || err != nil {
+				return found, err
+			}
+		}
+		return nil, nil
+	}
+}
+
 // technologyTodos puts what EdTech asks of a person on their To-Do list.
 func technologyTodos(s *edtech.Service) todos.Outside {
 	return func(ctx context.Context, p auth.Principal) ([]todos.Ask, error) {

@@ -362,6 +362,66 @@ type Figures struct {
 	// Program is what the Regional Program Lead reads; absent from a copy
 	// that does not send it yet.
 	Program *Program `json:"program,omitempty"`
+	// Lending is what Business Transformation reads; absent from a copy that
+	// does not send it yet.
+	Lending *Lending `json:"lending,omitempty"`
+}
+
+// Lending is a country's school loans and the support beside them: counts,
+// and sums in whole units of its own currency. No lender or school is named.
+type Lending struct {
+	// Where every loan stands today.
+	Partners  int64 `json:"partners"`
+	Loans     int64 `json:"loans"`
+	Schools   int64 `json:"schools"`
+	Active    int64 `json:"active"`
+	Defaulted int64 `json:"defaulted"`
+	PaidOut   int64 `json:"paidOut"`
+	Left      int64 `json:"left"`
+	Overdue   int64 `json:"overdue"`
+	Late      int64 `json:"late"`
+	// LongLate are the loans late enough for Edify to step in, and their
+	// overdue money.
+	LongLate        int64 `json:"longLate"`
+	LongLateOverdue int64 `json:"longLateOverdue"`
+	DueSoFar        int64 `json:"dueSoFar"`
+	PaidOfDue       int64 `json:"paidOfDue"`
+	// ToValidate are the loans Impact Assessment has not confirmed yet.
+	ToValidate int64 `json:"toValidate"`
+	// The schools behind the support pages.
+	FinanceFalling int64 `json:"financeFalling"`
+	FinanceWeak    int64 `json:"financeWeak"`
+	Outstanding    int64 `json:"requirementsOutstanding"`
+	// Year is the financial year so far, and Quarters its last ones, newest
+	// first.
+	Year     LendingPeriod   `json:"year"`
+	Quarters []LendingPeriod `json:"quarters"`
+}
+
+// LendingPeriod is what happened in a quarter or a year. Left and LongLate
+// are how things stood at its end.
+type LendingPeriod struct {
+	FY              string `json:"fy"`
+	Quarter         string `json:"quarter,omitempty"`
+	Loans           int64  `json:"loans"`
+	Value           int64  `json:"value"`
+	Schools         int64  `json:"schools"`
+	EdTech          int64  `json:"edtech"`
+	Students        int64  `json:"students"`
+	Due             int64  `json:"due"`
+	Collected       int64  `json:"collected"`
+	Installments    int64  `json:"installments"`
+	OnTime          int64  `json:"onTime"`
+	Left            int64  `json:"left"`
+	LongLate        int64  `json:"longLate"`
+	UseDue          int64  `json:"useDue"`
+	UseVerified     int64  `json:"useVerified"`
+	Positive        int64  `json:"positive"`
+	Trainings       int64  `json:"trainings"`
+	SchoolsTrained  int64  `json:"schoolsTrained"`
+	FinanceRose     int64  `json:"financeRose"`
+	FinanceFell     int64  `json:"financeFell"`
+	RequirementsMet int64  `json:"requirementsMet"`
 }
 
 // Program is a country's program work in the financial year: counts of

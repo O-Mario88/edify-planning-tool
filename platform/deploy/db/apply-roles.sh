@@ -131,6 +131,7 @@ psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/relay_ops_roles.sql"
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/cluster_onboard_roles.sql"
 # Native Go loan ledger writer with idempotency-key deduplication (Batch 10).
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/loans_ledger_roles.sql"
+psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/lending_pages_roles.sql"
 # Native Go field ops writers: evidence, IA verification, SSA, partners (Batch 11).
 psql "$url" --set ON_ERROR_STOP=1 --quiet --file "${here}/field_ops_roles.sql"
 # Native Go finance & money writers: weekly requests, advances, monthly budgets (Batch 12).

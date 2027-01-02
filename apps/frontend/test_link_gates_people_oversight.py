@@ -262,7 +262,9 @@ class HrOperationsLinkTest(SimpleTestCase):
         )
 
     def test_a_viewer_without_the_registers_reads_the_figures_unlinked(self):
-        html = self._operations(RVP)
+        # The Vice President opens Recruitment since they decide vacancies
+        # (owner, 2026-12-30), so the reader without it is the Accountant.
+        html = self._operations(ACCOUNTANT)
         self.assertNotIn('href="/recruitment"', html)
         self.assertNotIn('href="/org-structure"', html)
         self.assertIn(
@@ -392,10 +394,9 @@ class PeoplePageLinkTest(TestCase):
     def test_workforce_planning_offers_recruitment_only_where_it_opens(self):
         drawer = 'hx-get="/recruitment/new"'
         register = 'href="/recruitment"'
-        rvp = self._page(RVP, "/workforce-planning")
-        self.assertNotIn(drawer, rvp)
-        self.assertNotIn(register, rvp)
-        for role in (CD, HR):
+        # The Vice President too, since they decide vacancies (owner,
+        # 2026-12-30).
+        for role in (CD, HR, RVP):
             with self.subTest(role=role):
                 html = self._page(role, "/workforce-planning")
                 self.assertIn(drawer, html)

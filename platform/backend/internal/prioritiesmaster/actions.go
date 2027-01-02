@@ -7,8 +7,11 @@ import (
 
 	screensv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/screens/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/homecountry"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/pagedraw"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/rbac"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/targets"
 )
 
 // The page's own controls (internal/targetdesk saves them), drawn only when
@@ -72,6 +75,37 @@ func (c *controls) group(id string) []*screensv1.PageAction {
 		return nil
 	}
 	return []*screensv1.PageAction{desk.Menu("Remove priority", StrategicPath+"/priorities/"+url.PathEscape(id)+"/remove")}
+}
+
+// agreement is where the country's priorities stand with the Regional Vice
+// President.
+func agreement(a *targets.Agreement) []*screensv1.PageBlock {
+	if a == nil {
+		return nil
+	}
+	state, tone := "Waiting for the Regional Vice President's answer. The Country Director publishes them once they are agreed", "warning"
+	on := func() string { return a.On.In(homecountry.Zone()).Format("2 Jan 2006") }
+	switch {
+	case a.Agreed():
+		state, tone = "Agreed by "+a.By+" on "+on(), "success"
+	case a.Published:
+		return nil // published before the Vice President was asked
+	case a.Open == 1:
+		state = "1 figure is still to be confirmed by the Country Director"
+	case a.Open > 1:
+		state = fmt.Sprintf("%d figures are still to be confirmed by the Country Director", a.Open)
+	case a.Action != "":
+		state = a.By + " asked for changes on " + on()
+	}
+	return []*screensv1.PageBlock{pagedraw.Card("Agreement on "+homecountry.Name+"'s priorities", "Country Director and Regional Vice President", pagedraw.Text(state, tone))}
+}
+
+// answers is the Vice President's own button, while an answer is wanted.
+func answers(a *targets.Agreement, role, fy string) []*screensv1.PageAction {
+	if a == nil || role != "RegionalVicePresident" || a.Open > 0 || a.Published || a.Agreed() {
+		return nil
+	}
+	return []*screensv1.PageAction{desk.Button("Review "+homecountry.Name+"'s priorities", StrategicPath+"/agree/"+url.PathEscape(fy), true)}
 }
 
 // cycle is the draft cycle's approval.

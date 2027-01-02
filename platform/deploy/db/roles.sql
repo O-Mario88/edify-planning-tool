@@ -263,7 +263,7 @@ GRANT SELECT (quarter) ON activity TO edify_gateway_ro;
 -- the gateway may not read evidence_record, so a partner's completed work,
 -- whose form decides whether it is complete, is left to the existing
 -- application.
-GRANT SELECT (other_participants, expected_participants, participants_per_school, teachers_per_school, planning_source, cost_missing, ia_verification_status, ssa_collection_expected, daily_visit_batch_id, event_district_id, execution_started_at, submitted_to_ia_at, pl_reviewed_at, planned_date_before_completion) ON activity TO edify_gateway_ro;
+GRANT SELECT (other_participants, expected_participants, participants_per_school, teachers_per_school, leaders_per_school, planning_source, cost_missing, ia_verification_status, ssa_collection_expected, daily_visit_batch_id, event_district_id, execution_started_at, submitted_to_ia_at, pl_reviewed_at, planned_date_before_completion) ON activity TO edify_gateway_ro;
 GRANT SELECT (district_type) ON district TO edify_gateway_ro;
 -- The IA queues' export (apps.activities.ia_export.sheet) names who
 -- verified each activity: IA's confirmer, else the Programme Lead.
@@ -1435,3 +1435,6 @@ GRANT SELECT (created_at) ON bt_loan_use_result TO edify_gateway_ro;
 GRANT SELECT (baseline_indicators) ON bt_loan_impact_assessment TO edify_gateway_ro;
 GRANT SELECT (proposed_code) ON bt_loan_purpose_proposal TO edify_gateway_ro;
 GRANT SELECT (updated_at) ON bt_teacher_degree_beneficiary TO edify_gateway_ro;
+-- The Regional Vice President's Finance page: whether a country asks to use
+-- its strategic reserve (docs/migration/224-regional-vice-president-audit.md).
+GRANT SELECT (id, reserve_id, status) ON strategic_reserve_activation TO edify_gateway_ro;

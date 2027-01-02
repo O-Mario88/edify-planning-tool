@@ -277,7 +277,7 @@
     },
     "ImpactAssessment": {
       "adjust_allocation": false,
-      "page": true,
+      "page": false,
       "sign_off": false,
       "staff_links": true,
       "strip": null,

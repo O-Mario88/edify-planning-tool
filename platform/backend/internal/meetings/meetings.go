@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -62,6 +63,9 @@ type Service struct {
 	// Joined is whether every other country keeps its own copy of Edify, which
 	// this one reaches through the front door.
 	Joined bool
+	// Prepared fills the form of a meeting with a lender: the activity, the
+	// guests and what there is to settle with them.
+	Prepared func(c *desk.Call, lender string) (url.Values, error)
 }
 
 // here are the countries whose people this copy keeps.

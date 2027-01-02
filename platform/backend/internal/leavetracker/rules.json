@@ -275,7 +275,7 @@
     "ImpactAssessment": {
       "availability": true,
       "availability_strip": null,
-      "page": true,
+      "page": false,
       "strip": null
     },
     "MfiLoanOfficer": {

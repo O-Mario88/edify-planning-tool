@@ -116,6 +116,7 @@ func run(logger *slog.Logger) error {
 	defer leases.Close()
 
 	actions, noticeSender, clusterReady := server.ClusterActionFollowUp(cfg, pool, logger)
+	figures := regional.NewService(pool, time.Now)
 	region := &desk.Desk{Pool: pool, Push: plreview.PushReadinessFrom(os.Getenv, os.ReadFile).QueueCopy, Logger: logger, Now: time.Now, Zone: kampala}
 	program := programlead.NewService(pool, time.Now, regional.NewService(pool, time.Now))
 	var joined *programlead.Joined
@@ -165,7 +166,7 @@ func run(logger *slog.Logger) error {
 			LockKey:  lockRegionalSweep,
 			Interval: time.Hour,
 			Run: func(jctx context.Context) error {
-				return regionaldesk.Sweep(jctx, region)
+				return regionaldesk.Sweep(jctx, region, figures)
 			},
 		},
 		{

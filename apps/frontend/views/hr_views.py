@@ -3781,6 +3781,23 @@ def strategic_priority_action_view(request):
                 raise BadRequest("Unknown strategic priority.")
             priority_cascade.publish(priority, request.user)
             messages.success(request, f"“{priority.title}” published and now cascades.")
+        elif action in ("agree_country_priorities", "return_country_priorities"):
+            from apps.hr.priority_services import answer_country_priorities
+
+            agrees = action == "agree_country_priorities"
+            answer_country_priorities(
+                fy,
+                principal=request.user,
+                agrees=agrees,
+                figures=request.POST.get("figures", ""),
+                note=request.POST.get("note", ""),
+            )
+            messages.success(
+                request,
+                "Priorities agreed. The Country Director can publish them now."
+                if agrees
+                else "Your note was recorded for the Country Director.",
+            )
         else:
             return HttpResponseBadRequest("Unknown action.")
     except Forbidden as e:

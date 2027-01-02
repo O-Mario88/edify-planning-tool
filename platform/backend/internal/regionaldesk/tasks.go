@@ -13,6 +13,7 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/desk"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/extrawork"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/regional"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/schooldirectory"
 )
 
@@ -23,13 +24,15 @@ func (s *Service) taskRoutes() []desk.Route {
 	return []desk.Route{
 		{Path: tasksPage + "/assign", Drawer: assignForm, Save: s.saveTask},
 		{Path: tasksPage + "/follow-up", Drawer: followForm, Save: s.saveTask},
+		{Path: tasksPage + "/raise", Drawer: s.raiseForm, Save: s.saveRaise},
+		{Path: at + "/close", Drawer: closeGapForm, Save: s.saveClose},
 		{Path: at + "/follow-up", Drawer: followForm, Save: s.saveTask},
 		{Path: at + "/acknowledge", Drawer: s.plain("Acknowledge", "You have read it and will do it.", "Acknowledge"), Save: s.moves("acknowledge", "Acknowledged.")},
 		{Path: at + "/start", Drawer: s.plain("Start", "You are working on it now.", "Start"), Save: s.moves("start", "Started.")},
 		{Path: at + "/progress", Drawer: progressForm, Save: saveProgress},
-		{Path: at + "/submit", Drawer: submitForm, Save: s.moves("submit", "Submitted for review.")},
+		{Path: at + "/submit", Drawer: submitForm, Save: s.submitGap},
 		{Path: at + "/return", Drawer: returnForm, Save: s.moves("return", "Returned for correction.")},
-		{Path: at + "/accept", Drawer: acceptForm, Save: s.moves("verify", "Accepted.")},
+		{Path: at + "/accept", Drawer: s.acceptForm, Save: s.acceptGap},
 		{Path: at + "/cancel", Drawer: cancelForm, Save: s.moves("cancel", "Cancelled.")},
 		{Path: at + "/remind", Drawer: remindForm("Send reminder", "Send reminder"), Save: saveNudge("reminder")},
 		{Path: at + "/request-progress", Drawer: remindForm("Request progress", "Request progress"), Save: saveNudge("progress_request")},
@@ -108,75 +111,81 @@ func taskForm(c *desk.Call, heading, submit, title, person string) (*screensv1.P
 }
 
 func (s *Service) saveTask(c *desk.Call) (desk.Answer, error) {
+	_, out, err := s.create(c, "", "")
+	return out, err
+}
+
+// create gives a task and answers with its id. follows is the earlier task it
+// comes from, and heading what the person is told; both may be empty.
+func (s *Service) create(c *desk.Call, follows, heading string) (string, desk.Answer, error) {
 	none := desk.Answer{}
-	follows := ""
 	if len(c.Args) > 0 {
 		t, err := readTask(c, c.Args[0], false)
 		if err != nil {
-			return none, err
+			return "", none, err
 		}
 		if t.Assigner != c.Person.UserID && !t.leads {
-			return none, desk.Refuse(desk.NoPage)
+			return "", none, desk.Refuse(desk.NoPage)
 		}
 		follows = t.ID
 		c.Query.Set("region", t.Region)
 	}
 	a, r, err := region(c, orgstructure.TasksAssign)
 	if err != nil {
-		return none, err
+		return "", none, err
 	}
 	list := reports(c, a, r)
 	i := slices.IndexFunc(list, func(x orgstructure.Appointment) bool { return x.UserID == c.Values.Text("person") })
 	if i < 0 {
-		return none, desk.Refuse("Choose one of the region's direct reports.")
+		return "", none, desk.Refuse("Choose one of the region's direct reports.")
 	}
 	who := list[i]
 	title, err := must(c, "title", "Give the task a title.", 200)
 	if err != nil {
-		return none, err
+		return "", none, err
 	}
 	what, err := must(c, "description", "Say what is asked.", 4000)
 	if err != nil {
-		return none, err
+		return "", none, err
 	}
 	deliverable, err := must(c, "deliverable", "Say what should be delivered.", 255)
 	if err != nil {
-		return none, err
+		return "", none, err
 	}
 	countries, err := chosen(c, "countries", a.Countries(r.ID, orgstructure.TasksAssign))
 	if err != nil {
-		return none, err
+		return "", none, err
 	}
 	for _, x := range countries {
 		if !slices.Contains(who.Countries, x) {
-			return none, desk.Refuse("%s does not work in %s. Choose countries in their scope.", who.Name, x.Name)
+			return "", none, desk.Refuse("%s does not work in %s. Choose countries in their scope.", who.Name, x.Name)
 		}
 	}
 	due, err := day(c, "due_date", "Set a due date.")
 	if err != nil {
-		return none, err
+		return "", none, err
 	}
 	if due.Before(c.Today()) {
-		return none, desk.Refuse("Set a due date from today on.")
+		return "", none, desk.Refuse("Set a due date from today on.")
 	}
 	urgency := c.Values.Text("urgency")
 	if !urgencies.Has(urgency) {
-		return none, desk.Refuse("Choose how urgent it is.")
+		return "", none, desk.Refuse("Choose how urgent it is.")
 	}
 	priority := c.Values.Text("priority")
 	if priority != "" {
 		goals, err := strategic(c)
 		if err != nil {
-			return none, err
+			return "", none, err
 		}
 		if !goals.Has(priority) {
-			return none, desk.Refuse("Choose a priority from the list.")
+			return "", none, desk.Refuse("Choose a priority from the list.")
 		}
 	}
 	// The assignment's country is the existing column's: the person's own.
 	made, in, reason := cuid.New(), "", ""
 	if _, err := c.One(`SELECT country FROM staff_profile WHERE user_id = $1 AND deleted_at IS NULL ORDER BY id LIMIT 1`, []any{who.UserID}, &in); err != nil {
-		return none, err
+		return "", none, err
 	}
 	if follows != "" {
 		reason = "Follow-up on an earlier task"
@@ -185,40 +194,42 @@ func (s *Service) saveTask(c *desk.Call) (desk.Answer, error) {
   assignee_id, assignee_role, supervising_pl_id, country, due_date, expected_output, output_unit, evidence_required, reviewer_id, complexity, urgency, status, outcome, evidence_note, evidence_uri, return_reason, return_count, verified_by, cancel_reason)
 VALUES ($1, $2, $2, $3, $4, $5, $6, 'leadership', NULLIF($7, ''), NULL, '', $8, $9, $10, $11, '', $12, $13, $14, '', $15, $8, 'medium', $16, 'assigned', '', '', '', '', 0, '', '')`,
 		made, c.Now, schooldirectory.FYOfDay(due), title, what, reason, priority, c.Person.UserID, c.Person.ActiveRole, who.UserID, who.Position.Role, in, due, deliverable, c.Values.On("evidence"), urgency); err != nil {
-		return none, err
+		return "", none, err
 	}
 	if _, err := c.Exec(`INSERT INTO org_structure.task (task_id, region_id, follows_task_id, created_by, created_at) VALUES ($1, $2::uuid, NULLIF($3, ''), $4, $5)`, made, r.ID, follows, c.Person.UserID, c.Now); err != nil {
-		return none, err
+		return "", none, err
 	}
 	for _, x := range countries {
 		if _, err := c.Exec(`INSERT INTO org_structure.task_country (task_id, country_id) VALUES ($1, $2::uuid)`, made, x.ID); err != nil {
-			return none, err
+			return "", none, err
 		}
 	}
 	if err := event(c, made, "assigned", ""); err != nil {
-		return none, err
+		return "", none, err
 	}
 	if follows != "" {
 		if err := event(c, follows, "follow_up", title); err != nil {
-			return none, err
+			return "", none, err
 		}
 	}
 	if err := s.attach(c, made, "attachment", "brief"); err != nil {
-		return none, err
+		return "", none, err
 	}
 	level := "normal"
 	if urgency != "normal" {
 		level = "high"
 	}
-	heading := "Task from the Regional Vice President"
-	if follows != "" {
+	if heading == "" {
+		heading = "Task from the Regional Vice President"
+	}
+	if follows != "" && heading == "Task from the Regional Vice President" {
 		heading = "Follow-up from the Regional Vice President"
 	}
 	if err := c.Trigger(desk.Notice{Event: "regional_task.assigned", Category: "extra_work", Priority: level, Title: heading,
 		Body: title + ". Due " + dayWords(due) + ".", Kind: "extra_assignment", ID: made, Sender: c.Person.UserID}, who.UserID); err != nil {
-		return none, err
+		return "", none, err
 	}
-	return desk.Answer{Message: "Task assigned to " + who.Name + ".", Redirect: tasksPage + "/" + made}, c.Audit("regional_task.assigned", "ExtraAssignment", made, map[string]any{"title": title, "assignee": who.UserID, "position": who.Position.Key,
+	return made, desk.Answer{Message: "Task assigned to " + who.Name + ".", Redirect: tasksPage + "/" + made}, c.Audit("regional_task.assigned", "ExtraAssignment", made, map[string]any{"title": title, "assignee": who.UserID, "position": who.Position.Key,
 		"region": r.Name, "countries": orgstructure.IDs(countries), "due_date": due.Format(time.DateOnly), "follows": follows})
 }
 
@@ -325,6 +336,11 @@ func submitForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	if err != nil {
 		return nil, err
 	}
+	if g, about, err := gapOf(c, t.ID); err != nil {
+		return nil, err
+	} else if about && g.Ask == "explain" {
+		return explainForm(c, t), nil
+	}
 	help := "Optional."
 	if t.EvidenceRequired {
 		help = "This task needs evidence: a file, a link or a note."
@@ -341,10 +357,28 @@ func returnForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	return desk.Form("Return for correction", t.Title, "Return", desk.Area("reason", "What to correct", "", true, 2000, "")), nil
 }
 
-func acceptForm(c *desk.Call) (*screensv1.PageDrawer, error) {
+func (s *Service) acceptForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	t, err := readTask(c, c.Args[0], false)
 	if err != nil {
 		return nil, err
+	}
+	g, about, err := gapOf(c, t.ID)
+	if err != nil {
+		return nil, err
+	}
+	if about {
+		now, better, err := s.look(c, t.ID)
+		if err != nil {
+			return nil, err
+		}
+		if now != nil {
+			g.Latest = now
+		}
+		if better {
+			return desk.Form("Accept", t.Title, "Accept", figures(g), desk.Note("The figure is right again. Accepting this closes it as solved.", "success"), desk.Area("note", "Comment", "", false, 1000, "")), nil
+		}
+		return desk.Form("Accept", t.Title, "Accept", figures(g), desk.Note("The figure is not right yet, so this closes the follow-up and not the problem. To ask for more, return it instead.", "warning"),
+			desk.Select("end", "The problem", regional.Watching, true, endings.Options("")), desk.Area("note", "Comment", "", false, 1000, "")), nil
 	}
 	return desk.Form("Accept", t.Title, "Accept", desk.Area("note", "Comment", "", false, 1000, "")), nil
 }
@@ -460,8 +494,15 @@ func saveNudge(kind string) func(*desk.Call) (desk.Answer, error) {
 // Sweep is the daily work no person starts: staff records follow an
 // appointment that took effect, and a task that became overdue is said once
 // to the person responsible and to who assigned it.
-func Sweep(ctx context.Context, d *desk.Desk) error {
+func Sweep(ctx context.Context, d *desk.Desk, figures *regional.Service) error {
 	c := d.System(ctx)
+	if err := watch(c, figures); err != nil {
+		return err
+	}
+	c.Q = c.Pool
+	if err := brief(c, figures); err != nil {
+		return err
+	}
 	return c.InTx(func() error {
 		if err := lock(c); err != nil {
 			return err

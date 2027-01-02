@@ -50,16 +50,19 @@ func homePage(c *desk.Call) string {
 }
 
 // mayAmend is who may ask for a change: Impact Assessment and the Country
-// Director for any figure, a lead for the people they supervise. Nobody
-// asks for a change to the figure they were given themselves.
+// Director for any figure, a lead for the people they supervise and for the
+// target their own team received ("IA and PLs Set target based on each PL",
+// owner, 30 December 2026). Impact Assessment decides that one.
 func mayAmend(c *desk.Call, a *allocation) error {
 	switch {
 	case c.Is(ia, director) && c.May(allocateRight):
 		return nil
 	case !c.Is(lead):
 		return desk.Refuse("An approved target is changed by Impact Assessment, the Country Director or the supervising Program Lead.")
+	case a.Kind == teamScope && a.Team == c.Person.StaffProfileID && a.Team != "":
+		return nil
 	case a.Kind == teamScope:
-		return desk.Refuse("Impact Assessment or the Country Director asks for a change to the target your team received.")
+		return desk.Refuse("A Program Lead asks for a change to their own team's target only.")
 	}
 	return mayApproveSpread(c, a)
 }

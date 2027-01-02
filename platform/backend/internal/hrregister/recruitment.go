@@ -23,7 +23,7 @@ func recruitment(ctx context.Context, in input) (register, error) {
 	rows, err := in.db.Query(ctx, fmt.Sprintf(`
 SELECT v.id, v.role, v.department, v.country, v.replacement_or_new_role, v.status,
   COALESCE(v.target_start_date::text, ''), (SELECT count(*) FROM hr_application a WHERE a.vacancy_id = v.id)
-FROM hr_vacancy v WHERE %s AND %s ORDER BY v.created_at DESC`, scopeSQL, searchSQL), args...)
+FROM hr_vacancy v WHERE %s AND %s ORDER BY (v.status = 'pending_approval') DESC, v.created_at DESC`, scopeSQL, searchSQL), args...)
 	if err != nil {
 		return register{}, fmt.Errorf("hrregister: reading the vacancies: %w", err)
 	}
@@ -71,8 +71,13 @@ FROM hr_vacancy v WHERE %s AND %s ORDER BY v.created_at DESC`, scopeSQL, searchS
 		if live {
 			review = []action{{label: "Review", drawer: "/recruitment/" + v.id}}
 		}
+		status := labelOf(rules.VacancyStatuses, v.status)
+		if v.status == "cancelled" {
+			// Leadership declined it; the reason is in the record.
+			status, review = "Declined", []action{{label: "Open", drawer: "/recruitment/" + v.id}}
+		}
 		reg.rows = append(reg.rows, []string{dash(name), dash(v.country), dash(labelOf(rules.VacancyTypes, v.kind)),
-			count(v.applications), dash(v.start), dash(labelOf(rules.VacancyStatuses, v.status))})
+			count(v.applications), dash(v.start), dash(status)})
 		reg.rowActions = append(reg.rowActions, review)
 	}
 	reg.metrics = []metric{

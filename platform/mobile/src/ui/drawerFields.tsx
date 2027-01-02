@@ -78,6 +78,9 @@ function keyboardOf(field: DrawerField): KeyboardTypeOptions {
   switch (field.kind) {
     case 'number':
       return field.step !== undefined && !Number.isInteger(field.step) ? 'decimal-pad' : 'number-pad';
+    // An amount or a rate: typed as text, so its commas are kept.
+    case 'money':
+      return 'decimal-pad';
     case 'tel':
       return 'phone-pad';
     case 'email':

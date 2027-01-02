@@ -10,6 +10,8 @@ import (
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/orgstructure"
 )
 
+var briefingKinds = map[string]string{"weekly": "Weekly", "monthly": "Monthly", "quarterly": "Quarterly", "midyear": "Mid-Year", "annual": "Annual"}
+
 // regionTodos is what the regional organization asks of the reader beyond
 // its tasks: what waits for the Regional Vice President's answer, the
 // milestones a holder's priorities have due, and the follow-ups online
@@ -71,6 +73,28 @@ func regionTodos(ctx context.Context, s *Service, r *reader) ([]todo, error) {
 				return nil
 			}); err != nil {
 				return nil, fmt.Errorf("todos: reading the reported progress: %w", err)
+			}
+			rows, err = s.db.Query(ctx, `SELECT id::text, period, starts_on, ends_on FROM teacher_learning.report WHERE region_id = $1::uuid AND read_at IS NULL AND by_user_id <> $2 ORDER BY submitted_at, id LIMIT 20`, at.RegionID, r.p.UserID)
+			if err != nil {
+				return nil, fmt.Errorf("todos: reading the online learning reports: %w", err)
+			}
+			var starts, ends time.Time
+			if _, err := pgx.ForEachRow(rows, []any{&id, &who, &starts, &ends}, func() error {
+				add("rlearn-"+id, "Read an Online Learning Report", starts.Format("2 Jan")+" to "+ends.Format("2 Jan 2006"), "Read",
+					"/teacher-learning/reports?tab="+who+"&start="+starts.Format(time.DateOnly), "/teacher-learning/reports", nil)
+				return nil
+			}); err != nil {
+				return nil, fmt.Errorf("todos: reading the online learning reports: %w", err)
+			}
+			rows, err = s.db.Query(ctx, `SELECT id::text, kind, starts_on, ends_on FROM org_structure.briefing WHERE region_id = $1::uuid AND status = 'review' AND kind <> 'daily' ORDER BY ends_on DESC, kind LIMIT 20`, at.RegionID)
+			if err != nil {
+				return nil, fmt.Errorf("todos: reading the regional reports: %w", err)
+			}
+			if _, err := pgx.ForEachRow(rows, []any{&id, &who, &starts, &ends}, func() error {
+				add("rbrief-"+id, "Review the "+briefingKinds[who]+" Report", starts.Format("2 Jan")+" to "+ends.Format("2 Jan 2006"), "Review", "/regional/briefings/"+id, "/regional/briefings/{id}", nil)
+				return nil
+			}); err != nil {
+				return nil, fmt.Errorf("todos: reading the regional reports: %w", err)
 			}
 			continue
 		}

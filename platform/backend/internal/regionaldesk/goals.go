@@ -152,6 +152,14 @@ func given(list []regional.Share, but string) float64 {
 	return math.Round(sum*100) / 100
 }
 
+// leaders are the direct reports the Regional Vice President gives a target
+// to: those over the whole region. A country's targets are set in the country,
+// by its Country Director, Impact Assessment, Program Leads and Project
+// Coordinators (Edwin, 2026-12-30).
+func leaders(c *desk.Call, a *orgstructure.Access, r orgstructure.Region) []orgstructure.Appointment {
+	return slices.DeleteFunc(reports(c, a, r), func(x orgstructure.Appointment) bool { return x.Position.Scope != orgstructure.ScopeRegion })
+}
+
 func shareForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	var a *orgstructure.Access
 	var g regional.Goal
@@ -168,10 +176,10 @@ func shareForm(c *desk.Call) (*screensv1.PageDrawer, error) {
 	}
 	_, rate, _ := regional.MeasureUnit(g.Measure)
 	r, _ := a.Structure.Region(g.RegionID)
-	free := slices.DeleteFunc(reports(c, a, r), func(x orgstructure.Appointment) bool {
+	free := slices.DeleteFunc(leaders(c, a, r), func(x orgstructure.Appointment) bool {
 		return slices.ContainsFunc(list, func(y regional.Share) bool { return y.UserID == x.UserID })
 	})
-	items := []*desk.Item{desk.Select("person", "Direct report", "", true, reportChoices(free).Options("Choose a direct report"))}
+	items := []*desk.Item{desk.Select("person", "Regional leader", "", true, reportChoices(free).Options("Choose a regional leader"))}
 	if rate {
 		items = append(items, desk.Facts("Level to keep", amount(g.Target)+g.Unit))
 	} else {
@@ -286,10 +294,10 @@ func saveShare(c *desk.Call) (desk.Answer, error) {
 		return none, err
 	}
 	r, _ := a.Structure.Region(g.RegionID)
-	people := reports(c, a, r)
+	people := leaders(c, a, r)
 	i := slices.IndexFunc(people, func(x orgstructure.Appointment) bool { return x.UserID == c.Values.Text("person") })
 	if i < 0 {
-		return none, desk.Refuse("Choose one of the region's direct reports.")
+		return none, desk.Refuse("Choose one of the regional leaders. A country's targets are set in the country.")
 	}
 	who := people[i]
 	if slices.ContainsFunc(list, func(x regional.Share) bool { return x.UserID == who.UserID }) {
@@ -427,6 +435,9 @@ func saveChange(c *desk.Call) (desk.Answer, error) {
 	_, g, x, list, err := share(c)
 	if err != nil {
 		return none, err
+	}
+	if !regional.Changeable(x) {
+		return none, desk.Refuse("A country's targets are set in the country. You can withdraw this one.")
 	}
 	reason, err := must(c, "reason", "Say why it changes.", 500)
 	if err != nil {

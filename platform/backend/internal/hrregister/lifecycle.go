@@ -29,7 +29,7 @@ SELECT p.id, u.name, COALESCE(NULLIF(sp.title, ''), u.active_role, ''), sp.count
        (SELECT count(*) FROM hr_onboarding_task t WHERE t.plan_id = p.id),
        (SELECT count(*) FROM hr_onboarding_task t WHERE t.plan_id = p.id AND t.is_completed)
 FROM hr_onboarding_plan p JOIN staff_profile sp ON sp.id = p.staff_id JOIN "user" u ON u.id = sp.user_id
-WHERE p.staff_id IN %s AND %s ORDER BY p.created_at DESC`, visibleSQL, searchSQL), args...)
+WHERE p.staff_id IN %s AND %s ORDER BY (p.status IN ('supervisor_review', 'ready_for_activation')) DESC, p.created_at DESC`, visibleSQL, searchSQL), args...)
 	if err != nil {
 		return register{}, fmt.Errorf("hrregister: reading the onboarding plans: %w", err)
 	}

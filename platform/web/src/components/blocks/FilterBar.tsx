@@ -45,6 +45,14 @@ export function selectName(filter: { label: string; caption?: string; name: stri
   return filter.label || filter.caption || filter.name.replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }
 
+const CONTROL =
+  'h-9 px-3 text-[12px] font-semibold bg-slate-50 border border-slate-200 rounded-control edify-focus-surface focus:outline-none transition-all disabled:text-slate-400';
+
+/** The page's own search: a filter called q, which has nothing to choose from. */
+export function isSearch(filter: { name: string; options: readonly unknown[] }): boolean {
+  return filter.name === 'q' && filter.options.length === 0;
+}
+
 /** A field as the existing filter row draws it (micro-ux.js arrangeFilterRows). */
 function Field({ filter, onChange, inRow = true }: { filter: Filter; onChange: () => void; inRow?: boolean }) {
   return (
@@ -52,20 +60,17 @@ function Field({ filter, onChange, inRow = true }: { filter: Filter; onChange: (
       <span className="edify-filter-label" aria-hidden={filter.caption ? true : undefined}>
         {filter.caption || filter.label}
       </span>
-      <select
-        name={filter.name}
-        aria-label={selectName(filter)}
-        defaultValue={filter.value}
-        disabled={filter.disabled}
-        onChange={onChange}
-        className="h-9 px-3 text-[12px] font-semibold bg-slate-50 border border-slate-200 rounded-control edify-focus-surface focus:outline-none transition-all disabled:text-slate-400"
-      >
-        {filter.options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      {isSearch(filter) ? (
+        <input type="search" name={filter.name} aria-label={selectName(filter)} defaultValue={filter.value} className={CONTROL} />
+      ) : (
+        <select name={filter.name} aria-label={selectName(filter)} defaultValue={filter.value} disabled={filter.disabled} onChange={onChange} className={CONTROL}>
+          {filter.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      )}
     </div>
   );
 }
@@ -90,8 +95,8 @@ export function FilterBar({
   const form = useRef<HTMLFormElement>(null);
   const [open, setOpen] = useState(false);
   const [layout, setLayout] = useState({ slots: UNMEASURED_SLOTS, phone: false });
-  const shown = filters.filter((filter) => !isEmptyFilter(filter));
-  const quiet = filters.filter((filter) => isEmptyFilter(filter) && filter.value && !filter.disabled);
+  const shown = filters.filter((filter) => isSearch(filter) || !isEmptyFilter(filter));
+  const quiet = filters.filter((filter) => !isSearch(filter) && isEmptyFilter(filter) && filter.value && !filter.disabled);
   useEffect(() => {
     const node = form.current;
     if (!node) return undefined;

@@ -64,6 +64,25 @@ func init() {
 		panic("pageaccess: pages.json is unreadable")
 	}
 	roles, memberWithheld = p.Roles, p.MemberWithheld
+	for page, more := range onlyHere {
+		for _, role := range more {
+			answer := roles[role]
+			if !slices.Contains(answer.Pages, page) {
+				answer.Pages = append(slices.Clone(answer.Pages), page)
+				roles[role] = answer
+			}
+		}
+	}
+}
+
+// onlyHere are the pages this application opens to more people than the
+// existing one did. A school's own officer and lead act on its finances and
+// papers, the Country Director follows them, and Impact Assessment confirms
+// what was seen. They come from a To-Do, a notice or the school's page: none
+// of it is a menu entry.
+var onlyHere = map[string][]string{
+	"business_transformation_finance":    {"CCEO", "Program Lead", "CountryDirector"},
+	"business_transformation_government": {"CCEO", "Program Lead", "CountryDirector", "ImpactAssessment"},
 }
 
 // plainStart is the plain text every match of an anchored pattern begins

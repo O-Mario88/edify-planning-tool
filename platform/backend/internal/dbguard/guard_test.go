@@ -249,6 +249,9 @@ func TestGatewaySourcesContainNoSchemaChanges(t *testing.T) {
 		// The Regional Program Lead's pages: their own schema, and the
 		// assignments their follow-ups are.
 		filepath.Join(root, "internal", "programlead") + sep: {"program_lead.", "org_structure.", "hr_extra_assignment"},
+		// Business Transformation's pages: who was asked about a school, the
+		// words on a quarter, and how a requirement stands at a school.
+		filepath.Join(root, "internal", "lending") + sep: {"org_structure.", "bt_loan_status_history", "bt_mfi_membership", "hr_extra_assignment", "bt_case", "bt_school_compliance_assessment", "bt_compliance_requirement"},
 		// Regional meetings and teacher online learning: their own schemas.
 		filepath.Join(root, "internal", "meetings") + sep:        {"org_structure."},
 		filepath.Join(root, "internal", "teacherlearning") + sep: {"teacher_learning.", "org_structure."},

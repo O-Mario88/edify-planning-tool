@@ -147,7 +147,27 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return under("/staff-activity/follow-ups", id), "Open Follow-up"
 	case begins("acting."):
 		return "/acting-leadership", "Open Acting Leadership"
-	case event == "edtech.tasks":
+	case event == "bt.compliance.recorded":
+		return "/business-transformation/government-requirements?show=waiting", "Open Requirements"
+	case event == "bt.compliance.returned":
+		return "/business-transformation/government-requirements?show=unknown", "Open Requirements"
+	case event == "bt.requirement.asked":
+		return "/business-transformation/government-requirements", "Open Requirements"
+	case event == "bt.lending_report.sent" && id != "":
+		return "/business-transformation/quarterly-report?quarter=" + id, "Open Report"
+	case event == "hr.vacancy_requested", event == "hr.vacancy_decided":
+		return "/recruitment", "Open Vacancies"
+	case event == "hr.plan_waiting":
+		return "/recovery-plans", "Decide the Plan"
+	case begins("hr.onboarding."):
+		return "/onboarding", "Open Onboarding"
+	case event == "hr.own_plan", event == "hr.priorities_returned", event == "hr.priorities_agreed":
+		return "/performance-conversation", "Open My Conversation"
+	case event == "hr.team_plan" && is("program lead", "humanresources", "admin"):
+		return "/recovery-plans", "Open Recovery Plans"
+	case (event == "hr.team_plan" || event == "hr.priorities_sent") && id != "":
+		return "/performance-conversation?staff=" + id, "Open Conversation"
+	case event == "edtech.tasks", event == "bt.school.asked":
 		return "/extra-work", "Open Task"
 	case event == "edtech.document" && id != "":
 		return under("/edtech/documents", orgstructure.LongID(id)), "Open Document"
@@ -189,6 +209,8 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return under("/regional/program/follow-ups", id), "Open Follow-up"
 	case begins("program_lead."):
 		return programLeadLink(strings.TrimPrefix(event, "program_lead."), id)
+	case begins("regional_briefing."):
+		return under("/regional/briefings", orgstructure.LongID(id)), "Open Report"
 	case begins("regional_task."):
 		return under("/regional/tasks", id), "Open Task"
 	case begins("regional_goal."):
@@ -232,6 +254,14 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return "/team-planning-oversight/", "Monitor Team Plans"
 	case event == "field_debrief_reviewed":
 		return under("/debriefs", id), "Read Feedback"
+	case kind == "MfiLoan" && begins("bt.loan.") && id != "" && event != "bt.loan.impact_prepared" && event != "bt.loan.impact_returned" && role != "program lead":
+		return "/loans/" + id, "Open Loan"
+	case event == "bt.lender.reminder":
+		return "/loans?show=overdue", "Open Late Loans"
+	case event == "bt.facility.money_sent":
+		return "/mfi-portal/dashboard", "Say Whether It Arrived"
+	case kind == "MfiOrganization" && begins("bt.") && id != "" && role != "program lead":
+		return "/loans/lenders/" + id, "Open Lending Partner"
 	case begins("bt.") && role == "program lead":
 		if begins("bt.facility.") {
 			return home, homeLabel
@@ -405,6 +435,8 @@ func LinkFor(event, kind, id, role, weekly string, zone *time.Location) (string,
 		return "/pulse/" + id, "Answer the survey"
 	case kind == "pd_request" && id != "":
 		return "/my-professional-development/request?id=" + id, "Open Request"
+	case begins("country_priorities."):
+		return "/target-distribution", "Open Target Distribution"
 	case begins("target_allocation."):
 		switch {
 		case role == "cceo":

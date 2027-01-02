@@ -14,6 +14,7 @@ import (
 	loansv1 "github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/loans/v1"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/gen/edify/loans/v1/loansv1connect"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/apierr"
+	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/auth"
 	"github.com/O-Mario88/edify-planning-tool/platform/backend/internal/loans/ledger"
 )
 
@@ -23,10 +24,20 @@ var _ loansv1connect.LendingServiceHandler = (*LendingService)(nil)
 type LendingService struct {
 	*Lending
 	isReady atomic.Bool
+	// figures are the lender's loan totals, by the keys of portfolioKpis, as
+	// the web shows them.
+	figures func(context.Context, auth.Principal) (map[string]string, error)
 }
 
 // NewLendingService returns the service.
 func NewLendingService(l *Lending) *LendingService { return &LendingService{Lending: l} }
+
+// WithFigures takes a lender's loan totals from where the web takes them, so
+// that a loan added there is counted on the phone.
+func (s *LendingService) WithFigures(figures func(context.Context, auth.Principal) (map[string]string, error)) *LendingService {
+	s.figures = figures
+	return s
+}
 
 // casePageSize is how many cases a list returns at a time.
 const casePageSize = 50
@@ -218,6 +229,23 @@ func (s *LendingService) GetLenderHome(ctx context.Context, _ *connect.Request[l
 		}
 	}
 	response.Kpis = portfolioKpis(cases)
+	if s.figures != nil {
+		held, err := s.figures(ctx, v.principal)
+		if err != nil {
+			return nil, s.fail(ctx, err)
+		}
+		for _, k := range response.Kpis {
+			if value, ok := held[k.Key]; ok {
+				k.Value = value
+				if k.Key == "overdue_loans" || k.Key == "overdue_amount" {
+					k.Tone = "plain"
+					if held["overdue_loans"] != "0" {
+						k.Tone = "alert"
+					}
+				}
+			}
+		}
+	}
 	response.Tasks = tasksFor(cases, v)
 	return connect.NewResponse(response), nil
 }
